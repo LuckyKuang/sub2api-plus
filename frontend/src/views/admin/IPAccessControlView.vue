@@ -113,109 +113,108 @@
         </div>
       </section>
 
-      <section
-        v-show="activeTab === 'proxies'"
-        id="ip-panel-proxies"
-        data-testid="ip-panel-proxies"
-        role="tabpanel"
-        :aria-label="t('workspace.trustedProxies')"
-        class="card workspace-shell workspace-body workspace-scroll"
-      >
-        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--surface-edge)] px-5 py-4">
-          <div>
-            <div class="flex flex-wrap items-center">
-              <h2 class="font-semibold text-gray-900 dark:text-white">{{ t('admin.ipAccessControl.trustedProxy.title') }}</h2>
-              <HelpTooltip width-class="w-80">
-                <p>{{ t('admin.ipAccessControl.trustedProxy.guideHelp') }}</p>
-              </HelpTooltip>
-              <button type="button" class="ml-2 text-sm text-primary-600 underline hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 surface-control" @click="showDeployGuide = true">
-                {{ t('admin.ipAccessControl.trustedProxy.guideLink') }}
-              </button>
-            </div>
-            <p class="mt-1 text-sm surface-muted">{{ t('admin.ipAccessControl.trustedProxy.description') }}</p>
-          </div>
-          <span v-if="proxyStatus" :class="proxyStateClass">{{ proxyStateLabel }}</span>
-        </div>
-        <div v-if="proxyStatusLoading" class="p-6 text-sm surface-muted">{{ t('common.loading') }}</div>
-        <div v-else-if="proxyStatus">
-          <div class="grid grid-cols-1 divide-y divide-[var(--surface-edge)] sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
-            <div class="min-w-0 px-5 py-4">
-              <p class="text-xs font-medium surface-muted">{{ t('admin.ipAccessControl.trustedProxy.clientIp') }}</p>
-              <p class="mt-1 break-all font-mono text-sm font-medium text-gray-900 dark:text-white">{{ proxyStatus.client_ip || '—' }}</p>
-            </div>
-            <div class="min-w-0 px-5 py-4">
-              <p class="text-xs font-medium surface-muted">{{ t('admin.ipAccessControl.trustedProxy.directPeerIp') }}</p>
-              <p class="mt-1 break-all font-mono text-sm font-medium text-gray-900 dark:text-white">{{ proxyStatus.direct_peer_ip || '—' }}</p>
-            </div>
-            <div class="min-w-0 px-5 py-4">
-              <p class="text-xs font-medium surface-muted">{{ t('admin.ipAccessControl.trustedProxy.directPeerTrust') }}</p>
-              <p class="mt-1 text-sm font-medium text-gray-900 dark:text-white">{{ proxyStatus.direct_peer_trusted ? t('common.yes') : t('common.no') }}</p>
-            </div>
-            <div class="min-w-0 px-5 py-4">
-              <p class="text-xs font-medium surface-muted">{{ t('admin.ipAccessControl.trustedProxy.forwardedHeaders') }}</p>
-              <p class="mt-1 break-words font-mono text-sm font-medium text-gray-900 dark:text-white">{{ forwardedHeaders.length ? forwardedHeaders.join(', ') : t('admin.ipAccessControl.trustedProxy.none') }}</p>
-            </div>
-          </div>
-          <div class="border-t border-[var(--surface-edge)] px-5 py-4">
-            <p class="text-xs font-medium surface-muted">{{ t('admin.ipAccessControl.trustedProxy.loadedCidrs') }}</p>
-            <div v-if="trustedProxies.length" class="mt-2 flex flex-wrap gap-2">
-              <span v-for="proxy in trustedProxies" :key="proxy" class="rounded-md border border-[var(--surface-edge)] px-2 py-1 font-mono text-xs surface-muted">{{ proxy }}</span>
-            </div>
-            <p v-else class="mt-1 text-sm surface-muted">{{ t('admin.ipAccessControl.trustedProxy.noneConfigured') }}</p>
-            <p :class="proxyStatusMessageClass" class="mt-4 rounded-lg border px-3 py-2 text-xs leading-5">{{ proxyStatusMessage }}</p>
-            <div class="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-3 xl:grid-cols-5">
-              <p class="surface-subcard px-3 py-2 surface-muted"><span class="font-medium text-gray-900 dark:text-white">{{ t('admin.ipAccessControl.trustedProxy.identitySafety') }}</span><br>{{ proxyStatus.safe_for_enforcement ? t('admin.ipAccessControl.trustedProxy.safe') : t('admin.ipAccessControl.trustedProxy.unsafe') }}</p>
-              <p class="surface-subcard px-3 py-2 surface-muted"><span class="font-medium text-gray-900 dark:text-white">{{ t('admin.ipAccessControl.trustedProxy.legacyMode') }}</span><br>{{ proxyStatus.legacy_forwarded_mode ? t('admin.ipAccessControl.trustedProxy.enabled') : t('admin.ipAccessControl.trustedProxy.disabled') }}</p>
-              <p class="surface-subcard px-3 py-2 surface-muted"><span class="font-medium text-gray-900 dark:text-white">{{ t('admin.ipAccessControl.trustedProxy.emergencyAllowlist') }}</span><br>{{ proxyStatus.emergency_allowlist_configured ? t('admin.ipAccessControl.trustedProxy.emergencyConfigured', { count: proxyStatus.emergency_allowlist_count }) : t('admin.ipAccessControl.trustedProxy.none') }}</p>
-              <p class="surface-subcard px-3 py-2 surface-muted"><span class="font-medium text-gray-900 dark:text-white">{{ t('admin.ipAccessControl.trustedProxy.globalEnforcement') }}</span><br>{{ automaticBlockingReady ? t('admin.ipAccessControl.trustedProxy.ready') : t('admin.ipAccessControl.trustedProxy.notReady') }}</p>
-              <p class="surface-subcard px-3 py-2 surface-muted"><span class="font-medium text-gray-900 dark:text-white">{{ t('admin.ipAccessControl.trustedProxy.manualBlocking') }}</span><br>{{ manualBlockingReady ? t('admin.ipAccessControl.trustedProxy.ready') : t('admin.ipAccessControl.trustedProxy.notReady') }}</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section
+      <div
         v-show="activeTab === 'protection'"
         id="ip-panel-protection"
         data-testid="ip-panel-protection"
         role="tabpanel"
-        :aria-label="t('workspace.automaticProtection')"
-        class="card workspace-shell workspace-body workspace-scroll"
+        :aria-label="t('workspace.protectionAndProxy')"
+        class="workspace-body workspace-scroll"
       >
-        <div class="border-b border-[var(--surface-edge)] px-5 py-4">
-          <h2 class="font-semibold text-gray-900 dark:text-white">{{ t('admin.ipAccessControl.protection.title') }}</h2>
-          <p class="mt-1 text-sm surface-muted">{{ t('admin.ipAccessControl.protection.description') }}</p>
-        </div>
-        <div v-if="settingsLoading" class="p-6 text-sm surface-muted">{{ t('common.loading') }}</div>
-        <div v-else class="space-y-5 p-5">
-          <div class="flex items-center justify-between gap-5">
-            <div>
-              <label class="font-medium text-gray-900 dark:text-white">{{ t('admin.ipAccessControl.protection.enforcement') }}</label>
-              <p class="mt-1 text-sm surface-muted">{{ t('admin.ipAccessControl.protection.enforcementHint') }}</p>
+        <div class="grid flex-none grid-cols-1 gap-4 lg:grid-cols-2">
+          <section data-testid="ip-card-protection" class="card flex flex-col">
+            <div class="border-b border-[var(--surface-edge)] px-5 py-4">
+              <h2 class="font-semibold text-gray-900 dark:text-white">{{ t('admin.ipAccessControl.protection.title') }}</h2>
+              <p class="mt-1 text-sm surface-muted">{{ t('admin.ipAccessControl.protection.description') }}</p>
             </div>
-            <Toggle v-model="settings.enforcement_enabled" :disabled="proxyStatusLoading || (!settings.enforcement_enabled && !automaticBlockingReady)" />
-          </div>
-          <div class="flex items-center justify-between gap-5 border-t border-[var(--surface-edge)] pt-5">
-            <div>
-              <label class="font-medium text-gray-900 dark:text-white">{{ t('admin.ipAccessControl.protection.autoBlock') }}</label>
-              <p class="mt-1 text-sm surface-muted">{{ t('admin.ipAccessControl.protection.autoBlockHint') }}</p>
+            <div v-if="settingsLoading" class="p-6 text-sm surface-muted">{{ t('common.loading') }}</div>
+            <div v-else class="flex flex-1 flex-col gap-4 p-5">
+              <div class="surface-subcard flex items-center justify-between gap-4 p-4">
+                <div>
+                  <label class="font-medium text-gray-900 dark:text-white">{{ t('admin.ipAccessControl.protection.enforcement') }}</label>
+                  <p class="mt-1 text-sm surface-muted">{{ t('admin.ipAccessControl.protection.enforcementHint') }}</p>
+                </div>
+                <Toggle v-model="settings.enforcement_enabled" :disabled="proxyStatusLoading || (!settings.enforcement_enabled && !automaticBlockingReady)" />
+              </div>
+              <div class="surface-subcard flex items-center justify-between gap-4 p-4">
+                <div>
+                  <label class="font-medium text-gray-900 dark:text-white">{{ t('admin.ipAccessControl.protection.autoBlock') }}</label>
+                  <p class="mt-1 text-sm surface-muted">{{ t('admin.ipAccessControl.protection.autoBlockHint') }}</p>
+                </div>
+                <Toggle v-model="settings.login_failure_auto_block_enabled" :disabled="!settings.enforcement_enabled || (!settings.login_failure_auto_block_enabled && !automaticBlockingReady)" />
+              </div>
+              <div v-if="settings.enforcement_enabled" class="grid grid-cols-1 gap-4 border-t border-[var(--surface-edge)] pt-4 sm:grid-cols-3">
+                <label v-if="settings.login_failure_auto_block_enabled" class="block"><span class="input-label">{{ t('admin.ipAccessControl.protection.threshold') }}</span><input v-model.number="settings.login_failure_threshold" min="2" max="100" type="number" class="input" /></label>
+                <label v-if="settings.login_failure_auto_block_enabled" class="block"><span class="input-label">{{ t('admin.ipAccessControl.protection.window') }}</span><input v-model.number="settings.login_failure_window_minutes" min="1" max="525600" type="number" class="input" /></label>
+                <label class="block"><span class="input-label">{{ t('admin.ipAccessControl.protection.duration') }}</span><input v-model.number="settings.login_failure_block_minutes" min="1" max="525600" type="number" class="input" /></label>
+              </div>
+              <p v-if="!featureEnabled" class="rounded-lg border border-amber-200 bg-amber-50/[0.15] px-3 py-2 text-xs leading-5 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-200">{{ t('admin.ipAccessControl.protection.masterSwitchOff') }}</p>
+              <p class="rounded-lg border border-amber-200 bg-amber-50/[0.15] px-3 py-2 text-xs leading-5 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-200">{{ t('admin.ipAccessControl.protection.proxyHint') }}</p>
+              <p v-if="!proxyStatusLoading && !automaticBlockingReady" class="rounded-lg border border-rose-200 bg-rose-50/[0.15] px-3 py-2 text-xs leading-5 text-rose-800 dark:border-rose-800/70 dark:bg-rose-950/30 dark:text-rose-200">
+                {{ t('admin.ipAccessControl.protection.proxyNotReady') }}
+                <button type="button" class="ml-1 underline surface-control" @click="showDeployGuide = true">{{ t('admin.ipAccessControl.trustedProxy.guideLink') }}</button>
+              </p>
+              <div class="mt-auto flex justify-end border-t border-[var(--surface-edge)] pt-4"><button type="button" class="btn btn-primary" :disabled="settingsSaving" @click="saveSettings">{{ settingsSaving ? t('common.saving') : t('common.save') }}</button></div>
             </div>
-            <Toggle v-model="settings.login_failure_auto_block_enabled" :disabled="!settings.enforcement_enabled || (!settings.login_failure_auto_block_enabled && !automaticBlockingReady)" />
-          </div>
-          <div v-if="settings.enforcement_enabled" class="grid grid-cols-1 gap-4 border-t border-[var(--surface-edge)] pt-5 sm:grid-cols-3">
-            <label v-if="settings.login_failure_auto_block_enabled" class="block"><span class="input-label">{{ t('admin.ipAccessControl.protection.threshold') }}</span><input v-model.number="settings.login_failure_threshold" min="2" max="100" type="number" class="input" /></label>
-            <label v-if="settings.login_failure_auto_block_enabled" class="block"><span class="input-label">{{ t('admin.ipAccessControl.protection.window') }}</span><input v-model.number="settings.login_failure_window_minutes" min="1" max="525600" type="number" class="input" /></label>
-            <label class="block"><span class="input-label">{{ t('admin.ipAccessControl.protection.duration') }}</span><input v-model.number="settings.login_failure_block_minutes" min="1" max="525600" type="number" class="input" /></label>
-          </div>
-          <p v-if="!featureEnabled" class="rounded-lg border border-amber-200 bg-amber-50/[0.15] px-3 py-2 text-xs leading-5 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-200">{{ t('admin.ipAccessControl.protection.masterSwitchOff') }}</p>
-          <p class="rounded-lg border border-amber-200 bg-amber-50/[0.15] px-3 py-2 text-xs leading-5 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-200">{{ t('admin.ipAccessControl.protection.proxyHint') }}</p>
-          <p v-if="!proxyStatusLoading && !automaticBlockingReady" class="rounded-lg border border-rose-200 bg-rose-50/[0.15] px-3 py-2 text-xs leading-5 text-rose-800 dark:border-rose-800/70 dark:bg-rose-950/30 dark:text-rose-200">
-            {{ t('admin.ipAccessControl.protection.proxyNotReady') }}
-            <button type="button" class="ml-1 underline surface-control" @click="showDeployGuide = true">{{ t('admin.ipAccessControl.trustedProxy.guideLink') }}</button>
-          </p>
-          <div class="flex justify-end border-t border-[var(--surface-edge)] pt-4"><button type="button" class="btn btn-primary" :disabled="settingsSaving" @click="saveSettings">{{ settingsSaving ? t('common.saving') : t('common.save') }}</button></div>
+          </section>
+
+          <section id="ip-panel-proxies" data-testid="ip-panel-proxies" class="card flex flex-col">
+            <div class="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--surface-edge)] px-5 py-4">
+              <div>
+                <div class="flex flex-wrap items-center">
+                  <h2 class="font-semibold text-gray-900 dark:text-white">{{ t('admin.ipAccessControl.trustedProxy.title') }}</h2>
+                  <HelpTooltip width-class="w-80">
+                    <p>{{ t('admin.ipAccessControl.trustedProxy.guideHelp') }}</p>
+                  </HelpTooltip>
+                  <button type="button" class="ml-2 text-sm text-primary-600 underline hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 surface-control" @click="showDeployGuide = true">
+                    {{ t('admin.ipAccessControl.trustedProxy.guideLink') }}
+                  </button>
+                </div>
+                <p class="mt-1 text-sm surface-muted">{{ t('admin.ipAccessControl.trustedProxy.description') }}</p>
+              </div>
+              <span v-if="proxyStatus" :class="proxyStateClass">{{ proxyStateLabel }}</span>
+            </div>
+            <div v-if="proxyStatusLoading" class="p-6 text-sm surface-muted">{{ t('common.loading') }}</div>
+            <div v-else-if="proxyStatus" class="flex flex-1 flex-col gap-4 p-5">
+              <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+                <div class="surface-subcard min-w-0 px-3 py-2.5">
+                  <p class="text-xs font-medium surface-muted">{{ t('admin.ipAccessControl.trustedProxy.clientIp') }}</p>
+                  <p class="mt-1 break-all font-mono text-sm font-medium text-gray-900 dark:text-white">{{ proxyStatus.client_ip || '—' }}</p>
+                </div>
+                <div class="surface-subcard min-w-0 px-3 py-2.5">
+                  <p class="text-xs font-medium surface-muted">{{ t('admin.ipAccessControl.trustedProxy.directPeerIp') }}</p>
+                  <p class="mt-1 break-all font-mono text-sm font-medium text-gray-900 dark:text-white">{{ proxyStatus.direct_peer_ip || '—' }}</p>
+                </div>
+                <div class="surface-subcard min-w-0 px-3 py-2.5">
+                  <p class="text-xs font-medium surface-muted">{{ t('admin.ipAccessControl.trustedProxy.directPeerTrust') }}</p>
+                  <p class="mt-1 text-sm font-medium text-gray-900 dark:text-white">{{ proxyStatus.direct_peer_trusted ? t('common.yes') : t('common.no') }}</p>
+                </div>
+                <div class="surface-subcard min-w-0 px-3 py-2.5">
+                  <p class="text-xs font-medium surface-muted">{{ t('admin.ipAccessControl.trustedProxy.forwardedHeaders') }}</p>
+                  <p class="mt-1 break-words font-mono text-sm font-medium text-gray-900 dark:text-white">{{ forwardedHeaders.length ? forwardedHeaders.join(', ') : t('admin.ipAccessControl.trustedProxy.none') }}</p>
+                </div>
+              </div>
+              <div>
+                <p class="text-xs font-medium surface-muted">{{ t('admin.ipAccessControl.trustedProxy.loadedCidrs') }}</p>
+                <div class="mt-2 rounded-lg border border-dashed border-[var(--surface-edge)] p-3">
+                  <div v-if="trustedProxies.length" class="flex flex-wrap gap-2">
+                    <span v-for="proxy in trustedProxies" :key="proxy" class="rounded-md border border-[var(--surface-edge)] px-2 py-1 font-mono text-xs surface-muted">{{ proxy }}</span>
+                  </div>
+                  <p v-else class="text-sm surface-muted">{{ t('admin.ipAccessControl.trustedProxy.noneConfigured') }}</p>
+                </div>
+              </div>
+              <p :class="proxyStatusMessageClass" class="rounded-lg border px-3 py-2 text-xs leading-5">{{ proxyStatusMessage }}</p>
+              <div class="grid grid-cols-1 gap-2.5 text-xs md:grid-cols-2 xl:grid-cols-3" data-testid="ip-proxy-status-grid">
+                <p class="surface-subcard px-3 py-2.5 surface-muted"><span class="font-medium text-gray-900 dark:text-white">{{ t('admin.ipAccessControl.trustedProxy.identitySafety') }}</span><br>{{ proxyStatus.safe_for_enforcement ? t('admin.ipAccessControl.trustedProxy.safe') : t('admin.ipAccessControl.trustedProxy.unsafe') }}</p>
+                <p class="surface-subcard px-3 py-2.5 surface-muted"><span class="font-medium text-gray-900 dark:text-white">{{ t('admin.ipAccessControl.trustedProxy.legacyMode') }}</span><br>{{ proxyStatus.legacy_forwarded_mode ? t('admin.ipAccessControl.trustedProxy.enabled') : t('admin.ipAccessControl.trustedProxy.disabled') }}</p>
+                <p class="surface-subcard px-3 py-2.5 surface-muted"><span class="font-medium text-gray-900 dark:text-white">{{ t('admin.ipAccessControl.trustedProxy.emergencyAllowlist') }}</span><br>{{ proxyStatus.emergency_allowlist_configured ? t('admin.ipAccessControl.trustedProxy.emergencyConfigured', { count: proxyStatus.emergency_allowlist_count }) : t('admin.ipAccessControl.trustedProxy.none') }}</p>
+                <p class="surface-subcard px-3 py-2.5 surface-muted"><span class="font-medium text-gray-900 dark:text-white">{{ t('admin.ipAccessControl.trustedProxy.globalEnforcement') }}</span><br>{{ automaticBlockingReady ? t('admin.ipAccessControl.trustedProxy.ready') : t('admin.ipAccessControl.trustedProxy.notReady') }}</p>
+                <p class="surface-subcard px-3 py-2.5 surface-muted"><span class="font-medium text-gray-900 dark:text-white">{{ t('admin.ipAccessControl.trustedProxy.manualBlocking') }}</span><br>{{ manualBlockingReady ? t('admin.ipAccessControl.trustedProxy.ready') : t('admin.ipAccessControl.trustedProxy.notReady') }}</p>
+              </div>
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
 
       <section
         v-show="activeTab === 'rules'"
@@ -402,8 +401,7 @@ import { isStepUpBlocked, isStepUpCancelled, stepUpBlockReason, useStepUp } from
 const { t } = useI18n()
 const activeTab = ref('protection')
 const workspaceTabs = computed(() => [
-  { value: 'protection', label: t('workspace.automaticProtection'), panelId: 'ip-panel-protection' },
-  { value: 'proxies', label: t('workspace.trustedProxies'), panelId: 'ip-panel-proxies' },
+  { value: 'protection', label: t('workspace.protectionAndProxy'), panelId: 'ip-panel-protection' },
   { value: 'failures', label: t('workspace.loginFailures'), panelId: 'ip-panel-failures' },
   { value: 'rules', label: t('workspace.rules'), panelId: 'ip-panel-rules' },
 ])

@@ -20,6 +20,9 @@ describe('AccountBulkActionsBar', () => {
       }
     })
 
+    expect(wrapper.get('[data-testid="account-bulk-actions-card"]').classes()).toContain('card')
+    expect(wrapper.get('[data-testid="account-bulk-actions-card"]').classes()).not.toContain('mt-3')
+
     const button = wrapper.findAll('button').find(item =>
       item.text().includes('admin.accounts.bulkActions.selectAllResults')
     )

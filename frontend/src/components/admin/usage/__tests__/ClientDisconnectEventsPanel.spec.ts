@@ -211,4 +211,33 @@ describe('ClientDisconnectEventsPanel', () => {
     expect(showError).not.toHaveBeenCalled()
     wrapper.unmount()
   })
+
+  it('collapses the 11 advanced filters by default, tracks active badge count, and resets all filters', async () => {
+    const wrapper = mount(ClientDisconnectEventsPanel, {
+      attachTo: document.body,
+      global: { stubs: { Icon: true, Pagination: true } },
+    })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="disconnect-advanced-panel"]').isVisible()).toBe(false)
+    expect(wrapper.find('[data-testid="disconnect-advanced-count"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="disconnect-advanced-toggle"]').trigger('click')
+    expect(wrapper.get('[data-testid="disconnect-advanced-panel"]').isVisible()).toBe(true)
+    await wrapper.get('[data-testid="disconnect-request-filter"]').setValue('req-123')
+    await wrapper.get('[data-testid="disconnect-protocol-filter"]').setValue('openai.responses')
+
+    await wrapper.get('[data-testid="disconnect-advanced-toggle"]').trigger('click')
+    expect(wrapper.get('[data-testid="disconnect-advanced-panel"]').isVisible()).toBe(false)
+    expect(wrapper.get('[data-testid="disconnect-advanced-count"]').text()).toBe('2')
+
+    const resetBtn = wrapper.findAll('button').find((button) => button.text() === 'common.reset')!
+    await resetBtn.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="disconnect-advanced-count"]').exists()).toBe(false)
+    expect(listClientDisconnectEvents).toHaveBeenLastCalledWith(expect.objectContaining({
+      request_id: undefined,
+      protocol: undefined,
+    }))
+    wrapper.unmount()
+  })
 })

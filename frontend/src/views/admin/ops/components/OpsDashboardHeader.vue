@@ -867,23 +867,23 @@ function handleToolbarRefresh() {
     <!-- Top Toolbar -->
     <div
       data-testid="ops-toolbar"
-      class="flex flex-wrap items-center justify-between gap-4"
-      :class="props.workspace ? 'ops-workspace-toolbar workspace-fixed card p-6' : 'border-b border-[var(--surface-edge)] pb-4'"
+      class="flex flex-col gap-3"
+      :class="props.workspace ? 'ops-workspace-toolbar workspace-fixed card px-5 py-4' : 'border-b border-[var(--surface-edge)] pb-4'"
     >
-      <div class="ops-toolbar-summary">
+      <div class="ops-toolbar-summary flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h1 class="flex items-center gap-2 text-xl font-black text-gray-900 dark:text-white">
           <svg class="h-6 w-6 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path
               stroke-linecap="round"
               stroke-linejoin="round"
               stroke-width="2"
-              d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
+              d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
             />
           </svg>
           {{ t('admin.ops.title') }}
         </h1>
 
-        <div v-if="!props.fullscreen" class="mt-1 flex items-center gap-3 text-xs surface-muted">
+        <div v-if="!props.fullscreen" class="flex flex-wrap items-center gap-2 text-xs surface-muted">
           <span class="flex items-center gap-1.5" :title="props.loading ? t('admin.ops.loadingText') : t('admin.ops.ready')">
             <span class="relative flex h-2 w-2">
               <span class="console-data-mark relative inline-flex h-2 w-2 rounded-full" :class="props.loading ? 'bg-gray-400' : 'bg-green-500'"></span>
@@ -901,7 +901,11 @@ function handleToolbarRefresh() {
         </div>
       </div>
 
-      <div class="ops-toolbar-controls flex flex-wrap items-center gap-3">
+      <div class="ops-toolbar-row2 flex flex-wrap items-center justify-between gap-3">
+        <!-- Tab navigation lives inside the toolbar card so the header stays one surface. -->
+        <slot name="navigation" />
+
+        <div class="ops-toolbar-controls flex flex-wrap items-center gap-2.5 lg:ml-auto">
         <template v-if="!props.fullscreen">
           <Select
             :model-value="platform"
@@ -997,10 +1001,8 @@ function handleToolbarRefresh() {
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
           </svg>
         </button>
+        </div>
       </div>
-
-      <!-- Tab navigation lives inside the toolbar card so the header stays one surface. -->
-      <slot name="navigation" />
     </div>
 
     <div :class="props.workspace ? 'workspace-body' : 'contents'">
@@ -1014,226 +1016,361 @@ function handleToolbarRefresh() {
       >
         <div :class="props.workspace ? 'card workspace-shell flex flex-col gap-4 p-6' : 'contents'">
           <div v-if="overview" class="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <!-- Left: Health + Realtime -->
-            <div
-              data-testid="ops-overview-card"
-              :class="['glass-surface lg:col-span-5', props.fullscreen ? 'p-6' : 'p-4']"
-            >
-              <div class="grid h-full grid-cols-1 gap-6 md:grid-cols-[200px_1fr] md:items-center">
-                <!-- 1) Health Score -->
-                <div
-                  data-testid="ops-health-card"
-                  class="group relative flex cursor-pointer flex-col items-center justify-center rounded-lg py-2 transition-all hover:surface-hover md:border-r md:border-[var(--surface-edge)] md:pr-6"
-                >
-                  <!-- Diagnosis Popover (hover) -->
+            <!-- Left: Health + Realtime + Embedded 2x3 System Health -->
+            <div class="flex flex-col gap-3 lg:col-span-5">
+              <div
+                data-testid="ops-overview-card"
+                :class="['glass-surface flex-1', props.fullscreen ? 'p-6' : 'p-3.5']"
+              >
+                <div class="grid h-full grid-cols-1 gap-4 md:grid-cols-[190px_1fr] md:items-center">
+                  <!-- 1) Health Score -->
                   <div
-                    class="pointer-events-none absolute left-1/2 top-full z-50 mt-2 w-72 -translate-x-1/2 opacity-0 transition-opacity duration-200 group-hover:pointer-events-auto group-hover:opacity-100 md:left-full md:top-0 md:ml-2 md:mt-0 md:translate-x-0"
+                    data-testid="ops-health-card"
+                    class="group relative flex cursor-pointer flex-col items-center justify-center rounded-lg py-1 transition-all hover:surface-hover md:border-r md:border-[var(--surface-edge)] md:pr-4"
                   >
-                    <div class="surface-panel rounded-lg border border-[var(--surface-edge)] p-4">
-                      <h4 class="mb-3 flex items-center gap-2 border-b border-[var(--surface-edge)] pb-2 text-sm font-bold text-gray-900 dark:text-white">
-                        <Icon name="brain" size="sm" class="text-blue-500" />
-                        {{ t('admin.ops.diagnosis.title') }}
-                      </h4>
+                    <!-- Diagnosis Popover (hover) -->
+                    <div
+                      class="pointer-events-none absolute left-1/2 top-full z-50 mt-2 w-72 -translate-x-1/2 opacity-0 transition-opacity duration-200 group-hover:pointer-events-auto group-hover:opacity-100 md:left-full md:top-0 md:ml-2 md:mt-0 md:translate-x-0"
+                    >
+                      <div class="surface-panel rounded-lg border border-[var(--surface-edge)] p-4">
+                        <h4 class="mb-3 flex items-center gap-2 border-b border-[var(--surface-edge)] pb-2 text-sm font-bold text-gray-900 dark:text-white">
+                          <Icon name="brain" size="sm" class="text-blue-500" />
+                          {{ t('admin.ops.diagnosis.title') }}
+                        </h4>
 
-                      <div class="space-y-3">
-                        <div v-for="(item, idx) in diagnosisReport" :key="idx" class="flex gap-3">
-                          <div class="mt-0.5 shrink-0">
-                            <svg v-if="item.type === 'critical'" class="h-4 w-4 text-red-500" fill="currentColor" viewBox="0 0 20 20">
-                              <path
-                                fill-rule="evenodd"
-                                d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
-                                clip-rule="evenodd"
-                              />
-                            </svg>
-                            <svg v-else-if="item.type === 'warning'" class="h-4 w-4 text-yellow-500" fill="currentColor" viewBox="0 0 20 20">
-                              <path
-                                fill-rule="evenodd"
-                                d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
-                                clip-rule="evenodd"
-                              />
-                            </svg>
-                            <svg v-else class="h-4 w-4 text-blue-500" fill="currentColor" viewBox="0 0 20 20">
-                              <path
-                                fill-rule="evenodd"
-                                d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-3a1 1 0 100 2 1 1 0 000-2zm-1 3a1 1 0 012 0v4a1 1 0 11-2 0v-4z"
-                                clip-rule="evenodd"
-                              />
-                            </svg>
+                        <div class="space-y-3">
+                          <div v-for="(item, idx) in diagnosisReport" :key="idx" class="flex gap-3">
+                            <div class="mt-0.5 shrink-0">
+                              <svg v-if="item.type === 'critical'" class="h-4 w-4 text-red-500" fill="currentColor" viewBox="0 0 20 20">
+                                <path
+                                  fill-rule="evenodd"
+                                  d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
+                                  clip-rule="evenodd"
+                                />
+                              </svg>
+                              <svg v-else-if="item.type === 'warning'" class="h-4 w-4 text-yellow-500" fill="currentColor" viewBox="0 0 20 20">
+                                <path
+                                  fill-rule="evenodd"
+                                  d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
+                                  clip-rule="evenodd"
+                                />
+                              </svg>
+                              <svg v-else class="h-4 w-4 text-blue-500" fill="currentColor" viewBox="0 0 20 20">
+                                <path
+                                  fill-rule="evenodd"
+                                  d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-3a1 1 0 100 2 1 1 0 000-2zm-1 3a1 1 0 012 0v4a1 1 0 11-2 0v-4z"
+                                  clip-rule="evenodd"
+                                />
+                              </svg>
+                            </div>
+                            <div class="flex-1">
+                              <div class="text-xs font-semibold text-gray-900 dark:text-white">{{ item.message }}</div>
+                              <div class="mt-0.5 text-[11px] surface-muted">{{ item.impact }}</div>
+                              <div v-if="item.action" class="mt-1 text-[11px] text-blue-600 dark:text-blue-400 flex items-center gap-1">
+                                <Icon name="lightbulb" size="xs" />
+                                {{ item.action }}
+                              </div>
+                            </div>
                           </div>
-                          <div class="flex-1">
-                            <div class="text-xs font-semibold text-gray-900 dark:text-white">{{ item.message }}</div>
-                            <div class="mt-0.5 text-[11px] surface-muted">{{ item.impact }}</div>
-                            <div v-if="item.action" class="mt-1 text-[11px] text-blue-600 dark:text-blue-400 flex items-center gap-1">
-                              <Icon name="lightbulb" size="xs" />
-                              {{ item.action }}
+                        </div>
+
+                        <div class="mt-3 border-t border-[var(--surface-edge)] pt-2 text-[10px] surface-muted">
+                          {{ t('admin.ops.diagnosis.footer') }}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="relative flex items-center justify-center">
+                      <svg :width="circleSize" :height="circleSize" class="-rotate-90 transform">
+                        <circle
+                          :cx="circleSize / 2"
+                          :cy="circleSize / 2"
+                          :r="radius"
+                          :stroke-width="strokeWidth"
+                          fill="transparent"
+                          class="text-gray-200 dark:text-dark-700"
+                          stroke="currentColor"
+                        />
+                        <circle
+                          :cx="circleSize / 2"
+                          :cy="circleSize / 2"
+                          :r="radius"
+                          :stroke-width="strokeWidth"
+                          fill="transparent"
+                          :stroke="healthScoreColor"
+                          stroke-linecap="round"
+                          :stroke-dasharray="circumference"
+                          :stroke-dashoffset="dashOffset"
+                          class="transition-all duration-1000 ease-out"
+                        />
+                      </svg>
+
+                      <div class="absolute flex flex-col items-center">
+                        <span :class="[props.fullscreen ? 'text-5xl' : 'text-3xl', 'font-black', healthScoreClass]">
+                          {{ isSystemIdle ? t('admin.ops.idleStatus') : (overview.health_score ?? '--') }}
+                        </span>
+                        <span :class="[props.fullscreen ? 'text-xs' : 'text-[10px]', 'font-bold uppercase tracking-wider text-gray-400']">{{ t('admin.ops.health') }}</span>
+                      </div>
+                    </div>
+
+                    <div class="mt-2.5 text-center" v-if="!props.fullscreen">
+                      <div class="flex items-center justify-center gap-1 text-xs font-medium surface-muted">
+                        {{ t('admin.ops.healthCondition') }}
+                        <HelpTooltip :content="t('admin.ops.healthHelp')" />
+                      </div>
+                      <div class="mt-0.5 text-xs font-bold" :class="healthScoreClass">
+                        {{
+                          isSystemIdle
+                            ? t('admin.ops.idleStatus')
+                            : typeof overview.health_score === 'number' && overview.health_score >= 90
+                              ? t('admin.ops.healthyStatus')
+                              : t('admin.ops.riskyStatus')
+                        }}
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 2) Realtime Traffic -->
+                  <div class="flex h-full flex-col justify-center py-1">
+                    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <div class="flex items-center gap-2">
+                        <div class="relative flex h-3 w-3 shrink-0">
+                          <span class="console-data-mark absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-400 opacity-75"></span>
+                          <span class="console-data-mark relative inline-flex h-3 w-3 rounded-full bg-blue-500"></span>
+                        </div>
+                        <h3 class="text-xs font-bold uppercase tracking-wider surface-muted">{{ t('admin.ops.realtime.title') }}</h3>
+                        <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.qps')" />
+                      </div>
+
+                      <!-- Time Window Selector -->
+                      <div class="flex flex-wrap gap-1">
+                        <button
+                          v-for="window in availableRealtimeWindows"
+                          :key="window"
+                          type="button"
+                          class="rounded px-1.5 py-0.5 text-[9px] font-bold transition-colors sm:px-2 sm:text-[10px] surface-control"
+                          :class="realtimeWindow === window
+                            ? 'bg-blue-500 text-white'
+                            : 'surface-field text-gray-600 hover:bg-gray-300 dark:text-gray-400 dark:hover:surface-hover'"
+                          @click="realtimeWindow = window"
+                        >
+                          {{ window }}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div :class="props.fullscreen ? 'space-y-4' : 'space-y-2'">
+                      <!-- Row 1: Current -->
+                      <div>
+                        <div :class="[props.fullscreen ? 'text-xs' : 'text-[10px]', 'font-bold uppercase text-gray-400']">{{ t('admin.ops.current') }}</div>
+                        <div class="mt-0.5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                          <div class="flex items-baseline gap-1.5">
+                            <span :class="[props.fullscreen ? 'text-4xl' : 'text-xl sm:text-2xl', 'font-black text-gray-900 dark:text-white']">{{ displayRealTimeQps.toFixed(1) }}</span>
+                            <span :class="[props.fullscreen ? 'text-sm' : 'text-xs', 'font-bold surface-muted']">QPS</span>
+                          </div>
+                          <div class="flex items-baseline gap-1.5">
+                            <span :class="[props.fullscreen ? 'text-4xl' : 'text-xl sm:text-2xl', 'font-black text-gray-900 dark:text-white']">{{ displayRealTimeTps.toFixed(1) }}</span>
+                            <span :class="[props.fullscreen ? 'text-sm' : 'text-xs', 'font-bold surface-muted']">{{ t('admin.ops.tps') }}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Row 2: Peak + Average -->
+                      <div class="grid grid-cols-2 gap-3">
+                        <!-- Peak -->
+                        <div>
+                          <div :class="[props.fullscreen ? 'text-xs' : 'text-[10px]', 'font-bold uppercase text-gray-400']">{{ t('admin.ops.peak') }}</div>
+                          <div :class="[props.fullscreen ? 'text-base' : 'text-sm', 'mt-0.5 space-y-0.5 font-medium surface-muted']">
+                            <div class="flex items-baseline gap-1.5">
+                              <span class="font-black text-gray-900 dark:text-white">{{ realtimeQpsPeakLabel }}</span>
+                              <span class="text-xs">QPS</span>
+                            </div>
+                            <div class="flex items-baseline gap-1.5">
+                              <span class="font-black text-gray-900 dark:text-white">{{ realtimeTpsPeakLabel }}</span>
+                              <span class="text-xs">{{ t('admin.ops.tps') }}</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <!-- Average -->
+                        <div>
+                          <div :class="[props.fullscreen ? 'text-xs' : 'text-[10px]', 'font-bold uppercase text-gray-400']">{{ t('admin.ops.average') }}</div>
+                          <div :class="[props.fullscreen ? 'text-base' : 'text-sm', 'mt-0.5 space-y-0.5 font-medium surface-muted']">
+                            <div class="flex items-baseline gap-1.5">
+                              <span class="font-black text-gray-900 dark:text-white">{{ realtimeQpsAvgLabel }}</span>
+                              <span class="text-xs">QPS</span>
+                            </div>
+                            <div class="flex items-baseline gap-1.5">
+                              <span class="font-black text-gray-900 dark:text-white">{{ realtimeTpsAvgLabel }}</span>
+                              <span class="text-xs">{{ t('admin.ops.tps') }}</span>
                             </div>
                           </div>
                         </div>
                       </div>
 
-                      <div class="mt-3 border-t border-[var(--surface-edge)] pt-2 text-[10px] surface-muted">
-                        {{ t('admin.ops.diagnosis.footer') }}
+                      <!-- Animated Pulse Line (Heart Beat Animation) -->
+                      <div class="h-6 w-full overflow-hidden opacity-50">
+                        <svg class="h-full w-full" viewBox="0 0 280 32" preserveAspectRatio="none">
+                          <path
+                            d="M0 16 Q 20 16, 40 16 T 80 16 T 120 10 T 160 22 T 200 16 T 240 16 T 280 16"
+                            fill="none"
+                            stroke="#3b82f6"
+                            stroke-width="2"
+                            vector-effect="non-scaling-stroke"
+                          >
+                            <animate
+                              attributeName="d"
+                              dur="2s"
+                              repeatCount="indefinite"
+                              values="M0 16 Q 20 16, 40 16 T 80 16 T 120 10 T 160 22 T 200 16 T 240 16 T 280 16;
+                                      M0 16 Q 20 16, 40 16 T 80 16 T 120 16 T 160 16 T 200 10 T 240 22 T 280 16;
+                                      M0 16 Q 20 16, 40 16 T 80 16 T 120 16 T 160 16 T 200 16 T 240 16 T 280 16"
+                              keyTimes="0;0.5;1"
+                            />
+                          </path>
+                        </svg>
                       </div>
-                    </div>
-                  </div>
-
-                  <div class="relative flex items-center justify-center">
-                    <svg :width="circleSize" :height="circleSize" class="-rotate-90 transform">
-                      <circle
-                        :cx="circleSize / 2"
-                        :cy="circleSize / 2"
-                        :r="radius"
-                        :stroke-width="strokeWidth"
-                        fill="transparent"
-                        class="text-gray-200 dark:text-dark-700"
-                        stroke="currentColor"
-                      />
-                      <circle
-                        :cx="circleSize / 2"
-                        :cy="circleSize / 2"
-                        :r="radius"
-                        :stroke-width="strokeWidth"
-                        fill="transparent"
-                        :stroke="healthScoreColor"
-                        stroke-linecap="round"
-                        :stroke-dasharray="circumference"
-                        :stroke-dashoffset="dashOffset"
-                        class="transition-all duration-1000 ease-out"
-                      />
-                    </svg>
-
-                    <div class="absolute flex flex-col items-center">
-                      <span :class="[props.fullscreen ? 'text-5xl' : 'text-3xl', 'font-black', healthScoreClass]">
-                        {{ isSystemIdle ? t('admin.ops.idleStatus') : (overview.health_score ?? '--') }}
-                      </span>
-                      <span :class="[props.fullscreen ? 'text-xs' : 'text-[10px]', 'font-bold uppercase tracking-wider text-gray-400']">{{ t('admin.ops.health') }}</span>
-                    </div>
-                  </div>
-
-                  <div class="mt-4 text-center" v-if="!props.fullscreen">
-                    <div class="flex items-center justify-center gap-1 text-xs font-medium surface-muted">
-                      {{ t('admin.ops.healthCondition') }}
-                      <HelpTooltip :content="t('admin.ops.healthHelp')" />
-                    </div>
-                    <div class="mt-1 text-xs font-bold" :class="healthScoreClass">
-                      {{
-                        isSystemIdle
-                          ? t('admin.ops.idleStatus')
-                          : typeof overview.health_score === 'number' && overview.health_score >= 90
-                            ? t('admin.ops.healthyStatus')
-                            : t('admin.ops.riskyStatus')
-                      }}
                     </div>
                   </div>
                 </div>
+              </div>
 
-                <!-- 2) Realtime Traffic -->
-                <div class="flex h-full flex-col justify-center py-2">
-                  <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex items-center gap-2">
-                      <div class="relative flex h-3 w-3 shrink-0">
-                        <span class="console-data-mark absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-400 opacity-75"></span>
-                        <span class="console-data-mark relative inline-flex h-3 w-3 rounded-full bg-blue-500"></span>
-                      </div>
-                      <h3 class="text-xs font-bold uppercase tracking-wider surface-muted">{{ t('admin.ops.realtime.title') }}</h3>
-                      <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.qps')" />
-                    </div>
+              <!-- Embedded: System health 2x3 grid -->
+              <div data-testid="ops-system-health-grid" class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                <!-- CPU -->
+                <div class="surface-subcard min-w-0 p-2.5 tabular-nums">
+                  <div class="flex items-center gap-1">
+                    <div class="text-[10px] font-bold uppercase tracking-wider surface-muted">CPU</div>
+                    <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.cpu')" />
+                  </div>
+                  <div class="mt-0.5 text-base font-black" :class="cpuPercentClass">
+                    {{ cpuPercentValue == null ? '-' : `${cpuPercentValue.toFixed(1)}%` }}
+                  </div>
+                  <div
+                    v-if="!props.fullscreen"
+                    class="mt-0.5 truncate text-[10px] surface-muted"
+                    :title="`${t('common.warning')} 80% · ${t('common.critical')} 95%`"
+                  >
+                    {{ t('common.warning') }} 80% · {{ t('common.critical') }} 95%
+                  </div>
+                </div>
 
-                    <!-- Time Window Selector -->
-                    <div class="flex flex-wrap gap-1">
-                      <button
-                        v-for="window in availableRealtimeWindows"
-                        :key="window"
-                        type="button"
-                        class="rounded px-1.5 py-0.5 text-[9px] font-bold transition-colors sm:px-2 sm:text-[10px] surface-control"
-                        :class="realtimeWindow === window
-                          ? 'bg-blue-500 text-white'
-                          : 'surface-field text-gray-600 hover:bg-gray-300 dark:text-gray-400 dark:hover:surface-hover'"
-                        @click="realtimeWindow = window"
-                      >
-                        {{ window }}
-                      </button>
+                <!-- MEM -->
+                <div class="surface-subcard min-w-0 p-2.5 tabular-nums">
+                  <div class="flex items-center gap-1">
+                    <div class="text-[10px] font-bold uppercase tracking-wider surface-muted">{{ t('admin.ops.memory') }}</div>
+                    <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.memory')" />
+                  </div>
+                  <div class="mt-0.5 text-base font-black" :class="memPercentClass">
+                    {{ memPercentValue == null ? '-' : `${memPercentValue.toFixed(1)}%` }}
+                  </div>
+                  <div
+                    v-if="!props.fullscreen"
+                    class="mt-0.5 truncate text-[10px] surface-muted"
+                    :title="systemMetrics?.memory_used_mb == null || systemMetrics?.memory_total_mb == null ? '-' : `${formatMemorySizeMB(systemMetrics.memory_used_mb)} / ${formatMemorySizeMB(systemMetrics.memory_total_mb)}`"
+                  >
+                    {{
+                      systemMetrics?.memory_used_mb == null || systemMetrics?.memory_total_mb == null
+                        ? '-'
+                        : `${formatMemorySizeMB(systemMetrics.memory_used_mb)} / ${formatMemorySizeMB(systemMetrics.memory_total_mb)}`
+                    }}
+                  </div>
+                </div>
+
+                <!-- DB -->
+                <div class="surface-subcard min-w-0 p-2.5 tabular-nums">
+                  <div class="flex items-center gap-1">
+                    <div class="text-[10px] font-bold uppercase tracking-wider surface-muted">{{ t('admin.ops.db') }}</div>
+                    <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.db')" />
+                  </div>
+                  <div class="mt-0.5 text-base font-black" :class="dbMiddleClass">
+                    {{ dbMiddleLabel }}
+                  </div>
+                  <div
+                    v-if="!props.fullscreen"
+                    class="mt-0.5 truncate text-[10px] surface-muted"
+                    :title="`${t('admin.ops.conns')} ${dbConnOpenValue ?? '-'} / ${dbMaxOpenConnsValue ?? '-'} · ${t('admin.ops.active')} ${dbConnActiveValue ?? '-'} · ${t('admin.ops.idle')} ${dbConnIdleValue ?? '-'}${dbConnWaitingValue != null ? ` · ${t('admin.ops.waiting')} ${dbConnWaitingValue}` : ''}`"
+                  >
+                    {{ t('admin.ops.conns') }} {{ dbConnOpenValue ?? '-' }} / {{ dbMaxOpenConnsValue ?? '-' }}
+                    · {{ t('admin.ops.active') }} {{ dbConnActiveValue ?? '-' }}
+                    · {{ t('admin.ops.idle') }} {{ dbConnIdleValue ?? '-' }}
+                    <span v-if="dbConnWaitingValue != null"> · {{ t('admin.ops.waiting') }} {{ dbConnWaitingValue }} </span>
+                  </div>
+                </div>
+
+                <!-- Redis -->
+                <div class="surface-subcard min-w-0 p-2.5 tabular-nums">
+                  <div class="flex items-center gap-1">
+                    <div class="text-[10px] font-bold uppercase tracking-wider surface-muted">Redis</div>
+                    <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.redis')" />
+                  </div>
+                  <div class="mt-0.5 text-base font-black" :class="redisMiddleClass">
+                    {{ redisMiddleLabel }}
+                  </div>
+                  <div
+                    v-if="!props.fullscreen"
+                    class="mt-0.5 truncate text-[10px] surface-muted"
+                    :title="`${t('admin.ops.conns')} ${redisConnTotalValue ?? '-'} / ${redisPoolSizeValue ?? '-'}${redisConnActiveValue != null ? ` · ${t('admin.ops.active')} ${redisConnActiveValue}` : ''}${redisConnIdleValue != null ? ` · ${t('admin.ops.idle')} ${redisConnIdleValue}` : ''}`"
+                  >
+                    {{ t('admin.ops.conns') }} {{ redisConnTotalValue ?? '-' }} / {{ redisPoolSizeValue ?? '-' }}
+                    <span v-if="redisConnActiveValue != null"> · {{ t('admin.ops.active') }} {{ redisConnActiveValue }} </span>
+                    <span v-if="redisConnIdleValue != null"> · {{ t('admin.ops.idle') }} {{ redisConnIdleValue }} </span>
+                  </div>
+                </div>
+
+                <!-- Goroutines -->
+                <div class="surface-subcard min-w-0 p-2.5 tabular-nums">
+                  <div class="flex items-center gap-1">
+                    <div class="text-[10px] font-bold uppercase tracking-wider surface-muted">{{ t('admin.ops.goroutines') }}</div>
+                    <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.goroutines')" />
+                  </div>
+                  <div class="mt-0.5 text-base font-black" :class="goroutineStatusClass">
+                    {{ goroutineStatusLabel }}
+                  </div>
+                  <div
+                    v-if="!props.fullscreen"
+                    class="mt-0.5 truncate text-[10px] surface-muted"
+                    :title="`${t('admin.ops.current')} ${goroutineCountValue ?? '-'} · ${t('common.warning')} ${goroutinesWarnThreshold} · ${t('common.critical')} ${goroutinesCriticalThreshold}${systemMetrics?.concurrency_queue_depth != null ? ` · ${t('admin.ops.queue')} ${systemMetrics.concurrency_queue_depth}` : ''}`"
+                  >
+                    {{ t('admin.ops.current') }} <span class="font-mono">{{ goroutineCountValue ?? '-' }}</span>
+                    · {{ t('common.warning') }} <span class="font-mono">{{ goroutinesWarnThreshold }}</span>
+                    · {{ t('common.critical') }} <span class="font-mono">{{ goroutinesCriticalThreshold }}</span>
+                    <span v-if="systemMetrics?.concurrency_queue_depth != null">
+                      · {{ t('admin.ops.queue') }} <span class="font-mono">{{ systemMetrics.concurrency_queue_depth }}</span>
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Jobs -->
+                <div class="surface-subcard min-w-0 p-2.5 tabular-nums">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1">
+                      <div class="text-[10px] font-bold uppercase tracking-wider surface-muted">{{ t('admin.ops.jobs') }}</div>
+                      <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.jobs')" />
                     </div>
+                    <button v-if="!props.fullscreen" class="text-[10px] font-bold text-blue-500 hover:underline surface-control" type="button" @click="openJobsDetails">
+                      {{ t('admin.ops.requestDetails.details') }}
+                    </button>
                   </div>
 
-                  <div :class="props.fullscreen ? 'space-y-4' : 'space-y-3'">
-                    <!-- Row 1: Current -->
-                    <div>
-                      <div :class="[props.fullscreen ? 'text-xs' : 'text-[10px]', 'font-bold uppercase text-gray-400']">{{ t('admin.ops.current') }}</div>
-                      <div class="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-2">
-                        <div class="flex items-baseline gap-1.5">
-                          <span :class="[props.fullscreen ? 'text-4xl' : 'text-xl sm:text-2xl', 'font-black text-gray-900 dark:text-white']">{{ displayRealTimeQps.toFixed(1) }}</span>
-                          <span :class="[props.fullscreen ? 'text-sm' : 'text-xs', 'font-bold surface-muted']">QPS</span>
-                        </div>
-                        <div class="flex items-baseline gap-1.5">
-                          <span :class="[props.fullscreen ? 'text-4xl' : 'text-xl sm:text-2xl', 'font-black text-gray-900 dark:text-white']">{{ displayRealTimeTps.toFixed(1) }}</span>
-                          <span :class="[props.fullscreen ? 'text-sm' : 'text-xs', 'font-bold surface-muted']">{{ t('admin.ops.tps') }}</span>
-                        </div>
-                      </div>
-                    </div>
+                  <div class="mt-0.5 text-base font-black" :class="jobsStatusClass">
+                    {{ jobsStatusLabel }}
+                  </div>
 
-                    <!-- Row 2: Peak + Average -->
-                    <div class="grid grid-cols-2 gap-3">
-                      <!-- Peak -->
-                      <div>
-                        <div :class="[props.fullscreen ? 'text-xs' : 'text-[10px]', 'font-bold uppercase text-gray-400']">{{ t('admin.ops.peak') }}</div>
-                        <div :class="[props.fullscreen ? 'text-base' : 'text-sm', 'mt-1 space-y-0.5 font-medium surface-muted']">
-                          <div class="flex items-baseline gap-1.5">
-                            <span class="font-black text-gray-900 dark:text-white">{{ realtimeQpsPeakLabel }}</span>
-                            <span class="text-xs">QPS</span>
-                          </div>
-                          <div class="flex items-baseline gap-1.5">
-                            <span class="font-black text-gray-900 dark:text-white">{{ realtimeTpsPeakLabel }}</span>
-                            <span class="text-xs">{{ t('admin.ops.tps') }}</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <!-- Average -->
-                      <div>
-                        <div :class="[props.fullscreen ? 'text-xs' : 'text-[10px]', 'font-bold uppercase text-gray-400']">{{ t('admin.ops.average') }}</div>
-                        <div :class="[props.fullscreen ? 'text-base' : 'text-sm', 'mt-1 space-y-0.5 font-medium surface-muted']">
-                          <div class="flex items-baseline gap-1.5">
-                            <span class="font-black text-gray-900 dark:text-white">{{ realtimeQpsAvgLabel }}</span>
-                            <span class="text-xs">QPS</span>
-                          </div>
-                          <div class="flex items-baseline gap-1.5">
-                            <span class="font-black text-gray-900 dark:text-white">{{ realtimeTpsAvgLabel }}</span>
-                            <span class="text-xs">{{ t('admin.ops.tps') }}</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Animated Pulse Line (Heart Beat Animation) -->
-                    <div class="h-8 w-full overflow-hidden opacity-50">
-                      <svg class="h-full w-full" viewBox="0 0 280 32" preserveAspectRatio="none">
-                        <path
-                          d="M0 16 Q 20 16, 40 16 T 80 16 T 120 10 T 160 22 T 200 16 T 240 16 T 280 16"
-                          fill="none"
-                          stroke="#3b82f6"
-                          stroke-width="2"
-                          vector-effect="non-scaling-stroke"
-                        >
-                          <animate
-                            attributeName="d"
-                            dur="2s"
-                            repeatCount="indefinite"
-                            values="M0 16 Q 20 16, 40 16 T 80 16 T 120 10 T 160 22 T 200 16 T 240 16 T 280 16;
-                                    M0 16 Q 20 16, 40 16 T 80 16 T 120 16 T 160 16 T 200 10 T 240 22 T 280 16;
-                                    M0 16 Q 20 16, 40 16 T 80 16 T 120 16 T 160 16 T 200 16 T 240 16 T 280 16"
-                            keyTimes="0;0.5;1"
-                          />
-                        </path>
-                      </svg>
-                    </div>
+                  <div
+                    v-if="!props.fullscreen"
+                    class="mt-0.5 truncate text-[10px] surface-muted"
+                    :title="`${t('common.total')} ${jobHeartbeats.length} · ${t('common.warning')} ${jobsWarnCount}`"
+                  >
+                    {{ t('common.total') }} <span class="font-mono">{{ jobHeartbeats.length }}</span>
+                    · {{ t('common.warning') }} <span class="font-mono">{{ jobsWarnCount }}</span>
                   </div>
                 </div>
               </div>
             </div>
 
-            <!-- Right: 6 cards (3 cols x 2 rows) -->
-            <div class="grid grid-cols-1 content-center gap-4 sm:grid-cols-2 md:h-full lg:col-span-7 lg:grid-cols-3">
+            <!-- Right: 7 cards (3 cols x 3 rows) -->
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 md:h-full lg:col-span-7 lg:grid-cols-3">
               <!-- Card 1: Requests -->
               <div class="glass-surface p-4" style="order: 1;">
                 <div class="flex items-center justify-between">
@@ -1478,117 +1615,6 @@ function handleToolbarRefresh() {
               </div>
             </div>
           </div>
-
-          <!-- Integrated: System health (cards) -->
-          <div v-if="overview" class="mt-2 border-t border-[var(--surface-edge)] pt-4">
-            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              <!-- CPU -->
-              <div class="surface-subcard p-3 tabular-nums">
-                <div class="flex items-center gap-1">
-                  <div class="text-[10px] font-bold uppercase tracking-wider surface-muted">CPU</div>
-                  <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.cpu')" />
-                </div>
-                <div class="mt-1 text-lg font-black" :class="cpuPercentClass">
-                  {{ cpuPercentValue == null ? '-' : `${cpuPercentValue.toFixed(1)}%` }}
-                </div>
-                <div v-if="!props.fullscreen" class="mt-1 text-[10px] surface-muted">
-                  {{ t('common.warning') }} 80% · {{ t('common.critical') }} 95%
-                </div>
-              </div>
-
-              <!-- MEM -->
-              <div class="surface-subcard p-3 tabular-nums">
-                <div class="flex items-center gap-1">
-                  <div class="text-[10px] font-bold uppercase tracking-wider surface-muted">{{ t('admin.ops.memory') }}</div>
-                  <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.memory')" />
-                </div>
-                <div class="mt-1 text-lg font-black" :class="memPercentClass">
-                  {{ memPercentValue == null ? '-' : `${memPercentValue.toFixed(1)}%` }}
-                </div>
-                <div v-if="!props.fullscreen" class="mt-1 text-[10px] surface-muted">
-                  {{
-                    systemMetrics?.memory_used_mb == null || systemMetrics?.memory_total_mb == null
-                      ? '-'
-                      : `${formatMemorySizeMB(systemMetrics.memory_used_mb)} / ${formatMemorySizeMB(systemMetrics.memory_total_mb)}`
-                  }}
-                </div>
-              </div>
-
-              <!-- DB -->
-              <div class="surface-subcard p-3 tabular-nums">
-                <div class="flex items-center gap-1">
-                  <div class="text-[10px] font-bold uppercase tracking-wider surface-muted">{{ t('admin.ops.db') }}</div>
-                  <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.db')" />
-                </div>
-                <div class="mt-1 text-lg font-black" :class="dbMiddleClass">
-                  {{ dbMiddleLabel }}
-                </div>
-                <div v-if="!props.fullscreen" class="mt-1 text-[10px] surface-muted">
-                  {{ t('admin.ops.conns') }} {{ dbConnOpenValue ?? '-' }} / {{ dbMaxOpenConnsValue ?? '-' }}
-                  · {{ t('admin.ops.active') }} {{ dbConnActiveValue ?? '-' }}
-                  · {{ t('admin.ops.idle') }} {{ dbConnIdleValue ?? '-' }}
-                  <span v-if="dbConnWaitingValue != null"> · {{ t('admin.ops.waiting') }} {{ dbConnWaitingValue }} </span>
-                </div>
-              </div>
-
-              <!-- Redis -->
-              <div class="surface-subcard p-3 tabular-nums">
-                <div class="flex items-center gap-1">
-                  <div class="text-[10px] font-bold uppercase tracking-wider surface-muted">Redis</div>
-                  <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.redis')" />
-                </div>
-                <div class="mt-1 text-lg font-black" :class="redisMiddleClass">
-                  {{ redisMiddleLabel }}
-                </div>
-                <div v-if="!props.fullscreen" class="mt-1 text-[10px] surface-muted">
-                  {{ t('admin.ops.conns') }} {{ redisConnTotalValue ?? '-' }} / {{ redisPoolSizeValue ?? '-' }}
-                  <span v-if="redisConnActiveValue != null"> · {{ t('admin.ops.active') }} {{ redisConnActiveValue }} </span>
-                  <span v-if="redisConnIdleValue != null"> · {{ t('admin.ops.idle') }} {{ redisConnIdleValue }} </span>
-                </div>
-              </div>
-
-              <!-- Goroutines -->
-              <div class="surface-subcard p-3 tabular-nums">
-                <div class="flex items-center gap-1">
-                  <div class="text-[10px] font-bold uppercase tracking-wider surface-muted">{{ t('admin.ops.goroutines') }}</div>
-                  <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.goroutines')" />
-                </div>
-                <div class="mt-1 text-lg font-black" :class="goroutineStatusClass">
-                  {{ goroutineStatusLabel }}
-                </div>
-                <div v-if="!props.fullscreen" class="mt-1 text-[10px] surface-muted">
-                  {{ t('admin.ops.current') }} <span class="font-mono">{{ goroutineCountValue ?? '-' }}</span>
-                  · {{ t('common.warning') }} <span class="font-mono">{{ goroutinesWarnThreshold }}</span>
-                  · {{ t('common.critical') }} <span class="font-mono">{{ goroutinesCriticalThreshold }}</span>
-                  <span v-if="systemMetrics?.concurrency_queue_depth != null">
-                    · {{ t('admin.ops.queue') }} <span class="font-mono">{{ systemMetrics.concurrency_queue_depth }}</span>
-                  </span>
-                </div>
-              </div>
-
-              <!-- Jobs -->
-              <div class="surface-subcard p-3 tabular-nums">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-1">
-                    <div class="text-[10px] font-bold uppercase tracking-wider surface-muted">{{ t('admin.ops.jobs') }}</div>
-                    <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.jobs')" />
-                  </div>
-                  <button v-if="!props.fullscreen" class="text-[10px] font-bold text-blue-500 hover:underline surface-control" type="button" @click="openJobsDetails">
-                    {{ t('admin.ops.requestDetails.details') }}
-                  </button>
-                </div>
-
-                <div class="mt-1 text-lg font-black" :class="jobsStatusClass">
-                  {{ jobsStatusLabel }}
-                </div>
-
-                <div v-if="!props.fullscreen" class="mt-1 text-[10px] surface-muted">
-                  {{ t('common.total') }} <span class="font-mono">{{ jobHeartbeats.length }}</span>
-                  · {{ t('common.warning') }} <span class="font-mono">{{ jobsWarnCount }}</span>
-                </div>
-              </div>
-            </div>
-          </div>
         </div>
         <slot />
       </div>
@@ -1680,16 +1706,12 @@ function handleToolbarRefresh() {
 </template>
 
 <style scoped>
-.ops-toolbar-summary { flex: 1 1 240px; min-width: 0; }
-.ops-toolbar-controls { flex: 0 1 auto; max-width: 100%; justify-content: flex-end; margin-left: auto; }
+.ops-toolbar-summary { min-width: 0; }
+.ops-toolbar-controls { flex: 0 1 auto; max-width: 100%; justify-content: flex-end; }
 
 @media (min-width: 1024px) and (max-width: 1279px), (min-width: 1024px) and (max-height: 800px) {
-  .ops-workspace-toolbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px 16px; }
-  .ops-workspace-toolbar .ops-toolbar-summary > div { flex-wrap: wrap; gap: 4px 8px; }
+  .ops-workspace-toolbar { gap: 8px; padding: 12px 16px; }
   .ops-workspace-toolbar .ops-toolbar-controls { gap: 8px; }
-  .ops-workspace-toolbar .ops-toolbar-controls > :deep(.relative) { flex: 0 0 auto; min-width: 140px; }
   .ops-workspace-toolbar .ops-toolbar-controls > .ops-toolbar-separator { display: none; }
-  .ops-workspace-toolbar .ops-toolbar-controls > button:first-of-type { margin-left: auto; }
-  .ops-workspace-toolbar .ops-toolbar-controls :deep(.select-trigger) { min-height: 36px; padding-block: 7px; }
 }
 </style>

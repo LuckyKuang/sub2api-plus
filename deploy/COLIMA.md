@@ -17,7 +17,7 @@ the Docker Buildx builder associated with a context. See the official
 For the default Colima profile:
 
 ```bash
-colima start --runtime docker --cpus 4 --memory 10 --activate=false
+colima start --runtime docker --cpus 4 --memory 8 --activate=false
 colima --profile default status --json
 docker --context colima context inspect colima --format '{{.Endpoints.docker.Host}}'
 docker --context colima info
@@ -30,7 +30,7 @@ identify the same local Unix socket. Require `runtime: docker`. Buildx inspectio
 must report the `docker` driver and exactly one running node whose endpoint is
 that context/socket; reject a stored builder with the same name and a different
 target. The four-CPU,
-ten-GiB VM accommodates the four-CPU/eight-GiB validation container and VM
+eight-GiB VM accommodates the four-CPU/eight-GiB validation container and VM
 services. Keep the existing profile configuration and mounts when restarting.
 The worktree, linked-worktree Git metadata, dependency caches, reports and
 deployment bind directories must be shared with the VM and writable where

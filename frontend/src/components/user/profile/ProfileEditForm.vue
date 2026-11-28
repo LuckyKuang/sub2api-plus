@@ -23,7 +23,7 @@
             id="username"
             v-model="username"
             type="text"
-            class="input"
+            class="input w-full max-w-[460px]"
             :placeholder="t('profile.enterUsername')"
           />
         </div>

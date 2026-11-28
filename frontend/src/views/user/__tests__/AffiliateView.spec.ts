@@ -193,7 +193,9 @@ describe('AffiliateView', () => {
     await flushPromises()
     expect(wrapper.findAll('.affiliate-guide-card')).toHaveLength(4)
     expect(wrapper.text()).toContain('affiliate.tips.line4')
-    expect(wrapper.text()).toContain('affiliate.invitees.empty')
+    const empty = wrapper.get('[data-testid="affiliate-invitees-empty"]')
+    expect(empty.classes()).toEqual(expect.arrayContaining(['flex', 'items-center', 'justify-center']))
+    expect(empty.text()).toContain('affiliate.invitees.empty')
     const pager = wrapper.get('nav')
     expect(pager.find('[aria-current="page"]').text()).toBe('1')
     for (const text of ['pagination.previous', 'pagination.next']) {

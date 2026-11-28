@@ -129,6 +129,31 @@ describe('UserDashboardStats 按平台拆分', () => {
     details.unmount()
   })
 
+  it('renders unified overview subcards (KPI + performance) separately from platforms section', () => {
+    const stats = makeStats({
+      today_requests: 123,
+      total_actual_cost: 0.03,
+      today_actual_cost: 0.03,
+      by_platform: [usage('grok', 0.03)],
+    })
+    const platformQuotas = [quota({ platform: 'openai', daily_limit_usd: 10, daily_usage_usd: 2.5 })]
+    const overview = mount(UserDashboardStats, { props: { stats, balance: 5, isSimple: false, platformQuotas, section: 'overview', workspace: true } })
+    const platforms = mount(UserDashboardStats, { props: { stats, balance: 5, isSimple: false, platformQuotas, section: 'platforms' } })
+
+    const kpiCards = overview.findAll('[data-testid="kpi-card"]')
+    expect(kpiCards).toHaveLength(4)
+    expect(kpiCards.every(card => card.classes().includes('surface-subcard'))).toBe(true)
+    expect(overview.findAll('[data-testid="performance-card"]')).toHaveLength(4)
+    expect(overview.get('[data-testid="dashboard-performance"]').classes()).not.toContain('card')
+    expect(cardPlatforms(overview)).toEqual([])
+
+    expect(platforms.findAll('[data-testid="kpi-card"]')).toHaveLength(0)
+    expect(platforms.find('[data-testid="dashboard-performance"]').exists()).toBe(false)
+    expect(cardPlatforms(platforms)).toEqual(['openai', 'grok'])
+    overview.unmount()
+    platforms.unmount()
+  })
+
   it('只有用量的平台才产生卡片；三档全空的限额记录不产生卡片', () => {
     const w = mountStats(
       makeStats({ total_actual_cost: 0.03, today_actual_cost: 0.03, by_platform: [usage('grok', 0.03)] }),

@@ -2,8 +2,8 @@
   <component :is="embedded ? 'div' : AppLayout" v-bind="shellProps">
     <TablePageLayout>
       <template #filters>
-        <div class="card flex flex-col gap-3 p-4">
-          <div class="flex flex-col gap-3 2xl:flex-row 2xl:items-center 2xl:justify-between">
+        <div class="card flex flex-col gap-2.5 p-3 sm:px-4 sm:py-3">
+          <div class="flex flex-col gap-2.5 2xl:flex-row 2xl:items-center 2xl:justify-between">
             <div class="filter-bar w-full 2xl:w-auto">
               <div class="filter-field filter-field--search">
                 <SearchInput

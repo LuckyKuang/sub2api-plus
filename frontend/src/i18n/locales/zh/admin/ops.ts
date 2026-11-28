@@ -38,6 +38,8 @@ export default {
         dropped: '已丢弃',
         failed: '写入失败',
         runtimeConfig: '运行时日志配置（立即生效）',
+        runtimeConfigBtn: '运行时配置',
+        advancedFilters: '高级筛选',
         all: '全部',
         level: '级别',
         stacktraceThreshold: '堆栈阈值',

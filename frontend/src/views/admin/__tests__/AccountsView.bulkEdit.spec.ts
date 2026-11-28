@@ -149,7 +149,7 @@ describe('admin AccountsView bulk edit scope', () => {
         stubs: {
           AppLayout: { template: '<div><slot /></div>' },
           TablePageLayout: {
-            template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
+            template: '<div data-test="filters-slot"><slot name="filters" /></div><div data-test="bulk-actions-slot"><slot name="bulk-actions" /></div><slot name="table" /><slot name="pagination" />'
           },
           DataTable: DataTableStub,
           Pagination: true,
@@ -182,6 +182,8 @@ describe('admin AccountsView bulk edit scope', () => {
     })
 
     await flushPromises()
+    expect(wrapper.get('[data-test="filters-slot"]').find('[data-test="edit-filtered"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="bulk-actions-slot"]').find('[data-test="edit-filtered"]').exists()).toBe(true)
     await wrapper.get('[data-test="edit-filtered"]').trigger('click')
     await flushPromises()
 
@@ -214,7 +216,7 @@ describe('admin AccountsView bulk edit scope', () => {
         stubs: {
           AppLayout: { template: '<div><slot /></div>' },
           TablePageLayout: {
-            template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
+            template: '<div data-test="filters-slot"><slot name="filters" /></div><div data-test="bulk-actions-slot"><slot name="bulk-actions" /></div><slot name="table" /><slot name="pagination" />'
           },
           DataTable: DataTableStub,
           Pagination: true,

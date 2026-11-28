@@ -371,13 +371,13 @@ const empty = computed(() => events.value.length === 0 && !loading.value)
 
 <template>
   <div class="glass-surface p-6" :class="{ 'workspace-table-card': props.workspace, 'workspace-shell': props.workspace, 'ops-workspace-alerts': props.workspace }">
-    <div class="ops-alert-heading workspace-fixed mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+    <div class="ops-alert-heading workspace-fixed mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
       <div>
         <h3 class="text-sm font-bold text-gray-900 dark:text-white">{{ t('admin.ops.alertEvents.title') }}</h3>
         <p class="mt-1 text-xs surface-muted">{{ t('admin.ops.alertEvents.description') }}</p>
       </div>
 
-      <div class="ops-alert-filters flex flex-wrap items-center gap-2">
+      <div class="ops-alert-filters flex flex-wrap items-center gap-2 sm:justify-end">
         <Select :model-value="timeRange" :options="timeRangeOptions" class="w-[120px]" @change="timeRange = String($event || '24h')" />
         <Select :model-value="severity" :options="severityOptions" class="w-[88px]" @change="severity = String($event || '')" />
         <Select :model-value="status" :options="statusOptions" class="w-52" @change="status = String($event || '')" />

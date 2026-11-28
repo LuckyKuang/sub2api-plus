@@ -43,7 +43,7 @@ class ProbeRuntimeTest(unittest.TestCase):
         socket = "unix:///fixture/colima/docker.sock"
         replies = {
             ("colima", "--profile", profile, "status", "--json"): json.dumps(status if status is not None else {
-                "runtime": "docker", "docker_socket": socket, "cpu": 4, "memory": 10737418240,
+                "runtime": "docker", "docker_socket": socket, "cpu": 4, "memory": 8589934592,
             }),
             ("docker", "--context", context, "context", "inspect", context, "--format", "{{.Endpoints.docker.Host}}"): endpoint or socket,
             ("docker", "--context", context, "info"): "ready",
@@ -113,9 +113,9 @@ class ProbeRuntimeTest(unittest.TestCase):
                 self.macos_probe(inspect)
 
     def test_colima_rejects_wrong_runtime_missing_capacity_and_invalid_status(self) -> None:
-        valid = {"runtime": "docker", "docker_socket": "unix:///fixture/colima/docker.sock", "cpu": 4, "memory": 10737418240}
+        valid = {"runtime": "docker", "docker_socket": "unix:///fixture/colima/docker.sock", "cpu": 4, "memory": 8589934592}
         for status in ({}, [], {**valid, "runtime": "containerd"}, {**valid, "cpu": 3},
-                       {**valid, "memory": 10737418239}, {**valid, "docker_socket": "tcp://foreign:2375"}):
+                       {**valid, "memory": 8589934591}, {**valid, "docker_socket": "tcp://foreign:2375"}):
             optional, calls = self.colima_commands(status=status)
             with self.subTest(status=status), self.assertRaises(push_cli.PushCliError):
                 self.macos_probe(optional)

@@ -39,7 +39,7 @@
                     required
                     :placeholder="t('redeem.redeemCodePlaceholder')"
                     :disabled="submitting"
-                    class="input py-3 pl-12 text-lg"
+                    class="input w-full py-3 pl-12 text-lg"
                   />
                 </div>
                 <p class="input-hint">
@@ -529,6 +529,13 @@ useLocaleRefresh(() => fetchHistory(historyPage.value))
 </script>
 
 <style scoped>
+@media (min-width: 1024px) {
+  .redeem-workspace {
+    width: 100%;
+    max-width: 1120px;
+    margin-inline: auto;
+  }
+}
 .redeem-top-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
 .redeem-top-row > .card { min-width: 0; border-radius: var(--surface-radius); }
 .redeem-balance { display: grid; grid-template-columns: 64px minmax(0, 1fr); column-gap: 20px; align-content: center; height: 100%; min-height: 200px; padding: 22px 24px; color: var(--surface-text); }

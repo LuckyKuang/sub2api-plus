@@ -48,4 +48,14 @@ describe('OpsDashboardHeader output TPS', () => {
     wrapper.unmount()
   })
 
+  it('embeds the 6 system health cards inside the left column under the overview card', async () => {
+    const wrapper = mountHeader()
+    await flushPromises()
+    const overviewCard = wrapper.get('[data-testid="ops-overview-card"]')
+    const systemGrid = wrapper.get('[data-testid="ops-system-health-grid"]')
+    expect(overviewCard.element.parentElement).toBe(systemGrid.element.parentElement)
+    expect(systemGrid.findAll('.surface-subcard')).toHaveLength(6)
+    wrapper.unmount()
+  })
+
 })

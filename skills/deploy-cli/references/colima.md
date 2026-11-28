@@ -13,7 +13,7 @@ identity, replacement, readiness, recovery and retention.
    reject foreign or multi-node builders even if their name matches.
 2. Reuse a running profile. If stopped, start it with `--activate=false` and the
    required mounts/resources. Repository validation needs at least four CPUs
-   and ten GiB VM memory. Do not restart or resize a running profile whose
+   and eight GiB VM memory. Do not restart or resize a running profile whose
    other workloads would be interrupted without authorization.
 3. Apply the shared Docker workflow with `docker --context <context>` on every
    operation, including Compose, pull/tag, health inspection and scoped image

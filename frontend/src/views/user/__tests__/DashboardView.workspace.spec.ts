@@ -46,12 +46,17 @@ describe('user dashboard workspace', () => {
     for (const panel of ['charts', 'quotas', 'recent']) {
       expect(wrapper.get(`[data-testid="dashboard-${panel}-panel"]`).isVisible()).toBe(true)
     }
-    expect(wrapper.get('[data-section="summary"]').isVisible()).toBe(true)
+    const overview = wrapper.get('[data-testid="user-dashboard-overview"]')
+    expect(overview.classes()).toContain('card')
+    expect(overview.element.contains(wrapper.get('.dashboard-toolbar').element)).toBe(true)
+    expect(overview.element.contains(wrapper.get('[data-section="overview"]').element)).toBe(true)
+    expect(wrapper.get('[data-section="overview"]').isVisible()).toBe(true)
+    expect(wrapper.get('[data-section="platforms"]').isVisible()).toBe(true)
+    expect(wrapper.get('[data-testid="dashboard-quotas-panel"]').text()).not.toContain('workspace.platformsQuotas')
     expect(wrapper.get('[data-testid="chart-content"]').isVisible()).toBe(true)
     expect(wrapper.findAll('.dashboard-toolbar')).toHaveLength(1)
     const activity = wrapper.get('[data-testid="dashboard-activity"]')
-    expect(activity.element.contains(wrapper.get('.dashboard-toolbar').element)).toBe(false)
-    expect(activity.element.contains(wrapper.get('[data-section="summary"]').element)).toBe(true)
+    expect(activity.element.contains(overview.element)).toBe(true)
     for (const panel of ['charts', 'quotas', 'recent']) {
       expect(activity.element.contains(wrapper.get(`[data-testid="dashboard-${panel}-panel"]`).element)).toBe(true)
     }

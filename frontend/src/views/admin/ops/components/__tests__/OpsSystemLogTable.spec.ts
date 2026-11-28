@@ -51,6 +51,16 @@ const PaginationStub = defineComponent({
   template: '<div class="pagination-stub" />',
 })
 
+const BaseDialogStub = defineComponent({
+  name: 'BaseDialogStub',
+  props: {
+    show: Boolean,
+    title: String,
+  },
+  emits: ['close'],
+  template: '<div v-if="show" data-testid="runtime-config-dialog"><slot /><slot name="footer" /></div>',
+})
+
 const runtimeConfig = {
   level: 'info',
   persist_access_logs: false,
@@ -95,22 +105,30 @@ describe('OpsSystemLogTable host support', () => {
     mockGetRuntimeLogConfig.mockResolvedValue(runtimeConfig)
   })
 
-  it('renders the host and sends it with list and cleanup filters', async () => {
+  it('renders the host inside collapsible advanced filters, tracks active count, and sends it with list and cleanup filters', async () => {
     const wrapper = mount(OpsSystemLogTable, {
+      attachTo: document.body,
       global: {
         stubs: {
           Select: SelectStub,
           Pagination: PaginationStub,
+          BaseDialog: BaseDialogStub,
         },
       },
     })
     await flushPromises()
 
     expect(wrapper.text()).toContain('api-node-1')
+    expect(wrapper.get('[data-testid="ops-system-logs-advanced-panel"]').isVisible()).toBe(false)
+    expect(wrapper.find('[data-testid="ops-system-logs-advanced-count"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="ops-system-logs-advanced-toggle"]').trigger('click')
+    expect(wrapper.get('[data-testid="ops-system-logs-advanced-panel"]').isVisible()).toBe(true)
 
     const hostLabel = wrapper.findAll('label').find((label) => label.text().includes('admin.ops.systemLogs.host'))
     expect(hostLabel).toBeDefined()
     await hostLabel!.find('input').setValue(' api-node-2 ')
+    expect(wrapper.get('[data-testid="ops-system-logs-advanced-count"]').text()).toBe('1')
 
     const searchButton = wrapper.findAll('button').find((button) => button.text() === 'admin.ops.systemLogs.search')
     expect(searchButton).toBeDefined()
@@ -125,20 +143,25 @@ describe('OpsSystemLogTable host support', () => {
     await flushPromises()
 
     expect(mockCleanupSystemLogs).toHaveBeenCalledWith(expect.objectContaining({ host: 'api-node-2' }))
+    wrapper.unmount()
   })
 
-  it('keeps database access-log persistence opt-in', async () => {
+  it('opens runtime log configuration in a dialog and keeps database access-log persistence opt-in', async () => {
     const wrapper = mount(OpsSystemLogTable, {
       global: {
         stubs: {
           Select: SelectStub,
           Pagination: PaginationStub,
+          BaseDialog: BaseDialogStub,
         },
       },
     })
     await flushPromises()
 
-    const label = wrapper.findAll('label').find((item) => item.text().includes('admin.ops.systemLogs.persistAccessLogs'))
+    expect(wrapper.find('[data-testid="runtime-config-dialog"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="ops-system-logs-runtime-config-btn"]').trigger('click')
+    const dialog = wrapper.get('[data-testid="runtime-config-dialog"]')
+    const label = dialog.findAll('label').find((item) => item.text().includes('admin.ops.systemLogs.persistAccessLogs'))
     expect(label).toBeDefined()
     expect((label!.find('input').element as HTMLInputElement).checked).toBe(false)
   })

@@ -376,10 +376,11 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .date-time-picker { position: relative; min-width: 0; }
+.date-time-picker.input { display: flex; align-items: center; padding: 0; }
 .date-time-picker:focus-within { border-color: rgb(var(--console-accent-500, 20 184 166)); box-shadow: 0 0 0 2px rgb(var(--console-accent-500, 20 184 166) / 30%); }
 .date-time-picker-disabled { opacity: 0.6; cursor: not-allowed; }
 .date-time-value-proxy { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; overflow: hidden; }
-.date-time-trigger { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 0.5rem; text-align: left; min-width: 0; border-radius: inherit; outline: none; }
+.date-time-trigger { display: flex; width: 100%; height: 100%; min-height: calc(var(--control-height, 32px) - 2px); align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0 0.625rem; text-align: left; min-width: 0; border-radius: inherit; outline: none; }
 .date-time-trigger-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .date-time-trigger-empty { color: var(--surface-muted); }
 .date-time-trigger[aria-readonly=true] { cursor: default; }

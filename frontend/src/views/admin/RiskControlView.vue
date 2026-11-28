@@ -11,19 +11,19 @@
             <h1 class="text-xl font-semibold text-gray-900 dark:text-white">{{ t('admin.riskControl.title') }}</h1>
             <p class="mt-1 text-sm surface-muted">{{ t('admin.riskControl.description') }}</p>
           </div>
-          <!-- Tabs live inside the header card so the page keeps one surface. -->
-          <div class="w-full">
+          <!-- Tabs and header actions share one horizontal toolbar row. -->
+          <div class="flex flex-wrap items-center justify-between gap-2" data-testid="risk-page-toolbar">
             <WorkspaceTabs v-model="activePageTab" embedded :tabs="pageTabs" :label="t('admin.riskControl.title')" />
-          </div>
-          <div class="flex w-full flex-wrap items-center justify-end gap-2" data-testid="risk-page-actions">
-            <button type="button" class="btn btn-secondary inline-flex items-center gap-2" :disabled="statusLoading" @click="loadStatus(false)">
-              <Icon name="refresh" size="sm" :class="statusLoading ? 'animate-spin' : ''" />
-              {{ t('admin.riskControl.refreshStatus') }}
-            </button>
-            <button type="button" class="btn btn-primary inline-flex items-center gap-2" @click="openSettings">
-              <Icon name="cog" size="sm" />
-              {{ t('admin.riskControl.openSettings') }}
-            </button>
+            <div class="ml-auto flex flex-wrap items-center justify-end gap-2" data-testid="risk-page-actions">
+              <button type="button" class="btn btn-secondary h-[var(--control-height)] inline-flex items-center gap-2" :disabled="statusLoading" @click="loadStatus(false)">
+                <Icon name="refresh" size="sm" :class="statusLoading ? 'animate-spin' : ''" />
+                {{ t('admin.riskControl.refreshStatus') }}
+              </button>
+              <button type="button" class="btn btn-primary h-[var(--control-height)] inline-flex items-center gap-2" @click="openSettings">
+                <Icon name="cog" size="sm" />
+                {{ t('admin.riskControl.openSettings') }}
+              </button>
+            </div>
           </div>
         </div>
 
