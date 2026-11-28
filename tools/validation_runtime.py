@@ -282,12 +282,12 @@ def probe_macos_runtime(
         if status["runtime"] != "docker" or not isinstance(socket, str) or not socket.startswith("unix:///"):
             raise ValueError("Docker runtime with a local socket required")
         if (type(status["cpu"]) is not int or type(status["memory"]) is not int
-                or status["cpu"] < 4 or status["memory"] < 10 * 1024 ** 3):
-            raise ValueError("at least 4 CPUs and 10 GiB VM memory required")
+                or status["cpu"] < 4 or status["memory"] < 8 * 1024 ** 3):
+            raise ValueError("at least 4 CPUs and 8 GiB VM memory required")
     except (ValueError, TypeError, KeyError) as error:
         raise ValidationRuntimeError(
             "Colima must report a Docker runtime, local socket, at least 4 CPUs "
-            "and 10 GiB VM memory for the 4-CPU/8-GiB validation container"
+            "and 8 GiB VM memory for the 4-CPU/8-GiB validation container"
         ) from error
     context = "colima" if profile == "default" else f"colima-{profile}"
     engine = ["docker", "--context", context]

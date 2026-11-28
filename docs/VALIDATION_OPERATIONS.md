@@ -10,11 +10,11 @@ the local matrix for the same candidate; neither result substitutes for the othe
 
 macOS validation and deployment use Colima with the Docker runtime, Compose and
 Buildx. Prepare the runtime as described in [the Colima guide](../deploy/COLIMA.md).
-Use at least four CPUs and ten GiB VM memory; the validation container keeps its
+Use at least four CPUs and eight GiB VM memory; the validation container keeps its
 existing four-CPU/eight-GiB limit, Go memory target and Node heap budget.
 
 ```bash
-colima start --runtime docker --cpus 4 --memory 10 --activate=false
+colima start --runtime docker --cpus 4 --memory 8 --activate=false
 python3 skills/push-cli/scripts/push_cli.py ensure
 ```
 
@@ -36,7 +36,7 @@ the context name cannot substitute a foreign endpoint.
 For a named profile, start it explicitly and bind the same name to the launcher:
 
 ```bash
-colima start validation --runtime docker --cpus 4 --memory 10 --activate=false
+colima start validation --runtime docker --cpus 4 --memory 8 --activate=false
 SUB2API_COLIMA_PROFILE=validation python3 skills/push-cli/scripts/push_cli.py ensure
 ```
 
