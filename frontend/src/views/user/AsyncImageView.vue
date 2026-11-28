@@ -2,8 +2,8 @@
   <component :is="embedded ? 'div' : AppLayout" v-bind="shellProps">
     <TablePageLayout>
       <template #filters>
-        <div class="card flex flex-col gap-3 p-4">
-          <div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+        <div class="card flex flex-col gap-2.5 p-3 sm:px-4 sm:py-3">
+          <div class="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
             <div class="filter-bar w-full xl:w-auto">
               <div class="filter-field">
                 <Select
@@ -44,16 +44,16 @@
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-2 xl:flex-shrink-0">
-              <button type="button" class="btn btn-secondary" :disabled="loadingTasks" :title="t('asyncImage.actions.refresh')" @click="refreshHistory">
-                <Icon name="refresh" size="md" :class="loadingTasks ? 'animate-spin' : ''" />
+              <button type="button" class="btn btn-secondary h-[var(--control-height)]" :disabled="loadingTasks" :title="t('asyncImage.actions.refresh')" @click="refreshHistory">
+                <Icon name="refresh" size="sm" :class="loadingTasks ? 'animate-spin' : ''" />
               </button>
-              <button v-support-readonly type="button" class="btn btn-primary" :disabled="!canSubmit || supportMode" @click="openCreateDialog">
-                <Icon name="plus" size="md" class="mr-2" />
+              <button v-support-readonly type="button" class="btn btn-primary h-[var(--control-height)]" :disabled="!canSubmit || supportMode" @click="openCreateDialog">
+                <Icon name="plus" size="sm" class="mr-1.5" />
                 {{ t('asyncImage.actions.create') }}
               </button>
             </div>
           </div>
-          <p class="text-xs surface-muted">{{ t('asyncImage.list.historyHint') }}</p>
+          <p v-if="!embedded" class="text-xs surface-muted">{{ t('asyncImage.list.historyHint') }}</p>
         </div>
       </template>
 

@@ -151,7 +151,7 @@
         </section>
       </div>
 
-      <div data-testid="profile-side-column" class="space-y-6">
+      <div v-show="sourceHints.length > 0" data-testid="profile-side-column" class="space-y-6">
         <section
           v-if="sourceHints.length"
           class="card workspace-shell p-6"

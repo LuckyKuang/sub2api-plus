@@ -75,6 +75,10 @@ describe('ImageTasksView mode selection (proposal R1/R2/R5)', () => {
   it('preserves the ordinary filter when switching modes and back', async () => {
     const wrapper = mountView()
     await flushPromises()
+    const header = wrapper.get('[data-testid="image-tasks-header"]')
+    expect(header.classes()).toContain('card')
+    expect(header.find('[data-testid="image-task-mode-switcher"]').exists()).toBe(true)
+    expect(header.find('.mode-card-hint').exists()).toBe(false)
     expect(wrapper.get('.panel').attributes('data-embedded')).toBe('true')
     await wrapper.get('.panel input').setValue('saved filter')
     await wrapper.get('[data-testid="image-task-mode-batch"]').trigger('click')

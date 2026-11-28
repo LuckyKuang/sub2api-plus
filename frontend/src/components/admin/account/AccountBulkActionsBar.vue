@@ -1,5 +1,8 @@
 <template>
-  <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-primary-50/[0.15] p-3 dark:bg-primary-900/20">
+  <div
+    data-testid="account-bulk-actions-card"
+    class="card flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5"
+  >
     <div class="flex flex-wrap items-center gap-2">
       <span v-if="allResultsSelected" class="text-sm font-medium text-primary-900 dark:text-primary-100">
         {{ t('admin.accounts.bulkActions.selectedAll', { count: selectedIds.length }) }}

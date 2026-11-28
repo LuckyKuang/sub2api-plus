@@ -647,6 +647,7 @@ export default {
       userDeletedBadge: '已删除',
       disconnectEvents: {
         hint: '这里只展示生命周期元数据；连续结果按清洗后的客户端入站会话独立计算。',
+        conciseHint: '仅展示生命周期元数据；连续结果按入站会话独立计算，时间条件位于「更多筛选」中。',
         userAccount: '用户账号',
         apiKeyName: 'API Key 名称',
         requestId: 'Request ID',
@@ -690,6 +691,7 @@ export default {
       },
       tokenRanking: {
         subtitle: '按当前筛选与时间范围统计每个用户的 Token 用量',
+        emptyDescription: '当前筛选与时间范围内暂无用户用量排行数据',
         rowHint: '点击查看该用户的用量明细',
         userCount: '共 {count} 位用户',
         columns: {

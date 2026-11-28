@@ -783,6 +783,32 @@ describe('user UsageView', () => {
     vi.unstubAllGlobals()
     clickSpy.mockRestore()
   })
+
+  it('collapses secondary usage filters behind moreFilters, tracks collapsed count, and avoids fixed 184px date wrapper', async () => {
+    const wrapper = mountUsageView()
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="usage-date-range"]').find('.filter-field--date').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="usage-primary-filters"]').findAll('.filter-field')).toHaveLength(4)
+    const advanced = wrapper.get('[data-testid="usage-advanced-filters"]')
+    expect(advanced.isVisible()).toBe(false)
+    expect(wrapper.find('[data-testid="usage-advanced-count"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="usage-advanced-toggle"]').trigger('click')
+    expect(advanced.isVisible()).toBe(true)
+
+    ;(wrapper.vm as any).filters.native_compaction_v2 = true
+    ;(wrapper.vm as any).filters.billing_mode = 'token'
+    await flushPromises()
+
+    await wrapper.get('[data-testid="usage-advanced-toggle"]').trigger('click')
+    expect(advanced.isVisible()).toBe(false)
+    expect(wrapper.get('[data-testid="usage-advanced-count"]').text()).toBe('2')
+
+    ;(wrapper.vm as any).resetFilters()
+    await flushPromises()
+    expect(wrapper.find('[data-testid="usage-advanced-count"]').exists()).toBe(false)
+  })
 })
 
 describe('UsageView subscription feature flag', () => {

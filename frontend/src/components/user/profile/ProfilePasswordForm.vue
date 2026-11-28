@@ -9,7 +9,7 @@
       </h2>
     </div>
     <div :class="props.embedded ? '' : 'px-6 py-6'">
-      <form @submit.prevent="handleChangePassword" class="space-y-4">
+      <form @submit.prevent="handleChangePassword" class="max-w-[460px] space-y-4">
         <div v-if="props.embedded">
           <p class="text-sm font-semibold text-gray-900 dark:text-white">
             {{ t('profile.changePassword') }}
@@ -25,7 +25,7 @@
             type="password"
             required
             autocomplete="current-password"
-            class="input"
+            class="input w-full max-w-[460px]"
           />
         </div>
 
@@ -39,7 +39,7 @@
             type="password"
             required
             autocomplete="new-password"
-            class="input"
+            class="input w-full max-w-[460px]"
           />
           <p class="input-hint">
             {{ t('profile.passwordHint') }}
@@ -56,11 +56,11 @@
             type="password"
             required
             autocomplete="new-password"
-            class="input"
+            class="input w-full max-w-[460px]"
           />
         </div>
 
-        <div class="flex justify-end pt-4">
+        <div class="flex justify-start pt-4">
           <button type="submit" :disabled="loading" class="btn btn-primary">
             {{ loading ? t('profile.changingPassword') : t('profile.changePasswordButton') }}
           </button>

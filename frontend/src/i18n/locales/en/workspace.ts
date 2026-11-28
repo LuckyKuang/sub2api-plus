@@ -10,6 +10,7 @@ export default {
     systemLogs: 'System logs',
     automaticProtection: 'Automatic protection',
     trustedProxies: 'Trusted proxy status',
+    protectionAndProxy: 'Protection & proxy',
     loginFailures: 'Login failure states',
     rules: 'Rules',
     riskControl: 'Risk control',

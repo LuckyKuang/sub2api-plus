@@ -20,7 +20,7 @@
               {{ tab.label }}
             </button>
           </div>
-          <div class="filter-bar" data-testid="usage-range-conditions">
+          <div v-show="activeTab !== 'disconnects'" class="filter-bar" data-testid="usage-range-conditions">
             <div class="filter-pair">
               <span class="text-sm font-medium surface-muted">{{ t('admin.dashboard.timeRange') }}:</span>
               <div class="filter-field filter-field--date">
@@ -32,10 +32,17 @@
               </div>
             </div>
           </div>
+          <p
+            v-if="activeTab === 'disconnects'"
+            data-testid="usage-disconnect-hint"
+            class="text-xs surface-muted"
+          >
+            {{ t('admin.usage.disconnectEvents.conciseHint') }}
+          </p>
         </div>
 
         <!-- Detail-tab controls live in the same card, below the tabs. -->
-        <div class="usage-record-controls">
+        <div class="usage-record-controls border-t border-[var(--surface-edge)] pt-3">
           <UsageFilters workspace v-if="activeTab !== 'disconnects'" v-model="filters" ref="usageFiltersRef" flat :mode="usageFilterMode" class="workspace-fixed" :start-date="startDate" :end-date="endDate" :exporting="exporting" :model-options="modelNameOptions" :error-view="errView" @update:error-view="onErrorViewChange" @change="applyFilters" @refresh="refreshData" @reset="resetFilters" @cleanup="openCleanupDialog" @export="exportToExcel">
             <template #after-reset>
               <div v-if="activeTab !== 'ranking'" class="relative" ref="columnDropdownRef">
@@ -82,6 +89,11 @@
               </div>
             </template>
           </UsageFilters>
+          <div
+            v-show="activeTab === 'disconnects'"
+            ref="disconnectFiltersHostRef"
+            data-testid="usage-disconnect-filters-host"
+          />
         </div>
       </div>
 
@@ -135,7 +147,13 @@
             @select-user="handleRankingSelectUser"
           />
         </div>
-        <ClientDisconnectEventsPanel workspace v-if="disconnectEventsMounted" v-show="activeTab === 'disconnects'" class="card workspace-table-card workspace-shell workspace-body !gap-0" />
+        <ClientDisconnectEventsPanel
+          workspace
+          v-if="disconnectEventsMounted"
+          v-show="activeTab === 'disconnects'"
+          :filters-target="disconnectFiltersHostRef"
+          class="card workspace-table-card workspace-shell workspace-body !gap-0"
+        />
       </div>
     </div>
   </AppLayout>
@@ -686,6 +704,7 @@ const detailTabs = computed(() => [
   { key: 'disconnects' as const, label: t('usage.tabs.disconnects'), icon: 'shield' as const },
 ])
 const usageFiltersRef = ref<InstanceType<typeof UsageFilters> | null>(null)
+const disconnectFiltersHostRef = ref<HTMLElement | null>(null)
 const rankingMounted = ref(false)
 const disconnectEventsMounted = ref(false)
 const rankingRef = ref<InstanceType<typeof UserTokenRanking> | null>(null)

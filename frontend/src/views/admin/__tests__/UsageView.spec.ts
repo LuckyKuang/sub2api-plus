@@ -195,6 +195,7 @@ const mountRouteFilteredUsageView = (stubs: Record<string, { template: string }>
     ModelDistributionChart: true, GroupDistributionChart: true,
     EndpointDistributionChart: true, UserTokenRanking: true,
     OpsErrorLogTable: true, OpsErrorDetailModal: true,
+    ClientDisconnectEventsPanel: true,
     ...stubs,
   } },
 })
@@ -269,6 +270,10 @@ describe('admin UsageView route filters', () => {
     expect(wrapper.find('[data-tab="live"]').exists()).toBe(false)
     const tabs = wrapper.findAll('[data-testid="usage-detail-tab"]').map(tab => tab.attributes('data-tab'))
     expect(tabs).toEqual(['usage', 'errors', 'ranking', 'disconnects'])
+    await wrapper.get('[data-tab="disconnects"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="usage-range-conditions"]').isVisible()).toBe(false)
+    expect(wrapper.get('[data-testid="usage-disconnect-hint"]').exists()).toBe(true)
     wrapper.unmount()
   })
 

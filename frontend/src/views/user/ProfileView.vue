@@ -114,3 +114,13 @@ onMounted(async () => {
   await Promise.all([profileRefresh, settingsLoad])
 })
 </script>
+
+<style scoped>
+@media (min-width: 1024px) {
+  [data-testid='profile-shell'] {
+    width: 100%;
+    max-width: 1120px;
+    margin-inline: auto;
+  }
+}
+</style>

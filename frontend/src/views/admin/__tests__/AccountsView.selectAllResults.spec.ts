@@ -103,7 +103,7 @@ const mountView = () => (mountedWrapper = mount(AccountsView, {
     stubs: {
       AppLayout: { template: '<div><slot /></div>' },
       TablePageLayout: {
-        template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
+        template: '<div><slot name="filters" /><slot name="bulk-actions" /><slot name="table" /><slot name="pagination" /></div>'
       },
       DataTable: {
         props: ['data'],

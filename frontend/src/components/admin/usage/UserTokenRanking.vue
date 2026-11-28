@@ -42,8 +42,12 @@
             </td>
           </tr>
           <tr v-else-if="items.length === 0">
-            <td :colspan="sortableColumns.length + 2" class="py-12 text-center text-sm surface-muted">
-              {{ t('admin.dashboard.noDataAvailable') }}
+            <td :colspan="sortableColumns.length + 2" class="py-10 text-center">
+              <EmptyState
+                size="sm"
+                :title="t('admin.dashboard.noDataAvailable')"
+                :description="t('admin.usage.tokenRanking.emptyDescription')"
+              />
             </td>
           </tr>
           <tr
@@ -87,6 +91,7 @@ import { formatCompactNumber, formatCostFixed } from '@/utils/format'
 import type { UserBreakdownItem } from '@/types'
 import Select from '@/components/common/Select.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 import { formatTokenShare } from '@/utils/tokenShare'
 
 const props = defineProps<{

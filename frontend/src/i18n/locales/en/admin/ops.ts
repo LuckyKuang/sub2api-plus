@@ -38,6 +38,8 @@ export default {
         dropped: 'Dropped',
         failed: 'Failed',
         runtimeConfig: 'Runtime Log Configuration (applies immediately)',
+        runtimeConfigBtn: 'Runtime Config',
+        advancedFilters: 'Advanced Filters',
         all: 'All',
         level: 'Level',
         stacktraceThreshold: 'Stacktrace threshold',

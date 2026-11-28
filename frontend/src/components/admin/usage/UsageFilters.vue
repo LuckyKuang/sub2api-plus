@@ -7,23 +7,25 @@
         <!-- User Search -->
         <div ref="userSearchRef" class="usage-filter-dropdown filter-field relative">
           <label class="input-label">{{ t('admin.usage.userFilter') }}</label>
-          <input
-            v-model="userKeyword"
-            type="text"
-            class="input pr-8"
-            :placeholder="t('admin.usage.searchUserPlaceholder')"
-            @input="debounceUserSearch"
-            @focus="showUserDropdown = true"
-          />
-          <button
-            v-if="filters.user_id"
-            type="button"
-            @click="clearUser"
-            class="absolute right-2 top-9 surface-control surface-muted"
-            aria-label="Clear user filter"
-          >
-            ✕
-          </button>
+          <div class="relative">
+            <input
+              v-model="userKeyword"
+              type="text"
+              :class="['input', filters.user_id && 'pr-8']"
+              :placeholder="t('admin.usage.searchUserPlaceholder')"
+              @input="debounceUserSearch"
+              @focus="showUserDropdown = true"
+            />
+            <button
+              v-if="filters.user_id"
+              type="button"
+              @click="clearUser"
+              class="absolute right-2 top-1/2 -translate-y-1/2 surface-control surface-muted"
+              aria-label="Clear user filter"
+            >
+              ✕
+            </button>
+          </div>
           <Teleport to="body" :disabled="!workspace">
           <div
             v-if="showUserDropdown && (userResults.length > 0 || userKeyword)"
@@ -49,23 +51,25 @@
         <!-- API Key Search -->
         <div ref="apiKeySearchRef" class="usage-filter-dropdown filter-field relative">
           <label class="input-label">{{ t('usage.apiKeyFilter') }}</label>
-          <input
-            v-model="apiKeyKeyword"
-            type="text"
-            class="input pr-8"
-            :placeholder="t('admin.usage.searchApiKeyPlaceholder')"
-            @input="debounceApiKeySearch"
-            @focus="onApiKeyFocus"
-          />
-          <button
-            v-if="filters.api_key_id"
-            type="button"
-            @click="onClearApiKey"
-            class="absolute right-2 top-9 surface-control surface-muted"
-            aria-label="Clear API key filter"
-          >
-            ✕
-          </button>
+          <div class="relative">
+            <input
+              v-model="apiKeyKeyword"
+              type="text"
+              :class="['input', filters.api_key_id && 'pr-8']"
+              :placeholder="t('admin.usage.searchApiKeyPlaceholder')"
+              @input="debounceApiKeySearch"
+              @focus="onApiKeyFocus"
+            />
+            <button
+              v-if="filters.api_key_id"
+              type="button"
+              @click="onClearApiKey"
+              class="absolute right-2 top-1/2 -translate-y-1/2 surface-control surface-muted"
+              aria-label="Clear API key filter"
+            >
+              ✕
+            </button>
+          </div>
           <Teleport to="body" :disabled="!workspace">
           <div
             v-if="showApiKeyDropdown && apiKeyResults.length > 0"
@@ -97,23 +101,25 @@
         <!-- Account Filter -->
         <div ref="accountSearchRef" class="usage-filter-dropdown filter-field relative">
           <label class="input-label">{{ t('admin.usage.account') }}</label>
-          <input
-            v-model="accountKeyword"
-            type="text"
-            class="input pr-8"
-            :placeholder="t('admin.usage.searchAccountPlaceholder')"
-            @input="debounceAccountSearch"
-            @focus="showAccountDropdown = true"
-          />
-          <button
-            v-if="filters.account_id"
-            type="button"
-            @click="clearAccount"
-            class="absolute right-2 top-9 surface-control surface-muted"
-            aria-label="Clear account filter"
-          >
-            ✕
-          </button>
+          <div class="relative">
+            <input
+              v-model="accountKeyword"
+              type="text"
+              :class="['input', filters.account_id && 'pr-8']"
+              :placeholder="t('admin.usage.searchAccountPlaceholder')"
+              @input="debounceAccountSearch"
+              @focus="showAccountDropdown = true"
+            />
+            <button
+              v-if="filters.account_id"
+              type="button"
+              @click="clearAccount"
+              class="absolute right-2 top-1/2 -translate-y-1/2 surface-control surface-muted"
+              aria-label="Clear account filter"
+            >
+              ✕
+            </button>
+          </div>
           <Teleport to="body" :disabled="!workspace">
           <div
             v-if="showAccountDropdown && (accountResults.length > 0 || accountKeyword)"
@@ -136,81 +142,12 @@
           </Teleport>
         </div>
 
-        <!-- Advanced filters (collapsed by default to keep the primary row calm) -->
-        <div v-show="showAdvanced" class="usage-filter-advanced">
-        <!-- Request Type Filter (usage only) -->
-        <div v-if="mode !== 'errors'" class="filter-field">
-          <label class="input-label">{{ t('usage.type') }}</label>
-          <Select v-model="filters.request_type" :options="requestTypeOptions" @change="emitChange" />
-        </div>
-
-        <!-- Native compaction is independent of the transport request type. -->
-        <div v-if="mode !== 'errors'" class="filter-field">
-          <label class="input-label">{{ t('usage.compactionFilter') }}</label>
-          <Select v-model="filters.native_compaction_v2" :options="compactionOptions" @change="emitChange" />
-        </div>
-
-        <!-- Billing Type Filter (usage only) -->
-        <div v-if="mode !== 'errors'" class="filter-field">
-          <label class="input-label">{{ t('admin.usage.billingType') }}</label>
-          <Select v-model="filters.billing_type" :options="billingTypeOptions" @change="emitChange" />
-        </div>
-
-        <!-- Billing Mode Filter (usage only；用户排行的 user-breakdown 接口不支持该维度) -->
-        <div v-if="mode === 'usage'" class="filter-field">
-          <label class="input-label">{{ t('admin.usage.billingMode') }}</label>
-          <Select v-model="filters.billing_mode" :options="billingModeOptions" @change="emitChange" />
-        </div>
-
-        <div v-if="mode === 'usage'" class="filter-field">
-          <label class="input-label">{{ t('admin.usage.upstreamModelAudit') }}</label>
-          <Select v-model="filters.upstream_model_mismatch" :options="upstreamModelMismatchOptions" @change="emitChange" />
-        </div>
-
-		<div v-if="mode === 'usage'" class="filter-field">
-		  <label class="input-label">{{ t('admin.usage.completionStatus') }}</label>
-		  <Select v-model="filters.completion_status" :options="completionStatusOptions" @change="emitChange" />
-		</div>
-
-		<div v-if="mode === 'usage'" class="filter-field">
-		  <label class="input-label">{{ t('admin.usage.usageSource') }}</label>
-		  <Select v-model="filters.usage_source" :options="usageSourceOptions" @change="emitChange" />
-		</div>
-
-        <!-- Error record view (errors only) -->
-        <div v-if="mode === 'errors'" class="filter-field">
-          <label class="input-label">{{ t('admin.ops.errorDetails.view') }}</label>
-          <Select :model-value="errorView" :options="errorViewOptions" @update:model-value="updateErrorView" />
-        </div>
-
-        <!-- Error Phase Filter (errors only) -->
-        <div v-if="mode === 'errors'" class="filter-field">
-          <label class="input-label">{{ t('admin.ops.errorLog.type') }}</label>
-          <Select v-model="filters.error_phase" :options="errorPhaseOptions" @change="emitChange" />
-        </div>
-
-        <!-- Error Category Filter (errors only) -->
-        <div v-if="mode === 'errors'" class="filter-field">
-          <label class="input-label">{{ t('usage.errors.category') }}</label>
-          <Select v-model="filters.error_category" :options="errorCategoryOptions" @change="emitChange" />
-        </div>
-
-        <!-- Status Code Filter (errors only) -->
-        <div v-if="mode === 'errors'" class="filter-field">
-          <label class="input-label">{{ t('admin.ops.errorLog.status') }}</label>
-          <Select v-model="filters.status_code" :options="statusCodeOptions" @change="emitChange" />
-        </div>
-
-        <!-- Group Filter -->
-        <div class="filter-field">
-          <label class="input-label">{{ t('admin.usage.group') }}</label>
-          <Select v-model="filters.group_id" :options="groupOptions" searchable @change="emitChange" />
-        </div>
-        </div>
-
         <button
           type="button"
-          class="usage-filter-more inline-flex items-center gap-1 rounded-lg border border-[var(--surface-edge)] px-3 py-2 text-sm font-medium surface-muted surface-control transition-colors hover:surface-hover"
+          class="usage-filter-more inline-flex items-center gap-1 border px-3 text-sm font-medium surface-control transition-colors"
+          :class="showAdvanced
+            ? 'border-primary-500/40 bg-primary-500/10 text-primary-700 dark:text-primary-300'
+            : 'border-[var(--surface-edge)] surface-muted hover:surface-hover'"
           :aria-expanded="showAdvanced"
           @click="showAdvanced = !showAdvanced"
         >
@@ -219,7 +156,7 @@
                is the only cue that the visible row is not the whole query. -->
           <span
             v-if="!showAdvanced && activeAdvancedCount > 0"
-            class="usage-filter-more-badge rounded-md bg-primary-500/15 px-1.5 py-0.5 text-xs font-semibold text-primary-700 dark:text-primary-300"
+            class="usage-filter-more-badge rounded bg-primary-500/15 px-1.5 py-0.5 text-xs font-semibold text-primary-700 dark:text-primary-300"
             data-testid="usage-advanced-filter-count"
           >{{ activeAdvancedCount }}</span>
           <Icon name="chevronDown" size="sm" :class="{ 'rotate-180': showAdvanced }" />
@@ -243,6 +180,82 @@
             {{ t('usage.exportExcel') }}
           </button>
         </template>
+      </div>
+    </div>
+
+    <!-- Advanced filters (expanded below the primary row so row 1 stays stable) -->
+    <div
+      v-show="showAdvanced"
+      data-testid="usage-advanced-filters"
+      class="usage-filter-advanced filter-bar--inline mt-3 border-t border-[var(--surface-edge)] pt-3"
+    >
+      <!-- Request Type Filter (usage/ranking) -->
+      <div v-if="mode !== 'errors'" class="filter-field">
+        <label class="input-label">{{ t('usage.type') }}</label>
+        <Select v-model="filters.request_type" :options="requestTypeOptions" @change="emitChange" />
+      </div>
+
+      <!-- Native compaction is independent of the transport request type. -->
+      <div v-if="mode !== 'errors'" class="filter-field">
+        <label class="input-label">{{ t('usage.compactionFilter') }}</label>
+        <Select v-model="filters.native_compaction_v2" :options="compactionOptions" @change="emitChange" />
+      </div>
+
+      <!-- Billing Type Filter (usage/ranking) -->
+      <div v-if="mode !== 'errors'" class="filter-field">
+        <label class="input-label">{{ t('admin.usage.billingType') }}</label>
+        <Select v-model="filters.billing_type" :options="billingTypeOptions" @change="emitChange" />
+      </div>
+
+      <!-- Billing Mode Filter (usage only；用户排行的 user-breakdown 接口不支持该维度) -->
+      <div v-if="mode === 'usage'" class="filter-field">
+        <label class="input-label">{{ t('admin.usage.billingMode') }}</label>
+        <Select v-model="filters.billing_mode" :options="billingModeOptions" @change="emitChange" />
+      </div>
+
+      <div v-if="mode === 'usage'" class="filter-field">
+        <label class="input-label">{{ t('admin.usage.upstreamModelAudit') }}</label>
+        <Select v-model="filters.upstream_model_mismatch" :options="upstreamModelMismatchOptions" @change="emitChange" />
+      </div>
+
+      <div v-if="mode === 'usage'" class="filter-field">
+        <label class="input-label">{{ t('admin.usage.completionStatus') }}</label>
+        <Select v-model="filters.completion_status" :options="completionStatusOptions" @change="emitChange" />
+      </div>
+
+      <div v-if="mode === 'usage'" class="filter-field">
+        <label class="input-label">{{ t('admin.usage.usageSource') }}</label>
+        <Select v-model="filters.usage_source" :options="usageSourceOptions" @change="emitChange" />
+      </div>
+
+      <!-- Error record view (errors only) -->
+      <div v-if="mode === 'errors'" class="filter-field">
+        <label class="input-label">{{ t('admin.ops.errorDetails.view') }}</label>
+        <Select :model-value="errorView" :options="errorViewOptions" @update:model-value="updateErrorView" />
+      </div>
+
+      <!-- Error Phase Filter (errors only) -->
+      <div v-if="mode === 'errors'" class="filter-field">
+        <label class="input-label">{{ t('admin.ops.errorLog.type') }}</label>
+        <Select v-model="filters.error_phase" :options="errorPhaseOptions" @change="emitChange" />
+      </div>
+
+      <!-- Error Category Filter (errors only) -->
+      <div v-if="mode === 'errors'" class="filter-field">
+        <label class="input-label">{{ t('usage.errors.category') }}</label>
+        <Select v-model="filters.error_category" :options="errorCategoryOptions" @change="emitChange" />
+      </div>
+
+      <!-- Status Code Filter (errors only) -->
+      <div v-if="mode === 'errors'" class="filter-field">
+        <label class="input-label">{{ t('admin.ops.errorLog.status') }}</label>
+        <Select v-model="filters.status_code" :options="statusCodeOptions" @change="emitChange" />
+      </div>
+
+      <!-- Group Filter -->
+      <div class="filter-field">
+        <label class="input-label">{{ t('admin.usage.group') }}</label>
+        <Select v-model="filters.group_id" :options="groupOptions" searchable @change="emitChange" />
       </div>
     </div>
   </div>
@@ -313,7 +326,7 @@ const showAdvanced = ref(false)
 // so counting it would make the badge lie.
 const ADVANCED_FILTER_FIELDS: Record<'usage' | 'errors' | 'ranking', readonly string[]> = {
   usage: ['request_type', 'native_compaction_v2', 'billing_type', 'billing_mode', 'upstream_model_mismatch', 'completion_status', 'usage_source', 'group_id'],
-  ranking: ['request_type', 'native_compaction_v2', 'billing_type', 'upstream_model_mismatch', 'completion_status', 'usage_source', 'group_id'],
+  ranking: ['request_type', 'native_compaction_v2', 'billing_type', 'group_id'],
   errors: ['error_phase', 'error_category', 'status_code', 'group_id'],
 }
 const activeAdvancedCount = computed(() => {
@@ -669,11 +682,9 @@ defineExpose({ getUserSearchRevision, setUserKeyword })
 </script>
 
 <style scoped>
-.usage-filter-advanced { display: contents; }
-.usage-filter-more { flex: none; height: var(--filter-control-height, 38px); }
+.usage-filter-more { flex: none; height: var(--filter-control-height, var(--control-height)); border-radius: var(--surface-radius-control); }
 .usage-workspace-filters .input-label { min-height: 16px; margin-bottom: 4px; font-size: 12px; line-height: 16px; }
 .usage-workspace-filters .usage-filter-actions { gap: 8px; }
-.usage-workspace-filters .usage-filter-dropdown > button { top: 27px; }
 @media (min-width: 1024px) and (max-height: 799px) {
   .usage-workspace-filters { --filter-control-height: 32px; }
   .usage-workspace-filters .usage-filter-layout { row-gap: 6px; }

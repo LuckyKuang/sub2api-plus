@@ -650,6 +650,7 @@ export default {
       userDeletedBadge: 'Deleted',
       disconnectEvents: {
         hint: 'Lifecycle metadata only. Consecutive outcomes are scoped to the sanitized inbound client session.',
+        conciseHint: 'Lifecycle metadata only; consecutive outcomes are scoped per inbound session, and time filters are in More filters.',
         userAccount: 'User account',
         apiKeyName: 'API key name',
         requestId: 'Request ID',
@@ -693,6 +694,7 @@ export default {
       },
       tokenRanking: {
         subtitle: 'Per-user token usage for the current filters and time range',
+        emptyDescription: 'No user token ranking data matches the current filters and time range',
         rowHint: "Click to view this user's usage details",
         userCount: '{count} users',
         columns: {

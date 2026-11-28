@@ -1,17 +1,17 @@
 <template>
-  <div class="card p-4" :class="{ 'chart-workspace': workspace }">
-    <h3 class="mb-4 text-sm font-semibold text-gray-900 dark:text-white">
+  <div class="card" :class="fullWidth ? 'p-3.5 dashboard-token-trend-full' : ['p-4', { 'chart-workspace': workspace }]">
+    <h3 class="text-sm font-semibold text-gray-900 dark:text-white" :class="fullWidth ? 'mb-3' : 'mb-4'">
       {{ t('admin.dashboard.tokenUsageTrend') }}
     </h3>
-    <div v-if="loading && !trendData.length" class="flex h-48 items-center justify-center">
+    <div v-if="loading && !trendData.length" :class="fullWidth ? 'flex h-64 items-center justify-center' : 'flex h-48 items-center justify-center'">
       <LoadingSpinner />
     </div>
-    <div v-else-if="trendData.length > 0 && chartData" class="h-48">
+    <div v-else-if="trendData.length > 0 && chartData" :class="fullWidth ? 'relative h-64' : 'h-48'">
       <Line :data="chartData" :options="lineOptions" />
     </div>
     <div
       v-else
-      class="flex h-48 flex-col items-center justify-center gap-2 surface-muted"
+      :class="fullWidth ? 'flex h-64 flex-col items-center justify-center gap-2 surface-muted' : 'flex h-48 flex-col items-center justify-center gap-2 surface-muted'"
     >
       <Icon name="chart" size="lg" class="opacity-60" />
       <span class="text-sm">{{ t('admin.dashboard.noDataAvailable') }}</span>
@@ -56,6 +56,7 @@ const { t } = useI18n()
 
 const props = defineProps<{
   workspace?: boolean
+  fullWidth?: boolean
   trendData: TrendDataPoint[]
   loading?: boolean
 }>()

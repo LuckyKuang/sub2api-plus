@@ -151,9 +151,11 @@ describe('UsageFilters — user search dropdown', () => {
     })
     const fields = wrapper.get('.usage-filter-fields').element
     const actions = wrapper.get('.usage-filter-actions').element
+    const advanced = wrapper.get('[data-testid="usage-advanced-filters"]').element
     expect(fields.contains(actions)).toBe(false)
-    // Primary filters + one collapsible advanced group + the more/fewer toggle.
-    expect(fields.children).toHaveLength(6)
+    expect(fields.contains(advanced)).toBe(false)
+    // Primary row keeps 4 high-frequency filters + the more/fewer toggle stable.
+    expect(fields.children).toHaveLength(5)
     const input = wrapper.get('input[placeholder="Search user..."]')
     await input.trigger('focus')
     await input.setValue('workspace')
@@ -396,7 +398,7 @@ describe('security audit error filter', () => {
 // advanced filters are applied, and must not count a field the current mode
 // never renders (a stale value would otherwise be reported as a live filter).
 describe('UsageFilters — collapsed advanced filters disclose their count', () => {
-  const mountWith = (filters: Record<string, unknown>, mode: 'usage' | 'errors' = 'usage') =>
+  const mountWith = (filters: Record<string, unknown>, mode: 'usage' | 'errors' | 'ranking' = 'usage') =>
     mount(UsageFilters, {
       props: {
         modelValue: { ...defaultFilters(), ...filters } as never,
@@ -433,6 +435,29 @@ describe('UsageFilters — collapsed advanced filters disclose their count', () 
       'errors',
     )
     expect(badge(wrapper).text()).toBe('3')
+  })
+
+  it('does not count usage-only fields that are unrendered in ranking mode', () => {
+    const wrapper = mountWith(
+      {
+        request_type: 'stream',
+        upstream_model_mismatch: true,
+        completion_status: 'completed',
+        usage_source: 'partial',
+      },
+      'ranking',
+    )
+    expect(badge(wrapper).text()).toBe('1')
+  })
+
+  it('omits pr-8 on search inputs until a value is selected', async () => {
+    const filters = defaultFilters()
+    const wrapper = mountWith(filters)
+    const userInput = wrapper.get('input[placeholder="Search user..."]')
+    expect(userInput.classes()).not.toContain('pr-8')
+    filters.user_id = 42 as any
+    await wrapper.setProps({ modelValue: { ...filters } as never })
+    expect(userInput.classes()).toContain('pr-8')
   })
 
   it('counts a non-default error record view, and stops once expanded', async () => {

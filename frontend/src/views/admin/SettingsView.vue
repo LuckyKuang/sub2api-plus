@@ -9,7 +9,7 @@
       </div>
 
       <!-- Settings Form -->
-      <form v-else @submit.prevent="saveSettings" class="workspace-body workspace-clip" novalidate>
+      <form v-else @submit.prevent="saveSettings" class="settings-workspace-form workspace-body workspace-clip" novalidate>
         <!-- Tab Navigation -->
         <div class="settings-tabs-shell workspace-fixed">
           <nav
@@ -13324,6 +13324,56 @@ watch(
   .settings-tab-icon {
     @apply h-6 w-6;
   }
+}
+
+@media (min-width: 1024px) {
+  .settings-workspace-form {
+    width: 100%;
+    max-width: 1120px;
+    margin-inline: auto;
+  }
+
+  .settings-tabs {
+    width: 100%;
+    min-width: 0;
+    justify-content: space-between;
+    gap: 2px;
+  }
+
+  .settings-tab {
+    min-width: auto;
+    padding-inline: 8px;
+    gap: 5px;
+  }
+
+  .settings-tab-icon {
+    height: 20px;
+    width: 20px;
+  }
+}
+
+[data-test="settings-body-scroll"] :deep(input[type="number"].input) {
+  max-width: 180px;
+}
+
+[data-test="settings-body-scroll"] :deep(input:not([type="number"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]):not(.bg-transparent).input) {
+  max-width: 480px;
+}
+
+[data-test="settings-body-scroll"] :deep(.select-container),
+[data-test="settings-body-scroll"] :deep(.select-trigger) {
+  max-width: 360px;
+}
+
+[data-test="settings-body-scroll"] :deep(textarea.input),
+[data-test="settings-body-scroll"] :deep(.surface-inset:has(input.bg-transparent)) {
+  max-width: 720px;
+}
+
+[data-test="settings-body-scroll"] :deep([data-testid="platform-pricing-fallback-settings"] .select-container),
+[data-test="settings-body-scroll"] :deep([data-testid="platform-pricing-fallback-settings"] .select-trigger),
+[data-test="settings-body-scroll"] :deep(.grid textarea.input) {
+  max-width: 100%;
 }
 
 .settings-tab::before {

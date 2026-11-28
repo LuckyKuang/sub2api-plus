@@ -7,54 +7,82 @@
       </div>
     </div>
 
-    <form :id="filterFormId" class="event-filters workspace-fixed filter-bar" @submit.prevent="applyFilters">
-      <label class="filter-field text-xs surface-muted">
-        <span>{{ t('admin.promptAudit.events.decision') }}</span>
-        <Select
-          v-model="localFilters.decision"
-          class="mt-1 w-full"
-          :aria-label="t('admin.promptAudit.events.decision')"
-          @change="filtersChanged"
-          :searchable="false"
-          :options="[{ value: '', label: t('common.all') }, { value: 'pass', label: t('admin.promptAudit.decisions.pass') }, { value: 'flag', label: t('admin.promptAudit.decisions.flag') }, { value: 'critical', label: t('admin.promptAudit.decisions.critical') }]"
-        />
-      </label>
-      <label class="filter-field text-xs surface-muted">
-        <span>{{ t('admin.promptAudit.events.risk') }}</span>
-        <Select
-          v-model="localFilters.risk_level"
-          class="mt-1 w-full"
-          :aria-label="t('admin.promptAudit.events.risk')"
-          @change="filtersChanged"
-          :searchable="false"
-          :options="[{ value: '', label: t('common.all') }, { value: 'low', label: t('admin.promptAudit.riskLevels.low') }, { value: 'medium', label: t('admin.promptAudit.riskLevels.medium') }, { value: 'high', label: t('admin.promptAudit.riskLevels.high') }, { value: 'critical', label: t('admin.promptAudit.riskLevels.critical') }]"
-        />
-      </label>
-      <FilterInput v-model="localFilters.endpoint" :label="t('admin.promptAudit.events.endpoint')" @change="filtersChanged" />
-      <FilterInput v-model="localFilters.client_ip" :label="t('admin.promptAudit.events.clientIp')" @change="filtersChanged" />
-      <FilterInput v-model="localFilters.group_id" :label="t('admin.promptAudit.events.groupId')" type="number" @change="filtersChanged" />
-      <FilterInput v-model="localFilters.user_id" :label="t('admin.promptAudit.events.userId')" type="number" @change="filtersChanged" />
-      <FilterInput v-model="localFilters.api_key_id" :label="t('admin.promptAudit.events.apiKeyId')" type="number" @change="filtersChanged" />
-      <FilterInput v-model="localFilters.request_id" :label="t('admin.promptAudit.events.requestId')" @change="filtersChanged" />
-      <FilterInput v-model="localFilters.prompt_hash" :label="t('admin.promptAudit.events.promptHash')" @change="filtersChanged" />
-      <FilterInput v-model="localFilters.keyword" :label="t('admin.promptAudit.events.keyword')" @change="filtersChanged" />
-      <label class="filter-field filter-field--date text-xs surface-muted">
-        <span>{{ t('admin.promptAudit.events.startAt') }}</span>
-        <DateTimePicker v-model="localFilters.start_at" type="datetime-local" class="input mt-1 w-full" :aria-label="t('admin.promptAudit.events.startAt')" @change="filtersChanged" />
-      </label>
-      <label class="filter-field filter-field--date text-xs surface-muted">
-        <span>{{ t('admin.promptAudit.events.endAt') }}</span>
-        <DateTimePicker v-model="localFilters.end_at" type="datetime-local" class="input mt-1 w-full" :aria-label="t('admin.promptAudit.events.endAt')" @change="filtersChanged" />
-      </label>
-      <div class="event-actions filter-actions">
-        <button type="submit" :form="filterFormId" class="btn btn-primary btn-sm" data-test="event-search">{{ t('common.search') }}</button>
-        <button type="button" class="btn btn-ghost btn-sm" data-test="event-reset" @click="resetFilters">{{ t('common.reset') }}</button>
-        <button type="button" class="btn btn-secondary btn-sm" :disabled="selectedIds.length === 0" @click="$emit('batch-delete')">
-          {{ t('admin.promptAudit.events.deleteSelected', { count: selectedIds.length }) }}
+    <form :id="filterFormId" class="event-filters workspace-fixed flex flex-col gap-2.5" @submit.prevent="applyFilters">
+      <div class="event-filters-primary filter-bar" data-testid="event-primary-filters">
+        <label class="filter-field text-xs surface-muted">
+          <span>{{ t('admin.promptAudit.events.decision') }}</span>
+          <Select
+            v-model="localFilters.decision"
+            class="mt-1 w-full"
+            :aria-label="t('admin.promptAudit.events.decision')"
+            @change="filtersChanged"
+            :searchable="false"
+            :options="[{ value: '', label: t('common.all') }, { value: 'pass', label: t('admin.promptAudit.decisions.pass') }, { value: 'flag', label: t('admin.promptAudit.decisions.flag') }, { value: 'critical', label: t('admin.promptAudit.decisions.critical') }]"
+          />
+        </label>
+        <label class="filter-field text-xs surface-muted">
+          <span>{{ t('admin.promptAudit.events.risk') }}</span>
+          <Select
+            v-model="localFilters.risk_level"
+            class="mt-1 w-full"
+            :aria-label="t('admin.promptAudit.events.risk')"
+            @change="filtersChanged"
+            :searchable="false"
+            :options="[{ value: '', label: t('common.all') }, { value: 'low', label: t('admin.promptAudit.riskLevels.low') }, { value: 'medium', label: t('admin.promptAudit.riskLevels.medium') }, { value: 'high', label: t('admin.promptAudit.riskLevels.high') }, { value: 'critical', label: t('admin.promptAudit.riskLevels.critical') }]"
+          />
+        </label>
+        <FilterInput v-model="localFilters.client_ip" :label="t('admin.promptAudit.events.clientIp')" @change="filtersChanged" />
+        <FilterInput v-model="localFilters.keyword" :label="t('admin.promptAudit.events.keyword')" @change="filtersChanged" />
+
+        <button
+          type="button"
+          class="event-filters-more btn btn-secondary btn-sm inline-flex items-center gap-1.5"
+          :class="{ 'border-primary-500/60 bg-primary-50/[0.15] text-primary-700 dark:border-primary-400/50 dark:bg-primary-900/20 dark:text-primary-300': showAdvanced }"
+          :aria-expanded="showAdvanced"
+          data-testid="event-advanced-toggle"
+          @click="showAdvanced = !showAdvanced"
+        >
+          <span>{{ showAdvanced ? t('admin.usage.fewerFilters') : t('admin.usage.moreFilters') }}</span>
+          <span
+            v-if="!showAdvanced && activeAdvancedCount > 0"
+            data-testid="event-advanced-count"
+            class="inline-flex min-w-4 items-center justify-center rounded-md bg-primary-600 px-1 text-[11px] font-semibold leading-4 text-white tabular-nums"
+          >
+            {{ activeAdvancedCount }}
+          </span>
         </button>
-        <button type="button" class="btn btn-danger btn-sm" data-test="filter-delete" @click="$emit('preview-delete')">
-          {{ t('admin.promptAudit.events.deleteByFilter') }}
-        </button>
+
+        <div class="event-actions filter-actions">
+          <button type="submit" :form="filterFormId" class="btn btn-primary btn-sm" data-test="event-search">{{ t('common.search') }}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-test="event-reset" @click="resetFilters">{{ t('common.reset') }}</button>
+          <button type="button" class="btn btn-secondary btn-sm" :disabled="selectedIds.length === 0" @click="$emit('batch-delete')">
+            {{ t('admin.promptAudit.events.deleteSelected', { count: selectedIds.length }) }}
+          </button>
+          <button type="button" class="btn btn-danger btn-sm" data-test="filter-delete" @click="$emit('preview-delete')">
+            {{ t('admin.promptAudit.events.deleteByFilter') }}
+          </button>
+        </div>
+      </div>
+
+      <div
+        v-show="showAdvanced"
+        data-testid="event-advanced-panel"
+        class="event-filters-advanced filter-bar border-t border-[var(--surface-edge)] pt-2.5"
+      >
+        <FilterInput v-model="localFilters.endpoint" :label="t('admin.promptAudit.events.endpoint')" @change="filtersChanged" />
+        <FilterInput v-model="localFilters.group_id" :label="t('admin.promptAudit.events.groupId')" type="number" @change="filtersChanged" />
+        <FilterInput v-model="localFilters.user_id" :label="t('admin.promptAudit.events.userId')" type="number" @change="filtersChanged" />
+        <FilterInput v-model="localFilters.api_key_id" :label="t('admin.promptAudit.events.apiKeyId')" type="number" @change="filtersChanged" />
+        <FilterInput v-model="localFilters.request_id" :label="t('admin.promptAudit.events.requestId')" @change="filtersChanged" />
+        <FilterInput v-model="localFilters.prompt_hash" :label="t('admin.promptAudit.events.promptHash')" @change="filtersChanged" />
+        <label class="filter-field filter-field--date event-date-field text-xs surface-muted">
+          <span>{{ t('admin.promptAudit.events.startAt') }}</span>
+          <DateTimePicker v-model="localFilters.start_at" type="datetime-local" class="input mt-1 w-full" :aria-label="t('admin.promptAudit.events.startAt')" @change="filtersChanged" />
+        </label>
+        <label class="filter-field filter-field--date event-date-field text-xs surface-muted">
+          <span>{{ t('admin.promptAudit.events.endAt') }}</span>
+          <DateTimePicker v-model="localFilters.end_at" type="datetime-local" class="input mt-1 w-full" :aria-label="t('admin.promptAudit.events.endAt')" @change="filtersChanged" />
+        </label>
       </div>
     </form>
     <div v-if="error" role="alert" class="workspace-fixed rounded-lg bg-red-50/[0.15] px-4 py-3 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-300">{{ error }}</div>
@@ -128,7 +156,7 @@
 <script setup lang="ts">
 import DateTimePicker from '@/components/common/DateTimePicker.vue'
 import Select from '@/components/common/Select.vue'
-import { computed, defineComponent, h, reactive, useId, watch } from 'vue'
+import { computed, defineComponent, h, reactive, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Pagination from '@/components/common/Pagination.vue'
 import type { PromptAuditEvent, PromptEventFilters } from '../types'
@@ -152,6 +180,20 @@ const emit = defineEmits<{
 const { t, locale } = useI18n()
 const filterFormId = `prompt-event-filters-${useId()}`
 const localFilters = reactive<PromptEventFilters>(cloneData(props.filters))
+const showAdvanced = ref(false)
+const ADVANCED_FILTER_KEYS: ReadonlyArray<keyof PromptEventFilters> = [
+  'endpoint',
+  'group_id',
+  'user_id',
+  'api_key_id',
+  'request_id',
+  'prompt_hash',
+  'start_at',
+  'end_at',
+]
+const activeAdvancedCount = computed(() =>
+  ADVANCED_FILTER_KEYS.filter((key) => String(localFilters[key] ?? '').trim() !== '').length
+)
 watch(() => props.filters, (value) => Object.assign(localFilters, cloneData(value)), { deep: true })
 const allSelected = computed(() => props.events.length > 0 && props.events.every((event) => props.selectedIds.includes(event.id)))
 
@@ -253,19 +295,33 @@ function formatCategories(categories: string[]): string {
 
 <style scoped>
 .event-actions { gap: 8px; }
+.event-filters-more {
+  height: var(--filter-control-height, var(--control-height));
+  min-height: var(--filter-control-height, var(--control-height));
+}
+.event-filters :deep(.input:not(.date-time-picker)),
+.event-filters :deep(.select-trigger) {
+  height: var(--filter-control-height, var(--control-height));
+  min-height: var(--filter-control-height, var(--control-height));
+  min-width: 0;
+  font-size: 12px;
+  line-height: 18px;
+}
+.event-filters :deep(.date-time-picker.input) {
+  height: var(--filter-control-height, var(--control-height));
+  min-height: var(--filter-control-height, var(--control-height));
+  padding: 0;
+}
+.event-filters :deep(.date-time-trigger) { gap: 4px; font-size: 12px; line-height: 18px; }
+.event-actions .btn {
+  height: var(--filter-control-height, var(--control-height));
+  min-height: var(--filter-control-height, var(--control-height));
+}
 @media (min-width: 1024px) {
   .event-workspace { padding-top: 12px; }
   .event-heading p { margin-top: 0; font-size: 12px; line-height: 18px; }
-  .event-filters > :deep(label) { min-width: 0; line-height: 16px; }
-  .event-filters :deep(.input), .event-filters :deep(.select-trigger) {
-    height: var(--filter-control-height, 38px);
-    min-height: var(--filter-control-height, 38px);
-    min-width: 0;
-    padding: 6px 8px;
-    font-size: 12px;
-    line-height: 18px;
-  }
-  .event-filters :deep(.date-time-trigger) { gap: 4px; font-size: 12px; line-height: 18px; }
+  .event-filters :deep(label.filter-field) { min-width: 0; line-height: 16px; }
+  .event-filters :deep(.event-date-field) { width: 204px; }
   .event-pagination { padding: 8px 12px; }
   .event-pagination :deep(.pagination-desktop) { gap: 8px; }
   .event-pagination :deep(.pagination-button) { min-height: 32px; min-width: 32px; padding: 5px 8px; }
@@ -273,7 +329,5 @@ function formatCategories(categories: string[]): string {
 }
 @media (min-width: 1024px) and (max-height: 900px) {
   .event-workspace { gap: 8px !important; }
-  .event-filters { --filter-control-height: 32px; gap: 8px 12px; }
-  .event-actions .btn { height: 32px; min-height: 32px; }
 }
 </style>

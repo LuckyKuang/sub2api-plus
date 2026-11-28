@@ -3,22 +3,22 @@
     <TablePageLayout>
       <!-- Filters -->
       <template #filters>
-        <div class="card p-4 sm:p-6">
+        <div class="card p-3 sm:px-4 sm:py-3" data-testid="audit-filters-card">
           <div class="filter-bar">
             <!-- Left: filter fields -->
             <div class="filter-bar filter-bar--inline">
-              <div class="filter-field filter-field--search">
+              <div class="filter-field filter-field--search audit-search-field">
                 <label class="input-label">{{ t('admin.audit.filters.q') }}</label>
                 <div class="relative">
                   <Icon
                     name="search"
-                    size="md"
-                    class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                    size="sm"
+                    class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400"
                   />
                   <input
                     v-model.trim="filters.q"
                     type="text"
-                    class="input pl-10"
+                    class="input pl-8"
                     :placeholder="t('admin.audit.filters.qPlaceholder')"
                     @keyup.enter="search"
                   />
@@ -685,3 +685,12 @@ function statusDotClass(status: number): string {
 
 onMounted(fetchLogs)
 </script>
+
+<style scoped>
+@media (min-width: 1024px) {
+  .audit-search-field {
+    width: 216px;
+  }
+}
+</style>
+

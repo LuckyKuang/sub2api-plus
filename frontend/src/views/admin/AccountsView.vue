@@ -173,22 +173,23 @@
             {{ t('admin.accounts.listPendingSyncAction') }}
           </button>
         </div>
-      <!-- Bulk actions belong to the filter card, below its controls. -->
-      <AccountBulkActionsBar
-        :selected-ids="selIds"
-        :total-results="pagination.total"
-        :selecting-all="selectingAllResults"
-        :all-results-selected="allResultsSelected"
-        @delete="handleBulkDelete"
-        @reset-status="handleBulkResetStatus"
-        @refresh-token="handleBulkRefreshToken"
-        @edit-selected="openBulkEditSelected"
-        @edit-filtered="openBulkEditFiltered"
-        @clear="clearSelection"
-        @select-page="selectPage"
-        @select-all-results="handleSelectAllResults"
-        @toggle-schedulable="handleBulkToggleSchedulable"
-      />
+      </template>
+      <template #bulk-actions>
+        <AccountBulkActionsBar
+          :selected-ids="selIds"
+          :total-results="pagination.total"
+          :selecting-all="selectingAllResults"
+          :all-results-selected="allResultsSelected"
+          @delete="handleBulkDelete"
+          @reset-status="handleBulkResetStatus"
+          @refresh-token="handleBulkRefreshToken"
+          @edit-selected="openBulkEditSelected"
+          @edit-filtered="openBulkEditFiltered"
+          @clear="clearSelection"
+          @select-page="selectPage"
+          @select-all-results="handleSelectAllResults"
+          @toggle-schedulable="handleBulkToggleSchedulable"
+        />
       </template>
       <template #table>
         <div ref="accountTableRef" class="flex min-h-0 flex-1 flex-col overflow-hidden" :aria-busy="loading" :inert="loading && accounts.length > 0">

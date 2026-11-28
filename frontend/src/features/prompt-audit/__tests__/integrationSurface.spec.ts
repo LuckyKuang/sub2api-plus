@@ -41,6 +41,7 @@ describe('Prompt Audit integration surface', () => {
     expect(events).toContain('overflow-x-auto')
     // Query conditions now use the shared wrapping row; actual ordering,
     // sizing and alignment are exercised by the Chromium layout suite.
-    expect(events).toContain('event-filters workspace-fixed filter-bar')
+    expect(events).toContain('event-filters-primary filter-bar')
+    expect(events).toContain('event-filters-advanced filter-bar')
   })
 })

@@ -12,26 +12,20 @@
             {{ t('usage.tabs.errors') }}
           </button>
         </div>
-        <div class="usage-date py-2 pl-3 sm:pl-0">
-          <div class="filter-bar">
-            <!-- A labelled control is one pair, so the label centres on the
-                 trigger instead of bottom-aligning with the filter row. -->
-            <div class="filter-pair">
-              <span class="text-sm font-medium surface-muted">{{ t('admin.dashboard.timeRange') }}:</span>
-              <div class="filter-field filter-field--date">
-                <DateRangePicker
-                  v-model:start-date="startDate"
-                  v-model:end-date="endDate"
-                  @change="onDateRangeChange"
-                />
-              </div>
-            </div>
+        <div class="usage-date py-2 pl-3 sm:pl-0" data-testid="usage-date-range">
+          <div class="filter-pair">
+            <span class="text-sm font-medium surface-muted">{{ t('admin.dashboard.timeRange') }}:</span>
+            <DateRangePicker
+              v-model:start-date="startDate"
+              v-model:end-date="endDate"
+              @change="onDateRangeChange"
+            />
           </div>
         </div>
       </div>
 
-      <div class="usage-workspace-filters workspace-fixed p-4">
-        <div class="usage-filter-layout flex flex-wrap items-end justify-between gap-4">
+      <div class="usage-workspace-filters workspace-fixed p-3 sm:px-4">
+        <div class="usage-filter-layout flex flex-wrap items-end justify-between gap-2.5">
           <div v-if="activeTab === 'errors'" class="usage-filter-fields filter-bar flex-1">
             <div class="filter-field">
               <label class="input-label">{{ t('usage.errors.keyName') }}</label>
@@ -58,7 +52,7 @@
               <Select v-model="errorFilter.status_code" :options="errorStatusOptions" @change="applyErrorFilters" />
             </div>
           </div>
-          <div v-else class="usage-filter-fields filter-bar flex-1">
+          <div v-else class="usage-filter-fields filter-bar flex-1 items-end" data-testid="usage-primary-filters">
             <div class="filter-field">
               <label class="input-label">{{ t('usage.apiKeyFilter') }}</label>
               <Select v-model="filters.api_key_id" :options="apiKeyOptions" @change="applyFilters" />
@@ -75,25 +69,30 @@
               <label class="input-label">{{ t('usage.type') }}</label>
               <Select v-model="filters.request_type" :options="requestTypeOptions" @change="applyFilters" />
             </div>
-            <div class="filter-field">
-              <label class="input-label">{{ t('usage.compactionFilter') }}</label>
-              <Select v-model="filters.native_compaction_v2" :options="compactionOptions" @change="applyFilters" />
-            </div>
-            <div v-if="subscriptionFeatureEnabled" class="filter-field">
-              <label class="input-label">{{ t('admin.usage.billingType') }}</label>
-              <Select v-model="filters.billing_type" :options="billingTypeOptions" @change="applyFilters" />
-            </div>
-            <div class="filter-field">
-              <label class="input-label">{{ t('admin.usage.billingMode') }}</label>
-              <Select v-model="filters.billing_mode" :options="billingModeOptions" @change="applyFilters" />
-            </div>
+            <button
+              type="button"
+              class="btn btn-secondary h-[var(--control-height)] gap-1.5 whitespace-nowrap"
+              data-testid="usage-advanced-toggle"
+              :aria-expanded="showAdvancedFilters"
+              @click="showAdvancedFilters = !showAdvancedFilters"
+            >
+              <span>{{ showAdvancedFilters ? t('admin.usage.fewerFilters') : t('admin.usage.moreFilters') }}</span>
+              <span
+                v-if="activeAdvancedCount > 0 && !showAdvancedFilters"
+                class="inline-flex h-4 min-w-4 items-center justify-center rounded-md bg-primary-500/15 px-1 text-[11px] font-semibold tabular-nums text-primary-600 dark:text-primary-400"
+                data-testid="usage-advanced-count"
+              >
+                {{ activeAdvancedCount }}
+              </span>
+              <Icon name="chevronDown" size="sm" :class="['transition-transform', showAdvancedFilters ? 'rotate-180' : '']" />
+            </button>
           </div>
 
-          <div class="usage-filter-actions flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
-            <button type="button" @click="refreshData" :disabled="activeTab === 'errors' ? errorLoading : loading" class="btn btn-secondary">
+          <div class="usage-filter-actions flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto lg:ml-auto lg:flex-nowrap">
+            <button type="button" @click="refreshData" :disabled="activeTab === 'errors' ? errorLoading : loading" class="btn btn-secondary h-[var(--control-height)]">
               {{ t('common.refresh') }}
             </button>
-            <button type="button" @click="resetFilters" class="btn btn-secondary">
+            <button type="button" @click="resetFilters" class="btn btn-secondary h-[var(--control-height)]">
               {{ t('common.reset') }}
             </button>
             <div class="relative" ref="columnDropdownRef">
@@ -102,7 +101,7 @@
                 data-testid="usage-column-settings"
                 @click="showColumnDropdown = !showColumnDropdown"
                 @keydown.esc.stop.prevent="showColumnDropdown = false"
-                class="btn btn-secondary px-2 md:px-3"
+                class="btn btn-secondary h-[var(--control-height)] px-2 md:px-3"
                 :title="t('admin.users.columnSettings')"
               >
                 <Icon name="grid" size="sm" />
@@ -134,9 +133,31 @@
               </Transition>
               </Teleport>
             </div>
-            <button v-if="activeTab !== 'errors'" type="button" @click="exportToCSV" :disabled="exporting" class="btn btn-primary">
+            <button v-if="activeTab !== 'errors'" type="button" @click="exportToCSV" :disabled="exporting" class="btn btn-primary h-[var(--control-height)]">
               {{ exporting ? t('usage.exporting') : t('usage.exportCsv') }}
             </button>
+          </div>
+        </div>
+
+        <div
+          v-if="activeTab !== 'errors'"
+          v-show="showAdvancedFilters"
+          class="mt-2.5 border-t border-dashed border-[var(--surface-edge)] pt-2.5"
+          data-testid="usage-advanced-filters"
+        >
+          <div class="usage-filter-fields filter-bar">
+            <div class="filter-field">
+              <label class="input-label">{{ t('usage.compactionFilter') }}</label>
+              <Select v-model="filters.native_compaction_v2" :options="compactionOptions" @change="applyFilters" />
+            </div>
+            <div v-if="subscriptionFeatureEnabled" class="filter-field">
+              <label class="input-label">{{ t('admin.usage.billingType') }}</label>
+              <Select v-model="filters.billing_type" :options="billingTypeOptions" @change="applyFilters" />
+            </div>
+            <div class="filter-field">
+              <label class="input-label">{{ t('admin.usage.billingMode') }}</label>
+              <Select v-model="filters.billing_mode" :options="billingModeOptions" @change="applyFilters" />
+            </div>
           </div>
         </div>
       </div>
@@ -230,6 +251,7 @@ const appStore = useAppStore()
 const usageLogs = ref<UsageLog[]>([])
 const loading = ref(false)
 const exporting = ref(false)
+const showAdvancedFilters = ref(false)
 const errorRows = ref<UserErrorRequest[]>([])
 const errorLoading = ref(false)
 const errorPage = ref(1)
@@ -428,6 +450,14 @@ const refreshData = async () => {
   historySnapshot.reset()
   await Promise.all([loadLogs(), ...(activeTab.value === 'errors' ? [loadErrors()] : [])])
 }
+
+const activeAdvancedCount = computed(() => {
+  let count = 0
+  if (filters.value.native_compaction_v2 != null) count++
+  if (subscriptionFeatureEnabled.value && filters.value.billing_type != null) count++
+  if (filters.value.billing_mode != null) count++
+  return count
+})
 
 const resetFilters = () => {
   const range = getLast24HoursRangeDates()
@@ -836,9 +866,10 @@ useLocaleRefresh(() => Promise.all([loadLogs(), loadFilterOptions()]))
   .usage-detail-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
   .usage-detail-tabs > button { flex: none; white-space: nowrap; }
   .usage-workspace-filters { padding: 12px 14px; }
-  .usage-filter-layout { flex-direction: column; align-items: stretch; gap: 8px; }
+  .usage-filter-layout { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 10px; }
+  .usage-filter-fields { flex: 1 1 auto; min-width: 0; align-items: flex-end; }
   .usage-filter-fields .input-label { min-height: 16px; margin-bottom: 4px; font-size: 12px; line-height: 16px; }
-  .usage-filter-actions { width: 100%; gap: 8px; }
+  .usage-filter-actions { width: auto; margin-left: auto; flex-wrap: nowrap; flex-shrink: 0; gap: 8px; }
 }
 @media (min-width: 1024px) and (max-height: 799px) {
   .usage-workspace-filters { padding: 8px 12px; }

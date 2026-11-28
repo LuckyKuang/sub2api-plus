@@ -1,6 +1,6 @@
 <template>
-  <div class="card p-4">
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+  <div :class="embedded ? 'flex min-h-0 flex-1 flex-col' : 'card p-4'">
+    <div v-if="!embedded" class="mb-4 flex flex-wrap items-center justify-between gap-2">
       <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
         {{ t('admin.dashboard.groupDistribution') }}
       </h3>
@@ -26,10 +26,10 @@
         </button>
       </div>
     </div>
-    <div v-if="loading" class="flex h-48 items-center justify-center">
+    <div v-if="loading" :class="embedded ? 'flex min-h-48 flex-1 items-center justify-center' : 'flex h-48 items-center justify-center'">
       <LoadingSpinner />
     </div>
-    <div v-else-if="displayGroupStats.length > 0 && chartData" class="flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
+    <div v-else-if="displayGroupStats.length > 0 && chartData" :class="embedded ? 'flex min-h-0 flex-1 flex-col items-center gap-4 sm:flex-row sm:gap-6' : 'flex flex-col items-center gap-4 sm:flex-row sm:gap-6'">
       <div class="h-48 w-48 shrink-0">
         <Doughnut :data="chartData" :options="doughnutOptions" />
       </div>
@@ -91,7 +91,7 @@
     </div>
     <div
       v-else
-      class="flex h-48 items-center justify-center text-sm surface-muted"
+      :class="embedded ? 'flex min-h-48 flex-1 items-center justify-center text-sm surface-muted' : 'flex h-48 items-center justify-center text-sm surface-muted'"
     >
       {{ t('admin.dashboard.noDataAvailable') }}
     </div>
@@ -121,6 +121,7 @@ type DistributionMetric = 'tokens' | 'actual_cost'
 const props = withDefaults(defineProps<{
   groupStats: GroupStat[]
   loading?: boolean
+  embedded?: boolean
   metric?: DistributionMetric
   showMetricToggle?: boolean
   enableBreakdown?: boolean
@@ -130,6 +131,7 @@ const props = withDefaults(defineProps<{
   filters?: Record<string, any>
 }>(), {
   loading: false,
+  embedded: false,
   metric: 'tokens',
   showMetricToggle: false,
   enableBreakdown: true,

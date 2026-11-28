@@ -99,7 +99,16 @@
             <h3 class="text-[15px] font-semibold">{{ t('affiliate.invitees.title') }}</h3>
             <span class="text-xs tabular-nums surface-muted">{{ t('common.total') }}: {{ detail.invitees.length }}</span>
           </header>
-          <div v-if="detail.invitees.length === 0" class="p-6 text-center text-sm surface-muted">{{ t('affiliate.invitees.empty') }}</div>
+          <div
+            v-if="detail.invitees.length === 0"
+            class="affiliate-invitees-empty flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center"
+            data-testid="affiliate-invitees-empty"
+          >
+            <div class="flex h-12 w-12 items-center justify-center rounded-lg surface-inset">
+              <Icon name="users" size="lg" class="surface-muted" />
+            </div>
+            <p class="text-sm surface-muted">{{ t('affiliate.invitees.empty') }}</p>
+          </div>
           <div v-else ref="inviteeViewport" class="record-table-scroll workspace-table-viewport affiliate-invitees-viewport">
             <table class="record-table w-full min-w-[560px] text-left text-sm">
               <thead>
@@ -259,6 +268,7 @@ onMounted(() => {
 .affiliate-guide-step { color: var(--surface-muted); opacity: .65; font: 500 12px/1.5 ui-monospace, monospace; }
 .affiliate-invitees { border-radius: var(--surface-radius); overflow: hidden; }
 .affiliate-invitees-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; }
+.affiliate-invitees-empty { min-height: 220px; }
 .affiliate-invitees-viewport { padding: 0 16px 12px; }
 @media (min-width: 1024px) {
   .affiliate-invitees :deep(.static-table-frame) { flex: 1 1 0; min-height: 0; height: 0; overflow: hidden; }

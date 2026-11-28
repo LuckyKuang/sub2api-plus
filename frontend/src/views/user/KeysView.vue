@@ -4,7 +4,7 @@
       <template #filters>
         <div class="flex flex-col gap-3">
           <div class="filter-bar">
-            <div class="filter-field filter-field--search">
+            <div class="filter-field filter-field--search keys-search-field">
               <SearchInput
                 v-model="filterSearch"
                 :placeholder="t('keys.searchPlaceholder')"
@@ -75,11 +75,16 @@
               </button>
             </div>
           </div>
-          <EndpointPopover
+          <div
             v-if="publicSettings?.api_base_url || (publicSettings?.custom_endpoints?.length ?? 0) > 0"
-            :api-base-url="publicSettings?.api_base_url || ''"
-            :custom-endpoints="publicSettings?.custom_endpoints || []"
-          />
+            class="border-t border-[var(--surface-edge)] pt-2.5"
+            data-testid="keys-endpoint-bar"
+          >
+            <EndpointPopover
+              :api-base-url="publicSettings?.api_base_url || ''"
+              :custom-endpoints="publicSettings?.custom_endpoints || []"
+            />
+          </div>
           <div v-if="selectedIds.length" class="surface-subcard flex flex-wrap items-center justify-between gap-3 px-3.5 py-2 text-sm">
             <span class="font-medium text-gray-900 dark:text-white">
               {{ t('keys.bulkEdit.selectedCount', { count: selectedIds.length }) }}
@@ -2229,3 +2234,12 @@ onUnmounted(() => {
 })
 useLocaleRefresh(() => Promise.all([loadApiKeys(), loadGroups(), refreshQuotes()]))
 </script>
+
+<style scoped>
+@media (min-width: 1024px) {
+  .keys-search-field {
+    flex: 0 0 210px;
+    width: 210px;
+  }
+}
+</style>

@@ -1,256 +1,268 @@
 <template>
   <AppLayout workspace>
     <div class="workspace-page admin-dashboard">
-      <div class="card workspace-fixed dashboard-toolbar p-3">
-            <div class="flex flex-wrap items-center gap-2.5">
-              <div class="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-                <span class="text-xs font-medium sm:text-[13px] surface-muted"
-                  >{{ t('admin.dashboard.timeRange') }}:</span
-                >
-                <DateRangePicker
-                  class="min-w-0 max-w-full"
-                  v-model:start-date="startDate"
-                  v-model:end-date="endDate"
-                  @change="onDateRangeChange"
+      <div class="card workspace-fixed dashboard-overview p-3" data-testid="admin-dashboard-overview">
+        <div class="dashboard-toolbar dashboard-overview-bar flex flex-wrap items-center gap-2.5 border-b border-[var(--surface-edge)] pb-2.5">
+          <div class="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-2">
+            <div class="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+              <span class="text-xs font-medium sm:text-[13px] surface-muted"
+                >{{ t('admin.dashboard.timeRange') }}:</span
+              >
+              <DateRangePicker
+                class="min-w-0 max-w-full"
+                v-model:start-date="startDate"
+                v-model:end-date="endDate"
+                @change="onDateRangeChange"
+              />
+            </div>
+            <div class="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+              <span class="text-xs font-medium sm:text-[13px] surface-muted"
+                >{{ t('admin.dashboard.granularity') }}:</span
+              >
+              <div class="w-24 min-w-0 max-w-full">
+                <Select
+                  v-model="granularity"
+                  :options="granularityOptions"
+                  @change="loadChartData"
                 />
-              </div>
-              <button @click="refreshAll" :disabled="chartsLoading || overviewRefresh.fetching.value" class="btn btn-secondary">
-                {{ t('common.refresh') }}
-              </button>
-              <div class="flex w-full min-w-0 flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
-                <span class="text-xs font-medium sm:text-[13px] surface-muted"
-                  >{{ t('admin.dashboard.granularity') }}:</span
-                >
-                <div class="w-24 min-w-0 max-w-full">
-                  <Select
-                    v-model="granularity"
-                    :options="granularityOptions"
-                    @change="loadChartData"
-                  />
-                </div>
-              </div>
-              <div class="dashboard-refresh flex flex-wrap items-center gap-2.5">
-                <RefreshControl :state="overviewRefresh" />
-                <button v-if="!stats && overviewRefresh.error.value" class="btn btn-secondary" @click="refreshAll">{{ t('inspection.retry') }}</button>
               </div>
             </div>
           </div>
 
-      <!-- Loading State: KPI skeletons (match the loaded layout to avoid a jump) -->
-      <div v-if="loading && !stats" class="dashboard-kpis workspace-fixed flex flex-col gap-3">
-        <div class="card p-4">
-          <div class="skeleton h-3 w-24"></div>
-          <div class="skeleton mt-2.5 h-8 w-40"></div>
-          <div class="skeleton mt-2.5 h-3 w-56"></div>
+          <div class="dashboard-refresh flex flex-wrap items-center gap-2 sm:ml-auto">
+            <button
+              type="button"
+              :disabled="chartsLoading || usageStatsLoading || overviewRefresh.fetching.value"
+              class="btn btn-secondary"
+              @click="refreshAll"
+            >
+              {{ t('common.refresh') }}
+            </button>
+            <RefreshControl :state="overviewRefresh" />
+            <button
+              v-if="!stats && overviewRefresh.error.value"
+              type="button"
+              class="btn btn-secondary"
+              @click="refreshAll"
+            >
+              {{ t('inspection.retry') }}
+            </button>
+          </div>
         </div>
-        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
-          <div v-for="n in 6" :key="n" class="card p-3">
-            <div class="skeleton h-3 w-16"></div>
-            <div class="skeleton mt-2.5 h-5 w-20"></div>
-            <div class="skeleton mt-2 h-3 w-24"></div>
+
+        <div
+          v-if="usageStatsError"
+          role="alert"
+          data-testid="dashboard-usage-stats-error"
+          class="surface-subcard mt-2.5 flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-red-600 dark:text-red-400"
+        >
+          <span>{{ usageStatsError }}</span>
+          <button type="button" class="btn btn-secondary btn-sm" @click="loadUsageStats(true)">
+            {{ t('inspection.retry') }}
+          </button>
+        </div>
+
+        <div v-if="loading && !stats" class="mt-2.5 flex flex-col gap-2.5" data-testid="dashboard-overview-skeleton">
+          <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+            <div v-for="n in 4" :key="`main-sk-${n}`" class="surface-subcard p-3">
+              <div class="skeleton h-3 w-20"></div>
+              <div class="skeleton mt-2 h-7 w-28"></div>
+              <div class="skeleton mt-2 h-3 w-36"></div>
+              <div class="mt-2.5 border-t border-[var(--surface-edge)] pt-2">
+                <div class="skeleton h-3 w-full"></div>
+              </div>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+            <div v-for="n in 4" :key="`res-sk-${n}`" class="surface-subcard px-3 py-2">
+              <div class="skeleton h-4 w-32"></div>
+            </div>
+          </div>
+        </div>
+
+        <div v-else-if="stats" class="mt-2.5 flex flex-col gap-2.5">
+          <div class="dashboard-kpi-primary grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+            <!-- Total Requests -->
+            <div class="surface-subcard flex flex-col justify-between p-3">
+              <div>
+                <div class="flex items-center justify-between gap-2">
+                  <p class="text-xs font-medium surface-muted">{{ t('usage.totalRequests') }}</p>
+                  <span class="dashboard-range-tag">{{ t('admin.dashboard.selectedRange') }}</span>
+                </div>
+                <p class="mt-1 text-2xl font-bold tracking-tight tabular-nums text-gray-900 dark:text-white">
+                  {{ formatNumber(usageStats?.total_requests ?? 0) }}
+                </p>
+                <p class="mt-0.5 text-xs surface-muted">
+                  {{ t('admin.dashboard.requestsInRange') }}
+                </p>
+              </div>
+              <div class="mt-2.5 flex items-center justify-between gap-2 border-t border-[var(--surface-edge)] pt-2 text-xs tabular-nums surface-muted">
+                <span>{{ t('admin.dashboard.todayLabel') }} {{ formatNumber(stats.today_requests) }}</span>
+                <span>{{ t('admin.dashboard.cumulativeLabel') }} {{ formatNumber(stats.total_requests) }}</span>
+              </div>
+            </div>
+
+            <!-- Total Tokens -->
+            <div class="surface-subcard flex flex-col justify-between p-3">
+              <div>
+                <div class="flex items-center justify-between gap-2">
+                  <p class="text-xs font-medium surface-muted">{{ t('usage.totalTokens') }}</p>
+                  <span class="dashboard-range-tag">{{ t('admin.dashboard.selectedRange') }}</span>
+                </div>
+                <p class="mt-1 text-2xl font-bold tracking-tight tabular-nums text-gray-900 dark:text-white">
+                  {{ formatTokens(usageStats?.total_tokens ?? 0) }}
+                </p>
+                <p class="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs tabular-nums surface-muted">
+                  <span>{{ t('dashboard.input') }} {{ rangeTokenShare(usageStats?.total_input_tokens) }}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{{ t('dashboard.output') }} {{ rangeTokenShare(usageStats?.total_output_tokens) }}</span>
+                  <span aria-hidden="true">·</span>
+                  <span class="group relative inline-flex cursor-help items-center gap-0.5" tabindex="0">
+                    <span>{{ t('dashboard.cache') }} {{ rangeTokenShare(rangeCacheTokens) }}</span>
+                    <svg class="h-3.5 w-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span class="dashboard-cache-popover pointer-events-none absolute left-1/2 top-full z-30 mt-2 hidden w-56 -translate-x-1/2 border border-[var(--surface-edge)] p-3 text-left text-xs shadow-lg group-hover:block group-focus:block surface-panel surface-muted">
+                      <span class="mb-2 block font-medium text-gray-900 dark:text-white">
+                        {{ t('usage.cacheBreakdown') }}
+                      </span>
+                      <span class="flex items-center justify-between gap-3">
+                        <span>{{ t('usage.cacheCreationTokensLabel') }}</span>
+                        <span class="tabular-nums">
+                          {{ formatTokens(usageStats?.total_cache_creation_tokens ?? 0) }} ({{ rangeTokenShare(usageStats?.total_cache_creation_tokens) }})
+                        </span>
+                      </span>
+                      <span class="mt-1 flex items-center justify-between gap-3">
+                        <span>{{ t('usage.cacheReadTokensLabel') }}</span>
+                        <span class="tabular-nums">
+                          {{ formatTokens(usageStats?.total_cache_read_tokens ?? 0) }} ({{ rangeTokenShare(usageStats?.total_cache_read_tokens) }})
+                        </span>
+                      </span>
+                    </span>
+                  </span>
+                </p>
+              </div>
+              <div class="mt-2.5 flex items-center justify-between gap-2 border-t border-[var(--surface-edge)] pt-2 text-xs tabular-nums surface-muted">
+                <span>{{ t('admin.dashboard.todayLabel') }} {{ formatTokens(stats.today_tokens) }}</span>
+                <span>{{ t('admin.dashboard.cumulativeLabel') }} {{ formatTokens(stats.total_tokens) }}</span>
+              </div>
+            </div>
+
+            <!-- Total Cost -->
+            <div class="surface-subcard flex flex-col justify-between p-3">
+              <div>
+                <div class="flex items-center justify-between gap-2">
+                  <p class="text-xs font-medium surface-muted">{{ t('usage.totalCost') }}</p>
+                  <span class="dashboard-range-tag">{{ t('admin.dashboard.selectedRange') }}</span>
+                </div>
+                <p class="mt-1 text-2xl font-bold tracking-tight tabular-nums text-green-600 dark:text-green-400">
+                  ${{ formatCost(usageStats?.total_actual_cost ?? 0) }}
+                </p>
+                <p class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs tabular-nums surface-muted">
+                  <span class="text-orange-500 dark:text-orange-400">
+                    {{ t('admin.dashboard.accountCost') }} ${{ formatCost(usageStats?.total_account_cost ?? 0) }}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {{ t('admin.dashboard.standard') }} ${{ formatCost(usageStats?.total_cost ?? 0) }}
+                  </span>
+                </p>
+              </div>
+              <div class="mt-2.5 flex items-center justify-between gap-2 border-t border-[var(--surface-edge)] pt-2 text-xs tabular-nums surface-muted">
+                <span :title="`${t('admin.dashboard.actual')} $${formatCost(stats.today_actual_cost)} / ${t('admin.dashboard.accountCost')} $${formatCost(stats.today_account_cost)} / ${t('admin.dashboard.standard')} $${formatCost(stats.today_cost)}`">
+                  {{ t('admin.dashboard.todayLabel') }} ${{ formatCost(stats.today_actual_cost) }}
+                </span>
+                <span :title="`${t('admin.dashboard.actual')} $${formatCost(stats.total_actual_cost)} / ${t('admin.dashboard.accountCost')} $${formatCost(stats.total_account_cost)} / ${t('admin.dashboard.standard')} $${formatCost(stats.total_cost)}`">
+                  {{ t('admin.dashboard.cumulativeLabel') }} ${{ formatCost(stats.total_actual_cost) }}
+                </span>
+              </div>
+            </div>
+
+            <!-- Avg Duration -->
+            <div class="surface-subcard flex flex-col justify-between p-3">
+              <div>
+                <div class="flex items-center justify-between gap-2">
+                  <p class="text-xs font-medium surface-muted">{{ t('usage.avgDuration') }}</p>
+                  <span class="dashboard-range-tag">{{ t('admin.dashboard.selectedRange') }}</span>
+                </div>
+                <p class="mt-1 text-2xl font-bold tracking-tight tabular-nums text-gray-900 dark:text-white">
+                  {{ formatDuration(usageStats?.average_duration_ms ?? 0) }}
+                </p>
+                <p class="mt-0.5 text-xs surface-muted">
+                  {{ t('admin.dashboard.avgDurationInRange') }}
+                </p>
+              </div>
+              <div class="mt-2.5 flex items-center justify-between gap-2 border-t border-[var(--surface-edge)] pt-2 text-xs tabular-nums surface-muted">
+                <span>{{ t('admin.dashboard.historicalAvg') }} {{ formatDuration(stats.average_duration_ms) }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="dashboard-kpi-resources grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+            <!-- API Keys -->
+            <div class="surface-subcard flex items-center justify-between gap-2 px-3 py-2 tabular-nums">
+              <div class="flex min-w-0 items-center gap-2">
+                <Icon name="key" size="sm" class="shrink-0 surface-muted" :stroke-width="2" />
+                <span class="truncate text-xs surface-muted">{{ t('admin.dashboard.apiKeys') }}</span>
+                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{ formatNumber(stats.total_api_keys) }}</span>
+              </div>
+              <span class="shrink-0 text-xs text-green-600 dark:text-green-400">
+                {{ formatNumber(stats.active_api_keys) }} {{ t('common.active') }}
+              </span>
+            </div>
+
+            <!-- Accounts -->
+            <div class="surface-subcard flex items-center justify-between gap-2 px-3 py-2 tabular-nums">
+              <div class="flex min-w-0 items-center gap-2">
+                <Icon name="server" size="sm" class="shrink-0 surface-muted" :stroke-width="2" />
+                <span class="truncate text-xs surface-muted">{{ t('admin.dashboard.accounts') }}</span>
+                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{ formatNumber(stats.total_accounts) }}</span>
+              </div>
+              <div class="flex shrink-0 items-center gap-1.5 text-xs">
+                <span class="text-green-600 dark:text-green-400">{{ formatNumber(stats.normal_accounts) }} {{ t('common.active') }}</span>
+                <span v-if="stats.error_accounts > 0" class="text-red-500">{{ formatNumber(stats.error_accounts) }} {{ t('common.error') }}</span>
+              </div>
+            </div>
+
+            <!-- Users -->
+            <div class="surface-subcard flex items-center justify-between gap-2 px-3 py-2 tabular-nums">
+              <div class="flex min-w-0 items-center gap-2">
+                <Icon name="userPlus" size="sm" class="shrink-0 surface-muted" :stroke-width="2" />
+                <span class="truncate text-xs surface-muted">{{ t('admin.dashboard.users') }}</span>
+                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{ formatNumber(stats.total_users) }}</span>
+              </div>
+              <span class="shrink-0 text-xs surface-muted">
+                <span class="text-emerald-600 dark:text-emerald-400">+{{ formatNumber(stats.today_new_users) }} {{ t('admin.dashboard.todayLabel') }}</span>
+                <span class="mx-1" aria-hidden="true">·</span>
+                <span>{{ formatNumber(stats.active_users) }} {{ t('admin.dashboard.active') }}</span>
+              </span>
+            </div>
+
+            <!-- Performance -->
+            <div class="surface-subcard flex items-center justify-between gap-2 px-3 py-2 tabular-nums">
+              <div class="flex min-w-0 items-center gap-2">
+                <Icon name="bolt" size="sm" class="shrink-0 surface-muted" :stroke-width="2" />
+                <span class="truncate text-xs surface-muted">{{ t('admin.dashboard.performance') }}</span>
+                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{ formatTokens(stats.rpm) }} RPM</span>
+              </div>
+              <span class="shrink-0 text-xs font-medium text-violet-600 dark:text-violet-400">
+                {{ formatTokens(stats.tpm) }} TPM
+              </span>
+            </div>
           </div>
         </div>
       </div>
 
-      <template v-else-if="stats">
-        <!-- Hero: today's operational + financial pulse (the one primary focus) -->
-        <div class="dashboard-kpis workspace-fixed flex flex-col gap-3">
-          <div class="dashboard-hero card p-4">
-            <div class="flex flex-wrap items-start justify-between gap-3 sm:gap-5">
-              <div class="min-w-0">
-                <p class="text-xs font-medium surface-muted">{{ t('admin.dashboard.todayTokens') }}</p>
-                <p class="mt-0.5 text-2xl font-bold tracking-tight tabular-nums text-gray-900 dark:text-white">
-                  {{ formatTokens(stats.today_tokens) }}
-                </p>
-                <p class="mt-0.5 flex flex-wrap gap-x-1.5 text-xs tabular-nums surface-muted">
-                  <span>{{ t('dashboard.input') }} {{ todayTokenShare(stats.today_input_tokens) }}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{{ t('dashboard.output') }} {{ todayTokenShare(stats.today_output_tokens) }}</span>
-                  <template v-if="todayCacheTokens > 0">
-                    <span aria-hidden="true">·</span>
-                    <span>{{ t('dashboard.cache') }} {{ todayTokenShare(todayCacheTokens) }}</span>
-                  </template>
-                </p>
-              </div>
-              <div class="shrink-0 text-left sm:text-right">
-                <p class="text-xs font-medium surface-muted">{{ t('admin.dashboard.todayRequests') }}</p>
-                <p class="mt-0.5 text-xl font-bold tabular-nums text-gray-900 dark:text-white">{{ formatNumber(stats.today_requests) }}</p>
-                <p class="mt-0.5 text-xs tabular-nums surface-muted">{{ t('common.total') }}: {{ formatNumber(stats.total_requests) }}</p>
-              </div>
-            </div>
-            <div class="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-[var(--surface-edge)] pt-2.5 text-xs tabular-nums">
-              <span class="surface-muted">{{ t('admin.dashboard.actual') }}</span>
-              <span class="font-semibold text-green-600 dark:text-green-400">${{ formatCost(stats.today_actual_cost) }}</span>
-              <span class="surface-muted" aria-hidden="true">/</span>
-              <span class="surface-muted">{{ t('admin.dashboard.accountCost') }}</span>
-              <span class="font-medium text-orange-500 dark:text-orange-400">${{ formatCost(stats.today_account_cost) }}</span>
-              <span class="surface-muted" aria-hidden="true">/</span>
-              <span class="surface-muted">{{ t('admin.dashboard.standard') }}</span>
-              <span class="font-medium surface-muted">${{ formatCost(stats.today_cost) }}</span>
-            </div>
-          </div>
-
-          <!-- Supporting KPIs: uniform and neutral; color carries no meaning here -->
-          <div class="dashboard-kpi-grid grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
-          <!-- Total API Keys -->
-          <div class="card p-3">
-            <div class="flex items-center gap-2.5">
-              <div class="surface-subcard shrink-0 p-1.5">
-                <Icon name="key" size="sm" class="surface-muted" :stroke-width="2" />
-              </div>
-              <div class="min-w-0 tabular-nums">
-                <p class="text-xs font-medium surface-muted">
-                  {{ t('admin.dashboard.apiKeys') }}
-                </p>
-                <p class="text-lg font-bold text-gray-900 dark:text-white">
-                  {{ stats.total_api_keys }}
-                </p>
-                <p class="text-xs text-green-600 dark:text-green-400">
-                  {{ stats.active_api_keys }} {{ t('common.active') }}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Service Accounts -->
-          <div class="card p-3">
-            <div class="flex items-center gap-2.5">
-              <div class="surface-subcard shrink-0 p-1.5">
-                <Icon name="server" size="sm" class="surface-muted" :stroke-width="2" />
-              </div>
-              <div class="min-w-0 tabular-nums">
-                <p class="text-xs font-medium surface-muted">
-                  {{ t('admin.dashboard.accounts') }}
-                </p>
-                <p class="text-lg font-bold text-gray-900 dark:text-white">
-                  {{ stats.total_accounts }}
-                </p>
-                <p class="text-xs">
-                  <span class="text-green-600 dark:text-green-400"
-                    >{{ stats.normal_accounts }} {{ t('common.active') }}</span
-                  >
-                  <span v-if="stats.error_accounts > 0" class="ml-1 text-red-500"
-                    >{{ stats.error_accounts }} {{ t('common.error') }}</span
-                  >
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <!-- New Users Today -->
-          <div class="card p-3">
-            <div class="flex items-center gap-2.5">
-              <div class="surface-subcard shrink-0 p-1.5">
-                <Icon name="userPlus" size="sm" class="surface-muted" :stroke-width="2" />
-              </div>
-              <div class="min-w-0 tabular-nums">
-                <p class="text-xs font-medium surface-muted">
-                  {{ t('admin.dashboard.users') }}
-                </p>
-                <p class="text-lg font-bold text-emerald-600 dark:text-emerald-400">
-                  +{{ stats.today_new_users }}
-                </p>
-                <p class="text-xs surface-muted">
-                  {{ t('common.total') }}: {{ formatNumber(stats.total_users) }}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Total Tokens -->
-          <div class="card p-3">
-            <div class="flex items-center gap-2.5">
-              <div class="surface-subcard shrink-0 p-1.5">
-                <Icon name="database" size="sm" class="surface-muted" :stroke-width="2" />
-              </div>
-              <div class="min-w-0 tabular-nums">
-                <p class="text-xs font-medium surface-muted">
-                  {{ t('admin.dashboard.totalTokens') }}
-                </p>
-                <p class="text-lg font-bold text-gray-900 dark:text-white">
-                  {{ formatTokens(stats.total_tokens) }}
-                </p>
-                <p class="flex flex-wrap gap-x-1 text-xs surface-muted">
-                  <span>{{ t('dashboard.input') }} {{ totalTokenShare(stats.total_input_tokens) }}</span>
-                  <span>&middot;</span>
-                  <span>{{ t('dashboard.output') }} {{ totalTokenShare(stats.total_output_tokens) }}</span>
-                  <span v-if="totalCacheTokens > 0">&middot; {{ t('dashboard.cache') }} {{ totalTokenShare(totalCacheTokens) }}</span>
-                </p>
-                <p class="text-xs">
-                  <span
-                    class="text-green-600 dark:text-green-400"
-                    :title="t('admin.dashboard.actual')"
-                    >${{ formatCost(stats.total_actual_cost) }}</span
-                  >
-                  <span class="surface-muted"> / </span>
-                  <span
-                    class="text-orange-500 dark:text-orange-400"
-                    :title="t('admin.dashboard.accountCost')"
-                    >${{ formatCost(stats.total_account_cost) }}</span
-                  >
-                  <span class="surface-muted"> / </span>
-                  <span
-                    class="surface-muted"
-                    :title="t('admin.dashboard.standard')"
-                    >${{ formatCost(stats.total_cost) }}</span
-                  >
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Performance (RPM/TPM) -->
-          <div class="card p-3">
-            <div class="flex items-center gap-2.5">
-              <div class="surface-subcard shrink-0 p-1.5">
-                <Icon name="bolt" size="sm" class="surface-muted" :stroke-width="2" />
-              </div>
-              <div class="min-w-0 flex-1 tabular-nums">
-                <p class="text-xs font-medium surface-muted">
-                  {{ t('admin.dashboard.performance') }}
-                </p>
-                <div class="flex items-baseline gap-1.5">
-                  <p class="text-lg font-bold text-gray-900 dark:text-white">
-                    {{ formatTokens(stats.rpm) }}
-                  </p>
-                  <span class="text-xs surface-muted">RPM</span>
-                </div>
-                <div class="flex items-baseline gap-1.5">
-                  <p class="text-xs font-semibold text-violet-600 dark:text-violet-400">
-                    {{ formatTokens(stats.tpm) }}
-                  </p>
-                  <span class="text-xs surface-muted">TPM</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Avg Response Time -->
-          <div class="card p-3">
-            <div class="flex items-center gap-2.5">
-              <div class="surface-subcard shrink-0 p-1.5">
-                <Icon name="clock" size="sm" class="surface-muted" :stroke-width="2" />
-              </div>
-              <div class="min-w-0 tabular-nums">
-                <p class="text-xs font-medium surface-muted">
-                  {{ t('admin.dashboard.avgResponse') }}
-                </p>
-                <p class="text-lg font-bold text-gray-900 dark:text-white">
-                  {{ formatDuration(stats.average_duration_ms) }}
-                </p>
-                <p class="text-xs surface-muted">
-                  {{ stats.active_users }} {{ t('admin.dashboard.activeUsers') }}
-                </p>
-              </div>
-            </div>
-          </div>
-          </div>
-        </div>
-
-        <!-- Charts Section -->
-        <WorkspaceTabs v-if="compactCharts" v-model="chartTab" class="workspace-fixed" :tabs="dashboardTabs" :label="t('workspace.charts')" />
+      <template v-if="stats">
+        <WorkspaceTabs
+          v-if="compactCharts"
+          v-model="chartTab"
+          class="workspace-fixed"
+          :tabs="dashboardTabs"
+          :label="t('workspace.charts')"
+        />
         <div class="workspace-body dashboard-charts">
-          <!-- Charts Grid -->
+          <!-- Row 1: Model Distribution | Group & Endpoint Distribution -->
           <div v-show="!compactCharts || chartTab === 'models'" class="dashboard-chart-grid grid grid-cols-1 gap-3 lg:grid-cols-2">
             <ModelDistributionChart
               workspace
@@ -267,17 +279,41 @@
               :end-date="endDate"
               @ranking-click="goToUserUsage"
             />
-            <TokenUsageTrend workspace :trend-data="trendData" :loading="chartsLoading" />
+            <GroupEndpointDistributionCard
+              workspace
+              :group-stats="groupStats"
+              :inbound-endpoint-stats="inboundEndpointStats"
+              :upstream-endpoint-stats="upstreamEndpointStats"
+              :endpoint-path-stats="endpointPathStats"
+              :group-loading="chartsLoading"
+              :endpoint-loading="usageStatsLoading"
+              :start-date="startDate"
+              :end-date="endDate"
+            />
           </div>
 
-          <!-- User Usage Trend (Full Width) -->
+          <!-- Row 2: Token Usage Trend (Full Width) -->
+          <div v-show="!compactCharts || chartTab === 'models'">
+            <TokenUsageTrend
+              full-width
+              :trend-data="trendData"
+              :loading="chartsLoading"
+            />
+          </div>
+
+          <!-- Row 3: Recent Usage (Top 12) (Full Width) -->
           <div v-show="!compactCharts || chartTab === 'users'" class="card dashboard-user-trend p-3.5">
             <div class="mb-3 flex flex-wrap items-center justify-between gap-2.5">
               <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('admin.dashboard.recentUsage') }} (Top 12)</h3>
               <div class="segmented-control" role="group" :aria-label="t('admin.dashboard.recentUsage')">
-                <button v-for="metric in (['tokens', 'actual_cost'] as const)" :key="metric" type="button"
+                <button
+                  v-for="metric in (['tokens', 'actual_cost'] as const)"
+                  :key="metric"
+                  type="button"
                   class="segmented-option"
-                  :aria-pressed="userTrendMetric === metric" @click="setUserTrendMetric(metric)">
+                  :aria-pressed="userTrendMetric === metric"
+                  @click="setUserTrendMetric(metric)"
+                >
                   {{ t(metric === 'tokens' ? 'admin.dashboard.tokens' : 'admin.dashboard.actualSpending') }}
                 </button>
               </div>
@@ -292,15 +328,10 @@
               </div>
             </div>
           </div>
-
-          <!-- Usage totals, group and endpoint distributions moved here from the
-               usage page: the dashboard is the one place with the date range. -->
-          <UsageOverviewPanel ref="usageOverviewRef" :start-date="startDate" :end-date="endDate" />
         </div>
       </template>
 
-      <!-- Empty/error: the overview failed to load and no inline error banner is shown -->
-      <div v-else class="card flex flex-1 items-center justify-center p-8">
+      <div v-else-if="!loading" class="card flex flex-1 items-center justify-center p-8">
         <EmptyState
           :title="t('common.noData')"
           :action-text="t('common.refresh')"
@@ -324,16 +355,18 @@ import RefreshControl from '@/components/common/RefreshControl.vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
-
-const { t } = useI18n()
 import { adminAPI } from '@/api/admin'
+import type { AdminUsageStatsResponse } from '@/api/admin/usage'
 import type {
   DashboardStats,
+  EndpointStat,
+  GroupStat,
   TrendDataPoint,
   ModelStat,
   UserUsageTrendPoint,
   UserSpendingRankingItem
 } from '@/types'
+import { extractApiErrorMessage } from '@/utils/apiError'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -341,8 +374,8 @@ import Icon from '@/components/icons/Icon.vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import Select from '@/components/common/Select.vue'
 import ModelDistributionChart from '@/components/charts/ModelDistributionChart.vue'
+import GroupEndpointDistributionCard from '@/components/charts/GroupEndpointDistributionCard.vue'
 import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
-import UsageOverviewPanel from '@/components/charts/UsageOverviewPanel.vue'
 import { formatTokenShare, sumTokenBuckets } from '@/utils/tokenShare'
 
 import {
@@ -357,7 +390,6 @@ import {
 } from 'chart.js'
 import { Line } from 'vue-chartjs'
 
-// Register Chart.js components
 ChartJS.register(
   CategoryScale,
   LinearScale,
@@ -368,6 +400,7 @@ ChartJS.register(
   Filler
 )
 
+const { t } = useI18n()
 const appStore = useAppStore()
 const router = useRouter()
 const compactCharts = useMediaQuery('(min-width: 1024px) and (max-height: 959px)')
@@ -377,17 +410,23 @@ const dashboardTabs = computed(() => [
   { value: 'users', label: t('workspace.userTrend') },
 ])
 watch(chartTab, async () => { await nextTick(); window.dispatchEvent(new Event('resize')) })
+
 const stats = ref<DashboardStats | null>(null)
-const usageOverviewRef = ref<InstanceType<typeof UsageOverviewPanel> | null>(null)
+const usageStats = ref<AdminUsageStatsResponse | null>(null)
+const usageStatsLoading = ref(false)
+const usageStatsError = ref('')
 const loading = ref(false)
 const chartsLoading = ref(false)
 const userTrendLoading = ref(false)
 const rankingLoading = ref(false)
 const rankingError = ref(false)
 
-// Chart data
 const trendData = ref<TrendDataPoint[]>([])
 const modelStats = ref<ModelStat[]>([])
+const groupStats = ref<GroupStat[]>([])
+const inboundEndpointStats = ref<EndpointStat[]>([])
+const upstreamEndpointStats = ref<EndpointStat[]>([])
+const endpointPathStats = ref<EndpointStat[]>([])
 const userTrend = ref<UserUsageTrendPoint[]>([])
 const userTrendMetric = ref<'tokens' | 'actual_cost'>('tokens')
 const rankingItems = ref<UserSpendingRankingItem[]>([])
@@ -395,27 +434,19 @@ const rankingTotalActualCost = ref(0)
 const rankingTotalRequests = ref(0)
 const rankingTotalTokens = ref(0)
 let chartLoadSeq = 0
+let usageStatsLoadSeq = 0
 let usersTrendLoadSeq = 0
 let rankingLoadSeq = 0
 const rankingLimit = 12
 
-const todayCacheTokens = computed(() => sumTokenBuckets(
-  stats.value?.today_cache_creation_tokens,
-  stats.value?.today_cache_read_tokens,
+const rangeCacheTokens = computed(() => sumTokenBuckets(
+  usageStats.value?.total_cache_creation_tokens,
+  usageStats.value?.total_cache_read_tokens,
 ))
 
-const totalCacheTokens = computed(() => sumTokenBuckets(
-  stats.value?.total_cache_creation_tokens,
-  stats.value?.total_cache_read_tokens,
-))
+const rangeTokenShare = (tokens: number | null | undefined): string =>
+  formatTokenShare(tokens, usageStats.value?.total_tokens) ?? '0.0%'
 
-const todayTokenShare = (tokens: number | null | undefined): string =>
-  formatTokenShare(tokens, stats.value?.today_tokens) ?? '0.0%'
-
-const totalTokenShare = (tokens: number | null | undefined): string =>
-  formatTokenShare(tokens, stats.value?.total_tokens) ?? '0.0%'
-
-// Helper function to format date in local timezone
 const formatLocalDate = (date: Date): string => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
@@ -429,28 +460,23 @@ const getLast24HoursRangeDates = (): { start: string; end: string } => {
   }
 }
 
-// Date range
 const granularity = ref<'day' | 'hour'>('hour')
 const defaultRange = getLast24HoursRangeDates()
 const startDate = ref(defaultRange.start)
 const endDate = ref(defaultRange.end)
 
-// Granularity options for Select component
 const granularityOptions = computed(() => [
   { value: 'day', label: t('admin.dashboard.day') },
   { value: 'hour', label: t('admin.dashboard.hour') }
 ])
 
-// Dark mode detection
 const isDarkMode = useDocumentDarkMode()
 
-// Chart colors
 const chartColors = computed(() => ({
   text: isDarkMode.value ? '#e5e5e5' : '#525252',
   grid: isDarkMode.value ? '#404040' : '#e5e5e5'
 }))
 
-// Line chart options (for user trend chart)
 const lineOptions = computed(() => ({
   animation: false as const,
   responsive: true,
@@ -513,7 +539,6 @@ const lineOptions = computed(() => ({
   }
 }))
 
-// User trend chart data
 const userTrendChartData = computed(() => {
   if (!userTrend.value?.length) return null
 
@@ -531,7 +556,6 @@ const userTrendChartData = computed(() => {
     return t('admin.redeem.userPrefix', { id: point.user_id })
   }
 
-  // Group by user_id to avoid merging different users with the same display name
   const userGroups = new Map<number, { name: string; data: Map<string, number> }>()
   const allDates = new Set<string>()
 
@@ -575,7 +599,6 @@ const userTrendChartData = computed(() => {
   }
 })
 
-// Format helpers
 const formatUserTrendValue = (value: number): string =>
   userTrendMetric.value === 'tokens' ? formatTokens(value) : `$${formatCost(value)}`
 
@@ -613,10 +636,11 @@ const formatCost = (value: number | null | undefined): string => {
 }
 
 const formatDuration = (ms: number): string => {
-  if (ms >= 1000) {
-    return `${(ms / 1000).toFixed(2)}s`
+  const safeMs = toFiniteNumber(ms)
+  if (safeMs >= 1000) {
+    return `${(safeMs / 1000).toFixed(2)}s`
   }
-  return `${Math.round(ms)}ms`
+  return `${Math.round(safeMs)}ms`
 }
 
 const goToUserUsage = (item: UserSpendingRankingItem) => {
@@ -630,18 +654,15 @@ const goToUserUsage = (item: UserSpendingRankingItem) => {
   })
 }
 
-// Date range change handler
 const onDateRangeChange = (range: {
   startDate: string
   endDate: string
   preset: string | null
 }) => {
-  // Auto-select granularity based on date range
   const start = new Date(range.startDate)
   const end = new Date(range.endDate)
   const daysDiff = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24))
 
-  // If range is 1 day, use hourly granularity
   if (daysDiff <= 1) {
     granularity.value = 'hour'
   } else {
@@ -651,7 +672,6 @@ const onDateRangeChange = (range: {
   loadChartData()
 }
 
-// Load data
 const loadDashboardSnapshot = async (includeStats: boolean, includeCharts = true, quiet = false) => {
   const currentSeq = ++chartLoadSeq
   if (includeStats && !stats.value) {
@@ -666,7 +686,7 @@ const loadDashboardSnapshot = async (includeStats: boolean, includeCharts = true
       include_stats: includeStats,
       include_trend: includeCharts,
       include_model_stats: includeCharts,
-      include_group_stats: false,
+      include_group_stats: includeCharts,
       include_users_trend: false
     })
     if (currentSeq !== chartLoadSeq) return
@@ -676,6 +696,7 @@ const loadDashboardSnapshot = async (includeStats: boolean, includeCharts = true
     if (includeCharts) {
       trendData.value = response.trend || []
       modelStats.value = response.models || []
+      groupStats.value = response.groups || []
     }
   } catch (error) {
     if (currentSeq !== chartLoadSeq) return
@@ -686,6 +707,35 @@ const loadDashboardSnapshot = async (includeStats: boolean, includeCharts = true
     if (currentSeq === chartLoadSeq) {
       loading.value = false
       chartsLoading.value = false
+    }
+  }
+}
+
+const loadUsageStats = async (force = false) => {
+  const currentSeq = ++usageStatsLoadSeq
+  usageStatsLoading.value = true
+  usageStatsError.value = ''
+  try {
+    const response = await adminAPI.usage.getStats({
+      start_date: startDate.value,
+      end_date: endDate.value,
+      ...(force ? { nocache: 1 } : {}),
+    })
+    if (currentSeq !== usageStatsLoadSeq) return
+    usageStats.value = response
+    inboundEndpointStats.value = response.endpoints || []
+    upstreamEndpointStats.value = response.upstream_endpoints || []
+    endpointPathStats.value = response.endpoint_paths || []
+  } catch (error) {
+    if (currentSeq !== usageStatsLoadSeq) return
+    usageStatsError.value = extractApiErrorMessage(error, t('usage.overviewLoadFailed'))
+    usageStats.value = null
+    inboundEndpointStats.value = []
+    upstreamEndpointStats.value = []
+    endpointPathStats.value = []
+  } finally {
+    if (currentSeq === usageStatsLoadSeq) {
+      usageStatsLoading.value = false
     }
   }
 }
@@ -751,29 +801,39 @@ const loadUserSpendingRanking = async (quiet = false) => {
 const loadChartData = async () => {
   await Promise.all([
     loadDashboardSnapshot(false),
+    loadUsageStats(false),
     loadUsersTrend(),
     loadUserSpendingRanking()
   ])
 }
 
-// Every refresh cycle (manual or automatic) renews the whole block: overview
-// KPIs, both chart groups, the spending ranking and the usage overview panel.
 const overviewRefresh = useAutoRefresh({
-  storageKey: useColumnPreferenceKey('admin-overview-refresh'), intervals: [30, 60, 120], defaultInterval: 30, defaultEnabled: true,
+  storageKey: useColumnPreferenceKey('admin-overview-refresh'),
+  intervals: [30, 60, 120],
+  defaultInterval: 30,
+  defaultEnabled: true,
   shouldPause: () => chartsLoading.value,
   onRefresh: async () => {
     const results = await Promise.allSettled([
       loadDashboardSnapshot(true, true, true),
+      loadUsageStats(true),
       loadUsersTrend(true),
       loadUserSpendingRanking(true),
     ])
-    await usageOverviewRef.value?.reload()
     const failure = results.find(result => result.status === 'rejected')
     if (failure?.status === 'rejected') throw failure.reason
   },
 })
+
 const refreshAll = () => overviewRefresh.refresh()
-onBeforeUnmount(() => { chartLoadSeq++; usersTrendLoadSeq++; rankingLoadSeq++ })
+
+onBeforeUnmount(() => {
+  chartLoadSeq++
+  usageStatsLoadSeq++
+  usersTrendLoadSeq++
+  rankingLoadSeq++
+})
+
 onMounted(() => {
   void refreshAll()
 })
@@ -781,29 +841,29 @@ onMounted(() => {
 
 <style scoped>
 .dashboard-refresh { margin-left: auto; }
+.dashboard-range-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--surface-muted);
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius-tag);
+}
+.dashboard-cache-popover {
+  border-radius: var(--surface-radius-panel);
+}
 @media (min-width: 1024px) {
-  .dashboard-toolbar { padding: 10px 12px; }
-  .dashboard-toolbar > div { gap: 10px; }
-  .dashboard-kpis { gap: 8px; }
-  .dashboard-hero { min-width: 0; }
-  .dashboard-kpi-grid { gap: 8px; }
-  .dashboard-kpi-grid > .card { min-width: 0; padding: 10px; }
-  .dashboard-kpi-grid > .card > div { gap: 8px; }
-  /* The dashboard now carries the usage overview too, so the charts zone
-     scrolls vertically instead of dividing one viewport between fixed rows. */
+  .dashboard-overview { padding: 12px 14px; }
   .dashboard-charts { display: flex; min-height: 0; flex-direction: column; gap: 10px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; }
   .dashboard-charts > * { flex: none; }
   .dashboard-chart-grid { min-height: 300px; gap: 10px; }
-  .dashboard-user-trend { display: flex; flex-direction: column; overflow: hidden; min-height: 280px; padding: 12px; }
-  .dashboard-user-trend > div:first-child { flex: none; margin-bottom: 8px; }
-  .dashboard-line-canvas { position: relative; height: 248px; min-height: 0; flex: none; }
-}
-@media (min-width: 1024px) and (max-height: 959px) {
-  .dashboard-kpi-grid > .card { padding: 8px 10px; }
+  .dashboard-user-trend { display: flex; flex-direction: column; overflow: hidden; min-height: 280px; padding: 14px; }
+  .dashboard-user-trend > div:first-child { flex: none; margin-bottom: 10px; }
+  .dashboard-line-canvas { position: relative; height: 256px; min-height: 0; flex: none; }
 }
 @media (min-width: 1024px) and (max-height: 799px) {
-  .dashboard-toolbar { padding-top: 6px; padding-bottom: 6px; }
-  .dashboard-kpis { gap: 6px; }
-  .dashboard-kpi-grid { gap: 6px; }
+  .dashboard-overview { padding: 10px 12px; }
 }
 </style>

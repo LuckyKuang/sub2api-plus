@@ -40,6 +40,10 @@
       </div>
     </div>
 
+    <div v-if="$slots['bulk-actions']" class="layout-section-fixed workspace-fixed">
+      <slot name="bulk-actions" />
+    </div>
+
     <!-- 滚动区域：表格 -->
     <div class="layout-section-scrollable workspace-scroll">
       <div class="card table-scroll-container workspace-shell workspace-table-card">

@@ -74,7 +74,10 @@ function mountDashboard() {
         HelpTooltip: true,
         Icon: true,
         Pagination: true,
-        BaseDialog: true,
+        BaseDialog: defineComponent({
+          props: { show: Boolean },
+          template: '<div v-if="show"><slot /><slot name="footer" /></div>',
+        }),
         OpsConcurrencyCard: true,
         OpsSwitchRateTrendChart: true,
         OpsThroughputTrendChart: true,
@@ -163,6 +166,8 @@ describe('Ops dashboard workspace tabs', () => {
     const logComponent = wrapper.findComponent(OpsSystemLogTable)
     const initialLogInstance = logComponent.vm.$
     const initialLogElement = logComponent.element
+    await logPanel.get('[data-testid="ops-system-logs-advanced-toggle"]').trigger('click')
+    await logPanel.get('[data-testid="ops-system-logs-runtime-config-btn"]').trigger('click')
     const host = logPanel.findAll('label').find((label) => label.text().includes('admin.ops.systemLogs.host'))!
     const retention = logPanel.findAll('label').find((label) => label.text().includes('admin.ops.systemLogs.retentionDays'))!
     await host.get('input').setValue('api-node-2')

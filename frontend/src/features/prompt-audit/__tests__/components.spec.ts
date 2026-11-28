@@ -181,10 +181,13 @@ describe('Prompt Audit components', () => {
       const search = wrapper.get<HTMLButtonElement>('[data-test="event-search"]')
       expect(search.element.form).toBe(form.element)
       expect(form.findAll('label')).toHaveLength(12)
-      const actions = form.get('.event-actions')
+      const primaryRow = form.get('[data-testid="event-primary-filters"]')
+      const advancedRow = form.get('[data-testid="event-advanced-panel"]')
+      expect(primaryRow.findAll('label')).toHaveLength(4)
+      expect(advancedRow.findAll('label')).toHaveLength(8)
+      const actions = primaryRow.get('.event-actions')
       expect(search.element.parentElement).toBe(actions.element)
-      expect(form.findAll('label').at(-1)!.element.nextElementSibling).toBe(actions.element)
-      expect(form.element.lastElementChild).toBe(actions.element)
+      expect(primaryRow.element.lastElementChild).toBe(actions.element)
       const filters: PromptEventFilters = {
         decision: 'flag', risk_level: 'high', endpoint: '/v1/responses', client_ip: '203.0.113.9',
         group_id: '3', user_id: '7', api_key_id: '11', request_id: 'request-42',

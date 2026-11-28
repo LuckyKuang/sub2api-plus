@@ -97,7 +97,7 @@
 }
 
 /* Filter bars own their fill and corners, without an extra page-level frame. */
-.table-page-layout > .layout-section-fixed:not(.table-page-pagination):has(input.input, .select-trigger):not(:has(> .card, > .surface-card)) {
+.table-page-layout > .layout-section-fixed:not(.table-page-pagination):has(input.input, .select-trigger):not(:has(.card, .surface-card)) {
   padding: 8px 12px;
   border-radius: var(--surface-radius);
   background-color: var(--surface-fill);

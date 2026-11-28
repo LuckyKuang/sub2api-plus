@@ -1,37 +1,46 @@
 <template>
   <AppLayout appearance="user" workspace>
     <div class="image-tasks-shell">
-      <div v-if="showSwitcher" class="mode-switcher" data-testid="image-task-mode-switcher">
-        <div class="mode-switcher-track">
-          <button
-            v-for="card in modeCards"
-            :key="card.key"
-            type="button"
-            class="mode-card"
-            :class="{ 'mode-card-active': mode === card.key }"
-            :aria-pressed="mode === card.key"
-            :data-testid="'image-task-mode-' + card.key"
-            @click="selectMode(card.key)"
-          >
-            <span class="mode-card-icon"><Icon :name="card.icon" size="md" /></span>
-            <span class="mode-card-body">
-              <span class="mode-card-title">{{ card.title }}</span>
-              <span class="mode-card-hint">{{ card.hint }}</span>
-            </span>
-          </button>
-        </div>
-      </div>
-
       <p v-if="loading" role="status" class="card p-6 text-center text-sm surface-muted" data-testid="image-tasks-loading">{{ t('common.loading') }}</p>
       <p v-else-if="requestedUnavailable" role="status" class="card p-4 surface-muted" data-testid="image-tasks-requested-unavailable">
         {{ t('imageTasks.requestedUnavailable', { mode: t('imageTasks.modes.' + requestedMode + '.title'), reason: reasonLabel(requestedReason) }) }}
       </p>
-      <div v-if="!loading && anyAvailable" class="card flex flex-col gap-1.5 px-4 py-3">
-        <h2 v-if="!showSwitcher" class="text-base font-semibold">{{ t('imageTasks.modes.' + mode + '.title') }}</h2>
-        <p class="text-sm surface-muted">{{ t('imageTasks.ownership.' + mode) }}</p>
-        <p v-if="!canSubmit" role="status" class="text-sm surface-muted" data-testid="image-tasks-readonly">
-          {{ t('imageTasks.readOnly', { reason: reasonLabel(modes?.[mode]?.reason) }) }}
-        </p>
+      <div
+        v-if="!loading && anyAvailable"
+        class="card flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-3.5 py-2.5"
+        data-testid="image-tasks-header"
+      >
+        <div class="flex flex-wrap items-center gap-3">
+          <div v-if="showSwitcher" class="mode-switcher" data-testid="image-task-mode-switcher">
+            <div class="mode-switcher-track">
+              <button
+                v-for="card in modeCards"
+                :key="card.key"
+                type="button"
+                class="mode-card"
+                :class="{ 'mode-card-active': mode === card.key }"
+                :aria-pressed="mode === card.key"
+                :data-testid="'image-task-mode-' + card.key"
+                @click="selectMode(card.key)"
+              >
+                <span class="mode-card-icon"><Icon :name="card.icon" size="sm" /></span>
+                <span class="mode-card-title">{{ card.title }}</span>
+              </button>
+            </div>
+          </div>
+          <h2 v-else class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('imageTasks.modes.' + mode + '.title') }}</h2>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <p class="text-xs surface-muted">{{ t('imageTasks.ownership.' + mode) }}</p>
+          <span
+            v-if="!canSubmit"
+            role="status"
+            class="inline-flex items-center rounded-md bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-600 dark:text-amber-400"
+            data-testid="image-tasks-readonly"
+          >
+            {{ t('imageTasks.readOnly', { reason: reasonLabel(modes?.[mode]?.reason) }) }}
+          </span>
+        </div>
       </div>
 
       <div v-if="!loading && !anyAvailable" class="card workspace-shell p-8" data-testid="image-tasks-unavailable">
@@ -91,13 +100,11 @@ const modeCards = computed(() => [
     key: 'ordinary' as Mode,
     icon: 'sparkles' as const,
     title: t('imageTasks.modes.ordinary.title'),
-    hint: t('imageTasks.modes.ordinary.hint'),
   },
   {
     key: 'batch' as Mode,
     icon: 'grid' as const,
     title: t('imageTasks.modes.batch.title'),
-    hint: t('imageTasks.modes.batch.hint'),
   },
 ])
 
@@ -130,29 +137,28 @@ onMounted(async () => {
 }
 
 .mode-switcher {
-  display: flex;
-  justify-content: center;
+  display: inline-flex;
   flex-shrink: 0;
 }
 
 .mode-switcher-track {
   display: inline-flex;
-  gap: 8px;
-  padding: 6px;
+  gap: 4px;
+  padding: 3px;
   border: 1px solid var(--surface-edge, rgba(148, 163, 184, 0.25));
-  border-radius: var(--surface-radius-panel);
+  border-radius: var(--surface-radius-control);
   background: var(--surface-field, rgba(148, 163, 184, 0.06));
   max-width: 100%;
 }
 
 .mode-card {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  min-width: 200px;
-  padding: 8px 16px;
+  gap: 6px;
+  min-height: var(--control-height, 32px);
+  padding: 4px 12px;
   border: 1px solid transparent;
-  border-radius: var(--surface-radius-item);
+  border-radius: var(--surface-radius-tag);
   text-align: left;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
@@ -173,38 +179,28 @@ onMounted(async () => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--surface-radius-control);
+  width: 22px;
+  height: 22px;
+  border-radius: var(--surface-radius-tag);
   background: rgba(99, 102, 241, 0.12);
   color: rgb(99, 102, 241);
 }
 
-.mode-card-body {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.25;
-}
-
 .mode-card-title {
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 600;
-}
-
-.mode-card-hint {
-  font-size: 0.75rem;
-  color: var(--surface-muted);
+  white-space: nowrap;
 }
 
 @media (max-width: 639px) {
+  .mode-switcher,
   .mode-switcher-track {
     width: 100%;
-    flex-direction: column;
   }
 
   .mode-card {
-    min-width: 0;
-    width: 100%;
+    flex: 1 1 0%;
+    justify-content: center;
   }
 }
 </style>
