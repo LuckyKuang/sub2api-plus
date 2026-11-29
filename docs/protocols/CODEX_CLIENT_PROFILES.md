@@ -383,8 +383,8 @@ its result cannot overwrite a newer account binding.
 This source matrix applies identically to OAuth and API-key HTTP/WS provider
 requests, including retries, discovery and probes. Transport preference and
 inbound client classification never change the selected source.
-The November 18 manual upgrade selects stable `0.170.0` after this matrix;
-it changes the version declaration only. Valid administrator version overrides
+The November 29 manual upgrade selects stable `0.172.0`.
+The upgrade changes only the version declaration. Valid administrator version overrides
 retain priority and every selected family, OS, architecture and terminal stays intact.
 
 OpenAI monitor checks, Prompt Audit scans/model probes and Content Moderation
@@ -404,9 +404,9 @@ string clears it through an explicit null in the JSONB update.
 The exact compiled identity is:
 
 ```text
-User-Agent: codex_cli_rs/0.170.0 (Ubuntu 24.04; x86_64) xterm-256color
+User-Agent: codex_cli_rs/0.172.0 (Ubuntu 24.04; x86_64) xterm-256color
 Originator: codex_cli_rs
-Version: 0.170.0
+Version: 0.172.0
 ```
 
 The version resolver runs after source selection: a valid administrator version
@@ -657,7 +657,7 @@ Neither capability is implied by matching UA/Originator/Version.
 ## User-Agent suffix
 
 An administrator User-Agent may end with the official ` ({suffix})` group, for
-example `codex_cli_rs/0.170.0 (Ubuntu 24.04; x86_64) xterm-256color (mcp: server-a)`.
+example `codex_cli_rs/0.172.0 (Ubuntu 24.04; x86_64) xterm-256color (mcp: server-a)`.
 Pairing, validation, and manual version updates accept that form and keep the
 suffix unchanged. The gateway does not generate a suffix.
 
@@ -845,9 +845,21 @@ not count as authentication, account health or quota failures. A generation-
 scoped negative model cache prevents a late old-grant response from blocking
 a replacement grant. Other models on that account remain schedulable.
 
+
+## November 29 manual version upgrade
+
+The compiled Codex identity and managed CLI select official stable
+[`rust-v0.172.0`](https://github.com/openai/codex/releases/tag/rust-v0.172.0)
+at `3d86e43b075adeba2193ec5c22ac92f55afd82e6`. The source matrix above still
+owns the client family and fingerprint. Valid explicit administrator version
+settings retain priority over the compiled default. The release's model catalog
+has the same bytes and SHA-256 as the November 18 source below. The reviewed
+archive and executable digests are embedded, and the official binary wire
+suite exercises transparent HTTP relay, task JSONL and interactive TUI.
+
 ## November 18 protocol compatibility
 
-The manually selected default identity is stable `rust-v0.170.0` at
+The November 18 baseline selected `rust-v0.170.0` at
 `29eb79e9866b3262a777fdf8195c1b9e63684c91`; its source-priority matrix and
 environment fingerprint remain authoritative. The previous November 7 selection
 of `0.167.0` is superseded. The embedded managed CLI executable is upgraded to
@@ -965,8 +977,8 @@ See `openai_codex_account_identity.go`.
 
 ### Model catalog and descriptor source
 
-The Codex `/models` manifest is built from the release's own catalog:
-`codex-rs/models-manager/models.json` at `rust-v0.170.0`, embedded byte for byte
+The Codex `/models` manifest is built from the official
+`codex-rs/models-manager/models.json`, embedded byte for byte
 as `codex_models_catalog.json` and pinned by SHA-256 in
 `internal/pkg/openai/codex_model_catalog.go`. Fourteen descriptors, including
 the GPT-6.2 Sol/Astra entries added by `176cbbe92c`, replace the previous

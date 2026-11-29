@@ -232,7 +232,7 @@ func TestOpenAIQuotaRefreshLateRotationStillFencesOwner(t *testing.T) {
 					case "proxy":
 						current.Proxy.Host = "replacement.proxy.example"
 					case "identity":
-						current.Credentials["user_agent"] = "codex_cli_rs/0.170.0 (Mac OS X 14.0; arm64) iTerm"
+						current.Credentials["user_agent"] = "codex_cli_rs/0.172.0 (Mac OS X 14.0; arm64) iTerm"
 					}
 					base.accounts[account.ID] = current
 				}

@@ -103,7 +103,7 @@ func TestCodexRawIdentitySettingsRefreshPreservesSource(t *testing.T) {
 	})
 	for _, tc := range []struct{ raw, source string }{
 		{"", "compiled_default"},
-		{"codex_cli_rs/0.170.0 (Ubuntu 24.04; x86_64) xterm-256color", "global"},
+		{"codex_cli_rs/0.172.0 (Ubuntu 24.04; x86_64) xterm-256color", "global"},
 		{"\ncodex-tui/0.170.0 (Windows)", "compiled_default"},
 	} {
 		settings := &SettingService{settingRepo: &openAIIdentitySettingRepoStub{values: map[string]string{}}, cfg: &config.Config{}}
@@ -112,9 +112,9 @@ func TestCodexRawIdentitySettingsRefreshPreservesSource(t *testing.T) {
 		require.Equal(t, tc.raw, raw)
 		identity := resolveOpenAIOutboundIdentityFromSettings(context.Background(), nil, settings)
 		require.Equal(t, tc.source, identity.Source)
-		require.Equal(t, "codex_cli_rs/0.170.0 (Ubuntu 24.04; x86_64) xterm-256color", identity.UserAgent)
+		require.Equal(t, "codex_cli_rs/0.172.0 (Ubuntu 24.04; x86_64) xterm-256color", identity.UserAgent)
 		require.Equal(t, "codex_cli_rs", identity.Originator)
-		require.Equal(t, "0.170.0", identity.Version)
+		require.Equal(t, "0.172.0", identity.Version)
 	}
 }
 
@@ -130,7 +130,7 @@ func TestCodexRawIdentityCandidatesFallThroughWithCachedGlobalReads(t *testing.T
 					require.Equal(t, "global", identity.Source)
 					require.Equal(t, globalUA, identity.UserAgent)
 					require.Equal(t, "codex_vscode", identity.Originator)
-					require.Equal(t, "0.170.0", identity.Version)
+					require.Equal(t, "0.172.0", identity.Version)
 				}
 				settings = &SettingService{settingRepo: &openAIIdentitySettingRepoStub{values: map[string]string{SettingKeyOpenAICodexUserAgent: tc.raw}}}
 				for range 2 {
@@ -138,9 +138,9 @@ func TestCodexRawIdentityCandidatesFallThroughWithCachedGlobalReads(t *testing.T
 					require.Equal(t, tc.raw, raw, "cache must retain the invalid raw candidate")
 					identity := resolveOpenAIOutboundIdentityFromSettings(context.Background(), account, settings)
 					require.Equal(t, "compiled_default", identity.Source)
-					require.Equal(t, "codex_cli_rs/0.170.0 (Ubuntu 24.04; x86_64) xterm-256color", identity.UserAgent)
+					require.Equal(t, "codex_cli_rs/0.172.0 (Ubuntu 24.04; x86_64) xterm-256color", identity.UserAgent)
 					require.Equal(t, "codex_cli_rs", identity.Originator)
-					require.Equal(t, "0.170.0", identity.Version)
+					require.Equal(t, "0.172.0", identity.Version)
 				}
 			}
 		})
@@ -151,8 +151,8 @@ func TestCodexRawIdentityFallbackHTTPAndWebSocketWire(t *testing.T) {
 	for _, kind := range []string{AccountTypeOAuth, AccountTypeAPIKey} {
 		for _, passthrough := range []bool{false, true} {
 			for _, tc := range []struct{ name, accountUA, globalUA, wantUA, wantOriginator string }{
-				{"invalid account", "codex-tui/0.170.0 (Windows)\n", "codex_vscode/0.170.0 (Ubuntu 24.04; x86_64) vscode", "codex_vscode/0.170.0 (Ubuntu 24.04; x86_64) vscode", "codex_vscode"},
-				{"invalid global", "", "\rcodex-tui/0.170.0 (Windows)", "codex_cli_rs/0.170.0 (Ubuntu 24.04; x86_64) xterm-256color", "codex_cli_rs"},
+				{"invalid account", "codex-tui/0.170.0 (Windows)\n", "codex_vscode/0.172.0 (Ubuntu 24.04; x86_64) vscode", "codex_vscode/0.172.0 (Ubuntu 24.04; x86_64) vscode", "codex_vscode"},
+				{"invalid global", "", "\rcodex-tui/0.170.0 (Windows)", "codex_cli_rs/0.172.0 (Ubuntu 24.04; x86_64) xterm-256color", "codex_cli_rs"},
 			} {
 				t.Run(kind+"/passthrough="+map[bool]string{true: "on", false: "off"}[passthrough]+"/"+tc.name, func(t *testing.T) {
 					captured := make(chan http.Header, 2)
@@ -198,7 +198,7 @@ func TestCodexRawIdentityFallbackHTTPAndWebSocketWire(t *testing.T) {
 						h := <-captured
 						require.Equal(t, tc.wantUA, h.Get("User-Agent"))
 						require.Equal(t, tc.wantOriginator, h.Get("Originator"))
-						require.Equal(t, "0.170.0", h.Get("Version"))
+						require.Equal(t, "0.172.0", h.Get("Version"))
 						require.Equal(t, "Bearer fixture", h.Get("Authorization"))
 					}
 				})

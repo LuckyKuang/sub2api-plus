@@ -421,7 +421,7 @@ When forwarding these capacity events, Plus uses `server_error` for both
 `server_is_overloaded` and `slow_down`, preserving the original message.
 The pinned Codex SSE parser classifies the original `slow_down` as a rate
 limit and `server_is_overloaded` as overload. Plus keeps
-`rate_limit_exceeded` intact. [Codex SSE error parser](https://github.com/openai/codex/blob/29eb79e9866b3262a777fdf8195c1b9e63684c91/codex-rs/codex-api/src/sse/responses_error.rs#L82-L98)
+`rate_limit_exceeded` intact. [Codex SSE error parser](https://github.com/openai/codex/blob/3d86e43b075adeba2193ec5c22ac92f55afd82e6/codex-rs/codex-api/src/sse/responses_error.rs#L82-L98)
 Codex WebSocket HTTP-bridge and native WS turns deliver that rewritten event
 on the current connection instead of switching accounts or closing with a
 generic proxy failure.
