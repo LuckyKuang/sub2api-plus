@@ -41,6 +41,15 @@ func (s *stickyWritebackCache) GetSessionAccountID(context.Context, int64, strin
 	return s.accountID, nil
 }
 
+func (s *stickyWritebackCache) RefreshOrBindSessionAccountID(ctx context.Context, groupID int64, sessionHash string, accountID int64, ttl time.Duration) (bool, error) {
+	current, _ := s.GetSessionAccountID(ctx, groupID, sessionHash)
+	if current != 0 && current != accountID {
+		return false, nil
+	}
+	err := s.SetSessionAccountID(ctx, groupID, sessionHash, accountID, ttl)
+	return err == nil, err
+}
+
 func (s *stickyWritebackCache) SetSessionAccountID(ctx context.Context, groupID int64, session string, account int64, ttl time.Duration) error {
 	if s.finished {
 		deadline, _ := ctx.Deadline()
@@ -93,6 +102,7 @@ func TestGatewayMessagesStickyWritebackAfterForward(t *testing.T) {
 		for _, tt := range []struct {
 			name       string
 			bound      int64
+			rebound    int64
 			cancel     bool
 			fail       bool
 			wantWrites int
@@ -102,6 +112,7 @@ func TestGatewayMessagesStickyWritebackAfterForward(t *testing.T) {
 			{name: "refresh binding", bound: 9401, wantWrites: 1},
 			{name: "refresh after disconnect", bound: 9401, cancel: true, wantWrites: 1},
 			{name: "different binding", bound: 9499, cancel: true},
+			{name: "concurrent rebind", bound: 9401, rebound: 9499, cancel: true},
 			{name: "forward failed", cancel: true, fail: true},
 		} {
 			t.Run(name+"/"+tt.name, func(t *testing.T) {
@@ -136,6 +147,9 @@ func TestGatewayMessagesStickyWritebackAfterForward(t *testing.T) {
 						// Forward closes its upstream body on return. Cancel precisely
 						// after that work, before the handler's terminal sticky write.
 						cache.finished = true
+						if tt.rebound != 0 {
+							cache.accountID = tt.rebound
+						}
 						if tt.cancel {
 							cancel()
 						}
@@ -178,6 +192,9 @@ func TestGatewayMessagesStickyWritebackAfterForward(t *testing.T) {
 					require.ErrorIs(t, ctx.Err(), context.Canceled)
 				}
 				require.Len(t, cache.calls, tt.wantWrites)
+				if tt.rebound != 0 {
+					require.Equal(t, tt.rebound, cache.accountID)
+				}
 				for _, call := range cache.calls {
 					require.NoError(t, call.err, "a completed upstream request must retain its terminal sticky write")
 					require.Equal(t, groupID, call.groupID)

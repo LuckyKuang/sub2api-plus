@@ -4,9 +4,11 @@ package repository
 
 import (
 	"context"
+	"net/http"
 	"testing"
 	"time"
 
+	"github.com/LuckyKuang/sub2api-plus/internal/config"
 	"github.com/LuckyKuang/sub2api-plus/internal/service"
 	"github.com/stretchr/testify/require"
 )
@@ -124,4 +126,44 @@ func TestCredentialStateCleanupRollsBackWhenOutboxInsertFails(t *testing.T) {
 	require.Zero(t, count)
 	require.Empty(t, cache.deleteIDs, "failed atomic cleanup must not notify the scheduler")
 	require.Empty(t, cache.setAccounts)
+}
+
+func (s *AccountRepoSuite) TestUpstream026ZhipuOverloadPreservesNewerCredentialState() {
+	for _, kind := range []string{service.AccountTypeOAuth, service.AccountTypeAPIKey} {
+		s.Run(kind, func() {
+			key := "api_key"
+			if kind == service.AccountTypeOAuth {
+				key = "access_token"
+			}
+			account := mustCreateAccount(s.T(), s.client, &service.Account{
+				Name: "zhipu-overload-" + kind, Platform: service.PlatformZhipu, Type: kind,
+				Status: service.StatusActive, Schedulable: true,
+				Credentials: map[string]any{key: "sent", "account_mode": service.AccountModeCoding},
+			})
+			sent, err := s.repo.GetByID(s.ctx, account.ID)
+			s.Require().NoError(err)
+			s.Require().NoError(s.repo.UpdateCredentials(s.ctx, account.ID,
+				map[string]any{key: "replacement", "account_mode": service.AccountModeCoding}))
+			rateLimit := service.NewRateLimitService(s.repo, nil, &config.Config{}, nil, nil)
+			overload := []byte(`{"error":{"code":"1305","message":"platform overloaded"}}`)
+
+			rateLimit.HandleUpstreamError(s.ctx, sent, http.StatusTooManyRequests, nil, overload)
+
+			current, err := s.repo.GetByID(s.ctx, account.ID)
+			s.Require().NoError(err)
+			s.Require().Nil(current.RateLimitResetAt)
+
+			longer := time.Now().UTC().Add(time.Hour).Truncate(time.Microsecond)
+			s.Require().NoError(s.repo.SetRateLimited(s.ctx, account.ID, longer))
+			// The response comes from a same-grant request started before the
+			// longer cooldown was recorded by another request.
+			rateLimit.HandleUpstreamError(s.ctx, current, http.StatusTooManyRequests, nil, overload)
+
+			state, err := s.repo.GetByID(s.ctx, account.ID)
+			s.Require().NoError(err)
+			s.Require().NotNil(state.RateLimitResetAt)
+			s.Require().True(longer.Equal(*state.RateLimitResetAt))
+			s.Require().Equal("replacement", state.GetCredential(key))
+		})
+	}
 }

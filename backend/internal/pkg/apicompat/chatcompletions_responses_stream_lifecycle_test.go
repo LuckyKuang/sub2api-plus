@@ -319,3 +319,26 @@ func TestStream_SSEWireComplete(t *testing.T) {
 	require.True(t, strings.Contains(addedLine, `"arguments":""`), "added line missing arguments: %s", addedLine)
 	require.Contains(t, addedLine, `"call_id":"call_a"`)
 }
+
+func TestStreamIndexlessCallsUseMatchingIDAndFinalizeSparseSlots(t *testing.T) {
+	events := collectStreamEvents(t, []string{
+		`{"choices":[{"delta":{"tool_calls":[{"index":4,"id":"call_indexed","function":{"name":"lookup","arguments":"{\"key\":\"indexed\"}"}}]}}]}`,
+		`{"choices":[{"delta":{"tool_calls":[{"id":"call_a","function":{"name":"lookup","arguments":"{\"key\":"}}]}}]}`,
+		`{"choices":[{"delta":{"tool_calls":[{"index":null,"id":"call_b","function":{"name":"lookup","arguments":"{\"key\":\"second\"}"}}]}}]}`,
+		`{"choices":[{"delta":{"tool_calls":[{"id":"call_a","function":{"arguments":"\"first\""}}]}}]}`,
+		`{"choices":[{"delta":{"tool_calls":[{"index":7,"id":"call_a","function":{"arguments":"}"}}]}}]}`,
+		`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_c","function":{"name":"lookup","arguments":"{\"key\":"}}]}}]}`,
+		`{"choices":[{"delta":{"tool_calls":[{"function":{"arguments":"\"third\"}"}}]},"finish_reason":"tool_calls"}]}`,
+	})
+	got := map[string]string{}
+	for _, event := range events {
+		if event.Type == "response.output_item.done" && event.Item != nil && event.Item.Type == "function_call" {
+			require.NotContains(t, got, event.Item.CallID)
+			got[event.Item.CallID] = event.Item.Arguments
+		}
+	}
+	require.Equal(t, map[string]string{"call_indexed": `{"key":"indexed"}`, "call_a": `{"key":"first"}`, "call_b": `{"key":"second"}`, "call_c": `{"key":"third"}`}, got)
+	last := events[len(events)-1]
+	require.Equal(t, "response.completed", last.Type)
+	require.Len(t, last.Response.Output, 4)
+}

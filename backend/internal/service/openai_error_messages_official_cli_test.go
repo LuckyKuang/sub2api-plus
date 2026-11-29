@@ -23,8 +23,8 @@ import (
 )
 
 // Actual official CLI consumer + production Forward + real CLI outbound hop.
-// OFF is a positive control; ON must render the requested wording and fail
-// normally with one upstream generation. No production account is involved.
+// The default catalog message must reach the client, and the turn must
+// fail normally after one synthetic provider request.
 func TestOpenAIErrorMessagesOfficialCLI(t *testing.T) {
 	binary := os.Getenv("SUB2API_CODEX_BRIDGE_BINARY")
 	if binary == "" {

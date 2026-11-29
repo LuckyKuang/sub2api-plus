@@ -370,6 +370,14 @@ func (s *RateLimitService) applyCNProviderReactive429(
 		s.handleCNProviderInsufficientBalance(ctx, account, extractUpstreamErrorMessage(responseBody))
 		return true
 	}
+	// Zhipu distinguishes platform overload (1305) from account quota
+	// exhaustion. Use the configured short cooldown without borrowing a
+	// subscription window. Leave an explicit reset on its existing path.
+	if account.Platform == PlatformZhipu && gjson.GetBytes(responseBody, "error.code").String() == "1305" &&
+		calculateAnthropic429ResetTime(headers) == nil && headers.Get("anthropic-ratelimit-unified-reset") == "" {
+		s.apply429FallbackRateLimit(ctx, account, "zhipu_platform_overload")
+		return true
+	}
 	// 2) Coding Plan 窗口耗尽：冷却到快照中最早的窗口重置点（见
 	// cnProviderQuotaSnapshotReset：429 多由 5h 窗口触发，取较早点避免过度停调）。
 	if account.IsCodingPlan() &&

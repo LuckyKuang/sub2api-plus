@@ -6,6 +6,41 @@ publication status. Release naming and procedures live in
 
 ## Integrated Baseline
 
+Plus integrates the reviewed delta from official v0.2.25 through
+[official v0.2.26](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.26),
+peeled commit `9494105c7e350937a61bd78b3f913a5a10867f58`, on Plus main
+`9029389de457372ba9c2ad334842d8caf14dcd55`. The official tag's embedded
+VERSION still says `0.2.25`. Plus uses `0.2.26+custom.001` for the candidate.
+
+The import preserves object-valued Responses tool arguments, assistant
+commentary accompanying pending tool calls, and distinct parallel streaming
+calls when the Chat supplier omits indices. Anthropic Messages bridges preserve
+URL images, with canonical audit on the original request. GPT-6.1 Sol and
+Terra can switch from a Chat-only OpenAI account to a Responses-capable account
+before sending a tool request. Redis terminal session writeback preserves a
+concurrent rebind and its TTL. Kimi K3.1 Pro and Highspeed receive narrow model
+routing and reasoning support, and Zhipu's structured overload 429 uses the
+configured seconds-scale cooldown through the existing credential-owner write.
+
+The compiled Codex identity and manually installed runtime advance to official
+`rust-v0.172.0`, release commit `3d86e43b075adeba2193ec5c22ac92f55afd82e6`.
+Previously pinned account and global identities retain precedence. The official
+model catalog is byte-identical to the previous embedded catalog. See the
+[official agent baselines](docs/OFFICIAL_AGENT_BASELINES.md) and the
+[seven-provider gate](docs/SEVEN_PROVIDER_TEST_MATRIX.md#v026-import-requirements).
+
+This import needs no SQL migration or dependency pin changes. Plus already
+preserves partial Anthropic output usage, Chat length-terminal semantics and
+the tagged Go version. Plus retains its audit and outbound identity contracts,
+trusted proxy routing, frozen billing and the retired upstream billing-probe
+boundary. The review defers split tool-name streaming restoration, AI Studio
+synthetic thought signatures, Antigravity quota/status changes, upstream
+prompt templates, bundled Kimi PAYG prices and optional console features.
+The upstream updater checksum revert does not change Plus's signed release
+or CLI integrity requirements. Post-tag official main is outside this import.
+
+## Previous v0.2.25 baseline
+
 The current integration also merges Plus feature branches
 `fix/channel-monitor-v1-timeouts` (`959798afbf07b636bce42fa2e2a377733167e2f9`)
 and `feat/model-quality-inspection` (`48cc6723095804e1c4230aaf9392c3c15ec582ca`).
@@ -16,7 +51,7 @@ integrated SQL. The admin inspection UI follows the shared console components
 and English/Chinese locale contracts; automatic quarantine and effort injection
 retain the limitations in [model quality inspection](docs/MODEL_QUALITY_INSPECTION.md).
 
-The current tree integrates official [`v0.2.25`](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.25),
+The previous tree integrated official [`v0.2.25`](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.25),
 peeled commit `348997267d756eab5729bb6b78a275a15d18796a`, from Plus main
 `25617c9b1`. The bounded upstream delta starts at the previously reviewed v0.2.24
 tag and ends at v0.2.25. It adds identity-report variables to account header
@@ -318,9 +353,9 @@ These identifiers describe the current planned source revision. Its tag and
 image are not published; the mapping status below governs publication.
 
 ```text
-Git/GitHub: v0.2.25+custom.001
-Application: 0.2.25+custom.001
-GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.25-custom.001
+Git/GitHub: v0.2.26+custom.001
+Application: 0.2.26+custom.001
+GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.26-custom.001
 ```
 
 ## Release Mapping
@@ -415,6 +450,7 @@ GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.25-custom.001
 | `v0.2.24+custom.001` | `v0.2.24` | `5c2982a81b46e2142d0143d2f83c1ce9c4da1d24` | published |
 | `v0.2.24+custom.002` | `v0.2.24` | `5c2982a81b46e2142d0143d2f83c1ce9c4da1d24` | published |
 | `v0.2.25+custom.001` | `v0.2.25` | `348997267d756eab5729bb6b78a275a15d18796a` | published |
+| `v0.2.26+custom.001` | `v0.2.26` | `9494105c7e350937a61bd78b3f913a5a10867f58` | planned |
 
 `v0.2.15+custom.003` records the integrated official main snapshot in the
 Official Commit column. Its tagged official baseline remains

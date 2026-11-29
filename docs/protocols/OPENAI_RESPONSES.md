@@ -181,6 +181,18 @@ Responses features such as async tool calls, `configuration_update`, and
 mid-turn WebSocket steering pass through the gateway without Astra-specific
 rewriting.
 
+## Chat bridge tool history
+
+The Responses-to-Chat bridge preserves object-valued function arguments as
+JSON strings on Chat's wire. Assistant commentary between a call and its
+result stays on the assistant message that owns the call. Chat-to-Responses
+streaming associates separate tool calls using explicit indices and call IDs.
+An indexless, ID-less continuation uses the most recent tool call.
+
+Anthropic Messages conversion preserves URL image sources in user messages and
+tool results alongside existing base64 handling. Ingress audit uses the
+[original Messages payload](../SECURITY_AUDIT_CONTENT_COVERAGE.md#protocol-matrix).
+
 ## GPT-6.1 Sol and GPT-6 Sol/Luna
 
 `gpt-6.1-sol`, `gpt-6-sol`, and `gpt-6-luna` retain separate model and billing
@@ -194,9 +206,15 @@ null; an explicit upstream window, including a lower one, remains authoritative.
 
 GPT-6.1 Sol defaults to `low` and accepts `max` separately from `xhigh`.
 Its catalog `ultra` level delegates with `xhigh` and is not an upstream effort.
-Explicit `none`/`minimal` or disabled thinking is rejected after model mapping
-and before protocol conversion. Tool calls require Responses; Chat-only
-fallbacks return a client error before sending upstream. GPT-6 Sol/Luna allow
+GPT-6.1 Sol rejects `minimal` or disabled thinking after model mapping.
+Official Responses requests also reject explicit `none`. Compatible Responses
+accounts can strip the legacy Codex `none` placeholder before conversion.
+GPT-6.1 Sol and Terra tool calls require
+Responses. On `/v1/responses` a Chat-only OpenAI account can yield to another
+eligible account before the upstream send. Exhaustion returns HTTP 400, or a
+`response.failed` terminal after SSE starts, without marking an upstream or
+account-health failure. Other Chat-only entry points return a client error
+before sending upstream. GPT-6 Sol/Luna allow
 Chat tool calls only with `reasoning_effort=none`. With reasoning enabled, these
 families drop incompatible sampling and logprob fields in Responses conversion.
 Chat Completions and Messages bridges use the final mapped upstream model for

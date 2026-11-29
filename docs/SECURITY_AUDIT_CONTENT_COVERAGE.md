@@ -509,6 +509,16 @@ than prompt text. Sanitizing them for upstream beta compatibility happens only
 after ingress audit; recognized message, system, and tool-definition siblings
 retain the canonical attribution in the protocol matrix above.
 
+Anthropic URL images remain image segments of the original Messages request
+before conversion to Responses or Chat Completions. Moderation may scan
+current user-role images. Prompt Audit scans the same eligible text, and both
+engines exclude tool-result images from user attribution. Responses
+`function_call.arguments` accepts JSON objects along with string arguments in
+the Chat bridge. Canonical extraction keeps them as assistant tool context
+across HTTP and WS. The v0.2.26 regressions check both engines, OAuth/API Key
+candidates, recognized siblings and unknown-only pass-through before side
+effects. See the [seven-provider matrix](SEVEN_PROVIDER_TEST_MATRIX.md#v026-import-requirements).
+
 ## Engine Selection
 
 Both engines consume the same canonical document:

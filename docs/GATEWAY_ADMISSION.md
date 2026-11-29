@@ -108,6 +108,10 @@ unextractable valid content retains its pass-through behavior. RPM failure is
 an admission error, not a content-policy decision. See the
 [audit ordering contract](SECURITY_AUDIT_CONTENT_COVERAGE.md#boundary-and-ordering).
 
+Generic Messages terminal writeback and sticky writes after profit admission
+atomically create a missing Redis binding or refresh the same account.
+An existing binding to a different account keeps its owner and expiration.
+
 ## Regression ownership
 
 Service-level scope, concurrent duplicate checks, fallback counts, changed

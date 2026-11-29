@@ -483,6 +483,9 @@ func buildChatMessagesFromItems(messages []ChatMessage, rawItems []json.RawMessa
 			continue
 		case "function_call":
 			arguments := rawString(item["arguments"])
+			if raw := bytesTrimSpace(item["arguments"]); len(raw) > 0 && raw[0] == '{' {
+				arguments = string(raw)
+			}
 			if strings.TrimSpace(arguments) == "" {
 				arguments = "{}"
 			}
@@ -659,6 +662,9 @@ func buildChatMessagesFromItems(messages []ChatMessage, rawItems []json.RawMessa
 		if role == "assistant" {
 			msg.ReasoningContent = reasoningForAssistant()
 			pendingReasoning = ""
+			if n := len(messages); n > 0 && mergeAssistantToolCommentary(&messages[n-1], msg) {
+				continue
+			}
 		} else {
 			pendingReasoning = ""
 			lastTurnReasoning = ""
@@ -667,6 +673,32 @@ func buildChatMessagesFromItems(messages []ChatMessage, rawItems []json.RawMessa
 	}
 
 	return messages, mediaByCallID, nil
+}
+
+// mergeAssistantToolCommentary keeps text between a tool call and its result
+// on the same assistant message. Chat requires tool results immediately after
+// the call, so a separate message would be moved after the results.
+func mergeAssistantToolCommentary(previous *ChatMessage, message ChatMessage) bool {
+	if previous.Role != "assistant" || len(previous.ToolCalls) == 0 {
+		return false
+	}
+	var previousText, text string
+	if (len(previous.Content) != 0 && json.Unmarshal(previous.Content, &previousText) != nil) ||
+		json.Unmarshal(message.Content, &text) != nil {
+		return false
+	}
+	if text != "" {
+		if previousText != "" {
+			text = previousText + "\n\n" + text
+		}
+		previous.Content, _ = json.Marshal(text)
+	}
+	if previous.ReasoningContent == "" {
+		previous.ReasoningContent = message.ReasoningContent
+	} else if message.ReasoningContent != "" && previous.ReasoningContent != message.ReasoningContent {
+		previous.ReasoningContent += "\n\n" + message.ReasoningContent
+	}
+	return true
 }
 
 // AgentMessageText concatenates agent_message text and plaintext encrypted_content
@@ -1637,11 +1669,13 @@ type ChatCompletionsToResponsesStreamState struct {
 	Text      strings.Builder
 	Reasoning strings.Builder
 
-	// Tool-call lifecycle, keyed by the upstream tool_call index.
-	ToolCalls           map[int]*ChatToolCall
-	ToolItemIDs         map[int]string
-	ToolOutputIndex     map[int]int
-	toolArgumentBuffers map[int]*strings.Builder
+	// Tool-call lifecycle, keyed by the order in which calls first appear.
+	ToolCalls            map[int]*ChatToolCall
+	ToolItemIDs          map[int]string
+	ToolOutputIndex      map[int]int
+	toolArgumentBuffers  map[int]*strings.Builder
+	lastToolCallSlot     int
+	indexedToolCallSlots map[int]int
 
 	// CustomTools 是客户端请求中 custom/freeform 工具的名字集合（见
 	// CustomToolNames）。命中的调用按 custom_tool_call 生命周期下发，codex 才能
@@ -1682,16 +1716,17 @@ type ChatCompletionsToResponsesStreamState struct {
 // NewChatCompletionsToResponsesStreamState returns an initialized stream state.
 func NewChatCompletionsToResponsesStreamState(model string) *ChatCompletionsToResponsesStreamState {
 	return &ChatCompletionsToResponsesStreamState{
-		ResponseID:       generateResponsesID(),
-		Model:            model,
-		Created:          time.Now().Unix(),
-		ToolCalls:        make(map[int]*ChatToolCall),
-		ToolItemIDs:      make(map[int]string),
-		ToolOutputIndex:  make(map[int]int),
-		toolIsCustom:     make(map[int]bool),
-		toolIsToolSearch: make(map[int]bool),
-		toolNamespace:    make(map[int]NamespacedToolName),
-		toolAnnounced:    make(map[int]bool),
+		ResponseID:           generateResponsesID(),
+		Model:                model,
+		Created:              time.Now().Unix(),
+		ToolCalls:            make(map[int]*ChatToolCall),
+		ToolItemIDs:          make(map[int]string),
+		ToolOutputIndex:      make(map[int]int),
+		indexedToolCallSlots: make(map[int]int),
+		toolIsCustom:         make(map[int]bool),
+		toolIsToolSearch:     make(map[int]bool),
+		toolNamespace:        make(map[int]NamespacedToolName),
+		toolAnnounced:        make(map[int]bool),
 	}
 }
 
@@ -1714,6 +1749,33 @@ func (state *ChatCompletionsToResponsesStreamState) ValidateToolCallArguments() 
 		}
 	}
 	return nil
+}
+
+// toolCallSlot associates fragments by explicit upstream index or call ID.
+// Keep upstream indices separate from local slots so a later explicit index
+// can neither collide with an earlier inferred call nor leave a sparse output.
+func (state *ChatCompletionsToResponsesStreamState) toolCallSlot(call ChatToolCall) int {
+	if call.Index != nil {
+		if slot, ok := state.indexedToolCallSlots[*call.Index]; ok {
+			return slot
+		}
+	} else if call.ID == "" && len(state.ToolCalls) > 0 {
+		return state.lastToolCallSlot
+	}
+
+	slot := len(state.ToolCalls)
+	if call.ID != "" {
+		for previousSlot, previous := range state.ToolCalls {
+			if previous.ID == call.ID {
+				slot = previousSlot
+				break
+			}
+		}
+	}
+	if call.Index != nil {
+		state.indexedToolCallSlots[*call.Index] = slot
+	}
+	return slot
 }
 
 func (state *ChatCompletionsToResponsesStreamState) allocOutputIndex() int {
@@ -1782,10 +1844,8 @@ func ChatCompletionsChunkToResponsesEvents(
 			}))
 		}
 		for _, toolCall := range chatDeltaToolCalls(choice.Delta) {
-			idx := 0
-			if toolCall.Index != nil {
-				idx = *toolCall.Index
-			}
+			idx := state.toolCallSlot(toolCall)
+			state.lastToolCallSlot = idx
 			stored, ok := state.ToolCalls[idx]
 			if !ok {
 				// A tool call closes any open reasoning item first.
@@ -2127,10 +2187,7 @@ func closeChatToolItems(state *ChatCompletionsToResponsesStreamState) []Response
 	}
 	var events []ResponsesStreamEvent
 	for i := 0; i < len(state.ToolCalls); i++ {
-		toolCall, ok := state.ToolCalls[i]
-		if !ok || toolCall == nil {
-			continue
-		}
+		toolCall := state.ToolCalls[i]
 		itemID, opened := state.ToolItemIDs[i]
 		if !opened {
 			continue
@@ -2245,10 +2302,7 @@ func (state *ChatCompletionsToResponsesStreamState) chatOutput() []ResponsesOutp
 		})
 	}
 	for i := 0; i < len(state.ToolCalls); i++ {
-		toolCall, ok := state.ToolCalls[i]
-		if !ok || toolCall == nil {
-			continue
-		}
+		toolCall := state.ToolCalls[i]
 		arguments := toolCall.Function.Arguments
 		if strings.TrimSpace(arguments) == "" {
 			arguments = "{}"

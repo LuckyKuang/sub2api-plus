@@ -826,6 +826,15 @@ func (c *stubGatewayCache) GetSessionAccountID(ctx context.Context, groupID int6
 	return 0, ErrGatewayCacheMiss
 }
 
+func (c *stubGatewayCache) RefreshOrBindSessionAccountID(ctx context.Context, groupID int64, sessionHash string, accountID int64, ttl time.Duration) (bool, error) {
+	current, _ := c.GetSessionAccountID(ctx, groupID, sessionHash)
+	if current != 0 && current != accountID {
+		return false, nil
+	}
+	err := c.SetSessionAccountID(ctx, groupID, sessionHash, accountID, ttl)
+	return err == nil, err
+}
+
 func (c *stubGatewayCache) SetSessionAccountID(ctx context.Context, groupID int64, sessionHash string, accountID int64, ttl time.Duration) error {
 	if c.sessionBindings == nil {
 		c.sessionBindings = make(map[string]int64)

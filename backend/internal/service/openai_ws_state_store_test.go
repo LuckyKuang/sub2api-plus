@@ -196,6 +196,10 @@ func (c *openAIWSStateStoreTimeoutProbeCache) GetSessionAccountID(ctx context.Co
 	return 123, nil
 }
 
+func (c *openAIWSStateStoreTimeoutProbeCache) RefreshOrBindSessionAccountID(context.Context, int64, string, int64, time.Duration) (bool, error) {
+	return false, nil
+}
+
 func (c *openAIWSStateStoreTimeoutProbeCache) SetSessionAccountID(ctx context.Context, _ int64, _ string, _ int64, _ time.Duration) error {
 	if deadline, ok := ctx.Deadline(); ok {
 		c.setHasDeadline = true

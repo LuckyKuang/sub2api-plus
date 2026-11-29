@@ -95,6 +95,15 @@ func (c *oauthSessionPolicyCache) GetSessionAccountID(_ context.Context, groupID
 	return accountID, nil
 }
 
+func (c *oauthSessionPolicyCache) RefreshOrBindSessionAccountID(ctx context.Context, groupID int64, sessionHash string, accountID int64, ttl time.Duration) (bool, error) {
+	current, _ := c.GetSessionAccountID(ctx, groupID, sessionHash)
+	if current != 0 && current != accountID {
+		return false, nil
+	}
+	err := c.SetSessionAccountID(ctx, groupID, sessionHash, accountID, ttl)
+	return err == nil, err
+}
+
 func (c *oauthSessionPolicyCache) SetSessionAccountID(_ context.Context, groupID int64, sessionHash string, accountID int64, _ time.Duration) error {
 	if err := c.setErrorsByGroup[groupID]; err != nil {
 		return err

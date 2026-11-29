@@ -148,6 +148,15 @@ func (s *grokMediaSlotBindings) GetSessionAccountID(_ context.Context, groupID i
 	}
 	return s.owner, nil
 }
+func (s *grokMediaSlotBindings) RefreshOrBindSessionAccountID(ctx context.Context, groupID int64, sessionHash string, accountID int64, ttl time.Duration) (bool, error) {
+	current, _ := s.GetSessionAccountID(ctx, groupID, sessionHash)
+	if current != 0 && current != accountID {
+		return false, nil
+	}
+	err := s.SetSessionAccountID(ctx, groupID, sessionHash, accountID, ttl)
+	return err == nil, err
+}
+
 func (s *grokMediaSlotBindings) SetSessionAccountID(_ context.Context, _ int64, key string, owner int64, _ time.Duration) error {
 	s.key, s.owner = key, owner
 	s.writes++

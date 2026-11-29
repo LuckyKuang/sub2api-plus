@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 // stubSmartRetryCache 用于 handleSmartRetry 测试的 GatewayCache mock
@@ -28,6 +29,10 @@ type deleteSessionCall struct {
 func (c *stubSmartRetryCache) DeleteSessionAccountID(_ context.Context, groupID int64, sessionHash string) error {
 	c.deleteCalls = append(c.deleteCalls, deleteSessionCall{groupID: groupID, sessionHash: sessionHash})
 	return nil
+}
+
+func (c *stubSmartRetryCache) RefreshOrBindSessionAccountID(context.Context, int64, string, int64, time.Duration) (bool, error) {
+	return false, nil
 }
 
 func (c *stubSmartRetryCache) CompareAndDeleteSessionAccountID(context.Context, int64, string, int64) (bool, error) {

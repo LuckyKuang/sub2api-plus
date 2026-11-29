@@ -52,6 +52,15 @@ func (s *sevenProviderBindings) GetSessionAccountID(_ context.Context, group int
 	return id, nil
 }
 
+func (s *sevenProviderBindings) RefreshOrBindSessionAccountID(ctx context.Context, groupID int64, sessionHash string, accountID int64, ttl time.Duration) (bool, error) {
+	current, _ := s.GetSessionAccountID(ctx, groupID, sessionHash)
+	if current != 0 && current != accountID {
+		return false, nil
+	}
+	err := s.SetSessionAccountID(ctx, groupID, sessionHash, accountID, ttl)
+	return err == nil, err
+}
+
 func (s *sevenProviderBindings) SetSessionAccountID(_ context.Context, group int64, hash string, id int64, _ time.Duration) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

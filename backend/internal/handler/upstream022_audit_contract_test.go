@@ -53,7 +53,7 @@ func TestUpstream022UntrustedContextRealAuditsBeforeSideEffects(t *testing.T) {
 	for _, name := range []string{"browser_info", "goal_objective", "untrusted_context"} {
 		t.Run(name, func(t *testing.T) {
 			body := pageContextRequest(t, pageContextItem(name, "audit external context"))
-			testCodexCallLessContextRealAuditsBeforeSideEffects(t, body, "audit external context")
+			testCodexCallLessContextRealAuditsBeforeSideEffects(t, body, 0, "audit external context")
 		})
 	}
 }

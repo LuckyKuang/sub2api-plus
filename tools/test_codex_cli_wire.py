@@ -701,14 +701,22 @@ def run_go_transparent_bridge(binary: Path) -> None:
         # build failure cannot silently reduce this gate to proxy-only checks.
         require(result.returncode == 0 and f"--- PASS: {test}" in output
                 and "--- SKIP:" not in output, failure)
+        if test == "TestCodexSafetyBufferingOfficialCLIWire":
+            require(all(
+                f"--- PASS: {test}/{prefix}{account}/cli=true " in output
+                for prefix in ("", "ws/") for account in ("oauth", "apikey")
+            ), "official_downstream_safety_buffering_matrix_incomplete")
         if test == "TestOpenAIErrorMessagesOfficialCLI":
             require(all(
-                f"--- PASS: {test}/{prefix}{account}/cli={cli}/enabled={enabled}/{code} " in output
+                f"--- PASS: {test}/{prefix}{account}/cli={cli}/{code} " in output
                 for prefix in ("", "http-rejection/")
                 for account in ("oauth", "apikey") for cli in ("false", "true")
-                for enabled in ("false", "true")
                 for code in ("upstream_response_interrupted", "upstream_unavailable", "session_account_lost")
             ), "official_error_messages_matrix_incomplete")
+            require(all(
+                f"--- PASS: {test}/ws-http/{account}/cli={cli} " in output
+                for account in ("oauth", "apikey") for cli in ("false", "true")
+            ), "official_error_messages_ws_http_matrix_incomplete")
         if test == "TestCodexSafetyBufferingOfficialCLIInteractive":
             require(all(
                 f"--- PASS: {test}/{account}/cli={cli}/suppressed={suppressed} " in output

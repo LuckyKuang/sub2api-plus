@@ -3901,6 +3901,11 @@ func (h *OpenAIGatewayHandler) handleFailoverExhausted(c *gin.Context, failoverE
 		h.handleFailoverExhaustedSimple(c, http.StatusBadGateway, streamStarted)
 		return
 	}
+	if failoverErr.Reason == service.OpenAIResponsesToolsUnsupportedReason {
+		service.MarkLocalOpenAIError(c)
+		h.handleStreamingAwareError(c, failoverErr.ClientStatusCode, "invalid_request_error", failoverErr.ClientMessage, streamStarted)
+		return
+	}
 	// Classify the final attempt before any branch writes. Every writer below
 	// uses the resulting public status so B01-B05 keep their 503 contract even
 	// though the upstream status was 401/402/403. Other providers keep their
