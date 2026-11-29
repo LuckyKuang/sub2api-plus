@@ -671,8 +671,9 @@ func (s *GeminiMessagesCompatService) Forward(ctx context.Context, c *gin.Contex
 					"model":   mappedModel,
 					"project": projectID,
 				}
+				instructionsBody := s.applyPluginInstructionsToBody(geminiReq, account, "gemini")
 				var inner any
-				if err := json.Unmarshal(geminiReq, &inner); err != nil {
+				if err := json.Unmarshal(instructionsBody, &inner); err != nil {
 					return nil, "", fmt.Errorf("failed to parse gemini request: %w", err)
 				}
 				wrapped["request"] = inner
@@ -700,6 +701,7 @@ func (s *GeminiMessagesCompatService) Forward(ctx context.Context, c *gin.Contex
 				}
 
 				restGeminiReq := normalizeGeminiRequestForAIStudio(geminiReq)
+				restGeminiReq = s.applyPluginInstructionsToBody(restGeminiReq, account, "gemini")
 				upstreamReq, err := http.NewRequestWithContext(ctx, http.MethodPost, fullURL, bytes.NewReader(restGeminiReq))
 				if err != nil {
 					return nil, "", err

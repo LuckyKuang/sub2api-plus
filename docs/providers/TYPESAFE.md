@@ -2,8 +2,9 @@
 
 TypeSafe accounts serve Jev through TypeSafe's native, non-streaming System One
 JSON endpoint. This is not an OpenAI-, Anthropic- or Gemini-compatible protocol:
-the gateway forwards the validated native payload unchanged and relays the
-validated native JSON response.
+the gateway forwards the validated native payload and relays the validated
+native JSON response. Account model mapping and enabled request instructions
+can modify their respective fields before forwarding.
 
 ## Endpoint and accounts
 
@@ -54,6 +55,14 @@ question id. Each question accepts:
 `instructions` is optional and nullable for every type; descriptions may be a
 string, object or array. Unknown sibling fields inside the payload are preserved
 and forwarded as-is.
+
+When a `typesafe` / `apikey` request-instruction binding matches, the gateway
+adds its text to each question. A missing or null instruction becomes the role
+text. A string gets the role text and a blank line prepended. An array gets the
+role text as its first item, and an object is kept intact as the second item of
+an array following the role text. `state` and `criteria` remain client-provided.
+If the transformed request would exceed the plugin's 32 MiB body limit, the
+gateway forwards the original questions.
 
 ## Basic validation
 

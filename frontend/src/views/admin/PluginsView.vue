@@ -292,13 +292,10 @@
         :title="
           t('admin.plugins.configTitle', { name: configPlugin?.name || '' })
         "
-        width="full"
+        :width="isRequestOnlyPlugin(configPlugin) ? 'wide' : 'full'"
         @close="closeConfiguration"
       >
         <div v-if="isRequestOnlyPlugin(configPlugin)" class="space-y-3">
-          <p class="text-xs surface-muted">
-            {{ t("admin.plugins.requestConfigHint") }}
-          </p>
           <p v-if="requestConfigLoading" class="text-xs surface-muted" data-testid="plugin-request-config-loading">
             {{ t("admin.plugins.requestConfigLoading") }}
           </p>
@@ -308,27 +305,112 @@
               {{ t("common.retry") }}
             </button>
           </p>
-          <textarea
-            v-model="requestConfigText"
-            class="input min-h-[420px] w-full font-mono text-xs"
-            spellcheck="false"
-            :disabled="requestConfigLoading || !!uiError"
-            data-testid="plugin-request-config"
-          />
-          <div class="flex justify-end gap-2">
-            <button type="button" class="btn btn-secondary" @click="closeConfiguration">
-              {{ t("common.cancel") }}
-            </button>
-            <button
-              type="button"
-              class="btn btn-primary"
-              :disabled="requestConfigSaving || requestConfigLoading || !requestConfigLoaded || !!uiError"
-              data-testid="plugin-request-config-save"
-              @click="saveRequestConfig"
-            >
-              {{ requestConfigSaving ? t("common.saving") : t("common.save") }}
-            </button>
-          </div>
+          <form v-else-if="requestConfigLoaded" class="space-y-4" @submit.prevent="saveRequestConfig">
+            <fieldset class="space-y-3" :disabled="requestConfigSaving">
+              <div
+                v-if="requestPlatforms.length"
+                role="group"
+                aria-labelledby="plugin-role-configured-platforms"
+                class="border-b border-[var(--surface-edge)] pb-3"
+                data-testid="plugin-role-configured-platforms"
+              >
+                <p id="plugin-role-configured-platforms" class="input-label">
+                  {{ t("admin.plugins.roleConfiguredPlatforms") }}
+                </p>
+                <div v-if="configuredRequestPlatforms.length" class="flex flex-wrap gap-2">
+                  <button
+                    v-for="platform in configuredRequestPlatforms"
+                    :key="platform.value"
+                    type="button"
+                    class="btn btn-sm"
+                    :class="requestPlatform === platform.value && !requestAccountType ? 'btn-primary' : 'btn-secondary'"
+                    :aria-pressed="requestPlatform === platform.value && !requestAccountType"
+                    @click="editRequestPlatformPrompt(platform.value)"
+                  >
+                    {{ platform.label }}
+                  </button>
+                </div>
+                <p v-else class="text-xs surface-muted">{{ t("admin.plugins.roleNoConfiguredPlatforms") }}</p>
+              </div>
+              <label class="block">
+                <span class="input-label">{{ t("admin.plugins.roleName") }}</span>
+                <input v-model="requestConfig.name" type="text" class="input w-full" data-testid="plugin-role-name" />
+              </label>
+              <label class="block">
+                <span class="input-label">{{ t("admin.plugins.roleExpertise") }}</span>
+                <input v-model="requestConfig.description" type="text" class="input w-full" data-testid="plugin-role-expertise" />
+              </label>
+              <label class="block">
+                <span class="input-label">{{ t("admin.plugins.rolePrompt") }}</span>
+                <textarea
+                  v-model="requestDefaultPrompt"
+                  class="input min-h-40 w-full resize-y"
+                  rows="7"
+                  aria-describedby="plugin-role-prompt-hint"
+                  data-testid="plugin-role-prompt"
+                />
+                <span id="plugin-role-prompt-hint" class="mt-1 block text-xs surface-muted">
+                  {{ t("admin.plugins.rolePromptHint") }}
+                </span>
+              </label>
+              <div v-if="requestPlatforms.length" class="space-y-3 border-t border-[var(--surface-edge)] pt-3">
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label for="plugin-role-platform" class="input-label">{{ t("admin.plugins.rolePlatform") }}</label>
+                    <Select
+                      id="plugin-role-platform"
+                      :model-value="requestPlatform"
+                      :options="requestPlatforms"
+                      :placeholder="t('admin.plugins.roleSelectPlatform')"
+                      :disabled="requestConfigSaving"
+                      @update:model-value="selectRequestPlatform"
+                    />
+                  </div>
+                  <div v-if="requestPlatform && requestScopes.length > 1">
+                    <label for="plugin-role-scope" class="input-label">{{ t("admin.plugins.roleScope") }}</label>
+                    <Select
+                      id="plugin-role-scope"
+                      :model-value="requestAccountType ?? 'platform'"
+                      :options="requestScopes"
+                      :searchable="false"
+                      :disabled="requestConfigSaving"
+                      @update:model-value="requestAccountType = typeof $event === 'string' && $event !== 'platform' ? $event : null"
+                    />
+                  </div>
+                </div>
+                <template v-if="requestPlatform">
+                  <label v-if="requestAccountType" class="flex items-center gap-2 text-sm">
+                    <input v-model="requestAccountOverrideEnabled" type="checkbox" class="checkbox" />
+                    {{ t("admin.plugins.roleAccountOverride") }}
+                  </label>
+                  <label v-if="!requestAccountType || requestAccountOverrideEnabled" class="block">
+                    <span class="input-label">
+                      {{ t(requestAccountType ? "admin.plugins.roleAccountPrompt" : "admin.plugins.rolePlatformPrompt") }}
+                    </span>
+                    <textarea
+                      ref="requestScopedPromptInput"
+                      v-model="requestScopedPrompt"
+                      class="input min-h-32 w-full resize-y"
+                      rows="5"
+                      aria-describedby="plugin-role-scope-hint"
+                      data-testid="plugin-role-scoped-prompt"
+                    />
+                    <span id="plugin-role-scope-hint" class="mt-1 block text-xs surface-muted">
+                      {{ t(requestAccountType ? "admin.plugins.roleAccountPromptHint" : "admin.plugins.rolePlatformPromptHint") }}
+                    </span>
+                  </label>
+                </template>
+              </div>
+            </fieldset>
+            <div class="flex justify-end gap-2">
+              <button type="button" class="btn btn-secondary" @click="closeConfiguration">
+                {{ t("common.cancel") }}
+              </button>
+              <button type="submit" class="btn btn-primary" :disabled="requestConfigSaving" data-testid="plugin-request-config-save">
+                {{ requestConfigSaving ? t("common.saving") : t("common.save") }}
+              </button>
+            </div>
+          </form>
         </div>
         <div
           v-else
@@ -372,7 +454,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import {
   adminAPI,
@@ -382,8 +464,10 @@ import {
 import { useAppStore } from "@/stores";
 import AppLayout from "@/components/layout/AppLayout.vue";
 import BaseDialog from "@/components/common/BaseDialog.vue";
+import Select, { type SelectOption } from "@/components/common/Select.vue";
 import Icon from "@/components/icons/Icon.vue";
 import TotpStepUpDialog from "@/components/auth/TotpStepUpDialog.vue";
+import { platformLabel } from "@/utils/platformColors";
 import {
   isStepUpBlocked,
   isStepUpCancelled,
@@ -402,6 +486,21 @@ interface PluginBridgeMessage {
   message?: unknown;
 }
 
+interface PluginRequestAccountOverride {
+  platform: string;
+  account_type: string;
+  text: string;
+}
+
+interface PluginRequestConfig {
+  name?: string;
+  description?: string;
+  prompt?: string;
+  default_text?: string;
+  platform_overrides?: Record<string, string>;
+  account_overrides?: PluginRequestAccountOverride[];
+}
+
 const { t } = useI18n();
 const appStore = useAppStore();
 const pluginStepUp = useStepUp();
@@ -413,7 +512,10 @@ const fileInput = ref<HTMLInputElement | null>(null);
 const rolloutValues = ref<Record<number, number>>({});
 const configPlugin = ref<PluginInstallation | null>(null);
 const uiSession = ref<PluginUISession | null>(null);
-const requestConfigText = ref("");
+const requestConfig = ref<PluginRequestConfig>({});
+const requestPlatform = ref<string | null>(null);
+const requestAccountType = ref<string | null>(null);
+const requestScopedPromptInput = ref<HTMLTextAreaElement | null>(null);
 const requestConfigSaving = ref(false);
 const requestConfigLoading = ref(false);
 const requestConfigLoaded = ref(false);
@@ -425,6 +527,87 @@ const iframeHeight = ref(640);
 const pluginFrameLoaded = ref(false);
 const pendingBridgeRequests = new Map<string, number>();
 let uiSessionVersion = 0;
+
+const requestCapabilities = computed(() => (configPlugin.value?.manifest.capabilities ?? []).filter(
+  (capability) => capability.id === "request.instructions.prepend.v1",
+));
+
+const requestPlatforms = computed(() => Array.from(new Set([
+  ...requestCapabilities.value.map((capability) => capability.platform),
+  ...Object.keys(requestConfig.value.platform_overrides ?? {}),
+  ...(requestConfig.value.account_overrides ?? []).map((override) => override.platform),
+])).map((platform) => ({ value: platform, label: platformLabel(platform) })));
+
+const configuredRequestPlatforms = computed(() => requestPlatforms.value.filter(
+  ({ value }) => requestConfig.value.platform_overrides?.[value]?.trim(),
+));
+
+const requestScopes = computed(() => {
+  const platform = requestPlatform.value;
+  const types = new Set([
+    ...requestCapabilities.value.filter((capability) => capability.platform === platform).map((capability) => capability.account_type),
+    ...(requestConfig.value.account_overrides ?? []).filter((override) => override.platform === platform).map((override) => override.account_type),
+  ]);
+  return [
+    { value: "platform", label: t("admin.plugins.rolePlatformAccounts") },
+    ...Array.from(types, (type) => ({ value: type, label: t(`admin.plugins.roleAccountTypes.${type}`, type) })),
+  ];
+});
+
+function selectRequestPlatform(value: SelectOption["value"]): void {
+  requestPlatform.value = typeof value === "string" ? value : null;
+  requestAccountType.value = null;
+}
+
+async function editRequestPlatformPrompt(platform: string): Promise<void> {
+  selectRequestPlatform(platform);
+  await nextTick();
+  requestScopedPromptInput.value?.focus();
+}
+
+const requestDefaultPrompt = computed({
+  get: () => {
+    const { prompt, default_text } = requestConfig.value;
+    return prompt?.trim() ? prompt : (default_text ?? prompt ?? "");
+  },
+  set: (prompt: string) => {
+    requestConfig.value.prompt = prompt;
+    delete requestConfig.value.default_text;
+  },
+});
+const selectedRequestAccountOverride = computed(() => requestConfig.value.account_overrides?.find(
+  (override) => override.platform === requestPlatform.value && override.account_type === requestAccountType.value,
+));
+
+const requestAccountOverrideEnabled = computed({
+  get: () => selectedRequestAccountOverride.value !== undefined,
+  set: (enabled: boolean) => {
+    const platform = requestPlatform.value;
+    const account_type = requestAccountType.value;
+    if (!platform || !account_type) return;
+    const current = requestConfig.value.account_overrides ?? [];
+    requestConfig.value.account_overrides = enabled
+      ? [...current, { platform, account_type, text: "" }]
+      : current.filter((override) => override !== selectedRequestAccountOverride.value);
+  },
+});
+
+const requestScopedPrompt = computed({
+  get: () => requestAccountType.value
+    ? (selectedRequestAccountOverride.value?.text ?? "")
+    : (requestConfig.value.platform_overrides?.[requestPlatform.value ?? ""] ?? ""),
+  set: (text: string) => {
+    const platform = requestPlatform.value;
+    if (!platform) return;
+    if (requestAccountType.value) {
+      requestConfig.value.account_overrides = requestConfig.value.account_overrides?.map(
+        (override) => override === selectedRequestAccountOverride.value ? { ...override, text } : override,
+      );
+      return;
+    }
+    requestConfig.value.platform_overrides = { ...requestConfig.value.platform_overrides, [platform]: text };
+  },
+});
 
 function errorMessage(error: unknown): string {
   if (typeof error === "object" && error !== null && "message" in error) {
@@ -595,13 +778,18 @@ async function openConfiguration(plugin: PluginInstallation): Promise<void> {
     configPlugin.value = plugin;
     uiSession.value = null;
     uiError.value = "";
-    requestConfigText.value = "";
+    requestConfig.value = {};
+    selectRequestPlatform(null);
+    requestConfigSaving.value = false;
     requestConfigLoaded.value = false;
     requestConfigLoading.value = true;
     try {
       const config = await adminAPI.plugins.getConfig(plugin.id);
       if (version !== requestConfigVersion || configPlugin.value?.id !== plugin.id) return;
-      requestConfigText.value = JSON.stringify(config || {}, null, 2);
+      requestConfig.value = (config ?? {}) as PluginRequestConfig;
+      const platform = Object.entries(requestConfig.value.platform_overrides ?? {})
+        .find(([, prompt]) => prompt?.trim())?.[0] ?? requestConfig.value.account_overrides?.[0]?.platform ?? null;
+      selectRequestPlatform(platform);
       requestConfigLoaded.value = true;
     } catch (error: unknown) {
       if (version !== requestConfigVersion) return;
@@ -632,18 +820,18 @@ async function openConfiguration(plugin: PluginInstallation): Promise<void> {
 }
 
 async function saveRequestConfig(): Promise<void> {
-  if (!configPlugin.value || !requestConfigLoaded.value) return;
+  if (!configPlugin.value || !requestConfigLoaded.value || requestConfigSaving.value) return;
   const pluginID = configPlugin.value.id;
   const version = requestConfigVersion;
+  const config = { ...requestConfig.value };
   requestConfigSaving.value = true;
   try {
-    const parsed = JSON.parse(requestConfigText.value || "{}");
     await pluginStepUp.run(async () => {
       // The dialog may have been switched or closed while step-up was open.
       if (version !== requestConfigVersion || configPlugin.value?.id !== pluginID) {
         throw new Error(t("admin.plugins.configSessionChanged"));
       }
-      await adminAPI.plugins.saveConfig(pluginID, parsed);
+      await adminAPI.plugins.saveConfig(pluginID, config);
     });
     if (version !== requestConfigVersion) return;
     appStore.showSuccess(t("admin.plugins.requestConfigSaved"));
@@ -652,7 +840,7 @@ async function saveRequestConfig(): Promise<void> {
   } catch (error: unknown) {
     reportSensitiveActionError(error);
   } finally {
-    requestConfigSaving.value = false;
+    if (version === requestConfigVersion) requestConfigSaving.value = false;
   }
 }
 
@@ -667,6 +855,7 @@ function closeConfiguration(): void {
   uiError.value = "";
   requestConfigLoading.value = false;
   requestConfigLoaded.value = false;
+  requestConfigSaving.value = false;
 }
 
 function clearPendingBridgeRequests(): void {

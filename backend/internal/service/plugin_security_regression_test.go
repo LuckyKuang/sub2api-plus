@@ -203,7 +203,10 @@ func TestPluginManagerPersistsPluginNormalizedConfig(t *testing.T) {
 func TestPluginManagerSavesAndAppliesLongRequestInstructions(t *testing.T) {
 	longPrompt := strings.Repeat("保留每一行提示。\n", 2000)
 	promptConfig := pluginRequestInstructionConfig{
-		DefaultText:       longPrompt + "默认",
+		Name:              "InfoQ小助手",
+		Description:       "技术写作与故障排查",
+		Prompt:            longPrompt + "默认",
+		DefaultText:       longPrompt + "旧默认",
 		PlatformOverrides: map[string]string{PlatformStepFun: longPrompt + "平台"},
 		AccountOverrides:  []pluginRequestAccountOverride{{Platform: PlatformStepFun, AccountType: AccountTypeOAuth, Text: longPrompt + "账号"}},
 	}
@@ -248,7 +251,7 @@ func TestPluginManagerSavesAndAppliesLongRequestInstructions(t *testing.T) {
 			defer func() { require.NoError(t, outbound.Body.Close()) }()
 			body, err := io.ReadAll(outbound.Body)
 			require.NoError(t, err)
-			want, err := json.Marshal(map[string]string{"input": "hi", "instructions": longPrompt + "账号\n\nexisting"})
+			want, err := json.Marshal(map[string]string{"input": "hi", "instructions": "【InfoQ小助手】\n" + longPrompt + "账号\n\nexisting"})
 			require.NoError(t, err)
 			require.JSONEq(t, string(want), string(body))
 
@@ -260,7 +263,7 @@ func TestPluginManagerSavesAndAppliesLongRequestInstructions(t *testing.T) {
 				require.ErrorIs(t, err, ErrPluginStateChanged)
 				require.JSONEq(t, `{"enabled":true}`, string(client.validated))
 				require.JSONEq(t, `{"enabled":true}`, string(client.applied))
-				require.Equal(t, longPrompt+"账号", manager.RequestInstructionsForAccount(account))
+				require.Equal(t, "【InfoQ小助手】\n"+longPrompt+"账号", manager.RequestInstructionsForAccount(account))
 			}
 		})
 	}

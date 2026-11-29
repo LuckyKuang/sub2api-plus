@@ -1,6 +1,6 @@
 # Sub2API 插件开发教程
 
-本文面向希望为 Sub2API 开发、打包和发布插件的团队。插件是独立进程和静态 UI 组成的 `.s2plugin` 包，宿主通过稳定的 gRPC 协议调用它。本文以当前宿主已经定义的 `openai.oauth.outbound_transport.v1` 能力作为协议示例，说明开发者需要准备什么、哪些职责属于插件、哪些职责仍由 Sub2API 负责。
+本文面向希望为 Sub2API 开发、打包和发布插件的团队。传输插件是独立进程和静态 UI 组成的 `.s2plugin` 包，宿主通过稳定的 gRPC 协议调用它。声明式请求插件由宿主读取清单和配置。本文说明两种能力的准备方式与职责边界。
 
 本文不是一个可直接安装的完整插件，也不代表 Sub2API 已经发布对应的官方插件包。当前文档主要描述公开协议、宿主边界和开发流程。后续是否发布可安装包、支持哪些 Provider，以及如何提供示例仓库，都需要另行公告。
 
@@ -169,11 +169,13 @@ UI 是插件包内的静态页面，不需要修改 Sub2API 前端源码。宿�
 }
 ```
 
-管理页对这类插件使用宿主 JSON 表单，配置格式为：
+管理页使用宿主提供的角色表单。名称和专长使用单行输入框，系统提示词及平台和账号类型的覆盖支持直接输入多行 Markdown。表单顶部列出已填写非空平台覆盖的平台，点击平台名会定位到对应的提示词输入框。管理 API 使用以下 JSON 配置格式：
 
 ```json
 {
-  "default_text": "默认使用中文回答。",
+  "name": "技术助手",
+  "description": "技术写作与故障排查",
+  "prompt": "默认使用中文回答。",
   "platform_overrides": {"stepfun": "默认使用中文，保留产品英文名。"},
   "account_overrides": [
     {"platform": "stepfun", "account_type": "oauth", "text": "默认使用中文，保留 Step Plan 产品名。"}
@@ -181,7 +183,13 @@ UI 是插件包内的静态页面，不需要修改 Sub2API 前端源码。宿�
 }
 ```
 
-取值优先级为精确平台+账号类型、平台、默认值；同一插件只取一条文本。多个插件的非空文本按稳定的插件/绑定顺序拼接。文本只在最终协议组包点插入，不执行模板、不读取变量、不访问网络。清单声明的平台和账号类型必须具体；纯请求包不能声明可执行载荷或动态 UI。
+`name`、`description` 和 `prompt` 分别为角色名称、专长和默认系统提示词，均可省略。选中的提示词非空且配置了名称时，宿主按 `【名称】`、换行、提示词正文的格式注入。专长作为角色资料保存在配置中。模型与账号沿用网关路由。
+
+提示词取值优先级为精确平台+账号类型、非空平台覆盖、非空 `prompt`、旧字段 `default_text`。空的账号覆盖表示该账号类型不注入。同一插件只取一条文本，多个插件的非空文本按稳定的插件/绑定顺序拼接。文本只在最终协议组包点插入，不执行模板、不读取变量、不访问网络。清单声明的平台和账号类型必须具体；纯请求包不能声明可执行载荷或动态 UI。
+
+声明式请求绑定支持 `oauth`、`apikey`，以及 Antigravity 的 `upstream`、Anthropic 的 `bedrock` 和 Anthropic/Gemini 的 `service_account`。`setup-token` 使用同平台的 `oauth` 绑定。Composite 按实际凭据账户匹配。管理页统一启用纯请求包的绑定并分配灰度比例，空配置时请求原样转发。
+
+文本在每次匹配的推理请求或原生 Responses `response.create` 回合中加入。已有系统指令、工具、媒体和客户端输入保留。Antigravity 在托管身份指令之后加入角色文字，再添加客户端系统指令。TypeSafe 在每道题的 `instructions` 中加入角色文字，具体合并见 [System One](providers/TYPESAFE.md#request-shape)。Bedrock 在签名之前完成注入。音频 Live、模型发现和 token 计数使用自身的协议路径。Gemini 引用显式 `cachedContent` 时，沿用缓存中的系统指令。
 
 提示词可超过 16 KiB。默认提示词、平台覆盖和账号覆盖都计入整份配置 JSON 的 4 MiB 上限，文本不得包含 NUL。注入前的请求体超过 32 MiB 时跳过前置提示词。
 
@@ -221,7 +229,7 @@ UI 是插件包内的静态页面，不需要修改 Sub2API 前端源码。宿�
 同一 schema v2 清单可以同时声明 `outbound.transport.v1`（或 v1）与 `request.instructions.prepend.v1`。配置所有权是固定的：
 
 - 运行时拥有除 `request_instructions` 之外的所有字段。宿主在校验、应用或回滚运行时配置前移除该节。
-- 宿主拥有 `request_instructions`，其结构与纯请求包相同：`default_text`、`platform_overrides`、`account_overrides`。宿主在保存前校验该节，并与运行时字段一起持久化。
+- 宿主拥有 `request_instructions`，其结构和取值规则与纯请求包相同。宿主在保存前校验该节，并与运行时字段一起持久化。
 - 启用混合包会同时启用已声明的传输和指令绑定；配置保存成功后，新请求立即使用新的指令文本，传输继续使用同一份持久化配置。
 - 迁移 `317_plugin_bindings_transport_exclusive.sql` 只让传输能力占用每个 `capability + platform + account_type` 的唯一槽位；多个纯指令包可以在同一范围共存，并按稳定的插件 ID/绑定顺序拼接。
 
@@ -331,7 +339,7 @@ Sub2API 后续会持续补充更多 Provider 的插件适配说明，包括能�
 
 ### Production dependency wiring
 
-The shared plugin manager is attached to the Anthropic and Gemini compatibility
+The shared plugin manager is attached to the Anthropic, Antigravity, and Gemini compatibility
 services in `backend/internal/handler/wire.go` (`ProvideGatewayHandler`), and to
 the OpenAI gateway and account tester through their owning providers. Regenerate
 `backend/cmd/server/wire_gen.go` from those providers; generated-only setter

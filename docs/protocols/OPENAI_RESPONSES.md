@@ -336,6 +336,11 @@ synthesizes instructions at its own conversion boundary, and callers that send
 no instruction content at all keep the previous default. The passthrough
 Codex-model fallback follows the same rule.
 
+An enabled request-instruction plugin can add configured `instructions` at
+the outbound boundary, after ingress audit. Native WebSocket `response.create`
+turns and HTTP requests use the matching credential owner's plugin rules and
+retain the client-supplied input items.
+
 Codex-protocol outbound request bodies always carry
 `include: ["reasoning.encrypted_content"]`, matching the official client's
 unconditional declaration: the gateway merges and deduplicates the item with

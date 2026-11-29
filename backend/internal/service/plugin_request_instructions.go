@@ -20,7 +20,12 @@ import (
 
 const pluginRequestInstructionMaxBodyBytes = 32 * 1024 * 1024
 
+const pluginInstructionProtocolSystemOne = "systemone"
+
 type pluginRequestInstructionConfig struct {
+	Name              string                         `json:"name,omitempty"`
+	Description       string                         `json:"description,omitempty"`
+	Prompt            string                         `json:"prompt,omitempty"`
 	DefaultText       string                         `json:"default_text"`
 	PlatformOverrides map[string]string              `json:"platform_overrides,omitempty"`
 	AccountOverrides  []pluginRequestAccountOverride `json:"account_overrides,omitempty"`
@@ -55,8 +60,15 @@ func validatePluginRequestInstructionConfig(raw []byte) (pluginRequestInstructio
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
 		return config, errors.New("请求处理配置只能包含一个 JSON 对象")
 	}
-	if err := validatePluginInstructionText(config.DefaultText); err != nil {
-		return config, fmt.Errorf("default_text: %w", err)
+	for _, field := range []struct{ key, text string }{
+		{"name", config.Name},
+		{"description", config.Description},
+		{"prompt", config.Prompt},
+		{"default_text", config.DefaultText},
+	} {
+		if err := validatePluginInstructionText(field.text); err != nil {
+			return config, fmt.Errorf("%s: %w", field.key, err)
+		}
 	}
 	for platform, text := range config.PlatformOverrides {
 		if !domain.IsConcretePlatform(strings.TrimSpace(platform)) {
@@ -72,8 +84,8 @@ func validatePluginRequestInstructionConfig(raw []byte) (pluginRequestInstructio
 		if !domain.IsConcretePlatform(platform) {
 			return config, fmt.Errorf("account_overrides[%d] 平台无效: %s", index, override.Platform)
 		}
-		if override.AccountType != AccountTypeOAuth && override.AccountType != AccountTypeAPIKey {
-			return config, fmt.Errorf("account_overrides[%d] 账号类型必须是 oauth 或 apikey", index)
+		if !supportsPluginRequestAccountType(platform, override.AccountType) {
+			return config, fmt.Errorf("account_overrides[%d] 不支持平台和账号类型组合: %s/%s", index, platform, override.AccountType)
 		}
 		if err := validatePluginInstructionText(override.Text); err != nil {
 			return config, fmt.Errorf("account_overrides[%d].text: %w", index, err)
@@ -99,8 +111,8 @@ func validatePluginInstructionText(text string) error {
 const mixedPluginInstructionSection = "request_instructions"
 
 // pluginRequestInstructionConfigFromManifest selects the instruction-owned
-// config for a package. Pure declarative packages keep the legacy top-level
-// shape; mixed packages use the dedicated section.
+// config for a package. Pure declarative packages configure instructions at the
+// top level; mixed packages use the dedicated section.
 func pluginRequestInstructionConfigFromManifest(manifest PluginManifest, raw []byte) (pluginRequestInstructionConfig, error) {
 	if !manifest.HasRequestInstructions() {
 		return pluginRequestInstructionConfig{}, nil
@@ -150,13 +162,25 @@ func (c pluginRequestInstructionConfig) resolve(platform, accountType string) st
 	accountType = pluginAccountType(accountType)
 	for _, override := range c.AccountOverrides {
 		if override.Platform == platform && pluginAccountType(override.AccountType) == accountType {
-			return strings.TrimSpace(override.Text)
+			return c.formatPrompt(override.Text)
 		}
 	}
 	if text := strings.TrimSpace(c.PlatformOverrides[platform]); text != "" {
+		return c.formatPrompt(text)
+	}
+	if text := strings.TrimSpace(c.Prompt); text != "" {
+		return c.formatPrompt(text)
+	}
+	return c.formatPrompt(c.DefaultText)
+}
+
+func (c pluginRequestInstructionConfig) formatPrompt(text string) string {
+	text = strings.TrimSpace(text)
+	name := strings.TrimSpace(c.Name)
+	if text == "" || name == "" {
 		return text
 	}
-	return strings.TrimSpace(c.DefaultText)
+	return "【" + name + "】\n" + text
 }
 
 func (m *PluginManager) publishRequestRules(installations []*PluginInstallation) {
@@ -202,6 +226,21 @@ func (m *PluginManager) publishRequestRules(installations []*PluginInstallation)
 		return rules[i].bindingID < rules[j].bindingID
 	})
 	m.requestRules.Store(rules)
+}
+
+func supportsPluginRequestAccountType(platform, accountType string) bool {
+	switch accountType {
+	case AccountTypeOAuth, AccountTypeAPIKey:
+		return true
+	case AccountTypeUpstream:
+		return platform == PlatformAntigravity
+	case AccountTypeBedrock:
+		return platform == PlatformAnthropic
+	case AccountTypeServiceAccount:
+		return platform == PlatformAnthropic || platform == PlatformGemini
+	default:
+		return false
+	}
 }
 
 // pluginAccountType maps a setup-token credential onto its OAuth binding scope.
@@ -256,6 +295,8 @@ func ApplyPluginRequestInstructions(body []byte, protocol, text string) ([]byte,
 		return prependAnthropicInstruction(body, text)
 	case "gemini":
 		return prependGeminiInstruction(body, text)
+	case pluginInstructionProtocolSystemOne:
+		return prependSystemOneInstructions(body, text)
 	default:
 		return body, false
 	}
@@ -348,9 +389,18 @@ func prependAnthropicInstruction(body []byte, text string) ([]byte, bool) {
 }
 
 func prependGeminiInstruction(body []byte, text string) ([]byte, bool) {
-	parts := gjson.GetBytes(body, "systemInstruction.parts")
+	for _, field := range []string{"cachedContent", "cached_content"} {
+		if gjson.GetBytes(body, field).String() != "" {
+			return body, false
+		}
+	}
+	field := "systemInstruction"
+	if !gjson.GetBytes(body, field).Exists() && gjson.GetBytes(body, "system_instruction").Exists() {
+		field = "system_instruction"
+	}
+	parts := gjson.GetBytes(body, field+".parts")
 	if !parts.IsArray() {
-		updated, err := sjson.SetRawBytes(body, "systemInstruction", []byte(`{"parts":[{"text":`+jsonStringValue(text)+`}]}`))
+		updated, err := sjson.SetRawBytes(body, field, []byte(`{"parts":[{"text":`+jsonStringValue(text)+`}]}`))
 		return updated, err == nil
 	}
 	values := make([]string, 0, 1)
@@ -359,8 +409,84 @@ func prependGeminiInstruction(body []byte, text string) ([]byte, bool) {
 		values = append(values, part.Raw)
 		return true
 	})
-	updated, err := sjson.SetRawBytes(body, "systemInstruction.parts", []byte("["+strings.Join(values, ",")+"]"))
+	updated, err := sjson.SetRawBytes(body, field+".parts", []byte("["+strings.Join(values, ",")+"]"))
 	return updated, err == nil
+}
+
+func prependSystemOneInstructions(body []byte, text string) ([]byte, bool) {
+	questions := gjson.GetBytes(body, "questions")
+	if !questions.IsObject() {
+		return body, false
+	}
+	updatedQuestions := make(map[string]json.RawMessage)
+	encodedText := jsonStringValue(text)
+	projectedBytes := len(body)
+	ok := true
+	questions.ForEach(func(key, question gjson.Result) bool {
+		if !question.IsObject() {
+			ok = false
+			return false
+		}
+		instructions := question.Get("instructions")
+		value := encodedText
+		switch {
+		case instructions.Type == gjson.String:
+			value = jsonStringValue(text + "\n\n" + instructions.String())
+		case instructions.IsObject():
+			value = "[" + encodedText + "," + instructions.Raw + "]"
+		case instructions.IsArray():
+			items := strings.TrimSpace(instructions.Raw[1 : len(instructions.Raw)-1])
+			value = "[" + encodedText + "]"
+			if items != "" {
+				value = "[" + encodedText + "," + items + "]"
+			}
+		case instructions.Type != gjson.Null:
+			ok = false
+			return false
+		}
+		updated, err := sjson.SetRaw(question.Raw, "instructions", value)
+		projectedBytes += len(updated) - len(question.Raw)
+		if err != nil || projectedBytes > pluginRequestInstructionMaxBodyBytes {
+			ok = false
+			return false
+		}
+		updatedQuestions[key.String()] = json.RawMessage(updated)
+		return true
+	})
+	if !ok || len(updatedQuestions) == 0 {
+		return body, false
+	}
+	updated, err := sjson.SetBytes(body, "questions", updatedQuestions)
+	if err != nil || len(updated) > pluginRequestInstructionMaxBodyBytes {
+		return body, false
+	}
+	return updated, true
+}
+
+func (m *PluginManager) requestInstructionsForBody(body []byte, account *Account) string {
+	if len(body) == 0 || len(body) > pluginRequestInstructionMaxBodyBytes {
+		return ""
+	}
+	return m.RequestInstructionsForAccount(account)
+}
+
+func (m *PluginManager) applyInstructionsToBody(body []byte, account *Account, protocol string) []byte {
+	modified, changed := ApplyPluginRequestInstructions(body, protocol, m.requestInstructionsForBody(body, account))
+	if !changed {
+		return body
+	}
+	return modified
+}
+
+func (s *OpenAIGatewayService) applyPluginResponsesWSInstructions(ctx context.Context, account *Account, body []byte) []byte {
+	if s.pluginManager == nil || strings.TrimSpace(gjson.GetBytes(body, "type").String()) != "response.create" {
+		return body
+	}
+	owner, err := requestCredentialAccount(ctx, account)
+	if err != nil {
+		return body
+	}
+	return s.pluginManager.applyInstructionsToBody(body, owner, APIProtocolResponses)
 }
 
 // pluginInstructionsAppliedKey marks a body that already passed the
@@ -383,18 +509,10 @@ func pluginInstructionsApplied(ctx context.Context) bool {
 // body. Callers that encode or compress the body before the transport hook must
 // use this first and mark the request context.
 func (s *OpenAIGatewayService) applyPluginInstructionsToBody(body []byte, account *Account, protocol string) []byte {
-	if s == nil || s.pluginManager == nil || account == nil || len(body) == 0 {
+	if s == nil {
 		return body
 	}
-	text := s.pluginManager.RequestInstructionsForAccount(account)
-	if text == "" || len(body) > pluginRequestInstructionMaxBodyBytes {
-		return body
-	}
-	modified, changed := ApplyPluginRequestInstructions(body, protocol, text)
-	if !changed {
-		return body
-	}
-	return modified
+	return s.pluginManager.applyInstructionsToBody(body, account, protocol)
 }
 
 // applyPluginRequestInstructions is the final pre-signing choke point. It runs
@@ -444,6 +562,9 @@ func applyPluginRequestInstructionsWithManager(manager *PluginManager, request *
 		request.Body = io.NopCloser(strings.NewReader(string(body)))
 		return request, nil
 	}
+	// Provider credential refresh rebuilds retries from the original request's
+	// GetBody. Only the specific outbound attempt should replay the merged body.
+	request = request.Clone(request.Context())
 	request.Body = io.NopCloser(strings.NewReader(string(modified)))
 	request.ContentLength = int64(len(modified))
 	request.GetBody = func() (io.ReadCloser, error) {
@@ -468,7 +589,7 @@ func pluginRequestProtocol(request *http.Request, body []byte) string {
 	path := strings.ToLower(request.URL.Path)
 	if operation, _ := request.Context().Value(pluginRequestOperationKey{}).(string); operation != "" {
 		switch operation {
-		case "embeddings", "images", "models", "count_tokens", "moderations":
+		case "embeddings", "images", "models", "count_tokens", "input_tokens", "moderations":
 			return ""
 		case APIProtocolAnthropic, APIProtocolResponses, APIProtocolChatCompletions, "gemini":
 			return operation
@@ -476,7 +597,7 @@ func pluginRequestProtocol(request *http.Request, body []byte) string {
 	}
 	// Endpoints without an instruction slot must never be inferred from a
 	// body field such as embeddings' "input".
-	for _, unsupported := range []string{"/embeddings", "/images", "/models", "/count_tokens", "/moderations"} {
+	for _, unsupported := range []string{"/embeddings", "/images", "/models", "/count_tokens", "/input_tokens", "/moderations"} {
 		if strings.Contains(path, unsupported) {
 			return ""
 		}

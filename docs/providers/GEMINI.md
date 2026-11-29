@@ -71,6 +71,11 @@ clamped to a nonnegative uncached-input count when a prompt is blocked.
 
 ## Explicit context caching
 
+GenerateContent requests that reference explicit `cachedContent` retain the
+system instruction owned by the cache. Request-instruction plugins apply to
+uncached GenerateContent payloads and preserve the client's system instruction
+field, including its accepted snake-case alias.
+
 Explicit caches are scoped to the requesting gateway API key and its current
 group. Gemini groups and Composite requests resolved to the Gemini supplier
 expose the same cache management APIs. Antigravity and other supplier targets

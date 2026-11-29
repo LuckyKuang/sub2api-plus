@@ -1,6 +1,6 @@
 # Sub2API 本地插件协议
 
-本目录是插件开发者可以依赖的公开契约。`v1/plugin.proto` 和 `v1/runtime.go` 定义进程协议，`v1/manifest.schema.json` 定义包清单，`docs/` 记录开发和发布规范。Provider 私有实现不应放入本目录。
+本目录是插件开发者可以依赖的公开契约。`v1/plugin.proto` 和 `v1/runtime.go` 定义进程协议，`v1/manifest.schema.json` 与 `v2/manifest.schema.json` 定义包清单，`docs/` 记录开发和发布规范。Provider 私有实现不应放入本目录。
 
 ## 开发文档
 
@@ -11,9 +11,9 @@
 
 ## 实体与运行方式
 
-插件的交付实体是一个 `.s2plugin` 文件，本质上是带清单、签名、独立可执行文件和静态 UI 的 ZIP 包。管理员在独立的插件管理页手动上传，Sub2API 不从网络自动下载插件，也不要求 Docker。
+插件的交付实体是一个包含清单和签名的 `.s2plugin` ZIP 包。传输插件还包含对应目标平台的可执行文件和静态 UI。管理员在独立的插件管理页手动上传，Sub2API 不从网络自动下载插件，也不要求 Docker。
 
-启用后，Sub2API 以子进程方式拉起当前操作系统和 CPU 架构对应的二进制，通过本机 gRPC 流传递请求与响应。插件进程退出时会随 Sub2API 清理；停用时先停止接收新请求，再等待正在处理的请求结束。
+启用传输插件后，Sub2API 以子进程方式拉起当前操作系统和 CPU 架构对应的二进制，通过本机 gRPC 流传递请求与响应。插件进程退出时会随 Sub2API 清理；停用时先停止接收新请求，再等待正在处理的请求结束。纯请求插件由宿主直接处理。
 
 多实例部署不要求共享插件目录。宿主会在数据库保存已验签的原始插件包，各实例缺少本地文件时会重新验签和解包，并周期性对齐启用状态、灰度比例和加密配置。所有实例必须连接同一数据库并使用相同的加密密钥。
 
@@ -21,7 +21,7 @@
 
 ## 能力边界
 
-当前接受两种能力：
+当前接受三种能力：
 
 ### `openai.oauth.outbound_transport.v1`
 
@@ -34,10 +34,10 @@
 
 ### `request.instructions.prepend.v1`
 
-- 需要清单 `schema_version: 2`，按 `platform + account_type (oauth/apikey)` 声明。
+- 需要清单 `schema_version: 2`，按平台和账号类型声明。支持 `oauth`、`apikey`、Antigravity `upstream`、Anthropic `bedrock` 及 Anthropic/Gemini `service_account`，Setup Token 使用 `oauth` 绑定。
 - 纯请求包只包含签名清单，不包含运行时、UI 或可执行文件；宿主不会启动外部进程。
-- 规则保存在插件加密配置中：`default_text`、`platform_overrides`、`account_overrides`，取值优先级为精确账号类型 > 平台 > 默认。
-- 宿主在最终协议组包点把文本插入指令槽：Chat 的 system/developer、Responses 的 `instructions`、Anthropic 的 `system`、Gemini 的 `systemInstruction.parts`。
+- 加密配置支持角色名称 `name`、专长 `description` 及默认提示词 `prompt`。取值优先级为精确平台及账号类型 > 非空平台覆盖 > 非空 `prompt` > `default_text`。非空提示词使用配置的角色名称作为标题，专长作为角色资料保存。
+- 宿主在最终协议组包点把文本插入指令槽。包括 Chat 的 system/developer、Responses HTTP 和原生 WebSocket 回合的 `instructions`、Anthropic 的 `system`、Gemini 的 `systemInstruction.parts`，以及 TypeSafe 的逐题 `instructions`。
 - 灰度比例按账号 ID 稳定分桶；同一次请求每个插件只取一条文本，多个插件按稳定的插件/绑定顺序拼接。
 
 ### `outbound.transport.v1`

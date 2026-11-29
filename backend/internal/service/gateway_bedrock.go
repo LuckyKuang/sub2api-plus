@@ -89,6 +89,7 @@ func (s *GatewayService) forwardBedrock(
 		return nil, err
 	}
 
+	body = s.applyPluginInstructionsToBody(body, account, APIProtocolAnthropic)
 	bedrockBody, err := PrepareBedrockRequestBodyWithTokens(body, mappedModel, betaTokens, false)
 	if err != nil {
 		return nil, fmt.Errorf("prepare bedrock request body: %w", err)

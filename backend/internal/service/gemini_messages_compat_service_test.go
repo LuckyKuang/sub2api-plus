@@ -18,6 +18,7 @@ import (
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/tlsfingerprint"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
+	"github.com/tidwall/gjson"
 )
 
 type geminiCompatHTTPUpstreamStub struct {
@@ -60,6 +61,7 @@ func TestGeminiForwardAsChatCompletions_OAuthRoutesToGeminiAndReturnsChatFormat(
 		tokenProvider: &GeminiTokenProvider{},
 		httpUpstream:  httpStub,
 		cfg:           &config.Config{},
+		pluginManager: newTestRequestInstructionManager(PlatformGemini, AccountTypeOAuth, "Deva role"),
 	}
 	account := &Account{
 		ID:       101,
@@ -74,7 +76,7 @@ func TestGeminiForwardAsChatCompletions_OAuthRoutesToGeminiAndReturnsChatFormat(
 
 	rec := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(rec)
-	body := []byte(`{"model":"gemini-2.5-flash","messages":[{"role":"user","content":"hi"}]}`)
+	body := []byte(`{"model":"gemini-2.5-flash","messages":[{"role":"system","content":"client instructions"},{"role":"user","content":"hi"}]}`)
 	c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", bytes.NewReader(body))
 
 	result, err := svc.ForwardAsChatCompletions(context.Background(), c, account, body)
@@ -98,6 +100,8 @@ func TestGeminiForwardAsChatCompletions_OAuthRoutesToGeminiAndReturnsChatFormat(
 	require.Equal(t, "gemini-2.5-flash", sent["model"])
 	require.Equal(t, "project-1", sent["project"])
 	require.Contains(t, fmt.Sprint(sent["request"]), "hi")
+	require.Equal(t, "Deva role", gjson.GetBytes(sentBody, "request.systemInstruction.parts.0.text").String())
+	require.Equal(t, "client instructions", gjson.GetBytes(sentBody, "request.systemInstruction.parts.1.text").String())
 
 	var got map[string]any
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &got))

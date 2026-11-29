@@ -181,6 +181,7 @@ func ProvideGatewayHandler(
 ) *GatewayHandler {
 	gatewayService.SetPluginManager(pluginManager)
 	geminiCompatService.SetPluginManager(pluginManager)
+	antigravityGatewayService.SetPluginManager(pluginManager)
 	h := NewGatewayHandler(gatewayService, openAIGatewayService, geminiCompatService, antigravityGatewayService,
 		userService, concurrencyService, billingCacheService, usageService, apiKeyService, usageRecordWorkerPool,
 		errorPassthroughService, contentModerationService, userMsgQueueService, cfg, settingService)

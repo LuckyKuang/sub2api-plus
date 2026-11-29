@@ -3,13 +3,30 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
 	pluginv1 "github.com/LuckyKuang/sub2api-plus/pkg/pluginapi/v1"
 	"github.com/stretchr/testify/require"
 )
+
+func testRequestInstructionRules(platform, accountType, text string) []pluginRequestRule {
+	return []pluginRequestRule{{
+		platform: platform, accountType: accountType, rollout: 100,
+		config: pluginRequestInstructionConfig{PlatformOverrides: map[string]string{platform: text}},
+	}}
+}
+
+func newTestRequestInstructionManager(platform, accountType, text string) *PluginManager {
+	manager := &PluginManager{}
+	manager.requestRules.Store(testRequestInstructionRules(platform, accountType, text))
+	return manager
+}
 
 func validRequestManifest() PluginManifest {
 	return PluginManifest{
@@ -82,6 +99,150 @@ func TestPluginRequestInstructionConfigPrecedenceAndValidation(t *testing.T) {
 	require.ErrorContains(t, err, "NUL")
 }
 
+func TestPluginRequestInstructionRoleConfig(t *testing.T) {
+	config, err := validatePluginRequestInstructionConfig([]byte(`{
+		"name":" InfoQ小助手 ",
+		"description":"技术写作与故障排查",
+		"prompt":"  用中文回答。\n先给结论。  ",
+		"default_text":"旧默认提示词",
+		"platform_overrides":{"openai":" 给出可执行步骤。 ","gemini":" "},
+		"account_overrides":[
+			{"platform":"openai","account_type":"oauth","text":" 优先给出示例。 "},
+			{"platform":"anthropic","account_type":"bedrock","text":" "}
+		]
+	}`))
+	require.NoError(t, err)
+	require.Equal(t, "技术写作与故障排查", config.Description)
+	require.Equal(t, "【InfoQ小助手】\n优先给出示例。", config.resolve(PlatformOpenAI, AccountTypeOAuth))
+	require.Equal(t, "【InfoQ小助手】\n给出可执行步骤。", config.resolve(PlatformOpenAI, AccountTypeAPIKey))
+	require.Equal(t, "【InfoQ小助手】\n用中文回答。\n先给结论。", config.resolve(PlatformGemini, AccountTypeAPIKey))
+	require.Empty(t, config.resolve(PlatformAnthropic, AccountTypeBedrock))
+
+	config.Prompt = ""
+	require.Equal(t, "【InfoQ小助手】\n旧默认提示词", config.resolve(PlatformGemini, AccountTypeAPIKey))
+	config.DefaultText = ""
+	require.Empty(t, config.resolve(PlatformGemini, AccountTypeAPIKey))
+	require.Equal(t, "【InfoQ小助手】\n给出可执行步骤。", config.resolve(PlatformOpenAI, AccountTypeAPIKey))
+
+	for _, raw := range []string{
+		`{"name":"InfoQ\u0000"}`,
+		`{"description":"专长\u0000"}`,
+		`{"prompt":"提示词\u0000"}`,
+	} {
+		_, err := validatePluginRequestInstructionConfig([]byte(raw))
+		require.ErrorContains(t, err, "NUL", raw)
+	}
+}
+
+func TestPluginRequestInstructionAdditionalCredentialScopes(t *testing.T) {
+	for _, tc := range []struct {
+		platform, accountType string
+		valid                 bool
+	}{
+		{PlatformAntigravity, AccountTypeUpstream, true},
+		{PlatformAnthropic, AccountTypeBedrock, true},
+		{PlatformAnthropic, AccountTypeServiceAccount, true},
+		{PlatformGemini, AccountTypeServiceAccount, true},
+		{PlatformOpenAI, AccountTypeUpstream, false},
+		{PlatformGemini, AccountTypeBedrock, false},
+		{PlatformAntigravity, AccountTypeServiceAccount, false},
+	} {
+		t.Run(tc.platform+"/"+tc.accountType, func(t *testing.T) {
+			manifest := validRequestManifest()
+			manifest.Capabilities[0].Platform = tc.platform
+			manifest.Capabilities[0].AccountType = tc.accountType
+			raw, err := json.Marshal(pluginRequestInstructionConfig{
+				AccountOverrides: []pluginRequestAccountOverride{{Platform: tc.platform, AccountType: tc.accountType, Text: "role"}},
+			})
+			require.NoError(t, err)
+			config, configErr := validatePluginRequestInstructionConfig(raw)
+			if tc.valid {
+				require.NoError(t, manifest.Validate())
+				require.NoError(t, configErr)
+				require.Equal(t, "role", config.resolve(tc.platform, tc.accountType))
+			} else {
+				require.Error(t, manifest.Validate())
+				require.Error(t, configErr)
+			}
+			manifest.Capabilities[0].ID = PluginCapabilityOutboundTransport
+			require.ErrorContains(t, manifest.Validate(), "出站传输能力仅支持")
+		})
+	}
+}
+
+func TestPluginRequestInstructionsLeaveInputTokenCountsUnchanged(t *testing.T) {
+	manager := newTestRequestInstructionManager(PlatformOpenAI, AccountTypeAPIKey, "developer role")
+	const body = `{"input":"hi","instructions":"client instruction"}`
+	request := httptest.NewRequest(http.MethodPost, "/v1/responses/input_tokens", strings.NewReader(body))
+	request, err := applyPluginRequestInstructionsWithManager(manager, request, &Account{Platform: PlatformOpenAI, Type: AccountTypeAPIKey})
+	require.NoError(t, err)
+	defer request.Body.Close()
+	got, err := io.ReadAll(request.Body)
+	require.NoError(t, err)
+	require.Equal(t, body, string(got))
+}
+
+func TestPluginRequestInstructionsApplyOnceForAccountProbe(t *testing.T) {
+	manager := newTestRequestInstructionManager(PlatformOpenAI, AccountTypeAPIKey, "InfoQ role")
+	manager.publishMultiTransportRoutes(nil)
+	upstream := &httpUpstreamRecorder{
+		resp: &http.Response{StatusCode: http.StatusOK, Body: http.NoBody},
+	}
+	svc := &AccountTestService{pluginManager: manager, httpUpstream: upstream}
+	request := httptest.NewRequest(http.MethodPost, "https://api.openai.com/v1/responses", strings.NewReader(`{"input":"hi","instructions":"client instruction"}`))
+	account := &Account{ID: 61, Platform: PlatformOpenAI, Type: AccountTypeAPIKey}
+	response, err := svc.doOpenAIAccountTestUpstream(request, "", account, false)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = response.Body.Close() })
+	require.JSONEq(t, `{"input":"hi","instructions":"InfoQ role\n\nclient instruction"}`, string(upstream.lastBody))
+}
+
+func TestPluginRequestInstructionsKeepOriginalBodyForCredentialRetry(t *testing.T) {
+	manager := &PluginManager{}
+	manager.requestRules.Store(append(
+		testRequestInstructionRules(PlatformKimi, AccountTypeOAuth, "Kimi role"),
+		testRequestInstructionRules(PlatformMiniMax, AccountTypeOAuth, "MiniMax role")...,
+	))
+	const originalBody = `{"system":"client instruction","messages":[{"role":"user","content":"hi"}]}`
+	request, err := http.NewRequest(http.MethodPost, "https://example.invalid/v1/messages", strings.NewReader(originalBody))
+	require.NoError(t, err)
+	for _, tc := range []struct {
+		platform, role string
+	}{
+		{PlatformKimi, "Kimi role"},
+		{PlatformKimi, "Kimi role"},
+		{PlatformMiniMax, "MiniMax role"},
+	} {
+		attempt := request.Clone(request.Context())
+		attempt.Body, err = request.GetBody()
+		require.NoError(t, err)
+		// Credential refresh takes the next GetBody from the request passed to
+		// the final preparation hook, just as provider-native retries do.
+		request = attempt
+		outbound, err := applyPluginRequestInstructionsWithManager(manager, request, &Account{Platform: tc.platform, Type: AccountTypeOAuth})
+		require.NoError(t, err)
+		actual, err := io.ReadAll(outbound.Body)
+		require.NoError(t, err)
+		require.NoError(t, outbound.Body.Close())
+		want := `{"system":"` + tc.role + `\n\nclient instruction","messages":[{"role":"user","content":"hi"}]}`
+		require.JSONEq(t, want, string(actual))
+	}
+}
+
+func TestPluginResponsesWSInstructionUsesCredentialOwner(t *testing.T) {
+	manager := newTestRequestInstructionManager(PlatformOpenAI, AccountTypeOAuth, "OAuth role")
+	service := &OpenAIGatewayService{pluginManager: manager}
+	owner := &Account{ID: 37, Platform: PlatformOpenAI, Type: AccountTypeOAuth}
+	selected := &Account{ID: 36, Platform: PlatformOpenAI, Type: AccountTypeAPIKey, ParentAccountID: &owner.ID}
+	ctx := context.WithValue(context.Background(), requestCredentialOwnerContextKey{}, requestCredentialOwnerEvidence{
+		selected: outboundIdentityOwnerKey(selected), owner: owner,
+	})
+	create := []byte(`{"type":"response.create","instructions":"client","input":"hi"}`)
+	require.JSONEq(t, `{"type":"response.create","instructions":"OAuth role\n\nclient","input":"hi"}`, string(service.applyPluginResponsesWSInstructions(ctx, selected, create)))
+	control := []byte(`{"type":"response.cancel"}`)
+	require.Equal(t, control, service.applyPluginResponsesWSInstructions(ctx, selected, control))
+}
+
 func TestPluginRequestInstructionsMatchOwnerAndRollout(t *testing.T) {
 	manager := &PluginManager{}
 	manager.requestRules.Store([]pluginRequestRule{
@@ -136,6 +297,14 @@ func TestApplyPluginRequestInstructions(t *testing.T) {
 	got, changed = ApplyPluginRequestInstructions(gemini, "gemini", "Prepend")
 	require.True(t, changed)
 	require.Contains(t, string(got), `"systemInstruction":{"parts":[{"text":"Prepend"},{"text":"existing"}]}`)
+	geminiSnake := []byte(`{"contents":[],"system_instruction":{"parts":[{"text":"existing"}]}}`)
+	got, changed = ApplyPluginRequestInstructions(geminiSnake, "gemini", "Prepend")
+	require.True(t, changed)
+	require.JSONEq(t, `{"contents":[],"system_instruction":{"parts":[{"text":"Prepend"},{"text":"existing"}]}}`, string(got))
+	geminiCached := []byte(`{"contents":[],"cachedContent":"cachedContents/abcdef"}`)
+	got, changed = ApplyPluginRequestInstructions(geminiCached, "gemini", "Prepend")
+	require.False(t, changed)
+	require.Equal(t, geminiCached, got)
 
 	_, changed = ApplyPluginRequestInstructions([]byte(`not json`), APIProtocolChatCompletions, "Prepend")
 	require.False(t, changed)
