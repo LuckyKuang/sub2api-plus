@@ -27,10 +27,12 @@ test('model plaza shows two complete mobile cards and opens price details from t
     } })
   })
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto(`/layout-tests/index.html?view=user-layout&auditPage=model-plaza&embedded=1&product=1&theme=${theme}&locale=${locale}`)
+  const plazaURL = `/layout-tests/index.html?view=user-layout&auditPage=model-plaza&product=1&theme=${theme}&locale=${locale}`
+  await page.goto(`${plazaURL}&embedded=1`)
 
   const cards = page.locator('main').getByRole('article')
   await expect(cards).toHaveCount(4, { timeout: 60_000 })
+  await expect(page.locator('main .segmented-control')).toHaveCount(0)
   const header = page.locator('.app-header')
   await expect(header).toBeInViewport()
   await expect(cards.nth(0)).toBeInViewport({ ratio: 1 })
@@ -55,10 +57,24 @@ test('model plaza shows two complete mobile cards and opens price details from t
 
   await page.setViewportSize({ width: 1440, height: 900 })
   const boxes = await cards.evaluateAll(items => items.map(el => el.getBoundingClientRect().toJSON()))
-  expect(boxes[0].top).toBe(boxes[2].top)
-  expect(boxes[1].left).toBeGreaterThanOrEqual(boxes[0].right)
-  expect(boxes[2].left).toBeGreaterThanOrEqual(boxes[1].right)
-  expect(boxes[3].top).toBeGreaterThanOrEqual(boxes[0].bottom)
+  expect(boxes).toHaveLength(4)
+  for (let index = 1; index < boxes.length; index++) {
+    expect(boxes[index].top).toBe(boxes[0].top)
+    expect(boxes[index].left).toBeGreaterThanOrEqual(boxes[index - 1].right)
+  }
+
+  await page.goto(`${plazaURL}&layout=list`)
+  await expect(page.locator('main').getByRole('table').first()).toBeVisible({ timeout: 60_000 })
+  await expect(cards).toHaveCount(0)
+  await expect(page.locator('main .segmented-control')).toHaveCount(0)
+
+  await page.goto(`${plazaURL}&embedded=1&layout=both`)
+  await expect(cards).toHaveCount(4, { timeout: 60_000 })
+  const layoutButtons = page.locator('main .segmented-control button')
+  await expect(layoutButtons.nth(0)).toHaveAttribute('aria-pressed', 'true')
+  await layoutButtons.nth(1).click()
+  await expect(page.locator('main').getByRole('table').first()).toBeVisible()
+  await expect(cards).toHaveCount(0)
 })
 
 test('user content stays centered with natural page scrolling and portal theme', async ({ page }, info) => {

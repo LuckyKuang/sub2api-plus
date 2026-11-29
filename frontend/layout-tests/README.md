@@ -53,7 +53,9 @@ and empty-row borders. Dense-record fallbacks retain multiple field columns on
 desktop, one on phones, and full-width selection and action rows.
 The embedded Model Plaza checks that two complete cards fit below the header
 at 390×844, that copying a model ID and opening its full-screen details use
-distinct click targets, and that the 1440px catalog has three cards per row.
+distinct click targets, and that the 1440px catalog has four cards per row.
+The standalone Model Plaza also checks a list-only setting, and the embedded
+view checks that offering both layouts starts with cards and can switch to a list.
 Administrator fixed-scroll ownership remains covered. The unified image-task
 case mounts the real mode cards and ordinary history at phone widths in both
 themes/languages, checks their viewport bounds and confirms that disabled new

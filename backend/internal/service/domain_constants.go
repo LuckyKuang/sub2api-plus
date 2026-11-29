@@ -580,10 +580,12 @@ const (
 	// sidebar entry is hidden. Defaults to false (opt-in feature).
 	SettingKeyAvailableChannelsEnabled = "available_channels_enabled"
 
-	// Available-channel presentation is site-wide and independent of its feature gate.
+	// Catalog layouts are site-wide and independent of their feature gates.
 	SettingKeyAvailableChannelsLayout = "available_channels_layout"
-	AvailableChannelsLayoutCard       = "card"
-	AvailableChannelsLayoutList       = "list"
+	SettingKeyModelPlazaLayout        = "model_plaza_layout"
+	CatalogLayoutCard                 = "card"
+	CatalogLayoutList                 = "list"
+	CatalogLayoutBoth                 = "both"
 
 	// SettingKeySubscriptionEnabled is a DB-backed soft switch for the user-facing
 	// subscription surface: sidebar entries, purchase-page subscription tab, header

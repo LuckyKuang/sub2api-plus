@@ -837,23 +837,34 @@ describe("admin SettingsView payment visible method controls", () => {
     adminSettingsFetch.mockResolvedValue(undefined);
   });
 
-  // docs/AVAILABLE_CHANNELS.md: old settings default to cards; an administrator
-  // can persist either site-wide layout and subsequent saves retain the choice.
-  it.each([undefined, 'list', 'card', 'invalid'])("loads and saves available-channel layout %s", async (stored) => {
-    getSettings.mockResolvedValueOnce({ ...baseSettingsResponse, available_channels_layout: stored });
+  it.each([
+    [undefined, "card"], ["list", "list"], ["card", "card"], ["both", "both"], ["invalid", "card"],
+  ])("loads and saves independent catalog layouts (%s)", async (stored, expected) => {
+    getSettings.mockResolvedValueOnce({ ...baseSettingsResponse, available_channels_layout: stored, model_plaza_layout: stored });
     const wrapper = mountView();
-    await flushPromises();
-    const select = wrapper.get('#available-channels-layout');
-    expect((select.element as HTMLSelectElement).value).toBe(stored === 'list' ? 'list' : 'card');
-    expect(select.findAll('option').map(option => option.attributes('value'))).toEqual(['card', 'list']);
-    for (const layout of ['list', 'card']) {
-      await select.setValue(layout);
-      await wrapper.get('form').trigger('submit.prevent');
+    try {
       await flushPromises();
-      expect(updateSettings.mock.calls.at(-1)![0].available_channels_layout).toBe(layout);
-      expect((select.element as HTMLSelectElement).value).toBe(layout);
+      const channels = wrapper.get('#available-channels-layout');
+      const plaza = wrapper.get('#model-plaza-layout');
+      for (const select of [channels, plaza]) {
+        expect((select.element as HTMLSelectElement).value).toBe(expected);
+        expect(select.findAll('option').map(option => option.attributes('value'))).toEqual(['card', 'list', 'both']);
+      }
+      for (const [channelsLayout, plazaLayout] of [['list', 'both'], ['both', 'card'], ['card', 'list']]) {
+        await channels.setValue(channelsLayout);
+        await plaza.setValue(plazaLayout);
+        await wrapper.get('form').trigger('submit.prevent');
+        await flushPromises();
+        expect(updateSettings.mock.calls.at(-1)![0]).toMatchObject({
+          available_channels_layout: channelsLayout,
+          model_plaza_layout: plazaLayout,
+        });
+        expect((channels.element as HTMLSelectElement).value).toBe(channelsLayout);
+        expect((plaza.element as HTMLSelectElement).value).toBe(plazaLayout);
+      }
+    } finally {
+      wrapper.unmount();
     }
-    wrapper.unmount();
   });
 
   it("keeps all security and gateway sections in the scroll area while tabs and saving remain outside", async () => {

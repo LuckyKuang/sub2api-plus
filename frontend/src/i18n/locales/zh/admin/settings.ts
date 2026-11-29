@@ -135,11 +135,14 @@ export default {
           hideUserRankingHint:
             '开启后，用户端渠道监控 V2 不再显示「用户排行」页，用户 API 也不返回排行数据。管理员仍可查看。',
         },
+        catalogLayout: {
+          title: '展示布局',
+          card: '仅卡片',
+          list: '仅列表',
+          both: '卡片和列表',
+          hint: '默认仅卡片。选择「卡片和列表」后，访客可自行切换。',
+        },
         availableChannels: {
-          layout: '展示布局',
-          layoutCard: '卡片',
-          layoutList: '列表',
-          layoutHint: '所有用户使用此布局。默认卡片；列表按平台分区展示紧凑模型菜单。',
           title: '可用渠道',
           description: '向已登录用户展示他们能访问的渠道、模型和定价聚合视图。默认关闭。',
           configureLink: '前往 渠道管理 > 渠道定价 配置模型价格',

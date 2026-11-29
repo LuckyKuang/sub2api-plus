@@ -8,11 +8,10 @@ import type { ChannelCatalog } from '@/api/channels'
 import { update as updateChannel } from '@/api/admin/channels'
 import { setAdminSupportContext } from '@/utils/adminSupportContext'
 import { clearAvailableChannelCatalogCache } from '@/utils/availableChannelCatalogCache'
-import { resetAvailableChannelsLayoutSession } from '@/composables/useAvailableChannelsLayout'
 
 const mocks = vi.hoisted(() => ({
   getCatalog: vi.fn(), getCatalogDetail: vi.fn(), copy: vi.fn().mockResolvedValue(true), put: vi.fn(),
-  app: { availableChannelsLayout: 'card' },
+  app: { availableChannelsLayout: 'card', availableChannelsView: 'card' },
   auth: { user: { id: 1 }, isAuthenticated: true } as { user: { id: number } | null; isAuthenticated: boolean },
   support: { target: null } as { target: { id: number } | null },
   locale: { value: 'en' }
@@ -33,12 +32,11 @@ function leave(wrapper: VueWrapper) { wrappers.splice(wrappers.indexOf(wrapper),
 beforeEach(() => {
   vi.clearAllMocks()
   clearAvailableChannelCatalogCache()
-  resetAvailableChannelsLayoutSession()
   setAdminSupportContext(null)
   mocks.auth = reactive({ user: { id: 1 }, isAuthenticated: true })
   mocks.support = reactive({ target: null })
   mocks.locale = reactive({ value: 'en' })
-  mocks.app = reactive({ availableChannelsLayout: 'card' })
+  mocks.app = reactive({ availableChannelsLayout: 'card', availableChannelsView: 'card' })
   mocks.getCatalog.mockReset()
   mocks.getCatalog.mockResolvedValue(data())
   mocks.getCatalogDetail.mockReset()
@@ -78,12 +76,15 @@ describe('available channels user page', () => {
     expect(mocks.getCatalog).toHaveBeenCalledTimes(2)
   })
 
-  it('defaults to cards, changes to the site list without another read and keeps the search term', async () => {
+  it('locks each single layout and adopts policy updates without another read', async () => {
+    mocks.app.availableChannelsView = 'list'
     const w = page(); await flushPromises()
+    expect(w.find('.segmented-control').exists()).toBe(false)
     expect(w.findAll('.catalog-model-card')).toHaveLength(3)
     mocks.app.availableChannelsLayout = 'list'
     await nextTick()
     expect(w.find('.catalog-model-card').exists()).toBe(false)
+    expect(w.find('.segmented-control').exists()).toBe(false)
     expect(w.get('[data-testid="catalog-model-list"]').findAll('h3').map(title => title.text())).toEqual(['claude', 'first', 'second'])
     await w.get('[data-testid="catalog-model-list"] .catalog-list-open').trigger('click')
     await flushPromises()
@@ -370,11 +371,12 @@ describe('available channels user page', () => {
     expect(results.element.contains(filters.element)).toBe(false)
     expect(filters.find('[aria-live="polite"]').exists()).toBe(true)
     expect(filters.find('button[aria-label="common.refresh"]').exists()).toBe(true)
-    expect(filters.find('.segmented-control').exists()).toBe(true)
+    expect(filters.find('.segmented-control').exists()).toBe(false)
     expect(filters.find('input[type="search"]').exists()).toBe(true)
   })
 
-  it('toggles between list and card views in the toolbar without extra API reads and preserves filters and open details', async () => {
+  it('toggles between list and card views when both are enabled and retains browsing state', async () => {
+    mocks.app.availableChannelsLayout = 'both'
     mocks.getCatalog.mockResolvedValue({ groups: [
       group(1, [offer('model-a'), offer('model-z')]),
       group(2, [offer('model-other', { platform: 'anthropic' })])
@@ -412,15 +414,15 @@ describe('available channels user page', () => {
     expect(mocks.getCatalog).toHaveBeenCalledTimes(callsBeforeToggle)
     expect(w.getComponent(CatalogPriceDetails).props('model').name).toBe(openedName)
 
-    // Reactive site default change clears session override
     await radios[0]!.trigger('click')
-    expect(w.find('[data-testid="catalog-model-list"]').exists()).toBe(true)
-    mocks.app.availableChannelsLayout = 'list'
-    await nextTick()
+    leave(w)
+    const returning = page()
+    await flushPromises()
+    expect(returning.find('[data-testid="catalog-model-list"]').exists()).toBe(true)
     mocks.app.availableChannelsLayout = 'card'
     await nextTick()
-    expect(w.findAll('.catalog-model-card')).toHaveLength(3)
-    expect(radios[1]!.attributes('aria-pressed')).toBe('true')
+    expect(returning.findAll('.catalog-model-card')).toHaveLength(3)
+    expect(returning.find('.segmented-control').exists()).toBe(false)
   })
 
   it('de-emphasizes the reset button when idle and activates it when filters are present', async () => {

@@ -370,7 +370,7 @@ type UpdateSettingsRequest struct {
 
 	// Available Channels feature switch (user-facing)
 	AvailableChannelsEnabled *bool   `json:"available_channels_enabled"`
-	AvailableChannelsLayout  *string `json:"available_channels_layout" binding:"omitempty,oneof=card list"`
+	AvailableChannelsLayout  *string `json:"available_channels_layout" binding:"omitempty,oneof=card list both"`
 
 	// Subscription feature switch (user-facing subscription surface; see SettingKeySubscriptionEnabled)
 	SubscriptionEnabled *bool `json:"subscription_enabled"`
@@ -378,6 +378,7 @@ type UpdateSettingsRequest struct {
 	// Model Plaza feature switches + description
 	ModelPlazaEnabled     *bool   `json:"model_plaza_enabled"`
 	ModelPlazaRequireAuth *bool   `json:"model_plaza_require_auth"`
+	ModelPlazaLayout      *string `json:"model_plaza_layout" binding:"omitempty,oneof=card list both"`
 	ModelPlazaDescription *string `json:"model_plaza_description"`
 
 	// Plugin management menu visibility switch; plugin runtime is unaffected.
@@ -546,6 +547,9 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 	// between this request's read and write. JSON null also means no change.
 	if req.AvailableChannelsLayout == nil {
 		omitted[service.SettingKeyAvailableChannelsLayout] = struct{}{}
+	}
+	if req.ModelPlazaLayout == nil {
+		omitted[service.SettingKeyModelPlazaLayout] = struct{}{}
 	}
 	// This live display setting must not be rewritten from an earlier read by
 	// an unrelated save while an administrator is toggling an active stream.
@@ -2224,6 +2228,12 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 			}
 			return previousSettings.ModelPlazaRequireAuth
 		}(),
+		ModelPlazaLayout: func() string {
+			if req.ModelPlazaLayout != nil {
+				return *req.ModelPlazaLayout
+			}
+			return previousSettings.ModelPlazaLayout
+		}(),
 		ModelPlazaDescription: func() string {
 			if req.ModelPlazaDescription != nil {
 				return *req.ModelPlazaDescription
@@ -2720,6 +2730,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 
 		ModelPlazaEnabled:       updatedSettings.ModelPlazaEnabled,
 		ModelPlazaRequireAuth:   updatedSettings.ModelPlazaRequireAuth,
+		ModelPlazaLayout:        updatedSettings.ModelPlazaLayout,
 		ModelPlazaDescription:   updatedSettings.ModelPlazaDescription,
 		PluginManagementEnabled: updatedSettings.PluginManagementEnabled,
 

@@ -20,14 +20,15 @@ type settingHandlerPublicRepoStub struct {
 }
 
 // docs/AVAILABLE_CHANNELS.md: public JSON and first-paint settings must agree.
-func TestSettingHandler_GetPublicSettings_AvailableChannelsLayout(t *testing.T) {
+func TestSettingHandler_GetPublicSettings_CatalogLayouts(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	for _, tc := range []struct{ stored, want string }{
-		{"", "card"}, {"list", "list"}, {"card", "card"}, {"unknown", "card"},
+		{"", "card"}, {"list", "list"}, {"both", "both"}, {"card", "card"}, {"unknown", "card"},
 	} {
 		t.Run("stored_"+tc.stored, func(t *testing.T) {
 			svc := service.NewSettingService(&settingHandlerPublicRepoStub{values: map[string]string{
 				service.SettingKeyAvailableChannelsLayout: tc.stored,
+				service.SettingKeyModelPlazaLayout:        tc.stored,
 			}}, &config.Config{})
 			h := NewSettingHandler(svc, "test-version")
 			rec := httptest.NewRecorder()
@@ -37,11 +38,13 @@ func TestSettingHandler_GetPublicSettings_AvailableChannelsLayout(t *testing.T) 
 			require.Equal(t, http.StatusOK, rec.Code)
 			var body struct {
 				Data struct {
-					Layout string `json:"available_channels_layout"`
+					AvailableChannelsLayout string `json:"available_channels_layout"`
+					ModelPlazaLayout        string `json:"model_plaza_layout"`
 				} `json:"data"`
 			}
 			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
-			require.Equal(t, tc.want, body.Data.Layout)
+			require.Equal(t, tc.want, body.Data.AvailableChannelsLayout)
+			require.Equal(t, tc.want, body.Data.ModelPlazaLayout)
 		})
 	}
 }

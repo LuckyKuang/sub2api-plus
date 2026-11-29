@@ -38,11 +38,12 @@
         :rate="selectedRate"
         :search="searchQuery"
         :view="view"
+        :show-view-switch="canSwitchLayout"
         @update:platform="selectedPlatform = $event"
         @update:group-id="selectedGroupId = $event"
         @update:rate="selectedRate = $event"
         @update:search="searchQuery = $event"
-        @update:view="view = $event"
+        @update:view="setView"
       />
 
       <details v-if="descriptionHtml" class="plaza-notes">
@@ -110,11 +111,13 @@ import PlazaModelDetail from './PlazaModelDetail.vue'
 import type { PlazaOffer } from './pricing'
 import type { ModelPlazaGroup, ModelPlazaResponse, PlazaModel } from '@/api/modelPlaza'
 import { useAuthStore } from '@/stores/auth'
+import type { CatalogLayout } from '@/types'
 
 const props = defineProps<{
   response: ModelPlazaResponse | null
   loading: boolean
   error?: boolean
+  layout?: CatalogLayout
   /** 后台内嵌形态(AppLayout 内):隐藏页头。 */
   embedded?: boolean
 }>()
@@ -127,7 +130,20 @@ const selectedPlatform = ref<string>('all')
 const selectedGroupId = ref<number | 'all'>('all')
 const selectedRate = ref<number | 'all'>('all')
 const searchQuery = ref('')
-const view = ref<'cards' | 'table'>('cards')
+const selectedView = ref<'cards' | 'table'>('cards')
+const canSwitchLayout = computed(() => props.layout === 'both')
+const view = computed(() => {
+  if (canSwitchLayout.value) return selectedView.value
+  return props.layout === 'list' ? 'table' : 'cards'
+})
+watch(() => props.layout, () => {
+  selectedView.value = 'cards'
+}, { flush: 'sync' })
+
+function setView(mode: 'cards' | 'table') {
+  if (canSwitchLayout.value) selectedView.value = mode
+}
+
 const selection = ref<{ key: string; groupId: number } | null>(null)
 
 const filtered = computed(() => !!searchQuery.value.trim() || selectedGroupId.value !== 'all'

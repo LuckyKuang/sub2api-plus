@@ -188,6 +188,7 @@ test('available-channel list fits both themes and supports quote details, filter
     await expect(page.getByTestId('catalog-results')).toBeVisible({ timeout: 60_000 })
     await expect(page.getByTestId('catalog-heading')).toHaveCount(0)
     const filters = page.getByTestId('catalog-filters')
+    await expect(filters.locator('.segmented-control')).toHaveCount(0)
     const list = page.getByTestId('catalog-model-list')
     await expect(list.locator('h3')).toHaveCount(9)
 
@@ -229,9 +230,13 @@ test('available-channel list fits both themes and supports quote details, filter
   }
 
   // Toolbar view switcher toggles card <-> list without extra catalog reads.
+  await page.goto(`/layout-tests/index.html?view=user-layout&auditPage=channels&layout=both&product=1&theme=${theme}&locale=${locale}`)
+  await expect(page.locator('.catalog-model-card')).toHaveCount(9, { timeout: 60_000 })
   const readsBeforeToggle = listReads
   // docs/AVAILABLE_CHANNELS.md specifies the shared pressed-button switch.
   const viewSwitch = page.getByTestId('catalog-filters').locator('.segmented-control button[aria-pressed]')
+  await expect(viewSwitch.nth(1)).toHaveAttribute('aria-pressed', 'true')
+  await viewSwitch.nth(0).click()
   await expect(viewSwitch.nth(0)).toHaveAttribute('aria-pressed', 'true')
   await viewSwitch.nth(1).click()
   await expect(viewSwitch.nth(1)).toHaveAttribute('aria-pressed', 'true')

@@ -242,6 +242,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SettingKeySubscriptionEnabled,
 		SettingKeyModelPlazaEnabled,
 		SettingKeyModelPlazaRequireAuth,
+		SettingKeyModelPlazaLayout,
 		SettingKeyPluginManagementEnabled,
 		SettingKeyAffiliateEnabled,
 		SettingKeyRiskControlEnabled,
@@ -376,12 +377,13 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		ChannelMonitorHideUserRanking:        isTrueSettingValue(settings[SettingKeyChannelMonitorHideUserRanking]),
 
 		AvailableChannelsEnabled: settings[SettingKeyAvailableChannelsEnabled] == "true",
-		AvailableChannelsLayout:  normalizeAvailableChannelsLayout(settings[SettingKeyAvailableChannelsLayout]),
+		AvailableChannelsLayout:  normalizeCatalogLayout(settings[SettingKeyAvailableChannelsLayout]),
 
 		SubscriptionEnabled: !isFalseSettingValue(settings[SettingKeySubscriptionEnabled]),
 
 		ModelPlazaEnabled:       settings[SettingKeyModelPlazaEnabled] == "true",
 		ModelPlazaRequireAuth:   settings[SettingKeyModelPlazaRequireAuth] != "false",
+		ModelPlazaLayout:        normalizeCatalogLayout(settings[SettingKeyModelPlazaLayout]),
 		PluginManagementEnabled: settings[SettingKeyPluginManagementEnabled] == "true",
 
 		AffiliateEnabled: settings[SettingKeyAffiliateEnabled] == "true",
@@ -512,11 +514,13 @@ func (s *SettingService) GetChannelMonitorRuntime(ctx context.Context) ChannelMo
 	}
 }
 
-func normalizeAvailableChannelsLayout(raw string) string {
-	if raw == AvailableChannelsLayoutList {
-		return AvailableChannelsLayoutList
+func normalizeCatalogLayout(raw string) string {
+	switch raw {
+	case CatalogLayoutList, CatalogLayoutBoth:
+		return raw
+	default:
+		return CatalogLayoutCard
 	}
-	return AvailableChannelsLayoutCard
 }
 
 // AvailableChannelsRuntime is the lightweight view of the available-channels feature
@@ -676,6 +680,7 @@ type PublicSettingsInjectionPayload struct {
 	SubscriptionEnabled           bool   `json:"subscription_enabled"`
 	ModelPlazaEnabled             bool   `json:"model_plaza_enabled"`
 	ModelPlazaRequireAuth         bool   `json:"model_plaza_require_auth"`
+	ModelPlazaLayout              string `json:"model_plaza_layout"`
 	PluginManagementEnabled       bool   `json:"plugin_management_enabled"`
 	AffiliateEnabled              bool   `json:"affiliate_enabled"`
 	RiskControlEnabled            bool   `json:"risk_control_enabled"`
@@ -766,6 +771,7 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		SubscriptionEnabled:                  settings.SubscriptionEnabled,
 		ModelPlazaEnabled:                    settings.ModelPlazaEnabled,
 		ModelPlazaRequireAuth:                settings.ModelPlazaRequireAuth,
+		ModelPlazaLayout:                     settings.ModelPlazaLayout,
 		PluginManagementEnabled:              settings.PluginManagementEnabled,
 		AffiliateEnabled:                     settings.AffiliateEnabled,
 		RiskControlEnabled:                   settings.RiskControlEnabled,
