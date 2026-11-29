@@ -128,7 +128,7 @@ func TestCodexRawIdentityCandidatesFallThroughWithCachedGlobalReads(t *testing.T
 				for range 2 {
 					identity := resolveOpenAIOutboundIdentityFromSettings(context.Background(), account, settings)
 					require.Equal(t, "global", identity.Source)
-					require.Equal(t, globalUA, identity.UserAgent)
+					require.Equal(t, "codex_vscode/0.172.0 (Ubuntu 24.04; x86_64) vscode", identity.UserAgent)
 					require.Equal(t, "codex_vscode", identity.Originator)
 					require.Equal(t, "0.172.0", identity.Version)
 				}
