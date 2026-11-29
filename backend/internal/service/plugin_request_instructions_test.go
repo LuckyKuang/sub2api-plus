@@ -176,7 +176,7 @@ func TestPluginRequestInstructionsLeaveInputTokenCountsUnchanged(t *testing.T) {
 	request := httptest.NewRequest(http.MethodPost, "/v1/responses/input_tokens", strings.NewReader(body))
 	request, err := applyPluginRequestInstructionsWithManager(manager, request, &Account{Platform: PlatformOpenAI, Type: AccountTypeAPIKey})
 	require.NoError(t, err)
-	defer request.Body.Close()
+	t.Cleanup(func() { require.NoError(t, request.Body.Close()) })
 	got, err := io.ReadAll(request.Body)
 	require.NoError(t, err)
 	require.Equal(t, body, string(got))
