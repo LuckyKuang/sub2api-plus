@@ -5,7 +5,9 @@ package service
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -114,29 +116,28 @@ func TestPluginReconcileFailsClosedWhenDesiredStateCannotBeRead(t *testing.T) {
 type normalizingPluginClient struct {
 	pluginv1.TransportPluginClient
 	normalized []byte
+	validated  []byte
 	applied    []byte
 }
 
 type pluginConfigRepository struct {
-	PluginRepository
-	installation *PluginInstallation
-	encrypted    string
-}
-
-func (r *pluginConfigRepository) GetByID(context.Context, int64) (*PluginInstallation, error) {
-	copy := *r.installation
-	return &copy, nil
+	pluginTokenRepository
+	updateErr error
 }
 
 func (r *pluginConfigRepository) UpdateConfig(_ context.Context, _ int64, encrypted, expectedBinarySHA256 string) error {
 	if expectedBinarySHA256 != r.installation.BinarySHA256 {
 		return ErrPluginStateChanged
 	}
-	r.encrypted = encrypted
+	if r.updateErr != nil {
+		return r.updateErr
+	}
+	r.installation.ConfigEncrypted = encrypted
 	return nil
 }
 
-func (c *normalizingPluginClient) ValidateConfig(context.Context, *pluginv1.ValidateConfigRequest, ...grpc.CallOption) (*pluginv1.ValidateConfigResponse, error) {
+func (c *normalizingPluginClient) ValidateConfig(_ context.Context, request *pluginv1.ValidateConfigRequest, _ ...grpc.CallOption) (*pluginv1.ValidateConfigResponse, error) {
+	c.validated = append([]byte(nil), request.ConfigJson...)
 	return &pluginv1.ValidateConfigResponse{Valid: true, NormalizedConfigJson: c.normalized}, nil
 }
 
@@ -184,7 +185,7 @@ func TestPluginRuntimeRejectsInvalidNormalizedConfig(t *testing.T) {
 
 func TestPluginManagerPersistsPluginNormalizedConfig(t *testing.T) {
 	installation := &PluginInstallation{ID: 9, BinarySHA256: strings.Repeat("a", 64)}
-	repo := &pluginConfigRepository{installation: installation}
+	repo := &pluginConfigRepository{pluginTokenRepository: pluginTokenRepository{installation: installation}}
 	client := &normalizingPluginClient{normalized: []byte(`{"timeout":30,"enabled":true}`)}
 	manager := &PluginManager{
 		repo: repo, encryptor: pluginTokenEncryptor{},
@@ -194,9 +195,78 @@ func TestPluginManagerPersistsPluginNormalizedConfig(t *testing.T) {
 	saved, err := manager.SaveConfig(context.Background(), 9, []byte(`{"enabled":false}`))
 	require.NoError(t, err)
 	require.JSONEq(t, `{"enabled":true,"timeout":30}`, string(saved))
-	plaintext, err := (pluginTokenEncryptor{}).Decrypt(repo.encrypted)
+	plaintext, err := (pluginTokenEncryptor{}).Decrypt(repo.installation.ConfigEncrypted)
 	require.NoError(t, err)
 	require.JSONEq(t, string(saved), plaintext)
+}
+
+func TestPluginManagerSavesAndAppliesLongRequestInstructions(t *testing.T) {
+	longPrompt := strings.Repeat("保留每一行提示。\n", 2000)
+	promptConfig := pluginRequestInstructionConfig{
+		Name:              "InfoQ小助手",
+		Description:       "技术写作与故障排查",
+		Prompt:            longPrompt + "默认",
+		DefaultText:       longPrompt + "旧默认",
+		PlatformOverrides: map[string]string{PlatformStepFun: longPrompt + "平台"},
+		AccountOverrides:  []pluginRequestAccountOverride{{Platform: PlatformStepFun, AccountType: AccountTypeOAuth, Text: longPrompt + "账号"}},
+	}
+	for _, test := range []struct {
+		name  string
+		mixed bool
+	}{{"request-only", false}, {"mixed", true}} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := context.Background()
+			installation := &PluginInstallation{
+				ID: 9, Manifest: validRequestManifest(),
+				Bindings: []PluginBinding{{
+					Capability: PluginCapabilityRequestInstructions, Platform: PlatformStepFun,
+					AccountType: AccountTypeOAuth, Enabled: true, RolloutPercent: 100,
+				}},
+			}
+			repo := &pluginConfigRepository{pluginTokenRepository: pluginTokenRepository{installation: installation}}
+			manager := &PluginManager{repo: repo, encryptor: pluginTokenEncryptor{}}
+			raw, err := json.Marshal(promptConfig)
+			require.NoError(t, err)
+			client := &normalizingPluginClient{}
+			if test.mixed {
+				installation.Manifest.Capabilities = append(installation.Manifest.Capabilities, PluginCapability{
+					ID: PluginCapabilityOutboundTransport, Platform: PlatformStepFun, AccountType: AccountTypeOAuth,
+				})
+				manager.multiRuntimes = map[int64]*pluginRuntime{9: {installation: installation, api: client}}
+				raw, err = json.Marshal(map[string]any{"enabled": true, "request_instructions": promptConfig})
+				require.NoError(t, err)
+			}
+
+			saved, err := manager.SaveConfig(ctx, installation.ID, raw)
+			require.NoError(t, err)
+			require.JSONEq(t, string(raw), string(saved))
+			stored, err := manager.GetConfig(ctx, installation.ID)
+			require.NoError(t, err)
+			require.Equal(t, saved, stored)
+
+			account := &Account{ID: 42, Platform: PlatformStepFun, Type: AccountTypeOAuth}
+			request := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(`{"input":"hi","instructions":"existing"}`))
+			outbound, err := (&OpenAIGatewayService{pluginManager: manager}).applyPluginRequestInstructions(request, account)
+			require.NoError(t, err)
+			defer func() { require.NoError(t, outbound.Body.Close()) }()
+			body, err := io.ReadAll(outbound.Body)
+			require.NoError(t, err)
+			want, err := json.Marshal(map[string]string{"input": "hi", "instructions": "【InfoQ小助手】\n" + longPrompt + "账号\n\nexisting"})
+			require.NoError(t, err)
+			require.JSONEq(t, string(want), string(body))
+
+			if test.mixed {
+				require.JSONEq(t, `{"enabled":true}`, string(client.validated))
+				require.JSONEq(t, `{"enabled":true}`, string(client.applied))
+				repo.updateErr = ErrPluginStateChanged
+				_, err = manager.SaveConfig(ctx, installation.ID, []byte(`{"enabled":false}`))
+				require.ErrorIs(t, err, ErrPluginStateChanged)
+				require.JSONEq(t, `{"enabled":true}`, string(client.validated))
+				require.JSONEq(t, `{"enabled":true}`, string(client.applied))
+				require.Equal(t, "【InfoQ小助手】\n"+longPrompt+"账号", manager.RequestInstructionsForAccount(account))
+			}
+		})
+	}
 }
 
 func TestPluginRequestSentErrorDoesNotFailOver(t *testing.T) {

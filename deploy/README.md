@@ -9,8 +9,8 @@ derives the OCI image tag by preserving the leading `v` and replacing only
 `+` with `-`.
 
 ```text
-Git/GitHub: v0.2.25+custom.001
-GHCR:       ghcr.io/luckykuang/sub2api-plus:v0.2.25-custom.001
+Git/GitHub: v0.2.26+custom.001
+GHCR:       ghcr.io/luckykuang/sub2api-plus:v0.2.26-custom.001
 ```
 
 Pin the GHCR version tag for reproducible deployments. See
@@ -609,13 +609,13 @@ Replace the immutable tag with another value reported by `list-versions` when
 needed:
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/LuckyKuang/sub2api-plus/main/deploy/install.sh | sudo bash -s -- install --version 'v0.2.25+custom.001'
+curl -sSL https://raw.githubusercontent.com/LuckyKuang/sub2api-plus/main/deploy/install.sh | sudo bash -s -- install --version 'v0.2.26+custom.001'
 ```
 
 Roll back an existing binary installation to an earlier published version:
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/LuckyKuang/sub2api-plus/main/deploy/install.sh | sudo bash -s -- rollback 'v0.2.24+custom.002'
+curl -sSL https://raw.githubusercontent.com/LuckyKuang/sub2api-plus/main/deploy/install.sh | sudo bash -s -- rollback 'v0.2.25+custom.001'
 ```
 
 Upgrade to the latest release:
@@ -639,13 +639,13 @@ curl -sSL https://raw.githubusercontent.com/LuckyKuang/sub2api-plus/main/deploy/
 For a downloaded `install.sh`, invoke one operation at a time. For example:
 
 ```bash
-sudo ./install.sh install --version 'v0.2.25+custom.001'
+sudo ./install.sh install --version 'v0.2.26+custom.001'
 ```
 
 Roll back a downloaded-script installation one operation at a time:
 
 ```bash
-sudo ./install.sh rollback 'v0.2.24+custom.002'
+sudo ./install.sh rollback 'v0.2.25+custom.001'
 ```
 
 Or uninstall while preserving `/etc/sub2api`:

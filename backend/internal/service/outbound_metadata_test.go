@@ -35,7 +35,7 @@ func TestOutboundMetadataFinalFastRequestAcrossNativeAndCLIBridge(t *testing.T) 
 				body, err := io.ReadAll(req.Body)
 				require.NoError(t, err)
 				require.Contains(t, string(body), `"service_tier":"priority"`)
-				require.Equal(t, "codex_cli_rs/0.170.0 (Ubuntu 24.04; x86_64) xterm-256color", req.Header.Get("User-Agent"))
+				require.Equal(t, "codex_cli_rs/0.172.0 (Ubuntu 24.04; x86_64) xterm-256color", req.Header.Get("User-Agent"))
 				return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"id":"resp_fast","model":"gpt-6.1-sol","service_tier":"default","status":"completed","output":[],"usage":{"input_tokens":10,"output_tokens":2}}`))}, nil
 			}}
 			svc.codexCLIBridgeRuntime = codexCLIBridgeTransportStub{status: status, bridge: func(ctx context.Context, _ codexcli.Status, req *http.Request, send func(context.Context, *http.Request) (*http.Response, error)) (*http.Response, error) {

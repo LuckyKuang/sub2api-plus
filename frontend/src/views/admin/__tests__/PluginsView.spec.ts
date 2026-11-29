@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import PluginsView from '../PluginsView.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import Select from '@/components/common/Select.vue'
 import type { PluginUISession } from '@/api/admin'
 
 enableAutoUnmount(afterEach)
@@ -113,6 +114,23 @@ const plugin = {
   },
   runtime_healthy: false,
   runtime_message: '',
+}
+
+const requestPlugin = {
+  ...plugin,
+  id: 9,
+  plugin_key: 'local.infoq-assistant',
+  name: 'InfoQ小助手',
+  manifest: {
+    ...plugin.manifest,
+    schema_version: 2,
+    capabilities: [
+      { id: 'request.instructions.prepend.v1', platform: 'stepfun', account_type: 'oauth' },
+      { id: 'request.instructions.prepend.v1', platform: 'deepseek', account_type: 'apikey' },
+    ],
+    ui: { entrypoint: '' },
+  },
+  bindings: [],
 }
 
 function mountView() {
@@ -241,46 +259,109 @@ describe('管理员插件页二次验证', () => {
     expect(uploadPlugin).toHaveBeenCalledTimes(1)
   })
 
-  it('configures a request-instruction plugin through the host JSON form', async () => {
-    const requestPlugin = {
-      ...plugin,
-      id: 9,
-      plugin_key: 'local.test.prompt',
-      name: 'Prompt',
-      manifest: {
-        ...plugin.manifest,
-        schema_version: 2,
-        capabilities: [
-          { id: 'request.instructions.prepend.v1', platform: 'stepfun', account_type: 'oauth' },
-        ],
-        ui: { entrypoint: '' },
-      },
-      bindings: [
-        {
-          id: 2,
-          plugin_id: 9,
-          capability: 'request.instructions.prepend.v1',
-          platform: 'stepfun',
-          account_type: 'oauth',
-          enabled: false,
-          rollout_percent: 100,
-        },
-      ],
-    }
+  it('saves multiline Markdown and separate platform prompts as configuration fields', async () => {
     listPlugins.mockResolvedValue([requestPlugin])
-    getPluginConfig.mockResolvedValue({ default_text: 'hello' })
-    savePluginConfig.mockResolvedValue({ default_text: 'changed' })
+    const accountOverrides = [{ platform: 'stepfun', account_type: 'oauth', text: '' }]
+    getPluginConfig.mockResolvedValue({
+      default_text: 'Legacy default',
+      platform_overrides: { stepfun: '保留此提示词。' },
+      account_overrides: accountOverrides,
+    })
     const wrapper = mountView()
     await flushPromises()
     await wrapper.findAll('button').find(item => item.text() === 'admin.plugins.configure')!.trigger('click')
     await flushPromises()
     expect(createUISession).not.toHaveBeenCalled()
-    const textarea = wrapper.get('[data-testid="plugin-request-config"]')
-    expect((textarea.element as HTMLTextAreaElement).value).toContain('hello')
-    await textarea.setValue('{"default_text":"changed"}')
-    await wrapper.get('[data-testid="plugin-request-config-save"]').trigger('click')
+    const prompt = wrapper.get<HTMLTextAreaElement>('[data-testid="plugin-role-prompt"]')
+    expect(prompt.element.value).toBe('Legacy default')
+    const markdown = '# 职责\n\n先给**结论**。\n\n```go\n\tfmt.Println("例子")\n```\n' + '保留每一行说明。\n'.repeat(1000)
+    await wrapper.get('[data-testid="plugin-role-name"]').setValue('InfoQ 小助手')
+    await wrapper.get('[data-testid="plugin-role-expertise"]').setValue('技术写作')
+    await prompt.setValue(markdown)
+
+    const platform = wrapper.findAllComponents(Select).find(control => control.props('id') === 'plugin-role-platform')!
+    const scopedPrompt = () => wrapper.get<HTMLTextAreaElement>('[data-testid="plugin-role-scoped-prompt"]')
+    expect(scopedPrompt().element.value).toBe('保留此提示词。')
+    platform.vm.$emit('update:modelValue', 'deepseek')
     await flushPromises()
-    expect(savePluginConfig).toHaveBeenCalledWith(9, { default_text: 'changed' })
+    expect(scopedPrompt().element.value).toBe('')
+    await scopedPrompt().setValue('## DeepSeek\n\n- 给出一个最小代码示例。')
+    platform.vm.$emit('update:modelValue', 'stepfun')
+    await flushPromises()
+    expect(scopedPrompt().element.value).toBe('保留此提示词。')
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(stepUpRun).toHaveBeenCalledTimes(1)
+    expect(savePluginConfig).toHaveBeenCalledWith(9, {
+      name: 'InfoQ 小助手',
+      description: '技术写作',
+      prompt: markdown,
+      platform_overrides: { stepfun: '保留此提示词。', deepseek: '## DeepSeek\n\n- 给出一个最小代码示例。' },
+      account_overrides: accountOverrides,
+    })
+  })
+
+  it('lets a user remove an explicit empty account override and retain an untouched legacy prompt', async () => {
+    listPlugins.mockResolvedValue([requestPlugin])
+    getPluginConfig.mockResolvedValue({
+      default_text: 'Legacy default',
+      account_overrides: [{ platform: 'deepseek', account_type: 'apikey', text: '' }],
+    })
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.findAll('button').find(item => item.text() === 'admin.plugins.configure')!.trigger('click')
+    await flushPromises()
+    const scope = wrapper.findAllComponents(Select).find(control => control.props('id') === 'plugin-role-scope')!
+    scope.vm.$emit('update:modelValue', 'apikey')
+    await flushPromises()
+    const override = wrapper.get<HTMLInputElement>('input[type="checkbox"]')
+    expect(override.element.checked).toBe(true)
+    expect(wrapper.get<HTMLTextAreaElement>('[data-testid="plugin-role-scoped-prompt"]').element.value).toBe('')
+
+    await override.setValue(false)
+    expect(wrapper.find('[data-testid="plugin-role-scoped-prompt"]').exists()).toBe(false)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(savePluginConfig).toHaveBeenCalledWith(9, { default_text: 'Legacy default', account_overrides: [] })
+  })
+
+  it('shows configured platforms and opens their platform editor directly', async () => {
+    listPlugins.mockResolvedValue([requestPlugin])
+    getPluginConfig.mockResolvedValue({
+      prompt: 'Default prompt',
+      platform_overrides: { stepfun: 'StepFun prompt', deepseek: 'DeepSeek prompt', openai: ' \n\t' },
+      account_overrides: [
+        { platform: 'deepseek', account_type: 'apikey', text: 'DeepSeek API key prompt' },
+        { platform: 'grok', account_type: 'apikey', text: 'Grok API key prompt' },
+      ],
+    })
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.findAll('button').find(item => item.text() === 'admin.plugins.configure')!.trigger('click')
+    await flushPromises()
+    const overview = wrapper.get('[data-testid="plugin-role-configured-platforms"]')
+    const labels = () => overview.findAll('button').map(button => button.text())
+    const scopedPrompt = () => wrapper.get<HTMLTextAreaElement>('[data-testid="plugin-role-scoped-prompt"]')
+    expect(labels()).toHaveLength(2)
+    expect(labels()).toContain('DeepSeek')
+    expect(labels()).not.toContain('OpenAI')
+    expect(labels()).not.toContain('Grok')
+
+    await overview.findAll('button').find(button => button.text() === 'DeepSeek')!.trigger('click')
+    expect(scopedPrompt().element.value).toBe('DeepSeek prompt')
+    expect(overview.get('button[aria-pressed="true"]').text()).toBe('DeepSeek')
+
+    await scopedPrompt().setValue('　 ')
+    expect(labels()).not.toContain('DeepSeek')
+
+    await overview.get('button').trigger('click')
+    await scopedPrompt().setValue('')
+    expect(labels()).toEqual([])
+    expect(overview.text()).toContain('admin.plugins.roleNoConfiguredPlatforms')
+
+    await scopedPrompt().setValue('# Updated StepFun prompt')
+    expect(labels()).toHaveLength(1)
   })
 
 })

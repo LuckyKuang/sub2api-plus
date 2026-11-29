@@ -461,6 +461,18 @@ func newConfiguredCodexModelDescriptor(modelID string) configuredCodexModelDescr
 		InputModalities:                   []string{"text"},
 	}
 
+	if isKimiK31ProModel(modelID) {
+		// K3.1 Pro always reasons. Live account catalog metadata can refine
+		// the supported levels and context for the credential owner's plan.
+		defaultReasoningLevel := "high"
+		descriptor.DefaultReasoningLevel = &defaultReasoningLevel
+		descriptor.SupportedReasoningLevels = []configuredCodexReasoningLevel{
+			{Effort: "low", Description: configuredCodexReasoningLevelDescription("low")},
+			{Effort: "high", Description: configuredCodexReasoningLevelDescription("high")},
+			{Effort: "max", Description: configuredCodexReasoningLevelDescription("max")},
+		}
+	}
+
 	if isDeepSeekCodexModel(modelID) {
 		defaultReasoningLevel := "high"
 		descriptor.DisplayName = deepSeekCodexDisplayName(modelID)

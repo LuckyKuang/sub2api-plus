@@ -880,6 +880,9 @@ func (m *PluginManager) SaveConfig(ctx context.Context, id int64, raw json.RawMe
 		}
 		m.mu.Unlock()
 	}
+	if installation.Manifest.HasRequestInstructions() {
+		m.refreshRequestRules(ctx)
+	}
 	return canonical, nil
 }
 
@@ -889,7 +892,11 @@ func (m *PluginManager) restoreRuntimeConfig(id int64, runtime *pluginRuntime, p
 	}
 	rollbackCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	if err := runtime.validateAndApplyConfig(rollbackCtx, previous); err != nil {
+	runtimeConfig, _, err := splitMixedPluginConfig(runtime.installation.Manifest, previous)
+	if err == nil {
+		err = runtime.validateAndApplyConfig(rollbackCtx, runtimeConfig)
+	}
+	if err != nil {
 		message := "插件配置回滚失败: " + err.Error()
 		route := m.route.Load()
 		if route != nil && route.pluginID == id && route.runtime == runtime {

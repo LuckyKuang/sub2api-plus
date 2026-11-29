@@ -2,7 +2,7 @@
 
 `.s2plugin` 是 ZIP 文件，根目录必须包含 `manifest.json`，生产包还必须包含 `signature.json`。
 
-## 标准布局
+## 传输插件布局
 
 ```text
 manifest.json
@@ -14,11 +14,13 @@ ui/assets/...
 
 所有运行时和 UI 文件必须出现在 `manifest.files`，值为小写十六进制 SHA-256。清单和签名文件自身不写入 `files`。
 
+纯声明式请求插件的生产包只包含根目录下的 `manifest.json` 和 `signature.json`。
+
 包不允许绝对路径、父目录跳转、重复路径、符号链接、未声明文件或缺失文件。宿主还限制上传大小、解压后大小和文件数量。
 
 ## 清单
 
-字段规范见 [`v1/manifest.schema.json`](../v1/manifest.schema.json)。版本字段含义：
+字段规范见 [v1 清单](../v1/manifest.schema.json)和 [v2 清单](../v2/manifest.schema.json)。版本字段含义：
 
 - `version`：插件自身语义化版本。
 - `requires.sub2api`：宿主硬兼容范围。

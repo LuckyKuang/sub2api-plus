@@ -37,6 +37,15 @@ func (c *handlerWSAffinityRecordingCache) GetSessionAccountID(_ context.Context,
 	return owner, nil
 }
 
+func (c *handlerWSAffinityRecordingCache) RefreshOrBindSessionAccountID(ctx context.Context, groupID int64, sessionHash string, accountID int64, ttl time.Duration) (bool, error) {
+	current, _ := c.GetSessionAccountID(ctx, groupID, sessionHash)
+	if current != 0 && current != accountID {
+		return false, nil
+	}
+	err := c.SetSessionAccountID(ctx, groupID, sessionHash, accountID, ttl)
+	return err == nil, err
+}
+
 func (c *handlerWSAffinityRecordingCache) SetSessionAccountID(_ context.Context, groupID int64, key string, owner int64, _ time.Duration) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()

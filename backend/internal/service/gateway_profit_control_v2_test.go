@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/LuckyKuang/sub2api-plus/internal/config"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/ctxkey"
@@ -431,7 +432,7 @@ func TestGatewayProfitControlImageIntentDoesNotDisableGate(t *testing.T) {
 		"请求体里的生图声明（含被动 image_gen namespace）不得关闭利润门")
 }
 
-// 无门时准入后绑定回退官方 eager 语义；门下读失败保守不写（评审 M-Bind 回归）。
+// 无门时准入后绑定回退官方 eager 语义；门下写入失败时不回退无条件写入（评审 M-Bind 回归）。
 func TestGatewayProfitControlAfterAdmissionBindSemantics(t *testing.T) {
 	groupID := int64(3)
 	expensiveID := int64(171)
@@ -444,34 +445,31 @@ func TestGatewayProfitControlAfterAdmissionBindSemantics(t *testing.T) {
 		require.Equal(t, cheapID, cache.sessionBindings["s"], "无门时保持既有 eager 绑定行为")
 	})
 
-	t.Run("gated read failure is conservative", func(t *testing.T) {
-		// mock 的 miss 返回非 sentinel 错误，等价于 Redis 读失败：门下保守不写。
-		cache := &mockGatewayCacheForPlatform{sessionBindings: map[string]int64{}}
+	t.Run("gated bind failure is conservative", func(t *testing.T) {
+		cache := &failingStickyBindCache{mockGatewayCacheForPlatform: &mockGatewayCacheForPlatform{sessionBindings: map[string]int64{}}}
 		svc := &GatewayService{cache: cache}
 		gate := &openAIProfitControlGate{groupID: groupID, platform: PlatformAnthropic, threshold: 0.5}
 		gateCtx := context.WithValue(context.Background(), openAIProfitControlGateCtxKey{}, gate)
-		require.NoError(t, svc.BindStickySessionAfterProfitAdmission(gateCtx, &groupID, "absent", cheapID))
+		require.Error(t, svc.BindStickySessionAfterProfitAdmission(gateCtx, &groupID, "absent", cheapID))
 		require.NotContains(t, cache.sessionBindings, "absent")
 	})
 
-	t.Run("gated sentinel miss binds", func(t *testing.T) {
-		cache := &sentinelMissGatewayCache{mockGatewayCacheForPlatform: &mockGatewayCacheForPlatform{sessionBindings: map[string]int64{}}}
+	t.Run("gated bind preserves an existing different account", func(t *testing.T) {
+		cache := &mockGatewayCacheForPlatform{sessionBindings: map[string]int64{"bound": expensiveID}}
 		svc := &GatewayService{cache: cache}
 		gate := &openAIProfitControlGate{groupID: groupID, platform: PlatformAnthropic, threshold: 0.5}
 		gateCtx := context.WithValue(context.Background(), openAIProfitControlGateCtxKey{}, gate)
+		require.NoError(t, svc.BindStickySessionAfterProfitAdmission(gateCtx, &groupID, "bound", cheapID))
+		require.Equal(t, expensiveID, cache.sessionBindings["bound"])
 		require.NoError(t, svc.BindStickySessionAfterProfitAdmission(gateCtx, &groupID, "fresh", cheapID))
-		require.Equal(t, cheapID, cache.sessionBindings["fresh"], "门下无既有绑定（sentinel miss）应建立粘性")
+		require.Equal(t, cheapID, cache.sessionBindings["fresh"])
 	})
 }
 
-// sentinelMissGatewayCache 让 miss 返回与真实仓库一致的 ErrStickySessionNotFound。
-type sentinelMissGatewayCache struct {
+type failingStickyBindCache struct {
 	*mockGatewayCacheForPlatform
 }
 
-func (c *sentinelMissGatewayCache) GetSessionAccountID(ctx context.Context, groupID int64, sessionHash string) (int64, error) {
-	if id, ok := c.sessionBindings[sessionHash]; ok {
-		return id, nil
-	}
-	return 0, ErrStickySessionNotFound
+func (*failingStickyBindCache) RefreshOrBindSessionAccountID(context.Context, int64, string, int64, time.Duration) (bool, error) {
+	return false, errors.New("cache unavailable")
 }

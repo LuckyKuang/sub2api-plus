@@ -320,6 +320,15 @@ func (s *OpenAIGatewayService) forwardOpenAIWSV2(
 	if err := s.requireCodexUpstreamWS(ctx, account); err != nil {
 		return nil, wrapOpenAIWSFallback("outbound_ws_disabled", err)
 	}
+	wirePayload := any(payload)
+	if s.pluginManager != nil {
+		original := payloadAsJSONBytes(payload)
+		modified := s.applyPluginResponsesWSInstructions(ctx, account, original)
+		payloadBytes = len(modified)
+		if !bytes.Equal(modified, original) {
+			wirePayload = json.RawMessage(modified)
+		}
+	}
 	// Check the serialized turn before binding its handshake state or writing
 	// an optional prewarm. A rejected attempt contributes neither.
 	if limitErr := s.checkOpenAIWSDeclaredMessageLimit(account, lease, resolvePayloadBytes()); limitErr != nil {
@@ -368,7 +377,7 @@ func (s *OpenAIGatewayService) forwardOpenAIWSV2(
 		return nil, wrapOpenAIWSFallback("outbound_ws_disabled", err)
 	}
 	requestSubmitted = true
-	if err := lease.WriteJSONWithContextTimeout(ctx, payload, s.openAIWSWriteTimeout()); err != nil {
+	if err := lease.WriteJSONWithContextTimeout(ctx, wirePayload, s.openAIWSWriteTimeout()); err != nil {
 		lease.MarkBroken()
 		logOpenAIWSModeInfo(
 			"write_request_fail account_id=%d conn_id=%s cause=%s payload_bytes=%d",

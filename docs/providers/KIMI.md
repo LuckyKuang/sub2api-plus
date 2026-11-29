@@ -156,6 +156,17 @@ authorizes persistent/runtime changes. A failed or stale update cannot block a
 new credential generation. This does not enable broad keyword-based quota
 classification or replace known quota-reset windows.
 
+## K3.1 Pro and Highspeed
+
+The bare `k3.1-pro` and `k3.1-pro-highspeed` IDs and their published
+`kimi-` forms route to Kimi. Configured Codex descriptors offer `low`,
+`high` and `max` with `high` as the offline default. The credential
+owner's live model metadata can refine those settings. Compatible Responses
+suppliers continue omitting the legacy Codex `none` placeholder. Anthropic
+conversion preserves the model's reasoning history. Existing price cards and
+price precedence apply to both variants.
+[Official Kimi Code model catalog](https://www.kimi.com/code/docs/kimi-code/models.html)
+
 ## Dynamic Chat tool declarations
 
 Native Kimi Chat keeps tool-only system messages in conversation order. A

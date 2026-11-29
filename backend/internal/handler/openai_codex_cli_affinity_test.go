@@ -56,6 +56,10 @@ func (s *codexCLIConversationCache) GetSessionAccountID(context.Context, int64, 
 	return 0, service.ErrStickySessionNotFound
 }
 
+func (s *codexCLIConversationCache) RefreshOrBindSessionAccountID(context.Context, int64, string, int64, time.Duration) (bool, error) {
+	return false, nil
+}
+
 func (s *codexCLIConversationCache) SetSessionAccountID(context.Context, int64, string, int64, time.Duration) error {
 	s.writes.Add(1)
 	return nil

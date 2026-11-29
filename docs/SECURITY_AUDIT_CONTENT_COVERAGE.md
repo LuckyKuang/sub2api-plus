@@ -407,6 +407,12 @@ classifications.
 | TypeSafe System One | Question IDs; every question field name and value except the validated `type`, including `instructions` and `criteria` values; unknown question and top-level extension fields; the evaluated `state` | Every extracted leaf is current, client-controlled direct-user text; keys are visited in sorted order so the canonical document and Prompt Audit hash stay stable, and the `state` is the final canonical segment | `model`, `stream`, and validated `type` enum values produce no text; non-string scalars emit nothing and do not mark the document incomplete; a literal `<system-reminder>` or `<environment_context>` is ordinary audited evaluation text rather than CLI harness metadata |
 | Images and media | Deterministic prompt-like keys such as prompt, description, query, lyrics, negative prompt, and input | Every extracted prompt is current; duplicate text is emitted once | HTTP(S) URLs, `data:image`/`data:video` values, and large base64-like media payloads |
 
+Both engines consume the accepted client payload before provider selection and
+outbound composition. Administrator-configured request-instruction plugins add
+their text at the outbound boundary, including per-question System One
+instructions and Responses WebSocket `response.create` turns. The audit
+continues to evaluate the original client-supplied fields.
+
 For unknown protocol labels, the fallback recognizes Chat-shaped `messages`,
 Responses-shaped `input` or `instructions`, Gemini-shaped content, Alpha
 Search commands, and finally the media prompt allowlist. Unrecognized values
@@ -508,6 +514,16 @@ Anthropic and Bedrock `fallbacks` are outbound routing/control fields rather
 than prompt text. Sanitizing them for upstream beta compatibility happens only
 after ingress audit; recognized message, system, and tool-definition siblings
 retain the canonical attribution in the protocol matrix above.
+
+Anthropic URL images remain image segments of the original Messages request
+before conversion to Responses or Chat Completions. Moderation may scan
+current user-role images. Prompt Audit scans the same eligible text, and both
+engines exclude tool-result images from user attribution. Responses
+`function_call.arguments` accepts JSON objects along with string arguments in
+the Chat bridge. Canonical extraction keeps them as assistant tool context
+across HTTP and WS. The v0.2.26 regressions check both engines, OAuth/API Key
+candidates, recognized siblings and unknown-only pass-through before side
+effects. See the [seven-provider matrix](SEVEN_PROVIDER_TEST_MATRIX.md#v026-import-requirements).
 
 ## Engine Selection
 
@@ -1176,7 +1192,7 @@ empty input, and `TestOfficialCodexGIFBothRealAuditsPrecedeImageSideEffects`
 covers real moderation and Prompt Audit rejection on OAuth/API-key image
 requests before account reads, slots, billing, transport or task effects.
 
-The reviewed managed executable is now `0.170.0`, matching the compiled default
+The reviewed managed executable is now `0.172.0`, matching the compiled default
 outbound identity. Its unchanged `responses-api-proxy` source forwards the
 already-admitted body through the private nonce relay; installation/update
 cannot admit traffic, change credential owners, or bypass either audit engine.

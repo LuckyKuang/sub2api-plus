@@ -117,9 +117,10 @@ func (b AnthropicContentBlock) MarshalJSON() ([]byte, error) {
 
 // AnthropicImageSource describes the source data for an image content block.
 type AnthropicImageSource struct {
-	Type      string `json:"type"` // "base64"
-	MediaType string `json:"media_type"`
-	Data      string `json:"data"`
+	Type      string `json:"type"` // "base64" or "url"
+	MediaType string `json:"media_type,omitempty"`
+	Data      string `json:"data,omitempty"`
+	URL       string `json:"url,omitempty"`
 }
 
 // AnthropicTool describes a tool available to the model.
@@ -319,13 +320,24 @@ func (i *ResponsesInputItem) UnmarshalJSON(data []byte) error {
 	type alias ResponsesInputItem
 	var wire struct {
 		*alias
-		Output json.RawMessage `json:"output"`
+		Arguments json.RawMessage `json:"arguments"`
+		Output    json.RawMessage `json:"output"`
 	}
 
 	*i = ResponsesInputItem{}
 	wire.alias = (*alias)(i)
 	if err := json.Unmarshal(data, &wire); err != nil {
 		return err
+	}
+
+	if arguments := bytes.TrimSpace(wire.Arguments); len(arguments) > 0 {
+		// Some Responses clients serialize function arguments as a JSON object.
+		// The Chat representation still requires the object as a string.
+		if arguments[0] == '{' {
+			i.Arguments = string(arguments)
+		} else if err := json.Unmarshal(arguments, &i.Arguments); err != nil {
+			return err
+		}
 	}
 
 	output := bytes.TrimSpace(wire.Output)

@@ -5,6 +5,40 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/v1/**', route => route.fulfill({ json: { code: 0, data: { items: [], total: 0, pages: 0, enabled: false } } }))
 })
 
+test('configured plugin platforms are visible when a short dialog opens and jump to the prompt editor', async ({ page }, info) => {
+  const theme = info.project.use.colorScheme === 'dark' ? 'dark' : 'light'
+  const locale = info.project.use.locale?.startsWith('zh') ? 'zh' : 'en'
+  const plugin = {
+    id: 17, plugin_key: 'local.infoq-assistant', name: 'InfoQ小助手', version: '0.1.1', state: 'disabled', bindings: [],
+    compatibility: { status: 'compatible', compatible: true, tested: true },
+    manifest: { capabilities: ['deepseek', 'openai'].map(platform => ({
+      id: 'request.instructions.prepend.v1', platform, account_type: 'apikey',
+    })) },
+  }
+  await page.route('**/api/v1/admin/plugins?*', route => route.fulfill({ json: { code: 0, data: [plugin] } }))
+  await page.route('**/api/v1/admin/plugins/17/config?*', route => route.fulfill({ json: {
+    prompt: '# Default role', platform_overrides: { openai: 'OpenAI instructions', deepseek: 'DeepSeek instructions' },
+  } }))
+
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 480 })
+    await page.goto(`/layout-tests/index.html?view=admin-layout&plugins=1&theme=${theme}&locale=${locale}`)
+    await page.locator('article').filter({ hasText: 'InfoQ小助手' }).getByRole('button', { name: /^(Configure|配置)$/ }).click()
+
+    const dialog = page.getByRole('dialog')
+    const overview = dialog.getByTestId('plugin-role-configured-platforms')
+    const deepseek = overview.getByRole('button', { name: 'DeepSeek' })
+    await expect(deepseek).toBeInViewport({ ratio: 1 })
+    await expect(overview.getByRole('button', { name: 'OpenAI' })).toBeInViewport({ ratio: 1 })
+
+    await deepseek.click()
+    const prompt = dialog.getByTestId('plugin-role-scoped-prompt')
+    await expect(prompt).toHaveValue('DeepSeek instructions')
+    await expect(prompt).toBeFocused()
+    await expect(prompt).toBeInViewport({ ratio: 1 })
+  }
+})
+
 test('admin keeps original horizontal reservations and fixed record chrome', async ({ page }, info) => {
   const theme = info.project.use.colorScheme === 'dark' ? 'dark' : 'light'
   const locale = info.project.use.locale?.startsWith('zh') ? 'zh' : 'en'

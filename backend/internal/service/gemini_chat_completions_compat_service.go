@@ -118,6 +118,7 @@ func (s *GeminiMessagesCompatService) forwardClaudeBodyAsOpenAICompat(
 	geminiReq = ensureGeminiFunctionCallThoughtSignatures(geminiReq)
 	geminiReq = applyGeminiCompatThinkingConfig(geminiReq, claudeBody, mappedModel, clientStream)
 	geminiReq = applyGeminiChatResponseFormat(geminiReq, responseFormat, mappedModel)
+	geminiReq = s.applyPluginInstructionsToBody(geminiReq, account, "gemini")
 
 	proxyURL := ""
 	if account.ProxyID != nil && account.Proxy != nil {

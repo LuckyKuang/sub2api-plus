@@ -236,3 +236,28 @@ func chatMessageRoles(messages []ChatMessage) []string {
 	}
 	return roles
 }
+
+func TestResponsesObjectArgumentsAndAssistantToolCommentary(t *testing.T) {
+	raw := json.RawMessage(`[
+		{"type":"message","role":"user","content":"Find both results."},
+		{"type":"function_call","call_id":"call_first","name":"lookup","arguments":{"key":"first"}},
+		{"type":"function_call","call_id":"call_second","name":"lookup","arguments":"{\"key\":\"second\"}"},
+		{"type":"message","role":"assistant","content":[{"type":"output_text","text":"I will look up both records."}]},
+		{"type":"function_call_output","call_id":"call_second","output":"second result"},
+		{"type":"function_call_output","call_id":"call_first","output":"first result"}
+	]`)
+	var items []ResponsesInputItem
+	require.NoError(t, json.Unmarshal(raw, &items))
+	require.JSONEq(t, `{"key":"first"}`, items[1].Arguments)
+	require.JSONEq(t, `{"key":"second"}`, items[2].Arguments)
+	result, err := ResponsesToChatCompletionsRequest(&ResponsesRequest{Model: "fixture", Input: raw})
+	require.NoError(t, err)
+	require.Len(t, result.Messages, 4)
+	assistant := result.Messages[1]
+	require.Equal(t, "assistant", assistant.Role)
+	require.JSONEq(t, `"I will look up both records."`, string(assistant.Content))
+	require.Len(t, assistant.ToolCalls, 2)
+	require.JSONEq(t, `{"key":"first"}`, assistant.ToolCalls[0].Function.Arguments)
+	require.Equal(t, "call_first", result.Messages[2].ToolCallID)
+	require.Equal(t, "call_second", result.Messages[3].ToolCallID)
+}

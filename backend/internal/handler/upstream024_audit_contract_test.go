@@ -17,7 +17,7 @@ func TestUpstream024CodexExternalContextAuditsBeforeSideEffects(t *testing.T) {
 	for _, name := range []string{"untrusted_content", "ide_context", "proposed_plan"} {
 		t.Run(name, func(t *testing.T) {
 			body := pageContextRequest(t, pageContextItem(name, "audit external context"))
-			testCodexCallLessContextRealAuditsBeforeSideEffects(t, body, "<external_"+name+">audit external context</external_"+name+">")
+			testCodexCallLessContextRealAuditsBeforeSideEffects(t, body, 0, "<external_"+name+">audit external context</external_"+name+">")
 		})
 	}
 }

@@ -110,6 +110,7 @@ type AntigravityGatewayService struct {
 	rateLimitService  *RateLimitService
 	httpUpstream      HTTPUpstream
 	settingService    *SettingService
+	pluginManager     *PluginManager
 	cache             GatewayCache // 用于模型级限流时清除粘性会话绑定
 	schedulerSnapshot *SchedulerSnapshotService
 	internal500Cache  Internal500CounterCache // INTERNAL 500 渐进惩罚计数器
@@ -636,7 +637,7 @@ func extractContentFromSSEResponse(respBody []byte) (string, []TestConnectionIma
 
 // injectIdentityPatchToGeminiRequest 为 Gemini 格式请求注入身份提示词
 // 如果请求中已包含 "You are Antigravity" 则不重复注入
-func injectIdentityPatchToGeminiRequest(body []byte) ([]byte, error) {
+func injectIdentityPatchToGeminiRequest(body []byte, role string) ([]byte, error) {
 	var request map[string]any
 	if err := json.Unmarshal(body, &request); err != nil {
 		return nil, fmt.Errorf("解析 Gemini 请求失败: %w", err)
@@ -645,25 +646,28 @@ func injectIdentityPatchToGeminiRequest(body []byte) ([]byte, error) {
 	identityFound := false
 	systemChanged := false
 	// 检查现有 systemInstruction 是否已包含身份提示词
-	if sysInst, ok := request["systemInstruction"].(map[string]any); ok {
-		if parts, ok := sysInst["parts"].([]any); ok {
-			for _, part := range parts {
-				if partMap, ok := part.(map[string]any); ok {
-					if text, ok := partMap["text"].(string); ok {
-						neutral := antigravity.NeutralizeSystemIdentity(text)
-						if neutral != text {
-							partMap["text"] = neutral
-							systemChanged = true
-						}
-						if strings.Contains(neutral, "You are Antigravity") {
-							identityFound = true
-						}
-					}
-				}
-			}
+	systemInstruction, _ := request["systemInstruction"].(map[string]any)
+	parts, _ := systemInstruction["parts"].([]any)
+	for _, part := range parts {
+		partMap, _ := part.(map[string]any)
+		text, ok := partMap["text"].(string)
+		if !ok {
+			continue
+		}
+		neutral := antigravity.NeutralizeSystemIdentity(text)
+		if neutral != text {
+			partMap["text"] = neutral
+			systemChanged = true
+		}
+		if strings.Contains(neutral, "You are Antigravity") {
+			identityFound = true
 		}
 	}
 	if identityFound {
+		if role != "" {
+			systemInstruction["parts"] = append([]any{map[string]any{"text": role}}, parts...)
+			systemChanged = true
+		}
 		if systemChanged {
 			return json.Marshal(request)
 		}
@@ -674,21 +678,16 @@ func injectIdentityPatchToGeminiRequest(body []byte) ([]byte, error) {
 	identityPatch := antigravity.GetDefaultIdentityPatch()
 
 	// 构建新的 systemInstruction
-	newPart := map[string]any{"text": identityPatch}
-
-	if existing, ok := request["systemInstruction"].(map[string]any); ok {
-		// 已有 systemInstruction，在开头插入身份提示词
-		if parts, ok := existing["parts"].([]any); ok {
-			existing["parts"] = append([]any{newPart}, parts...)
-		} else {
-			existing["parts"] = []any{newPart}
-		}
-	} else {
-		// 没有 systemInstruction，创建新的
-		request["systemInstruction"] = map[string]any{
-			"parts": []any{newPart},
-		}
+	leadingParts := []any{map[string]any{"text": identityPatch}}
+	if role != "" {
+		leadingParts = append(leadingParts, map[string]any{"text": role})
 	}
+
+	if systemInstruction == nil {
+		systemInstruction = map[string]any{}
+		request["systemInstruction"] = systemInstruction
+	}
+	systemInstruction["parts"] = append(leadingParts, parts...)
 
 	return json.Marshal(request)
 }

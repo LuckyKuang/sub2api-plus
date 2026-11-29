@@ -61,8 +61,22 @@
               "platform": {
                 "enum": ["anthropic", "openai", "gemini", "antigravity", "grok", "kimi", "zhipu", "deepseek", "minimax", "stepfun", "opencode_go", "typesafe", "command_code", "cline"]
               },
-              "account_type": { "enum": ["oauth", "apikey"] }
-            }
+              "account_type": { "enum": ["oauth", "apikey", "upstream", "bedrock", "service_account"] }
+            },
+            "allOf": [
+              {
+                "if": { "properties": { "account_type": { "const": "upstream" } } },
+                "then": { "properties": { "platform": { "const": "antigravity" } } }
+              },
+              {
+                "if": { "properties": { "account_type": { "const": "bedrock" } } },
+                "then": { "properties": { "platform": { "const": "anthropic" } } }
+              },
+              {
+                "if": { "properties": { "account_type": { "const": "service_account" } } },
+                "then": { "properties": { "platform": { "enum": ["anthropic", "gemini"] } } }
+              }
+            ]
           }
         ]
       }

@@ -199,8 +199,8 @@ func (m PluginManifest) Validate() error {
 			if !domain.IsConcretePlatform(capability.Platform) {
 				return fmt.Errorf("请求处理能力需要具体平台: %s", capability.Platform)
 			}
-			if capability.AccountType != AccountTypeOAuth && capability.AccountType != AccountTypeAPIKey {
-				return fmt.Errorf("请求处理能力仅支持 oauth 或 apikey: %s", capability.AccountType)
+			if !supportsPluginRequestAccountType(capability.Platform, capability.AccountType) {
+				return fmt.Errorf("请求处理能力不支持平台和账号类型组合: %s/%s", capability.Platform, capability.AccountType)
 			}
 			scope := capability.Platform + "/" + capability.AccountType
 			if _, exists := seenRequestScopes[scope]; exists {

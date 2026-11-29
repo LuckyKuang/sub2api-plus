@@ -31,6 +31,10 @@ for account, global and environment/compiled fallback behavior.
 
 ## Dedicated Endpoints
 
+When a request-instruction plugin matches, OAuth forwarding places its text
+after the managed identity prefix and before the client system instructions.
+An Anthropic-compatible `upstream` account uses the Anthropic `system` slot.
+
 | Endpoint | Models |
 | --- | --- |
 | `/antigravity/v1/messages` | Claude |

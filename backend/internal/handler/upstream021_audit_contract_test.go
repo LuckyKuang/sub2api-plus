@@ -52,10 +52,10 @@ func TestUpstream021PageSnapshotCanonicalAudits(t *testing.T) {
 }
 
 func TestUpstream021PageSnapshotRealAuditsBeforeSideEffects(t *testing.T) {
-	testCodexCallLessContextRealAuditsBeforeSideEffects(t, []byte(upstream021PageBody), "audit page text")
+	testCodexCallLessContextRealAuditsBeforeSideEffects(t, []byte(upstream021PageBody), 0, "audit page text")
 }
 
-func testCodexCallLessContextRealAuditsBeforeSideEffects(t *testing.T, fixture []byte, expectedText string) {
+func testCodexCallLessContextRealAuditsBeforeSideEffects(t *testing.T, fixture []byte, auditableItem int, expectedText string) {
 	t.Helper()
 	for _, kind := range []string{service.AccountTypeOAuth, service.AccountTypeAPIKey} {
 		for _, engine := range []string{"moderation", "prompt"} {
@@ -66,7 +66,7 @@ func testCodexCallLessContextRealAuditsBeforeSideEffects(t *testing.T, fixture [
 						scans := 1
 						if !recognized {
 							var err error
-							body, err = sjson.SetRawBytes(body, "input.0", []byte(`{"type":"future_item","opaque":true}`))
+							body, err = sjson.SetRawBytes(body, fmt.Sprintf("input.%d", auditableItem), []byte(`{"type":"future_item","opaque":true}`))
 							require.NoError(t, err)
 							scans = 0
 						}

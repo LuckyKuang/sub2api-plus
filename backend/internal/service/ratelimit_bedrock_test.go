@@ -5,8 +5,10 @@ package service
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"hash/crc32"
 	"io"
@@ -93,6 +95,39 @@ type bedrockForwardOutcome struct {
 	failover *UpstreamFailoverError
 	recorder *httptest.ResponseRecorder
 	upstream *bedrockErrorUpstreamStub
+}
+
+func TestBedrockRoleInstructionsAreIncludedInSignedPayload(t *testing.T) {
+	ctx := context.Background()
+	upstream := &systemOneHTTPUpstream{do: func(req *http.Request) (*http.Response, error) {
+		body, err := io.ReadAll(req.Body)
+		require.NoError(t, err)
+		require.Equal(t, "Deva role\n\nclient instructions", gjson.GetBytes(body, "system").String())
+		require.Equal(t, "hi", gjson.GetBytes(body, "messages.0.content").String())
+		signedAt, err := time.Parse("20060102T150405Z", req.Header.Get("X-Amz-Date"))
+		require.NoError(t, err)
+		forwardedSignature := req.Header.Get("Authorization")
+		verificationRequest := req.Clone(ctx)
+		verificationRequest.Header.Del("Authorization")
+		verifier := NewBedrockSigner("fixture-id", "fixture-secret", "", "us-east-1")
+		digest := sha256.Sum256(body)
+		require.NoError(t, verifier.signer.SignHTTP(ctx, verifier.credentials, verificationRequest, hex.EncodeToString(digest[:]), "bedrock", "us-east-1", signedAt))
+		require.Equal(t, forwardedSignature, verificationRequest.Header.Get("Authorization"))
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"type":"message","content":[{"type":"text","text":"ok"}]}`))}, nil
+	}}
+	service := &GatewayService{
+		cfg: &config.Config{}, httpUpstream: upstream,
+		pluginManager: newTestRequestInstructionManager(PlatformAnthropic, AccountTypeBedrock, "Deva role"),
+	}
+	account := &Account{ID: 3, Platform: PlatformAnthropic, Type: AccountTypeBedrock, Credentials: map[string]any{
+		"auth_mode": "sigv4", "aws_access_key_id": "fixture-id", "aws_secret_access_key": "fixture-secret", "aws_region": "us-east-1",
+	}}
+	const model = "claude-sonnet-4-5"
+	body := []byte(`{"model":"claude-sonnet-4-5","max_tokens":32,"system":"client instructions","messages":[{"role":"user","content":"hi"}]}`)
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", bytes.NewReader(body))
+	_, err := service.forwardBedrock(ctx, c, account, &ParsedRequest{Body: NewRequestBodyRef(body), Model: model}, time.Now())
+	require.NoError(t, err)
 }
 
 type bedrockForwardOptions struct {

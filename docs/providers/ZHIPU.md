@@ -229,6 +229,12 @@ merging the observation. A concurrent relink, deletion or persistence failure
 produces no usable successful observation. A failed compare changes no snapshot,
 cache or outbox; an outbox failure rolls the observation back.
 
+An inference HTTP 429 with structured error code `1305` and no explicit
+quota-reset header uses the configured fallback 429 cooldown. Quota exhaustion
+continues to use the existing reset sources. The credential-owner write applies
+to OAuth and API Key, preserves a longer stored cooldown and rejects a late
+response after credential replacement.
+
 ## Start Plan entitlement
 
 Linked Start accounts use their ZCode JWT for

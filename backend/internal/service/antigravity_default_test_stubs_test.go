@@ -60,6 +60,10 @@ func (c *stubSmartRetryCache) DeleteSessionAccountID(_ context.Context, groupID 
 	return nil
 }
 
+func (c *stubSmartRetryCache) RefreshOrBindSessionAccountID(context.Context, int64, string, int64, time.Duration) (bool, error) {
+	return false, nil
+}
+
 func (c *stubSmartRetryCache) CompareAndDeleteSessionAccountID(context.Context, int64, string, int64) (bool, error) {
 	panic("unexpected CompareAndDeleteSessionAccountID call")
 }

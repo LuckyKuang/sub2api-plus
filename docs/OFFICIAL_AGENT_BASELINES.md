@@ -4,14 +4,14 @@ Both **OAuth and API Key** accounts for each platform use its official agent
 below. This is the source index for future version and outbound-protocol reviews;
 it contains no developer checkout paths. The seven-provider review was refreshed
 on 2026-11-08 against each official default branch; Codex was re-reviewed on
-2026-11-18 for the `0.170.0` identity and CLI baseline. It covers OAuth and API-key
+2026-11-29 for the `0.172.0` identity and CLI baseline. It covers OAuth and API-key
 request headers/bodies, SDK and runtime declarations, auxiliary authentication,
 model discovery, request ownership and terminal errors. Historical review notes
 below retain the source/version they originally evaluated.
 
 | Platform | Official source | Reviewed commit | Selected agent version |
 | --- | --- | --- | --- |
-| OpenAI | [openai/codex](https://github.com/openai/codex.git) | `29eb79e9866b3262a777fdf8195c1b9e63684c91` | stable `rust-v0.170.0` |
+| OpenAI | [openai/codex](https://github.com/openai/codex.git) | `3d86e43b075adeba2193ec5c22ac92f55afd82e6` | stable `rust-v0.172.0` |
 | xAI | [xai-org/grok-build](https://github.com/xai-org/grok-build.git) | `2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8` | `1.0.45` |
 | DeepSeek | [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness.git) | `fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159` | `0.2.2-rc.1` (prerelease) |
 | Kimi | [MoonshotAI/kimi-code](https://github.com/MoonshotAI/kimi-code.git) | `eb2035f3cad57cc12d4d5082ec626f7f0ea5f651` | stable `2.5.2` |
@@ -20,17 +20,17 @@ below retain the source/version they originally evaluated.
 | Zhipu | [zai-org/ZCode](https://github.com/zai-org/ZCode.git) | `a9fe401eede6e6e5e01be9048679c206fe6f02d9` | stable product `3.17.2`; separate CLI line `0.17.1` |
 
 The managed Codex bridge/task runtime additionally pins the official
-[`rust-v0.170.0` release](https://github.com/openai/codex/releases/tag/rust-v0.170.0)
+[`rust-v0.172.0` release](https://github.com/openai/codex/releases/tag/rust-v0.172.0)
 and its source commit
-[`29eb79e9866b3262a777fdf8195c1b9e63684c91`](https://github.com/openai/codex/tree/29eb79e9866b3262a777fdf8195c1b9e63684c91).
+[`3d86e43b075adeba2193ec5c22ac92f55afd82e6`](https://github.com/openai/codex/tree/3d86e43b075adeba2193ec5c22ac92f55afd82e6).
 Its execution review includes static API-key file authentication, custom model
 providers, Responses Lite `additional_tools`, `exec` JSONL events, noninteractive
 approval enforcement, plugin startup, cloud skills, configuration discovery and
 system/MDM precedence. Relevant entries include `codex-rs/exec/src/lib.rs`,
 `codex-rs/config/src/loader/{mod.rs,macos.rs}` and
 `codex-rs/core/src/client.rs`. Transparent bridge review additionally covers
-[`codex-rs/responses-api-proxy/src/lib.rs`](https://github.com/openai/codex/blob/29eb79e9866b3262a777fdf8195c1b9e63684c91/codex-rs/responses-api-proxy/src/lib.rs)
-and [`read_api_key.rs`](https://github.com/openai/codex/blob/29eb79e9866b3262a777fdf8195c1b9e63684c91/codex-rs/responses-api-proxy/src/read_api_key.rs): HTTP-only request forwarding, stdin API-key constraints,
+[`codex-rs/responses-api-proxy/src/lib.rs`](https://github.com/openai/codex/blob/3d86e43b075adeba2193ec5c22ac92f55afd82e6/codex-rs/responses-api-proxy/src/lib.rs)
+and [`read_api_key.rs`](https://github.com/openai/codex/blob/3d86e43b075adeba2193ec5c22ac92f55afd82e6/codex-rs/responses-api-proxy/src/read_api_key.rs): HTTP-only request forwarding, stdin API-key constraints,
 startup status, upstream errors and streaming bytes. The gateway uses a random
 loopback nonce for that stdin key, keeping the actual OAuth JWT in its existing
 credential-owner sender. Embedded archive and native-executable digests are owned by
@@ -44,16 +44,23 @@ imply real-account or live-model acceptance. Project bridge owners are
 `backend/internal/service/codex_cli_bridge_transport.go`,
 `openai_plugin_transport.go` and `openai_codex_transport.go`.
 The downstream display review also covers the release source's
-[`codex-rs/tui/src/chatwidget/safety_buffering.rs`](https://github.com/openai/codex/blob/29eb79e9866b3262a777fdf8195c1b9e63684c91/codex-rs/tui/src/chatwidget/safety_buffering.rs).
+[`codex-rs/tui/src/chatwidget/safety_buffering.rs`](https://github.com/openai/codex/blob/3d86e43b075adeba2193ec5c22ac92f55afd82e6/codex-rs/tui/src/chatwidget/safety_buffering.rs).
 `service/TestCodexSafetyBufferingOfficialCLIInteractive` runs the unmodified
 pinned binary with `--no-daemon` in a private PTY through the gateway. It observes
 the notice/actions off, their absence on, normal completion and one generation
 for both OAuth/API Key owners and native/official CLI outbound. The PTY owner is
 `tools/test_codex_safety_buffering_tui.py`; desktop App rendering is not executed.
 The auxiliary title request follows
-[`codex-rs/tui/src/app/thread_title.rs`](https://github.com/openai/codex/blob/29eb79e9866b3262a777fdf8195c1b9e63684c91/codex-rs/tui/src/app/thread_title.rs)
-and is counted separately from the user's original generation. Codex 0.170.0
+[`codex-rs/tui/src/app/thread_title.rs`](https://github.com/openai/codex/blob/3d86e43b075adeba2193ec5c22ac92f55afd82e6/codex-rs/tui/src/app/thread_title.rs)
+and is counted separately from the user's original generation. Codex 0.172.0
 can display the first message as a temporary title while generation runs.
+
+The `0.172.0` model catalog is byte-identical to the preceding reviewed
+catalog. The bridge proxy, login default client and exec JSONL event sources
+also have identical bytes. Release changes to SSE error delivery, task config
+loading and optional MCP startup are covered by the runtime review. See the
+[release source](https://github.com/openai/codex/releases/tag/rust-v0.172.0) and
+[model catalog](https://github.com/openai/codex/blob/3d86e43b075adeba2193ec5c22ac92f55afd82e6/codex-rs/models-manager/models.json).
 
 ZCode's selected product version matches the published
 [`v3.17.2` release](https://github.com/zai-org/ZCode/releases/tag/v3.17.2) and

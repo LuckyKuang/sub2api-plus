@@ -304,7 +304,8 @@ func (s *AntigravityGatewayService) prepareAntigravityCompatCall(
 		_ = s.writeAntigravityCompatError(c, http.StatusBadRequest, "invalid_request_error", err.Error())
 		return nil, err
 	}
-	geminiBody, err := s.buildAntigravityCompatGeminiBody(ctx, request.claudeBody, &claudeRequest, projectID, mappedModel)
+	role := s.pluginManager.requestInstructionsForBody(request.claudeBody, account)
+	geminiBody, err := s.buildAntigravityCompatGeminiBody(ctx, request.claudeBody, &claudeRequest, projectID, mappedModel, role)
 	if err != nil {
 		return nil, s.writeAntigravityCompatError(c, http.StatusBadRequest, "invalid_request_error", "Invalid request")
 	}
@@ -326,6 +327,7 @@ func (s *AntigravityGatewayService) buildAntigravityCompatGeminiBody(
 	claudeRequest *antigravity.ClaudeRequest,
 	projectID string,
 	mappedModel string,
+	role string,
 ) ([]byte, error) {
 	if strings.HasPrefix(strings.ToLower(mappedModel), "gemini-") {
 		body, err := convertClaudeMessagesToGeminiGenerateContent(claudeBody, mappedModel)
@@ -338,7 +340,7 @@ func (s *AntigravityGatewayService) buildAntigravityCompatGeminiBody(
 		}
 		body = ensureGeminiFunctionCallThoughtSignatures(body)
 		body = applyGeminiCompatThinkingConfig(body, claudeBody, mappedModel, claudeRequest != nil && claudeRequest.Stream)
-		body, err = injectIdentityPatchToGeminiRequest(body)
+		body, err = injectIdentityPatchToGeminiRequest(body, role)
 		if err != nil {
 			return nil, err
 		}
@@ -350,6 +352,7 @@ func (s *AntigravityGatewayService) buildAntigravityCompatGeminiBody(
 
 	options := s.getClaudeTransformOptions(ctx)
 	options.EnableIdentityPatch = true
+	options.RequestInstructions = role
 	return antigravity.TransformClaudeToGeminiWithOptions(claudeRequest, projectID, mappedModel, options)
 }
 

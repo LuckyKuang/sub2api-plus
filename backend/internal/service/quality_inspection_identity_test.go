@@ -76,9 +76,9 @@ func TestQualityProbeClaudeAndOpenAIReceiveQuestion(t *testing.T) {
 			require.Len(t, upstream.requests, 1)
 			require.Equal(t, "Question for the selected model", gjson.GetBytes(upstream.bodies[0], path).String())
 			if platform == PlatformOpenAI {
-				require.Equal(t, "codex_cli_rs/0.170.0 (Ubuntu 24.04; x86_64) xterm-256color", upstream.requests[0].Header.Get("User-Agent"))
+				require.Equal(t, "codex_cli_rs/0.172.0 (Ubuntu 24.04; x86_64) xterm-256color", upstream.requests[0].Header.Get("User-Agent"))
 				require.Equal(t, "codex_cli_rs", upstream.requests[0].Header.Get("Originator"))
-				require.Equal(t, "0.170.0", upstream.requests[0].Header.Get("Version"))
+				require.Equal(t, "0.172.0", upstream.requests[0].Header.Get("Version"))
 			}
 		})
 	}

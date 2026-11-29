@@ -5,6 +5,39 @@ Current macOS validation and deployment use Colima Docker under
 Containers results below describe their historical runs and are not current
 runtime instructions or proof for a changed source tree.
 
+## v0.2.26 import requirements
+
+- OpenAI. `TestCodex172ManualUpgradePreservesSourceAndFingerprintOnWire`
+  verifies the compiled default and explicit account/global pins on HTTP/WS for
+  OAuth/API Key. The pinned CLI archive manifest and runtime upgrade tests
+  require explicit installation. Run the official CLI wire gate in
+  [Codex CLI verification](CODEX_CLI.md#verification-scope).
+  `TestUpstream026ResponsesToolCapabilityFailover` covers Sol and Terra,
+  capability switching before the supplier send, local exhaustion, SSE
+  termination and invalid reasoning effort.
+- Shared bridges and audit. `TestResponsesObjectArgumentsAndAssistantToolCommentary`
+  verifies object and string arguments and pending-call history.
+  `TestStreamIndexlessCallsUseMatchingIDAndFinalizeSparseSlots` verifies mixed
+  explicit and omitted indices, interleaved IDs and terminal call arguments.
+  `TestAnthropicRequestBridges_ImageSources` verifies URL and base64 on both
+  converted protocols. `TestUpstream026AnthropicURLImageAuditsBeforeBridgeSideEffects`
+  and `TestUpstream026ResponsesObjectArgumentsKeepCurrentUserAuditable` run both
+  audit engines with OAuth and API Key candidates. The Responses fixtures cover
+  HTTP and WS. Unknown-only content reaches ordinary admission.
+- Kimi. `TestUpstream026KimiK31ProRoutingAndReasoning` checks bare and qualified
+  Pro/Highspeed IDs, compatible Responses placeholder handling and unrelated
+  IDs. `TestUpstream026KimiK31ProPreservesExplicitPrices` checks positive and
+  explicit-zero cards.
+- Zhipu. `TestUpstream026ZhipuOverloadUsesShortCredentialCooldown` separates
+  structured overload from quota resets for OAuth and API Key.
+  The PostgreSQL suite case `TestUpstream026ZhipuOverloadPreservesNewerCredentialState`
+  verifies a replaced grant and a longer existing cooldown.
+- xAI, DeepSeek, MiniMax and StepFun. Run the current identity, proxy, failover,
+  streaming and settlement matrices. `TestGatewayMessagesStickyWritebackAfterForward`,
+  `TestGatewayProfitControlAfterAdmissionBindSemantics` and the Redis
+  `TestRefreshOrBindSessionAccountID` case verify that the shared sticky update
+  preserves a different account and its TTL.
+
 ## v0.2.25 import requirements
 
 - OpenAI. `TestAnthropicUpstreamBuildersReportIdentity` drives the production

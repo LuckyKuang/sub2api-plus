@@ -55,6 +55,30 @@ func (c *gatewayCache) SetSessionAccountID(ctx context.Context, groupID int64, s
 	return c.rdb.Set(ctx, key, accountID, ttl).Err()
 }
 
+var refreshOrBindSessionAccountScript = redis.NewScript(`
+local current = redis.call('GET', KEYS[1])
+if current == false then
+  redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[2])
+  return 1
+end
+if current == ARGV[1] then
+  return redis.call('PEXPIRE', KEYS[1], ARGV[2])
+end
+return 0
+`)
+
+func (c *gatewayCache) RefreshOrBindSessionAccountID(ctx context.Context, groupID int64, sessionHash string, accountID int64, ttl time.Duration) (bool, error) {
+	if c == nil || c.rdb == nil {
+		return false, errors.New("gateway cache unavailable")
+	}
+	if sessionHash == "" || accountID <= 0 || ttl.Milliseconds() <= 0 {
+		return false, errors.New("invalid sticky session binding")
+	}
+	n, err := refreshOrBindSessionAccountScript.Run(ctx, c.rdb,
+		[]string{buildSessionKey(groupID, sessionHash)}, strconv.FormatInt(accountID, 10), ttl.Milliseconds()).Int()
+	return n == 1, err
+}
+
 func (c *gatewayCache) RefreshSessionTTL(ctx context.Context, groupID int64, sessionHash string, ttl time.Duration) error {
 	key := buildSessionKey(groupID, sessionHash)
 	return c.rdb.Expire(ctx, key, ttl).Err()

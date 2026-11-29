@@ -159,3 +159,45 @@ func (r *rateLimit429AccountRepoStub) ApplyCredentialStateMutation(ctx context.C
 	}
 	return true, nil
 }
+
+func TestUpstream026ZhipuOverloadUsesShortCredentialCooldown(t *testing.T) {
+	for _, kind := range []string{AccountTypeOAuth, AccountTypeAPIKey} {
+		for _, tc := range []struct {
+			name      string
+			body      string
+			wantShort bool
+		}{
+			{"numeric overload", `{"error":{"code":1305,"message":"platform overloaded"}}`, true},
+			{"string overload", `{"error":{"code":"1305","message":"platform overloaded"}}`, true},
+			{"ordinary quota", `{"error":{"code":"1302","message":"quota reached"}}`, false},
+			{"unstructured overload", `{"error":{"message":"platform overloaded (1305)"}}`, false},
+		} {
+			t.Run(kind+"/"+tc.name, func(t *testing.T) {
+				accountRepo := &rateLimit429AccountRepoStub{}
+				svc := NewRateLimitService(accountRepo, nil, &config.Config{}, nil, nil)
+				settingRepo := newMockSettingRepo()
+				settingRepo.data[SettingKeyRateLimit429CooldownSettings] = `{"enabled":true,"cooldown_seconds":19}`
+				svc.SetSettingService(NewSettingService(settingRepo, &config.Config{}))
+				quotaReset := time.Now().UTC().Add(2 * time.Hour).Truncate(time.Second)
+				account := &Account{ID: 49, Platform: PlatformZhipu, Type: kind,
+					Credentials: map[string]any{"account_mode": AccountModeCoding},
+					Extra:       map[string]any{cnExtraKey(PlatformZhipu, cnExtraSuffix5hReset): quotaReset.Format(time.RFC3339)},
+				}
+				bindCNQuotaTestSnapshot(account)
+
+				before := time.Now()
+				svc.HandleUpstreamError(t.Context(), account, http.StatusTooManyRequests, http.Header{}, []byte(tc.body))
+				after := time.Now()
+
+				require.Equal(t, 1, accountRepo.rateLimitCalls)
+				require.Equal(t, account.ID, accountRepo.lastRateLimitID)
+				if tc.wantShort {
+					require.False(t, accountRepo.lastRateLimitReset.Before(before.Add(19*time.Second)))
+					require.False(t, accountRepo.lastRateLimitReset.After(after.Add(19*time.Second)))
+				} else {
+					require.True(t, quotaReset.Equal(accountRepo.lastRateLimitReset))
+				}
+			})
+		}
+	}
+}

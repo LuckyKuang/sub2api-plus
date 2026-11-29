@@ -59,6 +59,7 @@ func TestOpenAIGatewayService_Forward_WSv2_SuccessAndBindSticky(t *testing.T) {
 	type receivedPayload struct {
 		Type               string
 		PreviousResponseID string
+		Instructions       string
 		StreamExists       bool
 		Stream             bool
 	}
@@ -84,6 +85,7 @@ func TestOpenAIGatewayService_Forward_WSv2_SuccessAndBindSticky(t *testing.T) {
 		receivedCh <- receivedPayload{
 			Type:               strings.TrimSpace(gjson.Get(requestJSON, "type").String()),
 			PreviousResponseID: strings.TrimSpace(gjson.Get(requestJSON, "previous_response_id").String()),
+			Instructions:       gjson.Get(requestJSON, "instructions").String(),
 			StreamExists:       gjson.Get(requestJSON, "stream").Exists(),
 			Stream:             gjson.Get(requestJSON, "stream").Bool(),
 		}
@@ -149,6 +151,7 @@ func TestOpenAIGatewayService_Forward_WSv2_SuccessAndBindSticky(t *testing.T) {
 
 	cache := &stubGatewayCache{}
 	svc := &OpenAIGatewayService{
+		pluginManager:    newTestRequestInstructionManager(PlatformOpenAI, AccountTypeAPIKey, "Deva role"),
 		cfg:              cfg,
 		httpUpstream:     upstream,
 		cache:            cache,
@@ -173,7 +176,7 @@ func TestOpenAIGatewayService_Forward_WSv2_SuccessAndBindSticky(t *testing.T) {
 		},
 	}
 
-	body := []byte(`{"model":"gpt-5.1","stream":false,"previous_response_id":"resp_prev_1","input":[{"type":"input_text","text":"hello"}]}`)
+	body := []byte(`{"model":"gpt-5.1","stream":false,"instructions":"client instruction","previous_response_id":"resp_prev_1","input":[{"type":"input_text","text":"hello"}]}`)
 	result, err := svc.Forward(context.Background(), c, account, body)
 	require.NoError(t, err)
 	require.NotNil(t, result)
@@ -187,6 +190,7 @@ func TestOpenAIGatewayService_Forward_WSv2_SuccessAndBindSticky(t *testing.T) {
 	received := <-receivedCh
 	require.Equal(t, "response.create", received.Type)
 	require.Equal(t, "resp_prev_1", received.PreviousResponseID)
+	require.Equal(t, "Deva role\n\nclient instruction", received.Instructions)
 	require.True(t, received.StreamExists, "WS 请求应携带 stream 字段")
 	require.False(t, received.Stream, "应保持客户端 stream=false 的原始语义")
 

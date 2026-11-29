@@ -90,6 +90,30 @@ func (s *GatewayCacheSuite) TestDeleteSessionAccountID() {
 	require.True(s.T(), errors.Is(err, service.ErrStickySessionNotFound), "expected ErrStickySessionNotFound after delete")
 }
 
+func (s *GatewayCacheSuite) TestRefreshOrBindSessionAccountID() {
+	const groupID int64 = 1
+	const session = "messages:refresh-or-bind"
+	key := buildSessionKey(groupID, session)
+	bound, err := s.cache.RefreshOrBindSessionAccountID(s.ctx, groupID, session, 5, time.Minute)
+	require.NoError(s.T(), err)
+	require.True(s.T(), bound)
+
+	bound, err = s.cache.RefreshOrBindSessionAccountID(s.ctx, groupID, session, 5, 2*time.Minute)
+	require.NoError(s.T(), err)
+	require.True(s.T(), bound)
+	require.Greater(s.T(), s.rdb.PTTL(s.ctx, key).Val(), time.Minute)
+
+	require.NoError(s.T(), s.cache.SetSessionAccountID(s.ctx, groupID, session, 6, 20*time.Second))
+	bound, err = s.cache.RefreshOrBindSessionAccountID(s.ctx, groupID, session, 5, 2*time.Minute)
+	require.NoError(s.T(), err)
+	require.False(s.T(), bound)
+	current, err := s.cache.GetSessionAccountID(s.ctx, groupID, session)
+	require.NoError(s.T(), err)
+	require.Equal(s.T(), int64(6), current)
+	require.LessOrEqual(s.T(), s.rdb.PTTL(s.ctx, key).Val(), 20*time.Second)
+	require.Positive(s.T(), s.rdb.PTTL(s.ctx, key).Val())
+}
+
 func (s *GatewayCacheSuite) TestCompareAndDeleteSessionAccountID() {
 	// docs/providers/ANTIGRAVITY.md: a failed committed stream must never
 	// erase the newer account binding installed by concurrent failover.

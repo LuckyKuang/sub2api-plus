@@ -103,6 +103,36 @@ func TestForwardSystemOneForwardsNativeProtocolAndUsage(t *testing.T) {
 	require.Equal(t, 7, result.Usage.OutputTokens)
 }
 
+func TestForwardSystemOneAppliesRoleToEveryQuestion(t *testing.T) {
+	const body = `{"model":"jev-latest","state":{"sample":"evaluate"},"questions":{
+		"text":{"type":"noul","instructions":"Evaluate the sample"},
+		"structured.array":{"type":"choice","instructions":["choose",{"detail":"keep"}],"criteria":{"a":"A"}},
+		"object":{"type":"score","instructions":{"task":"score"},"criteria":["low"]},
+		"null":{"type":"noul","instructions":null},"missing":{"type":"noul"}
+	},"extension":{"keep":true}}`
+	const want = `{"model":"jev-latest","state":{"sample":"evaluate"},"questions":{
+		"text":{"type":"noul","instructions":"Deva role\n\nEvaluate the sample"},
+		"structured.array":{"type":"choice","instructions":["Deva role","choose",{"detail":"keep"}],"criteria":{"a":"A"}},
+		"object":{"type":"score","instructions":["Deva role",{"task":"score"}],"criteria":["low"]},
+		"null":{"type":"noul","instructions":"Deva role"},"missing":{"type":"noul","instructions":"Deva role"}
+	},"extension":{"keep":true}}`
+	_, err := typesafe.ValidateSystemOneRequest([]byte(body))
+	require.NoError(t, err)
+	upstream := &systemOneHTTPUpstream{do: func(req *http.Request) (*http.Response, error) {
+		actual, err := io.ReadAll(req.Body)
+		require.NoError(t, err)
+		require.JSONEq(t, want, string(actual))
+		_, err = typesafe.ValidateSystemOneRequest(actual)
+		require.NoError(t, err)
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"model":"jev-latest","answers":{}}`))}, nil
+	}}
+	svc := newSystemOneTestService(upstream)
+	svc.SetPluginManager(newTestRequestInstructionManager(PlatformTypeSafe, AccountTypeAPIKey, "Deva role"))
+	account := &Account{ID: 7, Platform: PlatformTypeSafe, Type: AccountTypeAPIKey, Credentials: map[string]any{"api_key": "test"}}
+	_, err = svc.ForwardSystemOne(context.Background(), newSystemOneTestContext(), account, []byte(body))
+	require.NoError(t, err)
+}
+
 func TestForwardSystemOneAppliesAccountModelMapping(t *testing.T) {
 	const requestBody = `{"model":"jev-latest","state":{"model":"sample"},"questions":{"q":{"type":"noul","instructions":"Evaluate the sample"}},"stream":false}`
 	const mappedBody = `{"model":"decision-model-preview","state":{"model":"sample"},"questions":{"q":{"type":"noul","instructions":"Evaluate the sample"}},"stream":false}`

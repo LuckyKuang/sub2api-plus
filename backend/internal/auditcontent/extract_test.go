@@ -10,6 +10,24 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestExtractResponsesObjectArgumentsStayAssistantToolContext(t *testing.T) {
+	body := []byte(`{"type":"response.create","response":{"input":[
+		{"type":"message","role":"user","content":[{"type":"input_text","text":"look up the latest release"}]},
+		{"type":"function_call","name":"lookup","call_id":"call_release","arguments":{"q":"tool context"}},
+		{"type":"future_item","opaque":true}
+	]}}`)
+	document, err := Extract("openai_responses", body)
+	require.NoError(t, err)
+	require.True(t, document.Incomplete)
+	require.Contains(t, segmentTexts(document.Segments), `{"q":"tool context"}`)
+	for _, segment := range document.Segments {
+		if segment.Text == `{"q":"tool context"}` {
+			require.Equal(t, SourceToolCall, segment.Source)
+			require.Equal(t, "assistant", segment.Role)
+		}
+	}
+}
+
 func TestExtractCanonicalProtocolPayloads(t *testing.T) {
 	tests := []struct {
 		name         string

@@ -53,6 +53,7 @@ func (s *GatewayService) ForwardSystemOne(ctx context.Context, c *gin.Context, a
 		}
 		upstreamModel = mappedModel
 	}
+	body = s.applyPluginInstructionsToBody(body, account, pluginInstructionProtocolSystemOne)
 	req, err := typesafe.NewSystemOneRequest(ctx, baseURL, key, body)
 	if err != nil {
 		return nil, err

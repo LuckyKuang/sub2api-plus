@@ -244,6 +244,7 @@ func TestAntigravitySystemIdentityAcrossProtocols(t *testing.T) {
 							},
 						}
 						svc := newAntigravityCompatService(config.GatewayConfig{MaxLineSize: defaultMaxLineSize}, upstream)
+						svc.SetPluginManager(newTestRequestInstructionManager(PlatformAntigravity, AccountTypeOAuth, "Deva role"))
 						account := newAntigravityCompatAccount(AccountTypeOAuth)
 						c, _ := newAntigravityCompatContext(http.MethodPost, "/v1/"+protocol, body)
 						switch protocol {
@@ -257,7 +258,11 @@ func TestAntigravitySystemIdentityAcrossProtocols(t *testing.T) {
 						require.NoError(t, err)
 						systemText := gjson.GetBytes(forwarded, "request.systemInstruction.parts").Raw
 						require.Contains(t, systemText, "You are an AI agent.")
+						require.Contains(t, systemText, "You are Antigravity, a powerful agentic AI coding assistant")
 						require.Contains(t, systemText, "Keep GPT-5.6, gpt-6 and Claude model ids unchanged.")
+						require.Equal(t, 1, strings.Count(systemText, "Deva role"))
+						require.Less(t, strings.Index(systemText, "You are Antigravity,"), strings.Index(systemText, "Deva role"))
+						require.Less(t, strings.Index(systemText, "Deva role"), strings.Index(systemText, "You are an AI agent."))
 						require.NotContains(t, systemText, identity)
 						require.NotContains(t, systemText, "x-anthropic-billing-header:")
 						require.Equal(t, identity, gjson.GetBytes(forwarded, "request.contents.0.parts.0.text").String())
@@ -414,7 +419,7 @@ func TestInjectAntigravityGeminiSystemIdentity(t *testing.T) {
 				"tools":             []map[string]any{{"functionDeclarations": []map[string]string{{"name": "example", "description": identity}}}},
 			})
 			require.NoError(t, err)
-			got, err := injectIdentityPatchToGeminiRequest(body)
+			got, err := injectIdentityPatchToGeminiRequest(body, "")
 			require.NoError(t, err)
 			require.Equal(t, "You are an AI agent.", gjson.GetBytes(got, "systemInstruction.parts.2.text").String())
 			require.Equal(t, "preserved", gjson.GetBytes(got, "systemInstruction.parts.2.custom").String())
@@ -423,7 +428,7 @@ func TestInjectAntigravityGeminiSystemIdentity(t *testing.T) {
 			for _, field := range []string{"contents", "tools"} {
 				require.JSONEq(t, gjson.GetBytes(body, field).Raw, gjson.GetBytes(got, field).Raw)
 			}
-			again, err := injectIdentityPatchToGeminiRequest(got)
+			again, err := injectIdentityPatchToGeminiRequest(got, "")
 			require.NoError(t, err)
 			require.Equal(t, string(got), string(again))
 		})
@@ -570,7 +575,7 @@ func TestBuildAntigravityCompatGeminiBody_ConfiguresMixedToolInvocations(t *test
 		t.Run(tt.name, func(t *testing.T) {
 			claudeBody := []byte(`{"messages":[{"role":"user","content":"hello"}],"tools":` + tt.tools + `}`)
 			claudeBody = bytes.ReplaceAll(claudeBody, []byte{92}, nil)
-			body, err := svc.buildAntigravityCompatGeminiBody(context.Background(), claudeBody, nil, "project-1", "gemini-2.5-flash")
+			body, err := svc.buildAntigravityCompatGeminiBody(context.Background(), claudeBody, nil, "project-1", "gemini-2.5-flash", "")
 			require.NoError(t, err)
 
 			var wrapped map[string]any

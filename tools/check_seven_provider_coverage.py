@@ -496,6 +496,7 @@ APIKEY_CODING_SUBTESTS = tuple(
 PROFILES = {
     "unit": (
         RegressionGroup("./internal/codexcli", (
+            "TestInstallUpgradesPreviousRuntimeOnlyAfterExplicitRequest",
             "TestReviewedManifestUsesOnlyPinnedOfficialAssets",
             "TestUnverifiedSystemCLIDetectionNeverExecutesVersionProbe",
             "TestSystemNativeCLINeedsReviewedBinaryDigestAndExactVersion",
@@ -530,6 +531,9 @@ PROFILES = {
             "TestRelayCacheWriteTTLTurnIsolationAndReplacement",
         )),
         RegressionGroup("./internal/pkg/apicompat", (
+            "TestResponsesObjectArgumentsAndAssistantToolCommentary",
+            "TestStreamIndexlessCallsUseMatchingIDAndFinalizeSparseSlots",
+            "TestAnthropicRequestBridges_ImageSources",
             "TestResponsesCacheWriteTTLTypedRoundTrip",
             "TestResponsesEventToAnthropicEvents_RecoversDoneOnlyPartOfDeclaredMessage",
             "TestResponsesEventToAnthropicEvents_RecoversDoneOnlyDeclaredMessageAfterText",
@@ -572,11 +576,17 @@ PROFILES = {
             "TestConflictingFieldMetadataUsesMapKeySemantics",
         )),
         RegressionGroup("./internal/auditcontent", (
+            "TestExtractResponsesObjectArgumentsStayAssistantToolContext",
             "TestChatToolDeclarationPreservesCurrentUser",
             "TestChatToolDeclarationDoesNotBroadenOtherSystemMessages",
             "TestChatToolDeclarationsPreserveCurrentToolResults",
         )),
         RegressionGroup("./internal/service", (
+            "TestCodex172ManualUpgradePreservesSourceAndFingerprintOnWire",
+            "TestUpstream026KimiK31ProRoutingAndReasoning",
+            "TestUpstream026KimiK31ProPreservesExplicitPrices",
+            "TestUpstream026ZhipuOverloadUsesShortCredentialCooldown",
+            "TestGatewayProfitControlAfterAdmissionBindSemantics",
             "TestClaudeIdentityDefaultUpgradePreservesExplicitPins",
             "TestGetClaudeCodeClientVersionPriority",
             "TestOpenAICacheWriteTTLRecordUsage",
@@ -1118,6 +1128,10 @@ PROFILES = {
             for mode in ("success", "timeout", "refused", "authentication_required", "missing", "mismatched")
         )),
         RegressionGroup("./internal/handler", (
+            "TestUpstream026AnthropicURLImageAuditsBeforeBridgeSideEffects",
+            "TestUpstream026ResponsesObjectArgumentsKeepCurrentUserAuditable",
+            "TestUpstream026ResponsesToolCapabilityFailover",
+            "TestGatewayMessagesStickyWritebackAfterForward",
             "TestUpstream024CodexExternalContextAuditsBeforeSideEffects",
             "TestUpstream024KimiDynamicToolsKeepCurrentUserAuditable",
             "TestOpenAIResponsesWebSocket_SubsequentTurnConflictingModelKeysRejectedWithoutAllowlist",
@@ -1266,6 +1280,7 @@ PROFILES = {
             )
         )),
         RegressionGroup("./internal/repository", (
+            "TestGatewayCacheSuite",
             "TestUpstream021MigrationsRepairInvalidIndexAndPreserveTTL",
             "TestRefreshTokenCacheConsumeRealRedis",
             "TestScopedAdminRefreshBusyRollsBackRowLockBeforeOrdinaryRotationPersists",
@@ -1425,7 +1440,10 @@ PROFILES = {
                 )),
                 ("TestOAuthCredentialOwnerCASWaitsForConcurrentAccountOrProxyWriter", ("account", "proxy")),
                 ("TestOAuthCredentialOwnerCASOutboxFaultAndCallerRollbackRetainPriorOwner", ("outbox_failure", "caller_rollback")),
+                ("TestGatewayCacheSuite", ("TestRefreshOrBindSessionAccountID",)),
                 ("TestAccountRepoSuite", (
+                    "TestUpstream026ZhipuOverloadPreservesNewerCredentialState/oauth",
+                    "TestUpstream026ZhipuOverloadPreservesNewerCredentialState/apikey",
                     "TestDelete", "TestDelete_RemovesSchedulerAccountSnapshot",
                     "TestDelete_TransactionOwnerPublishesSnapshotOnlyAfterCommit", "TestDelete_WithGroupBindings",
                 )),
