@@ -71,6 +71,13 @@ order, frameless embedded tabs, actions following the final query field,
 right alignment, uniform control heights and wrapping without page overflow.
 Centered distribution tables keep their scrollport within the parent card while
 preserving wide columns and synchronized horizontal header scrolling.
+The admin Model Distribution chart checks the four visible 6 px row corners
+after expansion, shared column widths, and reachability of the last detail row.
+Admin and user usage pages position the IP batch action before the date range
+on desktop and above it on phones. Counts follow the active tab and page.
+Admin usage checks the compact 14px desktop and 8px phone shell insets and
+10px desktop gaps between its controls, records, and pager. The user usage
+table checks 7px vertical and 6px horizontal padding in the fixed header.
 Real user usage records also exercise mouse-wheel scrolling in the native table
 and responsive cards, fixed pagination, and server requests for the selected page.
 It also checks body-portalled user colors and preserved admin default insets.

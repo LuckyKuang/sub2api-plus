@@ -193,7 +193,7 @@ test('real usage records support wheel scrolling and reachable server pagination
         const id = (current - 1) * size + index + 1
         return { id, user_id: 9999, api_key_id: 1, account_id: null, request_id: `audit-request-${id}`, model: `audit-model-${id}`,
           api_key: { id: 1, name: 'UI audit application integration key' }, group: { id: 1, name: 'OpenAI standard production audit group', platform: 'openai' }, group_id: 1,
-          inbound_endpoint: '/v1/responses', upstream_endpoint: '/v1/responses', ip_address: `192.0.2.${id}`,
+          inbound_endpoint: '/v1/responses', upstream_endpoint: '/v1/responses', ip_address: `192.0.2.${id % (current === 1 ? 3 : 2) + 1}`,
           reasoning_effort: 'high', request_fast_enabled: id % 2 === 1,
           input_tokens: 1200, output_tokens: 300, cache_creation_tokens: 0, cache_read_tokens: 0,
           input_cost: .01, output_cost: .02, total_cost: .03, actual_cost: .03, rate_multiplier: 1,
@@ -212,6 +212,18 @@ test('real usage records support wheel scrolling and reachable server pagination
     await expect(page.locator('.app-layout.app-layout-workspace')).toBeVisible({ timeout: 60_000 })
     const panel = page.getByTestId('usage-records-panel')
     await expect(panel.getByText('audit-model-1', { exact: true })).toBeVisible()
+    const range = panel.getByTestId('usage-date-range')
+    const batch = range.getByTestId('ip-geo-batch-toolbar')
+    await expect(batch).toContainText(locale === 'zh' ? '3 个 IP 待获取地区' : '3 IPs pending')
+    await expect(panel.getByTestId('ip-geo-batch-toolbar')).toHaveCount(1)
+    const batchButton = (await batch.getByRole('button').boundingBox())!
+    const dateButton = (await range.locator('.date-picker-trigger').boundingBox())!
+    if (width >= 1024) {
+      expect(batchButton.x + batchButton.width).toBeLessThan(dateButton.x)
+      expect(Math.abs(batchButton.y - dateButton.y)).toBeLessThanOrEqual(1)
+    } else {
+      expect(batchButton.y + batchButton.height).toBeLessThanOrEqual(dateButton.y)
+    }
     const metadata = panel.getByTestId('usage-model-metadata').first()
     await expect(metadata).toContainText('High')
     await expect(metadata).toContainText(locale === 'zh' ? '已开启' : 'Enabled')
@@ -228,7 +240,7 @@ test('real usage records support wheel scrolling and reachable server pagination
         await expect.poll(() => header.locator('thead th').evaluateAll(cells => cells.length > 0 && cells.every(cell => {
           const style = getComputedStyle(cell)
           return style.textAlign === 'left' && style.whiteSpace === 'nowrap' && style.fontSize === '12px'
-            && style.paddingTop === '10px' && style.paddingBottom === '10px'
+            && style.paddingTop === '7px' && style.paddingBottom === '7px'
             && style.paddingLeft === '6px' && style.paddingRight === '6px'
         }))).toBe(true)
         await expect.poll(() => panel.evaluate(el => {
@@ -264,6 +276,7 @@ test('real usage records support wheel scrolling and reachable server pagination
     await response
     await expect(panel.getByText('audit-model-21', { exact: true })).toHaveCount(1)
     await expect(panel.getByText('audit-model-1', { exact: true })).toHaveCount(0)
+    await expect(batch).toContainText(locale === 'zh' ? '2 个 IP 待获取地区' : '2 IPs pending')
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
   }
   expect(requests.filter(request => request.page === 2 && request.size === 20)).toHaveLength(3)

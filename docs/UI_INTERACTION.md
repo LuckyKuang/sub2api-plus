@@ -65,6 +65,8 @@ cards.
 On administrator desktop windows shorter than 800px, KPI cards share a horizontally scrolling
 row so the charts retain usable height. All KPI cards remain available; phone
 layouts keep their natural vertical flow.
+The administrator Model Distribution table shows expanded user details as
+indented record rows with 6px corners, aligned with the model summary columns.
 
 Operations separates monitoring, alert events and system logs; risk control
 separates configuration and audit records; IP access control separates automatic
@@ -76,16 +78,16 @@ history/error/ranking/client-disconnect subviews; the chart statistics that used
 to share the page now live on the dashboard, whose cards scroll vertically in one
 column. Administrator history and error lists use separate rounded control and
 table surfaces, with independent fixed bottom pagination cards for history and
-errors even when empty. The shared 16px desktop card gaps do not change
+errors even when empty. The shared 10px desktop card gaps do not change
 administrator shell insets, pinned columns or horizontal scrolling. User usage
 opens directly to historical records and provides history/error lists only;
 statistics remain on the dashboard. User usage does not fetch aggregate
-statistics or show chart granularity. Its history view has only the existing
-manual Refresh and Reset actions, without an automatic-refresh row,
-pending-record row or background history polling. History and errors retain
-their bottom pagination card for empty results. Controls, scrolling content and
-footer cards have 16px gaps. User history places reasoning and the three-state
-request Fast indicator below the model name, removing the separate reasoning
+statistics or show chart granularity. Its history view uses manual Refresh and
+Reset without background history polling. History and errors retain their bottom
+pagination card for empty results. Controls, scrolling content and footer cards
+have 10px gaps. Both consoles place the current page's pending IP count and
+batch lookup before the date range, above it on phones. User history places
+reasoning and the three-state request Fast indicator below the model name, removing the separate reasoning
 column. This indicator describes recorded final request intent, independently
 of upstream response tier or billing; raw administrator tier snapshots stay private.
 Its model filter suggests loaded record models and accepts other model names.

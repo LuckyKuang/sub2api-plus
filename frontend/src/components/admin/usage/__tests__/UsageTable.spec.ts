@@ -1,7 +1,6 @@
 const ipGeoMocks = vi.hoisted(() => ({
   getEntry: vi.fn(() => ({ status: 'idle' as const })),
   fetchOne: vi.fn(),
-  fetchBatch: vi.fn(),
 }))
 
 const appStoreMocks = vi.hoisted(() => ({
@@ -1453,7 +1452,7 @@ describe('admin UsageTable request ID column', () => {
   })
 })
 
-describe('admin UsageTable IP geolocation batch toolbar', () => {
+describe('admin UsageTable IP geolocation cells', () => {
   const DataTableStubWithIp = {
     props: ['data'],
     template: `
@@ -1468,72 +1467,7 @@ describe('admin UsageTable IP geolocation batch toolbar', () => {
   beforeEach(() => {
     ipGeoMocks.getEntry.mockReset()
     ipGeoMocks.fetchOne.mockReset()
-    ipGeoMocks.fetchBatch.mockReset()
     ipGeoMocks.getEntry.mockReturnValue({ status: 'idle' })
-  })
-
-  it('does not render the batch toolbar when the ip_address column is not visible', () => {
-    const wrapper = mount(UsageTable, {
-      props: {
-        data: [{ request_id: 'r1', ip_address: '8.8.8.8' }],
-        loading: false,
-        columns: [],
-      },
-      global: { stubs: { DataTable: DataTableStubWithIp, EmptyState: true, Teleport: true } },
-    })
-    expect(wrapper.text()).not.toContain('usage.ipGeo.batchFetch')
-  })
-
-  it('renders the batch toolbar with a pending count when the ip_address column is visible', () => {
-    const wrapper = mount(UsageTable, {
-      props: {
-        data: [
-          { request_id: 'r1', ip_address: '8.8.8.8' },
-          { request_id: 'r2', ip_address: '8.8.8.8' },
-          { request_id: 'r3', ip_address: '1.1.1.1' },
-        ],
-        loading: false,
-        columns: [{ key: 'ip_address', label: 'IP' }],
-      },
-      global: { stubs: { DataTable: DataTableStubWithIp, EmptyState: true, Teleport: true } },
-    })
-    expect(wrapper.text()).toContain('usage.ipGeo.pending')
-    const button = wrapper.find('button')
-    expect(button.exists()).toBe(true)
-    expect((button.element as HTMLButtonElement).disabled).toBe(false)
-  })
-
-  it('fetches deduplicated IPs from the current page when the batch button is clicked', async () => {
-    ipGeoMocks.fetchBatch.mockResolvedValue(true)
-    const wrapper = mount(UsageTable, {
-      props: {
-        data: [
-          { request_id: 'r1', ip_address: '8.8.8.8' },
-          { request_id: 'r2', ip_address: '8.8.8.8' },
-          { request_id: 'r3', ip_address: '1.1.1.1' },
-        ],
-        loading: false,
-        columns: [{ key: 'ip_address', label: 'IP' }],
-      },
-      global: { stubs: { DataTable: DataTableStubWithIp, EmptyState: true, Teleport: true } },
-    })
-    await wrapper.find('button').trigger('click')
-    expect(ipGeoMocks.fetchBatch).toHaveBeenCalledWith(['8.8.8.8', '1.1.1.1'])
-    expect(wrapper.emitted('ipGeoBatchFailed')).toBeUndefined()
-  })
-
-  it('emits ipGeoBatchFailed when the batch request reports a network-level failure', async () => {
-    ipGeoMocks.fetchBatch.mockResolvedValue(false)
-    const wrapper = mount(UsageTable, {
-      props: {
-        data: [{ request_id: 'r1', ip_address: '8.8.8.8' }],
-        loading: false,
-        columns: [{ key: 'ip_address', label: 'IP' }],
-      },
-      global: { stubs: { DataTable: DataTableStubWithIp, EmptyState: true, Teleport: true } },
-    })
-    await wrapper.find('button').trigger('click')
-    expect(wrapper.emitted('ipGeoBatchFailed')).toHaveLength(1)
   })
 
   it('renders IpGeoCell content for ip_address cells', () => {

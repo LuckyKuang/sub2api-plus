@@ -20,7 +20,15 @@
               {{ tab.label }}
             </button>
           </div>
-          <div v-show="activeTab !== 'disconnects'" class="filter-bar" data-testid="usage-range-conditions">
+          <div v-show="activeTab !== 'disconnects'" class="filter-bar min-w-0 items-center justify-end max-lg:w-full" data-testid="usage-range-conditions">
+            <IpGeoBatchToolbar
+              v-if="activeTab === 'errors' || (activeTab === 'usage' && isColumnVisible('ip_address'))"
+              :key="activeTab"
+              inline
+              :show-when-empty="activeTab === 'usage'"
+              :ips="activeTab === 'errors' ? errRows.map(row => row.client_ip) : usageLogs.map(row => row.ip_address)"
+              @failed="handleIpGeoBatchFailed"
+            />
             <div class="filter-pair">
               <span class="text-sm font-medium surface-muted">{{ t('admin.dashboard.timeRange') }}:</span>
               <div class="filter-field filter-field--date">
@@ -111,7 +119,6 @@
             :default-sort-order="'desc'"
             @sort="handleSort"
             @userClick="handleUserClick"
-            @ipGeoBatchFailed="handleIpGeoBatchFailed"
           />
           <Pagination class="workspace-fixed" :page="pagination.page" :total="pagination.total" :page-size="pagination.page_size" @update:page="handlePageChange" @update:pageSize="handlePageSizeChange" />
 
@@ -120,6 +127,7 @@
           <OpsErrorLogTable
             workspace
             compact
+            hide-ip-geo-toolbar
             :active-row-key="showErrorModal ? selectedErrorId ?? undefined : undefined"
             :rows="errRows" :total="errTotal" :loading="errLoading"
             :page="errPage" :page-size="errPageSize"
@@ -129,8 +137,7 @@
             @openErrorDetail="openError"
             @sort="onErrSort"
             @update:page="onErrPage"
-            @update:pageSize="onErrPageSize"
-            @ipGeoBatchFailed="handleIpGeoBatchFailed" />
+            @update:pageSize="onErrPageSize" />
             <OpsErrorDetailModal v-model:show="showErrorModal" :error-id="selectedErrorId" :error-type="'request'" />
 
         </div>
@@ -185,6 +192,7 @@ import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { formatReasoningEffort } from '@/utils/format'
 import { resolveUsageRequestType, requestTypeToLegacyStream } from '@/utils/usageRequestType'
 import AppLayout from '@/components/layout/AppLayout.vue'; import Pagination from '@/components/common/Pagination.vue'; import DateRangePicker from '@/components/common/DateRangePicker.vue'
+import IpGeoBatchToolbar from '@/components/common/IpGeoBatchToolbar.vue'
 import UsageFilters from '@/components/admin/usage/UsageFilters.vue'
 import UsageTable from '@/components/admin/usage/UsageTable.vue'; import UsageExportProgress from '@/components/admin/usage/UsageExportProgress.vue'
 import ClientDisconnectEventsPanel from '@/components/admin/usage/ClientDisconnectEventsPanel.vue'
