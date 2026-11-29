@@ -1,22 +1,5 @@
 <template>
   <div class="card overflow-hidden" :class="{ 'workspace-table-card': workspace, 'workspace-shell': workspace }">
-    <div
-      v-if="showIpGeoToolbar"
-      class="flex items-center justify-end gap-2 border-b border-[var(--surface-edge)] px-4 py-2"
-      :class="{ 'workspace-fixed': workspace }"
-    >
-      <span v-if="pendingIpCount > 0" class="text-xs surface-muted">
-        {{ t('usage.ipGeo.pending', { count: pendingIpCount }) }}
-      </span>
-      <button
-        type="button"
-        class="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-primary-600 transition-colors hover:bg-primary-50/25 disabled:cursor-not-allowed disabled:opacity-50 dark:text-primary-400 dark:hover:bg-primary-900/30 surface-control"
-        :disabled="ipGeoBatchLoading || pendingIpCount === 0"
-        @click="handleBatchFetchIpGeo"
-      >
-        {{ ipGeoBatchLoading ? t('usage.ipGeo.batchFetching') : t('usage.ipGeo.batchFetch') }}
-      </button>
-    </div>
     <div class="min-w-0" :class="{ 'workspace-body !gap-0': workspace }">
       <DataTable
         :class="{ 'workspace-table-viewport': workspace }"
@@ -669,7 +652,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { formatDateTime, formatReasoningEffort, reasoningEffortValuesEqual } from '@/utils/format'
@@ -728,7 +711,6 @@ import DataTable from '@/components/common/DataTable.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import IpGeoCell from '@/components/common/IpGeoCell.vue'
 import Icon from '@/components/icons/Icon.vue'
-import { fetchBatch, getEntry } from '@/utils/ipGeoLookup'
 import type { AdminUsageLog } from '@/types'
 import { firstByteMs, formatTpsNumber, strictFirstTokenMs, averageTps, tpsNote, firstTokenUnavailableReason } from '@/utils/usageTiming'
 import { usageMoney } from '@/utils/usageInspection'
@@ -760,10 +742,9 @@ const props = withDefaults(defineProps<Props>(), {
   modelMetadata: false,
   workspace: false
 })
-const emit = defineEmits<{
+defineEmits<{
   userClick: [userID: number, email?: string]
   sort: [key: string, order: 'asc' | 'desc']
-  ipGeoBatchFailed: []
 }>()
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -771,9 +752,6 @@ const copiedRequestId = ref<string | null>(null)
 const copiedUserAgent = ref<string | null>(null)
 const showAccountBilling = props.showAccountBilling
 const showUpstreamEndpoint = props.showUpstreamEndpoint
-const ipGeoBatchLoading = ref(false)
-
-const showIpGeoToolbar = computed(() => props.columns.some((col) => col.key === 'ip_address'))
 
 const hasReasoningEffortMapping = (row: AdminUsageLog): boolean => {
   const requested = row.reasoning_effort?.trim() || ''
@@ -801,28 +779,6 @@ const modelAuditTitle = (row: AdminUsageLog): string => [
   `${t('usage.sentUpstreamModel')}: ${sentUpstreamModel(row) || '-'}`,
   `${t('usage.upstreamResponseModel')}: ${row.upstream_response_model || '-'}`,
 ].join('\n')
-
-const currentPageIps = computed(() =>
-  Array.from(new Set(props.data.map((row) => row.ip_address).filter((ip): ip is string => Boolean(ip))))
-)
-
-const pendingIpCount = computed(() => {
-  if (!showIpGeoToolbar.value) return 0
-  return currentPageIps.value.filter((ip) => {
-    const status = getEntry(ip).status
-    return status === 'idle' || status === 'error'
-  }).length
-})
-
-const handleBatchFetchIpGeo = async () => {
-  ipGeoBatchLoading.value = true
-  try {
-    const ok = await fetchBatch(currentPageIps.value)
-    if (!ok) emit('ipGeoBatchFailed')
-  } finally {
-    ipGeoBatchLoading.value = false
-  }
-}
 
 const copyRequestId = async (requestId: string) => {
   try {

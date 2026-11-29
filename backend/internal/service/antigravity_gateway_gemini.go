@@ -135,7 +135,7 @@ func (s *AntigravityGatewayService) ForwardGemini(ctx context.Context, c *gin.Co
 	}
 
 	// Antigravity 上游要求必须包含身份提示词，注入到请求中
-	injectedBody, err := injectIdentityPatchToGeminiRequest(body, s.pluginManager.requestInstructionsForBody(body, account))
+	injectedBody, err := injectIdentityPatchToGeminiRequest(body, s.pluginManager.requestInstructionsForBody(ctx, body, account))
 	if err != nil {
 		return nil, s.writeGoogleError(c, http.StatusBadRequest, "Invalid request body")
 	}

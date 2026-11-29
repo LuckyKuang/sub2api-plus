@@ -25,9 +25,16 @@ export interface ImageTaskListOptions {
   offset?: number
 }
 
+export interface ConsoleImageTask extends Omit<AsyncImageTask, 'image_url' | 'result' | 'read_status'> {
+  read_status?: AsyncImageTask['read_status'] | 'thumbnail_unavailable'
+  thumbnail_urls: string[]
+  thumbnail_pending?: boolean
+  download_available: boolean
+}
+
 export interface ImageTaskListResponse {
   object: string
-  data: AsyncImageTask[]
+  data: ConsoleImageTask[]
   has_more: boolean
 }
 
@@ -79,8 +86,9 @@ export async function listUserImageTasks(options: ImageTaskListOptions = {}): Pr
   return data
 }
 
-export async function getUserImageTask(taskID: string): Promise<AsyncImageTask> {
-  const { data } = await apiClient.get<AsyncImageTask>(`/image-tasks/` + encodeURIComponent(taskID))
+export async function getUserImageTask(taskID: string, thumbnail?: 'small'): Promise<ConsoleImageTask> {
+  const query = thumbnail === 'small' ? '?thumbnail=small' : ''
+  const { data } = await apiClient.get<ConsoleImageTask>(`/image-tasks/` + encodeURIComponent(taskID) + query)
   return data
 }
 

@@ -1,6 +1,6 @@
 FROM golang:1.27.4-alpine
 
-ARG VERSION=0.2.26+custom.001
+ARG VERSION=0.2.26+custom.002
 
 WORKDIR /app
 

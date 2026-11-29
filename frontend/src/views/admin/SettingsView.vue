@@ -1512,21 +1512,6 @@
               <!-- Exact Email Blacklist -->
               <RegistrationEmailBlacklistEditor />
 
-              <!-- Promo Code -->
-              <div
-                class="flex items-center justify-between border-t border-[var(--surface-edge)] pt-4"
-              >
-                <div>
-                  <label class="font-medium text-gray-900 dark:text-white">{{
-                    t("admin.settings.registration.promoCode")
-                  }}</label>
-                  <p class="text-sm surface-muted">
-                    {{ t("admin.settings.registration.promoCodeHint") }}
-                  </p>
-                </div>
-                <Toggle v-model="form.promo_code_enabled" />
-              </div>
-
               <!-- Invitation Code -->
               <div
                 class="flex items-center justify-between border-t border-[var(--surface-edge)] pt-4"
@@ -6811,6 +6796,23 @@
         <div v-show="activeTab === 'features'" class="space-y-6">
 
         <div class="card workspace-shell">
+          <div class="flex items-center justify-between gap-4 p-6">
+            <div class="min-w-0">
+              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+                {{ t('admin.settings.features.promoCode.title') }}
+              </h2>
+              <p class="mt-1 text-sm surface-muted">
+                {{ t('admin.settings.features.promoCode.description') }}
+              </p>
+            </div>
+            <Toggle
+              v-model="form.promo_code_enabled"
+              :aria-label="t('admin.settings.features.promoCode.title')"
+            />
+          </div>
+        </div>
+
+        <div class="card workspace-shell">
           <div class="border-b border-[var(--surface-edge)] px-6 py-4">
             <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
               {{ t('admin.settings.features.qualityInspection.title') }}
@@ -7069,18 +7071,15 @@
               <Toggle v-model="form.available_channels_enabled" />
             </div>
             <div>
-              <label for="available-channels-layout" class="input-label">{{ t('admin.settings.features.availableChannels.layout') }}</label>
+              <label for="available-channels-layout" class="input-label">{{ t('admin.settings.features.catalogLayout.title') }}</label>
               <Select
                 id="available-channels-layout"
                 v-model="form.available_channels_layout"
-                :aria-label="t('admin.settings.features.availableChannels.layout')"
+                :aria-label="t('admin.settings.features.catalogLayout.title')"
                 :searchable="false"
-                :options="[
-                  { value: 'card', label: t('admin.settings.features.availableChannels.layoutCard') },
-                  { value: 'list', label: t('admin.settings.features.availableChannels.layoutList') },
-                ]"
+                :options="catalogLayoutOptions"
               />
-              <p class="mt-1 text-xs surface-muted">{{ t('admin.settings.features.availableChannels.layoutHint') }}</p>
+              <p class="mt-1 text-xs surface-muted">{{ t('admin.settings.features.catalogLayout.hint') }}</p>
             </div>
           </div>
         </div>
@@ -7105,6 +7104,17 @@
                 </p>
               </div>
               <Toggle v-model="form.model_plaza_enabled" />
+            </div>
+            <div>
+              <label for="model-plaza-layout" class="input-label">{{ t('admin.settings.features.catalogLayout.title') }}</label>
+              <Select
+                id="model-plaza-layout"
+                v-model="form.model_plaza_layout"
+                :aria-label="t('admin.settings.features.catalogLayout.title')"
+                :searchable="false"
+                :options="catalogLayoutOptions"
+              />
+              <p class="mt-1 text-xs surface-muted">{{ t('admin.settings.features.catalogLayout.hint') }}</p>
             </div>
 
             <div v-if="form.model_plaza_enabled" class="flex items-center justify-between">
@@ -8923,6 +8933,7 @@ import AppLayout from "@/components/layout/AppLayout.vue";
 import Icon from "@/components/icons/Icon.vue";
 import Select, { type SelectOption } from "@/components/common/Select.vue";
 import { getTimezoneOptions } from "@/utils/timezones";
+import { normalizeCatalogLayout } from "@/utils/catalogLayout";
 import { getCountryOptions } from "@/utils/countries";
 import {
   SITE_BILLING_MODES,
@@ -8987,6 +8998,11 @@ import {
 } from "@/utils/registrationEmailPolicy";
 
 const { t, locale } = useI18n();
+const catalogLayoutOptions = computed(() => [
+  { value: 'card', label: t('admin.settings.features.catalogLayout.card') },
+  { value: 'list', label: t('admin.settings.features.catalogLayout.list') },
+  { value: 'both', label: t('admin.settings.features.catalogLayout.both') },
+]);
 const appStore = useAppStore();
 // 关闭 step-up 开关是敏感操作：后端返回 STEP_UP_REQUIRED 时弹 TOTP 码重试
 const settingsStepUp = useStepUp();
@@ -9709,7 +9725,7 @@ const form = reactive<SettingsForm>({
   email_verify_enabled: false,
   registration_email_suffix_whitelist: [],
   registration_email_domain_quota_enabled: false,
-  promo_code_enabled: true,
+  promo_code_enabled: false,
   invitation_code_enabled: false,
   password_reset_enabled: false,
   totp_enabled: false,
@@ -10009,11 +10025,12 @@ const form = reactive<SettingsForm>({
   channel_monitor_hide_user_ranking: false,
   // Available Channels feature switch
   available_channels_enabled: false,
-  available_channels_layout: 'card' as 'card' | 'list',
+  available_channels_layout: 'card',
   // Subscription feature switch (user sidebar "My Subscriptions" entry)
   subscription_enabled: true,
   // Model Plaza feature switches + description
   model_plaza_enabled: false,
+  model_plaza_layout: 'card',
   model_plaza_require_auth: false,
   model_plaza_description: '',
   // Plugin management menu visibility; plugin runtime is unaffected.
@@ -11047,7 +11064,8 @@ async function loadSettings() {
       : defaultFingerprintSignalRows();
     form.login_agreement_mode =
       settings.login_agreement_mode === "checkbox" ? "checkbox" : "modal";
-    form.available_channels_layout = settings.available_channels_layout === "list" ? "list" : "card";
+    form.available_channels_layout = normalizeCatalogLayout(settings.available_channels_layout);
+    form.model_plaza_layout = normalizeCatalogLayout(settings.model_plaza_layout);
     form.model_quality_inspection_enabled = Boolean(
       settings.model_quality_inspection_enabled
     );
@@ -11821,6 +11839,7 @@ async function saveSettings() {
       subscription_enabled: form.subscription_enabled,
       // Model Plaza feature switches + description
       model_plaza_enabled: form.model_plaza_enabled,
+      model_plaza_layout: form.model_plaza_layout,
       model_plaza_require_auth: form.model_plaza_require_auth,
       model_plaza_description: form.model_plaza_description,
       plugin_management_enabled: form.plugin_management_enabled,

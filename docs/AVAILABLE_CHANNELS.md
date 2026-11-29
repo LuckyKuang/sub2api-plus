@@ -172,8 +172,10 @@ are conditions of a quote, not extra cards.
 
 Administrators select **Display layout** under **System Settings → Features →
 Available Channels**. The DB-backed `available_channels_layout` setting accepts
-`card` (default) or `list` and applies to all users, including administrator
-support views. Missing, empty or invalid stored values resolve to `card`.
+`card` (cards only, the default), `list` (list only), or `both` (user choice).
+It applies to all users, including administrator support views. An upgrade
+keeps the saved value. Missing, empty or invalid stored values resolve to `card`.
+The toolbar offers a layout switch only in `both` mode, which starts in cards.
 Explicit invalid values return HTTP 400 before any settings are written;
 omitted or JSON-null fields preserve the saved choice without rewriting it.
 The setting is available through both public settings JSON and the
@@ -192,8 +194,8 @@ keyboard focus highlight the row card directly in CSS without JS measurements;
 reduced-motion preferences disable transitions. Below a 900 px container width
 each row reflows into a stacked mobile card with wrapping model IDs and no
 horizontal overflow. Both layouts consume the same authorized catalog,
-aggregation, effective price ranges, units and condition labels. Users can
-toggle between list and card views for the current session from the toolbar
+aggregation, effective price ranges, units and condition labels. In `both` mode,
+users can toggle between list and card views for the current browser session
 without triggering a catalog API request, preserving search text, platform
 filter, page and any open details dialog; changes to the administrator's
 `available_channels_layout` setting reset the session override. Unlike the
@@ -214,12 +216,12 @@ toolbar card above the independently scrolling results. The toolbar holds
 optional category tabs, a model search field (up to 340 px wide on desktop,
 36 px tall), a reset button that de-emphasizes when no filters are active, a
 right-aligned `aria-live="polite"` summary and pricing-period pill, the shared
-`.segmented-control` list/card switch with `aria-pressed`, and a manual refresh
+`.segmented-control` list/card switch with `aria-pressed` in `both` mode, and a manual refresh
 button, over a borderless wrapping row of platform filter chips with tabular
 counts. The directory has category and platform filters plus model name/ID
 search, with no group filters, group headings or group counts. The layout
-choice is a browser-session preference (module scope, not local storage) and
-survives route unmounts; a changed administrator layout default invalidates it.
+choice in `both` mode is held in memory for the browser session and survives
+route unmounts. Changing the administrator's layout policy clears it.
 
 The authorized response is already filtered and paged by the server. The
 frontend aggregates each returned page by concrete platform plus

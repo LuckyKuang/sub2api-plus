@@ -1,6 +1,7 @@
 <template>
   <QualityInspectionView v-if="qualityInspection" />
   <SettingsView v-else-if="settings" />
+  <DashboardView v-else-if="dashboard" />
   <OpsDashboardView v-else-if="ops" />
   <PluginsView v-else-if="plugins" />
   <UsersView v-else-if="users" />
@@ -57,6 +58,8 @@ const qualityInspection = new URLSearchParams(location.search).get('qualityInspe
 const QualityInspectionView = defineAsyncComponent(() => import('../src/views/admin/QualityInspectionView.vue'))
 const settings = new URLSearchParams(location.search).get('settings') === '1'
 const SettingsView = defineAsyncComponent(() => import('../src/views/admin/SettingsView.vue'))
+const dashboard = new URLSearchParams(location.search).get('dashboard') === '1'
+const DashboardView = defineAsyncComponent(() => import('../src/views/admin/DashboardView.vue'))
 const ops = new URLSearchParams(location.search).get('ops') === '1'
 const OpsDashboardView = defineAsyncComponent(() => import('../src/views/admin/ops/OpsDashboard.vue'))
 const plugins = new URLSearchParams(location.search).get('plugins') === '1'
@@ -83,7 +86,7 @@ app.siteName = 'Admin layout review'
 app.sidebarCollapsed = false
 const auth = useAuthStore()
 auth.user = { id: 9998, role: 'admin', email: 'fixture@example.test', username: 'Reviewer', balance: 0 } as User
-if (qualityInspection || settings || usage || promptAudit || users || groups || ipAccessControl || riskControl || proxies || emptyWide || ops || plugins) auth.token = 'browser-fixture-token'
+if (qualityInspection || settings || dashboard || usage || promptAudit || users || groups || ipAccessControl || riskControl || proxies || emptyWide || ops || plugins) auth.token = 'browser-fixture-token'
 localStorage.setItem('admin_guide', 'true')
 localStorage.setItem('admin_guide_9998_admin_v4_interactive', 'true')
 const { t } = useI18n()

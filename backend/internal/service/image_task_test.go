@@ -28,6 +28,14 @@ type imageTaskMemoryHistory struct {
 	deleteErr error
 }
 
+func (h *imageTaskMemoryHistory) ListConsole(ctx context.Context, owner ImageTaskOwner, filter ImageTaskHistoryFilter) ([]*ImageTaskRecord, bool, error) {
+	return h.List(ctx, owner, filter)
+}
+
+func (h *imageTaskMemoryHistory) GetConsole(ctx context.Context, owner ImageTaskOwner, id string) (*ImageTaskRecord, error) {
+	return h.Get(ctx, owner, id)
+}
+
 func (h *imageTaskMemoryHistory) Save(_ context.Context, task *ImageTaskRecord) error {
 	if h.tasks == nil {
 		h.tasks = make(map[string]*ImageTaskRecord)

@@ -2,8 +2,6 @@
   <DetailWorkspace :workspace="workspace" :show="showDetail" :title="t('usage.errors.detail.title')" @close="showDetail = false">
     <div class="error-compact flex min-h-0 flex-1 flex-col gap-4" :style="{ '--error-table-width': compactTableWidth + 'px' }">
     <div class="card flex min-h-0 flex-1 flex-col overflow-hidden" :class="{ 'workspace-shell': workspace }">
-      <IpGeoBatchToolbar :class="{ 'workspace-fixed': workspace }" :ips="rows.map((r) => r.client_ip)" @failed="emit('ipGeoBatchFailed')" />
-
       <DataTable
         :class="{ 'workspace-table-viewport': workspace }"
         :columns="columns"
@@ -133,7 +131,6 @@ import EmptyState from '@/components/common/EmptyState.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import UserErrorDetailModal from '@/components/user/UserErrorDetailModal.vue'
 import IpGeoCell from '@/components/common/IpGeoCell.vue'
-import IpGeoBatchToolbar from '@/components/common/IpGeoBatchToolbar.vue'
 import { formatDateTime } from '@/utils/format'
 import {
   mapErrorSortKey,
@@ -159,7 +156,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'update:page', v: number): void
   (e: 'update:pageSize', v: number): void
-  (e: 'ipGeoBatchFailed'): void
   (e: 'sort', sortBy: string, sortOrder: 'asc' | 'desc'): void
 }>()
 

@@ -5,17 +5,68 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/v1/**', route => route.fulfill({ json: { code: 0, data: { items: [], total: 0, pages: 0, enabled: false } } }))
 })
 
+test('admin model distribution keeps rounded expanded rows aligned with the summary', async ({ page }, info) => {
+  const theme = info.project.use.colorScheme === 'dark' ? 'dark' : 'light'
+  const locale = info.project.use.locale?.startsWith('zh') ? 'zh' : 'en'
+  const totals = { requests: 10, total_tokens: 1000, actual_cost: 0.25, account_cost: 0.1, cost: 1 }
+  await page.route(url => url.pathname === '/api/v1/admin/dashboard/snapshot-v2', route => route.fulfill({ json: { code: 0, data: {
+    stats: { total_accounts: 4, normal_accounts: 3, total_api_keys: 5, active_api_keys: 5 },
+    models: [{ ...totals, model: 'layout-model' }], trend: [], groups: [],
+  } } }))
+  await page.route(url => url.pathname === '/api/v1/admin/dashboard/user-breakdown', route => route.fulfill({ json: { code: 0, data: {
+    users: Array.from({ length: 12 }, (_, index) => ({ ...totals, user_id: index + 1, email: `detail-${index + 1}@example.test` })),
+  } } }))
+
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(`/layout-tests/index.html?view=admin-layout&dashboard=1&theme=${theme}&locale=${locale}`)
+    const table = page.getByTestId('model-distribution-records')
+    const summary = table.getByText('layout-model', { exact: true })
+    await expect(summary).toBeVisible({ timeout: 60_000 })
+    await summary.click()
+    const details = table.locator('tbody tr.record-row-leaf')
+    await expect(details).toHaveCount(12)
+    const firstRow = details.first()
+    expect(await firstRow.evaluate(row => {
+      const start = getComputedStyle(row.firstElementChild!)
+      const end = getComputedStyle(row.lastElementChild!)
+      const corner = (radius: string, horizontalBorder: string, verticalBorder: string) => {
+        const [x, y] = radius.split(' ').map(parseFloat)
+        return [x - parseFloat(horizontalBorder), (y ?? x) - parseFloat(verticalBorder)]
+      }
+      return [
+        corner(start.borderTopLeftRadius, start.borderLeftWidth, start.borderTopWidth),
+        corner(start.borderBottomLeftRadius, start.borderLeftWidth, start.borderBottomWidth),
+        corner(end.borderTopRightRadius, end.borderRightWidth, end.borderTopWidth),
+        corner(end.borderBottomRightRadius, end.borderRightWidth, end.borderBottomWidth),
+      ]
+    })).toEqual([[6, 6], [6, 6], [6, 6], [6, 6]])
+    expect(await firstRow.evaluate(row => {
+      const parentCells = row.previousElementSibling!.children
+      return [...row.children].every((cell, index) => {
+        const actual = cell.getBoundingClientRect()
+        const heading = parentCells[index].getBoundingClientRect()
+        return Math.abs(actual.left - heading.left) <= 1 && Math.abs(actual.right - heading.right) <= 1
+      })
+    })).toBe(true)
+    await details.last().scrollIntoViewIfNeeded()
+    await expect(details.last()).toBeInViewport()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
+  }
+})
+
 test('configured plugin platforms are visible when a short dialog opens and jump to the prompt editor', async ({ page }, info) => {
   const theme = info.project.use.colorScheme === 'dark' ? 'dark' : 'light'
   const locale = info.project.use.locale?.startsWith('zh') ? 'zh' : 'en'
   const plugin = {
-    id: 17, plugin_key: 'local.infoq-assistant', name: 'InfoQ小助手', version: '0.1.1', state: 'disabled', bindings: [],
+    id: 17, plugin_key: 'local.coding-assistant', name: '编码小助手', version: '0.1.1', state: 'disabled', bindings: [],
     compatibility: { status: 'compatible', compatible: true, tested: true },
     manifest: { capabilities: ['deepseek', 'openai'].map(platform => ({
       id: 'request.instructions.prepend.v1', platform, account_type: 'apikey',
     })) },
   }
   await page.route('**/api/v1/admin/plugins?*', route => route.fulfill({ json: { code: 0, data: [plugin] } }))
+  await page.route('**/api/v1/admin/groups/all?*', route => route.fulfill({ json: { code: 0, data: [] } }))
   await page.route('**/api/v1/admin/plugins/17/config?*', route => route.fulfill({ json: {
     prompt: '# Default role', platform_overrides: { openai: 'OpenAI instructions', deepseek: 'DeepSeek instructions' },
   } }))
@@ -23,7 +74,7 @@ test('configured plugin platforms are visible when a short dialog opens and jump
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 480 })
     await page.goto(`/layout-tests/index.html?view=admin-layout&plugins=1&theme=${theme}&locale=${locale}`)
-    await page.locator('article').filter({ hasText: 'InfoQ小助手' }).getByRole('button', { name: /^(Configure|配置)$/ }).click()
+    await page.locator('article').filter({ hasText: '编码小助手' }).getByRole('button', { name: /^(Configure|配置)$/ }).click()
 
     const dialog = page.getByRole('dialog')
     const overview = dialog.getByTestId('plugin-role-configured-platforms')
@@ -211,7 +262,7 @@ test('mobile prompt audit configuration keeps long group choices and save contro
 })
 
 // Acceptance: administrator usage adopts the user lists' separate rounded
-// controls, record body and footer cards, with 16px gaps. It retains the admin
+// controls, record body and footer cards, with 10px gaps. It retains the admin
 // fluid width, frozen columns, horizontal scrolling and paged-record semantics.
 async function mockAdminUsage(page: Page, empty = false) {
   await page.addInitScript(() => localStorage.setItem('table-page-size', '20'))
@@ -228,7 +279,7 @@ async function mockAdminUsage(page: Page, empty = false) {
         user: { id: 9998, email: 'administrator-layout-record@example.test' },
         api_key: { id: 1, name: 'Admin layout key' }, account: { id: 1, name: 'Admin provider account' },
         group: { id: 1, name: 'Admin routing group', platform: 'openai' }, group_id: 1,
-        inbound_endpoint: '/v1/responses', upstream_endpoint: '/v1/responses', reasoning_effort: 'high',
+        inbound_endpoint: '/v1/responses', upstream_endpoint: '/v1/responses', reasoning_effort: 'high', ip_address: `192.0.2.${id % 3 + 1}`,
         input_tokens: 1200, output_tokens: 300, cache_creation_tokens: 0, cache_read_tokens: 0,
         input_cost: .01, output_cost: .02, total_cost: .03, actual_cost: .03, rate_multiplier: 1,
         billing_type: 0, billing_mode: 'token', stream: true, request_type: 'stream', duration_ms: 1000,
@@ -240,7 +291,7 @@ async function mockAdminUsage(page: Page, empty = false) {
         account_name: 'Admin provider account', api_key_id: 1, api_key_name: 'Admin layout key',
         requested_model: `admin-error-model-${id}`, model: `admin-error-model-${id}`,
         phase: 'upstream', type: 'upstream_error', status_code: 429, message: `Admin error record ${id}`,
-        request_type: 2, created_at: '2026-10-29T10:00:00Z',
+        request_type: 2, created_at: '2026-10-29T10:00:00Z', client_ip: `198.51.100.${id % 2 + 1}`,
       })) }
     } else if (url.pathname === '/api/v1/admin/usage/stats') {
       data = { total_requests: total, total_input_tokens: 0, total_output_tokens: 0, total_cache_tokens: 0,
@@ -259,20 +310,27 @@ async function assertAdminSurfaceStack(page: Page, surfaces: Locator[]) {
   for (const surface of surfaces) {
     await expect(surface).toBeInViewport()
     const box = (await surface.boundingBox())!
-    expect(Math.abs(box.x - sidebar.x - sidebar.width - 24)).toBeLessThanOrEqual(1)
-    expect(Math.abs(width - box.x - box.width - 24)).toBeLessThanOrEqual(1)
+    expect(Math.abs(box.x - sidebar.x - sidebar.width - 14)).toBeLessThanOrEqual(1)
+    expect(Math.abs(width - box.x - box.width - 14)).toBeLessThanOrEqual(1)
     const style = await surface.evaluate(el => {
       const css = getComputedStyle(el)
       return { radius: parseFloat(css.borderRadius), border: parseFloat(css.borderTopWidth), fill: css.backgroundColor }
     })
     // Every zone surface shares the shell page radius, never the card radius.
-    expect(style.radius).toBe(16)
+    expect(style.radius).toBe(12)
     expect(style.border).toBe(1)
     expect(style.fill).not.toBe('rgba(0, 0, 0, 0)')
-    if (bottom !== undefined) expect(Math.abs(box.y - bottom - 16)).toBeLessThanOrEqual(1)
+    if (bottom !== undefined) expect(Math.abs(box.y - bottom - 10)).toBeLessThanOrEqual(1)
     bottom = box.y + box.height
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
+}
+
+async function enableUsageIpColumn(page: Page) {
+  const columns = page.getByTestId('usage-column-settings')
+  await columns.click()
+  await page.getByTestId('usage-column-toggle-ip_address').click()
+  await columns.click()
 }
 
 test('real admin usage lists separate controls, scrolling records and paging without narrowing the page', async ({ page }, info) => {
@@ -284,12 +342,23 @@ test('real admin usage lists separate controls, scrolling records and paging wit
   const panel = page.getByTestId('usage-records-panel')
   const controls = page.getByTestId('usage-query-card')
   await expect(panel.getByText('admin-history-model-1', { exact: true })).toBeVisible({ timeout: 60_000 })
+  const range = controls.getByTestId('usage-range-conditions')
+  const batch = range.getByTestId('ip-geo-batch-toolbar')
+  await expect(batch).toHaveCount(0)
+  await enableUsageIpColumn(page)
   for (const tab of ['usage', 'errors']) {
     await page.locator(`[data-tab="${tab}"]`).click()
     const workspace = panel.locator(tab === 'usage' ? '.usage-history-workspace' : '.usage-errors-workspace')
     const body = workspace.locator('.card.workspace-table-card')
     const viewport = body.locator('.workspace-table-viewport').filter({ visible: true })
     await expect(viewport.locator('table.record-table tbody tr:not([aria-hidden="true"])').first()).toContainText(`admin-${tab === 'usage' ? 'history' : 'error'}-model-1`)
+    const pending = tab === 'usage' ? 3 : 2
+    await expect(batch).toContainText(locale === 'zh' ? `${pending} 个 IP 待获取地区` : `${pending} IPs pending`)
+    const batchButton = (await batch.getByRole('button').boundingBox())!
+    const dateButton = (await range.locator('.date-picker-trigger').boundingBox())!
+    expect(batchButton.x + batchButton.width).toBeLessThan(dateButton.x)
+    expect(Math.abs(batchButton.y - dateButton.y)).toBeLessThanOrEqual(1)
+    await expect(panel.getByTestId('ip-geo-batch-toolbar')).toHaveCount(0)
     const surfaces = [controls, body]
     const pagination = workspace.locator('.pagination-card')
     surfaces.push(pagination)
@@ -338,15 +407,22 @@ test('real admin usage cards and paging remain reachable inside phone shell inse
   await page.goto(`/layout-tests/index.html?view=admin-layout&usage=1&theme=${theme}&locale=${locale}`)
   const panel = page.getByTestId('usage-records-panel')
   await expect(panel.getByText('admin-history-model-1', { exact: true })).toBeVisible({ timeout: 60_000 })
+  await enableUsageIpColumn(page)
   for (const tab of ['usage', 'errors']) {
     await page.locator(`[data-tab="${tab}"]`).click()
     const workspace = panel.locator(tab === 'usage' ? '.usage-history-workspace' : '.usage-errors-workspace')
     const body = workspace.locator('.card.workspace-table-card')
     await expect(body).toBeVisible()
+    const range = page.getByTestId('usage-range-conditions')
+    const batchButton = range.getByTestId('ip-geo-batch-toolbar').getByRole('button')
+    await expect(batchButton).toBeEnabled()
+    const batchBox = (await batchButton.boundingBox())!
+    const dateBox = (await range.locator('.date-picker-trigger').boundingBox())!
+    expect(batchBox.y + batchBox.height).toBeLessThanOrEqual(dateBox.y)
     for (const surface of [page.getByTestId('usage-query-card'), body]) {
       const box = (await surface.boundingBox())!
-      expect(Math.abs(box.x - 12)).toBeLessThanOrEqual(1)
-      expect(Math.abs(390 - box.x - box.width - 12)).toBeLessThanOrEqual(1)
+      expect(Math.abs(box.x - 8)).toBeLessThanOrEqual(1)
+      expect(Math.abs(390 - box.x - box.width - 8)).toBeLessThanOrEqual(1)
     }
     const footer = workspace.locator('.pagination-card')
     await footer.scrollIntoViewIfNeeded()

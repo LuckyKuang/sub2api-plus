@@ -87,6 +87,10 @@ export default {
         sources: { account: 'Account', global: 'Global settings', compiled_default: 'Project default', environment: 'Environment' },
       },
       features: {
+        promoCode: {
+          title: 'Promo Code',
+          description: 'Show Promo Codes in the admin menu and allow users to apply a code at registration.',
+        },
       qualityInspection: {
         title: 'Model Quality Inspection',
         description: 'Scheduled per-group inspection of a single model. When disabled it makes no requests and incurs no cost; after enabling you still need a configured plan before any model call happens.',
@@ -131,11 +135,14 @@ export default {
           hideUserRankingHint:
             'When on, the user Channel Monitor V2 page hides the user ranking tab and the user API returns no ranking rows. Admins still see the ranking.',
         },
+        catalogLayout: {
+          title: 'Display layout',
+          card: 'Cards only',
+          list: 'List only',
+          both: 'Cards and list',
+          hint: 'Defaults to cards only. Allow both layouts to let visitors switch between them.',
+        },
         availableChannels: {
-          layout: 'Display layout',
-          layoutCard: 'Cards',
-          layoutList: 'List',
-          layoutHint: 'Applies to all users. Cards are the default; List shows a compact model menu grouped by platform.',
           title: 'Available Channels',
           description: 'Show logged-in users an aggregate view of the channels, models and pricing they can access. Disabled by default.',
           configureLink: 'Configure model pricing in Channel Management > Channel Pricing',
@@ -302,8 +309,6 @@ export default {
           discardConfirm: 'Discard',
           discardCancel: 'Keep Editing',
         },
-        promoCode: 'Promo Code',
-        promoCodeHint: 'Allow users to use promo codes during registration',
         invitationCode: 'Invitation Code Registration',
         invitationCodeHint: 'When enabled, users must enter a valid invitation code to register',
         passwordReset: 'Password Reset',

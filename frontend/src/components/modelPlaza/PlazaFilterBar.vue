@@ -54,6 +54,7 @@
             {{ t('common.filter') }}
           </button>
           <div
+            v-if="showViewSwitch"
             role="group"
             class="segmented-control h-[var(--control-height)]"
             :aria-label="t('modelPlaza.filters.view')"
@@ -148,6 +149,7 @@ const props = defineProps<{
   rate: number | 'all'
   search: string
   view: 'cards' | 'table'
+  showViewSwitch: boolean
 }>()
 
 const emit = defineEmits<{

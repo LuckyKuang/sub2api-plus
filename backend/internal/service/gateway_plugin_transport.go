@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/tlsfingerprint"
@@ -45,16 +46,16 @@ func (s *GatewayService) sendGatewayUpstream(request *http.Request, proxyURL str
 	return response, false, err
 }
 
-func (s *GatewayService) applyPluginInstructionsToBody(body []byte, account *Account, protocol string) []byte {
+func (s *GatewayService) applyPluginInstructionsToBody(ctx context.Context, body []byte, account *Account, protocol string) []byte {
 	if s == nil {
 		return body
 	}
-	return s.pluginManager.applyInstructionsToBody(body, account, protocol)
+	return s.pluginManager.applyInstructionsToBody(ctx, body, account, protocol)
 }
 
-func (s *GeminiMessagesCompatService) applyPluginInstructionsToBody(body []byte, account *Account, protocol string) []byte {
+func (s *GeminiMessagesCompatService) applyPluginInstructionsToBody(ctx context.Context, body []byte, account *Account, protocol string) []byte {
 	if s == nil {
 		return body
 	}
-	return s.pluginManager.applyInstructionsToBody(body, account, protocol)
+	return s.pluginManager.applyInstructionsToBody(ctx, body, account, protocol)
 }

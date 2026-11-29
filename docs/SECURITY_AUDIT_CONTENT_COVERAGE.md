@@ -108,6 +108,15 @@ passes without an audit-derived block. HTTP/WS and OAuth/API-key paths retain
 their original audit-before-selection, concurrency, billing and upstream-write
 ordering. Ordinary malformed or unnamed outputs keep paired-call validation.
 
+At third-party OpenAI API-key HTTP Responses destinations, the sender can
+represent a named text output as an attributed external user message. This
+conversion applies to the outbound attempt after audit, including HTTP writes
+from a Responses WebSocket bridge. The shared extractor still receives the
+original input. For example, a named `notifications` item remains tool
+context for both engines and a current user message beside it remains
+auditable. Content that cannot be represented as text produces a local
+destination compatibility error at egress, independent of audit extraction.
+
 Catalog diagnostics, response-model observations and image endpoint billing
 markers introduce no alternate inference extractor. Mixed Messages, Chat,
 Responses and WebSocket requests retain canonical text/image extraction for

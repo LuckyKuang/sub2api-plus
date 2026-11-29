@@ -109,7 +109,14 @@ image_storage:
   max_download_bytes: 33554432     # cap when re-hosting an upstream image URL (32MB)
 ```
 
-When a task completes, each generated image is uploaded to the bucket and the result is rewritten to a compact form: `data[].url` points at the stored object (a permanent `public_base_url/key` link, or a time-limited presigned URL) and `b64_json` is removed. Only this small JSON and the private exact object keys needed for ZIP downloads are stored in Redis. The object keys are not exposed in the public task response. If an upload fails, the task is marked `failed` rather than persisting the raw base64.
+When a task completes, each generated image is uploaded to the bucket. The
+gateway result replaces `data[].b64_json` with `data[].url`, either a
+`public_base_url/key` link or a time-limited presigned URL. Other provider fields
+are retained for gateway consumers, including nested inline data supplied by
+some providers. Redis and PostgreSQL store the gateway result and private
+object-key index. Console history reads a smaller metadata projection. If an
+upload fails, the task is marked `failed` and the successful result payload is
+discarded.
 
 For URL-only OpenAI and Grok results, CDN downloads retain the actual generation
 credential owner's captured proxy and trusted client identity, including account
@@ -252,8 +259,8 @@ All submit and poll responses include `Cache-Control: no-store`, preventing a CD
 The list reads persistent PostgreSQL history without filtering by `expires_at`,
 and the detail endpoint falls back to that history once the Redis execution
 record is gone, so a task stays readable after the 24-hour execution window.
-Every read re-signs the recorded object keys, so an expired presigned URL is
-replaced by a fresh one instead of being replayed from the stored response.
+Gateway reads re-sign the recorded original object keys and issue fresh
+presigned links.
 Object keys stay fixed for archived objects; changing the prefix only affects
 objects written afterwards. Reads use the current endpoint/bucket and the saved
 full object key, so changing storage location can make old objects unreadable.
@@ -279,8 +286,9 @@ history. A valid current storage configuration and readable objects are still
 required. Terminal history writes run independently of execution-cache writes.
 Failed history writes are queued in PostgreSQL; when that same database cannot
 accept a compensation row, an independent Redis hash without an execution TTL
-retains the compact terminal record. The startup-wired worker retries after a
-process restart and removes compensation only after history is saved. Replays
+retains the terminal record, including the gateway result. The retry worker
+resumes after a restart and removes compensation only after history is saved.
+Replays
 update existing accepted history and cannot recreate deleted failed tasks.
 This is index recovery, never generation replay, billing or capacity release.
 If both persistence services fail, completion reports an error and logs the
@@ -309,7 +317,6 @@ GET    /api/v1/image-tasks/modes
 GET    /api/v1/image-tasks/filters
 GET    /api/v1/image-tasks
 GET    /api/v1/image-tasks/{task_id}
-GET    /api/v1/image-tasks/{task_id}/images/{index}
 GET    /api/v1/image-tasks/{task_id}/download
 DELETE /api/v1/image-tasks/{task_id}
 ```
@@ -333,25 +340,43 @@ current user's historical models/platforms, including retired models. The
 Migration 313 clears migration 311's prefix guesses on pre-311 records; explicit
 resolved platforms on later submissions remain intact.
 
-Responses separate generation status from `archive_status`
-(`archived`, `incomplete`, `unarchived`) and `read_status` (`readable`,
-`object_missing`, `storage_unavailable`, `incomplete`, `unarchived`). Only complete
-object-key indexes in durably saved terminal history are marked archived.
-S3 HEAD checks the authorized exact keys before issuing fresh links; missing
-objects and temporary/permission failures never rewrite generation or billing.
-No old URL is replayed when signing/storage fails or the index is incomplete.
-Opening task details refreshes the authorized result instead of reusing list URLs.
-If processing history has no execution record, `execution_status: unconfirmed`
-preserves uncertainty without resubmitting provider work.
+Console history responses return task metadata and a `thumbnail_urls` array in
+image order. An empty slot means the preview is unavailable. The list returns
+small thumbnails with a 256px long-edge limit. Detail returns large thumbnails
+with a 1024px long-edge limit, and list polling uses
+`GET /api/v1/image-tasks/{task_id}?thumbnail=small`. Both views fit each full
+image into the available space. Missing or unreachable thumbnails display a
+placeholder. Console reads omit the provider result, Base64 and original image
+URLs. They sign existing thumbnail keys locally and do not issue HEAD or GET
+requests for original objects. The API-key gateway retains its existing result,
+fresh original URLs and archive-read status contract.
 
-Image proxy indices are zero-based, never object keys. Proxy reads verify
-ownership first, detect the actual image MIME type and return `nosniff` with
-private/no-store caching. Individual images are limited to 32 MiB; ZIPs keep the
-16-image/128-MiB/two-minute limits. One archive/image storage read per user per
-service instance bounds concurrent work, including during Redis outages.
+Migration 319 adds a durable thumbnail queue. The worker starts with the
+application and handles newly completed and historical archived tasks in
+newest-first order. It claims one eligible task at a time per instance, reads
+its exact archived keys, and writes separate versioned objects under the same
+prefix. Thumbnails preserve aspect ratio and are never upscaled. Opaque
+thumbnails use JPEG and transparent ones use PNG. The source is capped at
+32 MiB (or the configured storage download limit, if lower) and 32 megapixels.
+Uploaded variants are recorded independently so partial work can resume after
+transient errors. Failed attempts are retried up to four times, 15 minutes
+apart. Queue leases expire after two minutes if a worker exits mid-task.
+Thumbnail work has no effect on original objects, generation state or billing.
+
+`archive_status` describes the saved original index. Console `read_status`
+describes preview link availability, with `thumbnail_unavailable` for absent
+variants. `thumbnail_pending` indicates that missing variants are queued. The console
+polls for thumbnails for two minutes after a task completes. Refreshing the
+history loads any previews that were backfilled later.
+`download_available` describes a complete original key index independently of
+preview availability. The user downloads originals using the ZIP endpoint,
+which still requires readable objects and enforces the 16-image, 128 MiB and
+two-minute limits and one concurrent download per user per service instance.
 Panel rate limits remain in force. Authorized terminal history and ZIP reads
-fall back to PostgreSQL during Redis outages; failed-task deletion still requires
-the atomic Redis-first failed-state check.
+remain available during Redis outages. Failed-task deletion requires the
+atomic Redis-first failed-state check. If processing history has no execution
+record, `execution_status: unconfirmed` preserves uncertainty without
+resubmitting provider work.
 
 Administrator assistance has only the corresponding GET routes under
 `/api/v1/admin/support/users/{user_id}/image-tasks`. The separately validated target

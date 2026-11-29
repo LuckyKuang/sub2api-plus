@@ -1,14 +1,14 @@
 <template>
   <!-- 后台内嵌形态:?embedded=1 且已登录,套完整后台布局 -->
   <AppLayout v-if="isEmbedded" appearance="user">
-    <ModelPlazaContent :response="data" :loading="loading" :error="loadFailed" embedded />
+    <ModelPlazaContent :response="data" :loading="loading" :error="loadFailed" :layout="appStore.modelPlazaLayout" embedded />
   </AppLayout>
 
   <!-- 独立形态:自带导航条(logo/站名 + 登录/回后台) -->
   <div v-else class="home-page flex min-h-screen flex-col gap-[var(--shell-gap)] p-[var(--shell-gutter)]">
     <PlazaNavBar />
     <main class="mx-auto w-full min-w-0 max-w-7xl">
-      <ModelPlazaContent :response="data" :loading="loading" :error="loadFailed" />
+      <ModelPlazaContent :response="data" :loading="loading" :error="loadFailed" :layout="appStore.modelPlazaLayout" />
     </main>
   </div>
 </template>

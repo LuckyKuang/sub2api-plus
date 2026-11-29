@@ -22,7 +22,8 @@ const defaults = {
   rate: 'all' as const,
   groupId: 'all' as const,
   search: '',
-  view: 'cards' as const
+  view: 'cards' as const,
+  showViewSwitch: true
 }
 
 describe('model plaza browsing controls', () => {
@@ -39,6 +40,13 @@ describe('model plaza browsing controls', () => {
     expect(w.emitted('update:view')).toEqual([['table']])
     expect(w.emitted('update:search')).toHaveLength(1)
     expect(w.emitted('update:groupId')).toHaveLength(1)
+  })
+
+  it('hides the layout switch in a fixed layout while leaving search and filters available', () => {
+    const w = mount(PlazaFilterBar, { props: { ...defaults, showViewSwitch: false } })
+    expect(w.find('[aria-label="modelPlaza.filters.view"]').exists()).toBe(false)
+    expect(w.get('[role="searchbox"]').exists()).toBe(true)
+    expect(w.get('[aria-label="modelPlaza.filters.groupLabel"]').exists()).toBe(true)
   })
 
   it('prevents incompatible choices and lets users remove a hidden filter', async () => {

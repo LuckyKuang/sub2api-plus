@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { RouteRecordRaw } from 'vue-router'
 
 type NavigationGuard = (
   to: Record<string, any>,
@@ -8,6 +9,7 @@ type NavigationGuard = (
 
 const routerHarness = vi.hoisted(() => ({
   guard: null as NavigationGuard | null,
+  routes: [] as RouteRecordRaw[],
 }))
 
 const authStore = vi.hoisted(() => ({
@@ -29,6 +31,7 @@ const appStore = vi.hoisted(() => ({
     risk_control_enabled?: boolean
     global_ip_access_control_enabled?: boolean
     subscription_enabled?: boolean
+    promo_code_enabled?: boolean
     custom_menu_items?: []
   },
   fetchPublicSettings: vi.fn(),
@@ -41,13 +44,16 @@ const asyncImageAccess = vi.hoisted(() => ({
 
 vi.mock('vue-router', () => ({
   createWebHistory: vi.fn(() => ({})),
-  createRouter: vi.fn(() => ({
-    beforeEach: vi.fn((guard: NavigationGuard) => {
-      routerHarness.guard = guard
-    }),
-    afterEach: vi.fn(),
-    onError: vi.fn(),
-  })),
+  createRouter: vi.fn(({ routes }: { routes: RouteRecordRaw[] }) => {
+    routerHarness.routes = routes
+    return {
+      beforeEach: vi.fn((guard: NavigationGuard) => {
+        routerHarness.guard = guard
+      }),
+      afterEach: vi.fn(),
+      onError: vi.fn(),
+    }
+  }),
 }))
 
 vi.mock('@/stores/auth', () => ({
@@ -188,6 +194,22 @@ describe('feature route guard', () => {
     await navigation
     expect(next).toHaveBeenCalledOnce()
     expect(next).toHaveBeenCalledWith()
+  })
+
+  it.each([undefined, false, true])('requires explicit promo-code enablement (%s)', async (enabled) => {
+    authStore.isAdmin = true
+    appStore.fetchPublicSettings.mockImplementation(async () => {
+      if (enabled === undefined) return null
+      appStore.cachedPublicSettings = { promo_code_enabled: enabled }
+      appStore.publicSettingsLoaded = true
+    })
+    const route = routerHarness.routes.find(route => route.path === '/admin/promo-codes')
+    expect(route?.meta?.requiresAdmin).toBe(true)
+    const { navigation, next } = runGuard(route?.meta ?? {}, '/admin/promo-codes')
+    await navigation
+    expect(appStore.fetchPublicSettings).toHaveBeenCalledOnce()
+    if (enabled === true) expect(next).toHaveBeenCalledWith()
+    else expect(next).toHaveBeenCalledWith('/admin/settings')
   })
 
   it.each([

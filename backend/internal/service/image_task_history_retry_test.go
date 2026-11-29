@@ -16,6 +16,14 @@ type retryHistoryRepo struct {
 	saved    []*ImageTaskRecord
 }
 
+func (h *retryHistoryRepo) ListConsole(ctx context.Context, owner ImageTaskOwner, filter ImageTaskHistoryFilter) ([]*ImageTaskRecord, bool, error) {
+	return h.List(ctx, owner, filter)
+}
+
+func (h *retryHistoryRepo) GetConsole(ctx context.Context, owner ImageTaskOwner, id string) (*ImageTaskRecord, error) {
+	return h.Get(ctx, owner, id)
+}
+
 func (r *retryHistoryRepo) Save(_ context.Context, task *ImageTaskRecord) error {
 	if r.failures > 0 {
 		r.failures--

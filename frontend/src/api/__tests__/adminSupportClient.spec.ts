@@ -34,7 +34,7 @@ describe('complete scoped assistance requests', () => {
   it.each([
     '/image-tasks/modes', '/image-tasks/filters', '/image-tasks?platform=unknown&model=retired-model',
     '/image-tasks/imgtask_deleted_key', '/image-tasks/imgtask_deleted_key/download',
-    '/image-tasks/imgtask_deleted_key/images/0',
+    '/image-tasks/imgtask_deleted_key?thumbnail=small',
   ])('reads ordinary history through the validated support target without an API key: %s', async path => {
     const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => success(config, {}))
     apiClient.defaults.adapter = adapter

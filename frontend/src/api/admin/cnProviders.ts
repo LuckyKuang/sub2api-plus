@@ -24,7 +24,20 @@ export interface ZhipuStartPlanEntitlement {
   observed_at: number
 }
 
-/** 额度探测结果（Coding Plan / OpenCode Go / Command Code），对齐后端 CNProviderQuotaProbeResult。 */
+/** StepFun 个人套餐用量，积分额度独立于滚动窗口。 */
+export interface StepFunPlanUsage {
+  family: 'coding' | 'token' | 'none'
+  quota_state: 'known' | 'partial'
+  credits?: {
+    type: 'subscription' | 'topup'
+    remaining_percent?: number
+    resets_at_ms?: number
+    expires_at_ms?: number
+  }[]
+  unsupported_credits?: boolean
+}
+
+/** 对齐后端 CNProviderQuotaProbeResult。 */
 export interface CNProviderQuotaProbeResult {
   provider: string
   source?: string
@@ -39,6 +52,7 @@ export interface CNProviderQuotaProbeResult {
   /** 同一次探测得到的余额（Command Code 积分与窗口同源），其余供应商为空。 */
   balance?: CNProviderBalanceResult
   start_plan?: ZhipuStartPlanEntitlement
+  stepfun_plan?: StepFunPlanUsage
 }
 
 /** 单币种余额明细（deepseek 双币种账号含 CNY + USD 两条）。 */

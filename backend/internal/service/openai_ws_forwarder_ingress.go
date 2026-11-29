@@ -837,7 +837,16 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 				currentBridgePayload.imageInputSize,
 				grokCacheIdentity,
 				turn,
-				writeClientMessage,
+				func(message []byte) error {
+					if isLocalOpenAIError(c) && gjson.GetBytes(message, "error.code").String() == openAINamedContextRequiresTextCode {
+						// The request was rejected before any upstream I/O.
+						// It can receive the local error without accepting a migration.
+						writeCtx, cancel := newOpenAIWSDownstreamWriteContext(ctx, hooks, s.openAIWSWriteTimeout())
+						defer cancel()
+						return writeDownstream(writeCtx, message)
+					}
+					return writeClientMessage(message)
+				},
 			)
 			if bridgeErr != nil && isOpenAIWSSessionPreempted(ctx) {
 				return errOpenAIWSSessionPreempted

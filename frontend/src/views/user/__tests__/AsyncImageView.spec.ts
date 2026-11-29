@@ -98,6 +98,8 @@ const failedTask = {
   created_at: 1,
   expires_at: 2,
   error: { message: 'upstream failed' },
+  thumbnail_urls: [],
+  download_available: false,
 }
 
 const completedTask = {
@@ -265,6 +267,34 @@ describe('AsyncImageView task management', () => {
     wrapper.unmount()
   })
 
+  it('polls small thumbnails for the list and large thumbnails for an open detail', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    const processing = { ...completedTask, status: 'processing' }
+    const pending = { ...completedTask, thumbnail_pending: true, completed_at: Math.floor(Date.now() / 1000) }
+    const small = 'https://oss.example.test/small.jpg'
+    const large = 'https://oss.example.test/large.jpg'
+    listUserImageTasks.mockResolvedValue({ object: 'list', data: [processing], has_more: false })
+    getUserImageTask.mockResolvedValue(processing)
+    const wrapper = mountView(true)
+    await flushPromises()
+    await wrapper.get('[data-testid="view-task-imgtask_completed"]').trigger('click')
+    await flushPromises()
+    getUserImageTask.mockResolvedValue(pending)
+    vi.advanceTimersByTime(3000)
+    await flushPromises()
+    expect(wrapper.get('.base-dialog').text()).toContain('asyncImage.detail.thumbnailPending')
+    getUserImageTask.mockImplementation(async (_id: string, variant?: string) => ({
+      ...completedTask, thumbnail_urls: [variant === 'small' ? small : large],
+    }))
+    vi.advanceTimersByTime(3000)
+    await flushPromises()
+    expect(wrapper.get('table img').attributes('src')).toBe(small)
+    expect(wrapper.get('.base-dialog img').attributes('src')).toBe(large)
+    await wrapper.get('.base-dialog img').trigger('error')
+    expect(wrapper.find('.base-dialog img').exists()).toBe(false)
+    expect(wrapper.get('.base-dialog').text()).toContain('asyncImage.detail.noImage')
+  })
+
   // Proposal R1/R2: switching new submissions off must leave history readable.
   it('disables creation while retaining history and failed-task management', async () => {
     const wrapper = mountView()
@@ -362,7 +392,7 @@ describe('AsyncImageView task management', () => {
 
   it.each([1, 2, 3])('centers the actual result thumbnails for %i images under their heading', async count => {
     const urls = Array.from({ length: count }, (_, index) => 'https://images.example.test/' + index + '.png')
-    listUserImageTasks.mockResolvedValue({ object: 'list', data: [{ ...completedTask, result: { data: urls.map(url => ({ url })) } }], has_more: false })
+    listUserImageTasks.mockResolvedValue({ object: 'list', data: [{ ...completedTask, thumbnail_urls: urls }], has_more: false })
     const wrapper = mountView(true)
     await flushPromises()
     const table = wrapper.get('table')
@@ -422,7 +452,7 @@ describe('AsyncImageView task management', () => {
       ...completedTask,
       requested_images: 3,
       actual_images: 1,
-      result: { data: [{ url: 'https://images.example.test/one.png' }] },
+      thumbnail_urls: ['https://images.example.test/one.png'],
     }
     listUserImageTasks.mockResolvedValue({
       object: 'list',
@@ -440,11 +470,11 @@ describe('AsyncImageView task management', () => {
     expect(wrapper.text()).toContain('asyncImage.detail.countMismatch')
   })
 
-  it('fetches fresh authorized detail instead of showing an expired URL from the list', async () => {
+  it('renders the large thumbnail in details without using the list thumbnail or an original', async () => {
     const stale = 'https://expired.example/image.png'
     const fresh = 'https://fresh.example/image.png'
-    listUserImageTasks.mockResolvedValue({ object: 'list', data: [{ ...completedTask, result: { data: [{ url: stale }] } }], has_more: false })
-    getUserImageTask.mockResolvedValue({ ...completedTask, archive_status: 'archived', read_status: 'readable', result: { data: [{ url: fresh }] } })
+    listUserImageTasks.mockResolvedValue({ object: 'list', data: [{ ...completedTask, thumbnail_urls: [stale] }], has_more: false })
+    getUserImageTask.mockResolvedValue({ ...completedTask, archive_status: 'archived', read_status: 'readable', thumbnail_urls: [fresh], image_url: 'https://original.example/image.png' })
     const wrapper = mountView()
     await flushPromises()
     await wrapper.get('[data-testid="view-task-imgtask_completed"]').trigger('click')
@@ -468,9 +498,9 @@ describe('AsyncImageView task management', () => {
     expect(getUserImageTask).toHaveBeenCalledWith(completedTask.task_id)
   })
 
-  it('keeps assistance history, filters and downloads available without target API keys while blocking mutations', async () => {
+  it('allows assistance ZIP downloads without a thumbnail and blocks target mutations', async () => {
     setAdminSupportContext({ actorId: 1, userId: 42 })
-    const task = { ...completedTask, api_key_deleted: true, read_status: 'readable', result: { data: [{ url: 'https://stored.example/image.png' }] } }
+    const task = { ...completedTask, api_key_deleted: true, read_status: 'thumbnail_unavailable', thumbnail_urls: [''], download_available: true }
     listUserImageTasks.mockResolvedValue({ object: 'list', data: [task, failedTask], has_more: false })
     getUserImageTask.mockResolvedValue(task)
     downloadUserImageTaskZip.mockResolvedValue(new Blob(['zip']))
@@ -490,6 +520,8 @@ describe('AsyncImageView task management', () => {
     await wrapper.get('[data-testid="view-task-imgtask_completed"]').trigger('click')
     await flushPromises()
     expect(getUserImageTask).toHaveBeenCalledWith(completedTask.task_id)
+    expect(wrapper.get('.base-dialog').text()).toContain('asyncImage.detail.noImage')
+    expect(wrapper.findAll('.base-dialog img')).toHaveLength(0)
     await clickButtonByText(wrapper, 'asyncImage.actions.downloadAll')
     await flushPromises()
     expect(downloadUserImageTaskZip).toHaveBeenCalledWith(completedTask.task_id)

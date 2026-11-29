@@ -21,10 +21,15 @@ import (
 
 type handlerAffinityRouteStore struct {
 	service.OpenAISessionRouteStore
-	err error
+	err    error
+	cancel context.CancelFunc
 }
 
-func (s handlerAffinityRouteStore) Get(_ context.Context, domain, digest string) (service.OpenAISessionRoute, error) {
+func (s handlerAffinityRouteStore) Get(ctx context.Context, domain, digest string) (service.OpenAISessionRoute, error) {
+	if s.cancel != nil {
+		s.cancel()
+		return service.OpenAISessionRoute{}, ctx.Err()
+	}
 	return service.OpenAISessionRoute{AuthzDomain: domain, SessionDigest: digest, OwnerAccountID: 101, Generation: 1, Status: service.OpenAISessionRouteActive}, s.err
 }
 
@@ -33,7 +38,7 @@ func (s handlerAffinityRouteStore) Get(_ context.Context, domain, digest string)
 // route read failures must stop before account concurrency or upstream writes.
 func TestCodexCanonicalHandlerForbiddenSideEffectsRegression(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	for _, scenario := range []string{"busy", "store-failure"} {
+	for _, scenario := range []string{"busy", "store-failure", "client-canceled"} {
 		for _, endpoint := range []string{"responses", "chat/completions", "messages"} {
 			t.Run(scenario+"/"+endpoint, func(t *testing.T) {
 				cfg := &config.Config{RunMode: config.RunModeSimple}
@@ -57,7 +62,7 @@ func TestCodexCanonicalHandlerForbiddenSideEffectsRegression(t *testing.T) {
 					store.err = service.ErrOpenAISessionRouteStoreUnavailable
 				}
 				concurrency := service.NewConcurrencyService(cache)
-				gateway := service.NewOpenAIGatewayService(repo, nil, nil, nil, nil, nil, nil, cfg, nil, concurrency, service.NewBillingService(cfg, nil), nil, billing, upstream, &service.DeferredService{}, nil, nil, nil, nil, nil, nil, nil, store)
+				gateway := service.NewOpenAIGatewayService(repo, nil, nil, nil, nil, nil, nil, cfg, nil, concurrency, service.NewBillingService(cfg, nil), nil, billing, upstream, &service.DeferredService{}, nil, nil, nil, nil, nil, nil, nil, &store)
 				h := NewOpenAIGatewayHandler(gateway, concurrency, billing, &service.APIKeyService{}, nil, nil, nil, nil, cfg)
 				recorder := httptest.NewRecorder()
 				c, _ := gin.CreateTestContext(recorder)
@@ -66,6 +71,12 @@ func TestCodexCanonicalHandlerForbiddenSideEffectsRegression(t *testing.T) {
 					body = `{"model":"gpt-5.1","messages":[{"role":"user","content":"hello"}],"stream":false}`
 				}
 				c.Request = httptest.NewRequest(http.MethodPost, "/v1/"+endpoint, strings.NewReader(body))
+				if scenario == "client-canceled" {
+					ctx, cancel := context.WithCancel(c.Request.Context())
+					defer cancel()
+					store.cancel = cancel
+					c.Request = c.Request.WithContext(ctx)
+				}
 				c.Request.Header.Set("session-id", "session")
 				c.Request.Header.Set("Content-Type", "application/json")
 				c.Set(string(middleware.ContextKeyAPIKey), &service.APIKey{ID: 77, User: &service.User{ID: 1, Status: service.StatusActive}})
@@ -78,13 +89,18 @@ func TestCodexCanonicalHandlerForbiddenSideEffectsRegression(t *testing.T) {
 				default:
 					h.ChatCompletions(c)
 				}
-				require.GreaterOrEqual(t, recorder.Code, 400, recorder.Body.String())
 				require.Empty(t, upstream.calls())
-				if scenario == "store-failure" {
+				switch scenario {
+				case "client-canceled":
+					require.Empty(t, acquired)
+					require.Equal(t, statusClientClosedRequest, c.Writer.Status())
+					require.Empty(t, recorder.Body.String())
+				case "store-failure":
 					require.Empty(t, acquired)
 					require.Equal(t, http.StatusServiceUnavailable, recorder.Code)
 					require.Contains(t, recorder.Body.String(), "session_route_unavailable")
-				} else {
+				default:
+					require.GreaterOrEqual(t, recorder.Code, 400, recorder.Body.String())
 					require.NotEmpty(t, acquired)
 					for _, id := range acquired {
 						require.EqualValues(t, 101, id)

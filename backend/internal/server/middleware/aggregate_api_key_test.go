@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/LuckyKuang/sub2api-plus/internal/config"
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/ctxkey"
 	"github.com/LuckyKuang/sub2api-plus/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
@@ -80,6 +81,7 @@ func TestAggregateAuthNativeScopeBodyAndResourceAdmission(t *testing.T) {
 				bound, ok := GetAPIKeyFromContext(c)
 				require.True(t, ok)
 				require.Equal(t, test.group, *bound.GroupID)
+				require.Equal(t, test.group, c.Request.Context().Value(ctxkey.AuthenticatedGroupID))
 				body, err := io.ReadAll(c.Request.Body)
 				require.NoError(t, err)
 				require.Equal(t, test.body, string(body))

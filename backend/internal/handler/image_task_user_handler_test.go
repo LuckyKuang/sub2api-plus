@@ -63,6 +63,62 @@ func TestImageTaskUserHandlerListsEveryKeyOfTheSignedInUser(t *testing.T) {
 	require.Equal(t, http.StatusNotFound, rec.Code, "another user's task must be indistinguishable from missing")
 }
 
+type imageTaskConsoleStorage struct {
+	asyncImageDownloadStorage
+	signs []string
+	reads int
+}
+
+func (s *imageTaskConsoleStorage) Sign(ctx context.Context, key string) (string, error) {
+	s.signs = append(s.signs, key)
+	return s.asyncImageDownloadStorage.Sign(ctx, key)
+}
+
+func (s *imageTaskConsoleStorage) CheckStoredImage(context.Context, string) error {
+	s.reads++
+	return errors.New("console preview issued a storage check")
+}
+
+func (s *imageTaskConsoleStorage) Open(ctx context.Context, key string) (*service.ImageStorageObject, error) {
+	s.reads++
+	return s.asyncImageDownloadStorage.Open(ctx, key)
+}
+
+func TestImageTaskUserHandlerSignsOnlyTheRequestedPreviews(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	ctx := context.Background()
+	storage := &imageTaskConsoleStorage{}
+	store := &asyncImageMemoryStore{tasks: make(map[string]*service.ImageTaskRecord)}
+	history := &asyncImageMemoryHistory{}
+	tasks := service.NewImageTaskServiceWithUploader(store, service.NewImageResultUploader(storage, "", false, 0, nil), time.Hour, time.Minute)
+	tasks.SetHistoryRepository(history)
+	const small = "images/task-0.png.thumbnail-v1-256.jpg"
+	const large = "images/task-0.png.thumbnail-v1-1024.jpg"
+	require.NoError(t, history.Save(ctx, &service.ImageTaskRecord{
+		ID: "imgtask_preview", UserID: 7, APIKeyID: 9, Status: service.ImageTaskStatusCompleted,
+		ActualImages: 2, StorageKeys: []string{"images/task-0.png", "images/task-1.png"},
+		HistoryPersisted: true, Thumbnails: []service.ImageTaskThumbnailKeys{{Small: small, Large: large}, {}},
+		Result: json.RawMessage(`{"data":[{"url":"https://original.test/a"},{"url":"https://original.test/b"}]}`),
+	}))
+	router := newUserImageTaskRouter(tasks)
+	const detail = "/image-tasks/imgtask_preview"
+	for _, tc := range []struct{ path, key string }{
+		{"/image-tasks", small},
+		{detail, large},
+		{detail + "?thumbnail=small", small},
+	} {
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, tc.path, nil))
+		require.Equal(t, http.StatusOK, response.Code)
+		require.Contains(t, response.Body.String(), `"thumbnail_urls":["https://cdn.example.test/`+tc.key+`?fresh=true",""]`)
+		require.Contains(t, response.Body.String(), `"download_available":true`)
+		require.NotContains(t, response.Body.String(), `"result"`)
+		require.NotContains(t, response.Body.String(), "original.test")
+	}
+	require.Zero(t, storage.reads)
+	require.Equal(t, []string{small, large, small}, storage.signs)
+}
+
 // Successful tasks keep their images and records; only failed ones are removable.
 func TestImageTaskUserHandlerDeletesOnlyFailedOwnTasks(t *testing.T) {
 	gin.SetMode(gin.TestMode)

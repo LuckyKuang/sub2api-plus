@@ -58,7 +58,7 @@
               </template>
             </div>
 
-            <div class="segmented-control" :aria-label="t('availableChannels.catalog.viewSwitchLabel')">
+            <div v-if="canSwitchLayout" class="segmented-control" :aria-label="t('availableChannels.catalog.viewSwitchLabel')">
               <button
                 type="button"
                 class="segmented-option"
@@ -209,7 +209,7 @@ import CatalogPriceDetails from '@/components/channels/CatalogPriceDetails.vue'
 import { catalogModels, type CatalogModel } from '@/components/channels/catalog'
 import userChannelsAPI, { type ChannelCatalog } from '@/api/channels'
 import { useUserView } from '@/composables/useUserView'
-import { useAvailableChannelsLayoutSession } from '@/composables/useAvailableChannelsLayout'
+import type { CatalogView } from '@/types'
 import { useAuthStore } from '@/stores/auth'
 import { getLocale } from '@/i18n'
 import { adminSupportContext } from '@/utils/adminSupportContext'
@@ -246,20 +246,15 @@ const selectedKey = ref<string | null>(null)
 const selectedModel = ref<CatalogModel | null>(null)
 const detailLoading = ref(false)
 const refreshButton = ref<HTMLButtonElement>()
-const layoutSession = useAvailableChannelsLayoutSession()
-const activeLayout = computed<'list' | 'card'>(() => {
-  const entry = layoutSession.sessionLayout.value
-  if (entry && entry.adminDefault === app.availableChannelsLayout) return entry.mode
-  return app.availableChannelsLayout
+const canSwitchLayout = computed(() => app.availableChannelsLayout === 'both')
+const activeLayout = computed<CatalogView>(() => {
+  const layout = app.availableChannelsLayout
+  return layout === 'both' ? app.availableChannelsView : layout
 })
 const hasActiveFilters = computed(() => Boolean(search.value.trim() || platform.value))
 
-watch(() => app.availableChannelsLayout, () => {
-  layoutSession.reset()
-})
-
-function setLayout(mode: 'list' | 'card') {
-  layoutSession.choose(mode, app.availableChannelsLayout)
+function setLayout(mode: CatalogView) {
+  if (canSwitchLayout.value) app.availableChannelsView = mode
 }
 
 let requestId = 0

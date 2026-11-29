@@ -225,15 +225,22 @@ func (s *OpenAIGatewayService) upsertOpenAISessionRoute(ctx context.Context, sto
 	if digest == "" {
 		return nil
 	}
+	if err := openAISessionRouteContextError(ctx); err != nil {
+		return err
+	}
 	current, err := store.Get(ctx, domain, digest)
+	err = openAISessionRouteStoreError(ctx, err)
 	if errors.Is(err, ErrOpenAISessionRouteNotFound) {
+		if err := openAISessionRouteContextError(ctx); err != nil {
+			return err
+		}
 		winner, createErr := store.CreateIfAbsent(ctx, OpenAISessionRoute{
 			AuthzDomain:    domain,
 			SessionDigest:  digest,
 			OwnerAccountID: accountID,
 			Status:         OpenAISessionRouteActive,
 		})
-		if createErr != nil {
+		if createErr := openAISessionRouteStoreError(ctx, createErr); createErr != nil {
 			return createErr
 		}
 		if winner.OwnerAccountID != accountID {

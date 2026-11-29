@@ -8,6 +8,7 @@ vi.mock('vue-router', () => ({ useRoute: () => routeState, useRouter: () => ({ r
 import UsageView from '../UsageView.vue'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
+import IpGeoBatchToolbar from '@/components/common/IpGeoBatchToolbar.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import RefreshControl from '@/components/common/RefreshControl.vue'
 import UsageTable from '@/components/admin/usage/UsageTable.vue'
@@ -226,6 +227,18 @@ describe('user UsageView', () => {
     listMyErrorRequests.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 20, pages: 0 })
     list.mockResolvedValue({ items: [{ id: 1, name: 'demo-key' }], total: 1, page: 1, page_size: 100, pages: 1 })
     getAvailable.mockResolvedValue([{ id: 1, name: 'default' }])
+  })
+
+  it('feeds the header batch action with IPs from the active records tab', async () => {
+    listMyErrorRequests.mockResolvedValue({ items: [{ id: 8, client_ip: '198.51.100.2' }], total: 1, pages: 1 })
+    const wrapper = mountUsageView()
+    await flushPromises()
+    const header = wrapper.get('[data-testid="usage-date-range"]')
+    expect(header.getComponent(IpGeoBatchToolbar).props('ips')).toEqual(['203.0.113.10'])
+
+    await wrapper.findAll('[role="tab"]').find(tab => tab.text() === 'Error records')!.trigger('click')
+    await flushPromises()
+    expect(header.getComponent(IpGeoBatchToolbar).props('ips')).toEqual(['198.51.100.2'])
   })
 
   it('preserves historical filters, dates, pagination and column drafts between record modes', async () => {

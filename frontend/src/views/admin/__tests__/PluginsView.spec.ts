@@ -3,10 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import PluginsView from '../PluginsView.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import CheckboxDropdown from '@/components/common/CheckboxDropdown.vue'
 import Select from '@/components/common/Select.vue'
 import type { PluginUISession } from '@/api/admin'
 
-enableAutoUnmount(afterEach)
+enableAutoUnmount(cleanup => afterEach(async () => {
+  cleanup()
+  await vi.waitFor(() => expect(document.querySelector('[id^="checkbox-dropdown-"]')).toBeNull())
+}))
 
 const {
   listPlugins,
@@ -14,6 +18,7 @@ const {
   enablePlugin,
   savePluginConfig,
   getPluginConfig,
+  getAllGroups,
   createUISession,
   stepUpRun,
 } = vi.hoisted(() => ({
@@ -22,12 +27,14 @@ const {
   enablePlugin: vi.fn(),
   savePluginConfig: vi.fn(),
   getPluginConfig: vi.fn(),
+  getAllGroups: vi.fn(),
   createUISession: vi.fn(),
   stepUpRun: vi.fn((action: () => Promise<unknown>) => action()),
 }))
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
+    groups: { getAllIncludingInactive: getAllGroups },
     plugins: {
       list: listPlugins,
       upload: uploadPlugin,
@@ -119,8 +126,8 @@ const plugin = {
 const requestPlugin = {
   ...plugin,
   id: 9,
-  plugin_key: 'local.infoq-assistant',
-  name: 'InfoQ小助手',
+  plugin_key: 'local.coding-assistant',
+  name: '编码小助手',
   manifest: {
     ...plugin.manifest,
     schema_version: 2,
@@ -154,6 +161,7 @@ describe('管理员插件页二次验证', () => {
     uploadPlugin.mockResolvedValue(plugin)
     enablePlugin.mockResolvedValue(plugin)
     savePluginConfig.mockResolvedValue({ enabled: true })
+    getAllGroups.mockResolvedValue([])
     createUISession.mockResolvedValue({
       url: '/api/v1/plugin-ui/token/index.html#bridge_token=bridge',
       bridge_token: 'bridge',
@@ -275,7 +283,7 @@ describe('管理员插件页二次验证', () => {
     const prompt = wrapper.get<HTMLTextAreaElement>('[data-testid="plugin-role-prompt"]')
     expect(prompt.element.value).toBe('Legacy default')
     const markdown = '# 职责\n\n先给**结论**。\n\n```go\n\tfmt.Println("例子")\n```\n' + '保留每一行说明。\n'.repeat(1000)
-    await wrapper.get('[data-testid="plugin-role-name"]').setValue('InfoQ 小助手')
+    await wrapper.get('[data-testid="plugin-role-name"]').setValue('编码小助手')
     await wrapper.get('[data-testid="plugin-role-expertise"]').setValue('技术写作')
     await prompt.setValue(markdown)
 
@@ -294,12 +302,69 @@ describe('管理员插件页二次验证', () => {
     await flushPromises()
     expect(stepUpRun).toHaveBeenCalledTimes(1)
     expect(savePluginConfig).toHaveBeenCalledWith(9, {
-      name: 'InfoQ 小助手',
+      name: '编码小助手',
       description: '技术写作',
       prompt: markdown,
       platform_overrides: { stepfun: '保留此提示词。', deepseek: '## DeepSeek\n\n- 给出一个最小代码示例。' },
       account_overrides: accountOverrides,
     })
+  })
+
+  it('selects a coding assistant group from the searchable list and saves its ID with the prompts', async () => {
+    listPlugins.mockResolvedValue([requestPlugin])
+    getAllGroups.mockResolvedValue([{ id: 7, name: 'Alpha' }, { id: 23, name: 'Beta' }])
+    const config = { prompt: 'Common', platform_overrides: { stepfun: 'StepFun' } }
+    getPluginConfig.mockResolvedValue(config)
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.findAll('button').find(item => item.text() === 'admin.plugins.configure')!.trigger('click')
+    await flushPromises()
+    const whitelist = wrapper.get('[data-testid="plugin-role-group-whitelist"]')
+    expect(whitelist.text()).toContain('admin.plugins.roleGroupWhitelistEmpty')
+    const trigger = whitelist.get('button')
+    await trigger.trigger('click')
+    const panel = document.getElementById(trigger.attributes('aria-controls'))!
+    const search = panel.querySelector<HTMLInputElement>('input[type="search"]')!
+    search.value = 'beta'
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    const choices = panel.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')
+    expect(choices).toHaveLength(1)
+    expect(choices[0].getAttribute('aria-label')).toBe('Beta')
+    choices[0].click()
+    await flushPromises()
+    expect(whitelist.text()).toContain('admin.plugins.roleGroupWhitelistHint')
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(savePluginConfig).toHaveBeenCalledWith(9, { ...config, group_ids: [23] })
+  })
+
+  it('loads and clears a saved coding assistant group without deleting the saved prompts', async () => {
+    listPlugins.mockResolvedValue([requestPlugin])
+    getAllGroups.mockResolvedValue([{ id: 7, name: 'Alpha' }])
+    const config = { prompt: 'Common', platform_overrides: { stepfun: 'StepFun' }, group_ids: [7] }
+    getPluginConfig.mockResolvedValue(config)
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.findAll('button').find(item => item.text() === 'admin.plugins.configure')!.trigger('click')
+    await flushPromises()
+    const picker = wrapper.getComponent(CheckboxDropdown)
+    expect(picker.props('modelValue')).toEqual([7])
+    const trigger = picker.get('button')
+    expect(trigger.text()).toContain('Alpha')
+    await trigger.trigger('click')
+    const panel = document.getElementById(trigger.attributes('aria-controls'))!
+    const option = panel.querySelector<HTMLInputElement>('input[type="checkbox"]')!
+    expect(option.value).toBe('7')
+    expect(option.checked).toBe(true)
+    option.click()
+    await flushPromises()
+    expect(wrapper.get('[data-testid="plugin-role-group-whitelist"]').text()).toContain('admin.plugins.roleGroupWhitelistEmpty')
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(savePluginConfig).toHaveBeenCalledWith(9, { ...config, group_ids: [] })
   })
 
   it('lets a user remove an explicit empty account override and retain an untouched legacy prompt', async () => {

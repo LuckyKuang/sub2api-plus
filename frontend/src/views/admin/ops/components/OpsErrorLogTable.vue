@@ -1,7 +1,7 @@
 <template>
   <div class="flex h-full min-h-0 flex-col" :class="{ 'error-compact': compact, 'workspace-body gap-4': workspace }" :style="{ '--error-table-width': compactTableWidth + 'px' }">
     <div class="card flex min-h-0 flex-1 flex-col overflow-hidden" :class="{ 'workspace-table-card workspace-shell': workspace }">
-      <IpGeoBatchToolbar :class="{ 'workspace-fixed': workspace }" :ips="rows.map((r) => r.client_ip)" @failed="emit('ipGeoBatchFailed')" />
+      <IpGeoBatchToolbar v-if="!hideIpGeoToolbar" :class="{ 'workspace-fixed': workspace }" :ips="rows.map((r) => r.client_ip)" @failed="emit('ipGeoBatchFailed')" />
 
       <DataTable
         :class="{ 'workspace-table-viewport': workspace }"
@@ -341,6 +341,7 @@ interface Props {
   /** Keep filters and pagination outside the bounded table viewport. */
   workspace?: boolean
   compact?: boolean
+  hideIpGeoToolbar?: boolean
   activeRowKey?: number
 }
 

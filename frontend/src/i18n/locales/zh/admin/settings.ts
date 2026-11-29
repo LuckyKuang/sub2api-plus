@@ -87,6 +87,10 @@ export default {
         sources: { account: '账号配置', global: '全局配置', compiled_default: '项目默认', environment: '环境变量' },
       },
       features: {
+        promoCode: {
+          title: '优惠码',
+          description: '开启后显示管理端优惠码入口，并允许用户在注册时使用优惠码。',
+        },
       qualityInspection: {
         title: '模型质量巡检',
         description: '按分组对单个模型做定时巡检。关闭时不发起任何请求、不产生费用；开启后仍需配置巡检计划才会调用模型。',
@@ -131,11 +135,14 @@ export default {
           hideUserRankingHint:
             '开启后，用户端渠道监控 V2 不再显示「用户排行」页，用户 API 也不返回排行数据。管理员仍可查看。',
         },
+        catalogLayout: {
+          title: '展示布局',
+          card: '仅卡片',
+          list: '仅列表',
+          both: '卡片和列表',
+          hint: '默认仅卡片。选择「卡片和列表」后，访客可自行切换。',
+        },
         availableChannels: {
-          layout: '展示布局',
-          layoutCard: '卡片',
-          layoutList: '列表',
-          layoutHint: '所有用户使用此布局。默认卡片；列表按平台分区展示紧凑模型菜单。',
           title: '可用渠道',
           description: '向已登录用户展示他们能访问的渠道、模型和定价聚合视图。默认关闭。',
           configureLink: '前往 渠道管理 > 渠道定价 配置模型价格',
@@ -302,8 +309,6 @@ export default {
           discardConfirm: '放弃改动',
           discardCancel: '继续编辑',
         },
-        promoCode: '优惠码',
-        promoCodeHint: '允许用户在注册时使用优惠码',
         invitationCode: '邀请码注册',
         invitationCodeHint: '开启后，用户注册时需要填写有效的邀请码',
         passwordReset: '忘记密码',

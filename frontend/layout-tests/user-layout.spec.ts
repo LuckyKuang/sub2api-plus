@@ -27,10 +27,12 @@ test('model plaza shows two complete mobile cards and opens price details from t
     } })
   })
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto(`/layout-tests/index.html?view=user-layout&auditPage=model-plaza&embedded=1&product=1&theme=${theme}&locale=${locale}`)
+  const plazaURL = `/layout-tests/index.html?view=user-layout&auditPage=model-plaza&product=1&theme=${theme}&locale=${locale}`
+  await page.goto(`${plazaURL}&embedded=1`)
 
   const cards = page.locator('main').getByRole('article')
   await expect(cards).toHaveCount(4, { timeout: 60_000 })
+  await expect(page.locator('main .segmented-control')).toHaveCount(0)
   const header = page.locator('.app-header')
   await expect(header).toBeInViewport()
   await expect(cards.nth(0)).toBeInViewport({ ratio: 1 })
@@ -55,10 +57,24 @@ test('model plaza shows two complete mobile cards and opens price details from t
 
   await page.setViewportSize({ width: 1440, height: 900 })
   const boxes = await cards.evaluateAll(items => items.map(el => el.getBoundingClientRect().toJSON()))
-  expect(boxes[0].top).toBe(boxes[2].top)
-  expect(boxes[1].left).toBeGreaterThanOrEqual(boxes[0].right)
-  expect(boxes[2].left).toBeGreaterThanOrEqual(boxes[1].right)
-  expect(boxes[3].top).toBeGreaterThanOrEqual(boxes[0].bottom)
+  expect(boxes).toHaveLength(4)
+  for (let index = 1; index < boxes.length; index++) {
+    expect(boxes[index].top).toBe(boxes[0].top)
+    expect(boxes[index].left).toBeGreaterThanOrEqual(boxes[index - 1].right)
+  }
+
+  await page.goto(`${plazaURL}&layout=list`)
+  await expect(page.locator('main').getByRole('table').first()).toBeVisible({ timeout: 60_000 })
+  await expect(cards).toHaveCount(0)
+  await expect(page.locator('main .segmented-control')).toHaveCount(0)
+
+  await page.goto(`${plazaURL}&embedded=1&layout=both`)
+  await expect(cards).toHaveCount(4, { timeout: 60_000 })
+  const layoutButtons = page.locator('main .segmented-control button')
+  await expect(layoutButtons.nth(0)).toHaveAttribute('aria-pressed', 'true')
+  await layoutButtons.nth(1).click()
+  await expect(page.locator('main').getByRole('table').first()).toBeVisible()
+  await expect(cards).toHaveCount(0)
 })
 
 test('user content stays centered with natural page scrolling and portal theme', async ({ page }, info) => {
@@ -177,7 +193,7 @@ test('real usage records support wheel scrolling and reachable server pagination
         const id = (current - 1) * size + index + 1
         return { id, user_id: 9999, api_key_id: 1, account_id: null, request_id: `audit-request-${id}`, model: `audit-model-${id}`,
           api_key: { id: 1, name: 'UI audit application integration key' }, group: { id: 1, name: 'OpenAI standard production audit group', platform: 'openai' }, group_id: 1,
-          inbound_endpoint: '/v1/responses', upstream_endpoint: '/v1/responses', ip_address: `192.0.2.${id}`,
+          inbound_endpoint: '/v1/responses', upstream_endpoint: '/v1/responses', ip_address: `192.0.2.${id % (current === 1 ? 3 : 2) + 1}`,
           reasoning_effort: 'high', request_fast_enabled: id % 2 === 1,
           input_tokens: 1200, output_tokens: 300, cache_creation_tokens: 0, cache_read_tokens: 0,
           input_cost: .01, output_cost: .02, total_cost: .03, actual_cost: .03, rate_multiplier: 1,
@@ -196,6 +212,18 @@ test('real usage records support wheel scrolling and reachable server pagination
     await expect(page.locator('.app-layout.app-layout-workspace')).toBeVisible({ timeout: 60_000 })
     const panel = page.getByTestId('usage-records-panel')
     await expect(panel.getByText('audit-model-1', { exact: true })).toBeVisible()
+    const range = panel.getByTestId('usage-date-range')
+    const batch = range.getByTestId('ip-geo-batch-toolbar')
+    await expect(batch).toContainText(locale === 'zh' ? '3 个 IP 待获取地区' : '3 IPs pending')
+    await expect(panel.getByTestId('ip-geo-batch-toolbar')).toHaveCount(1)
+    const batchButton = (await batch.getByRole('button').boundingBox())!
+    const dateButton = (await range.locator('.date-picker-trigger').boundingBox())!
+    if (width >= 1024) {
+      expect(batchButton.x + batchButton.width).toBeLessThan(dateButton.x)
+      expect(Math.abs(batchButton.y - dateButton.y)).toBeLessThanOrEqual(1)
+    } else {
+      expect(batchButton.y + batchButton.height).toBeLessThanOrEqual(dateButton.y)
+    }
     const metadata = panel.getByTestId('usage-model-metadata').first()
     await expect(metadata).toContainText('High')
     await expect(metadata).toContainText(locale === 'zh' ? '已开启' : 'Enabled')
@@ -212,7 +240,7 @@ test('real usage records support wheel scrolling and reachable server pagination
         await expect.poll(() => header.locator('thead th').evaluateAll(cells => cells.length > 0 && cells.every(cell => {
           const style = getComputedStyle(cell)
           return style.textAlign === 'left' && style.whiteSpace === 'nowrap' && style.fontSize === '12px'
-            && style.paddingTop === '10px' && style.paddingBottom === '10px'
+            && style.paddingTop === '7px' && style.paddingBottom === '7px'
             && style.paddingLeft === '6px' && style.paddingRight === '6px'
         }))).toBe(true)
         await expect.poll(() => panel.evaluate(el => {
@@ -248,6 +276,7 @@ test('real usage records support wheel scrolling and reachable server pagination
     await response
     await expect(panel.getByText('audit-model-21', { exact: true })).toHaveCount(1)
     await expect(panel.getByText('audit-model-1', { exact: true })).toHaveCount(0)
+    await expect(batch).toContainText(locale === 'zh' ? '2 个 IP 待获取地区' : '2 IPs pending')
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
   }
   expect(requests.filter(request => request.page === 2 && request.size === 20)).toHaveLength(3)

@@ -4,7 +4,7 @@ import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { getPublicSettings } from '@/api/auth'
 import { checkUpdates } from '@/api/admin/system'
-import type { PublicSettings } from '@/types'
+import type { CatalogLayout, PublicSettings } from '@/types'
 import { defaultConsoleAppearance } from '@/types/appearance'
 
 function createDeferred<T>() {
@@ -84,18 +84,36 @@ vi.mock('@/api/auth', () => ({
 }))
 
 describe('useAppStore', () => {
-  // docs/AVAILABLE_CHANNELS.md: missing/invalid values use card; a saved list
-  // must apply equally to the first HTML-injected load and a subsequent API read.
-  it.each([undefined, 'card', 'list', 'invalid'])('resolves available-channel layout %s from injection and API', async layout => {
-    const config = createPublicSettings({ available_channels_layout: layout as 'card' | 'list' | undefined })
-    window.__APP_CONFIG__ = config
+  it.each([
+    [undefined, 'card'], ['card', 'card'], ['list', 'list'], ['both', 'both'], ['invalid', 'card'],
+  ])('resolves both layout settings from first paint (%s)', (stored, expected) => {
+    const layout = stored as CatalogLayout | undefined
+    window.__APP_CONFIG__ = createPublicSettings({ available_channels_layout: layout, model_plaza_layout: layout })
     const store = useAppStore()
     expect(store.availableChannelsLayout).toBe('card')
-    await store.fetchPublicSettings()
-    expect(store.availableChannelsLayout).toBe(layout === 'list' ? 'list' : 'card')
-    vi.mocked(getPublicSettings).mockResolvedValueOnce(createPublicSettings({ available_channels_layout: 'list' }))
+    expect(store.modelPlazaLayout).toBe('card')
+    expect(store.initFromInjectedConfig()).toBe(true)
+    expect(store.availableChannelsLayout).toBe(expected)
+    expect(store.modelPlazaLayout).toBe(expected)
+  })
+
+  it('resets a channel layout choice when its policy changes but keeps the pages independent', async () => {
+    const store = useAppStore()
+    store.cachedPublicSettings = createPublicSettings({ available_channels_layout: 'both', model_plaza_layout: 'card' })
+    store.availableChannelsView = 'list'
+    vi.mocked(getPublicSettings).mockResolvedValueOnce(createPublicSettings({
+      available_channels_layout: 'both', model_plaza_layout: 'list'
+    }))
     await store.fetchPublicSettings(true)
-    expect(store.availableChannelsLayout).toBe('list')
+    expect(store.modelPlazaLayout).toBe('list')
+    expect(store.availableChannelsView).toBe('list')
+    vi.mocked(getPublicSettings).mockResolvedValueOnce(createPublicSettings({
+      available_channels_layout: 'card', model_plaza_layout: 'both'
+    }))
+    await store.fetchPublicSettings(true)
+    expect(store.availableChannelsLayout).toBe('card')
+    expect(store.modelPlazaLayout).toBe('both')
+    expect(store.availableChannelsView).toBe('card')
   })
 
   beforeEach(() => {

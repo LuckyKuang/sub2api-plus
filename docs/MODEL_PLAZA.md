@@ -36,11 +36,18 @@ administrative UI presents an exposure warning before that setting is used.
 
 ## Browsing models and comparing prices
 
-The public page and the embedded console open in card view. Each distinct
-platform and exact model ID has one card. Search matches model IDs across all
-visible groups, ignoring case. Choosing a group, group platform or effective
-group rate narrows the results. Switching between cards and the grouped price
-tables keeps the current search and filters.
+Administrators choose **Display layout** under **System Settings → Features →
+Model Plaza**. The `model_plaza_layout` setting applies to the standalone page
+and embedded console. `card` (the default) shows cards only, `list` shows
+grouped price tables only, and `both` opens in cards and offers a layout switch.
+Missing or invalid stored values resolve to `card`. Invalid values in an admin
+update return HTTP 400. An omitted or JSON-null field preserves the stored
+choice. The public settings API and HTML-injected settings carry the same value.
+
+Each distinct platform and exact model ID has one card. Search matches model
+IDs across all visible groups, ignoring case. Choosing a group, group platform
+or effective group rate narrows the results. Switching layouts or receiving an
+updated layout setting keeps the current search, filters and open model details.
 
 Each card names the group supplying its displayed price. For a model offered
 by several matching groups, the first group in effective group-rate order

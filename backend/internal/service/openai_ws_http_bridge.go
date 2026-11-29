@@ -14,6 +14,7 @@ import (
 
 	"github.com/LuckyKuang/sub2api-plus/internal/config"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/apicompat"
+	coderws "github.com/coder/websocket"
 	"github.com/gin-gonic/gin"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
@@ -577,6 +578,16 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 	for {
 		upstreamReq, buildErr := buildUpstreamRequest(body)
 		if buildErr != nil {
+			var contextErr *openAINamedContextError
+			if errors.As(buildErr, &contextErr) {
+				MarkLocalOpenAIError(c)
+				event, _ := json.Marshal(gin.H{
+					"type": "error", "sequence_number": 0, "status": http.StatusBadRequest,
+					"error": openAINamedContextErrorFields(contextErr),
+				})
+				_ = writeClientMessage(event)
+				return nil, NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "named additional context requires text", buildErr)
+			}
 			return nil, buildErr
 		}
 		upstreamReq = upstreamReq.WithContext(byteCtx)

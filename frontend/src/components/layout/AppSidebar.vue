@@ -792,6 +792,7 @@ const purchaseNavLabel = computed(() => {
   }
 })
 const flagAffiliate = makeSidebarFlag(FeatureFlags.affiliate)
+const flagPromoCode = makeSidebarFlag(FeatureFlags.promoCode)
 const flagRiskControl = makeSidebarFlag(FeatureFlags.riskControl)
 const flagQualityInspection = makeSidebarFlag(FeatureFlags.qualityInspection)
 const flagGlobalIpAccessControl = makeSidebarFlag(FeatureFlags.globalIpAccessControl)
@@ -939,7 +940,7 @@ const adminNavItems = computed((): NavItem[] => {
       ],
     },
     { path: '/admin/redeem', label: t('nav.redeemCodes'), icon: TicketIcon, hideInSimpleMode: true, section: 'commerce' },
-    { path: '/admin/promo-codes', label: t('nav.promoCodes'), icon: GiftIcon, hideInSimpleMode: true, section: 'commerce' },
+    { path: '/admin/promo-codes', label: t('nav.promoCodes'), icon: GiftIcon, hideInSimpleMode: true, featureFlag: flagPromoCode, section: 'commerce' },
     {
       path: '/admin/affiliates',
       label: t('nav.affiliateManagement'),

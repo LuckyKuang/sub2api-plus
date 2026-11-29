@@ -12,7 +12,15 @@
             {{ t('usage.tabs.errors') }}
           </button>
         </div>
-        <div class="usage-date py-2 pl-3 sm:pl-0" data-testid="usage-date-range">
+        <div class="usage-date flex min-w-0 flex-wrap items-center justify-end gap-2 py-2 pl-3 sm:pl-0 max-lg:w-full" data-testid="usage-date-range">
+          <IpGeoBatchToolbar
+            v-if="activeTab === 'errors' || isColumnVisible('ip_address')"
+            :key="activeTab"
+            inline
+            :show-when-empty="activeTab === 'usage'"
+            :ips="activeTab === 'errors' ? errorRows.map(row => row.client_ip) : usageLogs.map(row => row.ip_address)"
+            @failed="handleIpGeoBatchFailed"
+          />
           <div class="filter-pair">
             <span class="text-sm font-medium surface-muted">{{ t('admin.dashboard.timeRange') }}:</span>
             <DateRangePicker
@@ -176,7 +184,6 @@
           default-sort-key="created_at"
           default-sort-order="desc"
           @sort="handleSort"
-          @ipGeoBatchFailed="handleIpGeoBatchFailed"
         />
 
         <Pagination
@@ -202,7 +209,6 @@
         @sort="onErrorSort"
         @update:page="onErrorPage"
         @update:pageSize="onErrorPageSize"
-        @ipGeoBatchFailed="handleIpGeoBatchFailed"
       />
       </section>
     </div>
@@ -223,6 +229,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
+import IpGeoBatchToolbar from '@/components/common/IpGeoBatchToolbar.vue'
 import UsageTable from '@/components/admin/usage/UsageTable.vue'
 import Icon from '@/components/icons/Icon.vue'
 import UserErrorRequestsTable from '@/components/user/UserErrorRequestsTable.vue'

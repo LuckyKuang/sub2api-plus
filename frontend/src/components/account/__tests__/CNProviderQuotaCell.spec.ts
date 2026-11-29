@@ -41,9 +41,79 @@ const account = {
   }
 } as Account
 
+const stepAccount: Account = {
+  ...account,
+  id: 42,
+  type: 'oauth',
+  platform: 'stepfun',
+  credentials: { account_mode: 'payg', oauth_provider: 'stepfun' },
+  oauth_credential_owner: 'first',
+  extra: {
+    stepfun_usage_updated_at: new Date().toISOString(),
+    stepfun_5h_unlimited: true,
+    stepfun_weekly_used_percent: 28,
+  },
+}
+
 describe('CNProviderQuotaCell', () => {
   beforeEach(() => {
     queryQuota.mockReset()
+  })
+
+  it('renders StepFun Coding Plan windows and transitions to a persisted Token Plan', async () => {
+    const wrapper = mount(CNProviderQuotaCell, { props: { account: stepAccount } })
+    expect(wrapper.get('[data-test="cn-provider-quota-unlimited"]').text()).toContain('admin.accounts.cnProviders.unlimited')
+    expect(wrapper.get('[data-test="cn-provider-quota-tier"]').text()).toContain('28%')
+    await wrapper.setProps({ account: {
+      ...stepAccount,
+      extra: {
+        stepfun_usage_updated_at: new Date().toISOString(),
+        stepfun_plan_usage: {
+          family: 'token', quota_state: 'known', unsupported_credits: true,
+          credits: [
+            { type: 'subscription', remaining_percent: 76, resets_at_ms: 1793000000000 },
+            { type: 'topup', expires_at_ms: 1793600000000 },
+          ],
+        },
+      },
+    } })
+    expect(wrapper.find('[data-test="cn-provider-quota-tier"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="cn-provider-quota-unlimited"]').exists()).toBe(false)
+    const [subscription, topup] = wrapper.findAll('[data-test="stepfun-credit"]')
+    expect(subscription.text()).toContain('76%')
+    expect(subscription.text()).toContain('admin.accounts.cnProviders.stepfun.resetsAt')
+    expect(subscription.getComponent(UsageProgressBar).props('remainingCapacity')).toBe(true)
+    expect(topup.getComponent(UsageProgressBar).props('utilizationUnknown')).toBe(true)
+    expect(topup.text()).toContain('admin.accounts.cnProviders.stepfun.expiresAt')
+    expect(wrapper.text()).toContain('admin.accounts.cnProviders.stepfun.unsupportedCredits')
+    expect(queryQuota).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['token', 'partial', 'creditsUnavailable'],
+    ['token', 'known', 'noCredits'],
+    ['none', 'known', 'noPlan'],
+  ])('shows the StepFun %s %s availability after a manual query', async (family, quotaState, label) => {
+    queryQuota.mockResolvedValue({ success: true, stepfun_plan: { family, quota_state: quotaState } })
+    const wrapper = mount(CNProviderQuotaCell, { props: { account: stepAccount } })
+    await wrapper.get('[data-test="cn-provider-quota-probe"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain(`admin.accounts.cnProviders.stepfun.${label}`)
+    expect(wrapper.findAllComponents(UsageProgressBar)).toHaveLength(0)
+  })
+
+  it('drops a pending StepFun Credit result when the OAuth owner changes on the same row', async () => {
+    let resolveProbe!: (value: unknown) => void
+    queryQuota.mockReturnValue(new Promise(resolve => { resolveProbe = resolve }))
+    const wrapper = mount(CNProviderQuotaCell, { props: { account: stepAccount } })
+    await wrapper.get('[data-test="cn-provider-quota-probe"]').trigger('click')
+    await wrapper.setProps({ account: { ...stepAccount, oauth_credential_owner: 'second', extra: {} } })
+    resolveProbe({ success: true, stepfun_plan: {
+      family: 'token', quota_state: 'known', credits: [{ type: 'topup', remaining_percent: 60 }],
+    } })
+    await flushPromises()
+    expect(wrapper.find('[data-test="stepfun-credit"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('admin.accounts.cnProviders.stepfun.noSnapshot')
   })
 
   it('renders tier rows through the shared UsageProgressBar inside the account table cell', async () => {

@@ -35,21 +35,23 @@ type ImageTaskHistoryFilter struct {
 	Offset   int
 }
 
-// ImageTaskHistoryRepository persists compact async task state. Redis remains
-// the short-lived execution store; this repository serves the user list and
-// history reads after the execution record expires.
+// ImageTaskHistoryRepository persists async task state after the Redis
+// execution record expires. Console reads use a metadata projection.
 type ImageTaskHistoryRepository interface {
 	Save(ctx context.Context, task *ImageTaskRecord) error
 	List(ctx context.Context, owner ImageTaskOwner, filter ImageTaskHistoryFilter) ([]*ImageTaskRecord, bool, error)
 	Get(ctx context.Context, owner ImageTaskOwner, id string) (*ImageTaskRecord, error)
+	// Console reads omit provider results and load thumbnail metadata.
+	ListConsole(ctx context.Context, owner ImageTaskOwner, filter ImageTaskHistoryFilter) ([]*ImageTaskRecord, bool, error)
+	GetConsole(ctx context.Context, owner ImageTaskOwner, id string) (*ImageTaskRecord, error)
 	DeleteFailed(ctx context.Context, owner ImageTaskOwner, id string) (bool, error)
 	// HasAnyTaskForUser reports whether the user owns any ordinary image task.
 	HasAnyTaskForUser(ctx context.Context, userID int64) (bool, error)
 }
 
 // ImageTaskHistoryRetryRepository persists records whose history write failed.
-// The payload is the compact task record: results and object keys, never image
-// bytes, so a restart can finish the write without keeping the cache record.
+// The payload includes the terminal gateway result and archived object keys,
+// so a restart can finish the write without the execution cache record.
 // ImageTaskHistoryRetry is one pending compensation attempt.
 type ImageTaskHistoryRetry struct {
 	Record   *ImageTaskRecord

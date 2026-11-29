@@ -28,7 +28,7 @@ type UpdateSettingsRequest struct {
 	EmailVerifyEnabled                  bool                         `json:"email_verify_enabled"`
 	RegistrationEmailSuffixWhitelist    []string                     `json:"registration_email_suffix_whitelist"`
 	RegistrationEmailDomainQuotaEnabled *bool                        `json:"registration_email_domain_quota_enabled"` // 非白名单域名限量注册开关（省略=保持现值）
-	PromoCodeEnabled                    bool                         `json:"promo_code_enabled"`
+	PromoCodeEnabled                    *bool                        `json:"promo_code_enabled"`
 	PasswordResetEnabled                bool                         `json:"password_reset_enabled"`
 	FrontendURL                         string                       `json:"frontend_url"`
 	InvitationCodeEnabled               bool                         `json:"invitation_code_enabled"`
@@ -370,7 +370,7 @@ type UpdateSettingsRequest struct {
 
 	// Available Channels feature switch (user-facing)
 	AvailableChannelsEnabled *bool   `json:"available_channels_enabled"`
-	AvailableChannelsLayout  *string `json:"available_channels_layout" binding:"omitempty,oneof=card list"`
+	AvailableChannelsLayout  *string `json:"available_channels_layout" binding:"omitempty,oneof=card list both"`
 
 	// Subscription feature switch (user-facing subscription surface; see SettingKeySubscriptionEnabled)
 	SubscriptionEnabled *bool `json:"subscription_enabled"`
@@ -378,6 +378,7 @@ type UpdateSettingsRequest struct {
 	// Model Plaza feature switches + description
 	ModelPlazaEnabled     *bool   `json:"model_plaza_enabled"`
 	ModelPlazaRequireAuth *bool   `json:"model_plaza_require_auth"`
+	ModelPlazaLayout      *string `json:"model_plaza_layout" binding:"omitempty,oneof=card list both"`
 	ModelPlazaDescription *string `json:"model_plaza_description"`
 
 	// Plugin management menu visibility switch; plugin runtime is unaffected.
@@ -547,6 +548,9 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 	if req.AvailableChannelsLayout == nil {
 		omitted[service.SettingKeyAvailableChannelsLayout] = struct{}{}
 	}
+	if req.ModelPlazaLayout == nil {
+		omitted[service.SettingKeyModelPlazaLayout] = struct{}{}
+	}
 	// This live display setting must not be rewritten from an earlier read by
 	// an unrelated save while an administrator is toggling an active stream.
 	if req.OpenAICodexSafetyBufferingSuppressed == nil {
@@ -612,6 +616,10 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 	registrationEmailDomainQuotaEnabled := previousSettings.RegistrationEmailDomainQuotaEnabled
 	if req.RegistrationEmailDomainQuotaEnabled != nil {
 		registrationEmailDomainQuotaEnabled = *req.RegistrationEmailDomainQuotaEnabled
+	}
+	promoCodeEnabled := previousSettings.PromoCodeEnabled
+	if req.PromoCodeEnabled != nil {
+		promoCodeEnabled = *req.PromoCodeEnabled
 	}
 	if passkeyEnabled {
 		configured, _, _ := h.settingService.PasskeyConfiguration()
@@ -1678,7 +1686,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		EmailVerifyEnabled:                  req.EmailVerifyEnabled,
 		RegistrationEmailSuffixWhitelist:    req.RegistrationEmailSuffixWhitelist,
 		RegistrationEmailDomainQuotaEnabled: registrationEmailDomainQuotaEnabled,
-		PromoCodeEnabled:                    req.PromoCodeEnabled,
+		PromoCodeEnabled:                    promoCodeEnabled,
 		PasswordResetEnabled:                req.PasswordResetEnabled,
 		FrontendURL:                         req.FrontendURL,
 		InvitationCodeEnabled:               req.InvitationCodeEnabled,
@@ -2220,6 +2228,12 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 			}
 			return previousSettings.ModelPlazaRequireAuth
 		}(),
+		ModelPlazaLayout: func() string {
+			if req.ModelPlazaLayout != nil {
+				return *req.ModelPlazaLayout
+			}
+			return previousSettings.ModelPlazaLayout
+		}(),
 		ModelPlazaDescription: func() string {
 			if req.ModelPlazaDescription != nil {
 				return *req.ModelPlazaDescription
@@ -2716,6 +2730,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 
 		ModelPlazaEnabled:       updatedSettings.ModelPlazaEnabled,
 		ModelPlazaRequireAuth:   updatedSettings.ModelPlazaRequireAuth,
+		ModelPlazaLayout:        updatedSettings.ModelPlazaLayout,
 		ModelPlazaDescription:   updatedSettings.ModelPlazaDescription,
 		PluginManagementEnabled: updatedSettings.PluginManagementEnabled,
 

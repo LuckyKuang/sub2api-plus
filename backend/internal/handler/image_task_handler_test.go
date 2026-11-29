@@ -101,6 +101,14 @@ type asyncImageMemoryHistory struct {
 	order []string
 }
 
+func (h *asyncImageMemoryHistory) ListConsole(ctx context.Context, owner service.ImageTaskOwner, filter service.ImageTaskHistoryFilter) ([]*service.ImageTaskRecord, bool, error) {
+	return h.List(ctx, owner, filter)
+}
+
+func (h *asyncImageMemoryHistory) GetConsole(ctx context.Context, owner service.ImageTaskOwner, id string) (*service.ImageTaskRecord, error) {
+	return h.Get(ctx, owner, id)
+}
+
 func (h *asyncImageMemoryHistory) Save(_ context.Context, task *service.ImageTaskRecord) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()

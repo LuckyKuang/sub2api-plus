@@ -65,7 +65,6 @@ func registerAdminSupportRoutes(admin *gin.RouterGroup, h *handler.Handlers, set
 	support.GET("/image-tasks/filters", h.ImageTasks.Filters)
 	support.GET("/image-tasks", h.ImageTasks.List)
 	support.GET("/image-tasks/:task_id", h.ImageTasks.Get)
-	support.GET("/image-tasks/:task_id/images/:index", h.ImageTasks.Image)
 	support.GET("/image-tasks/:task_id/download", h.ImageTasks.Download)
 
 	images := support.Group("/images", h.APIKey.RequireSupportImageKey)

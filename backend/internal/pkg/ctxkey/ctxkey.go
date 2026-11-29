@@ -56,8 +56,11 @@ const (
 	// 用于区分"用错端点"与"端点用对了但账号没能力"。
 	OpenAIImagesEndpoint Key = "ctx_openai_images_endpoint"
 
-	// Group 认证后的分组信息，由 API Key 认证中间件设置
+	// Group 当前分组信息，由 API Key 认证中间件初始化，调度时可切换。
 	Group Key = "ctx_group"
+
+	// AuthenticatedGroupID 是 API Key 鉴权确认的入口分组 ID，供插件提示词判定。
+	AuthenticatedGroupID Key = "ctx_authenticated_group_id"
 
 	// UserID 认证后的 Sub2API 用户 ID，由 API Key 认证中间件设置。
 	// 供 service 层执行用户级策略，不能使用客户端请求体中的 user 标识替代。

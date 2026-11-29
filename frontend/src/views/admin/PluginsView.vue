@@ -340,6 +340,23 @@
                 <span class="input-label">{{ t("admin.plugins.roleExpertise") }}</span>
                 <input v-model="requestConfig.description" type="text" class="input w-full" data-testid="plugin-role-expertise" />
               </label>
+              <div v-if="isCodingAssistantPlugin" data-testid="plugin-role-group-whitelist">
+                <p class="input-label">{{ t("admin.plugins.roleGroupWhitelist") }}</p>
+                <CheckboxDropdown
+                  :model-value="requestConfig.group_ids ?? []"
+                  :options="requestGroupOptions"
+                  :label="t('admin.plugins.roleSelectGroups')"
+                  :disabled="requestConfigSaving"
+                  searchable
+                  @update:model-value="requestConfig.group_ids = $event"
+                />
+                <p class="mt-1 text-xs surface-muted" aria-live="polite">
+                  {{ t(requestConfig.group_ids?.length ? "admin.plugins.roleGroupWhitelistHint" : "admin.plugins.roleGroupWhitelistEmpty") }}
+                </p>
+                <p v-if="requestGroupsLoadFailed" class="mt-1 text-xs text-rose-500">
+                  {{ t("admin.plugins.roleGroupCatalogError") }}
+                </p>
+              </div>
               <label class="block">
                 <span class="input-label">{{ t("admin.plugins.rolePrompt") }}</span>
                 <textarea
@@ -464,6 +481,7 @@ import {
 import { useAppStore } from "@/stores";
 import AppLayout from "@/components/layout/AppLayout.vue";
 import BaseDialog from "@/components/common/BaseDialog.vue";
+import CheckboxDropdown from "@/components/common/CheckboxDropdown.vue";
 import Select, { type SelectOption } from "@/components/common/Select.vue";
 import Icon from "@/components/icons/Icon.vue";
 import TotpStepUpDialog from "@/components/auth/TotpStepUpDialog.vue";
@@ -497,6 +515,7 @@ interface PluginRequestConfig {
   description?: string;
   prompt?: string;
   default_text?: string;
+  group_ids?: number[];
   platform_overrides?: Record<string, string>;
   account_overrides?: PluginRequestAccountOverride[];
 }
@@ -513,6 +532,8 @@ const rolloutValues = ref<Record<number, number>>({});
 const configPlugin = ref<PluginInstallation | null>(null);
 const uiSession = ref<PluginUISession | null>(null);
 const requestConfig = ref<PluginRequestConfig>({});
+const requestGroupCatalog = ref<{ value: number; label: string }[]>([]);
+const requestGroupsLoadFailed = ref(false);
 const requestPlatform = ref<string | null>(null);
 const requestAccountType = ref<string | null>(null);
 const requestScopedPromptInput = ref<HTMLTextAreaElement | null>(null);
@@ -527,6 +548,18 @@ const iframeHeight = ref(640);
 const pluginFrameLoaded = ref(false);
 const pendingBridgeRequests = new Map<string, number>();
 let uiSessionVersion = 0;
+
+const isCodingAssistantPlugin = computed(() => configPlugin.value?.plugin_key === "local.coding-assistant");
+
+const requestGroupOptions = computed(() => {
+  const catalog = requestGroupCatalog.value;
+  const knownIDs = new Set(catalog.map(({ value }) => value));
+  const missing = (requestConfig.value.group_ids ?? []).filter((id) => !knownIDs.has(id));
+  return [
+    ...catalog,
+    ...missing.map((id) => ({ value: id, label: t("admin.plugins.roleGroupUnavailable", { id }) })),
+  ];
+});
 
 const requestCapabilities = computed(() => (configPlugin.value?.manifest.capabilities ?? []).filter(
   (capability) => capability.id === "request.instructions.prepend.v1",
@@ -784,9 +817,14 @@ async function openConfiguration(plugin: PluginInstallation): Promise<void> {
     requestConfigLoaded.value = false;
     requestConfigLoading.value = true;
     try {
-      const config = await adminAPI.plugins.getConfig(plugin.id);
+      const [config, groups] = await Promise.all([
+        adminAPI.plugins.getConfig(plugin.id),
+        isCodingAssistantPlugin.value ? adminAPI.groups.getAllIncludingInactive().catch(() => null) : [],
+      ]);
       if (version !== requestConfigVersion || configPlugin.value?.id !== plugin.id) return;
       requestConfig.value = (config ?? {}) as PluginRequestConfig;
+      requestGroupCatalog.value = (groups ?? []).map((group) => ({ value: group.id, label: group.name }));
+      requestGroupsLoadFailed.value = groups === null;
       const platform = Object.entries(requestConfig.value.platform_overrides ?? {})
         .find(([, prompt]) => prompt?.trim())?.[0] ?? requestConfig.value.account_overrides?.[0]?.platform ?? null;
       selectRequestPlatform(platform);

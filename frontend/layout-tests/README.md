@@ -53,11 +53,15 @@ and empty-row borders. Dense-record fallbacks retain multiple field columns on
 desktop, one on phones, and full-width selection and action rows.
 The embedded Model Plaza checks that two complete cards fit below the header
 at 390×844, that copying a model ID and opening its full-screen details use
-distinct click targets, and that the 1440px catalog has three cards per row.
+distinct click targets, and that the 1440px catalog has four cards per row.
+The standalone Model Plaza also checks a list-only setting, and the embedded
+view checks that offering both layouts starts with cards and can switch to a list.
 Administrator fixed-scroll ownership remains covered. The unified image-task
 case mounts the real mode cards and ordinary history at phone widths in both
 themes/languages, checks their viewport bounds and confirms that disabled new
-submissions preserve history and explain the reason.
+submissions preserve history and explain the reason. The ordinary image gallery
+checks that the browser requests the small list and large detail variants and
+preserves landscape, portrait and long-image proportions.
 The administrator fixture checks the original 12/16/24px shell insets, expanded
 and collapsed sidebars, independent toolbar and pagination surfaces, pinned
 columns during horizontal scrolling, full mobile record fields and actions,
@@ -67,6 +71,13 @@ order, frameless embedded tabs, actions following the final query field,
 right alignment, uniform control heights and wrapping without page overflow.
 Centered distribution tables keep their scrollport within the parent card while
 preserving wide columns and synchronized horizontal header scrolling.
+The admin Model Distribution chart checks the four visible 6 px row corners
+after expansion, shared column widths, and reachability of the last detail row.
+Admin and user usage pages position the IP batch action before the date range
+on desktop and above it on phones. Counts follow the active tab and page.
+Admin usage checks the compact 14px desktop and 8px phone shell insets and
+10px desktop gaps between its controls, records, and pager. The user usage
+table checks 7px vertical and 6px horizontal padding in the fixed header.
 Real user usage records also exercise mouse-wheel scrolling in the native table
 and responsive cards, fixed pagination, and server requests for the selected page.
 It also checks body-portalled user colors and preserved admin default insets.

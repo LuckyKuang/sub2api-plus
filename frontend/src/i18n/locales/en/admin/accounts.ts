@@ -123,6 +123,20 @@ export default {
         typesafe: 'TypeSafe / Jev',
       },
       cnProviders: {
+        stepfun: {
+          noUpstreamWindow: 'No upstream usage windows',
+          localQuota: 'Local quota',
+          noSnapshot: 'No Step Plan usage data yet',
+          noPlan: 'No active Step Plan',
+          creditsRemaining: 'Credit remaining',
+          subscription: 'Subscription',
+          topup: 'Top-up',
+          creditsUnavailable: 'Credit usage unavailable',
+          noCredits: 'No Credit buckets',
+          unsupportedCredits: 'Unsupported Credit bucket type',
+          resetsAt: 'Resets {time}',
+          expiresAt: 'Expires {time}',
+        },
         startPlan: {
           title: 'Start Plan',
           available: 'Available',

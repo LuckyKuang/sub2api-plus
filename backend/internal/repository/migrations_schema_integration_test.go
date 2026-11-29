@@ -43,6 +43,12 @@ func TestMigrationsRunner_IsIdempotent_AndSchemaIsUpToDate(t *testing.T) {
 	require.NoError(t, tx.QueryRowContext(context.Background(), "SELECT COUNT(*) FROM schema_migrations").Scan(&applied))
 	require.GreaterOrEqual(t, applied, 7, "expected schema_migrations to contain applied migrations")
 
+	// The thumbnail worker and console depend on the durable queue schema.
+	requireColumn(t, tx, "async_image_tasks", "thumbnails", "jsonb", 0, false)
+	requireColumn(t, tx, "async_image_tasks", "thumbnail_retry_at", "timestamp with time zone", 0, true)
+	requireColumn(t, tx, "async_image_tasks", "thumbnail_attempts", "integer", 0, false)
+	requireIndex(t, tx, "async_image_tasks", "async_image_tasks_thumbnail_queue_idx")
+
 	// users: columns required by repository queries
 	requireColumn(t, tx, "users", "username", "character varying", 100, false)
 	requireColumn(t, tx, "users", "notes", "text", 0, false)

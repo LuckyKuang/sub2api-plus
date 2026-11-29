@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, shallowMount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import type { ModelPlazaGroup, PlazaModel } from '@/api/modelPlaza'
+import type { CatalogLayout } from '@/types'
 import ModelPlazaContent from '../ModelPlazaContent.vue'
 import PlazaFilterBar from '../PlazaFilterBar.vue'
 import PlazaModelCard from '../PlazaModelCard.vue'
@@ -33,15 +34,42 @@ const plus = group(1, 'Plus', [model('provider/Mix'), model('plus-only')], { use
 const pro = group(2, 'Pro', [model('provider/Mix'), model('pro-only')], { rate_multiplier: 0.5 })
 const composite = group(3, 'Composite', [model('provider/Mix', 'anthropic')], { platform: 'composite' })
 
-function catalog() {
+function catalog(layout?: CatalogLayout, embedded = true) {
   return shallowMount(ModelPlazaContent, {
-    props: { loading: false, embedded: true, response: { description: '', groups: [pro, composite, plus] } }
+    props: { loading: false, embedded, layout, response: { description: '', groups: [pro, composite, plus] } }
   })
 }
 
 describe('Model Plaza browsing', () => {
+  it.each([false, true])('uses the administrator layout in standalone and embedded views (%s)', async embedded => {
+    const page = catalog(undefined, embedded)
+    const filter = page.getComponent(PlazaFilterBar)
+    expect(filter.props('showViewSwitch')).toBe(false)
+    expect(page.findAllComponents(PlazaModelCard)).toHaveLength(4)
+    filter.vm.$emit('update:view', 'table')
+    await nextTick()
+    expect(page.findComponent(PlazaGroupSection).exists()).toBe(false)
+
+    await page.setProps({ layout: 'list' })
+    expect(filter.props('showViewSwitch')).toBe(false)
+    expect(page.findAllComponents(PlazaGroupSection)).toHaveLength(3)
+    expect(page.findComponent(PlazaModelCard).exists()).toBe(false)
+
+    await page.setProps({ layout: 'both' })
+    expect(filter.props('showViewSwitch')).toBe(true)
+    expect(page.findAllComponents(PlazaModelCard)).toHaveLength(4)
+    filter.vm.$emit('update:view', 'table')
+    await nextTick()
+    expect(page.findAllComponents(PlazaGroupSection)).toHaveLength(3)
+    await page.setProps({ layout: 'card' })
+    expect(filter.props('showViewSwitch')).toBe(false)
+    expect(page.findAllComponents(PlazaModelCard)).toHaveLength(4)
+    await page.setProps({ layout: 'both' })
+    expect(page.findAllComponents(PlazaModelCard)).toHaveLength(4)
+  })
+
   it('quotes one visible group per exact platform/model identity and compares every authorized offer', async () => {
-    const page = catalog()
+    const page = catalog('both')
     const cards = page.findAllComponents(PlazaModelCard)
     expect(cards).toHaveLength(4)
     const shared = cards.filter(card => card.props('model').name === 'provider/Mix')
@@ -60,9 +88,11 @@ describe('Model Plaza browsing', () => {
     const detail = page.getComponent(PlazaModelDetail)
     expect(detail.props('group').name).toBe('Pro')
     expect(detail.props('offers').map(offer => offer.group.name)).toEqual(['Plus', 'Pro'])
-    detail.vm.$emit('close')
     filters.vm.$emit('update:view', 'table')
     await nextTick()
+    expect(page.getComponent(PlazaModelDetail).props('group').name).toBe('Pro')
+    expect(filters.props('search')).toBe('  MIX  ')
+    expect(filters.props('groupId')).toBe(pro.id)
     const section = page.getComponent(PlazaGroupSection)
     expect(section.props('group').models.map(m => m.name)).toEqual(['provider/Mix'])
     section.vm.$emit('open', pro.models[0])

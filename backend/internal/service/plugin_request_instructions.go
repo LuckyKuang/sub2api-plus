@@ -9,11 +9,13 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/LuckyKuang/sub2api-plus/internal/domain"
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/ctxkey"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
 )
@@ -22,11 +24,14 @@ const pluginRequestInstructionMaxBodyBytes = 32 * 1024 * 1024
 
 const pluginInstructionProtocolSystemOne = "systemone"
 
+const codingAssistantPluginKey = "local.coding-assistant"
+
 type pluginRequestInstructionConfig struct {
 	Name              string                         `json:"name,omitempty"`
 	Description       string                         `json:"description,omitempty"`
 	Prompt            string                         `json:"prompt,omitempty"`
 	DefaultText       string                         `json:"default_text"`
+	GroupIDs          []int64                        `json:"group_ids,omitempty"`
 	PlatformOverrides map[string]string              `json:"platform_overrides,omitempty"`
 	AccountOverrides  []pluginRequestAccountOverride `json:"account_overrides,omitempty"`
 }
@@ -59,6 +64,16 @@ func validatePluginRequestInstructionConfig(raw []byte) (pluginRequestInstructio
 	}
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
 		return config, errors.New("请求处理配置只能包含一个 JSON 对象")
+	}
+	groupIDs := make(map[int64]struct{}, len(config.GroupIDs))
+	for _, id := range config.GroupIDs {
+		if id <= 0 {
+			return config, errors.New("group_ids 必须使用正整数分组 ID")
+		}
+		if _, exists := groupIDs[id]; exists {
+			return config, fmt.Errorf("group_ids 包含重复分组 ID: %d", id)
+		}
+		groupIDs[id] = struct{}{}
 	}
 	for _, field := range []struct{ key, text string }{
 		{"name", config.Name},
@@ -251,7 +266,7 @@ func pluginAccountType(value string) string {
 	return value
 }
 
-func (m *PluginManager) RequestInstructionsForAccount(account *Account) string {
+func (m *PluginManager) RequestInstructionsForAccount(ctx context.Context, account *Account) string {
 	if m == nil || account == nil {
 		return ""
 	}
@@ -260,9 +275,17 @@ func (m *PluginManager) RequestInstructionsForAccount(account *Account) string {
 	if len(rules) == 0 {
 		return ""
 	}
+	var groupID int64
+	if ctx != nil {
+		groupID, _ = ctx.Value(ctxkey.AuthenticatedGroupID).(int64)
+	}
 	texts := make([]string, 0, len(rules))
 	for _, rule := range rules {
 		if rule.platform != account.Platform || rule.accountType != accountType {
+			continue
+		}
+		if (rule.pluginKey == codingAssistantPluginKey || len(rule.config.GroupIDs) > 0) &&
+			(groupID <= 0 || !slices.Contains(rule.config.GroupIDs, groupID)) {
 			continue
 		}
 		if rule.rollout <= 0 || int(stablePluginBucket(account.ID)) >= rule.rollout {
@@ -463,15 +486,15 @@ func prependSystemOneInstructions(body []byte, text string) ([]byte, bool) {
 	return updated, true
 }
 
-func (m *PluginManager) requestInstructionsForBody(body []byte, account *Account) string {
+func (m *PluginManager) requestInstructionsForBody(ctx context.Context, body []byte, account *Account) string {
 	if len(body) == 0 || len(body) > pluginRequestInstructionMaxBodyBytes {
 		return ""
 	}
-	return m.RequestInstructionsForAccount(account)
+	return m.RequestInstructionsForAccount(ctx, account)
 }
 
-func (m *PluginManager) applyInstructionsToBody(body []byte, account *Account, protocol string) []byte {
-	modified, changed := ApplyPluginRequestInstructions(body, protocol, m.requestInstructionsForBody(body, account))
+func (m *PluginManager) applyInstructionsToBody(ctx context.Context, body []byte, account *Account, protocol string) []byte {
+	modified, changed := ApplyPluginRequestInstructions(body, protocol, m.requestInstructionsForBody(ctx, body, account))
 	if !changed {
 		return body
 	}
@@ -486,7 +509,7 @@ func (s *OpenAIGatewayService) applyPluginResponsesWSInstructions(ctx context.Co
 	if err != nil {
 		return body
 	}
-	return s.pluginManager.applyInstructionsToBody(body, owner, APIProtocolResponses)
+	return s.pluginManager.applyInstructionsToBody(ctx, body, owner, APIProtocolResponses)
 }
 
 // pluginInstructionsAppliedKey marks a body that already passed the
@@ -508,11 +531,11 @@ func pluginInstructionsApplied(ctx context.Context) bool {
 // applyPluginInstructionsToBody applies the configured blocks to a protocol
 // body. Callers that encode or compress the body before the transport hook must
 // use this first and mark the request context.
-func (s *OpenAIGatewayService) applyPluginInstructionsToBody(body []byte, account *Account, protocol string) []byte {
+func (s *OpenAIGatewayService) applyPluginInstructionsToBody(ctx context.Context, body []byte, account *Account, protocol string) []byte {
 	if s == nil {
 		return body
 	}
-	return s.pluginManager.applyInstructionsToBody(body, account, protocol)
+	return s.pluginManager.applyInstructionsToBody(ctx, body, account, protocol)
 }
 
 // applyPluginRequestInstructions is the final pre-signing choke point. It runs
@@ -535,7 +558,7 @@ func applyPluginRequestInstructionsWithManager(manager *PluginManager, request *
 	if manager == nil || request == nil || account == nil || request.Body == nil {
 		return request, nil
 	}
-	text := manager.RequestInstructionsForAccount(account)
+	text := manager.RequestInstructionsForAccount(request.Context(), account)
 	if text == "" {
 		return request, nil
 	}

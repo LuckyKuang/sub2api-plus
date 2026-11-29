@@ -268,6 +268,10 @@ Codex source above. The gateway changes cover both OAuth and API-key routes:
 - [Named additional context](https://github.com/openai/codex/blob/154e8736a51224e12b2d990753622a2cd8118f54/codex-rs/context-fragments/src/additional_context.rs)
   uses a named `function_call_output` without a call ID. Its content remains
   subject to the shared audit contract, while it creates no paired-call dependency.
+  [Codex 0.169.0](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/features/src/lib.rs#L1251-L1256)
+  enables this form by default under [`untrusted_as_tool_output`](https://github.com/openai/codex/pull/60487).
+  Plus adapts the form at third-party OpenAI API-key HTTP Responses destinations
+  using the client's external user-context representation.
 - [Workspace selection](https://github.com/openai/codex/blob/154e8736a51224e12b2d990753622a2cd8118f54/codex-rs/login/src/auth/manager/workspace_switching.rs)
   retains the original ID/refresh token. Session import adopts the selected
   access token's account, plan and government routing only for a matching

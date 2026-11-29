@@ -89,7 +89,7 @@
         <Doughnut :data="chartData" :options="doughnutOptions" />
       </div>
       <div class="record-table-scroll max-h-48 w-full min-w-0 flex-1 overflow-auto">
-        <table class="record-table record-table-compact w-full text-xs">
+        <table class="record-table w-full text-xs" data-testid="model-distribution-records">
           <thead>
             <tr class="surface-muted">
               <th class="pb-2 text-left">{{ t('admin.dashboard.model') }}</th>

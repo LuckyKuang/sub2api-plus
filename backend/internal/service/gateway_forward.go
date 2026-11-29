@@ -457,7 +457,7 @@ func (s *GatewayService) Forward(ctx context.Context, c *gin.Context, account *A
 	}
 	// Request instructions run on the final plain JSON before signing, so the
 	// signed body and the transmitted body stay identical.
-	if modified := s.applyPluginInstructionsToBody(body, account, APIProtocolAnthropic); !bytes.Equal(modified, body) {
+	if modified := s.applyPluginInstructionsToBody(ctx, body, account, APIProtocolAnthropic); !bytes.Equal(modified, body) {
 		if err := replaceBody(modified); err != nil {
 			return nil, err
 		}

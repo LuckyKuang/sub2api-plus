@@ -4,13 +4,10 @@ import (
 	"context"
 	"errors"
 	"io"
-	"math"
 	"net/http"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
-	"unicode/utf16"
 
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/cnoauth"
 	"github.com/tidwall/gjson"
@@ -140,106 +137,30 @@ func (s *CNProviderQuotaService) queryNativeOAuthUsage(ctx context.Context, a *A
 			validSnapshot = len(result.Tiers) > 0
 		}
 	} else {
-		result.Tiers, result.PlanLevel, validSnapshot = parseStepUsageTiers(body)
+		result.Tiers, result.PlanLevel, result.StepFunPlan = parseStepPlanUsage(body, now)
+		validSnapshot = result.StepFunPlan != nil
 	}
 	if !validSnapshot {
 		result.Error = "Native usage contains no recognized quota observation"
 		return result, nil
 	}
 	updates := cnQuotaSnapshotExtraUpdates(a.Platform, result.Tiers, now)
-	if cnQuotaRequiresGeneration(queryOwner) {
+	if result.StepFunPlan != nil {
+		updates[stepFunPlanUsageExtraKey] = result.StepFunPlan
+	}
+	if cnQuotaRequiresGeneration(queryOwner) || result.StepFunPlan != nil {
 		cnQuotaBoundExtraUpdates(queryOwner, updates)
 	}
 	result.Persisted, err = persistCNControlExtra(ctx, s.accountRepo, queryOwner, updates)
 	if err != nil || !result.Persisted {
+		if result.StepFunPlan != nil {
+			result.StepFunPlan, result.Tiers, result.PlanLevel = nil, nil, ""
+		}
 		result.Error = "Native usage owner changed or snapshot persistence unavailable"
 		return result, nil
 	}
 	result.Success = true
 	return result, nil
-}
-
-// Validate the official schema v1 coding snapshot atomically. One malformed
-// sibling invalidates the snapshot; explicitly unlimited windows stay unknown.
-func parseStepUsageTiers(body []byte) ([]CNQuotaTier, string, bool) {
-	if !gjson.ValidBytes(body) {
-		return nil, "", false
-	}
-	root := gjson.ParseBytes(body)
-	version, observed := root.Get("schema_version"), root.Get("observed_at_ms")
-	if version.Type != gjson.Number || version.Float() != 1 || root.Get("scope").Type != gjson.String || root.Get("scope").String() != "personal_account" || !stepPositiveInteger(observed, float64(time.Now().UnixMilli()+120000)) || !stepPositiveID(root.Get("account.id")) || root.Get("plan.family").String() != "coding" || root.Get("quota.state").String() != "known" {
-		return nil, "", false
-	}
-	plan, quota := root.Get("plan"), root.Get("quota")
-	if (plan.Get("state").String() != "known" && plan.Get("state").String() != "unavailable") || !stepNullableText(plan.Get("name")) || !stepNullableText(quota.Get("reason")) || (quota.Get("allowed").Type != gjson.True && quota.Get("allowed").Type != gjson.False) {
-		return nil, "", false
-	}
-	subscription := plan.Get("subscription")
-	if subscription.Raw != "null" && (!subscription.IsObject() || !stepPositiveID(subscription.Get("id")) || !stepNullableTime(subscription.Get("expires_at_ms"))) {
-		return nil, "", false
-	}
-	if plan.Get("state").String() == "unavailable" && (plan.Get("name").Raw != "null" || subscription.Raw != "null") {
-		return nil, "", false
-	}
-	windows, buckets := quota.Get("windows"), quota.Get("credit_buckets")
-	if !windows.IsArray() || len(windows.Array()) != 2 || !buckets.IsArray() || len(buckets.Array()) != 0 {
-		return nil, "", false
-	}
-	var tiers []CNQuotaTier
-	seen := map[string]bool{}
-	for _, w := range windows.Array() {
-		window := ""
-		switch w.Get("id").String() {
-		case "five_hour":
-			window = "5h"
-		case "weekly":
-			window = "weekly"
-		default:
-			return nil, "", false
-		}
-		if seen[window] {
-			return nil, "", false
-		}
-		seen[window] = true
-		limited, reset := w.Get("limited"), w.Get("resets_at_ms")
-		value := w.Get("used_percent")
-		if (limited.Type != gjson.True && limited.Type != gjson.False) || !stepNullableTime(reset) {
-			return nil, "", false
-		}
-		if limited.Type == gjson.False {
-			if value.Raw != "null" {
-				return nil, "", false
-			}
-			continue
-		}
-		if value.Type != gjson.Number || math.IsInf(value.Float(), 0) || value.Float() < 0 || value.Float() > 100 {
-			return nil, "", false
-		}
-		tiers = append(tiers, CNQuotaTier{Window: window, UsedPercent: value.Float(), ResetAt: cnNormalizeResetTime(reset.Value())})
-	}
-	return tiers, root.Get("plan.name").String(), true
-}
-
-func stepPositiveInteger(value gjson.Result, maximum float64) bool {
-	return value.Type == gjson.Number && value.Float() > 0 && value.Float() <= maximum && math.Trunc(value.Float()) == value.Float()
-}
-
-func stepNullableTime(value gjson.Result) bool {
-	return value.Raw == "null" || stepPositiveInteger(value, 8640000000000000)
-}
-
-var stepPositiveIDPattern = regexp.MustCompile(`^\d{1,19}$`)
-
-func stepPositiveID(value gjson.Result) bool {
-	if value.Type != gjson.String || !stepPositiveIDPattern.MatchString(value.String()) {
-		return false
-	}
-	id, err := strconv.ParseInt(value.String(), 10, 64)
-	return err == nil && id > 0
-}
-
-func stepNullableText(value gjson.Result) bool {
-	return value.Raw == "null" || (value.Type == gjson.String && len(utf16.Encode([]rune(value.String()))) <= 1024)
 }
 
 var deepSeekWalletDecimal = regexp.MustCompile(`(?i)^-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$`)

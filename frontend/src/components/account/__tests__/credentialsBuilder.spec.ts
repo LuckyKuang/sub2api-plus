@@ -719,15 +719,26 @@ describe('native OAuth quota capabilities', () => {
     expect(cnBalanceCellVisible({ platform: 'minimax', type: 'oauth', credentials: { oauth_provider: 'minimax', account_mode: 'coding' } })).toBe(false)
   })
 
-  it.each(['kimi', 'stepfun'])('requires the matching native %s coding owner before showing quota', platform => {
+  it('requires the native Kimi coding owner before showing quota', () => {
     for (const credentials of [
-      { oauth_provider: platform, account_mode: 'payg' },
-      { oauth_provider: platform },
+      { oauth_provider: 'kimi', account_mode: 'payg' },
+      { oauth_provider: 'kimi' },
       { oauth_provider: 'deepseek', account_mode: 'coding' },
       { account_mode: 'coding' }
     ]) {
-      expect(cnQuotaCellVisible({ platform, type: 'oauth', credentials })).toBe(false)
+      expect(cnQuotaCellVisible({ platform: 'kimi', type: 'oauth', credentials })).toBe(false)
     }
+  })
+
+  it('shows native StepFun Plan usage regardless of the local account mode', () => {
+    for (const account_mode of ['coding', 'payg', undefined]) {
+      const credentials = { oauth_provider: 'stepfun', account_mode }
+      expect(cnQuotaCellVisible({ platform: 'stepfun', type: 'oauth', credentials })).toBe(true)
+      expect(cnQuotaCellVisible({ platform: 'stepfun', type: 'apikey', credentials })).toBe(false)
+    }
+    expect(cnQuotaCellVisible({
+      platform: 'stepfun', type: 'oauth', credentials: { oauth_provider: 'deepseek', account_mode: 'coding' }
+    })).toBe(false)
   })
 
   it('exposes the native DeepSeek payg wallet independently of coding quota', () => {

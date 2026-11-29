@@ -1403,6 +1403,22 @@ Codex external IDE context, unnamed context, and proposed plan chunks use
 the same shared post-audit adapter as browser context. The
 `configuration_update` item can record the last explicitly requested
 reasoning effort for the turn while the top-level request remains stable.
+
+For third-party OpenAI API-key destinations reached over HTTP Responses, named
+`function_call_output` items without a call ID are adapted to `user` messages.
+The message text is tagged as `<external_NAME>text</external_NAME>`, with
+delimiter characters in the source name percent-escaped. A string or an array
+of plain `input_text` parts can be represented this way. The gateway reports
+HTTP 400 `named_context_requires_text` for incompatible output and returns the
+equivalent WebSocket error event when using the HTTP bridge. This request-level
+failure has no upstream write, usage charge, account penalty, or account retry.
+Each outbound attempt starts from the canonical request, so an account switch
+uses the format appropriate to the new destination. Official and Gov API
+endpoints, the ChatGPT backend, and native WebSocket sends use their native
+representation for items that reach this adapter.
+Clients can select the user-message representation directly by setting
+`features.untrusted_as_tool_output = false` in Codex configuration.
+
 When a compatible upstream ends an SSE response with empty output, buffered
 Chat and Messages can reconstruct completed items from prior stream events.
 Text, refusal and reasoning parts retain suffixes and later parts supplied
