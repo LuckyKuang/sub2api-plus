@@ -772,6 +772,14 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id int64, input *U
 				normalizedExtra[key] = v
 			}
 		}
+		if account.Platform == PlatformStepFun {
+			for _, key := range stepFunUsageExtraKeys {
+				delete(normalizedExtra, key)
+				if value, exists := account.Extra[key]; exists {
+					normalizedExtra[key] = value
+				}
+			}
+		}
 		account.Extra = normalizedExtra
 		if account.Platform == PlatformAntigravity && wasOveragesEnabled && !account.IsOveragesEnabled() {
 			delete(account.Extra, "antigravity_credits_overages") // 清理旧版 overages 运行态

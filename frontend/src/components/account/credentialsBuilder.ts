@@ -748,7 +748,8 @@ export function cnQuotaCellVisible(account: CNUsageCellAccount): boolean {
   const { platform } = account
   const mode = cnUsageCellAccountMode(account)
   if (account.type === 'oauth') {
-    if (platform === 'kimi' || platform === 'minimax' || platform === 'stepfun') {
+    if (platform === 'stepfun') return account.credentials?.oauth_provider === 'stepfun'
+    if (platform === 'kimi' || platform === 'minimax') {
       return account.credentials?.oauth_provider === platform && mode === 'coding'
     }
     if (platform === 'zhipu') {

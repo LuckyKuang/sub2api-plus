@@ -144,6 +144,11 @@ export const FeatureFlags = {
     mode: 'opt-in',
     label: 'Affiliate',
   }),
+  promoCode: defineFlag({
+    key: 'promo_code_enabled',
+    mode: 'opt-in',
+    label: 'Promo Code',
+  }),
   // Read-only: enabled by the deployment's MCP_PUBLIC_URL, not an admin toggle.
   mcp: defineFlag({
     key: 'mcp_enabled',

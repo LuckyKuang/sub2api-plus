@@ -76,6 +76,18 @@ code's budget nor delete it. External error codes (`INVALID_VERIFY_CODE`,
 `VERIFY_CODE_TOO_FREQUENT`, `VERIFY_CODE_MAX_ATTEMPTS`) and the resend cooldown are
 unchanged.
 
+## Registration promo codes
+
+Enable **Promo Code** under **System Settings → Feature Switches** to show
+the admin Promo Codes page and the promo-code field on the registration form.
+The switch defaults to off for a fresh install or a missing setting. An
+upgrade keeps the saved `promo_code_enabled` value, and a settings update
+that omits the field keeps the current value.
+
+While the switch is off, the public validation endpoint reports
+`PROMO_CODE_DISABLED` and registration does not apply promo-code benefits.
+Turning the switch off keeps existing codes and their usage records.
+
 ## Password Reset Tokens
 
 Password reset cache entries store only the hex-encoded SHA-256 hash of the token and

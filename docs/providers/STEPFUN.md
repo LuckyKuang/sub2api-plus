@@ -234,27 +234,33 @@ the existing restriction. Credentials stay on the server throughout discovery.
 StepFun participates in groups, composite routing (`stepfun/…`, `step/…`,
 `step-…`), quotas, statistics and probes. OAuth Plan usage queries
 `GET https://api.stepfun.{com|ai}/step_plan/v1/usage` with the model key and
-same-owner identity. The quota projection reads schema version 1,
-`personal_account`, Coding Plan windows: `five_hour` and `weekly` map to the
-existing 5h/weekly snapshot. Only explicit limited-window percentages are
-observations. Missing, unlimited, malformed or unknown windows do not become
-zero usage; an unrecognized response preserves the previous snapshot.
-The response must satisfy the complete supported schema. A valid partial or
-unlimited snapshot, including both windows being unlimited, clears old
-percentages/reset timestamps for unobserved windows while advancing freshness;
-unlimited never means an invented zero-percent observation. Persistence atomically
+same-owner identity. The account list projects schema version 1,
+`personal_account` usage according to the upstream Plan family.
+Coding Plan displays the 5h and weekly percentages and resets, with an
+explicit Unlimited state for unbounded windows. Token Plan displays each
+supported subscription or top-up Credit bucket's remaining percentage from
+the reported `used_percent`, with the reported reset and expiry times.
+Missing percentages, zero-total buckets, partial Credit snapshots, unsupported
+bucket types and the absence of an active Plan have distinct display states.
+
+A valid snapshot advances freshness and replaces the previous Plan and
+window observations together. Malformed or unrecognized responses preserve the
+previous snapshot. Persistence atomically
 compares the captured full credential owner,
 platform/type, proxy and active account row; relinking or deletion cannot save
 the previous owner's quota. A failed comparison changes no snapshot, cache or
 outbox, and an outbox failure rolls the observation back. Such a result is not
-reported as a usable successful observation. Periodic collection includes Step
-Plan OAuth accounts; manual API-key accounts have no Plan quota query.
-Token-plan credit buckets and a monetary balance are not projected onto these
-percentage windows. A token-plan/credit-bucket or wallet-only response is an
-unsupported observation: it cannot refresh or overwrite the last authoritative
-percentage snapshot. CNY, USD and Plan Credits are not converted into one
-another, and do not supply an unpriced model with an inferred gateway USD rate.
-Local request usage remains available independently.
+reported as a usable successful observation. The account list only exposes
+snapshots bound to the current credential and proxy. Periodic collection
+includes Step Plan OAuth accounts. For manual API-key accounts, the list
+indicates upstream windows are unavailable and displays configured local
+quota separately. Local request usage remains in the Today Stats column.
+
+Credit buckets are isolated from rolling window scheduling and currency
+accounting. The projection stores percentages and times without raw Credit
+balances. Gateway billing uses configured model pricing.
+[Step Code account usage contract](https://github.com/stepfun-ai/Step-Code/blob/c1e9e299674df15bf65d83437eaa60cb49c64de0/packages/coding-agent/docs/account-usage.md#account).
+
 Migration 277 extends platform/probe constraints.
 
 ## Remote web search MCP contract audit
@@ -342,7 +348,8 @@ live provider acceptance:
 | Contract | Regression entrypoint |
 | --- | --- |
 | Six profiles × three HTTP entries × streaming/buffered, reasoning/text/cache and independent USD charges | `service/TestStepFunCapabilityBasicMatrix` |
-| Independent model prices, explicit channel overrides, unknown/router manual pricing, and unsupported credit/wallet observations | `service/TestStepFunPricingOfficialRatesAndReferenceCoverage`; `service/TestStepFunPricingCatalogAndChannelOverrides`; `service/TestStepFunOfficialCachedUsageAcrossProtocols`; `service/TestStepFunCreditsAndWalletsNeverBecomePercentageQuota` |
+| Independent model prices, explicit channel overrides, unknown/router manual pricing, and rejection of malformed Plan or wallet observations | `service/TestStepFunPricingOfficialRatesAndReferenceCoverage`; `service/TestStepFunPricingCatalogAndChannelOverrides`; `service/TestStepFunOfficialCachedUsageAcrossProtocols`; `service/TestStepFunCreditsAndWalletsNeverBecomePercentageQuota` |
+| OAuth Coding windows, Token Plan Credits, availability, and credential-owner persistence | `service/TestStepExplicitlyUnlimitedSnapshotClearsAllPreviousWindows`; `service/TestStepTokenPlanPersistsSeparateOwnerBoundCreditSnapshot`; `service/TestStepPlanUsageAvailabilityAndSchema`; `service/TestStepTokenPlanRejectsLateOwnerResponse`; `CNProviderQuotaCell.spec.ts`; `AccountUsageCell.spec.ts` |
 | Two interleaved tools, complete arguments and actual second-turn Chat history | `service/TestStepFunCapabilityParallelToolsAndResults`; `apicompat/TestStepFunParallelChatToolsKeepIndependentAnthropicBlockLifecycles` |
 | Rejections, explicit HTTP 200/SSE errors, EOF/read failures, missing usage/sentinel and caller cancellation | `service/TestStepFunCapabilityFailuresNeverBecomeSuccess`; `service/TestStepFunCapabilityStreamFailureAndTerminationContract`; `service/TestStepFunCapabilityCompletedWithoutUsageKeepsUnknownBillingSource` |
 | In-flight key/profile/proxy replacement, including same-row proxy edits and unchanged-owner control | `service/TestStepFunCapabilityLate401CannotQuarantineReplacementOwner` |

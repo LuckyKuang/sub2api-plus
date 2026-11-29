@@ -23,6 +23,52 @@
       </template>
     </div>
 
+    <template v-if="data?.success && data.stepfun_plan">
+      <div v-if="data.stepfun_plan.family === 'none'" class="text-xs surface-muted">
+        {{ t('admin.accounts.cnProviders.stepfun.noPlan') }}
+      </div>
+      <template v-else-if="data.stepfun_plan.family === 'token'">
+        <div v-if="data.stepfun_plan.quota_state === 'partial'" class="text-xs surface-muted">
+          {{ t('admin.accounts.cnProviders.stepfun.creditsUnavailable') }}
+        </div>
+        <template v-else>
+          <div v-if="data.stepfun_plan.credits?.length" class="text-xs surface-muted">
+            {{ t('admin.accounts.cnProviders.stepfun.creditsRemaining') }}
+          </div>
+          <div
+            v-for="(bucket, index) in data.stepfun_plan.credits"
+            :key="index"
+            data-test="stepfun-credit"
+            class="space-y-0.5"
+          >
+            <UsageProgressBar
+              :label="t(`admin.accounts.cnProviders.stepfun.${bucket.type}`)"
+              label-width="auto"
+              :color="bucket.type === 'subscription' ? 'indigo' : 'emerald'"
+              :utilization="bucket.remaining_percent ?? 0"
+              :utilization-unknown="bucket.remaining_percent == null"
+              remaining-capacity
+            />
+            <div v-if="bucket.resets_at_ms" class="text-[10px] surface-muted">
+              {{ t('admin.accounts.cnProviders.stepfun.resetsAt', { time: formatDateTime(new Date(bucket.resets_at_ms)) }) }}
+            </div>
+            <div v-if="bucket.expires_at_ms" class="text-[10px] surface-muted">
+              {{ t('admin.accounts.cnProviders.stepfun.expiresAt', { time: formatDateTime(new Date(bucket.expires_at_ms)) }) }}
+            </div>
+          </div>
+          <div v-if="data.stepfun_plan.unsupported_credits" class="text-xs surface-muted">
+            {{ t('admin.accounts.cnProviders.stepfun.unsupportedCredits') }}
+          </div>
+          <div v-else-if="!data.stepfun_plan.credits?.length" class="text-xs surface-muted">
+            {{ t('admin.accounts.cnProviders.stepfun.noCredits') }}
+          </div>
+        </template>
+      </template>
+    </template>
+    <div v-if="account.platform === 'stepfun' && !data && !loading && !error" class="text-xs surface-muted">
+      {{ t('admin.accounts.cnProviders.stepfun.noSnapshot') }}
+    </div>
+
     <!-- Explicit refresh action (aligned with the OpenAI "Query" / Grok "Probe"
          buttons): a verb label tells users this chip is clickable. The previous
          noun label ("5h/weekly") read as a passive caption and users could not
@@ -68,8 +114,9 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
-import type { CNProviderQuotaProbeResult } from '@/api/admin/cnProviders'
+import type { CNProviderQuotaProbeResult, StepFunPlanUsage } from '@/api/admin/cnProviders'
 import type { Account } from '@/types'
+import { formatDateTime } from '@/utils/format'
 import { cnQuotaCellVisible } from './credentialsBuilder'
 import UsageProgressBar from './UsageProgressBar.vue'
 
@@ -104,9 +151,12 @@ const readExtraString = (key: string): string => {
   return typeof v === 'string' ? v : ''
 }
 
-// 从持久化快照构造展示数据（缺少 5h/weekly 两档键时返回 null）。
+// Build the display from persisted rolling windows or a StepFun Plan observation.
 const snapshotData = computed<CNProviderQuotaProbeResult | null>(() => {
   const platform = props.account.platform
+  const stepfunPlan = platform === 'stepfun'
+    ? props.account.extra?.stepfun_plan_usage as StepFunPlanUsage | undefined
+    : undefined
   const tiers: NonNullable<CNProviderQuotaProbeResult['tiers']> = []
   for (const window of ['5h', 'weekly', 'monthly', 'monthly_code'] as const) {
     const unlimited = props.account.extra?.[`${platform}_${window}_unlimited`] === true
@@ -117,8 +167,8 @@ const snapshotData = computed<CNProviderQuotaProbeResult | null>(() => {
       tiers.push({ window, used_percent: used, reset_at: readExtraString(`${platform}_${window}_reset_at`) || undefined })
     }
   }
-  if (!tiers.length) return null
-  return { success: true, tiers } as CNProviderQuotaProbeResult
+  if (!tiers.length && !stepfunPlan) return null
+  return { success: true, tiers, stepfun_plan: stepfunPlan } as CNProviderQuotaProbeResult
 })
 
 const data = computed(() => probeData.value ?? snapshotData.value)
@@ -205,7 +255,11 @@ const handleProbe = async () => {
 }
 
 watch(
-  [() => props.account.id, () => props.account.platform],
+  [
+    () => props.account.id,
+    () => props.account.platform,
+    () => props.account.platform === 'stepfun' ? props.account.oauth_credential_owner : undefined,
+  ],
   () => {
     probeGeneration++
     probeData.value = null

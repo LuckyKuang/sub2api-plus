@@ -1512,21 +1512,6 @@
               <!-- Exact Email Blacklist -->
               <RegistrationEmailBlacklistEditor />
 
-              <!-- Promo Code -->
-              <div
-                class="flex items-center justify-between border-t border-[var(--surface-edge)] pt-4"
-              >
-                <div>
-                  <label class="font-medium text-gray-900 dark:text-white">{{
-                    t("admin.settings.registration.promoCode")
-                  }}</label>
-                  <p class="text-sm surface-muted">
-                    {{ t("admin.settings.registration.promoCodeHint") }}
-                  </p>
-                </div>
-                <Toggle v-model="form.promo_code_enabled" />
-              </div>
-
               <!-- Invitation Code -->
               <div
                 class="flex items-center justify-between border-t border-[var(--surface-edge)] pt-4"
@@ -6811,6 +6796,23 @@
         <div v-show="activeTab === 'features'" class="space-y-6">
 
         <div class="card workspace-shell">
+          <div class="flex items-center justify-between gap-4 p-6">
+            <div class="min-w-0">
+              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+                {{ t('admin.settings.features.promoCode.title') }}
+              </h2>
+              <p class="mt-1 text-sm surface-muted">
+                {{ t('admin.settings.features.promoCode.description') }}
+              </p>
+            </div>
+            <Toggle
+              v-model="form.promo_code_enabled"
+              :aria-label="t('admin.settings.features.promoCode.title')"
+            />
+          </div>
+        </div>
+
+        <div class="card workspace-shell">
           <div class="border-b border-[var(--surface-edge)] px-6 py-4">
             <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
               {{ t('admin.settings.features.qualityInspection.title') }}
@@ -9709,7 +9711,7 @@ const form = reactive<SettingsForm>({
   email_verify_enabled: false,
   registration_email_suffix_whitelist: [],
   registration_email_domain_quota_enabled: false,
-  promo_code_enabled: true,
+  promo_code_enabled: false,
   invitation_code_enabled: false,
   password_reset_enabled: false,
   totp_enabled: false,

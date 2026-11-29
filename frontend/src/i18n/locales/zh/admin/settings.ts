@@ -87,6 +87,10 @@ export default {
         sources: { account: '账号配置', global: '全局配置', compiled_default: '项目默认', environment: '环境变量' },
       },
       features: {
+        promoCode: {
+          title: '优惠码',
+          description: '开启后显示管理端优惠码入口，并允许用户在注册时使用优惠码。',
+        },
       qualityInspection: {
         title: '模型质量巡检',
         description: '按分组对单个模型做定时巡检。关闭时不发起任何请求、不产生费用；开启后仍需配置巡检计划才会调用模型。',
@@ -302,8 +306,6 @@ export default {
           discardConfirm: '放弃改动',
           discardCancel: '继续编辑',
         },
-        promoCode: '优惠码',
-        promoCodeHint: '允许用户在注册时使用优惠码',
         invitationCode: '邀请码注册',
         invitationCodeHint: '开启后，用户注册时需要填写有效的邀请码',
         passwordReset: '忘记密码',

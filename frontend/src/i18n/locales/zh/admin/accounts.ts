@@ -335,6 +335,20 @@ export default {
         typesafe: 'TypeSafe / Jev',
       },
       cnProviders: {
+        stepfun: {
+          noUpstreamWindow: '无可查询的上游窗口',
+          localQuota: '本地额度',
+          noSnapshot: '暂无 Step Plan 用量数据',
+          noPlan: '无有效的 Step Plan',
+          creditsRemaining: '剩余积分',
+          subscription: '订阅积分',
+          topup: '充值积分',
+          creditsUnavailable: '积分用量暂不可用',
+          noCredits: '暂无积分额度',
+          unsupportedCredits: '存在暂不支持的积分类型',
+          resetsAt: '{time} 重置',
+          expiresAt: '{time} 到期',
+        },
         startPlan: {
           title: 'Start Plan',
           available: '可用',

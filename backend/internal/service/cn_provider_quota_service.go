@@ -67,7 +67,8 @@ type CNProviderQuotaProbeResult struct {
 	// Balance 为同一次探测得到的余额（Command Code 积分与窗口同源），其余供应商为空。
 	Balance *CNProviderBalanceResult `json:"balance,omitempty"`
 	// Start is a separate entitlement observation, not a coding quota window.
-	StartPlan *ZhipuStartPlanEntitlement `json:"start_plan,omitempty"`
+	StartPlan   *ZhipuStartPlanEntitlement `json:"start_plan,omitempty"`
+	StepFunPlan *StepFunPlanUsage          `json:"stepfun_plan,omitempty"`
 }
 
 // CNProviderQuotaService 探测 Kimi / Zhipu / MiniMax Coding Plan、OpenCode Go、
@@ -381,6 +382,12 @@ func (s *CNProviderQuotaService) loadCodingPlanAccount(ctx context.Context, acco
 func validateCodingPlanAccount(account *Account) error {
 	if account == nil {
 		return infraerrors.New(http.StatusNotFound, "CN_QUOTA_ACCOUNT_NOT_FOUND", "account not found")
+	}
+	if account.Platform == PlatformStepFun {
+		if !account.IsDomesticOAuth() {
+			return infraerrors.New(http.StatusBadRequest, "CN_QUOTA_NOT_CODING_PLAN", "StepFun usage requires a personal Plan OAuth account")
+		}
+		return nil
 	}
 	if isZhipuStartPlan(account) {
 		return nil

@@ -87,6 +87,10 @@ export default {
         sources: { account: 'Account', global: 'Global settings', compiled_default: 'Project default', environment: 'Environment' },
       },
       features: {
+        promoCode: {
+          title: 'Promo Code',
+          description: 'Show Promo Codes in the admin menu and allow users to apply a code at registration.',
+        },
       qualityInspection: {
         title: 'Model Quality Inspection',
         description: 'Scheduled per-group inspection of a single model. When disabled it makes no requests and incurs no cost; after enabling you still need a configured plan before any model call happens.',
@@ -302,8 +306,6 @@ export default {
           discardConfirm: 'Discard',
           discardCancel: 'Keep Editing',
         },
-        promoCode: 'Promo Code',
-        promoCodeHint: 'Allow users to use promo codes during registration',
         invitationCode: 'Invitation Code Registration',
         invitationCodeHint: 'When enabled, users must enter a valid invitation code to register',
         passwordReset: 'Password Reset',

@@ -529,6 +529,22 @@
         :account="account"
         @updated="handleOllamaCloudUsageUpdated"
       />
+      <div v-else-if="account.platform === 'stepfun' && !cnQuotaCellVisible" class="space-y-1">
+        <div class="text-xs surface-muted">
+          {{ t('admin.accounts.cnProviders.stepfun.noUpstreamWindow') }}
+        </div>
+        <template v-if="hasApiKeyQuota">
+          <div class="text-xs surface-muted">{{ t('admin.accounts.cnProviders.stepfun.localQuota') }}</div>
+          <UsageProgressBar
+            v-for="bar in localQuotaBars"
+            :key="bar.label"
+            :label="bar.label"
+            :utilization="bar.utilization"
+            :resets-at="bar.resetsAt"
+            :color="bar.color"
+          />
+        </template>
+      </div>
       <div v-else class="space-y-1">
         <!-- 子单元格各自按 模式×平台 判定可见；两者都不可见时（智谱 payg 无公开
              余额端点、coding 探测也不适用）才回落到占位符。 -->
@@ -725,24 +741,12 @@
 
       <!-- API Key accounts with quota limits: show progress bars -->
       <UsageProgressBar
-        v-if="quotaDailyBar"
-        label="1d"
-        :utilization="quotaDailyBar.utilization"
-        :resets-at="quotaDailyBar.resetsAt"
-        color="indigo"
-      />
-      <UsageProgressBar
-        v-if="quotaWeeklyBar"
-        label="7d"
-        :utilization="quotaWeeklyBar.utilization"
-        :resets-at="quotaWeeklyBar.resetsAt"
-        color="emerald"
-      />
-      <UsageProgressBar
-        v-if="quotaTotalBar"
-        label="total"
-        :utilization="quotaTotalBar.utilization"
-        color="purple"
+        v-for="bar in localQuotaBars"
+        :key="bar.label"
+        :label="bar.label"
+        :utilization="bar.utilization"
+        :resets-at="bar.resetsAt"
+        :color="bar.color"
       />
 
       <!-- No data at all -->
@@ -1788,6 +1792,11 @@ const quotaTotalBar = computed((): QuotaBarInfo | null => {
   return makeQuotaBar(props.account.quota_used ?? 0, limit)
 })
 
+const localQuotaBars = computed(() => ([
+  { bar: quotaDailyBar.value, label: '1d', color: 'indigo' },
+  { bar: quotaWeeklyBar.value, label: '7d', color: 'emerald' },
+  { bar: quotaTotalBar.value, label: 'total', color: 'purple' },
+] as const).flatMap(({ bar, label, color }) => bar ? [{ ...bar, label, color }] : []))
 const handleQuotaResetAccountUpdated = (account: Account) => {
   emit('account-updated', account)
 }

@@ -177,7 +177,9 @@ func TestStepExplicitlyUnlimitedSnapshotClearsAllPreviousWindows(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, result.Success, "both explicitly unlimited windows are a valid observed coding snapshot")
 	require.True(t, result.Persisted)
-	require.Empty(t, result.Tiers, "unlimited must never be fabricated as zero-percent limited quota")
+	require.Equal(t, []CNQuotaTier{{Window: "5h", Unlimited: true}, {Window: "weekly", Unlimited: true}}, result.Tiers)
+	require.Equal(t, true, repo.updates["stepfun_5h_unlimited"])
+	require.Equal(t, true, repo.updates["stepfun_weekly_unlimited"])
 	for _, key := range []string{"stepfun_5h_used_percent", "stepfun_5h_reset_at", "stepfun_weekly_used_percent", "stepfun_weekly_reset_at"} {
 		require.Contains(t, repo.updates, key)
 		require.Nil(t, repo.updates[key], "previous limited observation must not survive an explicit unlimited observation")
@@ -210,8 +212,8 @@ func TestStepQuotaRejectsMalformedCompleteSnapshot(t *testing.T) {
 			tc.mutate(payload)
 			body, err := json.Marshal(payload)
 			require.NoError(t, err)
-			tiers, _, valid := parseStepUsageTiers(body)
-			require.False(t, valid, "malformed snapshot cannot be a known unlimited observation")
+			tiers, _, usage := parseStepPlanUsage(body, time.Now())
+			require.Nil(t, usage, "malformed snapshot cannot be a known unlimited observation")
 			require.Empty(t, tiers, "malformed snapshots cannot be advertised as valid available quota")
 		})
 	}
@@ -244,11 +246,14 @@ func TestStepPlanOAuthPeriodicQuotaEligibility(t *testing.T) {
 	mini.ID = 73
 	mini.Platform = PlatformMiniMax
 	mini.Credentials = map[string]any{"account_mode": "coding", "oauth_provider": "minimax", "oauth_region": "cn"}
-	repo := &fakeCNCheckRepo{byPlatform: map[string][]Account{PlatformStepFun: {oauth, apikey}, PlatformMiniMax: {mini}}}
+	payg := oauth
+	payg.ID = 74
+	payg.Credentials = map[string]any{"account_mode": "payg", "oauth_provider": "stepfun", "oauth_region": "cn"}
+	repo := &fakeCNCheckRepo{byPlatform: map[string][]Account{PlatformStepFun: {oauth, apikey, payg}, PlatformMiniMax: {mini}}}
 	prober := &fakeCNQuotaProber{}
 	svc := &CNProviderBalanceCheckService{accountRepo: repo, quotaService: prober, cfg: &config.Config{}}
 	svc.runOnce()
-	require.Equal(t, []int64{71}, prober.Probed(), "only the official Step Plan OAuth account has this usage contract")
+	require.ElementsMatch(t, []int64{71, 74}, prober.Probed(), "both official Step Plan OAuth accounts are eligible")
 }
 
 func TestNativeOAuthQuotaSingleflightDoesNotJoinDifferentLogins(t *testing.T) {
@@ -561,4 +566,130 @@ func TestNativeModelCatalogSyncRejectsResponseAfterRelink(t *testing.T) {
 			})
 		}
 	}
+}
+
+const stepTokenUsageFixture = `{"schema_version":1,"scope":"personal_account","observed_at_ms":1792900000000,"account":{"id":"42"},"plan":{"state":"known","family":"token","name":"Token","subscription":null},"quota":{"state":"known","allowed":true,"reason":null,"windows":[],"credit_buckets":[{"type":"subscription","total":"9223372036854775807","remaining":"1","used_percent":25,"resets_at_ms":1793000000000,"expires_at_ms":1793600000000},{"type":"topup","total":"0","remaining":"0","used_percent":0,"resets_at_ms":null,"expires_at_ms":1793700000000},{"type":"future"}]}}`
+
+func TestStepTokenPlanPersistsSeparateOwnerBoundCreditSnapshot(t *testing.T) {
+	ctx := context.Background()
+	a := nativeControlAccount(PlatformStepFun)
+	a.Credentials["account_mode"] = "payg"
+	a.Extra = map[string]any{"stepfun_5h_used_percent": 96.0, "stepfun_weekly_unlimited": true}
+	repo := &kimiQuotaTestRepo{fakeCNProbeAccountRepo: fakeCNProbeAccountRepo{account: a}}
+	body := stepTokenUsageFixture
+	upstream := nativeControlOwnerUpstream{respond: func(*http.Request) (*http.Response, error) { return nativeControlReply(body), nil }}
+	svc := NewCNProviderQuotaService(repo, nil, upstream, &config.Config{})
+
+	result, err := svc.QueryUsage(ctx, a.ID)
+	require.NoError(t, err)
+	require.True(t, result.Success)
+	require.True(t, result.Persisted)
+	require.Empty(t, result.Tiers)
+	require.Nil(t, result.Balance)
+	require.Equal(t, "token", result.StepFunPlan.Family)
+	require.Equal(t, "known", result.StepFunPlan.QuotaState)
+	require.True(t, result.StepFunPlan.UnsupportedCredits)
+	require.Len(t, result.StepFunPlan.Credits, 2)
+	subscription := result.StepFunPlan.Credits[0]
+	require.Equal(t, "subscription", subscription.Type)
+	require.NotNil(t, subscription.RemainingPercent)
+	require.Equal(t, 75.0, *subscription.RemainingPercent)
+	require.Equal(t, int64(1793000000000), subscription.ResetsAtMS)
+	require.Equal(t, int64(1793600000000), subscription.ExpiresAtMS)
+	require.Equal(t, StepFunCreditBucket{Type: "topup", ExpiresAtMS: 1793700000000}, result.StepFunPlan.Credits[1])
+	require.Contains(t, repo.updates, "stepfun_5h_used_percent")
+	require.Nil(t, repo.updates["stepfun_5h_used_percent"])
+	require.Contains(t, repo.updates, "stepfun_weekly_unlimited")
+	require.Nil(t, repo.updates["stepfun_weekly_unlimited"])
+	require.Equal(t, result.StepFunPlan, repo.updates[stepFunPlanUsageExtraKey])
+	a.Extra = repo.updates
+	require.True(t, stepFunUsageSnapshotMatches(a))
+	visibleExtra := map[string]any{
+		stepFunUsageGenerationExtraKey: a.Extra[stepFunUsageGenerationExtraKey],
+		stepFunPlanUsageExtraKey:       a.Extra[stepFunPlanUsageExtraKey],
+	}
+	RedactStepFunUsageExtra(a, visibleExtra)
+	require.NotContains(t, visibleExtra, stepFunUsageGenerationExtraKey)
+	require.Contains(t, visibleExtra, stepFunPlanUsageExtraKey)
+	replacement := snapshotOAuthRefreshAccount(a)
+	replacement.Credentials["access_token"] = "replacement-owner"
+	require.False(t, stepFunUsageSnapshotMatches(replacement))
+	RedactStepFunUsageExtra(replacement, visibleExtra)
+	require.NotContains(t, visibleExtra, stepFunPlanUsageExtraKey)
+
+	body = stepCodingUsageFixture
+	result, err = svc.QueryUsage(ctx, a.ID)
+	require.NoError(t, err)
+	require.True(t, result.Success)
+	require.Equal(t, &StepFunPlanUsage{Family: "coding", QuotaState: "known"}, repo.updates[stepFunPlanUsageExtraKey])
+	require.Equal(t, 25.0, repo.updates["stepfun_5h_used_percent"])
+	require.Equal(t, true, repo.updates["stepfun_weekly_unlimited"])
+
+	body = strings.Replace(stepCodingUsageFixture, `"limited":false,"used_percent":null`, `"limited":true,"used_percent":12`, 1)
+	result, err = svc.QueryUsage(ctx, a.ID)
+	require.NoError(t, err)
+	require.True(t, result.Success)
+	require.Contains(t, repo.updates, "stepfun_weekly_unlimited")
+	require.Nil(t, repo.updates["stepfun_weekly_unlimited"])
+	require.Equal(t, 12.0, repo.updates["stepfun_weekly_used_percent"])
+}
+
+func TestStepFunUsageSnapshotSurvivesAccountEdit(t *testing.T) {
+	a := nativeControlAccount(PlatformStepFun)
+	a.Status = StatusActive
+	plan := &StepFunPlanUsage{Family: "token", QuotaState: "partial"}
+	a.Extra = map[string]any{
+		stepFunUsageGenerationExtraKey: cnQuotaGeneration(a),
+		stepFunPlanUsageExtraKey:       plan,
+		"stepfun_usage_updated_at":     "2026-10-24T00:00:00Z",
+	}
+	repo := &updateAccountCredsRepoStub{account: a}
+	updated, err := (&adminServiceImpl{accountRepo: repo}).UpdateAccount(context.Background(), a.ID, &UpdateAccountInput{
+		Extra: map[string]any{stepFunPlanUsageExtraKey: &StepFunPlanUsage{Family: "none", QuotaState: "known"}},
+	})
+	require.NoError(t, err)
+	require.True(t, stepFunUsageSnapshotMatches(updated))
+	require.Equal(t, plan, updated.Extra[stepFunPlanUsageExtraKey])
+	require.Equal(t, "2026-10-24T00:00:00Z", updated.Extra["stepfun_usage_updated_at"])
+}
+
+func TestStepPlanUsageAvailabilityAndSchema(t *testing.T) {
+	const emptyBuckets = `"windows":[],"credit_buckets":[]`
+	base := stepTokenUsageFixture[:strings.Index(stepTokenUsageFixture, `"windows"`)] + emptyBuckets + "}}"
+	partial := strings.Replace(strings.Replace(base, `"state":"known","allowed"`, `"state":"partial","allowed"`, 1), `"credit_buckets":[]`, `"credit_buckets":null`, 1)
+	none := strings.Replace(strings.Replace(base, `"family":"token"`, `"family":"none"`, 1), `"allowed":true`, `"allowed":false`, 1)
+	for _, tc := range []struct {
+		name, body string
+		want       *StepFunPlanUsage
+	}{
+		{"empty buckets", base, &StepFunPlanUsage{Family: "token", QuotaState: "known"}},
+		{"partial", partial, &StepFunPlanUsage{Family: "token", QuotaState: "partial"}},
+		{"no plan", none, &StepFunPlanUsage{Family: "none", QuotaState: "known"}},
+		{"partial with buckets", strings.Replace(partial, `"credit_buckets":null`, `"credit_buckets":[]`, 1), nil},
+		{"no plan with allowance", strings.Replace(none, `"allowed":false`, `"allowed":true`, 1), nil},
+		{"invalid quantity", strings.Replace(stepTokenUsageFixture, `"remaining":"1"`, `"remaining":"1.5"`, 1), nil},
+		{"invalid second bucket", strings.Replace(stepTokenUsageFixture, `"used_percent":0`, `"used_percent":101`, 1), nil},
+		{"missing expiry", strings.Replace(stepTokenUsageFixture, `,"expires_at_ms":1793700000000`, "", 1), nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tiers, _, plan := parseStepPlanUsage([]byte(tc.body), time.Now())
+			require.Empty(t, tiers)
+			require.Equal(t, tc.want, plan)
+		})
+	}
+}
+
+func TestStepTokenPlanRejectsLateOwnerResponse(t *testing.T) {
+	a := nativeControlAccount(PlatformStepFun)
+	repo := &kimiQuotaTestRepo{fakeCNProbeAccountRepo: fakeCNProbeAccountRepo{account: a}}
+	upstream := nativeControlOwnerUpstream{respond: func(*http.Request) (*http.Response, error) {
+		a.Credentials["access_token"] = "new-login"
+		return nativeControlReply(stepTokenUsageFixture), nil
+	}}
+	result, err := NewCNProviderQuotaService(repo, nil, upstream, &config.Config{}).QueryUsage(context.Background(), a.ID)
+	require.NoError(t, err)
+	require.False(t, result.Success)
+	require.False(t, result.Persisted)
+	require.Nil(t, result.StepFunPlan)
+	require.Nil(t, repo.updates)
 }
