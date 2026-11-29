@@ -55,6 +55,9 @@ ON CONFLICT (task_id) DO UPDATE SET
     image_url = EXCLUDED.image_url,
     result = EXCLUDED.result,
     error = EXCLUDED.error,
+    thumbnails = CASE WHEN async_image_tasks.storage_keys <> EXCLUDED.storage_keys THEN '[]'::jsonb ELSE async_image_tasks.thumbnails END,
+    thumbnail_retry_at = CASE WHEN async_image_tasks.storage_keys <> EXCLUDED.storage_keys THEN '-infinity' ELSE async_image_tasks.thumbnail_retry_at END,
+    thumbnail_attempts = CASE WHEN async_image_tasks.storage_keys <> EXCLUDED.storage_keys THEN 0 ELSE async_image_tasks.thumbnail_attempts END,
     storage_keys = EXCLUDED.storage_keys,
     requested_images = EXCLUDED.requested_images,
     actual_images = EXCLUDED.actual_images,
@@ -66,6 +69,9 @@ ON CONFLICT (task_id) DO UPDATE SET
         request_type=$4, model=$5, platform=$6, prompt_preview=NULLIF($7,''),
         status=$8, http_status=NULLIF($9,0), image_url=NULLIF($10,''),
         result=$11::jsonb, error=$12::jsonb, storage_keys=$13::jsonb,
+        thumbnails=CASE WHEN storage_keys <> $13::jsonb THEN '[]'::jsonb ELSE thumbnails END,
+        thumbnail_retry_at=CASE WHEN storage_keys <> $13::jsonb THEN '-infinity' ELSE thumbnail_retry_at END,
+        thumbnail_attempts=CASE WHEN storage_keys <> $13::jsonb THEN 0 ELSE thumbnail_attempts END,
         requested_images=$14, actual_images=$15, created_at=$16, completed_at=$17,
         expires_at=$18, updated_at=NOW()
         WHERE task_id=$1 AND user_id=$2 AND api_key_id=$3`
@@ -96,11 +102,19 @@ ON CONFLICT (task_id) DO UPDATE SET
 // List returns the owner's tasks. A zero APIKeyID lists every key of the user,
 // which is what the signed-in console uses; gateway callers keep the key scope.
 func (r *imageTaskHistoryRepository) List(ctx context.Context, owner service.ImageTaskOwner, filter service.ImageTaskHistoryFilter) ([]*service.ImageTaskRecord, bool, error) {
+	return r.list(ctx, owner, filter, false)
+}
+
+func (r *imageTaskHistoryRepository) ListConsole(ctx context.Context, owner service.ImageTaskOwner, filter service.ImageTaskHistoryFilter) ([]*service.ImageTaskRecord, bool, error) {
+	return r.list(ctx, owner, filter, true)
+}
+
+func (r *imageTaskHistoryRepository) list(ctx context.Context, owner service.ImageTaskOwner, filter service.ImageTaskHistoryFilter, console bool) ([]*service.ImageTaskRecord, bool, error) {
 	if r == nil || r.db == nil {
 		return nil, false, fmt.Errorf("async image task history database is unavailable")
 	}
 	filter = normalizeRepositoryImageTaskFilter(filter)
-	query := asyncImageTaskSelectSQL + " WHERE user_id = $1"
+	query := imageTaskHistorySelect(console) + " WHERE user_id = $1"
 	args := []any{owner.UserID}
 	if owner.APIKeyID > 0 {
 		query += " AND api_key_id = $" + strconv.Itoa(len(args)+1)
@@ -141,7 +155,7 @@ func (r *imageTaskHistoryRepository) List(ctx context.Context, owner service.Ima
 
 	tasks := make([]*service.ImageTaskRecord, 0, filter.Limit)
 	for rows.Next() {
-		task, scanErr := scanImageTaskHistory(rows)
+		task, scanErr := scanImageTaskHistory(rows, console)
 		if scanErr != nil {
 			return nil, false, scanErr
 		}
@@ -158,17 +172,25 @@ func (r *imageTaskHistoryRepository) List(ctx context.Context, owner service.Ima
 }
 
 func (r *imageTaskHistoryRepository) Get(ctx context.Context, owner service.ImageTaskOwner, id string) (*service.ImageTaskRecord, error) {
+	return r.get(ctx, owner, id, false)
+}
+
+func (r *imageTaskHistoryRepository) GetConsole(ctx context.Context, owner service.ImageTaskOwner, id string) (*service.ImageTaskRecord, error) {
+	return r.get(ctx, owner, id, true)
+}
+
+func (r *imageTaskHistoryRepository) get(ctx context.Context, owner service.ImageTaskOwner, id string, console bool) (*service.ImageTaskRecord, error) {
 	if r == nil || r.db == nil {
 		return nil, fmt.Errorf("async image task history database is unavailable")
 	}
-	query := asyncImageTaskSelectSQL + `
+	query := imageTaskHistorySelect(console) + `
 WHERE task_id = $1 AND user_id = $2`
 	args := []any{id, owner.UserID}
 	if owner.APIKeyID > 0 {
 		query += " AND api_key_id = $3"
 		args = append(args, owner.APIKeyID)
 	}
-	task, err := scanImageTaskHistory(r.db.QueryRowContext(ctx, query, args...))
+	task, err := scanImageTaskHistory(r.db.QueryRowContext(ctx, query, args...), console)
 	if err == sql.ErrNoRows {
 		return nil, service.ErrImageTaskNotFound
 	}
@@ -215,28 +237,52 @@ func (r *imageTaskHistoryRepository) HasAnyTaskForUser(ctx context.Context, user
 	return exists, nil
 }
 
-const asyncImageTaskColumns = `
+const asyncImageTaskMetadataColumns = `
 task_id, user_id, api_key_id, request_type, model, platform, prompt_preview,
-status, http_status, image_url, result::text, error::text,
+status, http_status,`
+
+const asyncImageTaskHistoryColumns = `
 storage_keys::text, requested_images, actual_images,
 created_at, completed_at, expires_at,
 NOT EXISTS (SELECT 1 FROM api_keys WHERE api_keys.id = async_image_tasks.api_key_id AND api_keys.deleted_at IS NULL)`
 
-const asyncImageTaskSelectSQL = `SELECT ` + asyncImageTaskColumns + ` FROM async_image_tasks`
+const asyncImageTaskSelectSQL = `SELECT ` + asyncImageTaskMetadataColumns + `
+image_url, result::text, error::text,` + asyncImageTaskHistoryColumns + ` FROM async_image_tasks`
 
-func scanImageTaskHistory(row interface{ Scan(...any) error }) (*service.ImageTaskRecord, error) {
+const asyncImageTaskConsoleSelectSQL = `SELECT ` + asyncImageTaskMetadataColumns + `
+NULL::text, NULL::text,
+CASE WHEN status = 'failed' AND error IS NOT NULL THEN jsonb_build_object(
+    'message', left(error->>'message', 1024),
+    'type', left(error->>'type', 128),
+    'code', left(error->>'code', 128)
+)::text END,` + asyncImageTaskHistoryColumns + `,
+thumbnails::text, thumbnail_retry_at IS NOT NULL FROM async_image_tasks`
+
+func imageTaskHistorySelect(console bool) string {
+	if console {
+		return asyncImageTaskConsoleSelectSQL
+	}
+	return asyncImageTaskSelectSQL
+}
+
+func scanImageTaskHistory(row interface{ Scan(...any) error }, console bool) (*service.ImageTaskRecord, error) {
 	var task service.ImageTaskRecord
 	task.HistoryPersisted = true
 	var promptPreview, imageURL, result, taskError, storageKeys sql.NullString
 	var httpStatus sql.NullInt64
 	var completedAt sql.NullTime
 	var createdAt, expiresAt time.Time
-	if err := row.Scan(
+	var thumbnails string
+	dest := []any{
 		&task.ID, &task.UserID, &task.APIKeyID, &task.RequestType, &task.Model, &task.Platform, &promptPreview,
 		&task.Status, &httpStatus, &imageURL, &result, &taskError,
 		&storageKeys, &task.RequestedImages, &task.ActualImages,
 		&createdAt, &completedAt, &expiresAt, &task.APIKeyDeleted,
-	); err != nil {
+	}
+	if console {
+		dest = append(dest, &thumbnails, &task.ThumbnailPending)
+	}
+	if err := row.Scan(dest...); err != nil {
 		return nil, err
 	}
 	if promptPreview.Valid {
@@ -253,6 +299,11 @@ func scanImageTaskHistory(row interface{ Scan(...any) error }) (*service.ImageTa
 	}
 	if storageKeys.Valid {
 		_ = json.Unmarshal([]byte(storageKeys.String), &task.StorageKeys)
+	}
+	if console {
+		if err := json.Unmarshal([]byte(thumbnails), &task.Thumbnails); err != nil {
+			return nil, err
+		}
 	}
 	task.CreatedAt = createdAt.Unix()
 	if completedAt.Valid {
@@ -305,7 +356,7 @@ func imageTaskFirstURL(result json.RawMessage) string {
 var _ service.ImageTaskHistoryRepository = (*imageTaskHistoryRepository)(nil)
 
 func (r *imageTaskHistoryRepository) GetForCompletion(ctx context.Context, id string) (*service.ImageTaskRecord, error) {
-	task, err := scanImageTaskHistory(r.db.QueryRowContext(ctx, asyncImageTaskSelectSQL+" WHERE task_id = $1", id))
+	task, err := scanImageTaskHistory(r.db.QueryRowContext(ctx, asyncImageTaskSelectSQL+" WHERE task_id = $1", id), false)
 	if err == sql.ErrNoRows {
 		return nil, service.ErrImageTaskNotFound
 	}

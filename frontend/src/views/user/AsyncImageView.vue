@@ -83,21 +83,22 @@
             <p v-if="row.execution_status === 'unconfirmed'" class="mt-1 text-xs surface-muted">{{ t('asyncImage.detail.unconfirmed') }}</p>
             <!-- Only a finished task can have a real read problem: while it runs,
                  and for a failed task, "unarchived" is the expected state. -->
-            <p v-if="row.status === 'completed' && row.read_status && row.read_status !== 'readable'" class="task-cell-note mt-1 text-xs surface-muted" :title="t('asyncImage.readStatus.' + row.read_status)">{{ t('asyncImage.readStatus.' + row.read_status) }}</p>
+            <p v-if="row.status === 'completed' && row.read_status && row.read_status !== 'readable' && row.read_status !== 'thumbnail_unavailable'" class="task-cell-note mt-1 text-xs surface-muted" :title="t('asyncImage.readStatus.' + row.read_status)">{{ t('asyncImage.readStatus.' + row.read_status) }}</p>
           </template>
 
           <template #cell-result="{ row }">
             <div
-              v-if="taskImageUrls(row).length"
-              class="inline-grid gap-1 align-middle"
-              :class="taskImageUrls(row).length === 1 ? 'grid-cols-1' : 'grid-cols-2'"
+              v-if="row.status === 'completed'"
+              class="inline-grid justify-items-center gap-1 align-middle"
+              :class="row.thumbnail_urls.length > 1 ? 'grid-cols-2' : 'grid-cols-1'"
             >
-              <div
-                v-for="url in taskImageUrls(row)"
-                :key="url"
-                class="h-12 w-12 overflow-hidden rounded border border-[var(--surface-edge)] surface-inset"
-              >
-                <img :src="url" alt="" class="h-full w-full object-cover" loading="lazy" />
+              <div v-for="(url, index) in taskThumbnails(row)" :key="index">
+                <ImageTaskThumbnail
+                  :src="url"
+                  :placeholder="thumbnailPlaceholder(row)"
+                  compact
+                  class="max-h-12 max-w-16 rounded"
+                />
               </div>
             </div>
             <span v-else-if="row.status === 'failed'" class="task-cell-error block text-xs text-red-600 dark:text-red-300" :title="row.error?.message || ''">{{ row.error?.message || '-' }}</span>
@@ -332,7 +333,7 @@
             <p v-if="selectedTask.api_key_deleted" class="mt-1 text-sm surface-muted">{{ t('asyncImage.detail.deletedKey') }}</p>
             <p v-if="selectedTask.execution_status === 'unconfirmed'" class="mt-1 text-sm surface-muted">{{ t('asyncImage.detail.unconfirmed') }}</p>
             <p v-if="selectedTask.archive_status" class="mt-1 text-sm surface-muted">{{ t('asyncImage.archiveStatus.' + selectedTask.archive_status) }}</p>
-            <p v-if="selectedTask.read_status" class="mt-1 text-sm surface-muted">{{ t('asyncImage.readStatus.' + selectedTask.read_status) }}</p>
+            <p v-if="selectedTask.read_status && selectedTask.read_status !== 'readable' && selectedTask.read_status !== 'thumbnail_unavailable'" class="mt-1 text-sm surface-muted">{{ t('asyncImage.readStatus.' + selectedTask.read_status) }}</p>
           </div>
           <div>
             <p class="text-xs surface-muted">{{ t('asyncImage.create.model') }}</p>
@@ -352,7 +353,7 @@
           </div>
           <div>
             <p class="text-xs surface-muted">{{ t('asyncImage.detail.actualImages') }}</p>
-            <p class="mt-1 text-sm font-medium tabular-nums text-gray-900 dark:text-white">{{ selectedTask.actual_images ?? taskImageUrls(selectedTask).length }}</p>
+            <p class="mt-1 text-sm font-medium tabular-nums text-gray-900 dark:text-white">{{ selectedTask.actual_images ?? 0 }}</p>
           </div>
         </div>
         <div class="surface-subcard p-4">
@@ -365,23 +366,27 @@
         <div v-else-if="selectedTask.status === 'processing'" class="rounded border border-blue-200 bg-blue-50/[0.15] px-3 py-2 text-sm text-blue-800 dark:border-blue-900/70 dark:bg-blue-950/30 dark:text-blue-200">
           {{ t(selectedTask.execution_status === 'unconfirmed' ? 'asyncImage.detail.unconfirmed' : 'asyncImage.detail.pending') }}
         </div>
-        <div v-else-if="!loadingDetail && taskImageUrls(selectedTask).length" class="space-y-3">
+        <div v-else-if="!loadingDetail" class="space-y-3">
           <div v-if="imageCountMismatch(selectedTask)" class="rounded border border-amber-200 bg-amber-50/[0.15] px-3 py-2 text-sm text-amber-800 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-200">
-            {{ t('asyncImage.detail.countMismatch', { requested: selectedTask.requested_images || 1, actual: selectedTask.actual_images ?? taskImageUrls(selectedTask).length }) }}
+            {{ t('asyncImage.detail.countMismatch', { requested: selectedTask.requested_images || 1, actual: selectedTask.actual_images ?? 0 }) }}
           </div>
-          <div class="flex justify-end">
-            <button type="button" class="btn btn-secondary btn-sm" :disabled="downloading || !taskReadable(selectedTask)" @click="downloadSelectedTask">
+          <div v-if="selectedTask.download_available" class="flex justify-end">
+            <button type="button" class="btn btn-secondary btn-sm" :disabled="downloading" @click="downloadSelectedTask">
               <Icon :name="downloading ? 'refresh' : 'download'" size="sm" class="mr-1.5" :class="downloading ? 'animate-spin' : ''" />
               {{ downloading ? t('common.submitting') : t('asyncImage.actions.downloadAll') }}
             </button>
           </div>
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div v-for="url in taskImageUrls(selectedTask)" :key="url" class="overflow-hidden rounded border border-[var(--surface-edge)] surface-inset">
-              <img :src="url" alt="" class="aspect-square h-full w-full object-cover" loading="lazy" />
-            </div>
+          <div class="grid items-start justify-items-center gap-4" :class="selectedTask.thumbnail_urls.length > 1 ? 'sm:grid-cols-2' : ''">
+            <ImageTaskThumbnail
+              v-for="(url, index) in taskThumbnails(selectedTask)"
+              :key="index"
+              :src="url"
+              :placeholder="thumbnailPlaceholder(selectedTask)"
+              class="max-h-[65dvh] max-w-full rounded text-sm"
+            />
           </div>
         </div>
-        <p v-else class="text-sm surface-muted">{{ t(loadingDetail ? 'common.loading' : 'asyncImage.detail.noImage') }}</p>
+        <p v-else class="text-sm surface-muted">{{ t('common.loading') }}</p>
       </div>
     </BaseDialog>
 
@@ -410,10 +415,11 @@ import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
+import ImageTaskThumbnail from './ImageTaskThumbnail.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { keysAPI } from '@/api'
-import { AsyncImageDownloadValidationError, listAsyncImageModels, preferredAsyncImageModel, saveAsyncImageBlob, submitAsyncImageEdit, submitAsyncImageGeneration, type AsyncImageTask } from '@/api/asyncImage'
-import { deleteUserImageTask, downloadUserImageTaskZip, getUserImageTask, getUserImageTaskFilters, listUserImageTasks, type ImageTaskHistoryFilters } from '@/api/imageTasks'
+import { AsyncImageDownloadValidationError, listAsyncImageModels, preferredAsyncImageModel, saveAsyncImageBlob, submitAsyncImageEdit, submitAsyncImageGeneration } from '@/api/asyncImage'
+import { deleteUserImageTask, downloadUserImageTaskZip, getUserImageTask, getUserImageTaskFilters, listUserImageTasks, type ConsoleImageTask, type ImageTaskHistoryFilters } from '@/api/imageTasks'
 import { keyAllowsAsyncImage } from '@/composables/useAsyncImageAccess'
 import { USER_TABLE_LAYOUT_KEY } from '@/composables/useUserTableLayout'
 import { adminSupportContext } from '@/utils/adminSupportContext'
@@ -424,6 +430,7 @@ import type { Column } from '@/components/common/types'
 import type { ApiKey } from '@/types'
 
 const POLL_INTERVAL_MS = 3000
+const THUMBNAIL_POLL_WINDOW_MS = 120_000
 const PAGE_SIZE = 20
 const MAX_EDIT_INPUT_IMAGES = 4
 const MAX_EDIT_UPLOAD_FILE_BYTES = 20 * 1024 * 1024
@@ -452,15 +459,15 @@ const loadingModels = ref(false)
 const loadingTasks = ref(false)
 const submitting = ref(false)
 const downloading = ref(false)
-const tasks = ref<AsyncImageTask[]>([])
+const tasks = ref<ConsoleImageTask[]>([])
 const availableModels = ref<string[]>([])
 const historyFilters = ref<ImageTaskHistoryFilters>({ platforms: [], models: [] })
 const hasMore = ref(false)
 const offset = ref(0)
 const showCreateDialog = ref(false)
-const selectedTask = ref<AsyncImageTask | null>(null)
+const selectedTask = ref<ConsoleImageTask | null>(null)
 const loadingDetail = ref(false)
-const deleteTarget = ref<AsyncImageTask | null>(null)
+const deleteTarget = ref<ConsoleImageTask | null>(null)
 const deletingTaskId = ref('')
 let pollTimer: ReturnType<typeof setTimeout> | null = null
 let modelRequestID = 0
@@ -567,17 +574,15 @@ function requestTypeClass(requestType?: string) {
     : 'bg-cyan-100/[0.15] text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-300'
 }
 
-function taskImageUrls(task: AsyncImageTask): string[] {
-  if (!taskReadable(task)) return []
-  const urls = [task.image_url, ...(task.result?.data || []).map(item => item.url)].filter((url): url is string => Boolean(url))
-  return [...new Set(urls)]
+function taskThumbnails(task: ConsoleImageTask): string[] {
+  return task.thumbnail_urls.length ? task.thumbnail_urls : ['']
 }
 
-function taskReadable(task: AsyncImageTask): boolean {
-  return !task.read_status || task.read_status === 'readable'
+function thumbnailPlaceholder(task: ConsoleImageTask): string {
+  return t(task.thumbnail_pending ? 'asyncImage.detail.thumbnailPending' : 'asyncImage.detail.noImage')
 }
 
-function promptTitle(task: AsyncImageTask): string {
+function promptTitle(task: ConsoleImageTask): string {
   return [task.prompt_preview, task.task_id].filter(Boolean).join('\n')
 }
 
@@ -597,7 +602,7 @@ async function refreshHistory() {
   await Promise.all([loadHistoryFilters(), loadTasks()])
 }
 
-async function openTask(task: AsyncImageTask) {
+async function openTask(task: ConsoleImageTask) {
   if (disposed) return
   const requestID = ++detailRequestID
   selectedTask.value = task
@@ -610,14 +615,17 @@ async function openTask(task: AsyncImageTask) {
     selectedTask.value = null
     appStore.showError(errorMessage(error, t('asyncImage.errors.refresh')))
   } finally {
-    if (requestID === detailRequestID) loadingDetail.value = false
+    if (requestID === detailRequestID) {
+      loadingDetail.value = false
+      if (!pollTimer && !loadingTasks.value && needsTaskPoll(selectedTask.value)) schedulePolling()
+    }
   }
 }
 
-function imageCountMismatch(task: AsyncImageTask): boolean {
+function imageCountMismatch(task: ConsoleImageTask): boolean {
   if (task.status !== 'completed') return false
   const requested = task.requested_images || 1
-  const actual = task.actual_images ?? taskImageUrls(task).length
+  const actual = task.actual_images ?? 0
   return actual < requested
 }
 
@@ -760,28 +768,43 @@ function stopPolling() {
 
 function schedulePolling() {
   stopPolling()
-  if (disposed || !tasks.value.some(task => task.status === 'processing')) return
+  if (disposed || (!tasks.value.some(needsTaskPoll) && !needsTaskPoll(selectedTask.value))) return
   const generation = pollGeneration
   pollTimer = setTimeout(async () => {
     pollTimer = null
-    await refreshProcessingTasks(generation)
+    await refreshActiveTasks(generation)
     if (!disposed && generation === pollGeneration) schedulePolling()
   }, POLL_INTERVAL_MS)
 }
 
-async function refreshProcessingTasks(generation: number) {
+function needsTaskPoll(task: ConsoleImageTask | null): boolean {
+  if (!task) return false
+  if (task.status === 'processing') return true
+  return task.thumbnail_pending === true && task.completed_at !== undefined
+    && Date.now() - task.completed_at * 1000 < THUMBNAIL_POLL_WINDOW_MS
+}
+
+async function refreshActiveTasks(generation: number) {
   if (disposed || generation !== pollGeneration) return
-  const active = tasks.value.filter(task => task.status === 'processing')
-  if (!active.length) return
-  const refreshed = await Promise.allSettled(active.map(task => getUserImageTask(task.task_id)))
+  const active = tasks.value.filter(needsTaskPoll)
+  const selection = selectedTask.value
+  const selectionRequest = detailRequestID
+  const detailRequest = selection && !loadingDetail.value && needsTaskPoll(selection)
+    ? getUserImageTask(selection.task_id)
+    : Promise.resolve(null)
+  const [refreshed, detail] = await Promise.all([
+    Promise.allSettled(active.map(task => getUserImageTask(task.task_id, 'small'))),
+    detailRequest.catch(() => null),
+  ])
   if (disposed || generation !== pollGeneration) return
   refreshed.forEach((result, index) => {
     if (result.status !== 'fulfilled') return
-    const taskID = active[index].task_id
-    const taskIndex = tasks.value.findIndex(task => task.task_id === taskID)
+    const taskIndex = tasks.value.findIndex(task => task.task_id === active[index].task_id)
     if (taskIndex !== -1) tasks.value.splice(taskIndex, 1, result.value)
-    if (selectedTask.value?.task_id === taskID) selectedTask.value = result.value
   })
+  if (detail && selectionRequest === detailRequestID && selectedTask.value === selection) {
+    selectedTask.value = detail
+  }
 }
 
 async function loadTasks(showError = true): Promise<boolean> {
@@ -884,7 +907,7 @@ function closeCreateDialog() {
 
 async function downloadSelectedTask() {
   const task = selectedTask.value
-  if (disposed || !task || downloading.value || taskImageUrls(task).length === 0) return
+  if (disposed || !task || downloading.value || !task.download_available) return
   downloading.value = true
   try {
     const blob = await downloadUserImageTaskZip(task.task_id)
@@ -948,7 +971,8 @@ async function submitTask() {
     filters.since = ''
     filters.until = ''
     offset.value = 0
-    tasks.value = [created, ...tasks.value.filter(task => task.task_id !== created.task_id)].slice(0, PAGE_SIZE)
+    const { image_url: _original, result: _result, ...createdMetadata } = created
+    tasks.value = [{ ...createdMetadata, thumbnail_urls: [], download_available: false }, ...tasks.value.filter(task => task.task_id !== created.task_id)].slice(0, PAGE_SIZE)
     showCreateDialog.value = false
     form.prompt = ''
     clearEditUploads()

@@ -109,6 +109,7 @@ func provideCleanup(
 	batchImageCleanup *service.BatchImageCleanupService,
 	batchImageWorker *service.BatchImageWorkerRuntime,
 	imageHistoryRetry *service.ImageTaskHistoryRetryService,
+	imageTasks *service.ImageTaskService,
 	pricing *service.PricingService,
 	emailQueue *service.EmailQueueService,
 	billingCache *service.BillingCacheService,
@@ -149,6 +150,12 @@ func provideCleanup(
 
 		// 应用层清理步骤可并行执行，基础设施资源（Redis/Ent）最后按顺序关闭。
 		parallelSteps := []cleanupStep{
+			{"ImageTaskThumbnails", func() error {
+				if imageTasks != nil {
+					imageTasks.StopThumbnailWorker()
+				}
+				return nil
+			}},
 			{"ImageTaskHistoryRetryService", func() error {
 				imageHistoryRetry.Stop()
 				return nil

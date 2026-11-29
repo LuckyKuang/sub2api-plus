@@ -57,7 +57,9 @@ distinct click targets, and that the 1440px catalog has three cards per row.
 Administrator fixed-scroll ownership remains covered. The unified image-task
 case mounts the real mode cards and ordinary history at phone widths in both
 themes/languages, checks their viewport bounds and confirms that disabled new
-submissions preserve history and explain the reason.
+submissions preserve history and explain the reason. The ordinary image gallery
+checks that the browser requests the small list and large detail variants and
+preserves landscape, portrait and long-image proportions.
 The administrator fixture checks the original 12/16/24px shell insets, expanded
 and collapsed sidebars, independent toolbar and pagination surfaces, pinned
 columns during horizontal scrolling, full mobile record fields and actions,

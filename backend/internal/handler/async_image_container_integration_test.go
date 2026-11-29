@@ -3,9 +3,14 @@
 package handler
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
+	"image"
+	"image/png"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -28,10 +33,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const (
-	asyncImageContainerTestBucket = "sub2api-async-integration"
-	asyncImageContainerTestPNG    = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL4JwAAAABJRU5ErkJggg=="
-)
+const asyncImageContainerTestBucket = "sub2api-async-integration"
 
 // TestAsyncImageContainerWorkflowWithMinIO runs against isolated local
 // PostgreSQL and MinIO containers. The application container applies the
@@ -49,7 +51,7 @@ func TestAsyncImageContainerWorkflowWithMinIO(t *testing.T) {
 	defer cancel()
 	db, err := sql.Open("postgres", dsn)
 	require.NoError(t, err)
-	defer func() { _ = db.Close() }()
+	t.Cleanup(func() { _ = db.Close() })
 	require.NoError(t, db.PingContext(ctx))
 
 	var historyTable sql.NullString
@@ -92,8 +94,11 @@ func TestAsyncImageContainerWorkflowWithMinIO(t *testing.T) {
 	tasks := service.NewImageTaskServiceWithUploader(store, service.NewImageResultUploader(storage, "images/", false, 0, nil), time.Hour, time.Minute)
 	tasks.SetHistoryRepository(repository.NewImageTaskHistoryRepository(db))
 	handler := &AsyncImageHandler{openAI: &OpenAIGatewayHandler{unfinishedTasks: service.NewGatewayUnfinishedTaskService(&testutil.StubGatewayUnfinishedTaskRepo{}, nil), concurrencyHelper: NewConcurrencyHelper(service.NewConcurrencyService(asyncImageIntegrationConcurrencyCache{}), SSEPingFormatNone, 0)}, tasks: tasks}
+	var source bytes.Buffer
+	require.NoError(t, png.Encode(&source, image.NewGray(image.Rect(0, 0, 1536, 768))))
+	encodedSource := base64.StdEncoding.EncodeToString(source.Bytes())
 	handler.execute = func(_ string, c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{"created": 123, "data": []gin.H{{"b64_json": asyncImageContainerTestPNG}}})
+		c.JSON(http.StatusOK, gin.H{"created": 123, "data": []gin.H{{"b64_json": encodedSource}}})
 	}
 
 	router := gin.New()
@@ -108,6 +113,10 @@ func TestAsyncImageContainerWorkflowWithMinIO(t *testing.T) {
 	})
 	router.POST("/v1/images/generations/async", handler.Submit)
 	router.GET("/v1/images/tasks", handler.List)
+	console := NewImageTaskUserHandler(tasks, nil, nil, nil)
+	router.GET("/image-tasks", console.List)
+	router.GET("/image-tasks/:task_id", console.Get)
+	router.GET("/image-tasks/:task_id/download", console.Download)
 
 	submitRequest := httptest.NewRequest(http.MethodPost, "/v1/images/generations/async", strings.NewReader(`{"model":"gpt-image-1","prompt":"A bright integration test image"}`))
 	submitRequest.Header.Set("Content-Type", "application/json")
@@ -120,6 +129,9 @@ func TestAsyncImageContainerWorkflowWithMinIO(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(submitWriter.Body.Bytes(), &accepted))
 	require.NotEmpty(t, accepted.TaskID)
+	t.Cleanup(func() {
+		_, _ = db.ExecContext(context.Background(), "DELETE FROM async_image_tasks WHERE task_id = $1", accepted.TaskID)
+	})
 
 	var completed service.ImageTask
 	require.Eventually(t, func() bool {
@@ -153,14 +165,105 @@ func TestAsyncImageContainerWorkflowWithMinIO(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, objects.Contents, 1, "the generated image must be offloaded to MinIO")
 	t.Cleanup(func() {
-		_, _ = s3Client.DeleteObject(context.Background(), &s3.DeleteObjectInput{
-			Bucket: aws.String(asyncImageContainerTestBucket), Key: objects.Contents[0].Key,
+		stored, err := s3Client.ListObjectsV2(context.Background(), &s3.ListObjectsV2Input{
+			Bucket: aws.String(asyncImageContainerTestBucket), Prefix: aws.String("images/" + accepted.TaskID),
 		})
+		if err == nil {
+			for _, object := range stored.Contents {
+				_, _ = s3Client.DeleteObject(context.Background(), &s3.DeleteObjectInput{
+					Bucket: aws.String(asyncImageContainerTestBucket), Key: object.Key,
+				})
+			}
+		}
 	})
 
 	var storedStatus string
 	require.NoError(t, db.QueryRowContext(ctx, "SELECT status FROM async_image_tasks WHERE task_id = $1", accepted.TaskID).Scan(&storedStatus))
 	require.Equal(t, service.ImageTaskStatusCompleted, storedStatus)
+
+	// Model a historical archived row carrying a large nested inline payload
+	// after the execution cache expires. Only the metadata should leave SQL.
+	providerResult := `{"gemini_response":{"candidates":[{"content":{"parts":[{"inlineData":{"mimeType":"image/png","data":"` +
+		strings.Repeat("A", 11*1024*1024) + `"}}]}}]}}`
+	_, err = db.ExecContext(ctx, `
+UPDATE async_image_tasks
+SET created_at = now() - interval '30 days', result = result || $2::jsonb
+WHERE task_id = $1`, accepted.TaskID, providerResult)
+	require.NoError(t, err)
+	store.mu.Lock()
+	delete(store.tasks, accepted.TaskID)
+	store.mu.Unlock()
+
+	get := func(path string) *httptest.ResponseRecorder {
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+		return response
+	}
+	detailPath := "/image-tasks/" + accepted.TaskID
+	pending := get(detailPath)
+	require.Equal(t, http.StatusOK, pending.Code, pending.Body.String())
+	require.Less(t, pending.Body.Len(), 2048)
+	var preview service.ImageTaskConsole
+	require.NoError(t, json.Unmarshal(pending.Body.Bytes(), &preview))
+	require.True(t, preview.ThumbnailPending)
+	require.True(t, preview.DownloadAvailable)
+	require.Equal(t, []string{""}, preview.ThumbnailURLs)
+	require.NotContains(t, pending.Body.String(), `"result"`)
+	require.NotContains(t, pending.Body.String(), `"image_url"`)
+
+	// Missing previews leave the original ZIP available.
+	download := get(detailPath + "/download")
+	require.Equal(t, http.StatusOK, download.Code)
+	archive, err := zip.NewReader(bytes.NewReader(download.Body.Bytes()), int64(download.Body.Len()))
+	require.NoError(t, err)
+	require.Len(t, archive.File, 1)
+	original, err := archive.File[0].Open()
+	require.NoError(t, err)
+	downloaded, err := io.ReadAll(original)
+	require.NoError(t, err)
+	require.NoError(t, original.Close())
+	require.Equal(t, imageBytes, downloaded)
+
+	tasks.StartThumbnailWorker()
+	defer tasks.StopThumbnailWorker()
+	require.Eventually(t, func() bool {
+		response := get(detailPath)
+		return response.Code == http.StatusOK &&
+			json.Unmarshal(response.Body.Bytes(), &preview) == nil &&
+			len(preview.ThumbnailURLs) == 1 && strings.Contains(preview.ThumbnailURLs[0], ".thumbnail-v1-1024.")
+	}, 10*time.Second, 100*time.Millisecond)
+	large := preview.ThumbnailURLs[0]
+	response := get("/image-tasks?status=completed")
+	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+	require.Less(t, response.Body.Len(), 2048)
+	require.NotContains(t, response.Body.String(), `"result"`)
+	require.NotContains(t, response.Body.String(), `"image_url"`)
+	var history service.ImageTaskConsoleList
+	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &history))
+	require.Len(t, history.Data, 1)
+	require.Len(t, history.Data[0].ThumbnailURLs, 1)
+	small := history.Data[0].ThumbnailURLs[0]
+	require.Contains(t, small, ".thumbnail-v1-256.")
+	require.NotContains(t, response.Body.String(), ".thumbnail-v1-1024.")
+	for _, variant := range []struct {
+		url           string
+		width, height int
+	}{
+		{small, 256, 128},
+		{large, 1024, 512},
+	} {
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, variant.url, nil)
+		require.NoError(t, err)
+		res, err := http.DefaultClient.Do(request)
+		require.NoError(t, err)
+		require.Equal(t, http.StatusOK, res.StatusCode)
+		dimensions, format, decodeErr := image.DecodeConfig(res.Body)
+		require.NoError(t, res.Body.Close())
+		require.NoError(t, decodeErr)
+		require.Equal(t, "jpeg", format)
+		require.Equal(t, variant.width, dimensions.Width)
+		require.Equal(t, variant.height, dimensions.Height)
+	}
 }
 
 // This storage integration isolates provider execution while still explicitly

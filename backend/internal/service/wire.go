@@ -805,6 +805,7 @@ func ProvideImageTaskService(store ImageTaskStore, history ImageTaskHistoryRepos
 	svc := NewImageTaskServiceWithResolver(store, settings.Resolver(), defaultImageTaskTTL, defaultImageTaskExecutionTimeout)
 	svc.SetHistoryRepository(history)
 	svc.SetHistoryRetryQueue(retry)
+	svc.StartThumbnailWorker()
 	return svc
 }
 

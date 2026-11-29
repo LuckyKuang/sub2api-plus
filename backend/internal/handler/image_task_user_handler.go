@@ -281,7 +281,7 @@ func (h *ImageTaskUserHandler) List(c *gin.Context) {
 		Limit:    int(limit),
 		Offset:   int(offset),
 	}
-	result, err := h.tasks.List(c.Request.Context(), owner, filter)
+	result, err := h.tasks.ListConsole(c.Request.Context(), owner, filter)
 	if err != nil {
 		imageTaskError(c, err)
 		return
@@ -296,8 +296,14 @@ func (h *ImageTaskUserHandler) Get(c *gin.Context) {
 	if !ok {
 		return
 	}
-	task, err := h.requireTasks(c, owner, c.Param("task_id"))
+	variant := c.Query("thumbnail")
+	if variant != "" && variant != "small" {
+		imageTaskJSONError(c, http.StatusBadRequest, "INVALID_THUMBNAIL_SIZE", "thumbnail must be small when specified")
+		return
+	}
+	task, err := h.tasks.GetConsole(c.Request.Context(), owner, c.Param("task_id"), variant == "small")
 	if err != nil {
+		imageTaskError(c, err)
 		return
 	}
 	c.Header("Cache-Control", "no-store")
@@ -348,27 +354,6 @@ func (h *ImageTaskUserHandler) Download(c *gin.Context) {
 	}
 }
 
-// Image proxies one stored image using only its task-local ordinal.
-func (h *ImageTaskUserHandler) Image(c *gin.Context) {
-	owner, ok := h.owner(c)
-	if !ok {
-		return
-	}
-	index, err := strconv.Atoi(c.Param("index"))
-	if err != nil || index < 0 {
-		imageTaskJSONError(c, http.StatusBadRequest, "INVALID_IMAGE_INDEX", "image index must be a non-negative integer")
-		return
-	}
-	data, contentType, err := h.tasks.ReadImage(c.Request.Context(), owner, c.Param("task_id"), index)
-	if err != nil {
-		imageTaskError(c, err)
-		return
-	}
-	c.Header("Cache-Control", "private, no-store")
-	c.Header("X-Content-Type-Options", "nosniff")
-	c.Data(http.StatusOK, contentType, data)
-}
-
 // Delete removes a failed task. Successful tasks keep their images and records.
 func (h *ImageTaskUserHandler) Delete(c *gin.Context) {
 	owner, ok := h.owner(c)
@@ -402,19 +387,6 @@ func (h *ImageTaskUserHandler) owner(c *gin.Context) (service.ImageTaskOwner, bo
 		return service.ImageTaskOwner{}, false
 	}
 	return service.ImageTaskOwner{UserID: subject.UserID}, true
-}
-
-func (h *ImageTaskUserHandler) requireTasks(c *gin.Context, owner service.ImageTaskOwner, taskID string) (*service.ImageTask, error) {
-	if h.tasks == nil {
-		imageTaskError(c, service.ErrImageTaskUnavailable)
-		return nil, service.ErrImageTaskUnavailable
-	}
-	task, err := h.tasks.Get(c.Request.Context(), owner, taskID)
-	if err != nil {
-		imageTaskError(c, err)
-		return nil, err
-	}
-	return task, nil
 }
 
 // queryTimestamp parses an optional unix timestamp and distinguishes an empty

@@ -28,6 +28,7 @@ test('image task cards fit phones and gate creation while preserving history', a
       id: 'imgtask_history', task_id: 'imgtask_history', object: 'image.generation.task',
       model: 'retired-image-model', prompt_preview: 'Historical image', status: 'completed',
       created_at: 1790000000, expires_at: 1790086400, archive_status: 'unarchived', read_status: 'unarchived',
+      thumbnail_urls: [], download_available: false,
     }] }
     else if (path === '/api/v1/keys') data = { items: [], pages: 1 }
     else if (path === '/api/v1/auth/me' || path === '/api/v1/user/profile') data = user
@@ -56,6 +57,72 @@ test('image task cards fit phones and gate creation while preserving history', a
     await expect(ordinary).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByTestId('view-task-imgtask_history')).toBeVisible()
   }
+})
+
+test('ordinary image tasks show complete thumbnails at each size', async ({ page }, info) => {
+  const { theme, locale } = presentation(info)
+  const previews = [
+    { name: 'landscape', width: 256, height: 128 },
+    { name: 'portrait', width: 128, height: 256 },
+    { name: 'long', width: 32, height: 256 },
+  ]
+  const reads: string[] = []
+  await page.route('https://storage.example.test/**', async route => {
+    const path = new URL(route.request().url()).pathname
+    reads.push(path)
+    const [variant, name] = path.slice(1).split('/')
+    const preview = previews.find(item => item.name === name)
+    if (!preview) return route.abort()
+    const scale = variant === 'large' ? 4 : 1
+    await route.fulfill({
+      contentType: 'image/svg+xml',
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="${preview.width * scale}" height="${preview.height * scale}"><rect width="100%" height="100%" fill="green"/></svg>`,
+    })
+  })
+  const task = {
+    id: 'imgtask_preview', task_id: 'imgtask_preview', object: 'image.generation.task',
+    model: 'image-model', status: 'completed', prompt_preview: 'Thumbnail sizes',
+    created_at: 1790000000, expires_at: 1790086400, archive_status: 'archived',
+    read_status: 'readable', requested_images: 3, actual_images: 3, download_available: true,
+  }
+  const urls = (variant: string) => previews.map(({ name }) => `https://storage.example.test/${variant}/${name}`)
+  await page.route('**/api/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname
+    let data: unknown = []
+    if (path === '/api/v1/image-tasks/modes') data = {
+      ordinary: { enabled: true, can_view: true, can_submit: false },
+      batch: { enabled: false, can_view: false, can_submit: false },
+    }
+    else if (path === '/api/v1/image-tasks/filters') data = { platforms: [], models: [] }
+    else if (path === '/api/v1/image-tasks') data = {
+      object: 'list', has_more: false, data: [{ ...task, thumbnail_urls: urls('small') }],
+    }
+    else if (path === '/api/v1/image-tasks/imgtask_preview') data = { ...task, thumbnail_urls: urls('large') }
+    else if (path === '/api/v1/keys') data = { items: [], pages: 1 }
+    else if (path === '/api/v1/auth/me' || path === '/api/v1/user/profile') data = user
+    await route.fulfill({ json: { code: 0, data } })
+  })
+  async function expectPreview(image: Locator, ratio: number) {
+    await expect(image).toBeVisible({ timeout: 60_000 })
+    await image.scrollIntoViewIfNeeded()
+    await expect.poll(() => image.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+    await expect(image).toHaveCSS('object-fit', 'contain')
+    const box = (await image.boundingBox())!
+    expect(box.width / box.height).toBeCloseTo(ratio, 2)
+    return box.height
+  }
+  await page.goto(`/layout-tests/index.html?view=user-layout&auditPage=image-tasks&product=1&theme=${theme}&locale=${locale}`)
+  for (const preview of previews) {
+    const height = await expectPreview(page.locator(`img[src$="/small/${preview.name}"]`), preview.width / preview.height)
+    expect(height).toBeLessThanOrEqual(48)
+  }
+  expect(reads.sort()).toEqual(previews.map(({ name }) => '/small/' + name).sort())
+  await page.getByTestId('view-task-imgtask_preview').click()
+  for (const preview of previews) {
+    const height = await expectPreview(page.locator(`img[src$="/large/${preview.name}"]`), preview.width / preview.height)
+    expect(height).toBeGreaterThan(48)
+  }
+  expect(reads.sort()).toEqual(['small', 'large'].flatMap(variant => previews.map(({ name }) => `/${variant}/${name}`)).sort())
 })
 
 // docs/AVAILABLE_CHANNELS.md: real production list rows must fit 320px phones,

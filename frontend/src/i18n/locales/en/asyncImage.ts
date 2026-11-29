@@ -2,13 +2,13 @@ export default {
   asyncImage: {
     title: 'Async Images',
     description: 'Submit a generation or edit task and view its result when processing completes',
-    actions: { create: 'New Task', refresh: 'Refresh', view: 'View Result', delete: 'Delete failed task', submit: 'Submit Task', downloadAll: 'Download all images' },
+    actions: { create: 'New Task', refresh: 'Refresh', view: 'View Result', delete: 'Delete failed task', submit: 'Submit Task', downloadAll: 'Download originals' },
     filters: { apiKey: 'API Key', allStatuses: 'All statuses', selectKey: 'Select an API key', allPlatforms: 'All platforms', modelPlaceholder: 'Filter by model', allModels: 'All historical models', unknownPlatform: 'Unknown platform', since: 'Created from (inclusive)', until: 'Created before (exclusive)' },
     columns: { prompt: 'Prompt', model: 'Model', type: 'Type', status: 'Status', result: 'Result', createdAt: 'Created', actions: 'Actions' },
     requestTypes: { generation: 'Generation', edit: 'Edit' },
     status: { processing: 'Processing', completed: 'Completed', failed: 'Failed' },
     archiveStatus: { archived: 'Archive index saved', incomplete: 'Archive index incomplete', unarchived: 'Not archived' },
-    readStatus: { readable: 'Images available', object_missing: 'An archived image no longer exists in the current storage', storage_unavailable: 'Image storage is temporarily unavailable', unarchived: 'No archived images', incomplete: 'Image archive is incomplete' },
+    readStatus: { readable: 'Previews available', object_missing: 'An archived image no longer exists in the current storage', storage_unavailable: 'Image storage is temporarily unavailable', unarchived: 'No archived images', incomplete: 'Image archive is incomplete' },
     list: {
       empty: 'No async image tasks', emptyHint: 'Create a generation or edit task to view its status and result here.',
       historyHint: 'History belongs to your account and includes every API key, so deleting a key never hides past images.',
@@ -36,7 +36,7 @@ export default {
       title: 'Async Image Task Details', taskId: 'Task ID', prompt: 'Prompt', error: 'Error',
       deletedKey: 'Deleted API key',
       requestedImages: 'Requested', actualImages: 'Generated', countMismatch: 'Requested {requested} images, but the upstream returned {actual}. Successfully generated images were retained.',
-      pending: 'This task is still processing', noImage: 'The task completed without an image URL',
+      pending: 'This task is still processing', noImage: 'Preview unavailable', thumbnailPending: 'Preparing thumbnails',
       unconfirmed: 'The execution record is unavailable. The upstream result is unconfirmed; the task will not be resubmitted.',
     },
     delete: {

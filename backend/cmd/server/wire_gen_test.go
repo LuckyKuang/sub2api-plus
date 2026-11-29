@@ -79,6 +79,7 @@ func TestProvideCleanup_WithMinimalDependencies_NoPanic(t *testing.T) {
 		&service.BatchImageCleanupService{},
 		nil, // batchImageWorker
 		nil, // imageHistoryRetry
+		nil, // imageTasks
 		pricingSvc,
 		emailQueueSvc,
 		billingCacheSvc,

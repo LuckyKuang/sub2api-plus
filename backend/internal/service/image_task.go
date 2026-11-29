@@ -45,25 +45,27 @@ var (
 // ImageTaskRecord is the private Redis representation of an asynchronous image
 // request. Ownership fields are intentionally omitted from the public view.
 type ImageTaskRecord struct {
-	APIKeyDeleted    bool            `json:"api_key_deleted,omitempty"`
-	HistoryPersisted bool            `json:"history_persisted,omitempty"`
-	ID               string          `json:"id"`
-	UserID           int64           `json:"user_id"`
-	APIKeyID         int64           `json:"api_key_id"`
-	RequestType      string          `json:"request_type,omitempty"`
-	Model            string          `json:"model,omitempty"`
-	Platform         string          `json:"platform,omitempty"`
-	PromptPreview    string          `json:"prompt_preview,omitempty"`
-	RequestedImages  int             `json:"requested_images"`
-	ActualImages     int             `json:"actual_images"`
-	Status           string          `json:"status"`
-	HTTPStatus       int             `json:"http_status,omitempty"`
-	Result           json.RawMessage `json:"result,omitempty"`
-	StorageKeys      []string        `json:"storage_keys,omitempty"`
-	Error            json.RawMessage `json:"error,omitempty"`
-	CreatedAt        int64           `json:"created_at"`
-	CompletedAt      *int64          `json:"completed_at,omitempty"`
-	ExpiresAt        int64           `json:"expires_at"`
+	APIKeyDeleted    bool                     `json:"api_key_deleted,omitempty"`
+	HistoryPersisted bool                     `json:"history_persisted,omitempty"`
+	ID               string                   `json:"id"`
+	UserID           int64                    `json:"user_id"`
+	APIKeyID         int64                    `json:"api_key_id"`
+	RequestType      string                   `json:"request_type,omitempty"`
+	Model            string                   `json:"model,omitempty"`
+	Platform         string                   `json:"platform,omitempty"`
+	PromptPreview    string                   `json:"prompt_preview,omitempty"`
+	RequestedImages  int                      `json:"requested_images"`
+	ActualImages     int                      `json:"actual_images"`
+	Status           string                   `json:"status"`
+	HTTPStatus       int                      `json:"http_status,omitempty"`
+	Result           json.RawMessage          `json:"result,omitempty"`
+	Thumbnails       []ImageTaskThumbnailKeys `json:"-"`
+	ThumbnailPending bool                     `json:"-"`
+	StorageKeys      []string                 `json:"storage_keys,omitempty"`
+	Error            json.RawMessage          `json:"error,omitempty"`
+	CreatedAt        int64                    `json:"created_at"`
+	CompletedAt      *int64                   `json:"completed_at,omitempty"`
+	ExpiresAt        int64                    `json:"expires_at"`
 }
 
 // ImageTask is the API-safe task representation returned to callers.
@@ -130,6 +132,8 @@ type ImageTaskService struct {
 	ttl              time.Duration
 	executionTimeout time.Duration
 	retryQueue       ImageTaskHistoryRetryQueue
+	thumbnailCancel  context.CancelFunc
+	thumbnailDone    chan struct{}
 }
 
 // SetHistoryRetryQueue installs durable compensation for history write
@@ -471,52 +475,6 @@ func (s *ImageTaskService) StreamDownloadZip(ctx context.Context, owner ImageTas
 		return len(urls), imageTaskZipError(err)
 	}
 	return len(urls), nil
-}
-
-// ReadImage reads one authorized ordinal, never a client-supplied object key.
-// Buffering keeps failures before the HTTP response and bounds memory and time.
-func (s *ImageTaskService) ReadImage(ctx context.Context, owner ImageTaskOwner, id string, index int) ([]byte, string, error) {
-	if s == nil || s.store == nil {
-		return nil, "", ErrImageTaskUnavailable
-	}
-	task, err := s.readRecord(ctx, owner, id)
-	if err != nil {
-		return nil, "", err
-	}
-	count := imageTaskResultCount(task.Result)
-	if index < 0 || index >= count || len(task.StorageKeys) != count || task.Status != ImageTaskStatusCompleted {
-		return nil, "", ErrImageTaskNoImages
-	}
-	uploader, _ := s.current()
-	if uploader == nil {
-		return nil, "", ErrImageTaskDownload
-	}
-	if !s.acquireDownload(owner.UserID) {
-		return nil, "", ErrImageTaskDownloadLimited
-	}
-	defer s.releaseDownload(owner.UserID)
-	readCtx, cancel := context.WithTimeout(ctx, maxImageTaskZipDuration)
-	defer cancel()
-	object, _, err := uploader.OpenStoredTaskImage(readCtx, task.StorageKeys[index])
-	if err != nil {
-		return nil, "", ErrImageTaskDownload.WithCause(err)
-	}
-	defer func() { _ = object.Body.Close() }()
-	if object.Size > defaultImageMaxDownloadBytes {
-		return nil, "", ErrImageTaskZipTooLarge
-	}
-	data, err := io.ReadAll(io.LimitReader(object.Body, defaultImageMaxDownloadBytes+1))
-	if err != nil {
-		return nil, "", ErrImageTaskDownload.WithCause(err)
-	}
-	if int64(len(data)) > defaultImageMaxDownloadBytes {
-		return nil, "", ErrImageTaskZipTooLarge
-	}
-	contentType := http.DetectContentType(data)
-	if !strings.HasPrefix(contentType, "image/") {
-		return nil, "", ErrImageTaskDownload
-	}
-	return data, contentType, nil
 }
 
 func (s *ImageTaskService) acquireDownload(userID int64) bool {
