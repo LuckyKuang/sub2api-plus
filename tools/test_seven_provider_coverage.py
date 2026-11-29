@@ -684,6 +684,8 @@ class GoEventCoverageTests(unittest.TestCase):
             "TestAccountRepoSuite": {
                 "TestDelete", "TestDelete_RemovesSchedulerAccountSnapshot",
                 "TestDelete_TransactionOwnerPublishesSnapshotOnlyAfterCommit", "TestDelete_WithGroupBindings",
+                "TestUpstream026ZhipuOverloadPreservesNewerCredentialState/oauth",
+                "TestUpstream026ZhipuOverloadPreservesNewerCredentialState/apikey",
             },
             "TestOAuthCredentialOwnerCASMergesCurrentMetadataAndKeepsRecoveryBoundary": {"refresh", "reauthorize"},
             "TestOAuthCredentialOwnerCASPreservesNewerModelAndReauthorizationState": {
