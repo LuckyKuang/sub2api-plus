@@ -12,17 +12,13 @@ import (
 	"sort"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/LuckyKuang/sub2api-plus/internal/domain"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
 )
 
-const (
-	pluginRequestInstructionMaxTextBytes = 16 * 1024
-	pluginRequestInstructionMaxBodyBytes = 32 * 1024 * 1024
-)
+const pluginRequestInstructionMaxBodyBytes = 32 * 1024 * 1024
 
 type pluginRequestInstructionConfig struct {
 	DefaultText       string                         `json:"default_text"`
@@ -59,14 +55,14 @@ func validatePluginRequestInstructionConfig(raw []byte) (pluginRequestInstructio
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
 		return config, errors.New("请求处理配置只能包含一个 JSON 对象")
 	}
-	if err := validatePluginInstructionText(config.DefaultText, true); err != nil {
+	if err := validatePluginInstructionText(config.DefaultText); err != nil {
 		return config, fmt.Errorf("default_text: %w", err)
 	}
 	for platform, text := range config.PlatformOverrides {
 		if !domain.IsConcretePlatform(strings.TrimSpace(platform)) {
 			return config, fmt.Errorf("platform_overrides 包含未知平台: %s", platform)
 		}
-		if err := validatePluginInstructionText(text, true); err != nil {
+		if err := validatePluginInstructionText(text); err != nil {
 			return config, fmt.Errorf("platform_overrides.%s: %w", platform, err)
 		}
 	}
@@ -79,7 +75,7 @@ func validatePluginRequestInstructionConfig(raw []byte) (pluginRequestInstructio
 		if override.AccountType != AccountTypeOAuth && override.AccountType != AccountTypeAPIKey {
 			return config, fmt.Errorf("account_overrides[%d] 账号类型必须是 oauth 或 apikey", index)
 		}
-		if err := validatePluginInstructionText(override.Text, true); err != nil {
+		if err := validatePluginInstructionText(override.Text); err != nil {
 			return config, fmt.Errorf("account_overrides[%d].text: %w", index, err)
 		}
 		key := platform + "/" + override.AccountType
@@ -91,21 +87,9 @@ func validatePluginRequestInstructionConfig(raw []byte) (pluginRequestInstructio
 	return config, nil
 }
 
-func validatePluginInstructionText(text string, allowEmpty bool) error {
-	text = strings.TrimSpace(text)
-	if text == "" {
-		if allowEmpty {
-			return nil
-		}
-		return errors.New("文本不能为空")
-	}
-	if len(text) > pluginRequestInstructionMaxTextBytes || utf8.RuneCountInString(text) > 16384 {
-		return fmt.Errorf("文本超过 %d 字节限制", pluginRequestInstructionMaxTextBytes)
-	}
-	for _, r := range text {
-		if r == 0 {
-			return errors.New("文本不能包含 NUL")
-		}
+func validatePluginInstructionText(text string) error {
+	if strings.IndexByte(text, 0) >= 0 {
+		return errors.New("文本不能包含 NUL")
 	}
 	return nil
 }

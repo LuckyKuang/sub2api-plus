@@ -183,6 +183,8 @@ UI 是插件包内的静态页面，不需要修改 Sub2API 前端源码。宿�
 
 取值优先级为精确平台+账号类型、平台、默认值；同一插件只取一条文本。多个插件的非空文本按稳定的插件/绑定顺序拼接。文本只在最终协议组包点插入，不执行模板、不读取变量、不访问网络。清单声明的平台和账号类型必须具体；纯请求包不能声明可执行载荷或动态 UI。
 
+提示词可超过 16 KiB。默认提示词、平台覆盖和账号覆盖都计入整份配置 JSON 的 4 MiB 上限，文本不得包含 NUL。注入前的请求体超过 32 MiB 时跳过前置提示词。
+
 ### 多平台出站传输包（schema v2）
 
 `outbound.transport.v1` 允许同一套传输协议服务项目平台目录中的 OAuth 和 API Key 推理路径。包仍需目标平台运行时、静态 UI 和文件哈希；宿主按本次凭据 owner 的 `platform + account_type` 选择发送者，同一组合最多一个活动传输槽。
@@ -218,7 +220,7 @@ UI 是插件包内的静态页面，不需要修改 Sub2API 前端源码。宿�
 
 同一 schema v2 清单可以同时声明 `outbound.transport.v1`（或 v1）与 `request.instructions.prepend.v1`。配置所有权是固定的：
 
-- 运行时拥有除 `request_instructions` 之外的所有字段；宿主在把配置交给插件校验或应用前会移除该节。
+- 运行时拥有除 `request_instructions` 之外的所有字段。宿主在校验、应用或回滚运行时配置前移除该节。
 - 宿主拥有 `request_instructions`，其结构与纯请求包相同：`default_text`、`platform_overrides`、`account_overrides`。宿主在保存前校验该节，并与运行时字段一起持久化。
 - 启用混合包会同时启用已声明的传输和指令绑定；配置保存成功后，新请求立即使用新的指令文本，传输继续使用同一份持久化配置。
 - 迁移 `317_plugin_bindings_transport_exclusive.sql` 只让传输能力占用每个 `capability + platform + account_type` 的唯一槽位；多个纯指令包可以在同一范围共存，并按稳定的插件 ID/绑定顺序拼接。

@@ -78,8 +78,8 @@ func TestPluginRequestInstructionConfigPrecedenceAndValidation(t *testing.T) {
 	require.Error(t, err)
 	_, err = validatePluginRequestInstructionConfig([]byte(`{"account_overrides":[{"platform":"stepfun","account_type":"oauth","text":"a"},{"platform":"stepfun","account_type":"oauth","text":"b"}]}`))
 	require.Error(t, err)
-	_, err = validatePluginRequestInstructionConfig([]byte(`{"default_text":"` + strings.Repeat("x", 20000) + `"}`))
-	require.Error(t, err)
+	_, err = validatePluginRequestInstructionConfig([]byte(`{"default_text":"prompt\u0000text"}`))
+	require.ErrorContains(t, err, "NUL")
 }
 
 func TestPluginRequestInstructionsMatchOwnerAndRollout(t *testing.T) {
