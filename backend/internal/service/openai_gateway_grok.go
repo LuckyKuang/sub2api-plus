@@ -1609,7 +1609,7 @@ func (s *OpenAIGatewayService) buildGrokResponsesRequest(ctx context.Context, c 
 	}
 	// Instructions are part of the final JSON and must precede the negotiated
 	// request compression below.
-	body = s.applyPluginInstructionsToBody(body, account, APIProtocolResponses)
+	body = s.applyPluginInstructionsToBody(ctx, body, account, APIProtocolResponses)
 	ctx = withPluginInstructionsApplied(ctx)
 	targetURL, err := buildGrokResponsesURL(account, cfg, settings...)
 	if err != nil {

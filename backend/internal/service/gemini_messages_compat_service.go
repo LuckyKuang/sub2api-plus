@@ -625,7 +625,7 @@ func (s *GeminiMessagesCompatService) Forward(ctx context.Context, c *gin.Contex
 			}
 
 			restGeminiReq := normalizeGeminiRequestForAIStudio(geminiReq)
-			restGeminiReq = s.applyPluginInstructionsToBody(restGeminiReq, account, "gemini")
+			restGeminiReq = s.applyPluginInstructionsToBody(ctx, restGeminiReq, account, "gemini")
 			upstreamReq, err := http.NewRequestWithContext(ctx, http.MethodPost, fullURL, bytes.NewReader(restGeminiReq))
 			if err != nil {
 				return nil, "", err
@@ -671,7 +671,7 @@ func (s *GeminiMessagesCompatService) Forward(ctx context.Context, c *gin.Contex
 					"model":   mappedModel,
 					"project": projectID,
 				}
-				instructionsBody := s.applyPluginInstructionsToBody(geminiReq, account, "gemini")
+				instructionsBody := s.applyPluginInstructionsToBody(ctx, geminiReq, account, "gemini")
 				var inner any
 				if err := json.Unmarshal(instructionsBody, &inner); err != nil {
 					return nil, "", fmt.Errorf("failed to parse gemini request: %w", err)
@@ -701,7 +701,7 @@ func (s *GeminiMessagesCompatService) Forward(ctx context.Context, c *gin.Contex
 				}
 
 				restGeminiReq := normalizeGeminiRequestForAIStudio(geminiReq)
-				restGeminiReq = s.applyPluginInstructionsToBody(restGeminiReq, account, "gemini")
+				restGeminiReq = s.applyPluginInstructionsToBody(ctx, restGeminiReq, account, "gemini")
 				upstreamReq, err := http.NewRequestWithContext(ctx, http.MethodPost, fullURL, bytes.NewReader(restGeminiReq))
 				if err != nil {
 					return nil, "", err
@@ -725,7 +725,7 @@ func (s *GeminiMessagesCompatService) Forward(ctx context.Context, c *gin.Contex
 			}
 
 			restGeminiReq := normalizeGeminiRequestForAIStudio(geminiReq)
-			restGeminiReq = s.applyPluginInstructionsToBody(restGeminiReq, account, "gemini")
+			restGeminiReq = s.applyPluginInstructionsToBody(ctx, restGeminiReq, account, "gemini")
 			upstreamReq, err := http.NewRequestWithContext(ctx, http.MethodPost, fullURL, bytes.NewReader(restGeminiReq))
 			if err != nil {
 				return nil, "", err
@@ -1206,7 +1206,7 @@ func (s *GeminiMessagesCompatService) ForwardNative(ctx context.Context, c *gin.
 	}
 	forceAIStudio := action == "countTokens"
 	if action != "countTokens" {
-		body = s.applyPluginInstructionsToBody(body, account, "gemini")
+		body = s.applyPluginInstructionsToBody(ctx, body, account, "gemini")
 	}
 
 	var requestIDHeader string

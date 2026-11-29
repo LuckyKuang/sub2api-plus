@@ -176,6 +176,7 @@ UI 是插件包内的静态页面，不需要修改 Sub2API 前端源码。宿�
   "name": "技术助手",
   "description": "技术写作与故障排查",
   "prompt": "默认使用中文回答。",
+  "group_ids": [12, 35],
   "platform_overrides": {"stepfun": "默认使用中文，保留产品英文名。"},
   "account_overrides": [
     {"platform": "stepfun", "account_type": "oauth", "text": "默认使用中文，保留 Step Plan 产品名。"}
@@ -186,6 +187,8 @@ UI 是插件包内的静态页面，不需要修改 Sub2API 前端源码。宿�
 `name`、`description` 和 `prompt` 分别为角色名称、专长和默认系统提示词，均可省略。选中的提示词非空且配置了名称时，宿主按 `【名称】`、换行、提示词正文的格式注入。专长作为角色资料保存在配置中。模型与账号沿用网关路由。
 
 提示词取值优先级为精确平台+账号类型、非空平台覆盖、非空 `prompt`、旧字段 `default_text`。空的账号覆盖表示该账号类型不注入。同一插件只取一条文本，多个插件的非空文本按稳定的插件/绑定顺序拼接。文本只在最终协议组包点插入，不执行模板、不读取变量、不访问网络。清单声明的平台和账号类型必须具体；纯请求包不能声明可执行载荷或动态 UI。
+
+声明式配置可通过 `group_ids` 限定提示词的生效分组，数组元素为不重复的正整数分组 ID。非空名单对通用、平台和账号类型提示词统一生效。编码小助手（`local.coding-assistant`）必须填写至少一个分组才会注入提示词，缺失或空名单时保存的文本只作为草稿。宿主按 API Key 鉴权确认的入口分组匹配，聚合 Key 使用本次鉴权绑定的分组，Composite 使用入口分组。此分组随请求和 Responses WebSocket 回合传递，调度回退与账号切换继续使用同一个入口分组。已有同 ID 的编码小助手配置在宿主升级后可通过选择分组恢复生效。
 
 声明式请求绑定支持 `oauth`、`apikey`，以及 Antigravity 的 `upstream`、Anthropic 的 `bedrock` 和 Anthropic/Gemini 的 `service_account`。`setup-token` 使用同平台的 `oauth` 绑定。Composite 按实际凭据账户匹配。管理页统一启用纯请求包的绑定并分配灰度比例，空配置时请求原样转发。
 

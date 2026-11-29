@@ -58,7 +58,7 @@ func (s *AntigravityGatewayService) ForwardUpstream(ctx context.Context, c *gin.
 	if sanitized, changed := sanitizeAnthropicBodyForBetaTokens(body, clientBeta); changed {
 		body = sanitized
 	}
-	body = s.pluginManager.applyInstructionsToBody(body, account, APIProtocolAnthropic)
+	body = s.pluginManager.applyInstructionsToBody(ctx, body, account, APIProtocolAnthropic)
 
 	// 创建请求
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, upstreamURL, bytes.NewReader(body))

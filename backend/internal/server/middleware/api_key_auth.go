@@ -421,11 +421,11 @@ func setGroupContext(c *gin.Context, group *service.Group) {
 	if !service.IsGroupContextValid(group) {
 		return
 	}
-	if existing, ok := c.Request.Context().Value(ctxkey.Group).(*service.Group); ok && existing != nil && existing.ID == group.ID && service.IsGroupContextValid(existing) {
-		return
+	ctx := c.Request.Context()
+	if existing, ok := ctx.Value(ctxkey.Group).(*service.Group); !ok || !service.IsGroupContextValid(existing) || existing.ID != group.ID {
+		ctx = context.WithValue(ctx, ctxkey.Group, group)
 	}
-	ctx := context.WithValue(c.Request.Context(), ctxkey.Group, group)
-	c.Request = c.Request.WithContext(ctx)
+	c.Request = c.Request.WithContext(context.WithValue(ctx, ctxkey.AuthenticatedGroupID, group.ID))
 }
 
 // apiKeyBalanceBelowAuthThreshold 保持鉴权层的历史语义：仅在余额耗尽（<=0）时拒绝。
