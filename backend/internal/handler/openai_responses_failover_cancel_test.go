@@ -8,10 +8,12 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 
 	"github.com/LuckyKuang/sub2api-plus/internal/config"
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/openai_compat"
 	middleware2 "github.com/LuckyKuang/sub2api-plus/internal/server/middleware"
 	"github.com/LuckyKuang/sub2api-plus/internal/service"
 	"github.com/LuckyKuang/sub2api-plus/internal/testutil"
@@ -27,15 +29,19 @@ type openAIResponsesFailoverCancelUpstream struct {
 	mu         sync.Mutex
 	accountIDs []int64
 	onFirstDo  func()
+	onDo       func(*http.Request, int64)
 }
 
-func (u *openAIResponsesFailoverCancelUpstream) Do(_ *http.Request, _ string, accountID int64, _ int) (*http.Response, error) {
+func (u *openAIResponsesFailoverCancelUpstream) Do(req *http.Request, _ string, accountID int64, _ int) (*http.Response, error) {
 	u.mu.Lock()
 	u.accountIDs = append(u.accountIDs, accountID)
 	first := len(u.accountIDs) == 1
 	u.mu.Unlock()
 	if first && u.onFirstDo != nil {
 		u.onFirstDo()
+	}
+	if u.onDo != nil {
+		u.onDo(req, accountID)
 	}
 	return &http.Response{
 		StatusCode: 520,
@@ -51,6 +57,11 @@ func (u *openAIResponsesFailoverCancelUpstream) calls() []int64 {
 }
 
 func newOpenAIResponsesFailoverTestHandler(t *testing.T, upstream service.HTTPUpstream) *OpenAIGatewayHandler {
+	t.Helper()
+	return newOpenAIResponsesFailoverTestHandlerWithAccount(t, upstream, service.AccountTypeOAuth)
+}
+
+func newOpenAIResponsesFailoverTestHandlerWithAccount(t *testing.T, upstream service.HTTPUpstream, firstAccountType string) *OpenAIGatewayHandler {
 	t.Helper()
 	accounts := []service.Account{
 		{
@@ -75,6 +86,11 @@ func newOpenAIResponsesFailoverTestHandler(t *testing.T, upstream service.HTTPUp
 			Priority:    1,
 			Credentials: map[string]any{"access_token": "token-2"},
 		},
+	}
+	if firstAccountType == service.AccountTypeAPIKey {
+		accounts[0].Type = service.AccountTypeAPIKey
+		accounts[0].Credentials = map[string]any{"base_url": "https://compat.example", "api_key": "fixture"}
+		accounts[0].Extra = map[string]any{openai_compat.ExtraKeyResponsesSupported: true}
 	}
 	accountRepo := openAIImagesFailoverAccountRepo{accounts: accounts}
 	cfg := &config.Config{RunMode: config.RunModeSimple}
@@ -192,4 +208,47 @@ func TestOpenAIGatewayHandlerResponses_FailoverContinuesForConnectedClient(t *te
 	require.Equal(t, []int64{1, 2}, upstream.calls(), "在线客户端应正常切换账号")
 	require.Equal(t, http.StatusBadGateway, rec.Code)
 	require.Equal(t, "upstream_error", gjson.GetBytes(rec.Body.Bytes(), "error.type").String())
+}
+
+func TestOpenAIResponsesNamedContextFailoverUsesNewDestinationFormat(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	const namedItem = `{"type":"function_call_output","name":"notifications","namespace":"agent","output":"Alice mentioned you."}`
+	upstream := &openAIResponsesFailoverCancelUpstream{onDo: func(req *http.Request, accountID int64) {
+		body, err := io.ReadAll(req.Body)
+		require.NoError(t, err)
+		item := gjson.GetBytes(body, "input.0")
+		if accountID == 1 {
+			require.Equal(t, "compat.example", req.URL.Hostname())
+			require.Equal(t, "user", item.Get("role").String())
+			require.Equal(t, "<external_notifications>Alice mentioned you.</external_notifications>", item.Get("content.0.text").String())
+		} else {
+			require.Equal(t, "chatgpt.com", req.URL.Hostname())
+			require.JSONEq(t, namedItem, item.Raw)
+		}
+	}}
+	handler := newOpenAIResponsesFailoverTestHandlerWithAccount(t, upstream, service.AccountTypeAPIKey)
+	c, rec := newOpenAIResponsesFailoverTestContext(t, nil)
+	c.Request.Body = io.NopCloser(strings.NewReader(`{"model":"gpt-5.1","stream":false,"input":[` + namedItem + `]}`))
+
+	handler.Responses(c)
+
+	require.Equal(t, []int64{1, 2}, upstream.calls())
+	require.Equal(t, http.StatusBadGateway, rec.Code)
+}
+
+func TestOpenAIResponsesNamedContextRejectsNonTextBeforeUpstream(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	upstream := &openAIResponsesFailoverCancelUpstream{}
+	handler := newOpenAIResponsesFailoverTestHandlerWithAccount(t, upstream, service.AccountTypeAPIKey)
+	c, rec := newOpenAIResponsesFailoverTestContext(t, nil)
+	c.Request.Body = io.NopCloser(strings.NewReader(`{"model":"gpt-5.1","stream":false,"input":[{"type":"function_call_output","name":"notifications","output":[{"type":"encrypted_content","encrypted_content":"fixture"}]}]}`))
+
+	handler.Responses(c)
+
+	require.Empty(t, upstream.calls())
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+	require.Equal(t, "invalid_request_error", gjson.GetBytes(rec.Body.Bytes(), "error.type").String())
+	require.Equal(t, "named_context_requires_text", gjson.GetBytes(rec.Body.Bytes(), "error.code").String())
+	require.Equal(t, "input", gjson.GetBytes(rec.Body.Bytes(), "error.param").String())
+	require.Contains(t, gjson.GetBytes(rec.Body.Bytes(), "error.message").String(), "input[0]")
 }

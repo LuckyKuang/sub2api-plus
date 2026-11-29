@@ -39,6 +39,16 @@ func NewOpenAISessionRouteRepository(db openAIRouteSQL, rdb *redis.Client, _ tim
 	return &OpenAISessionRouteRepository{db: db, rdb: rdb}
 }
 
+func openAISessionRouteSQLError(ctx context.Context, err error) error {
+	if contextErr := ctx.Err(); contextErr != nil {
+		return contextErr
+	}
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return err
+	}
+	return fmt.Errorf("%w: %v", service.ErrOpenAISessionRouteStoreUnavailable, err)
+}
+
 func (r *OpenAISessionRouteRepository) cacheKey(authzDomain, sessionDigest string) string {
 	return openAISessionRouteCachePrefix + authzDomain + ":" + sessionDigest
 }
@@ -90,7 +100,7 @@ func (r *OpenAISessionRouteRepository) Get(ctx context.Context, authzDomain, ses
 		return service.OpenAISessionRoute{}, err
 	}
 	if err != nil {
-		return service.OpenAISessionRoute{}, fmt.Errorf("%w: %v", service.ErrOpenAISessionRouteStoreUnavailable, err)
+		return service.OpenAISessionRoute{}, openAISessionRouteSQLError(ctx, err)
 	}
 	return route, nil
 }
@@ -132,7 +142,7 @@ func (r *OpenAISessionRouteRepository) CreateIfAbsent(ctx context.Context, route
 		return created, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
-		return service.OpenAISessionRoute{}, fmt.Errorf("%w: %v", service.ErrOpenAISessionRouteStoreUnavailable, err)
+		return service.OpenAISessionRoute{}, openAISessionRouteSQLError(ctx, err)
 	}
 	// A concurrent request created the route first: return the winner.
 	return r.Get(ctx, route.AuthzDomain, route.SessionDigest)
@@ -168,7 +178,7 @@ func (r *OpenAISessionRouteRepository) BeginMigration(
 		return service.OpenAISessionRoute{}, service.ErrOpenAISessionRouteLeaseLost
 	}
 	if err != nil {
-		return service.OpenAISessionRoute{}, fmt.Errorf("%w: %v", service.ErrOpenAISessionRouteStoreUnavailable, err)
+		return service.OpenAISessionRoute{}, openAISessionRouteSQLError(ctx, err)
 	}
 	r.invalidate(ctx, authzDomain, sessionDigest)
 	return route, nil
@@ -191,7 +201,7 @@ func (r *OpenAISessionRouteRepository) CommitOwner(ctx context.Context, authzDom
 		return service.OpenAISessionRoute{}, service.ErrOpenAISessionRouteLeaseLost
 	}
 	if err != nil {
-		return service.OpenAISessionRoute{}, fmt.Errorf("%w: %v", service.ErrOpenAISessionRouteStoreUnavailable, err)
+		return service.OpenAISessionRoute{}, openAISessionRouteSQLError(ctx, err)
 	}
 	r.invalidate(ctx, authzDomain, sessionDigest)
 	return route, nil
@@ -205,7 +215,7 @@ func (r *OpenAISessionRouteRepository) AbandonMigration(ctx context.Context, aut
 		 WHERE authz_domain = $1 AND session_digest = $2 AND lease_id = $3`,
 		authzDomain, sessionDigest, leaseID)
 	if err != nil {
-		return fmt.Errorf("%w: %v", service.ErrOpenAISessionRouteStoreUnavailable, err)
+		return openAISessionRouteSQLError(ctx, err)
 	}
 	r.invalidate(ctx, authzDomain, sessionDigest)
 	return nil
@@ -220,7 +230,7 @@ func (r *OpenAISessionRouteRepository) MarkSuspended(ctx context.Context, authzD
 		 WHERE authz_domain = $1 AND session_digest = $2 AND generation = $3`,
 		authzDomain, sessionDigest, expectedGeneration, reason)
 	if err != nil {
-		return fmt.Errorf("%w: %v", service.ErrOpenAISessionRouteStoreUnavailable, err)
+		return openAISessionRouteSQLError(ctx, err)
 	}
 	if affected, affectedErr := result.RowsAffected(); affectedErr == nil && affected == 0 {
 		return service.ErrOpenAISessionRouteLeaseLost

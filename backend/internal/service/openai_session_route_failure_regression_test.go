@@ -4,6 +4,8 @@ package service
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -15,6 +17,66 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 )
+
+type canceledSessionRouteStore struct {
+	*fakeOpenAISessionRouteStore
+}
+
+func (s canceledSessionRouteStore) Get(ctx context.Context, domain, digest string) (OpenAISessionRoute, error) {
+	if err := ctx.Err(); err != nil {
+		return OpenAISessionRoute{}, fmt.Errorf("route query: %w", err)
+	}
+	return s.fakeOpenAISessionRouteStore.Get(ctx, domain, digest)
+}
+
+type cancelOnSessionRouteResponseRead struct {
+	io.ReadCloser
+	cancel context.CancelFunc
+}
+
+func (r cancelOnSessionRouteResponseRead) Read(p []byte) (int, error) {
+	r.cancel()
+	return r.ReadCloser.Read(p)
+}
+
+func TestOpenAISessionRouteForwardClientCancellationRetainsMeasuredUsage(t *testing.T) {
+	for _, mode := range []struct{ stream, passthrough bool }{{true, false}, {true, true}, {false, false}, {false, true}} {
+		t.Run(fmt.Sprintf("stream=%t/passthrough=%t", mode.stream, mode.passthrough), func(t *testing.T) {
+			parent, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			core, observed := observer.New(zap.WarnLevel)
+			ctx := logger.IntoContext(parent, zap.New(core))
+			store := canceledSessionRouteStore{newFakeOpenAISessionRouteStore()}
+			account := newOpenAIRejectedFieldTestAccount()
+			account.Extra["openai_passthrough"] = mode.passthrough
+			route, err := store.CreateIfAbsent(ctx, OpenAISessionRoute{
+				AuthzDomain: "group:0", SessionDigest: "session", OwnerAccountID: account.ID,
+			})
+			require.NoError(t, err)
+			ctx = context.WithValue(ctx, openAISessionRouteAttemptKey{}, &openAISessionRouteAttempt{
+				store: store, route: route, accountID: account.ID,
+			})
+			response := codexLogicalIdentityAuditResponse()
+			response.Body = cancelOnSessionRouteResponseRead{response.Body, cancel}
+			upstream := &httpUpstreamRecorder{resp: response}
+			svc := newOpenAIRejectedFieldTestService(upstream)
+			body := []byte(fmt.Sprintf(`{"model":"gpt-6.1-sol","stream":%t,"input":"hello","prompt_cache_key":"session"}`, mode.stream))
+			c := newOpenAIRejectedFieldTestContext(body)
+			c.Request = c.Request.WithContext(ctx)
+
+			result, err := svc.Forward(ctx, c, account, body)
+
+			require.Len(t, upstream.requests, 1)
+			require.ErrorIs(t, err, context.Canceled)
+			require.False(t, IsOpenAISessionRouteError(err))
+			require.Empty(t, observed.FilterMessage("openai_session_route_failed").All())
+			require.False(t, c.Writer.Written())
+			require.NotNil(t, result)
+			require.EqualValues(t, 1, result.Usage.InputTokens)
+			require.EqualValues(t, 1, result.Usage.OutputTokens)
+		})
+	}
+}
 
 type affinityFaultStore struct {
 	*fakeOpenAISessionRouteStore
@@ -185,6 +247,38 @@ func TestCodexMigrationDeadlineCancelsDetachedTransportRegression(t *testing.T) 
 		t.Fatal("lease loss did not cancel detached transport")
 	}
 	require.ErrorIs(t, commitOpenAISessionTakeover(ctx), ErrOpenAISessionRouteLeaseLost)
+}
+
+func TestOpenAISessionRoutePendingMigrationClientCancellationFencesTransport(t *testing.T) {
+	parent, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	core, observed := observer.New(zap.WarnLevel)
+	parent = logger.IntoContext(parent, zap.New(core))
+	store := newFakeOpenAISessionRouteStore()
+	route, err := store.CreateIfAbsent(parent, OpenAISessionRoute{AuthzDomain: "group:0", SessionDigest: "digest", OwnerAccountID: 101})
+	require.NoError(t, err)
+	attempt := &openAISessionRouteAttempt{store: store, route: route, accountID: 102}
+	ctx := context.WithValue(parent, openAISessionRouteAttemptKey{}, attempt)
+	ctx, finish, err := beginOpenAISessionRouteForward(ctx, &Account{ID: 102}, time.Minute)
+	require.NoError(t, err)
+	defer finish()
+	detached, release := detachUpstreamContext(ctx)
+	defer release()
+
+	cancel()
+
+	select {
+	case <-detached.Done():
+		require.ErrorIs(t, context.Cause(detached), context.Canceled)
+	case <-time.After(time.Second):
+		t.Fatal("client cancellation did not fence detached candidate transport")
+	}
+	err = openAISessionRouteForwardError(ctx, commitOpenAISessionTakeover(ctx))
+	require.ErrorIs(t, err, context.Canceled)
+	require.Empty(t, observed.FilterMessage("openai_session_route_failed").All())
+	route, err = store.Get(context.Background(), "group:0", "digest")
+	require.NoError(t, err)
+	require.EqualValues(t, 101, route.OwnerAccountID)
 }
 
 // Releasing a pending attempt can race with request cancellation. It must

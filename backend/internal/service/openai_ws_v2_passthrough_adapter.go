@@ -1748,7 +1748,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 		if hooks.TurnStarted != nil {
 			hooks.TurnStarted(turnCount+1, time.Now().Add(-result.Duration))
 		}
-		if IsOpenAISessionRouteError(turnErr) {
+		if IsOpenAISessionRouteError(turnErr) || (ctx.Err() != nil && errors.Is(turnErr, ctx.Err())) {
 			result.Usage = migrationUsage
 			hooks.AfterTurn(turnCount+1, result, turnErr)
 		} else {

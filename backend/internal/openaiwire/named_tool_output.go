@@ -1,6 +1,9 @@
 package openaiwire
 
 import (
+	"encoding/json"
+	"fmt"
+	"net/url"
 	"strings"
 
 	"github.com/tidwall/gjson"
@@ -73,4 +76,75 @@ func isNamedUnpairedOutput(typ string, callIDAbsent bool, name string, validName
 
 func validOutputName(name string) bool {
 	return name != "" && strings.TrimSpace(name) == name
+}
+
+// ConvertNamedContextToUserMessages adapts independent tool context to
+// Responses servers that require every function result to reference a call.
+// The source body and all other input items remain available for another owner.
+func ConvertNamedContextToUserMessages(body []byte) ([]byte, error) {
+	input := rawJSONView(body).Get("input")
+	if !input.IsArray() {
+		return body, nil
+	}
+	var out []byte
+	var conversionErr error
+	copyFrom, index := 0, 0
+	input.ForEach(func(_, item gjson.Result) bool {
+		itemIndex := index
+		index++
+		if !IsNamedUnpairedFunctionCallOutputJSON(item) {
+			return true
+		}
+		text, ok := namedContextText(item.Get("output"))
+		if !ok {
+			conversionErr = fmt.Errorf("named additional context at input[%d] must contain only text for this upstream", itemIndex)
+			return false
+		}
+		// A client-supplied name can contain markup or whitespace. Escape it
+		// as a label so it cannot change the wrapper's delimiters.
+		name := url.PathEscape(item.Get("name").String())
+		encodedText, _ := json.Marshal("<external_" + name + ">" + text + "</external_" + name + ">")
+		if out == nil {
+			out = make([]byte, 0, len(body))
+		}
+		out = append(out, body[copyFrom:item.Index]...)
+		out = append(out, `{"type":"message","role":"user","content":[{"type":"input_text","text":`...)
+		out = append(out, encodedText...)
+		out = append(out, `}]}`...)
+		copyFrom = item.Index + len(item.Raw)
+		return true
+	})
+	if conversionErr != nil {
+		return nil, conversionErr
+	}
+	if out == nil {
+		return body, nil
+	}
+	return append(out, body[copyFrom:]...), nil
+}
+
+func namedContextText(output gjson.Result) (string, bool) {
+	if output.Type == gjson.String {
+		return output.Str, true
+	}
+	var text strings.Builder
+	valid := true
+	output.ForEach(func(_, part gjson.Result) bool {
+		var typeCount, textCount int
+		part.ForEach(func(key, value gjson.Result) bool {
+			switch {
+			case key.Str == "type" && value.Type == gjson.String && value.Str == "input_text":
+				typeCount++
+			case key.Str == "text" && value.Type == gjson.String:
+				textCount++
+				_, _ = text.WriteString(value.Str)
+			default:
+				valid = false
+			}
+			return valid
+		})
+		valid = valid && typeCount == 1 && textCount == 1
+		return valid
+	})
+	return text.String(), valid
 }

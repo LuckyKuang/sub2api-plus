@@ -13,6 +13,44 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestOpenAISessionRouteRepositoryPreservesRequestCancellation(t *testing.T) {
+	repo := NewOpenAISessionRouteRepository(integrationDB, integrationRedis, time.Minute)
+	domain := "test:" + t.Name()
+	digest := service.OpenAISessionRouteDigest("logical-session")
+	for _, tc := range []struct {
+		name string
+		ctx  func() (context.Context, context.CancelFunc)
+		want error
+	}{
+		{"canceled", func() (context.Context, context.CancelFunc) {
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+			return ctx, cancel
+		}, context.Canceled},
+		{"expired", func() (context.Context, context.CancelFunc) {
+			return context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+		}, context.DeadlineExceeded},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := tc.ctx()
+			defer cancel()
+			_, err := repo.Get(ctx, domain, digest)
+			require.ErrorIs(t, err, tc.want)
+			require.False(t, service.IsOpenAISessionRouteError(err))
+			_, err = repo.CreateIfAbsent(ctx, service.OpenAISessionRoute{AuthzDomain: domain, SessionDigest: digest, OwnerAccountID: 100})
+			require.ErrorIs(t, err, tc.want)
+			_, err = repo.BeginMigration(ctx, domain, digest, 1, 101, "lease", "probe", time.Minute)
+			require.ErrorIs(t, err, tc.want)
+			_, err = repo.CommitOwner(ctx, domain, digest, "lease", 101)
+			require.ErrorIs(t, err, tc.want)
+			require.ErrorIs(t, repo.AbandonMigration(ctx, domain, digest, "lease"), tc.want)
+			require.ErrorIs(t, repo.MarkSuspended(ctx, domain, digest, 1, "probe"), tc.want)
+		})
+	}
+	_, err := repo.Get(context.Background(), domain, digest)
+	require.ErrorIs(t, err, service.ErrOpenAISessionRouteNotFound)
+}
+
 // The authoritative store must provide compare-and-set semantics on the
 // generation and the migration lease: a late attempt can never overwrite a
 // newer owner.

@@ -225,6 +225,16 @@ as account health failures. Measured upstream usage on a rejected commit stays
 attributed to that candidate as incomplete usage, without automatically
 replaying the request. This does not promise exactly-once upstream execution.
 
+An expired or canceled ingress request is classified as request cancellation.
+Before an HTTP response is committed it receives the internal status 499 for
+access logging. Already committed responses keep their status and known usage.
+Canceled turns do not report a routing 503, a routing reconnect result, or a
+route-store failure warning. An independent store timeout still fails closed
+at the operation that timed out. Selection stops before provider I/O and slot
+acquisition on its initial route read. Admission releases slots already held.
+A failed commit stops response delivery and retains measured usage. The
+first-output lease budget still reports lease loss and fences a pending owner.
+
 A concurrent request that encounters an active migration lease retains the
 retryable routing error; it cannot send through the old owner or independently
 take over the candidate. Selection, admission, forwarding, retained-socket owner

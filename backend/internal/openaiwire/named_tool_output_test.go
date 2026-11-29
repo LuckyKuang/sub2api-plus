@@ -10,6 +10,17 @@ import (
 	"github.com/tidwall/gjson"
 )
 
+func TestConvertNamedContextPreservesUnrelatedWireBytes(t *testing.T) {
+	body := []byte(`{ "input": [ {"type":"function_call_output","name":"a>b","output":"first"}, {"type":"future","number":900719925474099312345}, {"type":"function_call_output","name":"second","output":"last"} ], "future_option":true }`)
+	converted, err := ConvertNamedContextToUserMessages(body)
+	require.NoError(t, err)
+	require.Equal(t, "<external_a%3Eb>first</external_a%3Eb>", gjson.GetBytes(converted, "input.0.content.0.text").String())
+	require.Equal(t, "<external_second>last</external_second>", gjson.GetBytes(converted, "input.2.content.0.text").String())
+	require.Contains(t, string(converted), `, {"type":"future","number":900719925474099312345}, `)
+	require.True(t, gjson.GetBytes(converted, "future_option").Bool())
+	require.Equal(t, "function_call_output", gjson.GetBytes(body, "input.0.type").String())
+}
+
 // Fixtures follow the actual additional-context producer and the protocol's
 // named_unpaired_function_call_output_round_trips_without_call_id contract in
 // openai/codex 154e8736a51224e12b2d990753622a2cd8118f54.
