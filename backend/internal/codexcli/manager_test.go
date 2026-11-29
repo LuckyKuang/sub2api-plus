@@ -131,10 +131,10 @@ func TestReviewedManifestUsesOnlyPinnedOfficialAssets(t *testing.T) {
 		t.Fatal("target version and official release URL changed without a reviewed baseline")
 	}
 	want := map[string]artifact{
-		"darwin/arm64": {Name: "codex-aarch64-apple-darwin.tar.gz", SHA256: "7c9f21d5cbae4860d14b379fdcf709ff399ce874fd714b58783e1b4199c2b9a9", BinarySHA256: "9248cfeebec9b4cc3034d5114caab10fbf426cbfa79dba410c5fa1b72762abd6", Size: 114545562, Entry: "codex-aarch64-apple-darwin"},
-		"darwin/amd64": {Name: "codex-x86_64-apple-darwin.tar.gz", SHA256: "c858bb0149b003a8cf8840a1143c4d953f18bea23ba6ea861d5fdf0b5e29a5a3", BinarySHA256: "7803e86b50e10c2c7d992c11aa6640e854ac57746274944a801528cbbfcf23dc", Size: 124603199, Entry: "codex-x86_64-apple-darwin"},
-		"linux/arm64":  {Name: "codex-aarch64-unknown-linux-musl.tar.gz", SHA256: "0da6b061f6b5223901a5a73e841bd1466596e2ef620d68823360febed2ff7ebc", BinarySHA256: "6a95492ca9d85ee76bd9fc5a4d8f72dd98a6130d1bb409bcfc50e61573106616", Size: 121314071, Entry: "codex-aarch64-unknown-linux-musl"},
-		"linux/amd64":  {Name: "codex-x86_64-unknown-linux-musl.tar.gz", SHA256: "d054916ccd28a53820376b8d2f7c875184ca8f40fcd44bbabeb8ee240ce247f5", BinarySHA256: "880819aab735adcf16f36cd628940b9f1e652a36c01d10a5d32f83cc84902971", Size: 119025052, Entry: "codex-x86_64-unknown-linux-musl"},
+		"darwin/arm64": {Name: "codex-aarch64-apple-darwin.tar.gz", SHA256: "bd121f8abd6b28b3fc476da04a348e25a83e89eda19d39107f68f8e966053092", BinarySHA256: "f30a99714dc984876864239ef60563949b1e21421a7c9180422f51fd39186bc6", Size: 120160776, Entry: "codex-aarch64-apple-darwin"},
+		"darwin/amd64": {Name: "codex-x86_64-apple-darwin.tar.gz", SHA256: "10a0972a1535206305e7b0ce2b096ddb4253542b4ac1599265b2d0c0898d278a", BinarySHA256: "1464635556e3092fc8a4a341013106491a6d38c024443a8c407129544f45686d", Size: 130339745, Entry: "codex-x86_64-apple-darwin"},
+		"linux/arm64":  {Name: "codex-aarch64-unknown-linux-musl.tar.gz", SHA256: "0b99526c185a4425fe96a2214fb7b6a6a7f7c1471883b7afbebe97e15e83e79e", BinarySHA256: "28c24ad7fb3bf29c95cd66a12e72d2219f06170efefae8b02002ceb50e2866b9", Size: 127043934, Entry: "codex-aarch64-unknown-linux-musl"},
+		"linux/amd64":  {Name: "codex-x86_64-unknown-linux-musl.tar.gz", SHA256: "a2342a8f7f68f088be30620ccfe9cb84162c93a6b56177855961cda3ed6be392", BinarySHA256: "ad83b94c093f0cdd8176a6bc8005a461bdf23a759863e157d40f562b8a9d664d", Size: 125369335, Entry: "codex-x86_64-unknown-linux-musl"},
 	}
 	if len(reviewedArtifacts) != len(want) {
 		t.Fatalf("supported platforms = %d", len(reviewedArtifacts))
