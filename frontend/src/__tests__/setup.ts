@@ -102,6 +102,13 @@ class MockResizeObserver {
 
 globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver
 
+// Guard against VM wall-clock backward steps (for example Colima/Lima guest
+// time sync): Vue 3 drops triggered DOM events when Date.now() + 1 <= invoker.attached.
+const wallClockOrigin = Date.now()
+const rawPerformanceNow = performance.now.bind(performance)
+const monotonicOrigin = rawPerformanceNow()
+Date.now = () => Math.floor(wallClockOrigin + (rawPerformanceNow() - monotonicOrigin))
+
 // Vue Test Utils 全局配置
 config.global.stubs = {
   // 可以在这里添加全局 stub
