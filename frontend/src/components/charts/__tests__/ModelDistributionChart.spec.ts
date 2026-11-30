@@ -89,7 +89,7 @@ describe('ModelDistributionChart', () => {
     expect(chartData.labels).toEqual(['model-a', 'model-b'])
     expect(chartData.datasets[0].data).toEqual([1000, 500])
 
-    const rows = wrapper.findAll('tbody tr')
+    const rows = wrapper.findAll('[data-testid="distribution-card"]')
     expect(rows[0].text()).toContain('model-a')
     expect(rows[1].text()).toContain('model-b')
 
@@ -119,7 +119,7 @@ describe('ModelDistributionChart', () => {
     expect(chartData.labels).toEqual(['model-b', 'model-a'])
     expect(chartData.datasets[0].data).toEqual([1.4, 0.2])
 
-    const rows = wrapper.findAll('tbody tr')
+    const rows = wrapper.findAll('[data-testid="distribution-card"]')
     expect(rows[0].text()).toContain('model-b')
     expect(rows[1].text()).toContain('model-a')
 
@@ -146,8 +146,8 @@ describe('ModelDistributionChart', () => {
     })
 
     expect(wrapper.text()).not.toContain('Account Cost')
-    expect(wrapper.findAll('thead th')).toHaveLength(5)
-    expect(wrapper.findAll('tbody tr')[0].findAll('td')).toHaveLength(5)
+    const firstCard = wrapper.findAll('[data-testid="distribution-card"]')[0]
+    expect(firstCard.findAll('.dist-metric')).toHaveLength(3)
   })
 
   it('uses the dashboard user label policy and renders Others with a dedicated chart color', async () => {
@@ -187,7 +187,7 @@ describe('ModelDistributionChart', () => {
     expect(chartData.datasets[0].backgroundColor[3]).toBe('#94a3b8')
     expect(chartData.datasets[0].backgroundColor[3]).not.toBe(chartData.datasets[0].backgroundColor[0])
 
-    const rows = wrapper.findAll('tbody tr')
+    const rows = wrapper.findAll('[data-testid="distribution-card"]')
     expect(rows).toHaveLength(4)
     expect(rows[0].text()).toContain('alpha')
     expect(rows[0].text()).not.toContain('alpha@example.com')

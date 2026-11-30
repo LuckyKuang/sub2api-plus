@@ -71,8 +71,9 @@ order, frameless embedded tabs, actions following the final query field,
 right alignment, uniform control heights and wrapping without page overflow.
 Centered distribution tables keep their scrollport within the parent card while
 preserving wide columns and synchronized horizontal header scrolling.
-The admin Model Distribution chart checks the four visible 6 px row corners
-after expansion, shared column widths, and reachability of the last detail row.
+The admin Model Distribution chart checks the four uniform 6 px rounded corners
+and 1 px borders on expanded breakdown cards, inset alignment inside their
+parent card, and reachability of the last detail card.
 Admin and user usage pages position the IP batch action before the date range
 on desktop and above it on phones. Counts follow the active tab and page.
 Admin usage checks the compact 14px desktop and 8px phone shell insets and

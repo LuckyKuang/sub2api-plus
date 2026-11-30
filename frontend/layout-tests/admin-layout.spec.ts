@@ -20,34 +20,41 @@ test('admin model distribution keeps rounded expanded rows aligned with the summ
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto(`/layout-tests/index.html?view=admin-layout&dashboard=1&theme=${theme}&locale=${locale}`)
-    const table = page.getByTestId('model-distribution-records')
-    const summary = table.getByText('layout-model', { exact: true })
+    const records = page.getByTestId('model-distribution-records')
+    const summary = records.getByText('layout-model', { exact: true })
     await expect(summary).toBeVisible({ timeout: 60_000 })
     await summary.click()
-    const details = table.locator('tbody tr.record-row-leaf')
+    const details = records.getByTestId('distribution-breakdown-item')
     await expect(details).toHaveCount(12)
-    const firstRow = details.first()
-    expect(await firstRow.evaluate(row => {
-      const start = getComputedStyle(row.firstElementChild!)
-      const end = getComputedStyle(row.lastElementChild!)
-      const corner = (radius: string, horizontalBorder: string, verticalBorder: string) => {
+    const firstCard = details.first()
+    expect(await firstCard.evaluate(leaf => {
+      const style = getComputedStyle(leaf)
+      const corner = (radius: string) => {
         const [x, y] = radius.split(' ').map(parseFloat)
-        return [x - parseFloat(horizontalBorder), (y ?? x) - parseFloat(verticalBorder)]
+        return [x, y ?? x]
       }
-      return [
-        corner(start.borderTopLeftRadius, start.borderLeftWidth, start.borderTopWidth),
-        corner(start.borderBottomLeftRadius, start.borderLeftWidth, start.borderBottomWidth),
-        corner(end.borderTopRightRadius, end.borderRightWidth, end.borderTopWidth),
-        corner(end.borderBottomRightRadius, end.borderRightWidth, end.borderBottomWidth),
-      ]
-    })).toEqual([[6, 6], [6, 6], [6, 6], [6, 6]])
-    expect(await firstRow.evaluate(row => {
-      const parentCells = row.previousElementSibling!.children
-      return [...row.children].every((cell, index) => {
-        const actual = cell.getBoundingClientRect()
-        const heading = parentCells[index].getBoundingClientRect()
-        return Math.abs(actual.left - heading.left) <= 1 && Math.abs(actual.right - heading.right) <= 1
-      })
+      return {
+        radii: [
+          corner(style.borderTopLeftRadius),
+          corner(style.borderBottomLeftRadius),
+          corner(style.borderTopRightRadius),
+          corner(style.borderBottomRightRadius),
+        ],
+        borders: [
+          parseFloat(style.borderTopWidth),
+          parseFloat(style.borderRightWidth),
+          parseFloat(style.borderBottomWidth),
+          parseFloat(style.borderLeftWidth),
+        ],
+      }
+    })).toEqual({
+      radii: [[6, 6], [6, 6], [6, 6], [6, 6]],
+      borders: [1, 1, 1, 1],
+    })
+    expect(await firstCard.evaluate(leaf => {
+      const parent = leaf.closest('[data-testid="distribution-card"]')!.getBoundingClientRect()
+      const rect = leaf.getBoundingClientRect()
+      return rect.left > parent.left && rect.right < parent.right
     })).toBe(true)
     await details.last().scrollIntoViewIfNeeded()
     await expect(details.last()).toBeInViewport()

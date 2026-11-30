@@ -31,6 +31,7 @@ func TestOpenAIGroupQuotaFollowResetRepository_EndToEnd(t *testing.T) {
 	`, fmt.Sprintf("quota-follow-account-%d", suffix)).Scan(&accountID))
 
 	groupIDs := make([]int64, 0, 3)
+	var latestGroupUpdatedAt time.Time
 	for i, config := range []struct {
 		monthlyLimit   any
 		includeMonthly bool
@@ -40,6 +41,7 @@ func TestOpenAIGroupQuotaFollowResetRepository_EndToEnd(t *testing.T) {
 		{monthlyLimit: nil, includeMonthly: true},
 	} {
 		var groupID int64
+		var groupUpdatedAt time.Time
 		require.NoError(t, integrationDB.QueryRowContext(ctx, `
 			INSERT INTO groups (
 				name, platform, subscription_type, status,
@@ -48,14 +50,17 @@ func TestOpenAIGroupQuotaFollowResetRepository_EndToEnd(t *testing.T) {
 				quota_reset_config_version
 			)
 			VALUES ($1, 'openai', 'subscription', 'active', $2, $3, $4, $5, 1)
-			RETURNING id
+			RETURNING id, updated_at
 		`,
 			fmt.Sprintf("quota-follow-group-%d-%d", suffix, i),
 			config.monthlyLimit,
 			accountID,
 			fmt.Sprintf("quota-follow-account-%d", suffix),
 			config.includeMonthly,
-		).Scan(&groupID))
+		).Scan(&groupID, &groupUpdatedAt))
+		if groupUpdatedAt.UTC().After(latestGroupUpdatedAt) {
+			latestGroupUpdatedAt = groupUpdatedAt.UTC()
+		}
 		groupIDs = append(groupIDs, groupID)
 		_, err := integrationDB.ExecContext(ctx, `INSERT INTO account_groups (account_id, group_id) VALUES ($1, $2)`, accountID, groupID)
 		require.NoError(t, err)
@@ -69,6 +74,9 @@ func TestOpenAIGroupQuotaFollowResetRepository_EndToEnd(t *testing.T) {
 	`, fmt.Sprintf("quota-follow-%d@example.test", suffix)).Scan(&userID))
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
+	if !now.After(latestGroupUpdatedAt) {
+		now = latestGroupUpdatedAt.Add(time.Millisecond)
+	}
 	subscriptionIDs := make([]int64, 0, len(groupIDs))
 	for _, groupID := range groupIDs {
 		var subscriptionID int64
@@ -204,7 +212,8 @@ func newQuotaFollowFixture(t *testing.T) quotaFollowFixture {
 	var userID int64
 	suffix := time.Now().UnixNano()
 	require.NoError(t, integrationDB.QueryRowContext(ctx, `INSERT INTO accounts(name, platform, type) VALUES ($1,'openai','oauth') RETURNING id`, fmt.Sprintf("quota-race-%d", suffix)).Scan(&f.accountID))
-	require.NoError(t, integrationDB.QueryRowContext(ctx, `INSERT INTO groups(name, platform, subscription_type, monthly_limit_usd, quota_reset_source_account_id, quota_reset_config_version, quota_reset_include_monthly) VALUES ($1,'openai','subscription',100,$2,1,true) RETURNING id`, fmt.Sprintf("quota-race-%d", suffix), f.accountID).Scan(&f.groupID))
+	var groupUpdatedAt time.Time
+	require.NoError(t, integrationDB.QueryRowContext(ctx, `INSERT INTO groups(name, platform, subscription_type, monthly_limit_usd, quota_reset_source_account_id, quota_reset_config_version, quota_reset_include_monthly) VALUES ($1,'openai','subscription',100,$2,1,true) RETURNING id, updated_at`, fmt.Sprintf("quota-race-%d", suffix), f.accountID).Scan(&f.groupID, &groupUpdatedAt))
 	require.NoError(t, func() error {
 		_, err := integrationDB.ExecContext(ctx, `INSERT INTO account_groups (account_id, group_id) VALUES ($1, $2)`, f.accountID, f.groupID)
 		return err
@@ -220,10 +229,14 @@ func newQuotaFollowFixture(t *testing.T) quotaFollowFixture {
 		_, _ = integrationDB.Exec(`DELETE FROM users WHERE id=$1`, userID)
 	})
 	// Use the database clock that owns groups.updated_at. Separate validation
-	// VMs can have small clock offsets; the baseline must be strictly newer
-	// than activation even then, just like a fresh post-activation session.
+	// VMs can have small clock offsets or backward wall-clock steps; ensure the
+	// baseline observation is strictly newer than activation even then, just
+	// like a fresh post-activation session.
 	require.NoError(t, integrationDB.QueryRowContext(ctx, `SELECT clock_timestamp()`).Scan(&f.now))
 	f.now = f.now.UTC()
+	if !f.now.After(groupUpdatedAt.UTC()) {
+		f.now = groupUpdatedAt.UTC().Add(time.Millisecond)
+	}
 	f.baseline = f.now.Add(7 * 24 * time.Hour)
 	created, err := observeWeeklyResetAt(f.repo, ctx, f.accountID, f.baseline, f.now)
 	require.NoError(t, err)

@@ -1,0 +1,445 @@
+/* Shared distribution breakdown card UI (Admin & User dashboards).
+   Uses native rounded block containers so parent and expanded child cards
+   render true concentric 6px corners on all four sides across themes and
+   card transparency settings. */
+
+.dist-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+}
+
+@media (min-width: 640px) {
+  .dist-body {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 20px;
+  }
+}
+
+.dist-doughnut-wrap {
+  position: relative;
+  width: 168px;
+  height: 168px;
+  flex: none;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dist-doughnut-wrap canvas {
+  width: 168px;
+  height: 168px;
+}
+
+.dist-doughnut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  text-align: center;
+  padding: 28px;
+}
+
+.dist-doughnut-total {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--surface-text);
+  max-width: 88px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dist-doughnut-label {
+  margin-top: 2px;
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--surface-muted);
+  max-width: 88px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dist-list-scroll {
+  width: 100%;
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  max-height: 20rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  padding-right: 4px;
+  align-self: stretch;
+}
+
+.dist-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 1px 1px 4px;
+}
+
+.dist-card {
+  border-radius: var(--surface-radius-item);
+  border: 1px solid var(--surface-edge);
+  background: var(--record-card-fill);
+  overflow: hidden;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.dist-card.is-clickable:hover {
+  border-color: rgb(var(--console-accent-500, 20 184 166) / 42%);
+  background: linear-gradient(rgb(var(--console-accent-500, 20 184 166) / 10%), rgb(var(--console-accent-500, 20 184 166) / 10%)), var(--record-card-fill);
+}
+
+.dist-card.is-expanded {
+  border-color: rgb(var(--console-accent-500, 20 184 166) / 44%);
+  background: var(--record-card-fill-strong);
+}
+
+.dist-card-main {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 11px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: default;
+}
+
+.dist-card.is-clickable .dist-card-main {
+  cursor: pointer;
+}
+
+.dist-card-main:focus-visible {
+  outline: 2px solid rgb(var(--console-accent-500, 20 184 166) / 70%);
+  outline-offset: -2px;
+  border-radius: var(--surface-radius-item);
+}
+
+.dist-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.dist-card-ident {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 auto;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.dist-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  flex: none;
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 6%);
+}
+
+.dist-rank {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--surface-muted);
+  flex: none;
+  min-width: 18px;
+}
+
+.dist-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+  color: var(--surface-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.dist-card-primary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.dist-primary-val {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--surface-text);
+  line-height: 1.2;
+}
+
+.dist-primary-val-sm {
+  font-size: 12px;
+}
+
+.dist-primary-val.is-cost {
+  color: #16a34a;
+}
+
+.dark .dist-primary-val.is-cost {
+  color: #4ade80;
+}
+
+.dist-share-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: var(--surface-radius-tag);
+  background: rgb(120 112 102 / 14%);
+  color: var(--surface-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.dark .dist-share-pill {
+  background: rgb(255 255 255 / 8%);
+}
+
+.dist-chevron {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--surface-muted);
+  transition: transform 160ms ease, color 150ms ease;
+}
+
+.dist-card.is-clickable:hover .dist-chevron {
+  color: var(--surface-text);
+}
+
+.dist-card.is-expanded .dist-chevron {
+  transform: rotate(90deg);
+  color: var(--console-accent-readable);
+}
+
+.dist-bar-track {
+  height: 3px;
+  width: 100%;
+  border-radius: 9999px;
+  background: rgb(120 112 102 / 14%);
+  overflow: hidden;
+}
+
+.dark .dist-bar-track {
+  background: rgb(255 255 255 / 7%);
+}
+
+.dist-bar-fill {
+  height: 100%;
+  border-radius: 9999px;
+  min-width: 0;
+  transition: width 220ms ease;
+}
+
+.dist-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  font-size: 11.5px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  color: var(--surface-muted);
+}
+
+.dist-meta-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dist-metric {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.dist-metric-label {
+  font-size: 10.5px;
+  color: var(--surface-muted);
+  opacity: 0.82;
+}
+
+.dist-metric-val {
+  font-weight: 500;
+  color: var(--surface-text);
+  opacity: 0.88;
+}
+
+.dist-metric-val.is-actual {
+  color: #16a34a;
+  opacity: 1;
+}
+
+.dark .dist-metric-val.is-actual {
+  color: #4ade80;
+}
+
+.dist-metric-val.is-account {
+  color: #ea580c;
+  opacity: 1;
+}
+
+.dark .dist-metric-val.is-account {
+  color: #fb923c;
+}
+
+.dist-metric-val.is-standard {
+  color: var(--surface-muted);
+  opacity: 1;
+}
+
+.dist-meta-sep {
+  color: var(--surface-edge);
+  user-select: none;
+}
+
+.dist-children {
+  border-top: 1px solid var(--surface-edge);
+  background: rgb(120 112 102 / 5%);
+  padding: 8px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dark .dist-children {
+  background: rgb(0 0 0 / 18%);
+}
+
+.dist-children-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px 1px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--surface-muted);
+}
+
+.dist-leaf {
+  border-radius: var(--surface-radius-item);
+  border: 1px solid var(--surface-edge);
+  background: var(--surface-solid);
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.dist-leaf:hover {
+  border-color: rgb(var(--console-accent-500, 20 184 166) / 38%);
+}
+
+.dist-leaf-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.dist-leaf-user {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 auto;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.dist-leaf-avatar {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 600;
+  background: rgb(var(--console-accent-500, 20 184 166) / 16%);
+  color: var(--console-accent-readable);
+  text-transform: uppercase;
+}
+
+.dist-leaf-email {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--surface-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.dist-leaf-empty {
+  padding: 8px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--surface-muted);
+  border-radius: var(--surface-radius-item);
+  border: 1px dashed var(--surface-edge);
+}
+
+@media (min-width: 1024px) {
+  .dist-workspace-card {
+    display: flex;
+    flex-direction: column;
+    height: 368px;
+    max-height: 368px;
+    min-height: 0;
+    overflow: hidden;
+    padding: 16px;
+  }
+
+  .dist-workspace-card > .dist-header {
+    flex: none;
+    margin-bottom: 12px;
+  }
+
+  .dist-workspace-card .dist-body {
+    flex: 1 1 0%;
+    min-height: 0;
+  }
+
+  .dist-workspace-card .dist-list-scroll {
+    max-height: 100%;
+    height: 100%;
+  }
+}
