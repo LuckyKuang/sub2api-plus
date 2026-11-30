@@ -1,6 +1,6 @@
 <template>
   <div :class="embedded ? 'flex min-h-0 flex-1 flex-col' : 'card p-4'">
-    <div v-if="!embedded" class="mb-4 flex flex-wrap items-center justify-between gap-2">
+    <div v-if="!embedded" class="dist-header mb-4 flex flex-wrap items-center justify-between gap-2">
       <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
         {{ t('admin.dashboard.groupDistribution') }}
       </h3>
@@ -29,64 +29,44 @@
     <div v-if="loading" :class="embedded ? 'flex min-h-48 flex-1 items-center justify-center' : 'flex h-48 items-center justify-center'">
       <LoadingSpinner />
     </div>
-    <div v-else-if="displayGroupStats.length > 0 && chartData" :class="embedded ? 'flex min-h-0 flex-1 flex-col items-center gap-4 sm:flex-row sm:gap-6' : 'flex flex-col items-center gap-4 sm:flex-row sm:gap-6'">
-      <div class="h-48 w-48 shrink-0">
+    <div v-else-if="displayGroupStats.length > 0 && chartData" class="dist-body" :class="{ 'flex-1': embedded }">
+      <div class="dist-doughnut-wrap">
         <Doughnut :data="chartData" :options="doughnutOptions" />
+        <div class="dist-doughnut-center">
+          <span class="dist-doughnut-total" :title="groupCenterTotal">{{ groupCenterTotal }}</span>
+          <span class="dist-doughnut-label">{{ groupCenterLabel }}</span>
+        </div>
       </div>
-      <div class="record-table-scroll max-h-48 w-full min-w-0 flex-1 overflow-auto">
-        <table class="record-table record-table-compact w-full text-xs">
-          <thead>
-            <tr class="surface-muted">
-              <th class="pb-2 text-left">{{ t('admin.dashboard.group') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.requests') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.tokens') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.actual') }}</th>
-              <th v-if="showAccountCost" class="pb-2 text-right">{{ t('admin.dashboard.accountCost') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.standard') }}</th>
-            </tr>
-          </thead>
-          <tbody v-for="group in displayGroupStats" :key="group.group_id">
-            <tr
-              class="record-row-parent transition-colors"
-              :class="enableBreakdown && group.group_id > 0 ? 'cursor-pointer hover:surface-hover dark:hover:surface-hover' : ''"
-              @click="enableBreakdown && group.group_id > 0 && toggleBreakdown('group', group.group_id)"
-            >
-              <td
-                class="max-w-[100px] truncate py-1.5 font-medium"
-                :class="enableBreakdown && group.group_id > 0 ? 'text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300' : 'text-gray-900 dark:text-white'"
-                :title="group.group_name || String(group.group_id)"
-              >
-                <span class="inline-flex items-center gap-1">
-                  <svg v-if="enableBreakdown && group.group_id > 0 && expandedKey === `group-${group.group_id}`" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                  <svg v-else-if="enableBreakdown && group.group_id > 0" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                  {{ group.group_name || t('admin.dashboard.noGroup') }}
-                </span>
-              </td>
-              <td class="py-1.5 text-right tabular-nums surface-muted">
-                {{ formatNumber(group.requests) }}
-              </td>
-              <td class="py-1.5 text-right tabular-nums surface-muted">
-                {{ formatTokens(group.total_tokens) }} <span v-if="groupTokenShare(group.total_tokens)" class="surface-muted">({{ groupTokenShare(group.total_tokens) }})</span>
-              </td>
-              <td class="py-1.5 text-right tabular-nums text-green-600 dark:text-green-400">
-                ${{ formatCost(group.actual_cost) }}
-              </td>
-              <td v-if="showAccountCost" class="py-1.5 text-right tabular-nums text-orange-500 dark:text-orange-400">
-                ${{ formatCost(group.account_cost) }}
-              </td>
-              <td class="py-1.5 text-right tabular-nums surface-muted">
-                ${{ formatCost(group.cost) }}
-              </td>
-            </tr>
-            <UserBreakdownRows
-              v-if="expandedKey === `group-${group.group_id}`"
-              :items="breakdownItems"
-              :loading="breakdownLoading"
-              :show-account-cost="showAccountCost"
-              :total-tokens="group.total_tokens"
-            />
-          </tbody>
-        </table>
+      <div class="dist-list-scroll" data-testid="group-distribution-records">
+        <div class="dist-list">
+          <DistributionBreakdownCard
+            v-for="(group, index) in displayGroupStats"
+            :key="group.group_id"
+            :color="chartColors[index % chartColors.length]"
+            :title="group.group_name || t('admin.dashboard.noGroup')"
+            :tooltip="group.group_name || String(group.group_id)"
+            :primary-value="metric === 'actual_cost' ? `$${formatCost(group.actual_cost)}` : formatTokens(group.total_tokens)"
+            :primary-is-cost="metric === 'actual_cost'"
+            :share-label="groupShareLabel(group)"
+            :share-percent="groupSharePercent(group)"
+            :clickable="enableBreakdown && group.group_id > 0"
+            :expanded="expandedKey === `group-${group.group_id}`"
+            :show-chevron="enableBreakdown && group.group_id > 0"
+            :requests-label="t('admin.dashboard.requests')"
+            :requests-value="formatNumber(group.requests)"
+            :metrics="groupCardMetrics(group)"
+            @select="enableBreakdown && group.group_id > 0 && toggleBreakdown('group', group.group_id)"
+          >
+            <template v-if="expandedKey === `group-${group.group_id}`" #expanded>
+              <UserBreakdownRows
+                :items="breakdownItems"
+                :loading="breakdownLoading"
+                :show-account-cost="showAccountCost"
+                :total-tokens="group.total_tokens"
+              />
+            </template>
+          </DistributionBreakdownCard>
+        </div>
       </div>
     </div>
     <div
@@ -106,10 +86,11 @@ import { useI18n } from 'vue-i18n'
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
 import { Doughnut } from 'vue-chartjs'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import DistributionBreakdownCard, { type DistributionMetricItem } from './DistributionBreakdownCard.vue'
 import UserBreakdownRows from './UserBreakdownRows.vue'
 import type { GroupStat, UserBreakdownItem } from '@/types'
 import { getUserBreakdown } from '@/api/admin/dashboard'
-import { formatTokenShare } from '@/utils/tokenShare'
+import { formatTokenShare, tokenShare } from '@/utils/tokenShare'
 
 ChartJS.register(ArcElement, Tooltip, Legend)
 
@@ -181,7 +162,9 @@ const chartColors = [
   '#14b8a6',
   '#f97316',
   '#6366f1',
-  '#84cc16'
+  '#84cc16',
+  '#06b6d4',
+  '#a855f7'
 ]
 
 const displayGroupStats = computed(() => {
@@ -195,8 +178,45 @@ const distributionTotalTokens = computed(() =>
   displayGroupStats.value.reduce((sum, group) => sum + toFiniteNumber(group.total_tokens), 0)
 )
 
-const groupTokenShare = (tokens: number | null | undefined): string | null =>
-  formatTokenShare(tokens, distributionTotalTokens.value)
+const distributionTotalActualCost = computed(() =>
+  displayGroupStats.value.reduce((sum, group) => sum + toFiniteNumber(group.actual_cost), 0)
+)
+
+const groupCenterTotal = computed(() =>
+  props.metric === 'actual_cost'
+    ? `$${formatCost(distributionTotalActualCost.value)}`
+    : formatTokens(distributionTotalTokens.value)
+)
+
+const groupCenterLabel = computed(() =>
+  props.metric === 'actual_cost'
+    ? t('admin.dashboard.actualCost')
+    : t('admin.dashboard.totalTokens')
+)
+
+const groupShareLabel = (group: GroupStat): string | null =>
+  props.metric === 'actual_cost'
+    ? formatTokenShare(group.actual_cost, distributionTotalActualCost.value)
+    : formatTokenShare(group.total_tokens, distributionTotalTokens.value)
+
+const groupSharePercent = (group: GroupStat): number =>
+  (props.metric === 'actual_cost'
+    ? tokenShare(group.actual_cost, distributionTotalActualCost.value)
+    : tokenShare(group.total_tokens, distributionTotalTokens.value)) ?? 0
+
+const groupCardMetrics = (group: GroupStat): DistributionMetricItem[] => {
+  const metrics: DistributionMetricItem[] = []
+  if (props.metric === 'actual_cost') {
+    metrics.push({ label: t('admin.dashboard.tokens'), value: formatTokens(group.total_tokens) })
+  } else {
+    metrics.push({ label: t('admin.dashboard.actual'), value: `$${formatCost(group.actual_cost)}`, tone: 'actual' })
+  }
+  if (showAccountCost.value) {
+    metrics.push({ label: t('admin.dashboard.accountCost'), value: `$${formatCost(group.account_cost)}`, tone: 'account' })
+  }
+  metrics.push({ label: t('admin.dashboard.standard'), value: `$${formatCost(group.cost)}`, tone: 'standard' })
+  return metrics
+}
 
 const chartData = computed(() => {
   if (!props.groupStats?.length) return null
@@ -206,7 +226,7 @@ const chartData = computed(() => {
     datasets: [
       {
         data: displayGroupStats.value.map((g) => toFiniteNumber(props.metric === 'actual_cost' ? g.actual_cost : g.total_tokens)),
-        backgroundColor: chartColors.slice(0, displayGroupStats.value.length),
+        backgroundColor: displayGroupStats.value.map((_, index) => chartColors[index % chartColors.length]),
         borderWidth: 0
       }
     ]
@@ -216,6 +236,7 @@ const chartData = computed(() => {
 const doughnutOptions = computed(() => ({
   responsive: true,
   maintainAspectRatio: false,
+  cutout: '64%',
   plugins: {
     legend: {
       display: false

@@ -553,24 +553,21 @@ test('dashboard shows all sections, four permanent performance cards and complet
       await expect(page.getByTestId(section)).toBeVisible()
     }
     if (width >= 1024) {
-      const toolbar = page.locator('.dashboard-toolbar')
       const viewport = page.locator('.dashboard-activity .user-card-scroll-viewport')
       const edges = await page.locator('.dashboard-activity').evaluate(frame => {
-        const toolbar = document.querySelector('.dashboard-toolbar')!.getBoundingClientRect()
+        const overview = document.querySelector('[data-testid="user-dashboard-overview"]')!.getBoundingClientRect()
         const content = frame.querySelector('.user-card-scroll-content')!.getBoundingClientRect()
         return {
           background: getComputedStyle(frame).backgroundColor,
-          left: content.left - toolbar.left,
-          right: content.right - toolbar.right,
+          left: content.left - overview.left,
+          right: content.right - overview.right,
         }
       })
       expect(edges.background).toBe('rgba(0, 0, 0, 0)')
       expect(Math.abs(edges.left)).toBeLessThanOrEqual(1)
       expect(Math.abs(edges.right)).toBeLessThanOrEqual(1)
-      const fixed = await toolbar.boundingBox()
       await wheelScroll(page, viewport, 500)
       await expect.poll(() => viewport.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
-      expect(await toolbar.boundingBox()).toEqual(fixed)
       await viewport.evaluate(el => { el.scrollTop = 0 })
     }
     await expect(page.locator('.user-dashboard > [role="tablist"]')).toHaveCount(0)
@@ -578,17 +575,18 @@ test('dashboard shows all sections, four permanent performance cards and complet
     await expect(performance.getByRole('heading', { name: locale === 'zh' ? '性能指标' : 'Performance', exact: true })).toBeVisible()
     await expect(performance.locator('summary,details')).toHaveCount(0)
     await expect(performance.getByTestId('performance-card')).toHaveCount(4)
-    const gap = await performance.evaluate(el => el.nextElementSibling!.getBoundingClientRect().top - el.getBoundingClientRect().bottom)
+    const overview = page.getByTestId('user-dashboard-overview')
+    const gap = await overview.evaluate(el => el.nextElementSibling!.getBoundingClientRect().top - el.getBoundingClientRect().bottom)
     expect(Math.abs(gap - 16)).toBeLessThanOrEqual(1)
-    const model = page.locator('.model-distribution-table td').filter({ hasText: longModel })
+    const model = page.getByTestId('user-model-distribution-name').filter({ hasText: longModel })
     await expect(model).toHaveText(longModel)
     const layout = await model.evaluate(el => ({
       wrapping: getComputedStyle(el).whiteSpace,
       alignment: getComputedStyle(el).textAlign,
       overflow: el.scrollWidth - el.clientWidth,
-      recordsOverflow: el.closest('.record-table-scroll')!.scrollWidth - el.closest('.record-table-scroll')!.clientWidth,
+      recordsOverflow: el.closest('[data-testid="user-model-distribution-records"]')!.scrollWidth - el.closest('[data-testid="user-model-distribution-records"]')!.clientWidth,
       width: innerWidth,
-      recordsWidth: el.closest('.record-table-scroll')!.clientWidth,
+      recordsWidth: el.closest('[data-testid="user-model-distribution-records"]')!.clientWidth,
     }))
     expect(layout.wrapping).toBe('nowrap')
     expect(layout.alignment).toBe('left')

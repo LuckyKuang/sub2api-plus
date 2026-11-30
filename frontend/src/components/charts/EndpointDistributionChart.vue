@@ -1,6 +1,6 @@
 <template>
   <div :class="embedded ? 'flex min-h-0 flex-1 flex-col' : 'card p-4'">
-    <div v-if="!embedded" class="mb-4 flex flex-wrap items-center justify-between gap-2">
+    <div v-if="!embedded" class="dist-header mb-4 flex flex-wrap items-center justify-between gap-2">
       <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
         {{ title || t('usage.endpointDistribution') }}
       </h3>
@@ -61,60 +61,43 @@
     <div v-if="loading" :class="embedded ? 'flex min-h-48 flex-1 items-center justify-center' : 'flex h-48 items-center justify-center'">
       <LoadingSpinner />
     </div>
-    <div v-else-if="displayEndpointStats.length > 0 && chartData" :class="embedded ? 'flex min-h-0 flex-1 flex-col items-center gap-4 sm:flex-row sm:gap-6' : 'flex flex-col items-center gap-4 sm:flex-row sm:gap-6'">
-      <div class="h-48 w-48 shrink-0">
+    <div v-else-if="displayEndpointStats.length > 0 && chartData" class="dist-body" :class="{ 'flex-1': embedded }">
+      <div class="dist-doughnut-wrap">
         <Doughnut :data="chartData" :options="doughnutOptions" />
+        <div class="dist-doughnut-center">
+          <span class="dist-doughnut-total" :title="endpointCenterTotal">{{ endpointCenterTotal }}</span>
+          <span class="dist-doughnut-label">{{ endpointCenterLabel }}</span>
+        </div>
       </div>
-      <div class="record-table-scroll max-h-48 w-full min-w-0 flex-1 overflow-auto">
-        <table class="record-table record-table-compact w-full text-xs">
-          <thead>
-            <tr class="surface-muted">
-              <th class="pb-2 text-left">{{ t('usage.endpoint') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.requests') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.tokens') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.actual') }}</th>
-              <th v-if="showAccountCost" class="pb-2 text-right">{{ t('admin.dashboard.accountCost') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.standard') }}</th>
-            </tr>
-          </thead>
-          <tbody v-for="item in displayEndpointStats" :key="item.endpoint">
-            <tr
-              class="record-row-parent transition-colors"
-              :class="enableBreakdown ? 'cursor-pointer hover:surface-hover dark:hover:surface-hover' : ''"
-              @click="enableBreakdown && toggleBreakdown(item.endpoint)"
-            >
-              <td class="max-w-[180px] truncate py-1.5 font-medium" :class="enableBreakdown ? 'text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300' : 'text-gray-900 dark:text-white'" :title="item.endpoint">
-                <span class="inline-flex items-center gap-1">
-                  <svg v-if="enableBreakdown && expandedKey === item.endpoint" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                  <svg v-else-if="enableBreakdown" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                  {{ item.endpoint }}
-                </span>
-              </td>
-              <td class="py-1.5 text-right tabular-nums surface-muted">
-                {{ formatNumber(item.requests) }}
-              </td>
-              <td class="py-1.5 text-right tabular-nums surface-muted">
-                {{ formatTokens(item.total_tokens) }} <span v-if="endpointTokenShare(item.total_tokens)" class="surface-muted">({{ endpointTokenShare(item.total_tokens) }})</span>
-              </td>
-              <td class="py-1.5 text-right tabular-nums text-green-600 dark:text-green-400">
-                ${{ formatCost(item.actual_cost) }}
-              </td>
-              <td v-if="showAccountCost" class="py-1.5 text-right tabular-nums text-orange-500 dark:text-orange-400">
-                ${{ formatCost(item.account_cost) }}
-              </td>
-              <td class="py-1.5 text-right tabular-nums surface-muted">
-                ${{ formatCost(item.cost) }}
-              </td>
-            </tr>
-            <UserBreakdownRows
-              v-if="expandedKey === item.endpoint"
-              :items="breakdownItems"
-              :loading="breakdownLoading"
-              :show-account-cost="showAccountCost"
-              :total-tokens="item.total_tokens"
-            />
-          </tbody>
-        </table>
+      <div class="dist-list-scroll" data-testid="endpoint-distribution-records">
+        <div class="dist-list">
+          <DistributionBreakdownCard
+            v-for="(item, index) in displayEndpointStats"
+            :key="item.endpoint"
+            :color="chartColors[index % chartColors.length]"
+            :title="item.endpoint"
+            :primary-value="metric === 'actual_cost' ? `$${formatCost(item.actual_cost)}` : formatTokens(item.total_tokens)"
+            :primary-is-cost="metric === 'actual_cost'"
+            :share-label="endpointShareLabel(item)"
+            :share-percent="endpointSharePercent(item)"
+            :clickable="enableBreakdown"
+            :expanded="expandedKey === item.endpoint"
+            :show-chevron="enableBreakdown"
+            :requests-label="t('admin.dashboard.requests')"
+            :requests-value="formatNumber(item.requests)"
+            :metrics="endpointCardMetrics(item)"
+            @select="enableBreakdown && toggleBreakdown(item.endpoint)"
+          >
+            <template v-if="expandedKey === item.endpoint" #expanded>
+              <UserBreakdownRows
+                :items="breakdownItems"
+                :loading="breakdownLoading"
+                :show-account-cost="showAccountCost"
+                :total-tokens="item.total_tokens"
+              />
+            </template>
+          </DistributionBreakdownCard>
+        </div>
       </div>
     </div>
     <div v-else :class="embedded ? 'flex min-h-48 flex-1 items-center justify-center text-sm surface-muted' : 'flex h-48 items-center justify-center text-sm surface-muted'">
@@ -131,10 +114,11 @@ import { useI18n } from 'vue-i18n'
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
 import { Doughnut } from 'vue-chartjs'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import DistributionBreakdownCard, { type DistributionMetricItem } from './DistributionBreakdownCard.vue'
 import UserBreakdownRows from './UserBreakdownRows.vue'
 import type { EndpointStat, UserBreakdownItem } from '@/types'
 import { getUserBreakdown } from '@/api/admin/dashboard'
-import { formatTokenShare } from '@/utils/tokenShare'
+import { formatTokenShare, tokenShare } from '@/utils/tokenShare'
 
 ChartJS.register(ArcElement, Tooltip, Legend)
 
@@ -234,15 +218,52 @@ const displayEndpointStats = computed(() => {
   if (!sourceStats?.length) return []
 
   const metricKey = props.metric === 'actual_cost' ? 'actual_cost' : 'total_tokens'
-  return [...sourceStats].sort((a, b) => b[metricKey] - a[metricKey])
+  return [...sourceStats].sort((a, b) => toFiniteNumber(b[metricKey]) - toFiniteNumber(a[metricKey]))
 })
 
 const distributionTotalTokens = computed(() =>
-  displayEndpointStats.value.reduce((sum, endpoint) => sum + Number(endpoint.total_tokens || 0), 0)
+  displayEndpointStats.value.reduce((sum, endpoint) => sum + toFiniteNumber(endpoint.total_tokens), 0)
 )
 
-const endpointTokenShare = (tokens: number | null | undefined): string | null =>
-  formatTokenShare(tokens, distributionTotalTokens.value)
+const distributionTotalActualCost = computed(() =>
+  displayEndpointStats.value.reduce((sum, endpoint) => sum + toFiniteNumber(endpoint.actual_cost), 0)
+)
+
+const endpointCenterTotal = computed(() =>
+  props.metric === 'actual_cost'
+    ? `$${formatCost(distributionTotalActualCost.value)}`
+    : formatTokens(distributionTotalTokens.value)
+)
+
+const endpointCenterLabel = computed(() =>
+  props.metric === 'actual_cost'
+    ? t('admin.dashboard.actualCost')
+    : t('admin.dashboard.totalTokens')
+)
+
+const endpointShareLabel = (item: EndpointStat): string | null =>
+  props.metric === 'actual_cost'
+    ? formatTokenShare(item.actual_cost, distributionTotalActualCost.value)
+    : formatTokenShare(item.total_tokens, distributionTotalTokens.value)
+
+const endpointSharePercent = (item: EndpointStat): number =>
+  (props.metric === 'actual_cost'
+    ? tokenShare(item.actual_cost, distributionTotalActualCost.value)
+    : tokenShare(item.total_tokens, distributionTotalTokens.value)) ?? 0
+
+const endpointCardMetrics = (item: EndpointStat): DistributionMetricItem[] => {
+  const metrics: DistributionMetricItem[] = []
+  if (props.metric === 'actual_cost') {
+    metrics.push({ label: t('admin.dashboard.tokens'), value: formatTokens(item.total_tokens) })
+  } else {
+    metrics.push({ label: t('admin.dashboard.actual'), value: `$${formatCost(item.actual_cost)}`, tone: 'actual' })
+  }
+  if (props.showAccountCost) {
+    metrics.push({ label: t('admin.dashboard.accountCost'), value: `$${formatCost(item.account_cost)}`, tone: 'account' })
+  }
+  metrics.push({ label: t('admin.dashboard.standard'), value: `$${formatCost(item.cost)}`, tone: 'standard' })
+  return metrics
+}
 
 const chartData = computed(() => {
   if (!displayEndpointStats.value?.length) return null
@@ -252,9 +273,9 @@ const chartData = computed(() => {
     datasets: [
       {
         data: displayEndpointStats.value.map((item) =>
-          props.metric === 'actual_cost' ? item.actual_cost : item.total_tokens
+          toFiniteNumber(props.metric === 'actual_cost' ? item.actual_cost : item.total_tokens)
         ),
-        backgroundColor: chartColors.slice(0, displayEndpointStats.value.length),
+        backgroundColor: displayEndpointStats.value.map((_, index) => chartColors[index % chartColors.length]),
         borderWidth: 0
       }
     ]
@@ -264,6 +285,7 @@ const chartData = computed(() => {
 const doughnutOptions = computed(() => ({
   responsive: true,
   maintainAspectRatio: false,
+  cutout: '64%',
   plugins: {
     legend: {
       display: false
@@ -297,18 +319,23 @@ const formatTokens = (value: number): string => {
 }
 
 const formatNumber = (value: number): string => {
-  return value.toLocaleString()
+  return toFiniteNumber(value).toLocaleString()
+}
+
+const toFiniteNumber = (value: unknown): number => {
+  const numberValue = Number(value)
+  return Number.isFinite(numberValue) ? numberValue : 0
 }
 
 const formatCost = (value: number | undefined | null): string => {
-  if (value == null) return '0.0000'
-  if (value >= 1000) {
-    return (value / 1000).toFixed(2) + 'K'
-  } else if (value >= 1) {
-    return value.toFixed(2)
-  } else if (value >= 0.01) {
-    return value.toFixed(3)
+  const safeValue = toFiniteNumber(value)
+  if (safeValue >= 1000) {
+    return (safeValue / 1000).toFixed(2) + 'K'
+  } else if (safeValue >= 1) {
+    return safeValue.toFixed(2)
+  } else if (safeValue >= 0.01) {
+    return safeValue.toFixed(3)
   }
-  return value.toFixed(4)
+  return safeValue.toFixed(4)
 }
 </script>

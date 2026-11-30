@@ -70,7 +70,7 @@ describe('GroupDistributionChart', () => {
     expect(chartData.labels).toEqual(['group-a', 'group-b'])
     expect(chartData.datasets[0].data).toEqual([1200, 600])
 
-    const rows = wrapper.findAll('tbody tr')
+    const rows = wrapper.findAll('[data-testid="distribution-card"]')
     expect(rows[0].text()).toContain('group-a')
     expect(rows[1].text()).toContain('group-b')
 
@@ -100,7 +100,7 @@ describe('GroupDistributionChart', () => {
     expect(chartData.labels).toEqual(['group-b', 'group-a'])
     expect(chartData.datasets[0].data).toEqual([0.9, 0.1])
 
-    const rows = wrapper.findAll('tbody tr')
+    const rows = wrapper.findAll('[data-testid="distribution-card"]')
     expect(rows[0].text()).toContain('group-b')
     expect(rows[1].text()).toContain('group-a')
 
@@ -127,7 +127,7 @@ describe('GroupDistributionChart', () => {
     })
 
     expect(wrapper.text()).not.toContain('Account Cost')
-    expect(wrapper.findAll('thead th')).toHaveLength(5)
-    expect(wrapper.findAll('tbody tr')[0].findAll('td')).toHaveLength(5)
+    const firstCard = wrapper.findAll('[data-testid="distribution-card"]')[0]
+    expect(firstCard.findAll('.dist-metric')).toHaveLength(3)
   })
 })

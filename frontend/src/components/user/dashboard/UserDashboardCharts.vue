@@ -26,32 +26,31 @@
         <div v-if="loading && !models.length" class="absolute inset-0 z-10 flex items-center justify-center surface-inset">
           <LoadingSpinner size="md" />
         </div>
-        <h3 class="mb-4 text-sm font-semibold text-gray-900 dark:text-white">{{ t('dashboard.modelDistribution') }}</h3>
-        <div v-if="modelData" class="model-distribution-body flex flex-col items-center gap-4">
-          <div class="model-distribution-doughnut shrink-0">
+        <h3 class="dist-header mb-4 text-sm font-semibold text-gray-900 dark:text-white">{{ t('dashboard.modelDistribution') }}</h3>
+        <div v-if="modelData" class="dist-body">
+          <div class="dist-doughnut-wrap">
             <Doughnut :data="modelData" :options="doughnutOptions" />
+            <div class="dist-doughnut-center">
+              <span class="dist-doughnut-total" :title="formatTokens(modelTokenTotal)">{{ formatTokens(modelTokenTotal) }}</span>
+              <span class="dist-doughnut-label">{{ t('dashboard.totalTokens') }}</span>
+            </div>
           </div>
-          <div class="model-distribution-records record-table-scroll w-full min-w-0">
-            <table class="model-distribution-table record-table record-table-compact w-full text-xs">
-              <thead>
-                <tr class="surface-muted">
-                  <th class="pb-2 text-left">{{ t('dashboard.model') }}</th>
-                  <th class="pb-2 text-left">{{ t('dashboard.requests') }}</th>
-                  <th class="pb-2 text-left">{{ t('dashboard.tokens') }}</th>
-                  <th class="pb-2 text-left">{{ t('dashboard.actual') }}</th>
-                  <th class="pb-2 text-left">{{ t('dashboard.standard') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="model in models" :key="model.model" class="border-t border-[var(--surface-edge)]">
-                  <td class="py-1.5 font-medium text-gray-900 dark:text-white" :title="model.model">{{ model.model }}</td>
-                  <td class="py-1.5 text-left tabular-nums surface-muted" :data-label="t('dashboard.requests')">{{ formatNumber(model.requests) }}</td>
-                  <td class="py-1.5 text-left tabular-nums surface-muted" :data-label="t('dashboard.tokens')">{{ formatTokens(model.total_tokens) }} <span v-if="modelTokenShare(model.total_tokens)" class="surface-muted">({{ modelTokenShare(model.total_tokens) }})</span></td>
-                  <td class="py-1.5 text-left tabular-nums text-green-600 dark:text-green-400" :data-label="t('dashboard.actual')">${{ formatCost(model.actual_cost) }}</td>
-                  <td class="py-1.5 text-left tabular-nums surface-muted" :data-label="t('dashboard.standard')">${{ formatCost(model.cost) }}</td>
-                </tr>
-              </tbody>
-            </table>
+          <div class="dist-list-scroll" data-testid="user-model-distribution-records">
+            <div class="dist-list">
+              <DistributionBreakdownCard
+                v-for="(model, index) in models"
+                :key="model.model"
+                :color="chartColors[index % chartColors.length]"
+                :title="model.model"
+                title-test-id="user-model-distribution-name"
+                :primary-value="formatTokens(model.total_tokens)"
+                :share-label="modelTokenShare(model.total_tokens)"
+                :share-percent="modelTokenSharePercent(model.total_tokens)"
+                :requests-label="t('dashboard.requests')"
+                :requests-value="formatNumber(model.requests)"
+                :metrics="modelCardMetrics(model)"
+              />
+            </div>
           </div>
         </div>
         <div v-else class="flex min-h-[240px] flex-1 flex-col items-center justify-center gap-2 text-sm surface-muted">
@@ -76,10 +75,11 @@ import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import Select from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { Doughnut } from 'vue-chartjs'
+import DistributionBreakdownCard, { type DistributionMetricItem } from '@/components/charts/DistributionBreakdownCard.vue'
 import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
 import type { TrendDataPoint, ModelStat } from '@/types'
 import { formatCostFixed as formatCost, formatNumberLocaleString as formatNumber, formatTokensK as formatTokens } from '@/utils/format'
-import { formatTokenShare } from '@/utils/tokenShare'
+import { formatTokenShare, tokenShare } from '@/utils/tokenShare'
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, ArcElement, Title, Tooltip, Legend, Filler } from 'chart.js'
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, ArcElement, Title, Tooltip, Legend, Filler)
 
@@ -88,11 +88,27 @@ defineEmits(['update:startDate', 'update:endDate', 'update:granularity', 'dateRa
 const { t } = useI18n()
 const isDarkMode = useDocumentDarkMode()
 
+const chartColors = [
+  '#3b82f6',
+  '#10b981',
+  '#f59e0b',
+  '#ef4444',
+  '#8b5cf6',
+  '#ec4899',
+  '#14b8a6',
+  '#f97316',
+  '#6366f1',
+  '#84cc16',
+  '#06b6d4',
+  '#a855f7'
+]
+
 const modelData = computed(() => !props.models?.length ? null : {
   labels: props.models.map((m: ModelStat) => m.model),
   datasets: [{
     data: props.models.map((m: ModelStat) => m.total_tokens),
-    backgroundColor: ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16']
+    backgroundColor: props.models.map((_, index) => chartColors[index % chartColors.length]),
+    borderWidth: 0
   }]
 })
 
@@ -103,10 +119,19 @@ const modelTokenTotal = computed(() =>
 const modelTokenShare = (tokens: number | null | undefined): string | null =>
   formatTokenShare(tokens, modelTokenTotal.value)
 
+const modelTokenSharePercent = (tokens: number | null | undefined): number =>
+  tokenShare(tokens, modelTokenTotal.value) ?? 0
+
+const modelCardMetrics = (model: ModelStat): DistributionMetricItem[] => [
+  { label: t('dashboard.actual'), value: `$${formatCost(model.actual_cost)}`, tone: 'actual' },
+  { label: t('dashboard.standard'), value: `$${formatCost(model.cost)}`, tone: 'standard' },
+]
+
 const doughnutOptions = computed(() => ({
   animation: false as const,
   responsive: true,
   maintainAspectRatio: false,
+  cutout: '64%',
   plugins: {
     legend: { display: false },
     tooltip: {
@@ -125,30 +150,19 @@ const doughnutOptions = computed(() => ({
 <style scoped>
 .user-dashboard-charts { display: block; height: auto; flex: none; container-type: inline-size; }
 .user-chart-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 16px !important; height: auto; flex: none; }
-.user-chart-grid > .card { min-width: 0; min-height: 360px; padding: 20px; }
+.user-chart-grid > .card { min-width: 0; min-height: 360px; padding: 16px; }
 .user-model-chart { display: flex; flex-direction: column; container-type: inline-size; }
-.model-distribution-body { flex: 1; min-width: 0; }
-.model-distribution-doughnut { width: 154px; height: 154px; }
-.user-dashboard-charts .user-model-chart .model-distribution-records { max-height: none; overflow: visible; }
-.model-distribution-table { table-layout: auto; }
-.model-distribution-table :is(th, td) { text-align: left; white-space: nowrap; }
+.user-model-chart .dist-header { flex: none; margin-bottom: 12px; }
+.user-model-chart .dist-body { flex: 1 1 0%; min-width: 0; min-height: 0; }
+.user-model-chart .dist-list-scroll { max-height: none; overflow-y: visible; overflow-x: hidden; padding-right: 0; }
 .user-chart-grid :deep(.chart-workspace) { display: flex; flex-direction: column; }
 .user-chart-grid :deep(.chart-workspace > .h-48) { height: 280px; min-height: 280px; flex: 1; }
+@media (min-width: 1024px) {
+  .user-chart-grid > .card { height: 368px; max-height: 368px; }
+  .user-model-chart .dist-list-scroll { height: 100%; max-height: 100%; overflow-y: auto; padding-right: 4px; }
+  .user-chart-grid :deep(.chart-workspace > .h-48) { height: auto; min-height: 0; flex: 1; }
+}
 @container (min-width: 1480px) {
   .user-chart-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
-}
-@container (min-width: 780px) {
-  .model-distribution-body { flex-direction: row; }
-  .user-dashboard-charts .user-model-chart .model-distribution-records { flex: 1 1 0%; }
-}
-/* Compact records retain the full, single-line model name without requiring
-   sideways navigation when all five columns cannot fit beside each other. */
-@container (max-width: 580px) {
-  .model-distribution-table, .model-distribution-table tbody { display: block; }
-  .model-distribution-table thead { display: none; }
-  .model-distribution-table tbody tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .model-distribution-table td:first-child { grid-column: 1 / -1; }
-  .model-distribution-table td[data-label]::before { display: block; margin-bottom: 4px; color: var(--surface-muted); content: attr(data-label); }
-  .model-distribution-table td:nth-child(3) > span { display: block; }
 }
 </style>

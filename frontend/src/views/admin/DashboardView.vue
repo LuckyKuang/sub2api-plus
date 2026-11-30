@@ -858,7 +858,7 @@ onMounted(() => {
   .dashboard-overview { padding: 12px 14px; }
   .dashboard-charts { display: flex; min-height: 0; flex-direction: column; gap: 10px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; }
   .dashboard-charts > * { flex: none; }
-  .dashboard-chart-grid { min-height: 300px; gap: 10px; }
+  .dashboard-chart-grid { min-height: 300px; gap: 10px; align-items: stretch; }
   .dashboard-user-trend { display: flex; flex-direction: column; overflow: hidden; min-height: 280px; padding: 14px; }
   .dashboard-user-trend > div:first-child { flex: none; margin-bottom: 10px; }
   .dashboard-line-canvas { position: relative; height: 256px; min-height: 0; flex: none; }

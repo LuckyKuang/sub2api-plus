@@ -1,6 +1,6 @@
 <template>
-  <div class="card p-4" :class="{ 'chart-workspace': workspace }">
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+  <div class="card p-4" :class="{ 'chart-workspace dist-workspace-card': workspace }">
+    <div class="dist-header mb-4 flex flex-wrap items-center justify-between gap-2">
       <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
         {{ !enableRankingView || activeView === 'model_distribution'
           ? t('admin.dashboard.modelDistribution')
@@ -78,142 +78,99 @@
       </div>
     </div>
 
-    <div v-if="activeView === 'model_distribution' && loading && !displayModelStats.length" class="flex h-48 items-center justify-center">
+    <div v-if="activeView === 'model_distribution' && loading && !displayModelStats.length" class="flex h-48 flex-1 items-center justify-center">
       <LoadingSpinner />
     </div>
     <div
       v-else-if="activeView === 'model_distribution' && displayModelStats.length > 0 && chartData"
-      class="flex flex-col items-center gap-4 sm:flex-row sm:gap-6"
+      class="dist-body"
     >
-      <div class="h-48 w-48 shrink-0">
+      <div class="dist-doughnut-wrap">
         <Doughnut :data="chartData" :options="doughnutOptions" />
+        <div class="dist-doughnut-center">
+          <span class="dist-doughnut-total" :title="modelCenterTotal">{{ modelCenterTotal }}</span>
+          <span class="dist-doughnut-label">{{ modelCenterLabel }}</span>
+        </div>
       </div>
-      <div class="record-table-scroll max-h-48 w-full min-w-0 flex-1 overflow-auto">
-        <table class="record-table w-full text-xs" data-testid="model-distribution-records">
-          <thead>
-            <tr class="surface-muted">
-              <th class="pb-2 text-left">{{ t('admin.dashboard.model') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.requests') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.tokens') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.actual') }}</th>
-              <th v-if="showAccountCost" class="pb-2 text-right">{{ t('admin.dashboard.accountCost') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.standard') }}</th>
-            </tr>
-          </thead>
-          <tbody v-for="model in displayModelStats" :key="model.model">
-            <tr
-              class="record-row-parent transition-colors"
-              :class="enableBreakdown ? 'cursor-pointer hover:surface-hover dark:hover:surface-hover' : ''"
-              @click="enableBreakdown && toggleBreakdown('model', model.model)"
-            >
-              <td
-                class="max-w-[100px] truncate py-1.5 font-medium"
-                :class="enableBreakdown ? 'text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300' : 'text-gray-900 dark:text-white'"
-                :title="model.model"
-              >
-                <span class="inline-flex items-center gap-1">
-                  <svg v-if="enableBreakdown && expandedKey === `model-${model.model}`" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                  <svg v-else-if="enableBreakdown" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                  {{ model.model }}
-                </span>
-              </td>
-              <td class="py-1.5 text-right tabular-nums surface-muted">
-                {{ formatNumber(model.requests) }}
-              </td>
-              <td class="py-1.5 text-right tabular-nums surface-muted">
-                {{ formatTokens(model.total_tokens) }} <span v-if="modelTokenShare(model.total_tokens)" class="surface-muted">({{ modelTokenShare(model.total_tokens) }})</span>
-              </td>
-              <td class="py-1.5 text-right tabular-nums text-green-600 dark:text-green-400">
-                ${{ formatCost(model.actual_cost) }}
-              </td>
-              <td v-if="showAccountCost" class="py-1.5 text-right tabular-nums text-orange-500 dark:text-orange-400">
-                ${{ formatCost(model.account_cost) }}
-              </td>
-              <td class="py-1.5 text-right tabular-nums surface-muted">
-                ${{ formatCost(model.cost) }}
-              </td>
-            </tr>
-            <UserBreakdownRows
-              v-if="expandedKey === `model-${model.model}`"
-              :items="breakdownItems"
-              :loading="breakdownLoading"
-              :show-account-cost="showAccountCost"
-              :total-tokens="model.total_tokens"
-            />
-          </tbody>
-        </table>
+      <div class="dist-list-scroll" data-testid="model-distribution-records">
+        <div class="dist-list">
+          <DistributionBreakdownCard
+            v-for="(model, index) in displayModelStats"
+            :key="model.model"
+            :color="chartColors[index % chartColors.length]"
+            :title="model.model"
+            :primary-value="metric === 'actual_cost' ? `$${formatCost(model.actual_cost)}` : formatTokens(model.total_tokens)"
+            :primary-is-cost="metric === 'actual_cost'"
+            :share-label="modelShareLabel(model)"
+            :share-percent="modelSharePercent(model)"
+            :clickable="enableBreakdown"
+            :expanded="expandedKey === `model-${model.model}`"
+            :show-chevron="enableBreakdown"
+            :requests-label="t('admin.dashboard.requests')"
+            :requests-value="formatNumber(model.requests)"
+            :metrics="modelCardMetrics(model)"
+            @select="toggleBreakdown('model', model.model)"
+          >
+            <template v-if="expandedKey === `model-${model.model}`" #expanded>
+              <UserBreakdownRows
+                :items="breakdownItems"
+                :loading="breakdownLoading"
+                :show-account-cost="showAccountCost"
+                :total-tokens="model.total_tokens"
+              />
+            </template>
+          </DistributionBreakdownCard>
+        </div>
       </div>
     </div>
     <div
       v-else-if="activeView === 'model_distribution'"
-      class="flex h-48 items-center justify-center text-sm surface-muted"
+      class="flex h-48 flex-1 items-center justify-center text-sm surface-muted"
     >
       {{ t('admin.dashboard.noDataAvailable') }}
     </div>
 
-    <div v-else-if="rankingLoading && !rankingDisplayItems.length" class="flex h-48 items-center justify-center">
+    <div v-else-if="rankingLoading && !rankingDisplayItems.length" class="flex h-48 flex-1 items-center justify-center">
       <LoadingSpinner />
     </div>
     <div
       v-else-if="rankingError && !rankingDisplayItems.length"
-      class="flex h-48 items-center justify-center text-sm surface-muted"
+      class="flex h-48 flex-1 items-center justify-center text-sm surface-muted"
     >
       {{ t('admin.dashboard.failedToLoad') }}
     </div>
-    <div v-else-if="rankingDisplayItems.length > 0 && rankingChartData" class="flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
-      <div class="h-48 w-48 shrink-0">
+    <div v-else-if="rankingDisplayItems.length > 0 && rankingChartData" class="dist-body">
+      <div class="dist-doughnut-wrap">
         <Doughnut :data="rankingChartData" :options="rankingDoughnutOptions" />
+        <div class="dist-doughnut-center">
+          <span class="dist-doughnut-total" :title="rankingCenterTotal">{{ rankingCenterTotal }}</span>
+          <span class="dist-doughnut-label">{{ t('admin.dashboard.actualCost') }}</span>
+        </div>
       </div>
-      <div class="record-table-scroll max-h-48 w-full min-w-0 flex-1 overflow-auto">
-        <table class="record-table record-table-compact w-full text-xs">
-          <thead>
-            <tr class="surface-muted">
-              <th class="pb-2 text-left">{{ t('admin.dashboard.spendingRankingUser') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.spendingRankingRequests') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.spendingRankingTokens') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.spendingRankingSpend') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="(item, index) in rankingDisplayItems"
-              :key="item.isOther ? 'others' : `${item.user_id}-${index}`"
-              class="border-t border-[var(--surface-edge)] transition-colors"
-              :class="item.isOther
-                ? 'bg-[var(--surface-hover)]'
-                : 'cursor-pointer hover:surface-hover'"
-              @click="item.isOther ? undefined : emit('ranking-click', item)"
-            >
-              <td class="py-1.5">
-                <div class="flex min-w-0 items-center gap-2">
-                  <span class="shrink-0 text-[11px] font-semibold tabular-nums surface-muted">
-                    {{ item.isOther ? 'Σ' : `#${index + 1}` }}
-                  </span>
-                  <span
-                    class="block max-w-[140px] truncate font-medium text-gray-900 dark:text-white"
-                    :title="getRankingRowLabel(item)"
-                  >
-                    {{ getRankingRowLabel(item) }}
-                  </span>
-                </div>
-              </td>
-              <td class="py-1.5 text-right tabular-nums surface-muted">
-                {{ formatNumber(item.requests) }}
-              </td>
-              <td class="py-1.5 text-right tabular-nums surface-muted">
-                {{ formatTokens(item.tokens) }} <span v-if="rankingTokenShare(item.tokens)" class="surface-muted">({{ rankingTokenShare(item.tokens) }})</span>
-              </td>
-              <td class="py-1.5 text-right tabular-nums text-green-600 dark:text-green-400">
-                ${{ formatCost(item.actual_cost) }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      <div class="dist-list-scroll" data-testid="spending-ranking-records">
+        <div class="dist-list">
+          <DistributionBreakdownCard
+            v-for="(item, index) in rankingDisplayItems"
+            :key="item.isOther ? 'others' : `${item.user_id}-${index}`"
+            :color="item.isOther ? '#94a3b8' : chartColors[index % chartColors.length]"
+            :rank="item.isOther ? 'Σ' : `#${index + 1}`"
+            :title="getRankingRowLabel(item)"
+            :primary-value="`$${formatCost(item.actual_cost)}`"
+            primary-is-cost
+            :share-label="rankingCostShareLabel(item.actual_cost)"
+            :share-percent="rankingCostSharePercent(item.actual_cost)"
+            :clickable="!item.isOther"
+            :requests-label="t('admin.dashboard.spendingRankingRequests')"
+            :requests-value="formatNumber(item.requests)"
+            :metrics="rankingCardMetrics(item)"
+            @select="!item.isOther && emit('ranking-click', item)"
+          />
+        </div>
       </div>
     </div>
     <div
       v-else
-      class="flex h-48 items-center justify-center text-sm surface-muted"
+      class="flex h-48 flex-1 items-center justify-center text-sm surface-muted"
     >
       {{ t('admin.dashboard.noDataAvailable') }}
     </div>
@@ -228,10 +185,11 @@ import { useI18n } from 'vue-i18n'
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
 import { Doughnut } from 'vue-chartjs'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import DistributionBreakdownCard, { type DistributionMetricItem } from './DistributionBreakdownCard.vue'
 import UserBreakdownRows from './UserBreakdownRows.vue'
 import type { ModelStat, UserSpendingRankingItem, UserBreakdownItem } from '@/types'
 import { getUserBreakdown } from '@/api/admin/dashboard'
-import { formatTokenShare } from '@/utils/tokenShare'
+import { formatTokenShare, tokenShare } from '@/utils/tokenShare'
 
 ChartJS.register(ArcElement, Tooltip, Legend)
 
@@ -352,8 +310,45 @@ const distributionTotalTokens = computed(() =>
   displayModelStats.value.reduce((sum, model) => sum + toFiniteNumber(model.total_tokens), 0)
 )
 
-const modelTokenShare = (tokens: number | null | undefined): string | null =>
-  formatTokenShare(tokens, distributionTotalTokens.value)
+const distributionTotalActualCost = computed(() =>
+  displayModelStats.value.reduce((sum, model) => sum + toFiniteNumber(model.actual_cost), 0)
+)
+
+const modelCenterTotal = computed(() =>
+  props.metric === 'actual_cost'
+    ? `$${formatCost(distributionTotalActualCost.value)}`
+    : formatTokens(distributionTotalTokens.value)
+)
+
+const modelCenterLabel = computed(() =>
+  props.metric === 'actual_cost'
+    ? t('admin.dashboard.actualCost')
+    : t('admin.dashboard.totalTokens')
+)
+
+const modelShareLabel = (model: ModelStat): string | null =>
+  props.metric === 'actual_cost'
+    ? formatTokenShare(model.actual_cost, distributionTotalActualCost.value)
+    : formatTokenShare(model.total_tokens, distributionTotalTokens.value)
+
+const modelSharePercent = (model: ModelStat): number =>
+  (props.metric === 'actual_cost'
+    ? tokenShare(model.actual_cost, distributionTotalActualCost.value)
+    : tokenShare(model.total_tokens, distributionTotalTokens.value)) ?? 0
+
+const modelCardMetrics = (model: ModelStat): DistributionMetricItem[] => {
+  const metrics: DistributionMetricItem[] = []
+  if (props.metric === 'actual_cost') {
+    metrics.push({ label: t('admin.dashboard.tokens'), value: formatTokens(model.total_tokens) })
+  } else {
+    metrics.push({ label: t('admin.dashboard.actual'), value: `$${formatCost(model.actual_cost)}`, tone: 'actual' })
+  }
+  if (showAccountCost.value) {
+    metrics.push({ label: t('admin.dashboard.accountCost'), value: `$${formatCost(model.account_cost)}`, tone: 'account' })
+  }
+  metrics.push({ label: t('admin.dashboard.standard'), value: `$${formatCost(model.cost)}`, tone: 'standard' })
+  return metrics
+}
 
 const rankingTokenShare = (tokens: number | null | undefined): string | null =>
   formatTokenShare(tokens, props.rankingTotalTokens)
@@ -366,7 +361,7 @@ const chartData = computed(() => {
     datasets: [
       {
         data: displayModelStats.value.map((m) => toFiniteNumber(props.metric === 'actual_cost' ? m.actual_cost : m.total_tokens)),
-        backgroundColor: chartColors.slice(0, displayModelStats.value.length),
+        backgroundColor: displayModelStats.value.map((_, index) => chartColors[index % chartColors.length]),
         borderWidth: 0
       }
     ]
@@ -378,7 +373,7 @@ const rankingChartData = computed(() => {
 
   const labels = props.rankingItems.map((item, index) => `#${index + 1} ${getRankingUserLabel(item)}`)
   const data = props.rankingItems.map((item) => toFiniteNumber(item.actual_cost))
-  const backgroundColor = chartColors.slice(0, props.rankingItems.length)
+  const backgroundColor = props.rankingItems.map((_, index) => chartColors[index % chartColors.length])
 
   if (otherRankingItem.value) {
     labels.push(t('admin.dashboard.spendingRankingOther'))
@@ -429,10 +424,34 @@ const rankingDisplayItems = computed<RankingDisplayItem[]>(() => {
     : [...props.rankingItems]
 })
 
+const rankingTotalDisplayCost = computed(() => {
+  const sum = rankingDisplayItems.value.reduce((acc, item) => acc + toFiniteNumber(item.actual_cost), 0)
+  return Math.max(toFiniteNumber(props.rankingTotalActualCost), sum)
+})
+
+const rankingCenterTotal = computed(() => `$${formatCost(rankingTotalDisplayCost.value)}`)
+
+const rankingCostShareLabel = (cost: number | null | undefined): string | null =>
+  formatTokenShare(cost, rankingTotalDisplayCost.value)
+
+const rankingCostSharePercent = (cost: number | null | undefined): number =>
+  tokenShare(cost, rankingTotalDisplayCost.value) ?? 0
+
+const rankingCardMetrics = (item: RankingDisplayItem): DistributionMetricItem[] => {
+  const share = rankingTokenShare(item.tokens)
+  return [
+    {
+      label: t('admin.dashboard.spendingRankingTokens'),
+      value: share ? `${formatTokens(item.tokens)} (${share})` : formatTokens(item.tokens),
+    },
+  ]
+}
+
 const doughnutOptions = computed(() => ({
   animation: false as const,
   responsive: true,
   maintainAspectRatio: false,
+  cutout: '64%',
   plugins: {
     legend: {
       display: false
@@ -458,6 +477,7 @@ const rankingDoughnutOptions = computed(() => ({
   animation: false as const,
   responsive: true,
   maintainAspectRatio: false,
+  cutout: '64%',
   plugins: {
     legend: {
       display: false
@@ -519,15 +539,3 @@ const formatCost = (value: number | null | undefined): string => {
   return safeValue.toFixed(4)
 }
 </script>
-
-<style scoped>
-.record-table-scroll { --record-table-max-height: 12rem; max-height: var(--record-table-max-height); }
-@media (min-width: 1024px) {
-  .chart-workspace { display: flex; min-height: 0; flex-direction: column; overflow: hidden; padding: 14px; }
-  .chart-workspace > div:first-child { flex: none; margin-bottom: 10px; }
-  .chart-workspace > div:not(:first-child) { min-height: 0; height: auto; flex: 1; }
-  .chart-workspace > div.flex { flex-direction: row; align-items: center; gap: 10px; }
-  .chart-workspace .h-48.w-48 { width: clamp(110px, 9vw, 178px); height: clamp(110px, 9vw, 178px); flex: none; }
-  .chart-workspace .record-table-scroll { --record-table-max-height: 100%; min-height: 0; align-self: stretch; }
-}
-</style>

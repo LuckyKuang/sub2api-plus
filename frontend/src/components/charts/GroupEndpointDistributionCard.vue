@@ -1,6 +1,6 @@
 <template>
-  <div class="card p-4" :class="{ 'chart-workspace': workspace }" data-testid="group-endpoint-distribution-card">
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+  <div class="card p-4" :class="{ 'chart-workspace dist-workspace-card': workspace }" data-testid="group-endpoint-distribution-card">
+    <div class="dist-header mb-4 flex flex-wrap items-center justify-between gap-2">
       <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
         {{ activeView === 'group' ? t('admin.dashboard.groupDistribution') : t('usage.endpointDistribution') }}
       </h3>
@@ -143,11 +143,3 @@ const setActiveMetric = (metric: DistributionMetric) => {
   }
 }
 </script>
-
-<style scoped>
-@media (min-width: 1024px) {
-  .chart-workspace { display: flex; min-height: 0; flex-direction: column; overflow: hidden; padding: 14px; }
-  .chart-workspace > div:first-child { flex: none; margin-bottom: 10px; }
-  .chart-workspace > div:not(:first-child) { min-height: 0; height: auto; flex: 1; }
-}
-</style>
