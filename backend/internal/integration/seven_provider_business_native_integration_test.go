@@ -153,16 +153,17 @@ func newSevenNativeProxy(t *testing.T, trust sevenNativeTrust, reply func(*http.
 			err = (&http.Response{StatusCode: response.status, Header: http.Header{"Content-Type": {"application/json"}},
 				Body: io.NopCloser(strings.NewReader(response.body)), ContentLength: int64(len(response.body)), Close: true}).Write(tlsConnection)
 		} else {
-			_, err = fmt.Fprintf(tlsConnection, "HTTP/1.1 %d %s\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n", response.status, http.StatusText(response.status))
+			// Buffer the complete chunked SSE payload into one TLS write so the
+			// gateway's intentional resp.Body.Close() right after a terminal
+			// event (e.g. response.completed) cannot race with trailing chunks or
+			// the final "0\r\n\r\n" chunk terminator and trigger a spurious EPIPE.
+			var buf bytes.Buffer
+			_, _ = fmt.Fprintf(&buf, "HTTP/1.1 %d %s\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n", response.status, http.StatusText(response.status))
 			for _, event := range response.events {
-				if err != nil {
-					break
-				}
-				_, err = fmt.Fprintf(tlsConnection, "%x\r\n%s\r\n", len(event), event)
+				_, _ = fmt.Fprintf(&buf, "%x\r\n%s\r\n", len(event), event)
 			}
-			if err == nil {
-				_, err = io.WriteString(tlsConnection, "0\r\n\r\n")
-			}
+			buf.WriteString("0\r\n\r\n")
+			_, err = tlsConnection.Write(buf.Bytes())
 		}
 		if err != nil {
 			proxy.recordError(err)
