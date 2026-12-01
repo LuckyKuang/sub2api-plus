@@ -243,6 +243,11 @@ class ReleaseContainerTests(unittest.TestCase):
 
     def test_container_failure_preserves_status_and_cleans_runtime(self) -> None:
         selected = validation_runtime.Runtime("wsl2-docker", ("wsl.exe", "-d", "Debian", "--"), "/mnt/c/repo")
+        results = [
+            subprocess.CompletedProcess([], 0, "true\n"),
+            subprocess.CompletedProcess([], 0, "crlf\n"),
+            subprocess.CompletedProcess([], 7, "bad metadata"),
+        ]
         with (
             mock.patch.dict(os.environ, {validation_runtime.IN_VALIDATION_ENV: ""}),
             mock.patch.object(validation_runtime, "in_validation_container", return_value=False),
@@ -251,7 +256,7 @@ class ReleaseContainerTests(unittest.TestCase):
             mock.patch.object(validation_runtime, "runtime_user", return_value="1000:1000"),
             mock.patch.object(validation_runtime, "cache_mounts", return_value=[]),
             mock.patch.object(validation_runtime, "cleanup_validation_runtime") as cleanup,
-            mock.patch.object(release_validation, "execute", return_value=subprocess.CompletedProcess([], 7, "bad metadata")) as execute,
+            mock.patch.object(release_validation, "execute", side_effect=results) as execute,
         ):
             result = release_validation.run(self.command, root=ROOT)
         self.assertEqual(result.returncode, 7)
@@ -261,6 +266,8 @@ class ReleaseContainerTests(unittest.TestCase):
         self.assertEqual(argv[:6], ["wsl.exe", "-d", "Debian", "--", "docker", "run"])
         self.assertIn("--rm", argv)
         self.assertIn("PYTHONDONTWRITEBYTECODE=1", argv)
+        self.assertIn("SUB2API_VALIDATION_SOURCE_AUTOCRLF=true", argv)
+        self.assertIn("SUB2API_VALIDATION_SOURCE_EOL=crlf", argv)
         self.assertEqual(argv[-4:], ["python3", "/mnt/c/repo/tools/check_release.py", "--tag", TAG])
 
     def test_external_notes_are_staged_and_removed_even_on_failure(self) -> None:
