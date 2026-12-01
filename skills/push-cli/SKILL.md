@@ -6,19 +6,23 @@ description: >-
   current branch, run the repository validation matrix, create or update a
   pull request, or verify branch CI. Ordinary push is fast and never runs the
   local matrix. submit-pr is the only final promotion boundary: its default
-  full profile requires the latest default-branch base, runs every check inside
-  the platform validation container, binds the result to exact base/head SHAs,
-  pushes, creates or reuses and verifies the pull request, then publishes the
-  local-validation commit status. The release-finalization profile is reserved for
+  auto profile requires the latest default-branch base, classifies the exact
+  candidate inside the platform validation container, runs impact-scoped checks
+  for ordinary PRs or the full matrix for release/* branches, binds the result
+  to exact base/head SHAs plus a focused scope digest, pushes, creates or reuses
+  and verifies the pull request, then publishes the local-validation commit
+  status. The release-finalization profile is reserved for
   release-cli and requires a verified tag plus an exactly regenerated metadata
   tree. Never push the repository default branch.
 ---
 
 # Push CLI
 
-The required local full gate is still active. Complete CI coverage does not
-authorize removing it until the enforceable trusted-origin and protected-cutover
-requirements in [CI validation](../../docs/CI_VALIDATION.md) are satisfied.
+The required local proof is still active. Ordinary PRs use deterministic
+impact-scoped validation; release candidates use the full matrix. Complete CI
+coverage does not authorize removing the local proof until the enforceable
+trusted-origin and protected-cutover requirements in
+[CI validation](../../docs/CI_VALIDATION.md) are satisfied.
 
 Run commands from the repository root:
 
@@ -41,15 +45,17 @@ request, or wait for Actions. It rejects the GitHub default branch, detached
 HEAD, unfinished Git operations, an unexpected remote, and every force/tag/all
 push form.
 
-`submit-pr` is the final promotion action. Its default `full` profile fetches
+`submit-pr` is the final promotion action. Its default `auto` profile fetches
 the current GitHub default branch, requires that commit to be contained by the
-candidate branch, records the exact base and head, and runs the complete local
-matrix inside the platform validation container. After the matrix it refetches
-the default branch and requires the worktree, base, and head to be unchanged.
-It then pushes the exact head, creates or reuses one pull request to the default
-branch, reads back its exact base/head/typed marker, and finally publishes the
-profile-specific `sub2api/local-validation=success`. Auto-merge may act immediately
-after success; no open-PR lookup follows that final mutation.
+candidate branch, records the exact base and head, and classifies the candidate
+inside the platform validation container. Ordinary branches run the
+impact-scoped matrix; `release/*` branches run the complete matrix. After
+validation it refetches the default branch and requires the worktree, base, and
+head to be unchanged. It then pushes the exact head, creates or reuses one pull
+request to the default branch, reads back its exact base/head/profile/scope
+marker, and finally publishes the profile-specific
+`sub2api/local-validation=success`. Auto-merge may act immediately after
+success; no open-PR lookup follows that final mutation.
 
 `release-cli finalize` alone invokes `submit-pr --profile
 release-finalization --tag <tag>`. That path requires the deterministic branch,
@@ -59,18 +65,15 @@ application matrix; the focused tree validation still runs in the platform
 validation container. Treat the profile and tag as implementation
 inputs; do not use them to accelerate an ordinary or release-candidate PR.
 
-`check` runs the same full local matrix without pushing or creating a PR. It
-runs Go tests before Go lint, concurrently with frontend checks by default;
-Go test/lint, including the seven-provider Go gates, and frontend production
-builds share one memory slot; `check --serial` preserves the original ordering
-for diagnosis and same-commit timing comparisons. Both modes run the
-same command and test set. `ensure` only prepares the platform runtime and
-validation image. `watch` observes pull-request Actions for the current branch and SHA when a
-PR exists, otherwise the push-triggered runs (used on `main`).
-Verified release finalization completes through release-cli's exact merge
-verification: its protected merge uses `[skip ci]`, so do not wait for main
-workflows with `watch` on that commit. Ordinary and release-candidate merges
-still require their exact main CI and Security Scan evidence.
+`check` defaults to the same auto classification without pushing or creating a
+PR; `--profile full` explicitly runs every check. Backend tests precede Go lint,
+while frontend checks run concurrently by default. Go test/lint and frontend
+production builds share one memory slot; `--serial` preserves serial ordering
+for diagnosis. `ensure` only prepares the runtime and image. `watch` observes
+pull-request Actions for the current branch and SHA when a PR exists; there are
+no main-push validation runs. Release candidates reuse successful full PR-head
+evidence after verifying exact merge parents/tree, and finalization keeps its
+independent deterministic merge verification.
 
 ## Mandatory GitHub CLI Gate
 
@@ -96,15 +99,16 @@ Only `check`, `submit-pr`, `ensure`, and `clean` access the validation runtime.
   until the action ends.
 - Linux: directly reachable Docker Engine and Compose plugin.
 
-Every full-profile Go, frontend, Python policy, installer, and lifecycle check
-runs inside `deploy/Dockerfile.validation`. Host processes may only perform
-GitHub/Git gates, runtime probes, image management, or container
-launch. Focused release metadata and deterministic finalization checks use the
-same container environment; there is no host-validation exception.
+Every full-profile or impact-scoped Go, frontend, Python policy, installer, and
+lifecycle check runs inside `deploy/Dockerfile.validation`. Host processes may
+only perform GitHub/Git gates, runtime probes, image management, scope output
+handling, or container launch. Focused release metadata and deterministic
+finalization checks use the same container environment; there is no
+host-validation exception.
 The shared launcher fixes the Go and Node memory budgets described in
 [CI validation](../../docs/CI_VALIDATION.md#containers-and-platform-coverage),
 so local and CI builds do not inherit different host defaults.
-WSL full checks use an exact-commit disposable Linux checkout; `--wsl-workspace
+WSL validation checks use an exact-commit disposable Linux checkout; `--wsl-workspace
 bind` is the diagnostic comparison mode. Complete commands, progress/report
 retention, proxy handling and scoped BuildKit ownership are in
 [validation operations](../../docs/VALIDATION_OPERATIONS.md).
@@ -126,10 +130,11 @@ validation BuildKit records, and retains diagnostic summaries.
 
 The PR body contains one machine-readable typed marker and its head commit
 carries the profile-specific `sub2api/local-validation` status description.
-`full` binds base/head and forbids a tag. `release-finalization` binds
-base/head/tag. A later branch commit has no matching status; a later
-default-branch update no longer matches the marker. Either condition requires
-another `submit-pr`; never edit the marker or status manually.
+`full` binds base/head and forbids a tag. `focused` binds base/head plus the
+canonical scope digest. `release-finalization` binds base/head/tag. A later
+branch commit has no matching status; a later default-branch update no longer
+matches the marker. Either condition requires another `submit-pr`; never edit
+the marker or status manually.
 
 `submit-pr` creates a ready PR by default. `--title` and `--body-file` may
 provide reviewed PR text. If exactly one open PR already exists for the same

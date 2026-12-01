@@ -1,11 +1,11 @@
-"""Maintained full validation commands shared by local submission and CI.
+"""Maintained validation commands shared by local submission and CI.
 
 Coverage ownership: docs/CI_VALIDATION.md. CI success is not local proof.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Sequence
 
@@ -226,6 +226,8 @@ def full_steps(
                        [python, "tools/test_test_build_tags.py"], root, "backend-lint-policy"),
         ValidationStep("CI validation regressions",
                        [python, "tools/test_ci_validation.py"], root, "backend-lint-policy"),
+        ValidationStep("Validation scope regressions",
+                       [python, "tools/test_validation_scope.py"], root, "backend-lint-policy"),
         ValidationStep("Validation operations regressions",
                        [python, "tools/test_validation_operations.py"], root, "backend-lint-policy"),
         ValidationStep("Validation workspace regressions",
@@ -270,7 +272,7 @@ CI_STEP_NAMES = {
         "Compress CLI self-tests", "Push CLI self-tests", "Release CLI self-tests", "Admin CLI self-tests",
         "Release policy tests", "Codex outbound identity", "Codex identity guard tests", "README synchronization",
         "Go test build tags", "Go test build-tag regressions",
-        "CI validation regressions", "Release metadata sources", "Migration policy",
+        "CI validation regressions", "Validation scope regressions", "Release metadata sources", "Migration policy",
         "Validation operations regressions", "Validation workspace regressions",
         "Seven-provider coverage gate regressions",
         "Seven-provider browser runner regressions",
@@ -281,7 +283,50 @@ CI_STEP_NAMES = {
 CI_LANES = (*CI_STEP_NAMES, "goreleaser-config", "backend-security", "frontend-security")
 
 
-def ci_steps(root: Path, lane: str, *, python: str, base: str) -> list[ValidationStep]:
+def focused_steps(
+    root: Path, scope: dict[str, object], *, python: str,
+    frontend_workers: int = 2, migration_base: str | None = None,
+) -> list[ValidationStep]:
+    """Return the deterministic impact-selected subset of the full inventory."""
+    full = {step.name: step for step in full_steps(
+        root, python=python, frontend_workers=frontend_workers, migration_base=migration_base,
+    )}
+    paths = scope["paths"]
+    packages = scope["go_packages"]
+    frontend_files = scope["frontend_files"]
+    steps = [full["Validation scope regressions"], full["CI validation regressions"]]
+    if any(path.startswith("README") for path in paths):
+        steps.append(full["README synchronization"])
+    if any(path.startswith("backend/") and path.endswith("_test.go") for path in paths):
+        steps.extend([full["Go test build tags"], full["Go test build-tag regressions"]])
+
+    if packages:
+        for name in ("Backend unit tests", "Backend integration tests", "Backend lint"):
+            step = full[name]
+            steps.append(replace(step, command=[*step.command[:-1], *packages]))
+    if frontend_files:
+        if not scope["frontend_full"]:
+            full["Frontend tests"] = replace(full["Frontend tests"], command=[
+                "pnpm", "--dir", "frontend", "exec", "vitest", "related", "--run",
+                "--passWithNoTests", f"--maxWorkers={frontend_workers}", *frontend_files,
+            ])
+        steps.extend(full[name] for name in CI_STEP_NAMES["frontend"]
+                     if name != "Seven-provider required frontend regressions")
+    if "deployment-config" in scope["lanes"]:
+        steps.extend(full[name] for name in CI_STEP_NAMES["deployment-config"])
+    return steps
+
+
+def ci_steps(
+    root: Path, lane: str, *, python: str, base: str,
+    profile: str = "full", scope: dict[str, object] | None = None,
+) -> list[ValidationStep]:
+    if profile == "focused":
+        if scope is None:
+            raise ValueError("focused CI validation requires an exact scope")
+        names = set(CI_STEP_NAMES[lane])
+        return [step for step in focused_steps(root, scope, python=python, migration_base=base)
+                if step.name in names]
     steps = {step.name: step for step in full_steps(
         root, python=python, migration_base=base,
     )}

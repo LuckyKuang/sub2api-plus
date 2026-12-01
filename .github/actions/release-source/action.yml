@@ -6,7 +6,7 @@ inputs:
     description: Captured application commit
   lane:
     required: true
-    description: Dependency cache lane; frontend shares the default-branch CI cache.
+    description: Dependency cache lane, subject to GitHub Actions ref visibility.
 runs:
   using: composite
   steps:

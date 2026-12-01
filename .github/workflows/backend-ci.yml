@@ -1,19 +1,7 @@
 name: CI
+run-name: PR ${{ github.event.number }} base ${{ github.event.pull_request.base.sha }}
 
 on:
-  workflow_call:
-    inputs:
-      ref:
-        description: "Git ref to verify"
-        required: false
-        type: string
-      release-tag:
-        description: "Release tag used to resolve the migration comparison base"
-        required: false
-        type: string
-  push:
-    branches:
-      - main
   pull_request:
 
 permissions:
@@ -22,12 +10,12 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   deployment-config:
     needs: repository-policy
-    if: needs.repository-policy.outputs.profile == 'full'
+    if: needs.repository-policy.outputs.profile == 'full' || needs.repository-policy.outputs.profile == 'focused'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -35,21 +23,17 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-          ref: ${{ inputs.ref || github.ref }}
-      - uses: ./.github/actions/prepare-validation
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/run-validation-lane
         with:
           lane: deployment-config
-      - name: Run deployment-config checks in the validation container
-        env:
-          VALIDATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
-          RELEASE_TAG: ${{ inputs.release-tag }}
-        run: >-
-          python3 tools/ci_validation.py lane --lane deployment-config
-          --base "$VALIDATION_BASE"
+          base: ${{ github.event.pull_request.base.sha }}
+          profile: ${{ needs.repository-policy.outputs.profile }}
+          scope: ${{ needs.repository-policy.outputs.scope }}
 
   test-unit:
     needs: repository-policy
-    if: needs.repository-policy.outputs.profile == 'full'
+    if: needs.repository-policy.outputs.profile == 'full' || needs.repository-policy.outputs.profile == 'focused'
     name: ${{ matrix.runner == 'ubuntu-24.04-arm' && 'test-unit-arm64' || 'test-unit' }}
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -62,21 +46,17 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-          ref: ${{ inputs.ref || github.ref }}
-      - uses: ./.github/actions/prepare-validation
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/run-validation-lane
         with:
           lane: test-unit
-      - name: Run test-unit checks in the validation container
-        env:
-          VALIDATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
-          RELEASE_TAG: ${{ inputs.release-tag }}
-        run: >-
-          python3 tools/ci_validation.py lane --lane test-unit
-          --base "$VALIDATION_BASE"
+          base: ${{ github.event.pull_request.base.sha }}
+          profile: ${{ needs.repository-policy.outputs.profile }}
+          scope: ${{ needs.repository-policy.outputs.scope }}
 
   test-integration:
     needs: repository-policy
-    if: needs.repository-policy.outputs.profile == 'full'
+    if: needs.repository-policy.outputs.profile == 'full' || needs.repository-policy.outputs.profile == 'focused'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -84,17 +64,13 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-          ref: ${{ inputs.ref || github.ref }}
-      - uses: ./.github/actions/prepare-validation
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/run-validation-lane
         with:
           lane: test-integration
-      - name: Run test-integration checks in the validation container
-        env:
-          VALIDATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
-          RELEASE_TAG: ${{ inputs.release-tag }}
-        run: >-
-          python3 tools/ci_validation.py lane --lane test-integration
-          --base "$VALIDATION_BASE"
+          base: ${{ github.event.pull_request.base.sha }}
+          profile: ${{ needs.repository-policy.outputs.profile }}
+          scope: ${{ needs.repository-policy.outputs.scope }}
 
   test:
     runs-on: ubuntu-24.04
@@ -114,14 +90,14 @@ jobs:
             test "$UNIT_RESULT" = skipped
             test "$INTEGRATION_RESULT" = skipped
           else
-            test "$VALIDATION_PROFILE" = full
+            case "$VALIDATION_PROFILE" in full|focused) ;; *) exit 1 ;; esac
             test "$UNIT_RESULT" = success
             test "$INTEGRATION_RESULT" = success
           fi
 
   frontend:
     needs: repository-policy
-    if: needs.repository-policy.outputs.profile == 'full'
+    if: needs.repository-policy.outputs.profile == 'full' || needs.repository-policy.outputs.profile == 'focused'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -129,21 +105,17 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-          ref: ${{ inputs.ref || github.ref }}
-      - uses: ./.github/actions/prepare-validation
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/run-validation-lane
         with:
           lane: frontend
-      - name: Run frontend checks in the validation container
-        env:
-          VALIDATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
-          RELEASE_TAG: ${{ inputs.release-tag }}
-        run: >-
-          python3 tools/ci_validation.py lane --lane frontend
-          --base "$VALIDATION_BASE"
+          base: ${{ github.event.pull_request.base.sha }}
+          profile: ${{ needs.repository-policy.outputs.profile }}
+          scope: ${{ needs.repository-policy.outputs.scope }}
 
   golangci-lint:
     needs: repository-policy
-    if: needs.repository-policy.outputs.profile == 'full'
+    if: needs.repository-policy.outputs.profile == 'full' || needs.repository-policy.outputs.profile == 'focused'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -151,21 +123,17 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-          ref: ${{ inputs.ref || github.ref }}
-      - uses: ./.github/actions/prepare-validation
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/run-validation-lane
         with:
           lane: golangci-lint
-      - name: Run golangci-lint checks in the validation container
-        env:
-          VALIDATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
-          RELEASE_TAG: ${{ inputs.release-tag }}
-        run: >-
-          python3 tools/ci_validation.py lane --lane golangci-lint
-          --base "$VALIDATION_BASE"
+          base: ${{ github.event.pull_request.base.sha }}
+          profile: ${{ needs.repository-policy.outputs.profile }}
+          scope: ${{ needs.repository-policy.outputs.scope }}
 
   goreleaser-config:
     needs: repository-policy
-    if: needs.repository-policy.outputs.profile == 'full'
+    if: needs.repository-policy.outputs.profile == 'full' || needs.repository-policy.outputs.profile == 'focused'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -173,29 +141,26 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-          ref: ${{ inputs.ref || github.ref }}
-      - uses: ./.github/actions/prepare-validation
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/run-validation-lane
         with:
           lane: goreleaser-config
-      - name: Run goreleaser-config checks in the validation container
-        env:
-          VALIDATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
-          RELEASE_TAG: ${{ inputs.release-tag }}
-        run: >-
-          python3 tools/ci_validation.py lane --lane goreleaser-config
-          --base "$VALIDATION_BASE"
+          base: ${{ github.event.pull_request.base.sha }}
+          profile: ${{ needs.repository-policy.outputs.profile }}
+          scope: ${{ needs.repository-policy.outputs.scope }}
 
   repository-policy:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     outputs:
       profile: ${{ steps.validation-profile.outputs.profile }}
+      scope: ${{ steps.validation-profile.outputs.scope }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-          ref: ${{ inputs.ref || github.ref }}
+          ref: ${{ github.event.pull_request.head.sha }}
       - uses: ./.github/actions/prepare-validation
         with:
           lane: repository-policy
@@ -203,22 +168,22 @@ jobs:
         id: validation-profile
         uses: ./.github/actions/classify-release-finalization
         with:
-          base: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
-          head: ${{ github.event.pull_request.head.sha || github.sha }}
+          base: ${{ github.event.pull_request.base.sha }}
+          head: ${{ github.event.pull_request.head.sha }}
           branch: ${{ github.head_ref || github.ref_name }}
           default-branch: ${{ github.event.repository.default_branch }}
           event: ${{ github.event_name }}
       - name: Run repository-policy checks in the validation container
-        if: steps.validation-profile.outputs.profile == 'full'
+        if: steps.validation-profile.outputs.profile == 'full' || steps.validation-profile.outputs.profile == 'focused'
         env:
-          VALIDATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
-          RELEASE_TAG: ${{ inputs.release-tag }}
+          VALIDATION_BASE: ${{ github.event.pull_request.base.sha }}
+          VALIDATION_PROFILE: ${{ steps.validation-profile.outputs.profile }}
+          VALIDATION_SCOPE: ${{ steps.validation-profile.outputs.scope }}
         run: |
-          args=()
-          if [ -n "$RELEASE_TAG" ]; then args+=(--tag "$RELEASE_TAG"); fi
-          python3 tools/ci_validation.py lane --lane repository-policy --base "$VALIDATION_BASE" "${args[@]}"
+          python3 tools/ci_validation.py lane --lane repository-policy \
+            --base "$VALIDATION_BASE" --profile "$VALIDATION_PROFILE"
       - name: Lint GitHub Actions workflows
-        if: steps.validation-profile.outputs.profile == 'full'
+        if: steps.validation-profile.outputs.profile == 'full' || steps.validation-profile.outputs.profile == 'focused'
         run: >-
           docker run --rm -v "$PWD:/repo:ro" -w /repo
           rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
@@ -228,7 +193,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ steps.validation-profile.outputs.tag }}
-          VALIDATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+          VALIDATION_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           python3 tools/ci_validation.py exec --env GH_TOKEN --env GITHUB_REPOSITORY -- \
             python3 tools/check_published_release.py \

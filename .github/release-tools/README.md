@@ -71,11 +71,13 @@ gh workflow run release.yml --ref <tooling-branch> \
 
 Branch rehearsal checks source metadata but is not publication provenance.
 Historical-tag rehearsal requires the annotated tag, notes, planned mapping at
-that tag, main containment and successful exact-SHA CI and Security Scan.
-Provenance queries use GitHub's REST SHA filter through the container's `gh api`,
-then independently check workflow name, event, branch, SHA and success.
-Historical rehearsal also executes the published-release verifier used by
-finalization CI with the actual container GitHub CLI and read-only token.
+that tag, main containment and verified publication. It verifies the evidence
+required by the tagged source. Tags whose CI and Security Scan ran on main
+pushes reuse the successful runs at the merge SHA. Tags using PR-head validation
+require the merged candidate's full local status, exact PR/base/head workflow
+and job evidence, and exact merge parents/tree. Provenance queries use GitHub's
+REST APIs through the container's `gh api` with a read-only token. Real
+publication requires the current PR-head evidence gate.
 Historical sources and artifacts must satisfy the current tooling's clean-source,
 compiler VCS and archive contracts. Legacy staging rules, dirty VCS stamps or
 incorrect archive layouts fail closed; rehearsal never modifies a historical
@@ -96,15 +98,16 @@ The report records source/tooling SHAs, version/date, targets and OCI digests.
 Use Actions job timestamps and cache restore logs for wall time and runner-minute
 audits. Target caches include architecture and exact toolchain/lock identities.
 GitHub ref visibility applies: separate tags do not share each other's caches.
-The release frontend uses the same `frontend` dependency-cache lane as default-
-branch CI, so branch and tag runs can restore its visible cache. OS, runner
+The release frontend uses the same `frontend` cache key prefix as CI. A branch
+or tag can restore only caches visible from its ref, including matching
+historical default-branch caches. PR merge-ref caches stay scoped to the PR. OS, runner
 architecture, toolchain and both dependency-lock identities must still match;
 there is no fallback across generations. Binary and publisher lanes remain
 separate. Cache reuse never replaces the frozen install or production build.
 Do not report rehearsal time as publication time or the 9-minute budget as a
 measurement. Rehearsal cannot verify upload permissions or registry reliability.
 
-Helper regressions and shell syntax are included in both maintained full local
+Helper regressions and shell syntax are included in the maintained full local
 and CI profiles. Run focused checks through the prescribed local container:
 
 ```bash

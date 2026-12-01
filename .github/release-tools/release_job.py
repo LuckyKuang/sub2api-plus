@@ -8,6 +8,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+import yaml
+
 HERE = Path(__file__).resolve().parent
 TOOLS = HERE.parent / 'tools'
 if not TOOLS.is_dir():
@@ -60,14 +62,21 @@ def verify(plan, strict):
         notes = Path('.release-plan/notes.md')
         notes.write_text(matrix.git('for-each-ref', '--format=%(contents)', ref) + '\n')
         command += ['--tag', tag, '--notes-file', str(notes), '--require-status', 'planned']
-        run(sys.executable, str(TOOLS / 'workflow_provenance.py'), '--repository',
-            os.environ['GITHUB_REPOSITORY'], '--branch', branch, '--sha', plan['sha'])
+        published_rehearsal = plan['mode'] == 'tag-rehearsal'
+        if published_rehearsal:
+            run(sys.executable, str(TOOLS / 'check_published_release.py'), '--repository',
+                os.environ['GITHUB_REPOSITORY'], '--tag', tag)
+        provenance = [sys.executable, str(TOOLS / 'workflow_provenance.py'), '--repository',
+                      os.environ['GITHUB_REPOSITORY'], '--branch', branch, '--sha', plan['sha']]
+        # Already published sources retain the CI evidence their tag originally required.
+        historical_main_ci = published_rehearsal and all(
+            'push' in yaml.safe_load(Path('.github/workflows', name).read_text())[True]
+            for name in ('backend-ci.yml', 'security-scan.yml')
+        )
+        if not historical_main_ci:
+            provenance.extend(['--verify-release-candidate', '--root', str(Path.cwd())])
+        run(*provenance)
     run(*command)
-    if plan['mode'] == 'tag-rehearsal':
-        # Exercise the exact published-release verifier used by finalization CI
-        # with the container's actual gh version before publishing a new tag.
-        run(sys.executable, str(TOOLS / 'check_published_release.py'), '--repository',
-            os.environ['GITHUB_REPOSITORY'], '--tag', plan['tag'])
 
 
 def require_clean_build_source(sha):

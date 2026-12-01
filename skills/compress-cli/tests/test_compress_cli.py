@@ -377,13 +377,21 @@ class CompressCliTest(unittest.TestCase):
     def test_release_flow_requires_guarded_cutover_complete_finalization_and_readonly_rehearsal(self) -> None:
         # Independent requirements from the publishing and finalization contracts.
         cases = (
-            ("Retain the local full gate until enforceable trusted CI origin and protected cutover are verified",
-             "Remove the local gate whenever a same-name CI check succeeds"),
-            ("Release candidates require successful PR plus exact merged-main CI and Security Scan",
-             "Release candidates may skip main checks"),
+            ("Retain the local proof until enforceable trusted CI origin and protected cutover are verified",
+             "Remove the local proof whenever a same-name CI check succeeds"),
+            ("focused impact profile",
+             "Every PR may choose the smallest check set"),
+            ("release/* candidates require the full profile",
+             "Release candidates may use focused validation"),
+            ("scope digest",
+             "Focused proof does not bind the changed scope"),
+            ("Release candidates require successful full PR-head CI and Security Scan plus exact merge parents/tree",
+             "Release candidates may skip PR checks or compare only the merge SHA"),
+            ("Main pushes must not repeat the full matrix",
+             "Main pushes must repeat the full matrix"),
             ("Finalization requires successful focused PR gates and completes only after verifying exact merge parents/tree, main containment, and its deterministic [skip ci] merge subject",
              "Finalization completes when its PR is submitted"),
-            ("Finalization branch commits must not skip PR workflows; only its verified merge skips main CI",
+            ("Finalization branch commits must not skip PR workflows; no main-push validation workflow is triggered",
              "Finalization branch commits may skip all PR workflows"),
             ("Resume already-merged finalization only after independent proof, tree, publication, and merge verification",
              "Resume merged finalization by observing any successful main run"),
@@ -437,7 +445,7 @@ class CompressCliTest(unittest.TestCase):
         errors = self.validate_text(changed)
         self.assert_error_contains(errors, "without pruning unrelated projects")
 
-    def test_tag_workflow_must_reuse_exact_main_evidence(self) -> None:
+    def test_tag_workflow_must_reuse_exact_pr_and_merge_evidence(self) -> None:
         changed = self.valid_document.replace(
             "The tag workflow must reuse that exact evidence rather than rerun the application matrix",
             "The tag workflow validates the release",

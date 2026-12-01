@@ -833,8 +833,8 @@ The retired administrator action
 Settings responses and updates no longer expose the automatic-sync toggle,
 synced version, check timestamp or synchronization error. The manual version,
 effective version and `override` / `compiled` source fields remain available.
-The local full profile and CI repository-policy lane run the identity guard and
-its regression tests. They reject OAuth-only inference finalization and any
+Identity changes escalate to the full profile; the full local and CI
+repository-policy lanes run the identity guard and its regression tests. They reject OAuth-only inference finalization and any
 restoration of the retired automatic-version service or storage keys.
 
 HTTP and WS both finish thread projection after credential-owner isolation and

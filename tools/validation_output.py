@@ -96,7 +96,7 @@ class Report:
 
 
 @contextmanager
-def report_scope(root, *, base, profile="full"):
+def report_scope(root, *, base, profile="full", scope_digest=None):
     global ACTIVE_REPORT
     directory = os.environ.get("SUB2API_VALIDATION_REPORT_DIR")
     if not directory:
@@ -104,6 +104,8 @@ def report_scope(root, *, base, profile="full"):
         return
     metadata = {"profile": profile, "image_generation": os.environ.get("SUB2API_VALIDATION_IMAGE_GENERATION"),
                 "cache_generation": os.environ.get("SUB2API_VALIDATION_CACHE_GENERATION")}
+    if scope_digest is not None:
+        metadata["scope_digest"] = scope_digest
     metadata["dependency_cache"] = {
         "frontend_install_present": (Path(root) / "frontend/node_modules/.modules.yaml").is_file(),
         "go_module_cache_present": (Path(os.environ.get("GOMODCACHE", "/nonexistent")) / "cache/download").is_dir(),

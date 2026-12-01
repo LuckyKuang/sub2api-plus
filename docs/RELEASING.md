@@ -1,11 +1,12 @@
 # Release Process
 
 This is the canonical pull-request-first process for custom Sub2API Plus
-releases. Ordinary branch pushes are fast. The release-candidate PR uses the
-typed `full` proof and performs the complete local validation matrix once.
-Release-cli then relies on that exact commit proof plus protected GitHub Actions
-before merging and tagging; post-publication finalization uses a separate,
-strictly deterministic proof profile.
+releases. Ordinary branch pushes are fast. Release candidates use a `release/*`
+branch (excluding `release/finalize-*`), the typed `full` proof, and the complete
+local and PR validation matrices once. After merge, release-cli verifies the
+actual merge parents/tree against that fully validated PR head instead of
+waiting for a second full matrix on `main`. Post-publication finalization uses a
+separate, strictly deterministic proof profile.
 
 Local release metadata and deterministic finalization checks run in the same
 platform validation container required by `CONTRIBUTING.md`: Colima Docker containers
@@ -60,7 +61,7 @@ is absent.
 
 ## Prepare the Release PR
 
-Start a working branch from the latest `origin/main`, then:
+Start a `release/*` working branch from the latest `origin/main`, then:
 
 1. Confirm the official upstream tag and commit.
 2. Update `backend/cmd/server/VERSION`.
@@ -84,14 +85,15 @@ promotion gate:
 python3 skills/push-cli/scripts/push_cli.py submit-pr
 ```
 
-`submit-pr` defaults to `profile=full`: it fetches the current `origin/main`,
-requires it in the branch, records exact base/head SHAs, runs the complete
-matrix in platform-container lanes with Go tests preceding Go lint and
-frontend running concurrently, refetches and rechecks both
-SHAs, pushes the exact head, publishes the typed
-`sub2api/local-validation` status, and creates or reuses the PR. Any later head
-or base change requires another `submit-pr`. `check --serial` is available only
-for diagnosis and same-commit timing comparisons; it runs the same check set.
+`submit-pr` defaults to `profile=auto`: it fetches the current `origin/main`,
+requires it in the branch, records exact base/head SHAs, classifies the exact
+diff inside the validation container, and runs the complete matrix for a
+`release/*` candidate. It refetches and rechecks both SHAs, pushes the exact
+head, publishes the typed `sub2api/local-validation` status, and creates or
+reuses the PR. Any later head or base change requires another `submit-pr`.
+`--profile full` explicitly requests the complete matrix; `--profile focused`
+is allowed only for non-release branches. `check --serial` remains available
+for diagnosis and same-commit timing comparisons.
 
 The documentation updater reads the current version from
 `backend/cmd/server/VERSION`. Its rollback example uses the nearest lower
@@ -147,16 +149,18 @@ python3 skills/release-cli/scripts/release_cli.py promote-pr \
   --notes-file release-notes.md
 ```
 
-The tool verifies the PR is open, non-draft, same-repository, and targets
-`main`. Its machine marker and successful local-validation status must match
-the current head and current `main` base exactly. It waits for GitHub required
-checks, rechecks both SHAs, and enables native `--auto --merge` without admin
-bypass.
+The tool verifies the PR is open, non-draft, same-repository, targets `main`,
+and uses a `release/*` branch. Its machine marker and successful full
+local-validation status must match the current head and current `main` base
+exactly. It waits for GitHub required checks, rechecks both SHAs, and enables
+native `--auto --merge` without admin bypass.
 
 After GitHub merges the PR, release-cli resolves the actual merge commit,
-fetches `origin/main`, and waits for push-triggered `CI` and `Security Scan`
-runs at that exact SHA. A successful PR check alone is insufficient because
-the merge commit may differ from the PR head.
+fetches `origin/main`, and requires containment there. It verifies that the
+merge parents are exactly the recorded base/head and that the merge tree equals
+the fully validated PR-head tree. It also rechecks the full local status and
+successful `pull_request` runs of `CI` and `Security Scan` at that exact head.
+No post-merge full matrix runs on `main`.
 
 If protected review or another required condition is still pending, promotion
 returns status 2. Complete the GitHub requirement and rerun the same command.
@@ -179,10 +183,11 @@ python3 skills/release-cli/scripts/release_cli.py tag \
 ```
 
 This gate does not repeat Go, frontend, lint, integration, or deployment
-matrices. Those ran in `submit-pr`, PR Actions, and merged-main Actions. It
-validates release metadata, notes, synchronized examples, exact tree identity,
-and local/remote tag absence. `tag` targets the PR's actual merge commit and
-preserves the notes verbatim. It never pushes.
+matrices. Those ran in `submit-pr` and the release-candidate PR Actions. It
+revalidates the full PR evidence and exact merge tree, then checks release
+metadata, notes, synchronized examples, and local/remote tag absence. `tag`
+targets the PR's actual merge commit and preserves the notes verbatim. It never
+pushes.
 
 The metadata check uses `tools/release_validation.py`. If the notes file is
 outside the checkout, the launcher stages only that file for container access
@@ -216,9 +221,12 @@ python3 skills/release-cli/scripts/release_cli.py monitor \
 
 The Release workflow runs a focused provenance gate within preparation, sharing
 the source checkout and prepared container environment before any build. It
-requires the annotated tag to target a commit contained by `main`, validates
-the tag notes and planned mapping, and requires successful push-triggered `CI`
-and `Security Scan` runs for that exact main SHA. It does not rerun backend,
+requires the annotated tag to target a commit contained by `main`, validates the
+tag notes and planned mapping, identifies the exact merged release-candidate
+PR, and rechecks its full local status plus successful `pull_request` runs of
+`CI` and `Security Scan` for that PR number, base SHA and head SHA. Every
+full-matrix job must pass. The merge parents must equal the recorded base/head
+and its tree must equal that validated head. It does not rerun backend,
 frontend, lint, integration, deployment, or security application matrices.
 After verified preparation and distributed builds succeed, `Build and publish` enters
 the checked `release` Environment automatically. Waiting triggers a fresh
@@ -281,8 +289,8 @@ for the actual main merge. Finalization verifies that commit's exact parents,
 tree, expected subject and main containment, then reports completion without
 waiting for main workflows. An existing auto-merge request with another subject
 is disabled and re-enabled through the same protected merge path with the
-expected message. Release candidates still require successful CI and Security
-Scan at their exact actual merged-main SHA before tagging.
+expected message. Release candidates require successful full PR-head evidence
+and an exact merge-tree match before tagging; no main-push matrix is required.
 
 Missing/queued checks or a pending merge return exit status 2 with the PR URL.
 Resume that PR without release notes:
@@ -295,7 +303,7 @@ python3 skills/release-cli/scripts/release_cli.py promote-pr \
 
 An already merged finalization completes after independently checking its
 recorded proof, merge parents/tree/subject, main containment, deterministic
-metadata and published assets. It does not wait for skipped main workflows.
+metadata and published assets. It does not wait for main workflows.
 Check out the recorded PR head before resuming. API errors,
 failed checks and changed proofs are failures. An existing local finalization
 branch is reused only when exactly one matching PR exists; it is never reset.
@@ -323,7 +331,8 @@ must execute from the same eligible tag workflow ref. See the maintained
 [packaging contract and commands](../.github/release-tools/README.md) for artifact,
 image, cache and report details. The Release-only 9-minute target is a budget,
 not a measured or guaranteed runtime; report observed publication and rehearsal
-times separately. It excludes local checks, PR CI, main CI and finalization.
+times separately. It excludes local checks, PR CI, and finalization; there is no
+post-merge main matrix.
 
 ## Pricing Assets
 
