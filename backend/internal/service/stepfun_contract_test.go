@@ -187,12 +187,17 @@ func TestStepFunGrantCannotEscapeRegionOrInventRefresh(t *testing.T) {
 }
 
 func TestStepFunModelCatalogOnlyAdvertisesDiscoveredChatCapabilities(t *testing.T) {
-	body := []byte(`{"data":[{"id":"step-3.7-flash","model_type":"大语言模型","max_input_tokens":256000,"enable_reason":true,"enable_vision_input":true,"reasoning_effort_support_list":["low","high"]},{"id":"step-router","model_type":"路由模型"},{"id":"step-image","model_type":"文生图"},{"id":"untyped"}]}`)
+	body := []byte(`{"data":[{"id":"step-5","model_type":"大语言模型","max_input_tokens":1000000,"max_output_tokens":64000,"enable_reason":true,"enable_vision_input":true,"reasoning_effort_support_list":["low","high","xhigh","max"]},{"id":"step-3.7-flash","model_type":"大语言模型","max_input_tokens":256000,"max_output_tokens":0,"enable_reason":true,"enable_vision_input":true,"reasoning_effort_support_list":["low","high"]},{"id":"step-router","model_type":"路由模型","max_output_tokens":-1},{"id":"step-image","model_type":"文生图"},{"id":"untyped"}]}`)
 	ids, err := extractStepFunModelIDs(body)
 	require.NoError(t, err)
-	require.Equal(t, []string{"step-3.7-flash", "step-router"}, ids)
+	require.Equal(t, []string{"step-3.7-flash", "step-5", "step-router"}, ids)
 	meta := extractStepFunMetadata(body)
+	require.EqualValues(t, 1000000, meta["step-5"].ContextWindow)
+	require.EqualValues(t, 64000, meta["step-5"].MaxOutputTokens)
+	require.Equal(t, []string{"low", "high", "xhigh", "max"}, meta["step-5"].SupportedReasoningLevels)
 	require.EqualValues(t, 256000, meta["step-3.7-flash"].ContextWindow)
+	require.Zero(t, meta["step-3.7-flash"].MaxOutputTokens)
+	require.Zero(t, meta["step-router"].MaxOutputTokens)
 	require.Equal(t, []string{"text", "image"}, meta["step-3.7-flash"].InputModalities)
 	require.Equal(t, []string{"low", "high"}, meta["step-3.7-flash"].SupportedReasoningLevels)
 	require.Zero(t, meta["step-router"].ContextWindow)
@@ -207,7 +212,7 @@ func TestStepFunSyncPersistsIDOnlyModelsWithoutInventingCapabilities(t *testing.
 		t.Run(kind, func(t *testing.T) {
 			account := stepFunTestAccount(kind, "global")
 			account.SetUpstreamModelMetadataSnapshot(UpstreamModelMetadataSnapshot{Models: map[string]UpstreamModelMetadata{"removed": {ID: "removed"}}})
-			upstream := &httpUpstreamRecorder{resp: &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"data":[{"id":"step-future","model_type":"大语言模型"},{"id":"step-known","model_type":"大语言模型","max_input_tokens":256000,"enable_vision_input":true,"enable_reason":true,"reasoning_effort_support_list":["low","high"]},{"id":"step-image","model_type":"文生图"}]}`))}}
+			upstream := &httpUpstreamRecorder{resp: &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"data":[{"id":"step-future","model_type":"大语言模型"},{"id":"step-known","model_type":"大语言模型","max_input_tokens":256000,"max_output_tokens":64000,"enable_vision_input":true,"enable_reason":true,"reasoning_effort_support_list":["low","high"]},{"id":"step-image","model_type":"文生图"}]}`))}}
 			repo := &nativeModelMetadataRepo{owner: account}
 			svc := &AccountTestService{accountRepo: repo, httpUpstream: upstream, cfg: upstreamModelSyncTestConfig()}
 			catalog, err := svc.SyncUpstreamModelCatalog(t.Context(), account)
@@ -222,6 +227,8 @@ func TestStepFunSyncPersistsIDOnlyModelsWithoutInventingCapabilities(t *testing.
 			require.Nil(t, snapshot.Models["step-future"].Reasoning)
 			require.Empty(t, snapshot.Models["step-future"].InputModalities)
 			require.Zero(t, snapshot.Models["step-future"].ContextWindow)
+			require.Zero(t, snapshot.Models["step-future"].MaxOutputTokens)
+			require.EqualValues(t, 64000, snapshot.Models["step-known"].MaxOutputTokens)
 			require.Equal(t, []string{"text", "image"}, snapshot.Models["step-known"].InputModalities)
 			require.Equal(t, "upstream", snapshot.Source)
 			requireStepFunWire(t, upstream.lastReq, false)

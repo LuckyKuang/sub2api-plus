@@ -6,12 +6,13 @@ import (
 )
 
 type stepFunModel struct {
-	ID        string   `json:"id"`
-	Type      *string  `json:"model_type"`
-	Context   int64    `json:"max_input_tokens"`
-	Reasoning *bool    `json:"enable_reason"`
-	Vision    *bool    `json:"enable_vision_input"`
-	Efforts   []string `json:"reasoning_effort_support_list"`
+	ID              string   `json:"id"`
+	Type            *string  `json:"model_type"`
+	Context         int64    `json:"max_input_tokens"`
+	MaxOutputTokens int64    `json:"max_output_tokens"`
+	Reasoning       *bool    `json:"enable_reason"`
+	Vision          *bool    `json:"enable_vision_input"`
+	Efforts         []string `json:"reasoning_effort_support_list"`
 }
 
 func stepFunChatModels(body []byte) ([]stepFunModel, error) {
@@ -56,6 +57,9 @@ func extractStepFunMetadata(body []byte) map[string]UpstreamModelMetadata {
 	result := make(map[string]UpstreamModelMetadata, len(models))
 	for _, model := range models {
 		metadata := UpstreamModelMetadata{ID: model.ID, DisplayName: model.ID, ContextWindow: model.Context, MaxContextWindow: model.Context, Reasoning: model.Reasoning, SupportedReasoningLevels: normalizeReasoningLevels(model.Efforts)}
+		if model.MaxOutputTokens > 0 {
+			metadata.MaxOutputTokens = model.MaxOutputTokens
+		}
 		if model.Vision != nil {
 			metadata.InputModalities = []string{"text"}
 			if *model.Vision {

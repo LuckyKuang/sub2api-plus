@@ -228,7 +228,12 @@ CAPABILITY_SERVICE_TESTS = (
     "TestStepFunCapabilityLate401CannotQuarantineReplacementOwner",
     "TestStepFunPricingOfficialRatesAndReferenceCoverage",
     "TestStepFunPricingCatalogAndChannelOverrides",
+    "TestStepFunPricingFallbackMergePreservesActiveCatalog",
+    "TestStepFunUsageBucketPricing",
     "TestStepFunOfficialCachedUsageAcrossProtocols",
+    "TestNormalizeStepFunChatCompletionsBody",
+    "TestStepFunStep5EffortAndOutputBudgetAcrossProtocols",
+    "TestStepFunPreviewMessagesKeepsLegacyMaxConversion",
     "TestStepFunCreditsAndWalletsNeverBecomePercentageQuota",
     "TestProviderFilesUploadWireAndIdempotentReuse",
     "TestProviderFilesUncertainAndCompensation",
@@ -305,10 +310,10 @@ CAPABILITY_SERVICE_SUBTESTS = tuple(
 ) + tuple(
     f"TestStepFunPricingOfficialRatesAndReferenceCoverage/catalog={catalog}/{model}"
     for catalog in ("false", "true")
-    for model in ("step-5-preview", "step-3.7-flash", "step-3.5-flash", "step-3.5-flash-2603", "step-1o-turbo-vision")
+    for model in ("step-5", "step-5-preview", "step-3.7-flash", "step-3.5-flash", "step-3.5-flash-2603", "step-1o-turbo-vision")
 ) + tuple(
-    f"TestStepFunOfficialCachedUsageAcrossProtocols/{kind}/{protocol}/stream={stream}"
-    for kind in ("oauth", "apikey") for protocol in STEP_PROTOCOLS for stream in ("false", "true")
+    f"TestStepFunOfficialCachedUsageAcrossProtocols/{model}/{kind}/{protocol}/stream={stream}"
+    for model in ("step-5", "step-5-preview") for kind in ("oauth", "apikey") for protocol in STEP_PROTOCOLS for stream in ("false", "true")
 ) + tuple(
     f"{test}/{scenario}"
     for test, scenarios in (
@@ -1552,8 +1557,8 @@ PROFILES = {
             f"{BUSINESS_NATIVE_TEST}/{provider}"
             for provider in PROVIDERS
         ) + tuple(
-            f"{STEP_BUSINESS_TEST}/{profile}/{protocol}/stream={stream}/failure={failure}"
-            for profile in STEP_PROFILES for protocol in STEP_PROTOCOLS
+            f"{STEP_BUSINESS_TEST}/{model}/{profile}/{protocol}/stream={stream}/failure={failure}"
+            for model in ("step-5", "step-5-preview") for profile in STEP_PROFILES for protocol in STEP_PROTOCOLS
             for stream in ("false", "true") for failure in (503, 429)
         ) + tuple(
             f"TestOpenAIAPIKeyAdminResetRecoversObservedModelTransient/{where}"

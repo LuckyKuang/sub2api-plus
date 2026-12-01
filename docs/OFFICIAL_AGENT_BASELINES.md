@@ -16,8 +16,19 @@ below retain the source/version they originally evaluated.
 | DeepSeek | [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness.git) | `fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159` | `0.2.2-rc.1` (prerelease) |
 | Kimi | [MoonshotAI/kimi-code](https://github.com/MoonshotAI/kimi-code.git) | `eb2035f3cad57cc12d4d5082ec626f7f0ea5f651` | stable `2.5.2` |
 | MiniMax | [MiniMax-AI/minimax-code](https://github.com/MiniMax-AI/minimax-code) | `3c21163c85a9684030cb147bfef48c6284fa3c46` | product `0.7.2`; managed UA versionless; BYOK SDK `0.91.1` |
-| StepFun | [stepfun-ai/Step-Code](https://github.com/stepfun-ai/Step-Code.git) | `c1e9e299674df15bf65d83437eaa60cb49c64de0` | product `0.84.4`; inference UA versionless; OpenAI JS `6.40.0` |
+| StepFun | [stepfun-ai/Step-Code](https://github.com/stepfun-ai/Step-Code.git) | `17f98e9a53d5f2676aca3fab5e24425bcd3b25bf` | published CLI `0.1.8`; inference UA versionless; OpenAI JS `6.40.0` |
 | Zhipu | [zai-org/ZCode](https://github.com/zai-org/ZCode.git) | `a9fe401eede6e6e5e01be9048679c206fe6f02d9` | stable product `3.17.2`; separate CLI line `0.17.1` |
+
+StepFun was re-reviewed on 2026-12-01 at
+[`17f98e9a53d5f2676aca3fab5e24425bcd3b25bf`](https://github.com/stepfun-ai/Step-Code/commit/17f98e9a53d5f2676aca3fab5e24425bcd3b25bf).
+The [official install manifest](https://static-openapi.stepfun.com/stepcode/latest.json)
+publishes CLI `0.1.8` without a commit mapping; the login body uses that published
+version while the source SHA remains independent review evidence. The reviewed
+main still uses Chat Completions, a versionless inference UA, OpenAI JS `6.40.0`
+and `step-5-preview` as its client default. The public Step Plan guide recommends
+`step-5`; the gateway keeps both model identities and their independent price
+cards. Queue lifecycle, new client headers and native Messages/Responses remain
+follow-up scope rather than attributes of the verified `0.1.8` fingerprint.
 
 The managed Codex bridge/task runtime additionally pins the official
 [`rust-v0.172.0` release](https://github.com/openai/codex/releases/tag/rust-v0.172.0)

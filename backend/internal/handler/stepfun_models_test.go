@@ -24,7 +24,7 @@ func TestStepFunClientCatalogsRespectDiscoveryAndRestrictions(t *testing.T) {
 					if scenario == "composite" {
 						group.Platform = service.PlatformComposite
 					}
-					want := []string{"step-5-preview", "step-3.7-flash", "step-3.5-flash-2603", "step-3.5-flash", "step-router-v1"}
+					want := []string{"step-5", "step-5-preview", "step-3.7-flash", "step-3.5-flash-2603", "step-3.5-flash", "step-router-v1"}
 					if scenario == "discovered" || scenario == "restricted" {
 						account.Extra = map[string]any{service.UpstreamModelMetadataExtraKey: map[string]any{"models": map[string]any{
 							"step-future":  map[string]any{"id": "step-future", "context_window": 256000, "input_modalities": []string{"text", "image"}, "reasoning": true, "supported_reasoning_levels": []string{"low", "high"}},
@@ -84,15 +84,15 @@ func TestStepFunClientCatalogsRespectDiscoveryAndRestrictions(t *testing.T) {
 
 func TestStepFunRetrieveModelUsesFilteredCatalog(t *testing.T) {
 	h := newGatewayModelsHandlerForTest(&gatewayModelsAccountRepoStub{})
-	for _, model := range []string{"step-5-preview", "step-3.7-flash"} {
+	for _, model := range []string{"step-5", "step-5-preview", "step-3.7-flash"} {
 		recorder := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(recorder)
 		c.Request = httptest.NewRequest(http.MethodGet, "/v1/models/"+model, nil)
 		c.Params = gin.Params{{Key: "model", Value: model}}
-		c.Set(string(middleware2.ContextKeyAPIKey), &service.APIKey{Group: &service.Group{ID: 1, Platform: service.PlatformStepFun, ModelAllowlist: service.GroupModelAllowlist{Enabled: true, Models: []string{"step-5-preview"}}}})
+		c.Set(string(middleware2.ContextKeyAPIKey), &service.APIKey{Group: &service.Group{ID: 1, Platform: service.PlatformStepFun, ModelAllowlist: service.GroupModelAllowlist{Enabled: true, Models: []string{"step-5", "step-5-preview"}}}})
 		prepareGatewayMetadataTest(h, c)
 		h.Models(c)
-		if model == "step-5-preview" {
+		if model == "step-5" || model == "step-5-preview" {
 			require.Equal(t, http.StatusOK, recorder.Code)
 			var item gatewayModelItemForTest
 			require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &item))

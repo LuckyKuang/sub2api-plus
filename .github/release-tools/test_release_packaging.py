@@ -42,6 +42,19 @@ class PricingTests(unittest.TestCase):
             target.write_bytes(b'generated pricing')
         return ''
 
+    def test_generate_uses_the_bundled_catalog_as_pricing_source(self):
+        output = self.directory / 'generated'
+        with patch.object(pricing, 'command', return_value='') as command:
+            pricing.generate('owner/repo', TAG, output)
+        self.assertEqual(
+            (ROOT / 'backend/resources/model-pricing/model_prices_and_context_window.json').read_bytes(),
+            (output / pricing.ASSETS[0]).read_bytes(),
+        )
+        args = command.call_args.args[0]
+        self.assertEqual(args[:5], ['go', '-C', 'backend', 'run', './cmd/pricing-manifest-build'])
+        self.assertIn(str(output / pricing.ASSETS[0]), args)
+        self.assertIn(str(output / pricing.ASSETS[1]), args)
+
     def test_read_only_modes_compare_bytes_without_uploads(self):
         for mode in ('tag-rehearsal', 'branch-rehearsal'):
             with patch.object(pricing, 'release_metadata', return_value=self.metadata(pricing.ASSETS)), \

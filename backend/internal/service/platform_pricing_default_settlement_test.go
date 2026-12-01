@@ -27,7 +27,7 @@ func TestPlatformPricingFallbackSettlement_AllDefaultsReachLedgerAndDurableEstim
 		{"zhipu", "glm-5.3", .0058},
 		{"deepseek", "deepseek-v4.1-flash", .00075},
 		{"minimax", "minimax-m3", .003},
-		{"stepfun", "step-5-preview", .0037},
+		{"stepfun", "step-5", .0037},
 		{"opencode_go", "glm-5.3", .0058},
 		{"typesafe", "jev-latest", .000042},
 		{"command_code", "deepseek-v4.1-flash", .00075},

@@ -12,10 +12,10 @@ authentication and the shared Step-Code [outbound identity](../OUTBOUND_IDENTITY
 The native protocol is Chat Completions (`POST <base>/chat/completions`).
 Responses and Messages clients use the existing audited conversion paths.
 This is the executed Step-Code provider contract: both
-[`features/step-provider/index.ts`](https://github.com/stepfun-ai/Step-Code/blob/81e79bc4b699148d6823fedde9b5e70d9a80255f/packages/coding-agent/src/features/step-provider/index.ts)
-and [`step-provider/index.ts`](https://github.com/stepfun-ai/Step-Code/blob/81e79bc4b699148d6823fedde9b5e70d9a80255f/packages/providers/src/step-provider/index.ts)
+[`features/step-provider/index.ts`](https://github.com/stepfun-ai/Step-Code/blob/17f98e9a53d5f2676aca3fab5e24425bcd3b25bf/packages/coding-agent/src/features/step-provider/index.ts)
+and [`step-provider/index.ts`](https://github.com/stepfun-ai/Step-Code/blob/17f98e9a53d5f2676aca3fab5e24425bcd3b25bf/packages/providers/src/step-provider/index.ts)
 select `openai-completions`, and
-[`api/openai-completions.ts`](https://github.com/stepfun-ai/Step-Code/blob/81e79bc4b699148d6823fedde9b5e70d9a80255f/packages/providers/src/api/openai-completions.ts)
+[`api/openai-completions.ts`](https://github.com/stepfun-ai/Step-Code/blob/17f98e9a53d5f2676aca3fab5e24425bcd3b25bf/packages/providers/src/api/openai-completions.ts)
 sends `client.chat.completions.create`. Older `anthropic-messages` prose in the
 official integration guide does not describe this execution path.
 No native Responses, Messages or Responses WebSocket support is inferred from
@@ -30,6 +30,13 @@ Responses/Messages conversions, with streaming and buffered responses; the
 conversion entries are separate gateway contracts and not upstream-native
 Step APIs. A particular model's region, Plan entitlement and discovered
 capabilities still depend on the actual account.
+
+For mapped `step-5` requests, Chat `reasoning_effort`, Responses
+`reasoning.effort` and Messages `output_config.effort` preserve `xhigh` and `max`
+as distinct upstream levels. The shared StepFun Chat boundary sends the output
+budget as `max_tokens`; the Responses and Messages bridges' intermediate
+`max_completion_tokens` field is not sent to StepFun. Preview and other providers
+retain their existing effort conversion rules.
 
 For tool streams, distinct Chat tool indexes retain their own call IDs, names
 and argument fragments. The Messages bridge emits sequential content blocks:
@@ -96,9 +103,9 @@ header. The retired loopback callback is not an alternate credential source.
 
 Initialization declares the regional profile (`step_plan` or
 `step_plan_oversea`), matching origin and client metadata
-`{name:"stepcode", version:"0.84.4", platform:"linux-x64"}`. That version is
-login audit metadata; the Step-Code product User-Agent remains explicitly
-versionless. Both control calls use the trusted Step-Code identity and selected
+`{name:"stepcode", version:"0.1.8", platform:"linux-x64"}`. That version comes
+from the published Step-Code CLI install manifest; the Step-Code product
+User-Agent remains explicitly versionless. Both control calls use the trusted Step-Code identity and selected
 proxy, disable redirects and bound response size. Browser navigation keeps the
 browser's own headers.
 
@@ -144,8 +151,9 @@ account's region, proxy, metadata and identity and replaces obsolete grant field
 
 Model sync calls `GET <base>/models` with the same account. Only entries tagged
 `大语言模型` or `路由模型` are exposed when type metadata is present; entirely
-untyped catalogs retain their IDs. Context, vision, reasoning and supported
-efforts use the reported metadata. No static model availability or free prices
+untyped catalogs retain their IDs. Context, positive `max_output_tokens`, vision,
+reasoning and supported efforts use the reported metadata. Missing, zero or
+negative output limits remain unknown rather than borrowing the context window. No static model availability or free prices
 are inferred. Account connection tests require an
 explicit model from that account's catalog.
 
@@ -155,10 +163,11 @@ a third-party registry. Removed IDs leave the snapshot on the next successful
 sync; failed discovery preserves the previous snapshot.
 
 Model restrictions show Step-Code's recognized native IDs immediately, including
-before credentials are entered: `step-5-preview`, `step-3.7-flash`,
+before credentials are entered: `step-5`, `step-5-preview`, `step-3.7-flash`,
 `step-3.5-flash-2603`, `step-3.5-flash`, and `step-router-v1`. They come from
-`STEP_MODEL_IDS` in `packages/coding-agent/src/step/defaults.ts` at the reference
-commit below; `step-5-preview` is that client's default. These are configuration
+`STEP_MODEL_IDS` in `packages/coding-agent/src/step/defaults.ts` at the current
+review commit below; `step-5-preview` remains that client's default while the
+public Step Plan guide recommends `step-5`. These are configuration
 candidates, not an assertion of entitlement in either region or account type.
 The shared [provider catalog](../CN_PROVIDER_MODELS.md) also supplies group
 restriction candidates. New account forms retain the shared default-selection
@@ -185,13 +194,14 @@ including mapped public aliases. This applies to standalone and composite groups
 ### Default prices
 
 The bundled catalog and same-model billing fallback use the official international
-USD prices below (checked 2026-10-08). They also appear in channel reference-price
+USD prices below (checked 2026-12-01). They also appear in channel reference-price
 lookup and model sync. An exact dynamic catalog entry takes precedence over the
 built-in fallback; saved channel pricing takes precedence over default prices.
 
 | Model | Input / 1M tokens (cache miss) | Cached input / 1M tokens | Output / 1M tokens |
 | --- | ---: | ---: | ---: |
-| `step-5-preview` | $1.00 | $0.05 | $2.70 |
+| `step-5` | $1.00 | $0.10 | $2.70 |
+| `step-5-preview` | $1.00 | $0.10 | $2.70 |
 | `step-3.7-flash` | $0.20 | $0.04 | $1.15 |
 | `step-3.5-flash` | $0.10 | $0.02 | $0.30 |
 | `step-3.5-flash-2603` | $0.10 | $0.02 | $0.30 |
@@ -311,7 +321,25 @@ freeze those contracts, search-specific charges, session ownership, cancellation
 proxy failures and credential isolation before declaring support. Chat token
 prices cannot serve as search prices.
 
-## Source and regression evidence
+## Step 5 and published CLI review (2026-12-01)
+
+The current source review is
+[`17f98e9a53d5f2676aca3fab5e24425bcd3b25bf`](https://github.com/stepfun-ai/Step-Code/commit/17f98e9a53d5f2676aca3fab5e24425bcd3b25bf).
+The [official install manifest](https://static-openapi.stepfun.com/stepcode/latest.json)
+publishes Step-Code `0.1.8` but does not map that release to a commit, so the CLI
+version and source SHA are recorded separately. The reviewed main still chooses
+Chat Completions and defaults to `step-5-preview`; the public Step Plan guide
+recommends `step-5`. Both models have independent price cards; their official
+specifications list 1M context and 64K output, and only `step-5` publishes the
+additional `max` effort.
+
+Native Messages/Responses transport, additional media conversions, the new
+client headers and queue lifecycle remain separate follow-up scope. In
+particular, queue-specific 429 handling, same-credential polling, ready-ID
+resend, cancellation/timeout, health accounting and single-charge behavior need
+their own regional, credential and protocol evidence before implementation.
+
+## Historical source and regression evidence
 
 The [official Step-Code source](../OFFICIAL_AGENT_BASELINES.md) at commit
 `81e79bc4b699148d6823fedde9b5e70d9a80255f` (2026-10-25 review) uses:
@@ -347,6 +375,7 @@ live provider acceptance:
 
 | Contract | Regression entrypoint |
 | --- | --- |
+| Step 5 mapped effort, output budget and reported output limits across Chat/Responses/Messages | `service/TestStepFunStep5EffortAndOutputBudgetAcrossProtocols`; `service/TestStepFunModelCatalogOnlyAdvertisesDiscoveredChatCapabilities` |
 | Six profiles × three HTTP entries × streaming/buffered, reasoning/text/cache and independent USD charges | `service/TestStepFunCapabilityBasicMatrix` |
 | Independent model prices, explicit channel overrides, unknown/router manual pricing, and rejection of malformed Plan or wallet observations | `service/TestStepFunPricingOfficialRatesAndReferenceCoverage`; `service/TestStepFunPricingCatalogAndChannelOverrides`; `service/TestStepFunOfficialCachedUsageAcrossProtocols`; `service/TestStepFunCreditsAndWalletsNeverBecomePercentageQuota` |
 | OAuth Coding windows, Token Plan Credits, availability, and credential-owner persistence | `service/TestStepExplicitlyUnlimitedSnapshotClearsAllPreviousWindows`; `service/TestStepTokenPlanPersistsSeparateOwnerBoundCreditSnapshot`; `service/TestStepPlanUsageAvailabilityAndSchema`; `service/TestStepTokenPlanRejectsLateOwnerResponse`; `CNProviderQuotaCell.spec.ts`; `AccountUsageCell.spec.ts` |
@@ -354,7 +383,7 @@ live provider acceptance:
 | Rejections, explicit HTTP 200/SSE errors, EOF/read failures, missing usage/sentinel and caller cancellation | `service/TestStepFunCapabilityFailuresNeverBecomeSuccess`; `service/TestStepFunCapabilityStreamFailureAndTerminationContract`; `service/TestStepFunCapabilityCompletedWithoutUsageKeepsUnknownBillingSource` |
 | In-flight key/profile/proxy replacement, including same-row proxy edits and unchanged-owner control | `service/TestStepFunCapabilityLate401CannotQuarantineReplacementOwner` |
 | Actual production HTTP client, timeout/refusal/407, zero direct-connection attempts and sanitized failures | `repository/TestStepFunProductionProxyFailureAcrossProfilesAndBridges` |
-| Full six-profile/three-entry/streaming matrix over verified TLS and authenticated proxies, 503/429 A→B, restored A losing to B on another gateway, real Redis leases/affinity and PostgreSQL charges/dedup | `integration/TestStepFunBusinessMatrix` |
+| Both Step 5 models × six-profile/three-entry/streaming matrix over verified TLS and authenticated proxies, 503/429 A→B, restored A losing to B on another gateway, real Redis leases/affinity and PostgreSQL charges/dedup | `integration/TestStepFunBusinessMatrix` |
 
 The central [seven-provider matrix](../SEVEN_PROVIDER_TEST_MATRIX.md) records
 which commands actually ran on a given tree. Listed scenarios are executable

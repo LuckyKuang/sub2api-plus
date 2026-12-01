@@ -27,7 +27,7 @@ func expectedPlatformPricingFallbackModels() map[string]string {
 		"zhipu":        "glm-5.3",
 		"deepseek":     "deepseek-v4.1-flash",
 		"minimax":      "minimax-m3",
-		"stepfun":      "step-5-preview",
+		"stepfun":      "step-5",
 		"opencode_go":  "glm-5.3",
 		"typesafe":     "jev-latest",
 		"command_code": "deepseek-v4.1-flash",

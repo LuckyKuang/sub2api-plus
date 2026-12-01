@@ -123,7 +123,7 @@ func TestAccountHandlerGetAvailableModels_Domestic(t *testing.T) {
 		{service.PlatformDeepseek, "deepseek-v4-pro"},
 		{service.PlatformKimi, "kimi-for-coding"},
 		{service.PlatformMiniMax, "MiniMax-M3"},
-		{service.PlatformStepFun, "step-5-preview"},
+		{service.PlatformStepFun, "step-5"},
 		{service.PlatformZhipu, "glm-5.3"},
 	}
 	for _, provider := range providers {

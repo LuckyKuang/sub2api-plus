@@ -7,20 +7,24 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/LuckyKuang/sub2api-plus/internal/config"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 )
 
 // Independent oracle: StepFun international official pricing, USD / 1M tokens,
-// reviewed 2026-10-08. Cache misses include cache creation, with no surcharge.
+// reviewed 2026-12-01. Cache misses include cache creation, with no surcharge.
 var stepFunOfficialPrices = []struct {
 	model                 string
 	input, cached, output float64
 }{
-	{"step-5-preview", 1, .05, 2.70},
+	{"step-5", 1, .10, 2.70},
+	{"step-5-preview", 1, .10, 2.70},
 	{"step-3.7-flash", .20, .04, 1.15},
 	{"step-3.5-flash", .10, .02, .30},
 	{"step-3.5-flash-2603", .10, .02, .30},
@@ -92,57 +96,101 @@ func TestStepFunPricingCatalogAndChannelOverrides(t *testing.T) {
 }
 
 // Official prompt-cache example: 591 prompt tokens include 512 cached tokens;
-// 79 misses + 512 hits + 120 output at Step 5 USD rates cost $0.0004286.
+// 79 misses + 512 hits + 120 output at Step 5 USD rates cost $0.0004542.
 func TestStepFunOfficialCachedUsageAcrossProtocols(t *testing.T) {
-	for _, kind := range []string{"oauth", "apikey"} {
-		for _, stream := range []bool{false, true} {
-			for _, protocol := range []string{"chat", "responses", "messages"} {
-				t.Run(fmt.Sprintf("%s/%s/stream=%t", kind, protocol, stream), func(t *testing.T) {
-					body := `{"id":"chat-step","object":"chat.completion","model":"step-5-preview","choices":[{"index":0,"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":591,"cached_tokens":512,"completion_tokens":120,"total_tokens":711}}`
-					contentType := "application/json"
-					if stream {
-						contentType = "text/event-stream"
-						body = "data: " + `{"id":"chat-step","object":"chat.completion.chunk","model":"step-5-preview","choices":[{"index":0,"delta":{"content":"ok"},"finish_reason":"stop"}]}` + "\n\ndata: " + `{"id":"chat-step","object":"chat.completion.chunk","model":"step-5-preview","choices":[],"usage":{"prompt_tokens":591,"cached_tokens":512,"completion_tokens":120,"total_tokens":711}}` + "\n\ndata: [DONE]\n\n"
-					}
-					upstream := &httpUpstreamRecorder{resp: &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {contentType}}, Body: io.NopCloser(strings.NewReader(body))}}
-					svc := &OpenAIGatewayService{cfg: rawChatCompletionsTestConfig(), httpUpstream: upstream, cnOAuthService: NewCNOAuthService(nil, nil, nil)}
-					_, ctx := outboundIdentityTestSettings(t, emptyOutboundIdentitySettings())
-					recorder := httptest.NewRecorder()
-					c, _ := gin.CreateTestContext(recorder)
-					c.Request = httptest.NewRequest(http.MethodPost, "/v1/"+protocol, nil).WithContext(ctx)
-					a := stepFunTestAccount(kind, "global")
-					request := []byte(fmt.Sprintf(`{"model":"step-5-preview","input":"hello","messages":[{"role":"user","content":"hello"}],"max_tokens":256,"stream":%t}`, stream))
-					var result *OpenAIForwardResult
-					var err error
-					switch protocol {
-					case "responses":
-						result, err = svc.Forward(ctx, c, a, request)
-					case "messages":
-						result, err = svc.ForwardAsAnthropic(ctx, c, a, request, "", "")
-					default:
-						result, err = svc.ForwardAsChatCompletions(ctx, c, a, request, "", "")
-					}
-					require.NoError(t, err)
-					require.Equal(t, 591, result.Usage.InputTokens)
-					require.Equal(t, 512, result.Usage.CacheReadInputTokens)
-					require.Equal(t, 120, result.Usage.OutputTokens)
-					require.Zero(t, result.Usage.CacheCreationInputTokens)
-					require.Contains(t, recorder.Body.String(), "512", "client usage must retain cache hits")
-					usageRepo := &openAIRecordUsageLogRepoStub{inserted: true}
-					billingRepo := &openAIRecordUsageBillingRepoStub{}
-					billingGateway := newOpenAIRecordUsageServiceWithBillingRepoForTest(usageRepo, billingRepo, &openAIRecordUsageUserRepoStub{}, &openAIRecordUsageSubRepoStub{}, nil)
-					billingGateway.cfg.Default.RateMultiplier = 1
-					require.NoError(t, billingGateway.RecordUsage(ctx, &OpenAIRecordUsageInput{
-						Result: result, Account: a, User: &User{ID: 7}, APIKey: &APIKey{ID: 8, Group: &Group{Platform: PlatformStepFun, RateMultiplier: 1}},
-					}))
-					require.Equal(t, 1, billingRepo.calls)
-					require.InDelta(t, .0004286, billingRepo.lastCmd.BalanceCost, 1e-12, "actual deduction must charge 79 misses, 512 hits, 120 output")
-					require.Equal(t, 79, usageRepo.lastLog.InputTokens)
-					require.Equal(t, 512, usageRepo.lastLog.CacheReadTokens)
-					require.InDelta(t, .0004286, usageRepo.lastLog.TotalCost, 1e-12)
-					requireStepFunWire(t, upstream.lastReq, true)
-				})
+	for _, model := range []string{"step-5", "step-5-preview"} {
+		for _, kind := range []string{"oauth", "apikey"} {
+			for _, stream := range []bool{false, true} {
+				for _, protocol := range []string{"chat", "responses", "messages"} {
+					t.Run(fmt.Sprintf("%s/%s/%s/stream=%t", model, kind, protocol, stream), func(t *testing.T) {
+						body := fmt.Sprintf(`{"id":"chat-step","object":"chat.completion","model":%q,"choices":[{"index":0,"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":591,"cached_tokens":512,"completion_tokens":120,"total_tokens":711}}`, model)
+						contentType := "application/json"
+						if stream {
+							contentType = "text/event-stream"
+							body = "data: " + fmt.Sprintf(`{"id":"chat-step","object":"chat.completion.chunk","model":%q,"choices":[{"index":0,"delta":{"content":"ok"},"finish_reason":"stop"}]}`, model) + "\n\ndata: " + fmt.Sprintf(`{"id":"chat-step","object":"chat.completion.chunk","model":%q,"choices":[],"usage":{"prompt_tokens":591,"cached_tokens":512,"completion_tokens":120,"total_tokens":711}}`, model) + "\n\ndata: [DONE]\n\n"
+						}
+						upstream := &httpUpstreamRecorder{resp: &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {contentType}}, Body: io.NopCloser(strings.NewReader(body))}}
+						svc := &OpenAIGatewayService{cfg: rawChatCompletionsTestConfig(), httpUpstream: upstream, cnOAuthService: NewCNOAuthService(nil, nil, nil)}
+						_, ctx := outboundIdentityTestSettings(t, emptyOutboundIdentitySettings())
+						recorder := httptest.NewRecorder()
+						c, _ := gin.CreateTestContext(recorder)
+						c.Request = httptest.NewRequest(http.MethodPost, "/v1/"+protocol, nil).WithContext(ctx)
+						a := stepFunTestAccount(kind, "global")
+						request := []byte(fmt.Sprintf(`{"model":%q,"input":"hello","messages":[{"role":"user","content":"hello"}],"max_tokens":256,"stream":%t}`, model, stream))
+						var result *OpenAIForwardResult
+						var err error
+						switch protocol {
+						case "responses":
+							result, err = svc.Forward(ctx, c, a, request)
+						case "messages":
+							result, err = svc.ForwardAsAnthropic(ctx, c, a, request, "", "")
+						default:
+							result, err = svc.ForwardAsChatCompletions(ctx, c, a, request, "", "")
+						}
+						require.NoError(t, err)
+						require.Equal(t, 591, result.Usage.InputTokens)
+						require.Equal(t, 512, result.Usage.CacheReadInputTokens)
+						require.Equal(t, 120, result.Usage.OutputTokens)
+						require.Zero(t, result.Usage.CacheCreationInputTokens)
+						require.Contains(t, recorder.Body.String(), "512", "client usage must retain cache hits")
+						usageRepo := &openAIRecordUsageLogRepoStub{inserted: true}
+						billingRepo := &openAIRecordUsageBillingRepoStub{}
+						billingGateway := newOpenAIRecordUsageServiceWithBillingRepoForTest(usageRepo, billingRepo, &openAIRecordUsageUserRepoStub{}, &openAIRecordUsageSubRepoStub{}, nil)
+						billingGateway.cfg.Default.RateMultiplier = 1
+						require.NoError(t, billingGateway.RecordUsage(ctx, &OpenAIRecordUsageInput{
+							Result: result, Account: a, User: &User{ID: 7}, APIKey: &APIKey{ID: 8, Group: &Group{Platform: PlatformStepFun, RateMultiplier: 1}},
+						}))
+						require.Equal(t, 1, billingRepo.calls)
+						require.InDelta(t, .0004542, billingRepo.lastCmd.BalanceCost, 1e-12, "actual deduction must charge 79 misses, 512 hits, 120 output")
+						require.Equal(t, 79, usageRepo.lastLog.InputTokens)
+						require.Equal(t, 512, usageRepo.lastLog.CacheReadTokens)
+						require.InDelta(t, .0004542, usageRepo.lastLog.TotalCost, 1e-12)
+						requireStepFunWire(t, upstream.lastReq, true)
+					})
+				}
 			}
+		}
+	}
+}
+
+func TestStepFunPricingFallbackMergePreservesActiveCatalog(t *testing.T) {
+	fallbackFile := filepath.Join(t.TempDir(), "bundled.json")
+	require.NoError(t, os.WriteFile(fallbackFile, []byte(`{
+		"step-5": {"litellm_provider":"stepfun","mode":"chat","input_cost_per_token":0.000001,"cache_read_input_token_cost":0.0000001,"output_cost_per_token":0.0000027},
+		"step-5-preview": {"litellm_provider":"stepfun","mode":"chat","input_cost_per_token":0.000001,"cache_read_input_token_cost":0.0000001,"output_cost_per_token":0.0000027}
+	}`), 0o644))
+	svc := &PricingService{cfg: &config.Config{}}
+	svc.cfg.Pricing.FallbackFile = fallbackFile
+	active, err := svc.parsePricingData([]byte(`{
+		"step-5-preview": {"litellm_provider":"stepfun","mode":"chat","input_cost_per_token":0.000001,"cache_read_input_token_cost":0.00000005,"output_cost_per_token":0.0000027}
+	}`))
+	require.NoError(t, err)
+
+	merged := svc.mergeFallbackPricingData(active)
+
+	require.InDelta(t, 5e-8, merged["step-5-preview"].CacheReadInputTokenCost, 1e-15, "an active verified catalog keeps its existing Preview card")
+	require.InDelta(t, 1e-7, merged["step-5"].CacheReadInputTokenCost, 1e-15, "the bundled catalog fills the missing formal model")
+}
+
+func TestStepFunUsageBucketPricing(t *testing.T) {
+	for _, model := range []string{"step-5", "step-5-preview"} {
+		billing := newEmptyCatalogBillingService(t)
+		for _, tc := range []struct {
+			name   string
+			tokens UsageTokens
+			want   float64
+		}{
+			{name: "official cached sample", tokens: UsageTokens{InputTokens: 79, CacheReadTokens: 512, OutputTokens: 120}, want: .0004542},
+			{name: "no cache", tokens: UsageTokens{InputTokens: 591, OutputTokens: 120}, want: .000915},
+			{name: "disjoint cache write bucket", tokens: UsageTokens{InputTokens: 79, CacheReadTokens: 512, CacheCreationTokens: 100, OutputTokens: 120}, want: .0005542},
+			{name: "missing output", tokens: UsageTokens{InputTokens: 79, CacheReadTokens: 512}, want: .0001302},
+			{name: "partial input only", tokens: UsageTokens{InputTokens: 1}, want: .000001},
+		} {
+			t.Run(model+"/"+tc.name, func(t *testing.T) {
+				cost, err := billing.CalculateCost(model, tc.tokens, 1)
+				require.NoError(t, err)
+				require.InDelta(t, tc.want, cost.TotalCost, 1e-12)
+			})
 		}
 	}
 }
