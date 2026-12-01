@@ -237,3 +237,5 @@ publish `sub2api/local-validation=success`. Success is the final GitHub mutation
 auto-merge may act immediately afterward. Failure writing/verifying the PR leaves
 success unpublished. Multiline PR bodies use temporary payload files which are
 deleted after the request, so body contents are not printed in command logs.
+
+<!-- CI smoke: a documentation change must still run the release candidate matrix. -->
