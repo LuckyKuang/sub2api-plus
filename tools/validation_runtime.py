@@ -33,6 +33,7 @@ PROXY_ENV_NAMES = (
     "https_proxy",
     "no_proxy",
 )
+VALIDATION_SCOPE_ENV = "VALIDATION_SCOPE"
 INTEGRATION_ENV_NAMES = (
     "SUB2API_TEST_POSTGRES_DSN",
     "SUB2API_TEST_REDIS_ADDR",
@@ -152,7 +153,7 @@ def configure_wsl_environment() -> None:
     entries = os.environ.get("WSLENV", "").split(":")
     entries = [entry for entry in entries if entry]
     present = {entry.split("/", 1)[0] for entry in entries}
-    for name in (*PROXY_ENV_NAMES, *INTEGRATION_ENV_NAMES):
+    for name in (*PROXY_ENV_NAMES, *INTEGRATION_ENV_NAMES, VALIDATION_SCOPE_ENV):
         if os.environ.get(name) and name not in present:
             entries.append(name)
             present.add(name)
@@ -702,7 +703,7 @@ def validation_run_command(
     ]
     if user:
         command.extend(["--user", user])
-    for name in (*PROXY_ENV_NAMES, *INTEGRATION_ENV_NAMES):
+    for name in (*PROXY_ENV_NAMES, *INTEGRATION_ENV_NAMES, VALIDATION_SCOPE_ENV):
         if os.environ.get(name):
             # The engine inherits the value without placing it in the command
             # line, process list, or validation logs.

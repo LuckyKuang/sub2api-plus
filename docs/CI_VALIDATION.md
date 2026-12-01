@@ -1,17 +1,29 @@
 # CI validation coverage and migration
 
-This migration keeps the existing required local submission gate. Ordinary and
-release-candidate PRs still use push-cli `submit-pr` with its full container
-matrix. CI-only submission and a replacement trusted-success context are not
-enabled by this coverage change.
+Validation is tiered by exact candidate scope. Ordinary pull requests classify
+the impact and run the selected container checks. Release-candidate branches
+(`release/*`, excluding `release/finalize-*`) run the complete matrix, and
+pushes to `main` do not repeat either matrix. The local `submit-pr` proof remains
+required; CI success is not local proof.
 
 ## Maintained check definitions
 
-[validation_checks.py](../tools/validation_checks.py) owns commands shared by
-local full validation and CI. [ci_validation.py](../tools/ci_validation.py)
-launches them through [validation_runtime.py](../tools/validation_runtime.py).
-Host launchers inspect metadata, manage images/caches and launch containers;
-application, policy and deterministic-tree checks execute inside containers.
+[validation_scope.py](../tools/validation_scope.py) classifies the exact
+`base...head` diff. [validation_checks.py](../tools/validation_checks.py) owns
+both the complete inventory and its impact-selected subset, shared by local
+validation and CI. [ci_validation.py](../tools/ci_validation.py) launches them
+through [validation_runtime.py](../tools/validation_runtime.py). Host launchers
+inspect metadata, manage images/caches and launch containers; application,
+policy, scope-classification and deterministic-tree checks execute inside
+containers.
+
+Ordinary PRs select Go packages and reverse dependencies, frontend files and
+related Vitest tests, deployment checks, and security lanes from changed paths.
+Shared frontend entrypoints and dynamic imports fall back to the full frontend
+suite. Validation tooling, workflows, dependencies, migrations, generated Ent,
+security/audit/identity/provider transport, billing/pricing, unknown paths and
+empty diffs fail closed to the complete matrix. A focused proof binds the exact
+base/head and canonical scope digest.
 
 The full integration command uses `go test -count=1 -tags=integration ./...` in
 both local submission and CI. PostgreSQL/Redis availability and fixture state
@@ -31,15 +43,21 @@ result reuse; the pinned compilation and dependency caches remain available.
 | `backend-security` | Pinned govulncheck | Additional security coverage |
 | `frontend-security` | Production audit and documented exception gate | Same local audit helper; no duplicate audit in frontend CI |
 
-For the full profile, the required `test` context requires both native unit jobs
-and integration to succeed. Failed/skipped dependencies cannot pass through an
-unconditional aggregator. Verified finalization instead requires successful
-repository policy and deliberately skipped unit/integration jobs. Missing or
-unknown profiles and failed policy always fail the aggregator.
+For both `full` and `focused`, the required `test` context requires the native
+unit jobs and integration lane to succeed. Unselected focused lanes run an
+explicit successful no-op so required check names stay stable; failed, cancelled
+or accidentally skipped dependencies cannot pass through the aggregator.
+Verified finalization instead requires successful repository policy and
+deliberately skipped unit/integration jobs. Missing or unknown profiles and
+failed policy always fail the aggregator.
+
+`CI` and `Security Scan` run on pull requests; Security Scan also runs weekly.
+Neither workflow runs on `main` pushes. Release-candidate PRs use `full`;
+ordinary PRs use `focused` unless the classifier escalates them.
 The full local command inventory also runs CI regression tests and
 gateway/test-tag checks formerly owned only by CI.
 Release archive, workflow, OCI integrity and immutable pricing regressions and
-the image script syntax check are also in both full profiles.
+the image script syntax check are also in the full local and CI profiles.
 Admin CLI regressions run the real command against loopback HTTP fixtures in
 both local full validation and the CI repository-policy lane. They cover the
 JWT/password/TOTP export contract, body-only scope, output privacy and failures;
@@ -81,7 +99,7 @@ Running an ordinary unit suite does not imply that its race profile was run.
 The exact Playwright pin also determines the image's Chromium revision. Real
 browser management tests use a separate root-owned disposable-service runner;
 the full frontend lane's critical Vue/API tests do not imply browser execution.
-Release frontend builds share the `frontend` cache lane with default-branch CI
+Release frontend builds share the `frontend` cache lane with pull-request CI
 under the same exact OS, architecture, toolchain and lock generation. They still
 run frozen installation and the complete production build; other release lanes
 retain their separate cache ownership.
@@ -107,7 +125,7 @@ GitHub runners and exhaust the heap during the full production `vue-tsc` build.
 The fixed budget applies to local and CI containers and cannot be replaced by
 host `NODE_OPTIONS`. It is a per-process old-space limit, not a total RSS cap;
 the 8-GiB container limit and existing heavy-step serialization remain in force.
-WSL local full checks use disposable exact-commit Linux checkouts to avoid Windows
+WSL local checks use disposable exact-commit Linux checkouts to avoid Windows
 bind-mount source I/O; direct-bind diagnosis remains available. Local and CI checks
 share streaming output, report mounts and scoped cleanup. See
 [validation operations](VALIDATION_OPERATIONS.md) for lifecycle, benchmarks,
@@ -152,12 +170,12 @@ Ordinary release preparation remains full-profile. Preparing/reusing a
 toolchain image is not repeating the application matrix.
 
 CI classifies once in `repository-policy`, which verifies the published Release,
-immutable assets and focused mapping. The other full CI jobs depend on its
-successful `full` output and are skipped before allocating runners/containers
-for finalization. Security Scan classifies once in `backend-security`; its
-vulnerability scan runs only for `full`, and `frontend-security` starts only
-after that job succeeds with `full`. Ordinary PRs and scheduled security scans
-retain the complete applicable suites.
+immutable assets and focused mapping for finalization. Full-suite CI jobs are
+skipped before allocating runners/containers only for that verified profile.
+Security Scan classifies once in `backend-security`; finalization omits its
+vulnerability scan and skips `frontend-security`. Ordinary focused PRs retain
+all selected applicable suites; release candidates and scheduled scans use the
+complete suites.
 
 Existing required status contexts remain unchanged. Finalization promotion
 requires `sub2api/local-validation`, `repository-policy`, `test` and
@@ -169,18 +187,28 @@ deterministic-tree verification. Ordinary promotion rejects every skipped
 required check.
 
 Finalization branch commits keep PR workflows enabled. Protected auto-merge
-sets the exact subject `docs(release): mark <tag> published [skip ci]`, using
-GitHub's [native skip instruction](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/skip-workflow-runs)
-to suppress CI and Security Scan on the resulting main push. Completion checks
-the actual merge's exact parents, tree, subject and containment in main; it does
-not wait for those absent workflows. This exception does not change ordinary
-main CI, weekly security scans or the exact-main provenance required for tags.
+retains the exact subject `docs(release): mark <tag> published [skip ci]` as
+the deterministic finalization contract. No CI or Security Scan workflow is
+triggered by the resulting main push. Completion checks the actual merge's
+exact parents, tree, subject and containment in main without waiting for absent
+main workflows. Weekly security scans remain unchanged.
+
+Release provenance no longer depends on post-merge main workflows. The
+release-candidate PR must have a `full` local proof and status, successful
+`pull_request` runs from the expected workflow files at its exact head, and a
+merge whose parents are exactly the recorded base/head and whose tree equals
+the validated head tree. `CI` and `Security Scan` expose the PR number and event
+base SHA in their run names. Promotion and tag verification match those values
+and require successful jobs for every full-matrix lane, including ARM64 unit
+tests. The tag workflow repeats these checks independently before any build or
+publication.
 
 ## CI authority cutover prerequisites
 
 These coverage jobs do not publish local-success or replacement-success
 statuses. PR-controlled workflow names alone cannot replace local proof.
-Before CI-only submission is activated:
+The focused profile is now the ordinary-PR policy, while CI-only submission
+remains inactive. Before CI-only submission is activated:
 
 1. Finish coverage/platform accounting and capture successful full/focused CI
    at exact inputs.
@@ -193,13 +221,13 @@ Before CI-only submission is activated:
    missing/skipped/failed/foreign/stale evidence.
 5. Require the new gate before removing the old one; synchronize CLI proof,
    promotion, repository rules and docs. Submit migration under the old rules.
-   Preserve exact actual merged-main CI/Security Scan for release candidates;
-   retain the independently verified finalization exception above.
+  Preserve exact full PR-head evidence plus merge parent/tree verification for
+   release candidates and the independent finalization exception above.
 
 Inspection found an active strict default-branch ruleset with required local,
 CI and security contexts and no bypass actors. This is a personal repository
 with no configured Actions secrets at inspection. An enforceable exclusive
-producer remains a prerequisite, so local full validation remains mandatory.
+producer remains a prerequisite, so the local scoped proof remains mandatory.
 A maintainer's broad interactive OAuth credential must not be placed in
 candidate jobs as a workaround.
 
@@ -208,9 +236,11 @@ candidate jobs as a workaround.
 Inside the prescribed validation container:
 
 ```bash
+python3 tools/test_validation_scope.py
 python3 tools/test_ci_validation.py
 python3 tools/test_release_policy.py
 python3 skills/push-cli/tests/test_push_cli.py
+python3 skills/release-cli/tests/test_release_cli.py
 ```
 
 For host orchestration of a focused local container check:

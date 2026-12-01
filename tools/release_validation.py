@@ -13,7 +13,9 @@ from typing import Sequence
 import validation_runtime
 
 
-CHECK_SCRIPTS = frozenset({"tools/check_release.py", "tools/release_finalization.py"})
+CHECK_SCRIPTS = frozenset({
+    "tools/check_release.py", "tools/release_finalization.py", "tools/validation_scope.py",
+})
 
 
 def execute(command: Sequence[str], *, root: Path) -> subprocess.CompletedProcess[str]:
@@ -52,7 +54,7 @@ def run(command: Sequence[str], *, root: Path) -> subprocess.CompletedProcess[st
 
     try:
         if len(command) < 2 or command[1] not in CHECK_SCRIPTS:
-            raise ValueError("only release metadata and finalization checks are supported")
+            raise ValueError("only release metadata, finalization, and validation-scope checks are supported")
         if validation_runtime.in_validation_container():
             validation_runtime.require_in_validation(tool="release validation")
             return execute(command, root=root)

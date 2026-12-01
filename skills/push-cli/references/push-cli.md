@@ -5,10 +5,10 @@
 | Action | Local matrix | GitHub mutation | Result |
 | --- | --- | --- | --- |
 | `push` | None | Exact current-branch push | Fast intermediate branch publication. |
-| `submit-pr` | Full platform-container matrix by default; deterministic published-release gate only for release-cli finalization | Exact push, verified PR create/update, typed commit status | Final candidate with exact typed proof. |
-| `check` | Complete platform-container matrix | None | Read-only validation result. |
+| `submit-pr` | Auto-scoped platform-container matrix; full for `release/*`; deterministic published-release gate only for release-cli finalization | Exact push, verified PR create/update, typed commit status | Final candidate with exact typed proof. |
+| `check` | Auto-scoped platform-container matrix; `--profile full` runs everything | None | Read-only validation result. |
 | `ensure` | Image preparation only | None | Runtime and validation image ready. |
-| `watch` | None | None | Watches PR Actions at current HEAD, or push Actions on `main`. |
+| `watch` | None | None | Watches PR Actions at current HEAD; main pushes have no validation workflow. |
 
 All actions run the GitHub CLI repository gate. `push` and `submit-pr` also
 resolve and reject the default branch and require a clean worktree with no
@@ -22,27 +22,28 @@ The only branch transfer is:
 
 Ordinary push returns after Git accepts the ref. It does not run the local
 matrix and does not wait for Actions. Feature-branch pushes do not start remote
-`CI` or `Security Scan`; those workflows run on pull requests and on `main`.
-Use `watch` when remote observation is needed. Use `submit-pr`, never ordinary
-push, for the final PR candidate.
+`CI` or `Security Scan`; those workflows run on pull requests, and Security Scan
+also runs weekly. Neither workflow runs on `main` pushes. Use `watch` when
+remote PR observation is needed. Use `submit-pr`, never ordinary push, for the
+final PR candidate.
 
-Verified release finalization keeps focused PR workflows enabled and uses
-`[skip ci]` only on its protected merge. Complete it through release-cli's
-exact parents/tree/subject and main-containment checks; `watch` cannot observe
-main workflows suppressed by that marker. This exception does not apply to
-ordinary or release-candidate merges. See
+Release candidates reuse full PR-head evidence after exact merge parent/tree
+verification. Finalization keeps focused PR workflows enabled and retains its
+deterministic `[skip ci]` merge subject. Complete it through release-cli's exact
+parents/tree/subject and main-containment checks. See
 [the finalization contract](../../../docs/RELEASING.md#finalize-through-a-pr).
 
 ## Validated Submission
 
-The default `full` `submit-pr` performs this fail-closed sequence:
+The default `auto` `submit-pr` performs this fail-closed sequence:
 
 1. Fetch `refs/heads/<default>` into `refs/remotes/origin/<default>` without
    fetching tags.
 2. Require that exact base commit to be an ancestor of HEAD.
 3. Record the 40-character base and head SHAs.
 4. Probe and launch the required platform validation container.
-5. Run the complete in-container matrix, including the shared Compose configuration gate.
+5. Classify the exact diff in-container, then run the impact-scoped matrix or the
+   complete matrix for a `release/*` candidate.
 6. Require a clean worktree and unchanged HEAD.
 7. Refetch the default branch and require the same base SHA.
 8. Push exactly `HEAD:<current-branch>`.
@@ -50,9 +51,14 @@ The default `full` `submit-pr` performs this fail-closed sequence:
 10. Publish commit status context `sub2api/local-validation` for the head as the
     final GitHub mutation. Auto-merge may act immediately; no open-PR query follows.
 
-The full marker format is implementation-owned and must occur exactly once:
+Marker formats are implementation-owned and must occur exactly once:
 
     <!-- sub2api-submit-pr: {"base":"<sha>","head":"<sha>","profile":"full"} -->
+    <!-- sub2api-submit-pr: {"base":"<sha>","head":"<sha>","profile":"focused","scope":"<digest>"} -->
+
+`focused` is valid only for a non-release branch whose classifier selected the
+impact scope. `release/*` candidates always use `full`; high-risk or unknown
+ordinary changes also escalate to `full`.
 
 For post-publication metadata, release-cli invokes:
 
@@ -75,8 +81,10 @@ focused checks, not the full application matrix.
 The full matrix includes every existing command and keeps three logical lanes with two concurrent workers:
 
 Commands are maintained in `tools/validation_checks.py` and shared with CI.
-`docs/CI_VALIDATION.md` records coverage ownership and pending authority cutover;
-the local proof remains required. CI full suites do not produce local success.
+`tools/validation_scope.py` selects the focused subset from the exact diff and
+escalates high-risk changes to full. `docs/CI_VALIDATION.md` records coverage
+ownership and pending authority cutover; the local proof remains required. CI
+suites do not produce local success.
 
 - Go module tidiness, unit tests, integration tests, and golangci-lint.
 - Compress CLI, push CLI, release CLI, and admin CLI self-tests.
@@ -145,7 +153,7 @@ the next validation to rebuild the whole toolchain and re-download every
 dependency.
 
 WSL starts an installed supported distribution when needed and holds an owned
-foreground session until exit. Full checks default to a disposable exact-commit
+foreground session until exit. Validation checks default to a disposable exact-commit
 Linux checkout; `--wsl-workspace bind` selects direct-bind diagnosis. Streaming
 progress, durable summaries, proxy setup, I/O comparison and precise cleanup
 ownership are documented in [validation operations](../../../docs/VALIDATION_OPERATIONS.md).
@@ -159,6 +167,6 @@ ownership are documented in [validation operations](../../../docs/VALIDATION_OPE
 - If the default branch changes during validation, rerun `submit-pr` after
   updating the branch.
 - If push succeeds but status or PR creation fails, rerun `submit-pr`; the
-  complete matrix runs again and the exact matching PR may be reused.
+  selected matrix runs again and the exact matching PR may be reused.
 - If the PR head changes later, its old status and marker cannot authorize
   release promotion.

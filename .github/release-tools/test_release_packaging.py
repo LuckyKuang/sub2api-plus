@@ -221,17 +221,21 @@ class WorkflowTests(unittest.TestCase):
             for name in ('release', 'rehearse'):
                 self.assertFalse(allowed(name, mode=mode, failed='build-binaries'))
 
-    def test_release_frontend_reuses_only_the_matching_ci_cache_generation(self):
-        # Contract: default-branch frontend reuse, without architecture/lock
-        # fallback or changing the ownership of binary/publisher caches.
+    def test_release_frontend_uses_ci_cache_keys_without_cross_generation_fallback(self):
+        # Ref visibility is controlled by GitHub. Both use the same lane and
+        # require matching architecture and lock/toolchain inputs.
         jobs = yaml.safe_load((ROOT / '.github/workflows/release.yml').read_text())['jobs']
         ci = yaml.safe_load((ROOT / '.github/workflows/backend-ci.yml').read_text())['jobs']
         source = next(s for s in jobs['build-frontend']['steps']
                       if s.get('uses', '').endswith('/actions/release-source'))
         ci_source = next(s for s in ci['frontend']['steps']
-                         if s.get('uses', '').endswith('/actions/prepare-validation'))
+                         if s.get('uses', '').endswith('/actions/run-validation-lane'))
         self.assertEqual(source['with']['lane'], 'frontend')
         self.assertEqual(source['with']['lane'], ci_source['with']['lane'])
+        lane_action = yaml.safe_load((ROOT / '.github/actions/run-validation-lane/action.yml').read_text())
+        prepared = next(s for s in lane_action['runs']['steps']
+                        if s.get('uses', '').endswith('/actions/prepare-validation'))
+        self.assertEqual(prepared['with']['lane'], '${{ inputs.lane }}')
         action = yaml.safe_load((ROOT / '.github/actions/release-source/action.yml').read_text())
         self.assertEqual(action['runs']['steps'][-1]['with']['lane'], '${{ inputs.lane }}')
         for name in ('build-binaries', 'release', 'rehearse'):

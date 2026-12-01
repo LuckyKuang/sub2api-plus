@@ -701,10 +701,11 @@ class WorkflowProvenanceTests(unittest.TestCase):
         sha: str = OFFICIAL_COMMIT,
         status: str = "completed",
         conclusion: str = "success",
+        event: str = "push",
     ) -> dict[str, object]:
         return {
             "workflowName": workflow,
-            "event": "push",
+            "event": event,
             "headBranch": branch,
             "headSha": sha,
             "status": status,
@@ -763,6 +764,127 @@ class WorkflowProvenanceTests(unittest.TestCase):
                 branch="main",
                 sha=OFFICIAL_COMMIT,
             )
+
+    def test_release_candidate_requires_pr_event_not_main_push(self) -> None:
+        runs = [
+            self.make_run("CI", branch="release/candidate", event="pull_request"),
+            self.make_run("Security Scan", branch="release/candidate", event="pull_request"),
+            self.make_run("CI", branch="release/candidate", event="push", conclusion="failure"),
+        ]
+        matches = workflow_provenance.require_successful_workflows(
+            runs, branch="release/candidate", sha=OFFICIAL_COMMIT,
+            event="pull_request",
+        )
+        self.assertEqual(2, len(matches))
+        with self.assertRaisesRegex(workflow_provenance.WorkflowProvenanceError, "missing"):
+            workflow_provenance.require_successful_workflows(
+                runs, branch="release/candidate", sha=OFFICIAL_COMMIT,
+                event="push",
+            )
+
+    def test_latest_local_status_must_be_successful(self) -> None:
+        success = {"context": "sub2api/local-validation", "state": "success",
+                   "description": "Platform-container validation passed",
+                   "id": 1, "updated_at": "2026-12-01T00:00:00Z"}
+        for latest in (
+            {"context": "sub2api/local-validation", "state": "failure",
+             "description": "Platform-container validation passed",
+             "id": 2, "updated_at": "2026-12-01T00:01:00Z"},
+            {"context": "sub2api/local-validation", "state": "pending",
+             "description": "Platform-container validation passed",
+             "id": 2, "updated_at": "2026-12-01T00:01:00Z"},
+        ):
+            with self.subTest(state=latest["state"]), mock.patch.object(
+                workflow_provenance, "github_json",
+                return_value={"statuses": [latest, success]},
+            ):
+                with self.assertRaisesRegex(
+                    workflow_provenance.WorkflowProvenanceError,
+                    "latest full local-validation status",
+                ):
+                    workflow_provenance.require_local_status("owner/repo", OFFICIAL_COMMIT)
+
+    def test_release_candidate_verification_binds_marker_status_workflows_and_merge_tree(self) -> None:
+        base, head, merge = "a" * 40, "b" * 40, "c" * 40
+        body = f'<!-- sub2api-submit-pr: {{"base":"{base}","head":"{head}","profile":"full"}} -->'
+        pr = {"number": 17, "merged_at": "2026-12-01T00:00:00Z",
+              "merge_commit_sha": merge, "body": body,
+              "base": {"ref": "main"},
+              "head": {"ref": "release/candidate", "sha": head,
+                       "repo": {"full_name": "owner/repo"}}}
+        status = {"statuses": [{"context": "sub2api/local-validation", "state": "success",
+                                "description": "Platform-container validation passed"}]}
+        runs = [self.make_run("CI", branch="release/candidate", sha=head, event="pull_request"),
+                self.make_run("Security Scan", branch="release/candidate", sha=head, event="pull_request")]
+        runs[0].update(path=".github/workflows/backend-ci.yml", databaseId=101, attempt=1)
+        runs[1].update(path=".github/workflows/security-scan.yml", databaseId=102, attempt=1)
+        for run in runs:
+            run.update(title=f"PR 17 base {base}", headRepository="owner/repo")
+        ci_jobs = ["repository-policy", "deployment-config", "test-unit", "test-unit-arm64",
+                   "test-integration", "test", "frontend", "golangci-lint", "goreleaser-config"]
+        security_jobs = ["backend-security", "frontend-security"]
+        job_responses = [{"total_count": len(names), "jobs": [
+            {"name": name, "status": "completed", "conclusion": "success", "run_attempt": 1}
+            for name in names
+        ]} for names in (ci_jobs, security_jobs)]
+        with (
+            mock.patch.object(workflow_provenance, "github_json", side_effect=[[pr], status, *job_responses]),
+            mock.patch.object(workflow_provenance, "list_branch_runs", return_value=runs),
+            mock.patch.object(workflow_provenance, "git_output", side_effect=[
+                f"{merge} {base} {head}", "tree", "tree",
+            ]),
+        ):
+            evidence = workflow_provenance.verify_release_candidate(
+                "owner/repo", "main", merge, root=Path("/repo"),
+            )
+        self.assertEqual({"pr": 17, "base": base, "head": head,
+                          "branch": "release/candidate", "merge": merge,
+                          "workflows": ["CI", "Security Scan"]}, evidence)
+
+        mismatched_base = [runs[0], {**runs[1], "title": f"PR 17 base {'d' * 40}"}]
+        with (
+            mock.patch.object(workflow_provenance, "list_branch_runs", return_value=mismatched_base),
+            self.assertRaisesRegex(workflow_provenance.WorkflowProvenanceError, "Security Scan: missing"),
+        ):
+            workflow_provenance.require_candidate_workflows(
+                "owner/repo", pr=17, base=base, head=head, branch="release/candidate",
+            )
+
+        next(job for job in job_responses[0]["jobs"] if job["name"] == "test-unit-arm64")["conclusion"] = "skipped"
+        with (
+            mock.patch.object(workflow_provenance, "list_branch_runs", return_value=runs),
+            mock.patch.object(workflow_provenance, "github_json", side_effect=job_responses),
+            self.assertRaisesRegex(workflow_provenance.WorkflowProvenanceError, "successful job test-unit-arm64"),
+        ):
+            workflow_provenance.require_candidate_workflows(
+                "owner/repo", pr=17, base=base, head=head, branch="release/candidate",
+            )
+
+    def test_release_candidate_rejects_focused_marker_and_tree_mismatch(self) -> None:
+        base, head, merge = "a" * 40, "b" * 40, "c" * 40
+        focused = f'<!-- sub2api-submit-pr: {{"base":"{base}","head":"{head}","profile":"focused","scope":"{"d" * 64}"}} -->'
+        pr = {"number": 17, "merged_at": "2026-12-01T00:00:00Z",
+              "merge_commit_sha": merge, "body": focused,
+              "base": {"ref": "main"},
+              "head": {"ref": "release/candidate", "sha": head,
+                       "repo": {"full_name": "owner/repo"}}}
+        with mock.patch.object(workflow_provenance, "github_json", return_value=[pr]):
+            with self.assertRaisesRegex(workflow_provenance.WorkflowProvenanceError, "full validation profile"):
+                workflow_provenance.verify_release_candidate(
+                    "owner/repo", "main", merge, root=Path("/repo"),
+                )
+        full = f'<!-- sub2api-submit-pr: {{"base":"{base}","head":"{head}","profile":"full"}} -->'
+        pr["body"] = full
+        with (
+            mock.patch.object(workflow_provenance, "github_json", return_value=[pr]),
+            mock.patch.object(workflow_provenance, "git_output", side_effect=[
+                f"{merge} {base} {head}", "tree-a", "tree-b",
+            ]),
+        ):
+            with self.assertRaisesRegex(workflow_provenance.WorkflowProvenanceError, "tree differs"):
+                workflow_provenance.verify_release_candidate(
+                    "owner/repo", "main", merge, root=Path("/repo"),
+                )
 
 
 class PublishedReleaseCheckTests(unittest.TestCase):
@@ -859,13 +981,14 @@ class WorkflowPolicyTests(unittest.TestCase):
         self.assertIn("environment:\n      name: release", workflow)
         self.assertNotIn("required reviewers", workflow)
 
-    def test_release_verifies_exact_main_workflow_provenance(self) -> None:
+    def test_release_verifies_exact_pr_evidence_and_merge_tree(self) -> None:
         workflow = ROOT.joinpath(".github/workflows/release.yml").read_text(
             encoding="utf-8"
         )
         self.assertIn("name: Verify release provenance", workflow)
         helper = ROOT.joinpath(".github/release-tools/release_job.py").read_text()
         self.assertIn("workflow_provenance.py", helper)
+        self.assertIn("verify-release-candidate", helper)
         self.assertIn("'git', 'merge-base', '--is-ancestor'", helper)
         self.assertNotIn("uses: ./.github/workflows/backend-ci.yml", workflow)
         self.assertRegex(
@@ -906,20 +1029,21 @@ class WorkflowPolicyTests(unittest.TestCase):
             workflow,
         )
 
-    def test_security_scan_does_not_run_for_tag_pushes(self) -> None:
+    def test_security_scan_does_not_run_for_tag_or_main_pushes(self) -> None:
         workflow = ROOT.joinpath(".github/workflows/security-scan.yml").read_text(
             encoding="utf-8"
         )
-        self.assertRegex(workflow, r"push:\n\s+branches:\n\s+- main\n")
+        self.assertNotIn("push:", workflow)
         self.assertNotIn("tags:", workflow)
+        self.assertIn("schedule:", workflow)
 
-    def test_ci_and_security_scan_run_on_main_push_and_pull_request(self) -> None:
+    def test_ci_and_security_scan_run_on_pull_requests_not_main_pushes(self) -> None:
         for name in ("backend-ci.yml", "security-scan.yml"):
             workflow = ROOT.joinpath(".github", "workflows", name).read_text(
                 encoding="utf-8"
             )
             with self.subTest(workflow=name):
-                self.assertRegex(workflow, r"push:\n\s+branches:\n\s+- main\n")
+                self.assertNotIn("push:", workflow)
                 self.assertIn("pull_request:", workflow)
                 self.assertNotRegex(workflow, r'branches:\n\s+- "\*\*"')
                 self.assertIn("cancel-in-progress:", workflow)
@@ -954,7 +1078,9 @@ class WorkflowPolicyTests(unittest.TestCase):
         # The command executes inside the pinned validation image; behavior is
         # covered by test_ci_validation.ContainerAndProfileTests.
         workflow = ROOT.joinpath(".github/workflows/backend-ci.yml").read_text()
-        self.assertIn("tools/ci_validation.py lane --lane goreleaser-config", workflow)
+        action = ROOT.joinpath(".github/actions/run-validation-lane/action.yml").read_text()
+        self.assertIn("lane: goreleaser-config", workflow)
+        self.assertIn('python3 tools/ci_validation.py lane --lane "$LANE"', action)
         self.assertIsNone(re.search(
             r"DOCKER_TAG_VERSION:\\s+v\\d+\\.\\d+\\.\\d+-custom\\.\\d{3}", workflow,
         ))
@@ -972,7 +1098,7 @@ class WorkflowPolicyTests(unittest.TestCase):
         ):
             self.assertIn(("python3", path), commands)
         workflow = ROOT.joinpath(".github/workflows/backend-ci.yml").read_text()
-        self.assertIn("tools/ci_validation.py lane --lane repository-policy", workflow)
+        self.assertIn("python3 tools/ci_validation.py lane --lane repository-policy", workflow)
 
 class ReleaseTagTests(unittest.TestCase):
     def test_tag_creation_preserves_markdown_headings(self) -> None:

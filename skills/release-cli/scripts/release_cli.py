@@ -22,6 +22,7 @@ TOOLS = ROOT / "tools"
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 import release_validation
+import workflow_provenance
 
 DEFAULT_REMOTE = "origin"
 EXPECTED_REPOSITORY = "LuckyKuang/sub2api-plus"
@@ -37,7 +38,6 @@ VALIDATION_MARKER_RE = re.compile(
 )
 TAG_RE = re.compile(r"^v\d+\.\d+\.\d+\+custom\.(?:00[1-9]|0[1-9]\d|[1-9]\d{2})$")
 EXPECTED_SUBJECT_PREFIX = "Sub2API Plus "
-EXPECTED_MAIN_WORKFLOWS = frozenset({"CI", "Security Scan"})
 RELEASE_ENVIRONMENT = "release"
 RELEASE_TAG_POLICY = "v*+custom.*"
 RELEASE_TAG_RULESET_REF = f"refs/tags/{RELEASE_TAG_POLICY}"
@@ -787,16 +787,14 @@ def require_local_validation_status(
     )
     if not isinstance(data, dict) or not isinstance(data.get("statuses"), list):
         raise ReleaseCliError("GitHub commit status API returned an unexpected value")
-    matching = [
-        status
-        for status in data["statuses"]
-        if isinstance(status, dict) and status.get("context") == LOCAL_VALIDATION_CONTEXT
-    ]
+    latest = workflow_provenance.latest_commit_status(
+        data.get("statuses"), LOCAL_VALIDATION_CONTEXT,
+    )
     expected_description = VALIDATION_DESCRIPTIONS[profile]
     if (
-        not matching
-        or matching[0].get("state") != "success"
-        or matching[0].get("description") != expected_description
+        latest is None
+        or latest.get("state") != "success"
+        or latest.get("description") != expected_description
     ):
         raise ReleaseCliError(
             f"{head} has no successful {profile} {LOCAL_VALIDATION_CONTEXT} status"
@@ -927,61 +925,31 @@ def require_required_pr_checks(
     raise PromotionPending(f"required checks are missing or pending for PR #{number}")
 
 
-def find_branch_runs(
-    repository: str,
-    branch: str,
-    sha: str,
-) -> list[dict[str, object]]:
-    for attempt in range(DISCOVERY_ATTEMPTS):
-        data = json_capture(
-            [
-                "gh",
-                "run",
-                "list",
-                "--repo",
-                repository,
-                "--branch",
-                branch,
-                "--event",
-                "push",
-                "--limit",
-                "100",
-                "--json",
-                "databaseId,headSha,headBranch,status,conclusion,url,workflowName",
-            ],
-            description="gh run list",
-        )
-        if not isinstance(data, list):
-            raise ReleaseCliError("gh run list returned an unexpected value")
-        matches = [
-            run
-            for run in data
-            if isinstance(run, dict)
-            and run.get("headSha") == sha
-            and run.get("headBranch") == branch
-        ]
-        names = {str(run.get("workflowName")) for run in matches}
-        if EXPECTED_MAIN_WORKFLOWS <= names:
-            return matches
-        if attempt + 1 < DISCOVERY_ATTEMPTS:
-            time.sleep(POLL_SECONDS)
-    raise PromotionPending(
-        f"expected main Actions {sorted(EXPECTED_MAIN_WORKFLOWS)} did not appear "
-        f"for {branch} at {sha}"
-    )
+def is_release_candidate_branch(branch: str) -> bool:
+    return branch.startswith("release/") and not branch.startswith("release/finalize-")
 
 
-def watch_branch_runs(repository: str, branch: str, sha: str) -> None:
-    runs = find_branch_runs(repository, branch, sha)
-    for run in runs:
-        if run.get("workflowName") not in EXPECTED_MAIN_WORKFLOWS:
-            continue
-        run_id = str(run.get("databaseId"))
-        run_step(
-            f"Watch {run.get('workflowName', 'Actions')} at {sha}",
-            ["gh", "run", "watch", run_id, "--repo", repository, "--exit-status"],
+def require_candidate_merge(pr: PullRequest, proof: ValidationProof) -> None:
+    if proof.profile != FULL_PROFILE or proof.tag is not None or not pr.merge_commit:
+        raise ReleaseCliError("release candidate does not have a full proof and merge commit")
+    parents = capture(["git", "show", "-s", "--format=%P", pr.merge_commit]).split()
+    if parents != [proof.base, proof.head]:
+        raise ReleaseCliError("release-candidate merge parents differ from the validated base/head")
+    if capture(["git", "rev-parse", pr.merge_commit + "^{tree}"]) != capture(
+        ["git", "rev-parse", proof.head + "^{tree}"]
+    ):
+        raise ReleaseCliError("release-candidate merge tree differs from the fully validated head")
+
+
+def require_candidate_provenance(
+    repository: str, default_branch: str, merge_sha: str,
+) -> None:
+    try:
+        workflow_provenance.verify_release_candidate(
+            repository, default_branch, merge_sha, root=ROOT,
         )
-    print(f"All main-branch Actions passed for {sha}.")
+    except workflow_provenance.WorkflowProvenanceError as error:
+        raise ReleaseCliError(str(error)) from error
 
 
 def promote_pull_request(
@@ -1012,6 +980,10 @@ def promote_pull_request(
         if proof.profile != FULL_PROFILE or proof.tag is not None:
             raise ReleaseCliError(
                 "release-candidate promotion requires the full validation profile"
+            )
+        if not is_release_candidate_branch(pr.head_branch):
+            raise ReleaseCliError(
+                "release-candidate promotion requires a release/* branch"
             )
         if remote_tag_exists(repository, tag):
             raise ReleaseCliError(f"remote tag already exists: {tag}")
@@ -1055,6 +1027,13 @@ def promote_pull_request(
             f"{remote}/{default_branch} changed while checks were running; "
             "rerun submit-pr"
         )
+    if proof.profile == FULL_PROFILE:
+        try:
+            workflow_provenance.require_candidate_workflows(
+                repository, pr=number, base=proof.base, head=proof.head, branch=latest.head_branch,
+            )
+        except workflow_provenance.WorkflowProvenanceError as error:
+            raise ReleaseCliError(str(error)) from error
     merge_subject = finalization_merge_subject(tag) if proof.profile == FINALIZATION_PROFILE else None
     reset_auto_merge = latest.auto_merge_enabled and merge_subject is not None and latest.auto_merge_subject != merge_subject
     if reset_auto_merge:
@@ -1113,15 +1092,11 @@ def promote_pull_request(
         )
     if proof.profile == FINALIZATION_PROFILE:
         require_finalization_merge(merged, proof, tag)
-        print(f"Finalization PR #{number} merged and verified at {merge_sha}; main CI is skipped.")
+        print(f"Finalization PR #{number} merged and verified at {merge_sha}; no main-push validation workflow is triggered.")
         return merge_sha
-    try:
-        watch_branch_runs(repository, default_branch, merge_sha)
-    except PromotionPending as error:
-        raise PromotionPending(
-            f"{error}: {pr.url}\nRetry: release-cli promote-pr --tag {tag} --pr {number}"
-        ) from error
-    print(f"Pull request #{number} promoted to {default_branch} at {merge_sha}.")
+    require_candidate_merge(merged, proof)
+    require_candidate_provenance(repository, default_branch, merge_sha)
+    print(f"Pull request #{number} promoted to {default_branch} at {merge_sha}; full PR evidence matches the merge tree.")
     return merge_sha
 
 
@@ -1166,7 +1141,7 @@ def resume_merged_finalization(repository, pr, tag, remote, default_branch):
     verify_release(repository, tag)
     run_release_check('Validate finalized release metadata', finalization_metadata_command(tag))
     run_release_check('Validate deterministic finalization tree', finalization_tree_command(proof, pr.head_branch))
-    print(f"Finalization PR #{pr.number} merged and verified at {pr.merge_commit}; main CI is skipped.")
+    print(f"Finalization PR #{pr.number} merged and verified at {pr.merge_commit}; no main-push validation workflow is triggered.")
     return pr.merge_commit
 
 
@@ -1192,7 +1167,13 @@ def merged_pr_commit(
         raise ReleaseCliError(
             f"pull request merge commit {pr.merge_commit} is not in {remote}/{default_branch}"
         )
-    watch_branch_runs(repository, default_branch, pr.merge_commit)
+    proof = parse_validation_proof(pr.body)
+    if proof.head != pr.head_oid:
+        raise ReleaseCliError("merged release candidate head differs from its validation proof")
+    require_local_validation_status(repository, proof.head, proof.profile)
+    require_required_pr_checks(repository, number, profile=proof.profile)
+    require_candidate_merge(pr, proof)
+    require_candidate_provenance(repository, default_branch, pr.merge_commit)
     return pr.merge_commit
 
 

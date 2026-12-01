@@ -1,5 +1,5 @@
 name: Classify release finalization
-description: Select full or deterministic release-finalization validation.
+description: Select focused, full, or deterministic release-finalization validation.
 
 inputs:
   base:
@@ -22,11 +22,17 @@ inputs:
 
 outputs:
   profile:
-    description: full or release-finalization
+    description: focused, full, or release-finalization
     value: ${{ steps.classify.outputs.profile }}
   tag:
     description: Published custom tag for release-finalization
     value: ${{ steps.classify.outputs.tag }}
+  lanes:
+    description: JSON array of validation lanes selected by the exact scope
+    value: ${{ steps.classify.outputs.lanes }}
+  scope:
+    description: Canonical focused validation scope bound to base/head
+    value: ${{ steps.classify.outputs.scope }}
 
 runs:
   using: composite
@@ -44,7 +50,7 @@ runs:
         set -euo pipefail
         result_file=$(mktemp "$PWD/.validation-profile.XXXXXX")
         trap 'rm -f "$result_file"' EXIT
-        python3 tools/ci_validation.py exec -- python3 tools/release_finalization.py classify \
+        python3 tools/ci_validation.py exec -- python3 tools/validation_scope.py \
           --base "$CANDIDATE_BASE" \
           --head "$CANDIDATE_HEAD" \
           --branch "$CANDIDATE_BRANCH" \

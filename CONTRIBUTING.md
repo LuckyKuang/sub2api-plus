@@ -243,7 +243,7 @@ including validation images, caches and labelled containers, run
 and it deletes the current generation, so the next validation rebuilds the
 toolchain and redownloads dependencies.
 
-WSL full checks use a fresh exact-commit checkout on Linux storage and retain
+WSL validation checks use a fresh exact-commit checkout on Linux storage and retain
 only deterministic dependency caches. The launcher owns the WSL session until
 exit. Automatic cleanup defers when another validation is running; otherwise it
 also removes precisely owned validation BuildKit records. See
@@ -259,7 +259,8 @@ make test
 
 The available check commands are listed below. The `./...` Go commands and
 frontend `test:run` cover their full suites; select the affected packages or
-components while iterating, and use `submit-pr` for the complete final matrix.
+components while iterating, and use `submit-pr` for the final impact-scoped
+proof (or the complete matrix for a release candidate).
 Integration tests always use `-count=1` so the current run actually sets up its
 services and executes the business scenarios. Go's test-result cache does not
 prove the current PostgreSQL/Redis state or track environment reads made before
@@ -379,19 +380,20 @@ build tags (or `e2e` / `embed` / a documented exception). In-process tests that
 must remain visible to default `golangci-lint` use `unit || !integration`.
 Helpers shared by unit, integration, and default `golangci-lint` use `!e2e`.
 
-CI runs full frontend tests/build, native amd64/arm64 unit suites and
-Docker-backed integration in pinned validation containers. See the shared
-coverage inventory and pending authority cutover in
+CI runs impact-scoped checks for ordinary pull requests and the complete
+frontend/backend/security matrix for release-candidate PRs, all in pinned
+validation containers. `CI` and `Security Scan` run on pull requests, not on
+`main` pushes; Security Scan also runs weekly. See the shared coverage inventory
+and pending authority cutover in
 [`docs/CI_VALIDATION.md`](docs/CI_VALIDATION.md). The required local submission
-gate remains active until that cutover is independently verified.
+proof remains active until that cutover is independently verified.
 
 Intermediate branch pushes use the fast path and do not run local tests.
-Remote `CI` and `Security Scan` run on pull requests and on `main` pushes, not
-on every feature-branch push. Verified post-publication finalization retains
-focused PR checks and uses `[skip ci]` only on its protected main merge; see
+Verified post-publication finalization retains focused PR checks and its exact
+`[skip ci]` merge subject; see
 [the finalization contract](docs/RELEASING.md#finalize-through-a-pr).
-`watch` follows the pull-request runs when a PR
-exists, otherwise the `main` push runs:
+`watch` follows pull-request runs when a PR exists; there are no main-push
+validation runs:
 
 ```bash
 python3 skills/push-cli/scripts/push_cli.py push
@@ -403,14 +405,15 @@ Before creating or updating the final pull request, run the promotion gate:
 python3 skills/push-cli/scripts/push_cli.py submit-pr
 ```
 
-`submit-pr` defaults to the `full` profile. It requires the latest
-default-branch base and runs the complete matrix inside Colima Docker containers on
-macOS, Docker inside WSL2 Debian or Ubuntu on Windows, and Docker on Linux.
-Backend tests run before backend lint/policy while the frontend lane runs
-concurrently within the 4-CPU/8-GiB container and report step/lane wall-clock durations; no check is
-removed. Go test/lint, including the seven-provider Go gates, and frontend
-production builds share one memory slot to avoid cold-cache memory exhaustion;
-other frontend checks may overlap Go work.
+`submit-pr` defaults to `profile=auto`. It requires the latest default-branch
+base, classifies the exact diff inside the validation container, and runs the
+impact-scoped matrix for an ordinary branch or the complete matrix for a
+`release/*` candidate. All checks run inside Colima Docker containers on macOS,
+Docker inside WSL2 Debian or Ubuntu on Windows, and Docker on Linux. Backend
+tests run before backend lint/policy while the frontend lane runs concurrently
+within the 4-CPU/8-GiB container. Go test/lint and frontend production builds
+share one memory slot to avoid cold-cache memory exhaustion; other frontend
+checks may overlap Go work.
 The launcher fixes `GOMEMLIMIT=6GiB` for Go processes inside the 8-GiB VM,
 including cold-cache lint. This soft managed-memory target leaves runtime
 headroom; it is not a hard RSS limit or a replacement for the shared memory slot.
@@ -504,8 +507,9 @@ local matrix and CI `deployment-config` lane include the same suite.
 
 The `release-finalization` profile is not a general fast option. Only
 `release-cli finalize` may request it for a verified published tag and a tree
-that can be regenerated exactly from its recorded base. Both profiles bind the
-exact base/head SHAs, and finalization also binds the tag. Release PR merging
+that can be regenerated exactly from its recorded base. Focused and full proofs
+bind the exact base/head SHAs, focused also binds the scope digest, and
+finalization also binds the tag. Release PR merging
 and publication use `skills/release-cli` after GitHub required checks pass.
 Focused release metadata and deterministic finalization checks use the same
 platform validation container; they never fall back to the host or repeat the
@@ -515,11 +519,12 @@ the host launcher.
 Finalization automatically promotes its exact deterministic PR through protected
 auto-merge after its focused PR gates pass. Its deterministic merge subject ends
 with `[skip ci]`; completion verifies the actual merge parents/tree and main
-containment rather than waiting for skipped main workflows. Branch commits must
-still run PR workflows. Release candidates continue to require CI and Security
-Scan at the exact merged-main SHA. Pending PR checks/merge return status 2 and a
-retry command; already merged finalization resumes only after independent
-proof/tree/publication and merge checks.
+containment rather than waiting for main workflows. Branch commits must still
+run PR workflows. Release candidates require the full PR-head CI/Security Scan
+evidence and an exact merge parent/tree match; no post-merge main matrix runs.
+Pending PR checks/merge return status 2 and a retry command; already merged
+finalization resumes only after independent proof/tree/publication and merge
+checks.
 See [the release process](docs/RELEASING.md) and
 [distributed packaging and read-only rehearsals](.github/release-tools/README.md).
 

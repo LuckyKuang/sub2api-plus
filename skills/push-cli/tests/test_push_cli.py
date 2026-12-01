@@ -437,6 +437,30 @@ class FrontendSecurityCheckTest(unittest.TestCase):
 
 
 class LocalChecksTest(unittest.TestCase):
+    def test_focused_local_checks_use_scope_and_skip_unselected_frontend_audit(self) -> None:
+        scope = {"paths": ["docs/guide.md"], "go_packages": [], "frontend_files": [],
+                 "frontend_full": False, "lanes": ["repository-policy"]}
+        steps = [push_cli.validation_checks.ValidationStep(
+            "Validation scope regressions", ["python3", "scope.py"], Path("/repo"),
+            "backend-lint-policy",
+        )]
+        with (
+            mock.patch.object(push_cli, "ROOT", Path("/repo")),
+            mock.patch.object(push_cli, "run_command", return_value=subprocess.CompletedProcess([], 1, "")),
+            mock.patch.object(push_cli.validation_checks, "focused_steps", return_value=steps) as focused,
+            mock.patch.object(push_cli.validation_checks, "full_steps") as full,
+            mock.patch.object(push_cli, "run_step") as run_step,
+            mock.patch.object(push_cli, "run_frontend_security_check") as audit,
+        ):
+            push_cli.run_local_checks(
+                "origin", "feature", push_cli.Runtime("docker"),
+                profile=push_cli.FOCUSED_PROFILE, scope=scope,
+            )
+        focused.assert_called_once()
+        full.assert_not_called()
+        run_step.assert_called_once()
+        audit.assert_not_called()
+
     def test_required_provider_go_commands_do_not_overlap_frontend_build(self):
         for provider_step in ("Seven-provider required unit regressions",
                               "Seven-provider required integration regressions"):
@@ -664,6 +688,19 @@ class BranchAndProofTest(unittest.TestCase):
         self.assertIn('"profile":"full"', updated)
         self.assertNotIn('"base":"' + "a" * 40 + '"', updated)
 
+    def test_focused_marker_binds_the_scope_digest(self) -> None:
+        proof = push_cli.ValidationProof(
+            "a" * 40, "b" * 40, profile=push_cli.FOCUSED_PROFILE,
+            scope_digest="c" * 64,
+        )
+        marker = push_cli.validation_marker(proof)
+        self.assertIn('"profile":"focused"', marker)
+        self.assertIn('"scope":"' + "c" * 64 + '"', marker)
+        with self.assertRaisesRegex(push_cli.PushCliError, "scope digest"):
+            push_cli.validation_marker(push_cli.ValidationProof(
+                "a" * 40, "b" * 40, profile=push_cli.FOCUSED_PROFILE,
+            ))
+
     def test_finalization_marker_binds_the_published_tag(self) -> None:
         proof = push_cli.ValidationProof(
             "a" * 40,
@@ -674,6 +711,38 @@ class BranchAndProofTest(unittest.TestCase):
         marker = push_cli.validation_marker(proof)
         self.assertIn('"profile":"release-finalization"', marker)
         self.assertIn('"tag":"v1.2.3+custom.009"', marker)
+
+    def test_classify_scope_binds_focused_proof_and_accepts_full_upgrade(self) -> None:
+        base, head = "a" * 40, "b" * 40
+        scope = push_cli.validation_scope.ValidationScope(
+            push_cli.FOCUSED_PROFILE, base, head, "feature", ("docs/guide.md",),
+            ("repository-policy",), (), (), False, ("docs",),
+        )
+        with mock.patch.object(
+            push_cli.release_validation, "run",
+            return_value=subprocess.CompletedProcess([], 0, "runtime log\n" + push_cli.json.dumps(scope.to_dict())),
+        ):
+            proof, selected = push_cli.classify_scope(
+                push_cli.ValidationProof(base, head), "feature",
+            )
+        self.assertEqual(push_cli.FOCUSED_PROFILE, proof.profile)
+        self.assertEqual(scope.digest(), proof.scope_digest)
+        self.assertEqual(scope.to_dict(), selected)
+
+        full = push_cli.validation_scope.ValidationScope(
+            push_cli.FULL_PROFILE, base, head, "feature", ("backend/internal/service/gateway.go",),
+            push_cli.validation_scope.ALL_LANES, ("./...",), (), True, ("high risk",),
+        )
+        with mock.patch.object(
+            push_cli.release_validation, "run",
+            return_value=subprocess.CompletedProcess([], 0, push_cli.json.dumps(full.to_dict())),
+        ):
+            proof, selected = push_cli.classify_scope(
+                push_cli.ValidationProof(base, head), "feature",
+            )
+        self.assertEqual(push_cli.FULL_PROFILE, proof.profile)
+        self.assertIsNone(proof.scope_digest)
+        self.assertIsNone(selected)
 
     def test_latest_base_rejects_stale_branch(self) -> None:
         stale = subprocess.CompletedProcess([], 1, "")
@@ -1699,6 +1768,8 @@ class MainFlowTest(unittest.TestCase):
             exact_head="a" * 40,
             exact_base="a" * 40,
             source_mode="linux",
+            profile="full",
+            scope=None,
         )
         local_checks.assert_not_called()
         check.assert_not_called()
