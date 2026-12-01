@@ -35,7 +35,6 @@ class WindowsIntegrationEnvironmentTests(unittest.TestCase):
         launch.assert_called_once_with(
             ["python3", "tools/ci_validation.py", "lane", "--inside", "--lane", "repository-policy", "--base", BASE, "--profile", "full"],
             integration=False,
-            env_names=(),
         )
         run_lane.assert_not_called()
 
