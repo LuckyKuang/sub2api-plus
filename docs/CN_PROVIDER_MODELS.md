@@ -1,6 +1,6 @@
 # DeepSeek、Kimi、Zhipu、MiniMax、StepFun 模型目录
 
-前四个平台官方文档核对日期：**2026-10-02**；MiniMax、StepFun 客户端源码复核日期：**2026-10-25**。当前对话及视觉理解模型维护在
+前四个平台官方文档核对日期：**2026-10-02**；MiniMax 客户端源码复核日期：**2026-10-25**；StepFun 模型与已发布 CLI 复核日期：**2026-12-01**。当前对话及视觉理解模型维护在
 [`models.json`](../backend/internal/pkg/cnmodels/models.json)，后端通过 Go embed、
 前端通过静态导入共用该文件。更新目录时同时核对下列官方来源，不再分别维护两份列表。
 
@@ -32,12 +32,13 @@ MiniMax Code 复核基线为 `da22f11c55d4748155d7162c1030414228a00565` 的
 声明图片、视频和 Files 上传能力，不能据此认定网关每种转换或套餐都支持这些能力。
 本目录不新增 Files 上传/查询/删除路由；原生请求保留文件引用不等于完成文件生命周期。
 
-StepFun 候选来自提供的 Step-Code 源码提交
-`81e79bc4b699148d6823fedde9b5e70d9a80255f` 的
-`packages/coding-agent/src/step/defaults.ts`：
-`step-5-preview`、`step-3.7-flash`、`step-3.5-flash-2603`、
-`step-3.5-flash`、`step-router-v1`。其中 `step-5-preview` 为客户端默认模型。
-这五个 ID 用于管理界面的预设候选；官方 provider 的 `STEP_MODELS` 初始为空，
+StepFun 候选来自 Step-Code 源码提交
+[`17f98e9a53d5f2676aca3fab5e24425bcd3b25bf`](https://github.com/stepfun-ai/Step-Code/commit/17f98e9a53d5f2676aca3fab5e24425bcd3b25bf)
+的 `packages/coding-agent/src/step/defaults.ts`：
+`step-5`、`step-5-preview`、`step-3.7-flash`、`step-3.5-flash-2603`、
+`step-3.5-flash`、`step-router-v1`。其中 `step-5-preview` 仍为客户端默认模型，
+官方 Step Plan 接入指南已推荐 `step-5`。这六个 ID 用于管理界面的预设候选；
+官方 provider 的 `STEP_MODELS` 初始为空，
 登录后仍通过 `/models` 发现实际目录，因此预设不承诺当前账号权限或完整目录。
 添加账号时无需凭证即可选择预设，“同步最新支持模型”按现有交互填入维护候选；
 “同步上游模型”在填写 API Key 或完成 OAuth 授权后读取账号实时目录。

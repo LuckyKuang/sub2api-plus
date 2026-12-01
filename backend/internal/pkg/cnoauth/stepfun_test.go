@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Expectations come from Step-Code be88ee77 step-provider/login-client.ts.
+// Expectations come from the published Step-Code 0.1.8 CLI login contract.
 func TestStepFunOfficialLoginContract(t *testing.T) {
 	for _, site := range []struct{ region, host, profile string }{{"cn", "platform.stepfun.com", "step_plan"}, {"global", "platform.stepfun.ai", "step_plan_oversea"}} {
 		t.Run(site.region, func(t *testing.T) {
@@ -35,7 +35,7 @@ func TestStepFunOfficialLoginContract(t *testing.T) {
 					require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
 					require.Equal(t, site.profile, body["profile"])
 					require.Equal(t, "https://"+site.host, body["origin"])
-					require.Equal(t, map[string]any{"name": "stepcode", "version": "0.84.4", "platform": "linux-x64"}, body["client"])
+					require.Equal(t, map[string]any{"name": "stepcode", "version": "0.1.8", "platform": "linux-x64"}, body["client"])
 					return reply(map[string]any{"status": 0, "flow_id": "flow-123", "poll_interval_sec": 2, "expires_at": time.Now().Add(5 * time.Minute).Unix()}), nil
 				}
 				require.Equal(t, http.MethodGet, r.Method)

@@ -79,7 +79,8 @@ Colima Docker containers; on Linux, use Docker.
 Follow [`CONTRIBUTING.md`](CONTRIBUTING.md#development-checks) for the pinned
 toolchain, check selection, and validation-container cleanup requirements. Run
 the relevant checks while iterating; final PR submission uses the required
-complete matrix. The commands below run inside that container.
+impact-scoped proof, or the complete matrix for a release candidate. The commands
+below run inside that container.
 
 Backend:
 
@@ -91,8 +92,8 @@ golangci-lint run ./...
 ```
 
 `unit` is in-process. `integration` uses Docker or a real DSN. GitHub `CI` and
-`Security Scan` run on pull requests and `main` pushes; they do not run on every
-feature-branch push.
+`Security Scan` run on pull requests, not on `main` pushes or every feature-branch
+push. Security Scan also runs weekly.
 
 Frontend:
 

@@ -7,7 +7,7 @@ const Preset = "stepfun"
 const UserAgent = "stepcode (linux 6.8.0-31-generic; x64)"
 
 // AgentVersion is the reviewed Step-Code application version used by cloud login.
-const AgentVersion = "0.84.4"
+const AgentVersion = "0.1.8"
 const SDKVersion = "6.40.0"
 
 // DefaultIdentity follows Step-Code's providers/src/utils/pi-user-agent.ts and

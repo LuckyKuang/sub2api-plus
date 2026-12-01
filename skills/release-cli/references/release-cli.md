@@ -5,13 +5,13 @@
 | Action | Required state | Mutation | Result |
 | --- | --- | --- | --- |
 | `inspect` | Tag; optional PR | None | Reports PR, tag, workflow, and Release state. |
-| `promote-pr` | Submitted candidate PR and notes, or typed finalization PR without notes | Protected GitHub auto-merge; no new merge on finalization resume | Candidate: exact main Actions green. Finalization: exact merge verified with `[skip ci]`. |
+| `promote-pr` | Submitted `release/*` candidate PR and notes, or typed finalization PR without notes | Protected GitHub auto-merge; no new merge on finalization resume | Candidate: full PR evidence plus exact merge tree. Finalization: exact merge verified with `[skip ci]`. |
 | `validate` | Merged PR and notes | None | Focused metadata gate passes at merge commit. |
 | `tag` | Merged PR and notes | One local annotated tag | Tag targets tested merge commit. |
 | `publish` | Reviewed local tag | Exact remote tag push | Release workflow is triggered. |
 | `monitor` | Remote tag | None | Watches automatic workflow publication to completion. |
 | `verify` | Successful workflow | None | Release and immutable assets verified. |
-| `finalize` | Verified Release | Branch, commit, submit-pr, protected auto-merge | Mapping published; focused PR checks and exact merge verification complete, main CI skipped. |
+| `finalize` | Verified Release | Branch, commit, submit-pr, protected auto-merge | Mapping published; focused PR checks and exact merge verification complete; no main-push validation workflow is triggered. |
 
 ## Repository Prerequisites
 
@@ -48,18 +48,21 @@ its historical base need not equal the now-current default branch.
 
 After required checks complete, promotion refetches the default branch and PR.
 Any head or base change stops the merge and requires another `submit-pr`.
-Release-candidate promotion requires the notes file, `planned` metadata, and a
-`full` proof. Promotion without notes requires the matching
+Release-candidate promotion requires a `release/*` branch, the notes file,
+`planned` metadata, and a `full` proof. The workflow paths, PR number, base/head,
+and successful jobs for every full-matrix lane must match before auto-merge.
+Promotion without notes requires the matching
 `release-finalization` proof and deterministic branch, then independently
 regenerates the tree and verifies the published Release and immutable assets.
 
-## Main Commit Gate
+## Release-Candidate Commit Gate
 
 Auto-merge may create a commit different from the PR head. Promotion reads the
-actual PR `mergeCommit.oid`, fetches `origin/main`, requires the merge commit to
-be contained there. For release candidates it discovers push-triggered Actions matching both branch
-and SHA. It requires workflows named `CI` and `Security Scan`, then watches every
-matching run with `--exit-status`.
+actual PR `mergeCommit.oid`, fetches `origin/main`, and requires containment.
+For release candidates it verifies exact parents `[recorded base, PR head]` and
+merge-tree equality with the fully validated head. It rechecks the full local
+status and successful `pull_request` runs of `CI` and `Security Scan` at that
+head. There is no post-merge main matrix.
 
 For independently verified finalization, the branch commit keeps PR workflows
 enabled. Each workflow classifies once, and irrelevant full-suite jobs are
@@ -73,8 +76,8 @@ Protected auto-merge specifies the exact subject
 with another subject is disabled and re-enabled with that message. Finalization
 verifies merge parents equal the proof's base/head in order, the merge tree
 equals the validated head, the subject is exact, and the commit is in main.
-It then completes without waiting for main CI/Security Scan, which GitHub's
-native skip instruction suppresses. This exception never authorizes a tag.
+It then completes without waiting for main workflows; no main-push validation
+workflow is triggered. The deterministic subject never authorizes a tag.
 
 ## Focused Release Gate
 
@@ -125,9 +128,10 @@ automatic Environment/tag-policy check. Drift fails with its URL; transient
 waiting under the verified automatic policy continues. Release-cli never
 approves or bypasses a deployment.
 The tag-triggered workflow first validates the annotated tag, release notes,
-planned mapping, `main` containment, and successful push-triggered `CI` and
-`Security Scan` runs at the exact target SHA. This focused provenance gate does
-not rerun the complete application matrix. `verify` does not monitor. It
+planned mapping, `main` containment, the merged release-candidate PR's full local
+status and successful `pull_request` `CI`/`Security Scan` jobs for the exact PR
+number and base/head SHAs, plus exact merge parents/tree. This focused provenance gate does not rerun the
+complete application matrix. `verify` does not monitor. It
 requires the same remote tag, the workflow already completed successfully, and
 checks:
 
@@ -140,7 +144,8 @@ checks:
 - If auto-merge remains pending, rerun `promote-pr`; an existing matching
   auto-merge request is not duplicated. Finalization replaces an existing
   request only when its merge subject differs from the required skip message.
-- If PR or main SHAs move, rerun `push-cli submit-pr`; never rewrite its proof.
+- If PR head/base or merge topology changes, rerun `push-cli submit-pr`; never
+  rewrite its proof or substitute a different merge tree.
 - If a local tag is created but not published, inspect it before `publish`.
 - If remote tag transfer succeeds but the terminal disconnects, resume with
   `monitor`; never rerun `publish` against an existing immutable tag.
@@ -152,7 +157,7 @@ checks:
   invalid evidence and API errors never become pending successes.
 - An already merged finalization resumes after recorded-proof, merge parents/tree/subject,
   main containment, publication and deterministic metadata checks; it does not
-  wait for skipped main workflows.
+  wait for main workflows.
   Check out the recorded PR head first. No second merge or mapping update occurs.
 - If a deterministic finalize branch already exists, `finalize` resumes exactly
   one matching open/merged PR; it never resets or overwrites the branch.

@@ -202,7 +202,7 @@ func TestAdminService_CompositeModelsListCandidatesIncludeConcreteAccountMapping
 	// Only the models the accounts expose are configurable; the platform catalog
 	// is not offered once every account declares its own list.
 	require.ElementsMatch(t, []string{"gpt-custom", "gemini-custom", "kimi-custom"}, candidates)
-	for _, model := range []string{"gpt-5.5", "gemini-2.5-flash", "deepseek-flash", "kimi-k3", "glm-5.3-flashx", "MiniMax-M3.1-Flash", "step-5-preview", "step-router-v1"} {
+	for _, model := range []string{"gpt-5.5", "gemini-2.5-flash", "deepseek-flash", "kimi-k3", "glm-5.3-flashx", "MiniMax-M3.1-Flash", "step-5", "step-5-preview", "step-router-v1"} {
 		require.NotContains(t, candidates, model)
 	}
 }

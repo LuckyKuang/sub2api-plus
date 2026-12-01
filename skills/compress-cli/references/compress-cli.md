@@ -42,14 +42,18 @@ credentials or external writes. Only real publication has write permissions
 and the release Environment; rehearsal cannot authorize it. Packaging contracts
 are owned by `.github/release-tools/README.md`.
 
-The local full submission gate remains required until enforceable trusted CI
-origin and protected cutover are verified under `docs/CI_VALIDATION.md`.
-Release candidates require successful PR and exact merged-main CI/Security Scan.
-Finalization automatically promotes its deterministic PR after focused protected
-checks, then verifies exact merge parents/tree, main containment and the
-deterministic `[skip ci]` merge subject instead of waiting for main workflows.
-Its branch commits never skip PR workflows. Already merged finalization requires
-independent proof, tree, publication and merge verification before resuming.
+The local submission proof remains required until enforceable trusted CI origin
+and protected cutover are verified under `docs/CI_VALIDATION.md`. Ordinary PRs
+use the deterministic focused impact profile, bind its scope digest and
+escalate to full for scope uncertainty under `docs/CI_VALIDATION.md`;
+`release/*` candidates use the full profile. Main pushes do not trigger validation
+workflows. Release candidates require successful full PR-head CI/Security Scan and
+exact merge parents/tree. Finalization automatically promotes its deterministic
+PR after focused protected checks, then verifies exact merge parents/tree, main
+containment and the deterministic `[skip ci]` merge subject instead of waiting
+for main workflows. Its branch commits never skip PR workflows. Already merged
+finalization requires independent proof, tree, publication and merge
+verification before resuming.
 
 ## Protected Semantics
 
@@ -124,7 +128,7 @@ publication authorization, and upstream-merge rules. Every validation command,
 including focused iteration checks, must run in Colima Docker containers on macOS,
 Docker inside WSL2 Debian or Ubuntu on Windows, or Docker on Linux. macOS
 deployments also use Colima Docker. Host-side validation is forbidden, including focused release metadata and deterministic
-finalization checks. `Submit PR` references this same environment for both
+finalization checks. `Submit PR` references this same environment for all
 profiles. After every validation attempt, remove project
 validation containers, temporary resources, and historical writable snapshots.
 Retain only project validation images and dependency caches whose deterministic

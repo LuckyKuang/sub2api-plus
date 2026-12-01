@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import validation_workspace as workspace
 
@@ -137,6 +138,28 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(b"accepted source\r\n", path.read_bytes())
         with workspace.snapshot(self.source, self.head, self.head) as target:
             self.assertEqual(path.read_bytes(), (target / "frontend/source.txt").read_bytes())
+
+    def test_windows_global_checkout_conversion_reaches_container_without_rewriting_git_config(self):
+        workspace.git(self.source, "config", "core.autocrlf", "true")
+        path = self.source / "frontend/source.txt"
+        path.unlink()
+        workspace.git(self.source, "checkout", "--", "frontend/source.txt")
+        workspace.git(self.source, "config", "--unset", "core.autocrlf")
+        self.assertEqual(b"accepted source\r\n", path.read_bytes())
+        metadata = path.stat()
+        os.utime(path, ns=(metadata.st_atime_ns, metadata.st_mtime_ns - 10_000_000_000))
+        self.assertIn("frontend/source.txt", workspace.git(self.source, "status", "--porcelain=v1"))
+        with mock.patch.dict(os.environ, {
+            "SUB2API_VALIDATION_SOURCE_GIT_ROOT": str(self.source),
+            "SUB2API_VALIDATION_SOURCE_AUTOCRLF": "true",
+        }):
+            with workspace.snapshot(self.source, self.head, self.head) as target:
+                self.assertEqual(b"accepted source\r\n", (target / "frontend/source.txt").read_bytes())
+            path.write_bytes(b"unvalidated change\r\n")
+            with self.assertRaisesRegex(RuntimeError, "clean"):
+                with workspace.snapshot(self.source, self.head, self.head):
+                    self.fail("conversion setting permitted modified source")
+        self.assertEqual("false", workspace.git(self.source, "config", "--get", "--default", "false", "core.autocrlf"))
 
     def test_mixed_clean_line_endings_do_not_invalidate_the_io_comparison(self):
         workspace.git(self.source, "config", "core.autocrlf", "true")

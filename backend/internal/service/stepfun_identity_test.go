@@ -22,8 +22,8 @@ func TestStepFunIdentitySourcePriorityAndImmutableSDK(t *testing.T) {
 		require.Equal(t, "stepcode (linux 6.8.0-31-generic; x64)", identity.UserAgent)
 	}
 	for _, candidate := range []OutboundIdentitySelection{
-		{Preset: "stepfun", Version: "0.84.4"},
-		{Preset: "stepfun", UserAgent: "step/0.84.4 (linux; node/v22.19.0; x64)"},
+		{Preset: "stepfun", Version: "0.1.8"},
+		{Preset: "stepfun", UserAgent: "step/0.1.8 (linux; node/v22.19.0; x64)"},
 		{Preset: "stepfun", UserAgent: "step (darwin 24.0; arm64)"},
 		{Preset: "stepfun", Headers: map[string]string{"X-Step-Client": "other"}},
 		{Preset: "stepfun", Headers: map[string]string{"X-Stainless-Package-Version": "99.0.0"}},
@@ -75,7 +75,7 @@ func TestStepFunRetrySnapshotAndFailoverResolveCredentialOwner(t *testing.T) {
 func TestStepFunPlatformCapabilitiesAndCredentialValidation(t *testing.T) {
 	require.Contains(t, AllowedQuotaPlatforms, "stepfun")
 	require.Equal(t, "stepfun", NormalizeOpenAICompatiblePlatform("stepfun"))
-	for _, model := range []string{"step-3.7-flash", "stepfun/future-model", "step/future-model"} {
+	for _, model := range []string{"step-5", "step-5-preview", "step-3.7-flash", "stepfun/future-model", "step/future-model"} {
 		platform, ok := DetectModelPlatform(model)
 		require.True(t, ok)
 		require.Equal(t, "stepfun", platform)

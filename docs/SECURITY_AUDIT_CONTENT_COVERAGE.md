@@ -836,9 +836,11 @@ neither operation changes the gateway extraction or audit ordering contract.
 
 StepFun response usage accepts the official flat `usage.cached_tokens` field
 and retains it through both response bridges. Client model catalogs also expose
-synced StepFun IDs and capabilities. These response/catalog changes introduce no
-new inference input fields or audit exemptions; both account types still use the
-same canonical extraction and pre-selection audit boundary above.
+synced StepFun IDs, positive output limits and capabilities. The Step 5 transport
+alignment changes only the final Chat Completions output-budget field to
+`max_tokens`; it adds no ingress endpoint, inference input field, audit exemption
+or side effect. Both account types still use the same canonical extraction and
+pre-selection audit boundary above.
 
 ### Error-record attribution
 

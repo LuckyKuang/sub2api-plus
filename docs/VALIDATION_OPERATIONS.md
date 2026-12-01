@@ -1,10 +1,12 @@
 # Validation operations
 
-The full local gate and exact base/head proof remain mandatory. Use focused
-container checks while editing, settle UI behavior, commit the final candidate,
-then run `skills/push-cli/scripts/push_cli.py submit-pr` once on that candidate.
-A new head or default-branch base requires a new full proof. CI may run alongside
-the local matrix for the same candidate; neither result substitutes for the other.
+The exact base/head local proof remains mandatory. Use focused container checks
+while editing, settle UI behavior, commit the final candidate, then run
+`skills/push-cli/scripts/push_cli.py submit-pr` once on that candidate. Its
+`auto` profile selects impact-scoped validation for an ordinary branch and the
+full matrix for a `release/*` candidate. A new head or default-branch base
+requires a new proof. CI may run alongside local validation for the same
+candidate; neither result substitutes for the other.
 
 ## macOS Colima
 
@@ -71,17 +73,28 @@ repository working directory; Windows drive paths never become Linux script
 arguments. This keeps focused policy lanes available through the same container
 boundary as local submission.
 
+When `check` or `submit-pr` selects backend integration on WSL2, an otherwise
+unconfigured launcher starts PostgreSQL and two Redis processes on a temporary
+Docker network. The image digests are declared in
+[`validation_fixtures.py`](../tools/validation_fixtures.py). The repository and
+Prompt Audit suites use separate databases and Redis processes. No fixture port
+is published. The launcher removes its containers, attached volumes, and
+network on completion or failure. Explicit fixture or validation network
+settings select the operator-managed path described in [CONTRIBUTING](../CONTRIBUTING.md).
+
 ## Source storage and I/O evidence
 
-WSL full validation defaults to a fresh Git checkout on the container's Linux
+WSL validation defaults to a fresh Git checkout on the container's Linux
 filesystem. It requires clean source and the exact recorded head; the exact base
 must be readable in its object store. Git probes disable optional index refresh
 locks so interrupted source reads cannot leave a host index lock. Mandatory
 locks for writes in the disposable clone remain enabled.
 The clone shares source objects read-only,
 but owns its index, refs, source and build outputs. The frozen Linux dependency
-generation remains reusable. Checkout conversion follows the source repository's
-Git settings to preserve byte parity and cache identities on Windows.
+generation remains reusable. Checkout conversion follows the effective Windows
+Git settings, including system and user settings, for the clean-source probe
+and the disposable checkout. A linked Windows worktree with an absolute Git
+pointer gets a translated, read-only pointer mounted in the container.
 Post-matrix host worktree/base/head checks still run.
 The private checkout path depends only on the resolved source location, preserving
 Go build-cache identity across disposable containers without changing compiler
@@ -92,7 +105,7 @@ The checkout is removed in `finally` and lives in the `--rm` container writable
 layer, so a stopped-container sweep also reclaims interrupted snapshots.
 
 `check --wsl-workspace bind` retains direct-bind execution for diagnosis. The same
-full matrix, resource limits and proof rules apply to both storage modes. macOS
+selected matrix, resource limits and proof rules apply to both storage modes. macOS
 and Linux continue to use their platform runtime and ordinary source binding.
 
 For an isolated filesystem comparison, run this **inside the pinned validation
@@ -122,9 +135,10 @@ explains why a Linux checkout is the candidate to measure.
 
 Parallel checks stream output as it arrives and emit a twenty-second heartbeat
 while quiet. Their bounded in-memory tail does not accumulate the full suite log.
-The full local matrix and CI lanes write atomic JSON summaries after each step,
-and finish with success/failure/interruption status. Summaries include exact Git
-metadata, image/cache generation, dependency-cache initial state, step duration,
+The full and focused local matrices and CI lanes write atomic JSON summaries
+after each step, and finish with success/failure/interruption status. Summaries
+include exact Git metadata, profile/scope digest, image/cache generation,
+dependency-cache initial state, step duration,
 heavy-slot waiting, exit code and whole-container cgroup peak/limit/CPU counters.
 Container counters are aggregate, not per-step RSS or CPU measurements.
 

@@ -18,9 +18,10 @@ Run from the repository root with an explicit custom tag:
 
 ## Release Boundary
 
-The release candidate must first be submitted with the default `full` profile
-of `push-cli submit-pr`. Release-candidate `promote-pr` accepts an explicit open,
-non-draft, same-repository PR to the GitHub default branch. Finalization may
+The release candidate must use a `release/*` branch (excluding
+`release/finalize-*`) and the `full` profile of `push-cli submit-pr`.
+Release-candidate `promote-pr` accepts an explicit open, non-draft,
+same-repository PR to the GitHub default branch. Finalization may
 also resume its already merged PR through the independently verified path below.
 For an open PR, its typed PR marker and
 profile-specific `sub2api/local-validation` status must match the current head
@@ -33,11 +34,13 @@ Wait for GitHub required checks, recheck the unchanged proof, then run protected
 native auto-merge. Never pass `--admin` or directly call a merge API that
 bypasses branch policy.
 
-After a release-candidate merge, resolve the actual merge commit, require it in
-`origin/main`, and wait for both `CI` and `Security Scan` push workflows at that exact SHA. A tag
-cannot be created before those runs succeed. The tag-triggered Release workflow
-revalidates and reuses this exact provenance instead of rerunning the complete
-application matrix.
+After a release-candidate merge, resolve the actual merge commit and require it
+in `origin/main`. Verify its parents are exactly the recorded base/head and its
+tree equals the fully validated PR-head tree. Recheck the full local status and
+successful `pull_request` runs of `CI` and `Security Scan` at that head. A tag
+cannot be created before this evidence matches. The tag-triggered Release
+workflow independently repeats these checks instead of rerunning the complete
+application matrix or waiting for main-push workflows.
 
 ## Tag and Publication
 
@@ -101,12 +104,13 @@ full-suite contexts in [CI validation](../../docs/CI_VALIDATION.md#focused-relea
 may be skipped for this independently verified profile. Never accept failed,
 cancelled or missing evidence, or a skipped required check for an ordinary PR.
 
-The branch commit has no skip marker. Protected auto-merge sets the exact
-subject `docs(release): mark <tag> published [skip ci]` to suppress CI and
-Security Scan on the resulting main push. Reconfigure an existing auto-merge
-request if its subject differs. Finalization succeeds only after verifying the
-actual merge's exact parents, tree, subject and containment in `origin/main`;
-it does not wait for main workflows. Positively identified pending checks/merge return status 2 with
+The branch commit has no skip marker. Protected auto-merge retains the exact
+subject `docs(release): mark <tag> published [skip ci]` as the deterministic
+finalization contract; no main-push validation workflow is triggered.
+Reconfigure an existing auto-merge request if its subject differs. Finalization
+succeeds only after verifying the actual merge's exact parents, tree, subject
+and containment in `origin/main`; it does not wait for main workflows.
+Positively identified pending checks/merge return status 2 with
 the PR URL and retry command. Failed checks and API errors remain failures.
 An already merged finalization can resume after independent proof, merge
 parents/tree/subject, main containment, published Release and deterministic metadata verification.

@@ -249,7 +249,7 @@ describe('AccountTestModal', () => {
     ['deepseek', 'deepseek-v4-pro'],
     ['kimi', 'kimi-for-coding'],
     ['minimax', 'MiniMax-M3'],
-    ['stepfun', 'step-5-preview'],
+    ['stepfun', 'step-5'],
     ['zhipu', 'glm-5.3']
   ] as const
 

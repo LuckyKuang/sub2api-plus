@@ -215,6 +215,28 @@ class ValidationProofTest(unittest.TestCase):
         with self.assertRaisesRegex(release_cli.ReleaseCliError, "head changed"):
             release_cli.require_promotable_pr(REPOSITORY, pr, "main")
 
+    def test_latest_local_validation_status_must_match_the_profile(self) -> None:
+        success = {
+            "context": release_cli.LOCAL_VALIDATION_CONTEXT,
+            "state": "success",
+            "description": release_cli.VALIDATION_DESCRIPTIONS[release_cli.FULL_PROFILE],
+            "id": 1,
+            "updated_at": "2026-12-01T00:00:00Z",
+        }
+        failure = {
+            **success,
+            "state": "failure",
+            "id": 2,
+            "updated_at": "2026-12-01T00:01:00Z",
+        }
+        with mock.patch.object(
+            release_cli, "json_capture", return_value={"statuses": [failure, success]},
+        ):
+            with self.assertRaisesRegex(release_cli.ReleaseCliError, "no successful full"):
+                release_cli.require_local_validation_status(
+                    REPOSITORY, HEAD, release_cli.FULL_PROFILE,
+                )
+
 
 class RepositoryPolicyTest(unittest.TestCase):
     def test_required_contexts_are_emitted_by_pull_request_workflows(self) -> None:
@@ -489,15 +511,20 @@ class PromotionTest(unittest.TestCase):
             mock.patch.object(release_cli, "remote_tag_exists", return_value=False),
             mock.patch.object(release_cli, "run_metadata_preflight"),
             mock.patch.object(release_cli, "require_required_pr_checks"),
+            mock.patch.object(release_cli.workflow_provenance, "require_candidate_workflows") as workflows,
             mock.patch.object(release_cli, "run_step") as run_step,
             mock.patch.object(release_cli, "run_command", return_value=completed),
-            mock.patch.object(release_cli, "watch_branch_runs") as watch,
+            mock.patch.object(release_cli, "require_candidate_merge") as merge_check,
+            mock.patch.object(release_cli, "require_candidate_provenance") as provenance,
         ):
             result = release_cli.promote_pull_request(
                 REPOSITORY, 17, TAG, Path("release-notes.md"), "origin"
             )
 
         self.assertEqual(MERGE, result)
+        workflows.assert_called_once_with(
+            REPOSITORY, pr=17, base=BASE, head=HEAD, branch=candidate.head_branch,
+        )
         merge_commands = [call.args[1] for call in run_step.call_args_list]
         self.assertIn(
             [
@@ -515,7 +542,8 @@ class PromotionTest(unittest.TestCase):
             merge_commands,
         )
         self.assertFalse(any("--admin" in command for command in merge_commands))
-        watch.assert_called_once_with(REPOSITORY, "main", MERGE)
+        merge_check.assert_called_once_with(merged, proof)
+        provenance.assert_called_once_with(REPOSITORY, "main", MERGE)
 
     def test_finalize_promotion_requires_published_tag_and_no_notes(self) -> None:
         final_branch = release_cli.finalization_branch(TAG)
@@ -855,8 +883,8 @@ class FinalizationAutomationTest(unittest.TestCase):
                 release_cli.require_required_pr_checks(REPOSITORY, 17, profile="release-finalization")
 
     def test_finalization_sets_merge_skip_marker_and_never_waits_for_main_ci(self):
-        # User contract: PR checks still run, and only the exact finalization
-        # merge subject suppresses main push workflows through GitHub's marker.
+        # User contract: PR checks still run, finalization retains its exact
+        # deterministic merge subject, and no main-push matrix is triggered.
         proof = release_cli.ValidationProof(BASE, HEAD, profile="release-finalization", tag=TAG)
         for enabled, subject in ((False, None), (True, None), (True, FINALIZATION_SUBJECT)):
             candidate = release_cli.PullRequest(**{
@@ -884,11 +912,11 @@ class FinalizationAutomationTest(unittest.TestCase):
                 mock.patch.object(release_cli, "run_step") as step,
                 mock.patch.object(release_cli, "run_command", return_value=subprocess.CompletedProcess([], 0, "")),
                 mock.patch.object(release_cli, "capture", side_effect=[BASE + " " + HEAD, "tree", "tree", FINALIZATION_SUBJECT]),
-                mock.patch.object(release_cli, "watch_branch_runs") as watch,
+                mock.patch.object(release_cli, "require_candidate_provenance") as provenance,
             ):
                 self.assertEqual(release_cli.promote_pull_request(REPOSITORY, 17, TAG, None, "origin"), MERGE)
             required.assert_called_once_with(REPOSITORY, 17, profile="release-finalization")
-            watch.assert_not_called()
+            provenance.assert_not_called()
             commands = [call.args[1] for call in step.call_args_list]
             if enabled and subject == FINALIZATION_SUBJECT:
                 self.assertEqual(commands, [])
@@ -997,7 +1025,7 @@ class FinalizationAutomationTest(unittest.TestCase):
              mock.patch.object(release_cli, 'require_release_workflow_success') as workflow, \
              mock.patch.object(release_cli, 'verify_release') as published, \
              mock.patch.object(release_cli, 'run_release_check') as focused, \
-             mock.patch.object(release_cli, 'watch_branch_runs') as watch:
+             mock.patch.object(release_cli, 'require_candidate_provenance') as provenance:
             result = release_cli.resume_merged_finalization(REPOSITORY, pr, TAG, 'origin', 'main')
         self.assertEqual(result, MERGE)
         status.assert_called_once_with(REPOSITORY, HEAD, release_cli.FINALIZATION_PROFILE)
@@ -1005,7 +1033,7 @@ class FinalizationAutomationTest(unittest.TestCase):
         workflow.assert_called_once_with(REPOSITORY, TAG, 'd' * 40)
         published.assert_called_once_with(REPOSITORY, TAG)
         self.assertEqual(focused.call_count, 2)
-        watch.assert_not_called()
+        provenance.assert_not_called()
         self.assertEqual(steps.call_count, 1)
         self.assertNotIn('merge', steps.call_args.args[1])
 
@@ -1017,11 +1045,11 @@ class FinalizationAutomationTest(unittest.TestCase):
                  mock.patch.object(release_cli, 'fetch_default_branch'), \
                  mock.patch.object(release_cli, 'capture', side_effect=values), \
                  mock.patch.object(release_cli, 'run_step') as steps, \
-                 mock.patch.object(release_cli, 'watch_branch_runs') as watch:
+                 mock.patch.object(release_cli, 'require_candidate_provenance') as provenance:
                 with self.assertRaises(release_cli.ReleaseCliError):
                     release_cli.resume_merged_finalization(REPOSITORY, self.merged(), TAG, 'origin', 'main')
             steps.assert_not_called()
-            watch.assert_not_called()
+            provenance.assert_not_called()
 
     def test_finalize_submits_then_calls_complete_promotion_flow(self):
         with tempfile.TemporaryDirectory() as temporary:

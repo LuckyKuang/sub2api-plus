@@ -27,7 +27,7 @@ func DefaultPricingFallbackModels() map[string]string {
 		PlatformZhipu:       "glm-5.3",
 		PlatformDeepseek:    "deepseek-v4.1-flash",
 		PlatformMiniMax:     "minimax-m3",
-		PlatformStepFun:     "step-5-preview",
+		PlatformStepFun:     "step-5",
 		PlatformOpenCodeGo:  "glm-5.3",
 		PlatformTypeSafe:    "jev-latest",
 		PlatformCommandCode: "deepseek-v4.1-flash",

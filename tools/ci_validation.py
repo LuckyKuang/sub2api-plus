@@ -19,6 +19,7 @@ from typing import Sequence
 import validation_checks
 import validation_runtime as runtime
 import validation_output
+import validation_scope
 
 
 ROOT = Path(os.environ.get("SUB2API_VALIDATION_ROOT", str(Path(__file__).resolve().parents[1]))).resolve()
@@ -114,12 +115,28 @@ def launch(
         )
 
 
-def run_lane(lane: str, *, base: str, tag: str | None = None) -> None:
+def run_lane(
+    lane: str, *, base: str, tag: str | None = None,
+    profile: str = "full", scope: dict[str, object] | None = None,
+) -> None:
     runtime.require_in_validation(tool="CI validation")
     if SHA_RE.fullmatch(base) is None:
         raise ValueError("CI validation requires an exact base SHA")
+    if profile not in {"full", "focused"}:
+        raise ValueError("CI lane profile must be full or focused")
+    if profile == "focused":
+        if not isinstance(scope, dict):
+            raise ValueError("focused CI validation requires the exact classified scope")
+        scope = validation_scope.scope_from_dict(scope).to_dict()
+        if (scope["base"] != base or scope["profile"] != "focused"
+                or scope["head"] != capture(["git", "rev-parse", "HEAD"])):
+            raise ValueError("focused CI validation requires the scope for this base and checkout HEAD")
+        if lane not in scope["lanes"]:
+            raise ValueError(f"lane {lane} is outside the focused validation scope")
     if lane in validation_checks.CI_STEP_NAMES:
-        for step in validation_checks.ci_steps(ROOT, lane, python=sys.executable, base=base):
+        for step in validation_checks.ci_steps(
+            ROOT, lane, python=sys.executable, base=base, profile=profile, scope=scope,
+        ):
             command = step.command
             if step.name == "Migration policy" and tag:
                 command = [sys.executable, "tools/check_new_migrations.py", "--target-release", tag]
@@ -168,6 +185,7 @@ def main() -> int:
     lane.add_argument("--lane", choices=(*validation_checks.CI_LANES, "finalization"), required=True)
     lane.add_argument("--base", required=True)
     lane.add_argument("--tag")
+    lane.add_argument("--profile", choices=("full", "focused"), default="full")
     lane.add_argument("--inside", action="store_true")
     args = parser.parse_args()
     try:
@@ -196,14 +214,24 @@ def main() -> int:
             expected_go = "go" + runtime.declared_validation_pins(ROOT)["GO_VERSION"]
             if capture(["go", "env", "GOVERSION"]) != expected_go:
                 raise RuntimeError("validation image does not match the declared Go version")
-            with validation_output.report_scope(ROOT, base=args.base,
-                                                profile="release-finalization" if args.lane == "finalization" else "full"):
-                run_lane(args.lane, base=args.base, tag=args.tag)
+            scope = None
+            if args.profile == "focused":
+                raw_scope = os.environ.get("VALIDATION_SCOPE")
+                if not raw_scope:
+                    raise ValueError("focused CI validation requires VALIDATION_SCOPE")
+                scope = validation_scope.scope_from_dict(json.loads(raw_scope)).to_dict()
+            profile = "release-finalization" if args.lane == "finalization" else args.profile
+            with validation_output.report_scope(
+                ROOT, base=args.base, profile=profile,
+                scope_digest=scope.get("scope_digest") if scope else None,
+            ):
+                run_lane(args.lane, base=args.base, tag=args.tag,
+                         profile=args.profile, scope=scope)
         else:
             # The launcher sets cwd to ROOT's container mount. Host absolute
             # paths (especially Windows drive paths) are not container paths.
             argv = ["python3", "tools/ci_validation.py", "lane", "--inside",
-                    "--lane", args.lane, "--base", args.base]
+                    "--lane", args.lane, "--base", args.base, "--profile", args.profile]
             if args.tag:
                 argv.extend(["--tag", args.tag])
             launch(argv, integration=args.lane == "test-integration")

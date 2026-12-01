@@ -33,7 +33,7 @@ class WindowsIntegrationEnvironmentTests(unittest.TestCase):
              mock.patch.object(ci_validation, "run_lane") as run_lane:
             self.assertEqual(0, ci_validation.main())
         launch.assert_called_once_with(
-            ["python3", "tools/ci_validation.py", "lane", "--inside", "--lane", "repository-policy", "--base", BASE],
+            ["python3", "tools/ci_validation.py", "lane", "--inside", "--lane", "repository-policy", "--base", BASE, "--profile", "full"],
             integration=False,
         )
         run_lane.assert_not_called()
@@ -189,6 +189,75 @@ class FullCoverageTests(unittest.TestCase):
 
 
 class ContainerAndProfileTests(unittest.TestCase):
+    def test_focused_lane_requires_exact_scope_and_rejects_unselected_lane(self) -> None:
+        scope = {
+            "schema": 1, "profile": "focused", "base": BASE, "head": "b" * 40,
+            "branch": "feature", "paths": ["docs/guide.md"],
+            "lanes": ["repository-policy"], "go_packages": [],
+            "frontend_files": [], "frontend_full": False,
+            "reasons": ["docs"], "tag": None, "scope_digest": "",
+        }
+        import validation_scope
+        scope["scope_digest"] = validation_scope.ValidationScope(
+            "focused", BASE, "b" * 40, "feature", ("docs/guide.md",),
+            ("repository-policy",), (), (), False, ("docs",),
+        ).digest()
+        with mock.patch.object(validation_runtime, "require_in_validation"), \
+             mock.patch.object(ci_validation, "capture", return_value="b" * 40), \
+             mock.patch.object(ci_validation, "execute") as execute:
+            with self.assertRaisesRegex(ValueError, "outside the focused"):
+                ci_validation.run_lane("frontend", base=BASE, profile="focused", scope=scope)
+        execute.assert_not_called()
+        with mock.patch.object(validation_runtime, "require_in_validation"), \
+             mock.patch.object(ci_validation, "capture", return_value="c" * 40), \
+             mock.patch.object(ci_validation, "execute") as execute:
+            with self.assertRaisesRegex(ValueError, "checkout HEAD"):
+                ci_validation.run_lane("repository-policy", base=BASE, profile="focused", scope=scope)
+        execute.assert_not_called()
+
+    def test_focused_ci_summary_records_the_scope_digest(self) -> None:
+        import validation_scope
+        scope = validation_scope.ValidationScope(
+            "focused", BASE, "b" * 40, "feature", ("docs/guide.md",),
+            ("repository-policy",), (), (), False, ("docs",),
+        ).to_dict()
+        expected_go = "go" + validation_runtime.declared_validation_pins(ROOT)["GO_VERSION"]
+        with (
+            mock.patch.dict(os.environ, {"VALIDATION_SCOPE": json.dumps(scope)}),
+            mock.patch.object(sys, "argv", [
+                "ci_validation.py", "lane", "--inside", "--lane", "repository-policy",
+                "--base", BASE, "--profile", "focused",
+            ]),
+            mock.patch.object(validation_runtime, "require_in_validation"),
+            mock.patch.object(ci_validation, "capture", side_effect=[expected_go, "b" * 40]),
+            mock.patch.object(ci_validation.validation_output, "report_scope") as report,
+            mock.patch.object(ci_validation, "run_lane") as run_lane,
+        ):
+            self.assertEqual(0, ci_validation.main())
+        report.assert_called_once_with(
+            ROOT, base=BASE, profile="focused", scope_digest=scope["scope_digest"],
+        )
+        run_lane.assert_called_once_with(
+            "repository-policy", base=BASE, tag=None, profile="focused", scope=scope,
+        )
+
+    def test_focused_frontend_uses_related_tests_and_full_mode_uses_full_suite(self) -> None:
+        scope = {"paths": ["frontend/src/view.ts"], "go_packages": [],
+                 "frontend_files": ["src/view.ts"], "frontend_full": False,
+                 "lanes": ["frontend"]}
+        commands = [tuple(step.command) for step in validation_checks.ci_steps(
+            ROOT, "frontend", python="python3", base=BASE, profile="focused", scope=scope,
+        )]
+        self.assertIn((
+            "pnpm", "--dir", "frontend", "exec", "vitest", "related", "--run",
+            "--passWithNoTests", "--maxWorkers=2", "src/view.ts",
+        ), commands)
+        scope["frontend_full"] = True
+        commands = [tuple(step.command) for step in validation_checks.ci_steps(
+            ROOT, "frontend", python="python3", base=BASE, profile="focused", scope=scope,
+        )]
+        self.assertIn(("pnpm", "--dir", "frontend", "run", "test:run", "--maxWorkers=2"), commands)
+
     def test_no_host_execution_even_with_an_environment_flag(self) -> None:
         with mock.patch.dict(os.environ, {"SUB2API_IN_VALIDATION": "1"}), \
              mock.patch.object(validation_runtime, "in_validation_container", return_value=False), \
@@ -282,9 +351,18 @@ class WorkflowCoverageTests(unittest.TestCase):
         self.assertIn('test "$UNIT_RESULT" = success', workflow)
         self.assertIn('test "$INTEGRATION_RESULT" = success', workflow)
 
-    def test_full_jobs_are_gated_before_allocating_validation_containers(self) -> None:
-        # docs/CI_VALIDATION.md: classify once per workflow; only verified
-        # finalization omits full lanes, at job level rather than step level.
+    def test_main_push_does_not_trigger_full_ci_or_security_matrix(self) -> None:
+        for name in ("backend-ci.yml", "security-scan.yml"):
+            workflow = (ROOT / ".github/workflows" / name).read_text()
+            triggers = yaml.safe_load(workflow)[True]
+            self.assertNotIn("push", triggers)
+            self.assertIn("pull_request", triggers)
+        security = yaml.safe_load((ROOT / ".github/workflows/security-scan.yml").read_text())
+        self.assertIn("schedule", security[True])
+
+    def test_focused_jobs_preserve_required_names_and_finalization_still_skips(self) -> None:
+        # Ordinary PRs run selected lanes; unselected required jobs succeed with
+        # an explicit no-op. Only verified finalization skips full-suite jobs.
         for filename, owner, lanes in [
             ("backend-ci.yml", "repository-policy",
              ("deployment-config", "test-unit", "test-integration",
@@ -305,14 +383,27 @@ class WorkflowCoverageTests(unittest.TestCase):
             ]
             self.assertEqual([job for job, _ in classifiers], [owner])
             self.assertEqual(jobs[owner]["outputs"]["profile"], "${{ steps.validation-profile.outputs.profile }}")
+            self.assertIn("scope", jobs[owner]["outputs"])
             for lane in lanes:
                 with self.subTest(workflow=filename, lane=lane):
                     self.assertEqual(jobs[lane]["needs"], owner)
-                    self.assertEqual(jobs[lane]["if"], f"needs.{owner}.outputs.profile == 'full'")
+                    self.assertEqual(
+                        jobs[lane]["if"],
+                        f"needs.{owner}.outputs.profile == 'full' || needs.{owner}.outputs.profile == 'focused'",
+                    )
                     steps = jobs[lane]["steps"]
-                    self.assertTrue(any(step.get("uses") == "./.github/actions/prepare-validation" for step in steps))
-                    checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
-                    self.assertIs(checkout["with"]["persist-credentials"], False)
+                    checkout = next(i for i, step in enumerate(steps)
+                                    if step.get("uses", "").startswith("actions/checkout@"))
+                    action = next(i for i, step in enumerate(steps)
+                                  if step.get("uses") == "./.github/actions/run-validation-lane")
+                    self.assertLess(checkout, action)
+                    self.assertIs(steps[checkout]["with"]["persist-credentials"], False)
+        action = (ROOT / ".github/actions/run-validation-lane/action.yml").read_text()
+        self.assertIn("outside the focused scope", action)
+        self.assertIn("--profile \"$VALIDATION_PROFILE\"", action)
+        for step in yaml.safe_load(action)["runs"]["steps"]:
+            if "run" in step:
+                self.assertEqual(step["shell"], "bash")
 
     def test_required_test_gate_rejects_failures_and_unverified_skips(self) -> None:
         # Execute the actual Actions guard, using expected outcomes derived from
@@ -321,6 +412,7 @@ class WorkflowCoverageTests(unittest.TestCase):
         script = jobs["test"]["steps"][0]["run"]
         cases = [
             ("full", "success", "success", "success", True),
+            ("focused", "success", "success", "success", True),
             ("release-finalization", "success", "skipped", "skipped", True),
             ("", "success", "skipped", "skipped", False),
             ("unknown", "success", "success", "success", False),
@@ -329,6 +421,8 @@ class WorkflowCoverageTests(unittest.TestCase):
             cases.extend([
                 ("full", "success", result, "success", False),
                 ("full", "success", "success", result, False),
+                ("focused", "success", result, "success", False),
+                ("focused", "success", "success", result, False),
                 ("release-finalization", result, "skipped", "skipped", False),
             ])
         for result in ("failure", "cancelled", "success", ""):
@@ -345,7 +439,7 @@ class WorkflowCoverageTests(unittest.TestCase):
 
     def test_classification_itself_runs_in_container(self) -> None:
         action = (ROOT / ".github/actions/classify-release-finalization/action.yml").read_text()
-        self.assertIn("tools/ci_validation.py exec -- python3 tools/release_finalization.py classify", action)
+        self.assertIn("tools/ci_validation.py exec -- python3 tools/validation_scope.py", action)
         self.assertIn('trap \'rm -f "$result_file"\' EXIT', action)
         self.assertIn('cat "$result_file" >> "$GITHUB_OUTPUT"', action)
 

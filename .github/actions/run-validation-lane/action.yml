@@ -1,0 +1,45 @@
+name: Run selected validation lane
+description: Run one full lane or an explicit focused no-op while preserving required check names.
+
+inputs:
+  lane:
+    description: Validation lane name
+    required: true
+  base:
+    description: Exact base SHA
+    required: true
+  profile:
+    description: full or focused
+    required: true
+  scope:
+    description: Canonical JSON scope for focused validation
+    required: false
+    default: '{"lanes":[]}'
+
+runs:
+  using: composite
+  steps:
+    - name: Confirm lane is outside the focused scope
+      if: inputs.profile == 'focused' && !contains(fromJSON(inputs.scope).lanes, inputs.lane)
+      shell: bash
+      env:
+        LANE: ${{ inputs.lane }}
+      run: echo "Lane $LANE is outside the verified focused scope; no checks are required."
+
+    - uses: ./.github/actions/prepare-validation
+      if: inputs.profile == 'full' || contains(fromJSON(inputs.scope).lanes, inputs.lane)
+      with:
+        lane: ${{ inputs.lane }}
+
+    - name: Run ${{ inputs.lane }} in the validation container
+      if: inputs.profile == 'full' || contains(fromJSON(inputs.scope).lanes, inputs.lane)
+      shell: bash
+      env:
+        VALIDATION_BASE: ${{ inputs.base }}
+        VALIDATION_PROFILE: ${{ inputs.profile }}
+        VALIDATION_SCOPE: ${{ inputs.scope }}
+        LANE: ${{ inputs.lane }}
+      run: |
+        set -euo pipefail
+        python3 tools/ci_validation.py lane --lane "$LANE" \
+          --base "$VALIDATION_BASE" --profile "$VALIDATION_PROFILE"

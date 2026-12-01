@@ -1146,12 +1146,13 @@ func (s *BillingService) initFallbackPricing() {
 	}
 
 	// ---- StepFun ----
-	// Official international USD / 1M tokens, reviewed 2026-10-08:
+	// Official international USD / 1M tokens, reviewed 2026-12-01:
 	// https://platform.stepfun.ai/docs/en/guides/pricing/details
 	// Cache misses include creation at the ordinary input rate. The router has
 	// variable underlying engines and no fixed rate; never give it a family price.
 	for model, rates := range map[string][3]float64{
-		"step-5-preview":       {1, .05, 2.70},
+		"step-5":               {1, .10, 2.70},
+		"step-5-preview":       {1, .10, 2.70},
 		"step-3.7-flash":       {.20, .04, 1.15},
 		"step-3.5-flash":       {.10, .02, .30},
 		"step-3.5-flash-2603":  {.10, .02, .30},

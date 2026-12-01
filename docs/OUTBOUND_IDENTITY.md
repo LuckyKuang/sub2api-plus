@@ -1477,7 +1477,7 @@ identity-policy difference, without inference attribution or SDK headers.
 Browser navigation uses the browser's own headers; the server does not claim
 it can override them. Cloud login initialization/polling and optional Passport
 account-session refresh use the same trusted product UA without inference SDK
-headers. The init body separately declares client `stepcode`, version `0.84.4`,
+headers. The init body separately declares client `stepcode`, version `0.1.8`,
 platform `linux-x64`; that provider-defined login audit metadata does not add a
 version segment to the product UA. Passport app/device headers are account-session
 protocol state and cannot select the identity source. No model-key refresh
@@ -1492,10 +1492,12 @@ Account > global native profile > compiled default applies atomically.
 Both OAuth and API Key retain Step-Code; foreign client-family selections are rejected.
 Retries, probes, discovery and native Plan usage retain the credential owner's
 snapshot; failover resolves the new owner. Final header privacy remains mandatory
-for every path. Cloud login is based on Step-Code commit
-`81e79bc4b699148d6823fedde9b5e70d9a80255f` (`login-client.ts`,
-`login-refresh.ts`, `pi-user-agent.ts`); the product-token migration from `step`
-to `stepcode` is an explicit source-backed identity change, not a version-only sync.
+for every path. The current cloud-login source review is Step-Code commit
+`17f98e9a53d5f2676aca3fab5e24425bcd3b25bf` (`login-client.ts`,
+`login-refresh.ts`, `pi-user-agent.ts`); the login body's `0.1.8` declaration comes
+from the published CLI install manifest, which does not map that release to a
+commit. The product-token migration from `step` to `stepcode` remains an explicit
+source-backed identity change, not a version-only sync.
 Settings preview exposes the shared profile and the Chat Completions wire block.
 
 Pre-account OAuth catalog discovery validates the ready session's owner,

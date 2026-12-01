@@ -14,6 +14,7 @@ from unittest import mock
 import validation_runtime as runtime
 import validation_output
 import validation_checks
+import validation_fixtures
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("operations_push_cli", ROOT / "skills/push-cli/scripts/push_cli.py")
@@ -23,6 +24,75 @@ spec.loader.exec_module(push)
 
 
 class OperationsTests(unittest.TestCase):
+    def test_wsl_worktree_mount_translates_only_the_container_git_pointer(self):
+        selected = runtime.Runtime("wsl2-docker", ("wsl", "--exec"), "/mnt/c/worktree")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            declaration = "gitdir: C:/main repo/.git/worktrees/test\n"
+            marker = root / ".git"
+            marker.write_text(declaration)
+
+            def capture(command):
+                if command[-1] == "core.autocrlf":
+                    return "true"
+                if command[-1] == "core.eol":
+                    return "native"
+                if command[-1] == "C:/main repo/.git/worktrees/test":
+                    return "/mnt/c/main repo/.git/worktrees/test"
+                return command[-1]
+
+            with runtime.wsl_source_git_args(selected, root, capture=capture) as args:
+                self.assertIn("SUB2API_VALIDATION_SOURCE_AUTOCRLF=true", args)
+                self.assertIn("SUB2API_VALIDATION_SOURCE_EOL=crlf", args)
+                source, destination = args[-1].split(":", 1)
+                self.assertEqual("/mnt/c/worktree/.git:ro", destination)
+                translated = Path(source)
+                self.assertEqual("gitdir: /mnt/c/main repo/.git/worktrees/test\n", translated.read_text())
+                self.assertEqual(declaration, marker.read_text())
+            self.assertFalse(translated.exists())
+
+    def test_wsl_integration_owns_services_and_restores_environment_on_validation_failure(self):
+        selected = runtime.Runtime("wsl2-docker", ("fake-wsl",), "/mnt/c/repo")
+        with (
+            mock.patch.dict(os.environ, {"WSLENV": "OTHER/u"}, clear=True),
+            mock.patch.object(validation_fixtures.secrets, "token_hex", return_value="0123456789abcdef"),
+            mock.patch.object(validation_fixtures.secrets, "token_urlsafe", return_value="test-only-password"),
+            mock.patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, b"")) as docker,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "validation failed"):
+                with validation_fixtures.wsl_integration_fixtures(selected, root=ROOT, needed=True):
+                    self.assertIn("/sub2api_fixture?", os.environ["SUB2API_TEST_POSTGRES_DSN"])
+                    self.assertIn("/prompt_audit_fixture?", os.environ["PROMPT_AUDIT_TEST_POSTGRES_DSN"])
+                    self.assertEqual("redis:6379", os.environ["SUB2API_TEST_REDIS_ADDR"])
+                    self.assertEqual("prompt-redis:6379", os.environ["PROMPT_AUDIT_TEST_REDIS_ADDR"])
+                    self.assertIn("PROMPT_AUDIT_TEST_POSTGRES_DSN", os.environ["WSLENV"].split(":"))
+                    raise RuntimeError("validation failed")
+            self.assertEqual({"WSLENV": "OTHER/u"}, dict(os.environ))
+
+        commands = [call.args[0][2:] for call in docker.call_args_list]
+        network = "sub2api-validation-fixture-0123456789abcdef"
+        self.assertEqual(["network", "create", network], commands[0])
+        self.assertEqual([
+            ["rm", "-f", "-v", network + "-prompt-redis"],
+            ["rm", "-f", "-v", network + "-redis"],
+            ["rm", "-f", "-v", network + "-postgres"],
+            ["network", "rm", network],
+        ], commands[-4:])
+        self.assertNotIn("test-only-password", str(commands))
+        self.assertEqual(3, sum(command[0] == "create" for command in commands))
+        for command in commands:
+            self.assertNotIn("--publish", command)
+
+    def test_wsl_fixtures_preserve_external_configuration_and_skip_unneeded_services(self):
+        selected = runtime.Runtime("wsl2-docker")
+        with mock.patch.object(subprocess, "run") as docker:
+            for environment, needed in (({}, False), ({"SUB2API_TEST_POSTGRES_DSN": "fixture"}, True),
+                                        ({"SUB2API_VALIDATION_WSL_NETWORK": "host"}, True)):
+                with self.subTest(environment=environment, needed=needed), mock.patch.dict(os.environ, environment, clear=True):
+                    with validation_fixtures.wsl_integration_fixtures(selected, root=ROOT, needed=needed):
+                        self.assertEqual(environment, dict(os.environ))
+        docker.assert_not_called()
+
     def test_unicode_progress_survives_a_windows_legacy_console(self):
         raw = io.BytesIO()
         console = io.TextIOWrapper(raw, encoding="gbk")

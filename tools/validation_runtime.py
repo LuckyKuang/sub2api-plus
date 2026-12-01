@@ -18,6 +18,7 @@ import shlex
 import shutil
 import stat
 import subprocess
+import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -33,6 +34,12 @@ PROXY_ENV_NAMES = (
     "https_proxy",
     "no_proxy",
 )
+VALIDATION_SCOPE_ENV = "VALIDATION_SCOPE"
+SOURCE_GIT_ROOT_ENV = "SUB2API_VALIDATION_SOURCE_GIT_ROOT"
+SOURCE_GIT_SETTINGS = {
+    "core.autocrlf": ("SUB2API_VALIDATION_SOURCE_AUTOCRLF", "false"),
+    "core.eol": ("SUB2API_VALIDATION_SOURCE_EOL", "native"),
+}
 INTEGRATION_ENV_NAMES = (
     "SUB2API_TEST_POSTGRES_DSN",
     "SUB2API_TEST_REDIS_ADDR",
@@ -152,7 +159,7 @@ def configure_wsl_environment() -> None:
     entries = os.environ.get("WSLENV", "").split(":")
     entries = [entry for entry in entries if entry]
     present = {entry.split("/", 1)[0] for entry in entries}
-    for name in (*PROXY_ENV_NAMES, *INTEGRATION_ENV_NAMES):
+    for name in (*PROXY_ENV_NAMES, *INTEGRATION_ENV_NAMES, VALIDATION_SCOPE_ENV):
         if os.environ.get(name) and name not in present:
             entries.append(name)
             present.add(name)
@@ -564,6 +571,39 @@ def worktree_git_mount(runtime: Runtime, root: Path) -> list[str]:
     return bind_mount_args(runtime, source, source)
 
 
+@contextmanager
+def wsl_source_git_args(runtime: Runtime, root: Path, *, capture: Capture):
+    if runtime.name != "wsl2-docker":
+        yield []
+        return
+
+    args = ["--env", f"{SOURCE_GIT_ROOT_ENV}={mount_root(runtime, root)}"]
+    for setting, (name, default) in SOURCE_GIT_SETTINGS.items():
+        value = capture(["git", "-C", str(root), "config", "--get", "--default", default, setting])
+        if setting == "core.eol" and value == "native":
+            value = "crlf"
+        args.extend(["--env", f"{name}={value}"])
+
+    marker = root / ".git"
+    if not marker.is_file():
+        yield args
+        return
+    declaration = marker.read_text(encoding="utf-8").strip().removeprefix("gitdir: ")
+    if not re.match(r"^[A-Za-z]:[\\/]", declaration):
+        yield args
+        return
+
+    def linux_path(path: str) -> str:
+        return capture([*runtime.prefix, "wslpath", "-a", path.replace("\\", "/")])
+
+    with tempfile.TemporaryDirectory(prefix="sub2api-worktree-") as directory:
+        translated = Path(directory) / "gitfile"
+        translated.write_text(f"gitdir: {linux_path(declaration)}\n", encoding="utf-8")
+        source = linux_path(str(translated))
+        destination = f"{mount_root(runtime, root)}/.git"
+        yield [*args, "--volume", f"{source}:{destination}:ro"]
+
+
 def validation_network_args(runtime: Runtime) -> list[str]:
     network = os.environ.get("SUB2API_VALIDATION_DOCKER_NETWORK", "").strip()
     mode = os.environ.get("SUB2API_VALIDATION_WSL_NETWORK", "").strip()
@@ -702,7 +742,7 @@ def validation_run_command(
     ]
     if user:
         command.extend(["--user", user])
-    for name in (*PROXY_ENV_NAMES, *INTEGRATION_ENV_NAMES):
+    for name in (*PROXY_ENV_NAMES, *INTEGRATION_ENV_NAMES, VALIDATION_SCOPE_ENV):
         if os.environ.get(name):
             # The engine inherits the value without placing it in the command
             # line, process list, or validation logs.
@@ -784,7 +824,10 @@ def launch_in_validation(
             command[index:index] = ["--env", "SUB2API_VALIDATION_REPORT_DIR=/tmp/sub2api-validation-report",
                                     "--env", f"SUB2API_VALIDATION_IMAGE_GENERATION={validation_image_digest(inputs)}",
                                     "--env", f"SUB2API_VALIDATION_CACHE_GENERATION={cache_generation}"]
-        run_step("In-container validation", command)
+        with wsl_source_git_args(runtime, root, capture=capture) as git_args:
+            index = command.index(image)
+            command[index:index] = git_args
+            run_step("In-container validation", command)
     except BaseException:
         try:
             cleanup_validation_runtime(

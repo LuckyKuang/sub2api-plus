@@ -42,7 +42,7 @@ func TestPlatformPricingFallback_DefaultsHaveExactSystemPricesForAllConcretePlat
 		{"zhipu", "glm-5.3", 1.4e-6, 4.4e-6},
 		{"deepseek", "deepseek-v4.1-flash", 0.15e-6, 0.60e-6},
 		{"minimax", "minimax-m3", 0.60e-6, 2.40e-6},
-		{"stepfun", "step-5-preview", 1e-6, 2.70e-6},
+		{"stepfun", "step-5", 1e-6, 2.70e-6},
 		{"opencode_go", "glm-5.3", 1.4e-6, 4.4e-6},
 		{"typesafe", "jev-latest", 0.042e-6, 0},
 		{"command_code", "deepseek-v4.1-flash", 0.15e-6, 0.60e-6},

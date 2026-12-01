@@ -7,6 +7,7 @@ import argparse
 import concurrent.futures
 from contextlib import ExitStack, nullcontext
 import json
+import os
 import platform
 import re
 import shlex
@@ -16,7 +17,7 @@ import sys
 import tempfile
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Sequence
 
@@ -28,15 +29,20 @@ if str(TOOLS) not in sys.path:
 import validation_runtime
 import release_validation
 import validation_checks
+import validation_fixtures
 import validation_output
+import validation_scope
 
 DEFAULT_REMOTE = "origin"
 EXPECTED_REPOSITORY = "LuckyKuang/sub2api-plus"
 LOCAL_VALIDATION_CONTEXT = "sub2api/local-validation"
+AUTO_PROFILE = "auto"
+FOCUSED_PROFILE = "focused"
 FULL_PROFILE = "full"
 FINALIZATION_PROFILE = "release-finalization"
-VALIDATION_PROFILES = (FULL_PROFILE, FINALIZATION_PROFILE)
+VALIDATION_PROFILES = (AUTO_PROFILE, FOCUSED_PROFILE, FULL_PROFILE, FINALIZATION_PROFILE)
 VALIDATION_DESCRIPTIONS = {
+    FOCUSED_PROFILE: "Impact-scoped platform-container validation passed",
     FULL_PROFILE: "Platform-container validation passed",
     FINALIZATION_PROFILE: "Deterministic release finalization passed",
 }
@@ -73,6 +79,7 @@ class ValidationProof:
     head: str
     profile: str = FULL_PROFILE
     tag: str | None = None
+    scope_digest: str | None = None
 
 
 ValidationStep = validation_checks.ValidationStep
@@ -384,6 +391,8 @@ def launch_in_validation(
     exact_head: str | None = None,
     exact_base: str | None = None,
     source_mode: str = "bind",
+    profile: str = FULL_PROFILE,
+    scope: dict[str, object] | None = None,
 ) -> None:
     repo = validation_runtime.mount_root(runtime, ROOT)
     script = validation_runtime.container_path(SCRIPT, runtime, ROOT)
@@ -399,6 +408,7 @@ def launch_in_validation(
     ]
     if base_ref:
         argv.extend(["--base-ref", base_ref])
+    argv.extend(["--profile", profile])
     if serial:
         argv.append("--serial")
     if runtime.name == "wsl2-docker" and source_mode == "linux":
@@ -406,17 +416,29 @@ def launch_in_validation(
             raise PushCliError("Linux validation workspace requires exact base/head inputs")
         argv = ["python3", f"{repo}/tools/validation_workspace.py", "run",
                 "--source", repo, "--head", exact_head, "--base", exact_base, "--", *argv]
-    try:
-        validation_runtime.launch_in_validation(
-            runtime,
-            argv,
-            root=ROOT,
-            capture=capture,
-            run_step=lambda name, command: run_step(name, command),
-            reports=exact_head is not None,
+    previous_scope = os.environ.get(validation_runtime.VALIDATION_SCOPE_ENV)
+    if scope is not None:
+        os.environ[validation_runtime.VALIDATION_SCOPE_ENV] = json.dumps(
+            scope, sort_keys=True, separators=(",", ":"),
         )
+    try:
+        integration = profile == FULL_PROFILE or (scope is not None and "test-integration" in scope["lanes"])
+        with validation_fixtures.wsl_integration_fixtures(runtime, root=ROOT, needed=integration):
+            validation_runtime.launch_in_validation(
+                runtime,
+                argv,
+                root=ROOT,
+                capture=capture,
+                run_step=lambda name, command: run_step(name, command),
+                reports=exact_head is not None,
+            )
     except validation_runtime.ValidationRuntimeError as error:
         raise PushCliError(str(error)) from error
+    finally:
+        if previous_scope is None:
+            os.environ.pop(validation_runtime.VALIDATION_SCOPE_ENV, None)
+        else:
+            os.environ[validation_runtime.VALIDATION_SCOPE_ENV] = previous_scope
 
 
 def run_step(
@@ -518,6 +540,8 @@ def run_local_checks(
     *,
     base_ref: str | None = None,
     serial: bool = False,
+    profile: str = FULL_PROFILE,
+    scope: dict[str, object] | None = None,
 ) -> None:
     python = sys.executable
     frontend_workers = 4 if serial else 2
@@ -525,20 +549,37 @@ def run_local_checks(
     base_check = run_command(
         ["git", "rev-parse", "--verify", migration_base], capture=True
     )
-    steps = validation_checks.full_steps(
-        ROOT, python=python, frontend_workers=frontend_workers,
-        migration_base=migration_base if base_check.returncode == 0 else None,
-    )
+    if profile == FOCUSED_PROFILE:
+        if scope is None:
+            raise PushCliError("focused local validation requires an exact scope")
+        steps = validation_checks.focused_steps(
+            ROOT, scope, python=python, frontend_workers=frontend_workers,
+            migration_base=migration_base if base_check.returncode == 0 else None,
+        )
+    else:
+        steps = validation_checks.full_steps(
+            ROOT, python=python, frontend_workers=frontend_workers,
+            migration_base=migration_base if base_check.returncode == 0 else None,
+        )
 
     started = time.monotonic()
+    frontend_selected = any(step.lane == "frontend" for step in steps)
     if serial:
         for step in steps:
             run_step(step.name, step.command, step.cwd)
-        run_frontend_security_check()
+        if frontend_selected:
+            run_frontend_security_check()
     else:
         # Go compilation and whole-program lint each consume several GiB. Run
         # those lanes in order within the 8-GiB VM; frontend remains concurrent.
-        lane_groups = (("backend-tests", "backend-lint-policy"), ("frontend",))
+        backend_lanes = tuple(
+            lane for lane in ("backend-tests", "backend-lint-policy")
+            if any(step.lane == lane for step in steps)
+        )
+        lane_groups = tuple(
+            group for group in (backend_lanes, ("frontend",) if frontend_selected else ())
+            if group
+        )
         stop_requested = threading.Event()
         memory_slot = threading.Lock()
         memory_steps = {"Backend unit tests", "Backend integration tests", "Backend lint",
@@ -608,7 +649,7 @@ def run_local_checks(
 
     mode = "serial" if serial else "parallel"
     print(
-        f"\nFull local matrix ({mode}) completed in "
+        f"\nLocal {profile} matrix ({mode}) completed in "
         f"{time.monotonic() - started:.1f}s"
     )
 
@@ -704,6 +745,43 @@ def require_latest_base(
     return ValidationProof(base=base, head=head, profile=profile, tag=tag)
 
 
+def classify_scope(
+    proof: ValidationProof, branch: str,
+) -> tuple[ValidationProof, dict[str, object] | None]:
+    result = release_validation.run(
+        [
+            sys.executable, "tools/validation_scope.py",
+            "--base", proof.base, "--head", proof.head,
+            "--branch", branch, "--event", "pull_request", "--json",
+        ],
+        root=ROOT,
+    )
+    if result.returncode:
+        detail = (result.stdout or "").strip()
+        raise PushCliError(
+            "validation scope classification failed"
+            + (f": {detail[-2000:]}" if detail else "")
+        )
+    scope = None
+    for line in reversed((result.stdout or "").splitlines()):
+        try:
+            payload = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(payload, dict) and payload.get("schema") == 1:
+            scope = validation_scope.scope_from_dict(payload)
+            break
+    if scope is None:
+        raise PushCliError("validation scope classifier returned no exact scope")
+    if scope.base != proof.base or scope.head != proof.head:
+        raise PushCliError("validation scope does not match the recorded base/head")
+    if scope.profile == FULL_PROFILE:
+        return replace(proof, profile=FULL_PROFILE, scope_digest=None), None
+    if scope.profile == FOCUSED_PROFILE:
+        return replace(proof, profile=FOCUSED_PROFILE, scope_digest=scope.digest()), scope.to_dict()
+    raise PushCliError(f"validation scope returned unsupported PR profile: {scope.profile}")
+
+
 def require_unchanged_proof(
     proof: ValidationProof,
     remote: str,
@@ -727,6 +805,10 @@ def validation_marker(proof: ValidationProof) -> str:
     }
     if proof.tag is not None:
         data["tag"] = proof.tag
+    if proof.profile == FOCUSED_PROFILE:
+        if proof.scope_digest is None:
+            raise PushCliError("focused validation proof requires a scope digest")
+        data["scope"] = proof.scope_digest
     payload = json.dumps(data, separators=(",", ":"), sort_keys=True)
     return f"<!-- sub2api-submit-pr: {payload} -->"
 
@@ -806,11 +888,11 @@ def open_pull_requests(
 
 
 def default_pr_body(branch: str, proof: ValidationProof) -> str:
-    validation = (
-        "Platform-container validation matrix passed."
-        if proof.profile == FULL_PROFILE
-        else f"Deterministic finalization for `{proof.tag}` passed."
-    )
+    validation = {
+        FOCUSED_PROFILE: "Impact-scoped platform-container validation passed.",
+        FULL_PROFILE: "Platform-container validation matrix passed.",
+        FINALIZATION_PROFILE: f"Deterministic finalization for `{proof.tag}` passed.",
+    }[proof.profile]
     return (
         "## Summary\n\n"
         f"Submit `{branch}` after the repository local-validation gate.\n\n"
@@ -1034,8 +1116,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--profile",
         choices=VALIDATION_PROFILES,
-        default=FULL_PROFILE,
-        help="validation profile for submit-pr",
+        default=None,
+        help="validation profile; auto selects focused or full from the exact candidate",
     )
     parser.add_argument(
         "--tag",
@@ -1052,7 +1134,7 @@ def parse_args() -> argparse.Namespace:
         help="confirm deleting Sub2API validation images, caches, and containers in the selected runtime/profile (only for clean)",
     )
     parser.add_argument("--wsl-workspace", choices=("linux", "bind"), default="linux",
-                        help="WSL full validation source storage; bind is the diagnostic comparison mode")
+                        help="WSL validation source storage; bind is the diagnostic comparison mode")
     return parser.parse_args()
 
 
@@ -1061,6 +1143,8 @@ def main() -> int:
     validation_output.configure_console()
     args = parse_args()
     ROOT = args.repo_root.resolve()
+    if args.profile is None:
+        args.profile = AUTO_PROFILE if args.action in {"check", "submit-pr"} else FULL_PROFILE
     sessions = ExitStack()
     try:
         if args.in_validation:
@@ -1078,13 +1162,25 @@ def main() -> int:
                 raise PushCliError("in-container execution only supports check")
             branch = current_branch()
             check_toolchains()
-            with validation_output.report_scope(ROOT, base=args.base_ref):
+            scope = None
+            if args.profile == FOCUSED_PROFILE:
+                scope = validation_scope.scope_from_dict(
+                    json.loads(os.environ[validation_runtime.VALIDATION_SCOPE_ENV])
+                ).to_dict()
+            if args.profile == AUTO_PROFILE:
+                raise PushCliError("in-container validation requires a resolved profile")
+            with validation_output.report_scope(
+                ROOT, base=args.base_ref, profile=args.profile,
+                scope_digest=scope.get("scope_digest") if scope else None,
+            ):
                 run_local_checks(
                     args.remote,
                     branch,
                     Runtime("in-validation"),
                     base_ref=args.base_ref,
                     serial=args.serial,
+                    profile=args.profile,
+                    scope=scope,
                 )
             print("\nIn-container push checks passed.")
             return 0
@@ -1111,14 +1207,16 @@ def main() -> int:
             print("\n已删除所选运行时/profile 的 Sub2API 验证镜像、缓存与容器。")
             return 0
 
-        if args.action != "submit-pr" and (
+        if args.action not in {"check", "submit-pr"} and (
             args.profile != FULL_PROFILE or args.tag is not None
         ):
-            raise PushCliError("--profile and --tag are valid only for submit-pr")
+            raise PushCliError("--profile and --tag are valid only for check or submit-pr")
         if args.serial and args.action not in {"check", "submit-pr"}:
             raise PushCliError("--serial is valid only for check or submit-pr")
-        if args.profile == FULL_PROFILE and args.tag is not None:
-            raise PushCliError("the full validation profile does not accept --tag")
+        if args.tag is not None and args.profile != FINALIZATION_PROFILE:
+            raise PushCliError("--tag is valid only for release-finalization")
+        if args.profile == FINALIZATION_PROFILE and args.action != "submit-pr":
+            raise PushCliError("release-finalization is valid only for submit-pr")
         if args.profile == FINALIZATION_PROFILE and args.tag is None:
             raise PushCliError("release-finalization submit-pr requires --tag")
         if args.profile == FINALIZATION_PROFILE and args.serial:
@@ -1155,17 +1253,29 @@ def main() -> int:
             return 0
 
         proof = None
+        scope = None
         base_ref = args.base_ref
         if args.action == "submit-pr":
             proof = require_latest_base(
                 args.remote,
                 default_branch,
-                profile=args.profile,
+                profile=args.profile if args.profile != AUTO_PROFILE else FULL_PROFILE,
                 tag=args.tag,
             )
             base_ref = f"{args.remote}/{default_branch}"
+            if args.profile in {AUTO_PROFILE, FOCUSED_PROFILE}:
+                if args.profile == FOCUSED_PROFILE and validation_scope.is_release_candidate(branch):
+                    raise PushCliError("release-candidate branches require the full validation profile")
+                proof, scope = classify_scope(proof, branch)
         else:
             require_clean_worktree()
+            exact_base = capture(["git", "rev-parse", base_ref or f"{args.remote}/{default_branch}"])
+            exact_head = capture(["git", "rev-parse", "HEAD"])
+            proof = ValidationProof(exact_base, exact_head, profile=FULL_PROFILE)
+            if args.profile in {AUTO_PROFILE, FOCUSED_PROFILE}:
+                if args.profile == FOCUSED_PROFILE and validation_scope.is_release_candidate(branch):
+                    raise PushCliError("release-candidate branches require the full validation profile")
+                proof, scope = classify_scope(proof, branch)
         if proof is not None and proof.profile == FINALIZATION_PROFILE:
             run_release_finalization_checks(proof, branch, args.remote)
         else:
@@ -1181,11 +1291,13 @@ def main() -> int:
             launch_in_validation(
                 runtime,
                 args.remote,
-                base_ref=proof.base if proof else capture(["git", "rev-parse", base_ref or f"{args.remote}/{default_branch}"]),
+                base_ref=proof.base,
                 serial=args.serial,
-                exact_head=proof.head if proof else capture(["git", "rev-parse", "HEAD"]),
-                exact_base=proof.base if proof else capture(["git", "rev-parse", base_ref or f"{args.remote}/{default_branch}"]),
+                exact_head=proof.head,
+                exact_base=proof.base,
                 source_mode=args.wsl_workspace,
+                profile=proof.profile,
+                scope=scope,
             )
         ensure_clean_after_checks()
         profile = proof.profile if proof is not None else FULL_PROFILE
