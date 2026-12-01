@@ -157,6 +157,8 @@ foreground session until exit. Validation checks default to a disposable exact-c
 Linux checkout; `--wsl-workspace bind` selects direct-bind diagnosis. Streaming
 progress, durable summaries, proxy setup, I/O comparison and precise cleanup
 ownership are documented in [validation operations](../../../docs/VALIDATION_OPERATIONS.md).
+For backend integration on WSL, the launcher provisions isolated PostgreSQL and
+Redis on a disposable Docker network when fixture and network settings are unset.
 
 ## Recovery
 

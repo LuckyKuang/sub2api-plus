@@ -228,8 +228,8 @@ class GoEventCoverageTests(unittest.TestCase):
                 for profile in profiles for protocol in protocols for mode in ("timeout", "refused", "407")
             },
             ("integration", "./internal/integration", "TestStepFunBusinessMatrix"): {
-                f"{profile}/{protocol}/stream={stream}/failure={failure}"
-                for profile in profiles for protocol in protocols
+                f"{model}/{profile}/{protocol}/stream={stream}/failure={failure}"
+                for model in ("step-5", "step-5-preview") for profile in profiles for protocol in protocols
                 for stream in ("false", "true") for failure in (503, 429)
             },
         })

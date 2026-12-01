@@ -29,6 +29,7 @@ if str(TOOLS) not in sys.path:
 import validation_runtime
 import release_validation
 import validation_checks
+import validation_fixtures
 import validation_output
 import validation_scope
 
@@ -421,14 +422,16 @@ def launch_in_validation(
             scope, sort_keys=True, separators=(",", ":"),
         )
     try:
-        validation_runtime.launch_in_validation(
-            runtime,
-            argv,
-            root=ROOT,
-            capture=capture,
-            run_step=lambda name, command: run_step(name, command),
-            reports=exact_head is not None,
-        )
+        integration = profile == FULL_PROFILE or (scope is not None and "test-integration" in scope["lanes"])
+        with validation_fixtures.wsl_integration_fixtures(runtime, root=ROOT, needed=integration):
+            validation_runtime.launch_in_validation(
+                runtime,
+                argv,
+                root=ROOT,
+                capture=capture,
+                run_step=lambda name, command: run_step(name, command),
+                reports=exact_head is not None,
+            )
     except validation_runtime.ValidationRuntimeError as error:
         raise PushCliError(str(error)) from error
     finally:

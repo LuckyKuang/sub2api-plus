@@ -31,6 +31,9 @@ must be exercised in the current run. Setup and environment reads before
 `TestMain` calls `m.Run` are outside Go's test-input logging, and remote service
 state cannot be established by a cached test result. This disables only test
 result reuse; the pinned compilation and dependency caches remain available.
+Local WSL2 submission starts disposable PostgreSQL and Redis for selected
+integration checks when no explicit fixture or network settings are supplied.
+The [validation operations](VALIDATION_OPERATIONS.md) guide owns their lifecycle.
 
 | Context / lane | Coverage | Relationship to local full |
 | --- | --- | --- |

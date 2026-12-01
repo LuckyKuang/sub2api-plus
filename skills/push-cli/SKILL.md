@@ -109,7 +109,9 @@ The shared launcher fixes the Go and Node memory budgets described in
 [CI validation](../../docs/CI_VALIDATION.md#containers-and-platform-coverage),
 so local and CI builds do not inherit different host defaults.
 WSL validation checks use an exact-commit disposable Linux checkout; `--wsl-workspace
-bind` is the diagnostic comparison mode. Complete commands, progress/report
+bind` is the diagnostic comparison mode. WSL checks that select backend
+integration provision disposable PostgreSQL and Redis unless an explicit fixture
+or validation network is configured. Complete commands, progress/report
 retention, proxy handling and scoped BuildKit ownership are in
 [validation operations](../../docs/VALIDATION_OPERATIONS.md).
 After every container validation attempt, push-cli relies on `--rm` to remove

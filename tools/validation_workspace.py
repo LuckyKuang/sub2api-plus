@@ -35,7 +35,14 @@ def snapshot(source: Path, head: str, base: str) -> Iterator[Path]:
     it never copies uncommitted source or reuses a historical writable snapshot.
     """
     source = source.resolve()
-    if git(source, "rev-parse", "HEAD") != head or git(source, "status", "--porcelain=v1", "--untracked-files=all"):
+    host_settings = os.environ if os.environ.get(validation_runtime.SOURCE_GIT_ROOT_ENV) == str(source) else {}
+    settings = {
+        setting: host_settings.get(name) or git(source, "config", "--get", "--default", default, setting)
+        for setting, (name, default) in validation_runtime.SOURCE_GIT_SETTINGS.items()
+    }
+    overrides = [arg for setting, value in settings.items() for arg in ("-c", f"{setting}={value}")]
+    if (git(source, "rev-parse", "HEAD") != head
+            or git(source, *overrides, "status", "--porcelain=v1", "--untracked-files=all")):
         raise RuntimeError("validation source must be clean and match the recorded HEAD")
     branch = git(source, "branch", "--show-current")
     if not branch:
@@ -53,9 +60,8 @@ def snapshot(source: Path, head: str, base: str) -> Iterator[Path]:
         # Checkout conversion is part of the source representation. In
         # particular, preserve Windows CRLF inputs and deterministic cache IDs
         # instead of measuring different bytes on the two filesystems.
-        for name, default in (("core.autocrlf", "false"), ("core.eol", "native")):
-            value = git(source, "config", "--get", "--default", default, name)
-            git(target, "config", name, value)
+        for setting, value in settings.items():
+            git(target, "config", setting, value)
         git(target, "checkout", "--quiet", "-B", branch, head)
         git(target, "cat-file", "-e", f"{base}^{{commit}}")
         if git(target, "rev-parse", "HEAD") != head or git(target, "status", "--porcelain=v1"):

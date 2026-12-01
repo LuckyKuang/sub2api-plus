@@ -1140,6 +1140,8 @@ class ValidationLaunchTest(unittest.TestCase):
             mock.patch.dict(os.environ, {"GOMEMLIMIT": "off", "NODE_OPTIONS": "--max-old-space-size=256"}),
             mock.patch.object(push_cli, "ROOT", Path("/repo")),
             mock.patch.object(push_cli, "SCRIPT", Path("/repo/skills/push-cli/scripts/push_cli.py")),
+            mock.patch.object(push_cli, "capture", side_effect=["true", "native"]),
+            mock.patch.object(push_cli.validation_fixtures, "wsl_integration_fixtures") as fixtures,
             mock.patch.object(
                 push_cli.validation_runtime,
                 "runtime_user",
@@ -1176,6 +1178,8 @@ class ValidationLaunchTest(unittest.TestCase):
             command[:11],
         )
         self.assertIn("/mnt/c/repo:/mnt/c/repo", command)
+        self.assertIn("SUB2API_VALIDATION_SOURCE_AUTOCRLF=true", command)
+        fixtures.assert_called_once_with(runtime, root=Path("/repo"), needed=True)
         self.assertIn("GOMEMLIMIT=6GiB", command)
         self.assertNotIn("GOMEMLIMIT=off", command)
         self.assertNotIn("GOMEMLIMIT", command)

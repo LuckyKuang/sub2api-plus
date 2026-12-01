@@ -441,7 +441,9 @@ network namespace, allowing its existing loopback proxy; all checks still run
 inside the pinned Docker container. It does not start or reconfigure Compose
 services. Leave it unset to use the default Docker network.
 
-For integration tests without a nested Docker API, the launcher forwards
+On WSL2, `push-cli check` and `submit-pr` provision isolated PostgreSQL and Redis
+when they select integration and no fixture or validation network settings are
+supplied. For operator-managed integration fixtures, the launcher forwards
 `SUB2API_TEST_POSTGRES_DSN`, `SUB2API_TEST_REDIS_ADDR`,
 `SUB2API_TEST_REDIS_DB`, `SUB2API_TEST_REDIS_USERNAME` and
 `SUB2API_TEST_REDIS_PASSWORD` by environment name, keeping credentials out of
