@@ -24,7 +24,7 @@ def wsl_integration_fixtures(selected: runtime.Runtime, *, root: Path, needed: b
         yield
         return
 
-    network = f"sub2api-validation-fixture-{secrets.token_hex(8)}"
+    network = f"{runtime.FIXTURE_LABEL_KEY}-{secrets.token_hex(8)}"
     password = secrets.token_urlsafe(24)
     engine = runtime.engine_command(selected)
 
@@ -38,13 +38,16 @@ def wsl_integration_fixtures(selected: runtime.Runtime, *, root: Path, needed: b
 
     print("Preparing disposable PostgreSQL and Redis for WSL integration tests", flush=True)
     with ExitStack() as resources:
-        docker("network", "create", network)
+        # The label is what lets a later run reclaim these after a hard kill:
+        # they exist outside the one-shot container, so nothing else removes them.
+        docker("network", "create", "--label", f"{runtime.FIXTURE_LABEL_KEY}={network}", network)
         resources.callback(docker, "network", "rm", network)
 
         def start(alias: str, image: str, options: tuple[str, ...] = (),
                   env: dict[str, str] | None = None) -> str:
             name = f"{network}-{alias}"
-            docker("create", "--name", name, "--network", network, "--network-alias", alias,
+            docker("create", "--label", f"{runtime.FIXTURE_LABEL_KEY}={network}",
+                   "--name", name, "--network", network, "--network-alias", alias,
                    *options, image, env=env)
             resources.callback(docker, "rm", "-f", "-v", name)
             docker("start", name)

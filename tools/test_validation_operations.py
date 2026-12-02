@@ -71,7 +71,8 @@ class OperationsTests(unittest.TestCase):
 
         commands = [call.args[0][2:] for call in docker.call_args_list]
         network = "sub2api-validation-fixture-0123456789abcdef"
-        self.assertEqual(["network", "create", network], commands[0])
+        label = f"sub2api-validation-fixture={network}"
+        self.assertEqual(["network", "create", "--label", label, network], commands[0])
         self.assertEqual([
             ["rm", "-f", "-v", network + "-prompt-redis"],
             ["rm", "-f", "-v", network + "-redis"],
@@ -82,6 +83,9 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(3, sum(command[0] == "create" for command in commands))
         for command in commands:
             self.assertNotIn("--publish", command)
+            # A killed launcher leaves these behind; only the label reclaims them.
+            if command[0] == "create" or command[:2] == ["network", "create"]:
+                self.assertIn(label, command)
 
     def test_wsl_fixtures_preserve_external_configuration_and_skip_unneeded_services(self):
         selected = runtime.Runtime("wsl2-docker")
@@ -92,6 +96,57 @@ class OperationsTests(unittest.TestCase):
                     with validation_fixtures.wsl_integration_fixtures(selected, root=ROOT, needed=needed):
                         self.assertEqual(environment, dict(os.environ))
         docker.assert_not_called()
+
+    def test_cleanup_reclaims_labelled_fixtures_left_by_a_hard_kill(self):
+        # A killed launcher runs no ExitStack callback and the fixture containers
+        # carry no --rm, so only the label sweep can reclaim them.
+        log = []
+        replies = {
+            "container": "fixture-pg\nfixture-redis\n",
+            "network": "sub2api-validation-fixture-abc12345\n",
+        }
+        def capture(command):
+            log.append(list(command))
+            return replies.get(command[1], "")
+        steps = []
+        runtime.sweep_orphan_fixtures(
+            ["docker"], capture=capture,
+            run_step=lambda name, command: (log.append(list(command)), steps.append(list(command))),
+        )
+        self.assertEqual([
+            ["docker", "container", "rm", "-f", "-v", "fixture-pg"],
+            ["docker", "container", "rm", "-f", "-v", "fixture-redis"],
+        ], steps)
+        self.assertEqual(["docker", "network", "rm", "sub2api-validation-fixture-abc12345"], log[-1])
+        for command in log:
+            if "ls" in command:
+                self.assertIn("label=sub2api-validation-fixture", command)
+
+    def test_cleanup_never_sweeps_fixtures_while_another_validation_runs(self):
+        selected = runtime.Runtime("wsl2-docker")
+        with mock.patch.object(runtime, "sweep_orphan_fixtures") as sweep:
+            runtime.cleanup_validation_runtime(
+                selected, image="sub2api-validation:" + "a" * 16, cache_generation="a" * 16,
+                capture=mock.Mock(return_value="running-container\n"), run_step=mock.Mock(),
+            )
+        sweep.assert_not_called()
+
+    def test_fixture_label_cannot_shadow_the_active_run_guard(self):
+        # Sharing the validation label would let one crashed fixture set defer
+        # cleanup permanently: the guard treats any labelled container as a run.
+        self.assertNotEqual(runtime.FIXTURE_LABEL_KEY, runtime.VALIDATION_LABEL_KEY)
+        self.assertTrue(runtime.FIXTURE_LABEL_KEY.startswith(runtime.VALIDATION_LABEL_KEY + "-"))
+
+    def test_manual_clean_reclaims_fixtures_too(self):
+        # Manual clean owns every project container, so it must also reclaim the
+        # disposable fixtures that no --rm or ExitStack callback ever removes.
+        selected = runtime.Runtime("docker")
+        with mock.patch.object(runtime, "sweep_orphan_fixtures") as sweep:
+            runtime.purge_validation_resources(
+                selected, root=ROOT,
+                capture=mock.Mock(return_value=""), run_step=mock.Mock(),
+            )
+        sweep.assert_called_once()
 
     def test_unicode_progress_survives_a_windows_legacy_console(self):
         raw = io.BytesIO()

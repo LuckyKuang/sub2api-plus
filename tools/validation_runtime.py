@@ -27,6 +27,12 @@ from typing import Callable, Sequence
 
 
 IN_VALIDATION_ENV = "SUB2API_IN_VALIDATION"
+VALIDATION_LABEL_KEY = "sub2api-validation"
+# Disposable PostgreSQL/Redis fixtures live outside the one-shot container, so a
+# killed launcher leaves them behind with no owner process. They carry their own
+# label: reusing VALIDATION_LABEL_KEY would make the active-run guard below defer
+# cleanup forever after a single crash.
+FIXTURE_LABEL_KEY = "sub2api-validation-fixture"
 PROXY_ENV_NAMES = (
     "HTTP_PROXY",
     "HTTPS_PROXY",
@@ -718,7 +724,7 @@ def validation_run_command(
         "--memory",
         "8G",
         "--label",
-        f"sub2api-validation={image.rsplit(':', 1)[-1]}",
+        f"{VALIDATION_LABEL_KEY}={image.rsplit(':', 1)[-1]}",
         *bind_mount_args(runtime, repo, repo),
         *worktree_git_mount(runtime, root),
         "--workdir",
@@ -934,6 +940,37 @@ def remove_validation_cache(path: Path) -> None:
     shutil.rmtree(path)
 
 
+def sweep_orphan_fixtures(
+    engine: Sequence[str],
+    *,
+    capture: Capture,
+    run_step: Callable[[str, Sequence[str]], None],
+) -> None:
+    """Remove disposable fixtures left behind by a killed launcher.
+
+    Fixtures run outside the one-shot validation container, so neither `--rm` nor
+    an ExitStack callback reclaims them after a hard kill; only a label sweep
+    does. Containers are forced out first because a network cannot be removed
+    while a container is still attached to it.
+    """
+    listed = capture([*engine, "container", "ls", "--all", "--quiet",
+                      "--filter", f"label={FIXTURE_LABEL_KEY}"])
+    for container_id in listed.split():
+        run_step(
+            "Remove orphan validation fixture container",
+            [*engine, "container", "rm", "-f", "-v", container_id],
+        )
+    networks = capture([*engine, "network", "ls", "--quiet",
+                        "--filter", f"label={FIXTURE_LABEL_KEY}"])
+    for network in networks.split():
+        try:
+            capture([*engine, "network", "rm", network])
+        except Exception:
+            # Best effort: a concurrent run may still hold the network, and
+            # cleanup must never fail the validation it is cleaning up after.
+            pass
+
+
 def cleanup_validation_runtime(
     runtime: Runtime,
     *,
@@ -973,14 +1010,15 @@ def cleanup_validation_runtime(
     if not VALIDATION_GENERATION_RE.fullmatch(current_tag):
         raise ValidationRuntimeError(f"invalid validation image reference: {image!r}")
     active = capture([*engine, "container", "ls", "--quiet", "--filter",
-                      "label=sub2api-validation", "--filter", "status=running"])
+                      f"label={VALIDATION_LABEL_KEY}", "--filter", "status=running"])
     if active.strip():
         print("Validation cleanup deferred: another project validation is running.")
         return
+    sweep_orphan_fixtures(engine, capture=capture, run_step=run_step)
     # Remove orphan references before attempting any stale image deletion.
     for status in ("exited", "created"):
         listed = capture([*engine, "container", "ls", "--all", "--quiet",
-                          "--filter", "label=sub2api-validation", "--filter", f"status={status}"])
+                          "--filter", f"label={VALIDATION_LABEL_KEY}", "--filter", f"status={status}"])
         for container_id in listed.split():
             run_step("Remove orphan validation container", [*engine, "container", "rm", container_id])
     image_list_command = [*engine, "image", "list"]
@@ -1129,15 +1167,17 @@ def purge_validation_resources(
     """
 
     engine = engine_command(runtime)
+    # Fixtures run outside the one-shot container and are never autoreclaimed.
+    sweep_orphan_fixtures(engine, capture=capture, run_step=run_step)
     # Release references before removing images. Manual clean explicitly owns
     # all project containers; ordinary cleanup still sweeps stopped ones only.
     listed = capture([*engine, "container", "ls", "--all", "--quiet",
-                      "--filter", "label=sub2api-validation"])
+                      "--filter", f"label={VALIDATION_LABEL_KEY}"])
     for container_id in listed.split():
         run_step("Stop validation container", [*engine, "container", "stop", container_id])
         # --rm containers disappear when stopped; remove only surviving refs.
         remaining = capture([*engine, "container", "ls", "--all", "--quiet",
-                             "--filter", "label=sub2api-validation", "--filter", f"id={container_id}"])
+                             "--filter", f"label={VALIDATION_LABEL_KEY}", "--filter", f"id={container_id}"])
         if container_id in remaining.split():
             run_step("Remove validation container", [*engine, "container", "rm", container_id])
     list_command = [*engine, "image", "list"]
