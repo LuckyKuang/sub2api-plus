@@ -183,6 +183,14 @@ never enter displayed arguments or Dockerfile `ENV`. For an existing proxy reach
 through the WSL host network, set `SUB2API_VALIDATION_WSL_NETWORK=host` in the current
 launcher process; this applies to image builds and validation runs. The default
 network remains unchanged. Do not persist a workstation address in project config.
+A proxy endpoint on the client loopback (`127.0.0.1`, `::1`, `localhost`) exists only
+in the client namespace. Runs on a project-owned network (integration fixtures and
+`SUB2API_VALIDATION_DOCKER_NETWORK`) withhold those endpoint variables instead of
+forwarding a listener the container cannot reach; otherwise a reachable registry
+degrades into `ECONNREFUSED` and `pnpm audit` reports an audit error instead of a
+vulnerability count. The run falls back to direct egress and prints a credential-free
+notice naming the withheld variables. `NO_PROXY` is a bypass list, not an endpoint, so
+it always forwards, and a routable proxy address keeps passing through unchanged.
 Before a cold build, check proxy listener/reachability and DNS/TLS for the failing
 download origin. Record only host, stage, elapsed time and error category, without
 proxy credentials. A successful probe does not guarantee the subsequent transfer.

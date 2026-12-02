@@ -184,6 +184,55 @@ class OperationsTests(unittest.TestCase):
         self.assertNotIn("private", " ".join(command))
         self.assertEqual("host", command[command.index("--network") + 1])
 
+    def test_loopback_proxy_is_withheld_from_a_project_network_run(self):
+        # A workstation proxy bound to 127.0.0.1 is unreachable from a container
+        # on a project-owned network: `pnpm audit` then fails with ECONNREFUSED
+        # and reports an audit error instead of a reachable registry.
+        selected = runtime.Runtime("wsl2-docker", ("wsl", "--exec"), "/repo")
+        with mock.patch.dict(os.environ, {"HTTPS_PROXY": "http://127.0.0.1:11676",
+                                         "NO_PROXY": "localhost",
+                                         "SUB2API_VALIDATION_DOCKER_NETWORK": "fixture-net"}, clear=True):
+            command = runtime.validation_run_command(
+                selected, ["pnpm", "audit"], root=ROOT, image="fixture", user=None,
+                caches=[], cache_generation="a" * 16)
+            dropped = runtime.dropped_loopback_proxy_env_names(selected)
+        self.assertNotIn("HTTPS_PROXY", command)
+        self.assertNotIn("https_proxy", command)
+        self.assertIn("NO_PROXY", command, "a bypass list is not an endpoint and stays forwarded")
+        # Windows resolves environment names case-insensitively, so assert the
+        # forwarded set rather than one platform-specific spelling order.
+        self.assertIn("HTTPS_PROXY", dropped)
+        self.assertEqual("fixture-net", command[command.index("--network") + 1])
+
+    def test_host_network_run_keeps_a_loopback_proxy(self):
+        selected = runtime.Runtime("wsl2-docker", ("wsl", "--exec"), "/repo")
+        with mock.patch.dict(os.environ, {"HTTPS_PROXY": "http://127.0.0.1:11676",
+                                         "SUB2API_VALIDATION_WSL_NETWORK": "host"}, clear=True):
+            command = runtime.validation_run_command(
+                selected, ["pnpm", "audit"], root=ROOT, image="fixture", user=None,
+                caches=[], cache_generation="a" * 16)
+            dropped = runtime.dropped_loopback_proxy_env_names(selected)
+        self.assertIn("HTTPS_PROXY", command)
+        self.assertEqual((), dropped)
+
+    def test_reachable_proxy_survives_a_project_network_run(self):
+        # A corporate proxy on a routable address must still reach the container.
+        selected = runtime.Runtime("wsl2-docker", ("wsl", "--exec"), "/repo")
+        with mock.patch.dict(os.environ, {"HTTPS_PROXY": "http://proxy.invalid:3128",
+                                         "SUB2API_VALIDATION_DOCKER_NETWORK": "fixture-net"}, clear=True):
+            command = runtime.validation_run_command(
+                selected, ["pnpm", "audit"], root=ROOT, image="fixture", user=None,
+                caches=[], cache_generation="a" * 16)
+        self.assertIn("HTTPS_PROXY", command)
+
+    def test_withheld_proxy_diagnostic_excludes_credentials(self):
+        selected = runtime.Runtime("wsl2-docker", ("wsl", "--exec"), "/repo")
+        with mock.patch.dict(os.environ, {"HTTP_PROXY": "http://user:secret@localhost:3128",
+                                         "http_proxy": "http://user:secret@[::1]:3128"}, clear=True):
+            dropped = runtime.dropped_loopback_proxy_env_names(selected)
+        self.assertEqual(("HTTP_PROXY", "http_proxy"), dropped)
+        self.assertNotIn("secret", " ".join(dropped))
+
     def test_failed_run_keeps_a_content_free_durable_summary(self):
         import json
         with tempfile.TemporaryDirectory() as directory:
