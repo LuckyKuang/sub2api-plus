@@ -466,6 +466,15 @@ func TestMonitorAccountQuotaCapability_Matrix(t *testing.T) {
 			account: &Account{ID: 14, Platform: domain.PlatformMiniMax, Credentials: map[string]any{"account_mode": AccountModeCoding}},
 		},
 		{
+			name:    "stepfun oauth plan usage ok",
+			account: stepFunTestAccount("oauth", "cn"),
+		},
+		{
+			name:    "stepfun api key cannot query personal plan usage",
+			account: stepFunTestAccount("apikey", "cn"),
+			wantErr: ErrChannelMonitorAccountNotSupportable,
+		},
+		{
 			name: "custom-domain minimax coding unsupported",
 			account: &Account{ID: 16, Platform: domain.PlatformMiniMax, Type: AccountTypeAPIKey,
 				Credentials: map[string]any{"account_mode": AccountModeCoding, "base_url": "https://relay.example.com/v1"}},

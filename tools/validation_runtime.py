@@ -22,6 +22,7 @@ import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 from typing import Callable, Sequence
 
 
@@ -34,6 +35,10 @@ PROXY_ENV_NAMES = (
     "https_proxy",
     "no_proxy",
 )
+# Variables carrying a proxy endpoint. NO_PROXY holds a bypass list, not an
+# endpoint, so it is always forwarded.
+PROXY_ENDPOINT_ENV_NAMES = ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy")
+LOOPBACK_PROXY_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
 VALIDATION_SCOPE_ENV = "VALIDATION_SCOPE"
 SOURCE_GIT_ROOT_ENV = "SUB2API_VALIDATION_SOURCE_GIT_ROOT"
 SOURCE_GIT_SETTINGS = {
@@ -625,6 +630,48 @@ def validation_network_args(runtime: Runtime) -> list[str]:
     return ["--network", "host"]
 
 
+def proxy_endpoint_is_loopback(value: str) -> bool:
+    """Report whether a proxy URL points at the client's own loopback interface."""
+    candidate = value.strip()
+    if not candidate:
+        return False
+    if "://" not in candidate:
+        candidate = f"http://{candidate}"
+    try:
+        host = urlsplit(candidate).hostname
+    except ValueError:
+        return False
+    return bool(host) and host.lower() in LOOPBACK_PROXY_HOSTS
+
+
+def forwarded_proxy_env_names(runtime: Runtime) -> tuple[str, ...]:
+    """Proxy variables whose value the target container can actually reach.
+
+    A loopback listener belongs to the client's own network namespace. Containers
+    on a project-owned network cannot reach it, so forwarding the name converts a
+    reachable registry into ECONNREFUSED and fails otherwise unrelated checks.
+    Host-network runs share the client's loopback and keep every proxy.
+    """
+    present = tuple(name for name in PROXY_ENV_NAMES if os.environ.get(name))
+    if validation_network_args(runtime) == ["--network", "host"]:
+        return present
+    return tuple(
+        name
+        for name in present
+        if name not in PROXY_ENDPOINT_ENV_NAMES
+        or not proxy_endpoint_is_loopback(os.environ[name])
+    )
+
+
+def dropped_loopback_proxy_env_names(runtime: Runtime) -> tuple[str, ...]:
+    """Names withheld because their endpoint cannot be reached from the container."""
+    forwarded = forwarded_proxy_env_names(runtime)
+    return tuple(
+        name for name in PROXY_ENV_NAMES
+        if os.environ.get(name) and name not in forwarded
+    )
+
+
 def image_build_command(runtime: Runtime, root: Path, image: str) -> list[str]:
     dockerfile = container_path(root / DOCKERFILE_RELATIVE, runtime, root)
     context = container_path(root / "deploy", runtime, root)
@@ -640,11 +687,10 @@ def image_build_command(runtime: Runtime, root: Path, image: str) -> list[str]:
         command.extend(["--builder", runtime.docker_context])
     if runtime.name == "wsl2-docker":
         command.extend(validation_network_args(runtime))
-    for name in PROXY_ENV_NAMES:
-        if os.environ.get(name):
-            # Docker's predefined proxy arguments are inherited by name. Their
-            # values must not appear in argv, logs, Dockerfile ENV or image IDs.
-            command.extend(["--build-arg", name])
+    for name in forwarded_proxy_env_names(runtime):
+        # Docker's predefined proxy arguments are inherited by name. Their
+        # values must not appear in argv, logs, Dockerfile ENV or image IDs.
+        command.extend(["--build-arg", name])
     for key, value in declared_validation_pins(root).items():
         command.extend(["--build-arg", f"{key}={value}"])
     command.append(context)
@@ -742,7 +788,7 @@ def validation_run_command(
     ]
     if user:
         command.extend(["--user", user])
-    for name in (*PROXY_ENV_NAMES, *INTEGRATION_ENV_NAMES, VALIDATION_SCOPE_ENV):
+    for name in (*forwarded_proxy_env_names(runtime), *INTEGRATION_ENV_NAMES, VALIDATION_SCOPE_ENV):
         if os.environ.get(name):
             # The engine inherits the value without placing it in the command
             # line, process list, or validation logs.
@@ -824,6 +870,14 @@ def launch_in_validation(
             command[index:index] = ["--env", "SUB2API_VALIDATION_REPORT_DIR=/tmp/sub2api-validation-report",
                                     "--env", f"SUB2API_VALIDATION_IMAGE_GENERATION={validation_image_digest(inputs)}",
                                     "--env", f"SUB2API_VALIDATION_CACHE_GENERATION={cache_generation}"]
+        dropped = dropped_loopback_proxy_env_names(runtime)
+        if dropped:
+            # Credential-free diagnostic: variable names only, never proxy values.
+            print(
+                "Validation container network is not host; withholding loopback proxy "
+                f"{', '.join(dropped)}, so container traffic uses direct egress. "
+                "Set SUB2API_VALIDATION_WSL_NETWORK=host to reuse a host-loopback proxy."
+            )
         with wsl_source_git_args(runtime, root, capture=capture) as git_args:
             index = command.index(image)
             command[index:index] = git_args

@@ -124,7 +124,7 @@ export default {
       },
       cnProviders: {
         stepfun: {
-          noUpstreamWindow: 'No upstream usage windows',
+          apiKeyUsageUnsupported: 'This API Key type cannot query personal Step Plan usage',
           localQuota: 'Local quota',
           noSnapshot: 'No Step Plan usage data yet',
           noPlan: 'No active Step Plan',

@@ -32,11 +32,12 @@ func TestPlatformSchedulingThresholds_RoundTrip_DefaultsAndStoredValues(t *testi
 	}, got.AccountSchedulingThresholds)
 
 	got = svc.parseSettings(map[string]string{
-		SettingKeyAccountSchedulingThresholds: `{"openai":91,"grok":77,"gemini":85,"kiro":99}`,
+		SettingKeyAccountSchedulingThresholds: `{"openai":91,"grok":77,"stepfun":82,"gemini":85,"kiro":99}`,
 	})
 	require.Equal(t, 91, got.AccountSchedulingThresholds[PlatformOpenAI])
 	require.Equal(t, 100, got.AccountSchedulingThresholds[PlatformAnthropic])
 	require.Equal(t, 77, got.AccountSchedulingThresholds[PlatformGrok])
+	require.Equal(t, 82, got.AccountSchedulingThresholds[PlatformStepFun])
 	require.NotContains(t, got.AccountSchedulingThresholds, PlatformGemini)
 	require.NotContains(t, got.AccountSchedulingThresholds, "kiro")
 }
@@ -57,12 +58,14 @@ func TestBuildSystemSettingsUpdates_PersistsAccountSchedulingThresholds(t *testi
 
 func TestValidateAndNormalizeAccountSchedulingThresholds_FillsMissingPlatforms(t *testing.T) {
 	normalized, err := validateAndNormalizeAccountSchedulingThresholds(map[string]int{
-		PlatformOpenAI: 91,
+		PlatformOpenAI:  91,
+		PlatformStepFun: 82,
 	})
 	require.NoError(t, err)
 	require.Equal(t, 91, normalized[PlatformOpenAI])
 	require.Equal(t, 100, normalized[PlatformAnthropic])
 	require.Equal(t, 100, normalized[PlatformGrok])
+	require.Equal(t, 82, normalized[PlatformStepFun])
 	require.NotContains(t, normalized, PlatformGemini)
 	require.NotContains(t, normalized, "kiro")
 	require.NotContains(t, normalized, PlatformAntigravity)

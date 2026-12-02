@@ -570,6 +570,56 @@ func TestNativeModelCatalogSyncRejectsResponseAfterRelink(t *testing.T) {
 
 const stepTokenUsageFixture = `{"schema_version":1,"scope":"personal_account","observed_at_ms":1792900000000,"account":{"id":"42"},"plan":{"state":"known","family":"token","name":"Token","subscription":null},"quota":{"state":"known","allowed":true,"reason":null,"windows":[],"credit_buckets":[{"type":"subscription","total":"9223372036854775807","remaining":"1","used_percent":25,"resets_at_ms":1793000000000,"expires_at_ms":1793600000000},{"type":"topup","total":"0","remaining":"0","used_percent":0,"resets_at_ms":null,"expires_at_ms":1793700000000},{"type":"future"}]}}`
 
+// Requirement: docs/providers/STEPFUN.md keeps manual API keys outside personal
+// Plan usage, so rejection must happen before any provider-bound request.
+func TestStepFunAPIKeyUsageIsRejectedBeforeUpstreamRequest(t *testing.T) {
+	a := stepFunTestAccount("apikey", "cn")
+	repo := &kimiQuotaTestRepo{fakeCNProbeAccountRepo: fakeCNProbeAccountRepo{account: a}}
+	calls := 0
+	upstream := nativeControlOwnerUpstream{respond: func(*http.Request) (*http.Response, error) {
+		calls++
+		return nativeControlReply(stepCodingUsageFixture), nil
+	}}
+
+	result, err := NewCNProviderQuotaService(repo, nil, upstream, &config.Config{}).QueryUsage(context.Background(), a.ID)
+
+	require.Error(t, err)
+	require.Nil(t, result)
+	require.Zero(t, calls, "a manual gateway/model key must never be sent to the personal Plan usage endpoint")
+	require.Nil(t, repo.updates)
+}
+
+// Requirement: docs/providers/STEPFUN.md exposes stable status categories while
+// keeping upstream bodies and credentials out of admin-visible errors.
+func TestStepFunUsageHTTPFailuresAreCategorizedWithoutLeakingBody(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		want   string
+	}{
+		{http.StatusUnauthorized, "Step Plan usage authentication failed (HTTP 401)"},
+		{http.StatusForbidden, "Step Plan usage credential scope not allowed (HTTP 403)"},
+		{http.StatusNotFound, "Step Plan usage endpoint is unavailable (HTTP 404)"},
+		{http.StatusTooManyRequests, "Step Plan usage rate limited (HTTP 429)"},
+		{http.StatusBadGateway, "Step Plan usage request failed (HTTP 502)"},
+	} {
+		t.Run(http.StatusText(tc.status), func(t *testing.T) {
+			a := nativeControlAccount(PlatformStepFun)
+			repo := &kimiQuotaTestRepo{fakeCNProbeAccountRepo: fakeCNProbeAccountRepo{account: a}}
+			upstream := nativeControlOwnerUpstream{respond: func(*http.Request) (*http.Response, error) {
+				return &http.Response{StatusCode: tc.status, Body: io.NopCloser(strings.NewReader(`{"secret":"must-not-leak"}`))}, nil
+			}}
+			result, err := NewCNProviderQuotaService(repo, nil, upstream, &config.Config{}).QueryUsage(context.Background(), a.ID)
+			require.NoError(t, err)
+			require.False(t, result.Success)
+			require.False(t, result.Persisted)
+			require.Equal(t, tc.status, result.StatusCode)
+			require.Equal(t, tc.want, result.Error)
+			require.NotContains(t, result.Error, "must-not-leak")
+			require.Nil(t, repo.updates)
+		})
+	}
+}
+
 func TestStepTokenPlanPersistsSeparateOwnerBoundCreditSnapshot(t *testing.T) {
 	ctx := context.Background()
 	a := nativeControlAccount(PlatformStepFun)

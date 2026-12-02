@@ -81,7 +81,9 @@ func TestStepFunPlatformCapabilitiesAndCredentialValidation(t *testing.T) {
 		require.Equal(t, "stepfun", platform)
 	}
 	require.True(t, providerSupportsProbe("stepfun"))
-	require.ErrorIs(t, monitorAccountQuotaCapability(stepFunTestAccount("oauth", "cn")), ErrChannelMonitorAccountNotSupportable)
+	require.NoError(t, monitorAccountQuotaCapability(stepFunTestAccount("oauth", "cn")))
+	require.NoError(t, monitorAccountQuotaCapability(stepFunTestAccount("oauth", "global")))
+	require.ErrorIs(t, monitorAccountQuotaCapability(stepFunTestAccount("apikey", "cn")), ErrChannelMonitorAccountNotSupportable)
 	for _, kind := range []string{"apikey", "oauth"} {
 		a := stepFunTestAccount(kind, "global")
 		require.NoError(t, validateStepFunCredentials(a.Platform, a.Type, a.Credentials))

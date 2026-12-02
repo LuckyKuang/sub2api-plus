@@ -215,6 +215,7 @@ func normalizeMonitorPrimaryModel(provider, checkMode, model string) string {
 // 其余→AccountUsageService）。在创建/更新期拦截注定运行期永久 error 的组合：
 //   - kimi/zhipu/deepseek/minimax coding：GetCodingPlanProvider 须识别官方域名
 //     （deepseek coding、自定义中转、minimax payg 无法路由额度端点）
+//   - stepfun：仅个人 Plan OAuth 可查询用量，手动 API Key 不支持
 //   - kimi/zhipu/deepseek/minimax payg：仅 kimi/deepseek 有公开余额端点
 //   - anthropic：OAuth / Setup Token（API-Key 型无 usage 通道，永久 error）
 //   - openai：OAuth（API-Key 型无 usage 通道）
@@ -222,6 +223,9 @@ func normalizeMonitorPrimaryModel(provider, checkMode, model string) string {
 func monitorAccountQuotaCapability(account *Account) error {
 	switch account.Platform {
 	case PlatformStepFun:
+		if stepFunPlanUsageSupported(account) {
+			return nil
+		}
 		return ErrChannelMonitorAccountNotSupportable
 	case PlatformOpenCodeGo:
 		return nil

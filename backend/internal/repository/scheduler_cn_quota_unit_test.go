@@ -14,8 +14,14 @@ import (
 func TestSchedulerCNQuotaProjectionRetainsObservedWindowsAndOwner(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	reset := now.Add(time.Hour)
-	for _, platform := range []string{service.PlatformKimi, service.PlatformZhipu, service.PlatformMiniMax} {
-		for _, kind := range []string{service.AccountTypeOAuth, service.AccountTypeAPIKey} {
+	// Requirement: docs/providers/STEPFUN.md permits thresholds only for the
+	// current OAuth Coding Plan owner, including through the slim scheduler row.
+	for _, platform := range []string{service.PlatformKimi, service.PlatformZhipu, service.PlatformMiniMax, service.PlatformStepFun} {
+		kinds := []string{service.AccountTypeOAuth, service.AccountTypeAPIKey}
+		if platform == service.PlatformStepFun {
+			kinds = []string{service.AccountTypeOAuth}
+		}
+		for _, kind := range kinds {
 			t.Run(platform+"/"+kind, func(t *testing.T) {
 				proxyID := int64(8)
 				account := service.Account{ID: 71, Platform: platform, Type: kind, Status: service.StatusActive, Schedulable: true,

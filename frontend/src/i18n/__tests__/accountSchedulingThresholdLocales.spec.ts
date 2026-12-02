@@ -3,6 +3,7 @@ import { createI18n } from 'vue-i18n'
 
 import en from '../locales/en'
 import zh from '../locales/zh'
+import { normalizeAccountSchedulingThresholdsMap } from '@/api/admin/settings'
 
 describe('account scheduling threshold locale paths', () => {
   it('defines the account editor labels at admin.accounts', () => {
@@ -30,6 +31,13 @@ describe('account scheduling threshold locale paths', () => {
     })
 
     expect(i18n.global.te('admin.accounts.accountSchedulingThresholdOverride')).toBe(true)
+  })
+
+  // Requirement: StepFun is configurable but disabled (100) until an operator opts in.
+  it('normalizes the StepFun Coding Plan threshold without enabling it by default', () => {
+    const defaults = normalizeAccountSchedulingThresholdsMap()
+    expect(defaults.stepfun).toBe(100)
+    expect(normalizeAccountSchedulingThresholdsMap({ stepfun: 82 }).stepfun).toBe(82)
   })
 
   it('does not nest account editor labels under account status', () => {

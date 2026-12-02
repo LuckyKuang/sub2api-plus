@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"regexp"
@@ -125,7 +126,19 @@ func (s *CNProviderQuotaService) queryNativeOAuthUsage(ctx context.Context, a *A
 	body, err := io.ReadAll(io.LimitReader(resp.Body, cnQuotaMaxBodyBytes+1))
 	now := time.Now().UTC()
 	result := &CNProviderQuotaProbeResult{Provider: a.Platform, Source: "native_oauth", FetchedAt: now.Unix(), StatusCode: resp.StatusCode}
-	if err != nil || len(body) > cnQuotaMaxBodyBytes || resp.StatusCode < 200 || resp.StatusCode >= 300 || !gjson.ValidBytes(body) {
+	if err != nil || len(body) > cnQuotaMaxBodyBytes {
+		result.Error = "Native usage response unavailable"
+		return result, nil
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		if a.Platform == PlatformStepFun {
+			result.Error = stepFunUsageStatusError(resp.StatusCode)
+		} else {
+			result.Error = "Native usage response unavailable"
+		}
+		return result, nil
+	}
+	if !gjson.ValidBytes(body) {
 		result.Error = "Native usage response unavailable"
 		return result, nil
 	}
@@ -161,6 +174,21 @@ func (s *CNProviderQuotaService) queryNativeOAuthUsage(ctx context.Context, a *A
 	}
 	result.Success = true
 	return result, nil
+}
+
+func stepFunUsageStatusError(status int) string {
+	switch status {
+	case http.StatusUnauthorized:
+		return "Step Plan usage authentication failed (HTTP 401)"
+	case http.StatusForbidden:
+		return "Step Plan usage credential scope not allowed (HTTP 403)"
+	case http.StatusNotFound:
+		return "Step Plan usage endpoint is unavailable (HTTP 404)"
+	case http.StatusTooManyRequests:
+		return "Step Plan usage rate limited (HTTP 429)"
+	default:
+		return fmt.Sprintf("Step Plan usage request failed (HTTP %d)", status)
+	}
 }
 
 var deepSeekWalletDecimal = regexp.MustCompile(`(?i)^-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$`)

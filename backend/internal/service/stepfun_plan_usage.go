@@ -39,8 +39,15 @@ type StepFunCreditBucket struct {
 	ExpiresAtMS      int64    `json:"expires_at_ms,omitempty"`
 }
 
+// stepFunPlanUsageSupported is the single eligibility rule for personal Plan
+// usage. Manual API keys may be gateway/model credentials and must not be sent
+// to the account usage endpoint merely because account_mode is "coding".
+func stepFunPlanUsageSupported(account *Account) bool {
+	return account != nil && account.Platform == PlatformStepFun && account.IsDomesticOAuth()
+}
+
 func stepFunUsageSnapshotMatches(account *Account) bool {
-	if !account.IsDomesticOAuth() || account.Platform != PlatformStepFun {
+	if !stepFunPlanUsageSupported(account) {
 		return false
 	}
 	generation, _ := account.Extra[stepFunUsageGenerationExtraKey].(string)

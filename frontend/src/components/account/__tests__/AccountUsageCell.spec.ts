@@ -458,7 +458,7 @@ describe('AccountUsageCell', () => {
       expect(wrapper.find('[data-test="cn-quota-cell"]').exists()).toBe(false)
       expect(wrapper.find('[data-test="cn-balance-cell"]').exists()).toBe(false)
       expect(wrapper.find('div[title="admin.accounts.cnProviders.noBalanceEndpoint"]').exists()).toBe(false)
-      expect(wrapper.text()).not.toContain('admin.accounts.cnProviders.stepfun.noUpstreamWindow')
+      expect(wrapper.text()).not.toContain('admin.accounts.cnProviders.stepfun.apiKeyUsageUnsupported')
       expect(getUsage).not.toHaveBeenCalled()
     }
   )
@@ -474,7 +474,7 @@ describe('AccountUsageCell', () => {
       quota_used: 6,
     })
     const wrapper = mount(AccountUsageCell, { props: { account }, global: { stubs: cnUsageCellStubs } })
-    expect(wrapper.text()).toContain('admin.accounts.cnProviders.stepfun.noUpstreamWindow')
+    expect(wrapper.text()).toContain('admin.accounts.cnProviders.stepfun.apiKeyUsageUnsupported')
     expect(wrapper.text()).toContain('admin.accounts.cnProviders.stepfun.localQuota')
     expect(wrapper.text()).toContain('25%')
     expect(wrapper.text()).toContain('60%')
@@ -484,7 +484,7 @@ describe('AccountUsageCell', () => {
   it('labels a StepFun key without configured local quota and omits bars', () => {
     const account = makeAccount({ platform: 'stepfun', type: 'apikey', credentials: { account_mode: 'payg' } })
     const wrapper = mount(AccountUsageCell, { props: { account }, global: { stubs: cnUsageCellStubs } })
-    expect(wrapper.text()).toContain('admin.accounts.cnProviders.stepfun.noUpstreamWindow')
+    expect(wrapper.text()).toContain('admin.accounts.cnProviders.stepfun.apiKeyUsageUnsupported')
     expect(wrapper.text()).not.toContain('admin.accounts.cnProviders.stepfun.localQuota')
   })
 

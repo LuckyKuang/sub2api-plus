@@ -197,6 +197,85 @@ func TestQuotaFetcher_MiniMaxCodingPlanUsesCNQuota(t *testing.T) {
 	require.Equal(t, 0, usage.getCalls())
 }
 
+// Requirement: docs/providers/STEPFUN.md allows channel quota monitors only for
+// StepFun OAuth and requires the same credential-bound path as account queries.
+func TestQuotaFetcher_StepFunOAuthUsesCNQuota(t *testing.T) {
+	fetcher, usage, cnQuota, cnBalance, accounts := newQuotaFetcherTestSetup(t)
+	account := stepFunTestAccount("oauth", "cn")
+	accounts.accounts[account.ID] = account
+	cnQuota.result = &CNProviderQuotaProbeResult{
+		Success: true,
+		Tiers: []CNQuotaTier{
+			{Window: "5h", UsedPercent: 12},
+			{Window: "weekly", Unlimited: true},
+		},
+	}
+
+	snapshot := fetcher.Fetch(context.Background(), account.ID)
+
+	require.True(t, snapshot.Success)
+	require.Equal(t, "cn_quota", snapshot.Source)
+	require.Len(t, snapshot.Tiers, 2)
+	require.Equal(t, 1, cnQuota.calls)
+	require.Same(t, account, cnQuota.lastAccount)
+	require.Zero(t, cnBalance.calls)
+	require.Zero(t, usage.getCalls())
+}
+
+func TestQuotaFetcher_StepFunCacheFollowsCredentialGeneration(t *testing.T) {
+	fetcher, _, cnQuota, _, accounts := newQuotaFetcherTestSetup(t)
+	account := stepFunTestAccount("oauth", "cn")
+	accounts.accounts[account.ID] = account
+	cnQuota.result = &CNProviderQuotaProbeResult{Success: true, Tiers: []CNQuotaTier{{Window: "5h", UsedPercent: 12}}}
+
+	first := fetcher.Fetch(context.Background(), account.ID)
+	require.True(t, first.Success)
+	require.Equal(t, 1, cnQuota.calls)
+	require.Equal(t, 12.0, fetcher.Fetch(context.Background(), account.ID).Tiers[0].UsedPercent)
+	require.Equal(t, 1, cnQuota.calls, "the same credential generation uses the monitor cache")
+
+	replacement := snapshotOAuthRefreshAccount(account)
+	replacement.Credentials["access_token"] = "replacement-owner"
+	accounts.accounts[account.ID] = replacement
+	cnQuota.result = &CNProviderQuotaProbeResult{Success: true, Tiers: []CNQuotaTier{{Window: "5h", UsedPercent: 77}}}
+
+	second := fetcher.Fetch(context.Background(), account.ID)
+	require.True(t, second.Success)
+	require.Equal(t, 77.0, second.Tiers[0].UsedPercent)
+	require.Equal(t, 2, cnQuota.calls, "reauthorization must not reuse the previous owner's snapshot")
+}
+
+func TestQuotaFetcher_StepFunTokenPlanHasNoRollingTiers(t *testing.T) {
+	fetcher, _, cnQuota, _, accounts := newQuotaFetcherTestSetup(t)
+	account := stepFunTestAccount("oauth", "global")
+	accounts.accounts[account.ID] = account
+	cnQuota.result = &CNProviderQuotaProbeResult{
+		Success:     true,
+		StepFunPlan: &StepFunPlanUsage{Family: "token", QuotaState: "known"},
+	}
+
+	snapshot := fetcher.Fetch(context.Background(), account.ID)
+
+	require.True(t, snapshot.Success)
+	require.Equal(t, "cn_quota", snapshot.Source)
+	require.Empty(t, snapshot.Tiers)
+	require.Equal(t, 1, cnQuota.calls)
+}
+
+func TestQuotaFetcher_StepFunAPIKeyNeverQueriesUsage(t *testing.T) {
+	fetcher, usage, cnQuota, cnBalance, accounts := newQuotaFetcherTestSetup(t)
+	account := stepFunTestAccount("apikey", "cn")
+	accounts.accounts[account.ID] = account
+
+	snapshot := fetcher.Fetch(context.Background(), account.ID)
+
+	require.False(t, snapshot.Success)
+	require.Contains(t, snapshot.Error, "personal Plan OAuth account")
+	require.Zero(t, cnQuota.calls)
+	require.Zero(t, cnBalance.calls)
+	require.Zero(t, usage.getCalls())
+}
+
 func TestQuotaFetcher_PayGAccountUsesCNBalance(t *testing.T) {
 	fetcher, _, _, cnBalance, accounts := newQuotaFetcherTestSetup(t)
 	accounts.accounts[11] = &Account{
