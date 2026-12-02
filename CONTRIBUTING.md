@@ -216,6 +216,9 @@ All validation, including focused checks while iterating, must run in the
 platform validation container: Colima Docker containers on macOS, Docker inside WSL2
 Debian or Ubuntu on Windows, and Docker on Linux. Do not run tests, lint,
 typechecking, builds, policy checks, or other validation on the host.
+When that runtime is missing, unreachable, or cannot start, stop and report the
+blocker. The absence of a container is never a reason to execute a check on the
+host, and no partial or reduced substitute run may stand in for the matrix.
 After every validation attempt, successful or failed, remove the one-shot
 project validation container, temporary resources, and historical writable
 snapshots. Retain the Sub2API validation image whose deterministic identity

@@ -81,7 +81,10 @@ Every action requires an installed and authenticated GitHub CLI. Resolve the
 origin repository exactly as `LuckyKuang/sub2api-plus`, verify repository
 access and push permission, and resolve the default branch from GitHub. Never
 run `gh auth login` automatically or fall back to another credential or HTTP
-client.
+client. That CLI is the host installation: the validation container carries no
+GitHub identity and never performs a remote GitHub operation. When `gh` is
+absent, unauthenticated, or missing a required scope, stop and report it rather
+than routing the request through a container, a raw API call or another token.
 
 Before an authorized push, configure Git transport with `gh auth setup-git`.
 Git transfers only `HEAD:<current-branch>`. Never use `--force`, `--all`,

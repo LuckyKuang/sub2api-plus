@@ -183,6 +183,11 @@ never enter displayed arguments or Dockerfile `ENV`. For an existing proxy reach
 through the WSL host network, set `SUB2API_VALIDATION_WSL_NETWORK=host` in the current
 launcher process; this applies to image builds and validation runs. The default
 network remains unchanged. Do not persist a workstation address in project config.
+Resolve a workstation-bound endpoint at call time instead: `ipconfig` on Windows,
+`ifconfig` on macOS and Linux, and `ip -4 addr` when net-tools is absent. IPv4
+literals stay ASCII inside every console encoding, so match them directly instead
+of decoding a localized listing. DHCP moves that address, and a pinned value
+expires silently once it does.
 A proxy endpoint on the client loopback (`127.0.0.1`, `::1`, `localhost`) exists only
 in the client namespace. Runs on a project-owned network (integration fixtures and
 `SUB2API_VALIDATION_DOCKER_NETWORK`) withhold those endpoint variables instead of
