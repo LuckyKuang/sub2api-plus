@@ -200,7 +200,7 @@ func TestQuotaFetcher_MiniMaxCodingPlanUsesCNQuota(t *testing.T) {
 // Requirement: docs/providers/STEPFUN.md allows channel quota monitors only for
 // StepFun OAuth and requires the same credential-bound path as account queries.
 func TestQuotaFetcher_StepFunOAuthUsesCNQuota(t *testing.T) {
-	fetcher, usage, cnQuota, cnBalance, accounts := newQuotaFetcherTestSetup()
+	fetcher, usage, cnQuota, cnBalance, accounts := newQuotaFetcherTestSetup(t)
 	account := stepFunTestAccount("oauth", "cn")
 	accounts.accounts[account.ID] = account
 	cnQuota.result = &CNProviderQuotaProbeResult{
@@ -223,7 +223,7 @@ func TestQuotaFetcher_StepFunOAuthUsesCNQuota(t *testing.T) {
 }
 
 func TestQuotaFetcher_StepFunCacheFollowsCredentialGeneration(t *testing.T) {
-	fetcher, _, cnQuota, _, accounts := newQuotaFetcherTestSetup()
+	fetcher, _, cnQuota, _, accounts := newQuotaFetcherTestSetup(t)
 	account := stepFunTestAccount("oauth", "cn")
 	accounts.accounts[account.ID] = account
 	cnQuota.result = &CNProviderQuotaProbeResult{Success: true, Tiers: []CNQuotaTier{{Window: "5h", UsedPercent: 12}}}
@@ -246,7 +246,7 @@ func TestQuotaFetcher_StepFunCacheFollowsCredentialGeneration(t *testing.T) {
 }
 
 func TestQuotaFetcher_StepFunTokenPlanHasNoRollingTiers(t *testing.T) {
-	fetcher, _, cnQuota, _, accounts := newQuotaFetcherTestSetup()
+	fetcher, _, cnQuota, _, accounts := newQuotaFetcherTestSetup(t)
 	account := stepFunTestAccount("oauth", "global")
 	accounts.accounts[account.ID] = account
 	cnQuota.result = &CNProviderQuotaProbeResult{
@@ -263,7 +263,7 @@ func TestQuotaFetcher_StepFunTokenPlanHasNoRollingTiers(t *testing.T) {
 }
 
 func TestQuotaFetcher_StepFunAPIKeyNeverQueriesUsage(t *testing.T) {
-	fetcher, usage, cnQuota, cnBalance, accounts := newQuotaFetcherTestSetup()
+	fetcher, usage, cnQuota, cnBalance, accounts := newQuotaFetcherTestSetup(t)
 	account := stepFunTestAccount("apikey", "cn")
 	accounts.accounts[account.ID] = account
 

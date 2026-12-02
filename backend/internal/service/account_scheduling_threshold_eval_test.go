@@ -20,7 +20,7 @@ func TestEvaluateAccountSchedulingThreshold_StepFunUsesCurrentCodingSnapshot(t *
 		stepFunUsageGenerationExtraKey: cnQuotaGeneration(account),
 		"stepfun_5h_used_percent":      90.0,
 		"stepfun_5h_reset_at":          now.Add(time.Hour).Format(time.RFC3339),
-		"stepfun_weekly_used_percent": 95.0,
+		"stepfun_weekly_used_percent":  95.0,
 		"stepfun_weekly_reset_at":      now.Add(24 * time.Hour).Format(time.RFC3339),
 	}
 
@@ -41,10 +41,14 @@ func TestEvaluateAccountSchedulingThreshold_StepFunSkipsUnlimitedTokenAndStaleSn
 		stepFunPlanUsageExtraKey:       &StepFunPlanUsage{Family: "coding", QuotaState: "known"},
 		stepFunUsageGenerationExtraKey: cnQuotaGeneration(account),
 		"stepfun_5h_unlimited":         true,
-		"stepfun_weekly_used_percent":  95.0,
-		"stepfun_weekly_reset_at":      now.Add(time.Hour).Format(time.RFC3339),
 	}
-	require.False(t, EvaluateAccountSchedulingThreshold(account, map[string]int{PlatformStepFun: 80}, now).ShouldPause)
+	require.False(t, EvaluateAccountSchedulingThreshold(account, map[string]int{PlatformStepFun: 80}, now).ShouldPause, "an Unlimited window is not a threshold candidate")
+
+	account.Extra["stepfun_weekly_used_percent"] = 95.0
+	account.Extra["stepfun_weekly_reset_at"] = now.Add(time.Hour).Format(time.RFC3339)
+	limited := EvaluateAccountSchedulingThreshold(account, map[string]int{PlatformStepFun: 80}, now)
+	require.True(t, limited.ShouldPause, "a separate limited weekly window still participates")
+	require.Equal(t, "weekly", limited.Window)
 
 	account.Extra["stepfun_5h_unlimited"] = nil
 	account.Extra["stepfun_weekly_used_percent"] = nil

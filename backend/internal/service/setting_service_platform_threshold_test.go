@@ -58,8 +58,8 @@ func TestBuildSystemSettingsUpdates_PersistsAccountSchedulingThresholds(t *testi
 
 func TestValidateAndNormalizeAccountSchedulingThresholds_FillsMissingPlatforms(t *testing.T) {
 	normalized, err := validateAndNormalizeAccountSchedulingThresholds(map[string]int{
-		PlatformOpenAI:    91,
-		PlatformStepFun:   82,
+		PlatformOpenAI:  91,
+		PlatformStepFun: 82,
 	})
 	require.NoError(t, err)
 	require.Equal(t, 91, normalized[PlatformOpenAI])
