@@ -26,7 +26,7 @@ func cnQuotaRequiresGeneration(account *Account) bool {
 		return false
 	}
 	switch account.Platform {
-	case PlatformKimi, PlatformZhipu, PlatformMiniMax:
+	case PlatformKimi, PlatformZhipu, PlatformMiniMax, PlatformStepFun:
 		return true
 	default:
 		return false

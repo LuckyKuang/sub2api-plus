@@ -336,7 +336,7 @@ export default {
       },
       cnProviders: {
         stepfun: {
-          noUpstreamWindow: '无可查询的上游窗口',
+          apiKeyUsageUnsupported: '当前 API Key 类型不支持个人 Step Plan 用量查询',
           localQuota: '本地额度',
           noSnapshot: '暂无 Step Plan 用量数据',
           noPlan: '无有效的 Step Plan',

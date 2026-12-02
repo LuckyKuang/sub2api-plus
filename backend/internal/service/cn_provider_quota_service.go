@@ -384,7 +384,7 @@ func validateCodingPlanAccount(account *Account) error {
 		return infraerrors.New(http.StatusNotFound, "CN_QUOTA_ACCOUNT_NOT_FOUND", "account not found")
 	}
 	if account.Platform == PlatformStepFun {
-		if !account.IsDomesticOAuth() {
+		if !stepFunPlanUsageSupported(account) {
 			return infraerrors.New(http.StatusBadRequest, "CN_QUOTA_NOT_CODING_PLAN", "StepFun usage requires a personal Plan OAuth account")
 		}
 		return nil

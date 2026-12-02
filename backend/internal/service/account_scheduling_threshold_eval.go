@@ -58,7 +58,7 @@ func EvaluateAccountSchedulingThreshold(account *Account, thresholds map[string]
 		winner = pickLatestResetSchedulingCandidate(anthropicThresholdCandidates(account), threshold, now)
 	case PlatformGrok:
 		winner = pickLatestResetSchedulingCandidate(grokThresholdCandidates(account), threshold, now)
-	case PlatformKimi, PlatformZhipu, PlatformMiniMax, PlatformOpenCodeGo, PlatformCommandCode:
+	case PlatformKimi, PlatformZhipu, PlatformMiniMax, PlatformStepFun, PlatformOpenCodeGo, PlatformCommandCode:
 		winner = pickLatestResetSchedulingCandidate(cnProviderThresholdCandidates(account, decision.Platform), threshold, now)
 	default:
 		return decision
@@ -366,6 +366,9 @@ func cnProviderThresholdCandidates(account *Account, provider string) []*account
 		return nil
 	}
 	if !cnQuotaSnapshotMatches(account) {
+		return nil
+	}
+	if provider == PlatformStepFun && !stepFunUsageSnapshotMatches(account) {
 		return nil
 	}
 	if provider == PlatformCommandCode && !commandCodeWindowsBinding(account.Extra) {

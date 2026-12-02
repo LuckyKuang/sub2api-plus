@@ -10,6 +10,54 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// Requirement: docs/providers/STEPFUN.md limits StepFun thresholds to current-owner
+// Coding Plan windows; Unlimited windows and Token Plan credits never schedule.
+func TestEvaluateAccountSchedulingThreshold_StepFunUsesCurrentCodingSnapshot(t *testing.T) {
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	account := nativeControlAccount(PlatformStepFun)
+	account.Extra = map[string]any{
+		stepFunPlanUsageExtraKey:       &StepFunPlanUsage{Family: "coding", QuotaState: "known"},
+		stepFunUsageGenerationExtraKey: cnQuotaGeneration(account),
+		"stepfun_5h_used_percent":      90.0,
+		"stepfun_5h_reset_at":          now.Add(time.Hour).Format(time.RFC3339),
+		"stepfun_weekly_used_percent": 95.0,
+		"stepfun_weekly_reset_at":      now.Add(24 * time.Hour).Format(time.RFC3339),
+	}
+
+	decision := EvaluateAccountSchedulingThreshold(account, map[string]int{PlatformStepFun: 80}, now)
+
+	require.True(t, decision.ShouldPause)
+	require.Equal(t, PlatformStepFun, decision.Platform)
+	require.Equal(t, "weekly", decision.Window)
+	require.Equal(t, 95.0, decision.UsedPercent)
+	require.NotNil(t, decision.Until)
+	require.True(t, decision.Until.Equal(now.Add(24*time.Hour)))
+}
+
+func TestEvaluateAccountSchedulingThreshold_StepFunSkipsUnlimitedTokenAndStaleSnapshots(t *testing.T) {
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	account := nativeControlAccount(PlatformStepFun)
+	account.Extra = map[string]any{
+		stepFunPlanUsageExtraKey:       &StepFunPlanUsage{Family: "coding", QuotaState: "known"},
+		stepFunUsageGenerationExtraKey: cnQuotaGeneration(account),
+		"stepfun_5h_unlimited":         true,
+		"stepfun_weekly_used_percent":  95.0,
+		"stepfun_weekly_reset_at":      now.Add(time.Hour).Format(time.RFC3339),
+	}
+	require.False(t, EvaluateAccountSchedulingThreshold(account, map[string]int{PlatformStepFun: 80}, now).ShouldPause)
+
+	account.Extra["stepfun_5h_unlimited"] = nil
+	account.Extra["stepfun_weekly_used_percent"] = nil
+	account.Extra["stepfun_weekly_reset_at"] = nil
+	account.Extra[stepFunPlanUsageExtraKey] = &StepFunPlanUsage{Family: "token", QuotaState: "known"}
+	require.False(t, EvaluateAccountSchedulingThreshold(account, map[string]int{PlatformStepFun: 80}, now).ShouldPause, "Token Plan Credit buckets are not rolling windows")
+
+	account.Extra["stepfun_weekly_used_percent"] = 95.0
+	account.Extra["stepfun_weekly_reset_at"] = now.Add(time.Hour).Format(time.RFC3339)
+	account.Credentials["access_token"] = "replacement-owner"
+	require.False(t, EvaluateAccountSchedulingThreshold(account, map[string]int{PlatformStepFun: 80}, now).ShouldPause, "a previous credential owner cannot pause the current account")
+}
+
 func TestEvaluateAccountSchedulingThreshold_OpenAIChoosesLatestResetWindow(t *testing.T) {
 	t.Parallel()
 

@@ -262,9 +262,15 @@ the previous owner's quota. A failed comparison changes no snapshot, cache or
 outbox, and an outbox failure rolls the observation back. Such a result is not
 reported as a usable successful observation. The account list only exposes
 snapshots bound to the current credential and proxy. Periodic collection
-includes Step Plan OAuth accounts. For manual API-key accounts, the list
-indicates upstream windows are unavailable and displays configured local
-quota separately. Local request usage remains in the Today Stats column.
+includes Step Plan OAuth accounts. Channel `quota` and `quota_probe` monitors
+also accept StepFun OAuth accounts and use the same owner-bound snapshot path.
+Configured StepFun scheduling thresholds apply only to current-owner Coding
+Plan 5h/weekly windows; Unlimited windows and Token Plan Credit buckets never
+become threshold candidates. For manual API-key accounts, the list states that
+the credential type cannot query personal Step Plan usage and displays
+configured local quota separately. Local request usage remains in the Today
+Stats column. Native usage failures expose stable HTTP status categories for
+401/403, 404, 429 and other non-2xx responses without returning upstream bodies.
 
 Credit buckets are isolated from rolling window scheduling and currency
 accounting. The projection stores percentages and times without raw Credit
@@ -378,7 +384,7 @@ live provider acceptance:
 | Step 5 mapped effort, output budget and reported output limits across Chat/Responses/Messages | `service/TestStepFunStep5EffortAndOutputBudgetAcrossProtocols`; `service/TestStepFunModelCatalogOnlyAdvertisesDiscoveredChatCapabilities` |
 | Six profiles × three HTTP entries × streaming/buffered, reasoning/text/cache and independent USD charges | `service/TestStepFunCapabilityBasicMatrix` |
 | Independent model prices, explicit channel overrides, unknown/router manual pricing, and rejection of malformed Plan or wallet observations | `service/TestStepFunPricingOfficialRatesAndReferenceCoverage`; `service/TestStepFunPricingCatalogAndChannelOverrides`; `service/TestStepFunOfficialCachedUsageAcrossProtocols`; `service/TestStepFunCreditsAndWalletsNeverBecomePercentageQuota` |
-| OAuth Coding windows, Token Plan Credits, availability, and credential-owner persistence | `service/TestStepExplicitlyUnlimitedSnapshotClearsAllPreviousWindows`; `service/TestStepTokenPlanPersistsSeparateOwnerBoundCreditSnapshot`; `service/TestStepPlanUsageAvailabilityAndSchema`; `service/TestStepTokenPlanRejectsLateOwnerResponse`; `CNProviderQuotaCell.spec.ts`; `AccountUsageCell.spec.ts` |
+| OAuth Coding windows, Token Plan Credits, monitoring, thresholds, availability, and credential-owner persistence | `service/TestStepExplicitlyUnlimitedSnapshotClearsAllPreviousWindows`; `service/TestStepTokenPlanPersistsSeparateOwnerBoundCreditSnapshot`; `service/TestStepPlanUsageAvailabilityAndSchema`; `service/TestStepTokenPlanRejectsLateOwnerResponse`; `service/TestEvaluateAccountSchedulingThreshold_StepFunUsesCurrentCodingSnapshot`; `service/TestQuotaFetcher_StepFunOAuthUsesCNQuota`; `CNProviderQuotaCell.spec.ts`; `AccountUsageCell.spec.ts` |
 | Two interleaved tools, complete arguments and actual second-turn Chat history | `service/TestStepFunCapabilityParallelToolsAndResults`; `apicompat/TestStepFunParallelChatToolsKeepIndependentAnthropicBlockLifecycles` |
 | Rejections, explicit HTTP 200/SSE errors, EOF/read failures, missing usage/sentinel and caller cancellation | `service/TestStepFunCapabilityFailuresNeverBecomeSuccess`; `service/TestStepFunCapabilityStreamFailureAndTerminationContract`; `service/TestStepFunCapabilityCompletedWithoutUsageKeepsUnknownBillingSource` |
 | In-flight key/profile/proxy replacement, including same-row proxy edits and unchanged-owner control | `service/TestStepFunCapabilityLate401CannotQuarantineReplacementOwner` |

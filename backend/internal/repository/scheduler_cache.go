@@ -1603,7 +1603,7 @@ func filterSchedulerExtra(extra map[string]any) map[string]any {
 		"grok_sched_credential_generation",
 		"zhipu_start_plan_entitlement",
 	}
-	for _, provider := range []string{service.PlatformKimi, service.PlatformZhipu, service.PlatformMiniMax} {
+	for _, provider := range []string{service.PlatformKimi, service.PlatformZhipu, service.PlatformMiniMax, service.PlatformStepFun} {
 		keys = append(keys, provider+"_quota_generation")
 		for _, window := range []string{"5h", "weekly", "monthly", "monthly_code"} {
 			for _, suffix := range []string{"_used_percent", "_reset_at", "_unlimited"} {

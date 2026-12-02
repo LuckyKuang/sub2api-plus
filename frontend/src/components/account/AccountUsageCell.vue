@@ -531,7 +531,7 @@
       />
       <div v-else-if="account.platform === 'stepfun' && !cnQuotaCellVisible" class="space-y-1">
         <div class="text-xs surface-muted">
-          {{ t('admin.accounts.cnProviders.stepfun.noUpstreamWindow') }}
+          {{ t('admin.accounts.cnProviders.stepfun.apiKeyUsageUnsupported') }}
         </div>
         <template v-if="hasApiKeyQuota">
           <div class="text-xs surface-muted">{{ t('admin.accounts.cnProviders.stepfun.localQuota') }}</div>
