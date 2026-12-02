@@ -76,6 +76,13 @@ Reading implementation code to find entrypoints, dependencies, and test setup
 is allowed; treating its current output or branches as the definition of correct
 behavior is not.
 
+It applies to every new test, and to every test added or modified alongside a
+defect fix. Enumerate the scenarios of that specific behavior or defect first —
+what must succeed, what must fail, which boundaries matter, and which side
+effects are required or forbidden — then write one case per scenario. A change
+is incomplete while a scenario it affects has no case, and "small" or "urgent"
+is not an exemption.
+
 For each changed behavior:
 
 1. Identify the requirement and its source before choosing assertions. Record
@@ -103,6 +110,17 @@ For each changed behavior:
    or by restoring the specific defect in isolation; otherwise document the
    limitation and the evidence used. A failure caused only by a missing symbol
    or broken setup does not demonstrate detection of the business defect.
+6. Never make a test pass by editing the test instead of the behavior. These are
+   fake passes, not evidence:
+   - asserting mock interactions, or a mock's own return values, where the
+     requirement is about observable behavior;
+   - asserting only that an error is nil, a slice is non-empty, or a call
+     happened;
+   - deriving the expected value by running the code under test or copying its
+     algorithm into the assertion;
+   - skipping, narrowing with `-run`, deleting cases, or refreshing snapshots
+     without an owning requirement change;
+   - editing fixtures or expected values until they match current output.
 
 Passing tests and coverage percentages alone do not establish business
 correctness. Review the requirement-to-assertion mapping and any untested
@@ -216,6 +234,9 @@ All validation, including focused checks while iterating, must run in the
 platform validation container: Colima Docker containers on macOS, Docker inside WSL2
 Debian or Ubuntu on Windows, and Docker on Linux. Do not run tests, lint,
 typechecking, builds, policy checks, or other validation on the host.
+When that runtime is missing, unreachable, or cannot start, stop and report the
+blocker. The absence of a container is never a reason to execute a check on the
+host, and no partial or reduced substitute run may stand in for the matrix.
 After every validation attempt, successful or failed, remove the one-shot
 project validation container, temporary resources, and historical writable
 snapshots. Retain the Sub2API validation image whose deterministic identity
