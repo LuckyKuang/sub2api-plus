@@ -112,6 +112,34 @@ writes private JSON summaries with exact head/base/toolchain/cache identity,
 initial dependency-cache presence, step timing and aggregate container counters.
 These summaries neither establish remote cache hits nor replace submission proof.
 
+## Wait states versus deadlock
+
+`mergeStateStatus=BLOCKED` reports unmet required items. It is not evidence of a
+stall, and it must be resolved from the checks rather than from the wait itself.
+
+The required contexts of the `Protect main release promotion` ruleset include
+`test`. `.github/workflows/backend-ci.yml` produces that context only after its
+matrix jobs finish, because the job re-checks the results selected by the
+verified profile. Its absence early in a run is expected, and `BLOCKED` is the
+normal state until it appears. Matrix legs still running — including the
+emulated `test-unit-arm64` leg — keep the aggregate from existing at all.
+
+Distinguish waiting from a real fault with `gh pr checks <number>` plus a
+job-level query:
+
+    gh api repos/<owner>/<repo>/actions/runs/<run_id>/jobs \
+      --jq '.jobs[] | "\(.name) | \(.status) | \(.conclusion // "-")"'
+
+- `in_progress`: genuine progress. Wait; do not cancel or re-push.
+- `queued` with no runner assigned: a capacity or label problem. Waiting cannot
+  resolve it, so after roughly fifteen minutes treat it as an infrastructure
+  failure and stop instead of polling the same run.
+- missing entirely: a required context no workflow produces, or a branch that
+  never triggered CI. Fix the configuration; waiting is pointless.
+
+Never cancel a run, rewrite the proof, or push an empty commit merely because
+the aggregate context has not appeared yet.
+
 ## Containers and platform coverage
 
 CI uses Docker on Linux and executes unit suites natively on amd64/arm64.
