@@ -109,10 +109,11 @@ class OperationsTests(unittest.TestCase):
             log.append(list(command))
             return replies.get(command[1], "")
         steps = []
-        runtime.sweep_orphan_fixtures(
-            ["docker"], capture=capture,
-            run_step=lambda name, command: (log.append(list(command)), steps.append(list(command))),
-        )
+        with mock.patch.dict(os.environ, {"SUB2API_VALIDATION_DOCKER_NETWORK": ""}):
+            runtime.sweep_orphan_fixtures(
+                ["docker"], capture=capture,
+                run_step=lambda name, command: (log.append(list(command)), steps.append(list(command))),
+            )
         self.assertEqual([
             ["docker", "container", "rm", "-f", "-v", "fixture-pg"],
             ["docker", "container", "rm", "-f", "-v", "fixture-redis"],
@@ -121,6 +122,28 @@ class OperationsTests(unittest.TestCase):
         for command in log:
             if "ls" in command:
                 self.assertIn("label=sub2api-validation-fixture", command)
+
+    def test_sweep_never_reclaims_the_fixture_network_of_the_run_being_cleaned_up(self):
+        # launch_in_validation runs cleanup before the fixture context exits, so
+        # the live network still carries its label. Reclaiming it would delete
+        # the services under the run that is using them.
+        active = "sub2api-validation-fixture-live0001"
+        stale = "sub2api-validation-fixture-stale0009"
+        log = []
+        replies = {"container": f"{active}-postgres\n{active}-redis\n{stale}-redis\n",
+                   "network": f"{active}\n{stale}\n"}
+        def capture(command):
+            log.append(list(command))
+            return replies.get(command[1], "")
+        steps = []
+        with mock.patch.dict(os.environ, {"SUB2API_VALIDATION_DOCKER_NETWORK": active}):
+            runtime.sweep_orphan_fixtures(
+                ["docker"], capture=capture,
+                run_step=lambda name, command: steps.append(list(command)),
+            )
+        self.assertEqual([["docker", "container", "rm", "-f", "-v", f"{stale}-redis"]], steps)
+        self.assertEqual(["docker", "network", "rm", stale], log[-1])
+        self.assertNotIn(f"{active}", " ".join(" ".join(entry) for entry in log if "rm" in entry))
 
     def test_cleanup_never_sweeps_fixtures_while_another_validation_runs(self):
         selected = runtime.Runtime("wsl2-docker")

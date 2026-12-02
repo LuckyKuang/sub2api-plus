@@ -952,17 +952,26 @@ def sweep_orphan_fixtures(
     an ExitStack callback reclaims them after a hard kill; only a label sweep
     does. Containers are forced out first because a network cannot be removed
     while a container is still attached to it.
+
+    The run being cleaned up still owns its fixtures: launch_in_validation calls
+    cleanup before the fixture context exits, so the network recorded in the
+    environment is that run's and must never be reclaimed here.
     """
-    listed = capture([*engine, "container", "ls", "--all", "--quiet",
-                      "--filter", f"label={FIXTURE_LABEL_KEY}"])
-    for container_id in listed.split():
+    active = os.environ.get("SUB2API_VALIDATION_DOCKER_NETWORK", "").strip()
+    names = capture([*engine, "container", "ls", "--all", "--format", "{{.Names}}",
+                     "--filter", f"label={FIXTURE_LABEL_KEY}"]).split()
+    for name in names:
+        if active and name.startswith(f"{active}-"):
+            continue
         run_step(
             "Remove orphan validation fixture container",
-            [*engine, "container", "rm", "-f", "-v", container_id],
+            [*engine, "container", "rm", "-f", "-v", name],
         )
-    networks = capture([*engine, "network", "ls", "--quiet",
-                        "--filter", f"label={FIXTURE_LABEL_KEY}"])
-    for network in networks.split():
+    networks = capture([*engine, "network", "ls", "--format", "{{.Name}}",
+                        "--filter", f"label={FIXTURE_LABEL_KEY}"]).split()
+    for network in networks:
+        if active and network == active:
+            continue
         try:
             capture([*engine, "network", "rm", network])
         except Exception:

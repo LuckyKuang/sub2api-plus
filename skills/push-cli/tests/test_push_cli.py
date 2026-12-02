@@ -1349,7 +1349,10 @@ class ValidationCleanupTest(unittest.TestCase):
 
     def test_manual_clean_handles_auto_removed_containers(self) -> None:
         runtime = push_cli.Runtime("colima-docker", docker_context="colima")
-        capture = mock.Mock(side_effect=["abc123", "", "NAME TAG\n", ""])
+        # The fixture sweep runs first and finds nothing; then the validation
+        # container listing, its auto-removed check, the image list and the
+        # build-cache query follow in that order.
+        capture = mock.Mock(side_effect=["", "", "abc123", "", "NAME TAG\n", ""])
         run = mock.Mock()
         with tempfile.TemporaryDirectory() as directory, mock.patch.object(
             push_cli.validation_runtime.Path, "home", return_value=Path(directory)
@@ -1479,6 +1482,10 @@ class ValidationCleanupTest(unittest.TestCase):
                     "/home/fixture/.cache/sub2api-validation/../../bbbbbbbbbbbbbbbb\n"
                 )
             if command[: len(prefix) + 2] == [*prefix, "docker", "container"]:
+                return ""
+            if command[: len(prefix) + 2] == [*prefix, "docker", "network"]:
+                # Fixture sweep: no labelled fixtures exist in this generation.
+                self.assertEqual("label=sub2api-validation-fixture", command[-1])
                 return ""
             if command == [*prefix, "docker", "buildx", "du", "--format=json"]:
                 return ""
