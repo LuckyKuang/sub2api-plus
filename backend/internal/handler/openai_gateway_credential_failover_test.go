@@ -315,7 +315,7 @@ func TestFailoverExhaustionRejectsFarFutureRetryAfterDate(t *testing.T) {
 	}, false)
 
 	require.Equal(t, http.StatusTooManyRequests, recorder.Code)
-	require.Empty(t, recorder.Header().Get("Retry-After"))
+	require.Equal(t, "300", recorder.Header().Get("Retry-After"), "far-future upstream hints are capped, not forwarded verbatim")
 }
 
 func TestFailoverExhaustionAllowsBoundedRetryAfterDate(t *testing.T) {

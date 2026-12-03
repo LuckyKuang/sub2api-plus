@@ -18,6 +18,16 @@ for resources and continuations cannot grant access outside the current scope
 or replace existing resource/key/account ownership checks. HTTP and every WS
 turn retain the existing canonical extraction and trusted outbound identity.
 
+The v0.2.27 import generalizes Codex agent-context normalization in
+`backend/internal/openaiwire`: `browser_tabs` and future `agent` namespace
+`function_call_output` items without a `call_id` become untrusted user text before
+both audit engines run. Client-supplied names are restricted to Codex's tag shape
+or replaced with a generic tag; paired calls, other namespaces and invalid known
+context retain their existing validation. Nested Responses envelopes use the same
+normalizer. The upstream content-moderation excluded-account deferral is not
+imported: configuring exclusions never moves audit after account selection, and
+no request bypasses the pre-side-effect boundary documented above.
+
 
 Administrator [read-only user assistance](USER_SUPPORT_VIEW.md) exposes explicitly registered panel GET reads, including existing image history, downloads and model catalogs. Model catalogs reuse the existing discovery handlers and trusted outbound identity contract. It does not expose inference, image submission, provider probes or other gateway write paths. The real administrator remains the management-audit actor, while the separately validated target scopes reads. No inference extraction, moderation ordering or outbound identity behavior changes in this flow.
 

@@ -308,6 +308,7 @@ func (s *OpenAIGatewayService) sendCCUpstreamRequest(
 			return nil, err
 		}
 	}
+	applyOpenAIChatSessionIDHeader(c, account, upstreamReq.Header, body)
 	// OpenAI identity is always the final stage. Other providers retain their
 	// existing generic override behavior.
 	if account.Platform == PlatformOpenAI {

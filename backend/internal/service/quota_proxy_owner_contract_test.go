@@ -299,7 +299,7 @@ func TestQuotaControlUsesCapturedRouteAndExplicitUnbinding(t *testing.T) {
 				require.NotNil(t, result)
 				calls, factories := wire.snapshot()
 				expectedCalls := 1
-				if tc.provider == PlatformOpenAI && tc.operation == "usage" || tc.operation == "billing" {
+				if tc.provider == PlatformOpenAI && (tc.operation == "usage" || tc.operation == "reset") || tc.operation == "billing" {
 					expectedCalls = 2
 				}
 				require.Len(t, calls, expectedCalls)
@@ -615,7 +615,11 @@ func TestOpenAIQuotaCredentialOwnerSnapshotRejectsTaskRecoveryAfterRelink(t *tes
 			}
 			require.Error(t, err)
 			calls, _ := wire.snapshot()
-			require.Len(t, calls, 1, "a replacement credential owner cannot authorize replaying the original operation")
+			expectedCalls := 1
+			if operation == "reset" {
+				expectedCalls = 2 // credit details plus the guarded consume attempt
+			}
+			require.Len(t, calls, expectedCalls, "a replacement credential owner cannot authorize replaying the original operation")
 			require.Equal(t, "quota-owner-task", decodeAgentAssertionTask(t, calls[0].request.Header.Get("Authorization")))
 			require.Zero(t, registerCalls)
 			require.Zero(t, repo.writes)

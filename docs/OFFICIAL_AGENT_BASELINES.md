@@ -462,3 +462,13 @@ Grok billing consumes provider response usage, and DeepSeek and Kimi protocol
 bridges use the same account identity and transport as their existing native
 routes. Shared gateway changes cover MiniMax, StepFun and Zhipu through the
 same OAuth and API Key paths. See the [seven-provider test matrix](SEVEN_PROVIDER_TEST_MATRIX.md#v024-import-requirements).
+
+## Sub2API v0.2.27 integration
+
+The selected official-agent revisions and identity versions above are unchanged.
+The import adapts gateway/shared behavior only: Codex WS input/context/ETag
+handling, safety-review redaction, API-key Chat session affinity, bounded bridge
+history, Retry-After, scheduler cache write suppression and Grok subscription-tier
+projection. It does not select a new agent version, alter the pinned Codex catalog
+or enable automatic identity synchronization. See the
+[seven-provider test matrix](SEVEN_PROVIDER_TEST_MATRIX.md#v027-import-requirements).

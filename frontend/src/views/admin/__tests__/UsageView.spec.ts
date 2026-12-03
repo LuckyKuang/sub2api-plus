@@ -998,6 +998,29 @@ describe('admin UsageView Excel export latency fields', () => {
 
     wrapper.unmount()
   })
+
+  it('exports numeric image and text cost components', async () => {
+    adminUsageList.mockResolvedValueOnce({
+      total: 2,
+      items: [
+        { input_cost: 0.001, image_input_cost: 0.020, image_output_cost: 0.120, total_cost: 0.141 },
+        { output_cost: 0.003, cache_read_cost: 0.002, cache_creation_cost: 0.004, total_cost: 0.009 },
+      ],
+    })
+    const wrapper = mountRouteFilteredUsageView()
+    await (wrapper.vm as any).exportToExcel()
+
+    const headers = aoaToSheet.mock.calls[0][0][0] as string[]
+    const rows = sheetAddAoa.mock.calls[0][1] as unknown[][]
+    const costColumns = [
+      'admin.usage.inputCost', 'admin.usage.outputCost', 'usage.imageInputCost',
+      'usage.imageOutputCost', 'admin.usage.cacheReadCost', 'admin.usage.cacheCreationCost',
+    ].map(header => headers.indexOf(header))
+    expect(rows.map(row => costColumns.map(column => row[column]))).toEqual([
+      [0.001, 0, 0.020, 0.120, 0, 0],
+      [0, 0.003, 0, 0, 0.002, 0.004],
+    ])
+  })
 })
 
 // xlsx@0.20.3 由 frontend/third-party/xlsx-0.20.3.tgz 提供(Apache-2.0,

@@ -516,7 +516,7 @@ func auxiliaryWireOperations() []auxiliaryWireOperation {
 		case "wham-usage-credit-details":
 			operation.successfulPaths = []string{"/backend-api/wham/usage", "/backend-api/wham/rate-limit-reset-credits"}
 		case "wham-reset":
-			operation.successfulPaths = []string{"/backend-api/wham/rate-limit-reset-credits/consume"}
+			operation.successfulPaths = []string{"/backend-api/wham/rate-limit-reset-credits", "/backend-api/wham/rate-limit-reset-credits/consume"}
 		case "referral-query":
 			operation.successfulPaths = []string{"/backend-api/referrals/invite/eligibility"}
 		case "referral-send":

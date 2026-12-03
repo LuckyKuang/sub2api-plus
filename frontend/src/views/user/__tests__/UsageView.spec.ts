@@ -241,6 +241,27 @@ describe('user UsageView', () => {
     expect(header.getComponent(IpGeoBatchToolbar).props('ips')).toEqual(['198.51.100.2'])
   })
 
+  it('ignores a stale error-records response after a newer request completes', async () => {
+    let resolveFirst!: (value: any) => void
+    let resolveSecond!: (value: any) => void
+    listMyErrorRequests
+      .mockReturnValueOnce(new Promise((resolve) => { resolveFirst = resolve }))
+      .mockReturnValueOnce(new Promise((resolve) => { resolveSecond = resolve }))
+    const wrapper = mountUsageView()
+    await flushPromises()
+    await wrapper.findAll('[role="tab"]').find(tab => tab.text() === 'Error records')!.trigger('click')
+    await flushPromises()
+    ;(wrapper.vm as any).loadErrors()
+    resolveSecond({ items: [{ id: 2, client_ip: '198.51.100.2' }], total: 1, pages: 1 })
+    await flushPromises()
+    resolveFirst({ items: [{ id: 1, client_ip: '198.51.100.1' }], total: 1, pages: 1 })
+    await flushPromises()
+
+    expect((wrapper.vm as any).errorRows.map((row: any) => row.id)).toEqual([2])
+    expect((wrapper.vm as any).errorLoading).toBe(false)
+    wrapper.unmount()
+  })
+
   it('preserves historical filters, dates, pagination and column drafts between record modes', async () => {
     const wrapper = mountUsageView()
     await flushPromises()

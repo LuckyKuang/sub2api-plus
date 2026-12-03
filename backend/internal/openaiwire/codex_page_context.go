@@ -15,7 +15,7 @@ import (
 // NormalizeCodexPageContext preserves the same page-snapshot attribution for
 // HTTP, flat response.create frames and nested Responses envelopes.
 func NormalizeCodexPageContext(body []byte) ([]byte, bool) {
-	if !mayContainCodexCallOutputCandidate(body, "codex_apps_open_page", "codex_apps_selected_page_part_", "browser_info", "goal_objective", "untrusted_context", "untrusted_content", "ide_context", "proposed_plan") || !hasUniqueJSONMembers(body) {
+	if !mayContainCodexAgentContext(body) || !hasUniqueJSONMembers(body) {
 		return body, false
 	}
 	normalized, changed := normalizeCodexPageContextInput(body)
@@ -38,11 +38,15 @@ func NormalizeCodexPageContext(body []byte) ([]byte, bool) {
 
 var codexSelectedPageName = regexp.MustCompile(`^codex_apps_selected_page_part_([1-9][0-9]*)_of_([1-9][0-9]*)$`)
 
+// codexContextTagName is the shape of the context names Codex derives from
+// its context keys; only such names are safe to embed in a tag.
+var codexContextTagName = regexp.MustCompile(`^[A-Za-z0-9_]{1,128}$`)
+
 // Codex injects external context (page snapshots, browser info, goal objective and
 // untrusted context) as standalone outputs, without a model tool call. Keep them
 // as untrusted user text, including on history replay and mixed bootstrap turns.
 func normalizeCodexPageContextInput(body []byte) ([]byte, bool) {
-	if !mayContainCodexCallOutputCandidate(body, "codex_apps_open_page", "codex_apps_selected_page_part_", "browser_info", "goal_objective", "untrusted_context", "untrusted_content", "ide_context", "proposed_plan") || !hasUniqueJSONMembers(body) {
+	if !mayContainCodexAgentContext(body) || !hasUniqueJSONMembers(body) {
 		return body, false
 	}
 	var request map[string]json.RawMessage
@@ -74,15 +78,16 @@ func normalizeCodexPageContextInput(body []byte) ([]byte, bool) {
 			}
 		}
 		name := readString("name")
-		var output *string
-		if json.Unmarshal(item["output"], &output) != nil || output == nil || !validCodexUntrustedContext(name, *output) {
+		if !knownCodexUntrustedContextName(name) {
 			continue
 		}
-		// Page snapshots keep their own line framing; the other external context
-		// wrappers stay inline so the payload is not altered.
-		text := "<external_" + name + ">" + *output + "</external_" + name + ">"
-		if validCodexPageContext(name, *output) {
-			text = "<external_" + name + ">\n" + *output + "\n</external_" + name + ">"
+		var output *string
+		if json.Unmarshal(item["output"], &output) != nil || output == nil {
+			continue
+		}
+		text, ok := codexUntrustedContextText(name, *output)
+		if !ok {
+			continue
 		}
 		message := map[string]any{
 			"type": "message",
@@ -114,13 +119,48 @@ func normalizeCodexPageContextInput(body []byte) ([]byte, bool) {
 	return encoded, true
 }
 
+// codexUntrustedContextText renders an agent context output as user text.
+// Known context names keep their existing tags and format checks. Any other
+// name is still context when it comes from the agent namespace, so it is
+// rendered the way Codex renders context when it does not send it as a tool
+// output: <external_{name}>. The name is client supplied, so it is only used
+// as a tag when it has the shape Codex derives names in; anything else falls
+// back to a generic tag.
+func codexUntrustedContextText(name, output string) (string, bool) {
+	if !knownCodexUntrustedContextName(name) {
+		tag := "agent_context"
+		if codexContextTagName.MatchString(name) {
+			tag = name
+		}
+		return "<external_" + tag + ">" + output + "</external_" + tag + ">", true
+	}
+	if !validCodexUntrustedContext(name, output) {
+		return "", false
+	}
+	text := "<external_" + name + ">" + output + "</external_" + name + ">"
+	if validCodexPageContext(name, output) {
+		text = "<external_" + name + ">\n" + output + "\n</external_" + name + ">"
+	}
+	return text, true
+}
+
+func knownCodexUntrustedContextName(name string) bool {
+	switch name {
+	case "codex_apps_open_page", "browser_info", "browser_tabs", "terminal_info", "goal_objective", "untrusted_context", "untrusted_content", "ide_context", "proposed_plan":
+		return true
+	}
+	return codexSelectedPageName.MatchString(name)
+}
+
 func validCodexUntrustedContext(name, output string) bool {
 	switch name {
-	case "browser_info", "goal_objective", "untrusted_context", "ide_context":
+	case "browser_info", "browser_tabs", "terminal_info", "goal_objective", "untrusted_context", "ide_context":
 		return strings.TrimSpace(output) != ""
 	case "untrusted_content":
+		// Codex's fallback for an unnamed context source can carry any text, including an empty value.
 		return true
 	case "proposed_plan":
+		// Codex splits an approved plan by byte length, so a chunk can be all whitespace.
 		return output != ""
 	default:
 		return validCodexPageContext(name, output)
@@ -168,6 +208,30 @@ func validCodexPageSnapshot(text string) bool {
 	}
 	var value string
 	return json.Unmarshal(id, &value) == nil && strings.TrimSpace(value) != ""
+}
+
+// mayContainCodexAgentContext is the cheap gate for agent context outputs.
+// Names are not enumerated: Codex keeps adding context tools, and any agent
+// namespace output without a call_id is injected context, not a tool result.
+func mayContainCodexAgentContext(body []byte) bool {
+	if !jsonMayEscapePlainASCII(body) &&
+		(!bytes.Contains(body, []byte("function_call_output")) || !bytes.Contains(body, []byte("agent"))) {
+		return false
+	}
+	input := rawJSONView(body).Get("input")
+	if !input.IsArray() {
+		// Nested envelopes are normalized after unwrapping.
+		return true
+	}
+	found := false
+	input.ForEach(func(_, item gjson.Result) bool {
+		if item.IsObject() && item.Get("type").String() == "function_call_output" && item.Get("namespace").String() == "agent" {
+			found = true
+			return false
+		}
+		return true
+	})
+	return found
 }
 
 // MayContainCodexCallOutputCandidate reports whether a request body names any of

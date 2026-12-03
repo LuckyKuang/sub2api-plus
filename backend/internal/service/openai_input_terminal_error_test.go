@@ -158,7 +158,7 @@ func TestOpenAIInputTerminalHTTPToWebSocketBridge(t *testing.T) {
 					account := &Account{ID: 42, Platform: PlatformOpenAI, Type: kind, Concurrency: 1}
 					payload := []byte(`{"type":"response.create","model":"gpt-6.1-sol","input":"hello"}`)
 					var writes [][]byte
-					result, err := svc.proxyOpenAIWSHTTPBridgeTurn(context.Background(), c, account, "fixture", payload, len(payload), "gpt-6.1-sol", "", "", "", "", 1, func(message []byte) error { writes = append(writes, message); return nil })
+					result, err := svc.proxyOpenAIWSHTTPBridgeTurn(context.Background(), c, account, "fixture", payload, len(payload), "gpt-6.1-sol", "", "", "", "", 1, nil, func(message []byte) error { writes = append(writes, message); return nil })
 					var failover *UpstreamFailoverError
 					require.NotErrorAs(t, err, &failover)
 					observationErr := err

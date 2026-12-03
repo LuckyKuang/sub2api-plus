@@ -6,6 +6,43 @@ publication status. Release naming and procedures live in
 
 ## Integrated Baseline
 
+Plus prepares the reviewed v0.2.26→v0.2.27 delta from
+[official v0.2.27](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.27),
+peeled commit `4f41f253f4422753ce7ba16f7ad7ab5d0bdf05e5`, on branch
+`sync/upstream-v0.2.27` from Plus main `6e75678c117e8c49ae7f694b749dc29adf00d0e6`.
+The upstream tag is not merged directly: the common ancestor is v0.2.22, so a
+direct merge would replay 395 already-reviewed or intentionally excluded commits.
+
+The selective import adds Tavily Bearer authentication, the
+Responses-to-Anthropic thinking-budget correction, Gemini Vertex Schema
+filtering, Gemini 4 Argon/Carbon formal fallback prices, compatible Antigravity
+cache/import fixes, Codex config template corrections, and numeric image-cost
+Excel exports. OpenAI gains safety-review detail redaction, API-key-isolated
+Chat session IDs, Codex WS string-input normalization, generalized agent-context
+handling, model-catalog ETag mapping, alpha-search API-key failover,
+earliest-expiry manual quota reset, and bounded WS HTTP bridge replay history.
+Shared gateway changes add capped `Retry-After`, unchanged-account scheduler
+cache write suppression, and Grok subscription-tier metadata projection.
+
+The OpenAI pre-output connection-reset replay is implemented but defaults off
+through `gateway.openai_retry_on_connection_reset_before_output`; the first
+attempt may already have been accepted and billed upstream. Content-moderation
+account exclusion/deferral, the audit clean-result fast path, and Codex hidden
+automatic modes are not imported. They conflict with the canonical pre-side-effect
+audit boundary or require separate model-entitlement and billing review. Upstream
+release workflows, sponsor/README changes, duplicate account-threshold UI and the
+already-present `golang.org/x/image v0.45.0` pin remain Plus-owned or skipped.
+
+This import needs no SQL migration or Ent change. The seven-provider official
+agent baselines are unchanged; the
+[seven-provider gate](docs/SEVEN_PROVIDER_TEST_MATRIX.md#v027-import-requirements)
+covers the shared protocol, identity, audit, proxy, failover and settlement
+regressions. Plus retains credential-owner identity precedence, the pinned Codex
+catalog and manual version selection, canonical ingress audit ordering, unknown
+content pass-through, public error catalogs, strict proxies and frozen billing.
+
+## Previous v0.2.26 baseline
+
 Plus integrates the reviewed delta from official v0.2.25 through
 [official v0.2.26](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.26),
 peeled commit `9494105c7e350937a61bd78b3f913a5a10867f58`, on Plus main
@@ -353,9 +390,9 @@ These identifiers describe the current source revision. The release mapping
 below records its publication status.
 
 ```text
-Git/GitHub: v0.2.26+custom.002
-Application: 0.2.26+custom.002
-GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.26-custom.002
+Git/GitHub: v0.2.27+custom.001
+Application: 0.2.27+custom.001
+GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.27-custom.001
 ```
 
 ## Release Mapping
@@ -452,6 +489,7 @@ GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.26-custom.002
 | `v0.2.25+custom.001` | `v0.2.25` | `348997267d756eab5729bb6b78a275a15d18796a` | published |
 | `v0.2.26+custom.001` | `v0.2.26` | `9494105c7e350937a61bd78b3f913a5a10867f58` | published |
 | `v0.2.26+custom.002` | `v0.2.26` | `9494105c7e350937a61bd78b3f913a5a10867f58` | published |
+| `v0.2.27+custom.001` | `v0.2.27` | `4f41f253f4422753ce7ba16f7ad7ab5d0bdf05e5` | planned |
 
 `v0.2.15+custom.003` records the integrated official main snapshot in the
 Official Commit column. Its tagged official baseline remains

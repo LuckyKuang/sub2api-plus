@@ -169,7 +169,7 @@ func TestCodexNamedToolOutputCompatibleWSHTTPBridge(t *testing.T) {
 			payload := []byte(`{"type":"response.create","model":"gpt-6.1-sol","input":[` + item + `]}`)
 			c := newOpenAIRejectedFieldTestContext(payload)
 			var events [][]byte
-			_, err := svc.proxyOpenAIWSHTTPBridgeTurn(c.Request.Context(), c, account, "sk-test", payload, len(payload), "gpt-6.1-sol", "", "", "", "", 1, func(event []byte) error {
+			_, err := svc.proxyOpenAIWSHTTPBridgeTurn(c.Request.Context(), c, account, "sk-test", payload, len(payload), "gpt-6.1-sol", "", "", "", "", 1, nil, func(event []byte) error {
 				events = append(events, event)
 				return nil
 			})

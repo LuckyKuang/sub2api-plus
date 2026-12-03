@@ -5,6 +5,49 @@ Current macOS validation and deployment use Colima Docker under
 Containers results below describe their historical runs and are not current
 runtime instructions or proof for a changed source tree.
 
+## v0.2.27 import requirements
+
+- OpenAI identity and catalog. The selected official-agent baseline remains
+  Codex `rust-v0.172.0`; no account/global/default identity source, fingerprint or
+  pinned catalog byte changes. `TestCodexResponseMetadataModelsETagIsTranslatedOverWebSocket`,
+  `TestCodexResponseMetadataUnknownModelsETagIsRemovedOverWebSocket` and
+  `TestCodexResponseMetadataETagNotRewrittenAfterConfiguredManifestOverWebSocket`
+  cover group-scoped ETag translation without automatic catalog synchronization.
+- OpenAI wire compatibility. `TestOpenAIChatSessionIDHeaderIsolatesAPIKeys` and
+  `TestForwardResponses_ChatFallbackSessionIDFromPromptCacheKey` cover opt-in
+  API-key session affinity. `TestNormalizeOpenAIWSCodexStringInputMatchesHTTPTransform`
+  and `TestWSIngress_OAuthStringInputConvertedBeforeUpstream` keep HTTP/WS string
+  input behavior aligned while preserving the original audited payload.
+- Shared bridges and audit. `TestNormalizeCodexAgentContext` covers `browser_tabs`,
+  unknown agent context, unsafe names and nested envelopes; paired calls and
+  invalid known context remain unchanged. The Responses-to-Anthropic
+  thinking-budget tests cover high/max effort with omitted `max_output_tokens`.
+  `TestSanitizeOpenAIResponseFailedEventStripsSafetyReviewDetails` and the WS/bridge
+  safety-review tests remove only `misalignment` details from client-visible
+  failed/error events.
+- OpenAI resilience. `TestOpenAIWSHTTPBridgeHistoryOverLimitReconnectsWithFullInput`
+  and `TestOpenAIWSHTTPBridgeEndOfTurnResizeFailureDropsHistory` pin bounded replay
+  history and 1013 recovery. `TestForwardAlphaSearchAPIKeyMapsModelAndFailsOverOnBadRequest`
+  preserves request-scoped 400 handling without account-health penalties.
+  `TestResetCreditConsumesEarliestExpiringCredit` retains owner-scoped manual reset.
+  `TestOpenAIForwardConnectionResetRetryDefaultsOff` and the reset-retry suite prove
+  the opt-in same-account replay window and duplicate-billing guard.
+- Shared gateway and xAI. The Retry-After suite covers headers/body hints,
+  millisecond rounding, HTTP dates, caps, capacity-shed exclusion and unknown
+  hints. Scheduler-cache write tests cover unchanged/changed payloads, chunk
+  suppression, platform revision changes and fail-open reads.
+  `TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier` verifies live JWT
+  tier precedence, saved-tier fallback, downgrade handling and secret non-copying.
+- DeepSeek, Kimi, MiniMax, StepFun and Zhipu. Run the current OAuth/API Key
+  identity, strict-proxy, native/bridge, failover, streaming and settlement
+  matrices. StepFun keeps the Plus account-threshold and snapshot guards; the
+  upstream threshold UI is not imported because Plus already covers it.
+- Rejected cluster. No content-moderation excluded-account deferral, audit
+  clean-result fast path or hidden Codex automatic-mode switch is present.
+  Existing real-engine HTTP/WS tests must continue to prove audit before account
+  selection, billing, concurrency and provider writes, with unknown-only content
+  passing through without an audit-derived block.
+
 ## v0.2.26 import requirements
 
 - OpenAI. `TestCodex172ManualUpgradePreservesSourceAndFingerprintOnWire`

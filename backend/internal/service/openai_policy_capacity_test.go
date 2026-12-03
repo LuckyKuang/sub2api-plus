@@ -112,7 +112,7 @@ func TestOpenAIPolicyCapacityHTTPToWebSocketBridge(t *testing.T) {
 			account := &Account{ID: 42, Platform: PlatformOpenAI, Type: accountType, Concurrency: 1}
 			payload := []byte(`{"type":"response.create","model":"gpt-5.1","input":"hello"}`)
 			var writes [][]byte
-			_, err := svc.proxyOpenAIWSHTTPBridgeTurn(context.Background(), c, account, "fixture-token", payload, len(payload), "gpt-5.1", "", "", "", "", turn, func(message []byte) error {
+			_, err := svc.proxyOpenAIWSHTTPBridgeTurn(context.Background(), c, account, "fixture-token", payload, len(payload), "gpt-5.1", "", "", "", "", turn, nil, func(message []byte) error {
 				writes = append(writes, append([]byte(nil), message...))
 				return nil
 			})
