@@ -481,6 +481,7 @@ export default {
     mapping: '映射',
     path: '路径',
     inboundEndpoint: '入站端点',
+    inboundDomain: '入口域名',
     upstreamEndpoint: '上游端点',
     type: '类型',
     tokens: 'Token',

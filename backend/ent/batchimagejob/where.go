@@ -154,6 +154,11 @@ func ActualCost(v float64) predicate.BatchImageJob {
 	return predicate.BatchImageJob(sql.FieldEQ(FieldActualCost, v))
 }
 
+// InboundDomain applies equality check predicate on the "inbound_domain" field. It's identical to InboundDomainEQ.
+func InboundDomain(v string) predicate.BatchImageJob {
+	return predicate.BatchImageJob(sql.FieldEQ(FieldInboundDomain, v))
+}
+
 // Currency applies equality check predicate on the "currency" field. It's identical to CurrencyEQ.
 func Currency(v string) predicate.BatchImageJob {
 	return predicate.BatchImageJob(sql.FieldEQ(FieldCurrency, v))
@@ -1392,6 +1397,81 @@ func ActualCostIsNil() predicate.BatchImageJob {
 // ActualCostNotNil applies the NotNil predicate on the "actual_cost" field.
 func ActualCostNotNil() predicate.BatchImageJob {
 	return predicate.BatchImageJob(sql.FieldNotNull(FieldActualCost))
+}
+
+// InboundDomainEQ applies the EQ predicate on the "inbound_domain" field.
+func InboundDomainEQ(v string) predicate.BatchImageJob {
+	return predicate.BatchImageJob(sql.FieldEQ(FieldInboundDomain, v))
+}
+
+// InboundDomainNEQ applies the NEQ predicate on the "inbound_domain" field.
+func InboundDomainNEQ(v string) predicate.BatchImageJob {
+	return predicate.BatchImageJob(sql.FieldNEQ(FieldInboundDomain, v))
+}
+
+// InboundDomainIn applies the In predicate on the "inbound_domain" field.
+func InboundDomainIn(vs ...string) predicate.BatchImageJob {
+	return predicate.BatchImageJob(sql.FieldIn(FieldInboundDomain, vs...))
+}
+
+// InboundDomainNotIn applies the NotIn predicate on the "inbound_domain" field.
+func InboundDomainNotIn(vs ...string) predicate.BatchImageJob {
+	return predicate.BatchImageJob(sql.FieldNotIn(FieldInboundDomain, vs...))
+}
+
+// InboundDomainGT applies the GT predicate on the "inbound_domain" field.
+func InboundDomainGT(v string) predicate.BatchImageJob {
+	return predicate.BatchImageJob(sql.FieldGT(FieldInboundDomain, v))
+}
+
+// InboundDomainGTE applies the GTE predicate on the "inbound_domain" field.
+func InboundDomainGTE(v string) predicate.BatchImageJob {
+	return predicate.BatchImageJob(sql.FieldGTE(FieldInboundDomain, v))
+}
+
+// InboundDomainLT applies the LT predicate on the "inbound_domain" field.
+func InboundDomainLT(v string) predicate.BatchImageJob {
+	return predicate.BatchImageJob(sql.FieldLT(FieldInboundDomain, v))
+}
+
+// InboundDomainLTE applies the LTE predicate on the "inbound_domain" field.
+func InboundDomainLTE(v string) predicate.BatchImageJob {
+	return predicate.BatchImageJob(sql.FieldLTE(FieldInboundDomain, v))
+}
+
+// InboundDomainContains applies the Contains predicate on the "inbound_domain" field.
+func InboundDomainContains(v string) predicate.BatchImageJob {
+	return predicate.BatchImageJob(sql.FieldContains(FieldInboundDomain, v))
+}
+
+// InboundDomainHasPrefix applies the HasPrefix predicate on the "inbound_domain" field.
+func InboundDomainHasPrefix(v string) predicate.BatchImageJob {
+	return predicate.BatchImageJob(sql.FieldHasPrefix(FieldInboundDomain, v))
+}
+
+// InboundDomainHasSuffix applies the HasSuffix predicate on the "inbound_domain" field.
+func InboundDomainHasSuffix(v string) predicate.BatchImageJob {
+	return predicate.BatchImageJob(sql.FieldHasSuffix(FieldInboundDomain, v))
+}
+
+// InboundDomainIsNil applies the IsNil predicate on the "inbound_domain" field.
+func InboundDomainIsNil() predicate.BatchImageJob {
+	return predicate.BatchImageJob(sql.FieldIsNull(FieldInboundDomain))
+}
+
+// InboundDomainNotNil applies the NotNil predicate on the "inbound_domain" field.
+func InboundDomainNotNil() predicate.BatchImageJob {
+	return predicate.BatchImageJob(sql.FieldNotNull(FieldInboundDomain))
+}
+
+// InboundDomainEqualFold applies the EqualFold predicate on the "inbound_domain" field.
+func InboundDomainEqualFold(v string) predicate.BatchImageJob {
+	return predicate.BatchImageJob(sql.FieldEqualFold(FieldInboundDomain, v))
+}
+
+// InboundDomainContainsFold applies the ContainsFold predicate on the "inbound_domain" field.
+func InboundDomainContainsFold(v string) predicate.BatchImageJob {
+	return predicate.BatchImageJob(sql.FieldContainsFold(FieldInboundDomain, v))
 }
 
 // CurrencyEQ applies the EQ predicate on the "currency" field.

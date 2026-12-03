@@ -33,6 +33,7 @@ const localizedMessages: Record<'en' | 'zh', Record<string, string>> = {
 
 const messages: Record<string, string> = {
   'usage.outputTps': 'Output TPS',
+  'usage.inboundDomain': 'Ingress domain',
   'usage.reasoningEffort': 'Reasoning effort',
   'usage.fastStateLabel': 'Fast',
   'usage.fastEnabled': 'Enabled',
@@ -151,6 +152,7 @@ const DataTableStub = {
   template: `
     <div>
       <div v-for="row in data" :key="row.request_id" :data-request-id="row.request_id">
+        <slot v-if="columns.some(col => col.key === 'endpoint')" name="cell-endpoint" :row="row" />
         <slot v-if="columns.some(col => col.key === 'service_tier')" name="cell-service_tier" :row="row" />
         <slot name="cell-model" :row="row" :value="row.model" />
         <slot name="cell-billing_mode" :row="row" />
@@ -197,6 +199,32 @@ const baseImageRow = {
   image_size_source: null,
   image_size_breakdown: null,
 }
+
+describe('usage endpoint column', () => {
+  it.each([true, false])('shows the request domain and historical fallback with upstream visibility %s', (showUpstreamEndpoint) => {
+    const wrapper = mount(UsageTable, {
+      props: {
+        showUpstreamEndpoint,
+        data: [
+          { ...baseImageRow, inbound_domain: 'a.demo.com', inbound_endpoint: '/v1/images', upstream_endpoint: '/upstream' },
+          { ...baseImageRow, request_id: 'historical', inbound_endpoint: '/v1/images' },
+        ],
+        columns: [{ key: 'endpoint', label: 'Endpoints' }],
+      },
+      global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
+    })
+    const current = wrapper.get('[data-request-id="req-admin-image"]').text()
+    expect(current).toContain('Ingress domain')
+    expect(current).toContain('a.demo.com')
+    expect(current).toContain('/v1/images')
+    expect(current.includes('/upstream')).toBe(showUpstreamEndpoint)
+    const historical = wrapper.get('[data-request-id="historical"]').text()
+    expect(historical).toContain('—')
+    expect(historical).toContain('/v1/images')
+    expect(historical).not.toContain('a.demo.com')
+    wrapper.unmount()
+  })
+})
 
 describe('user UsageTable model metadata', () => {
   // Audited user table: request effort and safe Fast state belong below the

@@ -4,6 +4,11 @@ Sub2API Plus accepts OpenAI-compatible Responses requests over HTTP and
 client-facing WebSocket ingress. Account routing can use an upstream WebSocket
 or bridge the client WebSocket to an HTTP/SSE upstream.
 
+[Ingress domain rules](../GATEWAY_INGRESS_TIMEOUTS.md) set a total HTTP
+request deadline or a deadline per Responses WebSocket turn. A turn that
+exceeds its limit closes the client WebSocket. The same turn keeps its
+original deadline through upstream retries.
+
 The separate [managed Codex CLI task endpoint](../CODEX_CLI.md),
 `POST /v1/codex-cli/responses`, accepts only single-turn text tasks and maps
 the CLI's final result to a limited Responses-shaped response. Enabling it on

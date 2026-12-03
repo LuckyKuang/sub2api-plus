@@ -3,14 +3,50 @@
 package admin
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/LuckyKuang/sub2api-plus/internal/service"
 
 	"github.com/stretchr/testify/require"
 )
+
+func TestUpdateGatewayIngressTimeouts(t *testing.T) {
+	ctx := context.Background()
+	const key = service.SettingKeyGatewayIngressTimeouts
+	h, repo := newStepUpSwitchTestHandler(t, nil)
+	require.Zero(t, h.settingService.GatewayIngressTimeout(ctx, "a.demo.com"))
+	save := func(rules any) int {
+		return doUpdateSettings(t, h, map[string]any{key: rules}, nil).Code
+	}
+
+	require.Equal(t, http.StatusOK, save([]map[string]any{{"domain": "A.demo.com.", "timeout_seconds": 120}}))
+	want := `[{"domain":"a.demo.com","timeout_seconds":120}]`
+	require.Equal(t, want, repo.values[key])
+	require.Equal(t, 120*time.Second, h.settingService.GatewayIngressTimeout(ctx, "a.demo.com"))
+	require.Zero(t, h.settingService.GatewayIngressTimeout(ctx, "b.demo.com"))
+	require.Zero(t, h.settingService.GatewayIngressTimeout(ctx, "sub.a.demo.com"))
+
+	for _, bad := range []any{
+		[]map[string]any{{"domain": "*.demo.com", "timeout_seconds": 1}},
+		[]map[string]any{{"domain": "a.demo.com", "timeout_seconds": 0}},
+		[]map[string]any{{"domain": "a.demo.com", "timeout_seconds": 1.5}},
+		[]map[string]any{{"domain": "a.demo.com", "timeout_seconds": 1}, {"domain": "A.demo.com.", "timeout_seconds": 2}},
+	} {
+		require.Equal(t, http.StatusBadRequest, save(bad))
+		require.Equal(t, want, repo.values[key])
+	}
+	require.Equal(t, http.StatusOK, save(nil))
+	require.Equal(t, want, repo.values[key])
+	require.Equal(t, http.StatusOK, doUpdateSettings(t, h, map[string]any{"site_name": "Gateway"}, nil).Code)
+	require.Equal(t, want, repo.values[key])
+	require.Equal(t, http.StatusOK, save([]any{}))
+	require.Equal(t, "[]", repo.values[key])
+	require.Zero(t, h.settingService.GatewayIngressTimeout(ctx, "a.demo.com"))
+}
 
 // Saving settings is a whole-document PUT. A client that sends only the field it
 // cares about must not reset everything else: a payload as small as

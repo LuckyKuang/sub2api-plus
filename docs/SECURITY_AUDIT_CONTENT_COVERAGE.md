@@ -1,5 +1,11 @@
 # Security Audit Content Coverage
 
+The [gateway ingress domain deadline](GATEWAY_INGRESS_TIMEOUTS.md) starts at
+HTTP ingress or when a Responses WebSocket turn starts. The deadline only
+controls request lifetime. Every accepted request and turn crosses canonical
+extraction and both applicable audit engines before any provider write,
+scheduling, billing or capacity acquisition.
+
 [Aggregate API keys](AGGREGATE_API_KEYS.md) resolve an authorized ordinary
 pay-as-you-go group using read-only grants, model and native capability metadata.
 The original body is restored before the unchanged canonical audit entrypoint;

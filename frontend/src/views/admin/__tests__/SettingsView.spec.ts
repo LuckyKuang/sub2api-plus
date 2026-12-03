@@ -1827,6 +1827,30 @@ describe("admin SettingsView payment visible method controls", () => {
     );
   });
 
+  it("replaces ingress timeout rules from the Gateway tab", async () => {
+    const original = [{ domain: "a.demo.com", timeout_seconds: 120 }];
+    getSettings.mockResolvedValueOnce({ ...baseSettingsResponse, gateway_ingress_timeouts: original });
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.get("#settings-tab-gateway").trigger("click");
+    const section = wrapper.get('section[aria-labelledby="gateway-ingress-timeouts-heading"]');
+    expect((section.get("input[type=text]").element as HTMLInputElement).value).toBe("a.demo.com");
+    await section.get("input[type=number]").setValue("0");
+    await wrapper.get("form").trigger("submit.prevent");
+    expect(updateSettings).not.toHaveBeenCalled();
+    await section.get("input[type=number]").setValue("90");
+    await section.get("button[aria-label]").trigger("click");
+    await section.get("button").trigger("click");
+    await section.get("input[type=text]").setValue("b.demo.com");
+    await wrapper.get("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateSettings).toHaveBeenCalledOnce();
+    expect(updateSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ gateway_ingress_timeouts: [{ domain: "b.demo.com", timeout_seconds: 120 }] }),
+    );
+    wrapper.unmount();
+  });
+
   it("submits Anthropic cache TTL injection gateway setting", async () => {
     getSettings.mockResolvedValueOnce({
       ...baseSettingsResponse,

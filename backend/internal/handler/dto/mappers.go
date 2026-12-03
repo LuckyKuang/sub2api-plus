@@ -748,6 +748,7 @@ func usageLogFromServiceUser(l *service.UsageLog) UsageLog {
 		RequestFastEnabled:        requestFastEnabled(l.RequestedServiceTier),
 		BillingServiceTier:        billingServiceTierForDisplay(l.ServiceTier),
 		InboundEndpoint:           l.InboundEndpoint,
+		InboundDomain:             l.InboundDomain,
 		GroupID:                   l.GroupID,
 		SubscriptionID:            l.SubscriptionID,
 		InputTokens:               l.InputTokens,

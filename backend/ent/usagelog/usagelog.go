@@ -58,6 +58,8 @@ const (
 	FieldCacheCreation1hTokens = "cache_creation_1h_tokens"
 	// FieldAudioOutputTokens holds the string denoting the audio_output_tokens field in the database.
 	FieldAudioOutputTokens = "audio_output_tokens"
+	// FieldInboundDomain holds the string denoting the inbound_domain field in the database.
+	FieldInboundDomain = "inbound_domain"
 	// FieldRequestedServiceTier holds the string denoting the requested_service_tier field in the database.
 	FieldRequestedServiceTier = "requested_service_tier"
 	// FieldResponseServiceTier holds the string denoting the response_service_tier field in the database.
@@ -216,6 +218,7 @@ var Columns = []string{
 	FieldCacheCreation5mTokens,
 	FieldCacheCreation1hTokens,
 	FieldAudioOutputTokens,
+	FieldInboundDomain,
 	FieldRequestedServiceTier,
 	FieldResponseServiceTier,
 	FieldCodexRolloutBudgetUnits,
@@ -301,6 +304,8 @@ var (
 	DefaultCacheCreation1hTokens int
 	// DefaultAudioOutputTokens holds the default value on creation for the "audio_output_tokens" field.
 	DefaultAudioOutputTokens int
+	// InboundDomainValidator is a validator for the "inbound_domain" field. It is called by the builders before save.
+	InboundDomainValidator func(string) error
 	// RequestedServiceTierValidator is a validator for the "requested_service_tier" field. It is called by the builders before save.
 	RequestedServiceTierValidator func(string) error
 	// ResponseServiceTierValidator is a validator for the "response_service_tier" field. It is called by the builders before save.
@@ -485,6 +490,11 @@ func ByCacheCreation1hTokens(opts ...sql.OrderTermOption) OrderOption {
 // ByAudioOutputTokens orders the results by the audio_output_tokens field.
 func ByAudioOutputTokens(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAudioOutputTokens, opts...).ToFunc()
+}
+
+// ByInboundDomain orders the results by the inbound_domain field.
+func ByInboundDomain(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldInboundDomain, opts...).ToFunc()
 }
 
 // ByRequestedServiceTier orders the results by the requested_service_tier field.

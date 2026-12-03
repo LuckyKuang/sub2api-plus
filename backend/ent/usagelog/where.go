@@ -165,6 +165,11 @@ func AudioOutputTokens(v int) predicate.UsageLog {
 	return predicate.UsageLog(sql.FieldEQ(FieldAudioOutputTokens, v))
 }
 
+// InboundDomain applies equality check predicate on the "inbound_domain" field. It's identical to InboundDomainEQ.
+func InboundDomain(v string) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldEQ(FieldInboundDomain, v))
+}
+
 // RequestedServiceTier applies equality check predicate on the "requested_service_tier" field. It's identical to RequestedServiceTierEQ.
 func RequestedServiceTier(v string) predicate.UsageLog {
 	return predicate.UsageLog(sql.FieldEQ(FieldRequestedServiceTier, v))
@@ -1408,6 +1413,81 @@ func AudioOutputTokensLT(v int) predicate.UsageLog {
 // AudioOutputTokensLTE applies the LTE predicate on the "audio_output_tokens" field.
 func AudioOutputTokensLTE(v int) predicate.UsageLog {
 	return predicate.UsageLog(sql.FieldLTE(FieldAudioOutputTokens, v))
+}
+
+// InboundDomainEQ applies the EQ predicate on the "inbound_domain" field.
+func InboundDomainEQ(v string) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldEQ(FieldInboundDomain, v))
+}
+
+// InboundDomainNEQ applies the NEQ predicate on the "inbound_domain" field.
+func InboundDomainNEQ(v string) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldNEQ(FieldInboundDomain, v))
+}
+
+// InboundDomainIn applies the In predicate on the "inbound_domain" field.
+func InboundDomainIn(vs ...string) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldIn(FieldInboundDomain, vs...))
+}
+
+// InboundDomainNotIn applies the NotIn predicate on the "inbound_domain" field.
+func InboundDomainNotIn(vs ...string) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldNotIn(FieldInboundDomain, vs...))
+}
+
+// InboundDomainGT applies the GT predicate on the "inbound_domain" field.
+func InboundDomainGT(v string) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldGT(FieldInboundDomain, v))
+}
+
+// InboundDomainGTE applies the GTE predicate on the "inbound_domain" field.
+func InboundDomainGTE(v string) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldGTE(FieldInboundDomain, v))
+}
+
+// InboundDomainLT applies the LT predicate on the "inbound_domain" field.
+func InboundDomainLT(v string) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldLT(FieldInboundDomain, v))
+}
+
+// InboundDomainLTE applies the LTE predicate on the "inbound_domain" field.
+func InboundDomainLTE(v string) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldLTE(FieldInboundDomain, v))
+}
+
+// InboundDomainContains applies the Contains predicate on the "inbound_domain" field.
+func InboundDomainContains(v string) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldContains(FieldInboundDomain, v))
+}
+
+// InboundDomainHasPrefix applies the HasPrefix predicate on the "inbound_domain" field.
+func InboundDomainHasPrefix(v string) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldHasPrefix(FieldInboundDomain, v))
+}
+
+// InboundDomainHasSuffix applies the HasSuffix predicate on the "inbound_domain" field.
+func InboundDomainHasSuffix(v string) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldHasSuffix(FieldInboundDomain, v))
+}
+
+// InboundDomainIsNil applies the IsNil predicate on the "inbound_domain" field.
+func InboundDomainIsNil() predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldIsNull(FieldInboundDomain))
+}
+
+// InboundDomainNotNil applies the NotNil predicate on the "inbound_domain" field.
+func InboundDomainNotNil() predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldNotNull(FieldInboundDomain))
+}
+
+// InboundDomainEqualFold applies the EqualFold predicate on the "inbound_domain" field.
+func InboundDomainEqualFold(v string) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldEqualFold(FieldInboundDomain, v))
+}
+
+// InboundDomainContainsFold applies the ContainsFold predicate on the "inbound_domain" field.
+func InboundDomainContainsFold(v string) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldContainsFold(FieldInboundDomain, v))
 }
 
 // RequestedServiceTierEQ applies the EQ predicate on the "requested_service_tier" field.

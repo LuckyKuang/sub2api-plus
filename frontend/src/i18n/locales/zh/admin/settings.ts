@@ -616,6 +616,14 @@ export default {
         saved: 'Ollama Cloud 用量刷新设置已保存',
         saveFailed: '保存 Ollama Cloud 用量刷新设置失败'
       },
+      gatewayIngressTimeouts: {
+        title: '入口域名超时',
+        description: '网关请求达到总时限后立即断开，持续输出也会到期。未配置的域名使用现有超时规则。',
+        domain: '入口域名',
+        seconds: '超时（秒）',
+        add: '添加域名',
+        invalid: '请填写入口域名，并将超时设置为正整数秒。',
+      },
       gatewayForwarding: {
         title: '请求转发行为',
         description: '控制请求转发到上游 OAuth 账号时的行为',

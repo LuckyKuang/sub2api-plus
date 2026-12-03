@@ -11637,6 +11637,7 @@ type BatchImageJobMutation struct {
 	actual_cost           *float64
 	addactual_cost        *float64
 	billing_rate_snapshot *map[string]interface{}
+	inbound_domain        *string
 	currency              *string
 	hold_id               *string
 	idempotency_key       *string
@@ -12840,6 +12841,55 @@ func (m *BatchImageJobMutation) ResetBillingRateSnapshot() {
 	m.billing_rate_snapshot = nil
 }
 
+// SetInboundDomain sets the "inbound_domain" field.
+func (m *BatchImageJobMutation) SetInboundDomain(s string) {
+	m.inbound_domain = &s
+}
+
+// InboundDomain returns the value of the "inbound_domain" field in the mutation.
+func (m *BatchImageJobMutation) InboundDomain() (r string, exists bool) {
+	v := m.inbound_domain
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldInboundDomain returns the old "inbound_domain" field's value of the BatchImageJob entity.
+// If the BatchImageJob object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BatchImageJobMutation) OldInboundDomain(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldInboundDomain is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldInboundDomain requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldInboundDomain: %w", err)
+	}
+	return oldValue.InboundDomain, nil
+}
+
+// ClearInboundDomain clears the value of the "inbound_domain" field.
+func (m *BatchImageJobMutation) ClearInboundDomain() {
+	m.inbound_domain = nil
+	m.clearedFields[batchimagejob.FieldInboundDomain] = struct{}{}
+}
+
+// InboundDomainCleared returns if the "inbound_domain" field was cleared in this mutation.
+func (m *BatchImageJobMutation) InboundDomainCleared() bool {
+	_, ok := m.clearedFields[batchimagejob.FieldInboundDomain]
+	return ok
+}
+
+// ResetInboundDomain resets all changes to the "inbound_domain" field.
+func (m *BatchImageJobMutation) ResetInboundDomain() {
+	m.inbound_domain = nil
+	delete(m.clearedFields, batchimagejob.FieldInboundDomain)
+}
+
 // SetCurrency sets the "currency" field.
 func (m *BatchImageJobMutation) SetCurrency(s string) {
 	m.currency = &s
@@ -13829,7 +13879,7 @@ func (m *BatchImageJobMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *BatchImageJobMutation) Fields() []string {
-	fields := make([]string, 0, 41)
+	fields := make([]string, 0, 42)
 	if m.batch_id != nil {
 		fields = append(fields, batchimagejob.FieldBatchID)
 	}
@@ -13892,6 +13942,9 @@ func (m *BatchImageJobMutation) Fields() []string {
 	}
 	if m.billing_rate_snapshot != nil {
 		fields = append(fields, batchimagejob.FieldBillingRateSnapshot)
+	}
+	if m.inbound_domain != nil {
+		fields = append(fields, batchimagejob.FieldInboundDomain)
 	}
 	if m.currency != nil {
 		fields = append(fields, batchimagejob.FieldCurrency)
@@ -14003,6 +14056,8 @@ func (m *BatchImageJobMutation) Field(name string) (ent.Value, bool) {
 		return m.ActualCost()
 	case batchimagejob.FieldBillingRateSnapshot:
 		return m.BillingRateSnapshot()
+	case batchimagejob.FieldInboundDomain:
+		return m.InboundDomain()
 	case batchimagejob.FieldCurrency:
 		return m.Currency()
 	case batchimagejob.FieldHoldID:
@@ -14094,6 +14149,8 @@ func (m *BatchImageJobMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldActualCost(ctx)
 	case batchimagejob.FieldBillingRateSnapshot:
 		return m.OldBillingRateSnapshot(ctx)
+	case batchimagejob.FieldInboundDomain:
+		return m.OldInboundDomain(ctx)
 	case batchimagejob.FieldCurrency:
 		return m.OldCurrency(ctx)
 	case batchimagejob.FieldHoldID:
@@ -14289,6 +14346,13 @@ func (m *BatchImageJobMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetBillingRateSnapshot(v)
+		return nil
+	case batchimagejob.FieldInboundDomain:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetInboundDomain(v)
 		return nil
 	case batchimagejob.FieldCurrency:
 		v, ok := value.(string)
@@ -14634,6 +14698,9 @@ func (m *BatchImageJobMutation) ClearedFields() []string {
 	if m.FieldCleared(batchimagejob.FieldActualCost) {
 		fields = append(fields, batchimagejob.FieldActualCost)
 	}
+	if m.FieldCleared(batchimagejob.FieldInboundDomain) {
+		fields = append(fields, batchimagejob.FieldInboundDomain)
+	}
 	if m.FieldCleared(batchimagejob.FieldHoldID) {
 		fields = append(fields, batchimagejob.FieldHoldID)
 	}
@@ -14719,6 +14786,9 @@ func (m *BatchImageJobMutation) ClearField(name string) error {
 		return nil
 	case batchimagejob.FieldActualCost:
 		m.ClearActualCost()
+		return nil
+	case batchimagejob.FieldInboundDomain:
+		m.ClearInboundDomain()
 		return nil
 	case batchimagejob.FieldHoldID:
 		m.ClearHoldID()
@@ -14835,6 +14905,9 @@ func (m *BatchImageJobMutation) ResetField(name string) error {
 		return nil
 	case batchimagejob.FieldBillingRateSnapshot:
 		m.ResetBillingRateSnapshot()
+		return nil
+	case batchimagejob.FieldInboundDomain:
+		m.ResetInboundDomain()
 		return nil
 	case batchimagejob.FieldCurrency:
 		m.ResetCurrency()
@@ -54380,6 +54453,7 @@ type UsageLogMutation struct {
 	addcache_creation_1h_tokens   *int
 	audio_output_tokens           *int
 	addaudio_output_tokens        *int
+	inbound_domain                *string
 	requested_service_tier        *string
 	response_service_tier         *string
 	codex_rollout_budget_units    *float64
@@ -55639,6 +55713,55 @@ func (m *UsageLogMutation) AddedAudioOutputTokens() (r int, exists bool) {
 func (m *UsageLogMutation) ResetAudioOutputTokens() {
 	m.audio_output_tokens = nil
 	m.addaudio_output_tokens = nil
+}
+
+// SetInboundDomain sets the "inbound_domain" field.
+func (m *UsageLogMutation) SetInboundDomain(s string) {
+	m.inbound_domain = &s
+}
+
+// InboundDomain returns the value of the "inbound_domain" field in the mutation.
+func (m *UsageLogMutation) InboundDomain() (r string, exists bool) {
+	v := m.inbound_domain
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldInboundDomain returns the old "inbound_domain" field's value of the UsageLog entity.
+// If the UsageLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageLogMutation) OldInboundDomain(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldInboundDomain is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldInboundDomain requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldInboundDomain: %w", err)
+	}
+	return oldValue.InboundDomain, nil
+}
+
+// ClearInboundDomain clears the value of the "inbound_domain" field.
+func (m *UsageLogMutation) ClearInboundDomain() {
+	m.inbound_domain = nil
+	m.clearedFields[usagelog.FieldInboundDomain] = struct{}{}
+}
+
+// InboundDomainCleared returns if the "inbound_domain" field was cleared in this mutation.
+func (m *UsageLogMutation) InboundDomainCleared() bool {
+	_, ok := m.clearedFields[usagelog.FieldInboundDomain]
+	return ok
+}
+
+// ResetInboundDomain resets all changes to the "inbound_domain" field.
+func (m *UsageLogMutation) ResetInboundDomain() {
+	m.inbound_domain = nil
+	delete(m.clearedFields, usagelog.FieldInboundDomain)
 }
 
 // SetRequestedServiceTier sets the "requested_service_tier" field.
@@ -58056,7 +58179,7 @@ func (m *UsageLogMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UsageLogMutation) Fields() []string {
-	fields := make([]string, 0, 64)
+	fields := make([]string, 0, 65)
 	if m.user != nil {
 		fields = append(fields, usagelog.FieldUserID)
 	}
@@ -58122,6 +58245,9 @@ func (m *UsageLogMutation) Fields() []string {
 	}
 	if m.audio_output_tokens != nil {
 		fields = append(fields, usagelog.FieldAudioOutputTokens)
+	}
+	if m.inbound_domain != nil {
+		fields = append(fields, usagelog.FieldInboundDomain)
 	}
 	if m.requested_service_tier != nil {
 		fields = append(fields, usagelog.FieldRequestedServiceTier)
@@ -58301,6 +58427,8 @@ func (m *UsageLogMutation) Field(name string) (ent.Value, bool) {
 		return m.CacheCreation1hTokens()
 	case usagelog.FieldAudioOutputTokens:
 		return m.AudioOutputTokens()
+	case usagelog.FieldInboundDomain:
+		return m.InboundDomain()
 	case usagelog.FieldRequestedServiceTier:
 		return m.RequestedServiceTier()
 	case usagelog.FieldResponseServiceTier:
@@ -58438,6 +58566,8 @@ func (m *UsageLogMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldCacheCreation1hTokens(ctx)
 	case usagelog.FieldAudioOutputTokens:
 		return m.OldAudioOutputTokens(ctx)
+	case usagelog.FieldInboundDomain:
+		return m.OldInboundDomain(ctx)
 	case usagelog.FieldRequestedServiceTier:
 		return m.OldRequestedServiceTier(ctx)
 	case usagelog.FieldResponseServiceTier:
@@ -58684,6 +58814,13 @@ func (m *UsageLogMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetAudioOutputTokens(v)
+		return nil
+	case usagelog.FieldInboundDomain:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetInboundDomain(v)
 		return nil
 	case usagelog.FieldRequestedServiceTier:
 		v, ok := value.(string)
@@ -59402,6 +59539,9 @@ func (m *UsageLogMutation) ClearedFields() []string {
 	if m.FieldCleared(usagelog.FieldSubscriptionID) {
 		fields = append(fields, usagelog.FieldSubscriptionID)
 	}
+	if m.FieldCleared(usagelog.FieldInboundDomain) {
+		fields = append(fields, usagelog.FieldInboundDomain)
+	}
 	if m.FieldCleared(usagelog.FieldRequestedServiceTier) {
 		fields = append(fields, usagelog.FieldRequestedServiceTier)
 	}
@@ -59511,6 +59651,9 @@ func (m *UsageLogMutation) ClearField(name string) error {
 		return nil
 	case usagelog.FieldSubscriptionID:
 		m.ClearSubscriptionID()
+		return nil
+	case usagelog.FieldInboundDomain:
+		m.ClearInboundDomain()
 		return nil
 	case usagelog.FieldRequestedServiceTier:
 		m.ClearRequestedServiceTier()
@@ -59651,6 +59794,9 @@ func (m *UsageLogMutation) ResetField(name string) error {
 		return nil
 	case usagelog.FieldAudioOutputTokens:
 		m.ResetAudioOutputTokens()
+		return nil
+	case usagelog.FieldInboundDomain:
+		m.ResetInboundDomain()
 		return nil
 	case usagelog.FieldRequestedServiceTier:
 		m.ResetRequestedServiceTier()

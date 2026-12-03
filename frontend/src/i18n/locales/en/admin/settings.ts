@@ -623,6 +623,14 @@ export default {
         saved: 'Ollama Cloud usage refresh settings saved',
         saveFailed: 'Failed to save Ollama Cloud usage refresh settings'
       },
+      gatewayIngressTimeouts: {
+        title: 'Ingress domain timeouts',
+        description: 'The gateway disconnects requests at their total time limit, even during streaming. Domains without a rule use the existing timeouts.',
+        domain: 'Ingress domain',
+        seconds: 'Timeout (seconds)',
+        add: 'Add domain',
+        invalid: 'Enter an ingress domain and a positive whole number of seconds.',
+      },
       gatewayForwarding: {
         title: 'Request Forwarding',
         description: 'Control how requests are forwarded to upstream OAuth accounts',

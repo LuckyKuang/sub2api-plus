@@ -19,6 +19,7 @@ import (
 	"github.com/LuckyKuang/sub2api-plus/internal/openaiwire"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/ctxkey"
 	pkghttputil "github.com/LuckyKuang/sub2api-plus/internal/pkg/httputil"
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/ingress"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/ip"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/logger"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/requestmodel"
@@ -274,7 +275,7 @@ func usageRecordContext(parent context.Context, base context.Context) context.Co
 	if requestID, _ := parent.Value(ctxkey.RequestID).(string); strings.TrimSpace(requestID) != "" {
 		base = context.WithValue(base, ctxkey.RequestID, strings.TrimSpace(requestID))
 	}
-	return service.CopyBillingPricingSnapshot(parent, base)
+	return service.CopyBillingPricingSnapshot(parent, ingress.WithDomain(base, ingress.Domain(parent)))
 }
 
 // wrapUsageRecordTaskContext 包装计费任务：复制请求级 context 值，并接管请求的在途余额预留引用。
@@ -2410,6 +2411,9 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		)
 		return
 	}
+	clientLifecycleCtx, ingressDeadline := newOpenAIWSIngressDeadline(clientLifecycleCtx, wsConn, reqLog)
+	ctx = clientLifecycleCtx
+	defer ingressDeadline.close()
 	defer func() {
 		// Policy checks run in a background watcher. Every return path, including
 		// account selection and credential acquisition, funnels through here so a
@@ -2456,6 +2460,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		return
 	}
 	firstTurnStartedAt := time.Now()
+	ingressDeadline.start(1, firstTurnStartedAt)
 	if msgType != coderws.MessageText && msgType != coderws.MessageBinary {
 		closeOpenAIClientWS(wsConn, coderws.StatusPolicyViolation, "unsupported websocket message type")
 		return
@@ -3137,7 +3142,16 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 			MaxReasoningEffortOverLimit: maxReasoningEffortOverLimit,
 			ReasoningEffortMappings:     reasoningEffortMappings,
 			TurnStarted:                 recordTurnStart,
+			TurnResponseDelivered:       ingressDeadline.finish,
 			BeforeRequest: func(turn int, payload []byte, originalModel string) error {
+				if turn > 1 && ingressDeadline != nil {
+					if kind := strings.TrimSpace(gjson.GetBytes(payload, "type").String()); kind == "" || kind == "response.create" {
+						ingressDeadline.start(turn, time.Now())
+					}
+				}
+				if ingress.TimedOut(clientLifecycleCtx) {
+					return ingress.ErrDeadline
+				}
 				c.Set(securityAuditWSTurnContextKey, turn)
 				service.BeginOpsStreamTurn(c, turn)
 				setCyberTurnBody(turn, payload)
@@ -3614,6 +3628,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 					h.closeOpenAIWSFailoverExhausted(c, wsConn, failoverErr)
 					return
 				}
+				ingressDeadline.retry()
 				wsAttemptMessage = nextAttemptMessage
 				if retryCurrentTurn {
 					previousResponseID = ""

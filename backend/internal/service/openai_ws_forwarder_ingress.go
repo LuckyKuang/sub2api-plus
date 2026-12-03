@@ -854,6 +854,9 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 					return writeClientMessage(message)
 				},
 			)
+			if bridgeErr == nil && hooks != nil && hooks.TurnResponseDelivered != nil {
+				hooks.TurnResponseDelivered(turn)
+			}
 			if bridgeErr != nil && isOpenAIWSSessionPreempted(ctx) {
 				return errOpenAIWSSessionPreempted
 			}
@@ -2086,6 +2089,9 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 		turnPrevRecoveryTried = false
 		lastTurnFinishedAt = time.Now()
 		lastTurnClean = true
+		if hooks != nil && hooks.TurnResponseDelivered != nil {
+			hooks.TurnResponseDelivered(turn)
+		}
 		if hooks != nil && hooks.AfterTurn != nil {
 			var observationErr error
 			if result != nil {

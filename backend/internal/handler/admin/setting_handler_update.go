@@ -388,9 +388,10 @@ type UpdateSettingsRequest struct {
 	AffiliateEnabled *bool `json:"affiliate_enabled"`
 
 	// 风控中心功能开关
-	RiskControlEnabled                      *bool `json:"risk_control_enabled"`
-	ClientDisconnectConsecutiveBanEnabled   *bool `json:"client_disconnect_consecutive_ban_enabled"`
-	ClientDisconnectConsecutiveBanThreshold *int  `json:"client_disconnect_consecutive_ban_threshold"`
+	RiskControlEnabled                      *bool                               `json:"risk_control_enabled"`
+	GatewayIngressTimeouts                  []service.GatewayIngressTimeoutRule `json:"gateway_ingress_timeouts"`
+	ClientDisconnectConsecutiveBanEnabled   *bool                               `json:"client_disconnect_consecutive_ban_enabled"`
+	ClientDisconnectConsecutiveBanThreshold *int                                `json:"client_disconnect_consecutive_ban_threshold"`
 
 	// 全局 IP 访问控制功能总开关
 	GlobalIPAccessControlEnabled *bool `json:"global_ip_access_control_enabled"`
@@ -543,6 +544,9 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 	}
 	auditReq := settingsAuditRequest(req)
 	omitted := omittedSettingKeys(sentFields)
+	if req.GatewayIngressTimeouts == nil {
+		omitted[service.SettingKeyGatewayIngressTimeouts] = struct{}{}
+	}
 	// Older clients must not rewrite a layout changed by another administrator
 	// between this request's read and write. JSON null also means no change.
 	if req.AvailableChannelsLayout == nil {
@@ -2258,6 +2262,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 			}
 			return previousSettings.RiskControlEnabled
 		}(),
+		GatewayIngressTimeouts: req.GatewayIngressTimeouts,
 		ClientDisconnectConsecutiveBanEnabled: func() bool {
 			if req.ClientDisconnectConsecutiveBanEnabled != nil {
 				return *req.ClientDisconnectConsecutiveBanEnabled
@@ -2737,6 +2742,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		AffiliateEnabled: updatedSettings.AffiliateEnabled,
 
 		RiskControlEnabled:                      updatedSettings.RiskControlEnabled,
+		GatewayIngressTimeouts:                  updatedSettings.GatewayIngressTimeouts,
 		ClientDisconnectConsecutiveBanEnabled:   updatedSettings.ClientDisconnectConsecutiveBanEnabled,
 		ClientDisconnectConsecutiveBanThreshold: updatedSettings.ClientDisconnectConsecutiveBanThreshold,
 		GlobalIPAccessControlEnabled:            updatedSettings.GlobalIPAccessControlEnabled,

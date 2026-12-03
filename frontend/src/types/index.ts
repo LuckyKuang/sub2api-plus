@@ -1784,6 +1784,7 @@ export interface UsageLog {
   /** Normalized tier used to price this record; absent/unknown is not standard. */
   billing_service_tier?: 'fast' | 'standard' | 'flex' | 'ultrafast' | null
   inbound_endpoint?: string | null
+  inbound_domain?: string | null
   upstream_endpoint?: string | null
 
   group_id: number | null

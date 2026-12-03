@@ -136,6 +136,9 @@ func (s *SettingService) normalizeClientDisconnectRiskGeneration(ctx context.Con
 // it omitted, so in that case the caches are rebuilt from storage rather than
 // from the request struct.
 func (s *SettingService) refreshCachedSettingsAfterWrite(ctx context.Context, settings *SystemSettings, omitted OmittedSettingKeys) {
+	if _, skip := omitted[SettingKeyGatewayIngressTimeouts]; !skip {
+		s.invalidateGatewayIngressTimeouts()
+	}
 	if len(omitted) == 0 {
 		s.refreshCachedSettings(settings)
 		return
@@ -563,6 +566,15 @@ func (s *SettingService) buildSystemSettingsUpdates(ctx context.Context, setting
 
 	// 风控中心功能开关
 	updates[SettingKeyRiskControlEnabled] = strconv.FormatBool(settings.RiskControlEnabled)
+	ingressRules, err := normalizeGatewayIngressTimeouts(settings.GatewayIngressTimeouts)
+	if err != nil {
+		return nil, err
+	}
+	rulesJSON, err := json.Marshal(ingressRules)
+	if err != nil {
+		return nil, err
+	}
+	updates[SettingKeyGatewayIngressTimeouts] = string(rulesJSON)
 	updates[SettingKeyClientDisconnectConsecutiveBanEnabled] = strconv.FormatBool(settings.ClientDisconnectConsecutiveBanEnabled)
 	updates[SettingKeyClientDisconnectConsecutiveBanThreshold] = strconv.Itoa(settings.ClientDisconnectConsecutiveBanThreshold)
 	if settings.ClientDisconnectConsecutiveBanGeneration < 1 {

@@ -47,6 +47,7 @@ type LiveCallIdentity struct {
 	UserAgent       string
 	IPAddress       string
 	InboundEndpoint string
+	InboundDomain   string
 }
 
 type LiveCallRecord struct {
@@ -66,6 +67,7 @@ type LiveCallRecord struct {
 	UserAgent       string
 	IPAddress       string
 	InboundEndpoint string
+	InboundDomain   string
 	// AttestationCiphertext 仅用于让同一会话的 Sideband 复用创建时的证明。
 	AttestationCiphertext string
 	OutboundSnapshot      *LiveOutboundSnapshot

@@ -652,6 +652,7 @@ type UsageLog struct {
 	BillingServiceTier *string `json:"billing_service_tier"`
 	// InboundEndpoint is the client-facing API endpoint path, e.g. /v1/chat/completions.
 	InboundEndpoint *string `json:"inbound_endpoint,omitempty"`
+	InboundDomain   *string `json:"inbound_domain,omitempty"`
 	// UpstreamEndpoint is the normalized upstream endpoint path, e.g. /v1/responses.
 	UpstreamEndpoint *string `json:"upstream_endpoint,omitempty"`
 

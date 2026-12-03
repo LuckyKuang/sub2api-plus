@@ -39,6 +39,10 @@ response. Healthy generations can remain open while an upstream is thinking.
   `gateway.downstream_write_timeout_seconds: 120` bounds each write/flush.
   Successful operations clear their deadline, so upstream thinking does not
   consume a whole-response time budget. Zero disables the corresponding limit.
+- Administrators can set a total request deadline by public ingress domain.
+  Keep the original public `Host` in each proxy route. When relying on
+  `X-Forwarded-Host`, have the trusted proxy overwrite it and test the public
+  connection through that proxy. See [gateway ingress domain timeouts](../docs/GATEWAY_INGRESS_TIMEOUTS.md).
 - `gateway.max_line_size: 524288000` preserves the 500 MiB SSE line default
   required by large base64 4K images, image-generation output and multi-image
   responses. Upgrading does not silently lower this compatibility limit.
@@ -259,6 +263,7 @@ server {
     # Keep the identity and streaming policy identical in every proxy route.
     proxy_http_version 1.1;
     proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Host $host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
