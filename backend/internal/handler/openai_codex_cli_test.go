@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -47,19 +48,31 @@ func (a *codexCLIIngressAudits) Evaluate(ctx context.Context, request securityau
 }
 
 type codexCLIIngressBoundary struct {
-	repositoryReads  atomic.Int32
-	billingReads     atomic.Int32
-	userSlots        atomic.Int32
-	accountSlots     atomic.Int32
-	slots            concurrencyCacheMock
-	wire             openAIClientProfileFallbackUpstream
-	mu               sync.Mutex
-	acquiredAccounts []int64
+	availabilityReads atomic.Int32
+	repositoryReads   atomic.Int32
+	billingReads      atomic.Int32
+	userSlots         atomic.Int32
+	accountSlots      atomic.Int32
+	slots             concurrencyCacheMock
+	wire              openAIClientProfileFallbackUpstream
+	mu                sync.Mutex
+	acquiredAccounts  []int64
 }
 
 type codexCLIIngressRepository struct {
 	openAIWSFailoverHandlerAccountRepoStub
 	boundary *codexCLIIngressBoundary
+}
+
+func (r *codexCLIIngressRepository) ListModelAvailabilityCandidates(_ context.Context, _ *int64, platforms []string, _ bool) ([]service.Account, error) {
+	r.boundary.availabilityReads.Add(1)
+	var candidates []service.Account
+	for _, account := range r.accounts {
+		if account.Status == service.StatusActive && account.Schedulable && slices.Contains(platforms, account.Platform) {
+			candidates = append(candidates, account)
+		}
+	}
+	return candidates, nil
 }
 
 func (r *codexCLIIngressRepository) ListSchedulableByPlatform(ctx context.Context, platform string) ([]service.Account, error) {
@@ -131,6 +144,7 @@ func codexCLIIngressContext(body string, authenticated bool) (*gin.Context, *htt
 
 func assertCodexCLIIngressNoSideEffects(t *testing.T, boundary *codexCLIIngressBoundary) {
 	t.Helper()
+	require.Zero(t, boundary.availabilityReads.Load(), "request must not look up account capabilities")
 	require.Zero(t, boundary.repositoryReads.Load(), "request must not select an account")
 	require.Zero(t, boundary.billingReads.Load(), "request must not check or change account billing")
 	require.Zero(t, boundary.userSlots.Load(), "request must not acquire user concurrency")
