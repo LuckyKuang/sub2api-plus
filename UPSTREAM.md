@@ -13,7 +13,8 @@ peeled commit `4f41f253f4422753ce7ba16f7ad7ab5d0bdf05e5`, on branch
 The upstream tag is not merged directly: the common ancestor is v0.2.22, so a
 direct merge would replay 395 already-reviewed or intentionally excluded commits.
 
-The selective import adds Tavily Bearer authentication, the
+The selective import adds Tavily Bearer authentication, actionable admin
+WebSearch test failures, content-moderation worker shutdown, the
 Responses-to-Anthropic thinking-budget correction, Gemini Vertex Schema
 filtering, Gemini 4 Argon/Carbon formal fallback prices, compatible Antigravity
 cache/import fixes, Codex config template corrections, and numeric image-cost

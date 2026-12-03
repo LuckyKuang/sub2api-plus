@@ -32,6 +32,13 @@ runtime instructions or proof for a changed source tree.
   `TestResetCreditConsumesEarliestExpiringCredit` retains owner-scoped manual reset.
   `TestOpenAIForwardConnectionResetRetryDefaultsOff` and the reset-retry suite prove
   the opt-in same-account replay window and duplicate-billing guard.
+- Administrative compatibility. `TestManager_TestSearch_ReportsEveryProviderFailure`,
+  `TestManager_TestSearch_FallsThroughToWorkingProvider` and
+  `TestTestWebSearchEmulationReturnsFailureCause` preserve every provider failure
+  cause while keeping production search behavior unchanged.
+  `TestContentModerationStopEndsBackgroundGoroutines` and
+  `TestContentModerationStopWaitsForRuntimeSnapshotRefresh` verify shutdown wakes
+  idle workers, drains in-flight work and waits for runtime refreshes.
 - Shared gateway and xAI. The Retry-After suite covers headers/body hints,
   millisecond rounding, HTTP dates, caps, capacity-shed exclusion and unknown
   hints. Scheduler-cache write tests cover unchanged/changed payloads, chunk
