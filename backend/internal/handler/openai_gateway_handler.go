@@ -68,6 +68,7 @@ type openAIWSTurnChannelMappingSnapshot struct {
 type openAIWSTurnCapabilitySnapshot struct {
 	turn       int
 	capability service.OpenAIEndpointCapability
+	image      bool
 }
 
 func advanceOpenAIWSCyberBlockState(blocked, pending, marked bool, turnErr error) (bool, bool) {
@@ -702,8 +703,17 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 	// Codex 在所有请求中被动声明 image_gen namespace，宽泛检测会导致禁了生图的
 	// 分组中所有 Codex 请求被 403（#4447），并误占生图并发槽位。
 	imageIntent := service.IsExplicitImageGenerationIntent("/v1/responses", reqModel, body)
+	channelMapping, _ := h.gatewayService.ResolveChannelMappingAndRestrict(c.Request.Context(), apiKey.GroupID, reqModel)
+	forwardModel := openAIChannelForwardModel(channelMapping, reqModel)
+	requestPlatform := openAICompatibleRequestPlatform(c.Request.Context(), apiKey)
+	imageIntent = imageIntent || service.IsExplicitImageGenerationIntent("/v1/responses", forwardModel, nil)
 	if imageIntent && !service.GroupAllowsImageGeneration(apiKey.Group) {
 		h.errorResponse(c, http.StatusForbidden, "permission_error", service.ImageGenerationPermissionMessage())
+		return
+	}
+	if imageIntent && requestPlatform == service.PlatformOpenAI &&
+		h.gatewayService.OpenAIImageGenerationDisabledForPool(c.Request.Context(), apiKey.GroupID, forwardModel, service.OpenAIEndpointCapabilityResponses, "", legacyCompact) {
+		h.errorResponse(c, http.StatusForbidden, "permission_error", service.OpenAINoImageAccountMessage)
 		return
 	}
 	userReleaseFunc, acquired := h.acquireResponsesUserSlot(c, subject.UserID, subject.Concurrency, &streamStarted, reqLog)
@@ -729,11 +739,8 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 		}
 	}
 
-	// 解析渠道级模型映射
-	channelMapping, _ := h.gatewayService.ResolveChannelMappingAndRestrict(c.Request.Context(), apiKey.GroupID, reqModel)
 	forwardBody := openAIModelMappedBody(body, channelMapping.Mapped, channelMapping.MappedModel, h.gatewayService.ReplaceModelInBody)
 	seedOpenAIForwardImageIntentHint(c, channelMapping.Mapped, imageIntent)
-	forwardModel := openAIChannelForwardModel(channelMapping, reqModel)
 	c.Request = c.Request.WithContext(service.WithOpenAIForwardModel(
 		c.Request.Context(),
 		forwardModel,
@@ -752,7 +759,6 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 
 	// Get subscription info (may be nil)
 	subscription, _ := middleware2.GetSubscriptionFromContext(c)
-	requestPlatform := openAICompatibleRequestPlatform(c.Request.Context(), apiKey)
 
 	service.SetOpsLatencyMs(c, service.OpsAuthLatencyMsKey, time.Since(requestStart).Milliseconds())
 	routingStart := time.Now()
@@ -2545,12 +2551,25 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		closeOpenAIClientWS(wsConn, securityAuditWSCloseStatus(decision), securityAuditWSCloseReason(decision))
 		return
 	}
-	if apiKey.IsAggregate() {
-		_ = h.apiKeyService.TouchLastUsed(c.Request.Context(), apiKey.ID)
-	}
 	// Audit derives this request context from the IP-policy domain. Retain all
 	// admitted metadata, including Fast rules for keys without a group snapshot.
 	ctx = c.Request.Context()
+	requestPlatform := openAICompatibleRequestPlatform(ctx, apiKey)
+	channelMappingWS, _ := h.gatewayService.ResolveChannelMappingAndRestrict(ctx, apiKey.GroupID, wsRouteModel)
+	wsForwardModel := openAIChannelForwardModel(channelMappingWS, wsRouteModel)
+	imageIntent := service.IsExplicitImageGenerationIntent("/v1/responses", wsForwardModel, firstMessage)
+	if imageIntent && !service.GroupAllowsImageGeneration(apiKey.Group) {
+		closeOpenAIClientWS(wsConn, coderws.StatusPolicyViolation, service.ImageGenerationPermissionMessage())
+		return
+	}
+	if imageIntent && requestPlatform == service.PlatformOpenAI &&
+		h.gatewayService.OpenAIImageGenerationDisabledForPool(ctx, apiKey.GroupID, wsForwardModel, service.OpenAIEndpointCapabilityResponses, "", false) {
+		closeOpenAIClientWS(wsConn, coderws.StatusPolicyViolation, service.OpenAINoImageAccountMessage)
+		return
+	}
+	if apiKey.IsAggregate() {
+		_ = h.apiKeyService.TouchLastUsed(ctx, apiKey.ID)
+	}
 
 	ctx = service.WithOutboundIdentityScope(ctx, c)
 	// Connection capacity is a side effect too: only an authenticated, validated,
@@ -2577,12 +2596,6 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		c.Request = c.Request.WithContext(ctx)
 	}
 
-	imageIntent := service.IsExplicitImageGenerationIntent("/v1/responses", reqModel, firstMessage)
-	if imageIntent && !service.GroupAllowsImageGeneration(apiKey.Group) {
-		closeOpenAIClientWS(wsConn, coderws.StatusPolicyViolation, service.ImageGenerationPermissionMessage())
-		return
-	}
-
 	// The first response.create frame is available here, so explicit IDs are
 	// checked directly and body-derived sessions use the coarse scope gate.
 	if cyberBlockKey := h.findBlockedCyberSessionForAPIKey(c, apiKey, firstMessage); cyberBlockKey != "" {
@@ -2607,10 +2620,6 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		cyberTurnBodiesMu.Unlock()
 		return body
 	}
-
-	// 解析渠道级模型映射
-	channelMappingWS, _ := h.gatewayService.ResolveChannelMappingAndRestrict(ctx, apiKey.GroupID, wsRouteModel)
-	wsForwardModel := openAIChannelForwardModel(channelMappingWS, wsRouteModel)
 
 	ctx = service.WithRPMAdmissionScope(ctx)
 	leaseCtx, cancelLease := service.WithConcurrencyLeaseContext(ctx)
@@ -2666,7 +2675,6 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 	}
 
 	subscription, _ := middleware2.GetSubscriptionFromContext(c)
-	requestPlatform := openAICompatibleRequestPlatform(ctx, apiKey)
 	requiredTransport := service.OpenAIUpstreamTransportResponsesWebsocketV2Ingress
 	if requestPlatform == service.PlatformGrok {
 		requiredTransport = service.OpenAIUpstreamTransportHTTPSSE
@@ -2824,7 +2832,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 	// WSv2 传输本身已隐含 Responses 支持，此处为防御性对齐。
 	// 使用 IsExplicitImageGenerationIntent 排除被动 namespace 声明（#4476）。
 	requiredCapability := service.OpenAIEndpointCapabilityChatCompletions
-	if service.IsExplicitImageGenerationIntent("/v1/responses", reqModel, firstMessage) && requestPlatform == service.PlatformOpenAI {
+	if imageIntent && requestPlatform == service.PlatformOpenAI {
 		requiredCapability = service.OpenAIEndpointCapabilityResponses
 	}
 
@@ -2844,8 +2852,12 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 			return
 		}
 		reqLog.Debug("openai.websocket_account_selecting", zap.Int("excluded_account_count", len(failedAccountIDs)))
+		scheduleCtx := ctx
+		if imageIntent && requestPlatform == service.PlatformOpenAI {
+			scheduleCtx = service.WithOpenAIImageSizeRouting(ctx, service.OpenAIResponsesImageRequestSize(firstMessage))
+		}
 		selection, scheduleDecision, err := h.gatewayService.SelectAccountWithSchedulerForCapability(
-			ctx,
+			scheduleCtx,
 			apiKey.GroupID,
 			previousResponseID,
 			sessionHash,
@@ -3109,7 +3121,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 			mapping:        channelMappingWS,
 		})
 		var turnCapability atomic.Pointer[openAIWSTurnCapabilitySnapshot]
-		turnCapability.Store(&openAIWSTurnCapabilitySnapshot{turn: 1, capability: requiredCapability})
+		turnCapability.Store(&openAIWSTurnCapabilitySnapshot{turn: 1, capability: requiredCapability, image: imageIntent})
 		// turn 级定价：BeforeTurn 重新冻结 pricingAt 并按最新门复核当前账号，
 		// AfterTurn 的计费读取所属 turn 的时刻。零值起步的语义见
 		// openAIWSTurnPricing 的注释——绝不能用建连时刻初始化。
@@ -3177,15 +3189,11 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 					return service.NewOpenAIWSClientCloseError(securityAuditWSCloseStatus(decision), securityAuditWSCloseReason(decision), nil)
 				}
 				turnRequiredCapability := service.OpenAIEndpointCapabilityChatCompletions
-				if service.IsExplicitImageGenerationIntent("/v1/responses", model, payload) {
-					if !service.GroupAllowsImageGeneration(apiKey.Group) {
-						return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, service.ImageGenerationPermissionMessage(), nil)
-					}
-					if requestPlatform == service.PlatformOpenAI {
-						turnRequiredCapability = service.OpenAIEndpointCapabilityResponses
-					}
+				turnImage := service.IsExplicitImageGenerationIntent("/v1/responses", model, payload)
+				if turnImage && requestPlatform == service.PlatformOpenAI {
+					turnRequiredCapability = service.OpenAIEndpointCapabilityResponses
 				}
-				turnCapability.Store(&openAIWSTurnCapabilitySnapshot{turn: turn, capability: turnRequiredCapability})
+				turnCapability.Store(&openAIWSTurnCapabilitySnapshot{turn: turn, capability: turnRequiredCapability, image: turnImage})
 				if eventType := strings.TrimSpace(gjson.GetBytes(payload, "type").String()); eventType == "" || eventType == "response.create" {
 					estimate := tokenInflightEstimate(service.ContentModerationProtocolOpenAIResponses, model, payload)
 					estimate.ResponsesWebSocket = true
@@ -3220,7 +3228,9 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				if cyberBlockedThisConn && !h.cyberPolicyLogOnly(c, apiKey) {
 					return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, cyberSessionBlockedClientMsg, nil)
 				}
-				if turn > 1 {
+				turnRequestCapability := turnCapability.Load()
+				turnImage := turnRequestCapability != nil && turnRequestCapability.turn == turn && turnRequestCapability.image
+				acquireTurnUserSlot := func() error {
 					// Audit has accepted this turn in BeforeClientMessage. Check the
 					// current user-wide capacity before account or billing dependencies;
 					// a full user must not consume RPM or wait on either dependency.
@@ -3234,6 +3244,12 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 						return service.NewOpenAIWSClientCloseError(coderws.StatusTryAgainLater, "too many concurrent requests, please retry later", nil)
 					}
 					currentUserRelease = wrapReleaseOnDone(ctx, userReleaseFunc)
+					return nil
+				}
+				if turn > 1 && !turnImage {
+					if err := acquireTurnUserSlot(); err != nil {
+						return err
+					}
 				}
 				// 每个 turn 按当前时刻重装利润门并复核当前账号，越线同样要求
 				// 重连重选（连接绑定单一上游账号，无法中途换号）。本 turn 的
@@ -3258,6 +3274,12 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				}
 				turnBillingCtx := turnBillingAPIKeys.begin(ctx, h.apiKeyService, turn, turnKey)
 				turnBillingKey := turnBillingAPIKeys.forTurn(turn, apiKey)
+				if turnImage {
+					if !service.GroupAllowsImageGeneration(turnBillingKey.Group) {
+						return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, service.ImageGenerationPermissionMessage(), nil)
+					}
+					turnBillingCtx = service.WithOpenAIImageGenerationIntent(turnBillingCtx)
+				}
 				if turn > 1 {
 					turnBillingCtx = service.WithoutBillingPricingSnapshot(turnBillingCtx)
 				}
@@ -3290,8 +3312,8 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 					turnModel = turnPublicModel
 				}
 				turnRequiredCapability := requiredCapability
-				if snapshot := turnCapability.Load(); snapshot != nil && snapshot.turn == turn {
-					turnRequiredCapability = snapshot.capability
+				if turnRequestCapability != nil && turnRequestCapability.turn == turn {
+					turnRequiredCapability = turnRequestCapability.capability
 				}
 				// 长连接不能在 turn 间安全更换持有凭据的上游账号。每轮从 DB
 				// 重载账号并执行与新 HTTP 请求一致的硬资格检查，使切组、禁用/
@@ -3305,6 +3327,9 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 					requiredTransport,
 					turnRequiredCapability,
 				)
+				if errors.Is(err, service.ErrOpenAIAccountImageGenerationDisabled) {
+					return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, service.OpenAIWSImageReconnectMessage, nil)
+				}
 				if err != nil {
 					reqLog.Warn("openai.websocket_turn_account_revalidation_failed",
 						zap.Int("turn", turn),
@@ -3322,6 +3347,11 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				// Admitted later turns use their refreshed group and pricing generation
 				// for eligibility before taking an account slot or forwarding.
 				if turn > 1 {
+					if turnImage {
+						if err := acquireTurnUserSlot(); err != nil {
+							return err
+						}
+					}
 					if err := h.billingCacheService.CheckBillingEligibility(turnBillingCtx, turnBillingKey.User, turnBillingKey, turnBillingKey.Group, subscription, service.QuotaPlatform(turnBillingCtx, turnBillingKey)); err != nil {
 						reqLog.Info("openai.websocket_turn_billing_eligibility_check_failed", zap.Int("turn", turn), zap.Error(err))
 						return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "billing check failed", err)

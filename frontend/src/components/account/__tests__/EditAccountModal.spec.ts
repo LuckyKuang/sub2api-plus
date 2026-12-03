@@ -1198,6 +1198,27 @@ describe('EditAccountModal', () => {
     expect(updateAccountMock.mock.calls[0]?.[1]?.extra?.openai_image_size_tiers).toEqual(['4K'])
   })
 
+  // Reading a saved false must keep the account disabled. Re-enabling clears
+  // the opt-out and preserves the account's existing size restrictions.
+  it('re-enables image routing without resetting the saved size tiers', async () => {
+    const account = buildAccount()
+    account.extra = { openai_image_generation_enabled: false, openai_image_size_tiers: ['4K'] }
+    updateAccountMock.mockReset().mockResolvedValue(account)
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+
+    const wrapper = mountModal(account)
+    const toggle = wrapper.get('[data-testid="openai-image-generation-toggle"]')
+    expect(toggle.attributes('aria-checked')).toBe('false')
+    await toggle.trigger('click')
+    expect((wrapper.get('[data-testid="openai-image-size-tier-4K"]').element as HTMLInputElement).checked).toBe(true)
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+
+    expect(updateAccountMock).toHaveBeenCalledOnce()
+    const extra = updateAccountMock.mock.calls[0]?.[1]?.extra
+    expect(extra).not.toHaveProperty('openai_image_generation_enabled')
+    expect(extra?.openai_image_size_tiers).toEqual(['4K'])
+  })
+
   it('removes image size tiers from extra when every tier is selected again', async () => {
     const account = buildAccount()
     account.extra = { openai_image_size_tiers: ['1K', '2K'] }

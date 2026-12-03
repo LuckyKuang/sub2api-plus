@@ -139,6 +139,37 @@ func TestSelectAccountWithSchedulerForImages_ExplicitSizeFiltersByTier(t *testin
 	}
 }
 
+// Text may use the preferred account. Image requests must bypass both that
+// account's priority and its sticky binding, including when size is omitted.
+func TestSelectAccountWithSchedulerForImages_SkipsDisabledStickyAccount(t *testing.T) {
+	for _, mode := range openAIImageSizeSchedulerModes {
+		t.Run(mode.name, func(t *testing.T) {
+			groupID := int64(93031)
+			const sessionHash = "text-only-sticky"
+			accounts := []Account{
+				newOpenAIImageSizeTestAccount(81101, 0),
+				newOpenAIImageSizeTestAccount(81102, 9),
+			}
+			accounts[0].Extra = map[string]any{"openai_image_generation_enabled": false}
+			for i := range accounts {
+				accounts[i].GroupIDs = []int64{groupID}
+			}
+			cache := &schedulerTestGatewayCache{sessionBindings: map[string]int64{"openai:" + sessionHash: 81101}}
+			svc := newOpenAIImageSizeSchedulerTestService(mode, accounts, cache, schedulerTestConcurrencyCache{})
+
+			text, _, err := svc.SelectAccountWithScheduler(context.Background(), &groupID, "", sessionHash, "gpt-5.4", nil, OpenAIUpstreamTransportAny, false)
+			require.NoError(t, err)
+			require.Equal(t, int64(81101), text.Account.ID)
+			if text.ReleaseFunc != nil {
+				text.ReleaseFunc()
+			}
+			image, err := selectOpenAIImageSizeTestAccount(t, svc, groupID, sessionHash, "")
+			require.NoError(t, err)
+			require.Equal(t, int64(81102), image.Account.ID)
+		})
+	}
+}
+
 func TestSelectAccountWithSchedulerForImages_ExplicitSizeWithoutTierAccountFails(t *testing.T) {
 	for _, mode := range openAIImageSizeSchedulerModes {
 		t.Run(mode.name, func(t *testing.T) {

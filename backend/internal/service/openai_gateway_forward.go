@@ -21,6 +21,13 @@ import (
 
 // Forward forwards request to OpenAI API
 func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, account *Account, body []byte) (result *OpenAIForwardResult, err error) {
+	if account.OpenAIImageGenerationDisabled() {
+		model := gjson.GetBytes(body, "model").String()
+		if openAIAccountImageGenerationVetoed(ctx, account, model) || IsExplicitImageGenerationIntent(openAIResponsesEndpoint, model, body) {
+			c.JSON(http.StatusForbidden, gin.H{"error": gin.H{"type": "permission_error", "message": OpenAINoImageAccountMessage}})
+			return nil, ErrOpenAIAccountImageGenerationDisabled
+		}
+	}
 	defer s.beginCodexSafetyBufferingHTTPOutput(ctx, c, account)()
 	if err := CheckCompositeNativeForward(ctx, c, account, APIProtocolResponses, gjson.GetBytes(body, "model").String()); err != nil {
 		return nil, err
@@ -443,9 +450,12 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		imageIntent = canonicalImageIntent
 	}
 	if imageIntent && !imageGenerationAllowed {
-		MarkOpsClientBusinessLimited(c, OpsClientBusinessLimitedReasonLocalFeatureGate)
-		c.JSON(http.StatusForbidden, gin.H{"error": gin.H{"type": "permission_error", "message": ImageGenerationPermissionMessage()}})
-		return nil, errors.New("image generation disabled for group")
+		if IsExplicitImageGenerationIntent(openAIResponsesEndpoint, reqModel, canonicalImageIntentBody) {
+			MarkOpsClientBusinessLimited(c, OpsClientBusinessLimitedReasonLocalFeatureGate)
+			c.JSON(http.StatusForbidden, gin.H{"error": gin.H{"type": "permission_error", "message": ImageGenerationPermissionMessage()}})
+			return nil, errors.New("image generation disabled for group")
+		}
+		imageIntent = false
 	}
 
 	isCompactRequest := compactPath
@@ -500,6 +510,10 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		MarkOpsClientBusinessLimited(c, OpsClientBusinessLimitedReasonLocalFeatureGate)
 		c.JSON(http.StatusForbidden, gin.H{"error": gin.H{"type": "permission_error", "message": ImageGenerationPermissionMessage()}})
 		return nil, errors.New("image generation disabled for group")
+	}
+	if account.OpenAIImageGenerationDisabled() && isOpenAIImageGenerationModel(upstreamModel) {
+		c.JSON(http.StatusForbidden, gin.H{"error": gin.H{"type": "permission_error", "message": OpenAINoImageAccountMessage}})
+		return nil, ErrOpenAIAccountImageGenerationDisabled
 	}
 
 	// /responses/compact 是会话压缩请求：上游不接受 tool_choice（400 unknown_parameter），

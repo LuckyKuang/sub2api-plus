@@ -200,11 +200,14 @@ from a complete turn may seed that replay. A new WS turn still enters both audit
 engines before selection, billing, concurrency or provider writes. Unknown valid
 structures and recognized sibling content retain the shared extraction policy.
 
-The automatic hosted `image_generation` bridge is limited to OpenAI platform
-accounts. Native Responses suppliers do not receive this OpenAI-only injected
-tool. This decision is made after ingress audit and account selection and does
-not select another extraction contract. User-supplied tools and extractable
-sibling text retain the shared Content Moderation/Prompt Audit semantics.
+The automatic hosted `image_generation` bridge is limited to eligible OpenAI
+accounts after ingress audit and account selection. An account's image routing
+opt-out suppresses the bridge. Images endpoints and explicit hosted tools in
+Responses `tools` and Responses Lite `additional_tools` use the account image
+eligibility check after the shared audit and before admission. A passive
+`image_gen` tool declaration still permits ordinary text. Both engines audit
+the original recognized content and retain the same handling of user-supplied
+tools and extractable siblings in each mode.
 Deleting a group removes only its ID from Content Moderation scope in the same
 transaction; concurrent configuration writes lock live groups before settings.
 This configuration maintenance does not change either engine's ingress ordering,

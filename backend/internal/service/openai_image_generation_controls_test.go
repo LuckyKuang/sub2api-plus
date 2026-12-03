@@ -86,16 +86,18 @@ func TestOpenAIGatewayServiceForward_CodexImageInjectionRespectsGroupCapability(
 	gin.SetMode(gin.TestMode)
 
 	tests := []struct {
-		name          string
-		allowImages   bool
-		bridgeEnabled bool
-		responsesLite bool
-		originator    string
-		wantInjected  bool
+		name            string
+		allowImages     bool
+		bridgeEnabled   bool
+		accountDisabled bool
+		responsesLite   bool
+		originator      string
+		wantInjected    bool
 	}{
 		{name: "disabled group skips injection", allowImages: false, bridgeEnabled: true, originator: "codex_cli_rs", wantInjected: false},
 		{name: "enabled group skips injection by default", allowImages: true, bridgeEnabled: false, originator: "codex_cli_rs", wantInjected: false},
 		{name: "enabled group injects image tool when bridge enabled", allowImages: true, bridgeEnabled: true, originator: "codex_cli_rs", wantInjected: true},
+		{name: "disabled account skips injection in enabled group", allowImages: true, bridgeEnabled: true, accountDisabled: true, originator: "codex_cli_rs"},
 		{name: "responses lite skips hosted image bridge", allowImages: true, bridgeEnabled: true, responsesLite: true, originator: "codex_cli_rs", wantInjected: false},
 		{name: "ua only skips injection", allowImages: true, bridgeEnabled: true, wantInjected: false},
 		{name: "mismatched originator skips injection", allowImages: true, bridgeEnabled: true, originator: "codex-tui", wantInjected: false},
@@ -117,6 +119,9 @@ func TestOpenAIGatewayServiceForward_CodexImageInjectionRespectsGroupCapability(
 				c.Request.Header.Set(responsesLiteHeader, "true")
 			}
 			account := newOpenAIImageGenerationControlTestAccount()
+			if tt.accountDisabled {
+				account.Extra = map[string]any{"openai_image_generation_enabled": false}
+			}
 
 			result, err := svc.Forward(context.Background(), c, account, []byte(`{"model":"gpt-5.4","input":"write code","stream":false}`))
 
