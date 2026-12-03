@@ -99,6 +99,30 @@ func TestExtractGrokVideoBillingFromStatusBodyFallsBackToPending(t *testing.T) {
 	require.Equal(t, 10, result.VideoDurationSeconds)
 }
 
+func TestGrokVideoLiteSettlementUsesOwnTierAndOverrides(t *testing.T) {
+	// A pending task cannot be charged. A completed task uses the actual
+	// duration and creation resolution, with Lite pricing and isolated group
+	// overrides. A zero Lite override is a configured price.
+	const model = "grok-imagine-video-1.5-lite"
+	pending := &GrokVideoPendingBilling{Model: model, VideoResolution: "1080p", VideoDurationSeconds: 10}
+	require.Nil(t, ExtractGrokVideoBillingFromStatusBody([]byte(`{"status":"pending"}`), pending, "lite-task"))
+	result := ExtractGrokVideoBillingFromStatusBody([]byte(`{"status":"done","video":{"url":"https://vidgen.x.ai/lite.mp4","duration":8}}`), pending, "lite-task")
+	require.NotNil(t, result)
+	require.Equal(t, model, result.BillingModel)
+	require.Equal(t, model, CanonicalGrokImagineVideoPriceFamily("xai/"+model))
+	billing := newTestBillingService()
+	cfg := &VideoPriceConfig{ModelPrices: NormalizeVideoModelPrices(map[string]map[string]float64{
+		"grok-imagine-video-1.5":          {"1080p": 0.25},
+		"xai/grok-imagine-video-1.5-lite": {"720p": 0},
+	})}
+	cost := billing.CalculateVideoCost(result.BillingModel, result.VideoResolution, result.VideoCount, result.VideoDurationSeconds, cfg, 1)
+	require.InDelta(t, 1.12, cost.TotalCost, 1e-10)
+	require.InDelta(t, 0.02, billing.CalculateVideoCost(model, "480p", 1, 1, nil, 1).TotalCost, 1e-10)
+	require.InDelta(t, 0.03, billing.CalculateVideoCost(model, "720p", 1, 1, nil, 1).TotalCost, 1e-10)
+	require.Zero(t, billing.CalculateVideoCost(model, "720p", 1, 1, cfg, 1).TotalCost)
+	require.InDelta(t, 0.25, billing.CalculateVideoCost("grok-imagine-video-1.5", "1080p", 1, 1, cfg, 1).TotalCost, 1e-10)
+}
+
 func TestExtractGrokVideoBillingRejectsNonDoneStatus(t *testing.T) {
 	t.Parallel()
 	pending := &GrokVideoPendingBilling{Model: "m", VideoDurationSeconds: 8, VideoResolution: "720p"}

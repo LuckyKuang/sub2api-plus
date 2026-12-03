@@ -160,9 +160,9 @@ func TestGrokOIDCProductionBrowserProxyFailuresNeverDialDirect(t *testing.T) {
 				for _, request := range observed {
 					require.Empty(t, request.authorization, "ID/access/refresh tokens are never sent to metadata endpoints")
 					require.Equal(t, "Basic cHJveHktb3duZXI6cHJpdmF0ZS1wcm94eS1wYXNzd29yZA==", request.proxyAuthorization)
-					require.Equal(t, "grok-shell/1.0.45 (linux; x86_64)", request.userAgent)
+					require.Equal(t, "grok-shell/1.0.100 (linux; x86_64)", request.userAgent)
 					require.Equal(t, "grok-shell", request.identifier)
-					require.Equal(t, "1.0.45", request.version)
+					require.Equal(t, "1.0.100", request.version)
 					require.Empty(t, request.mode, "the selected CLI identity omits native-host-only mode on every local token and metadata destination")
 					if request.path != "/token" {
 						require.Empty(t, request.body)

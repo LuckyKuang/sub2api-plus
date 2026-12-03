@@ -91,7 +91,7 @@ func TestNativeIdentityStoredForeignCandidatesNeverReachWire(t *testing.T) {
 		"kimi":     "kimi-code-cli/2.5.2", "minimax": "MiniMaxAgent",
 		"minimax_apikey": "Anthropic/JS 0.91.1", "zcode": "ZCode/3.17.2",
 		"stepfun": "stepcode (linux 6.8.0-31-generic; x64)",
-		"grok":    "grok-shell/1.0.45 (linux; x86_64)",
+		"grok":    "grok-shell/1.0.100 (linux; x86_64)",
 		"codex":   "codex_cli_rs/0.172.0 (Ubuntu 24.04; x86_64) xterm-256color",
 	}
 	for _, tc := range fixedIdentityCases[:14] {
@@ -131,7 +131,7 @@ func TestNativeIdentityStoredForeignCandidatesNeverReachWire(t *testing.T) {
 			headers := <-captured
 			require.Equal(t, expectedUA[tc.preset], headers.Get("User-Agent"))
 			if tc.preset == "grok" {
-				require.Equal(t, "1.0.45", headers.Get("X-Grok-Client-Version"))
+				require.Equal(t, "1.0.100", headers.Get("X-Grok-Client-Version"))
 			} else {
 				require.Empty(t, headers.Get("X-Grok-Client-Version"))
 			}

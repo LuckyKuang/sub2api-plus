@@ -174,9 +174,9 @@ func TestChannelMonitorDefaultIdentityForProviders(t *testing.T) {
 			}
 			if test.preset == "grok" {
 				require.Equal(t, "headless", expected.Headers["x-grok-client-mode"], "the selected snapshot retains native CLI mode")
-				require.Equal(t, "grok-shell/1.0.45 (linux; x86_64)", headers.Get("User-Agent"))
+				require.Equal(t, "grok-shell/1.0.100 (linux; x86_64)", headers.Get("User-Agent"))
 				require.Equal(t, "grok-shell", headers.Get("X-Grok-Client-Identifier"))
-				require.Equal(t, "1.0.45", headers.Get("X-Grok-Client-Version"))
+				require.Equal(t, "1.0.100", headers.Get("X-Grok-Client-Version"))
 				require.Empty(t, headers.Get("X-Grok-Client-Mode"), "loopback monitor destinations do not receive native CLI mode")
 			}
 		})

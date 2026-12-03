@@ -21,12 +21,10 @@ const (
 	// repository and service layers build their own client identity from it, so
 	// one bump here covers OAuth traffic and billing probes together.
 	//
-	// The pin follows the frozen grok-build source of truth
-	// (crates/codegen/xai-grok-version/Cargo.toml, commit
-	// 2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8), which ships 1.0.45. It is not
-	// scraped from https://x.ai/cli/stable: live stable can be ahead of the
-	// reviewed source and must not silently change the advertised identity.
-	CLIClientVersion = "1.0.45"
+	// The version follows the reviewed Linux x86_64 stable release artifact.
+	// The public source commit remains the protocol baseline. See
+	// docs/OFFICIAL_AGENT_BASELINES.md for the two evidence sources.
+	CLIClientVersion = "1.0.100"
 
 	BillingWeeklyPath  = "/billing?format=credits"
 	BillingMonthlyPath = "/billing"

@@ -53,13 +53,14 @@ type Model struct {
 // default via settings key grok_default_text_model.
 const DefaultTextModel = "grok-4.6"
 
-// Official Imagine model IDs (https://docs.x.ai/docs/models).
+// Official Imagine model IDs, including the retired Image Quality wire alias.
 const (
 	DefaultImagineImageQualityModel  = "grok-imagine-image-quality"
 	DefaultImagineImageFastModel     = "grok-imagine-image"
 	DefaultImagineImage20Model       = "grok-imagine-image-2.0"
 	DefaultImagineVideoModel         = "grok-imagine-video"
 	DefaultImagineVideo15Model       = "grok-imagine-video-1.5"
+	DefaultImagineVideo15LiteModel   = "grok-imagine-video-1.5-lite"
 	DefaultImagineVideo15LegacyModel = "grok-imagine-video-1.5-preview"
 )
 
@@ -95,11 +96,11 @@ var defaultModels = []Model{
 	{ID: "grok-4.20-0309-non-reasoning", Object: "model", Type: "model", OwnedBy: "xai", DisplayName: "Grok 4.20 Non Reasoning"},
 	{ID: "grok-4.20-multi-agent-0309", Object: "model", Type: "model", OwnedBy: "xai", DisplayName: "Grok 4.20 Multi Agent"},
 	// Imagine
-	{ID: DefaultImagineImageQualityModel, Object: "model", Type: "model", OwnedBy: "xai", DisplayName: "Grok Imagine Image Quality"},
 	{ID: DefaultImagineImageFastModel, Object: "model", Type: "model", OwnedBy: "xai", DisplayName: "Grok Imagine Image"},
 	{ID: DefaultImagineImage20Model, Object: "model", Type: "model", OwnedBy: "xai", DisplayName: "Grok Imagine Image 2.0"},
 	{ID: DefaultImagineVideoModel, Object: "model", Type: "model", OwnedBy: "xai", DisplayName: "Grok Imagine Video"},
 	{ID: DefaultImagineVideo15Model, Object: "model", Type: "model", OwnedBy: "xai", DisplayName: "Grok Imagine Video 1.5"},
+	{ID: DefaultImagineVideo15LiteModel, Object: "model", Type: "model", OwnedBy: "xai", DisplayName: "Grok Imagine Video 1.5 Lite"},
 }
 
 // grokTextResponsesModelAliases is the source of truth for Grok text models
@@ -174,11 +175,11 @@ func ModelMappingWithOptions(opts ModelMappingOptions) map[string]string {
 	// Imagine aliases / legacy IDs → official catalog.
 	mapping["grok-imagine"] = DefaultImagineImageQualityModel
 	mapping["grok-imagine-1"] = DefaultImagineImageQualityModel
-	// Backward-compatible client alias; xAI exposes image editing through the
-	// image-quality model rather than a separate grok-imagine-edit model.
+	// Legacy editor alias uses the same destination-specific migration as Image Quality.
 	mapping["grok-imagine-edit"] = DefaultImagineImageQualityModel
 	mapping["grok-imagine-image"] = DefaultImagineImageFastModel
 	mapping["grok-imagine-image-quality"] = DefaultImagineImageQualityModel
+	mapping["grok-imagine-image-pro"] = DefaultImagineImageQualityModel
 	// Keep official IDs as identity so client-requested model strings are not
 	// rewritten on the wire (pricing still canonicalizes 1.5* via CanonicalImagineVideoModel).
 	mapping["grok-imagine-video"] = DefaultImagineVideoModel
@@ -326,6 +327,8 @@ func CanonicalImagineVideoModel(model string) string {
 	switch {
 	case m == "" || m == DefaultImagineVideoModel || m == "grok-imagine-video-preview":
 		return DefaultImagineVideoModel
+	case m == DefaultImagineVideo15LiteModel:
+		return m
 	case strings.HasPrefix(m, "grok-imagine-video-1.5") || m == "grok-video-1.5":
 		return DefaultImagineVideo15Model
 	default:

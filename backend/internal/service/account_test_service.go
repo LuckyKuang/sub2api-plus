@@ -1377,10 +1377,10 @@ func (s *AccountTestService) testGrokImageGeneration(c *gin.Context, ctx context
 		endpoint = GrokMediaEndpointImagesEdits
 	}
 
-	// Align model aliases with gateway (e.g. grok-imagine → grok-imagine-image-quality).
+	// Match gateway alias resolution before applying the destination's model migration.
 	modelID = NormalizeGrokMediaModelForEndpoint(endpoint, modelID, hasSourceImage)
 	if modelID == "" {
-		modelID = "grok-imagine-image-quality"
+		modelID = xai.DefaultImagineImageQualityModel
 	}
 
 	apiURL, err := buildGrokMediaURL(account, s.cfg, endpoint, "")
@@ -1415,6 +1415,10 @@ func (s *AccountTestService) testGrokImageGeneration(c *gin.Context, ctx context
 	payloadBytes, err := json.Marshal(payload)
 	if err != nil {
 		return s.sendErrorAndEnd(c, "Failed to marshal Grok image request")
+	}
+	payloadBytes, err = migrateGrokImagineQuality(payloadBytes, apiURL, endpoint)
+	if err != nil {
+		return s.sendErrorAndEnd(c, "Failed to prepare Grok image model")
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, apiURL, bytes.NewReader(payloadBytes))

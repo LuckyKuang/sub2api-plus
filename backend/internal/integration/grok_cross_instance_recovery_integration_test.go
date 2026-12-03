@@ -70,7 +70,7 @@ func TestGrokAdminResetReachesFailureHoldingProcessThroughOutbox(t *testing.T) {
 				_, _ = io.WriteString(w, body)
 			}))
 			t.Cleanup(destination.Close)
-			provider := sevenBusinessProvider{platform: service.PlatformGrok, preset: "grok", version: "1.0.45", userAgent: "grok-shell/1.0.45 (linux; x86_64)"}
+			provider := sevenBusinessProvider{platform: service.PlatformGrok, preset: "grok", version: "1.0.100", userAgent: "grok-shell/1.0.100 (linux; x86_64)"}
 			account := &service.Account{Name: "cross-instance-grok-reset-" + uuid.NewString(), Platform: service.PlatformGrok, Type: service.AccountTypeAPIKey,
 				Status: service.StatusActive, Schedulable: true, Concurrency: 2, Priority: -30000,
 				Credentials: sevenBusinessCredentials(provider, "cross-instance-reset", destination.URL), Extra: map[string]any{"openai_responses_supported": false}}

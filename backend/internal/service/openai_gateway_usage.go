@@ -1145,6 +1145,14 @@ func (s *OpenAIGatewayService) calculateOpenAIImageCost(
 		return unavailableUsageCost(err)
 	}
 
+	if result.grokImagineCost != nil {
+		return &CostBreakdown{
+			TotalCost:   *result.grokImagineCost,
+			ActualCost:  *result.grokImagineCost * math.Max(0, multiplier),
+			BillingMode: string(BillingModeImage),
+			BillingUnit: "image",
+		}
+	}
 	billing := billingServiceForContext(ctx, s.billingService)
 	if imageCountBillingApplies(apiKey, result.ImageEndpoint) && !billing.hasIdentifiedImageUnitPrice(billingModel, sizeTier, groupConfig) {
 		return unavailableUsageCost(ErrModelPricingUnavailable)

@@ -57,10 +57,10 @@ to the public API.
 Compatible accounts using a Codex or other preset retain that selection on
 all supported hosts.
 
-The official protocol baseline is local `grok-build@2bdd1d6a` (client `1.0.45`).
-The compiled sampler identity follows that source:
-`grok-shell/1.0.45 (<os>; <arch>)`, identifier `grok-shell`, client version
-`1.0.45`, mode `headless` on CLI/control requests. Official public API
+The official protocol source is `grok-build@2bdd1d6a`. The compiled sampler
+version follows the reviewed stable release artifact.
+The gateway sends `grok-shell/1.0.100 (linux; x86_64)`, identifier
+`grok-shell`, client version `1.0.100` and mode `headless` on CLI/control requests. Official public API
 requests omit the CLI mode declaration. `1.0.41` remains the accepted version floor, and a
 valid credential-owning account, configured global preset or environment pin
 still outranks the compiled default.
@@ -495,11 +495,38 @@ when that value is more recent. Cross-client model mapping
 (`grok_cross_client_model_map_enabled`) stays opt-in. Password authorization
 remains disabled.
 
-The [official grok-build baseline](../OFFICIAL_AGENT_BASELINES.md) remains
-`1.0.45`. Public `api.x.ai` HTTP and realtime WebSocket forwarding/probes omit
+The [official grok-build baseline](../OFFICIAL_AGENT_BASELINES.md) records the
+stable version and public protocol commit separately. Public `api.x.ai` HTTP and realtime WebSocket forwarding/probes omit
 `x-grok-client-mode` and CLI-proxy authentication declarations; CLI proxy/control
 calls retain their official destination-specific declarations. Migration 291
 removes obsolete Grok API-key compatible-family selections/defaults atomically.
+
+The unified Grok Build 2.x product offers GPT and other third-party models to
+eligible plans. See the
+[Grok Build model catalog](https://docs.grok.com/build/agents-window/models-and-pricing). The
+[Grok Build Cloud Agents API and SDKs](https://docs.grok.com/build/agents-window/api)
+run agent workflows. The gateway's Grok account selection follows the existing
+xAI inference contract. The opt-in `gpt-*` compatibility rule translates the
+model to the configured default Grok model.
+
+### Imagine Image 2.0
+
+On the public xAI API (including regional API hosts), the gateway sends the
+retired `grok-imagine-image-quality` and `grok-imagine-image-pro` wire IDs as
+`grok-imagine-image-2.0` with `quality: "low"`, after resolving account mappings.
+The inbound legacy aliases remain usable. A request for Image 2.0 itself
+preserves its quality setting, including the setting submitted via multipart
+edit. Custom media destinations continue to receive their configured model IDs.
+The built-in model catalog and new Grok Build configuration examples offer
+Image 2.0 as the current model.
+This follows the [xAI retirement notice](https://docs.grok.com/developers/migration/imagine-image-quality-nov-2).
+
+Group and channel prices keep their configured priority. For public Image 2.0
+fallback settlement, the gateway uses valid provider cost ticks when present.
+Otherwise it uses the public rates for the output resolution and selected quality
+plus source images on edits. Auto currently uses low for generation and medium
+for editing. See [cost tracking](https://docs.grok.com/developers/cost-tracking)
+and [API pricing](https://docs.grok.com/developers/pricing).
 
 ### Credential-owned observations
 
@@ -525,6 +552,13 @@ bound to the authenticated subject/team so ordinary token rotation preserves it.
 
 
 ### Async video creation and capacity
+
+The public catalog includes `grok-imagine-video-1.5-lite` for text-to-video
+and image-to-video. Lite uses a separate group price family and settlement
+card. The public output rates are $0.02/$0.03/$0.14 per second for
+480p/720p/1080p, with 1080p upscaled from 720p. See
+[video capabilities](https://docs.grok.com/developers/model-capabilities/video/overview)
+and [API pricing](https://docs.grok.com/developers/pricing).
 
 Video create/edit/extend reserve the user's persistent unfinished-task capacity
 before sending upstream, in addition to the active HTTP execution lease.

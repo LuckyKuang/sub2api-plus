@@ -1316,7 +1316,7 @@ describe('EditAccountModal Grok OAuth upstream config', () => {
       await vi.waitFor(() => expect(updateAccountMock).toHaveBeenCalledTimes(1))
       expect(updateAccountMock.mock.calls[0]?.[1]?.credentials?.model_mapping).toEqual({
         friendly: longTarget,
-        'grok-latest': 'grok-4.5'
+        'grok-latest': 'grok-4.6'
       })
       expect(updateAccountMock.mock.calls[0]?.[1]?.credentials?.grok_model_diagnostics).toBeUndefined()
     }

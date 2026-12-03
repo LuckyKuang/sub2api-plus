@@ -279,7 +279,7 @@ func TestPlatformCoverage_Grok(t *testing.T) {
 	require.InDelta(t, 0.02, tierPrices["4K"], 1e-12)
 
 	quality := byModel["grok-imagine-image-quality"]
-	require.InDelta(t, 0.05, *quality.Pricing.PerRequestPrice, 1e-12)
+	require.InDelta(t, 0.04, *quality.Pricing.PerRequestPrice, 1e-12)
 
 	video := byModel["grok-imagine-video-1.5"]
 	require.Equal(t, BillingModeVideo, video.Pricing.BillingMode)
@@ -290,6 +290,15 @@ func TestPlatformCoverage_Grok(t *testing.T) {
 	}
 	require.InDelta(t, 0.14, videoTiers["720p"], 1e-12)
 	require.InDelta(t, 0.25, videoTiers["1080p"], 1e-12)
+	lite := byModel["grok-imagine-video-1.5-lite"]
+	require.Equal(t, BillingModeVideo, lite.Pricing.BillingMode)
+	require.InDelta(t, 0.02, *lite.Pricing.PerRequestPrice, 1e-12)
+	liteTiers := map[string]float64{}
+	for _, interval := range lite.Pricing.Intervals {
+		require.NotNil(t, interval.PerRequestPrice)
+		liteTiers[interval.TierLabel] = *interval.PerRequestPrice
+	}
+	require.Equal(t, map[string]float64{"720p": 0.03, "1080p": 0.14}, liteTiers)
 
 	// 没有任何媒体型号拿到 token 计费模式。
 	for model, ref := range byModel {

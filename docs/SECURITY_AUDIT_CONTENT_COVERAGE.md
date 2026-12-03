@@ -430,6 +430,9 @@ outbound composition. Administrator-configured request-instruction plugins add
 their text at the outbound boundary, including per-question System One
 instructions and Responses WebSocket `response.create` turns. The audit
 continues to evaluate the original client-supplied fields.
+Grok image generation and editing treat model, quality and resolution as
+routing or generation parameters. The request prompt still enters both engines
+before the account is selected and before any Image 2.0 outbound model rewrite.
 
 For unknown protocol labels, the fallback recognizes Chat-shaped `messages`,
 Responses-shaped `input` or `instructions`, Gemini-shaped content, Alpha

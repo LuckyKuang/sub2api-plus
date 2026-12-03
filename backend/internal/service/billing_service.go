@@ -2732,17 +2732,20 @@ const (
 
 	defaultGrokImagineImagePrice1K        = 0.02
 	defaultGrokImagineImagePrice2K        = 0.02
-	defaultGrokImagineImageQualityPrice1K = 0.05
-	defaultGrokImagineImageQualityPrice2K = 0.07
-	defaultGrokImagineImage20Price1K      = 0.06 // default quality is Medium
+	defaultGrokImagineImageQualityPrice1K = 0.04 // retired slug resolves to Image 2.0 low
+	defaultGrokImagineImageQualityPrice2K = 0.06
+	defaultGrokImagineImage20Price1K      = 0.06 // Medium reference price
 	defaultGrokImagineImage20Price2K      = 0.08
 
 	// 视频默认价为 xAI 官方**每秒**输出价格（USD/s），总价 = 每秒价 × 时长（秒）。
-	defaultGrokImagineVideoPrice480P    = 0.05
-	defaultGrokImagineVideoPrice720P    = 0.07
-	defaultGrokImagineVideo15Price480P  = 0.08
-	defaultGrokImagineVideo15Price720P  = 0.14
-	defaultGrokImagineVideo15Price1080P = 0.25
+	defaultGrokImagineVideoPrice480P        = 0.05
+	defaultGrokImagineVideoPrice720P        = 0.07
+	defaultGrokImagineVideo15Price480P      = 0.08
+	defaultGrokImagineVideo15Price720P      = 0.14
+	defaultGrokImagineVideo15Price1080P     = 0.25
+	defaultGrokImagineVideo15LitePrice480P  = 0.02
+	defaultGrokImagineVideo15LitePrice720P  = 0.03
+	defaultGrokImagineVideo15LitePrice1080P = 0.14
 
 	// Codex alpha/search 网页搜索单次默认价：OpenAI 官方 web search 定价 $10/1000 次。
 	defaultWebSearchPricePerCall = 0.01
@@ -3070,7 +3073,7 @@ func getDefaultGrokImagineImagePrice(model string, imageSize string) (float64, b
 			defaultGrokImagineImage20Price1K,
 			defaultGrokImagineImage20Price2K,
 		), true
-	case "grok-imagine-image-quality":
+	case "grok-imagine-image-quality", "grok-imagine-image-pro":
 		return getGrokImagineImageTierPrice(
 			imageSize,
 			defaultGrokImagineImageQualityPrice1K,
@@ -3099,8 +3102,17 @@ func getGrokImagineImageTierPrice(imageSize string, price1K float64, price2K flo
 }
 
 func getDefaultGrokImagineVideoPrice(model string, resolution string) (float64, bool) {
-	model = strings.ToLower(strings.TrimSpace(model))
+	model = strings.ToLower(xai.StripGrokProviderPrefix(model))
 	switch {
+	case model == xai.DefaultImagineVideo15LiteModel:
+		switch NormalizeVideoBillingResolutionOrDefault(resolution) {
+		case VideoBillingResolution720P:
+			return defaultGrokImagineVideo15LitePrice720P, true
+		case VideoBillingResolution1080P:
+			return defaultGrokImagineVideo15LitePrice1080P, true
+		default:
+			return defaultGrokImagineVideo15LitePrice480P, true
+		}
 	case strings.HasPrefix(model, "grok-imagine-video-1.5"):
 		switch NormalizeVideoBillingResolutionOrDefault(resolution) {
 		case VideoBillingResolution480P:
