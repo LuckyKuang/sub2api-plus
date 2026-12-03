@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/ingress"
 	"github.com/gin-gonic/gin"
 )
 
@@ -302,6 +303,9 @@ func (l *ClientDisconnectLifecycle) finalize(ctx context.Context, outcome Client
 		return
 	}
 	l.mu.Lock()
+	if outcome == ClientDisconnectOutcomeDisconnected && ingress.TimedOut(ctx) {
+		outcome = ClientDisconnectOutcomeNeutral
+	}
 	retryBegin := l.upstreamAccepted && !l.accepted && !l.beginTried && !l.finalized
 	l.mu.Unlock()
 	if retryBegin {

@@ -1213,8 +1213,8 @@ auto_compact_threshold_percent = 80         # auto-compact at this % of context_
 [features]
 image_gen = true
 video_gen = true
-image_gen_model_override = "grok-imagine-image-quality"   # or grok-imagine-image
-image_edit_model_override = "grok-imagine-edit"
+image_gen_model_override = "grok-imagine-image-2.0"   # or grok-imagine-image
+image_edit_model_override = "grok-imagine-image-2.0"
 # Optional feature flags (defaults shown in docs):
 # telemetry = false
 # remote_fetch = true                         # set false for air-gapped / pure-gateway catalogs

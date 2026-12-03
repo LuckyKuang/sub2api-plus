@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/LuckyKuang/sub2api-plus/internal/config"
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/xai"
 	"github.com/LuckyKuang/sub2api-plus/internal/util/responseheaders"
 	"github.com/gin-gonic/gin"
 	"github.com/tidwall/gjson"
@@ -71,6 +72,7 @@ type GrokMediaRequestInfo struct {
 	N               int
 	Size            string
 	SizeTier        string
+	Quality         string
 	AspectRatio     string
 	ImageResolution string
 	Resolution      string
@@ -158,6 +160,7 @@ func parseGrokMediaJSONRequest(body []byte, info *GrokMediaRequestInfo) {
 	info.Model = strings.TrimSpace(gjson.GetBytes(body, "model").String())
 	info.Prompt = strings.TrimSpace(gjson.GetBytes(body, "prompt").String())
 	info.Size = strings.TrimSpace(gjson.GetBytes(body, "size").String())
+	info.Quality = gjson.GetBytes(body, "quality").String()
 	info.AspectRatio = strings.TrimSpace(gjson.GetBytes(body, "aspect_ratio").String())
 	assignGrokMediaResolution(strings.TrimSpace(gjson.GetBytes(body, "resolution").String()), info)
 	if duration := gjson.GetBytes(body, "duration"); duration.Exists() && duration.Type == gjson.Number {
@@ -273,6 +276,8 @@ func parseGrokMediaMultipartRequest(contentType string, body []byte, info *GrokM
 			info.Prompt = value
 		case "size":
 			info.Size = value
+		case "quality":
+			info.Quality = value
 		case "aspect_ratio":
 			info.AspectRatio = value
 		case "resolution":
@@ -772,6 +777,11 @@ func (s *OpenAIGatewayService) ForwardGrokMedia(
 				return nil, fmt.Errorf("rewrite grok media account mapped model: %w", err)
 			}
 		}
+		body, err = migrateGrokImagineQuality(body, targetURL, endpoint)
+		if err != nil {
+			return nil, err
+		}
+		upstreamModel = strings.TrimSpace(gjson.GetBytes(body, "model").String())
 	}
 	body, contentType, err = sanitizeGrokMediaForwardBody(endpoint, body, contentType)
 	if err != nil {
@@ -848,6 +858,15 @@ func (s *OpenAIGatewayService) ForwardGrokMedia(
 	}
 	writeGrokMediaResponse(c, resp, respBody, s.responseHeaderFilter)
 	usage := grokMediaUsageFromResponse(endpoint, requestInfo, respBody)
+	var grokImagineCost *float64
+	if usage.ImageCount > 0 && upstreamModel == xai.DefaultImagineImage20Model && isGrokPublicAPI(targetURL) {
+		// The production transport supplies the final response request after redirects.
+		// Only public API responses can supply provider cost evidence.
+		if resp.Request == nil || (resp.Request.URL != nil && isGrokPublicAPI(resp.Request.URL.String())) {
+			cost := grokImagineImage20Cost(endpoint, body, respBody, usage.ImageCount)
+			grokImagineCost = &cost
+		}
+	}
 	resultModel := requestModel
 	resultBillingModel := requestModel
 	if endpoint == GrokMediaEndpointVideoStatus {
@@ -875,6 +894,7 @@ func (s *OpenAIGatewayService) ForwardGrokMedia(
 		ImageSize:            usage.ImageSize,
 		ImageInputSize:       usage.ImageInputSize,
 		ImageOutputSizes:     usage.ImageOutputSizes,
+		grokImagineCost:      grokImagineCost,
 		VideoCount:           usage.VideoCount,
 		VideoResolution:      usage.VideoResolution,
 		VideoDurationSeconds: usage.VideoDurationSeconds,
@@ -1082,6 +1102,9 @@ func prepareGrokMediaForwardBody(endpoint GrokMediaEndpoint, body []byte, conten
 	if info.AspectRatio != "" {
 		payload["aspect_ratio"] = info.AspectRatio
 	}
+	if info.Quality != "" {
+		payload["quality"] = info.Quality
+	}
 
 	images := make([]map[string]string, 0, len(info.InputImageURLs)+len(info.Uploads))
 	for _, imageURL := range info.InputImageURLs {
@@ -1278,10 +1301,8 @@ func NormalizeGrokMediaModelForEndpoint(endpoint GrokMediaEndpoint, model string
 			return "grok-imagine-image-quality"
 		}
 	case GrokMediaEndpointVideosGenerations:
-		// xAI's 1.5 model is image-to-video only. Keep the requested model
-		// unchanged when the image is missing so the upstream returns its
-		// documented invalid-argument response instead of silently switching
-		// models and pricing.
+		// The requested video model determines pricing for both text and
+		// image inputs.
 		_ = hasInputImage
 	}
 	return model

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/LuckyKuang/sub2api-plus/internal/config"
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/ingress"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/logger"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/openai"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/timezone"
@@ -488,6 +489,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		ReasoningEffort:          result.ReasoningEffort,
 		RequestedReasoningEffort: coalesceRequestedReasoningEffort(result.RequestedReasoningEffort, result.ReasoningEffort),
 		InboundEndpoint:          optionalTrimmedStringPtr(input.InboundEndpoint),
+		InboundDomain:            optionalTrimmedStringPtr(ingress.Domain(ctx)),
 		UpstreamEndpoint:         optionalTrimmedStringPtr(input.UpstreamEndpoint),
 		InputTokens:              actualInputTokens,
 		OutputTokens:             result.Usage.OutputTokens,
@@ -1143,6 +1145,14 @@ func (s *OpenAIGatewayService) calculateOpenAIImageCost(
 		return unavailableUsageCost(err)
 	}
 
+	if result.grokImagineCost != nil {
+		return &CostBreakdown{
+			TotalCost:   *result.grokImagineCost,
+			ActualCost:  *result.grokImagineCost * math.Max(0, multiplier),
+			BillingMode: string(BillingModeImage),
+			BillingUnit: "image",
+		}
+	}
 	billing := billingServiceForContext(ctx, s.billingService)
 	if imageCountBillingApplies(apiKey, result.ImageEndpoint) && !billing.hasIdentifiedImageUnitPrice(billingModel, sizeTier, groupConfig) {
 		return unavailableUsageCost(ErrModelPricingUnavailable)

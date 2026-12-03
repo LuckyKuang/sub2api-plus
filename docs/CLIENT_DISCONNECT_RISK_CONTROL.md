@@ -48,6 +48,10 @@ Outcomes are applied in upstream-acceptance order for each user session:
 | Client disconnected before valid completion | Increment by `1` |
 | Upstream error, timeout, or other neutral result | No change |
 
+A [gateway ingress domain deadline](GATEWAY_INGRESS_TIMEOUTS.md) also has a
+neutral outcome when it disconnects the downstream connection. Available
+upstream usage follows the existing settlement rules.
+
 This is a strict success reset within one session. For example, nine disconnects,
 one successful request, and nine more disconnects in the same session leave that
 session's streak at nine. A success in another session does not reset it. The next

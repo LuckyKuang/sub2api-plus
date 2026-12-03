@@ -539,7 +539,7 @@ func TestGrokCatalogSyncKeepsAPIKeyAndCustomURLIdentity(t *testing.T) {
 		req := upstream.modelsRequests()[0]
 		require.Equal(t, "https://xai.example.com/v1/models", req.URL.String())
 		require.Equal(t, "Bearer xai-key", req.Header.Get("Authorization"))
-		require.Equal(t, "1.0.45", req.Header.Get("X-Grok-Client-Version"))
+		require.Equal(t, "1.0.100", req.Header.Get("X-Grok-Client-Version"))
 		require.Empty(t, req.Header.Get("X-UserID"))
 		snap := grokCatalogStoredSnapshot(t, repo, account.ID)
 		require.Equal(t, "https://xai.example.com/v1/models", snap.Scope.Endpoint)

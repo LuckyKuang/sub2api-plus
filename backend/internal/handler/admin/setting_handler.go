@@ -264,6 +264,7 @@ func (h *SettingHandler) GetSettings(c *gin.Context) {
 		DefaultConcurrency:                                     settings.DefaultConcurrency,
 		DefaultBalance:                                         settings.DefaultBalance,
 		RiskControlEnabled:                                     settings.RiskControlEnabled,
+		GatewayIngressTimeouts:                                 settings.GatewayIngressTimeouts,
 		ClientDisconnectConsecutiveBanEnabled:                  settings.ClientDisconnectConsecutiveBanEnabled,
 		ClientDisconnectConsecutiveBanThreshold:                settings.ClientDisconnectConsecutiveBanThreshold,
 		GlobalIPAccessControlEnabled:                           settings.GlobalIPAccessControlEnabled,

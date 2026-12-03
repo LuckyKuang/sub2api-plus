@@ -8,7 +8,9 @@ import (
 	"net/http/httptest"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/ingress"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 )
@@ -224,6 +226,21 @@ func TestFinalizeClientDisconnectForwardResult_DisconnectWithResultMarksPartialU
 	require.Equal(t, ClientDisconnectOutcomeDisconnected, repo.finalizes[0].Outcome)
 	require.Equal(t, "client_disconnected", repo.finalizes[0].CompletionStatus)
 	require.Equal(t, "partial", repo.finalizes[0].UsageSource)
+	require.False(t, repo.finalizes[0].UsageMissing)
+}
+
+func TestGatewayIngressDeadlineIsNeutralForClientDisconnectRisk(t *testing.T) {
+	repo := &clientDisconnectRiskRepoStub{}
+	risk := NewClientDisconnectRiskService(repo, nil, nil)
+	lifecycle := risk.NewLifecycle(7, 11, RoleUser, "gateway-deadline", "session-test", "test")
+	parent := context.Background()
+	lifecycle.Accepted(parent)
+	ctx, stop := ingress.ArmDeadline(parent, time.Now().Add(-time.Second), func() {})
+	defer stop()
+	lifecycle.DisconnectedWithExactUsage(context.WithoutCancel(ctx))
+	require.Len(t, repo.finalizes, 1)
+	require.Equal(t, ClientDisconnectOutcomeNeutral, repo.finalizes[0].Outcome)
+	require.Equal(t, "upstream_exact", repo.finalizes[0].UsageSource)
 	require.False(t, repo.finalizes[0].UsageMissing)
 }
 

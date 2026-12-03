@@ -54,16 +54,16 @@ func TestBuiltInGrokOutboundIdentityMatchesOfficialShell(t *testing.T) {
 	t.Setenv(xai.CLIVersionEnv, "")
 
 	require.Equal(t, outboundidentity.Identity{
-		Inference:  map[string]outboundidentity.WireProfile{"grok_media": {UserAgent: "xai-grok-build/1.0.45"}},
+		Inference:  map[string]outboundidentity.WireProfile{"grok_media": {UserAgent: "xai-grok-build/1.0.100"}},
 		Preset:     "grok",
 		Source:     "compiled_default",
-		UserAgent:  "grok-shell/1.0.45 (linux; x86_64)",
+		UserAgent:  "grok-shell/1.0.100 (linux; x86_64)",
 		Originator: "grok-shell",
-		Version:    "1.0.45",
+		Version:    "1.0.100",
 		Headers: map[string]string{
-			"User-Agent":               "grok-shell/1.0.45 (linux; x86_64)",
+			"User-Agent":               "grok-shell/1.0.100 (linux; x86_64)",
 			"x-grok-client-identifier": "grok-shell",
-			"x-grok-client-version":    "1.0.45",
+			"x-grok-client-version":    "1.0.100",
 			"x-grok-client-mode":       "headless",
 		},
 	}, builtInOutboundIdentity("grok"))
@@ -78,7 +78,7 @@ func TestPrepareGrokAccountOutboundRequestUsesGrokTransportProfile(t *testing.T)
 
 	require.Same(t, req, prepared)
 	require.Equal(t, HTTPUpstreamProfileGrok, HTTPUpstreamProfileFromContext(prepared.Context()))
-	require.Equal(t, "xai-grok-build/1.0.45", prepared.UserAgent())
+	require.Equal(t, "xai-grok-build/1.0.100", prepared.UserAgent())
 
 	explicit := req.WithContext(WithHTTPUpstreamProfile(req.Context(), HTTPUpstreamProfileLongStream))
 	prepareAccountOutboundRequest(explicit, account)
@@ -202,7 +202,7 @@ func TestOutboundIdentityValidationAndVersionOnlyChange(t *testing.T) {
 		require.NoError(t, err, preset)
 		require.Equal(t, before.Originator, after.Originator)
 		if preset == "grok" {
-			require.Equal(t, "xai-grok-build/1.0.45", before.Inference["grok_media"].UserAgent)
+			require.Equal(t, "xai-grok-build/1.0.100", before.Inference["grok_media"].UserAgent)
 			require.Equal(t, "xai-grok-build/3.9.1", after.Inference["grok_media"].UserAgent)
 			require.Equal(t, before.Source, after.Source)
 			require.Equal(t, before.Inference["grok_media"].Headers, after.Inference["grok_media"].Headers)

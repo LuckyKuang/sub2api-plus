@@ -123,6 +123,10 @@
         <template #cell-endpoint="{ row }">
           <div class="max-w-[320px] space-y-1 text-xs">
             <div class="break-all surface-muted">
+              <span class="font-medium">{{ t('usage.inboundDomain') }}</span>
+              <span class="ml-1">{{ row.inbound_domain || '—' }}</span>
+            </div>
+            <div class="break-all surface-muted">
               <span class="font-medium surface-muted">{{ t('usage.inbound') }}:</span>
               <span class="ml-1">{{ row.inbound_endpoint?.trim() || '-' }}</span>
             </div>

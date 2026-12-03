@@ -129,33 +129,12 @@ export interface CatalogGroup extends Omit<ModelPlazaGroup, 'models'> {
 export interface ChannelCatalog {
   groups: CatalogGroup[]
   user_rate_status: 'loaded' | 'unavailable' | 'not_requested'
-  /** Paged responses only: totals and facets of the whole filtered catalog. */
-  models_total?: number
-  categories?: Record<string, number>
-  platforms?: Record<string, number>
-  page?: number
-  page_size?: number
 }
 
-export interface CatalogPageParams {
-  page?: number
-  pageSize?: number
-  category?: 'group' | 'composite'
-  platform?: string
-  search?: string
-}
-
-// One page of display cards: the server picks the page before resolving prices,
-// so the response only carries the offers it renders.
-export async function getCatalog(options?: CatalogPageParams & { signal?: AbortSignal }): Promise<ChannelCatalog> {
-  const params: Record<string, string | number> = { view: 'catalog' }
-  if (options?.page) params.page = options.page
-  if (options?.pageSize) params.page_size = options.pageSize
-  if (options?.category) params.category = options.category
-  if (options?.platform) params.platform = options.platform
-  if (options?.search) params.search = options.search
+// Read the complete catalog authorized for the current user.
+export async function getCatalog(options?: { signal?: AbortSignal }): Promise<ChannelCatalog> {
   const { data } = await apiClient.get<ChannelCatalog>('/channels/available', {
-    params,
+    params: { view: 'catalog' },
     signal: options?.signal
   })
   return data

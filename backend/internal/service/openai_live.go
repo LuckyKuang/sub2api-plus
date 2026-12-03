@@ -265,6 +265,7 @@ func (s *OpenAIGatewayService) CreateLiveCall(
 			UserAgent:             identity.UserAgent,
 			IPAddress:             identity.IPAddress,
 			InboundEndpoint:       identity.InboundEndpoint,
+			InboundDomain:         identity.InboundDomain,
 			AttestationCiphertext: attestationCiphertext,
 			OutboundSnapshot:      created.OutboundSnapshot,
 			PricingSnapshot:       pricingSnapshot,
@@ -1214,6 +1215,7 @@ func (s *OpenAIGatewayService) finalizeLiveCall(record *LiveCallRecord) {
 		UserAgent:        &userAgent,
 		IPAddress:        &ipAddress,
 		InboundEndpoint:  &inboundEndpoint,
+		InboundDomain:    optionalTrimmedStringPtr(record.InboundDomain),
 		UpstreamEndpoint: &upstreamEndpoint,
 		CreatedAt:        record.CreatedAt,
 	}

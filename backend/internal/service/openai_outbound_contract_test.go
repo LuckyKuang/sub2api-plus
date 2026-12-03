@@ -347,9 +347,9 @@ func TestOpenAIIdentityContractHTTPPassthroughCompatiblePresets(t *testing.T) {
 					require.Equal(t, "headless", want.Get("X-Grok-Client-Mode"))
 					httpWant.Del("X-Grok-Client-Mode")
 					require.Empty(t, headers.Get("X-Grok-Client-Mode"))
-					require.Equal(t, "grok-shell/1.0.45 (linux; x86_64)", headers.Get("User-Agent"))
+					require.Equal(t, "grok-shell/1.0.100 (linux; x86_64)", headers.Get("User-Agent"))
 					require.Equal(t, "grok-shell", headers.Get("X-Grok-Client-Identifier"))
-					require.Equal(t, "1.0.45", headers.Get("X-Grok-Client-Version"))
+					require.Equal(t, "1.0.100", headers.Get("X-Grok-Client-Version"))
 				}
 				requireOpenAIIdentityContractHeaders(t, headers, httpWant, "Bearer sk-test")
 				wsHeaders, _, err := svc.buildOpenAIWSHeaders(context.Background(), c, account, "sk-test", OpenAIWSProtocolDecision{Transport: OpenAIUpstreamTransportResponsesWebsocketV2}, false, "", "", "", "gpt-5.5", "")

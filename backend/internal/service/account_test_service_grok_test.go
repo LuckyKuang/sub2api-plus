@@ -335,7 +335,7 @@ func TestAccountTestService_GrokImageModelUsesImagesGenerations(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "https://api.x.ai/v1/images/generations", upstream.lastReq.URL.String())
 	// Official media_tool_config.rs emits the media family, not sampler metadata.
-	require.Equal(t, "xai-grok-build/1.0.45", upstream.lastReq.UserAgent())
+	require.Equal(t, "xai-grok-build/1.0.100", upstream.lastReq.UserAgent())
 	for _, header := range []string{"X-Grok-Req-Id", "X-Grok-Agent-Id", "X-Grok-Model-Override", "X-Grok-User-Id", "X-Grok-Client-Mode"} {
 		require.Empty(t, upstream.lastReq.Header.Get(header), header)
 	}
@@ -544,7 +544,7 @@ func TestAccountTestService_GrokExplicitImageModeDefaultsModel(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "https://api.x.ai/v1/images/generations", upstream.lastReq.URL.String())
 	// Official media_tool_config.rs emits the media family, not sampler metadata.
-	require.Equal(t, "xai-grok-build/1.0.45", upstream.lastReq.UserAgent())
+	require.Equal(t, "xai-grok-build/1.0.100", upstream.lastReq.UserAgent())
 	for _, header := range []string{"X-Grok-Req-Id", "X-Grok-Agent-Id", "X-Grok-Model-Override", "X-Grok-User-Id", "X-Grok-Client-Mode"} {
 		require.Empty(t, upstream.lastReq.Header.Get(header), header)
 	}
@@ -585,7 +585,7 @@ func TestAccountTestService_GrokVideoUpstreamErrorIsNotMaskedAsSuccess(t *testin
 
 	require.Error(t, err)
 	require.Equal(t, "https://api.x.ai/v1/videos/generations", upstream.lastReq.URL.String())
-	require.Equal(t, "xai-grok-build/1.0.45", upstream.lastReq.UserAgent())
+	require.Equal(t, "xai-grok-build/1.0.100", upstream.lastReq.UserAgent())
 	for _, header := range []string{"X-Grok-Req-Id", "X-Grok-Agent-Id", "X-Grok-Model-Override", "X-Grok-User-Id", "X-Grok-Client-Mode"} {
 		require.Empty(t, upstream.lastReq.Header.Get(header), header)
 	}

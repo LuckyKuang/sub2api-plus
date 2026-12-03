@@ -119,6 +119,9 @@ type WebSearchManagerBuilder func(cfg *WebSearchEmulationConfig, proxyURLs map[i
 
 // SettingService 系统设置服务
 type SettingService struct {
+	gatewayIngressTimeoutMu    sync.Mutex
+	gatewayIngressTimeoutCache atomic.Pointer[cachedGatewayIngressTimeouts]
+
 	codexSafetyBuffering      codexSafetyBufferingRuntime
 	scopedAdminKeyRepo        ScopedAdminKeyRepository
 	outboundIdentityCache     atomic.Value // *cachedOutboundIdentitySettings

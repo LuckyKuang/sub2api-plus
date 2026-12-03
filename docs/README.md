@@ -55,6 +55,7 @@ belong in GitHub Release notes.
 - [Docker](../deploy/DOCKER.md)
 - [Colima](../deploy/COLIMA.md)
 - [Edge and ingress security](../deploy/EDGE_SECURITY.md)
+- [Gateway ingress domain timeouts](GATEWAY_INGRESS_TIMEOUTS.md)
 - [datamanagementd](../deploy/DATAMANAGEMENTD_CN.md)
 - [Client disconnect risk control](CLIENT_DISCONNECT_RISK_CONTROL.md)
 - [Channel Monitor V1/V2/V3](CHANNEL_MONITOR.md)

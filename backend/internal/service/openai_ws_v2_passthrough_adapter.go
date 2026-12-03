@@ -1484,6 +1484,9 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 					turnResult.Usage.OutputTokens,
 					turnResult.Usage.CacheReadInputTokens,
 				)
+				if hooks != nil && hooks.TurnResponseDelivered != nil {
+					hooks.TurnResponseDelivered(turnNo)
+				}
 				if hooks != nil && hooks.AfterTurn != nil {
 					var observationErr error
 					if requestTerminal.Swap(false) && normalizeOpenAIWSTerminalEvent(turn.TerminalEventType) == "response.failed" {

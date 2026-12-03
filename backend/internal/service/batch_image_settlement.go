@@ -278,6 +278,7 @@ func buildBatchImageSettlementUsageLog(job *BatchImageJob, actualCost float64, r
 		Model:                 job.Model,
 		RequestedModel:        job.Model,
 		InboundEndpoint:       &inboundEndpoint,
+		InboundDomain:         job.InboundDomain,
 		UpstreamEndpoint:      &upstreamEndpoint,
 		ImageCount:            job.SuccessCount,
 		ImageOutputCost:       actualCost,

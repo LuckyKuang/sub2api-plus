@@ -581,6 +581,8 @@ var grokMediaReferenceSpecs = map[string]grokMediaReference{
 		defaultGrokImagineVideo15Price480P, defaultGrokImagineVideo15Price720P, defaultGrokImagineVideo15Price1080P),
 	xai.DefaultImagineVideo15LegacyModel: videoReferenceSpec(
 		defaultGrokImagineVideo15Price480P, defaultGrokImagineVideo15Price720P, defaultGrokImagineVideo15Price1080P),
+	xai.DefaultImagineVideo15LiteModel: videoReferenceSpec(
+		defaultGrokImagineVideo15LitePrice480P, defaultGrokImagineVideo15LitePrice720P, defaultGrokImagineVideo15LitePrice1080P),
 }
 
 func imageReferenceSpec(price1K, price2K float64) grokMediaReference {
@@ -911,7 +913,8 @@ func platformSupportedModels(platform string) []string {
 		}
 		return ids
 	case PlatformGrok:
-		return xai.DefaultModelIDs()
+		// Existing channels can still price requests made under the retired ID.
+		return append(xai.DefaultModelIDs(), xai.DefaultImagineImageQualityModel)
 	case PlatformOpenCodeGo:
 		return DefaultOpenCodeGoModelIDs()
 	case PlatformStepFun:

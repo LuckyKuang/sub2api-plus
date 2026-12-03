@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/ingress"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/ip"
 	middleware2 "github.com/LuckyKuang/sub2api-plus/internal/server/middleware"
 	"github.com/LuckyKuang/sub2api-plus/internal/service"
@@ -187,6 +188,7 @@ func liveCallIdentity(
 		UserAgent:       c.GetHeader("User-Agent"),
 		IPAddress:       ip.GetClientIP(c),
 		InboundEndpoint: GetInboundEndpoint(c),
+		InboundDomain:   ingress.Domain(c.Request.Context()),
 	}
 }
 

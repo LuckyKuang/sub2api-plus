@@ -168,6 +168,7 @@ type SystemSettings struct {
 	DefaultConcurrency                       int
 	DefaultBalance                           float64
 	RiskControlEnabled                       bool
+	GatewayIngressTimeouts                   []GatewayIngressTimeoutRule
 	ClientDisconnectConsecutiveBanEnabled    bool
 	ClientDisconnectConsecutiveBanThreshold  int
 	ClientDisconnectConsecutiveBanGeneration int64

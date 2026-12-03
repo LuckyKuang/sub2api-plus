@@ -91,6 +91,8 @@ func (UsageLog) Fields() []ent.Field {
 		field.Int("audio_output_tokens").
 			Default(0),
 
+		field.String("inbound_domain").MaxLen(253).Optional().Nillable(),
+
 		// Admin diagnostics: NULL for historical rows, empty for observed absence.
 		field.String("requested_service_tier").MaxLen(64).Optional().Nillable(),
 		field.String("response_service_tier").MaxLen(64).Optional().Nillable(),

@@ -236,7 +236,8 @@ func (s *SettingService) InitializeDefaultSettings(ctx context.Context) error {
 		SettingKeyAffiliateAdminRechargeEnabled: strconv.FormatBool(AdminRechargeRebateEnabledDefault),
 
 		// 风控中心功能（默认关闭，显式启用）
-		SettingKeyRiskControlEnabled: "false",
+		SettingKeyRiskControlEnabled:     "false",
+		SettingKeyGatewayIngressTimeouts: "[]",
 		// 客户端连续断开自动封禁独立于内容审计总开关，默认关闭。
 		SettingKeyClientDisconnectConsecutiveBanEnabled:    "false",
 		SettingKeyClientDisconnectConsecutiveBanThreshold:  "10",
@@ -901,6 +902,10 @@ func (s *SettingService) parseSettings(settings map[string]string) *SystemSettin
 
 	// 风控中心功能（默认关闭，严格 true 才启用）
 	result.RiskControlEnabled = settings[SettingKeyRiskControlEnabled] == "true"
+	result.GatewayIngressTimeouts, _ = parseGatewayIngressTimeouts(settings[SettingKeyGatewayIngressTimeouts])
+	if result.GatewayIngressTimeouts == nil {
+		result.GatewayIngressTimeouts = []GatewayIngressTimeoutRule{}
+	}
 	result.ClientDisconnectConsecutiveBanEnabled = strings.EqualFold(
 		strings.TrimSpace(settings[SettingKeyClientDisconnectConsecutiveBanEnabled]),
 		"true",

@@ -185,7 +185,7 @@ SDK versions do not update this baseline.
 | Codex | `codex_cli_rs/0.172.0 (Ubuntu 24.04; x86_64) xterm-256color` |
 | Claude | `X-Stainless-OS: Linux`, `X-Stainless-Arch: x64` |
 | Gemini | `GeminiCLI/0.1.5 (Linux; x64)` |
-| Grok | `grok-shell/1.0.45 (linux; x86_64)` |
+| Grok | `grok-shell/1.0.100 (linux; x86_64)` |
 | Antigravity | `antigravity/hub/2.23.0 linux/amd64` |
 | DeepSeek | Product UA has no OS; OAuth exchange body uses `device_model: linux-x64`, `os_version: linux 6.8.0-31-generic` |
 | Kimi | `X-Msh-Device-Name: ubuntu`, `X-Msh-Device-Model: Linux 6.8.0-31-generic x64`, `X-Msh-Os-Version: 6.8.0-31-generic`; inference SDK uses `Linux` / `x64` |
@@ -631,8 +631,9 @@ and `grok-shell` identifier. It is immutable request rendering, not a new identi
 selection. Sampler/control and Imagine declarations are independently preserved
 during version updates. See the [official endpoint contract](providers/GROK.md#endpoint-identity).
 
-The exact compiled Grok sampler identity is `grok-shell/1.0.45 (linux; x86_64)`, with
-identifier `grok-shell`, client version `1.0.45`, and CLI/control mode `headless`. Official public API
+The exact compiled Grok sampler identity is `grok-shell/1.0.100 (linux; x86_64)`, with
+identifier `grok-shell`, client version `1.0.100`, and CLI/control mode `headless`.
+The default Imagine UA is `xai-grok-build/1.0.100`. Official public API
 requests omit the CLI mode declaration.
 The mode is rendered only for the exact native proxy/control hosts
 `cli-chat-proxy.grok.com`, `auth.x.ai` and `accounts.x.ai`. Custom suppliers,
@@ -657,8 +658,9 @@ spellings, independently of Go's runtime platform.
 family, platform fingerprint, identifier and mode; `1.0.41` remains the accepted
 version floor and an existing valid account, global or environment pin keeps
 selecting its own version instead of being forced to the compiled default. The
-compiled default follows the frozen local grok-build source and does not track a
-build-time network scrape or an ambient `GROK_VERSION`.
+compiled version follows the reviewed stable artifact in
+[the official baseline index](OFFICIAL_AGENT_BASELINES.md#grok-build-10100-stable-identity).
+It is a manual pin.
 
 The exact compiled Antigravity identity is
 `antigravity/hub/2.23.0 linux/amd64`, with identifier `antigravity`, client

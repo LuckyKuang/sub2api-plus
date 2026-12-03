@@ -83,6 +83,20 @@ func TestDefaultModelsIncludesGrok46And47(t *testing.T) {
 	require.Equal(t, "grok-4.6", ResolveGrokTextResponsesModelID("grok-4.6-latest"))
 }
 
+func TestGrokImagineCatalogRecommendsCurrentModel(t *testing.T) {
+	// The catalog offers Image 2.0. Stored mappings and old client requests
+	// keep resolving both retired aliases before destination-specific rewriting.
+	require.Contains(t, DefaultModelIDs(), "grok-imagine-image-2.0")
+	require.Contains(t, DefaultModelIDs(), "grok-imagine-video-1.5-lite")
+	require.NotContains(t, DefaultModelIDs(), "grok-imagine-image-quality")
+	require.NotContains(t, DefaultModelIDs(), "grok-imagine-image-pro")
+	mapping := ModelMappingWithOptions(ModelMappingOptions{})
+	require.Equal(t, "grok-imagine-image-2.0", mapping["grok-imagine-image-2.0"])
+	require.Equal(t, "grok-imagine-image-quality", mapping["grok-imagine-image-quality"])
+	require.Equal(t, "grok-imagine-image-quality", mapping["grok-imagine-image-pro"])
+	require.Equal(t, "grok-imagine-video-1.5-lite", mapping["xai/grok-imagine-video-1.5-lite"])
+}
+
 func TestResolveGrokTextResponsesModelID(t *testing.T) {
 	t.Parallel()
 	require.Equal(t, "grok-4.6", ResolveGrokTextResponsesModelID(""))

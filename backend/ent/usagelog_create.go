@@ -295,6 +295,20 @@ func (_c *UsageLogCreate) SetNillableAudioOutputTokens(v *int) *UsageLogCreate {
 	return _c
 }
 
+// SetInboundDomain sets the "inbound_domain" field.
+func (_c *UsageLogCreate) SetInboundDomain(v string) *UsageLogCreate {
+	_c.mutation.SetInboundDomain(v)
+	return _c
+}
+
+// SetNillableInboundDomain sets the "inbound_domain" field if the given value is not nil.
+func (_c *UsageLogCreate) SetNillableInboundDomain(v *string) *UsageLogCreate {
+	if v != nil {
+		_c.SetInboundDomain(*v)
+	}
+	return _c
+}
+
 // SetRequestedServiceTier sets the "requested_service_tier" field.
 func (_c *UsageLogCreate) SetRequestedServiceTier(v string) *UsageLogCreate {
 	_c.mutation.SetRequestedServiceTier(v)
@@ -1107,6 +1121,11 @@ func (_c *UsageLogCreate) check() error {
 	if _, ok := _c.mutation.AudioOutputTokens(); !ok {
 		return &ValidationError{Name: "audio_output_tokens", err: errors.New(`ent: missing required field "UsageLog.audio_output_tokens"`)}
 	}
+	if v, ok := _c.mutation.InboundDomain(); ok {
+		if err := usagelog.InboundDomainValidator(v); err != nil {
+			return &ValidationError{Name: "inbound_domain", err: fmt.Errorf(`ent: validator failed for field "UsageLog.inbound_domain": %w`, err)}
+		}
+	}
 	if v, ok := _c.mutation.RequestedServiceTier(); ok {
 		if err := usagelog.RequestedServiceTierValidator(v); err != nil {
 			return &ValidationError{Name: "requested_service_tier", err: fmt.Errorf(`ent: validator failed for field "UsageLog.requested_service_tier": %w`, err)}
@@ -1335,6 +1354,10 @@ func (_c *UsageLogCreate) createSpec() (*UsageLog, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.AudioOutputTokens(); ok {
 		_spec.SetField(usagelog.FieldAudioOutputTokens, field.TypeInt, value)
 		_node.AudioOutputTokens = value
+	}
+	if value, ok := _c.mutation.InboundDomain(); ok {
+		_spec.SetField(usagelog.FieldInboundDomain, field.TypeString, value)
+		_node.InboundDomain = &value
 	}
 	if value, ok := _c.mutation.RequestedServiceTier(); ok {
 		_spec.SetField(usagelog.FieldRequestedServiceTier, field.TypeString, value)
@@ -2010,6 +2033,24 @@ func (u *UsageLogUpsert) UpdateAudioOutputTokens() *UsageLogUpsert {
 // AddAudioOutputTokens adds v to the "audio_output_tokens" field.
 func (u *UsageLogUpsert) AddAudioOutputTokens(v int) *UsageLogUpsert {
 	u.Add(usagelog.FieldAudioOutputTokens, v)
+	return u
+}
+
+// SetInboundDomain sets the "inbound_domain" field.
+func (u *UsageLogUpsert) SetInboundDomain(v string) *UsageLogUpsert {
+	u.Set(usagelog.FieldInboundDomain, v)
+	return u
+}
+
+// UpdateInboundDomain sets the "inbound_domain" field to the value that was provided on create.
+func (u *UsageLogUpsert) UpdateInboundDomain() *UsageLogUpsert {
+	u.SetExcluded(usagelog.FieldInboundDomain)
+	return u
+}
+
+// ClearInboundDomain clears the value of the "inbound_domain" field.
+func (u *UsageLogUpsert) ClearInboundDomain() *UsageLogUpsert {
+	u.SetNull(usagelog.FieldInboundDomain)
 	return u
 }
 
@@ -3245,6 +3286,27 @@ func (u *UsageLogUpsertOne) AddAudioOutputTokens(v int) *UsageLogUpsertOne {
 func (u *UsageLogUpsertOne) UpdateAudioOutputTokens() *UsageLogUpsertOne {
 	return u.Update(func(s *UsageLogUpsert) {
 		s.UpdateAudioOutputTokens()
+	})
+}
+
+// SetInboundDomain sets the "inbound_domain" field.
+func (u *UsageLogUpsertOne) SetInboundDomain(v string) *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.SetInboundDomain(v)
+	})
+}
+
+// UpdateInboundDomain sets the "inbound_domain" field to the value that was provided on create.
+func (u *UsageLogUpsertOne) UpdateInboundDomain() *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.UpdateInboundDomain()
+	})
+}
+
+// ClearInboundDomain clears the value of the "inbound_domain" field.
+func (u *UsageLogUpsertOne) ClearInboundDomain() *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.ClearInboundDomain()
 	})
 }
 
@@ -4772,6 +4834,27 @@ func (u *UsageLogUpsertBulk) AddAudioOutputTokens(v int) *UsageLogUpsertBulk {
 func (u *UsageLogUpsertBulk) UpdateAudioOutputTokens() *UsageLogUpsertBulk {
 	return u.Update(func(s *UsageLogUpsert) {
 		s.UpdateAudioOutputTokens()
+	})
+}
+
+// SetInboundDomain sets the "inbound_domain" field.
+func (u *UsageLogUpsertBulk) SetInboundDomain(v string) *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.SetInboundDomain(v)
+	})
+}
+
+// UpdateInboundDomain sets the "inbound_domain" field to the value that was provided on create.
+func (u *UsageLogUpsertBulk) UpdateInboundDomain() *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.UpdateInboundDomain()
+	})
+}
+
+// ClearInboundDomain clears the value of the "inbound_domain" field.
+func (u *UsageLogUpsertBulk) ClearInboundDomain() *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.ClearInboundDomain()
 	})
 }
 

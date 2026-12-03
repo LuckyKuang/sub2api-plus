@@ -268,6 +268,20 @@ func (_c *BatchImageJobCreate) SetBillingRateSnapshot(v map[string]interface{}) 
 	return _c
 }
 
+// SetInboundDomain sets the "inbound_domain" field.
+func (_c *BatchImageJobCreate) SetInboundDomain(v string) *BatchImageJobCreate {
+	_c.mutation.SetInboundDomain(v)
+	return _c
+}
+
+// SetNillableInboundDomain sets the "inbound_domain" field if the given value is not nil.
+func (_c *BatchImageJobCreate) SetNillableInboundDomain(v *string) *BatchImageJobCreate {
+	if v != nil {
+		_c.SetInboundDomain(*v)
+	}
+	return _c
+}
+
 // SetCurrency sets the "currency" field.
 func (_c *BatchImageJobCreate) SetCurrency(v string) *BatchImageJobCreate {
 	_c.mutation.SetCurrency(v)
@@ -721,6 +735,11 @@ func (_c *BatchImageJobCreate) check() error {
 	if _, ok := _c.mutation.BillingRateSnapshot(); !ok {
 		return &ValidationError{Name: "billing_rate_snapshot", err: errors.New(`ent: missing required field "BatchImageJob.billing_rate_snapshot"`)}
 	}
+	if v, ok := _c.mutation.InboundDomain(); ok {
+		if err := batchimagejob.InboundDomainValidator(v); err != nil {
+			return &ValidationError{Name: "inbound_domain", err: fmt.Errorf(`ent: validator failed for field "BatchImageJob.inbound_domain": %w`, err)}
+		}
+	}
 	if _, ok := _c.mutation.Currency(); !ok {
 		return &ValidationError{Name: "currency", err: errors.New(`ent: missing required field "BatchImageJob.currency"`)}
 	}
@@ -876,6 +895,10 @@ func (_c *BatchImageJobCreate) createSpec() (*BatchImageJob, *sqlgraph.CreateSpe
 	if value, ok := _c.mutation.BillingRateSnapshot(); ok {
 		_spec.SetField(batchimagejob.FieldBillingRateSnapshot, field.TypeJSON, value)
 		_node.BillingRateSnapshot = value
+	}
+	if value, ok := _c.mutation.InboundDomain(); ok {
+		_spec.SetField(batchimagejob.FieldInboundDomain, field.TypeString, value)
+		_node.InboundDomain = &value
 	}
 	if value, ok := _c.mutation.Currency(); ok {
 		_spec.SetField(batchimagejob.FieldCurrency, field.TypeString, value)
@@ -1360,6 +1383,24 @@ func (u *BatchImageJobUpsert) SetBillingRateSnapshot(v map[string]interface{}) *
 // UpdateBillingRateSnapshot sets the "billing_rate_snapshot" field to the value that was provided on create.
 func (u *BatchImageJobUpsert) UpdateBillingRateSnapshot() *BatchImageJobUpsert {
 	u.SetExcluded(batchimagejob.FieldBillingRateSnapshot)
+	return u
+}
+
+// SetInboundDomain sets the "inbound_domain" field.
+func (u *BatchImageJobUpsert) SetInboundDomain(v string) *BatchImageJobUpsert {
+	u.Set(batchimagejob.FieldInboundDomain, v)
+	return u
+}
+
+// UpdateInboundDomain sets the "inbound_domain" field to the value that was provided on create.
+func (u *BatchImageJobUpsert) UpdateInboundDomain() *BatchImageJobUpsert {
+	u.SetExcluded(batchimagejob.FieldInboundDomain)
+	return u
+}
+
+// ClearInboundDomain clears the value of the "inbound_domain" field.
+func (u *BatchImageJobUpsert) ClearInboundDomain() *BatchImageJobUpsert {
+	u.SetNull(batchimagejob.FieldInboundDomain)
 	return u
 }
 
@@ -2151,6 +2192,27 @@ func (u *BatchImageJobUpsertOne) SetBillingRateSnapshot(v map[string]interface{}
 func (u *BatchImageJobUpsertOne) UpdateBillingRateSnapshot() *BatchImageJobUpsertOne {
 	return u.Update(func(s *BatchImageJobUpsert) {
 		s.UpdateBillingRateSnapshot()
+	})
+}
+
+// SetInboundDomain sets the "inbound_domain" field.
+func (u *BatchImageJobUpsertOne) SetInboundDomain(v string) *BatchImageJobUpsertOne {
+	return u.Update(func(s *BatchImageJobUpsert) {
+		s.SetInboundDomain(v)
+	})
+}
+
+// UpdateInboundDomain sets the "inbound_domain" field to the value that was provided on create.
+func (u *BatchImageJobUpsertOne) UpdateInboundDomain() *BatchImageJobUpsertOne {
+	return u.Update(func(s *BatchImageJobUpsert) {
+		s.UpdateInboundDomain()
+	})
+}
+
+// ClearInboundDomain clears the value of the "inbound_domain" field.
+func (u *BatchImageJobUpsertOne) ClearInboundDomain() *BatchImageJobUpsertOne {
+	return u.Update(func(s *BatchImageJobUpsert) {
+		s.ClearInboundDomain()
 	})
 }
 
@@ -3163,6 +3225,27 @@ func (u *BatchImageJobUpsertBulk) SetBillingRateSnapshot(v map[string]interface{
 func (u *BatchImageJobUpsertBulk) UpdateBillingRateSnapshot() *BatchImageJobUpsertBulk {
 	return u.Update(func(s *BatchImageJobUpsert) {
 		s.UpdateBillingRateSnapshot()
+	})
+}
+
+// SetInboundDomain sets the "inbound_domain" field.
+func (u *BatchImageJobUpsertBulk) SetInboundDomain(v string) *BatchImageJobUpsertBulk {
+	return u.Update(func(s *BatchImageJobUpsert) {
+		s.SetInboundDomain(v)
+	})
+}
+
+// UpdateInboundDomain sets the "inbound_domain" field to the value that was provided on create.
+func (u *BatchImageJobUpsertBulk) UpdateInboundDomain() *BatchImageJobUpsertBulk {
+	return u.Update(func(s *BatchImageJobUpsert) {
+		s.UpdateInboundDomain()
+	})
+}
+
+// ClearInboundDomain clears the value of the "inbound_domain" field.
+func (u *BatchImageJobUpsertBulk) ClearInboundDomain() *BatchImageJobUpsertBulk {
+	return u.Update(func(s *BatchImageJobUpsert) {
+		s.ClearInboundDomain()
 	})
 }
 

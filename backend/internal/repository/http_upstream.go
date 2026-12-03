@@ -25,6 +25,7 @@ import (
 	"github.com/LuckyKuang/sub2api-plus/internal/config"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/brandidentity"
 	pkghttputil "github.com/LuckyKuang/sub2api-plus/internal/pkg/httputil"
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/ingress"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/outboundidentity"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/proxyurl"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/proxyutil"
@@ -314,6 +315,9 @@ func (s *httpUpstreamService) upstreamDrainTimeout() time.Duration {
 // doUpstreamRequest owns cancellation for one attempt, without cancelling the
 // caller's context (which may be detached for billing or reused for retries).
 func doUpstreamRequest(client *http.Client, req *http.Request, drainTimeouts ...time.Duration) (*http.Response, error) {
+	if ingress.TimedOut(req.Context()) {
+		return nil, ingress.ErrDeadline
+	}
 	if err := service.ApplyCodexRequestCompression(req); err != nil {
 		return nil, err
 	}

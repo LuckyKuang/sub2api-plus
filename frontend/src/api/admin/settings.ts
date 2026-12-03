@@ -412,6 +412,11 @@ export function deriveWeChatConnectStoredMode(
 /**
  * System settings interface
  */
+export interface GatewayIngressTimeoutRule {
+  domain: string;
+  timeout_seconds: number;
+}
+
 export interface SystemSettings {
   // Registration settings
   registration_enabled: boolean;
@@ -677,6 +682,7 @@ export interface SystemSettings {
   // Payment configuration
   payment_enabled: boolean;
   risk_control_enabled: boolean;
+  gateway_ingress_timeouts: GatewayIngressTimeoutRule[];
   client_disconnect_consecutive_ban_enabled: boolean;
   client_disconnect_consecutive_ban_threshold: number;
   global_ip_access_control_enabled: boolean;
@@ -1023,6 +1029,7 @@ export interface UpdateSettingsRequest {
   // Payment configuration
   payment_enabled?: boolean;
   risk_control_enabled?: boolean;
+  gateway_ingress_timeouts?: GatewayIngressTimeoutRule[];
   client_disconnect_consecutive_ban_enabled?: boolean;
   client_disconnect_consecutive_ban_threshold?: number;
   global_ip_access_control_enabled?: boolean;

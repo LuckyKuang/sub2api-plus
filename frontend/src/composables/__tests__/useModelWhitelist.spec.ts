@@ -15,6 +15,24 @@ import {
 } from '../useModelWhitelist'
 
 describe('useModelWhitelist', () => {
+  it('offers current Grok presets and retires the old image suggestion', () => {
+    // The setup UI recommends built-in targets while existing policies can
+    // still carry the retired alias and the gateway handles its migration.
+    const models = getModelsByPlatform('grok')
+    expect(models).toContain('grok-imagine-image-2.0')
+    expect(models).toContain('grok-imagine-video-1.5-lite')
+    expect(models).not.toContain('grok-imagine-image-quality')
+    const presets = getPresetMappingsByPlatform('grok')
+    for (const [from, to] of [
+      ['grok-latest', 'grok-4.6'],
+      ['grok-build-latest', 'grok-build-0.1'],
+      ['grok-imagine-image-2.0', 'grok-imagine-image-2.0']
+    ]) {
+      expect(presets).toContainEqual(expect.objectContaining({ from, to }))
+    }
+    expect(presets.some(preset => preset.to === 'grok-imagine-image-quality')).toBe(false)
+  })
+
   it('includes platform-specific TypeSafe and OpenCode candidates once in combined options', () => {
     const values = allModels.map(model => model.value)
     expect(new Set(values).size).toBe(values.length)

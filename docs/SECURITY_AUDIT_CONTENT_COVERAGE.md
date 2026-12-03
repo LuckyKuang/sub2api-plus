@@ -1,5 +1,11 @@
 # Security Audit Content Coverage
 
+The [gateway ingress domain deadline](GATEWAY_INGRESS_TIMEOUTS.md) starts at
+HTTP ingress or when a Responses WebSocket turn starts. The deadline only
+controls request lifetime. Every accepted request and turn crosses canonical
+extraction and both applicable audit engines before any provider write,
+scheduling, billing or capacity acquisition.
+
 [Aggregate API keys](AGGREGATE_API_KEYS.md) resolve an authorized ordinary
 pay-as-you-go group using read-only grants, model and native capability metadata.
 The original body is restored before the unchanged canonical audit entrypoint;
@@ -424,6 +430,9 @@ outbound composition. Administrator-configured request-instruction plugins add
 their text at the outbound boundary, including per-question System One
 instructions and Responses WebSocket `response.create` turns. The audit
 continues to evaluate the original client-supplied fields.
+Grok image generation and editing treat model, quality and resolution as
+routing or generation parameters. The request prompt still enters both engines
+before the account is selected and before any Image 2.0 outbound model rewrite.
 
 For unknown protocol labels, the fallback recognizes Chat-shaped `messages`,
 Responses-shaped `input` or `instructions`, Gemini-shaped content, Alpha

@@ -3,6 +3,7 @@ package admin
 import (
 	"log/slog"
 	"maps"
+	"slices"
 
 	"github.com/LuckyKuang/sub2api-plus/internal/handler/dto"
 	"github.com/LuckyKuang/sub2api-plus/internal/server/middleware"
@@ -648,6 +649,9 @@ func diffSettings(before *service.SystemSettings, after *service.SystemSettings,
 	}
 	if before.RiskControlEnabled != after.RiskControlEnabled {
 		changed = append(changed, "risk_control_enabled")
+	}
+	if !slices.Equal(before.GatewayIngressTimeouts, after.GatewayIngressTimeouts) {
+		changed = append(changed, service.SettingKeyGatewayIngressTimeouts)
 	}
 	if before.ClientDisconnectConsecutiveBanEnabled != after.ClientDisconnectConsecutiveBanEnabled {
 		changed = append(changed, service.SettingKeyClientDisconnectConsecutiveBanEnabled)
