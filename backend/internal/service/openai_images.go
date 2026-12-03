@@ -752,6 +752,10 @@ func (s *OpenAIGatewayService) ForwardImages(
 	parsed *OpenAIImagesRequest,
 	channelMappedModel string,
 ) (result *OpenAIForwardResult, err error) {
+	if account.OpenAIImageGenerationDisabled() {
+		c.JSON(http.StatusForbidden, gin.H{"error": gin.H{"type": "permission_error", "message": OpenAINoImageAccountMessage}})
+		return nil, ErrOpenAIAccountImageGenerationDisabled
+	}
 	ctx = WithOutboundIdentityScope(ctx, c)
 	ctx = WithAccountOutboundIdentity(ctx, account)
 	defer func() { finalizeClientDisconnectForwardResult(ctx, c, result, err) }()

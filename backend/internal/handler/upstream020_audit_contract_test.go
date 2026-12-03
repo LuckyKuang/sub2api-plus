@@ -32,6 +32,8 @@ func TestUpstream020NativeImageOptionsPreserveCanonicalAudits(t *testing.T) {
 	}
 }
 
+// A rejected native image prompt must reach either audit engine before any
+// capability lookup, concurrency admission, account scheduling or provider write.
 func TestUpstream020NativeImageAuditsPrecedeSideEffects(t *testing.T) {
 	for _, accountType := range []string{service.AccountTypeOAuth, service.AccountTypeAPIKey} {
 		for _, engine := range []string{"moderation", "prompt"} {
@@ -75,6 +77,8 @@ func TestUpstream020MarkupEntersCanonicalAudits(t *testing.T) {
 	}
 }
 
+// An empty extraction calls neither audit supplier and remains eligible for
+// admission and scheduling. An empty configured pool must never write upstream.
 func TestUpstream020EmptyNativeImageContentPassesAudits(t *testing.T) {
 	for _, accountType := range []string{service.AccountTypeOAuth, service.AccountTypeAPIKey} {
 		for _, engine := range []string{"moderation", "prompt"} {
@@ -89,6 +93,8 @@ func TestUpstream020EmptyNativeImageContentPassesAudits(t *testing.T) {
 				boundary.slots.acquireUserSlotFn = func(context.Context, int64, int, string) (bool, error) {
 					completed, _ := c.Get(securityAuditCompletedContextKey)
 					require.Equal(t, true, completed, "empty extracted content must pass before concurrency admission")
+					require.Equal(t, int32(1), boundary.availabilityReads.Load(), "image capability preflight must finish before concurrency admission")
+					require.Zero(t, boundary.repositoryReads.Load(), "account scheduling starts after admission")
 					boundary.userSlots.Add(1)
 					return true, nil
 				}
@@ -96,6 +102,7 @@ func TestUpstream020EmptyNativeImageContentPassesAudits(t *testing.T) {
 				require.Empty(t, supplier.snapshot())
 				require.Equal(t, int32(1), boundary.userSlots.Load())
 				require.Positive(t, boundary.repositoryReads.Load(), "unextractable content must reach scheduling")
+				require.Empty(t, boundary.wire.calls(), "an empty pool must never reach the provider")
 			})
 		}
 	}

@@ -204,6 +204,22 @@ func TestGrokRealtimeCanonicalAuditPermitsUnknownAudioAndRetainsUserSiblings(t *
 	require.Equal(t, "recognized user sibling", prompt.ScanText)
 }
 
+func TestOpenAIImageToolCatalogAuditSemantics(t *testing.T) {
+	// An image tool catalog changes routing eligibility. Both audit engines
+	// still see the current user text alongside unknown and tool catalog items.
+	for _, catalog := range []string{
+		`{"type":"image_generation"}`,
+		`{"type":"namespace","name":"image_gen","tools":[{"type":"function","name":"imagegen"}]}`,
+	} {
+		body := []byte(`{"model":"gpt-5.5","input":[{"type":"additional_tools","tools":[` + catalog + `]},{"type":"unknown_item"},{"type":"message","role":"user","content":[{"type":"input_text","text":"draw a picture of a red fox"},{"type":"unknown_part"}]}]}`)
+		moderation := service.ExtractContentModerationInput(service.ContentModerationProtocolOpenAIResponses, body)
+		require.Equal(t, "draw a picture of a red fox", moderation.Text)
+		prompt, err := securityaudit.ExtractPromptSnapshot(securityaudit.Request{Protocol: service.ContentModerationProtocolOpenAIResponses, Body: body})
+		require.NoError(t, err)
+		require.Equal(t, "draw a picture of a red fox", prompt.ScanText)
+	}
+}
+
 func TestEmptyMediaSubmissionsStillEnterAuditAndFreezePricing(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	for _, endpoint := range []string{"async-image", "batch-image"} {
@@ -218,7 +234,7 @@ func TestEmptyMediaSubmissionsStillEnterAuditAndFreezePricing(t *testing.T) {
 			c.Set(string(middleware2.ContextKeyUser), middleware2.AuthSubject{UserID: 7})
 			if endpoint == "async-image" {
 				h := &AsyncImageHandler{openAI: openAI}
-				require.True(t, h.checkSecurityAuditBeforeSubmit(c, key, service.PlatformGrok, []byte(`{"model":"grok-imagine-image","future_media":{"opaque":true}}`)))
+				require.True(t, h.checkSecurityAuditBeforeSubmit(c, key, service.PlatformGrok, []byte(`{"model":"grok-imagine-image","future_media":{"opaque":true}}`), nil))
 			} else {
 				h := &BatchImageHandler{openAI: openAI}
 				require.True(t, h.checkSecurityAuditBeforeSubmit(c, &service.BatchImageSubmitRequest{Model: "grok-imagine-image"}))

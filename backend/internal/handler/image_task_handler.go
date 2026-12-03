@@ -149,7 +149,8 @@ func (h *AsyncImageHandler) Submit(c *gin.Context) {
 		imageTaskJSONError(c, status, "invalid_request_error", err.Error())
 		return
 	}
-	if err := h.validateRequest(c, platform, body); err != nil {
+	parsed, err := h.validateRequest(c, platform, body)
+	if err != nil {
 		status := http.StatusBadRequest
 		var uploadTooLarge *service.OpenAIImageUploadTooLargeError
 		if errors.As(err, &uploadTooLarge) {
@@ -158,8 +159,19 @@ func (h *AsyncImageHandler) Submit(c *gin.Context) {
 		imageTaskJSONError(c, status, "invalid_request_error", err.Error())
 		return
 	}
-	if !h.checkSecurityAuditBeforeSubmit(c, apiKey, platform, body) {
+	if !h.checkSecurityAuditBeforeSubmit(c, apiKey, platform, body, parsed) {
 		return
+	}
+	if parsed != nil {
+		model := parsed.Model
+		if resolved, ok := service.ResolvedUpstreamModelFromContext(c.Request.Context()); ok {
+			model = resolved
+		}
+		mapping, _ := h.openAI.gatewayService.ResolveChannelMappingAndRestrict(c.Request.Context(), apiKey.GroupID, model)
+		if h.openAI.gatewayService.OpenAIImageGenerationDisabledForPool(c.Request.Context(), apiKey.GroupID, model, "", parsed.RequiredCapabilityForModel(mapping.MappedModel), false) {
+			imageTaskJSONError(c, http.StatusForbidden, "permission_error", service.OpenAINoImageAccountMessage)
+			return
+		}
 	}
 
 	userRelease, admitted := acquireGatewayUserRequest(c, h.openAI.concurrencyHelper, imageTaskJSONError)
@@ -355,7 +367,7 @@ func (h *AsyncImageHandler) Delete(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
-func (h *AsyncImageHandler) checkSecurityAuditBeforeSubmit(c *gin.Context, apiKey *service.APIKey, platform string, body []byte) bool {
+func (h *AsyncImageHandler) checkSecurityAuditBeforeSubmit(c *gin.Context, apiKey *service.APIKey, platform string, body []byte, openAIImages *service.OpenAIImagesRequest) bool {
 	if h == nil || h.openAI == nil {
 		imageTaskJSONError(c, http.StatusServiceUnavailable, "api_error", "Gateway admission is unavailable")
 		return false
@@ -370,13 +382,8 @@ func (h *AsyncImageHandler) checkSecurityAuditBeforeSubmit(c *gin.Context, apiKe
 	if platform == service.PlatformGrok {
 		parsed := service.ParseGrokMediaRequest(c.GetHeader("Content-Type"), body)
 		model, moderationBody = parsed.Model, parsed.ModerationBody()
-	} else if h.openAI.gatewayService != nil {
-		parsed, err := h.openAI.gatewayService.ParseOpenAIImagesRequest(c, body)
-		if err != nil {
-			imageTaskJSONError(c, http.StatusBadRequest, "invalid_request_error", err.Error())
-			return false
-		}
-		model, moderationBody = parsed.Model, parsed.ModerationBody()
+	} else if openAIImages != nil {
+		model, moderationBody = openAIImages.Model, openAIImages.ModerationBody()
 	}
 	reqLog := requestLogger(c, "handler.async_image.security_audit",
 		zap.Int64("user_id", subject.UserID), zap.Int64("api_key_id", apiKey.ID), zap.String("model", model))
@@ -422,25 +429,25 @@ func (h *AsyncImageHandler) Get(c *gin.Context) {
 	c.JSON(http.StatusOK, task)
 }
 
-func (h *AsyncImageHandler) validateRequest(c *gin.Context, platform string, body []byte) error {
+func (h *AsyncImageHandler) validateRequest(c *gin.Context, platform string, body []byte) (*service.OpenAIImagesRequest, error) {
 	if h.openAI == nil || h.openAI.gatewayService == nil {
-		return nil
+		return nil, nil
 	}
 	if platform == service.PlatformGrok {
 		parsed := service.ParseGrokMediaRequest(c.GetHeader("Content-Type"), body)
 		if strings.TrimSpace(parsed.Model) == "" {
-			return errors.New("model is required")
+			return nil, errors.New("model is required")
 		}
-		return nil
+		return nil, nil
 	}
 	parsed, err := h.openAI.gatewayService.ParseOpenAIImagesRequest(c, body)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if parsed.Stream {
-		return errors.New("streaming image requests cannot be submitted as asynchronous tasks")
+		return nil, errors.New("streaming image requests cannot be submitted as asynchronous tasks")
 	}
-	return nil
+	return parsed, nil
 }
 
 // validateAsyncImageEditUploadLimits keeps detached multipart edit requests

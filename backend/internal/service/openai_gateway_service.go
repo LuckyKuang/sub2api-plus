@@ -800,7 +800,7 @@ func (s *OpenAIGatewayService) ResolveChannelMappingAndRestrict(ctx context.Cont
 // MiniMax 等经 OpenAI 网关转发的原生 Responses 上游不识别，注入后会被 400 拒绝，
 // 因此非 OpenAI 平台账号一律不桥接，后续再按账号 → 渠道 → 全局的优先级取开关。
 func (s *OpenAIGatewayService) isCodexImageGenerationBridgeEnabled(ctx context.Context, account *Account, apiKey *APIKey) bool {
-	if account == nil || account.Platform != PlatformOpenAI {
+	if account == nil || account.Platform != PlatformOpenAI || account.OpenAIImageGenerationDisabled() {
 		return false
 	}
 	if override := account.CodexImageGenerationBridgeOverride(); override != nil {

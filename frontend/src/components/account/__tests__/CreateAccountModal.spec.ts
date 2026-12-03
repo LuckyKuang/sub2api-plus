@@ -451,6 +451,25 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
     expect(createAccountMock.mock.calls[0]?.[0]?.extra?.openai_image_size_tiers).toEqual(['4K'])
   })
 
+  // An OpenAI account permits image routing by default. Turning it off must
+  // persist an explicit false while hiding the inapplicable size controls.
+  it('creates an OpenAI account with an explicit image routing opt-out', async () => {
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'OpenAI')
+    await selectButtonByText(wrapper, 'API Key')
+    await wrapper.get('form#create-account-form input[type="text"]').setValue('text account')
+    await wrapper.get('form#create-account-form input[type="password"]').setValue('test-api-key')
+    const toggle = wrapper.get('[data-testid="openai-image-generation-toggle"]')
+    expect(toggle.attributes('aria-checked')).toBe('true')
+    await toggle.trigger('click')
+    expect(wrapper.find('[data-testid="openai-image-size-tier-1K"]').exists()).toBe(false)
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(createAccountMock).toHaveBeenCalledOnce()
+    expect(createAccountMock.mock.calls[0]?.[0]?.extra?.openai_image_generation_enabled).toBe(false)
+  })
+
   it('persists upstream model metadata after creating an account from preview', async () => {
     const wrapper = mountModal()
     await selectButtonByText(wrapper, 'OpenAI')

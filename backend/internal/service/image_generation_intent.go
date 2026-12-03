@@ -151,7 +151,7 @@ func imageGenerationDeclarationsFromRoot(root gjson.Result) bool {
 		case "input":
 			if !inputSeen {
 				inputSeen = true
-				imageIntent = openAIJSONInputContainsImageGenTool(value)
+				imageIntent = openAIJSONInputContainsImageTool(value, openAIJSONToolsContainImageGeneration)
 			}
 		case "tool_choice":
 			if !toolChoiceSeen {
@@ -164,10 +164,10 @@ func imageGenerationDeclarationsFromRoot(root gjson.Result) bool {
 	return imageIntent
 }
 
-// explicitImageGenerationDeclarationsFromRoot 只认原生 image_generation 工具、图片模型
-// 与显式 tool_choice，不认被动的 image_gen namespace 声明。
+// explicitImageGenerationDeclarationsFromRoot recognizes hosted tools (including
+// Responses Lite catalogs), image models and explicit tool selection.
 func explicitImageGenerationDeclarationsFromRoot(root gjson.Result) bool {
-	var modelSeen, toolsSeen, toolChoiceSeen bool
+	var modelSeen, toolsSeen, inputSeen, toolChoiceSeen bool
 	imageIntent := false
 	root.ForEach(func(key, value gjson.Result) bool {
 		switch key.Str {
@@ -181,13 +181,18 @@ func explicitImageGenerationDeclarationsFromRoot(root gjson.Result) bool {
 				toolsSeen = true
 				imageIntent = openAIJSONToolsContainNativeImageGeneration(value)
 			}
+		case "input":
+			if !inputSeen {
+				inputSeen = true
+				imageIntent = openAIJSONInputContainsImageTool(value, openAIJSONToolsContainNativeImageGeneration)
+			}
 		case "tool_choice":
 			if !toolChoiceSeen {
 				toolChoiceSeen = true
 				imageIntent = openAIJSONToolChoiceSelectsExplicitImageGeneration(value)
 			}
 		}
-		return !imageIntent && (!modelSeen || !toolsSeen || !toolChoiceSeen)
+		return !imageIntent && (!modelSeen || !toolsSeen || !inputSeen || !toolChoiceSeen)
 	})
 	return imageIntent
 }
@@ -280,11 +285,8 @@ func isImageGenNamespaceTool(tool gjson.Result) bool {
 		isOpenAIImageGenNamespaceName(openAIJSONString(tool.Get("name")))
 }
 
-// openAIJSONInputContainsImageGenTool scans Responses input items for
-// additional_tools entries that declare the image_gen namespace. This covers
-// the "Responses Lite" format where tools are embedded inside input items
-// rather than top-level tools.
-func openAIJSONInputContainsImageGenTool(input gjson.Result) bool {
+// openAIJSONInputContainsImageTool finds image tools in Responses Lite catalogs.
+func openAIJSONInputContainsImageTool(input gjson.Result, containsImageTool func(gjson.Result) bool) bool {
 	if !input.IsArray() {
 		return false
 	}
@@ -293,7 +295,7 @@ func openAIJSONInputContainsImageGenTool(input gjson.Result) bool {
 		if openAIJSONString(item.Get("type")) != "additional_tools" {
 			return true
 		}
-		found = openAIJSONToolsContainImageGeneration(item.Get("tools"))
+		found = containsImageTool(item.Get("tools"))
 		return !found
 	})
 	return found
@@ -304,7 +306,7 @@ func openAIRequestBodyHasImageGenerationDeclaration(body []byte) bool {
 		return false
 	}
 	return openAIJSONToolsContainImageGeneration(gjson.GetBytes(body, "tools")) ||
-		openAIJSONInputContainsImageGenTool(gjson.GetBytes(body, "input")) ||
+		openAIJSONInputContainsImageTool(gjson.GetBytes(body, "input"), openAIJSONToolsContainImageGeneration) ||
 		openAIJSONToolChoiceSelectsImageGeneration(gjson.GetBytes(body, "tool_choice"))
 }
 

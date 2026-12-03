@@ -37,6 +37,23 @@ func TestIsExplicitImageGenerationIntent_DetectsNativeTool(t *testing.T) {
 		"native image_generation tool IS explicit intent")
 }
 
+func TestIsExplicitImageGenerationIntent_ResponsesLiteCatalog(t *testing.T) {
+	// Responses Lite uses chronological tool catalogs. A hosted tool can run
+	// upstream. A passive local Codex tool declaration may accompany plain text.
+	for _, tc := range []struct {
+		name string
+		body string
+		want bool
+	}{
+		{"hosted", `{"model":"gpt-5.5","input":[{"type":"additional_tools","tools":[{"type":"image_generation"}]},{"type":"message","role":"user","content":"draw"}]}`, true},
+		{"passive", `{"model":"gpt-5.5","input":[{"type":"additional_tools","tools":[{"type":"namespace","name":"image_gen","tools":[{"type":"function","name":"imagegen"}]}]},{"type":"message","role":"user","content":"hello"}]}`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, IsExplicitImageGenerationIntent("/v1/responses", "gpt-5.5", []byte(tc.body)))
+		})
+	}
+}
+
 func TestIsExplicitImageGenerationIntent_DetectsImageModel(t *testing.T) {
 	assert.True(t, IsExplicitImageGenerationIntent("/v1/responses", "gpt-image-2", nil),
 		"image model IS explicit intent")

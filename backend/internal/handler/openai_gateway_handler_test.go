@@ -2005,6 +2005,7 @@ type openAIResponsesWSUsageLogCase struct {
 	rpmOverrideRepo        service.UserGroupRateRepository
 	compositeResolver      *service.CompositeRouteResolver
 	accountPlatform        string
+	accountImageDisabled   bool
 	closeReason            string
 	closeStatus            coderws.StatusCode
 	firstPayload           string
@@ -2061,6 +2062,15 @@ func (s *openAIWSUsageHandlerAccountRepoStub) ListSchedulableByPlatform(ctx cont
 
 func (s *openAIWSUsageHandlerAccountRepoStub) ListSchedulableByGroupIDAndPlatform(ctx context.Context, groupID int64, platform string) ([]service.Account, error) {
 	return s.ListSchedulableByPlatform(ctx, platform)
+}
+
+func (s *openAIWSUsageHandlerAccountRepoStub) ListModelAvailabilityCandidates(ctx context.Context, _ *int64, platforms []string, _ bool) ([]service.Account, error) {
+	for _, platform := range platforms {
+		if s.account.Platform == platform {
+			return s.ListSchedulableByPlatform(ctx, platform)
+		}
+	}
+	return nil, nil
 }
 
 func (s *openAIWSUsageHandlerAccountRepoStub) GetByID(ctx context.Context, id int64) (*service.Account, error) {
@@ -3569,6 +3579,9 @@ func runOpenAIResponsesWebSocketUsageLogCase(t *testing.T, tc openAIResponsesWSU
 	}
 	if tc.accountPlatform != "" {
 		account.Platform = tc.accountPlatform
+	}
+	if tc.accountImageDisabled {
+		account.Extra["openai_image_generation_enabled"] = false
 	}
 	account.RateMultiplier = tc.accountRateMultiplier
 	if strings.TrimSpace(tc.ingressMode) != "" {

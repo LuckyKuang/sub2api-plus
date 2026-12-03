@@ -3411,12 +3411,22 @@
         </div>
       </div>
 
-      <!-- OpenAI images: size tier routing -->
       <div
         v-if="form.platform === 'openai'"
-        class="border-t border-[var(--surface-edge)] pt-4"
+        class="space-y-4 border-t border-[var(--surface-edge)] pt-4"
       >
-        <OpenAIImageSizeTiersField v-model="openAIImageSizeTiers" />
+        <div class="flex items-center justify-between gap-4">
+          <div>
+            <label class="input-label mb-0">{{ t('admin.accounts.openai.imageGenerationEnabled') }}</label>
+            <p class="input-hint">{{ t('admin.accounts.openai.imageGenerationEnabledDesc') }}</p>
+          </div>
+          <Toggle
+            v-model="openAIImageGenerationEnabled"
+            :aria-label="t('admin.accounts.openai.imageGenerationEnabled')"
+            data-testid="openai-image-generation-toggle"
+          />
+        </div>
+        <OpenAIImageSizeTiersField v-if="openAIImageGenerationEnabled" v-model="openAIImageSizeTiers" />
       </div>
 
       <div>
@@ -4465,6 +4475,7 @@ const openAICompactMode = ref<OpenAICompactMode>('auto')
 const openAIResponsesMode = ref<OpenAIResponsesMode>('auto')
 const upstreamRequestIdHeader = ref('')
 const openAIImagesUrlToB64JsonEnabled = ref(false)
+const openAIImageGenerationEnabled = ref(true)
 const openAIImageSizeTiers = ref<OpenAIImageSizeTier[]>([...OPENAI_IMAGE_SIZE_TIERS])
 const openAIEndpointCapabilities = ref<OpenAIEndpointCapability[]>(['chat_completions', 'embeddings'])
 const openaiOAuthResponsesWebSocketV2Mode = ref<OpenAIWSMode>(OPENAI_WS_MODE_OFF)
@@ -5031,6 +5042,7 @@ watch(
     headerOverrideEnabled.value = false
     headerOverrideRows.value = []
     openAIImagesUrlToB64JsonEnabled.value = false
+    openAIImageGenerationEnabled.value = true
     openAIImageSizeTiers.value = [...OPENAI_IMAGE_SIZE_TIERS]
     grokOAuthCustomBaseUrlEnabled.value = false
     grokOAuthBaseUrl.value = ''
@@ -5498,6 +5510,7 @@ const resetForm = () => {
   headerOverrideRows.value = []
   openAIImagesUrlToB64JsonEnabled.value = false
   openAIImageSizeTiers.value = [...OPENAI_IMAGE_SIZE_TIERS]
+  openAIImageGenerationEnabled.value = true
   grokOAuthCustomBaseUrlEnabled.value = false
   grokOAuthBaseUrl.value = ''
   interceptWarmupRequests.value = false
@@ -5681,6 +5694,9 @@ const buildOpenAIExtra = (base?: Record<string, unknown>): Record<string, unknow
     delete extra.images_url_to_b64_json
   }
   applyOpenAIImageSizeTiersToExtra(extra, openAIImageSizeTiers.value)
+  if (!openAIImageGenerationEnabled.value) {
+    extra.openai_image_generation_enabled = false
+  }
 
   return Object.keys(extra).length > 0 ? extra : undefined
 }

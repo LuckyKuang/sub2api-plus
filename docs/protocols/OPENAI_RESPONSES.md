@@ -41,6 +41,38 @@ decompression or parsing, or the first attributable application frame for each
 WS turn. Headers, pings and local keepalives do not count. Missing and historical
 observations remain null; token and total duration values never fill that gap.
 
+## Image generation routing
+
+OpenAI groups control image access through `allow_image_generation`. A group
+that disables it returns HTTP `403` for image generations, edits and explicit
+Responses image operations. New OpenAI groups require this permission to be
+enabled in the group editor.
+
+On an OpenAI account, **Allow image generation on this account** is enabled
+by default. The account's `extra.openai_image_generation_enabled = false`
+excludes it from Images and explicit Responses image routing, including sticky
+selection and failover. That account remains eligible for text and receives no
+automatic hosted image tool. An unset account flag retains the account's
+existing model, endpoint and size capabilities. In a group with one text-only
+account and one image-capable account, use account priority to prefer the
+text-only account for text and the capability filter sends images to the
+image-capable account.
+
+An explicit image operation includes an image model, a hosted
+`image_generation` tool in `tools` or a Responses Lite tool catalog, or an
+explicit image tool choice. A passive Codex `image_gen` tool declaration can
+accompany text. When the Codex client uses the gateway as its provider, the
+built-in tool's separate Images request is subject to the same group and
+account rules. A matching pool configured entirely with image generation
+disabled returns `403` before user concurrency or billing admission. A busy
+image-capable account follows the usual capacity and retry rules.
+
+The first WebSocket turn uses the same policy for account selection. Later
+turns recheck the selected account's current settings before admitting an
+explicit image turn. A connection bound to an image-disabled account closes
+with `1008` and a reconnect message so a new connection can select an eligible
+account. An image turn rejected by group policy also closes with `1008`.
+
 ## Compatibility and per-turn billing
 
 OpenAI API-key accounts in passthrough mode accept every model by default.
@@ -112,10 +144,12 @@ including global Fast rules for ungrouped keys without a retail snapshot.
 Retries reuse that turn's accepted generation. The current
 and previous turn retain separate snapshots so deferred settlement cannot use
 the next turn's price. Every refresh follows that turn's ingress audit and
-immediate user-capacity admission, before account-slot acquisition or upstream
-writes. Rejection during subsequent payload preparation releases the turn's
-slots and reservation when the connection closes. WS image-input usage is propagated
-through relay and adapter without adding it twice to total input tokens.
+precedes account-slot acquisition or upstream writes. Ordinary turns refresh
+after user-capacity admission. Explicit image turns recheck group and account
+permission before acquiring the next user slot. Rejection during subsequent
+payload preparation releases the turn's slots and reservation when the connection
+closes. WS image-input usage is propagated through relay and adapter without
+adding it twice to total input tokens.
 
 OpenAI API-key capability probes freeze the acquired account's credentials,
 base URL, model mapping, header overrides, identity, TLS profile and proxy for

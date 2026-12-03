@@ -162,7 +162,15 @@ func openAIImageSizePreferenceRank(tiers []string) int {
 	}
 }
 
-// openAIImageSizeVetoReason 判定账号是否被当前选号轮次的尺寸档位约束排除。
+// openAIImageRoutingVetoReason applies the account switch before size preferences,
+// including when the candidate came from a sticky route.
+func openAIImageRoutingVetoReason(ctx context.Context, account *Account, model string) (bool, string) {
+	if openAIAccountImageGenerationVetoed(ctx, account, model) {
+		return true, "account_image_generation_disabled"
+	}
+	return openAIImageSizeVetoReason(ctx, account)
+}
+
 func openAIImageSizeVetoReason(ctx context.Context, account *Account) (bool, string) {
 	if ctx == nil || account == nil {
 		return false, ""
@@ -320,7 +328,7 @@ func (s *OpenAIGatewayService) OpenAIImageSizeTierUnsupported(
 		if requestedModel != "" && !accounts[i].IsModelSupported(requestedModel) {
 			continue
 		}
-		if !accountSupportsOpenAICapabilities(&accounts[i], requiredCapability, requiredImageCapability) {
+		if accounts[i].OpenAIImageGenerationDisabled() || !accountSupportsOpenAICapabilities(&accounts[i], requiredCapability, requiredImageCapability) {
 			continue
 		}
 		hasModelSupport = true

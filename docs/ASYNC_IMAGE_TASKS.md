@@ -24,11 +24,16 @@ Every endpoint also has the equivalent no-prefix `/images/...` alias.
 
 OpenAI and Grok groups are supported, along with Composite groups whose image
 request resolves to an OpenAI or Grok target. All require the group's explicit
-`allow_image_generation` permission; a model appearing in the catalog does not
-grant it. The console includes these Composite keys and checks their local
+`allow_image_generation` permission. A model appearing in the catalog does not
+grant access. The console includes these Composite keys and checks their local
 concrete account readiness without provider probes. Requests use the same JSON
 or multipart payload as the corresponding synchronous endpoint. Streaming image
 requests are rejected because a polled task returns one final JSON result.
+
+For OpenAI, when every matching configured account has opted out of image
+generation, submit returns HTTP `403` before reserving concurrency or creating
+a task. Transient account capacity still uses the normal execution path. See
+[OpenAI account image routing](protocols/OPENAI_RESPONSES.md#image-generation-routing).
 
 OpenAI multipart files and text fields retain the local 20 MiB per-part limit.
 An oversized part is rejected with the typed size-limit error; it is never

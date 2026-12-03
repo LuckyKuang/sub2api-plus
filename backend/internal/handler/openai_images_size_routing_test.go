@@ -4,7 +4,6 @@ package handler
 
 import (
 	"bytes"
-	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -18,23 +17,11 @@ import (
 	"github.com/tidwall/gjson"
 )
 
-type openAIImagesSizeRoutingAccountRepo struct {
-	openAIImagesFailoverAccountRepo
-}
-
-func (r openAIImagesSizeRoutingAccountRepo) ListModelAvailabilityCandidates(_ context.Context, _ *int64, platforms []string, _ bool) ([]service.Account, error) {
-	var out []service.Account
-	for _, platform := range platforms {
-		out = append(out, r.accountsForPlatform(platform)...)
-	}
-	return out, nil
-}
-
 func newOpenAIImagesSizeRoutingTestHandler(t *testing.T, accounts []service.Account, upstream service.HTTPUpstream) *OpenAIGatewayHandler {
 	t.Helper()
 	cfg := &config.Config{RunMode: config.RunModeSimple}
 	gatewayService := service.NewOpenAIGatewayService(
-		openAIImagesSizeRoutingAccountRepo{openAIImagesFailoverAccountRepo{accounts: accounts}},
+		openAIImagesFailoverAccountRepo{accounts: accounts},
 		nil, nil, nil, nil, nil, nil,
 		cfg,
 		nil, nil, nil, nil, nil,
