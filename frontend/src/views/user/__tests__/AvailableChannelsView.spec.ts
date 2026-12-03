@@ -97,35 +97,36 @@ describe('available channels user page', () => {
     expect(w.getComponent(CatalogPriceDetails).props('model').name).toBe('claude')
   })
 
-  it('queries one page of nine cards and sends the platform and paging filters to the server', async () => {
+  it('shows the full catalog beyond the old page size and filters it locally', async () => {
+    // Both layouts show all models on the first read. Platform and search
+    // narrow the same catalog, including an empty match, without another read.
     mocks.app.availableChannelsLayout = 'list'
+    const openAIModels = Array.from({ length: 10 }, (_, index) => `gpt-model-${String(index).padStart(2, '0')}`)
     mocks.getCatalog.mockResolvedValueOnce({
-      groups: [group(1, [offer('a-model')])],
+      groups: [group(1, openAIModels.map(name => offer(name))), group(2, [
+        offer('anthropic-a', { platform: 'anthropic' }), offer('anthropic-z', { platform: 'anthropic' }),
+      ])],
       user_rate_status: 'loaded',
-      models_total: 12,
-      categories: { group: 12 },
-      platforms: { openai: 10, anthropic: 2 },
-      page: 1,
-      page_size: 9,
     })
     const w = page(); await flushPromises()
-    expect(mocks.getCatalog.mock.calls[0]![0]).toMatchObject({ page: 1, pageSize: 9, category: 'group' })
-    expect(w.get('[data-testid="catalog-model-list"]').findAll('h3').map(title => title.text())).toEqual(['a-model'])
+    expect(mocks.getCatalog).toHaveBeenCalledWith({ signal: expect.any(AbortSignal) })
+    expect(w.get('[data-testid="catalog-model-list"]').findAll('h3').map(title => title.text())).toEqual(['anthropic-a', 'anthropic-z', ...openAIModels])
+    expect(w.find('.pagination-card').exists()).toBe(false)
+    mocks.app.availableChannelsLayout = 'card'
+    await nextTick()
+    expect(w.findAll('.catalog-model-card')).toHaveLength(12)
 
-    mocks.getCatalog.mockResolvedValueOnce({
-      groups: [group(2, [offer('anthropic-model', { platform: 'anthropic' })])],
-      user_rate_status: 'loaded',
-      models_total: 2,
-      categories: { group: 12 },
-      platforms: { openai: 10, anthropic: 2 },
-      page: 1,
-      page_size: 9,
-    })
-    const platform = w.findAll('button').find(button => button.text().includes('anthropic'))!
+    const platform = w.findAll('.catalog-platform-chip').find(button => button.text().startsWith('anthropic'))!
+    expect(platform.get('.catalog-chip-count').text()).toBe('2')
     await platform.trigger('click')
-    await flushPromises()
-    expect(mocks.getCatalog.mock.calls[1]![0]).toMatchObject({ page: 1, pageSize: 9, platform: 'anthropic' })
-    expect(w.get('[data-testid="catalog-model-list"]').findAll('h3').map(title => title.text())).toEqual(['anthropic-model'])
+    expect(w.findAll('h3').map(title => title.text())).toEqual(['anthropic-a', 'anthropic-z'])
+    await w.get('input[type="search"]').setValue(' Anthropic-Z ')
+    expect(w.findAll('h3').map(title => title.text())).toEqual(['anthropic-z'])
+    await w.get('input[type="search"]').setValue('no-such-model')
+    expect(w.text()).toContain('availableChannels.catalog.noMatches')
+    await w.get('.catalog-reset-btn').trigger('click')
+    expect(w.findAll('.catalog-model-card')).toHaveLength(12)
+    expect(mocks.getCatalog).toHaveBeenCalledOnce()
   })
 
   it('fetches the revised model list after saving channel pricing within the cache lifetime', async () => {
@@ -380,7 +381,7 @@ describe('available channels user page', () => {
     mocks.getCatalog.mockResolvedValue({ groups: [
       group(1, [offer('model-a'), offer('model-z')]),
       group(2, [offer('model-other', { platform: 'anthropic' })])
-    ], user_rate_status: 'loaded', models_total: 3, categories: { group: 3 }, platforms: { openai: 2, anthropic: 1 } })
+    ], user_rate_status: 'loaded' })
     const w = page(); await flushPromises()
     const filters = w.get('[data-testid="catalog-filters"]')
     const radios = filters.findAll('.segmented-control .segmented-option')
@@ -401,7 +402,7 @@ describe('available channels user page', () => {
     await radios[0]!.trigger('click')
     expect(radios[0]!.attributes('aria-pressed')).toBe('true')
     expect(radios[1]!.attributes('aria-pressed')).toBe('false')
-    expect(w.find('[data-testid="catalog-model-list"]').exists()).toBe(true)
+    expect(w.get('[data-testid="catalog-model-list"]').findAll('h3').map(title => title.text())).toEqual(['model-a', 'model-z'])
     expect(w.find('.catalog-model-card').exists()).toBe(false)
     expect(mocks.getCatalog).toHaveBeenCalledTimes(callsBeforeToggle)
     expect((filters.get('input[type="search"]').element as HTMLInputElement).value).toBe('model-')
@@ -410,7 +411,7 @@ describe('available channels user page', () => {
 
     // Switch back to card view
     await radios[1]!.trigger('click')
-    expect(w.findAll('.catalog-model-card')).toHaveLength(3)
+    expect(w.findAll('.catalog-model-card h3').map(title => title.text())).toEqual(['model-a', 'model-z'])
     expect(mocks.getCatalog).toHaveBeenCalledTimes(callsBeforeToggle)
     expect(w.getComponent(CatalogPriceDetails).props('model').name).toBe(openedName)
 
@@ -429,7 +430,7 @@ describe('available channels user page', () => {
     mocks.getCatalog.mockResolvedValue({ groups: [
       group(1, [offer('model-a')]),
       group(2, [offer('model-b', { platform: 'anthropic' })])
-    ], user_rate_status: 'loaded', models_total: 2, categories: { group: 2 }, platforms: { openai: 1, anthropic: 1 } })
+    ], user_rate_status: 'loaded' })
     const w = page(); await flushPromises()
     const resetBtn = w.get('.catalog-reset-btn')
     expect(resetBtn.classes()).toContain('is-idle')
@@ -449,23 +450,23 @@ describe('available channels user page', () => {
     mocks.getCatalog.mockResolvedValue({ groups: [
       group(1, [offer('model-a'), offer('model-z')]),
       group(2, [offer('model-other', { platform: 'anthropic' })])
-    ], user_rate_status: 'loaded', models_total: 3, categories: { group: 3 }, platforms: { openai: 2, anthropic: 1 } })
+    ], user_rate_status: 'loaded' })
     const w = page(); await flushPromises()
     const filters = w.get('[data-testid="catalog-filters"]')
     const results = w.get('[data-testid="catalog-results"]')
     await filters.findAll('[role="group"] button[aria-pressed]').find(button => button.text().startsWith('openai'))!.trigger('click')
     await flushPromises()
-    expect(mocks.getCatalog.mock.calls.at(-1)![0]).toMatchObject({ platform: 'openai', category: 'group' })
+    expect(mocks.getCatalog).toHaveBeenCalledOnce()
     await filters.get('input[type="search"]').setValue('model-')
     await w.get('button[aria-label="common.refresh"]').trigger('click'); await flushPromises()
     expect(w.get('[data-testid="catalog-results"]').element).toBe(results.element)
     expect((filters.get('input[type="search"]').element as HTMLInputElement).value).toBe('model-')
     expect(filters.get('.catalog-platform-chip[aria-pressed="true"]').text()).toContain('openai')
-    expect(mocks.getCatalog.mock.calls.at(-1)![0]).toMatchObject({ search: 'model-', platform: 'openai' })
-    expect(results.findAll('h3').map(title => title.text())).toEqual(['model-a', 'model-other', 'model-z'])
+    expect(mocks.getCatalog).toHaveBeenCalledTimes(2)
+    expect(results.findAll('h3').map(title => title.text())).toEqual(['model-a', 'model-z'])
   })
 
-  it('loads one page and copies the complete model ID from a card', async () => {
+  it('copies the complete model ID from a card after one catalog read', async () => {
     const w = page(); await flushPromises()
     expect(mocks.getCatalog).toHaveBeenCalledOnce()
     expect(w.findAll('.catalog-model-card')).toHaveLength(3)
@@ -554,7 +555,7 @@ describe('available channels user page', () => {
     await flushPromises()
     expect(w.getComponent(CatalogPriceDetails).props('model').name).toBe('claude')
 
-    mocks.getCatalog.mockResolvedValueOnce({ groups: [group(1, [offer('replacement')])], user_rate_status: 'loaded', models_total: 1, categories: { group: 1 }, platforms: { openai: 1 } })
+    mocks.getCatalog.mockResolvedValueOnce({ groups: [group(1, [offer('replacement')])], user_rate_status: 'loaded' })
     await w.get('button[aria-label="common.refresh"]').trigger('click'); await flushPromises()
     expect(w.findAll('.catalog-model-card')).toHaveLength(1)
     expect(w.text()).toContain('replacement')
@@ -666,21 +667,22 @@ describe('available channels user page', () => {
   })
 })
 
-it('shows only populated categories from the server facets and switches category per query', async () => {
- const facets = { models_total: 1, categories: { group: 1, composite: 1 }, platforms: { openai: 1 } }
- mocks.getCatalog.mockResolvedValueOnce({ groups: [group(1, [offer('ordinary-only')])], user_rate_status: 'loaded', ...facets })
- const wrapper = page(); await flushPromises()
- expect(wrapper.findAll('h3').map(node => node.text())).toEqual(['ordinary-only'])
- const category = wrapper.findAll('button').find(button => button.text() === 'availableChannels.catalog.compositePlatforms')!
- mocks.getCatalog.mockResolvedValueOnce({ groups: [group(2, [offer('aggregate-only')], { platform: 'composite' })], user_rate_status: 'loaded', ...facets })
- await category.trigger('click')
- await flushPromises()
- expect(mocks.getCatalog.mock.calls.at(-1)![0]).toMatchObject({ category: 'composite', page: 1 })
- expect(wrapper.findAll('h3').map(node => node.text())).toEqual(['aggregate-only'])
- const callsBeforeReturn = mocks.getCatalog.mock.calls.length
- await wrapper.findAll('button').find(button => button.text() === 'availableChannels.catalog.groupPlatforms')!.trigger('click')
- await flushPromises()
- // Returning to a page already in the short-lived cache must not refetch it.
- expect(mocks.getCatalog.mock.calls.length).toBe(callsBeforeReturn)
- expect(wrapper.findAll('h3').map(node => node.text())).toEqual(['ordinary-only'])
+it('switches between configured categories without another catalog request', async () => {
+  // Ordinary and composite entries stay separate. When refresh removes the
+  // selected category, the remaining models are still visible immediately.
+  const ordinary = group(1, [offer('ordinary-only')])
+  const composite = group(2, [offer('aggregate-only')], { platform: 'composite' })
+  mocks.getCatalog.mockResolvedValueOnce({ groups: [ordinary, composite], user_rate_status: 'loaded' })
+  const wrapper = page(); await flushPromises()
+  expect(wrapper.findAll('h3').map(node => node.text())).toEqual(['ordinary-only'])
+  await wrapper.findAll('[role="tab"]')[1]!.trigger('click')
+  expect(wrapper.findAll('h3').map(node => node.text())).toEqual(['aggregate-only'])
+  await wrapper.findAll('[role="tab"]')[0]!.trigger('click')
+  expect(wrapper.findAll('h3').map(node => node.text())).toEqual(['ordinary-only'])
+  expect(mocks.getCatalog).toHaveBeenCalledOnce()
+
+  mocks.getCatalog.mockResolvedValueOnce({ groups: [composite], user_rate_status: 'loaded' })
+  await wrapper.get('button[aria-label="common.refresh"]').trigger('click'); await flushPromises()
+  expect(wrapper.findAll('h3').map(node => node.text())).toEqual(['aggregate-only'])
+  expect(wrapper.find('[role="tablist"]').exists()).toBe(false)
 })

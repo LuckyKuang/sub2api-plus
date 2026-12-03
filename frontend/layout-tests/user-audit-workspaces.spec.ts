@@ -134,16 +134,11 @@ test('available-channel list fits both themes and supports quote details, filter
   const longName = 'model-00-' + 'long-id-'.repeat(16)
   const catalog = {
     groups: [
-      group(1, Array.from({ length: 8 }, (_, index) => offer(index === 0 ? longName : `model-${String(index).padStart(2, '0')}`))),
+      group(1, Array.from({ length: 11 }, (_, index) => offer(index === 0 ? longName : `model-${String(index).padStart(2, '0')}`))),
       group(2, [offer('anthropic-model', { platform: 'anthropic' })]),
       group(3, [offer('model-01')]),
     ],
     user_rate_status: 'loaded',
-    models_total: 9,
-    categories: { group: 9 },
-    platforms: { openai: 8, anthropic: 1 },
-    page: 1,
-    page_size: 9,
   }
   let listReads = 0
   const writes: string[] = []
@@ -155,7 +150,6 @@ test('available-channel list fits both themes and supports quote details, filter
     if (url.pathname === '/api/v1/channels/available') {
       expect(url.searchParams.get('view')).toBe('catalog')
       const modelQuery = url.searchParams.get('model')
-      const searchQuery = (url.searchParams.get('search') || '').trim().toLowerCase()
       if (modelQuery) {
         data = {
           ...catalog,
@@ -165,14 +159,10 @@ test('available-channel list fits both themes and supports quote details, filter
         }
       } else {
         listReads++
-        if (searchQuery) {
-          const filtered = catalog.groups
-            .map(item => ({ ...item, models: item.models.filter(m => m.name.toLowerCase().includes(searchQuery)) }))
-            .filter(item => item.models.length > 0)
-          data = { ...catalog, groups: filtered, models_total: 1 }
-        } else {
-          data = catalog
+        for (const key of ['page', 'page_size', 'category', 'platform', 'search']) {
+          expect(url.searchParams.has(key)).toBe(false)
         }
+        data = catalog
       }
     } else if (url.pathname === '/api/v1/auth/me' || url.pathname === '/api/v1/user/profile') data = user
     await route.fulfill({ json: { code: 0, data } })
@@ -190,7 +180,8 @@ test('available-channel list fits both themes and supports quote details, filter
     const filters = page.getByTestId('catalog-filters')
     await expect(filters.locator('.segmented-control')).toHaveCount(0)
     const list = page.getByTestId('catalog-model-list')
-    await expect(list.locator('h3')).toHaveCount(9)
+    await expect(list.locator('h3')).toHaveCount(12)
+    await expect(page.locator('.pagination-card')).toHaveCount(0)
 
     const searchBox = (await filters.locator('input[type="search"]').boundingBox())!
     if (width >= 1024) {
@@ -209,8 +200,16 @@ test('available-channel list fits both themes and supports quote details, filter
     expect(geometry.clipped).toBe(false)
     expect(geometry.headerVisible).toBe(width === 1920)
 
+    const lastModel = list.getByRole('heading', { name: 'model-10' })
+    await lastModel.scrollIntoViewIfNeeded()
+    await expect(lastModel).toBeInViewport()
+    // Narrow layouts scroll the whole page. Desktop keeps the toolbar in view.
+    if (width < 1024) await filters.scrollIntoViewIfNeeded()
+    await expect(filters).toBeInViewport()
+
     // The entire row, including its prices and empty area, opens quote details.
     const row = list.locator('.catalog-list-row').first()
+    await row.scrollIntoViewIfNeeded()
     const box = (await row.boundingBox())!
     await row.click({ position: { x: box.width - 8, y: box.height - 8 } })
     await expect(page.getByRole('dialog')).toBeVisible()
@@ -231,7 +230,7 @@ test('available-channel list fits both themes and supports quote details, filter
 
   // Toolbar view switcher toggles card <-> list without extra catalog reads.
   await page.goto(`/layout-tests/index.html?view=user-layout&auditPage=channels&layout=both&product=1&theme=${theme}&locale=${locale}`)
-  await expect(page.locator('.catalog-model-card')).toHaveCount(9, { timeout: 60_000 })
+  await expect(page.locator('.catalog-model-card')).toHaveCount(12, { timeout: 60_000 })
   const readsBeforeToggle = listReads
   // docs/AVAILABLE_CHANNELS.md specifies the shared pressed-button switch.
   const viewSwitch = page.getByTestId('catalog-filters').locator('.segmented-control button[aria-pressed]')
@@ -241,7 +240,7 @@ test('available-channel list fits both themes and supports quote details, filter
   await viewSwitch.nth(1).click()
   await expect(viewSwitch.nth(1)).toHaveAttribute('aria-pressed', 'true')
   await expect(viewSwitch.nth(0)).toHaveAttribute('aria-pressed', 'false')
-  await expect(page.locator('.catalog-model-card')).toHaveCount(9)
+  await expect(page.locator('.catalog-model-card')).toHaveCount(12)
   expect(listReads).toBe(readsBeforeToggle)
   await viewSwitch.nth(0).click()
   await expect(viewSwitch.nth(0)).toHaveAttribute('aria-pressed', 'true')
@@ -251,6 +250,7 @@ test('available-channel list fits both themes and supports quote details, filter
   await page.locator('input[type="search"]').fill('model-01')
   const list = page.getByTestId('catalog-model-list')
   await expect(list.locator('h3')).toHaveCount(1)
+  expect(listReads).toBe(readsBeforeToggle)
   const trigger = list.locator('.catalog-list-open')
   await trigger.focus()
   await page.keyboard.press('Enter')

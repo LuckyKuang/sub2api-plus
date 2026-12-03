@@ -12,14 +12,14 @@
         >
           <button
             v-for="item in categoryOptions"
-            :key="item.value"
+            :key="item"
             type="button"
             class="segmented-option"
             role="tab"
-            :aria-selected="category === item.value"
-            @click="selectCategory(item.value)"
+            :aria-selected="category === item"
+            @click="selectCategory(item)"
           >
-            {{ t(`availableChannels.catalog.${item.value}Platforms`) }}
+            {{ t(`availableChannels.catalog.${item}Platforms`) }}
           </button>
         </div>
 
@@ -28,11 +28,10 @@
             <span class="sr-only">{{ t('availableChannels.catalog.searchPlaceholder') }}</span>
             <Icon name="search" size="sm" class="catalog-search-icon" aria-hidden="true" />
             <input
-              :value="search"
+              v-model="search"
               class="input catalog-search-input w-full"
               type="search"
               :placeholder="t('availableChannels.catalog.searchPlaceholder')"
-              @input="onSearchInput(($event.target as HTMLInputElement).value)"
             />
           </label>
 
@@ -48,7 +47,7 @@
           <div class="catalog-toolbar-right">
             <div class="catalog-meta-pill" aria-live="polite" :aria-busy="detailLoading">
               <template v-if="!loading && !error">
-                <strong class="catalog-meta-count">{{ t('availableChannels.catalog.modelCount', { count: modelsTotal }) }}</strong>
+                <strong class="catalog-meta-count">{{ t('availableChannels.catalog.modelCount', { count: models.length }) }}</strong>
                 <span class="catalog-meta-dot" aria-hidden="true" />
               </template>
               <span>{{ t(catalog.user_rate_status === 'unavailable' ? 'availableChannels.catalog.referenceRange' : 'availableChannels.catalog.effectiveRange') }}</span>
@@ -107,7 +106,7 @@
               type="button"
               class="catalog-platform-chip"
               :aria-pressed="!platform"
-              @click="selectPlatform('')"
+              @click="platform = ''"
             >
               <span>{{ t('modelPlaza.filters.all') }}</span>
               <span class="catalog-chip-count">{{ platformTotal }}</span>
@@ -118,7 +117,7 @@
               type="button"
               class="catalog-platform-chip"
               :aria-pressed="platform === item.platform"
-              @click="selectPlatform(item.platform)"
+              @click="platform = item.platform"
             >
               <PlatformIcon :platform="item.platform" size="sm" />
               <span>{{ item.platform }}</span>
@@ -145,7 +144,7 @@
           :aria-label="t('common.loading')"
         >
           <div
-            v-for="i in PAGE_SIZE"
+            v-for="i in SKELETON_COUNT"
             :key="i"
             class="animate-pulse"
             :class="activeLayout === 'list' ? 'catalog-skeleton-row' : 'catalog-skeleton-card'"
@@ -156,8 +155,8 @@
           <button type="button" class="btn btn-secondary mt-4" @click="loadCatalog(true)">{{ t('availableChannels.catalog.retry') }}</button>
         </div>
         <div v-else-if="!models.length" class="card py-12 text-center surface-muted">
-          <p>{{ modelsTotal ? t('availableChannels.catalog.noMatches') : t('availableChannels.noModels') }}</p>
-          <button v-if="modelsTotal || search || platform" type="button" class="btn btn-secondary mt-4" @click="reset">{{ t('availableChannels.catalog.reset') }}</button>
+          <p>{{ allModels.length ? t('availableChannels.catalog.noMatches') : t('availableChannels.noModels') }}</p>
+          <button v-if="hasActiveFilters" type="button" class="btn btn-secondary mt-4" @click="reset">{{ t('availableChannels.catalog.reset') }}</button>
         </div>
         <CatalogModelList
           v-else-if="activeLayout === 'list'"
@@ -176,16 +175,6 @@
         </div>
       </section>
 
-      <Pagination
-        v-if="modelsTotal > PAGE_SIZE"
-        class="workspace-fixed"
-        :page="page"
-        :total="modelsTotal"
-        :page-size="PAGE_SIZE"
-        :show-page-size-selector="false"
-        @update:page="onPageChange"
-      />
-
       <CatalogPriceDetails
         :model="selectedModel"
         :rate-unavailable="catalog.user_rate_status === 'unavailable'"
@@ -196,7 +185,6 @@
 </template>
 
 <script setup lang="ts">
-import Pagination from '@/components/common/Pagination.vue'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -220,8 +208,7 @@ const { t } = useI18n()
 const auth = useAuthStore()
 const app = useAppStore()
 const userView = useUserView()
-const PAGE_SIZE = 9
-const SEARCH_DEBOUNCE_MS = 300
+const SKELETON_COUNT = 9
 
 const catalogIdentity = computed(() => {
   const actorId = auth.user?.id
@@ -239,7 +226,6 @@ const catalog = ref<ChannelCatalog>(emptyCatalog())
 const category = ref<'group' | 'composite'>('group')
 const platform = ref('')
 const search = ref('')
-const page = ref(1)
 const loading = ref(false)
 const error = ref('')
 const selectedKey = ref<string | null>(null)
@@ -260,33 +246,35 @@ function setLayout(mode: CatalogView) {
 let requestId = 0
 let controller: AbortController | undefined
 let detailController: AbortController | undefined
-let searchTimer: ReturnType<typeof setTimeout> | undefined
-
-// The server picks the page in this same order; sorting the page locally keeps
-// the rendered order identical even if a response arrives unsorted.
-const models = computed(() => catalogModels(catalog.value.groups)
+const allModels = computed(() => catalogModels(catalog.value.groups)
   .sort((a, b) => a.name.localeCompare(b.name) || a.platform.localeCompare(b.platform) || a.key.localeCompare(b.key)))
-const modelsTotal = computed(() => catalog.value.models_total ?? models.value.length)
-const categoryOptions = computed(() => {
-  const counts = catalog.value.categories ?? {}
-  return (['group', 'composite'] as const)
-    .filter(item => (counts[item] ?? 0) > 0 || item === category.value)
-    .map(item => ({ value: item, count: counts[item] ?? 0 }))
+const searchMatches = computed(() => {
+  const query = search.value.trim().toLowerCase()
+  return allModels.value.filter(model => model.name.toLowerCase().includes(query))
 })
-const platformOptions = computed(() => Object.entries(catalog.value.platforms ?? {})
-  .map(([name, count]) => ({ platform: name, count }))
-  .sort((a, b) => a.platform.localeCompare(b.platform)))
-const platformTotal = computed(() => platformOptions.value.reduce((sum, item) => sum + item.count, 0))
-
-const cachedKey = () => {
-  if (catalogIdentity.value === null) return null
-  return JSON.stringify([catalogIdentity.value, getLocale(), category.value, platform.value, search.value.trim(), page.value])
-}
+const categoryModels = computed(() => searchMatches.value.filter(model => model.category === category.value))
+const models = computed(() => categoryModels.value.filter(model => !platform.value || model.platform === platform.value))
+const categoryOptions = computed(() => {
+  const categories = new Set(searchMatches.value
+    .filter(model => !platform.value || model.platform === platform.value)
+    .map(model => model.category))
+  return (['group', 'composite'] as const)
+    .filter(item => categories.has(item) || item === category.value)
+})
+const platformOptions = computed(() => {
+  const counts = new Map<string, number>()
+  for (const model of categoryModels.value) {
+    counts.set(model.platform, (counts.get(model.platform) ?? 0) + 1)
+  }
+  return [...counts].map(([platform, count]) => ({ platform, count }))
+    .sort((a, b) => a.platform.localeCompare(b.platform))
+})
+const platformTotal = computed(() => categoryModels.value.length)
 
 async function loadCatalog(force = false) {
   controller?.abort()
   const id = ++requestId
-  const key = cachedKey()
+  const key = catalogKey.value
   if (key === null) return
   error.value = ''
   if (force) invalidateAvailableChannelCatalog(key)
@@ -294,31 +282,17 @@ async function loadCatalog(force = false) {
   const currentController = new AbortController()
   controller = currentController
   loading.value = !cached
-  let handedOff = false
   try {
-    const result = cached ?? await userChannelsAPI.getCatalog({
-      page: page.value,
-      pageSize: PAGE_SIZE,
-      category: category.value,
-      platform: platform.value || undefined,
-      search: search.value.trim() || undefined,
-      signal: currentController.signal,
-    })
-    if (id !== requestId || cachedKey() !== key || currentController.signal.aborted) return
+    const result = cached ?? await userChannelsAPI.getCatalog({ signal: currentController.signal })
+    if (id !== requestId || catalogKey.value !== key || currentController.signal.aborted) return
     catalog.value = result
     if (!cached) cacheAvailableChannelCatalog(key, result)
-    // A platform that the new result no longer offers would show an empty list.
-    if (platform.value && !(catalog.value.platforms ?? {})[platform.value] && modelsTotal.value > 0) {
-      handedOff = true
-      platform.value = ''
-      page.value = 1
-      void loadCatalog()
-      return
+    const firstCategory = allModels.value[0]?.category
+    if (firstCategory && !allModels.value.some(model => model.category === category.value)) {
+      selectCategory(firstCategory)
     }
-    if (page.value > 1 && !models.value.length && modelsTotal.value > 0) {
-      handedOff = true
-      page.value = Math.max(1, Math.ceil(modelsTotal.value / PAGE_SIZE))
-      void loadCatalog()
+    if (platform.value && !allModels.value.some(model => model.category === category.value && model.platform === platform.value)) {
+      platform.value = ''
     }
   } catch (err) {
     if (id !== requestId || currentController.signal.aborted) return
@@ -326,7 +300,7 @@ async function loadCatalog(force = false) {
     catalog.value = emptyCatalog()
     error.value = extractApiErrorMessage(err, t('availableChannels.catalog.loadFailed'))
   } finally {
-    if (id === requestId && !handedOff) {
+    if (id === requestId) {
       loading.value = false
       // Keep an open detail dialog in step with the list it came from: re-read
       // it for the new locale/prices, or close it when the model disappeared.
@@ -343,37 +317,11 @@ function selectCategory(value: 'group' | 'composite') {
   if (category.value === value) return
   category.value = value
   platform.value = ''
-  page.value = 1
-  void loadCatalog()
-}
-
-function selectPlatform(value: string) {
-  platform.value = value
-  page.value = 1
-  void loadCatalog()
-}
-
-function onSearchInput(value: string) {
-  search.value = value
-  if (searchTimer) clearTimeout(searchTimer)
-  // Typing re-queries the server; wait for a pause so each keystroke is not a request.
-  searchTimer = setTimeout(() => {
-    page.value = 1
-    void loadCatalog()
-  }, SEARCH_DEBOUNCE_MS)
-}
-
-function onPageChange(value: number) {
-  page.value = value
-  void loadCatalog()
 }
 
 function reset() {
-  if (searchTimer) clearTimeout(searchTimer)
   platform.value = ''
   search.value = ''
-  page.value = 1
-  void loadCatalog()
 }
 
 function closeDetails() {
@@ -382,6 +330,10 @@ function closeDetails() {
   selectedKey.value = null
   selectedModel.value = null
 }
+
+watch(models, (visible) => {
+  if (selectedKey.value && !visible.some(model => model.key === selectedKey.value)) closeDetails()
+})
 
 function openDetails(model: CatalogModel) {
   selectedKey.value = model.key
@@ -422,7 +374,6 @@ watch(catalogKey, () => {
     category.value = 'group'
     platform.value = ''
     search.value = ''
-    page.value = 1
   }
   previousIdentity = catalogIdentity.value
   loading.value = false
@@ -434,7 +385,6 @@ onUnmounted(() => {
   ++requestId
   controller?.abort()
   detailController?.abort()
-  if (searchTimer) clearTimeout(searchTimer)
 })
 </script>
 

@@ -197,24 +197,23 @@ horizontal overflow. Both layouts consume the same authorized catalog,
 aggregation, effective price ranges, units and condition labels. In `both` mode,
 users can toggle between list and card views for the current browser session
 without triggering a catalog API request, preserving search text, platform
-filter, page and any open details dialog; changes to the administrator's
+filter and any open details dialog; changes to the administrator's
 `available_channels_layout` setting reset the session override. Unlike the
 reference menu's raw-price/multiplier presentation, list prices here already
 include the effective rate exactly once. Unknown prices are not free and zero
 prices remain zero. No model descriptions or popularity flags are invented.
 
-Cards fill the content width using container queries: 1/2/3 columns at
-0/640/1020 px, with 14 px gaps, 12 px card corners, a 34 px platform icon badge,
-and an inset two-row key-value pricing ledger so long price ranges stay aligned
-without mid-number wrapping. Both themes, custom wallpapers, sidebar width
-changes, long IDs and mobile details are supported; only price tables scroll
-sideways.
+Cards fill the content width in one to four columns, with container breakpoints
+at 560, 860 and 1160 px and 10 px gaps. Cards use the shared card radius, a 30 px
+platform badge and an inset pricing ledger that aligns long ranges without
+wrapping within numbers. Both themes, custom wallpapers, sidebar width changes,
+long IDs and mobile details are supported. Only price tables scroll sideways.
 
 `AppHeader` owns the visible page title and subtitle; the view keeps an
 `sr-only` `<h1>` landmark and consolidates controls into a single pinned top
-toolbar card above the independently scrolling results. The toolbar holds
-optional category tabs, a model search field (up to 340 px wide on desktop,
-36 px tall), a reset button that de-emphasizes when no filters are active, a
+toolbar card above the results. The toolbar holds
+optional category tabs, a model search field up to 320 px wide with the shared
+control height, a reset button that de-emphasizes when no filters are active, a
 right-aligned `aria-live="polite"` summary and pricing-period pill, the shared
 `.segmented-control` list/card switch with `aria-pressed` in `both` mode, and a manual refresh
 button, over a borderless wrapping row of platform filter chips with tabular
@@ -223,14 +222,12 @@ search, with no group filters, group headings or group counts. The layout
 choice in `both` mode is held in memory for the browser session and survives
 route unmounts. Changing the administrator's layout policy clears it.
 
-The authorized response is already filtered and paged by the server. The
-frontend aggregates each returned page by concrete platform plus
-case-insensitive request model ID. Each identity produces exactly one entry;
-identical names on different platforms remain separate. Each entry preserves an
-actual request ID for copying. All underlying group quotes, source channels and
-pricing conditions are retained in details. Search is sent to the server after
-a 300 ms debounce and never removes some quotes from a matched model's
-comparison.
+The page loads the complete authorized catalog through `view=catalog` and
+aggregates offers by category, concrete platform and case-insensitive request
+model ID. Identical names on different platforms remain separate. Each entry
+preserves an actual request ID for copying. Search and filters run on the loaded
+model entries. Matching a model retains all of its group quotes, source channels
+and pricing conditions in the comparison.
 
 Cards and list rows show per-unit input/output or unit-price ranges after
 applying each quote's own effective rate exactly once. Equal endpoints show one
@@ -240,7 +237,8 @@ unknown or non-finite base prices are excluded from ranges, with an incomplete-p
 notice; explicit zero remains zero. Failed personal-rate lookup labels ranges as
 default-rate references. Minimum displayed price does not select a routing group.
 
-Desktop controls remain fixed above the independently scrolling results.
+Desktop controls remain fixed above the independently scrolling results. On
+narrow screens the controls and results scroll together.
 
 Details identify the model in the `BaseDialog` title without repeating an
 in-body `<h3>` heading. The dialog body starts with a compact top metadata bar
@@ -281,13 +279,12 @@ Rate labels use 12 px text and compact padding to keep comparison rows short.
 Each quote header places its group name, source channel, public/subscription
 status and effective rate in one wrapping row, with descriptions below it.
 
-Default filters are all platforms and empty search. The server selects the page
-and applies model-name order; the page sorts the returned page consistently by
-model name, platform and stable model key. The current toolbar exposes no price
-sort control. Platform navigation uses the counts from the authorized response.
-Groups with no models add no card or navigation item; a page with no models
-displays the no-models message. Pagination uses the shared numbered pager and
-retains the current category, platform and search text.
+Default filters are all platforms and empty search. Every matching model in the
+selected category is shown in one scrollable results area, ordered by model
+name, platform and stable model key. Platform navigation counts the models
+matching the current category and search. Groups with no models add no card or
+navigation item. An empty catalog displays the no-models message, and an empty
+filtered result offers to reset the filters.
 
 Refresh retains valid platform/search/sort filters and updates open details by
 model identity. Removing one group quote updates the existing dialog; removing
@@ -306,9 +303,8 @@ extend freshness. It never stores tokens or responses in persistent browser
 storage. Entry and locale changes may reuse a fresh response; manual Refresh
 and Retry always invalidate it and perform a real request. Failed, aborted,
 unavailable-rate and superseded responses never populate the cache. Search and
-filter changes trigger server reads after the 300 ms debounce, and page changes
-read independently; there is no timer, focus or visibility refresh. Cached
-quote timestamps remain visible evidence of their original snapshot.
+filter changes reuse the loaded catalog. Cached quote timestamps identify the
+original snapshot.
 
 Successful channel creation, editing (including pricing and status changes),
 and deletion clear all catalog scopes in the same document and invalidate
