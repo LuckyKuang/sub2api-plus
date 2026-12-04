@@ -1492,8 +1492,10 @@ read-only. Product-version updates cannot change it; SDK upgrades require new
 source and wire evidence. Other presets still require a complete version.
 Account > global native profile > compiled default applies atomically.
 Both OAuth and API Key retain Step-Code; foreign client-family selections are rejected.
-Retries, probes, discovery and native Plan usage retain the credential owner's
-snapshot; failover resolves the new owner. Final header privacy remains mandatory
+Retries, probes, discovery and Plan usage retain the credential owner's
+snapshot; failover resolves the new owner. The opt-in API-key usage path sends
+only the trusted control request UA and uses the inference identity snapshot
+for call-triggered refreshes. Final header privacy remains mandatory
 for every path. The current cloud-login source review is Step-Code commit
 `17f98e9a53d5f2676aca3fab5e24425bcd3b25bf` (`login-client.ts`,
 `login-refresh.ts`, `pi-user-agent.ts`); the login body's `0.1.8` declaration comes

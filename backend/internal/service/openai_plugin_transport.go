@@ -77,7 +77,9 @@ func (s *OpenAIGatewayService) doOpenAIUpstreamPrepared(request *http.Request, _
 	if bridgeEnabled {
 		return s.doOpenAICodexCLIBridge(request, ownerProxyURL, credentialAccount, account)
 	}
-	return s.doOpenAIPreparedTransport(request, ownerProxyURL, credentialAccount, account)
+	response, responseErr = s.doOpenAIPreparedTransport(request, ownerProxyURL, credentialAccount, account)
+	s.cnProviderQuotaService.watchStepFunInference(request, credentialAccount, response)
+	return response, responseErr
 }
 
 func (s *OpenAIGatewayService) doOpenAIPreparedTransport(request *http.Request, ownerProxyURL string, owner, selected *Account) (*http.Response, error) {

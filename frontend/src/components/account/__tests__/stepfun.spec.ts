@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import CNOAuthPanel from '../CNOAuthPanel.vue'
 import CnBaseUrlPresets from '../CnBaseUrlPresets.vue'
+import StepFunUsageSettings from '../StepFunUsageSettings.vue'
 import { cnOAuthRequest } from '@/api/admin/cnOAuth'
 import { cnSupportsNativeResponses, defaultCNBaseUrl } from '../credentialsBuilder'
 import { identityNames, versionlessIdentityPresets } from '@/api/admin/outboundIdentity'
@@ -116,5 +117,13 @@ describe('StepFun official access requirements', () => {
     expect(identityNames.stepfun).toBe('StepFun · Step-Code')
     expect(versionlessIdentityPresets).toContain('stepfun')
     expect(cnSupportsNativeResponses('stepfun')).toBe(false)
+  })
+
+  it('only enables Step Plan lookup after a mode is chosen', async () => {
+    const wrapper = mount(StepFunUsageSettings, { props: { modelValue: '' } })
+    expect(wrapper.text()).toContain('admin.accounts.cnProviders.stepfun.usageNotConfigured')
+    expect(wrapper.text()).toContain('GET https://api.stepfun.com/step_plan/v1/usage')
+    await chooseSelect(wrapper, 'admin.accounts.cnProviders.stepfun.usageAuto')
+    expect(wrapper.emitted('update:modelValue')).toEqual([['auto']])
   })
 })

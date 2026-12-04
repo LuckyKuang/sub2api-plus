@@ -1545,6 +1545,7 @@
           />
           <p v-if="apiKeyHint" class="input-hint">{{ apiKeyHint }}</p>
         </div>
+        <StepFunUsageSettings v-if="form.platform === 'stepfun' && isStepFunPlanCNBase(apiKeyBaseUrl)" v-model="stepFunUsageQuery" />
 
         <!-- Gemini API Key tier selection -->
         <div v-if="form.platform === 'gemini' && isOfficialGeminiBaseUrl(apiKeyBaseUrl)">
@@ -3888,6 +3889,7 @@ import type {
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Select from '@/components/common/Select.vue'
+import StepFunUsageSettings from './StepFunUsageSettings.vue'
 import { getTimezoneOptions } from '@/utils/timezones'
 import { getCountryOptions } from '@/utils/countries'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
@@ -3924,6 +3926,8 @@ import {
   isCNProviderPlatform,
   isHeaderOverrideCapable,
   isMultiProtocolApiKeyPlatform,
+  isStepFunPlanCNBase,
+  stepFunUsageQueryMode,
   providerAccountModes,
   providerModeLabel,
   providerNativeProtocols,
@@ -4150,6 +4154,7 @@ let createSubmissionOwner: symbol | undefined
 const accountCategory = ref<'oauth-based' | 'apikey' | 'bedrock' | 'service_account'>('oauth-based') // UI selection for account category
 const addMethod = ref<AddMethod>('oauth') // For oauth-based: 'oauth' or 'setup-token'
 const apiKeyBaseUrl = ref('https://api.anthropic.com')
+const stepFunUsageQuery = ref<ReturnType<typeof stepFunUsageQueryMode>>('')
 const apiKeyValue = ref('')
 const stepFunOAuthSession = ref<string>()
 
@@ -5476,6 +5481,7 @@ const resetForm = () => {
   openCodeGoProtocolRules.value = cloneOpenCodeGoProtocolRules(defaultOpenCodeProtocolRules('zen'))
   adaptiveBaseUrls.value = { chat_completions: '', anthropic: '', responses: '' }
   apiKeyBaseUrl.value = 'https://api.anthropic.com'
+  stepFunUsageQuery.value = ''
   apiKeyValue.value = ''
   upstreamRequestIdHeader.value = ''
   editQuotaLimit.value = null
@@ -6052,6 +6058,9 @@ const handleSubmit = async () => {
     ).trim()
     if (apiProtocol.value !== 'adaptive' && resolvedCNBase) {
       credentials.base_url = resolvedCNBase
+    }
+    if (form.platform === 'stepfun' && isStepFunPlanCNBase(String(credentials.base_url)) && stepFunUsageQuery.value) {
+      credentials.stepfun_usage_query = stepFunUsageQuery.value
     }
     // 智谱团队版 Coding Plan：组织/项目 ID 写入凭据（非空才写）
     if (form.platform === 'zhipu' && accountMode.value === 'coding') {

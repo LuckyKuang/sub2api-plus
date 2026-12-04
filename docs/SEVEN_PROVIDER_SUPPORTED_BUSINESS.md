@@ -30,7 +30,7 @@ Anthropic/Gemini/Antigravity、支付和控制台认证专项不作为新增七�
 | DeepSeek | API Key；Harness 授权码与 PKCE 登录、重授权 | 原生 Messages；Chat/Responses 适配；模型能力过滤、用户与钱包观测；API Key 余额入口；首批 Anthropic 图片 Files 上传、本地列表/元数据、到期、删除与推理引用 | 原生 OAuth 使用 `x-dsh-auth-token`；官方协议未公布刷新操作，不能虚构刷新成功。当前只有一个授权地区。Files 仅支持已冻结的 Anthropic 家族与媒体类型，不泛称任意文件或 OpenAI Files 支持。 |
 | Kimi | API Key 的 payg/coding 配置；中国/国际设备授权、刷新和重授权 | 原生 Messages 及已有适配；模型发现、coding 用量和 API Key 余额/配额控制 | 登录、轮询、刷新、推理和控制保留同一地区、设备身份与凭据 owner；不能以通用 base URL 改写原生 issuer。 |
 | MiniMax | API Key/BYOK；中国/国际设备授权、PKCE、刷新和重授权 | 原生 Messages、BYOK Anthropic 独立入口及已有适配；既有套餐/用量控制链；global API Key Chat 的 `video_understanding` 文件上传和视频引用 | OAuth 与 BYOK 有各自身份声明；不能混用。首批 Files 仅允许已核实 profile；删除撤销本地引用并明确报告不支持远程删除，不虚构上游 list/metadata/delete。 |
-| StepFun / Step-Code | API Key；中国/国际 Step Plan 云端浏览器登录与重授权；独立的可选 Passport 账号会话 | 官方执行主协议 Chat Completions；Responses/Messages HTTP 转换；模型/能力与白名单、Step Plan 用量、现有 token 计费 | OAuth Plan、API Key PayG、API Key Plan × CN/global 共六 profiles 分别验收。原生 OAuth 固定地区和 Plan；静态模型 key 与可选账号会话分离。两桥不能证明上游原生 Responses、Messages 或 WS。 |
+| StepFun / Step-Code | API Key；中国/国际 Step Plan 云端浏览器登录与重授权；独立的可选 Passport 账号会话 | 官方执行主协议 Chat Completions；Responses/Messages HTTP 转换；模型/能力与白名单、Step Plan 用量、现有 token 计费 | OAuth Plan、API Key PayG、API Key Plan × CN/global 共六推理 profiles 分别验收。原生 OAuth 固定地区和 Plan；静态模型 key 与可选账号会话分离。中国站 Plan Key 可选手动或按实际调用触发的小时用量查询。两桥不能证明上游原生 Responses、Messages 或 WS。 |
 | Zhipu / ZCode | 手工 API Key；BigModel/Z.ai 账号关联；个人/团队 coding、Start Plan 与 off-peak | coding 项目解析、短期 PAT、模型/配额；Start Bearer 与独立 balance 权益/模型观测；off-peak Take/Status/Settle、可选持久恢复 | Start/off-peak 保留 Anthropic 通道，权限观测分别处理；团队需明确组织/项目。持久恢复默认关闭，启用需要专用外部密钥环；关闭时仍为进程内票据。PAT 轮换不等于业务登录续期。 |
 
 平台契约来源：

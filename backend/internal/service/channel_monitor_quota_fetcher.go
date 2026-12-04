@@ -231,7 +231,7 @@ func (f *ChannelMonitorQuotaFetcher) fetchLoadedAccount(ctx context.Context, acc
 	case domain.PlatformOpenCodeGo:
 		return f.fetchCNQuota(ctx, account, now)
 	case domain.PlatformStepFun:
-		if stepFunPlanUsageSupported(account) {
+		if stepFunOAuthPlanUsageSupported(account) {
 			return f.fetchCNQuota(ctx, account, now)
 		}
 		return quotaErrorSnapshot("cn_quota", "StepFun usage requires a personal Plan OAuth account", now)

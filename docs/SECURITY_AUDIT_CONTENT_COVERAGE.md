@@ -850,6 +850,11 @@ credential do not introduce a pre-audit upstream operation. Native upstream
 Responses WebSocket is not advertised for StepFun. The domestic account-type
 pass-through matrix includes StepFun alongside the existing providers.
 
+The opt-in API-key Step Plan usage lookup sends a separate account-level GET
+with no request content. The automatic trigger is on close of the actual
+upstream model response in the audited forwarding chain. Administrator
+lookups use the existing authenticated quota endpoint.
+
 StepFun's administrator-only OAuth model preview (`cn/oauth/stepfun/models`)
 accepts an owned ready session handle and reads a model catalog without creating
 an account. It carries no inference content and preserves the existing

@@ -223,7 +223,7 @@ func normalizeMonitorPrimaryModel(provider, checkMode, model string) string {
 func monitorAccountQuotaCapability(account *Account) error {
 	switch account.Platform {
 	case PlatformStepFun:
-		if stepFunPlanUsageSupported(account) {
+		if stepFunOAuthPlanUsageSupported(account) {
 			return nil
 		}
 		return ErrChannelMonitorAccountNotSupportable

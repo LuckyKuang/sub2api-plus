@@ -212,7 +212,7 @@ func TestStepQuotaRejectsMalformedCompleteSnapshot(t *testing.T) {
 			tc.mutate(payload)
 			body, err := json.Marshal(payload)
 			require.NoError(t, err)
-			tiers, _, usage := parseStepPlanUsage(body, time.Now())
+			tiers, _, usage := parseStepPlanUsage(body, time.Now(), false)
 			require.Nil(t, usage, "malformed snapshot cannot be a known unlimited observation")
 			require.Empty(t, tiers, "malformed snapshots cannot be advertised as valid available quota")
 		})
@@ -570,23 +570,80 @@ func TestNativeModelCatalogSyncRejectsResponseAfterRelink(t *testing.T) {
 
 const stepTokenUsageFixture = `{"schema_version":1,"scope":"personal_account","observed_at_ms":1792900000000,"account":{"id":"42"},"plan":{"state":"known","family":"token","name":"Token","subscription":null},"quota":{"state":"known","allowed":true,"reason":null,"windows":[],"credit_buckets":[{"type":"subscription","total":"9223372036854775807","remaining":"1","used_percent":25,"resets_at_ms":1793000000000,"expires_at_ms":1793600000000},{"type":"topup","total":"0","remaining":"0","used_percent":0,"resets_at_ms":null,"expires_at_ms":1793700000000},{"type":"future"}]}}`
 
-// Requirement: docs/providers/STEPFUN.md keeps manual API keys outside personal
-// Plan usage, so rejection must happen before any provider-bound request.
+// Unconfigured, automatic, and non-Plan keys cannot make an interactive lookup.
 func TestStepFunAPIKeyUsageIsRejectedBeforeUpstreamRequest(t *testing.T) {
+	for _, tc := range []struct{ name, base, mode string }{
+		{"unconfigured", "https://api.stepfun.com/step_plan/v1", ""},
+		{"automatic", "https://api.stepfun.com/step_plan/v1", "auto"},
+		{"pay-as-you-go", "https://api.stepfun.com/v1", "manual"},
+		{"compatible-supplier", "https://example.com/step_plan/v1", "manual"},
+		{"invalid-mode", "https://api.stepfun.com/step_plan/v1", "invalid"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := stepFunTestAccount("apikey", "cn")
+			a.Credentials["base_url"] = tc.base
+			if tc.mode != "" {
+				a.Credentials["stepfun_usage_query"] = tc.mode
+			}
+			repo := &kimiQuotaTestRepo{fakeCNProbeAccountRepo: fakeCNProbeAccountRepo{account: a}}
+			upstream := nativeControlOwnerUpstream{respond: func(*http.Request) (*http.Response, error) {
+				t.Error("an ineligible interactive lookup sent a provider request")
+				return nativeControlReply(stepCodingUsageFixture), nil
+			}}
+			result, err := NewCNProviderQuotaService(repo, nil, upstream, &config.Config{}).QueryUsage(context.Background(), a.ID)
+			require.Error(t, err)
+			require.Nil(t, result)
+			require.Nil(t, repo.updates)
+			if tc.mode == "manual" || tc.mode == "invalid" {
+				require.Error(t, validateStepFunCredentials(a.Platform, a.Type, a.Credentials))
+			}
+		})
+	}
+}
+
+func TestStepFunAPIKeyManualUsageSnapshot(t *testing.T) {
 	a := stepFunTestAccount("apikey", "cn")
-	repo := &kimiQuotaTestRepo{fakeCNProbeAccountRepo: fakeCNProbeAccountRepo{account: a}}
-	calls := 0
-	upstream := nativeControlOwnerUpstream{respond: func(*http.Request) (*http.Response, error) {
-		calls++
-		return nativeControlReply(stepCodingUsageFixture), nil
+	a.Credentials["base_url"] = "https://api.stepfun.com/step_plan/v1/"
+	a.Credentials["api_key"] = "step-plan-key"
+	a.Credentials["stepfun_usage_query"] = "manual"
+	require.NoError(t, validateStepFunCredentials(a.Platform, a.Type, a.Credentials))
+	repo := &cnQuotaGenerationRepo{accounts: map[int64]*Account{a.ID: a}}
+	status := http.StatusOK
+	requests := make(chan *http.Request, 3)
+	upstream := nativeControlOwnerUpstream{respond: func(req *http.Request) (*http.Response, error) {
+		requests <- req
+		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(stepTokenUsageFixture))}, nil
 	}}
+	svc := NewCNProviderQuotaService(repo, nil, upstream, &config.Config{})
+	result, err := svc.QueryUsage(context.Background(), a.ID)
+	require.NoError(t, err)
+	require.True(t, result.Success)
+	require.True(t, result.Persisted)
+	require.Equal(t, "Token", result.StepFunPlan.Name)
+	require.Equal(t, "9223372036854775807", result.StepFunPlan.Credits[0].Total)
+	require.Equal(t, "1", result.StepFunPlan.Credits[0].Remaining)
+	require.Equal(t, 75.0, *result.StepFunPlan.Credits[0].RemainingPercent)
+	require.Len(t, requests, 1)
+	req := <-requests
+	require.Equal(t, http.MethodGet, req.Method)
+	require.Equal(t, "https://api.stepfun.com/step_plan/v1/usage", req.URL.String())
+	require.Equal(t, "Bearer step-plan-key", req.Header.Get("Authorization"))
+	requireStepFunWire(t, req, false)
+	require.True(t, HTTPUpstreamRedirectsDisabled(req.Context()))
 
-	result, err := NewCNProviderQuotaService(repo, nil, upstream, &config.Config{}).QueryUsage(context.Background(), a.ID)
-
-	require.Error(t, err)
-	require.Nil(t, result)
-	require.Zero(t, calls, "a manual gateway/model key must never be sent to the personal Plan usage endpoint")
-	require.Nil(t, repo.updates)
+	status = http.StatusUnauthorized
+	failed, err := svc.QueryUsage(context.Background(), a.ID)
+	require.NoError(t, err)
+	require.False(t, failed.Success)
+	require.Equal(t, "Step Plan usage authentication failed (HTTP 401)", failed.Error)
+	require.Equal(t, result.StepFunPlan, a.Extra["stepfun_plan_usage"])
+	require.Equal(t, true, a.Extra["stepfun_usage_error"])
+	copyExtra, err := cloneAccountJSONMap(a.Extra)
+	require.NoError(t, err)
+	a.Credentials["api_key"] = "new-key"
+	RedactStepFunUsageExtra(a, copyExtra)
+	require.NotContains(t, copyExtra, "stepfun_plan_usage")
+	require.NotContains(t, copyExtra, "stepfun_usage_error")
 }
 
 // Requirement: docs/providers/STEPFUN.md exposes stable status categories while
@@ -722,7 +779,7 @@ func TestStepPlanUsageAvailabilityAndSchema(t *testing.T) {
 		{"missing expiry", strings.Replace(stepTokenUsageFixture, `,"expires_at_ms":1793700000000`, "", 1), nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			tiers, _, plan := parseStepPlanUsage([]byte(tc.body), time.Now())
+			tiers, _, plan := parseStepPlanUsage([]byte(tc.body), time.Now(), false)
 			require.Empty(t, tiers)
 			require.Equal(t, tc.want, plan)
 		})

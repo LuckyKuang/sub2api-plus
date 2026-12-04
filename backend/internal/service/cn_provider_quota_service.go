@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/LuckyKuang/sub2api-plus/internal/config"
@@ -74,12 +75,14 @@ type CNProviderQuotaProbeResult struct {
 // CNProviderQuotaService 探测 Kimi / Zhipu / MiniMax Coding Plan、OpenCode Go、
 // Command Code 与 Cline（ClinePass）的滚动窗口用量。
 type CNProviderQuotaService struct {
-	accountRepo    AccountRepository
-	httpUpstream   HTTPUpstream
-	cfg            *config.Config
-	flight         singleflight.Group
-	cnOAuthService *CNOAuthService
-	projectTokens  *ZhipuProjectTokenManager
+	accountRepo             AccountRepository
+	httpUpstream            HTTPUpstream
+	cfg                     *config.Config
+	flight                  singleflight.Group
+	cnOAuthService          *CNOAuthService
+	projectTokens           *ZhipuProjectTokenManager
+	stepFunUsageInFlight    sync.Map
+	claimStepFunUsageWindow func(context.Context, string, time.Duration) (bool, error)
 }
 
 // NewCNProviderQuotaService 构造 Coding Plan 额度探测服务。
@@ -102,6 +105,9 @@ func (s *CNProviderQuotaService) QueryUsage(ctx context.Context, accountID int64
 	account, err := s.loadCodingPlanAccount(ctx, accountID)
 	if err != nil {
 		return nil, err
+	}
+	if stepFunAPIKeyUsageMode(account) == stepFunUsageAutomatic {
+		return nil, infraerrors.BadRequest("STEPFUN_USAGE_AUTO_ONLY", "Step Plan usage refreshes automatically after model calls")
 	}
 	return s.QueryUsageForAccount(ctx, account)
 }
@@ -161,8 +167,24 @@ func (s *CNProviderQuotaService) queryUsageForAccount(ctx context.Context, accou
 	if usesZhipuProjectToken(account) {
 		return s.queryZhipuProjectUsage(ctx, account)
 	}
+	if stepFunAPIKeyUsageMode(account) != "" {
+		result, err := s.queryNativePlanUsage(ctx, account)
+		if err != nil || !result.Success {
+			// Store failure independently so the last successful observation remains visible.
+			saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+			defer cancel()
+			_, _ = persistCNControlExtra(saveCtx, s.accountRepo, account, map[string]any{
+				stepFunUsageErrorExtraKey:           true,
+				stepFunUsageErrorGenerationExtraKey: cnQuotaGeneration(account),
+			})
+		}
+		if err != nil {
+			return nil, infraerrors.New(http.StatusBadGateway, "STEPFUN_USAGE_UNAVAILABLE", "Step Plan usage request failed")
+		}
+		return result, nil
+	}
 	if account.IsDomesticOAuth() && (account.Platform == PlatformKimi || account.Platform == PlatformStepFun) {
-		return s.queryNativeOAuthUsage(ctx, account)
+		return s.queryNativePlanUsage(ctx, account)
 	}
 	provider := account.GetCodingPlanProvider()
 	if provider == PlatformCommandCode {
@@ -384,8 +406,8 @@ func validateCodingPlanAccount(account *Account) error {
 		return infraerrors.New(http.StatusNotFound, "CN_QUOTA_ACCOUNT_NOT_FOUND", "account not found")
 	}
 	if account.Platform == PlatformStepFun {
-		if !stepFunPlanUsageSupported(account) {
-			return infraerrors.New(http.StatusBadRequest, "CN_QUOTA_NOT_CODING_PLAN", "StepFun usage requires a personal Plan OAuth account")
+		if !stepFunOAuthPlanUsageSupported(account) && stepFunAPIKeyUsageMode(account) == "" {
+			return infraerrors.New(http.StatusBadRequest, "CN_QUOTA_NOT_CODING_PLAN", "StepFun usage requires Plan OAuth or a configured official China Step Plan API key")
 		}
 		return nil
 	}

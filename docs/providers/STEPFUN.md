@@ -266,15 +266,34 @@ includes Step Plan OAuth accounts. Channel `quota` and `quota_probe` monitors
 also accept StepFun OAuth accounts and use the same owner-bound snapshot path.
 Configured StepFun scheduling thresholds apply only to current-owner Coding
 Plan 5h/weekly windows; Unlimited windows and Token Plan Credit buckets never
-become threshold candidates. For manual API-key accounts, the list states that
-the credential type cannot query personal Step Plan usage and displays
-configured local quota separately. Local request usage remains in the Today
-Stats column. Native usage failures expose stable HTTP status categories for
-401/403, 404, 429 and other non-2xx responses without returning upstream bodies.
+become threshold candidates. API-key accounts keep configured local quota in
+the usage window, and local request usage remains in the Today Stats column.
+Plan usage failures expose stable HTTP status categories for 401/403, 404,
+429 and other non-2xx responses without returning upstream bodies.
+
+For an API-key account on `https://api.stepfun.com/step_plan/v1`, the create
+and edit dialogs offer **Step Plan usage lookup**. It is off by default.
+Configure **Manual lookup** or **Automatic lookup** to enable the [official
+usage API](https://platform.stepfun.com/docs/zh/step-plan/usage). The backend
+uses the saved Bearer key, trusted Step identity and account proxy on the fixed
+China endpoint with redirects disabled. Pay-as-you-go, international API-key
+and custom endpoints cannot enable this setting.
+
+Manual mode queries on an administrator's refresh action. Automatic mode
+queries in the background after the first real model response finishes, then
+after the first model response that finishes at least an hour after the last
+automatic attempt. A shared lease covers one attempt per hour per credential
+and proxy generation, including failures. Idle accounts, account-list mounts,
+model probes and channel monitors do not trigger this mode. The API-key
+snapshot shows the Plan name, exact Credit amounts, percentages and expiry or
+reset times as supplied by the usage API. It records the last successful
+refresh time and shows a separate failure state when a lookup fails. A new key
+or proxy invalidates the old observation. API-key observations are display-only.
 
 Credit buckets are isolated from rolling window scheduling and currency
-accounting. The projection stores percentages and times without raw Credit
-balances. Gateway billing uses configured model pricing.
+accounting. OAuth stores percentages and times. The API-key display also
+stores exact Credit amounts as decimal strings. Gateway billing uses configured
+model pricing.
 [Step Code account usage contract](https://github.com/stepfun-ai/Step-Code/blob/c1e9e299674df15bf65d83437eaa60cb49c64de0/packages/coding-agent/docs/account-usage.md#account).
 
 Migration 277 extends platform/probe constraints.
@@ -385,6 +404,7 @@ live provider acceptance:
 | Six profiles × three HTTP entries × streaming/buffered, reasoning/text/cache and independent USD charges | `service/TestStepFunCapabilityBasicMatrix` |
 | Independent model prices, explicit channel overrides, unknown/router manual pricing, and rejection of malformed Plan or wallet observations | `service/TestStepFunPricingOfficialRatesAndReferenceCoverage`; `service/TestStepFunPricingCatalogAndChannelOverrides`; `service/TestStepFunOfficialCachedUsageAcrossProtocols`; `service/TestStepFunCreditsAndWalletsNeverBecomePercentageQuota` |
 | OAuth Coding windows, Token Plan Credits, monitoring, thresholds, availability, and credential-owner persistence | `service/TestStepExplicitlyUnlimitedSnapshotClearsAllPreviousWindows`; `service/TestStepTokenPlanPersistsSeparateOwnerBoundCreditSnapshot`; `service/TestStepPlanUsageAvailabilityAndSchema`; `service/TestStepTokenPlanRejectsLateOwnerResponse`; `service/TestEvaluateAccountSchedulingThreshold_StepFunUsesCurrentCodingSnapshot`; `service/TestQuotaFetcher_StepFunOAuthUsesCNQuota`; `CNProviderQuotaCell.spec.ts`; `AccountUsageCell.spec.ts` |
+| API-key lookup only when configured, precise amounts, failed and changed-owner snapshots, call-triggered shared hourly window | `service/TestStepFunAPIKeyUsageIsRejectedBeforeUpstreamRequest`; `service/TestStepFunAPIKeyManualUsageSnapshot`; `service/TestStepFunAPIKeyAutomaticUsageFromInference`; `CNProviderQuotaCell.spec.ts` |
 | Two interleaved tools, complete arguments and actual second-turn Chat history | `service/TestStepFunCapabilityParallelToolsAndResults`; `apicompat/TestStepFunParallelChatToolsKeepIndependentAnthropicBlockLifecycles` |
 | Rejections, explicit HTTP 200/SSE errors, EOF/read failures, missing usage/sentinel and caller cancellation | `service/TestStepFunCapabilityFailuresNeverBecomeSuccess`; `service/TestStepFunCapabilityStreamFailureAndTerminationContract`; `service/TestStepFunCapabilityCompletedWithoutUsageKeepsUnknownBillingSource` |
 | In-flight key/profile/proxy replacement, including same-row proxy edits and unchanged-owner control | `service/TestStepFunCapabilityLate401CannotQuarantineReplacementOwner` |
