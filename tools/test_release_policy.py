@@ -274,6 +274,10 @@ class ReleaseContainerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "repo with spaces"
             root.mkdir()
+            staging_root = root / "temp"
+            staging_root.mkdir()
+            sentinel = staging_root / "keep.txt"
+            sentinel.write_text("keep", encoding="utf-8")
             notes = Path(temp) / "external notes.md"
             content = valid_notes()
             notes.write_text(content, encoding="utf-8")
@@ -300,7 +304,9 @@ class ReleaseContainerTests(unittest.TestCase):
             self.assertEqual(result.returncode, 4)
             self.assertTrue(staged)
             self.assertFalse(staged[0].exists())
-            self.assertFalse((root / "temp").exists())
+            self.assertTrue(staging_root.is_dir())
+            self.assertEqual(sentinel.read_text(encoding="utf-8"), "keep")
+            self.assertEqual(list(staging_root.iterdir()), [sentinel])
             self.assertEqual(notes.read_text(encoding="utf-8"), content)
 
     def test_runner_cannot_launch_publication_commands(self) -> None:
