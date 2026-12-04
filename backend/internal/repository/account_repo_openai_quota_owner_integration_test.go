@@ -125,7 +125,7 @@ func (w *openAIQuotaOwnerWire) factory(route string) (*req.Client, error) {
 			w.headers = append(w.headers, request.Header.Clone())
 			w.routes = append(w.routes, route)
 			status, body := http.StatusOK, `{"code":"ok","windows_reset":1}`
-			if w.agent && len(w.headers) == 1 {
+			if w.agent && len(w.headers) == 2 {
 				status, body = http.StatusUnauthorized, `{"error":{"code":"invalid_task_id"}}`
 			}
 			return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(body)), Request: request}, nil
@@ -195,8 +195,10 @@ func TestOpenAIQuotaOwnerRefreshFinalWriteCannotOverwriteExternalRelink(t *testi
 			require.Equal(t, "original-chatgpt-owner", got.GetCredential("chatgpt_account_id"))
 			require.Equal(t, "rotated-original-access", got.GetCredential("access_token"))
 			require.Equal(t, []string{"rotated-original-access"}, tokenCache.tokens)
-			require.Len(t, wire.headers, 1)
-			require.Equal(t, "Bearer rotated-original-access", wire.headers[0].Get("Authorization"))
+			require.Len(t, wire.headers, 2, "credit details precede the consume call")
+			for _, header := range wire.headers {
+				require.Equal(t, "Bearer rotated-original-access", header.Get("Authorization"))
+			}
 			require.Equal(t, 1, cnControlOutboxCount(t, expected.ID))
 			require.Empty(t, schedulerCache.setAccounts)
 			require.Equal(t, []int64{expected.ID}, schedulerCache.deleteIDs)
@@ -291,7 +293,7 @@ func TestOpenAIQuotaOwnerTaskFinalWriteCannotOverwriteExternalRelink(t *testing.
 				assert.Equal(t, "replacement-chatgpt-owner", got.GetCredential("chatgpt_account_id"))
 				assert.Equal(t, "replacement-runtime", got.GetCredential("agent_runtime_id"))
 				assert.Equal(t, "replacement-task", got.GetCredential("task_id"))
-				assert.Len(t, wire.headers, 1, "a task registered for the old owner cannot authorize a retry")
+				assert.Len(t, wire.headers, 2, "credit details and the rejected consume cannot authorize a retry")
 				assert.Zero(t, cnControlOutboxCount(t, expected.ID))
 				assert.Empty(t, cache.setAccounts)
 				return
@@ -299,8 +301,8 @@ func TestOpenAIQuotaOwnerTaskFinalWriteCannotOverwriteExternalRelink(t *testing.
 			require.NoError(t, err)
 			require.Equal(t, "registered-original-task", got.GetCredential("task_id"))
 			require.Equal(t, "original-runtime", got.GetCredential("agent_runtime_id"))
-			require.Len(t, wire.headers, 2)
-			encoded := strings.TrimPrefix(wire.headers[1].Get("Authorization"), "AgentAssertion ")
+			require.Len(t, wire.headers, 3)
+			encoded := strings.TrimPrefix(wire.headers[2].Get("Authorization"), "AgentAssertion ")
 			raw, err := base64.RawURLEncoding.DecodeString(encoded)
 			require.NoError(t, err)
 			var assertion map[string]string
@@ -331,8 +333,8 @@ func TestOpenAIQuotaOwnerTaskCASMissReusesConcurrentSameOwnerTask(t *testing.T) 
 	require.NoError(t, err)
 	require.Equal(t, "concurrently-registered-task", got.GetCredential("task_id"))
 	require.Equal(t, "original-runtime", got.GetCredential("agent_runtime_id"))
-	require.Len(t, wire.headers, 2)
-	raw, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(wire.headers[1].Get("Authorization"), "AgentAssertion "))
+	require.Len(t, wire.headers, 3)
+	raw, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(wire.headers[2].Get("Authorization"), "AgentAssertion "))
 	require.NoError(t, err)
 	var assertion map[string]string
 	require.NoError(t, json.Unmarshal(raw, &assertion))
@@ -368,7 +370,7 @@ func TestOpenAIQuotaOwnerPersistenceFailureStopsQuotaAndCache(t *testing.T) {
 				require.NoError(t, err)
 				require.Equal(t, expected.Credentials, got.Credentials)
 				if agent {
-					require.Len(t, wire.headers, 1)
+					require.Len(t, wire.headers, 2)
 				} else {
 					require.Empty(t, wire.headers)
 				}

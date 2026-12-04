@@ -103,7 +103,7 @@ func TestCodexOfficialPromptCacheTTLPreservedAcrossTransportsAndTurns(t *testing
 							sent, _, err = normalizeOpenAIPromptCacheControlsForAccount(sent, account, "gpt-6.1-sol")
 						}
 					case "websocket_http_bridge":
-						_, err = svc.proxyOpenAIWSHTTPBridgeTurn(context.Background(), c, account, "fixture", body, len(body), "gpt-6.1-sol", "", "", "", "", 1, func([]byte) error { return nil })
+						_, err = svc.proxyOpenAIWSHTTPBridgeTurn(context.Background(), c, account, "fixture", body, len(body), "gpt-6.1-sol", "", "", "", "", 1, nil, func([]byte) error { return nil })
 						sent = upstream.lastBody
 					}
 					require.NoError(t, err)

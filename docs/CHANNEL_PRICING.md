@@ -684,6 +684,13 @@ window; it does not inherit the GPT-6 long-context threshold. Opus 5.5 retains
 its Fast/priority 2x pricing. Explicit channel prices, context intervals and
 tier multipliers retain their existing precedence over model defaults.
 
+Gemini 4 Argon and Carbon use the formal fallback rates from December 1, 2026:
+`$4` input, `$20` output and `$0.20` cached input per million tokens, with
+Priority at `1.8x`. The previous promotional rates are no longer used for new
+fallback pricing. Argon Cyber Permissive keeps its independent Vertex card, and
+explicit channel prices or a request's frozen pricing snapshot still take
+precedence.
+
 ### Ultrafast channel multiplier
 
 `ultrafast_multiplier` on a channel model card prices the OpenAI ultrafast

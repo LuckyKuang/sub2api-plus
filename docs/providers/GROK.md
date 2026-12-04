@@ -491,7 +491,10 @@ The catalog includes `grok-4.6` (`grok-4.6-latest` maps to it). Unregistered
 Grok text models fall back to the `grok-4.5` price card.
 
 OAuth refresh can replace a stale subscription snapshot with the JWT `tier`
-when that value is more recent. Cross-client model mapping
+when that value is more recent. Scheduler metadata projection preserves the same
+live-JWT-first precedence before full-account hydration, falls back to the saved
+`subscription_tier`, and never copies access or refresh tokens into the slim
+metadata record. Cross-client model mapping
 (`grok_cross_client_model_map_enabled`) stays opt-in. Password authorization
 remains disabled.
 

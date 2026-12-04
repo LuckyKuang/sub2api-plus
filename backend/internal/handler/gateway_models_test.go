@@ -592,8 +592,9 @@ func TestGatewayCodexModels_GeneratedManifestUsesFinalBodyETag(t *testing.T) {
 
 	second := httptest.NewRecorder()
 	secondContext, _ := gin.CreateTestContext(second)
+	require.True(t, strings.HasPrefix(etag, "W/"))
 	secondContext.Request = httptest.NewRequest(http.MethodGet, "/models?client_version=0.163.0", nil)
-	secondContext.Request.Header.Set("If-None-Match", "W/"+etag)
+	secondContext.Request.Header.Set("If-None-Match", etag)
 	secondContext.Set(string(middleware2.ContextKeyAPIKey), &service.APIKey{Group: group})
 	prepareGatewayMetadataTest(h, secondContext)
 	h.CodexModels(secondContext)

@@ -107,7 +107,7 @@ func testCodexCLIBridgeSubmittedReadFailure(t *testing.T, kind string, status in
 				_, err = svc.ForwardAsAnthropic(ctx, c, account, body, "", "")
 			case "ws-http-bridge":
 				body = []byte(`{"type":"response.create","model":"gpt-5.1","input":"hello"}`)
-				_, err = svc.proxyOpenAIWSHTTPBridgeTurn(ctx, c, account, "access", body, len(body), "gpt-5.1", "", "", "", "", 1, func([]byte) error { return nil })
+				_, err = svc.proxyOpenAIWSHTTPBridgeTurn(ctx, c, account, "access", body, len(body), "gpt-5.1", "", "", "", "", 1, nil, func([]byte) error { return nil })
 			default:
 				_, err = svc.Forward(ctx, c, account, body)
 			}

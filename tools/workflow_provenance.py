@@ -83,6 +83,16 @@ def require_successful_workflows(
     return matches
 
 
+def _workflow_name(run: dict[str, object]) -> str:
+    # GitHub sets the REST `name` field to the workflow run's display_title
+    # when run-name is customized. The path remains the stable workflow identity.
+    path = str(run.get("path") or "").partition("@")[0]
+    for name, (expected_path, _) in CANDIDATE_WORKFLOWS.items():
+        if path == expected_path:
+            return name
+    return str(run.get("name") or "")
+
+
 def list_branch_runs(
     repository: str, branch: str, sha: str, *, event: str = "push",
 ) -> list[object]:
@@ -121,7 +131,7 @@ def list_branch_runs(
     if data.get("total_count", 0) > len(data["workflow_runs"]):
         raise WorkflowProvenanceError("exact-SHA workflow evidence exceeds the complete response window")
     return [
-        {"workflowName": run.get("name"), "event": run.get("event"),
+        {"workflowName": _workflow_name(run), "event": run.get("event"),
          "headBranch": run.get("head_branch"), "headSha": run.get("head_sha"),
          "status": run.get("status"), "conclusion": run.get("conclusion"),
          "url": run.get("html_url"), "databaseId": run.get("id"),

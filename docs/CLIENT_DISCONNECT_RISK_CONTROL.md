@@ -19,6 +19,22 @@ re-enabling the feature therefore starts a new streak. A threshold change
 applies to requests finalized after the change and does not scan historical
 users.
 
+## Retry hints and pre-output reset replay
+
+Temporary gateway failures may emit `Retry-After` for HTTP `429`, `503` and `529`
+when a persisted cooldown or explicit upstream rate-limit hint provides a recovery
+time. `gateway.retry_after_max_seconds` caps the value at 300 seconds by default.
+Unknown recovery times, `404 model_not_found`, capacity-shed responses and generic
+5xx responses do not invent a hint.
+
+OpenAI pre-output connection-reset replay is separate from account failover and
+defaults off. Set `gateway.openai_retry_on_connection_reset_before_output=true`
+only when the duplicate-billing risk is acceptable: the first attempt may already
+have been accepted upstream. The replay is limited to one same-account attempt,
+requires a replayable body and an uncommitted client response, and excludes
+timeouts, cancellation, dial/proxy failures and plugin hand-offs that may already
+have executed.
+
 ## Counting Contract
 
 A request affects the streak only after an authenticated external request has

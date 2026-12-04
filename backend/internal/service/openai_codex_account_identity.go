@@ -99,6 +99,22 @@ func codexAccountIdentityNamespace(account *Account) string {
 	return ""
 }
 
+// isolateOpenAIUpstreamSessionID preserves API-key isolation while adding the
+// selected credential namespace. A failover cannot send the same session
+// identity through two different credential owners.
+func isolateOpenAIUpstreamSessionID(apiKeyID int64, account *Account, raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	namespace := codexAccountIdentityNamespace(account)
+	if namespace == "" {
+		return isolateOpenAISessionID(apiKeyID, raw)
+	}
+	sum := sha256.Sum256([]byte(fmt.Sprintf("u%d:a%s:%s", apiKeyID, namespace, raw)))
+	return fmt.Sprintf("%x", sum[:8])
+}
+
 // resolveCodexAccountIdentityValue preserves the timestamp of a valid v7
 // identifier while namespacing its random bits. Legacy and synthetic inputs use
 // the shared durable mapping; no request-local clock becomes a session ID.

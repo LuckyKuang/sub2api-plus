@@ -177,7 +177,11 @@ func TestCodexWSMigrationDirectionsRegression(t *testing.T) {
 							headers = dialer.DialHeaders()[0]
 						default:
 							require.Len(t, wsWire.writes, 1)
-							require.Equal(t, "complete root", wsWire.writes[0]["input"])
+							if to == AccountTypeOAuth {
+								require.Equal(t, []any{map[string]any{"content": "complete root", "role": "user", "type": "message"}}, wsWire.writes[0]["input"])
+							} else {
+								require.Equal(t, "complete root", wsWire.writes[0]["input"])
+							}
 							headers = dialer.DialHeaders()[0]
 							cacheKey, _ = wsWire.writes[0]["prompt_cache_key"].(string)
 						}

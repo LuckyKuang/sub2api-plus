@@ -274,6 +274,10 @@ class ReleaseContainerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "repo with spaces"
             root.mkdir()
+            staging_root = root / "temp"
+            staging_root.mkdir()
+            sentinel = staging_root / "keep.txt"
+            sentinel.write_text("keep", encoding="utf-8")
             notes = Path(temp) / "external notes.md"
             content = valid_notes()
             notes.write_text(content, encoding="utf-8")
@@ -300,7 +304,9 @@ class ReleaseContainerTests(unittest.TestCase):
             self.assertEqual(result.returncode, 4)
             self.assertTrue(staged)
             self.assertFalse(staged[0].exists())
-            self.assertFalse((root / "temp").exists())
+            self.assertTrue(staging_root.is_dir())
+            self.assertEqual(sentinel.read_text(encoding="utf-8"), "keep")
+            self.assertEqual(list(staging_root.iterdir()), [sentinel])
             self.assertEqual(notes.read_text(encoding="utf-8"), content)
 
     def test_runner_cannot_launch_publication_commands(self) -> None:
@@ -693,6 +699,23 @@ class WorkflowProvenanceTests(unittest.TestCase):
         self.assertIn("event=push", args[2])
         self.assertEqual(runs[0]["headSha"], OFFICIAL_COMMIT)
         self.assertEqual(runs[0]["workflowName"], "CI")
+
+    def test_api_uses_workflow_path_when_name_is_display_title(self) -> None:
+        payload = {"total_count": 1, "workflow_runs": [{
+            "name": "PR 214 base " + "a" * 40,
+            "display_title": "PR 214 base " + "a" * 40,
+            "path": ".github/workflows/backend-ci.yml",
+            "event": "pull_request", "head_branch": "release/candidate",
+            "head_sha": OFFICIAL_COMMIT, "status": "completed",
+            "conclusion": "success",
+        }]}
+        with mock.patch.object(subprocess, "run", return_value=subprocess.CompletedProcess(
+                [], 0, json.dumps(payload), "")):
+            runs = workflow_provenance.list_branch_runs(
+                "owner/repo", "release/candidate", OFFICIAL_COMMIT, event="pull_request",
+            )
+        self.assertEqual(runs[0]["workflowName"], "CI")
+        self.assertEqual(runs[0]["title"], "PR 214 base " + "a" * 40)
 
     def test_incomplete_api_window_fails_closed(self) -> None:
         with mock.patch.object(subprocess, "run", return_value=subprocess.CompletedProcess(

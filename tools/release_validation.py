@@ -89,9 +89,10 @@ def run(command: Sequence[str], *, root: Path) -> subprocess.CompletedProcess[st
                     # Mount only the requested notes, not the user's credentials
                     # directory or the rest of an external parent directory.
                     staging_root = root / "temp"
-                    if not staging_root.exists():
-                        staging_root.mkdir()
-                        resources.callback(staging_root.rmdir)
+                    # temp/ is an ignored, shared staging root. Keep it in place:
+                    # removing it can race with another release/validation process
+                    # and is unnecessary once the per-run directory is cleaned.
+                    staging_root.mkdir(parents=True, exist_ok=True)
                     staging = Path(resources.enter_context(tempfile.TemporaryDirectory(
                         prefix="release-validation-", dir=staging_root
                     )))

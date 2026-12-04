@@ -659,8 +659,13 @@ to schedule:
   retain their prices and selling factors. The downstream response body is
   never rewritten by billing. The `x-openai-model` spelling is accepted as well.
 
-- `x-models-etag` marks the upstream model-catalog revision and is recorded
-  as a structured log signal for the future pinned-models integration.
+- `x-models-etag` marks the upstream model-catalog revision. The gateway records
+  a bounded, ten-minute mapping from each upstream ETag to the group-specific
+  manifest ETag it served, including every source of a merged pinned-account
+  manifest. `codex.response.metadata` is translated to the served ETag on native
+  WS, WSv2 and HTTP-bridge paths; an unknown mapping is removed so the client
+  falls back to its normal catalog TTL. This never refreshes or rewrites the
+  pinned catalog bytes or the manually selected Codex identity.
 - The `codex_rollout_budget_units` declaration in `response.completed` usage
   is a fractional JSON number; the gateway parses and records it per usage
   log as a reserved billing dimension and does not use it in cost calculation
@@ -956,6 +961,34 @@ gateway timeout from the gateway's own response-header, first-semantic-output,
 and WebSocket first-semantic-output deadlines. A first-output timeout may use
 the existing single, pre-output controlled failover path; it is never enabled
 after semantic output has reached the client.
+
+## v0.2.27 WebSocket compatibility
+
+Native Codex WebSocket upstreams receive the same string-`input` normalization as
+HTTP Responses: a nonempty string becomes one user message and whitespace becomes
+an empty list. Only the outbound copy changes; the original payload remains the
+audit, replay and session-history source. Agent namespace `function_call_output`
+items without `call_id`, including `browser_tabs` and future context names, are
+normalized to untrusted user text under the canonical audit boundary.
+
+Client-visible `response.failed` and `error` events strip only the upstream
+`misalignment` detail on HTTP/SSE, native WS, WSv2 and HTTP-bridge paths. Stable
+status, code and message remain governed by the Plus public error catalog.
+API-key Chat Completions accounts may opt into `openai_chat_session_id`; the
+gateway emits an API-key-isolated `X-Session-ID` derived from the canonical
+session source without selecting or replacing outbound identity.
+
+HTTP-bridge replay history is byte-bounded. When a turn cannot be retained, the
+gateway drops the history atomically; a later continuation that requires it closes
+with `1013` and asks the client to reconnect with full input. An independent
+uncached turn still retains its current-turn failover payload.
+
+`gateway.openai_retry_on_connection_reset_before_output` defaults to `false`.
+When enabled, a reset/EOF before any client-visible output may replay once on the
+same account, excluding dial/proxy/timeout/cancellation failures, plugin sends
+that may already have executed, non-replayable bodies and committed responses.
+The first attempt may already have been billed upstream, so enabling this is an
+explicit duplicate-billing trade-off.
 
 ## WebSocket Ingress Limits
 
