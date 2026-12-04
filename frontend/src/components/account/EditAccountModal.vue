@@ -85,6 +85,7 @@
             {{ t('admin.accounts.cnProviders.apiProtocol.responsesFallbackDesc') }}
           </p>
         </div>
+        <StepFunUsageSettings v-if="account.platform === 'stepfun' && isStepFunPlanCNBase(editBaseUrl)" v-model="stepFunUsageQuery" />
         <!-- OpenCode Zen vs GO -->
         <div v-if="isCNApiKeyAccount && account.platform === 'opencode_go'">
           <label class="input-label">{{ t('admin.accounts.cnProviders.accountMode.title') }}</label>
@@ -3010,6 +3011,7 @@ import { ref, reactive, computed, watch, nextTick, onScopeDispose, onBeforeUnmou
 import { accountOAuthOwnerSnapshot } from '@/utils/accountOAuthOwnerSnapshot'
 
 import { useI18n } from 'vue-i18n'
+import StepFunUsageSettings from './StepFunUsageSettings.vue'
 import { useAppStore } from '@/stores/app'
 
 import { adminAPI } from '@/api/admin'
@@ -3073,6 +3075,8 @@ import {
   defaultOpenCodeProtocolRules,
   defaultProviderProtocolRules,
   isMultiProtocolApiKeyPlatform,
+  isStepFunPlanCNBase,
+  stepFunUsageQueryMode,
   parseOpenCodeGoProtocolRules,
   providerAccountModes,
   providerModeLabel,
@@ -3213,6 +3217,7 @@ watch([() => props.show, () => props.account?.id], () => {
   submitting.value = false
 })
 const editBaseUrl = ref('https://api.anthropic.com')
+const stepFunUsageQuery = ref<ReturnType<typeof stepFunUsageQueryMode>>('')
 const editApiKey = ref('')
 
 // ── 国产供应商（Kimi / Zhipu / DeepSeek）account_mode / api_protocol 编辑 ──
@@ -4429,6 +4434,7 @@ const syncFormFromAccount = (newAccount: Account | null) => {
   // Initialize API Key fields for apikey type
   if (newAccount.type === 'apikey' && newAccount.credentials) {
     const credentials = newAccount.credentials as Record<string, unknown>
+    stepFunUsageQuery.value = stepFunUsageQueryMode(credentials.stepfun_usage_query)
     // 国产供应商：读取 account_mode 与 api_protocol 作为可编辑初始值
     // （编辑弹窗允许修正两者，用于修复早期存错默认值的账号）。
     if (isMultiProtocolApiKeyPlatform(newAccount.platform)) {
@@ -5315,7 +5321,14 @@ const handleSubmit = async () => {
       if (isCNApiKeyAccount.value) {
         newCredentials.account_mode = currentOpenCodeOrCNMode()
         newCredentials.api_protocol = editApiProtocol.value
-        if (props.account.platform === 'stepfun') newCredentials.region = editBaseUrl.value.startsWith('https://api.stepfun.ai/') ? 'global' : 'cn'
+        if (props.account.platform === 'stepfun') {
+          newCredentials.region = editBaseUrl.value.startsWith('https://api.stepfun.ai/') ? 'global' : 'cn'
+          if (isStepFunPlanCNBase(editBaseUrl.value) && stepFunUsageQuery.value) {
+            newCredentials.stepfun_usage_query = stepFunUsageQuery.value
+          } else {
+            delete newCredentials.stepfun_usage_query
+          }
+        }
         if (editApiProtocol.value === 'adaptive') {
           const defaults = defaultCNAdaptiveBaseUrls(adaptivePresetPlatform.value, currentOpenCodeOrCNMode())
           const protocolBaseUrls: Record<string, string> = {}

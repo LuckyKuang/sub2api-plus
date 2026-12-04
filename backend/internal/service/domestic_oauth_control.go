@@ -80,10 +80,15 @@ func (s *CNOAuthService) prepareControlRequest(req *http.Request, a *Account) er
 	return nil
 }
 
-func (s *CNProviderQuotaService) queryNativeOAuthUsage(ctx context.Context, a *Account) (*CNProviderQuotaProbeResult, error) {
+func (s *CNProviderQuotaService) queryNativePlanUsage(ctx context.Context, a *Account) (*CNProviderQuotaProbeResult, error) {
 	target := cnoauth.ModelBase(a.Platform, a.GetCredential("oauth_region")) + "/v1/usages"
+	apiKeyUsage := stepFunAPIKeyUsageMode(a) != ""
 	if a.Platform == PlatformStepFun {
 		target = cnoauth.ModelBase(a.Platform, a.GetCredential("oauth_region")) + "/usage"
+	}
+	if apiKeyUsage {
+		target = stepFunPlanCNBase + "/usage"
+		ctx = WithHTTPUpstreamRedirectsDisabled(ctx)
 	}
 	target, err := cnValidateProbeURL(s.cfg, target)
 	if err != nil {
@@ -105,10 +110,23 @@ func (s *CNProviderQuotaService) queryNativeOAuthUsage(ctx context.Context, a *A
 		if err != nil {
 			return nil, err
 		}
-		return s.httpUpstream.Do(prepareAccountOutboundRequest(attempt, queryOwner), proxyURL, queryOwner.ID, maxInt(queryOwner.Concurrency, 1))
+		attempt = prepareAccountOutboundRequest(attempt, queryOwner)
+		if err := OutboundPreparationError(attempt.Context()); err != nil {
+			return nil, err
+		}
+		return s.httpUpstream.Do(attempt, proxyURL, queryOwner.ID, maxInt(queryOwner.Concurrency, 1))
 	}
 	var resp *http.Response
-	if a.Platform == PlatformKimi {
+	source := "native_oauth"
+	if apiKeyUsage {
+		key := strings.TrimSpace(a.GetCNAPIKey())
+		if key == "" {
+			return nil, errors.New("step plan API key is missing")
+		}
+		source = "api_key"
+		req.Header.Set("Authorization", "Bearer "+key)
+		resp, err = send(req)
+	} else if a.Platform == PlatformKimi {
 		resp, err = oauth.roundTripNativeOAuthWithPrepare(req, a, oauth.prepareKimiQuotaRequest, send)
 	} else {
 		if err = oauth.prepareRequest(req, a); err != nil {
@@ -125,7 +143,7 @@ func (s *CNProviderQuotaService) queryNativeOAuthUsage(ctx context.Context, a *A
 	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, cnQuotaMaxBodyBytes+1))
 	now := time.Now().UTC()
-	result := &CNProviderQuotaProbeResult{Provider: a.Platform, Source: "native_oauth", FetchedAt: now.Unix(), StatusCode: resp.StatusCode}
+	result := &CNProviderQuotaProbeResult{Provider: a.Platform, Source: source, FetchedAt: now.Unix(), StatusCode: resp.StatusCode}
 	if err != nil || len(body) > cnQuotaMaxBodyBytes {
 		result.Error = "Native usage response unavailable"
 		return result, nil
@@ -150,7 +168,7 @@ func (s *CNProviderQuotaService) queryNativeOAuthUsage(ctx context.Context, a *A
 			validSnapshot = len(result.Tiers) > 0
 		}
 	} else {
-		result.Tiers, result.PlanLevel, result.StepFunPlan = parseStepPlanUsage(body, now)
+		result.Tiers, result.PlanLevel, result.StepFunPlan = parseStepPlanUsage(body, now, apiKeyUsage)
 		validSnapshot = result.StepFunPlan != nil
 	}
 	if !validSnapshot {
@@ -160,6 +178,10 @@ func (s *CNProviderQuotaService) queryNativeOAuthUsage(ctx context.Context, a *A
 	updates := cnQuotaSnapshotExtraUpdates(a.Platform, result.Tiers, now)
 	if result.StepFunPlan != nil {
 		updates[stepFunPlanUsageExtraKey] = result.StepFunPlan
+	}
+	if apiKeyUsage {
+		updates[stepFunUsageErrorExtraKey] = nil
+		updates[stepFunUsageErrorGenerationExtraKey] = nil
 	}
 	if cnQuotaRequiresGeneration(queryOwner) || result.StepFunPlan != nil {
 		cnQuotaBoundExtraUpdates(queryOwner, updates)

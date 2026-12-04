@@ -474,7 +474,9 @@ describe('AccountUsageCell', () => {
       quota_used: 6,
     })
     const wrapper = mount(AccountUsageCell, { props: { account }, global: { stubs: cnUsageCellStubs } })
-    expect(wrapper.text()).toContain('admin.accounts.cnProviders.stepfun.apiKeyUsageUnsupported')
+    expect(wrapper.text()).toContain(mode === 'coding'
+      ? 'admin.accounts.cnProviders.stepfun.usageNotConfigured'
+      : 'admin.accounts.cnProviders.stepfun.apiKeyUsageUnsupported')
     expect(wrapper.text()).toContain('admin.accounts.cnProviders.stepfun.localQuota')
     expect(wrapper.text()).toContain('25%')
     expect(wrapper.text()).toContain('60%')

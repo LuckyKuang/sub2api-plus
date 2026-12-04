@@ -28,8 +28,12 @@ export interface ZhipuStartPlanEntitlement {
 export interface StepFunPlanUsage {
   family: 'coding' | 'token' | 'none'
   quota_state: 'known' | 'partial'
+  name?: string
+  expires_at_ms?: number
   credits?: {
     type: 'subscription' | 'topup'
+    total?: string
+    remaining?: string
     remaining_percent?: number
     resets_at_ms?: number
     expires_at_ms?: number

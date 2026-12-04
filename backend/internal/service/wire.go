@@ -1221,6 +1221,12 @@ func ProvideCNOAuthService(proxyRepo ProxyRepository, accountRepo AccountReposit
 	svc.refreshAPI = refreshAPI
 	svc.modelTester = tester
 	gateway.cnOAuthService = svc
+	gateway.cnProviderQuotaService = quota
+	if redisClient != nil {
+		quota.claimStepFunUsageWindow = func(ctx context.Context, key string, ttl time.Duration) (bool, error) {
+			return redisClient.SetNX(ctx, key, 1, ttl).Result()
+		}
+	}
 	tester.cnOAuthService = svc
 	quota.cnOAuthService = svc
 	quota.projectTokens = projectTokens

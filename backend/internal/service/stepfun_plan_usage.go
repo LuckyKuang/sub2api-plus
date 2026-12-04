@@ -4,6 +4,7 @@ import (
 	"math"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 	"unicode/utf16"
 
@@ -12,6 +13,15 @@ import (
 
 const stepFunPlanUsageExtraKey = "stepfun_plan_usage"
 const stepFunUsageGenerationExtraKey = "stepfun_quota_generation"
+const stepFunUsageErrorExtraKey = "stepfun_usage_error"
+const stepFunUsageErrorGenerationExtraKey = "stepfun_usage_error_generation"
+
+const (
+	stepFunPlanCNBase     = "https://api.stepfun.com/step_plan/v1"
+	stepFunUsageModeKey   = "stepfun_usage_query"
+	stepFunUsageManual    = "manual"
+	stepFunUsageAutomatic = "auto"
+)
 
 var stepFunUsageExtraKeys = [...]string{
 	stepFunPlanUsageExtraKey,
@@ -28,26 +38,40 @@ var stepFunUsageExtraKeys = [...]string{
 type StepFunPlanUsage struct {
 	Family             string                `json:"family"`
 	QuotaState         string                `json:"quota_state"`
+	Name               string                `json:"name,omitempty"`
+	ExpiresAtMS        int64                 `json:"expires_at_ms,omitempty"`
 	Credits            []StepFunCreditBucket `json:"credits,omitempty"`
 	UnsupportedCredits bool                  `json:"unsupported_credits,omitempty"`
 }
 
 type StepFunCreditBucket struct {
 	Type             string   `json:"type"`
+	Total            string   `json:"total,omitempty"`
+	Remaining        string   `json:"remaining,omitempty"`
 	RemainingPercent *float64 `json:"remaining_percent,omitempty"`
 	ResetsAtMS       int64    `json:"resets_at_ms,omitempty"`
 	ExpiresAtMS      int64    `json:"expires_at_ms,omitempty"`
 }
 
-// stepFunPlanUsageSupported is the single eligibility rule for personal Plan
-// usage. Manual API keys may be gateway/model credentials and must not be sent
-// to the account usage endpoint merely because account_mode is "coding".
-func stepFunPlanUsageSupported(account *Account) bool {
+func stepFunOAuthPlanUsageSupported(account *Account) bool {
 	return account != nil && account.Platform == PlatformStepFun && account.IsDomesticOAuth()
 }
 
+func stepFunAPIKeyUsageMode(account *Account) string {
+	if account == nil || account.Platform != PlatformStepFun || account.Type != AccountTypeAPIKey ||
+		strings.TrimRight(account.GetOpenAIBaseURL(), "/") != stepFunPlanCNBase {
+		return ""
+	}
+	switch mode := account.GetCredential(stepFunUsageModeKey); mode {
+	case stepFunUsageManual, stepFunUsageAutomatic:
+		return mode
+	default:
+		return ""
+	}
+}
+
 func stepFunUsageSnapshotMatches(account *Account) bool {
-	if !stepFunPlanUsageSupported(account) {
+	if !stepFunOAuthPlanUsageSupported(account) && stepFunAPIKeyUsageMode(account) == "" {
 		return false
 	}
 	generation, _ := account.Extra[stepFunUsageGenerationExtraKey].(string)
@@ -57,6 +81,11 @@ func stepFunUsageSnapshotMatches(account *Account) bool {
 // RedactStepFunUsageExtra filters a copied Extra map for the admin account DTO.
 func RedactStepFunUsageExtra(account *Account, extra map[string]any) {
 	delete(extra, stepFunUsageGenerationExtraKey)
+	errorGeneration, _ := extra[stepFunUsageErrorGenerationExtraKey].(string)
+	delete(extra, stepFunUsageErrorGenerationExtraKey)
+	if stepFunAPIKeyUsageMode(account) == "" || errorGeneration == "" || errorGeneration != cnQuotaGeneration(account) {
+		delete(extra, stepFunUsageErrorExtraKey)
+	}
 	if !stepFunUsageSnapshotMatches(account) {
 		for _, key := range stepFunUsageExtraKeys {
 			delete(extra, key)
@@ -66,7 +95,7 @@ func RedactStepFunUsageExtra(account *Account, extra map[string]any) {
 
 // parseStepPlanUsage validates the complete schema-1 personal snapshot before
 // producing any observations. The caller has already validated JSON syntax.
-func parseStepPlanUsage(body []byte, now time.Time) ([]CNQuotaTier, string, *StepFunPlanUsage) {
+func parseStepPlanUsage(body []byte, now time.Time, includeCreditAmounts bool) ([]CNQuotaTier, string, *StepFunPlanUsage) {
 	root := gjson.ParseBytes(body)
 	version := root.Get("schema_version")
 	if version.Type != gjson.Number || version.Float() != 1 || root.Get("scope").String() != "personal_account" ||
@@ -92,6 +121,10 @@ func parseStepPlanUsage(body []byte, now time.Time) ([]CNQuotaTier, string, *Ste
 		return nil, "", nil
 	}
 	usage := &StepFunPlanUsage{Family: family, QuotaState: quotaState}
+	if includeCreditAmounts {
+		usage.Name = name.String()
+		usage.ExpiresAtMS = subscription.Get("expires_at_ms").Int()
+	}
 	switch family {
 	case "coding":
 		if quotaState != "known" || !buckets.IsArray() || len(buckets.Array()) != 0 {
@@ -103,7 +136,7 @@ func parseStepPlanUsage(body []byte, now time.Time) ([]CNQuotaTier, string, *Ste
 		}
 		return tiers, name.String(), usage
 	case "token":
-		if len(windows.Array()) != 0 || !parseStepCreditBuckets(buckets, usage) {
+		if len(windows.Array()) != 0 || !parseStepCreditBuckets(buckets, usage, includeCreditAmounts) {
 			return nil, "", nil
 		}
 	case "none":
@@ -158,7 +191,7 @@ func parseStepCodingWindows(windows []gjson.Result) []CNQuotaTier {
 	return tiers
 }
 
-func parseStepCreditBuckets(raw gjson.Result, usage *StepFunPlanUsage) bool {
+func parseStepCreditBuckets(raw gjson.Result, usage *StepFunPlanUsage, includeCreditAmounts bool) bool {
 	if usage.QuotaState == "partial" {
 		return raw.Raw == "null"
 	}
@@ -186,6 +219,10 @@ func parseStepCreditBuckets(raw gjson.Result, usage *StepFunPlanUsage) bool {
 			return false
 		}
 		bucket := StepFunCreditBucket{Type: kind.String(), ResetsAtMS: int64(reset.Float()), ExpiresAtMS: int64(expiry.Float())}
+		if includeCreditAmounts {
+			bucket.Total = b.Get("total").String()
+			bucket.Remaining = b.Get("remaining").String()
+		}
 		if total > 0 && used.Type == gjson.Number {
 			remaining := 100 - used.Float()
 			bucket.RemainingPercent = &remaining

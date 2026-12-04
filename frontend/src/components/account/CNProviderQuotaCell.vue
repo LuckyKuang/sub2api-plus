@@ -24,6 +24,10 @@
     </div>
 
     <template v-if="data?.success && data.stepfun_plan">
+      <div v-if="data.stepfun_plan.name" class="text-xs surface-muted">{{ data.stepfun_plan.name }}</div>
+      <div v-if="data.stepfun_plan.expires_at_ms" class="text-[10px] surface-muted">
+        {{ t('admin.accounts.cnProviders.stepfun.expiresAt', { time: formatDateTime(new Date(data.stepfun_plan.expires_at_ms)) }) }}
+      </div>
       <div v-if="data.stepfun_plan.family === 'none'" class="text-xs surface-muted">
         {{ t('admin.accounts.cnProviders.stepfun.noPlan') }}
       </div>
@@ -49,6 +53,12 @@
               :utilization-unknown="bucket.remaining_percent == null"
               remaining-capacity
             />
+            <div v-if="bucket.remaining != null && bucket.total != null" class="text-[10px] surface-muted">
+              {{ t('admin.accounts.cnProviders.stepfun.creditAmounts', { remaining: formatCredits(bucket.remaining), total: formatCredits(bucket.total) }) }}
+              <span v-if="bucket.remaining_percent != null">
+                · {{ t('admin.accounts.cnProviders.stepfun.usedPercent', { percent: formatPercent(100 - bucket.remaining_percent) }) }}
+              </span>
+            </div>
             <div v-if="bucket.resets_at_ms" class="text-[10px] surface-muted">
               {{ t('admin.accounts.cnProviders.stepfun.resetsAt', { time: formatDateTime(new Date(bucket.resets_at_ms)) }) }}
             </div>
@@ -68,12 +78,15 @@
     <div v-if="account.platform === 'stepfun' && !data && !loading && !error" class="text-xs surface-muted">
       {{ t('admin.accounts.cnProviders.stepfun.noSnapshot') }}
     </div>
+    <div v-if="stepFunApiKey && data?.fetched_at" class="text-[10px] surface-muted">
+      {{ t('admin.accounts.cnProviders.stepfun.updatedAt', { time: formatDateTime(new Date(data.fetched_at * 1000)) }) }}
+    </div>
 
     <!-- Explicit refresh action (aligned with the OpenAI "Query" / Grok "Probe"
          buttons): a verb label tells users this chip is clickable. The previous
          noun label ("5h/weekly") read as a passive caption and users could not
          discover the manual refresh. -->
-    <div class="flex flex-wrap items-center gap-1.5">
+    <div v-if="!stepFunApiKey || stepFunMode === 'manual'" class="flex flex-wrap items-center gap-1.5">
       <button
         type="button"
         data-test="cn-provider-quota-probe"
@@ -99,6 +112,7 @@
         {{ t('admin.accounts.cnProviders.probe') }}
       </button>
     </div>
+    <div v-else class="text-[10px] surface-muted">{{ t('admin.accounts.cnProviders.stepfun.usageAuto') }}</div>
 
     <div
       v-if="error"
@@ -106,6 +120,9 @@
       :title="error"
     >
       {{ truncatedError }}
+    </div>
+    <div v-else-if="stepFunApiKey && !probeData && account.extra?.stepfun_usage_error === true" class="text-[10px] text-red-600 dark:text-red-400">
+      {{ t('admin.accounts.cnProviders.stepfun.refreshFailed') }}
     </div>
   </div>
 </template>
@@ -117,16 +134,20 @@ import { adminAPI } from '@/api/admin'
 import type { CNProviderQuotaProbeResult, StepFunPlanUsage } from '@/api/admin/cnProviders'
 import type { Account } from '@/types'
 import { formatDateTime } from '@/utils/format'
-import { cnQuotaCellVisible } from './credentialsBuilder'
+import { cnQuotaCellVisible, stepFunUsageQueryMode } from './credentialsBuilder'
 import UsageProgressBar from './UsageProgressBar.vue'
 
 const props = defineProps<{
   account: Account
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const visible = computed(() => cnQuotaCellVisible(props.account))
+const stepFunApiKey = computed(() => props.account.platform === 'stepfun' && props.account.type === 'apikey')
+const stepFunMode = computed(() => stepFunUsageQueryMode(props.account.credentials?.stepfun_usage_query))
+const formatCredits = (amount: string) => new Intl.NumberFormat(locale.value).format(BigInt(amount))
+const formatPercent = (amount: number) => new Intl.NumberFormat(locale.value, { style: 'percent', maximumFractionDigits: 2 }).format(amount / 100)
 
 const loading = ref(false)
 const error = ref<string | null>(null)
@@ -168,7 +189,8 @@ const snapshotData = computed<CNProviderQuotaProbeResult | null>(() => {
     }
   }
   if (!tiers.length && !stepfunPlan) return null
-  return { success: true, tiers, stepfun_plan: stepfunPlan } as CNProviderQuotaProbeResult
+  const updatedAt = Date.parse(readExtraString(`${platform}_usage_updated_at`))
+  return { success: true, tiers, stepfun_plan: stepfunPlan, fetched_at: updatedAt / 1000 } as CNProviderQuotaProbeResult
 })
 
 const data = computed(() => probeData.value ?? snapshotData.value)
@@ -194,7 +216,7 @@ const snapshotIsStale = computed(() => {
 // 挂载时：先用持久化快照渲染；快照缺失或过期再自动探测一次（失败显示错误，
 // 避免静默失败导致单元格空白无提示）。
 onMounted(() => {
-  if (!visible.value) return
+  if (!visible.value || stepFunApiKey.value) return
   if (!snapshotIsStale.value) return
   // 模块级去抖：列表页每行一个实例，翻页/筛选/刷新会重复挂载；同一账号
   // 短时间内已自动探测过则跳过，避免对上游形成探测风暴。
@@ -259,6 +281,7 @@ watch(
     () => props.account.id,
     () => props.account.platform,
     () => props.account.platform === 'stepfun' ? props.account.oauth_credential_owner : undefined,
+    () => stepFunApiKey.value ? props.account.updated_at : undefined,
   ],
   () => {
     probeGeneration++

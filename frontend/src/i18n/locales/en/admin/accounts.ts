@@ -125,6 +125,15 @@ export default {
       cnProviders: {
         stepfun: {
           apiKeyUsageUnsupported: 'This API Key type cannot query personal Step Plan usage',
+          usageQuery: 'Step Plan usage lookup',
+          usageNotConfigured: 'Usage lookup is not configured',
+          usageManual: 'Manual lookup',
+          usageAuto: 'Automatic lookup',
+          usageAutoHint: 'Checks after a model call, at most once per hour per account.',
+          creditAmounts: '{remaining} / {total} Credits remaining',
+          usedPercent: '{percent} used',
+          updatedAt: 'Updated {time}',
+          refreshFailed: 'The last usage lookup failed',
           localQuota: 'Local quota',
           noSnapshot: 'No Step Plan usage data yet',
           noPlan: 'No active Step Plan',

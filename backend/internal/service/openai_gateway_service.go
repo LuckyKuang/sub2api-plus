@@ -648,6 +648,8 @@ type OpenAIGatewayService struct {
 	userPlatformQuotaRepo UserPlatformQuotaRepository
 	liveAttestation       liveattestation.Provider
 	liveAttestationCipher SecretEncryptor
+
+	cnProviderQuotaService *CNProviderQuotaService
 	// Bounds in-flight Live creation and unsaved-session compensation even
 	// when Redis is unavailable long enough for distributed leases to expire.
 	liveCreateReservations atomic.Int32

@@ -337,6 +337,15 @@ export default {
       cnProviders: {
         stepfun: {
           apiKeyUsageUnsupported: '当前 API Key 类型不支持个人 Step Plan 用量查询',
+          usageQuery: 'Step Plan 用量查询',
+          usageNotConfigured: '未配置用量查询',
+          usageManual: '手动查询',
+          usageAuto: '自动查询',
+          usageAutoHint: '实际调用模型后查询，每个账号至多每小时一次。',
+          creditAmounts: '剩余 {remaining} / {total} Credits',
+          usedPercent: '已用 {percent}',
+          updatedAt: '更新于 {time}',
+          refreshFailed: '最近一次用量查询失败',
           localQuota: '本地额度',
           noSnapshot: '暂无 Step Plan 用量数据',
           noPlan: '无有效的 Step Plan',

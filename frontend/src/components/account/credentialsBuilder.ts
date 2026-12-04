@@ -732,6 +732,21 @@ function accountChatBaseUrl(account: CNUsageCellAccount, mode: string): string {
   return defaultCNBaseUrl(account.platform, mode)
 }
 
+export const STEP_FUN_PLAN_CN_BASE = 'https://api.stepfun.com/step_plan/v1'
+
+export function isStepFunPlanCNBase(baseUrl: string): boolean {
+  return baseUrl.trim().replace(/\/+$/, '') === STEP_FUN_PLAN_CN_BASE
+}
+
+export function stepFunUsageQueryMode(value: unknown): 'manual' | 'auto' | '' {
+  return value === 'manual' || value === 'auto' ? value : ''
+}
+
+export function stepFunAPIKeyUsageAvailable(account: CNUsageCellAccount): boolean {
+  return account.platform === 'stepfun' && account.type === 'apikey' &&
+    isStepFunPlanCNBase(accountChatBaseUrl(account, cnUsageCellAccountMode(account)))
+}
+
 /** 官方主机即平台清单默认端点的主机，且必须是 https。 */
 function officialAccountAPISupported(account: CNUsageCellAccount, mode: string): boolean {
   if (account.type !== 'apikey') return false
@@ -758,6 +773,7 @@ export function cnQuotaCellVisible(account: CNUsageCellAccount): boolean {
     }
     return false
   }
+  if (platform === 'stepfun') return stepFunAPIKeyUsageAvailable(account) && !!stepFunUsageQueryMode(account.credentials?.stepfun_usage_query)
   if (platform === 'opencode_go') return mode !== 'zen'
   // Command Code、Cline：订阅窗口与积分由一次探测同时刷新。
   if (OFFICIAL_ACCOUNT_API_PLATFORMS.includes(platform)) return officialAccountAPISupported(account, mode)

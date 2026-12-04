@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
 import CNProviderQuotaCell from '../CNProviderQuotaCell.vue'
 import UsageProgressBar from '../UsageProgressBar.vue'
 import type { Account } from '@/types'
@@ -22,7 +22,8 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key
+      locale: ref('en-US'),
+      t: (key: string, values?: Record<string, unknown>) => values ? `${key} ${Object.values(values).join(' ')}` : key
     })
   }
 })
@@ -58,6 +59,38 @@ const stepAccount: Account = {
 describe('CNProviderQuotaCell', () => {
   beforeEach(() => {
     queryQuota.mockReset()
+  })
+
+  it.each(['manual', 'auto'] as const)('shows exact Step Plan API-key Credits without probing on mount in %s mode', async mode => {
+    const wrapper = mount(CNProviderQuotaCell, { props: { account: {
+      ...stepAccount,
+      type: 'apikey',
+      credentials: { base_url: 'https://api.stepfun.com/step_plan/v1', stepfun_usage_query: mode },
+      extra: {
+        stepfun_usage_updated_at: '2026-12-01T10:00:00Z',
+        stepfun_usage_error: true,
+        stepfun_plan_usage: { family: 'token', quota_state: 'known', name: 'Token Plus', credits: [
+          { type: 'subscription', total: '9007199254740993', remaining: '983000000', remaining_percent: 67.5 },
+        ] },
+      },
+    } } })
+    await flushPromises()
+    expect(queryQuota).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('Token Plus')
+    expect(wrapper.text()).toContain('9,007,199,254,740,993')
+    expect(wrapper.text()).toContain('983,000,000')
+    expect(wrapper.text()).toContain('32.5%')
+    expect(wrapper.text()).toContain('admin.accounts.cnProviders.stepfun.refreshFailed')
+    const button = wrapper.find('[data-test="cn-provider-quota-probe"]')
+    expect(button.exists()).toBe(mode === 'manual')
+    if (mode === 'manual') {
+      queryQuota.mockResolvedValue({ success: false, error: 'HTTP 401' })
+      await button.trigger('click')
+      await flushPromises()
+      expect(queryQuota).toHaveBeenCalledOnce()
+      expect(wrapper.text()).toContain('HTTP 401')
+      expect(wrapper.text()).toContain('983,000,000')
+    }
   })
 
   it('renders StepFun Coding Plan windows and transitions to a persisted Token Plan', async () => {

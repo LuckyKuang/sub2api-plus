@@ -26,6 +26,9 @@ func validateStepFunCredentials(platform, kind string, credentials map[string]an
 	if mode := account.GetCredential("account_mode"); mode != "" && mode != AccountModePayG && mode != AccountModeCoding {
 		return invalid()
 	}
+	if _, configured := credentials[stepFunUsageModeKey]; configured && stepFunAPIKeyUsageMode(account) == "" {
+		return infraerrors.BadRequest("STEPFUN_USAGE_CONFIG_INVALID", "StepFun usage requires the official China Step Plan base URL and manual or auto mode")
+	}
 	regionKey, tokenKey := "region", "api_key"
 	if kind == AccountTypeOAuth {
 		regionKey, tokenKey = "oauth_region", "access_token"

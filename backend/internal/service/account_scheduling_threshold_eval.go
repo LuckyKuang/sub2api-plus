@@ -368,7 +368,7 @@ func cnProviderThresholdCandidates(account *Account, provider string) []*account
 	if !cnQuotaSnapshotMatches(account) {
 		return nil
 	}
-	if provider == PlatformStepFun && !stepFunUsageSnapshotMatches(account) {
+	if provider == PlatformStepFun && (!stepFunOAuthPlanUsageSupported(account) || !stepFunUsageSnapshotMatches(account)) {
 		return nil
 	}
 	if provider == PlatformCommandCode && !commandCodeWindowsBinding(account.Extra) {

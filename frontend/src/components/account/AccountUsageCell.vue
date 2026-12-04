@@ -529,9 +529,10 @@
         :account="account"
         @updated="handleOllamaCloudUsageUpdated"
       />
-      <div v-else-if="account.platform === 'stepfun' && !cnQuotaCellVisible" class="space-y-1">
-        <div class="text-xs surface-muted">
-          {{ t('admin.accounts.cnProviders.stepfun.apiKeyUsageUnsupported') }}
+      <div v-else-if="account.platform === 'stepfun' && account.type === 'apikey'" class="space-y-1">
+        <CNProviderQuotaCell v-if="cnQuotaCellVisible" :account="account" />
+        <div v-else class="text-xs surface-muted">
+          {{ t(stepFunAPIKeyUsageAvailable(account) ? 'admin.accounts.cnProviders.stepfun.usageNotConfigured' : 'admin.accounts.cnProviders.stepfun.apiKeyUsageUnsupported') }}
         </div>
         <template v-if="hasApiKeyQuota">
           <div class="text-xs surface-muted">{{ t('admin.accounts.cnProviders.stepfun.localQuota') }}</div>
@@ -777,7 +778,7 @@ import GrokQuotaProbeCell from './GrokQuotaProbeCell.vue'
 import CNProviderQuotaCell from './CNProviderQuotaCell.vue'
 import CNProviderBalanceCell from './CNProviderBalanceCell.vue'
 import OllamaCloudUsageCell from './OllamaCloudUsageCell.vue'
-import { cnQuotaCellVisible as cnQuotaCellVisibleFn, cnBalanceCellVisible as cnBalanceCellVisibleFn, isMultiProtocolApiKeyPlatform } from './credentialsBuilder'
+import { cnQuotaCellVisible as cnQuotaCellVisibleFn, cnBalanceCellVisible as cnBalanceCellVisibleFn, isMultiProtocolApiKeyPlatform, stepFunAPIKeyUsageAvailable } from './credentialsBuilder'
 import ZhipuStartPlanCell from './ZhipuStartPlanCell.vue'
 
 // Component-local cache for repeated reads of the same account snapshot.
