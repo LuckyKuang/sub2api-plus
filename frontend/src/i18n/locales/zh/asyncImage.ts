@@ -2,9 +2,9 @@ export default {
   asyncImage: {
     title: '异步图像',
     description: '提交生成或编辑任务后在后台处理，完成后自动显示结果',
-    actions: { create: '新建任务', refresh: '刷新列表', view: '查看结果', delete: '删除失败任务', submit: '提交任务', downloadAll: '下载原图' },
+    actions: { create: '新建任务', refresh: '刷新列表', view: '查看结果', delete: '删除任务', submit: '提交任务', downloadAll: '下载原图' },
     filters: { apiKey: 'API Key', allStatuses: '全部状态', selectKey: '请选择可用 API Key', allPlatforms: '全部平台', modelPlaceholder: '按模型筛选', allModels: '全部历史模型', unknownPlatform: '未知平台', since: '创建起始时间（含）', until: '创建截止时间（不含）' },
-    columns: { prompt: '提示词', model: '模型', type: '类型', status: '状态', result: '结果', createdAt: '创建时间', actions: '操作' },
+    columns: { prompt: '提示词', model: '模型', type: '类型', status: '状态', result: '结果', duration: '生图耗时', createdAt: '创建时间', actions: '操作' },
     requestTypes: { generation: '生成', edit: '编辑' },
     status: { processing: '生成中', completed: '已完成', failed: '失败' },
     archiveStatus: { archived: '归档索引已保存', incomplete: '归档索引不完整', unarchived: '未归档' },
@@ -41,10 +41,10 @@ export default {
       unconfirmed: '执行记录不可用，上游结果尚未确认；不会重新提交生成任务。',
     },
     delete: {
-      title: '删除失败任务',
-      confirm: '确定删除失败任务 {taskId} 吗？此操作不可撤销。',
-      success: '失败任务已删除',
+      title: '删除生图任务',
+      confirm: '确定删除生图任务 {taskId} 吗？此操作不可撤销。',
+      success: '生图任务已删除',
     },
-    errors: { loadKeys: '加载 API Key 失败', loadModels: '加载可用模型失败', loadFilters: '加载历史筛选选项失败', invalidTimeRange: '起始时间必须早于截止时间。', loadTasks: '加载异步图像任务失败', submit: '提交异步图像任务失败', refresh: '刷新任务状态失败', delete: '删除异步图像任务失败', deleteNotAllowed: '只能删除状态为失败的异步图像任务', download: '下载生成图片失败', invalidArchive: '下载包无效，请稍后重试' },
+    errors: { loadKeys: '加载 API Key 失败', loadModels: '加载可用模型失败', loadFilters: '加载历史筛选选项失败', invalidTimeRange: '起始时间必须早于截止时间。', loadTasks: '加载异步图像任务失败', submit: '提交异步图像任务失败', refresh: '刷新任务状态失败', delete: '删除异步图像任务失败', deleteNotAllowed: '只能删除失败任务或没有已归档图片的已完成任务', download: '下载生成图片失败', invalidArchive: '下载包无效，请稍后重试' },
   },
 }

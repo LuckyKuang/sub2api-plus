@@ -107,7 +107,16 @@ const completedTask = {
   id: 'imgtask_completed',
   task_id: 'imgtask_completed',
   status: 'completed',
+  completed_at: 66,
   error: undefined,
+}
+
+const unarchivedTask = {
+  ...completedTask,
+  id: 'imgtask_unarchived',
+  task_id: 'imgtask_unarchived',
+  read_status: 'unarchived' as const,
+  download_available: false,
 }
 
 function mountView(realTable = false) {
@@ -390,6 +399,30 @@ describe('AsyncImageView task management', () => {
     expect(wrapper.find('img').exists()).toBe(false)
   })
 
+  it('shows generation duration for finished tasks and a placeholder when it is unavailable or invalid', async () => {
+    const processing = { ...completedTask, task_id: 'imgtask_processing', status: 'processing', completed_at: undefined }
+    const minuteBoundary = { ...completedTask, task_id: 'imgtask_minute', completed_at: 61 }
+    const invalid = { ...completedTask, task_id: 'imgtask_invalid', completed_at: 0 }
+    listUserImageTasks.mockResolvedValue({
+      object: 'list',
+      data: [completedTask, minuteBoundary, processing, invalid],
+      has_more: false,
+    })
+    const wrapper = mountView(true)
+    await flushPromises()
+
+    const table = wrapper.get('table')
+    const headings = table.findAll('thead th')
+    const index = headings.findIndex(cell => cell.text() === 'asyncImage.columns.duration')
+    expect(index).toBeGreaterThanOrEqual(0)
+    const rows = table.findAll('tbody tr')
+    expect(rows).toHaveLength(4)
+    expect(rows[0].findAll('td')[index].text()).toBe('1m 5s')
+    expect(rows[1].findAll('td')[index].text()).toBe('1m')
+    expect(rows[2].findAll('td')[index].text()).toBe('-')
+    expect(rows[3].findAll('td')[index].text()).toBe('-')
+  })
+
   it.each([1, 2, 3])('centers the actual result thumbnails for %i images under their heading', async count => {
     const urls = Array.from({ length: count }, (_, index) => 'https://images.example.test/' + index + '.png')
     listUserImageTasks.mockResolvedValue({ object: 'list', data: [{ ...completedTask, thumbnail_urls: urls }], has_more: false })
@@ -431,11 +464,13 @@ describe('AsyncImageView task management', () => {
     expect(wrapper.text()).toContain('asyncImage.create.noKeys')
   })
 
-  it('shows delete only for failed rows and supports cancel', async () => {
+  it('shows delete for failed and unarchived rows but not tasks with images, and supports cancel', async () => {
+    listUserImageTasks.mockResolvedValue({ object: 'list', data: [failedTask, completedTask, unarchivedTask], has_more: false })
     const wrapper = mountView()
     await flushPromises()
 
     expect(wrapper.find('[data-testid="delete-task-imgtask_failed"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="delete-task-imgtask_unarchived"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="delete-task-imgtask_completed"]').exists()).toBe(false)
 
     await wrapper.get('[data-testid="delete-task-imgtask_failed"]').trigger('click')
@@ -554,6 +589,23 @@ describe('AsyncImageView task management', () => {
     expect(showSuccess).toHaveBeenCalledWith('asyncImage.delete.success')
     expect(wrapper.find('[data-testid="delete-task-imgtask_failed"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('asyncImage.detail.taskId')
+  })
+
+  it('deletes a completed task without archived images by its own id', async () => {
+    deleteUserImageTask.mockResolvedValue(undefined)
+    listUserImageTasks
+      .mockResolvedValueOnce({ object: 'list', data: [unarchivedTask, completedTask], has_more: false })
+      .mockResolvedValue({ object: 'list', data: [completedTask], has_more: false })
+    const wrapper = mountView()
+    await flushPromises()
+
+    await wrapper.get('[data-testid="delete-task-imgtask_unarchived"]').trigger('click')
+    await clickButtonByText(wrapper, 'common.delete')
+    await flushPromises()
+
+    expect(deleteUserImageTask).toHaveBeenCalledWith('imgtask_unarchived')
+    expect(showSuccess).toHaveBeenCalledWith('asyncImage.delete.success')
+    expect(wrapper.find('[data-testid="delete-task-imgtask_unarchived"]').exists()).toBe(false)
   })
 
   it('keeps the failed row and filters when deletion is rejected', async () => {

@@ -59,6 +59,40 @@ test('image task cards fit phones and gate creation while preserving history', a
   }
 })
 
+test('ordinary image tasks show generation duration in table and card layouts', async ({ page }, info) => {
+  const { theme, locale } = presentation(info)
+  await page.route('**/api/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname
+    let data: unknown = []
+    if (path === '/api/v1/image-tasks/modes') data = {
+      ordinary: { enabled: true, can_view: true, can_submit: false },
+      batch: { enabled: false, can_view: false, can_submit: false },
+    }
+    else if (path === '/api/v1/image-tasks/filters') data = { platforms: [], models: [] }
+    else if (path === '/api/v1/image-tasks') data = { object: 'list', has_more: false, data: [{
+      id: 'imgtask_duration', task_id: 'imgtask_duration', object: 'image.generation.task',
+      model: 'gpt-image-1', prompt_preview: 'Duration preview', status: 'completed',
+      created_at: 1790000000, completed_at: 1790000065, expires_at: 1790086400,
+      archive_status: 'unarchived', read_status: 'unarchived', thumbnail_urls: [], download_available: false,
+    }] }
+    else if (path === '/api/v1/keys') data = { items: [], pages: 1 }
+    else if (path === '/api/v1/auth/me' || path === '/api/v1/user/profile') data = user
+    await route.fulfill({ json: { code: 0, data } })
+  })
+
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(`/layout-tests/index.html?view=user-layout&auditPage=image-tasks&product=1&theme=${theme}&locale=${locale}`)
+    await expect(page.getByTestId('view-task-imgtask_duration')).toBeVisible({ timeout: 60_000 })
+    const durationLabel = locale === 'zh' ? '生图耗时' : 'Generation time'
+    const durationHeading = page.locator('thead th[data-field="duration"]:visible')
+    if (await durationHeading.count()) await expect(durationHeading).toHaveText(durationLabel)
+    else await expect(page.locator('[data-field="duration"]:visible')).toContainText(durationLabel)
+    await expect(page.locator('[data-testid="task-duration-imgtask_duration"]:visible')).toHaveText('1m 5s')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
+  }
+})
+
 test('ordinary image tasks show complete thumbnails at each size', async ({ page }, info) => {
   const { theme, locale } = presentation(info)
   const previews = [

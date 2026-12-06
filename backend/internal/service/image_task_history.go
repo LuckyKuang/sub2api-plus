@@ -44,7 +44,7 @@ type ImageTaskHistoryRepository interface {
 	// Console reads omit provider results and load thumbnail metadata.
 	ListConsole(ctx context.Context, owner ImageTaskOwner, filter ImageTaskHistoryFilter) ([]*ImageTaskRecord, bool, error)
 	GetConsole(ctx context.Context, owner ImageTaskOwner, id string) (*ImageTaskRecord, error)
-	DeleteFailed(ctx context.Context, owner ImageTaskOwner, id string) (bool, error)
+	Delete(ctx context.Context, owner ImageTaskOwner, id string) (bool, error)
 	// HasAnyTaskForUser reports whether the user owns any ordinary image task.
 	HasAnyTaskForUser(ctx context.Context, userID int64) (bool, error)
 }

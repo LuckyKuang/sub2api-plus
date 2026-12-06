@@ -354,7 +354,8 @@ func (h *ImageTaskUserHandler) Download(c *gin.Context) {
 	}
 }
 
-// Delete removes a failed task. Successful tasks keep their images and records.
+// Delete removes a failed task or a completed task without archived images.
+// Tasks with archived images keep their records.
 func (h *ImageTaskUserHandler) Delete(c *gin.Context) {
 	owner, ok := h.owner(c)
 	if !ok {

@@ -44,7 +44,7 @@ func (r *retryHistoryRepo) Get(_ context.Context, owner ImageTaskOwner, id strin
 	}
 	return nil, ErrImageTaskNotFound
 }
-func (r *retryHistoryRepo) DeleteFailed(context.Context, ImageTaskOwner, string) (bool, error) {
+func (r *retryHistoryRepo) Delete(context.Context, ImageTaskOwner, string) (bool, error) {
 	return false, nil
 }
 func (r *retryHistoryRepo) HasAnyTaskForUser(context.Context, int64) (bool, error) {

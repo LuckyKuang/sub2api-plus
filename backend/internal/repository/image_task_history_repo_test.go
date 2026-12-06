@@ -61,7 +61,7 @@ WHERE task_id = $1 AND user_id = $2 AND api_key_id = $3`
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 
-func TestImageTaskHistoryRepositoryDeleteFailedUsesOwnerAndStatus(t *testing.T) {
+func TestImageTaskHistoryRepositoryDeleteUsesOwnerAndStatus(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
@@ -69,12 +69,12 @@ func TestImageTaskHistoryRepositoryDeleteFailedUsesOwnerAndStatus(t *testing.T) 
 	owner := service.ImageTaskOwner{UserID: 7, APIKeyID: 9}
 	query := `
 DELETE FROM async_image_tasks
-WHERE task_id = $1 AND user_id = $2 AND api_key_id = $3 AND status = $4`
+WHERE task_id = $1 AND user_id = $2 AND api_key_id = $3 AND (status = $4 OR (status = $5 AND storage_keys = '[]'::jsonb))`
 	mock.ExpectExec(regexp.QuoteMeta(query)).
-		WithArgs("imgtask_failed", owner.UserID, owner.APIKeyID, service.ImageTaskStatusFailed).
+		WithArgs("imgtask_failed", owner.UserID, owner.APIKeyID, service.ImageTaskStatusFailed, service.ImageTaskStatusCompleted).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
-	deleted, err := repo.DeleteFailed(context.Background(), owner, "imgtask_failed")
+	deleted, err := repo.Delete(context.Background(), owner, "imgtask_failed")
 	require.NoError(t, err)
 	require.True(t, deleted)
 	require.NoError(t, mock.ExpectationsWereMet())
