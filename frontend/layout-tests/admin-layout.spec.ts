@@ -440,6 +440,36 @@ test('real admin usage cards and paging remain reachable inside phone shell inse
   }
 })
 
+test('expanded usage and disconnect filter rows wrap horizontally instead of stacking', async ({ page }, info) => {
+  const theme = info.project.use.colorScheme === 'dark' ? 'dark' : 'light'
+  const locale = info.project.use.locale?.startsWith('zh') ? 'zh' : 'en'
+  await mockAdminUsage(page)
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto(`/layout-tests/index.html?view=admin-layout&usage=1&theme=${theme}&locale=${locale}`)
+  await expect(page.getByTestId('usage-records-panel').getByText('admin-history-model-1', { exact: true })).toBeVisible({ timeout: 60_000 })
+
+  const assertWrappingRow = async (row: Locator) => {
+    await expect(row).toBeVisible()
+    expect(await row.evaluate(element => getComputedStyle(element).display)).toBe('flex')
+    const fields = await row.locator('.filter-field').evaluateAll(elements => elements.map(element => {
+      const box = element.getBoundingClientRect()
+      return { top: box.top, width: box.width }
+    }))
+    expect(fields.length).toBeGreaterThan(1)
+    expect(Math.abs(fields[0]!.top - fields[1]!.top)).toBeLessThanOrEqual(1)
+    expect(fields.every(field => field.width > 0)).toBe(true)
+  }
+
+  await page.locator('button.usage-filter-more').click()
+  await assertWrappingRow(page.getByTestId('usage-advanced-filters'))
+
+  await page.locator('[data-tab="disconnects"]').click()
+  await page.getByTestId('disconnect-advanced-toggle').click()
+  await assertWrappingRow(page.getByTestId('disconnect-advanced-attributes'))
+  await assertWrappingRow(page.getByTestId('disconnect-advanced-times'))
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
+})
+
 test('expanded admin filter controls stack full width on a phone', async ({ page }, info) => {
   const theme = info.project.use.colorScheme === 'dark' ? 'dark' : 'light'
   const locale = info.project.use.locale?.startsWith('zh') ? 'zh' : 'en'

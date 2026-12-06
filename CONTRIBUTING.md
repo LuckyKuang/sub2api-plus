@@ -184,10 +184,12 @@ their workspace layout (currently the live requests bar and the channel status
 matrix toolbar) keep their own compact widths.
 
 Keep fields and `.filter-actions` in one wrapping `.filter-bar`; use
-`.filter-bar--inline` on intermediate component wrappers so they do not reserve
-a separate lane. Actions follow the final field, align to the control bottoms,
-and use their natural widths with the group aligned right. A label displayed
-beside its control stays with it in `.filter-pair`. Embedded `WorkspaceTabs`
+`.filter-bar--inline` only on intermediate component wrappers whose parent is
+already a `.filter-bar`, so they do not reserve a separate lane. Standalone
+expanded filter rows must use `.filter-bar` themselves. Actions follow the final
+field, align to the control bottoms, and use their natural widths with the group
+aligned right. A label displayed beside its control stays with it in
+`.filter-pair`. Embedded `WorkspaceTabs`
 use `.workspace-tabs--embedded` so the owning card supplies the only frame and
 padding.
 

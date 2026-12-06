@@ -187,7 +187,7 @@
     <div
       v-show="showAdvanced"
       data-testid="usage-advanced-filters"
-      class="usage-filter-advanced filter-bar--inline mt-3 border-t border-[var(--surface-edge)] pt-3"
+      class="usage-filter-advanced filter-bar mt-3 border-t border-[var(--surface-edge)] pt-3"
     >
       <!-- Request Type Filter (usage/ranking) -->
       <div v-if="mode !== 'errors'" class="filter-field">
