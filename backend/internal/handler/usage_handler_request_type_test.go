@@ -369,9 +369,9 @@ func TestUserUsageSnapshotRejectsInvalidIncludeFlags(t *testing.T) {
 	}
 }
 
-// User requirement: raw tier diagnostics stay private, while the final request
-// Fast state may be shown independently from the upstream response and billing.
-func TestUserUsageListOmitsServiceTierDiagnostics(t *testing.T) {
+// User requirement: the recorded service tier is available to the cost tooltip,
+// while raw request/response diagnostics stay private.
+func TestUserUsageListExposesServiceTierAndOmitsDiagnostics(t *testing.T) {
 	priority, defaultTier := "priority", "default"
 	repo := &userUsageRepoCapture{listRows: []service.UsageLog{{
 		UserID: 42, Model: "gpt-5.5", ServiceTier: &defaultTier,
@@ -382,7 +382,7 @@ func TestUserUsageListOmitsServiceTierDiagnostics(t *testing.T) {
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/usage", nil))
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.Contains(t, rec.Body.String(), `"model":"gpt-5.5"`)
-	require.NotContains(t, rec.Body.String(), `"service_tier"`)
+	require.Contains(t, rec.Body.String(), `"service_tier":"default"`)
 	require.NotContains(t, rec.Body.String(), `"requested_service_tier"`)
 	require.NotContains(t, rec.Body.String(), `"response_service_tier"`)
 	require.Contains(t, rec.Body.String(), `"billing_service_tier":"standard"`)
