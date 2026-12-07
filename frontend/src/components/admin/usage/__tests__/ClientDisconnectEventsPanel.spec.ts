@@ -212,6 +212,23 @@ describe('ClientDisconnectEventsPanel', () => {
     wrapper.unmount()
   })
 
+  it('lays out both advanced filter groups as wrapping rows while keeping primary fields inline', async () => {
+    const wrapper = mount(ClientDisconnectEventsPanel, {
+      global: { stubs: { Icon: true, Pagination: true } },
+    })
+    await flushPromises()
+    await wrapper.get('[data-testid="disconnect-advanced-toggle"]').trigger('click')
+
+    for (const testId of ['disconnect-advanced-attributes', 'disconnect-advanced-times']) {
+      const row = wrapper.get(`[data-testid="${testId}"]`)
+      expect(row.classes()).toContain('filter-bar')
+      expect(row.classes()).not.toContain('filter-bar--inline')
+      expect(row.findAll('.filter-field').length).toBeGreaterThan(0)
+    }
+    expect(wrapper.get('.disconnect-filter-fields').classes()).toContain('filter-bar--inline')
+    wrapper.unmount()
+  })
+
   it('collapses the 11 advanced filters by default, tracks active badge count, and resets all filters', async () => {
     const wrapper = mount(ClientDisconnectEventsPanel, {
       attachTo: document.body,

@@ -180,11 +180,11 @@ func (h *asyncImageMemoryHistory) HasAnyTaskForUser(_ context.Context, userID in
 	return false, nil
 }
 
-func (h *asyncImageMemoryHistory) DeleteFailed(_ context.Context, owner service.ImageTaskOwner, id string) (bool, error) {
+func (h *asyncImageMemoryHistory) Delete(_ context.Context, owner service.ImageTaskOwner, id string) (bool, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	task := h.tasks[id]
-	if task == nil || !owner.Matches(task) || task.Status != service.ImageTaskStatusFailed {
+	if task == nil || !owner.Matches(task) || !task.CanDelete() {
 		return false, nil
 	}
 	delete(h.tasks, id)
@@ -367,7 +367,7 @@ func TestAsyncImageHandlerSubmitEditPreservesMultipartRequestAndTaskType(t *test
 	require.Contains(t, string(executedBody), `name="mask"`)
 }
 
-func TestAsyncImageHandlerDeleteFailedTask(t *testing.T) {
+func TestAsyncImageHandlerDeleteTask(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	task := &service.ImageTaskRecord{ID: "imgtask_failed", UserID: 7, APIKeyID: 9, Status: service.ImageTaskStatusFailed}
 	store := &asyncImageMemoryStore{tasks: map[string]*service.ImageTaskRecord{task.ID: task}}

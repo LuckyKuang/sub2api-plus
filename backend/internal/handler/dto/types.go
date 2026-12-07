@@ -645,11 +645,17 @@ type UsageLog struct {
 	// RequestFastEnabled describes only the recorded final outbound request tier.
 	// Nil means absent, unspecified, or unrecognized; it is not a billing verdict.
 	RequestFastEnabled *bool `json:"request_fast_enabled"`
+	// ServiceTier is the billable tier recorded at settlement. The console uses
+	// the upstream-compatible formatter, including its Standard fallback.
+	ServiceTier *string `json:"service_tier,omitempty"`
 	// BillingServiceTier is the normalized tier used to price this record:
 	// "fast", "standard", "flex" or "ultrafast". Nil means a historical record,
 	// a captured absence, or an unrecognized value; it is never inferred from
 	// the model, the request Fast state, cost, or current configuration.
 	BillingServiceTier *string `json:"billing_service_tier"`
+	// EffectivePlatform is the concrete platform selected for this record.
+	// Composite groups resolve to the account platform; unknown values stay nil.
+	EffectivePlatform *string `json:"effective_platform"`
 	// InboundEndpoint is the client-facing API endpoint path, e.g. /v1/chat/completions.
 	InboundEndpoint *string `json:"inbound_endpoint,omitempty"`
 	InboundDomain   *string `json:"inbound_domain,omitempty"`
@@ -739,7 +745,6 @@ type AdminUsageLog struct {
 	OutboundTransport string            `json:"outbound_transport"`
 	OutboundMetadata  *OutboundMetadata `json:"outbound_metadata,omitempty"`
 	UsageLog
-	ServiceTier          *string `json:"service_tier,omitempty"`
 	RequestedServiceTier *string `json:"requested_service_tier"`
 	ResponseServiceTier  *string `json:"response_service_tier"`
 

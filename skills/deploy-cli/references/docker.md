@@ -49,7 +49,11 @@ Build from the authoritative worktree, or from a copy verified to match it. A
 separate deployment source snapshot does not follow later edits, and
 `git archive HEAD` omits uncommitted changes, so building either one silently
 deploys stale code. Record dirty worktree state rather than treating it as an
-exact committed build. For a published-image deployment, `docker pull <requested-reference>`
+exact committed build. Detect proxy availability before a cold build: when no
+proxy is configured or detected, use direct egress without failing or waiting for
+a proxy. When a configured proxy is unreachable from the builder or container,
+withhold it, report the withheld variable names without values, and retry with
+direct egress. For a published-image deployment, `docker pull <requested-reference>`
 and inspect its resolved immutable identity. Do not change the current image
 reference until preparation succeeds.
 

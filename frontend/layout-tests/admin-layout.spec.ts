@@ -286,7 +286,11 @@ async function mockAdminUsage(page: Page, empty = false) {
         user: { id: 9998, email: 'administrator-layout-record@example.test' },
         api_key: { id: 1, name: 'Admin layout key' }, account: { id: 1, name: 'Admin provider account' },
         group: { id: 1, name: 'Admin routing group', platform: 'openai' }, group_id: 1,
-        inbound_endpoint: '/v1/responses', upstream_endpoint: '/v1/responses', reasoning_effort: 'high', ip_address: `192.0.2.${id % 3 + 1}`,
+        effective_platform: 'openai', request_fast_enabled: true, service_tier: 'priority',
+        requested_service_tier: 'priority', response_service_tier: 'default',
+        inbound_domain: 'www.demo.com', inbound_endpoint: '/v1/responses', upstream_endpoint: '/v1/responses', reasoning_effort: 'high', ip_address: `192.0.2.${id % 3 + 1}`,
+        outbound_transport: id % 2 === 1 ? 'native' : 'codex_cli_bridge',
+        outbound_metadata: { transport: id % 2 === 1 ? 'native' : 'codex_cli_bridge', evidence: 'gateway_send', user_agent: 'codex-tui/0.174.0', tier_known: true, service_tier: 'priority' },
         input_tokens: 1200, output_tokens: 300, cache_creation_tokens: 0, cache_read_tokens: 0,
         input_cost: .01, output_cost: .02, total_cost: .03, actual_cost: .03, rate_multiplier: 1,
         billing_type: 0, billing_mode: 'token', stream: true, request_type: 'stream', duration_ms: 1000,
@@ -333,11 +337,15 @@ async function assertAdminSurfaceStack(page: Page, surfaces: Locator[]) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
 }
 
-async function enableUsageIpColumn(page: Page) {
+async function enableUsageColumn(page: Page, key: string) {
   const columns = page.getByTestId('usage-column-settings')
   await columns.click()
-  await page.getByTestId('usage-column-toggle-ip_address').click()
+  await page.getByTestId(`usage-column-toggle-${key}`).click()
   await columns.click()
+}
+
+async function enableUsageIpColumn(page: Page) {
+  await enableUsageColumn(page, 'ip_address')
 }
 
 test('real admin usage lists separate controls, scrolling records and paging without narrowing the page', async ({ page }, info) => {
@@ -349,6 +357,22 @@ test('real admin usage lists separate controls, scrolling records and paging wit
   const panel = page.getByTestId('usage-records-panel')
   const controls = page.getByTestId('usage-query-card')
   await expect(panel.getByText('admin-history-model-1', { exact: true })).toBeVisible({ timeout: 60_000 })
+  const firstRow = panel.locator('table.record-table tbody tr[data-row-id]').filter({ visible: true }).first()
+  await expect(firstRow.getByTestId('usage-fast-badge')).toHaveText('Fast')
+  await expect(firstRow.locator('[data-testid="usage-model-metadata"] [title]')).toHaveCount(0)
+  await expect(firstRow.locator('[data-field="endpoint"]')).toContainText(locale === 'zh' ? '入口:www.demo.com' : 'Ingress:www.demo.com')
+  await expect(firstRow.locator('[data-field="endpoint"]')).toContainText(locale === 'zh' ? '入站:/v1/responses' : 'Inbound:/v1/responses')
+  await expect(firstRow.locator('[data-field="endpoint"]')).toContainText(locale === 'zh' ? '上游:/v1/responses' : 'Upstream:/v1/responses')
+  await expect(firstRow.getByTestId('outbound-cell')).toContainText(locale === 'zh' ? '出站(原生): codex-tui/0.174.0' : 'Egress (native): codex-tui/0.174.0')
+  await enableUsageColumn(page, 'service_tier')
+  await expect(firstRow.getByTestId('service-tier-cell')).toContainText(locale === 'zh' ? '请求 Fast' : 'Request Fast')
+  await expect(firstRow.getByTestId('service-tier-cell')).toContainText(locale === 'zh' ? '响应 default' : 'Response default')
+  await expect(firstRow.getByTestId('service-tier-cell')).not.toContainText(locale === 'zh' ? '计费' : 'Billing')
+  await firstRow.getByTestId('cost-details-trigger').hover()
+  const serviceTierLine = page.getByTestId('billing-service-tier')
+  await expect(serviceTierLine).toContainText(locale === 'zh' ? '服务档位' : 'Service tier')
+  await expect(serviceTierLine).toContainText('Fast')
+  expect(await serviceTierLine.evaluate(element => element.nextElementSibling?.textContent)).toContain(locale === 'zh' ? '倍率' : 'Rate')
   const range = controls.getByTestId('usage-range-conditions')
   const batch = range.getByTestId('ip-geo-batch-toolbar')
   await expect(batch).toHaveCount(0)
@@ -438,6 +462,36 @@ test('real admin usage cards and paging remain reachable inside phone shell inse
     await expect(body.getByText(`admin-${tab === 'usage' ? 'history' : 'error'}-model-21`, { exact: true })).toHaveCount(1)
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
   }
+})
+
+test('expanded usage and disconnect filter rows wrap horizontally instead of stacking', async ({ page }, info) => {
+  const theme = info.project.use.colorScheme === 'dark' ? 'dark' : 'light'
+  const locale = info.project.use.locale?.startsWith('zh') ? 'zh' : 'en'
+  await mockAdminUsage(page)
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto(`/layout-tests/index.html?view=admin-layout&usage=1&theme=${theme}&locale=${locale}`)
+  await expect(page.getByTestId('usage-records-panel').getByText('admin-history-model-1', { exact: true })).toBeVisible({ timeout: 60_000 })
+
+  const assertWrappingRow = async (row: Locator) => {
+    await expect(row).toBeVisible()
+    expect(await row.evaluate(element => getComputedStyle(element).display)).toBe('flex')
+    const fields = await row.locator('.filter-field').evaluateAll(elements => elements.map(element => {
+      const box = element.getBoundingClientRect()
+      return { top: box.top, width: box.width }
+    }))
+    expect(fields.length).toBeGreaterThan(1)
+    expect(Math.abs(fields[0]!.top - fields[1]!.top)).toBeLessThanOrEqual(1)
+    expect(fields.every(field => field.width > 0)).toBe(true)
+  }
+
+  await page.locator('button.usage-filter-more').click()
+  await assertWrappingRow(page.getByTestId('usage-advanced-filters'))
+
+  await page.locator('[data-tab="disconnects"]').click()
+  await page.getByTestId('disconnect-advanced-toggle').click()
+  await assertWrappingRow(page.getByTestId('disconnect-advanced-attributes'))
+  await assertWrappingRow(page.getByTestId('disconnect-advanced-times'))
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
 })
 
 test('expanded admin filter controls stack full width on a phone', async ({ page }, info) => {

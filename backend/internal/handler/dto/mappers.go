@@ -746,7 +746,9 @@ func usageLogFromServiceUser(l *service.UsageLog) UsageLog {
 		Model:                     requestedModel,
 		ReasoningEffort:           userFacingReasoningEffort(l),
 		RequestFastEnabled:        requestFastEnabled(l.RequestedServiceTier),
+		ServiceTier:               l.ServiceTier,
 		BillingServiceTier:        billingServiceTierForDisplay(l.ServiceTier),
+		EffectivePlatform:         usageLogEffectivePlatform(l),
 		InboundEndpoint:           l.InboundEndpoint,
 		InboundDomain:             l.InboundDomain,
 		GroupID:                   l.GroupID,
@@ -807,6 +809,25 @@ func usageLogFromServiceUser(l *service.UsageLog) UsageLog {
 		Group:                     GroupFromServiceShallow(l.Group),
 		Subscription:              UserSubscriptionFromService(l.Subscription),
 	}
+}
+
+func usageLogEffectivePlatform(l *service.UsageLog) *string {
+	if l == nil {
+		return nil
+	}
+	platform := ""
+	if l.Group != nil {
+		platform = strings.TrimSpace(l.Group.Platform)
+	}
+	if platform == "" || platform == service.PlatformComposite {
+		if l.Account != nil {
+			platform = strings.TrimSpace(l.Account.Platform)
+		}
+	}
+	if platform == "" || platform == service.PlatformComposite {
+		return nil
+	}
+	return &platform
 }
 
 // requestFastEnabled deliberately ignores response and billable tiers. An empty
@@ -928,7 +949,6 @@ func UsageLogFromServiceAdmin(l *service.UsageLog) *AdminUsageLog {
 		OutboundTransport:       l.Outbound.TransportName(),
 		OutboundMetadata:        outbound,
 		UsageLog:                usageLog,
-		ServiceTier:             l.ServiceTier,
 		RequestedServiceTier:    l.RequestedServiceTier,
 		ResponseServiceTier:     l.ResponseServiceTier,
 		UpstreamModel:           l.UpstreamModel,

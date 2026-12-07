@@ -105,6 +105,13 @@
             <span v-else class="text-xs surface-muted">-</span>
           </template>
 
+          <template #cell-duration="{ row }">
+            <span
+              class="task-cell-time text-sm tabular-nums surface-muted"
+              :data-testid="`task-duration-${row.task_id}`"
+            >{{ formatTaskDuration(row) }}</span>
+          </template>
+
           <template #cell-created_at="{ row }">
             <span class="task-cell-time text-sm surface-muted">{{ formatDate(row.created_at) }}</span>
           </template>
@@ -115,7 +122,7 @@
                 <Icon name="eye" size="sm" />
               </button>
               <button v-support-readonly
-                v-if="row.status === 'failed'"
+                v-if="canDeleteTask(row)"
                 type="button"
                 class="icon-button icon-button-danger"
                 :disabled="deletingTaskId === row.task_id"
@@ -544,12 +551,28 @@ const columns = computed<Column[]>(() => [
   { key: 'request_type', label: t('asyncImage.columns.type'), sortable: false, class: 'w-24 text-center' },
   { key: 'status', label: t('asyncImage.columns.status'), sortable: false, class: 'w-28 text-center' },
   { key: 'result', label: t('asyncImage.columns.result'), sortable: false, class: 'w-[120px] text-center' },
+  { key: 'duration', label: t('asyncImage.columns.duration'), sortable: false, class: 'w-28 text-right' },
   { key: 'created_at', label: t('asyncImage.columns.createdAt'), sortable: false, class: 'w-44' },
   { key: 'actions', label: t('asyncImage.columns.actions'), sortable: false, class: 'w-24 text-center' },
 ])
 
 function formatDate(timestamp: number) {
   return timestamp ? new Date(timestamp * 1000).toLocaleString() : '-'
+}
+
+function formatTaskDuration(task: ConsoleImageTask): string {
+  if (task.completed_at == null || !Number.isFinite(task.completed_at) || !Number.isFinite(task.created_at)) return '-'
+  const seconds = task.completed_at - task.created_at
+  if (!Number.isFinite(seconds) || seconds < 0) return '-'
+  if (seconds < 60) return `${seconds}s`
+  const minutes = Math.floor(seconds / 60)
+  const remainder = seconds % 60
+  return remainder ? `${minutes}m ${remainder}s` : `${minutes}m`
+}
+
+function canDeleteTask(task: ConsoleImageTask): boolean {
+  return task.status === 'failed' ||
+    (task.status === 'completed' && task.read_status === 'unarchived' && !task.download_available)
 }
 
 function statusLabel(status: string) {

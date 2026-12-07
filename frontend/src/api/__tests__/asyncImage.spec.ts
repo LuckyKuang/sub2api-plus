@@ -75,13 +75,13 @@ describe('async image model API', () => {
         error: {
           type: 'IMAGE_TASK_DELETE_NOT_ALLOWED',
           code: 'IMAGE_TASK_DELETE_NOT_ALLOWED',
-          message: 'only failed image tasks can be deleted',
+          message: 'only failed image tasks or completed image tasks without archived images can be deleted',
         },
       }),
     }))
 
     await expect(deleteAsyncImageTask('sk-selected-key', 'imgtask_completed')).rejects.toMatchObject({
-      message: 'only failed image tasks can be deleted',
+      message: 'only failed image tasks or completed image tasks without archived images can be deleted',
       status: 409,
       code: 'IMAGE_TASK_DELETE_NOT_ALLOWED',
     })

@@ -101,12 +101,12 @@ func (h *imageTaskMemoryHistory) HasAnyTaskForUser(_ context.Context, userID int
 	return false, nil
 }
 
-func (h *imageTaskMemoryHistory) DeleteFailed(_ context.Context, owner ImageTaskOwner, id string) (bool, error) {
+func (h *imageTaskMemoryHistory) Delete(_ context.Context, owner ImageTaskOwner, id string) (bool, error) {
 	if h.deleteErr != nil {
 		return false, h.deleteErr
 	}
 	task := h.tasks[id]
-	if task == nil || !owner.Matches(task) || task.Status != ImageTaskStatusFailed {
+	if task == nil || !owner.Matches(task) || !task.CanDelete() {
 		return false, nil
 	}
 	delete(h.tasks, id)
@@ -282,10 +282,12 @@ func TestImageTaskServiceDeleteSucceedsWhenRedisTaskExpired(t *testing.T) {
 	require.NotContains(t, history.tasks, task.ID)
 }
 
-func TestImageTaskServiceDeleteRejectsNonFailedAndOtherOwner(t *testing.T) {
+func TestImageTaskServiceDeleteRejectsProcessingArchivedAndOtherOwner(t *testing.T) {
 	owner := ImageTaskOwner{UserID: 7, APIKeyID: 9}
-	for _, status := range []string{ImageTaskStatusProcessing, ImageTaskStatusCompleted} {
-		task := &ImageTaskRecord{ID: "imgtask_" + status, UserID: owner.UserID, APIKeyID: owner.APIKeyID, Status: status}
+	for _, task := range []*ImageTaskRecord{
+		{ID: "imgtask_processing", UserID: owner.UserID, APIKeyID: owner.APIKeyID, Status: ImageTaskStatusProcessing},
+		{ID: "imgtask_archived", UserID: owner.UserID, APIKeyID: owner.APIKeyID, Status: ImageTaskStatusCompleted, StorageKeys: []string{"images/task.png"}},
+	} {
 		store := &imageTaskMemoryStore{task: task}
 		history := &imageTaskMemoryHistory{tasks: map[string]*ImageTaskRecord{task.ID: task}}
 		svc := NewImageTaskService(store)
@@ -306,6 +308,34 @@ func TestImageTaskServiceDeleteRejectsNonFailedAndOtherOwner(t *testing.T) {
 	require.ErrorIs(t, err, ErrImageTaskNotFound)
 	require.NotNil(t, store.task)
 	require.Contains(t, history.tasks, task.ID)
+}
+
+func TestImageTaskServiceDeleteCompletedWithoutArchivedImages(t *testing.T) {
+	owner := ImageTaskOwner{UserID: 7, APIKeyID: 9}
+	task := &ImageTaskRecord{ID: "imgtask_unarchived", UserID: owner.UserID, APIKeyID: owner.APIKeyID, Status: ImageTaskStatusCompleted}
+	store := &imageTaskMemoryStore{task: task}
+	history := &imageTaskMemoryHistory{tasks: map[string]*ImageTaskRecord{task.ID: task}, order: []string{task.ID}}
+	svc := NewImageTaskService(store)
+	svc.SetHistoryRepository(history)
+
+	require.NoError(t, svc.Delete(context.Background(), owner, task.ID))
+	require.Nil(t, store.task)
+	require.NotContains(t, history.tasks, task.ID)
+}
+
+func TestImageTaskServiceDeleteRejectsCompletedWhenCacheHasArchivedImages(t *testing.T) {
+	owner := ImageTaskOwner{UserID: 7, APIKeyID: 9}
+	historyTask := &ImageTaskRecord{ID: "imgtask_stale", UserID: owner.UserID, APIKeyID: owner.APIKeyID, Status: ImageTaskStatusCompleted}
+	cachedTask := &ImageTaskRecord{ID: historyTask.ID, UserID: owner.UserID, APIKeyID: owner.APIKeyID, Status: ImageTaskStatusCompleted, StorageKeys: []string{"images/task.png"}}
+	store := &imageTaskMemoryStore{task: cachedTask}
+	history := &imageTaskMemoryHistory{tasks: map[string]*ImageTaskRecord{historyTask.ID: historyTask}}
+	svc := NewImageTaskService(store)
+	svc.SetHistoryRepository(history)
+
+	err := svc.Delete(context.Background(), owner, historyTask.ID)
+	require.ErrorIs(t, err, ErrImageTaskDeleteNotAllowed)
+	require.NotNil(t, store.task)
+	require.Contains(t, history.tasks, historyTask.ID)
 }
 
 func TestImageTaskServiceDeleteRedisFailurePreservesHistory(t *testing.T) {

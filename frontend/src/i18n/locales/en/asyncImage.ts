@@ -2,9 +2,9 @@ export default {
   asyncImage: {
     title: 'Async Images',
     description: 'Submit a generation or edit task and view its result when processing completes',
-    actions: { create: 'New Task', refresh: 'Refresh', view: 'View Result', delete: 'Delete failed task', submit: 'Submit Task', downloadAll: 'Download originals' },
+    actions: { create: 'New Task', refresh: 'Refresh', view: 'View Result', delete: 'Delete task', submit: 'Submit Task', downloadAll: 'Download originals' },
     filters: { apiKey: 'API Key', allStatuses: 'All statuses', selectKey: 'Select an API key', allPlatforms: 'All platforms', modelPlaceholder: 'Filter by model', allModels: 'All historical models', unknownPlatform: 'Unknown platform', since: 'Created from (inclusive)', until: 'Created before (exclusive)' },
-    columns: { prompt: 'Prompt', model: 'Model', type: 'Type', status: 'Status', result: 'Result', createdAt: 'Created', actions: 'Actions' },
+    columns: { prompt: 'Prompt', model: 'Model', type: 'Type', status: 'Status', result: 'Result', duration: 'Generation time', createdAt: 'Created', actions: 'Actions' },
     requestTypes: { generation: 'Generation', edit: 'Edit' },
     status: { processing: 'Processing', completed: 'Completed', failed: 'Failed' },
     archiveStatus: { archived: 'Archive index saved', incomplete: 'Archive index incomplete', unarchived: 'Not archived' },
@@ -40,10 +40,10 @@ export default {
       unconfirmed: 'The execution record is unavailable. The upstream result is unconfirmed; the task will not be resubmitted.',
     },
     delete: {
-      title: 'Delete failed task',
-      confirm: 'Delete failed task {taskId}? This action cannot be undone.',
-      success: 'Failed task deleted',
+      title: 'Delete image task',
+      confirm: 'Delete image task {taskId}? This action cannot be undone.',
+      success: 'Image task deleted',
     },
-    errors: { loadKeys: 'Failed to load API keys', loadModels: 'Failed to load available models', loadFilters: 'Failed to load historical filter options', invalidTimeRange: 'The start time must be earlier than the end time.', loadTasks: 'Failed to load async image tasks', submit: 'Failed to submit async image task', refresh: 'Failed to refresh task status', delete: 'Failed to delete async image task', deleteNotAllowed: 'Only failed async image tasks can be deleted', download: 'Failed to download generated images', invalidArchive: 'The downloaded archive is invalid. Please try again.' },
+    errors: { loadKeys: 'Failed to load API keys', loadModels: 'Failed to load available models', loadFilters: 'Failed to load historical filter options', invalidTimeRange: 'The start time must be earlier than the end time.', loadTasks: 'Failed to load async image tasks', submit: 'Failed to submit async image task', refresh: 'Failed to refresh task status', delete: 'Failed to delete async image task', deleteNotAllowed: 'Only failed tasks or completed tasks without archived images can be deleted', download: 'Failed to download generated images', invalidArchive: 'The downloaded archive is invalid. Please try again.' },
   },
 }

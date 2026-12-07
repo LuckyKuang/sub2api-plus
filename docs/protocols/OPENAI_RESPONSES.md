@@ -1073,9 +1073,11 @@ returned normally. See [error diagnostics](../ERROR_REQUEST_DIAGNOSTICS.md).
 
 ## Administrator usage service-tier diagnostics
 
-The administrator usage table has a default-visible **Service tier** column,
-which can be hidden through column settings. It shows request, response and billing lines, for example
-`Request Fast`, `Response default` and `Billing Fast`, for OAuth, setup-token and API-key accounts.
+The administrator usage table has an optional **Service tier** column, hidden
+by default and enabled through column settings. It shows only request and
+response lines, for example `Request Fast` and `Response default`, for OAuth,
+setup-token and API-key accounts. The billing line and the request/response
+difference hint are not displayed.
 `requested_service_tier` records the final outbound tier after pass/filter/force
 policy, before billing resolution; `priority` and `fast` display as `Fast`.
 `response_service_tier` independently records the upstream declaration, preserving
@@ -1095,6 +1097,14 @@ sent tier. Diagnostic request and response fields are never rewritten from the
 billable value, and a `default` response alone does not prove that Fast was
 disabled, especially through Codex OAuth or compatible providers with their own
 reporting behavior.
+
+Both administrator and user cost details show the recorded `service_tier` above
+the rate using the upstream-compatible formatter. `fast` and `priority` display
+as Fast, `default` and `standard` as Standard, `flex` as Flex, and `ultrafast` as
+Ultra Fast. Other non-empty values pass through unchanged; missing or empty
+values display as Standard. The model column shows a Fast badge only when the
+record's effective platform is OpenAI and the final request Fast state is true.
+Composite groups resolve the effective platform from the selected account.
 
 Anthropic Messages conversion applies the same OpenAI Fast policy whether the
 selected OpenAI account uses Responses or Chat Completions. The exact

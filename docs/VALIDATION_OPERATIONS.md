@@ -177,6 +177,8 @@ versioned GitHub archive; a failed download stops the install before the complet
 marker, and the installed binary must report its version. Do not continue with an
 incomplete toolchain after a network failure.
 
+Detect proxy availability before forwarding proxy variables. When no proxy is
+configured or detected, use direct egress and do not fail or wait for a proxy.
 Explicit `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` and lowercase variants pass by name
 to WSL, Docker build's predefined proxy arguments and validation containers. Values
 never enter displayed arguments or Dockerfile `ENV`. For an existing proxy reached

@@ -450,6 +450,18 @@ describe('UsageFilters — collapsed advanced filters disclose their count', () 
     expect(badge(wrapper).text()).toBe('1')
   })
 
+  it('uses a wrapping bar for advanced rows in every mode while keeping primary fields inline', () => {
+    for (const mode of ['usage', 'errors', 'ranking'] as const) {
+      const wrapper = mountWith({}, mode)
+      const advanced = wrapper.get('[data-testid="usage-advanced-filters"]')
+      expect(advanced.classes()).toContain('filter-bar')
+      expect(advanced.classes()).not.toContain('filter-bar--inline')
+      expect(advanced.findAll('.filter-field').length).toBeGreaterThan(0)
+      expect(wrapper.get('.usage-filter-fields').classes()).toContain('filter-bar--inline')
+      wrapper.unmount()
+    }
+  })
+
   it('omits pr-8 on search inputs until a value is selected', async () => {
     const filters = defaultFilters()
     const wrapper = mountWith(filters)

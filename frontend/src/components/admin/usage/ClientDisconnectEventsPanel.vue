@@ -150,7 +150,7 @@
         data-testid="disconnect-advanced-panel"
         class="mt-3 space-y-3 border-t border-[var(--surface-edge)] pt-3"
       >
-        <div data-testid="disconnect-advanced-attributes" class="filter-bar--inline">
+        <div data-testid="disconnect-advanced-attributes" class="filter-bar">
           <div class="filter-field">
             <label class="input-label">{{ t('admin.usage.disconnectEvents.requestId') }}</label>
             <input v-model.trim="draft.request_id" data-testid="disconnect-request-filter" type="text" class="input" @keyup.enter="applyFilters" />
@@ -205,7 +205,7 @@
           </div>
         </div>
 
-        <div data-testid="disconnect-advanced-times" class="filter-bar--inline">
+        <div data-testid="disconnect-advanced-times" class="filter-bar">
           <div class="filter-field filter-field--date">
             <label class="input-label">{{ t('admin.usage.disconnectEvents.acceptedFrom') }}</label>
             <DateTimePicker :aria-label="t('admin.usage.disconnectEvents.acceptedFrom')" v-model="draft.accepted_from" data-testid="disconnect-accepted-from" type="datetime-local" class="input" />

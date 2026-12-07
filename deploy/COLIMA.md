@@ -90,6 +90,13 @@ docker --context colima build --builder colima --tag sub2api-plus:local-candidat
 
 Go and frontend builds execute in the Docker build stages. Record uncommitted
 source changes when present; the commit alone does not describe a dirty build.
+Before a cold build, detect whether a usable proxy exists. If no proxy is
+configured or detected, use direct egress and do not fail solely because proxy
+software is not running. If a configured proxy cannot be reached from the builder
+or container, omit those variables, report their names without values, and retry
+with direct egress. If direct registry access still fails, diagnose DNS/TLS or use
+an explicitly selected reachable registry mirror through build arguments; never
+persist a workstation address in tracked configuration.
 Follow the shared lifecycle to preserve recovery resources, select the candidate
 in the private override and replace only the application service.
 

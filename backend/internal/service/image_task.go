@@ -35,7 +35,7 @@ var (
 	ErrImageTaskNotFound         = infraerrors.New(http.StatusNotFound, "IMAGE_TASK_NOT_FOUND", "image task not found")
 	ErrImageTaskForbidden        = infraerrors.New(http.StatusForbidden, "IMAGE_TASK_FORBIDDEN", "image task does not belong to this API key")
 	ErrImageTaskUnavailable      = infraerrors.New(http.StatusServiceUnavailable, "IMAGE_TASK_UNAVAILABLE", "image task storage is unavailable")
-	ErrImageTaskDeleteNotAllowed = infraerrors.New(http.StatusConflict, "IMAGE_TASK_DELETE_NOT_ALLOWED", "only failed image tasks can be deleted")
+	ErrImageTaskDeleteNotAllowed = infraerrors.New(http.StatusConflict, "IMAGE_TASK_DELETE_NOT_ALLOWED", "only failed image tasks or completed image tasks without archived images can be deleted")
 	ErrImageTaskNoImages         = infraerrors.New(http.StatusConflict, "IMAGE_TASK_NO_IMAGES", "image task has no generated images to download")
 	ErrImageTaskObjectMissing    = infraerrors.New(http.StatusNotFound, "IMAGE_TASK_OBJECT_MISSING", "stored image object is missing")
 	ErrImageTaskDownload         = infraerrors.New(http.StatusServiceUnavailable, "IMAGE_TASK_DOWNLOAD_UNAVAILABLE", "generated image download is unavailable")
@@ -108,6 +108,14 @@ func (o ImageTaskOwner) Matches(task *ImageTaskRecord) bool {
 		return false
 	}
 	return o.APIKeyID <= 0 || task.APIKeyID == o.APIKeyID
+}
+
+// CanDelete reports whether the record can be removed without discarding an
+// archived image. Failed tasks and completed tasks with no stored objects are
+// safe to delete; processing and archived/incomplete tasks are retained.
+func (t *ImageTaskRecord) CanDelete() bool {
+	return t != nil && (t.Status == ImageTaskStatusFailed ||
+		(t.Status == ImageTaskStatusCompleted && len(t.StorageKeys) == 0))
 }
 
 type ImageTaskStore interface {
@@ -346,7 +354,7 @@ func (s *ImageTaskService) readRecord(ctx context.Context, owner ImageTaskOwner,
 	return task, nil
 }
 
-// Delete removes a failed task's execution state and durable history. The
+// Delete removes a deletable task's execution state and durable history. The
 // Redis key is deleted first so an infrastructure failure leaves the history
 // row visible and the operation retryable.
 func (s *ImageTaskService) Delete(ctx context.Context, owner ImageTaskOwner, id string) error {
@@ -361,17 +369,30 @@ func (s *ImageTaskService) Delete(ctx context.Context, owner ImageTaskOwner, id 
 		}
 		return ErrImageTaskUnavailable.WithCause(err)
 	}
-	if task.Status != ImageTaskStatusFailed {
+	if !task.CanDelete() {
 		return ErrImageTaskDeleteNotAllowed
 	}
-	deleted, exists, err := s.store.DeleteIfStatus(ctx, taskID, ImageTaskStatusFailed)
+	if task.Status == ImageTaskStatusCompleted {
+		cached, cacheErr := s.store.Get(ctx, taskID)
+		if cacheErr == nil {
+			if !owner.Matches(cached) {
+				return ErrImageTaskNotFound
+			}
+			if !cached.CanDelete() {
+				return ErrImageTaskDeleteNotAllowed
+			}
+		} else if !errors.Is(cacheErr, ErrImageTaskNotFound) {
+			return ErrImageTaskUnavailable.WithCause(cacheErr)
+		}
+	}
+	deleted, exists, err := s.store.DeleteIfStatus(ctx, taskID, task.Status)
 	if err != nil {
 		return ErrImageTaskUnavailable.WithCause(err)
 	}
 	if exists && !deleted {
 		return ErrImageTaskDeleteNotAllowed
 	}
-	deleted, err = s.history.DeleteFailed(ctx, owner, taskID)
+	deleted, err = s.history.Delete(ctx, owner, taskID)
 	if err != nil {
 		return ErrImageTaskUnavailable.WithCause(err)
 	}
@@ -380,7 +401,8 @@ func (s *ImageTaskService) Delete(ctx context.Context, owner ImageTaskOwner, id 
 	}
 
 	// A concurrent identical deletion is already in the desired state. If the
-	// row still exists, its status changed and the failed-only rule wins.
+	// row still exists, its status or archive state changed and deletion is no
+	// longer safe.
 	current, err := s.history.Get(ctx, owner, taskID)
 	if errors.Is(err, ErrImageTaskNotFound) {
 		return nil
@@ -388,7 +410,7 @@ func (s *ImageTaskService) Delete(ctx context.Context, owner ImageTaskOwner, id 
 	if err != nil {
 		return ErrImageTaskUnavailable.WithCause(err)
 	}
-	if current.Status != ImageTaskStatusFailed {
+	if !current.CanDelete() {
 		return ErrImageTaskDeleteNotAllowed
 	}
 	return ErrImageTaskUnavailable

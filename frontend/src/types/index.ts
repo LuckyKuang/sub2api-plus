@@ -1781,6 +1781,10 @@ export interface UsageLog {
   reasoning_effort?: string | null
   /** Final recorded request Fast state; absent/unknown is not disabled. */
   request_fast_enabled?: boolean | null
+  /** Concrete platform selected for this record; Composite resolves to the account. */
+  effective_platform?: string | null
+  /** Recorded billable tier rendered with the upstream-compatible formatter. */
+  service_tier?: string | null
   /** Normalized tier used to price this record; absent/unknown is not standard. */
   billing_service_tier?: 'fast' | 'standard' | 'flex' | 'ultrafast' | null
   inbound_endpoint?: string | null
@@ -1878,7 +1882,6 @@ export interface UsageOutboundMetadata {
 export interface AdminUsageLog extends UsageLog {
   outbound_transport?: 'unknown' | UsageOutboundMetadata['transport']
   outbound_metadata?: UsageOutboundMetadata | null
-  service_tier?: string | null
   requested_service_tier?: string | null
   response_service_tier?: string | null
   upstream_model?: string | null

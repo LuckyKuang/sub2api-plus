@@ -764,10 +764,13 @@ Ultra Fast request. OAuth Ultra Fast keeps its existing behavior. Free Fast keep
 the Fast original cost and charges Standard, unchanged by this rule. Historical
 usage rows retain their stored amount and tier.
 
-Both administrator and user cost details display the normalized billable tier
-(`fast`, `standard`, `flex` or `ultrafast`) recorded at settlement. A missing or
-unrecognized historical value is omitted; it is never inferred from the model,
-the request Fast flag, the amount or the current group configuration.
+Both administrator and user cost details display the recorded `service_tier`
+with the upstream-compatible formatter: `fast` and `priority` render as Fast,
+`default` and `standard` as Standard, `flex` as Flex, and `ultrafast` as Ultra
+Fast. Other non-empty values pass through unchanged. A missing or empty value
+renders as Standard, matching upstream behavior; the normalized
+`billing_service_tier` field remains available separately and is still never
+inferred from the model, request Fast flag, amount or current configuration.
 
 ## Inflight balance reservations
 

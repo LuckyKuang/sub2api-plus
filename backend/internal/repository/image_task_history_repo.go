@@ -197,7 +197,7 @@ WHERE task_id = $1 AND user_id = $2`
 	return task, err
 }
 
-func (r *imageTaskHistoryRepository) DeleteFailed(ctx context.Context, owner service.ImageTaskOwner, id string) (bool, error) {
+func (r *imageTaskHistoryRepository) Delete(ctx context.Context, owner service.ImageTaskOwner, id string) (bool, error) {
 	if r == nil || r.db == nil {
 		return false, fmt.Errorf("async image task history database is unavailable")
 	}
@@ -209,8 +209,10 @@ WHERE task_id = $1 AND user_id = $2`
 		query += " AND api_key_id = $3"
 		args = append(args, owner.APIKeyID)
 	}
-	query += " AND status = $" + strconv.Itoa(len(args)+1)
-	args = append(args, service.ImageTaskStatusFailed)
+	statusPlaceholder := strconv.Itoa(len(args) + 1)
+	completedPlaceholder := strconv.Itoa(len(args) + 2)
+	query += " AND (status = $" + statusPlaceholder + " OR (status = $" + completedPlaceholder + " AND storage_keys = '[]'::jsonb))"
+	args = append(args, service.ImageTaskStatusFailed, service.ImageTaskStatusCompleted)
 
 	result, err := r.db.ExecContext(ctx, query, args...)
 	if err != nil {

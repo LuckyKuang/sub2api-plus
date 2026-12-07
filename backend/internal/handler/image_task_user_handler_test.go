@@ -119,16 +119,20 @@ func TestImageTaskUserHandlerSignsOnlyTheRequestedPreviews(t *testing.T) {
 	require.Equal(t, []string{small, large, small}, storage.signs)
 }
 
-// Successful tasks keep their images and records; only failed ones are removable.
-func TestImageTaskUserHandlerDeletesOnlyFailedOwnTasks(t *testing.T) {
+// Failed tasks and completed tasks without archived images are removable;
+// processing tasks and tasks with stored images keep their records.
+func TestImageTaskUserHandlerDeletesRemovableOwnTasks(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	store := &asyncImageMemoryStore{tasks: make(map[string]*service.ImageTaskRecord)}
 	history := &asyncImageMemoryHistory{}
 	tasks := service.NewImageTaskServiceWithOptions(store, time.Hour, time.Minute)
 	tasks.SetHistoryRepository(history)
 
-	completed, err := tasks.Create(context.Background(), service.ImageTaskOwner{UserID: 7, APIKeyID: 9})
+	processing, err := tasks.Create(context.Background(), service.ImageTaskOwner{UserID: 7, APIKeyID: 9})
 	require.NoError(t, err)
+	unarchived, err := tasks.Create(context.Background(), service.ImageTaskOwner{UserID: 7, APIKeyID: 9})
+	require.NoError(t, err)
+	require.NoError(t, tasks.Complete(context.Background(), unarchived.ID, http.StatusOK, []byte(`{"data":[{"url":"https://example.test/image.png"}]}`)))
 	failed, err := tasks.Create(context.Background(), service.ImageTaskOwner{UserID: 7, APIKeyID: 9})
 	require.NoError(t, err)
 	require.NoError(t, tasks.Fail(context.Background(), failed.ID, http.StatusBadGateway, []byte(`{"message":"upstream failed"}`)))
@@ -136,16 +140,18 @@ func TestImageTaskUserHandlerDeletesOnlyFailedOwnTasks(t *testing.T) {
 	router := newUserImageTaskRouter(tasks)
 
 	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, "/image-tasks/"+completed.ID, nil))
-	require.Equal(t, http.StatusConflict, rec.Code, "a successful task must never be deletable")
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, "/image-tasks/"+processing.ID, nil))
+	require.Equal(t, http.StatusConflict, rec.Code, "a processing task must never be deletable")
 
-	rec = httptest.NewRecorder()
-	router.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, "/image-tasks/"+failed.ID, nil))
-	require.Equal(t, http.StatusNoContent, rec.Code)
+	for _, taskID := range []string{unarchived.ID, failed.ID} {
+		rec = httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, "/image-tasks/"+taskID, nil))
+		require.Equal(t, http.StatusNoContent, rec.Code)
 
-	rec = httptest.NewRecorder()
-	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/image-tasks/"+failed.ID, nil))
-	require.Equal(t, http.StatusNotFound, rec.Code)
+		rec = httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/image-tasks/"+taskID, nil))
+		require.Equal(t, http.StatusNotFound, rec.Code)
+	}
 }
 
 // Invalid filters are rejected instead of being silently ignored, which would

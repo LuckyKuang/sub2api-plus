@@ -193,8 +193,8 @@ test('real usage records support wheel scrolling and reachable server pagination
         const id = (current - 1) * size + index + 1
         return { id, user_id: 9999, api_key_id: 1, account_id: null, request_id: `audit-request-${id}`, model: `audit-model-${id}`,
           api_key: { id: 1, name: 'UI audit application integration key' }, group: { id: 1, name: 'OpenAI standard production audit group', platform: 'openai' }, group_id: 1,
-          inbound_endpoint: '/v1/responses', upstream_endpoint: '/v1/responses', ip_address: `192.0.2.${id % (current === 1 ? 3 : 2) + 1}`,
-          reasoning_effort: 'high', request_fast_enabled: id % 2 === 1,
+          inbound_domain: 'www.demo.com', inbound_endpoint: '/v1/responses', upstream_endpoint: '/v1/responses', ip_address: `192.0.2.${id % (current === 1 ? 3 : 2) + 1}`,
+          effective_platform: 'openai', service_tier: 'priority', reasoning_effort: 'high', request_fast_enabled: id % 2 === 1,
           input_tokens: 1200, output_tokens: 300, cache_creation_tokens: 0, cache_read_tokens: 0,
           input_cost: .01, output_cost: .02, total_cost: .03, actual_cost: .03, rate_multiplier: 1,
           billing_type: 0, billing_mode: 'token', stream: true, request_type: 'stream', duration_ms: 1000,
@@ -226,9 +226,15 @@ test('real usage records support wheel scrolling and reachable server pagination
     }
     const metadata = panel.getByTestId('usage-model-metadata').first()
     await expect(metadata).toContainText('High')
-    await expect(metadata).toContainText(locale === 'zh' ? '已开启' : 'Enabled')
+    await expect(metadata.getByTestId('usage-fast-badge')).toHaveText('Fast')
+    await expect(metadata.locator('[title]')).toHaveCount(0)
     await expect(panel.locator('th[data-field="reasoning_effort"]')).toHaveCount(0)
     await expect(page.locator('.data-table-fit-probe')).toHaveCount(0)
+    if (width >= 1024) {
+      await expect(panel).toContainText(locale === 'zh' ? '入口:www.demo.com' : 'Ingress:www.demo.com')
+      await expect(panel).toContainText(locale === 'zh' ? '入站:/v1/responses' : 'Inbound:/v1/responses')
+      await expect(panel).not.toContainText(locale === 'zh' ? '上游:/v1/responses' : 'Upstream:/v1/responses')
+    }
     const viewport = panel.locator('.workspace-table-viewport').filter({ visible: true })
     if (width >= 1024) {
       await expect(viewport).toBeVisible()

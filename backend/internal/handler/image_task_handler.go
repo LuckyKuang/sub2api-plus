@@ -340,9 +340,9 @@ func (h *AsyncImageHandler) List(c *gin.Context) {
 	c.JSON(http.StatusOK, tasks)
 }
 
-// Delete removes only a failed task owned by the authenticated user and API
-// key. It remains available after image submission is disabled, like List and
-// Get, so existing history can still be managed.
+// Delete removes a failed task or a completed task without archived images,
+// owned by the authenticated user and API key. It remains available after image
+// submission is disabled, like List and Get, so existing history can be managed.
 func (h *AsyncImageHandler) Delete(c *gin.Context) {
 	if !h.pollable() {
 		imageTaskJSONError(c, http.StatusNotFound, "not_found_error", "async image tasks are not enabled")
