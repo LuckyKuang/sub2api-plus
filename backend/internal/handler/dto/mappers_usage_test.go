@@ -131,7 +131,7 @@ func TestRequestTypeStringPtrNil(t *testing.T) {
 	require.Nil(t, requestTypeStringPtr(nil))
 }
 
-func TestUsageLogFromService_ServiceTiersAreAdminOnly(t *testing.T) {
+func TestUsageLogFromService_ExposesServiceTierAndKeepsDiagnosticsAdminOnly(t *testing.T) {
 	t.Parallel()
 
 	serviceTier := "priority"
@@ -152,15 +152,16 @@ func TestUsageLogFromService_ServiceTiersAreAdminOnly(t *testing.T) {
 	userDTO := UsageLogFromService(log)
 	adminDTO := UsageLogFromServiceAdmin(log)
 
-	// Raw tiers stay admin-only; users receive the normalized billable tier and
-	// the final request Fast state.
+	// Users receive the recorded service tier for the upstream-compatible cost
+	// tooltip, while request/response diagnostics remain administrator-only.
 	userJSON, err := json.Marshal(userDTO)
 	require.NoError(t, err)
 	var userBody map[string]any
 	require.NoError(t, json.Unmarshal(userJSON, &userBody))
+	require.Equal(t, "priority", userBody["service_tier"])
 	require.Equal(t, "fast", userBody["billing_service_tier"])
 	require.Equal(t, true, userBody["request_fast_enabled"])
-	for _, raw := range []string{"service_tier", "requested_service_tier", "response_service_tier"} {
+	for _, raw := range []string{"requested_service_tier", "response_service_tier"} {
 		require.NotContains(t, userBody, raw)
 	}
 	adminJSON, err := json.Marshal(adminDTO)
@@ -179,6 +180,40 @@ func TestUsageLogFromService_ServiceTiersAreAdminOnly(t *testing.T) {
 	require.Equal(t, upstreamEndpoint, *adminDTO.UpstreamEndpoint)
 	require.NotNil(t, adminDTO.AccountRateMultiplier)
 	require.InDelta(t, 1.5, *adminDTO.AccountRateMultiplier, 1e-12)
+}
+
+func TestUsageLogFromService_EffectivePlatformContract(t *testing.T) {
+	t.Parallel()
+
+	openAIGroup := &service.Group{Platform: service.PlatformOpenAI}
+	compositeGroup := &service.Group{Platform: service.PlatformComposite}
+	openAIAccount := &service.Account{Platform: service.PlatformOpenAI}
+	anthropicAccount := &service.Account{Platform: service.PlatformAnthropic}
+	cases := []struct {
+		name string
+		log  *service.UsageLog
+		want any
+	}{
+		{name: "concrete group wins", log: &service.UsageLog{Group: openAIGroup, Account: anthropicAccount}, want: service.PlatformOpenAI},
+		{name: "composite uses OpenAI account", log: &service.UsageLog{Group: compositeGroup, Account: openAIAccount}, want: service.PlatformOpenAI},
+		{name: "composite uses non-OpenAI account", log: &service.UsageLog{Group: compositeGroup, Account: anthropicAccount}, want: service.PlatformAnthropic},
+		{name: "missing group uses account", log: &service.UsageLog{Account: openAIAccount}, want: service.PlatformOpenAI},
+		{name: "composite without account stays unknown", log: &service.UsageLog{Group: compositeGroup}, want: nil},
+		{name: "missing associations stay unknown", log: &service.UsageLog{}, want: nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, result := range []any{UsageLogFromService(tc.log), UsageLogFromServiceAdmin(tc.log)} {
+				raw, err := json.Marshal(result)
+				require.NoError(t, err)
+				var body map[string]any
+				require.NoError(t, json.Unmarshal(raw, &body))
+				value, present := body["effective_platform"]
+				require.True(t, present)
+				require.Equal(t, tc.want, value)
+			}
+		})
+	}
 }
 
 // docs/protocols/OPENAI_RESPONSES.md: the user-safe tri-state must use only the
@@ -225,7 +260,7 @@ func TestUsageLogFromService_RequestFastEnabledContract(t *testing.T) {
 				require.NoError(t, err)
 				var userBody map[string]any
 				require.NoError(t, json.Unmarshal(userRaw, &userBody))
-				for _, private := range []string{"service_tier", "requested_service_tier", "response_service_tier", "account", "account_rate_multiplier"} {
+				for _, private := range []string{"requested_service_tier", "response_service_tier", "account", "account_rate_multiplier"} {
 					require.NotContains(t, userBody, private)
 				}
 			}

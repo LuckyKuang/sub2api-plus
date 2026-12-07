@@ -33,20 +33,18 @@ const localizedMessages: Record<'en' | 'zh', Record<string, string>> = {
 
 const messages: Record<string, string> = {
   'usage.outputTps': 'Output TPS',
-  'usage.inboundDomain': 'Ingress domain',
+  'usage.ingress': 'Ingress',
+  'usage.inbound': 'Inbound',
+  'usage.upstream': 'Upstream',
   'usage.reasoningEffort': 'Reasoning effort',
   'usage.fastStateLabel': 'Fast',
-  'usage.fastEnabled': 'Enabled',
-  'usage.fastDisabled': 'Disabled',
-  'usage.fastUnrecorded': 'Not recorded',
-  'usage.fastStateHint': 'Final request Fast state; not response tier or billing.',
   'admin.usage.userDeletedBadge': 'Deleted',
   'usage.costDetails': 'Cost Breakdown',
-  'usage.billingServiceTier': 'Service tier',
-  'usage.billingServiceTierFast': 'Fast',
-  'usage.billingServiceTierStandard': 'Standard',
-  'usage.billingServiceTierFlex': 'Flex',
-  'usage.billingServiceTierUltrafast': 'Ultra Fast',
+  'usage.serviceTier': 'Service tier',
+  'usage.serviceTierPriority': 'Fast',
+  'usage.serviceTierStandard': 'Standard',
+  'usage.serviceTierFlex': 'Flex',
+  'usage.serviceTierUltrafast': 'Ultra Fast',
   'admin.usage.inputCost': 'Input Cost',
   'admin.usage.outputCost': 'Output Cost',
   'admin.usage.cacheCreationCost': 'Cache Creation Cost',
@@ -54,15 +52,9 @@ const messages: Record<string, string> = {
   'usage.inputTokenPrice': 'Input price',
   'usage.outputTokenPrice': 'Output price',
   'usage.perMillionTokens': '/ 1M tokens',
-  'admin.usage.serviceTierBilling': '计费',
-  'admin.usage.serviceTierDifference': '请求与响应档位不同；需结合出入站证据核查',
-  'admin.usage.outboundTransport.unknown': '未记录',
-  'admin.usage.outboundTransport.native': '原生出站',
-  'admin.usage.outboundTransport.codex_cli_bridge': '官方 CLI 桥接',
-  'admin.usage.outboundTransport.codex_cli_task': '官方 CLI 任务',
-  'admin.usage.outboundDispatch': '已在网关发送；不代表上游执行保证',
-  'admin.usage.outboundProcess': '已启动 CLI 进程；未观测最终网络请求',
-  'admin.usage.outboundTier': '发送档位',
+  'admin.usage.inboundEvidence': '入站',
+  'admin.usage.outboundEvidence': '出站',
+  'admin.usage.outboundNativeEvidence': '出站(原生)',
   'admin.usage.serviceTierRequest': '请求',
   'admin.usage.serviceTierResponse': '响应',
   'admin.usage.serviceTierUnrecorded': '未记录',
@@ -214,10 +206,9 @@ describe('usage endpoint column', () => {
       global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
     })
     const current = wrapper.get('[data-request-id="req-admin-image"]').text()
-    expect(current).toContain('Ingress domain')
-    expect(current).toContain('a.demo.com')
-    expect(current).toContain('/v1/images')
-    expect(current.includes('/upstream')).toBe(showUpstreamEndpoint)
+    expect(current).toContain('Ingress:a.demo.com')
+    expect(current).toContain('Inbound:/v1/images')
+    expect(current.includes('Upstream:/upstream')).toBe(showUpstreamEndpoint)
     const historical = wrapper.get('[data-request-id="historical"]').text()
     expect(historical).toContain('—')
     expect(historical).toContain('/v1/images')
@@ -227,32 +218,31 @@ describe('usage endpoint column', () => {
 })
 
 describe('user UsageTable model metadata', () => {
-  // Audited user table: request effort and safe Fast state belong below the
-  // requested model. Unknown history cannot be inferred from admin tier hints.
   it.each([
-    { value: true, label: 'Fast: Enabled' },
-    { value: false, label: 'Fast: Disabled' },
-    { value: null, label: 'Fast: Not recorded' },
-    { value: undefined, label: 'Fast: Not recorded' },
-  ])('shows the final request Fast state $value beneath the model', ({ value, label }) => {
+    { platform: 'openai', value: true, visible: true },
+    { platform: 'openai', value: false, visible: false },
+    { platform: 'openai', value: null, visible: false },
+    { platform: 'openai', value: undefined, visible: false },
+    { platform: 'anthropic', value: true, visible: false },
+    { platform: undefined, value: true, visible: false },
+  ])('shows Fast only for an enabled OpenAI request ($platform/$value)', ({ platform, value, visible }) => {
     const wrapper = mount(UsageTable, {
       props: {
         modelMetadata: true,
         showAccountBilling: false,
-        data: [{ ...baseImageRow, model: 'requested-model', reasoning_effort: 'high', request_fast_enabled: value, response_service_tier: 'priority', service_tier: 'priority' }],
+        data: [{ ...baseImageRow, model: 'requested-model', reasoning_effort: 'high', effective_platform: platform, request_fast_enabled: value }],
         columns: [{ key: 'model', label: 'Model' }, { key: 'cost', label: 'Cost' }],
       },
       global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
     })
     const metadata = wrapper.get('[data-testid="usage-model-metadata"]')
     expect(metadata.text()).toContain('High')
-    expect(metadata.text()).toContain(label)
+    expect(metadata.find('[data-testid="usage-fast-badge"]').exists()).toBe(visible)
+    if (visible) expect(metadata.get('[data-testid="usage-fast-badge"]').text()).toBe('Fast')
     expect(metadata.element.previousElementSibling?.textContent).toBe('requested-model')
-    const fastBadge = metadata.get('span.border')
-    expect(fastBadge.attributes('title')).toContain('not response tier or billing')
-    expect(fastBadge.classes().includes('text-primary-600')).toBe(value === true)
     expect(wrapper.find('[data-testid="service-tier-cell"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('$0.4')
+    wrapper.unmount()
   })
   it('keeps existing model mappings and incomplete diagnostics with user metadata enabled', () => {
     const wrapper = mount(UsageTable, {
@@ -300,11 +290,16 @@ describe('admin UsageTable tooltip', () => {
 
   it.each([
     ['fast', 'Fast'],
+    ['priority', 'Fast'],
+    ['default', 'Standard'],
     ['standard', 'Standard'],
     ['flex', 'Flex'],
     ['ultrafast', 'Ultra Fast'],
-  ])('shows billing service tier %s beside the rate', async (billingServiceTier, label) => {
-    const row = { ...baseImageRow, image_count: 0, billing_mode: 'token', billing_service_tier: billingServiceTier }
+    ['provider-tier', 'provider-tier'],
+    [null, 'Standard'],
+    [undefined, 'Standard'],
+  ])('shows upstream-compatible service tier %s beside the rate', async (serviceTier, label) => {
+    const row = { ...baseImageRow, image_count: 0, billing_mode: 'token', service_tier: serviceTier }
     const wrapper = mount(UsageTable, {
       props: { data: [row], loading: false, columns: [] },
       global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
@@ -315,27 +310,6 @@ describe('admin UsageTable tooltip', () => {
       const line = wrapper.get('[data-testid="billing-service-tier"]')
       expect(line.text()).toContain('Service tier')
       expect(line.text()).toContain(label)
-    } finally {
-      wrapper.unmount()
-    }
-  })
-
-  it('omits the billing service tier for historical values', async () => {
-    const wrapper = mount(UsageTable, {
-      props: {
-        data: [
-          { ...baseImageRow, request_id: 'history', billing_mode: 'token', billing_service_tier: null },
-          { ...baseImageRow, request_id: 'absent', billing_mode: 'token' },
-        ],
-        loading: false,
-        columns: [],
-      },
-      global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
-    })
-    try {
-      await wrapper.get('[data-testid="cost-details-trigger"]').trigger('mouseenter')
-      await nextTick()
-      expect(wrapper.find('[data-testid="billing-service-tier"]').exists()).toBe(false)
     } finally {
       wrapper.unmount()
     }
@@ -406,7 +380,7 @@ describe('admin UsageTable tooltip', () => {
 
 		const badge = wrapper.get('[data-testid="usage-incomplete-badge"]')
 		expect(badge.text()).toBe('Client disconnected')
-		expect(badge.attributes('title')).toBe('The client disconnected after upstream acceptance.')
+		expect(badge.attributes('title')).toBeUndefined()
 	})
 
   it('shows the original session ID and marks missing values with a dash', () => {
@@ -1041,7 +1015,7 @@ describe('admin UsageTable tooltip', () => {
     wrapper.unmount()
   })
 
-  it('keeps service tiers out of the shared cost tooltip while retaining billing details', async () => {
+  it('shows the upstream-compatible service tier above the rate while retaining billing details', async () => {
     const row = {
       request_id: 'req-admin-1',
       actual_cost: 0.092883,
@@ -1078,8 +1052,8 @@ describe('admin UsageTable tooltip', () => {
     await nextTick()
 
     const text = wrapper.text()
-    expect(text).not.toContain('Service tier')
-    expect(text).not.toContain('Fast')
+    expect(text).toContain('Service tier')
+    expect(text).toContain('Fast')
     expect(text).toContain('Rate')
     expect(text).toContain('1.00x')
     expect(text).toContain('Account rate')
@@ -1638,10 +1612,7 @@ describe('service tier column', () => {
       global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
     })
     const lines = wrapper.get('[data-testid="service-tier-cell"]').findAll('div').map(line => line.text())
-    expect(lines).toEqual([
-      requestText, responseText, '计费 未记录',
-      ...(requested === 'priority' && response === 'default' ? ['请求与响应档位不同；需结合出入站证据核查'] : []),
-    ])
+    expect(lines).toEqual([requestText, responseText])
     wrapper.unmount()
   })
 
@@ -1655,7 +1626,8 @@ describe('service tier column', () => {
     })
     await wrapper.get('[data-testid="cost-details-trigger"]').trigger('mouseenter')
     expect(wrapper.find('[data-testid="service-tier-cell"]').exists()).toBe(false)
-    expect(wrapper.text()).not.toMatch(/Fast|priority|provider-tier|serviceTier/)
+    expect(wrapper.get('[data-testid="billing-service-tier"]').text()).toContain('Fast')
+    expect(wrapper.text()).not.toContain('provider-tier')
     wrapper.unmount()
   })
 })
@@ -1663,28 +1635,42 @@ describe('service tier column', () => {
 
 describe('outbound dispatch evidence', () => {
   const table = { props: ['data'], template: `<div><template v-for="row in data" :key="row.id"><slot name="cell-outbound" :row="row" /></template></div>` }
-  it('does not infer CLI dispatch from a historical inbound Codex UA', () => {
+  it('shows only inbound and outbound user agents', () => {
     const wrapper = mount(UsageTable, {
-      props: { data: [{ ...baseImageRow, user_agent: 'codex-tui/0.166.0' }], columns: [], loading: false },
-      global: { stubs: { DataTable: table, EmptyState: true, Icon: true } },
-    })
-    const evidence = wrapper.get('[data-testid="outbound-cell"]').text()
-    expect(evidence).toContain('UA: codex-tui/0.166.0')
-    expect(evidence).toContain('未记录')
-    expect(evidence).not.toMatch(/CLI|codex_cli/)
-  })
-  it.each(['native', 'codex_cli_bridge', 'codex_cli_task'] as const)('distinguishes %s and its evidence level', (transport) => {
-    const process = transport === 'codex_cli_task'
-    const wrapper = mount(UsageTable, {
-      props: { data: [{ ...baseImageRow, outbound_transport: transport, outbound_metadata: {
-        transport, evidence: process ? 'cli_process' : 'gateway_send', cli_version: transport === 'native' ? undefined : '0.165.0',
-        user_agent: process ? undefined : 'codex_cli_rs/0.165.0', tier_known: !process, service_tier: process ? undefined : 'priority',
+      props: { data: [{ ...baseImageRow, user_agent: 'codex-tui/0.174.0', outbound_transport: 'codex_cli_bridge', outbound_metadata: {
+        transport: 'codex_cli_bridge', evidence: 'gateway_send', cli_version: '0.174.0',
+        user_agent: 'codex-tui/0.174.0', originator: 'codex_cli_rs', client_version: '0.174.0', tier_known: true, service_tier: 'priority',
       } }], columns: [], loading: false },
       global: { stubs: { DataTable: table, EmptyState: true, Icon: true } },
     })
     const text = wrapper.get('[data-testid="outbound-cell"]').text()
-    expect(text).toContain(process ? '未观测最终网络请求' : '已在网关发送')
-    expect(text.includes('发送档位 Fast')).toBe(!process)
-    expect(text.includes('CLI 0.165.0')).toBe(transport !== 'native')
+    expect(text).toContain('入站: codex-tui/0.174.0')
+    expect(text).toContain('出站: codex-tui/0.174.0')
+    expect(text).not.toMatch(/CLI|Originator|Version|发送档位|已在网关|未观测/)
+    wrapper.unmount()
+  })
+  it.each(['native', 'codex_cli_bridge', 'codex_cli_task'] as const)('labels %s without extra evidence', (transport) => {
+    const wrapper = mount(UsageTable, {
+      props: { data: [{ ...baseImageRow, outbound_transport: transport, outbound_metadata: {
+        transport, evidence: transport === 'codex_cli_task' ? 'cli_process' : 'gateway_send', cli_version: '0.174.0',
+        user_agent: 'codex-tui/0.174.0', tier_known: true, service_tier: 'priority',
+      } }], columns: [], loading: false },
+      global: { stubs: { DataTable: table, EmptyState: true, Icon: true } },
+    })
+    const text = wrapper.get('[data-testid="outbound-cell"]').text()
+    expect(text).toContain(`${transport === 'native' ? '出站(原生)' : '出站'}: codex-tui/0.174.0`)
+    expect(text).not.toMatch(/CLI|发送档位|已在网关|未观测/)
+    wrapper.unmount()
+  })
+  it('uses an em dash when either user agent is missing', () => {
+    const wrapper = mount(UsageTable, {
+      props: { data: [{ ...baseImageRow, user_agent: null, outbound_transport: 'native', outbound_metadata: {
+        transport: 'native', evidence: 'gateway_send', tier_known: false,
+      } }], columns: [], loading: false },
+      global: { stubs: { DataTable: table, EmptyState: true, Icon: true } },
+    })
+    expect(wrapper.get('[data-testid="outbound-cell"]').text()).toContain('入站: —')
+    expect(wrapper.get('[data-testid="outbound-cell"]').text()).toContain('出站(原生): —')
+    wrapper.unmount()
   })
 })

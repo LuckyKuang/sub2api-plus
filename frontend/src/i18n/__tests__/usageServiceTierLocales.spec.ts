@@ -14,14 +14,14 @@ describe('admin service tier locale keys', () => {
     })
   })
 
-  it('labels the normalized billable tier in both cost tooltips', () => {
+  it('labels the upstream-compatible service tier in both cost tooltips', () => {
     expect(zh.usage).toMatchObject({
-      billingServiceTier: '服务档位', billingServiceTierFast: 'Fast', billingServiceTierStandard: 'Standard',
-      billingServiceTierFlex: 'Flex', billingServiceTierUltrafast: 'Ultra Fast',
+      serviceTier: '服务档位', serviceTierPriority: 'Fast', serviceTierStandard: 'Standard',
+      serviceTierFlex: 'Flex', serviceTierUltrafast: 'Ultra Fast',
     })
     expect(en.usage).toMatchObject({
-      billingServiceTier: 'Service tier', billingServiceTierFast: 'Fast', billingServiceTierStandard: 'Standard',
-      billingServiceTierFlex: 'Flex', billingServiceTierUltrafast: 'Ultra Fast',
+      serviceTier: 'Service tier', serviceTierPriority: 'Fast', serviceTierStandard: 'Standard',
+      serviceTierFlex: 'Flex', serviceTierUltrafast: 'Ultra Fast',
     })
   })
 })

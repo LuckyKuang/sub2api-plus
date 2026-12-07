@@ -57,20 +57,19 @@
             </div>
             <span v-else class="font-medium text-gray-900 dark:text-white">{{ row.model }}</span>
             <div v-if="modelMetadata" data-testid="usage-model-metadata" class="usage-model-metadata pt-1 text-[11px] surface-muted">
-              <span :title="t('usage.reasoningEffort')">{{ formatReasoningEffort(row.reasoning_effort) }}<template v-if="hasReasoningEffortMapping(row)"> ↳ {{ formatReasoningEffort(row.upstream_reasoning_effort) }}</template></span>
+              <span>{{ formatReasoningEffort(row.reasoning_effort) }}<template v-if="hasReasoningEffortMapping(row)"> ↳ {{ formatReasoningEffort(row.upstream_reasoning_effort) }}</template></span>
               <span
-                class="inline-flex items-center rounded border px-1.5 py-px text-[10px] leading-tight"
-                :class="row.request_fast_enabled === true ? 'border-primary-200 bg-primary-50/40 text-primary-600 dark:border-primary-700 dark:bg-primary-900/30 dark:text-primary-400' : 'border-[var(--surface-edge)] surface-muted'"
-                :title="t('usage.fastStateHint')"
+                v-if="row.effective_platform === 'openai' && row.request_fast_enabled === true"
+                data-testid="usage-fast-badge"
+                class="inline-flex items-center rounded border border-primary-200 bg-primary-50/40 px-1.5 py-px text-[10px] leading-tight text-primary-600 dark:border-primary-700 dark:bg-primary-900/30 dark:text-primary-400"
               >
-                {{ t('usage.fastStateLabel') }}: {{ t(row.request_fast_enabled === true ? 'usage.fastEnabled' : row.request_fast_enabled === false ? 'usage.fastDisabled' : 'usage.fastUnrecorded') }}
+                {{ t('usage.fastStateLabel') }}
               </span>
             </div>
 			<span
 			  v-if="row.completion_status === 'client_disconnected' || row.is_complete === false"
 			  data-testid="usage-incomplete-badge"
 			  class="inline-flex w-fit items-center rounded bg-amber-50/[0.15] px-1.5 py-px text-[10px] font-medium text-amber-700 ring-1 ring-inset ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30"
-			  :title="row.completion_status === 'client_disconnected' ? t('usage.clientDisconnectedHint') : t('usage.incompleteHint')"
 			>
 			  {{ row.completion_status === 'client_disconnected' ? t('usage.clientDisconnected') : t('usage.incomplete') }}
 			</span>
@@ -78,7 +77,6 @@
               v-if="row.upstream_model_mismatch === true && row.upstream_response_model"
               class="break-all pl-3 text-[11px]"
               :class="isLikelyModelVariant(row) ? 'text-amber-600 dark:text-amber-400' : 'text-orange-600 dark:text-orange-400'"
-              :title="modelAuditTitle(row)"
             >
               <span class="mr-1">↳ {{ t('usage.upstreamResponseModel') }}:</span>{{ row.upstream_response_model }}
               <span
@@ -97,42 +95,26 @@
           <div v-if="showServiceTier" data-testid="service-tier-cell" class="space-y-0.5 whitespace-nowrap text-xs">
             <div class="text-gray-900 dark:text-white">{{ t('admin.usage.serviceTierRequest') }} {{ formatRequestedServiceTier(row.requested_service_tier, t) }}</div>
             <div class="surface-muted">{{ t('admin.usage.serviceTierResponse') }} {{ formatResponseServiceTier(row.response_service_tier, t) }}</div>
-            <div class="surface-muted">{{ t('admin.usage.serviceTierBilling') }} {{ formatRequestedServiceTier(row.service_tier, t) }}</div>
-            <div v-if="row.requested_service_tier === 'priority' && row.response_service_tier === 'default'" data-testid="service-tier-difference" class="text-amber-700 dark:text-amber-300">{{ t('admin.usage.serviceTierDifference') }}</div>
           </div>
         </template>
 
         <template #cell-outbound="{ row }">
-          <div data-testid="outbound-cell" class="max-w-[320px] space-y-0.5 text-xs">
-            <div class="font-medium">{{ t('admin.usage.inboundEvidence') }}</div>
-            <div class="truncate surface-muted" :title="row.user_agent || undefined">UA: {{ row.user_agent || '—' }}</div>
-            <div v-if="row.inbound_endpoint" class="break-all surface-muted">{{ row.inbound_endpoint }}</div>
-            <div class="pt-1 font-medium">{{ t('admin.usage.outboundEvidence') }}</div>
-            <div class="font-medium text-gray-900 dark:text-white">{{ t(`admin.usage.outboundTransport.${row.outbound_transport || 'unknown'}`) }}</div>
-            <template v-if="row.outbound_metadata">
-              <div class="surface-muted">{{ t(row.outbound_metadata.evidence === 'cli_process' ? 'admin.usage.outboundProcess' : 'admin.usage.outboundDispatch') }}</div>
-              <div v-if="row.outbound_metadata.cli_version">CLI {{ row.outbound_metadata.cli_version }}</div>
-              <div v-if="row.outbound_metadata.user_agent" class="truncate surface-muted" :title="row.outbound_metadata.user_agent">UA: {{ row.outbound_metadata.user_agent }}</div>
-              <div v-if="row.outbound_metadata.originator" class="surface-muted">Originator: {{ row.outbound_metadata.originator }}</div>
-              <div v-if="row.outbound_metadata.client_version" class="surface-muted">Version: {{ row.outbound_metadata.client_version }}</div>
-              <div v-if="row.outbound_metadata.tier_known" class="surface-muted">{{ t('admin.usage.outboundTier') }} {{ formatRequestedServiceTier(row.outbound_metadata.service_tier || '', t) }}</div>
-            </template>
+          <div data-testid="outbound-cell" class="max-w-[320px] space-y-0.5 break-all text-xs surface-muted">
+            <div>{{ t('admin.usage.inboundEvidence') }}: {{ row.user_agent || '—' }}</div>
+            <div>{{ row.outbound_transport === 'native' ? t('admin.usage.outboundNativeEvidence') : t('admin.usage.outboundEvidence') }}: {{ row.outbound_metadata?.user_agent || '—' }}</div>
           </div>
         </template>
 
         <template #cell-endpoint="{ row }">
           <div class="max-w-[320px] space-y-1 text-xs">
             <div class="break-all surface-muted">
-              <span class="font-medium">{{ t('usage.inboundDomain') }}</span>
-              <span class="ml-1">{{ row.inbound_domain || '—' }}</span>
+              <span class="font-medium">{{ t('usage.ingress') }}:</span><span>{{ row.inbound_domain || '—' }}</span>
             </div>
             <div class="break-all surface-muted">
-              <span class="font-medium surface-muted">{{ t('usage.inbound') }}:</span>
-              <span class="ml-1">{{ row.inbound_endpoint?.trim() || '-' }}</span>
+              <span class="font-medium surface-muted">{{ t('usage.inbound') }}:</span><span>{{ row.inbound_endpoint?.trim() || '-' }}</span>
             </div>
             <div v-if="showUpstreamEndpoint" class="break-all surface-muted">
-              <span class="font-medium surface-muted">{{ t('usage.upstream') }}:</span>
-              <span class="ml-1">{{ row.upstream_endpoint?.trim() || '-' }}</span>
+              <span class="font-medium surface-muted">{{ t('usage.upstream') }}:</span><span>{{ row.upstream_endpoint?.trim() || '-' }}</span>
             </div>
           </div>
         </template>
@@ -611,13 +593,9 @@
             </div>
           </div>
           <!-- Rate and Summary -->
-          <div
-            v-if="tooltipData && formatBillingServiceTier(tooltipData.billing_service_tier, t)"
-            data-testid="billing-service-tier"
-            class="flex items-center justify-between gap-6"
-          >
-            <span class="surface-muted">{{ t('usage.billingServiceTier') }}</span>
-            <span class="font-semibold text-cyan-300">{{ formatBillingServiceTier(tooltipData.billing_service_tier, t) }}</span>
+          <div data-testid="billing-service-tier" class="flex items-center justify-between gap-6">
+            <span class="surface-muted">{{ t('usage.serviceTier') }}</span>
+            <span class="font-semibold text-cyan-300">{{ getUsageServiceTierLabel(tooltipData?.service_tier, t) }}</span>
           </div>
           <div class="flex items-center justify-between gap-6">
             <span class="surface-muted">{{ t('usage.rate') }}</span>
@@ -663,7 +641,7 @@ import { formatDateTime, formatReasoningEffort, reasoningEffortValuesEqual } fro
 import { formatCacheTokens, formatMultiplier } from '@/utils/formatters'
 import { formatTokenPricePerMillion } from '@/utils/usagePricing'
 import { formatTokenShare, sumTokenBuckets } from '@/utils/tokenShare'
-import { formatBillingServiceTier, formatRequestedServiceTier, formatResponseServiceTier } from '@/utils/usageServiceTier'
+import { formatRequestedServiceTier, formatResponseServiceTier, getUsageServiceTierLabel } from '@/utils/usageServiceTier'
 import { resolveUsageRequestType } from '@/utils/usageRequestType'
 import {
   LATENCY_BAR_CLASSES,
@@ -777,12 +755,6 @@ const isLikelyModelVariant = (row: AdminUsageLog): boolean => {
   const response = row.upstream_response_model?.trim() || ''
   return sent !== '' && response !== '' && normalizeModelVariant(sent) === normalizeModelVariant(response)
 }
-
-const modelAuditTitle = (row: AdminUsageLog): string => [
-  `${t('usage.requestedModel')}: ${row.model || '-'}`,
-  `${t('usage.sentUpstreamModel')}: ${sentUpstreamModel(row) || '-'}`,
-  `${t('usage.upstreamResponseModel')}: ${row.upstream_response_model || '-'}`,
-].join('\n')
 
 const copyRequestId = async (requestId: string) => {
   try {
