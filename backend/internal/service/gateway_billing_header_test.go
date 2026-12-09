@@ -79,6 +79,39 @@ func TestSyncBillingHeaderVersion(t *testing.T) {
 	}
 }
 
+func TestSyncBillingHeaderVersion_AlignsEntrypointWithUserAgent(t *testing.T) {
+	body := []byte(`{"system":[{"type":"text","text":"x-anthropic-billing-header: cc_version=2.1.258.cbe; cc_entrypoint=claude-desktop-3p;"},{"type":"text","text":"You are Claude Code."}],"messages":[{"role":"user","content":"hello"}]}`)
+	ua := "claude-cli/2.1.258 (external, cli)"
+	result := syncBillingHeaderVersion(body, ua)
+	billing := gjson.GetBytes(result, "system.0.text").String()
+	require.Contains(t, billing, "cc_entrypoint=cli;")
+	require.NotContains(t, billing, "claude-desktop-3p")
+	require.Contains(t, billing, "cc_version=2.1.258."+computeClaudeCodeFingerprint(body, "2.1.258")+";")
+	require.Equal(t, "You are Claude Code.", gjson.GetBytes(result, "system.1.text").String())
+	require.Equal(t, string(result), string(syncBillingHeaderVersion(result, ua)))
+
+	// A UA that declares no entrypoint leaves cc_entrypoint as sent.
+	bare := syncBillingHeaderVersion(body, "claude-cli/2.1.258")
+	require.Contains(t, gjson.GetBytes(bare, "system.0.text").String(), "cc_entrypoint=claude-desktop-3p;")
+
+	// Extra UA qualifiers after the entrypoint are ignored.
+	sdk := syncBillingHeaderVersion(body, "claude-cli/2.1.258 (external, sdk-cli, agent-sdk/0.2.1)")
+	require.Contains(t, gjson.GetBytes(sdk, "system.0.text").String(), "cc_entrypoint=sdk-cli;")
+}
+
+func TestExtractCLIEntrypoint(t *testing.T) {
+	for ua, want := range map[string]string{
+		"claude-cli/2.1.258 (external, cli)":                     "cli",
+		"claude-cli/2.1.258 (external, claude-desktop-3p)":       "claude-desktop-3p",
+		"claude-cli/2.1.258 (external, sdk-ts, client-app/x)":    "sdk-ts",
+		"claude-cli/2.1.258":                                     "",
+		"Mozilla/5.0 (external, cli)":                            "",
+		"":                                                       "",
+	} {
+		require.Equal(t, want, extractCLIEntrypoint(ua), ua)
+	}
+}
+
 func TestSyncBillingHeaderVersion_RecomputesSuffixAndIsIdempotent(t *testing.T) {
 	body := []byte(`{"system":[{"type":"text","text":"x-anthropic-billing-header: cc_version=2.1.81.df2; cc_entrypoint=cli;"}],"messages":[{"role":"user","content":"hello world"}]}`)
 	version := "2.1.22"
