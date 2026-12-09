@@ -328,7 +328,10 @@ precedence and endpoint-specific header omissions remain unchanged.
 Claude fingerprint caching now preserves the account's device identifier while
 refreshing client declarations from project configuration. Cached or inbound
 UA/SDK headers no longer select an identity. Existing session masking behavior
-is preserved. Claude billing-header `cc_version` follows the same selected UA.
+is preserved. Claude billing-header `cc_version` follows the same selected UA,
+and so does `cc_entrypoint` when that UA declares one (`(external, cli)` turns a
+Claude Desktop `cc_entrypoint=claude-desktop-3p` into `cc_entrypoint=cli`), so
+header and body declarations never contradict each other.
 Token counting snapshots the identity before token acquisition and request
 construction, so signature retries keep the same UA and billing-header version
 even if global settings change. The next independent request sees the update.
