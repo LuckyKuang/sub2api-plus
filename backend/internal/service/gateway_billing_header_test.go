@@ -101,12 +101,12 @@ func TestSyncBillingHeaderVersion_AlignsEntrypointWithUserAgent(t *testing.T) {
 
 func TestExtractCLIEntrypoint(t *testing.T) {
 	for ua, want := range map[string]string{
-		"claude-cli/2.1.258 (external, cli)":                     "cli",
-		"claude-cli/2.1.258 (external, claude-desktop-3p)":       "claude-desktop-3p",
-		"claude-cli/2.1.258 (external, sdk-ts, client-app/x)":    "sdk-ts",
-		"claude-cli/2.1.258":                                     "",
-		"Mozilla/5.0 (external, cli)":                            "",
-		"":                                                       "",
+		"claude-cli/2.1.258 (external, cli)":                  "cli",
+		"claude-cli/2.1.258 (external, claude-desktop-3p)":    "claude-desktop-3p",
+		"claude-cli/2.1.258 (external, sdk-ts, client-app/x)": "sdk-ts",
+		"claude-cli/2.1.258":                                  "",
+		"Mozilla/5.0 (external, cli)":                         "",
+		"":                                                    "",
 	} {
 		require.Equal(t, want, extractCLIEntrypoint(ua), ua)
 	}
