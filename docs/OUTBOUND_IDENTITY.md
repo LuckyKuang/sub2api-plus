@@ -332,6 +332,10 @@ is preserved. Claude billing-header `cc_version` follows the same selected UA,
 and so does `cc_entrypoint` when that UA declares one (`(external, cli)` turns a
 Claude Desktop `cc_entrypoint=claude-desktop-3p` into `cc_entrypoint=cli`), so
 header and body declarations never contradict each other.
+When `cc_version` is rewritten, its `.xyz` fingerprint suffix is recomputed for
+the new version the way the CLI does it: characters 4, 7 and 20 of the first
+user text are taken as UTF-16 code units, not UTF-8 bytes, so prompts that start
+with Chinese or other non-ASCII text keep a valid fingerprint.
 Token counting snapshots the identity before token acquisition and request
 construction, so signature retries keep the same UA and billing-header version
 even if global settings change. The next independent request sees the update.
