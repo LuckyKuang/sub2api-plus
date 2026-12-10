@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/LuckyKuang/sub2api-plus/internal/codexcli"
+	infraerrors "github.com/LuckyKuang/sub2api-plus/internal/pkg/errors"
 )
 
 type codexCLITaskContextKey struct{}
@@ -130,4 +131,37 @@ func CodexCLITaskAccountEnabled(account *Account) bool {
 	}
 	configuration, err := CodexCLIConfigurationForAccount(account)
 	return err == nil && configuration.Enabled
+}
+
+// IsCodexCLITaskOnly 报告账号是否被限定为只接收 Codex CLI task 请求。
+//
+// 这类账号不参与普通 Responses/WS 调度，也不会走 CLI bridge 出站；它只能在
+// task 端点上通过本机安装的官方 CLI 执行。字段放在 extra 上，便于管理端切换。
+func (a *Account) IsCodexCLITaskOnly() bool {
+	if a == nil || a.Extra == nil {
+		return false
+	}
+	enabled, _ := a.Extra["codex_cli_task_only"].(bool)
+	return enabled
+}
+
+// ValidateCodexCLITaskOnlyCombination rejects the combination that leaves an
+// account with no usable traffic at all.
+//
+// A task-only account is excluded from ordinary Responses/WebSocket scheduling
+// and from the transparent CLI bridge, so its only remaining path is the task
+// endpoint. That endpoint refuses accounts whose own Codex CLI configuration is
+// not enabled. Saving both facts together would create an account that can never
+// serve a request while still occupying a slot in the account list.
+func ValidateCodexCLITaskOnlyCombination(account *Account) error {
+	if !account.IsCodexCLITaskOnly() {
+		return nil
+	}
+	if !CodexCLITaskAccountEnabled(account) {
+		return infraerrors.BadRequest(
+			"CODEX_CLI_TASK_ONLY_REQUIRES_BRIDGE",
+			"A task-only account requires its own Codex CLI configuration to be enabled; otherwise it can serve neither ordinary requests nor tasks",
+		)
+	}
+	return nil
 }

@@ -675,6 +675,9 @@ export default {
         oauthSessionSharing: 'OAuth session-sharing allowlist',
         oauthSessionSharingDesc: 'Only OpenAI OAuth accounts support this policy. API keys in this account\'s assigned groups may use the OAuth account and continue its upstream sessions across those groups; OpenAI API-key accounts are not affected.',
         oauthSessionSharingGroupsHint: 'The account\'s assigned groups are the allowlist. Select at least one before saving; other requests are stopped before reaching upstream.',
+        codexCliTaskOnly: 'Codex CLI task requests only',
+        codexCliTaskOnlyDesc: 'When enabled, the account only accepts Codex CLI task requests. Regular Responses and WebSocket requests skip it, keeping task-dedicated accounts separate from normal outbound traffic.',
+        codexCliTaskOnlyNeedsBridge: 'Enable the Official Codex CLI bridge above first; otherwise ordinary traffic skips the account and it cannot run tasks either.',
         passthroughModelFilter: 'Filter passthrough accounts by model',
         passthroughModelFilterDesc:
           'Use the account model whitelist and mapping source names to select this account. Mapping targets do not rename passthrough requests. An empty list allows all models. Disabled by default.',
@@ -1169,13 +1172,14 @@ export default {
           umqModeSerialize: 'Serialize',
         },
         tlsFingerprint: {
-          label: 'TLS Fingerprint Simulation',
-          hint: 'Simulate Node.js/Claude Code client TLS fingerprint',
+          label: 'TLS Fingerprint Compatibility',
+          hint: 'Align the TLS handshake with the selected client profile (defaults to the official client baseline)',
           defaultProfile: 'Built-in Default',
+          codexProfile: 'Official Codex CLI Compatible (Default)',
           randomProfile: 'Random'
         },
         sessionIdMasking: {
-          label: 'Session ID Masking',
+          label: 'Session ID Alignment',
           hint: 'When enabled, fixes the session ID in metadata.user_id for 15 minutes, making upstream think requests come from the same session'
         },
         cacheTTLOverride: {

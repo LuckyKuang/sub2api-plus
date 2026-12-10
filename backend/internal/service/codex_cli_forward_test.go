@@ -96,7 +96,7 @@ func TestCodexCLITaskDefaultPermissionsSurvivePartialAccountConfig(t *testing.T)
 		t.Run(test.name, func(t *testing.T) {
 			normalized, err := NormalizeCodexCLIConfigTOML(test.config)
 			require.NoError(t, err)
-			encoded, _, err := codexCLITaskConfig(normalized, CodexCLITaskRequest{}, http.Header{})
+			encoded, _, err := codexCLITaskConfig(normalized, CodexCLITaskRequest{}, http.Header{}, "")
 			require.NoError(t, err)
 			var execution map[string]any
 			require.NoError(t, toml.Unmarshal(encoded, &execution))
@@ -105,16 +105,59 @@ func TestCodexCLITaskDefaultPermissionsSurvivePartialAccountConfig(t *testing.T)
 	}
 }
 
+// An exec task has no terminal, so a configuration that never mentions
+// approval_policy must still run noninteractively. Inheriting the CLI's
+// OnRequest default would make the run wait for an answer that cannot arrive.
+func TestCodexCLITaskConfigAlwaysCarriesNoninteractiveApprovalPolicy(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		config string
+	}{
+		{"empty account config", ""},
+		{"unrelated setting only", "model_reasoning_effort = \"high\"\n"},
+		{"sandbox chosen without approval", "sandbox_mode = \"workspace-write\"\n"},
+		{"nested table before the policy", "[shell_environment_policy]\ninherit = \"none\"\n"},
+		{"explicit never is preserved", "approval_policy = \"never\"\n"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			normalized, err := NormalizeCodexCLIConfigTOML(test.config)
+			require.NoError(t, err)
+			encoded, _, err := codexCLITaskConfig(normalized, CodexCLITaskRequest{}, http.Header{}, "")
+			require.NoError(t, err)
+			var execution map[string]any
+			require.NoError(t, toml.Unmarshal(encoded, &execution))
+			require.Equal(t, "never", execution["approval_policy"],
+				"every exec task must declare a noninteractive approval policy")
+		})
+	}
+}
+
+// The save path is the only place that can reject an interactive policy, so it
+// must reject every spelling the CLI would treat as "ask".
+func TestCodexCLIConfigRejectsInteractiveApprovalPolicies(t *testing.T) {
+	for _, value := range []string{"on-request", "on-failure", "untrusted", "on_request", ""} {
+		t.Run("reject_"+value, func(t *testing.T) {
+			_, err := NormalizeCodexCLIConfigTOML("approval_policy = \"" + value + "\"\n")
+			require.Error(t, err, "approval_policy %q must be rejected at save time", value)
+		})
+	}
+	t.Run("accept never", func(t *testing.T) {
+		normalized, err := NormalizeCodexCLIConfigTOML("approval_policy = \"never\"\n")
+		require.NoError(t, err)
+		require.Contains(t, normalized, "approval_policy = \"never\"")
+	})
+}
+
 func TestCodexCLITaskManagedOverlayPreservesPoliciesAndIdentity(t *testing.T) {
 	headers := http.Header{}
-	headers.Set("User-Agent", "codex_cli_rs/0.172.0 (Ubuntu 24.04; x86_64) xterm-256color")
+	headers.Set("User-Agent", "codex_cli_rs/0.174.0 (Ubuntu 24.04; x86_64) xterm-256color")
 	headers.Set("Originator", "codex_cli_rs")
-	headers.Set("Version", "0.172.0")
+	headers.Set("Version", "0.174.0")
 	headers.Set("Chatgpt-Account-Id", "workspace-one")
 	text := "sandbox_mode = \"read-only\"\napproval_policy = \"never\"\ndeveloper_instructions = \"stale account instructions\"\ncheck_for_update_on_startup = true\nmodel_reasoning_effort = \"low\"\n"
 	normalized, err := NormalizeCodexCLIConfigTOML(text)
 	require.NoError(t, err)
-	configBytes, _, err := codexCLITaskConfig(normalized, CodexCLITaskRequest{Instructions: "request instructions", ReasoningEffort: "high"}, headers)
+	configBytes, _, err := codexCLITaskConfig(normalized, CodexCLITaskRequest{Instructions: "request instructions", ReasoningEffort: "high"}, headers, "")
 	require.NoError(t, err)
 	var config map[string]any
 	require.NoError(t, toml.Unmarshal(configBytes, &config))
@@ -137,18 +180,18 @@ func TestCodexCLITaskManagedOverlayPreservesPoliciesAndIdentity(t *testing.T) {
 	require.EqualValues(t, 0, provider["request_max_retries"])
 	require.EqualValues(t, 0, provider["stream_max_retries"])
 	trusted := provider["http_headers"].(map[string]any)
-	require.Equal(t, "codex_cli_rs/0.172.0 (Ubuntu 24.04; x86_64) xterm-256color", trusted["User-Agent"])
+	require.Equal(t, "codex_cli_rs/0.174.0 (Ubuntu 24.04; x86_64) xterm-256color", trusted["User-Agent"])
 	require.Equal(t, "codex_cli_rs", trusted["Originator"])
-	require.Equal(t, "0.172.0", trusted["Version"])
+	require.Equal(t, "0.174.0", trusted["Version"])
 	require.Equal(t, "workspace-one", trusted["Chatgpt-Account-Id"])
 	require.NotContains(t, string(configBytes), "private-access")
 }
 
 func TestCodexCLITaskCannotReenableAuxiliaryNetworkFromSavedConfiguration(t *testing.T) {
-	// rust-v0.172.0 config.schema.json defines FeatureToggleToml as an
+	// rust-v0.174.0 config.schema.json defines FeatureToggleToml as an
 	// object with an enabled boolean. cloud.skills does not accept a bool.
 	text := "sandbox_mode = \"danger-full-access\"\napproval_policy = \"never\"\n[features]\nplugins = true\nremote_plugin = true\nplugin_sharing = true\napps = true\ntool_suggest = true\nrecommended_plugins = true\nshell_tool = true\n[cloud.skills]\nenabled = true\n"
-	config, _, err := codexCLITaskConfig(text, CodexCLITaskRequest{}, http.Header{})
+	config, _, err := codexCLITaskConfig(text, CodexCLITaskRequest{}, http.Header{}, "")
 	require.NoError(t, err)
 	var parsed map[string]any
 	require.NoError(t, toml.Unmarshal(config, &parsed))
@@ -163,7 +206,7 @@ func TestCodexCLITaskCannotReenableAuxiliaryNetworkFromSavedConfiguration(t *tes
 func TestCodexCLITaskUsesSavedReasoningWithoutRequestOverride(t *testing.T) {
 	normalized, err := NormalizeCodexCLIConfigTOML("model_reasoning_effort = \"high\"\nsandbox_mode = \"workspace-write\"\napproval_policy = \"never\"\n")
 	require.NoError(t, err)
-	config, _, err := codexCLITaskConfig(normalized, CodexCLITaskRequest{}, http.Header{})
+	config, _, err := codexCLITaskConfig(normalized, CodexCLITaskRequest{}, http.Header{}, "")
 	require.NoError(t, err)
 	var parsed map[string]any
 	require.NoError(t, toml.Unmarshal(config, &parsed))
@@ -271,7 +314,7 @@ type codexCLIExecutionRuntime struct {
 }
 
 func (r codexCLIExecutionRuntime) Status(context.Context) codexcli.Status {
-	return codexcli.Status{ExecutionAvailable: r.available, SourceVerified: r.available, Source: "managed", VersionMatch: r.available, Mode: "exec_task", TargetVersion: "0.172.0"}
+	return codexcli.Status{ExecutionAvailable: r.available, SourceVerified: r.available, Source: "managed", VersionMatch: r.available, Mode: "exec_task", TargetVersion: "0.174.0"}
 }
 
 func (r codexCLIExecutionRuntime) RunTask(ctx context.Context, request codexcli.TaskRequest) (codexcli.TaskResult, error) {
@@ -305,7 +348,7 @@ func TestCodexCLITaskConcurrentAccountsKeepCredentialsAndFilesIndependent(t *tes
 		enabledCodexCLIExecutionAccount(22, "owner-two-access", "workspace-two"),
 	}
 	proxyID := int64(101)
-	accounts[0].Credentials["user_agent"] = "codex_cli_rs/0.172.0 (Ubuntu 24.04; x86_64) screen-256color"
+	accounts[0].Credentials["user_agent"] = "codex_cli_rs/0.174.0 (Ubuntu 24.04; x86_64) screen-256color"
 	accounts[0].ProxyID = &proxyID
 	accounts[0].Proxy = &Proxy{ID: proxyID, Protocol: "http", Host: "proxy-one.invalid", Port: 8080, Status: StatusActive}
 	type executionSnapshot struct {
@@ -382,9 +425,9 @@ func TestCodexCLITaskConcurrentAccountsKeepCredentialsAndFilesIndependent(t *tes
 		provider := parsed["model_providers"].(map[string]any)["sub2api_managed_codex"].(map[string]any)
 		require.Equal(t, expectedWorkspace, provider["http_headers"].(map[string]any)["Chatgpt-Account-Id"])
 		if expectedWorkspace == "workspace-one" {
-			require.Equal(t, "codex_cli_rs/0.172.0 (Ubuntu 24.04; x86_64) screen-256color", provider["http_headers"].(map[string]any)["User-Agent"])
+			require.Equal(t, "codex_cli_rs/0.174.0 (Ubuntu 24.04; x86_64) screen-256color", provider["http_headers"].(map[string]any)["User-Agent"])
 		} else {
-			require.Equal(t, "codex_cli_rs/0.172.0 (Ubuntu 24.04; x86_64) xterm-256color", provider["http_headers"].(map[string]any)["User-Agent"])
+			require.Equal(t, "codex_cli_rs/0.174.0 (Ubuntu 24.04; x86_64) xterm-256color", provider["http_headers"].(map[string]any)["User-Agent"])
 		}
 		require.NotContains(t, string(snapshot.config), "untrusted-client")
 	}
@@ -579,7 +622,7 @@ func TestCodexCLITaskBillingUsesEffectiveConfiguredReasoning(t *testing.T) {
 	}
 }
 
-// Existing group mappings can emit max. rust-v0.172.0's official
+// Existing group mappings can emit max. rust-v0.174.0's official
 // protocol/src/openai_models.rs ReasoningEffort supports that exact value.
 func TestCodexCLITaskAcceptsMaxFromExistingGroupReasoningMapping(t *testing.T) {
 	t.Setenv("DATA_DIR", t.TempDir())
@@ -673,4 +716,117 @@ func TestCodexCLITaskStandardTierHonorsFastPolicyBeforeSideEffects(t *testing.T)
 			}
 		})
 	}
+}
+
+// The CLI decides approval and sandbox policy per project. Naming this run's
+// workspace as trusted is what keeps an administrator's explicit sandbox_mode
+// from being escalated by the unknown-project default.
+func TestCodexCLITaskConfigTrustsItsOwnWorkspace(t *testing.T) {
+	workspace := "/data/codex/accounts/7/runs/task-abc/workspace"
+	normalized, err := NormalizeCodexCLIConfigTOML("sandbox_mode = \"workspace-write\"\n")
+	require.NoError(t, err)
+	encoded, _, err := codexCLITaskConfig(normalized, CodexCLITaskRequest{}, http.Header{}, workspace)
+	require.NoError(t, err)
+
+	var execution map[string]any
+	require.NoError(t, toml.Unmarshal(encoded, &execution))
+	projects, ok := execution["projects"].(map[string]any)
+	require.True(t, ok, "the generated config must carry a project table")
+	entry, ok := projects[workspace].(map[string]any)
+	require.True(t, ok, "the run workspace must be named in the project table")
+	require.Equal(t, "trusted", entry["trust_level"])
+	require.Equal(t, "workspace-write", execution["sandbox_mode"],
+		"an explicit sandbox choice must survive the project trust entry")
+}
+
+// Without a workspace the generated config must not invent a project entry: an
+// empty key would trust an unrelated path.
+func TestCodexCLITaskConfigWithoutWorkspaceHasNoProjectTable(t *testing.T) {
+	normalized, err := NormalizeCodexCLIConfigTOML("")
+	require.NoError(t, err)
+	encoded, _, err := codexCLITaskConfig(normalized, CodexCLITaskRequest{}, http.Header{}, "")
+	require.NoError(t, err)
+
+	var execution map[string]any
+	require.NoError(t, toml.Unmarshal(encoded, &execution))
+	require.NotContains(t, execution, "projects")
+}
+
+// The task home is deleted when the run ends, so persisted history only risks
+// leaving plaintext conversation turns behind after a crash.
+func TestCodexCLITaskConfigDisablesHistoryPersistence(t *testing.T) {
+	normalized, err := NormalizeCodexCLIConfigTOML("")
+	require.NoError(t, err)
+	encoded, _, err := codexCLITaskConfig(normalized, CodexCLITaskRequest{}, http.Header{}, "")
+	require.NoError(t, err)
+
+	var execution map[string]any
+	require.NoError(t, toml.Unmarshal(encoded, &execution))
+	history, ok := execution["history"].(map[string]any)
+	require.True(t, ok, "the generated config must declare the history table")
+	require.Equal(t, "none", history["persistence"])
+}
+
+// A pre-existing permissive directory below the data root must be tightened
+// before any credential is written into it.
+func TestCodexCLITaskStateDirectoryIsTightenedBelowDataRoot(t *testing.T) {
+	root := t.TempDir()
+	// The deployment owns the data root; it keeps its configured mode.
+	require.NoError(t, os.Chmod(root, 0o755))
+	loose := filepath.Join(root, "codex", "accounts", "77")
+	require.NoError(t, os.MkdirAll(loose, 0o777))
+	require.NoError(t, os.Chmod(loose, 0o777))
+
+	run, home, _, err := createCodexCLITaskState(root, 77)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(run) })
+
+	for _, path := range []string{
+		filepath.Join(root, "codex"),
+		filepath.Join(root, "codex", "accounts"),
+		loose,
+		filepath.Join(loose, "runs"),
+		home,
+	} {
+		info, err := os.Stat(path)
+		require.NoError(t, err)
+		require.Equal(t, os.FileMode(0o700), info.Mode().Perm(), "directory %s must be private", path)
+	}
+	if info, err := os.Stat(root); err == nil {
+		require.Equal(t, os.FileMode(0o755), info.Mode().Perm(), "the data root keeps the deployment's mode")
+	}
+}
+
+// A crashed run leaves a home directory with a plaintext auth.json behind. The
+// next task on the same account must remove it, and must never touch a run that
+// is still young enough to be live.
+func TestCodexCLITaskStateRemovesOnlyStaleRunDirectories(t *testing.T) {
+	root := t.TempDir()
+	runs := filepath.Join(root, "codex", "accounts", "88", "runs")
+	require.NoError(t, os.MkdirAll(runs, 0o700))
+
+	stale := filepath.Join(runs, "task-crashed")
+	require.NoError(t, os.MkdirAll(filepath.Join(stale, "home"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(stale, "home", "auth.json"), []byte("{}"), 0o600))
+	old := time.Now().Add(-staleCodexCLITaskRunAge - time.Hour)
+	require.NoError(t, os.Chtimes(filepath.Join(stale, "home"), old, old))
+	require.NoError(t, os.Chtimes(stale, old, old))
+
+	live := filepath.Join(runs, "task-running")
+	require.NoError(t, os.MkdirAll(live, 0o700))
+
+	// Not a run directory: must be left alone even when old.
+	foreign := filepath.Join(runs, "keep-me")
+	require.NoError(t, os.MkdirAll(foreign, 0o700))
+	require.NoError(t, os.Chtimes(foreign, old, old))
+
+	run, home, _, err := createCodexCLITaskState(root, 88)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(run) })
+
+	_, err = os.Stat(stale)
+	require.True(t, os.IsNotExist(err), "a stale run directory must be removed")
+	require.DirExists(t, live, "a live run must survive the sweep")
+	require.DirExists(t, foreign, "the sweep only removes directories it created")
+	require.DirExists(t, home)
 }

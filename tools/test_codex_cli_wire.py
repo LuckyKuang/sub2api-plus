@@ -40,23 +40,23 @@ import urllib.error
 from validation_runtime import ValidationRuntimeError, require_in_validation
 
 
-# Independent reviewed fixtures from the official rust-v0.172.0 release assets.
+# Independent reviewed fixtures from the official rust-v0.174.0 release assets.
 # Do not derive expected versions, digests, or wire values from production code.
-VERSION = "0.172.0"
-SOURCE_COMMIT = "3d86e43b075adeba2193ec5c22ac92f55afd82e6"
-RELEASE_URL = "https://github.com/openai/codex/releases/download/rust-v0.172.0/"
+VERSION = "0.174.0"
+SOURCE_COMMIT = "2d42293d1d32079068f1e4ed8aa70fdbf146ec01"
+RELEASE_URL = "https://github.com/openai/codex/releases/download/rust-v0.174.0/"
 ARTIFACTS = {
     "arm64": {
         "name": "codex-aarch64-unknown-linux-musl.tar.gz",
         "entry": "codex-aarch64-unknown-linux-musl",
-        "sha256": "0b99526c185a4425fe96a2214fb7b6a6a7f7c1471883b7afbebe97e15e83e79e",
-        "size": 127043934,
+        "sha256": "0e9d1672dababe7ff0acdb78126d44faefaba7481805e7f1adad6f96e371275f",
+        "size": 118341914,
     },
     "amd64": {
         "name": "codex-x86_64-unknown-linux-musl.tar.gz",
         "entry": "codex-x86_64-unknown-linux-musl",
-        "sha256": "a2342a8f7f68f088be30620ccfe9cb84162c93a6b56177855961cda3ed6be392",
-        "size": 125369335,
+        "sha256": "f724403204e9c42ce4d4f7d4a3de15b1d7aadb267cd0dd86e1f8d6e6da54aca1",
+        "size": 116702170,
     },
 }
 MODEL = "gpt-6.1-sol"
@@ -70,9 +70,9 @@ EXPECTED_USAGE = {
 IDENTITIES = (
     {
         "case": "compiled-default",
-        "user_agent": "codex_cli_rs/0.172.0 (Ubuntu 24.04; x86_64) xterm-256color",
+        "user_agent": "codex_cli_rs/0.174.0 (Ubuntu 24.04; x86_64) xterm-256color",
         "originator": "codex_cli_rs",
-        "version": "0.172.0",
+        "version": "0.174.0",
     },
     {
         "case": "account-vscode-override",
@@ -437,7 +437,7 @@ def body_identity_declarations(body: dict[str, Any], identity: dict[str, str]) -
 
 
 def assert_reviewed_task_tools(body: dict[str, Any], label: str) -> dict[str, Any]:
-    # Independent fixed-version contract: rust-v0.172.0 models-manager/models.json
+    # Independent fixed-version contract: rust-v0.174.0 models-manager/models.json
     # marks gpt-6.1-sol use_responses_lite=true. core/src/client.rs puts tool
     # declarations in a developer additional_tools input item; codex-api/common.rs
     # omits the root tools field. protocol/src/models.rs defines the item schema.
@@ -498,7 +498,7 @@ def run_case(binary: Path, root: Path, proxy: FixtureServer, identity: dict[str,
         project_directory = ancestor / ".codex"
         project_directory.mkdir(mode=0o700)
         ancestor_config = project_directory / "config.toml"
-        # rust-v0.172.0 codex-rs/config/src/loader/mod.rs: project layers override
+        # rust-v0.174.0 codex-rs/config/src/loader/mod.rs: project layers override
         # HOME config, and default marker discovery accepts .git with HEAD.
         # Use valid, project-allowed fields: the differing saved effort proves
         # exclusion independently from the auxiliary-request proxy trap.

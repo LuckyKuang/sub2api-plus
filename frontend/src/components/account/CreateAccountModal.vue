@@ -2897,30 +2897,7 @@
           </div>
         </div>
 
-        <!-- TLS Fingerprint -->
-        <div class="rounded-lg border border-[var(--surface-edge)] p-4">
-          <div class="flex items-center justify-between">
-            <div>
-              <label class="input-label mb-0">{{ t('admin.accounts.quotaControl.tlsFingerprint.label') }}</label>
-              <p class="mt-1 text-xs surface-muted">
-                {{ t('admin.accounts.quotaControl.tlsFingerprint.hint') }}
-              </p>
-            </div>
-            <Toggle
-              v-model="tlsFingerprintEnabled"
-            />
-          </div>
-          <!-- Profile selector -->
-          <div v-if="tlsFingerprintEnabled" class="mt-3">
-            <Select
-              v-model="tlsFingerprintProfileId"
-              :searchable="false"
-              :options="[{ value: null, label: t('admin.accounts.quotaControl.tlsFingerprint.defaultProfile') }, ...(tlsFingerprintProfiles.length > 0 ? [{ value: -1, label: t('admin.accounts.quotaControl.tlsFingerprint.randomProfile') }] : []), ...tlsFingerprintProfiles.map(p => ({ value: p.id, label: p.name }))]"
-            />
-          </div>
-        </div>
-
-        <!-- Session ID Masking -->
+        <!-- Session ID alignment -->
         <div class="rounded-lg border border-[var(--surface-edge)] p-4">
           <div class="flex items-center justify-between">
             <div>
@@ -2983,6 +2960,31 @@
               :placeholder="t('admin.accounts.quotaControl.customBaseUrl.urlHint')"
             />
           </div>
+        </div>
+      </div>
+
+      <!-- TLS handshake template: applies to every platform whose accounts can
+           send a client-specific ClientHello, not only to the Anthropic block. -->
+      <div
+        v-if="tlsFingerprintEligible"
+        class="border-t border-[var(--surface-edge)] pt-4"
+        data-testid="create-tls-fingerprint"
+      >
+        <div class="flex items-center justify-between gap-4">
+          <div>
+            <label class="input-label mb-0">{{ t('admin.accounts.quotaControl.tlsFingerprint.label') }}</label>
+            <p class="mt-1 text-xs surface-muted">
+              {{ t('admin.accounts.quotaControl.tlsFingerprint.hint') }}
+            </p>
+          </div>
+          <Toggle v-model="tlsFingerprintEnabled" data-testid="create-tls-fingerprint-toggle" />
+        </div>
+        <div v-if="tlsFingerprintEnabled" class="mt-3">
+          <Select
+            v-model="tlsFingerprintProfileId"
+            :searchable="false"
+            :options="tlsFingerprintProfileOptions"
+          />
         </div>
       </div>
 
@@ -3145,6 +3147,24 @@
             v-model="openaiFlattenNamespacesEnabled"
             data-testid="create-openai-flatten-namespaces-toggle"
           />
+        </div>
+      </div>
+
+      <div
+        v-if="form.platform === 'openai' && accountCategory === 'oauth-based' && !['agent_identity', 'codex_pat'].includes(oauthFlowRef?.inputMethod || '')"
+        class="border-t border-[var(--surface-edge)] pt-4"
+      >
+        <div class="flex items-center justify-between gap-4">
+          <div>
+            <label class="input-label mb-0">{{ t('admin.accounts.openai.codexCliTaskOnly') }}</label>
+            <p class="mt-1 text-xs surface-muted">
+              {{ t('admin.accounts.openai.codexCliTaskOnlyDesc') }}
+            </p>
+            <p v-if="!codexCLIBridgeEnabled" class="mt-1 text-xs text-amber-600 dark:text-amber-400">
+              {{ t('admin.accounts.openai.codexCliTaskOnlyNeedsBridge') }}
+            </p>
+          </div>
+          <Toggle v-model="codexCLITaskOnlyEnabled" :disabled="!codexCLIBridgeEnabled" data-testid="codex-cli-task-only" />
         </div>
       </div>
 
@@ -3986,6 +4006,7 @@ const { t, locale } = useI18n()
 const browserTimeZone = getBrowserTimeZone()
 const codexCLICreateSettings = ref<InstanceType<typeof CodexCLICreateSettings> | null>(null)
 const codexCLIBridgeEnabled = ref(false)
+const codexCLITaskOnlyEnabled = ref(false)
 const codexCLIConfigTOML = ref('')
 const codexCLIDraftTouched = ref(false)
 
@@ -4706,6 +4727,18 @@ const umqModeOptions = computed(() => [
 const tlsFingerprintEnabled = ref(false)
 const tlsFingerprintProfileId = ref<number | null>(null)
 const tlsFingerprintProfiles = ref<{ id: number; name: string }[]>([])
+
+// Codex 出站可用的 OpenAI 账号默认启用官方 Codex CLI 兼容握手，与后端
+// Account.IsTLSFingerprintEnabled 的平台默认保持一致。
+const isCodexTLSPlatform = (platform: string, type: string | undefined) =>
+  platform === 'openai' && (type === 'oauth' || type === 'setup-token' || type === 'apikey')
+
+// 指纹控件只对能发送专属 ClientHello 的账号出现：后端
+// Account.IsTLSFingerprintEligible 是同一份范围。
+const tlsFingerprintEligible = computed(() =>
+  (form.platform === 'anthropic' && (form.type === 'oauth' || form.type === 'setup-token'))
+  || isCodexTLSPlatform(form.platform, form.type))
+
 const sessionIdMaskingEnabled = ref(false)
 const cacheTTLOverrideEnabled = ref(false)
 const cacheTTLOverrideTarget = ref<string>('5m')
@@ -4847,6 +4880,35 @@ const form = reactive({
   rate_multiplier: 1,
   group_ids: [] as number[],
   expires_at: null as number | null
+})
+
+// TLS 指纹选项依赖 form，必须放在 form 初始化之后求值。
+const tlsFingerprintProfileOptions = computed(() => {
+  const codex = isCodexTLSPlatform(form.platform, form.type)
+  const options: { value: number | null; label: string }[] = [
+    {
+      value: null,
+      label: t(
+        codex
+          ? 'admin.accounts.quotaControl.tlsFingerprint.codexProfile'
+          : 'admin.accounts.quotaControl.tlsFingerprint.defaultProfile'
+      ),
+    },
+  ]
+  // 随机模板只对 Anthropic 生效，Codex 账号不提供该选项。
+  if (!codex && tlsFingerprintProfiles.value.length > 0) {
+    options.push({ value: -1, label: t('admin.accounts.quotaControl.tlsFingerprint.randomProfile') })
+  }
+  for (const profile of tlsFingerprintProfiles.value) {
+    options.push({ value: profile.id, label: profile.name })
+  }
+  return options
+})
+
+// 平台或账号类型切换时回到该平台的 TLS 默认值。
+watch([() => form.platform, () => form.type], () => {
+  tlsFingerprintEnabled.value = isCodexTLSPlatform(form.platform, form.type)
+  tlsFingerprintProfileId.value = null
 })
 
 // Helper to check if current type needs OAuth flow
@@ -5525,6 +5587,7 @@ const resetForm = () => {
   openaiAccountUserAgent.value = ''
   outboundIdentitySelection.value = null
   codexCLIBridgeEnabled.value = false
+  codexCLITaskOnlyEnabled.value = false
   codexCLIConfigTOML.value = ''
   codexCLIDraftTouched.value = false
   openaiOAuthSessionSharingEnabled.value = false
@@ -7291,6 +7354,15 @@ const handleAnthropicExchange = async (authCode: string) => {
       if (tlsFingerprintProfileId.value) {
         extra.tls_fingerprint_profile_id = tlsFingerprintProfileId.value
       }
+    } else if (isCodexTLSPlatform(form.platform, form.type)) {
+      // OpenAI 账号默认开启官方 Codex CLI 兼容握手，关闭时必须显式写入 false，
+      // 否则后端会回落到平台默认值。
+      extra.enable_tls_fingerprint = false
+    }
+
+    // task 专用账号不参与普通 Responses/WS 调度。
+    if (codexCLITaskOnlyEnabled.value) {
+      extra.codex_cli_task_only = true
     }
 
     // Add session ID masking settings
@@ -7416,6 +7488,14 @@ const handleCookieAuth = async (sessionKey: string) => {
           if (tlsFingerprintProfileId.value) {
             extra.tls_fingerprint_profile_id = tlsFingerprintProfileId.value
           }
+        } else if (isCodexTLSPlatform(form.platform, form.type)) {
+          // OpenAI 账号默认开启官方 Codex CLI 兼容握手，关闭时必须显式写入 false。
+          extra.enable_tls_fingerprint = false
+        }
+
+        // task 专用账号不参与普通 Responses/WS 调度。
+        if (codexCLITaskOnlyEnabled.value) {
+          extra.codex_cli_task_only = true
         }
 
         // Add session ID masking settings
