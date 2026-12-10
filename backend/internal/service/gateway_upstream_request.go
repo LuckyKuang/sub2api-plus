@@ -117,9 +117,9 @@ func (s *GatewayService) buildUpstreamRequest(ctx context.Context, c *gin.Contex
 		}
 	}
 
-	// Mimicry may override the cached User-Agent later, even without a fingerprint.
+	// The billing block follows the credential owner's outbound identity snapshot.
 	if billingUA := accountOutboundUserAgent(ctx, account); billingUA != "" {
-		body = syncBillingHeaderVersion(body, billingUA)
+		body = syncClaudeBillingIdentity(body, billingUA)
 	}
 
 	// === 在清理请求体之前计算最终 anthropic-beta header ===

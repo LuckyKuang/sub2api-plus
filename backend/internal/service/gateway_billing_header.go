@@ -14,16 +14,17 @@ var ccVersionInBillingRe = regexp.MustCompile(`cc_version=\d+\.\d+\.\d+`)
 
 var ccVersionWithFingerprintInBillingRe = regexp.MustCompile(`cc_version=\d+\.\d+\.\d+\.[0-9a-fA-F]{3}\b`)
 
-var claudeCLIEntrypointInUARe = regexp.MustCompile(`(?i)^claude-cli/\d+\.\d+\.\d+ \(external, ([a-z0-9_-]+)[,)]`)
+var claudeCLIEntrypointInUARe = regexp.MustCompile(`(?i)^claude-cli/\d+\.\d+\.\d+ +\(external *, *([a-z0-9_-]+) *(?:,[^()\r\n]+)?\)`)
+
+const claudeBillingHeaderFieldPrefix = claudeCodeBillingHeaderPrefix + ":"
 
 // Match a complete field, including its delimiter, to preserve adjacent fields.
-var ccEntrypointInBillingRe = regexp.MustCompile(`(^x-anthropic-billing-header:[ \t]*|;[ \t]*)cc_entrypoint=[^; \t\r\n]+`)
+var ccEntrypointInBillingRe = regexp.MustCompile(`(^` + claudeBillingHeaderFieldPrefix + `[ \t]*|;[ \t]*)cc_entrypoint=[^;\r\n]*`)
 
-// syncBillingHeaderVersion aligns cc_version and any existing cc_entrypoint
-// with the selected User-Agent. Recompute any recognized fingerprint suffix
-// because its input includes the version.
-// Only touches system array blocks whose text starts with "x-anthropic-billing-header".
-func syncBillingHeaderVersion(body []byte, userAgent string) []byte {
+// syncClaudeBillingIdentity aligns cc_version and any existing cc_entrypoint
+// in billing attribution blocks with the selected User-Agent. A recognized
+// fingerprint suffix is recomputed because its input includes the version.
+func syncClaudeBillingIdentity(body []byte, userAgent string) []byte {
 	version := ExtractCLIVersion(userAgent)
 	if version == "" {
 		return body
@@ -42,8 +43,8 @@ func syncBillingHeaderVersion(body []byte, userAgent string) []byte {
 	idx := 0
 	systemResult.ForEach(func(_, item gjson.Result) bool {
 		text := item.Get("text")
-		if text.Exists() && text.Type == gjson.String &&
-			strings.HasPrefix(text.String(), "x-anthropic-billing-header") {
+		if text.Type == gjson.String && strings.HasPrefix(text.String(), claudeBillingHeaderFieldPrefix) &&
+			item.Get("type").String() == "text" {
 			if fingerprintedReplacement == "" {
 				fingerprintedReplacement = replacement + "." + computeClaudeCodeFingerprint(body, version)
 			}

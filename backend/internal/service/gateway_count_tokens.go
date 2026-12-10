@@ -536,7 +536,7 @@ func (s *GatewayService) buildCountTokensRequest(ctx context.Context, c *gin.Con
 	}
 
 	if billingUA := accountOutboundUserAgent(ctx, account); billingUA != "" {
-		body = syncBillingHeaderVersion(body, billingUA)
+		body = syncClaudeBillingIdentity(body, billingUA)
 	}
 
 	// === 在清理请求体之前计算最终 anthropic-beta header ===
