@@ -562,6 +562,49 @@ for (const width of [1440, 2560]) {
   })
 }
 
+// Approved subscription history sits below the current cards. Tight screens
+// keep the complete history name and expiration reachable. History paging
+// keeps current cards in place and never triggers renewal or an API write.
+for (const width of [320, 1280]) {
+  test(`subscription history fits below current cards and pages independently at ${width}px`, async ({ page }, info) => {
+    const { writes } = await interceptAuditAPI(page)
+    const longName = `ExpiredPlan${'LongGroupLabel'.repeat(7)}`
+    const historyRows = subscriptions.slice(0, 10).map((subscription, index) => ({
+      ...subscription,
+      status: 'expired',
+      expires_at: `2026-03-${String(index + 1).padStart(2, '0')}T12:00:00Z`,
+      group: { ...subscription.group, name: index === 9 ? longName : subscription.group.name },
+    }))
+    await page.route(url => url.pathname === '/api/v1/subscriptions', route => route.fulfill({
+      json: { code: 0, data: [subscriptions[27], ...historyRows] },
+    }))
+    await openAuditPage(page, 'subscriptions', info, width)
+
+    const currentCard = page.getByTestId('subscription-card')
+    const history = page.getByTestId('subscription-history')
+    const latestName = history.getByText(longName, { exact: true }).filter({ visible: true })
+    const latestExpiry = history.locator('time[datetime="2026-03-10T12:00:00Z"]').filter({ visible: true })
+    await expect(currentCard).toHaveCount(1)
+    await expect(currentCard).toContainText('Audit plan 28')
+    await expect(latestName).toBeVisible()
+    await expect(latestExpiry).toBeVisible()
+    await expect(history.locator('time').filter({ visible: true })).toHaveCount(9)
+    expect((await history.boundingBox())!.y).toBeGreaterThan((await currentCard.boundingBox())!.y)
+    const historyBounds = (await history.boundingBox())!
+    const nameBounds = (await latestName.boundingBox())!
+    expect(nameBounds.x).toBeGreaterThanOrEqual(historyBounds.x)
+    expect(nameBounds.x + nameBounds.width).toBeLessThanOrEqual(historyBounds.x + historyBounds.width + 1)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
+
+    const next = presentation(info).locale === 'zh' ? '下一页' : 'Next'
+    await history.getByRole('button', { name: next, exact: true }).filter({ visible: true }).click()
+    await expect(history.locator('time').filter({ visible: true })).toHaveCount(1)
+    await expect(history).toContainText('Audit plan 01')
+    await expect(currentCard).toContainText('Audit plan 28')
+    expect(writes).toEqual([])
+  })
+}
+
 // Acceptance source: the desktop page audit requires subscription titles to use
 // the card's available width, with complete renewal actions below them and an
 // unbroken expiration label. Three cards per row remain part of UI_INTERACTION.
