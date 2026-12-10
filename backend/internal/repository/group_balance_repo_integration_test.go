@@ -66,6 +66,137 @@ func issueGroupBalanceGrant(t *testing.T, repo service.GroupBalanceRepository, u
 	return grant
 }
 
+// Public access and explicit grants allow redemption. Exclusive groups and a
+// public-group restriction deny redemption and leave the code unused.
+func TestGroupBalanceRedemptionChecksCurrentAccess(t *testing.T) {
+	ctx := context.Background()
+	client := testEntClient(t)
+	repo := NewGroupBalanceRepository(client)
+	codes := NewRedeemCodeRepository(client)
+	redeem := service.NewRedeemService(codes, NewUserRepository(client, integrationDB), nil, nil, nil, client, nil, nil, repo)
+	for _, tc := range []struct {
+		name                               string
+		exclusive, restricted, grant, okay bool
+	}{
+		{name: "public", okay: true},
+		{name: "exclusive denied", exclusive: true},
+		{name: "exclusive allowed", exclusive: true, grant: true, okay: true},
+		{name: "restricted denied", restricted: true},
+		{name: "restricted allowed", restricted: true, grant: true, okay: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			userID := groupBalanceTestUser(t, ctx, client)
+			groupID := groupBalanceTestGroup(t, ctx, client, service.SubscriptionTypeStandard)
+			require.NoError(t, client.Group.UpdateOneID(groupID).SetIsExclusive(tc.exclusive).Exec(ctx))
+			update := client.User.UpdateOneID(userID).SetRestrictPublicGroups(tc.restricted)
+			if tc.grant {
+				update.AddAllowedGroupIDs(groupID)
+				t.Cleanup(func() {
+					require.NoError(t, client.User.UpdateOneID(userID).RemoveAllowedGroupIDs(groupID).Exec(ctx))
+				})
+			}
+			require.NoError(t, update.Exec(ctx))
+			code := &service.RedeemCode{Code: fmt.Sprintf("group-%d", userID), Type: service.RedeemTypeGroupBalance,
+				Status: service.StatusUnused, Value: 1, GroupID: &groupID}
+			require.NoError(t, codes.Create(ctx, code))
+			t.Cleanup(func() { require.NoError(t, codes.Delete(ctx, code.ID)) })
+			_, err := redeem.Redeem(ctx, userID, code.Code)
+			if tc.okay {
+				require.NoError(t, err)
+				stored, err := codes.GetByID(ctx, code.ID)
+				require.NoError(t, err)
+				require.Equal(t, service.StatusUsed, stored.Status)
+				available, err := repo.Available(ctx, userID, groupID)
+				require.NoError(t, err)
+				require.Equal(t, 1.0, available)
+			} else {
+				require.ErrorIs(t, err, service.ErrGroupBalanceGroupForbidden)
+				stored, err := codes.GetByID(ctx, code.ID)
+				require.NoError(t, err)
+				require.Equal(t, service.StatusUnused, stored.Status)
+				available, err := repo.Available(ctx, userID, groupID)
+				require.NoError(t, err)
+				require.Zero(t, available)
+			}
+		})
+	}
+}
+
+// Zero-cost capture releases both sources. A failed over-capture keeps both
+// holds intact, and replay leaves the restored balance unchanged.
+func TestGroupBalanceBatchImageCaptureReleasesUnusedFunds(t *testing.T) {
+	ctx := context.Background()
+	client := testEntClient(t)
+	groups := NewGroupBalanceRepository(client)
+	billing := NewUsageBillingRepository(client, integrationDB)
+	f := newBatchBillingFixture(t, client, 10)
+	groupID := groupBalanceTestGroup(t, ctx, client, service.SubscriptionTypeStandard)
+	issueGroupBalanceGrant(t, groups, f.userID, groupID, 3, nil)
+	batchID := fmt.Sprintf("group-batch-%d", f.userID)
+	holdID := service.BatchImageHoldRequestID(batchID)
+	hold := service.BatchImageBalanceHoldCommand{RequestID: holdID, APIKeyID: f.keyA, UserID: f.userID, BatchID: batchID,
+		GroupID: groupID, GroupReservationID: holdID, HoldAmount: 5}
+	result, err := billing.ReserveBatchImageBalance(ctx, &hold)
+	require.NoError(t, err)
+	require.True(t, result.Applied)
+	require.Equal(t, "8.00000000", readBatchBillingState(t, ctx, f).balance)
+	capture := hold
+	capture.RequestID = service.BatchImageCaptureRequestID(batchID)
+	capture.RequestFingerprint = ""
+	capture.ActualAmount = 6
+	_, err = billing.CaptureBatchImageBalance(ctx, &capture)
+	require.Error(t, err)
+	available, err := groups.Available(ctx, f.userID, groupID)
+	require.NoError(t, err)
+	require.Zero(t, available)
+	capture.RequestFingerprint = ""
+	capture.ActualAmount = 0
+	for i := 0; i < 2; i++ {
+		result, err := billing.CaptureBatchImageBalance(ctx, &capture)
+		require.NoError(t, err)
+		require.Equal(t, i == 0, result.Applied)
+		require.Equal(t, "10.00000000", readBatchBillingState(t, ctx, f).balance)
+		available, err := groups.Available(ctx, f.userID, groupID)
+		require.NoError(t, err)
+		require.Equal(t, 3.0, available)
+	}
+}
+
+// An abandoned hold becomes available again. Renewal keeps an active online
+// hold alive, batch holds keep their own lifecycle, and a replay releases nothing.
+func TestGroupBalanceRecoveryReleasesOnlyAbandonedOnlineHolds(t *testing.T) {
+	ctx := context.Background()
+	client := testEntClient(t)
+	repo := NewGroupBalanceRepository(client)
+	userID := groupBalanceTestUser(t, ctx, client)
+	groupID := groupBalanceTestGroup(t, ctx, client, service.SubscriptionTypeStandard)
+	issueGroupBalanceGrant(t, repo, userID, groupID, 15, nil)
+	batchID := service.BatchImageHoldRequestID(fmt.Sprint(userID))
+	for _, id := range []string{"abandoned", "active", batchID} {
+		amount, err := repo.Reserve(ctx, service.GroupBalanceReserveParams{UserID: userID, GroupID: groupID, RequestID: id, APIKeyID: userID, Amount: 5})
+		require.NoError(t, err)
+		require.Equal(t, 5.0, amount)
+	}
+	_, err := client.ExecContext(ctx, `UPDATE group_balance_reservations SET updated_at = NOW() - interval '20 minutes'
+		WHERE user_id = $1 AND request_id <> 'active'`, userID)
+	require.NoError(t, err)
+	_, err = client.ExecContext(ctx, `UPDATE group_balance_reservations SET updated_at = NOW() - interval '10 minutes'
+		WHERE user_id = $1 AND request_id = 'active'`, userID)
+	require.NoError(t, err)
+	require.NoError(t, repo.Renew(ctx, "active", userID, 15*time.Minute))
+	require.NoError(t, repo.Renew(ctx, "abandoned", userID, 15*time.Minute))
+	for i := 0; i < 2; i++ {
+		require.NoError(t, repo.ReleaseExpired(ctx, 15*time.Minute))
+		available, err := repo.Available(ctx, userID, groupID)
+		require.NoError(t, err)
+		require.Equal(t, 5.0, available)
+	}
+	require.NoError(t, repo.Release(ctx, "active", userID))
+	available, err := repo.Available(ctx, userID, groupID)
+	require.NoError(t, err)
+	require.Equal(t, 10.0, available, "batch funds remain held")
+}
+
 // 需求：按到期时间升序分配有限期批次，同一到期时刻按记录 ID 升序，永久批次排在最后。
 // 场景：早到期 2、晚到期 3、永久 2 的可用余额，预留 8 时全部占用。
 func TestGroupBalanceReserveAllocatesByExpiryThenPermanent(t *testing.T) {

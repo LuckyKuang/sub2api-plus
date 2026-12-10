@@ -279,6 +279,9 @@ func TestExecuteEasyPayRefundSuccessCode(t *testing.T) {
 			plan, early, err := svc.PrepareRefund(ctx, order.ID, tc.amount, "protocol regression", false, true)
 			require.NoError(t, err)
 			require.Nil(t, early)
+			// A second operator can prepare against the same snapshot. Once a
+			// partial refund commits, that old plan must not reach the gateway.
+			stale := *plan
 			result, err := svc.ExecuteRefund(ctx, plan)
 			require.NoError(t, err)
 			require.NotNil(t, result)
@@ -291,6 +294,10 @@ func TestExecuteEasyPayRefundSuccessCode(t *testing.T) {
 				wantStatus = OrderStatusRefunded
 				if tc.amount < order.Amount {
 					wantStatus = OrderStatusPartiallyRefunded
+					replayed, err := svc.ExecuteRefund(ctx, &stale)
+					require.Equal(t, "CONFLICT", infraerrors.Reason(err))
+					require.Nil(t, replayed)
+					require.Equal(t, int32(1), calls.Load())
 				}
 				require.Equal(t, tc.amount, stored.RefundAmount)
 				require.NotNil(t, stored.RefundAt)

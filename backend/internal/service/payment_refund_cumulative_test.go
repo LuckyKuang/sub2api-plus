@@ -10,6 +10,7 @@ import (
 
 	dbent "github.com/LuckyKuang/sub2api-plus/ent"
 	"github.com/LuckyKuang/sub2api-plus/internal/payment"
+	infraerrors "github.com/LuckyKuang/sub2api-plus/internal/pkg/errors"
 	"github.com/stretchr/testify/require"
 )
 
@@ -198,9 +199,21 @@ func TestRefundPartialThenRestPreservesPendingDetailBasis(t *testing.T) {
 	require.Equal(t, OrderStatusPartiallyRefunded, reloaded.Status)
 	require.Equal(t, 65.0, reloaded.RefundAmount)
 
-	// The remaining half stays refundable.
-	_, _, err = svc.PrepareRefund(ctx, order.ID, 1, "almost done", false, true)
+	// A later partial refund can move the order back to pending. A delayed
+	// confirmation or failure for the first refund must leave that state intact.
+	nextPlan, early, err := svc.PrepareRefund(ctx, order.ID, 1, "almost done", false, true)
 	require.NoError(t, err)
+	require.Nil(t, early)
+	_, err = svc.markRefundPending(ctx, nextPlan, &payment.RefundResponse{RefundID: "rf_next", Status: payment.ProviderStatusPending})
+	require.NoError(t, err)
+	_, err = svc.finalizePendingRefundSuccess(ctx, finalPlan)
+	require.Equal(t, "CONFLICT", infraerrors.Reason(err))
+	_, err = svc.finalizeRefundFailed(ctx, finalPlan, context.DeadlineExceeded)
+	require.Equal(t, "CONFLICT", infraerrors.Reason(err))
+	reloaded, err = client.PaymentOrder.Get(ctx, order.ID)
+	require.NoError(t, err)
+	require.Equal(t, OrderStatusRefundPending, reloaded.Status)
+	require.Equal(t, 66.0, reloaded.RefundAmount)
 }
 
 func TestRefundRequestDoesNotConsumeRefundableAmount(t *testing.T) {

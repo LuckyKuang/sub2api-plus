@@ -110,6 +110,7 @@ type AffiliateRepository interface {
 	AccrueQuota(ctx context.Context, inviterID, inviteeUserID int64, amount float64, freezeHours int, sourceOrderID *int64) (bool, error)
 	AccrueOrderQuota(ctx context.Context, inviterID, inviteeUserID int64, amount float64, freezeHours int, orderID int64) (bool, error)
 	LockRebateQuota(ctx context.Context, userID int64) error
+	LockOrderRebateQuota(ctx context.Context, orderID int64) error
 	ReverseOrderQuota(ctx context.Context, orderID int64, cumulativeFraction decimal.Decimal) error
 	GetAccruedRebateFromInvitee(ctx context.Context, inviterID, inviteeUserID int64) (float64, error)
 	ThawFrozenQuota(ctx context.Context, userID int64) (float64, error)

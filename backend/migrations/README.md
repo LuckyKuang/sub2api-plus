@@ -1,5 +1,13 @@
 # Database Migrations
 
+Migration `325_affiliate_order_available_quota.sql` tracks the available
+portion of each order rebate so a pending refund holds only that order's
+unpaid quota. On deployments that already used migration 323, the backfill
+attributes the existing aggregate to the newest remaining credits first.
+It preserves the user's aggregate quota and original ledger amounts.
+Migration `324_group_balance_online_hold_recovery.sql` indexes idle online
+holds for recovery. Batch image holds are managed by their job lifecycle.
+
 Migration `321_group_balance_redeem_codes.sql` adds group-scoped balance grants
 and their per-request holds: `group_balance_grants` (issuing code, target group,
 granted/remaining/reserved amounts, optional expiry, one grant per redeemed code)

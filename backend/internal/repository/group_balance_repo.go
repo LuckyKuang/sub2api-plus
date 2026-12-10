@@ -25,6 +25,8 @@ type groupBalanceExec interface {
 // 恢复后仍可继续使用尚有效且归属原组的额度。
 const groupBalanceActiveGroupSQL = `deleted_at IS NULL AND status = 'active' AND subscription_type <> 'subscription'`
 
+const groupBalanceOnlineHoldSQL = `status = 'reserved' AND left(request_id, 17) <> 'batch_image_hold:'`
+
 type groupBalanceRepository struct {
 	client *dbent.Client
 }
@@ -69,19 +71,32 @@ func (r *groupBalanceRepository) IssueGrant(ctx context.Context, grant *service.
 		// 分组行共享锁：与软删除的排他行锁串行化，删除先提交时本次发放失败，
 		// 发放先提交时删除等待其完成。
 		gate, err := ex.QueryContext(txCtx, `
-			SELECT 1 FROM groups WHERE id = $1 AND `+groupBalanceActiveGroupSQL+` FOR SHARE
-		`, grant.GroupID)
+			SELECT grp.is_exclusive, u.restrict_public_groups, EXISTS (
+				SELECT 1 FROM user_allowed_groups a WHERE a.user_id = u.id AND a.group_id = grp.id
+			)
+			FROM (SELECT * FROM groups WHERE id = $1 AND `+groupBalanceActiveGroupSQL+`) grp
+			JOIN users u ON u.id = $2 AND u.deleted_at IS NULL
+			FOR SHARE OF grp, u
+		`, grant.GroupID, grant.UserID)
 		if err != nil {
 			return err
 		}
 		active := gate.Next()
-		gateErr := gate.Err()
+		var exclusive, restricted, allowed bool
+		if active {
+			err = gate.Scan(&exclusive, &restricted, &allowed)
+		} else {
+			err = gate.Err()
+		}
 		_ = gate.Close()
-		if gateErr != nil {
-			return gateErr
+		if err != nil {
+			return err
 		}
 		if !active {
 			return service.ErrGroupBalanceGroupUnavailable
+		}
+		if (exclusive || restricted) && !allowed {
+			return service.ErrGroupBalanceGroupForbidden
 		}
 
 		rows, err := ex.QueryContext(txCtx, `
@@ -205,6 +220,62 @@ func (r *groupBalanceRepository) Release(ctx context.Context, requestID string, 
 		_, err := releaseGroupBalanceTx(txCtx, ex, requestID, apiKeyID)
 		return err
 	})
+}
+
+// Renew extends a live online hold, including during handoff to usage billing.
+func (r *groupBalanceRepository) Renew(ctx context.Context, requestID string, apiKeyID int64, maxIdle time.Duration) error {
+	_, err := r.client.ExecContext(ctx, `
+		UPDATE group_balance_reservations SET updated_at = statement_timestamp()
+		WHERE request_id = $1 AND api_key_id = $2 AND `+groupBalanceOnlineHoldSQL+`
+		  AND updated_at > statement_timestamp() - make_interval(secs => $3)
+	`, requestID, apiKeyID, maxIdle.Seconds())
+	return err
+}
+
+// ReleaseExpired reclaims abandoned online holds. Batch-image holds have their
+// own recovery lifecycle and can outlive an online hold by days.
+func (r *groupBalanceRepository) ReleaseExpired(ctx context.Context, maxIdle time.Duration) error {
+	rows, err := r.client.QueryContext(ctx, `
+		SELECT request_id, api_key_id, statement_timestamp() - make_interval(secs => $1) AS cutoff
+		FROM group_balance_reservations
+		WHERE `+groupBalanceOnlineHoldSQL+` AND updated_at <= statement_timestamp() - make_interval(secs => $1)
+		ORDER BY updated_at
+		LIMIT 256
+	`, maxIdle.Seconds())
+	if err != nil {
+		return err
+	}
+	type owner struct {
+		requestID string
+		apiKeyID  int64
+	}
+	expired := make(map[owner]time.Time)
+	for rows.Next() {
+		var key owner
+		var cutoff time.Time
+		if err := rows.Scan(&key.requestID, &key.apiKeyID, &cutoff); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		expired[key] = cutoff
+	}
+	err = rows.Err()
+	_ = rows.Close()
+	if err != nil {
+		return err
+	}
+	var releaseErr error
+	for key, cutoff := range expired {
+		err := r.withTx(ctx, func(txCtx context.Context, ex groupBalanceExec) error {
+			_, err := releaseGroupBalanceBeforeTx(txCtx, ex, key.requestID, key.apiKeyID, &cutoff)
+			return err
+		})
+		releaseErr = errors.Join(releaseErr, err)
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	return releaseErr
 }
 
 func (r *groupBalanceRepository) ExpiriesByRedeemCodeIDs(ctx context.Context, codeIDs []int64) (map[int64]*time.Time, error) {
@@ -382,7 +453,7 @@ func reserveGroupBalanceTx(ctx context.Context, ex groupBalanceExec, params serv
 func settleGroupBalanceTx(ctx context.Context, ex groupBalanceExec, requestID string, apiKeyID, userID int64, amount float64) (service.GroupBalanceSettlement, error) {
 	var settlement service.GroupBalanceSettlement
 	requestID = strings.TrimSpace(requestID)
-	if requestID == "" || userID <= 0 || amount <= 0 {
+	if requestID == "" || userID <= 0 || amount < 0 {
 		return settlement, nil
 	}
 
@@ -455,6 +526,10 @@ func settleGroupBalanceTx(ctx context.Context, ex groupBalanceExec, requestID st
 
 // releaseGroupBalanceTx 释放一次预留仍未结算的部分并返回释放金额，幂等。
 func releaseGroupBalanceTx(ctx context.Context, ex groupBalanceExec, requestID string, apiKeyID int64) (float64, error) {
+	return releaseGroupBalanceBeforeTx(ctx, ex, requestID, apiKeyID, nil)
+}
+
+func releaseGroupBalanceBeforeTx(ctx context.Context, ex groupBalanceExec, requestID string, apiKeyID int64, cutoff *time.Time) (float64, error) {
 	requestID = strings.TrimSpace(requestID)
 	if requestID == "" {
 		return 0, nil
@@ -463,9 +538,10 @@ func releaseGroupBalanceTx(ctx context.Context, ex groupBalanceExec, requestID s
 		SELECT id, grant_id, amount
 		FROM group_balance_reservations
 		WHERE request_id = $1 AND api_key_id = $2 AND status = 'reserved'
+		  AND ($3::timestamptz IS NULL OR updated_at <= $3)
 		ORDER BY id ASC
 		FOR UPDATE
-	`, requestID, apiKeyID)
+	`, requestID, apiKeyID, cutoff)
 	if err != nil {
 		return 0, err
 	}

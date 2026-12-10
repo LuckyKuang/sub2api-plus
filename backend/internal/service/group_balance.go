@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/LuckyKuang/sub2api-plus/internal/domain"
@@ -21,14 +20,20 @@ const (
 // GroupBalanceMaxValidityDays 是分组余额期限的上限（天）。每一天为 24 小时。
 const GroupBalanceMaxValidityDays = 36500
 
+const (
+	groupBalanceLeaseDuration = 15 * time.Minute
+	groupBalanceLeaseInterval = time.Minute
+)
+
 var (
-	ErrGroupBalanceGroupUnavailable = infraerrors.BadRequest("GROUP_BALANCE_GROUP_UNAVAILABLE", "group is unavailable for group balance")
-	ErrGroupBalanceGroupRequired    = infraerrors.BadRequest("GROUP_BALANCE_GROUP_REQUIRED", "group_id is required for group_balance type")
-	ErrGroupBalanceValueInvalid     = infraerrors.BadRequest("GROUP_BALANCE_VALUE_INVALID", "group_balance value must be a positive amount with at most 8 decimal places")
-	ErrGroupBalanceValidityInvalid  = infraerrors.BadRequest("GROUP_BALANCE_VALIDITY_INVALID", "validity_days must be an integer between 1 and 36500, or 0 for a permanent balance")
-	ErrGroupBalanceOrderForbidden   = infraerrors.BadRequest("GROUP_BALANCE_ORDER_FORBIDDEN", "group_balance codes cannot generate orders")
-	ErrGroupBalanceSimpleMode       = infraerrors.BadRequest("GROUP_BALANCE_SIMPLE_MODE", "group_balance codes are unavailable in simple mode")
-	ErrGroupBalanceImmutable        = infraerrors.BadRequest("GROUP_BALANCE_IMMUTABLE", "group and balance validity of a group_balance code cannot be changed after issuance")
+	ErrGroupBalanceGroupUnavailable   = infraerrors.BadRequest("GROUP_BALANCE_GROUP_UNAVAILABLE", "group is unavailable for group balance")
+	ErrGroupBalanceGroupRequired      = infraerrors.BadRequest("GROUP_BALANCE_GROUP_REQUIRED", "group_id is required for group_balance type")
+	ErrGroupBalanceGroupForbidden     = infraerrors.Forbidden("GROUP_BALANCE_GROUP_FORBIDDEN", "you do not have access to this group")
+	ErrGroupBalanceValueInvalid       = infraerrors.BadRequest("GROUP_BALANCE_VALUE_INVALID", "group_balance value must be a positive amount with at most 8 decimal places")
+	ErrGroupBalanceValidityInvalid    = infraerrors.BadRequest("GROUP_BALANCE_VALIDITY_INVALID", "validity_days must be an integer between 1 and 36500, or 0 for a permanent balance")
+	ErrGroupBalanceOrderForbidden     = infraerrors.BadRequest("GROUP_BALANCE_ORDER_FORBIDDEN", "group_balance codes cannot generate orders")
+	ErrGroupBalanceSimpleMode         = infraerrors.BadRequest("GROUP_BALANCE_SIMPLE_MODE", "group_balance codes are unavailable in simple mode")
+	ErrGroupBalanceImmutable          = infraerrors.BadRequest("GROUP_BALANCE_IMMUTABLE", "group and balance validity of a group_balance code cannot be changed after issuance")
 	ErrGroupBalanceServiceUnavailable = infraerrors.ServiceUnavailable("GROUP_BALANCE_SERVICE_UNAVAILABLE", "group balance service is unavailable")
 )
 
@@ -98,6 +103,8 @@ type GroupBalanceRepository interface {
 	Reserve(ctx context.Context, params GroupBalanceReserveParams) (float64, error)
 	// Release 释放一次预留（幂等）；已结算或已释放的批次不受影响。
 	Release(ctx context.Context, requestID string, apiKeyID int64) error
+	Renew(ctx context.Context, requestID string, apiKeyID int64, maxIdle time.Duration) error
+	ReleaseExpired(ctx context.Context, maxIdle time.Duration) error
 	// ExpiriesByRedeemCodeIDs 返回已核销分组码发放批次的到期时间（永久批次为 nil）。
 	ExpiriesByRedeemCodeIDs(ctx context.Context, codeIDs []int64) (map[int64]*time.Time, error)
 }
@@ -115,14 +122,10 @@ type GroupBalanceReservation struct {
 	groupID   int64
 	amount    float64
 
-	mu       sync.Mutex
-	refs     atomic.Int64
-	released bool
-}
-
-// NewGroupBalanceReservation 创建预留句柄；repo 为 nil 时返回 nil。
-func NewGroupBalanceReservation(repo GroupBalanceRepository, requestID string, apiKeyID int64, amount float64) *GroupBalanceReservation {
-	return newGroupBalanceReservation(repo, requestID, apiKeyID, 0, 0, amount)
+	mu          sync.Mutex
+	refs        int
+	handlerOnce sync.Once
+	stopRenewal chan struct{}
 }
 
 func newGroupBalanceReservation(repo GroupBalanceRepository, requestID string, apiKeyID, userID, groupID int64, amount float64) *GroupBalanceReservation {
@@ -130,14 +133,16 @@ func newGroupBalanceReservation(repo GroupBalanceRepository, requestID string, a
 		return nil
 	}
 	r := &GroupBalanceReservation{
-		repo:      repo,
-		requestID: requestID,
-		apiKeyID:  apiKeyID,
-		userID:    userID,
-		groupID:   groupID,
-		amount:    amount,
+		repo:        repo,
+		requestID:   requestID,
+		apiKeyID:    apiKeyID,
+		userID:      userID,
+		groupID:     groupID,
+		amount:      amount,
+		refs:        1,
+		stopRenewal: make(chan struct{}),
 	}
-	r.refs.Store(1)
+	go r.renew()
 	return r
 }
 
@@ -188,6 +193,8 @@ func (r *GroupBalanceReservation) Amount() float64 {
 	if r == nil {
 		return 0
 	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	return r.amount
 }
 
@@ -197,11 +204,11 @@ func (r *GroupBalanceReservation) Acquire() func() {
 		return func() {}
 	}
 	r.mu.Lock()
-	if r.released || r.refs.Load() <= 0 {
+	if r.refs == 0 {
 		r.mu.Unlock()
 		return func() {}
 	}
-	r.refs.Add(1)
+	r.refs++
 	r.mu.Unlock()
 	var once sync.Once
 	return func() { once.Do(r.decRef) }
@@ -212,38 +219,37 @@ func (r *GroupBalanceReservation) HandlerDone() {
 	if r == nil {
 		return
 	}
-	r.decRef()
-}
-
-// Release 立即释放仍未结算的预留（幂等）。
-func (r *GroupBalanceReservation) Release() {
-	if r == nil {
-		return
-	}
-	r.mu.Lock()
-	if r.released {
-		r.mu.Unlock()
-		return
-	}
-	r.released = true
-	r.refs.Store(0)
-	r.mu.Unlock()
-	r.releaseNow()
+	r.handlerOnce.Do(r.decRef)
 }
 
 func (r *GroupBalanceReservation) decRef() {
 	r.mu.Lock()
-	if r.released || r.refs.Load() <= 0 {
+	r.refs--
+	if r.refs > 0 {
 		r.mu.Unlock()
 		return
 	}
-	if r.refs.Add(-1) > 0 {
-		r.mu.Unlock()
-		return
-	}
-	r.released = true
+	close(r.stopRenewal)
 	r.mu.Unlock()
 	r.releaseNow()
+}
+
+func (r *GroupBalanceReservation) renew() {
+	ticker := time.NewTicker(groupBalanceLeaseInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-r.stopRenewal:
+			return
+		case <-ticker.C:
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			err := r.repo.Renew(ctx, r.requestID, r.apiKeyID, groupBalanceLeaseDuration)
+			cancel()
+			if err != nil {
+				logger.LegacyPrintf("service.group_balance", "Warning: group balance reservation renewal failed for request %s (api_key_id=%d): %v", r.requestID, r.apiKeyID, err)
+			}
+		}
+	}
 }
 
 func (r *GroupBalanceReservation) releaseNow() {
@@ -258,9 +264,6 @@ type ctxKeyGroupBalanceReservation struct{}
 
 // WithGroupBalanceReservation 把预留句柄挂到 context 上，供计费任务交接。
 func WithGroupBalanceReservation(ctx context.Context, r *GroupBalanceReservation) context.Context {
-	if r == nil {
-		return ctx
-	}
 	return context.WithValue(ctx, ctxKeyGroupBalanceReservation{}, r)
 }
 

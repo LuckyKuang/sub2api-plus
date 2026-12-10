@@ -407,6 +407,9 @@ func (r *oauthEmailAffiliateRepoStub) LockRebateQuota(context.Context, int64) er
 func (r *oauthEmailAffiliateRepoStub) ReverseOrderQuota(context.Context, int64, decimal.Decimal) error {
 	panic("unexpected ReverseOrderQuota call")
 }
+func (r *oauthEmailAffiliateRepoStub) LockOrderRebateQuota(context.Context, int64) error {
+	panic("unexpected LockOrderRebateQuota call")
+}
 func (r *oauthEmailAffiliateRepoStub) CountSuccessfulInvitees(context.Context, int64) (int, error) {
 	panic("unexpected CountSuccessfulInvitees call")
 }

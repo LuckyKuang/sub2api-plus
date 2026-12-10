@@ -11,11 +11,13 @@ import (
 	"strings"
 	"time"
 
+	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	dbent "github.com/LuckyKuang/sub2api-plus/ent"
 	"github.com/LuckyKuang/sub2api-plus/ent/paymentauditlog"
 	"github.com/LuckyKuang/sub2api-plus/ent/paymentorder"
 	"github.com/LuckyKuang/sub2api-plus/ent/paymentproviderinstance"
+	"github.com/LuckyKuang/sub2api-plus/ent/predicate"
 	"github.com/LuckyKuang/sub2api-plus/internal/payment"
 	"github.com/LuckyKuang/sub2api-plus/internal/payment/provider"
 	infraerrors "github.com/LuckyKuang/sub2api-plus/internal/pkg/errors"
@@ -387,12 +389,11 @@ func (s *PaymentService) ExecuteRefund(ctx context.Context, p *RefundPlan) (*Ref
 	if order.OrderSource == OrderSourceRedeem {
 		return nil, ErrRedeemOrderRefundDisabled
 	}
-	c, err := s.entClient.PaymentOrder.Update().Where(paymentorder.IDEQ(p.OrderID), paymentorder.StatusIn(OrderStatusCompleted, OrderStatusRefundRequested, OrderStatusRefundFailed, OrderStatusPartiallyRefunded)).SetStatus(OrderStatusRefunding).Save(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("lock: %w", err)
+	if p.Order == nil {
+		return nil, infraerrors.Conflict("CONFLICT", "refund plan is missing the order snapshot")
 	}
-	if c == 0 {
-		return nil, infraerrors.Conflict("CONFLICT", "order status changed")
+	if err := s.claimRefundPlan(ctx, p); err != nil {
+		return nil, err
 	}
 	if p.DeductionType == payment.DeductionTypeBalance && p.BalanceToDeduct > 0 {
 		// Skip balance deduction on retry if previous attempt already deducted
@@ -437,6 +438,45 @@ func (s *PaymentService) ExecuteRefund(ctx context.Context, p *RefundPlan) (*Ref
 		return s.handleGwFail(ctx, p, err)
 	}
 	return s.finishRefund(ctx, p, resp)
+}
+
+func (s *PaymentService) claimRefundPlan(ctx context.Context, p *RefundPlan) error {
+	tx, err := s.entClient.Tx(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	txCtx := dbent.NewTxContext(ctx, tx)
+	count, err := tx.PaymentOrder.Update().Where(
+		paymentorder.IDEQ(p.OrderID),
+		paymentorder.StatusIn(OrderStatusCompleted, OrderStatusRefundRequested, OrderStatusRefundFailed, OrderStatusPartiallyRefunded),
+		refundOrderVersion(p.Order.UpdatedAt),
+	).SetStatus(OrderStatusRefunding).Save(txCtx)
+	if err != nil {
+		return fmt.Errorf("claim refund plan: %w", err)
+	}
+	if count == 0 {
+		return infraerrors.Conflict("CONFLICT", "order status changed")
+	}
+	if s.affiliateService != nil && s.affiliateService.repo != nil {
+		if err := s.affiliateService.repo.LockOrderRebateQuota(txCtx, p.OrderID); err != nil {
+			return fmt.Errorf("hold order rebate: %w", err)
+		}
+	}
+	return tx.Commit()
+}
+
+func refundOrderVersion(updatedAt time.Time) predicate.PaymentOrder {
+	return func(selector *sql.Selector) {
+		if selector.Dialect() == dialect.SQLite {
+			// SQLite can store Go's process-local monotonic suffix in its
+			// timestamp text. Reading the row preserves only the wall time.
+			column := selector.C(paymentorder.FieldUpdatedAt)
+			selector.Where(sql.Or(sql.EQ(column, updatedAt), sql.Like(column, updatedAt.Round(0).String()+" m=%")))
+			return
+		}
+		paymentorder.UpdatedAtEQ(updatedAt)(selector)
+	}
 }
 
 func (s *PaymentService) gwRefund(ctx context.Context, p *RefundPlan) (*payment.RefundResponse, error) {
@@ -610,7 +650,8 @@ func (s *PaymentService) finalizePendingRefundSuccess(ctx context.Context, p *Re
 	txCtx := dbent.NewTxContext(ctx, tx)
 
 	claimed, err := tx.PaymentOrder.Update().
-		Where(paymentorder.IDEQ(p.OrderID), paymentorder.StatusEQ(OrderStatusRefundPending)).
+		Where(paymentorder.IDEQ(p.OrderID), paymentorder.StatusEQ(OrderStatusRefundPending),
+			refundOrderVersion(p.Order.UpdatedAt)).
 		SetStatus(OrderStatusRefunding).
 		Save(txCtx)
 	if err != nil {
@@ -751,7 +792,8 @@ func (s *PaymentService) finalizeRefundFailedTx(ctx context.Context, p *RefundPl
 		previousCredited = 0
 	}
 	claimed, err := tx.PaymentOrder.Update().
-		Where(paymentorder.IDEQ(p.OrderID), paymentorder.StatusEQ(OrderStatusRefundPending)).
+		Where(paymentorder.IDEQ(p.OrderID), paymentorder.StatusEQ(OrderStatusRefundPending),
+			refundOrderVersion(p.Order.UpdatedAt)).
 		SetStatus(OrderStatusRefundFailed).
 		SetRefundAmount(previousCredited).
 		SetFailedAt(time.Now()).

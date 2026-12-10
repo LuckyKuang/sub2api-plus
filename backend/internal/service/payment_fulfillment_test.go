@@ -146,6 +146,9 @@ func (r *paymentFulfillmentAffiliateRepoStub) AccrueOrderQuota(ctx context.Conte
 func (r *paymentFulfillmentAffiliateRepoStub) LockRebateQuota(context.Context, int64) error {
 	return nil
 }
+func (r *paymentFulfillmentAffiliateRepoStub) LockOrderRebateQuota(context.Context, int64) error {
+	return nil
+}
 func (r *paymentFulfillmentAffiliateRepoStub) ReverseOrderQuota(_ context.Context, orderID int64, fraction decimal.Decimal) error {
 	return r.reverseOrder(orderID, fraction)
 }

@@ -40,6 +40,14 @@ func (s *groupBalanceEligibilityRepoStub) Release(context.Context, string, int64
 	return nil
 }
 
+func (s *groupBalanceEligibilityRepoStub) Renew(context.Context, string, int64, time.Duration) error {
+	return nil
+}
+
+func (s *groupBalanceEligibilityRepoStub) ReleaseExpired(context.Context, time.Duration) error {
+	return nil
+}
+
 func (s *groupBalanceEligibilityRepoStub) ExpiriesByRedeemCodeIDs(context.Context, []int64) (map[int64]*time.Time, error) {
 	return nil, nil
 }

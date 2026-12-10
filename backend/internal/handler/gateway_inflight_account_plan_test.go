@@ -113,6 +113,78 @@ func accountPlanAmounts(t *testing.T, client *redis.Client, userID int64) map[st
 	return amounts
 }
 
+type accountPlanGroupBalance struct {
+	service.GroupBalanceRepository
+	available float64
+	byOwner   map[string]float64
+}
+
+func (r *accountPlanGroupBalance) Reserve(_ context.Context, p service.GroupBalanceReserveParams) (float64, error) {
+	amount := min(p.Amount, r.available)
+	r.available -= amount
+	r.byOwner[p.RequestID] += amount
+	return amount, nil
+}
+
+func (r *accountPlanGroupBalance) Release(_ context.Context, id string, _ int64) error {
+	r.available += r.byOwner[id]
+	delete(r.byOwner, id)
+	return nil
+}
+
+// Fully covered concurrent turns each reserve their own group funds. A turn
+// that exceeds the remaining group and general balance is rejected and releases
+// its tentative allocation. A later account quote reserves only the shortfall.
+func TestAccountInflightPlanSeparatesGroupHoldsAndGeneralBalance(t *testing.T) {
+	client, cache, _, key, shared := newAccountPlanTestEnv(t, 0, false)
+	groups := &accountPlanGroupBalance{available: 12, byOwner: make(map[string]float64)}
+	cfg := &config.Config{}
+	cfg.Billing.InflightReservation = config.InflightReservationConfig{Enabled: true, TTLSeconds: 60}
+	billing := service.NewBillingCacheService(cache, nil, nil, nil, nil, nil, cfg, nil, groups)
+	t.Cleanup(billing.Stop)
+	estimator := &accountPlanEstimator{initial: accountPlanQuote{amount: 5, priced: true},
+		selected: map[int64]accountPlanQuote{1: {amount: 8, priced: true}}}
+
+	first, firstDone, err := reserveInflightBalanceCtx(shared, billing, estimator, key, nil, service.InflightEstimateRequest{})
+	require.NoError(t, err)
+	defer firstDone()
+	second, secondDone, err := reserveInflightBalanceCtx(first, billing, estimator, key, nil, service.InflightEstimateRequest{})
+	require.NoError(t, err)
+	defer secondDone()
+	firstHold := service.GroupBalanceReservationFromContext(first)
+	secondHold := service.GroupBalanceReservationFromContext(second)
+	require.NotEmpty(t, firstHold.RequestID())
+	require.NotEqual(t, firstHold.RequestID(), secondHold.RequestID())
+	require.Equal(t, 5.0, firstHold.Amount())
+	require.Equal(t, 5.0, secondHold.Amount())
+	require.Empty(t, accountPlanAmounts(t, client, key.User.ID))
+	free, freeDone, err := reserveInflightBalanceCtx(second, billing, &countingEstimator{priced: true}, key, nil, service.InflightEstimateRequest{})
+	require.NoError(t, err)
+	freeDone()
+	require.Nil(t, service.GroupBalanceReservationFromContext(free))
+	require.Equal(t, 2.0, groups.available)
+	_, _, err = reserveInflightBalanceCtx(shared, billing, estimator, key, nil, service.InflightEstimateRequest{})
+	require.ErrorIs(t, err, service.ErrInsufficientBalance)
+	require.Equal(t, 2.0, groups.available)
+
+	require.NoError(t, cache.SetUserBalance(shared, key.User.ID, 1))
+	first, err = ensureAccountInflightReservationCtx(first, &service.Account{ID: 1})
+	require.NoError(t, err)
+	require.Equal(t, firstHold, service.GroupBalanceReservationFromContext(first))
+	require.Equal(t, 7.0, firstHold.Amount())
+	require.Equal(t, 1.0, service.InflightReservationFromContext(first).Amount())
+	require.Len(t, accountPlanAmounts(t, client, key.User.ID), 1)
+
+	inactive, inactiveDone, err := reserveInflightBalanceCtx(first, nil, estimator, key, nil, service.InflightEstimateRequest{})
+	require.NoError(t, err)
+	inactiveDone()
+	require.Nil(t, service.GroupBalanceReservationFromContext(inactive))
+	require.Nil(t, service.InflightReservationFromContext(inactive))
+	firstDone()
+	require.Equal(t, map[string]float64{secondHold.RequestID(): 5}, groups.byOwner)
+	require.Empty(t, accountPlanAmounts(t, client, key.User.ID))
+}
+
 func TestAccountInflightPlanCreatesSelectedPaidHoldAfterInitialNoHold(t *testing.T) {
 	for _, scenario := range []struct {
 		name      string

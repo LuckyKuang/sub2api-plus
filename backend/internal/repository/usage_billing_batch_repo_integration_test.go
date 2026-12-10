@@ -329,6 +329,55 @@ func TestUsageBillingRepositoryApplyBatch_UsageInsertFailureRollsBackEveryEffect
 	require.Equal(t, 2, count)
 }
 
+// A late log failure rolls back both funding sources. Retrying the same command
+// after either a single or batch failure charges the original split exactly once.
+func TestUsageBillingRepository_GroupBalanceRollbackCanRetrySameCommand(t *testing.T) {
+	for _, batch := range []bool{false, true} {
+		t.Run(fmt.Sprintf("batch=%t", batch), func(t *testing.T) {
+			ctx := context.Background()
+			client := testEntClient(t)
+			repo := NewUsageBillingRepository(client, integrationDB)
+			groups := NewGroupBalanceRepository(client)
+			f := newBatchBillingFixture(t, client, 10)
+			t.Cleanup(func() {
+				_, err := integrationDB.ExecContext(context.Background(), "DELETE FROM usage_logs WHERE user_id = $1", f.userID)
+				require.NoError(t, err)
+			})
+			groupID := groupBalanceTestGroup(t, ctx, client, service.SubscriptionTypeStandard)
+			grant := issueGroupBalanceGrant(t, groups, f.userID, groupID, 3, nil)
+			id := uuid.NewString()
+			cmd := f.commands(id, []batchBillingStep{{key: 'A', account: 'P', balance: 5}})[0]
+			cmd.GroupBalanceReservationID = id
+			held, err := groups.Reserve(ctx, service.GroupBalanceReserveParams{UserID: f.userID, GroupID: groupID,
+				RequestID: id, APIKeyID: cmd.APIKeyID, Amount: 3})
+			require.NoError(t, err)
+			require.Equal(t, 3.0, held)
+			cmd.UsageLog = &service.UsageLog{UserID: f.userID, APIKeyID: cmd.APIKeyID, AccountID: 0,
+				RequestID: cmd.RequestID, Model: "group-balance-rollback", ActualCost: 5}
+			if batch {
+				_, err = repo.ApplyBatch(ctx, []*service.UsageBillingCommand{cmd})
+			} else {
+				_, err = repo.Apply(ctx, cmd)
+			}
+			require.Error(t, err)
+			require.Equal(t, 5.0, cmd.BalanceCost)
+			require.Equal(t, 3.0, remainingOfGrant(t, ctx, client, grant.ID))
+			require.Equal(t, "10.00000000", readBatchBillingState(t, ctx, f).balance)
+			cmd.UsageLog.AccountID = cmd.AccountID
+			result, err := repo.Apply(ctx, cmd)
+			require.NoError(t, err)
+			require.True(t, result.Applied)
+			require.Equal(t, 3.0, result.GroupBalanceCost)
+			require.Zero(t, remainingOfGrant(t, ctx, client, grant.ID))
+			require.Equal(t, "8.00000000", readBatchBillingState(t, ctx, f).balance)
+			result, err = repo.Apply(ctx, cmd)
+			require.NoError(t, err)
+			require.False(t, result.Applied)
+			require.Equal(t, "8.00000000", readBatchBillingState(t, ctx, f).balance)
+		})
+	}
+}
+
 func TestUsageBillingRepositoryApplyBatch_ArchivedRequestsAreNotReapplied(t *testing.T) {
 	ctx := context.Background()
 	client := testEntClient(t)

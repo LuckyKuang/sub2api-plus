@@ -428,7 +428,9 @@ without an order, manual admin top-ups and gifts earn no rebate in this mode.
 
 The order records its applied exchange rate and USD values on first completion.
 Historical eligible orders count toward successful invites. Historical rebates
-receive no recalculation or backfill. Pending online refunds hold unsettled rebates.
+receive no recalculation or backfill. Pending online refunds hold only the amount
+still available from that order. Payouts consume legacy quota first and then
+available order rebates in ledger order, skipping amounts held for refunds.
 Confirmed refunds reverse the original USD rebate proportionally, and full refunds
 remove the order from invite success. Already-transferred shortfalls are recovered
 from later rebates. Redemption orders prohibit platform refunds.
@@ -460,6 +462,8 @@ grant without an order: `generate_order` is rejected, and neither
 `create-and-redeem` nor order/subscription fulfillment accepts the type. The
 target group must be enabled and use balance billing; deleted and subscription
 groups are rejected.
+Redemption checks the user's current access to the target group, including
+explicit access for exclusive groups and restricted public groups.
 
 `validity_days` sets the balance term in whole days (1–36500, each day 24 hours)
 counted from the moment of redemption. Omitting it, or sending `null`, issues a
@@ -475,6 +479,9 @@ subscription, and general-balance debt is never offset by it. Amounts are
 reserved in PostgreSQL before any upstream side effect, so concurrent requests
 cannot spend the same funds twice; a request whose admission depends on group
 balance is rejected when that reservation cannot be confirmed.
+HTTP requests and individual WebSocket turns renew their PostgreSQL holds while
+processing or settling. Recovery releases holds that have missed renewal for
+15 minutes. Batch image holds follow the persisted job's recovery lifecycle.
 
 A redeemed grant never changes `users.balance`, subscription usage, recharge
 totals or affiliate rebates, so order and recharge statistics exclude it.

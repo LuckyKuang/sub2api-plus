@@ -33,9 +33,8 @@ func (e *AsyncImageRateLimitExceeded) Error() string {
 	return fmt.Sprintf("async image generation limit exceeded: %d images per 60 seconds", e.Limit)
 }
 
-// AsyncImageRateLimitReservation is released only if submission fails before a
-// task is persisted. Once a task exists, upstream failures still consume the
-// reserved image units by design.
+// AsyncImageRateLimitReservation covers submission and follows a persisted task
+// until it succeeds or returns the reserved units on failure.
 type AsyncImageRateLimitReservation struct {
 	limiter   *AsyncImageRateLimiter
 	userID    int64

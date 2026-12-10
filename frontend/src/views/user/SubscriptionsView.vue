@@ -96,19 +96,14 @@
           <!-- Usage Progress -->
           <div class="space-y-3 p-3.5">
             <!-- Expiration Info -->
-            <div v-if="subscription.expires_at" class="flex items-start justify-between gap-2.5 text-xs">
+            <div class="flex items-start justify-between gap-2.5 text-xs" data-testid="subscription-expiration">
               <span class="shrink-0 whitespace-nowrap surface-muted">{{
                 t('userSubscriptions.expires')
               }}</span>
-              <span class="min-w-0 text-right" :class="getExpirationClass(subscription.expires_at)">
+              <span v-if="subscription.expires_at" class="min-w-0 text-right" :class="getExpirationClass(subscription.expires_at)">
                 {{ formatExpirationDate(subscription.expires_at) }}
               </span>
-            </div>
-            <div v-else class="flex items-start justify-between gap-2.5 text-xs">
-              <span class="shrink-0 whitespace-nowrap surface-muted">{{
-                t('userSubscriptions.expires')
-              }}</span>
-              <span class="surface-muted">{{
+              <span v-else class="surface-muted">{{
                 t('userSubscriptions.noExpiration')
               }}</span>
             </div>

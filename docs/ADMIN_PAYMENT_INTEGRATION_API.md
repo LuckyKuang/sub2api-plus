@@ -253,10 +253,15 @@ fulfillment, and by batch update of `group_id` on an existing group balance code
 Batch status, notes and code deadline updates keep their existing rules.
 
 Redemption (`POST /api/v1/redeem`) grants one balance record for the target
-group. The response carries the usual fields plus `group`, `balance_expires_at`
+group. A user without access to the group gets `403`
+(`GROUP_BALANCE_GROUP_FORBIDDEN`) and the code stays unused. The response
+carries the usual fields plus `group`, `balance_expires_at`
 (`null` for a permanent balance) and keeps `expires_at` for the code deadline.
 Redeeming a `balance` code that still carries a legacy `group_id` keeps the
 original general-balance behavior.
+
+The admin CSV export keeps `group_id`, `validity_days` and the separate
+`balance_expires_at` field. Group-balance values preserve all eight decimals.
 
 Spending order inside the billing group is: earliest expiry first, then by
 record ID, then permanent batches; any remainder is charged to the general

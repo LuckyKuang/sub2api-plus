@@ -473,7 +473,7 @@ func (h *RedeemHandler) Export(c *gin.Context) {
 	writer := csv.NewWriter(&buf)
 
 	// Write header
-	if err := writer.Write([]string{"id", "code", "type", "value", "status", "used_by", "used_by_email", "used_at", "expires_at", "balance_expires_at", "created_at", "generate_order", "order_currency", "order_amount", "order_plan_id", "order_plan_name"}); err != nil {
+	if err := writer.Write([]string{"id", "code", "type", "value", "status", "used_by", "used_by_email", "used_at", "expires_at", "balance_expires_at", "created_at", "generate_order", "order_currency", "order_amount", "order_plan_id", "order_plan_name", "group_id", "validity_days"}); err != nil {
 		response.InternalError(c, "Failed to export redeem codes: "+err.Error())
 		return
 	}
@@ -504,11 +504,22 @@ func (h *RedeemHandler) Export(c *gin.Context) {
 		if code.OrderPlanID != nil {
 			planID = strconv.FormatInt(*code.OrderPlanID, 10)
 		}
+		groupID, validityDays := "", ""
+		if code.GroupID != nil {
+			groupID = strconv.FormatInt(*code.GroupID, 10)
+		}
+		if code.ValidityDays != 0 {
+			validityDays = strconv.Itoa(code.ValidityDays)
+		}
+		value := fmt.Sprintf("%.2f", code.Value)
+		if code.Type == service.RedeemTypeGroupBalance {
+			value = strconv.FormatFloat(code.Value, 'f', 8, 64)
+		}
 		if err := writer.Write([]string{
 			fmt.Sprintf("%d", code.ID),
 			code.Code,
 			code.Type,
-			fmt.Sprintf("%.2f", code.Value),
+			value,
 			code.Status,
 			usedBy,
 			usedByEmail,
@@ -521,6 +532,8 @@ func (h *RedeemHandler) Export(c *gin.Context) {
 			fmt.Sprintf("%.2f", code.OrderAmount),
 			planID,
 			code.OrderPlanName,
+			groupID,
+			validityDays,
 		}); err != nil {
 			response.InternalError(c, "Failed to export redeem codes: "+err.Error())
 			return

@@ -179,11 +179,12 @@ func (r *usageBillingRepository) applyBatchImageBalanceHold(
 	}
 
 	// 分组资金先于通用冻结/扣减处理：冻结字段只包含通用资金部分。
-	if err := applyBatchImageGroupBalanceHold(ctx, tx, cmd); err != nil {
+	balanceCommand := *cmd
+	if err := applyBatchImageGroupBalanceHold(ctx, tx, &balanceCommand); err != nil {
 		return nil, err
 	}
 
-	result, err := apply(ctx, tx, cmd)
+	result, err := apply(ctx, tx, &balanceCommand)
 	if err != nil {
 		return nil, err
 	}
@@ -215,22 +216,18 @@ func (r *usageBillingRepository) applyUsageBillingEffects(ctx context.Context, t
 
 	// 分组资金先于通用余额结算：只使用本请求已确认的预留分配，超出预留的实际用量
 	// 落到该路径原有的通用余额结算规则。未预留的金额不会使用分组资金。
-	if cmd.BalanceCost > 0 && cmd.GroupBalanceReservationID != "" {
-		settlement, err := settleGroupBalanceTx(ctx, tx, cmd.GroupBalanceReservationID, cmd.APIKeyID, cmd.UserID, cmd.BalanceCost)
+	balanceCost := cmd.BalanceCost
+	if balanceCost > 0 && cmd.GroupBalanceReservationID != "" {
+		settlement, err := settleGroupBalanceTx(ctx, tx, cmd.GroupBalanceReservationID, cmd.APIKeyID, cmd.UserID, balanceCost)
 		if err != nil {
 			return err
 		}
-		if settlement.GroupAmount > 0 {
-			result.GroupBalanceCost = settlement.GroupAmount
-			cmd.BalanceCost = service.QuantizeUsageBillingAmount(cmd.BalanceCost - settlement.GroupAmount)
-			if cmd.BalanceCost < 0 {
-				cmd.BalanceCost = 0
-			}
-		}
+		result.GroupBalanceCost = settlement.GroupAmount
+		balanceCost = service.QuantizeUsageBillingAmount(balanceCost - settlement.GroupAmount)
 	}
 
-	if cmd.BalanceCost > 0 {
-		newBalance, sufficient, err := deductUsageBillingBalance(ctx, tx, cmd.UserID, cmd.BalanceCost)
+	if balanceCost > 0 {
+		newBalance, sufficient, err := deductUsageBillingBalance(ctx, tx, cmd.UserID, balanceCost)
 		if err != nil {
 			return err
 		}

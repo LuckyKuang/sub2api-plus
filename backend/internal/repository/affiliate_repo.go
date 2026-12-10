@@ -22,7 +22,7 @@ const (
 
 var affiliateCodeCharset = []byte("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
 
-const affiliateRefundHold = `COALESCE((SELECT SUM(l.amount - l.reversed_amount)
+const affiliateRefundHold = `COALESCE((SELECT SUM(l.available_amount)
     FROM user_affiliate_ledger l JOIN payment_orders po ON po.id = l.source_order_id
     WHERE l.user_id = ua.user_id AND l.strict_order_rebate AND l.action = 'accrue'
       AND l.frozen_until IS NULL AND po.status IN ('REFUNDING', 'REFUND_PENDING')), 0)`
@@ -151,40 +151,28 @@ func (r *affiliateRepository) accrueQuota(ctx context.Context, inviterID, invite
 
 	var applied bool
 	err := r.withTx(ctx, func(txCtx context.Context, txClient *dbent.Client) error {
-		// freezeHours > 0: add to frozen quota; == 0: add to available quota directly
-		var updateSQL string
-		if freezeHours > 0 {
-			updateSQL = "UPDATE user_affiliates SET aff_frozen_quota = aff_frozen_quota + $1, aff_history_quota = aff_history_quota + $1, updated_at = NOW() WHERE user_id = $2"
-		} else {
-			updateSQL = `UPDATE user_affiliates SET aff_quota = aff_quota + GREATEST($1 - aff_rebate_debt, 0),
-    aff_rebate_debt = GREATEST(aff_rebate_debt - $1, 0), aff_history_quota = aff_history_quota + $1, updated_at = NOW() WHERE user_id = $2`
-		}
-		res, err := txClient.ExecContext(txCtx, updateSQL, amount, inviterID)
+		res, err := txClient.ExecContext(txCtx, `
+WITH locked AS (
+    SELECT user_id, aff_rebate_debt FROM user_affiliates WHERE user_id = $1 FOR UPDATE
+), credited AS (
+    UPDATE user_affiliates a
+    SET aff_quota = a.aff_quota + CASE WHEN $5 > 0 THEN 0 ELSE GREATEST($2 - l.aff_rebate_debt, 0) END,
+        aff_frozen_quota = a.aff_frozen_quota + CASE WHEN $5 > 0 THEN $2 ELSE 0 END,
+        aff_rebate_debt = CASE WHEN $5 > 0 THEN l.aff_rebate_debt ELSE GREATEST(l.aff_rebate_debt - $2, 0) END,
+        aff_history_quota = a.aff_history_quota + $2, updated_at = NOW()
+    FROM locked l WHERE a.user_id = l.user_id
+    RETURNING CASE WHEN $5 > 0 THEN 0 ELSE GREATEST($2 - l.aff_rebate_debt, 0) END AS available
+)
+INSERT INTO user_affiliate_ledger (user_id, action, amount, source_user_id, source_order_id,
+    frozen_until, strict_order_rebate, available_amount, created_at, updated_at)
+SELECT $1, 'accrue', $2, $3, $4, CASE WHEN $5 > 0 THEN NOW() + make_interval(hours => $5) END,
+    $6, CASE WHEN $6 THEN available ELSE 0 END, NOW(), NOW()
+FROM credited`, inviterID, amount, inviteeUserID, nullableInt64Arg(sourceOrderID), max(freezeHours, 0), orderRequired)
 		if err != nil {
-			return err
+			return fmt.Errorf("accrue affiliate quota: %w", err)
 		}
 		affected, _ := res.RowsAffected()
-		if affected == 0 {
-			applied = false
-			return nil
-		}
-
-		if freezeHours > 0 {
-			if _, err = txClient.ExecContext(txCtx, `
-INSERT INTO user_affiliate_ledger (user_id, action, amount, source_user_id, source_order_id, frozen_until, strict_order_rebate, created_at, updated_at)
-VALUES ($1, 'accrue', $2, $3, $4, NOW() + make_interval(hours => $5), $6, NOW(), NOW())`,
-				inviterID, amount, inviteeUserID, nullableInt64Arg(sourceOrderID), freezeHours, orderRequired); err != nil {
-				return fmt.Errorf("insert affiliate accrue ledger: %w", err)
-			}
-		} else {
-			if _, err = txClient.ExecContext(txCtx, `
-INSERT INTO user_affiliate_ledger (user_id, action, amount, source_user_id, source_order_id, strict_order_rebate, created_at, updated_at)
-VALUES ($1, 'accrue', $2, $3, $4, $5, NOW(), NOW())`, inviterID, amount, inviteeUserID, nullableInt64Arg(sourceOrderID), orderRequired); err != nil {
-				return fmt.Errorf("insert affiliate accrue ledger: %w", err)
-			}
-		}
-
-		applied = true
+		applied = affected > 0
 		return nil
 	})
 	if err != nil {
@@ -227,16 +215,23 @@ func thawFrozenQuotaTx(txCtx context.Context, txClient *dbent.Client, userID int
 		return 0, err
 	}
 	rows, err := txClient.QueryContext(txCtx, `
-WITH matured AS (
-    UPDATE user_affiliate_ledger
-    SET frozen_until = NULL, updated_at = NOW()
-    WHERE user_id = $1
+WITH eligible AS (
+    SELECT id, amount - reversed_amount AS net,
+           SUM(amount - reversed_amount) OVER (ORDER BY frozen_until, id) AS net_to_date
+    FROM user_affiliate_ledger
+    WHERE user_id = $1 AND action = 'accrue'
       AND frozen_until IS NOT NULL
       AND frozen_until <= NOW()
       AND NOT (strict_order_rebate AND EXISTS (
           SELECT 1 FROM payment_orders po WHERE po.id = source_order_id AND po.status IN ('REFUNDING', 'REFUND_PENDING')
       ))
-    RETURNING amount - reversed_amount AS amount
+), matured AS (
+    UPDATE user_affiliate_ledger l
+    SET frozen_until = NULL, updated_at = NOW(), available_amount = CASE WHEN strict_order_rebate THEN
+        LEAST(e.net, GREATEST(e.net_to_date - ua.aff_rebate_debt, 0)) ELSE 0 END
+    FROM eligible e, user_affiliates ua
+    WHERE l.id = e.id AND ua.user_id = $1
+    RETURNING e.net AS amount
 )
 SELECT COALESCE(SUM(amount), 0) FROM matured`, userID)
 	if err != nil {
@@ -322,6 +317,9 @@ FROM cleared`, userID)
 		}
 		if transferred <= 0 {
 			return service.ErrAffiliateQuotaEmpty
+		}
+		if err := consumeAffiliateOrderQuota(txCtx, txClient, userID, transferred); err != nil {
+			return err
 		}
 
 		affected, err := txClient.User.Update().
@@ -426,6 +424,9 @@ WHERE user_id = $2
 		}
 		if affected == 0 {
 			return service.ErrAffiliateQuotaInsufficient
+		}
+		if err := consumeAffiliateOrderQuota(txCtx, txClient, userID, amount); err != nil {
+			return err
 		}
 
 		snapshot, err := queryAffiliateTransferSnapshot(txCtx, txClient, userID)
