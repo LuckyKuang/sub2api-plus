@@ -129,24 +129,37 @@ func TestGroupBalanceBatchImageCaptureReleasesUnusedFunds(t *testing.T) {
 	client := testEntClient(t)
 	groups := NewGroupBalanceRepository(client)
 	billing := NewUsageBillingRepository(client, integrationDB)
-	f := newBatchBillingFixture(t, client, 10)
+	userID := groupBalanceTestUser(t, ctx, client)
+	require.NoError(t, client.User.UpdateOneID(userID).SetBalance(10).Exec(ctx))
+	key := mustCreateApiKey(t, client, &service.APIKey{
+		UserID: userID, Key: fmt.Sprintf("sk-group-batch-%d", userID), Name: "group-batch",
+	})
+	t.Cleanup(func() {
+		cleanupCtx := context.Background()
+		_, err := integrationDB.ExecContext(cleanupCtx, "DELETE FROM usage_billing_dedup WHERE api_key_id = $1", key.ID)
+		require.NoError(t, err)
+		_, err = integrationDB.ExecContext(cleanupCtx, "DELETE FROM api_keys WHERE id = $1", key.ID)
+		require.NoError(t, err)
+	})
 	groupID := groupBalanceTestGroup(t, ctx, client, service.SubscriptionTypeStandard)
-	issueGroupBalanceGrant(t, groups, f.userID, groupID, 3, nil)
-	batchID := fmt.Sprintf("group-batch-%d", f.userID)
+	issueGroupBalanceGrant(t, groups, userID, groupID, 3, nil)
+	batchID := fmt.Sprintf("group-batch-%d", userID)
 	holdID := service.BatchImageHoldRequestID(batchID)
-	hold := service.BatchImageBalanceHoldCommand{RequestID: holdID, APIKeyID: f.keyA, UserID: f.userID, BatchID: batchID,
+	hold := service.BatchImageBalanceHoldCommand{RequestID: holdID, APIKeyID: key.ID, UserID: userID, BatchID: batchID,
 		GroupID: groupID, GroupReservationID: holdID, HoldAmount: 5}
 	result, err := billing.ReserveBatchImageBalance(ctx, &hold)
 	require.NoError(t, err)
 	require.True(t, result.Applied)
-	require.Equal(t, "8.00000000", readBatchBillingState(t, ctx, f).balance)
+	user, err := client.User.Get(ctx, userID)
+	require.NoError(t, err)
+	require.Equal(t, 8.0, user.Balance)
 	capture := hold
 	capture.RequestID = service.BatchImageCaptureRequestID(batchID)
 	capture.RequestFingerprint = ""
 	capture.ActualAmount = 6
 	_, err = billing.CaptureBatchImageBalance(ctx, &capture)
 	require.Error(t, err)
-	available, err := groups.Available(ctx, f.userID, groupID)
+	available, err := groups.Available(ctx, userID, groupID)
 	require.NoError(t, err)
 	require.Zero(t, available)
 	capture.RequestFingerprint = ""
@@ -155,8 +168,10 @@ func TestGroupBalanceBatchImageCaptureReleasesUnusedFunds(t *testing.T) {
 		result, err := billing.CaptureBatchImageBalance(ctx, &capture)
 		require.NoError(t, err)
 		require.Equal(t, i == 0, result.Applied)
-		require.Equal(t, "10.00000000", readBatchBillingState(t, ctx, f).balance)
-		available, err := groups.Available(ctx, f.userID, groupID)
+		user, err := client.User.Get(ctx, userID)
+		require.NoError(t, err)
+		require.Equal(t, 10.0, user.Balance)
+		available, err := groups.Available(ctx, userID, groupID)
 		require.NoError(t, err)
 		require.Equal(t, 3.0, available)
 	}

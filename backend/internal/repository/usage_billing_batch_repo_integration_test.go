@@ -338,21 +338,28 @@ func TestUsageBillingRepository_GroupBalanceRollbackCanRetrySameCommand(t *testi
 			client := testEntClient(t)
 			repo := NewUsageBillingRepository(client, integrationDB)
 			groups := NewGroupBalanceRepository(client)
-			f := newBatchBillingFixture(t, client, 10)
-			t.Cleanup(func() {
-				_, err := integrationDB.ExecContext(context.Background(), "DELETE FROM usage_logs WHERE user_id = $1", f.userID)
-				require.NoError(t, err)
-			})
-			groupID := groupBalanceTestGroup(t, ctx, client, service.SubscriptionTypeStandard)
-			grant := issueGroupBalanceGrant(t, groups, f.userID, groupID, 3, nil)
 			id := uuid.NewString()
-			cmd := f.commands(id, []batchBillingStep{{key: 'A', account: 'P', balance: 5}})[0]
-			cmd.GroupBalanceReservationID = id
-			held, err := groups.Reserve(ctx, service.GroupBalanceReserveParams{UserID: f.userID, GroupID: groupID,
-				RequestID: id, APIKeyID: cmd.APIKeyID, Amount: 3})
+			user := mustCreateUser(t, client, &service.User{
+				Email: "group-balance-rollback-" + id + "@example.com", PasswordHash: "hash", Balance: 10,
+			})
+			key := mustCreateApiKey(t, client, &service.APIKey{
+				UserID: user.ID, Key: "sk-group-balance-rollback-" + id, Name: "group-balance-rollback",
+			})
+			account := mustCreateAccount(t, client, &service.Account{
+				Name: "group-balance-rollback-" + id, Type: service.AccountTypeAPIKey,
+			})
+			cleanupPersistedUsageLogFixture(t, ctx, user.ID, key.ID, account.ID, id)
+			groupID := groupBalanceTestGroup(t, ctx, client, service.SubscriptionTypeStandard)
+			grant := issueGroupBalanceGrant(t, groups, user.ID, groupID, 3, nil)
+			cmd := &service.UsageBillingCommand{
+				RequestID: id, UserID: user.ID, APIKeyID: key.ID, AccountID: account.ID,
+				AccountType: service.AccountTypeAPIKey, BalanceCost: 5, GroupBalanceReservationID: id,
+			}
+			held, err := groups.Reserve(ctx, service.GroupBalanceReserveParams{UserID: user.ID, GroupID: groupID,
+				RequestID: id, APIKeyID: key.ID, Amount: 3})
 			require.NoError(t, err)
 			require.Equal(t, 3.0, held)
-			cmd.UsageLog = &service.UsageLog{UserID: f.userID, APIKeyID: cmd.APIKeyID, AccountID: 0,
+			cmd.UsageLog = &service.UsageLog{UserID: user.ID, APIKeyID: cmd.APIKeyID, AccountID: 0,
 				RequestID: cmd.RequestID, Model: "group-balance-rollback", ActualCost: 5}
 			if batch {
 				_, err = repo.ApplyBatch(ctx, []*service.UsageBillingCommand{cmd})
@@ -362,18 +369,24 @@ func TestUsageBillingRepository_GroupBalanceRollbackCanRetrySameCommand(t *testi
 			require.Error(t, err)
 			require.Equal(t, 5.0, cmd.BalanceCost)
 			require.Equal(t, 3.0, remainingOfGrant(t, ctx, client, grant.ID))
-			require.Equal(t, "10.00000000", readBatchBillingState(t, ctx, f).balance)
+			storedUser, err := client.User.Get(ctx, user.ID)
+			require.NoError(t, err)
+			require.Equal(t, 10.0, storedUser.Balance)
 			cmd.UsageLog.AccountID = cmd.AccountID
 			result, err := repo.Apply(ctx, cmd)
 			require.NoError(t, err)
 			require.True(t, result.Applied)
 			require.Equal(t, 3.0, result.GroupBalanceCost)
 			require.Zero(t, remainingOfGrant(t, ctx, client, grant.ID))
-			require.Equal(t, "8.00000000", readBatchBillingState(t, ctx, f).balance)
+			storedUser, err = client.User.Get(ctx, user.ID)
+			require.NoError(t, err)
+			require.Equal(t, 8.0, storedUser.Balance)
 			result, err = repo.Apply(ctx, cmd)
 			require.NoError(t, err)
 			require.False(t, result.Applied)
-			require.Equal(t, "8.00000000", readBatchBillingState(t, ctx, f).balance)
+			storedUser, err = client.User.Get(ctx, user.ID)
+			require.NoError(t, err)
+			require.Equal(t, 8.0, storedUser.Balance)
 		})
 	}
 }
