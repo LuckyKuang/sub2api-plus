@@ -178,6 +178,7 @@ const (
 	RedeemTypeConcurrency      = domain.RedeemTypeConcurrency
 	RedeemTypeSubscription     = domain.RedeemTypeSubscription
 	RedeemTypeInvitation       = domain.RedeemTypeInvitation
+	RedeemTypeGroupBalance     = domain.RedeemTypeGroupBalance
 	RedeemTypeAffiliateBalance = "affiliate_balance"
 )
 

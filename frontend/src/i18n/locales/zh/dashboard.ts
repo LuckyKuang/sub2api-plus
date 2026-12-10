@@ -1038,6 +1038,10 @@ export default {
     historyLoadFailed: '加载兑换记录失败，请重试。',
     userRefreshFailed: '兑换成功，但账户信息刷新失败。',
     subscriptionRefreshFailed: '兑换成功，但订阅状态刷新失败。',
+    groupBalances: '分组余额',
+    groupBalanceAdded: '分组余额到账',
+    balanceExpiresAt: '余额到期时间',
+    permanentBalance: '永久有效',
     pleaseEnterCode: '请输入兑换码'
   },
 

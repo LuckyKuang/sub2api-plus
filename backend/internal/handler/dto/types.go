@@ -542,12 +542,30 @@ type RedeemCode struct {
 	GroupID      *int64 `json:"group_id"`
 	ValidityDays int    `json:"validity_days"`
 
+	// BalanceExpiresAt 是 group_balance 发放批次的余额到期时间（永久批次为 null），
+	// 与码自身的 expires_at（码截止时间）语义独立。
+	BalanceExpiresAt *time.Time `json:"balance_expires_at,omitempty"`
+
 	// Notes is only populated for admin_balance/admin_concurrency types
 	// so users can see why they were charged or credited
 	Notes *string `json:"notes,omitempty"`
 
 	User  *User  `json:"user,omitempty"`
 	Group *Group `json:"group,omitempty"`
+}
+
+// GroupBalanceBatch 是一笔分组余额批次的可用金额与到期时间（永久批次为 null）。
+type GroupBalanceBatch struct {
+	AvailableBalance float64    `json:"available_balance"`
+	ExpiresAt        *time.Time `json:"expires_at"`
+}
+
+// GroupBalanceSummary 是用户在某分组的可用分组余额汇总。
+type GroupBalanceSummary struct {
+	GroupID          int64               `json:"group_id"`
+	GroupName        string              `json:"group_name"`
+	AvailableBalance float64             `json:"available_balance"`
+	Batches          []GroupBalanceBatch `json:"grants"`
 }
 
 // AdminRedeemCode 是管理员接口使用的 redeem code DTO（包含 notes 等字段）。

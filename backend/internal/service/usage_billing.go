@@ -47,6 +47,9 @@ type UsageBillingCommand struct {
 	// It is intentionally excluded from the idempotency fingerprint because the
 	// fingerprint already contains the billable identity, units, and amounts.
 	UsageLog *UsageLog
+	// GroupBalanceReservationID 是本请求在分组余额预留中的身份。它只决定结算时
+	// 从哪些已确认的批次扣款，不参与幂等指纹：同一 request_id 的重放沿用同一身份。
+	GroupBalanceReservationID string
 	// AccountQuotaHasDailyLimit / AccountQuotaHasWeeklyLimit 记录构造命令时账号是否设置了日/周上限，
 	// 只用于选择账号配额累加语句，不参与幂等指纹；实际累加哪些维度以数据库中的账号配置为准。
 	AccountQuotaHasDailyLimit  bool
@@ -178,6 +181,9 @@ type UsageBillingApplyResult struct {
 	NewBalance           *float64           // post-deduction balance (nil = no balance deduction)
 	BalanceOverdrafted   bool               // true when the sufficient-balance guard missed and debt was still recorded
 	QuotaState           *AccountQuotaState // post-increment quota state (nil = no quota increment)
+	// GroupBalanceCost 是本笔用量中由分组余额承担的部分。通用余额的实际变化为
+	// ActualCost - GroupBalanceCost，缓存回写与低额通知都按该差额处理。
+	GroupBalanceCost float64
 }
 
 // BatchImageBalanceHoldCommand describes an idempotent balance hold operation.
@@ -191,6 +197,10 @@ type BatchImageBalanceHoldCommand struct {
 	HoldAmount         float64
 	ActualAmount       float64
 	UsageLog           *UsageLog
+	// GroupID 与 GroupReservationID 描述本批次冻结使用的分组资金；GroupID 为 0
+	// 时沿用原通用余额冻结语义。
+	GroupID            int64
+	GroupReservationID string
 }
 
 func (c *BatchImageBalanceHoldCommand) Normalize() {

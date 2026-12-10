@@ -30,7 +30,7 @@ func (*createAndRedeemValidationRepo) GetByCode(context.Context, string) (*servi
 func newCreateAndRedeemHandler() *RedeemHandler {
 	return &RedeemHandler{
 		adminService:  newStubAdminService(),
-		redeemService: service.NewRedeemService(&createAndRedeemValidationRepo{}, nil, nil, nil, nil, nil, nil, nil),
+		redeemService: service.NewRedeemService(&createAndRedeemValidationRepo{}, nil, nil, nil, nil, nil, nil, nil, nil),
 	}
 }
 

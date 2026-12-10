@@ -426,3 +426,42 @@ Admin/user order lists and the dashboard support `order_source` filters, default
 Subscription redemption invalidates the local entitlement cache and Redis/cross-instance caches only after the outer redemption transaction commits. A failed order or audit write leaves the prior entitlement and its valid cache intact. The next eligibility lookup after successful redemption reads the committed entitlement; cache notification failures are logged without reporting an already committed redemption as failed.
 
 Recharge multiplier storage rejects values that round to zero at six decimal places or overflow during normalization.
+
+## Group balance redeem codes
+
+`type=group_balance` issues a balance that can only be spent in one group. It is a
+grant without an order: `generate_order` is rejected, and neither
+`create-and-redeem` nor order/subscription fulfillment accepts the type. The
+target group must be enabled and use balance billing; deleted and subscription
+groups are rejected.
+
+`validity_days` sets the balance term in whole days (1–36500, each day 24 hours)
+counted from the moment of redemption. Omitting it, or sending `null`, issues a
+permanent balance; an explicit `0` is rejected. The code deadline
+(`expires_in_days` / `expires_at`) stays independent: a balance redeemed before
+that deadline keeps its own term afterwards, and an administrator expiring or
+deleting the code never rewrites an issued record.
+
+Within its group, spending consumes the earliest-expiring batch first, then by
+record ID, then permanent batches; the remainder is charged to the general
+balance. Group balance cannot pay for another group, an ungrouped request or a
+subscription, and general-balance debt is never offset by it. Amounts are
+reserved in PostgreSQL before any upstream side effect, so concurrent requests
+cannot spend the same funds twice; a request whose admission depends on group
+balance is rejected when that reservation cannot be confirmed.
+
+A redeemed grant never changes `users.balance`, subscription usage, recharge
+totals or affiliate rebates, so order and recharge statistics exclude it.
+Deleting a group stops new redemptions and new spending for that group while the
+issued records, settled usage and the original group ID are retained; recreating
+a group with the same name creates a different ID. Temporarily disabling a group
+or switching it to subscription billing pauses redemption and new allocation;
+restoring it resumes spending of still-valid batches. Simple mode neither issues
+nor redeems group balance codes, and existing records are left untouched.
+
+Users read their own balances at `GET /api/v1/redeem/group-balances`; the result
+lists each group's available amount and the remaining batches with their expiry,
+excluding held, expired and unusable groups. Admin list, detail and CSV export
+keep the group, the balance term and the code status, and show the balance expiry
+separately from the code deadline. Batch updates may still change status, notes
+and the code deadline, but not the group or balance term of an issued code.

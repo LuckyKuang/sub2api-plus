@@ -59,7 +59,7 @@ func TestRedeemCommitReadFailureRollsBackAndRetrySucceeds(t *testing.T) {
 	})
 
 	repo := &redeemReadFailureRepo{RedeemCodeRepository: codes, failNextGetByID: true}
-	redeem := service.NewRedeemService(repo, users, nil, nil, nil, client, nil, nil)
+	redeem := service.NewRedeemService(repo, users, nil, nil, nil, client, nil, nil, NewGroupBalanceRepository(client))
 
 	// First attempt: the response read fails, so the whole redemption rolls back.
 	got, err := redeem.Redeem(ctx, user.ID, code.Code)

@@ -134,6 +134,20 @@
             <p v-if="row.generate_order" class="mb-1 text-xs text-primary-600">{{ t('featureExtensions.redeemOrder') }} · {{ row.order_amount }} {{ row.order_currency }}<span v-if="row.order_plan_name"> · {{ row.order_plan_name }}</span></p>
             <span class="text-sm font-medium text-gray-900 dark:text-white">
               <template v-if="row.type === 'balance'">${{ value.toFixed(2) }}</template>
+              <template v-else-if="row.type === 'group_balance'">
+                ${{ value.toFixed(2) }}
+                <span v-if="row.group" class="ml-1 text-xs surface-muted"
+                  >({{ row.group.name }})</span
+                >
+                <span class="ml-1 block text-xs surface-muted">
+                  {{ t('admin.redeem.balanceExpiresAt') }}:
+                  {{
+                    row.balance_expires_at
+                      ? formatDateTime(row.balance_expires_at)
+                      : t('admin.redeem.neverExpires')
+                  }}
+                </span>
+              </template>
               <template v-else-if="row.type === 'subscription'">
                 {{ row.validity_days || 30 }} {{ t('admin.redeem.days') }}
                 <span v-if="row.group" class="ml-1 text-xs surface-muted"
@@ -288,15 +302,70 @@
           <label class="input-label">{{ t('admin.redeem.codeType') }}</label>
           <Select v-model="generateForm.type" :options="typeOptions" />
         </div>
-        <div v-if="generateForm.type === 'balance' || generateForm.type === 'subscription'">
+        <div v-if="generateForm.type === 'balance'">
+          <label class="input-label">{{ t('admin.redeem.balancePurpose') }}</label>
+          <Select v-model="generateForm.balance_purpose" :options="balancePurposeOptions" :searchable="false" />
+          <p class="mt-1 text-xs surface-muted">{{ t('admin.redeem.balancePurposeHint') }}</p>
+        </div>
+        <div v-if="generateForm.type === 'balance' && generateForm.balance_purpose === 'general'">
           <label class="input-label">{{ t('featureExtensions.generateOrder') }}</label>
           <Select v-model="generateForm.generate_order" :options="[{ value: false, label: t('featureExtensions.noOrder') }, { value: true, label: t('featureExtensions.withOrder') }]" />
         </div>
-        <div v-if="generateForm.generate_order && generateForm.type === 'balance'">
+        <div v-if="generateForm.type === 'subscription'">
+          <label class="input-label">{{ t('featureExtensions.generateOrder') }}</label>
+          <Select v-model="generateForm.generate_order" :options="[{ value: false, label: t('featureExtensions.noOrder') }, { value: true, label: t('featureExtensions.withOrder') }]" />
+        </div>
+        <div v-if="generateForm.generate_order && generateForm.type === 'balance' && generateForm.balance_purpose === 'general'">
           <label class="input-label">{{ t('featureExtensions.orderCurrency') }}</label>
           <Select v-model="generateForm.order_currency" :options="[{ value: 'CNY', label: 'CNY' }, { value: 'USD', label: 'USD' }]" />
           <p class="mt-1 text-xs surface-muted">{{ t('featureExtensions.noExchange') }}</p>
         </div>
+        <!-- 指定分组的余额码：选择消费分组并设置到账余额期限 -->
+        <template v-if="generateForm.type === 'balance' && generateForm.balance_purpose === 'group'">
+          <div>
+            <label class="input-label">{{ t('admin.redeem.groupBalanceGroup') }}</label>
+            <Select
+              v-model="generateForm.group_id"
+              :options="balanceGroupOptions"
+              :placeholder="t('admin.redeem.groupBalanceGroupPlaceholder')"
+            >
+              <template #selected="{ option }">
+                <GroupBadge
+                  v-if="option"
+                  :name="(option as unknown as GroupOption).label"
+                  :platform="(option as unknown as GroupOption).platform"
+                  :subscription-type="(option as unknown as GroupOption).subscriptionType"
+                  :rate-multiplier="(option as unknown as GroupOption).rate"
+                />
+                <span v-else class="surface-muted">{{
+                  t('admin.redeem.groupBalanceGroupPlaceholder')
+                }}</span>
+              </template>
+              <template #option="{ option, selected }">
+                <GroupOptionItem
+                  :name="(option as unknown as GroupOption).label"
+                  :platform="(option as unknown as GroupOption).platform"
+                  :subscription-type="(option as unknown as GroupOption).subscriptionType"
+                  :rate-multiplier="(option as unknown as GroupOption).rate"
+                  :description="(option as unknown as GroupOption).description"
+                  :selected="selected"
+                />
+              </template>
+            </Select>
+          </div>
+          <div>
+            <label class="input-label">{{ t('admin.redeem.groupBalanceValidity') }}</label>
+            <input
+              v-model="generateForm.group_balance_validity_days"
+              type="number"
+              min="1"
+              max="36500"
+              class="input"
+              :placeholder="t('admin.redeem.groupBalancePermanentPlaceholder')"
+            />
+            <p class="mt-1 text-xs surface-muted">{{ t('admin.redeem.groupBalanceValidityHint') }}</p>
+          </div>
+        </template>
         <div v-if="generateForm.generate_order && generateForm.type === 'subscription'">
           <label class="input-label">{{ t('featureExtensions.orderPlan') }}</label>
           <Select v-model="generateForm.order_plan_id" :options="orderPlanOptions" :searchable="false" :placeholder="t('featureExtensions.selectPlan')" />
@@ -724,9 +793,30 @@ const typeOptions = computed(() => [
   { value: 'invitation', label: t('admin.redeem.invitation') }
 ])
 
+// 余额码用途：通用余额或限定消费分组。
+const balancePurposeOptions = computed(() => [
+  { value: 'general', label: t('admin.redeem.balancePurposeGeneral') },
+  { value: 'group', label: t('admin.redeem.balancePurposeGroup') }
+])
+
+// 分组余额码只能选择启用的余额计费分组。
+const balanceGroupOptions = computed(() =>
+  subscriptionGroups.value
+    .filter((g) => g.subscription_type !== 'subscription' && g.status === 'active')
+    .map((g) => ({
+      value: g.id,
+      label: g.name,
+      description: g.description,
+      platform: g.platform,
+      subscriptionType: g.subscription_type,
+      rate: g.rate_multiplier
+    }))
+)
+
 const filterTypeOptions = computed(() => [
   { value: '', label: t('admin.redeem.allTypes') },
   { value: 'balance', label: t('admin.redeem.balance') },
+  { value: 'group_balance', label: t('admin.redeem.types.group_balance') },
   { value: 'concurrency', label: t('admin.redeem.concurrency') },
   { value: 'subscription', label: t('admin.redeem.subscription') },
   { value: 'invitation', label: t('admin.redeem.invitation') }
@@ -821,6 +911,8 @@ watch(showGenerateDialog, async (show) => {
 })
 const generateForm = reactive({
   type: 'balance' as RedeemCodeType,
+  // 余额码用途：通用余额，或限定消费分组的余额（group_balance）。
+  balance_purpose: 'general' as 'general' | 'group',
   generate_order: false,
   order_currency: 'CNY',
   order_plan_id: null as number | null,
@@ -828,6 +920,8 @@ const generateForm = reactive({
   count: 1,
   group_id: null as number | null,
   validity_days: 30,
+  // 分组余额的到账期限（天）；留空表示永久余额。
+  group_balance_validity_days: '' as number | string,
   expiry_option: 'never' as RedeemCodeExpiryOption,
   custom_expiry_days: 7
 })
@@ -837,11 +931,31 @@ watch(
   () => generateForm.type,
   (newType) => {
     if (newType !== 'balance' && newType !== 'subscription') generateForm.generate_order = false
+    // 切换用途或类型时清理不再适用的旧输入，保证请求载荷与表单一致。
+    if (newType !== 'balance') {
+      generateForm.balance_purpose = 'general'
+      generateForm.group_id = null
+      generateForm.group_balance_validity_days = ''
+    }
     generateForm.order_plan_id = null
     if (newType === 'invitation') {
       generateForm.value = 0
     } else if (generateForm.value === 0) {
       generateForm.value = 10
+    }
+  }
+)
+
+// 用途切换：指定分组不支持订单，并清空通用余额专用输入。
+watch(
+  () => generateForm.balance_purpose,
+  (purpose) => {
+    if (purpose === 'group') {
+      generateForm.generate_order = false
+      generateForm.order_currency = 'CNY'
+    } else {
+      generateForm.group_id = null
+      generateForm.group_balance_validity_days = ''
     }
   }
 )
@@ -1021,6 +1135,22 @@ const handleGenerateCodes = async () => {
     return
   }
 
+  // 指定分组的余额码必须选择分组；期限留空表示永久。
+  const isGroupBalance = generateForm.type === 'balance' && generateForm.balance_purpose === 'group'
+  if (isGroupBalance && !generateForm.group_id) {
+    appStore.showError(t('admin.redeem.groupBalanceGroupRequired'))
+    return
+  }
+  const groupBalanceValidityDays = isGroupBalance ? Number(generateForm.group_balance_validity_days) : undefined
+  if (
+    isGroupBalance &&
+    generateForm.group_balance_validity_days !== '' &&
+    (!Number.isInteger(groupBalanceValidityDays) || (groupBalanceValidityDays ?? 0) < 1 || (groupBalanceValidityDays ?? 0) > 36500)
+  ) {
+    appStore.showError(t('admin.redeem.groupBalanceValidityInvalid'))
+    return
+  }
+
   if (generateForm.generate_order && generateForm.type === 'subscription' && !generateForm.order_plan_id) { appStore.showError(t('featureExtensions.selectPlan')); return }
   const expiresInDays = getRedeemCodeExpiresInDays()
   if (expiresInDays === null) {
@@ -1028,16 +1158,32 @@ const handleGenerateCodes = async () => {
     return
   }
 
+  const requestType: RedeemCodeType = isGroupBalance ? 'group_balance' : generateForm.type
+  const requestGroupID = isGroupBalance
+    ? generateForm.group_id
+    : generateForm.type === 'subscription' && !generateForm.generate_order
+      ? generateForm.group_id
+      : undefined
+  const requestValidityDays = isGroupBalance
+    ? groupBalanceValidityDays
+    : generateForm.type === 'subscription' && !generateForm.generate_order
+      ? generateForm.validity_days
+      : undefined
+
   generating.value = true
   try {
     const result = await adminAPI.redeem.generate(
       generateForm.count,
-      generateForm.type,
+      requestType,
       generateForm.value,
-      generateForm.type === 'subscription' && !generateForm.generate_order ? generateForm.group_id : undefined,
-      generateForm.type === 'subscription' && !generateForm.generate_order ? generateForm.validity_days : undefined,
+      requestGroupID,
+      requestValidityDays,
       expiresInDays,
-      { generate_order: generateForm.generate_order, order_currency: generateForm.order_currency, order_plan_id: generateForm.order_plan_id == null ? null : Number(generateForm.order_plan_id) }
+      {
+        generate_order: isGroupBalance ? false : generateForm.generate_order,
+        order_currency: generateForm.order_currency,
+        order_plan_id: generateForm.order_plan_id == null ? null : Number(generateForm.order_plan_id)
+      }
     )
     showGenerateDialog.value = false
     generatedCodes.value = result
@@ -1048,6 +1194,7 @@ const handleGenerateCodes = async () => {
     generateForm.order_plan_id = null
     generateForm.group_id = null
     generateForm.validity_days = 30
+    generateForm.group_balance_validity_days = ''
     generateForm.expiry_option = 'never'
     generateForm.custom_expiry_days = 7
     loadCodes()

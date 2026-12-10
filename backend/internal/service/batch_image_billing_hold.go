@@ -27,6 +27,20 @@ func BatchImageReleaseRequestID(batchID string) string {
 	return batchImageReleaseRequestPrefix + strings.TrimSpace(batchID)
 }
 
+// IsBatchImageHoldRequestID / IsBatchImageCaptureRequestID / IsBatchImageReleaseRequestID
+// 供结算层按请求身份判定批量任务所处的资金阶段。
+func IsBatchImageHoldRequestID(requestID string) bool {
+	return strings.HasPrefix(strings.TrimSpace(requestID), batchImageHoldRequestPrefix)
+}
+
+func IsBatchImageCaptureRequestID(requestID string) bool {
+	return strings.HasPrefix(strings.TrimSpace(requestID), batchImageCaptureRequestPrefix)
+}
+
+func IsBatchImageReleaseRequestID(requestID string) bool {
+	return strings.HasPrefix(strings.TrimSpace(requestID), batchImageReleaseRequestPrefix)
+}
+
 func buildBatchImageHoldCommand(job *BatchImageJob, requestID string, actualAmount float64, payloadHash string) (*BatchImageBalanceHoldCommand, error) {
 	if job == nil {
 		return nil, ErrBatchImageBillingHoldFailed
@@ -52,7 +66,18 @@ func buildBatchImageHoldCommand(job *BatchImageJob, requestID string, actualAmou
 		HoldAmount:         holdAmount,
 		ActualAmount:       actualAmount,
 		RequestPayloadHash: strings.TrimSpace(payloadHash),
+		GroupID:            batchImageGroupID(job),
+		GroupReservationID: BatchImageHoldRequestID(job.BatchID),
 	}, nil
+}
+
+// batchImageGroupID 返回任务建单时记录的计费分组；升级前已建单的任务为 0，
+// 沿用原通用余额冻结语义。
+func batchImageGroupID(job *BatchImageJob) int64 {
+	if job == nil || job.GroupID == nil || *job.GroupID <= 0 {
+		return 0
+	}
+	return *job.GroupID
 }
 
 func reserveBatchImageBalanceHold(ctx context.Context, repo UsageBillingRepository, job *BatchImageJob, payloadHash string) error {

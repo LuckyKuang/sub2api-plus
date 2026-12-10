@@ -655,12 +655,35 @@ func ProxyAccountSummaryFromService(a *service.ProxyAccountSummary) *ProxyAccoun
 	}
 }
 
+// RedeemCodeFromService converts a service RedeemCode to DTO for user-facing endpoints.
 func RedeemCodeFromService(rc *service.RedeemCode) *RedeemCode {
 	if rc == nil {
 		return nil
 	}
 	out := redeemCodeFromServiceBase(rc)
 	return &out
+}
+
+// GroupBalanceSummariesFromService 转换分组余额汇总，并按请求首选语言本地化分组显示名。
+func GroupBalanceSummariesFromService(summaries []service.GroupBalanceSummary, acceptLanguage string) []GroupBalanceSummary {
+	out := make([]GroupBalanceSummary, 0, len(summaries))
+	for i := range summaries {
+		summary := summaries[i]
+		item := GroupBalanceSummary{
+			GroupID:          summary.GroupID,
+			GroupName:        summary.GroupI18n.LocalizeName(acceptLanguage, summary.GroupName),
+			AvailableBalance: summary.AvailableBalance,
+			Batches:          make([]GroupBalanceBatch, 0, len(summary.Batches)),
+		}
+		for _, batch := range summary.Batches {
+			item.Batches = append(item.Batches, GroupBalanceBatch{
+				AvailableBalance: batch.AvailableBalance,
+				ExpiresAt:        batch.ExpiresAt,
+			})
+		}
+		out = append(out, item)
+	}
+	return out
 }
 
 // RedeemCodeFromServiceAdmin converts a service RedeemCode to DTO for admin users.
@@ -682,19 +705,20 @@ func RedeemCodeFromServiceAdmin(rc *service.RedeemCode) *AdminRedeemCode {
 
 func redeemCodeFromServiceBase(rc *service.RedeemCode) RedeemCode {
 	out := RedeemCode{
-		ID:           rc.ID,
-		Code:         rc.Code,
-		Type:         rc.Type,
-		Value:        rc.Value,
-		Status:       rc.Status,
-		UsedBy:       rc.UsedBy,
-		UsedAt:       rc.UsedAt,
-		CreatedAt:    rc.CreatedAt,
-		ExpiresAt:    rc.ExpiresAt,
-		GroupID:      rc.GroupID,
-		ValidityDays: rc.ValidityDays,
-		User:         UserFromServiceShallow(rc.User),
-		Group:        GroupFromServiceShallow(rc.Group),
+		ID:               rc.ID,
+		Code:             rc.Code,
+		Type:             rc.Type,
+		Value:            rc.Value,
+		Status:           rc.Status,
+		UsedBy:           rc.UsedBy,
+		UsedAt:           rc.UsedAt,
+		CreatedAt:        rc.CreatedAt,
+		ExpiresAt:        rc.ExpiresAt,
+		GroupID:          rc.GroupID,
+		ValidityDays:     rc.ValidityDays,
+		BalanceExpiresAt: rc.BalanceExpiresAt,
+		User:             UserFromServiceShallow(rc.User),
+		Group:            GroupFromServiceShallow(rc.Group),
 	}
 	if rc.IsExpired() {
 		out.Status = service.StatusExpired

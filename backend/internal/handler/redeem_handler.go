@@ -62,6 +62,24 @@ func (h *RedeemHandler) Redeem(c *gin.Context) {
 	response.Success(c, dto.RedeemCodeFromService(result).Localized(c.GetHeader("Accept-Language")))
 }
 
+// GetGroupBalances 返回当前访问主体按分组汇总的可用分组余额。
+// GET /api/v1/redeem/group-balances
+func (h *RedeemHandler) GetGroupBalances(c *gin.Context) {
+	subject, ok := middleware2.GetReadSubjectFromContext(c)
+	if !ok {
+		response.Unauthorized(c, "User not authenticated")
+		return
+	}
+
+	summaries, err := h.redeemService.GetUserGroupBalances(c.Request.Context(), subject.UserID)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+
+	response.Success(c, dto.GroupBalanceSummariesFromService(summaries, c.GetHeader("Accept-Language")))
+}
+
 // GetHistory returns the user's redemption history
 // GET /api/v1/redeem/history
 func (h *RedeemHandler) GetHistory(c *gin.Context) {

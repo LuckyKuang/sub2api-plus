@@ -82,6 +82,9 @@ const (
 	RedeemTypeConcurrency  = "concurrency"
 	RedeemTypeSubscription = "subscription"
 	RedeemTypeInvitation   = "invitation"
+	// RedeemTypeGroupBalance 发放一笔限定消费分组的余额，可由 validity_days 指定到期时间。
+	// 该类型复用 group_id 与 validity_days 字段：validity_days 为 0 表示永久余额。
+	RedeemTypeGroupBalance = "group_balance"
 )
 
 // PromoCode status constants

@@ -581,9 +581,12 @@ type GenerateRedeemCodesInput struct {
 	Count        int
 	Type         string
 	Value        float64
-	GroupID      *int64 // 订阅类型专用：关联的分组ID
-	ValidityDays int    // 订阅类型专用：有效天数
-	ExpiresAt    *time.Time
+	GroupID      *int64 // 订阅类型必填；group_balance 类型为目标分组
+	ValidityDays int    // 订阅类型：有效天数；group_balance：余额有效天数，0 表示永久
+	// ValidityDaysSet 表示请求显式提供了 validity_days。group_balance 省略或为 null
+	// 表示永久余额，显式 0 视为无效输入。
+	ValidityDaysSet bool
+	ExpiresAt       *time.Time
 }
 
 type ProxyBatchDeleteResult struct {

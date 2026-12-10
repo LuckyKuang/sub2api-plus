@@ -1278,6 +1278,18 @@ func (s *adminServiceImpl) GenerateRedeemCodes(ctx context.Context, input *Gener
 		return nil, ErrRedeemCodeExpired
 	}
 
+	// 分组余额码：目标分组须为启用的余额计费分组，金额与期限按新类型规则校验。
+	// 整批共用同一份校验结果，任一失败即不生成任何码。校验先于订单快照，
+	// 以便对不支持订单的类型给出明确错误。
+	groupBalanceValidityDays := 0
+	if input.Type == RedeemTypeGroupBalance {
+		days, err := s.validateGroupBalanceCodeInput(ctx, input)
+		if err != nil {
+			return nil, err
+		}
+		groupBalanceValidityDays = days
+	}
+
 	snapshot := RedeemCode{Type: input.Type, Value: input.Value, GenerateOrder: input.GenerateOrder, OrderCurrency: input.OrderCurrency, OrderPlanID: input.OrderPlanID, GroupID: input.GroupID, ValidityDays: input.ValidityDays}
 	if err := freezeRedeemOrder(ctx, s.entClient, &snapshot); err != nil {
 		return nil, err
@@ -1330,6 +1342,11 @@ func (s *adminServiceImpl) GenerateRedeemCodes(ctx context.Context, input *Gener
 			if code.ValidityDays <= 0 {
 				code.ValidityDays = 30 // 默认30天
 			}
+		}
+		// 分组余额码：group_id 为消费分组，validity_days 为余额有效天数（0 表示永久）。
+		if input.Type == RedeemTypeGroupBalance {
+			code.GroupID = input.GroupID
+			code.ValidityDays = groupBalanceValidityDays
 		}
 		if err := s.redeemCodeRepo.Create(txCtx, &code); err != nil {
 			return nil, err

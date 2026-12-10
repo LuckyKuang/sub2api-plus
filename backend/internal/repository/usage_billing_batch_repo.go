@@ -80,6 +80,10 @@ func (r *usageBillingRepository) ApplyBatch(ctx context.Context, cmds []*service
 	if err := applyUsageBillingBatchSubscriptions(ctx, tx, cmds, applied); err != nil {
 		return nil, err
 	}
+	// 分组资金先于通用余额结算，与单笔 Apply 使用同一分配规则。
+	if err := applyUsageBillingBatchGroupBalance(ctx, tx, cmds, applied, outcomes); err != nil {
+		return nil, err
+	}
 	if err := applyUsageBillingBatchBalance(ctx, tx, userID, cmds, applied, outcomes); err != nil {
 		return nil, err
 	}
@@ -345,6 +349,31 @@ func applyUsageBillingBatchSubscriptions(ctx context.Context, tx *sql.Tx, cmds [
 	for _, id := range ids {
 		if err := incrementUsageBillingSubscription(ctx, tx, id, groups[id].sum.InexactFloat64()); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// applyUsageBillingBatchGroupBalance 逐笔结算已确认的分组预留，并把命令的
+// BalanceCost 收敛为通用余额应承担的部分，使随后的合并扣减与单笔 Apply 等价。
+func applyUsageBillingBatchGroupBalance(ctx context.Context, tx *sql.Tx, cmds []*service.UsageBillingCommand, applied []bool, outcomes []service.UsageBillingBatchOutcome) error {
+	for i, cmd := range cmds {
+		if !applied[i] || cmd == nil || cmd.BalanceCost <= 0 || cmd.GroupBalanceReservationID == "" {
+			continue
+		}
+		settlement, err := settleGroupBalanceTx(ctx, tx, cmd.GroupBalanceReservationID, cmd.APIKeyID, cmd.UserID, cmd.BalanceCost)
+		if err != nil {
+			return err
+		}
+		if settlement.GroupAmount <= 0 {
+			continue
+		}
+		if outcomes[i].Result != nil {
+			outcomes[i].Result.GroupBalanceCost = settlement.GroupAmount
+		}
+		cmd.BalanceCost = service.QuantizeUsageBillingAmount(cmd.BalanceCost - settlement.GroupAmount)
+		if cmd.BalanceCost < 0 {
+			cmd.BalanceCost = 0
 		}
 	}
 	return nil

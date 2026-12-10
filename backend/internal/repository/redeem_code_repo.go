@@ -296,6 +296,10 @@ func (r *redeemCodeRepository) batchUpdate(ctx context.Context, client *dbent.Cl
 			if code.GenerateOrder {
 				return 0, service.ErrRedeemOrderSnapshotImmutable
 			}
+			// 分组余额码的分组归属与余额期限在发码后固定。
+			if code.Type == service.RedeemTypeGroupBalance {
+				return 0, service.ErrGroupBalanceImmutable
+			}
 		}
 	}
 	if fields.TouchesUsedSensitiveFields() {

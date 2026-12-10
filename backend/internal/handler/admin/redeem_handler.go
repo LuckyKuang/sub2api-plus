@@ -34,14 +34,16 @@ func NewRedeemHandler(adminService service.AdminService, redeemService *service.
 
 // GenerateRedeemCodesRequest represents generate redeem codes request
 type GenerateRedeemCodesRequest struct {
-	GenerateOrder bool       `json:"generate_order"`
-	OrderCurrency string     `json:"order_currency"`
-	OrderPlanID   *int64     `json:"order_plan_id"`
-	Count         int        `json:"count" binding:"required,min=1,max=100"`
-	Type          string     `json:"type" binding:"required,oneof=balance concurrency subscription invitation"`
-	Value         float64    `json:"value"`
-	GroupID       *int64     `json:"group_id"`      // 订阅类型必填
-	ValidityDays  int        `json:"validity_days"` // 订阅类型使用，正数增加/负数退款扣减
+	GenerateOrder bool    `json:"generate_order"`
+	OrderCurrency string  `json:"order_currency"`
+	OrderPlanID   *int64  `json:"order_plan_id"`
+	Count         int     `json:"count" binding:"required,min=1,max=100"`
+	Type          string  `json:"type" binding:"required,oneof=balance concurrency subscription invitation group_balance"`
+	Value         float64 `json:"value"`
+	GroupID       *int64  `json:"group_id"` // 订阅类型必填；group_balance 为目标分组
+	// ValidityDays 订阅类型使用，正数增加/负数退款扣减；
+	// group_balance 为余额有效天数，省略或 null 表示永久，显式 0 无效。
+	ValidityDays  *int       `json:"validity_days"`
 	ExpiresAt     *time.Time `json:"expires_at"`
 	ExpiresInDays *int       `json:"expires_in_days" binding:"omitempty,min=1,max=3650"`
 }
@@ -107,6 +109,7 @@ func (h *RedeemHandler) List(c *gin.Context) {
 		response.ErrorFrom(c, err)
 		return
 	}
+	h.enrichGroupBalanceExpiry(c, codes)
 
 	out := make([]dto.AdminRedeemCode, 0, len(codes))
 	for i := range codes {
@@ -129,8 +132,21 @@ func (h *RedeemHandler) GetByID(c *gin.Context) {
 		response.ErrorFrom(c, err)
 		return
 	}
+	// 就地补充分批到期时间：EnrichGroupBalanceExpiry 只修改切片元素。
+	single := []service.RedeemCode{*code}
+	h.enrichGroupBalanceExpiry(c, single)
+	code = &single[0]
 
 	response.Success(c, dto.RedeemCodeFromServiceAdmin(code))
+}
+
+// enrichGroupBalanceExpiry 为分组余额码补充分批到期时间；失败时保留原字段，
+// 不影响列表本身的可读性。
+func (h *RedeemHandler) enrichGroupBalanceExpiry(c *gin.Context, codes []service.RedeemCode) {
+	if h.redeemService == nil || len(codes) == 0 {
+		return
+	}
+	h.redeemService.EnrichGroupBalanceExpiry(c.Request.Context(), codes)
 }
 
 // Generate handles generating new redeem codes
@@ -149,16 +165,22 @@ func (h *RedeemHandler) Generate(c *gin.Context) {
 	}
 
 	executeAdminIdempotentJSON(c, "admin.redeem_codes.generate", req, service.DefaultWriteIdempotencyTTL(), func(ctx context.Context) (any, error) {
+		validityDays := 0
+		validityDaysSet := req.ValidityDays != nil
+		if validityDaysSet {
+			validityDays = *req.ValidityDays
+		}
 		codes, execErr := h.adminService.GenerateRedeemCodes(ctx, &service.GenerateRedeemCodesInput{
-			GenerateOrder: req.GenerateOrder,
-			OrderCurrency: req.OrderCurrency,
-			OrderPlanID:   req.OrderPlanID,
-			Count:         req.Count,
-			Type:          req.Type,
-			Value:         req.Value,
-			GroupID:       req.GroupID,
-			ValidityDays:  req.ValidityDays,
-			ExpiresAt:     expiresAt,
+			GenerateOrder:   req.GenerateOrder,
+			OrderCurrency:   req.OrderCurrency,
+			OrderPlanID:     req.OrderPlanID,
+			Count:           req.Count,
+			Type:            req.Type,
+			Value:           req.Value,
+			GroupID:         req.GroupID,
+			ValidityDays:    validityDays,
+			ValidityDaysSet: validityDaysSet,
+			ExpiresAt:       expiresAt,
 		})
 		if execErr != nil {
 			return nil, execErr
@@ -426,13 +448,14 @@ func (h *RedeemHandler) Export(c *gin.Context) {
 		response.ErrorFrom(c, err)
 		return
 	}
+	h.enrichGroupBalanceExpiry(c, codes)
 
 	// Create CSV buffer
 	var buf bytes.Buffer
 	writer := csv.NewWriter(&buf)
 
 	// Write header
-	if err := writer.Write([]string{"id", "code", "type", "value", "status", "used_by", "used_by_email", "used_at", "expires_at", "created_at", "generate_order", "order_currency", "order_amount", "order_plan_id", "order_plan_name"}); err != nil {
+	if err := writer.Write([]string{"id", "code", "type", "value", "status", "used_by", "used_by_email", "used_at", "expires_at", "balance_expires_at", "created_at", "generate_order", "order_currency", "order_amount", "order_plan_id", "order_plan_name"}); err != nil {
 		response.InternalError(c, "Failed to export redeem codes: "+err.Error())
 		return
 	}
@@ -455,6 +478,10 @@ func (h *RedeemHandler) Export(c *gin.Context) {
 		if code.ExpiresAt != nil {
 			expiresAt = code.ExpiresAt.Format("2006-01-02 15:04:05")
 		}
+		balanceExpiresAt := ""
+		if code.BalanceExpiresAt != nil {
+			balanceExpiresAt = code.BalanceExpiresAt.Format("2006-01-02 15:04:05")
+		}
 		planID := ""
 		if code.OrderPlanID != nil {
 			planID = strconv.FormatInt(*code.OrderPlanID, 10)
@@ -469,6 +496,7 @@ func (h *RedeemHandler) Export(c *gin.Context) {
 			usedByEmail,
 			usedAt,
 			expiresAt,
+			balanceExpiresAt,
 			code.CreatedAt.Format("2006-01-02 15:04:05"),
 			strconv.FormatBool(code.GenerateOrder),
 			code.OrderCurrency,

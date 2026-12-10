@@ -17,6 +17,34 @@
             <p class="mt-2 text-sm tabular-nums surface-muted">
               {{ t('redeem.concurrency') }}: {{ user?.concurrency || 0 }} {{ t('redeem.requests') }}
             </p>
+            <!-- 分组余额：按分组汇总的可用金额与各批次期限 -->
+            <div v-if="groupBalances.length > 0" class="redeem-group-balances space-y-2 text-left">
+              <p class="text-sm font-medium surface-muted">{{ t('redeem.groupBalances') }}</p>
+              <div
+                v-for="summary in groupBalances"
+                :key="summary.group_id"
+                class="rounded-lg surface-inset p-3"
+              >
+                <div class="flex items-baseline justify-between gap-3">
+                  <span class="text-sm font-medium">{{ summary.group_name }}</span>
+                  <span class="text-sm font-semibold tabular-nums"
+                    >${{ summary.available_balance.toFixed(2) }}</span
+                  >
+                </div>
+                <p
+                  v-for="(batch, index) in summary.grants"
+                  :key="index"
+                  class="mt-1 text-xs tabular-nums surface-muted"
+                >
+                  ${{ batch.available_balance.toFixed(2) }} ·
+                  {{
+                    batch.expires_at
+                      ? formatDateTime(batch.expires_at)
+                      : t('redeem.permanentBalance')
+                  }}
+                </p>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -107,6 +135,18 @@
                     <p v-else-if="redeemResult.type === 'concurrency'" class="font-medium">
                       {{ t('redeem.added') }}: {{ redeemResult.value }}
                       {{ t('redeem.concurrentRequests') }}
+                    </p>
+                    <p v-else-if="redeemResult.type === 'group_balance'" class="font-medium">
+                      {{ t('redeem.groupBalanceAdded') }}: ${{ redeemResult.value.toFixed(2) }}
+                      <span v-if="redeemResult.group"> - {{ redeemResult.group.name }}</span>
+                      <span class="block">
+                        {{ t('redeem.balanceExpiresAt') }}:
+                        {{
+                          redeemResult.balance_expires_at
+                            ? formatDateTime(redeemResult.balance_expires_at)
+                            : t('redeem.permanentBalance')
+                        }}
+                      </span>
                     </p>
                     <p v-else-if="redeemResult.type === 'subscription'" class="font-medium">
                       {{ t('redeem.subscriptionAssigned') }}
@@ -268,6 +308,15 @@
                   <p class="text-xs surface-muted">
                     {{ formatDateTime(item.used_at) }}
                   </p>
+                  <p v-if="item.type === 'group_balance'" class="text-xs surface-muted">
+                    <span v-if="item.group"> {{ item.group.name }} · </span>
+                    {{ t('redeem.balanceExpiresAt') }}:
+                    {{
+                      item.balance_expires_at
+                        ? formatDateTime(item.balance_expires_at)
+                        : t('redeem.permanentBalance')
+                    }}
+                  </p>
                 </div>
               </div>
               <div class="text-right">
@@ -344,7 +393,7 @@ import { useI18n } from 'vue-i18n'
 import { useUserView as useAuthStore } from '@/composables/useUserView'
 import { useAppStore } from '@/stores/app'
 import { useSubscriptionStore } from '@/stores/subscriptions'
-import { redeemAPI, authAPI, type RedeemHistoryItem } from '@/api'
+import { redeemAPI, authAPI, type RedeemHistoryItem, type GroupBalanceSummary } from '@/api'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { formatDateTime } from '@/utils/format'
@@ -367,7 +416,15 @@ const redeemResult = ref<{
   new_concurrency?: number
   group_name?: string
   validity_days?: number
+  balance_expires_at?: string | null
+  group?: {
+    id: number
+    name: string
+  }
 } | null>(null)
+
+// 分组余额：按分组汇总的可用金额与各批次期限
+const groupBalances = ref<GroupBalanceSummary[]>([])
 const errorMessage = ref('')
 
 // History data
@@ -389,7 +446,7 @@ const redeemRules = [
 
 // Helper functions for history display
 const isBalanceType = (type: string) => {
-  return type === 'balance' || type === 'admin_balance'
+  return type === 'balance' || type === 'admin_balance' || type === 'group_balance'
 }
 
 const isSubscriptionType = (type: string) => {
@@ -403,6 +460,8 @@ const isAdminAdjustment = (type: string) => {
 const getHistoryItemTitle = (item: RedeemHistoryItem) => {
   if (item.type === 'balance') {
     return t('redeem.balanceAddedRedeem')
+  } else if (item.type === 'group_balance') {
+    return t('redeem.groupBalanceAdded')
   } else if (item.type === 'admin_balance') {
     return item.value >= 0 ? t('redeem.balanceAddedAdmin') : t('redeem.balanceDeductedAdmin')
   } else if (item.type === 'concurrency') {
@@ -459,6 +518,15 @@ const changeHistoryPageSize = (pageSize: number) => {
   void fetchHistory(1)
 }
 
+// 兑换成功后刷新分组余额视图，失败不影响兑换结果展示。
+const fetchGroupBalances = async () => {
+  try {
+    groupBalances.value = await redeemAPI.getGroupBalances()
+  } catch (error) {
+    console.error('Failed to load group balances:', error)
+  }
+}
+
 const handleRedeem = async () => {
   if (!redeemCode.value.trim()) {
     appStore.showError(t('redeem.pleaseEnterCode'))
@@ -495,8 +563,9 @@ const handleRedeem = async () => {
     // Clear the input
     redeemCode.value = ''
 
-    // Refresh history
+    // Refresh history and group balances
     await fetchHistory()
+    await fetchGroupBalances()
 
     // Show success toast
     appStore.showSuccess(t('redeem.codeRedeemSuccess'))
@@ -518,6 +587,7 @@ const handleRedeem = async () => {
 
 onMounted(async () => {
   fetchHistory()
+  fetchGroupBalances()
   try {
     const settings = await authAPI.getPublicSettings()
     contactInfo.value = settings.contact_info || ''
@@ -541,6 +611,7 @@ useLocaleRefresh(() => fetchHistory(historyPage.value))
 .redeem-balance { display: grid; grid-template-columns: 64px minmax(0, 1fr); column-gap: 20px; align-content: center; height: 100%; min-height: 200px; padding: 22px 24px; color: var(--surface-text); }
 .redeem-balance > div { grid-row: 1 / 4; align-self: center; margin: 0; }
 .redeem-balance > p { grid-column: 2; margin: 4px 0; }
+.redeem-group-balances { grid-column: 1 / -1; margin-top: 12px; }
 .redeem-form-card { display: flex; align-items: center; }
 .redeem-form-card > div { width: 100%; padding: 24px 28px; }
 .redeem-guide-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }

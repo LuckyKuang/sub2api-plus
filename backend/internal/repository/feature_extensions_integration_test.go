@@ -82,7 +82,7 @@ func TestRedeemOrdersSubscriptionCacheFollowsCommittedEntitlement(t *testing.T) 
 	codes := NewRedeemCodeRepository(client)
 	code := &service.RedeemCode{Code: prefix, Type: "subscription", Status: "unused", GroupID: &group.ID, ValidityDays: 30, GenerateOrder: true, OrderAmount: 25, OrderCurrency: "CNY", OrderPlanName: "monthly"}
 	require.NoError(t, codes.Create(ctx, code))
-	redeem := service.NewRedeemService(codes, NewUserRepository(client, integrationDB), subs, nil, nil, client, nil, nil)
+	redeem := service.NewRedeemService(codes, NewUserRepository(client, integrationDB), subs, nil, nil, client, nil, nil, NewGroupBalanceRepository(client))
 	failOrder := true
 	readsBeforeOrder := subRepo.activeReads.Load()
 	client.PaymentOrder.Use(func(next ent.Mutator) ent.Mutator {
@@ -142,7 +142,7 @@ func TestRedeemOrdersAtomicRedemptionAndSnapshot(t *testing.T) {
 	codes := NewRedeemCodeRepository(client)
 	users := NewUserRepository(client, integrationDB)
 	subs := service.NewSubscriptionService(NewGroupRepository(client, integrationDB), NewUserSubscriptionRepository(client), nil, client, nil)
-	redeem := service.NewRedeemService(codes, users, subs, nil, nil, client, nil, nil)
+	redeem := service.NewRedeemService(codes, users, subs, nil, nil, client, nil, nil, NewGroupBalanceRepository(client))
 	code := &service.RedeemCode{Code: prefix + "-balance", Type: "balance", Value: 100, GenerateOrder: true, OrderCurrency: "CNY"}
 	require.NoError(t, redeem.CreateCode(ctx, code))
 	var wg sync.WaitGroup
@@ -242,7 +242,7 @@ func TestRedeemOrdersFailureRollsBackBenefitsAndConsumption(t *testing.T) {
 	require.NoError(t, err)
 	codes := NewRedeemCodeRepository(client)
 	users := NewUserRepository(client, integrationDB)
-	redeem := service.NewRedeemService(codes, users, nil, nil, nil, client, nil, nil)
+	redeem := service.NewRedeemService(codes, users, nil, nil, nil, client, nil, nil, NewGroupBalanceRepository(client))
 	code := &service.RedeemCode{Code: prefix, Type: "balance", Value: 100, GenerateOrder: true}
 	require.NoError(t, redeem.CreateCode(ctx, code))
 	t.Cleanup(func() {
@@ -279,7 +279,7 @@ func TestRedeemOrdersOptInCurrenciesAndNoPromotions(t *testing.T) {
 	client := testEntClient(t)
 	codes := NewRedeemCodeRepository(client)
 	users := NewUserRepository(client, integrationDB)
-	redeem := service.NewRedeemService(codes, users, nil, nil, nil, client, nil, nil)
+	redeem := service.NewRedeemService(codes, users, nil, nil, nil, client, nil, nil, NewGroupBalanceRepository(client))
 	for _, tc := range []struct {
 		name, currency, wantCurrency string
 		generateOrder                bool

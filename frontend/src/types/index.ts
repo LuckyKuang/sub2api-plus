@@ -1764,7 +1764,7 @@ export interface CodexSessionImportResult {
 
 // ==================== Usage & Redeem Types ====================
 
-export type RedeemCodeType = 'balance' | 'concurrency' | 'subscription' | 'invitation'
+export type RedeemCodeType = 'balance' | 'concurrency' | 'subscription' | 'invitation' | 'group_balance'
 export type UsageRequestType = 'unknown' | 'sync' | 'stream' | 'ws_v2' | 'cyber' | 'live'
 export type ImageSizeSource = 'output' | 'input' | 'default' | 'legacy'
 export type ImageSizeBreakdown = Record<string, number>
@@ -1949,8 +1949,11 @@ export interface RedeemCode {
   expires_at?: string | null
   updated_at?: string
   notes?: string
-  group_id?: number | null // 订阅类型专用
-  validity_days?: number // 订阅类型专用
+  group_id?: number | null // 订阅类型必填；group_balance 为目标消费分组
+  // 订阅类型：有效天数；group_balance：到账余额有效天数（省略表示永久）
+  validity_days?: number
+  // group_balance 发放批次的余额到期时间；永久批次为空。与 expires_at（码截止时间）语义独立。
+  balance_expires_at?: string | null
   user?: User
   group?: Group // 关联的分组
 }
@@ -1962,8 +1965,9 @@ export interface GenerateRedeemCodesRequest {
   count: number
   type: RedeemCodeType
   value: number
-  group_id?: number | null // 订阅类型专用
-  validity_days?: number // 订阅类型专用
+  group_id?: number | null // 订阅类型必填；group_balance 为目标消费分组
+  // 订阅类型：有效天数；group_balance：到账余额有效天数（省略表示永久）
+  validity_days?: number
   expires_at?: string | null
   expires_in_days?: number
 }

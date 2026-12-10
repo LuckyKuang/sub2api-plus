@@ -276,6 +276,8 @@ func usageRecordContext(parent context.Context, base context.Context) context.Co
 	if requestID, _ := parent.Value(ctxkey.RequestID).(string); strings.TrimSpace(requestID) != "" {
 		base = context.WithValue(base, ctxkey.RequestID, strings.TrimSpace(requestID))
 	}
+	// 分组余额预留身份必须随计费任务传递：结算按该身份定位已确认的批次分配。
+	base = service.WithGroupBalanceReservation(base, service.GroupBalanceReservationFromContext(parent))
 	return service.CopyBillingPricingSnapshot(parent, ingress.WithDomain(base, ingress.Domain(parent)))
 }
 
@@ -289,6 +291,12 @@ func wrapUsageRecordTaskContext(parent context.Context, task service.UsageRecord
 	done := func() {}
 	if parent != nil {
 		done = service.InflightReservationFromContext(parent).Acquire()
+		groupDone := service.GroupBalanceReservationFromContext(parent).Acquire()
+		inflightDone := done
+		done = func() {
+			inflightDone()
+			groupDone()
+		}
 	}
 	requestContext := usageRecordContext(parent, context.Background())
 	return func(ctx context.Context) {

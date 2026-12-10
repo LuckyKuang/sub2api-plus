@@ -148,6 +148,7 @@ type RedeemService struct {
 	entClient            *dbent.Client
 	authCacheInvalidator APIKeyAuthCacheInvalidator
 	affiliateService     *AffiliateService
+	groupBalanceRepo     GroupBalanceRepository
 }
 
 // NewRedeemService 创建兑换码服务实例
@@ -160,6 +161,7 @@ func NewRedeemService(
 	entClient *dbent.Client,
 	authCacheInvalidator APIKeyAuthCacheInvalidator,
 	affiliateService *AffiliateService,
+	groupBalanceRepo GroupBalanceRepository,
 ) *RedeemService {
 	redeemUserRepo, _ := userRepo.(RedeemUserAdjustmentRepository)
 	return &RedeemService{
@@ -172,7 +174,23 @@ func NewRedeemService(
 		entClient:            entClient,
 		authCacheInvalidator: authCacheInvalidator,
 		affiliateService:     affiliateService,
+		groupBalanceRepo:     groupBalanceRepo,
 	}
+}
+
+// simpleModeEnabled 简易模式下不发行也不核销分组余额码。
+func (s *RedeemService) simpleModeEnabled() bool {
+	return s.billingCacheService != nil && s.billingCacheService.SimpleModeEnabled()
+}
+
+// groupBalanceExpiresAt 把余额有效天数换算为到期时刻；0 表示永久（返回 nil）。
+// 限期余额从实际核销时刻起算，每一天为 24 小时。
+func groupBalanceExpiresAt(validityDays int, redeemedAt time.Time) *time.Time {
+	if validityDays <= 0 {
+		return nil
+	}
+	expires := redeemedAt.Add(time.Duration(validityDays) * 24 * time.Hour).UTC()
+	return &expires
 }
 
 // GenerateRandomCode 生成随机兑换码
@@ -460,6 +478,13 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 		if redeemCode.GroupID == nil {
 			return nil, infraerrors.BadRequest("REDEEM_CODE_INVALID", "invalid subscription redeem code: missing group_id")
 		}
+	case RedeemTypeGroupBalance:
+		if redeemCode.GroupID == nil {
+			return nil, ErrGroupBalanceGroupRequired
+		}
+		if s.simpleModeEnabled() {
+			return nil, ErrGroupBalanceSimpleMode
+		}
 	default:
 		return nil, unsupportedRedeemTypeError(redeemCode.Type)
 	}
@@ -546,6 +571,26 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 				return nil, fmt.Errorf("assign or extend subscription: %w", err)
 			}
 		}
+
+	case RedeemTypeGroupBalance:
+		if s.groupBalanceRepo == nil {
+			return nil, ErrGroupBalanceServiceUnavailable
+		}
+		if redeemCode.GroupID == nil {
+			return nil, ErrGroupBalanceGroupRequired
+		}
+		grant, grantErr := s.groupBalanceRepo.IssueGrant(txCtx, &GroupBalanceGrant{
+			UserID:             userID,
+			GroupID:            *redeemCode.GroupID,
+			SourceRedeemCodeID: &redeemCode.ID,
+			SourceCode:         redeemCode.Code,
+			Amount:             redeemCode.Value,
+			ExpiresAt:          groupBalanceExpiresAt(redeemCode.ValidityDays, time.Now().UTC()),
+		})
+		if grantErr != nil {
+			return nil, fmt.Errorf("issue group balance: %w", grantErr)
+		}
+		redeemCode.BalanceExpiresAt = grant.ExpiresAt
 
 	default:
 		return nil, unsupportedRedeemTypeError(redeemCode.Type)
@@ -701,6 +746,7 @@ func (s *RedeemService) GetUserHistory(ctx context.Context, userID int64, limit 
 	if err != nil {
 		return nil, fmt.Errorf("get user redeem history: %w", err)
 	}
+	s.attachGroupBalanceExpiry(ctx, codes)
 	return codes, nil
 }
 
@@ -760,5 +806,54 @@ func (s *RedeemService) reduceOrCancelSubscription(ctx context.Context, userID, 
 
 // GetUserHistoryPaginated returns all redemption types for the authenticated user.
 func (s *RedeemService) GetUserHistoryPaginated(ctx context.Context, userID int64, params pagination.PaginationParams) ([]RedeemCode, *pagination.PaginationResult, error) {
-	return s.redeemRepo.ListByUserPaginated(ctx, userID, params, "")
+	codes, result, err := s.redeemRepo.ListByUserPaginated(ctx, userID, params, "")
+	if err != nil {
+		return nil, nil, err
+	}
+	s.attachGroupBalanceExpiry(ctx, codes)
+	return codes, result, nil
+}
+
+// GetUserGroupBalances 返回当前访问主体按分组汇总的可用分组余额与各批次期限。
+func (s *RedeemService) GetUserGroupBalances(ctx context.Context, userID int64) ([]GroupBalanceSummary, error) {
+	if s.groupBalanceRepo == nil {
+		return nil, ErrGroupBalanceServiceUnavailable
+	}
+	return s.groupBalanceRepo.Summaries(ctx, userID)
+}
+
+// EnrichGroupBalanceExpiry 为分组余额码补充发放批次的到期时间，供管理端列表、
+// 详情与导出复用同一份持久化事实。
+func (s *RedeemService) EnrichGroupBalanceExpiry(ctx context.Context, codes []RedeemCode) {
+	s.attachGroupBalanceExpiry(ctx, codes)
+}
+
+// attachGroupBalanceExpiry 为分组余额码补充发放批次的到期时间。
+// 到期时间以持久化记录为准，不从码期限或当前时间重新推算。
+func (s *RedeemService) attachGroupBalanceExpiry(ctx context.Context, codes []RedeemCode) {
+	if s.groupBalanceRepo == nil || len(codes) == 0 {
+		return
+	}
+	ids := make([]int64, 0, len(codes))
+	for i := range codes {
+		if codes[i].Type == RedeemTypeGroupBalance {
+			ids = append(ids, codes[i].ID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	expiries, err := s.groupBalanceRepo.ExpiriesByRedeemCodeIDs(ctx, ids)
+	if err != nil {
+		logger.LegacyPrintf("service.redeem", "[Redeem] load group balance expiry failed: %v", err)
+		return
+	}
+	for i := range codes {
+		if codes[i].Type != RedeemTypeGroupBalance {
+			continue
+		}
+		if expiresAt, ok := expiries[codes[i].ID]; ok {
+			codes[i].BalanceExpiresAt = expiresAt
+		}
+	}
 }

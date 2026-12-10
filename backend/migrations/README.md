@@ -1,5 +1,17 @@
 # Database Migrations
 
+Migration `321_group_balance_redeem_codes.sql` adds group-scoped balance grants
+and their per-request holds: `group_balance_grants` (issuing code, target group,
+granted/remaining/reserved amounts, optional expiry, one grant per redeemed code)
+and `group_balance_reservations` (per-request, per-batch holds that survive
+settlement for replay). `source_redeem_code_id` is intentionally not a foreign
+key, and grants are never deleted with their code or group, so history stays
+reconcilable. Balances and holds are non-negative with `reserved <= remaining`.
+Migration `322_batch_image_job_billing_group.sql` records the resolved billing
+group on new async image jobs; jobs created before the upgrade keep `NULL` and
+retain the original general-balance hold semantics. See
+[group balance redeem codes](../../docs/ADMIN_PAYMENT_INTEGRATION_API.md#group-balance-codes-typegroup_balance).
+
 Migration `318_quality_inspection.sql` adds the model quality inspection tables:
 plans (single group + single model, `unique(group_id, model)`), per-plan question
 snapshots, runs (one per schedule slot, `unique(plan_id, trigger, slot)`), per-question
