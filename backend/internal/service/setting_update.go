@@ -467,6 +467,12 @@ func (s *SettingService) buildSystemSettingsUpdates(ctx context.Context, setting
 		settings.AffiliateRebatePerInviteeCap = AffiliateRebatePerInviteeCapDefault
 	}
 	updates[SettingKeyAffiliateRebatePerInviteeCap] = strconv.FormatFloat(settings.AffiliateRebatePerInviteeCap, 'f', 8, 64)
+	rate := strings.TrimSpace(settings.AffiliateCNYPerUSD)
+	if (settings.AffiliateOrderRequired || rate != "") && parseAffiliateCNYPerUSD(rate).IsZero() {
+		return nil, infraerrors.BadRequest("AFFILIATE_CNY_PER_USD_INVALID", "order rebates require a positive CNY per USD rate")
+	}
+	updates[SettingKeyAffiliateOrderRequired] = strconv.FormatBool(settings.AffiliateOrderRequired)
+	updates[SettingKeyAffiliateCNYPerUSD] = rate
 	updates[SettingKeyAffiliateAdminRechargeEnabled] = strconv.FormatBool(settings.AdminRechargeRebateEnabled)
 	updates[SettingKeyDefaultUserRPMLimit] = strconv.Itoa(settings.DefaultUserRPMLimit)
 	if settings.AsyncImageUserImagesPerMinute < 0 {

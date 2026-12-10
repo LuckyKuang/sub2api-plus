@@ -232,6 +232,12 @@ func resolveUsageBillingRequestID(ctx context.Context, upstreamRequestID string)
 	return "generated:" + generateRequestID()
 }
 
+// UsageBillingRequestIDFromContext 返回本次请求在计费去重中使用的标识。
+// 上游请求 ID 尚未产生时用它作为预留身份，结算阶段沿用同一标识定位分配。
+func UsageBillingRequestIDFromContext(ctx context.Context) string {
+	return resolveUsageBillingRequestID(ctx, "")
+}
+
 func isForcedUsageBillingRequestID(requestID string) bool {
 	id := strings.TrimSpace(requestID)
 	return strings.HasPrefix(id, "web_search:") ||
@@ -353,6 +359,14 @@ func applyUsageBilling(ctx context.Context, requestID string, usageLog *UsageLog
 		return false, nil
 	}
 
+	// 分组资金结算与本次扣费在同一事务内完成；预留引用在扣费任务结束前保持存活，
+	// 避免 handler 提前释放尚待结算的预留。
+	if groupReservation := GroupBalanceReservationFromContext(ctx); groupReservation != nil {
+		cmd.GroupBalanceReservationID = groupReservation.RequestID()
+		release := groupReservation.Acquire()
+		defer release()
+	}
+
 	applyCtx, cancelApply := detachedBillingContext(ctx)
 	result, err := repo.Apply(applyCtx, cmd)
 	cancelApply()
@@ -463,6 +477,14 @@ func syncBalanceCacheAfterDeduction(ctx context.Context, p *postUsageBillingPara
 	if p == nil || p.Cost == nil || p.User == nil || deps == nil || deps.billingCacheService == nil {
 		return
 	}
+	// 只有通用余额承担的部分会改写余额缓存；完全由分组余额覆盖时不改动缓存。
+	generalCost := p.Cost.ActualCost
+	if result != nil {
+		generalCost -= result.GroupBalanceCost
+	}
+	if generalCost < 0 {
+		generalCost = 0
+	}
 	if result != nil && result.NewBalance != nil && deps.billingCacheService.balanceBelowEligibilityThreshold(*result.NewBalance) {
 		if err := deps.billingCacheService.InvalidateUserBalance(ctx, p.User.ID); err != nil {
 			slog.Warn("invalidate balance cache after exhausted deduction failed",
@@ -474,17 +496,20 @@ func syncBalanceCacheAfterDeduction(ctx context.Context, p *postUsageBillingPara
 		}
 		return
 	}
+	if generalCost <= 0 {
+		return
+	}
 	if deps.billingCacheService.InflightReservationEnabled() {
 		// 在途预留开启时同步扣减余额缓存：计费任务结束后才会释放预留，
 		// 必须保证此时准入读取的缓存余额已反映本次扣费，否则释放与扣减之间
 		// 仍存在「在途=0 且余额未扣」的窗口。本函数运行在计费 worker 中，不在请求热路径。
-		err := deps.billingCacheService.DeductBalanceCache(ctx, p.User.ID, p.Cost.ActualCost)
+		err := deps.billingCacheService.DeductBalanceCache(ctx, p.User.ID, generalCost)
 		if err == nil {
 			return
 		}
 		logger.LegacyPrintf("service.gateway", "Warning: sync deduct balance cache failed for user %d, falling back to queue: %v", p.User.ID, err)
 	}
-	deps.billingCacheService.QueueDeductBalance(p.User.ID, p.Cost.ActualCost)
+	deps.billingCacheService.QueueDeductBalance(p.User.ID, generalCost)
 }
 
 // notifyBalanceLow sends balance low notification after deduction.
@@ -506,23 +531,40 @@ func notifyBalanceLow(ctx context.Context, p *postUsageBillingParams, deps *bill
 		return
 	}
 
+	// 完全由分组余额覆盖的扣费不会改写通用余额，也不触发通用余额低额通知。
+	generalCost := p.Cost.ActualCost
+	if result != nil {
+		generalCost -= result.GroupBalanceCost
+	}
+	if generalCost <= 0 {
+		slog.Debug("notifyBalanceLow: skipped, fully covered by group balance",
+			"user_id", p.User.ID,
+			"cost", p.Cost.ActualCost,
+		)
+		return
+	}
+
 	oldBalance := resolveOldBalance(p, result)
 	slog.Debug("notifyBalanceLow: calling CheckBalanceAfterDeduction",
 		"user_id", p.User.ID,
 		"old_balance", oldBalance,
-		"cost", p.Cost.ActualCost,
+		"cost", generalCost,
 		"notify_enabled", p.User.BalanceNotifyEnabled,
 		"threshold", p.User.BalanceNotifyThreshold,
 		"result_has_new_balance", result != nil && result.NewBalance != nil,
 	)
-	deps.balanceNotifyService.CheckBalanceAfterDeduction(ctx, p.User, oldBalance, p.Cost.ActualCost)
+	deps.balanceNotifyService.CheckBalanceAfterDeduction(ctx, p.User, oldBalance, generalCost)
 }
 
 // resolveOldBalance returns the pre-deduction balance.
-// Prefers the DB transaction result (newBalance + cost) over snapshot.
+// Prefers the DB transaction result (newBalance + general balance delta) over snapshot.
 func resolveOldBalance(p *postUsageBillingParams, result *UsageBillingApplyResult) float64 {
 	if result != nil && result.NewBalance != nil {
-		return *result.NewBalance + p.Cost.ActualCost
+		generalCost := p.Cost.ActualCost - result.GroupBalanceCost
+		if generalCost < 0 {
+			generalCost = 0
+		}
+		return *result.NewBalance + generalCost
 	}
 	// Legacy fallback: snapshot balance from request context
 	return p.User.Balance

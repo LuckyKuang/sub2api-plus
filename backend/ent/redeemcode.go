@@ -41,6 +41,12 @@ type RedeemCode struct {
 	GroupID *int64 `json:"group_id,omitempty"`
 	// GenerateOrder holds the value of the "generate_order" field.
 	GenerateOrder bool `json:"generate_order,omitempty"`
+	// AffiliatePrincipal holds the value of the "affiliate_principal" field.
+	AffiliatePrincipal *float64 `json:"affiliate_principal,omitempty"`
+	// AffiliateCurrency holds the value of the "affiliate_currency" field.
+	AffiliateCurrency string `json:"affiliate_currency,omitempty"`
+	// AffiliateConfirmedBy holds the value of the "affiliate_confirmed_by" field.
+	AffiliateConfirmedBy *int64 `json:"affiliate_confirmed_by,omitempty"`
 	// OrderCurrency holds the value of the "order_currency" field.
 	OrderCurrency string `json:"order_currency,omitempty"`
 	// OrderAmount holds the value of the "order_amount" field.
@@ -97,11 +103,11 @@ func (*RedeemCode) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case redeemcode.FieldGenerateOrder:
 			values[i] = new(sql.NullBool)
-		case redeemcode.FieldValue, redeemcode.FieldOrderAmount:
+		case redeemcode.FieldValue, redeemcode.FieldAffiliatePrincipal, redeemcode.FieldOrderAmount:
 			values[i] = new(sql.NullFloat64)
-		case redeemcode.FieldID, redeemcode.FieldUsedBy, redeemcode.FieldGroupID, redeemcode.FieldOrderPlanID, redeemcode.FieldValidityDays:
+		case redeemcode.FieldID, redeemcode.FieldUsedBy, redeemcode.FieldGroupID, redeemcode.FieldAffiliateConfirmedBy, redeemcode.FieldOrderPlanID, redeemcode.FieldValidityDays:
 			values[i] = new(sql.NullInt64)
-		case redeemcode.FieldCode, redeemcode.FieldType, redeemcode.FieldStatus, redeemcode.FieldNotes, redeemcode.FieldOrderCurrency, redeemcode.FieldOrderPlanName:
+		case redeemcode.FieldCode, redeemcode.FieldType, redeemcode.FieldStatus, redeemcode.FieldNotes, redeemcode.FieldAffiliateCurrency, redeemcode.FieldOrderCurrency, redeemcode.FieldOrderPlanName:
 			values[i] = new(sql.NullString)
 		case redeemcode.FieldUsedAt, redeemcode.FieldCreatedAt, redeemcode.FieldExpiresAt:
 			values[i] = new(sql.NullTime)
@@ -196,6 +202,26 @@ func (_m *RedeemCode) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field generate_order", values[i])
 			} else if value.Valid {
 				_m.GenerateOrder = value.Bool
+			}
+		case redeemcode.FieldAffiliatePrincipal:
+			if value, ok := values[i].(*sql.NullFloat64); !ok {
+				return fmt.Errorf("unexpected type %T for field affiliate_principal", values[i])
+			} else if value.Valid {
+				_m.AffiliatePrincipal = new(float64)
+				*_m.AffiliatePrincipal = value.Float64
+			}
+		case redeemcode.FieldAffiliateCurrency:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field affiliate_currency", values[i])
+			} else if value.Valid {
+				_m.AffiliateCurrency = value.String
+			}
+		case redeemcode.FieldAffiliateConfirmedBy:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field affiliate_confirmed_by", values[i])
+			} else if value.Valid {
+				_m.AffiliateConfirmedBy = new(int64)
+				*_m.AffiliateConfirmedBy = value.Int64
 			}
 		case redeemcode.FieldOrderCurrency:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -316,6 +342,19 @@ func (_m *RedeemCode) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("generate_order=")
 	builder.WriteString(fmt.Sprintf("%v", _m.GenerateOrder))
+	builder.WriteString(", ")
+	if v := _m.AffiliatePrincipal; v != nil {
+		builder.WriteString("affiliate_principal=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("affiliate_currency=")
+	builder.WriteString(_m.AffiliateCurrency)
+	builder.WriteString(", ")
+	if v := _m.AffiliateConfirmedBy; v != nil {
+		builder.WriteString("affiliate_confirmed_by=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteString(", ")
 	builder.WriteString("order_currency=")
 	builder.WriteString(_m.OrderCurrency)

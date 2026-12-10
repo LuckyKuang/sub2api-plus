@@ -178,7 +178,13 @@ func (r *usageBillingRepository) applyBatchImageBalanceHold(
 		return result, nil
 	}
 
-	result, err := apply(ctx, tx, cmd)
+	// 分组资金先于通用冻结/扣减处理：冻结字段只包含通用资金部分。
+	balanceCommand := *cmd
+	if err := applyBatchImageGroupBalanceHold(ctx, tx, &balanceCommand); err != nil {
+		return nil, err
+	}
+
+	result, err := apply(ctx, tx, &balanceCommand)
 	if err != nil {
 		return nil, err
 	}
@@ -208,8 +214,20 @@ func (r *usageBillingRepository) applyUsageBillingEffects(ctx context.Context, t
 		}
 	}
 
-	if cmd.BalanceCost > 0 {
-		newBalance, sufficient, err := deductUsageBillingBalance(ctx, tx, cmd.UserID, cmd.BalanceCost)
+	// 分组资金先于通用余额结算：只使用本请求已确认的预留分配，超出预留的实际用量
+	// 落到该路径原有的通用余额结算规则。未预留的金额不会使用分组资金。
+	balanceCost := cmd.BalanceCost
+	if balanceCost > 0 && cmd.GroupBalanceReservationID != "" {
+		settlement, err := settleGroupBalanceTx(ctx, tx, cmd.GroupBalanceReservationID, cmd.APIKeyID, cmd.UserID, balanceCost)
+		if err != nil {
+			return err
+		}
+		result.GroupBalanceCost = settlement.GroupAmount
+		balanceCost = service.QuantizeUsageBillingAmount(balanceCost - settlement.GroupAmount)
+	}
+
+	if balanceCost > 0 {
+		newBalance, sufficient, err := deductUsageBillingBalance(ctx, tx, cmd.UserID, balanceCost)
 		if err != nil {
 			return err
 		}
@@ -461,6 +479,63 @@ func deductUsageBillingBalance(ctx context.Context, tx *sql.Tx, userID int64, am
 		return 0, false, err
 	}
 	return newBalance, false, nil
+}
+
+// applyBatchImageGroupBalanceHold 让批量任务冻结、捕获与释放使用与在线请求相同的
+// 分组资金分配规则，并把命令的通用金额收敛为通用余额部分。
+//
+// 冻结阶段先预留分组资金，剩余金额才进入 users.frozen_balance；捕获按已确认的
+// 预留扣减分组批次，超出分组部分回到原有冻结结算规则；释放同时归还分组占用。
+func applyBatchImageGroupBalanceHold(ctx context.Context, tx *sql.Tx, cmd *service.BatchImageBalanceHoldCommand) error {
+	if cmd == nil || cmd.GroupID <= 0 || cmd.GroupReservationID == "" {
+		return nil
+	}
+	switch {
+	case service.IsBatchImageHoldRequestID(cmd.RequestID):
+		if cmd.HoldAmount <= 0 {
+			return nil
+		}
+		reserved, err := reserveGroupBalanceTx(ctx, tx, service.GroupBalanceReserveParams{
+			UserID:    cmd.UserID,
+			GroupID:   cmd.GroupID,
+			RequestID: cmd.GroupReservationID,
+			APIKeyID:  cmd.APIKeyID,
+			Amount:    cmd.HoldAmount,
+		})
+		if err != nil {
+			return err
+		}
+		cmd.HoldAmount = service.QuantizeUsageBillingAmount(cmd.HoldAmount - reserved)
+		if cmd.HoldAmount < 0 {
+			cmd.HoldAmount = 0
+		}
+		return nil
+	case service.IsBatchImageCaptureRequestID(cmd.RequestID):
+		settlement, err := settleGroupBalanceTx(ctx, tx, cmd.GroupReservationID, cmd.APIKeyID, cmd.UserID, cmd.ActualAmount)
+		if err != nil {
+			return err
+		}
+		cmd.HoldAmount = service.QuantizeUsageBillingAmount(cmd.HoldAmount - settlement.ReservedAmount)
+		if cmd.HoldAmount < 0 {
+			cmd.HoldAmount = 0
+		}
+		cmd.ActualAmount = service.QuantizeUsageBillingAmount(cmd.ActualAmount - settlement.GroupAmount)
+		if cmd.ActualAmount < 0 {
+			cmd.ActualAmount = 0
+		}
+		return nil
+	case service.IsBatchImageReleaseRequestID(cmd.RequestID):
+		released, err := releaseGroupBalanceTx(ctx, tx, cmd.GroupReservationID, cmd.APIKeyID)
+		if err != nil {
+			return err
+		}
+		cmd.HoldAmount = service.QuantizeUsageBillingAmount(cmd.HoldAmount - released)
+		if cmd.HoldAmount < 0 {
+			cmd.HoldAmount = 0
+		}
+		return nil
+	}
+	return nil
 }
 
 func reserveUsageBillingBatchImageBalance(ctx context.Context, tx *sql.Tx, cmd *service.BatchImageBalanceHoldCommand) (*service.BatchImageBalanceHoldResult, error) {

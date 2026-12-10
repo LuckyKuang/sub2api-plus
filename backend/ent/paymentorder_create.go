@@ -197,6 +197,48 @@ func (_c *PaymentOrderCreate) SetNillableCurrency(v *string) *PaymentOrderCreate
 	return _c
 }
 
+// SetAffiliatePrincipal sets the "affiliate_principal" field.
+func (_c *PaymentOrderCreate) SetAffiliatePrincipal(v float64) *PaymentOrderCreate {
+	_c.mutation.SetAffiliatePrincipal(v)
+	return _c
+}
+
+// SetNillableAffiliatePrincipal sets the "affiliate_principal" field if the given value is not nil.
+func (_c *PaymentOrderCreate) SetNillableAffiliatePrincipal(v *float64) *PaymentOrderCreate {
+	if v != nil {
+		_c.SetAffiliatePrincipal(*v)
+	}
+	return _c
+}
+
+// SetAffiliateFee sets the "affiliate_fee" field.
+func (_c *PaymentOrderCreate) SetAffiliateFee(v float64) *PaymentOrderCreate {
+	_c.mutation.SetAffiliateFee(v)
+	return _c
+}
+
+// SetNillableAffiliateFee sets the "affiliate_fee" field if the given value is not nil.
+func (_c *PaymentOrderCreate) SetNillableAffiliateFee(v *float64) *PaymentOrderCreate {
+	if v != nil {
+		_c.SetAffiliateFee(*v)
+	}
+	return _c
+}
+
+// SetAffiliateCurrency sets the "affiliate_currency" field.
+func (_c *PaymentOrderCreate) SetAffiliateCurrency(v string) *PaymentOrderCreate {
+	_c.mutation.SetAffiliateCurrency(v)
+	return _c
+}
+
+// SetNillableAffiliateCurrency sets the "affiliate_currency" field if the given value is not nil.
+func (_c *PaymentOrderCreate) SetNillableAffiliateCurrency(v *string) *PaymentOrderCreate {
+	if v != nil {
+		_c.SetAffiliateCurrency(*v)
+	}
+	return _c
+}
+
 // SetPlanName sets the "plan_name" field.
 func (_c *PaymentOrderCreate) SetPlanName(v string) *PaymentOrderCreate {
 	_c.mutation.SetPlanName(v)
@@ -623,6 +665,10 @@ func (_c *PaymentOrderCreate) defaults() {
 		v := paymentorder.DefaultCurrency
 		_c.mutation.SetCurrency(v)
 	}
+	if _, ok := _c.mutation.AffiliateCurrency(); !ok {
+		v := paymentorder.DefaultAffiliateCurrency
+		_c.mutation.SetAffiliateCurrency(v)
+	}
 	if _, ok := _c.mutation.PlanName(); !ok {
 		v := paymentorder.DefaultPlanName
 		_c.mutation.SetPlanName(v)
@@ -736,6 +782,14 @@ func (_c *PaymentOrderCreate) check() error {
 	if v, ok := _c.mutation.Currency(); ok {
 		if err := paymentorder.CurrencyValidator(v); err != nil {
 			return &ValidationError{Name: "currency", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.currency": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.AffiliateCurrency(); !ok {
+		return &ValidationError{Name: "affiliate_currency", err: errors.New(`ent: missing required field "PaymentOrder.affiliate_currency"`)}
+	}
+	if v, ok := _c.mutation.AffiliateCurrency(); ok {
+		if err := paymentorder.AffiliateCurrencyValidator(v); err != nil {
+			return &ValidationError{Name: "affiliate_currency", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.affiliate_currency": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.PlanName(); !ok {
@@ -904,6 +958,18 @@ func (_c *PaymentOrderCreate) createSpec() (*PaymentOrder, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.Currency(); ok {
 		_spec.SetField(paymentorder.FieldCurrency, field.TypeString, value)
 		_node.Currency = value
+	}
+	if value, ok := _c.mutation.AffiliatePrincipal(); ok {
+		_spec.SetField(paymentorder.FieldAffiliatePrincipal, field.TypeFloat64, value)
+		_node.AffiliatePrincipal = &value
+	}
+	if value, ok := _c.mutation.AffiliateFee(); ok {
+		_spec.SetField(paymentorder.FieldAffiliateFee, field.TypeFloat64, value)
+		_node.AffiliateFee = &value
+	}
+	if value, ok := _c.mutation.AffiliateCurrency(); ok {
+		_spec.SetField(paymentorder.FieldAffiliateCurrency, field.TypeString, value)
+		_node.AffiliateCurrency = value
 	}
 	if value, ok := _c.mutation.PlanName(); ok {
 		_spec.SetField(paymentorder.FieldPlanName, field.TypeString, value)
@@ -1339,6 +1405,66 @@ func (u *PaymentOrderUpsert) SetCurrency(v string) *PaymentOrderUpsert {
 // UpdateCurrency sets the "currency" field to the value that was provided on create.
 func (u *PaymentOrderUpsert) UpdateCurrency() *PaymentOrderUpsert {
 	u.SetExcluded(paymentorder.FieldCurrency)
+	return u
+}
+
+// SetAffiliatePrincipal sets the "affiliate_principal" field.
+func (u *PaymentOrderUpsert) SetAffiliatePrincipal(v float64) *PaymentOrderUpsert {
+	u.Set(paymentorder.FieldAffiliatePrincipal, v)
+	return u
+}
+
+// UpdateAffiliatePrincipal sets the "affiliate_principal" field to the value that was provided on create.
+func (u *PaymentOrderUpsert) UpdateAffiliatePrincipal() *PaymentOrderUpsert {
+	u.SetExcluded(paymentorder.FieldAffiliatePrincipal)
+	return u
+}
+
+// AddAffiliatePrincipal adds v to the "affiliate_principal" field.
+func (u *PaymentOrderUpsert) AddAffiliatePrincipal(v float64) *PaymentOrderUpsert {
+	u.Add(paymentorder.FieldAffiliatePrincipal, v)
+	return u
+}
+
+// ClearAffiliatePrincipal clears the value of the "affiliate_principal" field.
+func (u *PaymentOrderUpsert) ClearAffiliatePrincipal() *PaymentOrderUpsert {
+	u.SetNull(paymentorder.FieldAffiliatePrincipal)
+	return u
+}
+
+// SetAffiliateFee sets the "affiliate_fee" field.
+func (u *PaymentOrderUpsert) SetAffiliateFee(v float64) *PaymentOrderUpsert {
+	u.Set(paymentorder.FieldAffiliateFee, v)
+	return u
+}
+
+// UpdateAffiliateFee sets the "affiliate_fee" field to the value that was provided on create.
+func (u *PaymentOrderUpsert) UpdateAffiliateFee() *PaymentOrderUpsert {
+	u.SetExcluded(paymentorder.FieldAffiliateFee)
+	return u
+}
+
+// AddAffiliateFee adds v to the "affiliate_fee" field.
+func (u *PaymentOrderUpsert) AddAffiliateFee(v float64) *PaymentOrderUpsert {
+	u.Add(paymentorder.FieldAffiliateFee, v)
+	return u
+}
+
+// ClearAffiliateFee clears the value of the "affiliate_fee" field.
+func (u *PaymentOrderUpsert) ClearAffiliateFee() *PaymentOrderUpsert {
+	u.SetNull(paymentorder.FieldAffiliateFee)
+	return u
+}
+
+// SetAffiliateCurrency sets the "affiliate_currency" field.
+func (u *PaymentOrderUpsert) SetAffiliateCurrency(v string) *PaymentOrderUpsert {
+	u.Set(paymentorder.FieldAffiliateCurrency, v)
+	return u
+}
+
+// UpdateAffiliateCurrency sets the "affiliate_currency" field to the value that was provided on create.
+func (u *PaymentOrderUpsert) UpdateAffiliateCurrency() *PaymentOrderUpsert {
+	u.SetExcluded(paymentorder.FieldAffiliateCurrency)
 	return u
 }
 
@@ -2158,6 +2284,76 @@ func (u *PaymentOrderUpsertOne) SetCurrency(v string) *PaymentOrderUpsertOne {
 func (u *PaymentOrderUpsertOne) UpdateCurrency() *PaymentOrderUpsertOne {
 	return u.Update(func(s *PaymentOrderUpsert) {
 		s.UpdateCurrency()
+	})
+}
+
+// SetAffiliatePrincipal sets the "affiliate_principal" field.
+func (u *PaymentOrderUpsertOne) SetAffiliatePrincipal(v float64) *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.SetAffiliatePrincipal(v)
+	})
+}
+
+// AddAffiliatePrincipal adds v to the "affiliate_principal" field.
+func (u *PaymentOrderUpsertOne) AddAffiliatePrincipal(v float64) *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.AddAffiliatePrincipal(v)
+	})
+}
+
+// UpdateAffiliatePrincipal sets the "affiliate_principal" field to the value that was provided on create.
+func (u *PaymentOrderUpsertOne) UpdateAffiliatePrincipal() *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.UpdateAffiliatePrincipal()
+	})
+}
+
+// ClearAffiliatePrincipal clears the value of the "affiliate_principal" field.
+func (u *PaymentOrderUpsertOne) ClearAffiliatePrincipal() *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.ClearAffiliatePrincipal()
+	})
+}
+
+// SetAffiliateFee sets the "affiliate_fee" field.
+func (u *PaymentOrderUpsertOne) SetAffiliateFee(v float64) *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.SetAffiliateFee(v)
+	})
+}
+
+// AddAffiliateFee adds v to the "affiliate_fee" field.
+func (u *PaymentOrderUpsertOne) AddAffiliateFee(v float64) *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.AddAffiliateFee(v)
+	})
+}
+
+// UpdateAffiliateFee sets the "affiliate_fee" field to the value that was provided on create.
+func (u *PaymentOrderUpsertOne) UpdateAffiliateFee() *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.UpdateAffiliateFee()
+	})
+}
+
+// ClearAffiliateFee clears the value of the "affiliate_fee" field.
+func (u *PaymentOrderUpsertOne) ClearAffiliateFee() *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.ClearAffiliateFee()
+	})
+}
+
+// SetAffiliateCurrency sets the "affiliate_currency" field.
+func (u *PaymentOrderUpsertOne) SetAffiliateCurrency(v string) *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.SetAffiliateCurrency(v)
+	})
+}
+
+// UpdateAffiliateCurrency sets the "affiliate_currency" field to the value that was provided on create.
+func (u *PaymentOrderUpsertOne) UpdateAffiliateCurrency() *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.UpdateAffiliateCurrency()
 	})
 }
 
@@ -3223,6 +3419,76 @@ func (u *PaymentOrderUpsertBulk) SetCurrency(v string) *PaymentOrderUpsertBulk {
 func (u *PaymentOrderUpsertBulk) UpdateCurrency() *PaymentOrderUpsertBulk {
 	return u.Update(func(s *PaymentOrderUpsert) {
 		s.UpdateCurrency()
+	})
+}
+
+// SetAffiliatePrincipal sets the "affiliate_principal" field.
+func (u *PaymentOrderUpsertBulk) SetAffiliatePrincipal(v float64) *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.SetAffiliatePrincipal(v)
+	})
+}
+
+// AddAffiliatePrincipal adds v to the "affiliate_principal" field.
+func (u *PaymentOrderUpsertBulk) AddAffiliatePrincipal(v float64) *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.AddAffiliatePrincipal(v)
+	})
+}
+
+// UpdateAffiliatePrincipal sets the "affiliate_principal" field to the value that was provided on create.
+func (u *PaymentOrderUpsertBulk) UpdateAffiliatePrincipal() *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.UpdateAffiliatePrincipal()
+	})
+}
+
+// ClearAffiliatePrincipal clears the value of the "affiliate_principal" field.
+func (u *PaymentOrderUpsertBulk) ClearAffiliatePrincipal() *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.ClearAffiliatePrincipal()
+	})
+}
+
+// SetAffiliateFee sets the "affiliate_fee" field.
+func (u *PaymentOrderUpsertBulk) SetAffiliateFee(v float64) *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.SetAffiliateFee(v)
+	})
+}
+
+// AddAffiliateFee adds v to the "affiliate_fee" field.
+func (u *PaymentOrderUpsertBulk) AddAffiliateFee(v float64) *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.AddAffiliateFee(v)
+	})
+}
+
+// UpdateAffiliateFee sets the "affiliate_fee" field to the value that was provided on create.
+func (u *PaymentOrderUpsertBulk) UpdateAffiliateFee() *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.UpdateAffiliateFee()
+	})
+}
+
+// ClearAffiliateFee clears the value of the "affiliate_fee" field.
+func (u *PaymentOrderUpsertBulk) ClearAffiliateFee() *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.ClearAffiliateFee()
+	})
+}
+
+// SetAffiliateCurrency sets the "affiliate_currency" field.
+func (u *PaymentOrderUpsertBulk) SetAffiliateCurrency(v string) *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.SetAffiliateCurrency(v)
+	})
+}
+
+// UpdateAffiliateCurrency sets the "affiliate_currency" field to the value that was provided on create.
+func (u *PaymentOrderUpsertBulk) UpdateAffiliateCurrency() *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.UpdateAffiliateCurrency()
 	})
 }
 

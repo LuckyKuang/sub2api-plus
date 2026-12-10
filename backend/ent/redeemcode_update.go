@@ -207,6 +207,74 @@ func (_u *RedeemCodeUpdate) SetNillableGenerateOrder(v *bool) *RedeemCodeUpdate 
 	return _u
 }
 
+// SetAffiliatePrincipal sets the "affiliate_principal" field.
+func (_u *RedeemCodeUpdate) SetAffiliatePrincipal(v float64) *RedeemCodeUpdate {
+	_u.mutation.ResetAffiliatePrincipal()
+	_u.mutation.SetAffiliatePrincipal(v)
+	return _u
+}
+
+// SetNillableAffiliatePrincipal sets the "affiliate_principal" field if the given value is not nil.
+func (_u *RedeemCodeUpdate) SetNillableAffiliatePrincipal(v *float64) *RedeemCodeUpdate {
+	if v != nil {
+		_u.SetAffiliatePrincipal(*v)
+	}
+	return _u
+}
+
+// AddAffiliatePrincipal adds value to the "affiliate_principal" field.
+func (_u *RedeemCodeUpdate) AddAffiliatePrincipal(v float64) *RedeemCodeUpdate {
+	_u.mutation.AddAffiliatePrincipal(v)
+	return _u
+}
+
+// ClearAffiliatePrincipal clears the value of the "affiliate_principal" field.
+func (_u *RedeemCodeUpdate) ClearAffiliatePrincipal() *RedeemCodeUpdate {
+	_u.mutation.ClearAffiliatePrincipal()
+	return _u
+}
+
+// SetAffiliateCurrency sets the "affiliate_currency" field.
+func (_u *RedeemCodeUpdate) SetAffiliateCurrency(v string) *RedeemCodeUpdate {
+	_u.mutation.SetAffiliateCurrency(v)
+	return _u
+}
+
+// SetNillableAffiliateCurrency sets the "affiliate_currency" field if the given value is not nil.
+func (_u *RedeemCodeUpdate) SetNillableAffiliateCurrency(v *string) *RedeemCodeUpdate {
+	if v != nil {
+		_u.SetAffiliateCurrency(*v)
+	}
+	return _u
+}
+
+// SetAffiliateConfirmedBy sets the "affiliate_confirmed_by" field.
+func (_u *RedeemCodeUpdate) SetAffiliateConfirmedBy(v int64) *RedeemCodeUpdate {
+	_u.mutation.ResetAffiliateConfirmedBy()
+	_u.mutation.SetAffiliateConfirmedBy(v)
+	return _u
+}
+
+// SetNillableAffiliateConfirmedBy sets the "affiliate_confirmed_by" field if the given value is not nil.
+func (_u *RedeemCodeUpdate) SetNillableAffiliateConfirmedBy(v *int64) *RedeemCodeUpdate {
+	if v != nil {
+		_u.SetAffiliateConfirmedBy(*v)
+	}
+	return _u
+}
+
+// AddAffiliateConfirmedBy adds value to the "affiliate_confirmed_by" field.
+func (_u *RedeemCodeUpdate) AddAffiliateConfirmedBy(v int64) *RedeemCodeUpdate {
+	_u.mutation.AddAffiliateConfirmedBy(v)
+	return _u
+}
+
+// ClearAffiliateConfirmedBy clears the value of the "affiliate_confirmed_by" field.
+func (_u *RedeemCodeUpdate) ClearAffiliateConfirmedBy() *RedeemCodeUpdate {
+	_u.mutation.ClearAffiliateConfirmedBy()
+	return _u
+}
+
 // SetOrderCurrency sets the "order_currency" field.
 func (_u *RedeemCodeUpdate) SetOrderCurrency(v string) *RedeemCodeUpdate {
 	_u.mutation.SetOrderCurrency(v)
@@ -389,6 +457,11 @@ func (_u *RedeemCodeUpdate) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "RedeemCode.status": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.AffiliateCurrency(); ok {
+		if err := redeemcode.AffiliateCurrencyValidator(v); err != nil {
+			return &ValidationError{Name: "affiliate_currency", err: fmt.Errorf(`ent: validator failed for field "RedeemCode.affiliate_currency": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.OrderCurrency(); ok {
 		if err := redeemcode.OrderCurrencyValidator(v); err != nil {
 			return &ValidationError{Name: "order_currency", err: fmt.Errorf(`ent: validator failed for field "RedeemCode.order_currency": %w`, err)}
@@ -449,6 +522,27 @@ func (_u *RedeemCodeUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	}
 	if value, ok := _u.mutation.GenerateOrder(); ok {
 		_spec.SetField(redeemcode.FieldGenerateOrder, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.AffiliatePrincipal(); ok {
+		_spec.SetField(redeemcode.FieldAffiliatePrincipal, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedAffiliatePrincipal(); ok {
+		_spec.AddField(redeemcode.FieldAffiliatePrincipal, field.TypeFloat64, value)
+	}
+	if _u.mutation.AffiliatePrincipalCleared() {
+		_spec.ClearField(redeemcode.FieldAffiliatePrincipal, field.TypeFloat64)
+	}
+	if value, ok := _u.mutation.AffiliateCurrency(); ok {
+		_spec.SetField(redeemcode.FieldAffiliateCurrency, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.AffiliateConfirmedBy(); ok {
+		_spec.SetField(redeemcode.FieldAffiliateConfirmedBy, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAffiliateConfirmedBy(); ok {
+		_spec.AddField(redeemcode.FieldAffiliateConfirmedBy, field.TypeInt64, value)
+	}
+	if _u.mutation.AffiliateConfirmedByCleared() {
+		_spec.ClearField(redeemcode.FieldAffiliateConfirmedBy, field.TypeInt64)
 	}
 	if value, ok := _u.mutation.OrderCurrency(); ok {
 		_spec.SetField(redeemcode.FieldOrderCurrency, field.TypeString, value)
@@ -732,6 +826,74 @@ func (_u *RedeemCodeUpdateOne) SetNillableGenerateOrder(v *bool) *RedeemCodeUpda
 	return _u
 }
 
+// SetAffiliatePrincipal sets the "affiliate_principal" field.
+func (_u *RedeemCodeUpdateOne) SetAffiliatePrincipal(v float64) *RedeemCodeUpdateOne {
+	_u.mutation.ResetAffiliatePrincipal()
+	_u.mutation.SetAffiliatePrincipal(v)
+	return _u
+}
+
+// SetNillableAffiliatePrincipal sets the "affiliate_principal" field if the given value is not nil.
+func (_u *RedeemCodeUpdateOne) SetNillableAffiliatePrincipal(v *float64) *RedeemCodeUpdateOne {
+	if v != nil {
+		_u.SetAffiliatePrincipal(*v)
+	}
+	return _u
+}
+
+// AddAffiliatePrincipal adds value to the "affiliate_principal" field.
+func (_u *RedeemCodeUpdateOne) AddAffiliatePrincipal(v float64) *RedeemCodeUpdateOne {
+	_u.mutation.AddAffiliatePrincipal(v)
+	return _u
+}
+
+// ClearAffiliatePrincipal clears the value of the "affiliate_principal" field.
+func (_u *RedeemCodeUpdateOne) ClearAffiliatePrincipal() *RedeemCodeUpdateOne {
+	_u.mutation.ClearAffiliatePrincipal()
+	return _u
+}
+
+// SetAffiliateCurrency sets the "affiliate_currency" field.
+func (_u *RedeemCodeUpdateOne) SetAffiliateCurrency(v string) *RedeemCodeUpdateOne {
+	_u.mutation.SetAffiliateCurrency(v)
+	return _u
+}
+
+// SetNillableAffiliateCurrency sets the "affiliate_currency" field if the given value is not nil.
+func (_u *RedeemCodeUpdateOne) SetNillableAffiliateCurrency(v *string) *RedeemCodeUpdateOne {
+	if v != nil {
+		_u.SetAffiliateCurrency(*v)
+	}
+	return _u
+}
+
+// SetAffiliateConfirmedBy sets the "affiliate_confirmed_by" field.
+func (_u *RedeemCodeUpdateOne) SetAffiliateConfirmedBy(v int64) *RedeemCodeUpdateOne {
+	_u.mutation.ResetAffiliateConfirmedBy()
+	_u.mutation.SetAffiliateConfirmedBy(v)
+	return _u
+}
+
+// SetNillableAffiliateConfirmedBy sets the "affiliate_confirmed_by" field if the given value is not nil.
+func (_u *RedeemCodeUpdateOne) SetNillableAffiliateConfirmedBy(v *int64) *RedeemCodeUpdateOne {
+	if v != nil {
+		_u.SetAffiliateConfirmedBy(*v)
+	}
+	return _u
+}
+
+// AddAffiliateConfirmedBy adds value to the "affiliate_confirmed_by" field.
+func (_u *RedeemCodeUpdateOne) AddAffiliateConfirmedBy(v int64) *RedeemCodeUpdateOne {
+	_u.mutation.AddAffiliateConfirmedBy(v)
+	return _u
+}
+
+// ClearAffiliateConfirmedBy clears the value of the "affiliate_confirmed_by" field.
+func (_u *RedeemCodeUpdateOne) ClearAffiliateConfirmedBy() *RedeemCodeUpdateOne {
+	_u.mutation.ClearAffiliateConfirmedBy()
+	return _u
+}
+
 // SetOrderCurrency sets the "order_currency" field.
 func (_u *RedeemCodeUpdateOne) SetOrderCurrency(v string) *RedeemCodeUpdateOne {
 	_u.mutation.SetOrderCurrency(v)
@@ -927,6 +1089,11 @@ func (_u *RedeemCodeUpdateOne) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "RedeemCode.status": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.AffiliateCurrency(); ok {
+		if err := redeemcode.AffiliateCurrencyValidator(v); err != nil {
+			return &ValidationError{Name: "affiliate_currency", err: fmt.Errorf(`ent: validator failed for field "RedeemCode.affiliate_currency": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.OrderCurrency(); ok {
 		if err := redeemcode.OrderCurrencyValidator(v); err != nil {
 			return &ValidationError{Name: "order_currency", err: fmt.Errorf(`ent: validator failed for field "RedeemCode.order_currency": %w`, err)}
@@ -1004,6 +1171,27 @@ func (_u *RedeemCodeUpdateOne) sqlSave(ctx context.Context) (_node *RedeemCode, 
 	}
 	if value, ok := _u.mutation.GenerateOrder(); ok {
 		_spec.SetField(redeemcode.FieldGenerateOrder, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.AffiliatePrincipal(); ok {
+		_spec.SetField(redeemcode.FieldAffiliatePrincipal, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedAffiliatePrincipal(); ok {
+		_spec.AddField(redeemcode.FieldAffiliatePrincipal, field.TypeFloat64, value)
+	}
+	if _u.mutation.AffiliatePrincipalCleared() {
+		_spec.ClearField(redeemcode.FieldAffiliatePrincipal, field.TypeFloat64)
+	}
+	if value, ok := _u.mutation.AffiliateCurrency(); ok {
+		_spec.SetField(redeemcode.FieldAffiliateCurrency, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.AffiliateConfirmedBy(); ok {
+		_spec.SetField(redeemcode.FieldAffiliateConfirmedBy, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAffiliateConfirmedBy(); ok {
+		_spec.AddField(redeemcode.FieldAffiliateConfirmedBy, field.TypeInt64, value)
+	}
+	if _u.mutation.AffiliateConfirmedByCleared() {
+		_spec.ClearField(redeemcode.FieldAffiliateConfirmedBy, field.TypeInt64)
 	}
 	if value, ok := _u.mutation.OrderCurrency(); ok {
 		_spec.SetField(redeemcode.FieldOrderCurrency, field.TypeString, value)

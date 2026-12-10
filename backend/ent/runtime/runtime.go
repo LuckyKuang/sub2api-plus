@@ -22,6 +22,7 @@ import (
 	"github.com/LuckyKuang/sub2api-plus/ent/compositemodelroute"
 	"github.com/LuckyKuang/sub2api-plus/ent/errorpassthroughrule"
 	"github.com/LuckyKuang/sub2api-plus/ent/group"
+	"github.com/LuckyKuang/sub2api-plus/ent/groupbalancegrant"
 	"github.com/LuckyKuang/sub2api-plus/ent/idempotencyrecord"
 	"github.com/LuckyKuang/sub2api-plus/ent/identityadoptiondecision"
 	"github.com/LuckyKuang/sub2api-plus/ent/paymentauditlog"
@@ -534,109 +535,109 @@ func init() {
 	// batchimagejob.BatchIDValidator is a validator for the "batch_id" field. It is called by the builders before save.
 	batchimagejob.BatchIDValidator = batchimagejobDescBatchID.Validators[0].(func(string) error)
 	// batchimagejobDescProvider is the schema descriptor for provider field.
-	batchimagejobDescProvider := batchimagejobFields[4].Descriptor()
+	batchimagejobDescProvider := batchimagejobFields[5].Descriptor()
 	// batchimagejob.ProviderValidator is a validator for the "provider" field. It is called by the builders before save.
 	batchimagejob.ProviderValidator = batchimagejobDescProvider.Validators[0].(func(string) error)
 	// batchimagejobDescModel is the schema descriptor for model field.
-	batchimagejobDescModel := batchimagejobFields[5].Descriptor()
+	batchimagejobDescModel := batchimagejobFields[6].Descriptor()
 	// batchimagejob.ModelValidator is a validator for the "model" field. It is called by the builders before save.
 	batchimagejob.ModelValidator = batchimagejobDescModel.Validators[0].(func(string) error)
 	// batchimagejobDescTaskName is the schema descriptor for task_name field.
-	batchimagejobDescTaskName := batchimagejobFields[6].Descriptor()
+	batchimagejobDescTaskName := batchimagejobFields[7].Descriptor()
 	// batchimagejob.DefaultTaskName holds the default value on creation for the task_name field.
 	batchimagejob.DefaultTaskName = batchimagejobDescTaskName.Default.(string)
 	// batchimagejob.TaskNameValidator is a validator for the "task_name" field. It is called by the builders before save.
 	batchimagejob.TaskNameValidator = batchimagejobDescTaskName.Validators[0].(func(string) error)
 	// batchimagejobDescStatus is the schema descriptor for status field.
-	batchimagejobDescStatus := batchimagejobFields[7].Descriptor()
+	batchimagejobDescStatus := batchimagejobFields[8].Descriptor()
 	// batchimagejob.DefaultStatus holds the default value on creation for the status field.
 	batchimagejob.DefaultStatus = batchimagejobDescStatus.Default.(string)
 	// batchimagejob.StatusValidator is a validator for the "status" field. It is called by the builders before save.
 	batchimagejob.StatusValidator = batchimagejobDescStatus.Validators[0].(func(string) error)
 	// batchimagejobDescProviderJobName is the schema descriptor for provider_job_name field.
-	batchimagejobDescProviderJobName := batchimagejobFields[8].Descriptor()
+	batchimagejobDescProviderJobName := batchimagejobFields[9].Descriptor()
 	// batchimagejob.ProviderJobNameValidator is a validator for the "provider_job_name" field. It is called by the builders before save.
 	batchimagejob.ProviderJobNameValidator = batchimagejobDescProviderJobName.Validators[0].(func(string) error)
 	// batchimagejobDescProviderInputRef is the schema descriptor for provider_input_ref field.
-	batchimagejobDescProviderInputRef := batchimagejobFields[9].Descriptor()
+	batchimagejobDescProviderInputRef := batchimagejobFields[10].Descriptor()
 	// batchimagejob.ProviderInputRefValidator is a validator for the "provider_input_ref" field. It is called by the builders before save.
 	batchimagejob.ProviderInputRefValidator = batchimagejobDescProviderInputRef.Validators[0].(func(string) error)
 	// batchimagejobDescProviderOutputRef is the schema descriptor for provider_output_ref field.
-	batchimagejobDescProviderOutputRef := batchimagejobFields[10].Descriptor()
+	batchimagejobDescProviderOutputRef := batchimagejobFields[11].Descriptor()
 	// batchimagejob.ProviderOutputRefValidator is a validator for the "provider_output_ref" field. It is called by the builders before save.
 	batchimagejob.ProviderOutputRefValidator = batchimagejobDescProviderOutputRef.Validators[0].(func(string) error)
 	// batchimagejobDescGcsInputURI is the schema descriptor for gcs_input_uri field.
-	batchimagejobDescGcsInputURI := batchimagejobFields[11].Descriptor()
+	batchimagejobDescGcsInputURI := batchimagejobFields[12].Descriptor()
 	// batchimagejob.GcsInputURIValidator is a validator for the "gcs_input_uri" field. It is called by the builders before save.
 	batchimagejob.GcsInputURIValidator = batchimagejobDescGcsInputURI.Validators[0].(func(string) error)
 	// batchimagejobDescGcsOutputURI is the schema descriptor for gcs_output_uri field.
-	batchimagejobDescGcsOutputURI := batchimagejobFields[12].Descriptor()
+	batchimagejobDescGcsOutputURI := batchimagejobFields[13].Descriptor()
 	// batchimagejob.GcsOutputURIValidator is a validator for the "gcs_output_uri" field. It is called by the builders before save.
 	batchimagejob.GcsOutputURIValidator = batchimagejobDescGcsOutputURI.Validators[0].(func(string) error)
 	// batchimagejobDescSuccessCount is the schema descriptor for success_count field.
-	batchimagejobDescSuccessCount := batchimagejobFields[14].Descriptor()
+	batchimagejobDescSuccessCount := batchimagejobFields[15].Descriptor()
 	// batchimagejob.DefaultSuccessCount holds the default value on creation for the success_count field.
 	batchimagejob.DefaultSuccessCount = batchimagejobDescSuccessCount.Default.(int)
 	// batchimagejobDescFailCount is the schema descriptor for fail_count field.
-	batchimagejobDescFailCount := batchimagejobFields[15].Descriptor()
+	batchimagejobDescFailCount := batchimagejobFields[16].Descriptor()
 	// batchimagejob.DefaultFailCount holds the default value on creation for the fail_count field.
 	batchimagejob.DefaultFailCount = batchimagejobDescFailCount.Default.(int)
 	// batchimagejobDescCancelledCount is the schema descriptor for cancelled_count field.
-	batchimagejobDescCancelledCount := batchimagejobFields[16].Descriptor()
+	batchimagejobDescCancelledCount := batchimagejobFields[17].Descriptor()
 	// batchimagejob.DefaultCancelledCount holds the default value on creation for the cancelled_count field.
 	batchimagejob.DefaultCancelledCount = batchimagejobDescCancelledCount.Default.(int)
 	// batchimagejobDescEstimatedCost is the schema descriptor for estimated_cost field.
-	batchimagejobDescEstimatedCost := batchimagejobFields[17].Descriptor()
+	batchimagejobDescEstimatedCost := batchimagejobFields[18].Descriptor()
 	// batchimagejob.DefaultEstimatedCost holds the default value on creation for the estimated_cost field.
 	batchimagejob.DefaultEstimatedCost = batchimagejobDescEstimatedCost.Default.(float64)
 	// batchimagejobDescBillingRateSnapshot is the schema descriptor for billing_rate_snapshot field.
-	batchimagejobDescBillingRateSnapshot := batchimagejobFields[20].Descriptor()
+	batchimagejobDescBillingRateSnapshot := batchimagejobFields[21].Descriptor()
 	// batchimagejob.DefaultBillingRateSnapshot holds the default value on creation for the billing_rate_snapshot field.
 	batchimagejob.DefaultBillingRateSnapshot = batchimagejobDescBillingRateSnapshot.Default.(map[string]interface{})
 	// batchimagejobDescInboundDomain is the schema descriptor for inbound_domain field.
-	batchimagejobDescInboundDomain := batchimagejobFields[21].Descriptor()
+	batchimagejobDescInboundDomain := batchimagejobFields[22].Descriptor()
 	// batchimagejob.InboundDomainValidator is a validator for the "inbound_domain" field. It is called by the builders before save.
 	batchimagejob.InboundDomainValidator = batchimagejobDescInboundDomain.Validators[0].(func(string) error)
 	// batchimagejobDescCurrency is the schema descriptor for currency field.
-	batchimagejobDescCurrency := batchimagejobFields[22].Descriptor()
+	batchimagejobDescCurrency := batchimagejobFields[23].Descriptor()
 	// batchimagejob.DefaultCurrency holds the default value on creation for the currency field.
 	batchimagejob.DefaultCurrency = batchimagejobDescCurrency.Default.(string)
 	// batchimagejob.CurrencyValidator is a validator for the "currency" field. It is called by the builders before save.
 	batchimagejob.CurrencyValidator = batchimagejobDescCurrency.Validators[0].(func(string) error)
 	// batchimagejobDescHoldID is the schema descriptor for hold_id field.
-	batchimagejobDescHoldID := batchimagejobFields[23].Descriptor()
+	batchimagejobDescHoldID := batchimagejobFields[24].Descriptor()
 	// batchimagejob.HoldIDValidator is a validator for the "hold_id" field. It is called by the builders before save.
 	batchimagejob.HoldIDValidator = batchimagejobDescHoldID.Validators[0].(func(string) error)
 	// batchimagejobDescIdempotencyKey is the schema descriptor for idempotency_key field.
-	batchimagejobDescIdempotencyKey := batchimagejobFields[24].Descriptor()
+	batchimagejobDescIdempotencyKey := batchimagejobFields[25].Descriptor()
 	// batchimagejob.IdempotencyKeyValidator is a validator for the "idempotency_key" field. It is called by the builders before save.
 	batchimagejob.IdempotencyKeyValidator = batchimagejobDescIdempotencyKey.Validators[0].(func(string) error)
 	// batchimagejobDescRequestHash is the schema descriptor for request_hash field.
-	batchimagejobDescRequestHash := batchimagejobFields[25].Descriptor()
+	batchimagejobDescRequestHash := batchimagejobFields[26].Descriptor()
 	// batchimagejob.RequestHashValidator is a validator for the "request_hash" field. It is called by the builders before save.
 	batchimagejob.RequestHashValidator = batchimagejobDescRequestHash.Validators[0].(func(string) error)
 	// batchimagejobDescManifestHash is the schema descriptor for manifest_hash field.
-	batchimagejobDescManifestHash := batchimagejobFields[26].Descriptor()
+	batchimagejobDescManifestHash := batchimagejobFields[27].Descriptor()
 	// batchimagejob.ManifestHashValidator is a validator for the "manifest_hash" field. It is called by the builders before save.
 	batchimagejob.ManifestHashValidator = batchimagejobDescManifestHash.Validators[0].(func(string) error)
 	// batchimagejobDescRetryCount is the schema descriptor for retry_count field.
-	batchimagejobDescRetryCount := batchimagejobFields[27].Descriptor()
+	batchimagejobDescRetryCount := batchimagejobFields[28].Descriptor()
 	// batchimagejob.DefaultRetryCount holds the default value on creation for the retry_count field.
 	batchimagejob.DefaultRetryCount = batchimagejobDescRetryCount.Default.(int)
 	// batchimagejobDescVersion is the schema descriptor for version field.
-	batchimagejobDescVersion := batchimagejobFields[28].Descriptor()
+	batchimagejobDescVersion := batchimagejobFields[29].Descriptor()
 	// batchimagejob.DefaultVersion holds the default value on creation for the version field.
 	batchimagejob.DefaultVersion = batchimagejobDescVersion.Default.(int)
 	// batchimagejobDescLastErrorCode is the schema descriptor for last_error_code field.
-	batchimagejobDescLastErrorCode := batchimagejobFields[34].Descriptor()
+	batchimagejobDescLastErrorCode := batchimagejobFields[35].Descriptor()
 	// batchimagejob.LastErrorCodeValidator is a validator for the "last_error_code" field. It is called by the builders before save.
 	batchimagejob.LastErrorCodeValidator = batchimagejobDescLastErrorCode.Validators[0].(func(string) error)
 	// batchimagejobDescCreatedAt is the schema descriptor for created_at field.
-	batchimagejobDescCreatedAt := batchimagejobFields[36].Descriptor()
+	batchimagejobDescCreatedAt := batchimagejobFields[37].Descriptor()
 	// batchimagejob.DefaultCreatedAt holds the default value on creation for the created_at field.
 	batchimagejob.DefaultCreatedAt = batchimagejobDescCreatedAt.Default.(func() time.Time)
 	// batchimagejobDescUpdatedAt is the schema descriptor for updated_at field.
-	batchimagejobDescUpdatedAt := batchimagejobFields[37].Descriptor()
+	batchimagejobDescUpdatedAt := batchimagejobFields[38].Descriptor()
 	// batchimagejob.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	batchimagejob.DefaultUpdatedAt = batchimagejobDescUpdatedAt.Default.(func() time.Time)
 	// batchimagejob.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
@@ -1350,6 +1351,28 @@ func init() {
 	groupDescProfitSafetyBuffer := groupFields[73].Descriptor()
 	// group.DefaultProfitSafetyBuffer holds the default value on creation for the profit_safety_buffer field.
 	group.DefaultProfitSafetyBuffer = groupDescProfitSafetyBuffer.Default.(float64)
+	groupbalancegrantFields := schema.GroupBalanceGrant{}.Fields()
+	_ = groupbalancegrantFields
+	// groupbalancegrantDescSourceCode is the schema descriptor for source_code field.
+	groupbalancegrantDescSourceCode := groupbalancegrantFields[3].Descriptor()
+	// groupbalancegrant.DefaultSourceCode holds the default value on creation for the source_code field.
+	groupbalancegrant.DefaultSourceCode = groupbalancegrantDescSourceCode.Default.(string)
+	// groupbalancegrant.SourceCodeValidator is a validator for the "source_code" field. It is called by the builders before save.
+	groupbalancegrant.SourceCodeValidator = groupbalancegrantDescSourceCode.Validators[0].(func(string) error)
+	// groupbalancegrantDescReserved is the schema descriptor for reserved field.
+	groupbalancegrantDescReserved := groupbalancegrantFields[6].Descriptor()
+	// groupbalancegrant.DefaultReserved holds the default value on creation for the reserved field.
+	groupbalancegrant.DefaultReserved = groupbalancegrantDescReserved.Default.(float64)
+	// groupbalancegrantDescCreatedAt is the schema descriptor for created_at field.
+	groupbalancegrantDescCreatedAt := groupbalancegrantFields[8].Descriptor()
+	// groupbalancegrant.DefaultCreatedAt holds the default value on creation for the created_at field.
+	groupbalancegrant.DefaultCreatedAt = groupbalancegrantDescCreatedAt.Default.(func() time.Time)
+	// groupbalancegrantDescUpdatedAt is the schema descriptor for updated_at field.
+	groupbalancegrantDescUpdatedAt := groupbalancegrantFields[9].Descriptor()
+	// groupbalancegrant.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	groupbalancegrant.DefaultUpdatedAt = groupbalancegrantDescUpdatedAt.Default.(func() time.Time)
+	// groupbalancegrant.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	groupbalancegrant.UpdateDefaultUpdatedAt = groupbalancegrantDescUpdatedAt.UpdateDefault.(func() time.Time)
 	idempotencyrecordMixin := schema.IdempotencyRecord{}.Mixin()
 	idempotencyrecordMixinFields0 := idempotencyrecordMixin[0].Fields()
 	_ = idempotencyrecordMixinFields0
@@ -1484,62 +1507,68 @@ func init() {
 	paymentorder.DefaultCurrency = paymentorderDescCurrency.Default.(string)
 	// paymentorder.CurrencyValidator is a validator for the "currency" field. It is called by the builders before save.
 	paymentorder.CurrencyValidator = paymentorderDescCurrency.Validators[0].(func(string) error)
+	// paymentorderDescAffiliateCurrency is the schema descriptor for affiliate_currency field.
+	paymentorderDescAffiliateCurrency := paymentorderFields[19].Descriptor()
+	// paymentorder.DefaultAffiliateCurrency holds the default value on creation for the affiliate_currency field.
+	paymentorder.DefaultAffiliateCurrency = paymentorderDescAffiliateCurrency.Default.(string)
+	// paymentorder.AffiliateCurrencyValidator is a validator for the "affiliate_currency" field. It is called by the builders before save.
+	paymentorder.AffiliateCurrencyValidator = paymentorderDescAffiliateCurrency.Validators[0].(func(string) error)
 	// paymentorderDescPlanName is the schema descriptor for plan_name field.
-	paymentorderDescPlanName := paymentorderFields[17].Descriptor()
+	paymentorderDescPlanName := paymentorderFields[20].Descriptor()
 	// paymentorder.DefaultPlanName holds the default value on creation for the plan_name field.
 	paymentorder.DefaultPlanName = paymentorderDescPlanName.Default.(string)
 	// paymentorder.PlanNameValidator is a validator for the "plan_name" field. It is called by the builders before save.
 	paymentorder.PlanNameValidator = paymentorderDescPlanName.Validators[0].(func(string) error)
 	// paymentorderDescPricingPolicyVersion is the schema descriptor for pricing_policy_version field.
-	paymentorderDescPricingPolicyVersion := paymentorderFields[18].Descriptor()
+	paymentorderDescPricingPolicyVersion := paymentorderFields[21].Descriptor()
 	// paymentorder.DefaultPricingPolicyVersion holds the default value on creation for the pricing_policy_version field.
 	paymentorder.DefaultPricingPolicyVersion = paymentorderDescPricingPolicyVersion.Default.(int64)
 	// paymentorderDescOrderType is the schema descriptor for order_type field.
-	paymentorderDescOrderType := paymentorderFields[21].Descriptor()
+	paymentorderDescOrderType := paymentorderFields[24].Descriptor()
 	// paymentorder.DefaultOrderType holds the default value on creation for the order_type field.
 	paymentorder.DefaultOrderType = paymentorderDescOrderType.Default.(string)
 	// paymentorder.OrderTypeValidator is a validator for the "order_type" field. It is called by the builders before save.
 	paymentorder.OrderTypeValidator = paymentorderDescOrderType.Validators[0].(func(string) error)
 	// paymentorderDescProviderInstanceID is the schema descriptor for provider_instance_id field.
-	paymentorderDescProviderInstanceID := paymentorderFields[25].Descriptor()
+	paymentorderDescProviderInstanceID := paymentorderFields[28].Descriptor()
 	// paymentorder.ProviderInstanceIDValidator is a validator for the "provider_instance_id" field. It is called by the builders before save.
 	paymentorder.ProviderInstanceIDValidator = paymentorderDescProviderInstanceID.Validators[0].(func(string) error)
 	// paymentorderDescProviderKey is the schema descriptor for provider_key field.
-	paymentorderDescProviderKey := paymentorderFields[26].Descriptor()
+	paymentorderDescProviderKey := paymentorderFields[29].Descriptor()
 	// paymentorder.ProviderKeyValidator is a validator for the "provider_key" field. It is called by the builders before save.
 	paymentorder.ProviderKeyValidator = paymentorderDescProviderKey.Validators[0].(func(string) error)
 	// paymentorderDescStatus is the schema descriptor for status field.
-	paymentorderDescStatus := paymentorderFields[28].Descriptor()
+	paymentorderDescStatus := paymentorderFields[31].Descriptor()
 	// paymentorder.DefaultStatus holds the default value on creation for the status field.
 	paymentorder.DefaultStatus = paymentorderDescStatus.Default.(string)
 	// paymentorder.StatusValidator is a validator for the "status" field. It is called by the builders before save.
 	paymentorder.StatusValidator = paymentorderDescStatus.Validators[0].(func(string) error)
 	// paymentorderDescRefundAmount is the schema descriptor for refund_amount field.
-	paymentorderDescRefundAmount := paymentorderFields[29].Descriptor()
+	paymentorderDescRefundAmount := paymentorderFields[32].Descriptor()
 	// paymentorder.DefaultRefundAmount holds the default value on creation for the refund_amount field.
 	paymentorder.DefaultRefundAmount = paymentorderDescRefundAmount.Default.(float64)
 	// paymentorderDescForceRefund is the schema descriptor for force_refund field.
-	paymentorderDescForceRefund := paymentorderFields[32].Descriptor()
+	paymentorderDescForceRefund := paymentorderFields[35].Descriptor()
 	// paymentorder.DefaultForceRefund holds the default value on creation for the force_refund field.
 	paymentorder.DefaultForceRefund = paymentorderDescForceRefund.Default.(bool)
 	// paymentorderDescRefundRequestedBy is the schema descriptor for refund_requested_by field.
-	paymentorderDescRefundRequestedBy := paymentorderFields[35].Descriptor()
+	paymentorderDescRefundRequestedBy := paymentorderFields[38].Descriptor()
 	// paymentorder.RefundRequestedByValidator is a validator for the "refund_requested_by" field. It is called by the builders before save.
 	paymentorder.RefundRequestedByValidator = paymentorderDescRefundRequestedBy.Validators[0].(func(string) error)
 	// paymentorderDescClientIP is the schema descriptor for client_ip field.
-	paymentorderDescClientIP := paymentorderFields[41].Descriptor()
+	paymentorderDescClientIP := paymentorderFields[44].Descriptor()
 	// paymentorder.ClientIPValidator is a validator for the "client_ip" field. It is called by the builders before save.
 	paymentorder.ClientIPValidator = paymentorderDescClientIP.Validators[0].(func(string) error)
 	// paymentorderDescSrcHost is the schema descriptor for src_host field.
-	paymentorderDescSrcHost := paymentorderFields[42].Descriptor()
+	paymentorderDescSrcHost := paymentorderFields[45].Descriptor()
 	// paymentorder.SrcHostValidator is a validator for the "src_host" field. It is called by the builders before save.
 	paymentorder.SrcHostValidator = paymentorderDescSrcHost.Validators[0].(func(string) error)
 	// paymentorderDescCreatedAt is the schema descriptor for created_at field.
-	paymentorderDescCreatedAt := paymentorderFields[44].Descriptor()
+	paymentorderDescCreatedAt := paymentorderFields[47].Descriptor()
 	// paymentorder.DefaultCreatedAt holds the default value on creation for the created_at field.
 	paymentorder.DefaultCreatedAt = paymentorderDescCreatedAt.Default.(func() time.Time)
 	// paymentorderDescUpdatedAt is the schema descriptor for updated_at field.
-	paymentorderDescUpdatedAt := paymentorderFields[45].Descriptor()
+	paymentorderDescUpdatedAt := paymentorderFields[48].Descriptor()
 	// paymentorder.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	paymentorder.DefaultUpdatedAt = paymentorderDescUpdatedAt.Default.(func() time.Time)
 	// paymentorder.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
@@ -2316,24 +2345,30 @@ func init() {
 	redeemcodeDescGenerateOrder := redeemcodeFields[10].Descriptor()
 	// redeemcode.DefaultGenerateOrder holds the default value on creation for the generate_order field.
 	redeemcode.DefaultGenerateOrder = redeemcodeDescGenerateOrder.Default.(bool)
+	// redeemcodeDescAffiliateCurrency is the schema descriptor for affiliate_currency field.
+	redeemcodeDescAffiliateCurrency := redeemcodeFields[12].Descriptor()
+	// redeemcode.DefaultAffiliateCurrency holds the default value on creation for the affiliate_currency field.
+	redeemcode.DefaultAffiliateCurrency = redeemcodeDescAffiliateCurrency.Default.(string)
+	// redeemcode.AffiliateCurrencyValidator is a validator for the "affiliate_currency" field. It is called by the builders before save.
+	redeemcode.AffiliateCurrencyValidator = redeemcodeDescAffiliateCurrency.Validators[0].(func(string) error)
 	// redeemcodeDescOrderCurrency is the schema descriptor for order_currency field.
-	redeemcodeDescOrderCurrency := redeemcodeFields[11].Descriptor()
+	redeemcodeDescOrderCurrency := redeemcodeFields[14].Descriptor()
 	// redeemcode.DefaultOrderCurrency holds the default value on creation for the order_currency field.
 	redeemcode.DefaultOrderCurrency = redeemcodeDescOrderCurrency.Default.(string)
 	// redeemcode.OrderCurrencyValidator is a validator for the "order_currency" field. It is called by the builders before save.
 	redeemcode.OrderCurrencyValidator = redeemcodeDescOrderCurrency.Validators[0].(func(string) error)
 	// redeemcodeDescOrderAmount is the schema descriptor for order_amount field.
-	redeemcodeDescOrderAmount := redeemcodeFields[12].Descriptor()
+	redeemcodeDescOrderAmount := redeemcodeFields[15].Descriptor()
 	// redeemcode.DefaultOrderAmount holds the default value on creation for the order_amount field.
 	redeemcode.DefaultOrderAmount = redeemcodeDescOrderAmount.Default.(float64)
 	// redeemcodeDescOrderPlanName is the schema descriptor for order_plan_name field.
-	redeemcodeDescOrderPlanName := redeemcodeFields[14].Descriptor()
+	redeemcodeDescOrderPlanName := redeemcodeFields[17].Descriptor()
 	// redeemcode.DefaultOrderPlanName holds the default value on creation for the order_plan_name field.
 	redeemcode.DefaultOrderPlanName = redeemcodeDescOrderPlanName.Default.(string)
 	// redeemcode.OrderPlanNameValidator is a validator for the "order_plan_name" field. It is called by the builders before save.
 	redeemcode.OrderPlanNameValidator = redeemcodeDescOrderPlanName.Validators[0].(func(string) error)
 	// redeemcodeDescValidityDays is the schema descriptor for validity_days field.
-	redeemcodeDescValidityDays := redeemcodeFields[15].Descriptor()
+	redeemcodeDescValidityDays := redeemcodeFields[18].Descriptor()
 	// redeemcode.DefaultValidityDays holds the default value on creation for the validity_days field.
 	redeemcode.DefaultValidityDays = redeemcodeDescValidityDays.Default.(int)
 	securitysecretMixin := schema.SecuritySecret{}.Mixin()

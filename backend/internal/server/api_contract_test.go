@@ -731,6 +731,8 @@ func TestAPIContracts(t *testing.T) {
 					service.SettingKeyTablePageSizeOptions: "[10,20,50,100]",
 
 					service.SettingKeyGatewayIngressTimeouts: `[{"domain":"a.demo.com","timeout_seconds":120}]`,
+					service.SettingKeyAffiliateOrderRequired: "true",
+					service.SettingKeyAffiliateCNYPerUSD:     "7.12",
 
 					service.SettingKeyOpsMonitoringEnabled:                               "false",
 					service.SettingKeyOpsRealtimeMonitoringEnabled:                       "true",
@@ -918,6 +920,8 @@ func TestAPIContracts(t *testing.T) {
 					"affiliate_rebate_duration_days": 0,
 					"affiliate_rebate_per_invitee_cap": 0,
 					"affiliate_admin_recharge_enabled": false,
+					"affiliate_order_required": true,
+					"affiliate_cny_per_usd": "7.12",
 					"default_user_rpm_limit": 0,
 					"default_subscriptions": [],
 					"pricing_fallback_models": {
@@ -1291,6 +1295,8 @@ func TestAPIContracts(t *testing.T) {
 					"affiliate_rebate_duration_days": 0,
 					"affiliate_rebate_per_invitee_cap": 0,
 					"affiliate_admin_recharge_enabled": false,
+					"affiliate_order_required": false,
+					"affiliate_cny_per_usd": "",
 					"default_user_rpm_limit": 0,
 					"default_subscriptions": [],
 					"pricing_fallback_models": {
@@ -1652,7 +1658,7 @@ func newContractDeps(t *testing.T) *contractDeps {
 	subscriptionService := service.NewSubscriptionService(groupRepo, userSubRepo, nil, nil, cfg)
 	subscriptionHandler := handler.NewSubscriptionHandler(subscriptionService)
 
-	redeemService := service.NewRedeemService(redeemRepo, userRepo, subscriptionService, nil, nil, nil, nil, nil)
+	redeemService := service.NewRedeemService(redeemRepo, userRepo, subscriptionService, nil, nil, nil, nil, nil, nil)
 	redeemHandler := handler.NewRedeemHandler(redeemService)
 
 	settingRepo := newStubSettingRepo()

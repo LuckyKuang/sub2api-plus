@@ -71,7 +71,7 @@ export async function generate(
   groupId?: number | null,
   validityDays?: number,
   expiresInDays?: number | null,
-  order?: { generate_order: boolean; order_currency: string; order_plan_id: number | null }
+  order?: { generate_order: boolean; order_currency: string; order_plan_id: number | null; affiliate_principal?: number; affiliate_currency?: string }
 ): Promise<RedeemCode[]> {
   const payload: GenerateRedeemCodesRequest = {
     count,
@@ -80,8 +80,15 @@ export async function generate(
     ...order
   }
 
-  // 订阅类型专用字段
+  // 订阅与分组余额类型专用字段
   if (type === 'subscription') {
+    payload.group_id = groupId
+    if (validityDays && validityDays > 0) {
+      payload.validity_days = validityDays
+    }
+  }
+  // 分组余额：group_id 为消费分组；省略 validity_days 表示永久余额。
+  if (type === 'group_balance') {
     payload.group_id = groupId
     if (validityDays && validityDays > 0) {
       payload.validity_days = validityDays

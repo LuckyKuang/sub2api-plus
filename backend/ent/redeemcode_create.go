@@ -170,6 +170,48 @@ func (_c *RedeemCodeCreate) SetNillableGenerateOrder(v *bool) *RedeemCodeCreate 
 	return _c
 }
 
+// SetAffiliatePrincipal sets the "affiliate_principal" field.
+func (_c *RedeemCodeCreate) SetAffiliatePrincipal(v float64) *RedeemCodeCreate {
+	_c.mutation.SetAffiliatePrincipal(v)
+	return _c
+}
+
+// SetNillableAffiliatePrincipal sets the "affiliate_principal" field if the given value is not nil.
+func (_c *RedeemCodeCreate) SetNillableAffiliatePrincipal(v *float64) *RedeemCodeCreate {
+	if v != nil {
+		_c.SetAffiliatePrincipal(*v)
+	}
+	return _c
+}
+
+// SetAffiliateCurrency sets the "affiliate_currency" field.
+func (_c *RedeemCodeCreate) SetAffiliateCurrency(v string) *RedeemCodeCreate {
+	_c.mutation.SetAffiliateCurrency(v)
+	return _c
+}
+
+// SetNillableAffiliateCurrency sets the "affiliate_currency" field if the given value is not nil.
+func (_c *RedeemCodeCreate) SetNillableAffiliateCurrency(v *string) *RedeemCodeCreate {
+	if v != nil {
+		_c.SetAffiliateCurrency(*v)
+	}
+	return _c
+}
+
+// SetAffiliateConfirmedBy sets the "affiliate_confirmed_by" field.
+func (_c *RedeemCodeCreate) SetAffiliateConfirmedBy(v int64) *RedeemCodeCreate {
+	_c.mutation.SetAffiliateConfirmedBy(v)
+	return _c
+}
+
+// SetNillableAffiliateConfirmedBy sets the "affiliate_confirmed_by" field if the given value is not nil.
+func (_c *RedeemCodeCreate) SetNillableAffiliateConfirmedBy(v *int64) *RedeemCodeCreate {
+	if v != nil {
+		_c.SetAffiliateConfirmedBy(*v)
+	}
+	return _c
+}
+
 // SetOrderCurrency sets the "order_currency" field.
 func (_c *RedeemCodeCreate) SetOrderCurrency(v string) *RedeemCodeCreate {
 	_c.mutation.SetOrderCurrency(v)
@@ -319,6 +361,10 @@ func (_c *RedeemCodeCreate) defaults() {
 		v := redeemcode.DefaultGenerateOrder
 		_c.mutation.SetGenerateOrder(v)
 	}
+	if _, ok := _c.mutation.AffiliateCurrency(); !ok {
+		v := redeemcode.DefaultAffiliateCurrency
+		_c.mutation.SetAffiliateCurrency(v)
+	}
 	if _, ok := _c.mutation.OrderCurrency(); !ok {
 		v := redeemcode.DefaultOrderCurrency
 		_c.mutation.SetOrderCurrency(v)
@@ -371,6 +417,14 @@ func (_c *RedeemCodeCreate) check() error {
 	}
 	if _, ok := _c.mutation.GenerateOrder(); !ok {
 		return &ValidationError{Name: "generate_order", err: errors.New(`ent: missing required field "RedeemCode.generate_order"`)}
+	}
+	if _, ok := _c.mutation.AffiliateCurrency(); !ok {
+		return &ValidationError{Name: "affiliate_currency", err: errors.New(`ent: missing required field "RedeemCode.affiliate_currency"`)}
+	}
+	if v, ok := _c.mutation.AffiliateCurrency(); ok {
+		if err := redeemcode.AffiliateCurrencyValidator(v); err != nil {
+			return &ValidationError{Name: "affiliate_currency", err: fmt.Errorf(`ent: validator failed for field "RedeemCode.affiliate_currency": %w`, err)}
+		}
 	}
 	if _, ok := _c.mutation.OrderCurrency(); !ok {
 		return &ValidationError{Name: "order_currency", err: errors.New(`ent: missing required field "RedeemCode.order_currency"`)}
@@ -456,6 +510,18 @@ func (_c *RedeemCodeCreate) createSpec() (*RedeemCode, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.GenerateOrder(); ok {
 		_spec.SetField(redeemcode.FieldGenerateOrder, field.TypeBool, value)
 		_node.GenerateOrder = value
+	}
+	if value, ok := _c.mutation.AffiliatePrincipal(); ok {
+		_spec.SetField(redeemcode.FieldAffiliatePrincipal, field.TypeFloat64, value)
+		_node.AffiliatePrincipal = &value
+	}
+	if value, ok := _c.mutation.AffiliateCurrency(); ok {
+		_spec.SetField(redeemcode.FieldAffiliateCurrency, field.TypeString, value)
+		_node.AffiliateCurrency = value
+	}
+	if value, ok := _c.mutation.AffiliateConfirmedBy(); ok {
+		_spec.SetField(redeemcode.FieldAffiliateConfirmedBy, field.TypeInt64, value)
+		_node.AffiliateConfirmedBy = &value
 	}
 	if value, ok := _c.mutation.OrderCurrency(); ok {
 		_spec.SetField(redeemcode.FieldOrderCurrency, field.TypeString, value)
@@ -716,6 +782,66 @@ func (u *RedeemCodeUpsert) SetGenerateOrder(v bool) *RedeemCodeUpsert {
 // UpdateGenerateOrder sets the "generate_order" field to the value that was provided on create.
 func (u *RedeemCodeUpsert) UpdateGenerateOrder() *RedeemCodeUpsert {
 	u.SetExcluded(redeemcode.FieldGenerateOrder)
+	return u
+}
+
+// SetAffiliatePrincipal sets the "affiliate_principal" field.
+func (u *RedeemCodeUpsert) SetAffiliatePrincipal(v float64) *RedeemCodeUpsert {
+	u.Set(redeemcode.FieldAffiliatePrincipal, v)
+	return u
+}
+
+// UpdateAffiliatePrincipal sets the "affiliate_principal" field to the value that was provided on create.
+func (u *RedeemCodeUpsert) UpdateAffiliatePrincipal() *RedeemCodeUpsert {
+	u.SetExcluded(redeemcode.FieldAffiliatePrincipal)
+	return u
+}
+
+// AddAffiliatePrincipal adds v to the "affiliate_principal" field.
+func (u *RedeemCodeUpsert) AddAffiliatePrincipal(v float64) *RedeemCodeUpsert {
+	u.Add(redeemcode.FieldAffiliatePrincipal, v)
+	return u
+}
+
+// ClearAffiliatePrincipal clears the value of the "affiliate_principal" field.
+func (u *RedeemCodeUpsert) ClearAffiliatePrincipal() *RedeemCodeUpsert {
+	u.SetNull(redeemcode.FieldAffiliatePrincipal)
+	return u
+}
+
+// SetAffiliateCurrency sets the "affiliate_currency" field.
+func (u *RedeemCodeUpsert) SetAffiliateCurrency(v string) *RedeemCodeUpsert {
+	u.Set(redeemcode.FieldAffiliateCurrency, v)
+	return u
+}
+
+// UpdateAffiliateCurrency sets the "affiliate_currency" field to the value that was provided on create.
+func (u *RedeemCodeUpsert) UpdateAffiliateCurrency() *RedeemCodeUpsert {
+	u.SetExcluded(redeemcode.FieldAffiliateCurrency)
+	return u
+}
+
+// SetAffiliateConfirmedBy sets the "affiliate_confirmed_by" field.
+func (u *RedeemCodeUpsert) SetAffiliateConfirmedBy(v int64) *RedeemCodeUpsert {
+	u.Set(redeemcode.FieldAffiliateConfirmedBy, v)
+	return u
+}
+
+// UpdateAffiliateConfirmedBy sets the "affiliate_confirmed_by" field to the value that was provided on create.
+func (u *RedeemCodeUpsert) UpdateAffiliateConfirmedBy() *RedeemCodeUpsert {
+	u.SetExcluded(redeemcode.FieldAffiliateConfirmedBy)
+	return u
+}
+
+// AddAffiliateConfirmedBy adds v to the "affiliate_confirmed_by" field.
+func (u *RedeemCodeUpsert) AddAffiliateConfirmedBy(v int64) *RedeemCodeUpsert {
+	u.Add(redeemcode.FieldAffiliateConfirmedBy, v)
+	return u
+}
+
+// ClearAffiliateConfirmedBy clears the value of the "affiliate_confirmed_by" field.
+func (u *RedeemCodeUpsert) ClearAffiliateConfirmedBy() *RedeemCodeUpsert {
+	u.SetNull(redeemcode.FieldAffiliateConfirmedBy)
 	return u
 }
 
@@ -1027,6 +1153,76 @@ func (u *RedeemCodeUpsertOne) SetGenerateOrder(v bool) *RedeemCodeUpsertOne {
 func (u *RedeemCodeUpsertOne) UpdateGenerateOrder() *RedeemCodeUpsertOne {
 	return u.Update(func(s *RedeemCodeUpsert) {
 		s.UpdateGenerateOrder()
+	})
+}
+
+// SetAffiliatePrincipal sets the "affiliate_principal" field.
+func (u *RedeemCodeUpsertOne) SetAffiliatePrincipal(v float64) *RedeemCodeUpsertOne {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.SetAffiliatePrincipal(v)
+	})
+}
+
+// AddAffiliatePrincipal adds v to the "affiliate_principal" field.
+func (u *RedeemCodeUpsertOne) AddAffiliatePrincipal(v float64) *RedeemCodeUpsertOne {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.AddAffiliatePrincipal(v)
+	})
+}
+
+// UpdateAffiliatePrincipal sets the "affiliate_principal" field to the value that was provided on create.
+func (u *RedeemCodeUpsertOne) UpdateAffiliatePrincipal() *RedeemCodeUpsertOne {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.UpdateAffiliatePrincipal()
+	})
+}
+
+// ClearAffiliatePrincipal clears the value of the "affiliate_principal" field.
+func (u *RedeemCodeUpsertOne) ClearAffiliatePrincipal() *RedeemCodeUpsertOne {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.ClearAffiliatePrincipal()
+	})
+}
+
+// SetAffiliateCurrency sets the "affiliate_currency" field.
+func (u *RedeemCodeUpsertOne) SetAffiliateCurrency(v string) *RedeemCodeUpsertOne {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.SetAffiliateCurrency(v)
+	})
+}
+
+// UpdateAffiliateCurrency sets the "affiliate_currency" field to the value that was provided on create.
+func (u *RedeemCodeUpsertOne) UpdateAffiliateCurrency() *RedeemCodeUpsertOne {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.UpdateAffiliateCurrency()
+	})
+}
+
+// SetAffiliateConfirmedBy sets the "affiliate_confirmed_by" field.
+func (u *RedeemCodeUpsertOne) SetAffiliateConfirmedBy(v int64) *RedeemCodeUpsertOne {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.SetAffiliateConfirmedBy(v)
+	})
+}
+
+// AddAffiliateConfirmedBy adds v to the "affiliate_confirmed_by" field.
+func (u *RedeemCodeUpsertOne) AddAffiliateConfirmedBy(v int64) *RedeemCodeUpsertOne {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.AddAffiliateConfirmedBy(v)
+	})
+}
+
+// UpdateAffiliateConfirmedBy sets the "affiliate_confirmed_by" field to the value that was provided on create.
+func (u *RedeemCodeUpsertOne) UpdateAffiliateConfirmedBy() *RedeemCodeUpsertOne {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.UpdateAffiliateConfirmedBy()
+	})
+}
+
+// ClearAffiliateConfirmedBy clears the value of the "affiliate_confirmed_by" field.
+func (u *RedeemCodeUpsertOne) ClearAffiliateConfirmedBy() *RedeemCodeUpsertOne {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.ClearAffiliateConfirmedBy()
 	})
 }
 
@@ -1518,6 +1714,76 @@ func (u *RedeemCodeUpsertBulk) SetGenerateOrder(v bool) *RedeemCodeUpsertBulk {
 func (u *RedeemCodeUpsertBulk) UpdateGenerateOrder() *RedeemCodeUpsertBulk {
 	return u.Update(func(s *RedeemCodeUpsert) {
 		s.UpdateGenerateOrder()
+	})
+}
+
+// SetAffiliatePrincipal sets the "affiliate_principal" field.
+func (u *RedeemCodeUpsertBulk) SetAffiliatePrincipal(v float64) *RedeemCodeUpsertBulk {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.SetAffiliatePrincipal(v)
+	})
+}
+
+// AddAffiliatePrincipal adds v to the "affiliate_principal" field.
+func (u *RedeemCodeUpsertBulk) AddAffiliatePrincipal(v float64) *RedeemCodeUpsertBulk {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.AddAffiliatePrincipal(v)
+	})
+}
+
+// UpdateAffiliatePrincipal sets the "affiliate_principal" field to the value that was provided on create.
+func (u *RedeemCodeUpsertBulk) UpdateAffiliatePrincipal() *RedeemCodeUpsertBulk {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.UpdateAffiliatePrincipal()
+	})
+}
+
+// ClearAffiliatePrincipal clears the value of the "affiliate_principal" field.
+func (u *RedeemCodeUpsertBulk) ClearAffiliatePrincipal() *RedeemCodeUpsertBulk {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.ClearAffiliatePrincipal()
+	})
+}
+
+// SetAffiliateCurrency sets the "affiliate_currency" field.
+func (u *RedeemCodeUpsertBulk) SetAffiliateCurrency(v string) *RedeemCodeUpsertBulk {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.SetAffiliateCurrency(v)
+	})
+}
+
+// UpdateAffiliateCurrency sets the "affiliate_currency" field to the value that was provided on create.
+func (u *RedeemCodeUpsertBulk) UpdateAffiliateCurrency() *RedeemCodeUpsertBulk {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.UpdateAffiliateCurrency()
+	})
+}
+
+// SetAffiliateConfirmedBy sets the "affiliate_confirmed_by" field.
+func (u *RedeemCodeUpsertBulk) SetAffiliateConfirmedBy(v int64) *RedeemCodeUpsertBulk {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.SetAffiliateConfirmedBy(v)
+	})
+}
+
+// AddAffiliateConfirmedBy adds v to the "affiliate_confirmed_by" field.
+func (u *RedeemCodeUpsertBulk) AddAffiliateConfirmedBy(v int64) *RedeemCodeUpsertBulk {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.AddAffiliateConfirmedBy(v)
+	})
+}
+
+// UpdateAffiliateConfirmedBy sets the "affiliate_confirmed_by" field to the value that was provided on create.
+func (u *RedeemCodeUpsertBulk) UpdateAffiliateConfirmedBy() *RedeemCodeUpsertBulk {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.UpdateAffiliateConfirmedBy()
+	})
+}
+
+// ClearAffiliateConfirmedBy clears the value of the "affiliate_confirmed_by" field.
+func (u *RedeemCodeUpsertBulk) ClearAffiliateConfirmedBy() *RedeemCodeUpsertBulk {
+	return u.Update(func(s *RedeemCodeUpsert) {
+		s.ClearAffiliateConfirmedBy()
 	})
 }
 

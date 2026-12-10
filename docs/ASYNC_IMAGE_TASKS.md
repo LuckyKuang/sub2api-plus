@@ -56,6 +56,26 @@ highest price. A missing size cannot borrow another size's price; explicit zero
 remains a valid free price. See [image-count billing](CHANNEL_PRICING.md#image-count-billing)
 for the shared synchronous/asynchronous pricing rules.
 
+## Per-user output-image quota
+
+`async_image_user_images_per_minute` is a global per-user cap on generated
+output images inside a rolling 60-second window; `0` disables it. Generation
+and edit tasks share one counter across every API key and group of the same
+user, and it counts requested output images (`n`) rather than requests: one
+`n=4` request consumes four units. A submission that would exceed the cap is
+rejected before any task exists, with HTTP `429`, error code
+`async_image_user_image_limit_exceeded`, `X-RateLimit-Limit`/`Remaining`/`Reset`
+headers and a whole-second `Retry-After`.
+
+Units are reserved at submission and returned as soon as a task reaches a
+`failed` terminal state, so a failed attempt no longer holds the window: with a
+four-image cap, an `n=4` request that fails can be retried immediately instead
+of waiting up to 60 seconds. A `completed` task keeps its units for the full
+window, and submission failures that occur before the task is persisted also
+return the reservation. If Redis cannot record the release, the task still
+fails normally, only `async_image.rate_limit_release_failed` is logged, and the
+window expires on its own.
+
 ## Enabling the feature (object storage)
 
 Asynchronous image tasks are **disabled by default** and gated on object storage. When the switch is off — or the S3 credentials are incomplete — the submission endpoints return `404` and never create a task or write to Redis. This is deliberate: without offloading, large `b64_json` results (several MB each, e.g. `gpt-image-1`) would accumulate in Redis and exhaust its memory. List, detail, download, and failed-task deletion remain available for existing tasks after the switch is turned off; ZIP downloads still require the previously configured object-storage credentials to remain complete.

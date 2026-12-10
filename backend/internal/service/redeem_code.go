@@ -18,14 +18,21 @@ type RedeemCode struct {
 	CreatedAt time.Time
 	ExpiresAt *time.Time
 
-	GenerateOrder bool
-	OrderCurrency string
-	OrderPlanID   *int64
-	OrderAmount   float64
-	OrderPlanName string
+	GenerateOrder        bool
+	OrderCurrency        string
+	OrderPlanID          *int64
+	OrderAmount          float64
+	OrderPlanName        string
+	AffiliatePrincipal   *float64
+	AffiliateCurrency    string
+	AffiliateConfirmedBy *int64
 
 	GroupID      *int64
 	ValidityDays int
+
+	// BalanceExpiresAt 是 group_balance 发放批次的余额到期时间；永久批次为 nil。
+	// 与码自身的 ExpiresAt（码截止时间）语义独立。
+	BalanceExpiresAt *time.Time
 
 	User  *User
 	Group *Group

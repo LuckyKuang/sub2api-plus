@@ -8,6 +8,7 @@ import (
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/claude"
 	"github.com/LuckyKuang/sub2api-plus/internal/service"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/tidwall/gjson"
 )
 
@@ -99,26 +100,50 @@ func reserveInflightBalanceCtx(
 	// later WS turns. Inactive/free admissions cannot inherit a closed plan or
 	// a released handle from their parent request context.
 	ctx = context.WithValue(service.WithoutInflightReservation(ctx), inflightAccountReservationPlanKey{}, (*inflightAccountReservationPlan)(nil))
-	if billing == nil || estimator == nil || apiKey == nil || apiKey.User == nil || !billing.InflightReservationEnabled() {
+	ctx = service.WithGroupBalanceReservation(ctx, nil)
+	if billing == nil || estimator == nil || apiKey == nil || apiKey.User == nil {
 		return ctx, inflightNoop, nil
 	}
 	if apiKey.Group != nil && apiKey.Group.IsSubscriptionType() && subscription != nil {
 		return ctx, inflightNoop, nil
 	}
+	// 分组余额预留以 PostgreSQL 为准，独立于 Redis 在途预留开关。
+	groupBalanceEnabled := billing.GroupBalanceReservationEnabled() && apiKey.Group != nil
+	redisEnabled := billing.InflightReservationEnabled()
+	if !redisEnabled && !groupBalanceEnabled {
+		return ctx, inflightNoop, nil
+	}
 	estimate, priced := estimator.EstimateInflightReservation(ctx, apiKey, req)
-	if !priced && billing.InflightReservationFailClosedOnUnpriced() {
+	if !priced && redisEnabled && billing.InflightReservationFailClosedOnUnpriced() {
 		return ctx, inflightNoop, service.ErrInsufficientBalance
 	}
 	plan := &inflightAccountReservationPlan{billing: billing, estimator: estimator, key: apiKey, subscription: subscription, request: req}
-	if estimate > 0 {
-		res, err := billing.ReserveInflight(ctx, apiKey.User, apiKey.Group, subscription, estimate)
+	if groupBalanceEnabled {
+		// Each admission owns its hold, even when WebSocket turns share a request context.
+		plan.groupReservationID = uuid.NewString()
+	}
+	if groupBalanceEnabled && (!priced || estimate > 0) {
+		groupReservation, err := billing.ReserveGroupBalance(
+			ctx, apiKey.User, apiKey.Group,
+			plan.groupReservationID, apiKey.ID, estimate,
+		)
 		if err != nil {
+			return ctx, inflightNoop, err
+		}
+		plan.groupReservation = groupReservation
+	}
+	generalEstimate := plan.generalEstimate(estimate)
+	if generalEstimate > 0 {
+		res, err := billing.ReserveInflight(ctx, apiKey.User, apiKey.Group, subscription, generalEstimate)
+		if err != nil {
+			plan.groupReservation.HandlerDone()
 			return ctx, inflightNoop, err
 		}
 		plan.reservation = res
 	}
 	ctx = context.WithValue(ctx, inflightAccountReservationPlanKey{}, plan)
 	ctx = service.WithInflightReservation(ctx, plan.reservation)
+	ctx = service.WithGroupBalanceReservation(ctx, plan.groupReservation)
 	return ctx, plan.done, nil
 }
 
@@ -134,7 +159,17 @@ type inflightAccountReservationPlan struct {
 	subscription *service.UserSubscription
 	request      service.InflightEstimateRequest
 	reservation  *service.InflightReservation
-	closed       bool
+	// groupReservation 是 PostgreSQL 权威的分组资金预留；结算后释放为空操作。
+	groupReservation   *service.GroupBalanceReservation
+	groupReservationID string
+	closed             bool
+}
+
+func (p *inflightAccountReservationPlan) generalEstimate(estimate float64) float64 {
+	if p.groupReservation == nil {
+		return estimate
+	}
+	return max(0, service.QuantizeUsageBillingAmount(estimate-p.groupReservation.Amount()))
 }
 
 func (p *inflightAccountReservationPlan) done() {
@@ -145,8 +180,10 @@ func (p *inflightAccountReservationPlan) done() {
 	}
 	p.closed = true
 	res := p.reservation
+	groupRes := p.groupReservation
 	p.mu.Unlock()
 	res.HandlerDone()
+	groupRes.HandlerDone()
 }
 
 type inflightAccountReservationEstimator interface {
@@ -170,30 +207,46 @@ func ensureAccountInflightReservationCtx(ctx context.Context, account *service.A
 		return ctx, service.ErrInsufficientBalance
 	}
 	estimate, priced := estimator.EstimateInflightReservationForAccount(ctx, plan.key, plan.request, account)
+	var generalEstimate float64
 	if !priced {
 		if plan.billing.InflightReservationFailClosedOnUnpriced() {
 			return ctx, service.ErrInsufficientBalance
 		}
 		// Unknown selected pricing retains fail-open, but an existing owner
 		// must still be alive before another upstream attempt can use it.
-		if plan.reservation != nil {
-			estimate = plan.reservation.Amount()
-		} else {
+		if plan.reservation == nil {
 			return ctx, nil
 		}
+		generalEstimate = plan.reservation.Amount()
+	} else {
+		if plan.groupReservation != nil {
+			if err := plan.billing.IncreaseGroupBalanceReservation(ctx, plan.groupReservation, estimate); err != nil {
+				return ctx, err
+			}
+		} else if plan.groupReservationID != "" && estimate > 0 {
+			groupRes, err := plan.billing.ReserveGroupBalance(
+				ctx, plan.key.User, plan.key.Group,
+				plan.groupReservationID, plan.key.ID, estimate,
+			)
+			if err != nil {
+				return ctx, err
+			}
+			plan.groupReservation = groupRes
+		}
+		generalEstimate = plan.generalEstimate(estimate)
 	}
 	if plan.reservation != nil {
-		if err := plan.billing.IncreaseInflightReservation(ctx, plan.reservation, estimate); err != nil {
+		if err := plan.billing.IncreaseInflightReservation(ctx, plan.reservation, generalEstimate); err != nil {
 			return ctx, err
 		}
-	} else if estimate > 0 {
-		res, err := plan.billing.ReserveInflight(ctx, plan.key.User, plan.key.Group, plan.subscription, estimate)
+	} else if generalEstimate > 0 {
+		res, err := plan.billing.ReserveInflight(ctx, plan.key.User, plan.key.Group, plan.subscription, generalEstimate)
 		if err != nil {
 			return ctx, err
 		}
 		plan.reservation = res
 	}
-	return service.WithInflightReservation(ctx, plan.reservation), nil
+	return service.WithGroupBalanceReservation(service.WithInflightReservation(ctx, plan.reservation), plan.groupReservation), nil
 }
 
 func ensureAccountInflightReservation(c *gin.Context, account *service.Account) error {

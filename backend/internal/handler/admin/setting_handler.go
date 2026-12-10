@@ -275,6 +275,8 @@ func (h *SettingHandler) GetSettings(c *gin.Context) {
 		AffiliateRebateFreezeHours:                             settings.AffiliateRebateFreezeHours,
 		AffiliateRebateDurationDays:                            settings.AffiliateRebateDurationDays,
 		AffiliateRebatePerInviteeCap:                           settings.AffiliateRebatePerInviteeCap,
+		AffiliateOrderRequired:                                 settings.AffiliateOrderRequired,
+		AffiliateCNYPerUSD:                                     settings.AffiliateCNYPerUSD,
 		AdminRechargeRebateEnabled:                             settings.AdminRechargeRebateEnabled,
 		DefaultUserRPMLimit:                                    settings.DefaultUserRPMLimit,
 		AsyncImageUserImagesPerMinute:                          settings.AsyncImageUserImagesPerMinute,

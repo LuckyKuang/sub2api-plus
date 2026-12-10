@@ -48,6 +48,12 @@ const (
 	FieldOrderSource = "order_source"
 	// FieldCurrency holds the string denoting the currency field in the database.
 	FieldCurrency = "currency"
+	// FieldAffiliatePrincipal holds the string denoting the affiliate_principal field in the database.
+	FieldAffiliatePrincipal = "affiliate_principal"
+	// FieldAffiliateFee holds the string denoting the affiliate_fee field in the database.
+	FieldAffiliateFee = "affiliate_fee"
+	// FieldAffiliateCurrency holds the string denoting the affiliate_currency field in the database.
+	FieldAffiliateCurrency = "affiliate_currency"
 	// FieldPlanName holds the string denoting the plan_name field in the database.
 	FieldPlanName = "plan_name"
 	// FieldPricingPolicyVersion holds the string denoting the pricing_policy_version field in the database.
@@ -139,6 +145,9 @@ var Columns = []string{
 	FieldQrCodeImg,
 	FieldOrderSource,
 	FieldCurrency,
+	FieldAffiliatePrincipal,
+	FieldAffiliateFee,
+	FieldAffiliateCurrency,
 	FieldPlanName,
 	FieldPricingPolicyVersion,
 	FieldPricingSummary,
@@ -207,6 +216,10 @@ var (
 	DefaultCurrency string
 	// CurrencyValidator is a validator for the "currency" field. It is called by the builders before save.
 	CurrencyValidator func(string) error
+	// DefaultAffiliateCurrency holds the default value on creation for the "affiliate_currency" field.
+	DefaultAffiliateCurrency string
+	// AffiliateCurrencyValidator is a validator for the "affiliate_currency" field. It is called by the builders before save.
+	AffiliateCurrencyValidator func(string) error
 	// DefaultPlanName holds the default value on creation for the "plan_name" field.
 	DefaultPlanName string
 	// PlanNameValidator is a validator for the "plan_name" field. It is called by the builders before save.
@@ -334,6 +347,21 @@ func ByOrderSource(opts ...sql.OrderTermOption) OrderOption {
 // ByCurrency orders the results by the currency field.
 func ByCurrency(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCurrency, opts...).ToFunc()
+}
+
+// ByAffiliatePrincipal orders the results by the affiliate_principal field.
+func ByAffiliatePrincipal(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAffiliatePrincipal, opts...).ToFunc()
+}
+
+// ByAffiliateFee orders the results by the affiliate_fee field.
+func ByAffiliateFee(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAffiliateFee, opts...).ToFunc()
+}
+
+// ByAffiliateCurrency orders the results by the affiliate_currency field.
+func ByAffiliateCurrency(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAffiliateCurrency, opts...).ToFunc()
 }
 
 // ByPlanName orders the results by the plan_name field.

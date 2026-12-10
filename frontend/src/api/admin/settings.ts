@@ -447,6 +447,8 @@ export interface SystemSettings {
   affiliate_rebate_duration_days: number;
   affiliate_rebate_per_invitee_cap: number;
   affiliate_admin_recharge_enabled: boolean;
+  affiliate_order_required: boolean;
+  affiliate_cny_per_usd: string;
   default_concurrency: number;
   default_user_rpm_limit: number;
   async_image_user_images_per_minute: number;
@@ -824,6 +826,8 @@ export interface UpdateSettingsRequest {
   affiliate_rebate_duration_days?: number;
   affiliate_rebate_per_invitee_cap?: number;
   affiliate_admin_recharge_enabled?: boolean;
+  affiliate_order_required?: boolean;
+  affiliate_cny_per_usd?: string;
   default_concurrency?: number;
   default_user_rpm_limit?: number;
   async_image_user_images_per_minute?: number;

@@ -171,6 +171,8 @@ type SystemSettings struct {
 	AffiliateRebateFreezeHours    int                          `json:"affiliate_rebate_freeze_hours"`
 	AffiliateRebateDurationDays   int                          `json:"affiliate_rebate_duration_days"`
 	AffiliateRebatePerInviteeCap  float64                      `json:"affiliate_rebate_per_invitee_cap"`
+	AffiliateOrderRequired        bool                         `json:"affiliate_order_required"`
+	AffiliateCNYPerUSD            string                       `json:"affiliate_cny_per_usd"`
 	AdminRechargeRebateEnabled    bool                         `json:"affiliate_admin_recharge_enabled"`
 	DefaultUserRPMLimit           int                          `json:"default_user_rpm_limit"`
 	AsyncImageUserImagesPerMinute int                          `json:"async_image_user_images_per_minute"`

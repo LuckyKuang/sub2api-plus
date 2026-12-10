@@ -34,6 +34,12 @@ import (
 const (
 	asyncImageEditMaxInputImages    = 4
 	asyncImageEditMaxMultipartBytes = int64(40 << 20) // 40 MiB across images and mask
+
+	// asyncImageQuotaReservationKey carries the per-user output-image
+	// reservation into the detached worker. A task that reaches a failed
+	// terminal state must return its units before the rolling window expires,
+	// otherwise one failed request can consume the whole per-user allowance.
+	asyncImageQuotaReservationKey = "async_image.quota_reservation"
 )
 
 var (
@@ -231,6 +237,9 @@ func (h *AsyncImageHandler) Submit(c *gin.Context) {
 		return
 	}
 	taskCtx.Set("gateway.unfinished_task_reservation", unfinished)
+	if reservation != nil {
+		taskCtx.Set(asyncImageQuotaReservationKey, reservation)
+	}
 	workerStarted = true
 	pollURL := imageTaskPollURL(c.Request.URL.Path, task.ID)
 	c.Header("Cache-Control", "no-store")
@@ -731,7 +740,31 @@ func (h *AsyncImageHandler) failTask(taskID string, statusCode int, taskErr json
 		logger.L().Error("image_task.failure_store_failed", zap.String("task_id", taskID), zap.Error(err))
 		return
 	}
+	h.releaseImageQuota(taskCtx, taskID)
 	h.recordAsyncImageTaskFailure(taskID, statusCode, taskErr, taskCtx, snapshot)
+}
+
+// releaseImageQuota returns the output-image units reserved at submission once
+// a task is durably failed. Only a task that exists can hold a reservation, so
+// this runs after the failed state is persisted: a failure to persist keeps the
+// reservation charged rather than letting a still-processing task run free.
+func (h *AsyncImageHandler) releaseImageQuota(taskCtx *gin.Context, taskID string) {
+	if taskCtx == nil {
+		return
+	}
+	value, exists := taskCtx.Get(asyncImageQuotaReservationKey)
+	if !exists {
+		return
+	}
+	reservation, _ := value.(*service.AsyncImageRateLimitReservation)
+	if reservation == nil {
+		return
+	}
+	// Background rather than the task context: the timeout branch fails the
+	// task precisely because its context is already cancelled.
+	if err := reservation.Release(context.Background()); err != nil {
+		logger.L().Warn("async_image.rate_limit_release_failed", zap.String("task_id", taskID), zap.Error(err))
+	}
 }
 
 func (h *AsyncImageHandler) recordCompletedTaskFailure(taskID string, taskCtx *gin.Context, snapshot asyncImageOpsSnapshot) {
@@ -742,6 +775,9 @@ func (h *AsyncImageHandler) recordCompletedTaskFailure(taskID string, taskCtx *g
 	if err != nil || task == nil || task.Status != service.ImageTaskStatusFailed {
 		return
 	}
+	// Complete can turn a task into failed after the worker already produced a
+	// result, so this failure never passes through failTask.
+	h.releaseImageQuota(taskCtx, taskID)
 	h.recordAsyncImageTaskFailure(taskID, task.HTTPStatus, task.Error, taskCtx, snapshot)
 }
 

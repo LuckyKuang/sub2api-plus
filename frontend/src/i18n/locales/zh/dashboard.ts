@@ -946,6 +946,7 @@ export default {
       rebateRate: '我的返利比例',
       rebateRateHint: '被邀请用户每次充值后你可获得的返利比例',
       invitedUsers: '邀请人数',
+      successfulInvites: '成功邀请人数',
       availableQuota: '可转返利额度',
       frozenQuota: '冻结中',
       frozenQuotaHint: '新产生的返利正在冻结期中',
@@ -960,6 +961,8 @@ export default {
       success: '已转入余额：{amount}'
     },
     invitees: {
+      successful: '邀请成功',
+      pendingOrder: '待完成首笔有效订单',
       title: '已邀请用户',
       empty: '暂无邀请记录',
       columns: {
@@ -1038,6 +1041,10 @@ export default {
     historyLoadFailed: '加载兑换记录失败，请重试。',
     userRefreshFailed: '兑换成功，但账户信息刷新失败。',
     subscriptionRefreshFailed: '兑换成功，但订阅状态刷新失败。',
+    groupBalances: '分组余额',
+    groupBalanceAdded: '分组余额到账',
+    balanceExpiresAt: '余额到期时间',
+    permanentBalance: '永久有效',
     pleaseEnterCode: '请输入兑换码'
   },
 

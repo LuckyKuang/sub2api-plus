@@ -119,6 +119,10 @@ type BillingCacheService struct {
 	cfg                   *config.Config
 	circuitBreaker        *billingCircuitBreaker
 	userPlatformQuotaRepo UserPlatformQuotaRepository
+	// groupBalanceRepo 为分组余额的 PostgreSQL 权威读取与预留入口；nil 表示未启用。
+	groupBalanceRepo         GroupBalanceRepository
+	stopGroupBalanceRecovery context.CancelFunc
+	groupBalanceRecoveryDone chan struct{}
 
 	cacheWriteChan     chan cacheWriteTask
 	cacheWriteWg       sync.WaitGroup
@@ -137,7 +141,8 @@ type BillingCacheService struct {
 	subscriptionInvalidationHandlers []func(userID, groupID int64)
 }
 
-// NewBillingCacheService 创建计费缓存服务
+// NewBillingCacheService 创建计费缓存服务。
+// groupBalanceRepo 为可选依赖：未提供时分组余额不参与准入与预留，行为与升级前一致。
 func NewBillingCacheService(
 	cache BillingCache,
 	userRepo UserRepository,
@@ -147,6 +152,7 @@ func NewBillingCacheService(
 	userGroupRateRepo UserGroupRateRepository,
 	cfg *config.Config,
 	userPlatformQuotaRepo UserPlatformQuotaRepository,
+	groupBalanceRepo ...GroupBalanceRepository,
 ) *BillingCacheService {
 	svc := &BillingCacheService{
 		cache:                 cache,
@@ -158,15 +164,28 @@ func NewBillingCacheService(
 		cfg:                   cfg,
 		userPlatformQuotaRepo: userPlatformQuotaRepo,
 	}
+	if len(groupBalanceRepo) > 0 {
+		svc.groupBalanceRepo = groupBalanceRepo[0]
+	}
 	svc.circuitBreaker = newBillingCircuitBreaker(cfg.Billing.CircuitBreaker)
 	svc.startCacheWriteWorkers()
+	svc.startGroupBalanceRecovery()
 	return svc
+}
+
+// SimpleModeEnabled 站点是否运行在简易模式（免计费）。
+func (s *BillingCacheService) SimpleModeEnabled() bool {
+	return s != nil && s.cfg != nil && s.cfg.RunMode == config.RunModeSimple
 }
 
 // Stop 关闭缓存写入工作池
 func (s *BillingCacheService) Stop() {
 	s.cacheWriteStopOnce.Do(func() {
 		s.stopped.Store(true)
+		if s.stopGroupBalanceRecovery != nil {
+			s.stopGroupBalanceRecovery()
+			<-s.groupBalanceRecoveryDone
+		}
 
 		s.cacheWriteMu.Lock()
 		ch := s.cacheWriteChan
@@ -186,6 +205,33 @@ func (s *BillingCacheService) Stop() {
 		}
 		s.cacheWriteMu.Unlock()
 	})
+}
+
+func (s *BillingCacheService) startGroupBalanceRecovery() {
+	if s.groupBalanceRepo == nil {
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	s.stopGroupBalanceRecovery = cancel
+	s.groupBalanceRecoveryDone = make(chan struct{})
+	go func() {
+		defer close(s.groupBalanceRecoveryDone)
+		ticker := time.NewTicker(groupBalanceLeaseInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				sweepCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+				err := s.groupBalanceRepo.ReleaseExpired(sweepCtx, groupBalanceLeaseDuration)
+				cancel()
+				if err != nil && ctx.Err() == nil {
+					logger.LegacyPrintf("service.group_balance", "Warning: expired group balance reservation recovery failed: %v", err)
+				}
+			}
+		}
+	}()
 }
 
 func (s *BillingCacheService) startCacheWriteWorkers() {
@@ -842,7 +888,11 @@ func (s *BillingCacheService) CheckBillingEligibility(ctx context.Context, user 
 		}
 	} else {
 		if err := s.checkBalanceEligibility(ctx, user.ID); err != nil {
-			return err
+			// 分组余额正数可独立用于该组：通用余额不足时按分组可用余额判断准入。
+			// 已有负的通用余额不从分组余额扣除，其他准入条件保持不变。
+			if !s.groupBalanceEligible(ctx, user.ID, group) {
+				return err
+			}
 		}
 	}
 
@@ -1085,6 +1135,112 @@ func (s *BillingCacheService) checkRPM(ctx context.Context, user *User, group *G
 		}
 	}
 
+	return nil
+}
+
+// GroupBalanceReservationEnabled 分组余额预留是否可用（仓储已接入）。
+func (s *BillingCacheService) GroupBalanceReservationEnabled() bool {
+	return s != nil && s.groupBalanceRepo != nil
+}
+
+// groupBalanceEligible 判定用户在某分组的分组余额能否独立满足余额模式准入。
+// 无分组、订阅计费、简易模式或读取失败时返回 false，调用方沿用原通用余额结论。
+func (s *BillingCacheService) groupBalanceEligible(ctx context.Context, userID int64, group *Group) bool {
+	if s == nil || s.groupBalanceRepo == nil || group == nil || userID <= 0 {
+		return false
+	}
+	if group.IsSubscriptionType() || s.SimpleModeEnabled() {
+		return false
+	}
+	available, err := s.groupBalanceRepo.Available(ctx, userID, group.ID)
+	if err != nil {
+		logger.LegacyPrintf("service.billing_cache", "ALERT: group balance eligibility check failed for user %d group %d: %v", userID, group.ID, err)
+		return false
+	}
+	return available > 0
+}
+
+// ReserveGroupBalance 在上游副作用前登记本次请求的分组资金预留。
+//
+// 预留以 PostgreSQL 为准：Redis 在途预留只服务原有通用余额快路径。返回的句柄可能为
+// nil（未预留）。当本次请求的准入依赖分组余额，却无法确认预留时返回余额不足，
+// 避免把无法确认的分组支出带入上游。
+func (s *BillingCacheService) ReserveGroupBalance(
+	ctx context.Context,
+	user *User,
+	group *Group,
+	requestID string,
+	apiKeyID int64,
+	estimate float64,
+) (*GroupBalanceReservation, error) {
+	if s == nil || s.groupBalanceRepo == nil || user == nil || group == nil || user.ID <= 0 {
+		return nil, nil
+	}
+	if s.SimpleModeEnabled() || group.IsSubscriptionType() {
+		return nil, nil
+	}
+
+	// 通用余额不足时，本次准入依赖分组余额；预留失败必须拒绝请求。
+	balance, balanceErr := s.GetUserBalance(ctx, user.ID)
+	needsGroup := balanceErr == nil && s.balanceBelowEligibilityThreshold(balance)
+	estimate = QuantizeUsageBillingAmount(estimate)
+
+	if estimate <= 0 || requestID == "" {
+		if needsGroup {
+			return nil, ErrInsufficientBalance
+		}
+		return nil, nil
+	}
+
+	reserved, err := s.groupBalanceRepo.Reserve(ctx, GroupBalanceReserveParams{
+		UserID:    user.ID,
+		GroupID:   group.ID,
+		RequestID: requestID,
+		APIKeyID:  apiKeyID,
+		Amount:    estimate,
+	})
+	if err != nil {
+		return nil, ErrBillingServiceUnavailable.WithCause(err)
+	}
+	if reserved <= 0 {
+		if needsGroup {
+			return nil, ErrInsufficientBalance
+		}
+		return nil, nil
+	}
+	reservation := newGroupBalanceReservation(s.groupBalanceRepo, requestID, apiKeyID, user.ID, group.ID, reserved)
+	if needsGroup && QuantizeUsageBillingAmount(estimate-reserved) > math.Max(balance, 0) {
+		reservation.HandlerDone()
+		return nil, ErrInsufficientBalance
+	}
+	return reservation, nil
+}
+
+// IncreaseGroupBalanceReservation 为已存在的预留追加金额；失败不减少原预留。
+func (s *BillingCacheService) IncreaseGroupBalanceReservation(ctx context.Context, r *GroupBalanceReservation, estimate float64) error {
+	if s == nil || s.groupBalanceRepo == nil || r == nil {
+		return nil
+	}
+	current := r.Amount()
+	delta := QuantizeUsageBillingAmount(estimate - current)
+	if delta <= 0 {
+		return nil
+	}
+	reserved, err := s.groupBalanceRepo.Reserve(ctx, GroupBalanceReserveParams{
+		UserID:    r.UserID(),
+		GroupID:   r.GroupID(),
+		RequestID: r.RequestID(),
+		APIKeyID:  r.APIKeyID(),
+		Amount:    delta,
+	})
+	if err != nil {
+		return ErrBillingServiceUnavailable.WithCause(err)
+	}
+	r.addAmount(reserved)
+	if balance, err := s.GetUserBalance(ctx, r.UserID()); err == nil && s.balanceBelowEligibilityThreshold(balance) &&
+		QuantizeUsageBillingAmount(delta-reserved) > math.Max(balance, 0) {
+		return ErrInsufficientBalance
+	}
 	return nil
 }
 

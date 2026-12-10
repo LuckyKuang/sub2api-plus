@@ -118,6 +118,10 @@ export default {
     pageSize: '{count} per page',
     title: 'My Subscriptions',
     description: 'View your subscription plans and usage',
+    currentTitle: 'Current Subscriptions',
+    historyTitle: 'Subscription History',
+    subscriptionName: 'Subscription',
+    platform: 'Platform',
     noActiveSubscriptions: 'No Active Subscriptions',
     noActiveSubscriptionsDesc:
       "You don't have any active subscriptions. Contact administrator to get one.",

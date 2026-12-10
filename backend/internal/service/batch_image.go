@@ -99,11 +99,13 @@ var (
 )
 
 type BatchImageJob struct {
-	ID                int64
-	BatchID           string
-	UserID            int64
-	APIKeyID          *int64
-	AccountID         *int64
+	ID        int64
+	BatchID   string
+	UserID    int64
+	APIKeyID  *int64
+	AccountID *int64
+	// GroupID 是建单时已解析的计费归属分组；冻结与结算按该组的分组余额处理。
+	GroupID           *int64
 	Provider          string
 	Model             string
 	TaskName          string
@@ -162,10 +164,12 @@ type BatchImageJob struct {
 }
 
 type CreateBatchImageJobParams struct {
-	BatchID           string
-	UserID            int64
-	APIKeyID          *int64
-	AccountID         *int64
+	BatchID   string
+	UserID    int64
+	APIKeyID  *int64
+	AccountID *int64
+	// GroupID 是建单时已解析的计费归属分组；冻结与结算按该组的分组余额处理。
+	GroupID           *int64
 	Provider          string
 	Model             string
 	TaskName          string

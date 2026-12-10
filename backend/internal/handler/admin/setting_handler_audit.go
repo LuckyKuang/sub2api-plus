@@ -367,6 +367,12 @@ func diffSettings(before *service.SystemSettings, after *service.SystemSettings,
 	if before.AdminRechargeRebateEnabled != after.AdminRechargeRebateEnabled {
 		changed = append(changed, "affiliate_admin_recharge_enabled")
 	}
+	if before.AffiliateOrderRequired != after.AffiliateOrderRequired {
+		changed = append(changed, "affiliate_order_required")
+	}
+	if before.AffiliateCNYPerUSD != after.AffiliateCNYPerUSD {
+		changed = append(changed, "affiliate_cny_per_usd")
+	}
 	if !equalDefaultSubscriptions(before.DefaultSubscriptions, after.DefaultSubscriptions) {
 		changed = append(changed, "default_subscriptions")
 	}

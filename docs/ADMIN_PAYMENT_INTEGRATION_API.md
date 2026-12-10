@@ -199,11 +199,22 @@ Redeeming an opted-in code consumes the code, grants its benefits and writes a
 prevents duplicate orders. Retries reuse the original snapshot. Orders have
 `order_source=redeem` and retain `order_type=balance|subscription`; ordinary
 payments have `order_source=payment`. Omitted fields preserve the original
-fulfillment behavior without creating an extra order. The generated-code API
+fulfillment behavior without creating an extra order.
+
+Order-generating codes can optionally set `affiliate_principal` and
+`affiliate_currency` together. The principal is confirmed external paid
+principal per code, positive with at most two fractional digits. The currency
+is `CNY` or `USD`. The service records the authenticated admin as the confirmer
+and freezes the values when the code is issued. These fields work with both
+`create-and-redeem` and `generate`. A code without them can still count toward
+successful invites in completed-order rebate mode. It earns no rebate in that
+mode.
+
 `POST /api/v1/admin/redeem-codes/generate` accepts the same optional fields, with
-`count` instead of a fixed code/user; the whole batch uses one snapshot and is
-created atomically. Admin list/detail DTOs and redeem-code CSV exports include
-the frozen order fields.
+`count` instead of a fixed code and user. The whole batch uses one snapshot and
+is created atomically. Admin list and detail responses include the frozen
+order fields and the confirmed principal and currency. Redeem-code CSV exports
+include the frozen order fields.
 
 User/admin order lists and the payment dashboard accept
 `order_source=payment|redeem`; omitting it includes both, and an unknown source
@@ -211,6 +222,76 @@ returns `400` (`INVALID_ORDER_SOURCE`). List filters also retain
 `order_type=balance|subscription`. Statistics aggregate each currency separately.
 All refund entrypoints, including forced refunds, reject redemption orders with
 `REDEEM_ORDER_REFUND_DISABLED` before provider calls, deductions or status changes.
+
+### Group balance codes (`type=group_balance`)
+
+`POST /api/v1/admin/redeem-codes/generate` additionally accepts
+`type=group_balance`. It issues a balance that can only be spent in one group,
+instead of the general balance used by `type=balance`.
+
+```json
+{
+  "type": "group_balance",
+  "group_id": 42,
+  "value": 10,
+  "count": 2,
+  "validity_days": 7,
+  "expires_in_days": 30
+}
+```
+
+| Field | Behavior |
+| --- | --- |
+| `group_id` | Required. The target group must exist, be enabled and use balance billing. Subscription groups and deleted groups are rejected. |
+| `value` | Required, strictly positive, at most eight decimals, below `1e12`. |
+| `validity_days` | Balance validity in whole days, 1–36500. Omit it (or send `null`) for a permanent balance; an explicit `0` is rejected. Each day is 24 hours and the term starts at the moment of redemption. |
+| `expires_in_days` / `expires_at` | Unchanged: the deadline of the code itself, independent of the balance term. |
+| `generate_order` | Rejected for this type. Group balance codes are grants without an order. |
+
+The same request is rejected by `create-and-redeem`, by order and subscription
+fulfillment, and by batch update of `group_id` on an existing group balance code.
+Batch status, notes and code deadline updates keep their existing rules.
+
+Redemption (`POST /api/v1/redeem`) grants one balance record for the target
+group. A user without access to the group gets `403`
+(`GROUP_BALANCE_GROUP_FORBIDDEN`) and the code stays unused. The response
+carries the usual fields plus `group`, `balance_expires_at`
+(`null` for a permanent balance) and keeps `expires_at` for the code deadline.
+Redeeming a `balance` code that still carries a legacy `group_id` keeps the
+original general-balance behavior.
+
+The admin CSV export keeps `group_id`, `validity_days` and the separate
+`balance_expires_at` field. Group-balance values preserve all eight decimals.
+
+Spending order inside the billing group is: earliest expiry first, then by
+record ID, then permanent batches; any remainder is charged to the general
+balance. General-balance debt is never offset by group balance, and group balance
+cannot pay for another group, an ungrouped request or a subscription. Deleting a
+group stops new redemptions and new spending for that group while keeping the
+issued records and settled usage for reconciliation.
+
+User-facing balances are available at `GET /api/v1/redeem/group-balances`,
+which returns only the caller's own groups:
+
+```json
+[
+  {
+    "group_id": 42,
+    "group_name": "Team A",
+    "available_balance": 17.5,
+    "grants": [
+      { "available_balance": 7.5, "expires_at": "2026-06-08T10:00:00Z" },
+      { "available_balance": 10, "expires_at": null }
+    ]
+  }
+]
+```
+
+`available_balance` excludes amounts held by in-flight requests, expired batches
+and groups that are deleted, disabled or switched to subscription billing. Group
+balance grants never change `users.balance`, subscription usage, recharge totals
+or affiliate rebates, so order and recharge statistics do not include them.
+In simple mode, group balance codes cannot be generated or redeemed.
 
 curl example:
 ```bash

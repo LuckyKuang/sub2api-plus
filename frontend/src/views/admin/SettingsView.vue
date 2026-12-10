@@ -7384,6 +7384,18 @@
             <div v-if="form.affiliate_enabled" class="space-y-6">
               <div class="flex items-center justify-between">
                 <div>
+                  <label class="text-sm font-medium surface-muted">{{ t('admin.settings.features.affiliate.orderRequired') }}</label>
+                  <p class="mt-0.5 text-xs surface-muted">{{ t('admin.settings.features.affiliate.orderRequiredHint') }}</p>
+                </div>
+                <Toggle v-model="form.affiliate_order_required" />
+              </div>
+              <div v-if="form.affiliate_order_required">
+                <label for="affiliate-cny-per-usd" class="input-label">{{ t('admin.settings.features.affiliate.fxRate') }}</label>
+                <input id="affiliate-cny-per-usd" v-model="form.affiliate_cny_per_usd" class="input" inputmode="decimal" required />
+                <p class="mt-1 text-xs surface-muted">{{ t('admin.settings.features.affiliate.fxHint') }}</p>
+              </div>
+              <div class="flex items-center justify-between">
+                <div>
                   <label class="text-sm font-medium surface-muted">
                     {{ t('admin.settings.features.affiliate.adminRechargeRebate') }}
                   </label>
@@ -7391,7 +7403,7 @@
                     {{ t('admin.settings.features.affiliate.adminRechargeRebateHint') }}
                   </p>
                 </div>
-                <Toggle v-model="form.affiliate_admin_recharge_enabled" />
+                <Toggle v-model="form.affiliate_admin_recharge_enabled" :disabled="form.affiliate_order_required" />
               </div>
 
               <div>
@@ -9797,6 +9809,8 @@ const form = reactive<SettingsForm>({
   affiliate_rebate_duration_days: 0,
   affiliate_rebate_per_invitee_cap: 0,
   affiliate_admin_recharge_enabled: false,
+  affiliate_order_required: false,
+  affiliate_cny_per_usd: '',
   default_concurrency: 1,
   default_subscriptions: [],
   force_email_on_third_party_signup: false,
@@ -11378,6 +11392,11 @@ async function saveSettings() {
   saving.value = true;
   try {
     const ingressRules = form.gateway_ingress_timeouts;
+    const affiliateFX = form.affiliate_cny_per_usd.trim();
+    if ((form.affiliate_order_required || affiliateFX) && (!/^[0-9]{1,12}(\.[0-9]{1,12})?$/.test(affiliateFX) || Number(affiliateFX) <= 0)) {
+      appStore.showError(t('admin.settings.features.affiliate.fxInvalid'));
+      return;
+    }
     if (ingressRules.some((rule) => !rule.domain.trim() || !Number.isSafeInteger(rule.timeout_seconds) || rule.timeout_seconds < 1)) {
       appStore.showError(t("admin.settings.gatewayIngressTimeouts.invalid"));
       return;
@@ -11575,6 +11594,8 @@ async function saveSettings() {
       affiliate_rebate_duration_days: Math.max(0, Math.min(3650, Math.floor(Number(form.affiliate_rebate_duration_days) || 0))),
       affiliate_rebate_per_invitee_cap: Math.max(0, Number(form.affiliate_rebate_per_invitee_cap) || 0),
       affiliate_admin_recharge_enabled: form.affiliate_admin_recharge_enabled,
+      affiliate_order_required: form.affiliate_order_required,
+      affiliate_cny_per_usd: affiliateFX,
       default_concurrency: form.default_concurrency,
       default_subscriptions: normalizedDefaultSubscriptions,
       force_email_on_third_party_signup: form.force_email_on_third_party_signup,

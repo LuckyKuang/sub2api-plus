@@ -32,6 +32,8 @@ func (BatchImageJob) Fields() []ent.Field {
 		field.Int64("user_id"),
 		field.Int64("api_key_id").Optional().Nillable(),
 		field.Int64("account_id").Optional().Nillable(),
+		// group_id 记录建单时已解析的计费归属分组，冻结与结算按该组的分组余额处理。
+		field.Int64("group_id").Optional().Nillable(),
 		field.String("provider").MaxLen(32),
 		field.String("model").MaxLen(128),
 		field.String("task_name").MaxLen(255).Default(""),

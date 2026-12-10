@@ -20,6 +20,11 @@ const subscription = (id: number): UserSubscription => ({
   created_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-01T00:00:00Z',
 })
 const subscriptions = (count: number) => Array.from({ length: count }, (_, index) => subscription(index + 1))
+const expiredSubscription = (id: number, expiresAt: string | null): UserSubscription => ({
+  ...subscription(id),
+  status: 'expired',
+  expires_at: expiresAt
+})
 const render = () => mount(SubscriptionsView, { global: { stubs: {
   AppLayout: { name: 'AppLayout', props: { workspace: Boolean }, template: '<div><slot /></div>' },
   Icon: true,
@@ -73,5 +78,87 @@ describe('user subscription card pagination', () => {
     expect(wrapper.get('[data-testid="subscriptions-activity"]').text()).toContain('userSubscriptions.noActiveSubscriptions')
     expect(wrapper.get('.subscriptions-pagination').text()).toContain('userSubscriptions.count')
     expect(wrapper.find('button[aria-label="pagination.next"]').exists()).toBe(false)
+  })
+})
+
+describe('subscription history', () => {
+  // Mixed results keep current cards and their actions. History shows only
+  // identification and expiration, including rows with usage or missing group
+  // details. Each section pages independently and clamps when refreshed. An
+  // expired subscription that becomes active belongs to the current section.
+  it('lists expired subscriptions below current cards without usage or renewal controls', async () => {
+    const expiresAt = '2026-03-15T12:00:00Z'
+    const limited = {
+      ...expiredSubscription(3, expiresAt),
+      daily_usage_usd: 46.25,
+      daily_window_start: '2026-03-15T00:00:00Z',
+      group: {
+        id: 3, name: 'Previous plan', platform: 'openai', daily_limit_usd: 50
+      } as UserSubscription['group']
+    }
+    const suspended = { ...subscription(2), status: 'suspended', expires_at: expiresAt }
+    getSubscriptions.mockResolvedValueOnce([limited, subscription(1), expiredSubscription(4, null), suspended])
+    const wrapper = render(); await flushPromises()
+    const cards = wrapper.findAll('[data-testid="subscription-card"]')
+    const history = wrapper.get('[data-testid="subscription-history"]')
+
+    expect(cards.map(card => card.get('h3').text())).toEqual(['Group #1', 'Group #2'])
+    expect(cards[0].text()).toContain('userSubscriptions.unlimited')
+    expect(cards[0].find('button').exists()).toBe(true)
+    expect(cards[1].text()).toContain('userSubscriptions.status.suspended')
+    expect(cards[1].find('button').exists()).toBe(false)
+    expect(cards[1].element.compareDocumentPosition(history.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(history.findAll('tbody tr')).toHaveLength(2)
+    expect(history.get('tbody tr').findAll('td').map(cell => cell.attributes('data-field'))).toEqual(['name', 'platform', 'status', 'expires_at'])
+    expect(history.text()).toContain('Previous plan')
+    expect(history.text()).toContain('OpenAI')
+    expect(history.text()).toContain('userSubscriptions.status.expired')
+    expect(history.get('time').attributes('datetime')).toBe(expiresAt)
+    expect(history.get('time').text()).toContain('2026')
+    expect(history.findAll('time')).toHaveLength(1)
+    expect(history.text()).toContain('Group #4')
+    expect(history.text()).not.toContain('46.25')
+    expect(history.text()).not.toContain('userSubscriptions.unlimited')
+    expect(history.find('button').exists()).toBe(false)
+  })
+
+  it('paginates by expiration independently and moves a renewed subscription back on refresh', async () => {
+    const old = Array.from({ length: 10 }, (_, index) =>
+      expiredSubscription(21 + index, `2026-02-${String(index + 1).padStart(2, '0')}T12:00:00Z`))
+    getSubscriptions.mockResolvedValueOnce([...subscriptions(10), ...old])
+    const wrapper = render(); await flushPromises()
+    const history = () => wrapper.get('[data-testid="subscription-history"]')
+    const currentPager = () => wrapper.get('.subscriptions-pagination')
+    const names = () => history().findAll('tbody td[data-field="name"]').map(cell => cell.text())
+
+    expect(names()).toEqual(['Group #30', 'Group #29', 'Group #28', 'Group #27', 'Group #26', 'Group #25', 'Group #24', 'Group #23', 'Group #22'])
+    await history().get('button[aria-label="Page 2"]').trigger('click')
+    expect(names()).toEqual(['Group #21'])
+    expect(wrapper.findAll('[data-testid="subscription-card"]')).toHaveLength(9)
+    await currentPager().get('button[aria-label="Page 2"]').trigger('click')
+    expect(wrapper.get('[data-testid="subscription-card"] h3').text()).toBe('Group #10')
+    expect(names()).toEqual(['Group #21'])
+    expect(getSubscriptions).toHaveBeenCalledTimes(1)
+
+    getSubscriptions.mockResolvedValueOnce([subscription(21), old[1]])
+    notifyLocaleChanged(); await flushPromises()
+    expect(wrapper.get('[data-testid="subscription-card"] h3').text()).toBe('Group #21')
+    expect(names()).toEqual(['Group #22'])
+    expect(history().find('button[aria-label="Page 2"]').exists()).toBe(false)
+    expect(currentPager().get('button[aria-current="page"]').text()).toBe('1')
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('shows the current empty state alongside history and hides the history section when empty', async () => {
+    getSubscriptions.mockResolvedValueOnce([expiredSubscription(1, '2026-02-01T12:00:00Z')])
+    const wrapper = render(); await flushPromises()
+    expect(wrapper.find('[data-testid="subscription-card"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('userSubscriptions.noActiveSubscriptions')
+    expect(wrapper.get('[data-testid="subscription-history"]').text()).toContain('Group #1')
+
+    getSubscriptions.mockResolvedValueOnce([subscription(1)])
+    notifyLocaleChanged(); await flushPromises()
+    expect(wrapper.find('[data-testid="subscription-history"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="subscription-card"] h3').text()).toBe('Group #1')
   })
 })

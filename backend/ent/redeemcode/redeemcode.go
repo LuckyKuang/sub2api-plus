@@ -36,6 +36,12 @@ const (
 	FieldGroupID = "group_id"
 	// FieldGenerateOrder holds the string denoting the generate_order field in the database.
 	FieldGenerateOrder = "generate_order"
+	// FieldAffiliatePrincipal holds the string denoting the affiliate_principal field in the database.
+	FieldAffiliatePrincipal = "affiliate_principal"
+	// FieldAffiliateCurrency holds the string denoting the affiliate_currency field in the database.
+	FieldAffiliateCurrency = "affiliate_currency"
+	// FieldAffiliateConfirmedBy holds the string denoting the affiliate_confirmed_by field in the database.
+	FieldAffiliateConfirmedBy = "affiliate_confirmed_by"
 	// FieldOrderCurrency holds the string denoting the order_currency field in the database.
 	FieldOrderCurrency = "order_currency"
 	// FieldOrderAmount holds the string denoting the order_amount field in the database.
@@ -82,6 +88,9 @@ var Columns = []string{
 	FieldExpiresAt,
 	FieldGroupID,
 	FieldGenerateOrder,
+	FieldAffiliatePrincipal,
+	FieldAffiliateCurrency,
+	FieldAffiliateConfirmedBy,
 	FieldOrderCurrency,
 	FieldOrderAmount,
 	FieldOrderPlanID,
@@ -116,6 +125,10 @@ var (
 	DefaultCreatedAt func() time.Time
 	// DefaultGenerateOrder holds the default value on creation for the "generate_order" field.
 	DefaultGenerateOrder bool
+	// DefaultAffiliateCurrency holds the default value on creation for the "affiliate_currency" field.
+	DefaultAffiliateCurrency string
+	// AffiliateCurrencyValidator is a validator for the "affiliate_currency" field. It is called by the builders before save.
+	AffiliateCurrencyValidator func(string) error
 	// DefaultOrderCurrency holds the default value on creation for the "order_currency" field.
 	DefaultOrderCurrency string
 	// OrderCurrencyValidator is a validator for the "order_currency" field. It is called by the builders before save.
@@ -191,6 +204,21 @@ func ByGroupID(opts ...sql.OrderTermOption) OrderOption {
 // ByGenerateOrder orders the results by the generate_order field.
 func ByGenerateOrder(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldGenerateOrder, opts...).ToFunc()
+}
+
+// ByAffiliatePrincipal orders the results by the affiliate_principal field.
+func ByAffiliatePrincipal(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAffiliatePrincipal, opts...).ToFunc()
+}
+
+// ByAffiliateCurrency orders the results by the affiliate_currency field.
+func ByAffiliateCurrency(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAffiliateCurrency, opts...).ToFunc()
+}
+
+// ByAffiliateConfirmedBy orders the results by the affiliate_confirmed_by field.
+func ByAffiliateConfirmedBy(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAffiliateConfirmedBy, opts...).ToFunc()
 }
 
 // ByOrderCurrency orders the results by the order_currency field.

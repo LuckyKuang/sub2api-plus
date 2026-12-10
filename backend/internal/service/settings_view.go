@@ -181,6 +181,8 @@ type SystemSettings struct {
 	AffiliateRebateFreezeHours               int
 	AffiliateRebateDurationDays              int
 	AffiliateRebatePerInviteeCap             float64
+	AffiliateOrderRequired                   bool
+	AffiliateCNYPerUSD                       string
 	AdminRechargeRebateEnabled               bool
 	DefaultUserRPMLimit                      int
 	AsyncImageUserImagesPerMinute            int

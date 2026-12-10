@@ -407,6 +407,34 @@ If you previously used a legacy external payment service, you can migrate to the
 
 > **Note**: Historical order data from a legacy external payment service will not be automatically migrated. Keep that service available for a while to access historical records.
 
+## Affiliate rebates from eligible orders
+
+Under System Settings → Feature Switches → Affiliate, enabling completed-order
+rebates requires a positive CNY-per-USD rate. The switch is off and the rate is
+blank by default. The rebate rate is applied to the USD principal. Divide CNY
+principal by the configured rate and use USD principal directly. Payment quotes,
+credited balances, and subscription entitlements continue to use payment settings.
+
+The first eligible order makes a bound invitee successful. The eligible combinations
+are online balance and subscription purchases and order-generating balance and
+subscription redemptions. Each completed order can earn a single rebate. Online
+rebates use confirmed principal in the payment currency, excluding channel fees,
+top-up bonuses and exchange multipliers. Online subscription `amount` is the plan
+price and `pay_amount` includes the channel fee. Redemption amounts are display
+snapshots. Admins can confirm separate external paid principal and currency per code.
+Missing principal or currency conversion evidence skips the rebate and records the
+reason. An otherwise eligible order still counts for invite success. Redemptions
+without an order, manual admin top-ups and gifts earn no rebate in this mode.
+
+The order records its applied exchange rate and USD values on first completion.
+Historical eligible orders count toward successful invites. Historical rebates
+receive no recalculation or backfill. Pending online refunds hold only the amount
+still available from that order. Payouts consume legacy quota first and then
+available order rebates in ledger order, skipping amounts held for refunds.
+Confirmed refunds reverse the original USD rebate proportionally, and full refunds
+remove the order from invite success. Already-transferred shortfalls are recovered
+from later rebates. Redemption orders prohibit platform refunds.
+
 ## External redeem purchase and redemption orders
 
 DB settings: `payment_redeem_purchase_enabled=false`, `payment_redeem_purchase_url=''`, and `payment_redeem_purchase_mode=new_tab` (`iframe` also supported). The built-in `payment_enabled` switch continues to control recharge/subscription navigation and routes. Both selection views show the optional purchase card at the bottom, including when no payment methods are available; payment and subscription-confirmation phases hide it.
@@ -426,3 +454,47 @@ Admin/user order lists and the dashboard support `order_source` filters, default
 Subscription redemption invalidates the local entitlement cache and Redis/cross-instance caches only after the outer redemption transaction commits. A failed order or audit write leaves the prior entitlement and its valid cache intact. The next eligibility lookup after successful redemption reads the committed entitlement; cache notification failures are logged without reporting an already committed redemption as failed.
 
 Recharge multiplier storage rejects values that round to zero at six decimal places or overflow during normalization.
+
+## Group balance redeem codes
+
+`type=group_balance` issues a balance that can only be spent in one group. It is a
+grant without an order: `generate_order` is rejected, and neither
+`create-and-redeem` nor order/subscription fulfillment accepts the type. The
+target group must be enabled and use balance billing; deleted and subscription
+groups are rejected.
+Redemption checks the user's current access to the target group, including
+explicit access for exclusive groups and restricted public groups.
+
+`validity_days` sets the balance term in whole days (1–36500, each day 24 hours)
+counted from the moment of redemption. Omitting it, or sending `null`, issues a
+permanent balance; an explicit `0` is rejected. The code deadline
+(`expires_in_days` / `expires_at`) stays independent: a balance redeemed before
+that deadline keeps its own term afterwards, and an administrator expiring or
+deleting the code never rewrites an issued record.
+
+Within its group, spending consumes the earliest-expiring batch first, then by
+record ID, then permanent batches; the remainder is charged to the general
+balance. Group balance cannot pay for another group, an ungrouped request or a
+subscription, and general-balance debt is never offset by it. Amounts are
+reserved in PostgreSQL before any upstream side effect, so concurrent requests
+cannot spend the same funds twice; a request whose admission depends on group
+balance is rejected when that reservation cannot be confirmed.
+HTTP requests and individual WebSocket turns renew their PostgreSQL holds while
+processing or settling. Recovery releases holds that have missed renewal for
+15 minutes. Batch image holds follow the persisted job's recovery lifecycle.
+
+A redeemed grant never changes `users.balance`, subscription usage, recharge
+totals or affiliate rebates, so order and recharge statistics exclude it.
+Deleting a group stops new redemptions and new spending for that group while the
+issued records, settled usage and the original group ID are retained; recreating
+a group with the same name creates a different ID. Temporarily disabling a group
+or switching it to subscription billing pauses redemption and new allocation;
+restoring it resumes spending of still-valid batches. Simple mode neither issues
+nor redeems group balance codes, and existing records are left untouched.
+
+Users read their own balances at `GET /api/v1/redeem/group-balances`; the result
+lists each group's available amount and the remaining batches with their expiry,
+excluding held, expired and unusable groups. Admin list, detail and CSV export
+keep the group, the balance term and the code status, and show the balance expiry
+separately from the code deadline. Batch updates may still change status, notes
+and the code deadline, but not the group or balance term of an issued code.

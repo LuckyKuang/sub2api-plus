@@ -134,9 +134,15 @@ toolbar likewise sits above its own scrolling activity area. Content cannot pass
 behind these controls, including at 100% transparency. Mobile layouts retain
 natural page scrolling without transparent sticky cards overlapping content.
 
-My Subscriptions paginates nine real subscriptions, three per desktop row,
-between aligned fixed header and bottom cards. Redeem pairs the balance and
-redemption form in aligned cards, followed by four guide cards. Affiliate keeps
+My Subscriptions paginates nine current subscriptions between aligned fixed
+header and bottom cards. The card grid ranges from one column on phones to four
+on wide desktops. Subscription History sits below the current cards and pages
+expired subscriptions independently, nine at a time, with the most recent
+expiration first. History shows the subscription name, platform, status and
+expiration time. Usage and renewal controls appear in the current section.
+
+Redeem pairs the balance and redemption form in aligned cards, followed by
+four guide cards. Affiliate keeps
 its four statistics, pairs invitation details and the existing balance transfer,
 and shows four guide cards. Its invited-user list paginates ten real entries
 locally. Both pages allocate the remaining desktop height to records alone;

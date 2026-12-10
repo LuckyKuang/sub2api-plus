@@ -1827,6 +1827,34 @@ describe("admin SettingsView payment visible method controls", () => {
     );
   });
 
+  it("requires a positive exchange rate when saving enabled order rebates", async () => {
+    getSettings.mockResolvedValueOnce({
+      ...baseSettingsResponse,
+      affiliate_enabled: true,
+      affiliate_order_required: true,
+      affiliate_cny_per_usd: "",
+    });
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.find("form").trigger("submit.prevent");
+    expect(updateSettings).not.toHaveBeenCalled();
+
+    await wrapper.get("#settings-tab-features").trigger("click");
+    const rate = wrapper.get("#affiliate-cny-per-usd");
+    await rate.setValue("0");
+    await wrapper.find("form").trigger("submit.prevent");
+    expect(updateSettings).not.toHaveBeenCalled();
+
+    await rate.setValue("7.15");
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateSettings).toHaveBeenCalledTimes(1);
+    expect(updateSettings).toHaveBeenCalledWith(expect.objectContaining({
+      affiliate_order_required: true,
+      affiliate_cny_per_usd: "7.15",
+    }));
+  });
+
   it("replaces ingress timeout rules from the Gateway tab", async () => {
     const original = [{ domain: "a.demo.com", timeout_seconds: 120 }];
     getSettings.mockResolvedValueOnce({ ...baseSettingsResponse, gateway_ingress_timeouts: original });

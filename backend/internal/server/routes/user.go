@@ -133,6 +133,7 @@ func RegisterUserRoutes(
 		{
 			redeem.POST("", h.Redeem.Redeem)
 			redeem.GET("/history", h.Redeem.GetHistory)
+			redeem.GET("/group-balances", h.Redeem.GetGroupBalances)
 		}
 
 		// 用户订阅

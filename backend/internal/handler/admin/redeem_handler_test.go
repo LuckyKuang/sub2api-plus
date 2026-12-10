@@ -5,6 +5,7 @@ package admin
 import (
 	"bytes"
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -18,6 +19,35 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type exportRedeemAdminService struct{ service.AdminService }
+
+func (exportRedeemAdminService) ListRedeemCodes(context.Context, int, int, string, string, string, string, string) ([]service.RedeemCode, int64, error) {
+	group := int64(42)
+	return []service.RedeemCode{
+		{Code: "group", Type: service.RedeemTypeGroupBalance, Value: 0.00000001, GroupID: &group, ValidityDays: 7},
+		{Code: "ordinary", Type: service.RedeemTypeBalance, Value: 1.5},
+	}, 2, nil
+}
+
+// Preserve the eight-decimal minimum and group term in the downloaded CSV.
+// An ordinary code retains its value format and leaves new fields empty.
+func TestRedeemExportPreservesGroupScopeAndPrecision(t *testing.T) {
+	recorder := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(recorder)
+	c.Request = httptest.NewRequest(http.MethodGet, "/api/v1/admin/redeem-codes/export", nil)
+	h := &RedeemHandler{adminService: exportRedeemAdminService{}}
+	h.Export(c)
+	require.Equal(t, http.StatusOK, recorder.Code)
+	rows, err := csv.NewReader(recorder.Body).ReadAll()
+	require.NoError(t, err)
+	require.Len(t, rows, 3)
+	require.Equal(t, []string{"group_id", "validity_days"}, rows[0][16:])
+	require.Equal(t, "0.00000001", rows[1][3])
+	require.Equal(t, []string{"42", "7"}, rows[1][16:])
+	require.Equal(t, "1.50", rows[2][3])
+	require.Equal(t, []string{"", ""}, rows[2][16:])
+}
+
 type createAndRedeemValidationRepo struct{ service.RedeemCodeRepository }
 
 func (*createAndRedeemValidationRepo) GetByCode(context.Context, string) (*service.RedeemCode, error) {
@@ -30,7 +60,7 @@ func (*createAndRedeemValidationRepo) GetByCode(context.Context, string) (*servi
 func newCreateAndRedeemHandler() *RedeemHandler {
 	return &RedeemHandler{
 		adminService:  newStubAdminService(),
-		redeemService: service.NewRedeemService(&createAndRedeemValidationRepo{}, nil, nil, nil, nil, nil, nil, nil),
+		redeemService: service.NewRedeemService(&createAndRedeemValidationRepo{}, nil, nil, nil, nil, nil, nil, nil, nil),
 	}
 }
 

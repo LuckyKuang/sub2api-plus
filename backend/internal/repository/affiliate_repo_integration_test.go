@@ -13,6 +13,7 @@ import (
 
 	dbent "github.com/LuckyKuang/sub2api-plus/ent"
 	"github.com/LuckyKuang/sub2api-plus/internal/service"
+	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/require"
 )
 
@@ -799,4 +800,132 @@ func TestAffiliateRepository_ListAffiliateRebateRecords_IncludesNonOrderAccruals
 	require.NotNil(t, record.InviteeID)
 	require.Equal(t, invitee.ID, *record.InviteeID)
 	require.InDelta(t, 2.0, record.RebateAmount, 1e-9)
+}
+
+// Cover bound users without an order, each eligible order, partial and full
+// refunds, a second eligible order, frozen quota, and reversal after transfer.
+func TestAffiliateRepository_EffectiveOrdersAndReversals(t *testing.T) {
+	ctx := context.Background()
+	tx := testEntTx(t)
+	ctx = dbent.NewTxContext(ctx, tx)
+	client := tx.Client()
+	repo := NewAffiliateRepository(client, integrationDB)
+	inviter := mustCreateAffiliateWithdrawUser(t, client, "inviter")
+	invitee := mustCreateAffiliateWithdrawUser(t, client, "invitee")
+	bound, err := repo.BindInviter(ctx, invitee.ID, inviter.ID)
+	require.NoError(t, err)
+	require.True(t, bound)
+	_, err = client.ExecContext(ctx, `INSERT INTO settings (key, value) VALUES ('affiliate_order_required', 'true')
+ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`)
+	require.NoError(t, err)
+	count, err := repo.CountSuccessfulInvitees(ctx, inviter.ID)
+	require.NoError(t, err)
+	require.Zero(t, count)
+
+	newOrder := func(source, kind, status string, completed bool) *dbent.PaymentOrder {
+		builder := client.PaymentOrder.Create().SetUserID(invitee.ID).SetUserEmail(invitee.Email).
+			SetUserName(invitee.Username).SetAmount(100).SetPayAmount(100).SetRechargeCode("").
+			SetOutTradeNo(fmt.Sprintf("affiliate-test-%d", time.Now().UnixNano())).SetPaymentType("test").SetPaymentTradeNo("").
+			SetOrderSource(source).SetOrderType(kind).SetStatus(status).SetExpiresAt(time.Now().Add(time.Hour)).
+			SetClientIP("").SetSrcHost("")
+		if completed {
+			builder.SetCompletedAt(time.Now())
+		}
+		order, err := builder.Save(ctx)
+		require.NoError(t, err)
+		return order
+	}
+	newOrder("payment", "balance", service.OrderStatusPaid, false)
+	count, err = repo.CountSuccessfulInvitees(ctx, inviter.ID)
+	require.NoError(t, err)
+	require.Zero(t, count)
+	first := newOrder("payment", "balance", service.OrderStatusCompleted, true)
+	didAccrue, err := repo.AccrueOrderQuota(ctx, inviter.ID, invitee.ID, 10, 48, first.ID)
+	require.NoError(t, err)
+	require.True(t, didAccrue)
+	count, err = repo.CountSuccessfulInvitees(ctx, inviter.ID)
+	require.NoError(t, err)
+	require.Equal(t, 1, count)
+	_, err = client.PaymentOrder.UpdateOneID(first.ID).SetStatus(service.OrderStatusRefundPending).Save(ctx)
+	require.NoError(t, err)
+	_, err = client.ExecContext(ctx, `UPDATE user_affiliate_ledger SET frozen_until = NOW() - interval '1 minute' WHERE source_order_id = $1`, first.ID)
+	require.NoError(t, err)
+	thawed, err := repo.ThawFrozenQuota(ctx, inviter.ID)
+	require.NoError(t, err)
+	require.Zero(t, thawed)
+	overview, err := repo.GetAffiliateUserOverview(ctx, inviter.ID)
+	require.NoError(t, err)
+	require.Zero(t, overview.AvailableQuota)
+	_, err = client.PaymentOrder.UpdateOneID(first.ID).SetStatus(service.OrderStatusPartiallyRefunded).Save(ctx)
+	require.NoError(t, err)
+	for i := 0; i < 2; i++ {
+		require.NoError(t, repo.ReverseOrderQuota(ctx, first.ID, decimal.RequireFromString("0.30")))
+	}
+	require.Equal(t, 7.0, querySingleFloat(t, ctx, client, `SELECT aff_frozen_quota FROM user_affiliates WHERE user_id = $1`, inviter.ID))
+	overview, err = repo.GetAffiliateUserOverview(ctx, inviter.ID)
+	require.NoError(t, err)
+	require.Equal(t, 7.0, overview.AvailableQuota)
+	require.Equal(t, 1, querySingleInt(t, ctx, client, `SELECT COUNT(*) FROM user_affiliate_ledger WHERE action = 'reverse' AND source_order_id = $1`, first.ID))
+	second := newOrder("redeem", "subscription", service.OrderStatusCompleted, true)
+	_, err = client.PaymentOrder.UpdateOneID(first.ID).SetStatus(service.OrderStatusRefunded).Save(ctx)
+	require.NoError(t, err)
+	require.NoError(t, repo.ReverseOrderQuota(ctx, first.ID, decimal.NewFromInt(1)))
+	count, err = repo.CountSuccessfulInvitees(ctx, inviter.ID)
+	require.NoError(t, err)
+	require.Equal(t, 1, count)
+	invitees, err := repo.ListInvitees(ctx, inviter.ID, 100)
+	require.NoError(t, err)
+	require.Len(t, invitees, 1)
+	require.True(t, invitees[0].Successful)
+	require.Zero(t, invitees[0].TotalRebate)
+	_, err = client.PaymentOrder.UpdateOneID(second.ID).ClearCompletedAt().SetStatus(service.OrderStatusCancelled).Save(ctx)
+	require.NoError(t, err)
+	count, err = repo.CountSuccessfulInvitees(ctx, inviter.ID)
+	require.NoError(t, err)
+	require.Zero(t, count)
+	third := newOrder("payment", "subscription", service.OrderStatusCompleted, true)
+	_, err = repo.AccrueOrderQuota(ctx, inviter.ID, invitee.ID, 10, 0, third.ID)
+	require.NoError(t, err)
+	_, err = client.PaymentOrder.UpdateOneID(third.ID).SetStatus(service.OrderStatusRefunding).Save(ctx)
+	require.NoError(t, err)
+	_, _, err = repo.TransferQuotaToBalance(ctx, inviter.ID)
+	require.ErrorIs(t, err, service.ErrAffiliateQuotaEmpty)
+	_, err = client.PaymentOrder.UpdateOneID(third.ID).SetStatus(service.OrderStatusRefundFailed).Save(ctx)
+	require.NoError(t, err)
+	transferred, balance, err := repo.TransferQuotaToBalance(ctx, inviter.ID)
+	require.NoError(t, err)
+	require.Equal(t, 10.0, transferred)
+	// A spent credit must not freeze another order. Partial withdrawal assigns
+	// only the remaining amount to that second order's own pending refund.
+	fourth := newOrder("payment", "balance", service.OrderStatusCompleted, true)
+	_, err = repo.AccrueOrderQuota(ctx, inviter.ID, invitee.ID, 10, 0, fourth.ID)
+	require.NoError(t, err)
+	_, err = client.PaymentOrder.UpdateOneID(third.ID).SetStatus(service.OrderStatusRefundPending).Save(ctx)
+	require.NoError(t, err)
+	overview, err = repo.GetAffiliateUserOverview(ctx, inviter.ID)
+	require.NoError(t, err)
+	require.Equal(t, 10.0, overview.AvailableQuota)
+	withdrawn, err := repo.WithdrawQuota(ctx, inviter.ID, 4, fmt.Sprintf("order-partial-%d", fourth.ID))
+	require.NoError(t, err)
+	require.Equal(t, 4.0, withdrawn.Amount)
+	_, err = client.PaymentOrder.UpdateOneID(fourth.ID).SetStatus(service.OrderStatusRefundPending).Save(ctx)
+	require.NoError(t, err)
+	overview, err = repo.GetAffiliateUserOverview(ctx, inviter.ID)
+	require.NoError(t, err)
+	require.Zero(t, overview.AvailableQuota)
+	_, _, err = repo.TransferQuotaToBalance(ctx, inviter.ID)
+	require.ErrorIs(t, err, service.ErrAffiliateQuotaEmpty)
+	_, err = client.PaymentOrder.UpdateOneID(fourth.ID).SetStatus(service.OrderStatusRefundFailed).Save(ctx)
+	require.NoError(t, err)
+	transferred, balance, err = repo.TransferQuotaToBalance(ctx, inviter.ID)
+	require.NoError(t, err)
+	require.Equal(t, 6.0, transferred)
+	_, err = client.PaymentOrder.UpdateOneID(third.ID).SetStatus(service.OrderStatusRefunded).Save(ctx)
+	require.NoError(t, err)
+	require.NoError(t, repo.ReverseOrderQuota(ctx, third.ID, decimal.NewFromInt(1)))
+	require.Equal(t, 10.0, querySingleFloat(t, ctx, client, `SELECT aff_rebate_debt FROM user_affiliates WHERE user_id = $1`, inviter.ID))
+	require.Equal(t, balance, querySingleFloat(t, ctx, client, `SELECT balance FROM users WHERE id = $1`, inviter.ID))
+	_, err = repo.AccrueQuota(ctx, inviter.ID, invitee.ID, 12, 0, nil)
+	require.NoError(t, err)
+	require.Equal(t, 2.0, querySingleFloat(t, ctx, client, `SELECT aff_quota FROM user_affiliates WHERE user_id = $1`, inviter.ID))
 }

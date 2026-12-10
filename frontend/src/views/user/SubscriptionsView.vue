@@ -6,11 +6,15 @@
           <h2 class="text-[15px] font-semibold">{{ t('userSubscriptions.title') }}</h2>
           <p class="mt-0.5 text-xs surface-muted">{{ t('userSubscriptions.description') }}</p>
         </div>
-        <span class="rounded-lg border border-[var(--surface-edge)] surface-inset px-2.5 py-1 text-xs tabular-nums surface-muted">
-          {{ t('userSubscriptions.count', { count: subscriptions.length }) }} · {{ t('userSubscriptions.pageSize', { count: PAGE_SIZE }) }}
+      </header>
+      <UserCardScroll :label="t('userSubscriptions.title')" :reset-key="currentPage" data-testid="subscriptions-activity">
+      <header v-if="!loading" class="flex flex-wrap items-baseline justify-between gap-2 px-1">
+        <h3 id="current-subscriptions-title" class="text-sm font-semibold">{{ t('userSubscriptions.currentTitle') }}</h3>
+        <span v-if="currentSubscriptions.length" class="text-xs tabular-nums surface-muted">
+          {{ t('userSubscriptions.count', { count: currentSubscriptions.length }) }} · {{ t('userSubscriptions.pageSize', { count: PAGE_SIZE }) }}
         </span>
       </header>
-      <UserCardScroll :label="t('userSubscriptions.title')" :reset-key="page" data-testid="subscriptions-activity">
+
       <!-- Loading State -->
       <div v-if="loading" class="flex justify-center py-10">
         <div
@@ -19,24 +23,24 @@
       </div>
 
       <!-- Empty State -->
-      <div v-else-if="subscriptions.length === 0" class="card workspace-shell p-8 text-center">
+      <div v-else-if="currentSubscriptions.length === 0" class="card workspace-shell p-8 text-center">
         <div
           class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full surface-inset"
         >
           <Icon name="creditCard" size="lg" class="text-gray-400" />
         </div>
-        <h3 class="mb-1.5 text-base font-semibold text-gray-900 dark:text-white">
+        <h4 class="mb-1.5 text-base font-semibold text-gray-900 dark:text-white">
           {{ t('userSubscriptions.noActiveSubscriptions') }}
-        </h3>
+        </h4>
         <p class="text-[13px] surface-muted">
           {{ t('userSubscriptions.noActiveSubscriptionsDesc') }}
         </p>
       </div>
 
       <!-- Subscriptions Grid -->
-      <div v-else class="subscriptions-grid grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <section v-else aria-labelledby="current-subscriptions-title" class="subscriptions-grid grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         <div
-          v-for="subscription in pagedSubscriptions"
+          v-for="subscription in pagedCurrentSubscriptions"
           :key="subscription.id"
           data-testid="subscription-card"
           class="glass-surface overflow-hidden border"
@@ -74,9 +78,7 @@
                   'rounded-md px-1.5 py-0.5 text-[11px] font-medium',
                   subscription.status === 'active'
                     ? 'bg-emerald-100/[0.15] text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-                    : subscription.status === 'expired'
-                      ? 'surface-inset text-gray-600 dark:text-gray-400'
-                      : 'bg-red-100/[0.15] text-red-700 dark:bg-red-900/40 dark:text-red-300'
+                    : 'bg-red-100/[0.15] text-red-700 dark:bg-red-900/40 dark:text-red-300'
                 ]"
               >
                 {{ t(`userSubscriptions.status.${subscription.status}`) }}
@@ -94,19 +96,14 @@
           <!-- Usage Progress -->
           <div class="space-y-3 p-3.5">
             <!-- Expiration Info -->
-            <div v-if="subscription.expires_at" class="flex items-start justify-between gap-2.5 text-xs">
+            <div class="flex items-start justify-between gap-2.5 text-xs" data-testid="subscription-expiration">
               <span class="shrink-0 whitespace-nowrap surface-muted">{{
                 t('userSubscriptions.expires')
               }}</span>
-              <span class="min-w-0 text-right" :class="getExpirationClass(subscription.expires_at)">
+              <span v-if="subscription.expires_at" class="min-w-0 text-right" :class="getExpirationClass(subscription.expires_at)">
                 {{ formatExpirationDate(subscription.expires_at) }}
               </span>
-            </div>
-            <div v-else class="flex items-start justify-between gap-2.5 text-xs">
-              <span class="shrink-0 whitespace-nowrap surface-muted">{{
-                t('userSubscriptions.expires')
-              }}</span>
-              <span class="surface-muted">{{
+              <span v-else class="surface-muted">{{
                 t('userSubscriptions.noExpiration')
               }}</span>
             </div>
@@ -281,18 +278,60 @@
             </div>
           </div>
         </div>
-      </div>
+      </section>
+
+      <section
+        v-if="!loading && historicalSubscriptions.length"
+        class="card workspace-shell space-y-2 p-3"
+        aria-labelledby="subscription-history-title"
+        data-testid="subscription-history"
+      >
+        <header class="flex flex-wrap items-baseline justify-between gap-2 px-1">
+          <h3 id="subscription-history-title" class="text-sm font-semibold">{{ t('userSubscriptions.historyTitle') }}</h3>
+          <span class="text-xs tabular-nums surface-muted">
+            {{ t('userSubscriptions.count', { count: historicalSubscriptions.length }) }}
+          </span>
+        </header>
+        <DataTable :columns="historyColumns" :data="pagedHistoricalSubscriptions" :sticky-first-column="false">
+          <template #cell-name="{ row }">
+            <span class="font-medium [overflow-wrap:anywhere]">{{ row.group?.name || `Group #${row.group_id}` }}</span>
+          </template>
+          <template #cell-platform="{ row }">
+            <span class="badge border" :class="platformBadgeClass(row.group?.platform || '')">
+              {{ platformLabel(row.group?.platform || '') }}
+            </span>
+          </template>
+          <template #cell-status>
+            <span class="badge badge-gray">{{ t('userSubscriptions.status.expired') }}</span>
+          </template>
+          <template #cell-expires_at="{ row }">
+            <time v-if="row.expires_at" class="tabular-nums surface-muted" :datetime="row.expires_at">
+              {{ formatDateTimeToMinute(row.expires_at) }}
+            </time>
+            <span v-else class="surface-muted">–</span>
+          </template>
+        </DataTable>
+        <Pagination
+          v-if="historicalSubscriptions.length > PAGE_SIZE"
+          :total="historicalSubscriptions.length"
+          :page="historyPage"
+          :page-size="PAGE_SIZE"
+          :show-page-size-selector="false"
+          embedded
+          @update:page="historyPage = $event"
+        />
+      </section>
       </UserCardScroll>
       <Pagination
-        v-if="!loading && subscriptions.length"
+        v-if="!loading && currentSubscriptions.length"
         class="subscriptions-pagination workspace-fixed"
-        :total="subscriptions.length"
-        :page="page"
+        :total="currentSubscriptions.length"
+        :page="currentPage"
         :page-size="PAGE_SIZE"
         :show-page-size-selector="false"
-        @update:page="page = $event"
+        @update:page="currentPage = $event"
       />
-      <footer v-else class="card workspace-fixed subscriptions-pagination p-3.5 text-xs surface-muted">
+      <footer v-else-if="loading || !historicalSubscriptions.length" class="card workspace-fixed subscriptions-pagination p-3.5 text-xs surface-muted">
         {{ loading ? t('common.loading') : t('userSubscriptions.count', { count: 0 }) }}
       </footer>
     </div>
@@ -308,6 +347,7 @@ import { useAppStore } from '@/stores/app'
 import subscriptionsAPI from '@/api/subscriptions'
 import type { UserSubscription } from '@/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import UserCardScroll from '@/components/user/UserCardScroll.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -338,11 +378,29 @@ const appStore = useAppStore()
 const subscriptions = ref<UserSubscription[]>([])
 const loading = ref(true)
 const PAGE_SIZE = 9
-const page = ref(1)
-const pagedSubscriptions = computed(() => subscriptions.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE))
-watch(() => subscriptions.value.length, count => {
-  page.value = Math.min(page.value, Math.max(1, Math.ceil(count / PAGE_SIZE)))
+const currentPage = ref(1)
+const historyPage = ref(1)
+const currentSubscriptions = computed(() => subscriptions.value.filter(subscription => subscription.status !== 'expired'))
+const historicalSubscriptions = computed(() => subscriptions.value
+  .filter(subscription => subscription.status === 'expired')
+  .sort((a, b) => expirationTimestamp(b.expires_at) - expirationTimestamp(a.expires_at)))
+const pagedCurrentSubscriptions = computed(() => currentSubscriptions.value.slice((currentPage.value - 1) * PAGE_SIZE, currentPage.value * PAGE_SIZE))
+const pagedHistoricalSubscriptions = computed(() => historicalSubscriptions.value.slice((historyPage.value - 1) * PAGE_SIZE, historyPage.value * PAGE_SIZE))
+const historyColumns = computed(() => [
+  { key: 'name', label: t('userSubscriptions.subscriptionName') },
+  { key: 'platform', label: t('userSubscriptions.platform') },
+  { key: 'status', label: t('common.status') },
+  { key: 'expires_at', label: t('userSubscriptions.expires') }
+])
+watch([() => currentSubscriptions.value.length, () => historicalSubscriptions.value.length], ([currentCount, historyCount]) => {
+  currentPage.value = Math.min(currentPage.value, Math.max(1, Math.ceil(currentCount / PAGE_SIZE)))
+  historyPage.value = Math.min(historyPage.value, Math.max(1, Math.ceil(historyCount / PAGE_SIZE)))
 })
+
+function expirationTimestamp(expiresAt: string | null): number {
+  const timestamp = Date.parse(expiresAt ?? '')
+  return Number.isNaN(timestamp) ? Number.MIN_SAFE_INTEGER : timestamp
+}
 
 function subscriptionHasPeakRate(subscription: UserSubscription): boolean {
   return hasPeakRate(subscription.group)

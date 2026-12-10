@@ -80,6 +80,10 @@ func (r *usageBillingRepository) ApplyBatch(ctx context.Context, cmds []*service
 	if err := applyUsageBillingBatchSubscriptions(ctx, tx, cmds, applied); err != nil {
 		return nil, err
 	}
+	// 分组资金先于通用余额结算，与单笔 Apply 使用同一分配规则。
+	if err := applyUsageBillingBatchGroupBalance(ctx, tx, cmds, applied, outcomes); err != nil {
+		return nil, err
+	}
 	if err := applyUsageBillingBatchBalance(ctx, tx, userID, cmds, applied, outcomes); err != nil {
 		return nil, err
 	}
@@ -350,12 +354,32 @@ func applyUsageBillingBatchSubscriptions(ctx context.Context, tx *sql.Tx, cmds [
 	return nil
 }
 
+// applyUsageBillingBatchGroupBalance 按命令顺序结算已确认的分组预留。
+// 用结算结果记录分组承担的部分，原命令可在事务失败后原样重试。
+func applyUsageBillingBatchGroupBalance(ctx context.Context, tx *sql.Tx, cmds []*service.UsageBillingCommand, applied []bool, outcomes []service.UsageBillingBatchOutcome) error {
+	for i, cmd := range cmds {
+		if !applied[i] || cmd == nil || cmd.BalanceCost <= 0 || cmd.GroupBalanceReservationID == "" {
+			continue
+		}
+		settlement, err := settleGroupBalanceTx(ctx, tx, cmd.GroupBalanceReservationID, cmd.APIKeyID, cmd.UserID, cmd.BalanceCost)
+		if err != nil {
+			return err
+		}
+		outcomes[i].Result.GroupBalanceCost = settlement.GroupAmount
+	}
+	return nil
+}
+
 func applyUsageBillingBatchBalance(ctx context.Context, tx *sql.Tx, userID int64, cmds []*service.UsageBillingCommand, applied []bool, outcomes []service.UsageBillingBatchOutcome) error {
-	groups, _ := groupUsageBillingAmounts(cmds, applied, func(cmd *service.UsageBillingCommand) (int64, float64, bool) {
-		return userID, cmd.BalanceCost, true
-	})
-	group := groups[userID]
-	if group == nil {
+	costs := make([]decimal.Decimal, len(cmds))
+	var total decimal.Decimal
+	for i, cmd := range cmds {
+		if applied[i] && cmd.BalanceCost > outcomes[i].Result.GroupBalanceCost {
+			costs[i] = usageBillingAmount(cmd.BalanceCost).Sub(usageBillingAmount(outcomes[i].Result.GroupBalanceCost))
+			total = total.Add(costs[i])
+		}
+	}
+	if total.IsZero() {
 		return nil
 	}
 
@@ -366,7 +390,7 @@ func applyUsageBillingBatchBalance(ctx context.Context, tx *sql.Tx, userID int64
 			updated_at = NOW()
 		WHERE id = $2 AND deleted_at IS NULL
 		RETURNING balance
-	`, group.sum, userID).Scan(&newBalance)
+	`, total, userID).Scan(&newBalance)
 	if errors.Is(err, sql.ErrNoRows) {
 		return service.ErrUserNotFound
 	}
@@ -374,9 +398,11 @@ func applyUsageBillingBatchBalance(ctx context.Context, tx *sql.Tx, userID int64
 		return err
 	}
 
-	running := newBalance.Add(group.sum)
-	for _, i := range group.indexes {
-		cost := usageBillingAmount(cmds[i].BalanceCost)
+	running := newBalance.Add(total)
+	for i, cost := range costs {
+		if cost.IsZero() {
+			continue
+		}
 		sufficient := running.GreaterThanOrEqual(cost)
 		running = running.Sub(cost)
 		balance := running.InexactFloat64()

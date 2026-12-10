@@ -942,6 +942,7 @@ export default {
       rebateRate: 'My Rebate Rate',
       rebateRateHint: 'What you earn each time an invitee recharges',
       invitedUsers: 'Invited Users',
+      successfulInvites: 'Successful Invites',
       availableQuota: 'Available Rebate Quota',
       frozenQuota: 'Frozen',
       frozenQuotaHint: 'Recently earned rebates pending release',
@@ -956,6 +957,8 @@ export default {
       success: '{amount} has been transferred to your balance'
     },
     invitees: {
+      successful: 'Successful',
+      pendingOrder: 'Awaiting first eligible order',
       title: 'Invited Users',
       empty: 'No invited users yet',
       columns: {
@@ -1031,6 +1034,10 @@ export default {
       REDEEM_CODE_LOCKED: 'This redeem code is being processed. Please try again shortly.',
       REDEEM_RATE_LIMITED: 'Too many attempts. Please try again later.',
     },
+    groupBalances: 'Group balances',
+    groupBalanceAdded: 'Group balance credited',
+    balanceExpiresAt: 'Balance expires at',
+    permanentBalance: 'Never expires',
     historyLoadFailed: 'Failed to load activity. Please try again.',
     userRefreshFailed: 'Redeemed successfully, but failed to refresh account information.',
     subscriptionRefreshFailed: 'Redeemed successfully, but failed to refresh subscription status.',
