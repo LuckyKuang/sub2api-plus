@@ -140,6 +140,21 @@ func Currency(v string) predicate.PaymentOrder {
 	return predicate.PaymentOrder(sql.FieldEQ(FieldCurrency, v))
 }
 
+// AffiliatePrincipal applies equality check predicate on the "affiliate_principal" field. It's identical to AffiliatePrincipalEQ.
+func AffiliatePrincipal(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldEQ(FieldAffiliatePrincipal, v))
+}
+
+// AffiliateFee applies equality check predicate on the "affiliate_fee" field. It's identical to AffiliateFeeEQ.
+func AffiliateFee(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldEQ(FieldAffiliateFee, v))
+}
+
+// AffiliateCurrency applies equality check predicate on the "affiliate_currency" field. It's identical to AffiliateCurrencyEQ.
+func AffiliateCurrency(v string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldEQ(FieldAffiliateCurrency, v))
+}
+
 // PlanName applies equality check predicate on the "plan_name" field. It's identical to PlanNameEQ.
 func PlanName(v string) predicate.PaymentOrder {
 	return predicate.PaymentOrder(sql.FieldEQ(FieldPlanName, v))
@@ -1273,6 +1288,171 @@ func CurrencyEqualFold(v string) predicate.PaymentOrder {
 // CurrencyContainsFold applies the ContainsFold predicate on the "currency" field.
 func CurrencyContainsFold(v string) predicate.PaymentOrder {
 	return predicate.PaymentOrder(sql.FieldContainsFold(FieldCurrency, v))
+}
+
+// AffiliatePrincipalEQ applies the EQ predicate on the "affiliate_principal" field.
+func AffiliatePrincipalEQ(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldEQ(FieldAffiliatePrincipal, v))
+}
+
+// AffiliatePrincipalNEQ applies the NEQ predicate on the "affiliate_principal" field.
+func AffiliatePrincipalNEQ(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNEQ(FieldAffiliatePrincipal, v))
+}
+
+// AffiliatePrincipalIn applies the In predicate on the "affiliate_principal" field.
+func AffiliatePrincipalIn(vs ...float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldIn(FieldAffiliatePrincipal, vs...))
+}
+
+// AffiliatePrincipalNotIn applies the NotIn predicate on the "affiliate_principal" field.
+func AffiliatePrincipalNotIn(vs ...float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNotIn(FieldAffiliatePrincipal, vs...))
+}
+
+// AffiliatePrincipalGT applies the GT predicate on the "affiliate_principal" field.
+func AffiliatePrincipalGT(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldGT(FieldAffiliatePrincipal, v))
+}
+
+// AffiliatePrincipalGTE applies the GTE predicate on the "affiliate_principal" field.
+func AffiliatePrincipalGTE(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldGTE(FieldAffiliatePrincipal, v))
+}
+
+// AffiliatePrincipalLT applies the LT predicate on the "affiliate_principal" field.
+func AffiliatePrincipalLT(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldLT(FieldAffiliatePrincipal, v))
+}
+
+// AffiliatePrincipalLTE applies the LTE predicate on the "affiliate_principal" field.
+func AffiliatePrincipalLTE(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldLTE(FieldAffiliatePrincipal, v))
+}
+
+// AffiliatePrincipalIsNil applies the IsNil predicate on the "affiliate_principal" field.
+func AffiliatePrincipalIsNil() predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldIsNull(FieldAffiliatePrincipal))
+}
+
+// AffiliatePrincipalNotNil applies the NotNil predicate on the "affiliate_principal" field.
+func AffiliatePrincipalNotNil() predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNotNull(FieldAffiliatePrincipal))
+}
+
+// AffiliateFeeEQ applies the EQ predicate on the "affiliate_fee" field.
+func AffiliateFeeEQ(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldEQ(FieldAffiliateFee, v))
+}
+
+// AffiliateFeeNEQ applies the NEQ predicate on the "affiliate_fee" field.
+func AffiliateFeeNEQ(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNEQ(FieldAffiliateFee, v))
+}
+
+// AffiliateFeeIn applies the In predicate on the "affiliate_fee" field.
+func AffiliateFeeIn(vs ...float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldIn(FieldAffiliateFee, vs...))
+}
+
+// AffiliateFeeNotIn applies the NotIn predicate on the "affiliate_fee" field.
+func AffiliateFeeNotIn(vs ...float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNotIn(FieldAffiliateFee, vs...))
+}
+
+// AffiliateFeeGT applies the GT predicate on the "affiliate_fee" field.
+func AffiliateFeeGT(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldGT(FieldAffiliateFee, v))
+}
+
+// AffiliateFeeGTE applies the GTE predicate on the "affiliate_fee" field.
+func AffiliateFeeGTE(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldGTE(FieldAffiliateFee, v))
+}
+
+// AffiliateFeeLT applies the LT predicate on the "affiliate_fee" field.
+func AffiliateFeeLT(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldLT(FieldAffiliateFee, v))
+}
+
+// AffiliateFeeLTE applies the LTE predicate on the "affiliate_fee" field.
+func AffiliateFeeLTE(v float64) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldLTE(FieldAffiliateFee, v))
+}
+
+// AffiliateFeeIsNil applies the IsNil predicate on the "affiliate_fee" field.
+func AffiliateFeeIsNil() predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldIsNull(FieldAffiliateFee))
+}
+
+// AffiliateFeeNotNil applies the NotNil predicate on the "affiliate_fee" field.
+func AffiliateFeeNotNil() predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNotNull(FieldAffiliateFee))
+}
+
+// AffiliateCurrencyEQ applies the EQ predicate on the "affiliate_currency" field.
+func AffiliateCurrencyEQ(v string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldEQ(FieldAffiliateCurrency, v))
+}
+
+// AffiliateCurrencyNEQ applies the NEQ predicate on the "affiliate_currency" field.
+func AffiliateCurrencyNEQ(v string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNEQ(FieldAffiliateCurrency, v))
+}
+
+// AffiliateCurrencyIn applies the In predicate on the "affiliate_currency" field.
+func AffiliateCurrencyIn(vs ...string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldIn(FieldAffiliateCurrency, vs...))
+}
+
+// AffiliateCurrencyNotIn applies the NotIn predicate on the "affiliate_currency" field.
+func AffiliateCurrencyNotIn(vs ...string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNotIn(FieldAffiliateCurrency, vs...))
+}
+
+// AffiliateCurrencyGT applies the GT predicate on the "affiliate_currency" field.
+func AffiliateCurrencyGT(v string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldGT(FieldAffiliateCurrency, v))
+}
+
+// AffiliateCurrencyGTE applies the GTE predicate on the "affiliate_currency" field.
+func AffiliateCurrencyGTE(v string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldGTE(FieldAffiliateCurrency, v))
+}
+
+// AffiliateCurrencyLT applies the LT predicate on the "affiliate_currency" field.
+func AffiliateCurrencyLT(v string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldLT(FieldAffiliateCurrency, v))
+}
+
+// AffiliateCurrencyLTE applies the LTE predicate on the "affiliate_currency" field.
+func AffiliateCurrencyLTE(v string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldLTE(FieldAffiliateCurrency, v))
+}
+
+// AffiliateCurrencyContains applies the Contains predicate on the "affiliate_currency" field.
+func AffiliateCurrencyContains(v string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldContains(FieldAffiliateCurrency, v))
+}
+
+// AffiliateCurrencyHasPrefix applies the HasPrefix predicate on the "affiliate_currency" field.
+func AffiliateCurrencyHasPrefix(v string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldHasPrefix(FieldAffiliateCurrency, v))
+}
+
+// AffiliateCurrencyHasSuffix applies the HasSuffix predicate on the "affiliate_currency" field.
+func AffiliateCurrencyHasSuffix(v string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldHasSuffix(FieldAffiliateCurrency, v))
+}
+
+// AffiliateCurrencyEqualFold applies the EqualFold predicate on the "affiliate_currency" field.
+func AffiliateCurrencyEqualFold(v string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldEqualFold(FieldAffiliateCurrency, v))
+}
+
+// AffiliateCurrencyContainsFold applies the ContainsFold predicate on the "affiliate_currency" field.
+func AffiliateCurrencyContainsFold(v string) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldContainsFold(FieldAffiliateCurrency, v))
 }
 
 // PlanNameEQ applies the EQ predicate on the "plan_name" field.

@@ -11,6 +11,7 @@ import (
 
 	dbent "github.com/LuckyKuang/sub2api-plus/ent"
 	infraerrors "github.com/LuckyKuang/sub2api-plus/internal/pkg/errors"
+	"github.com/shopspring/decimal"
 )
 
 const OrderSourcePayment = "payment"
@@ -29,6 +30,16 @@ func validateOrderSource(source string) error {
 // freezeRedeemOrder reads one authoritative plan snapshot for an entire batch.
 // No exchange rate, fee, or recharge promotion participates in this operation.
 func freezeRedeemOrder(ctx context.Context, client *dbent.Client, code *RedeemCode) error {
+	if code.AffiliatePrincipal != nil || code.AffiliateCurrency != "" || code.AffiliateConfirmedBy != nil {
+		if !code.GenerateOrder || code.AffiliatePrincipal == nil || code.AffiliateConfirmedBy == nil || *code.AffiliateConfirmedBy <= 0 {
+			return infraerrors.BadRequest("REDEEM_AFFILIATE_PRINCIPAL_INVALID", "paid principal requires an order and admin confirmation")
+		}
+		code.AffiliateCurrency = strings.ToUpper(strings.TrimSpace(code.AffiliateCurrency))
+		amount := *code.AffiliatePrincipal
+		if (code.AffiliateCurrency != "CNY" && code.AffiliateCurrency != "USD") || math.IsNaN(amount) || math.IsInf(amount, 0) || amount <= 0 || amount >= 1e12 || !decimal.NewFromFloat(amount).Equal(decimal.NewFromFloat(amount).Round(2)) {
+			return infraerrors.BadRequest("REDEEM_AFFILIATE_PRINCIPAL_INVALID", "paid principal must be positive CNY or USD with at most two decimals")
+		}
+	}
 	if !code.GenerateOrder {
 		return nil
 	}
@@ -80,26 +91,27 @@ func freezeRedeemOrder(ctx context.Context, client *dbent.Client, code *RedeemCo
 	return nil
 }
 
-func createRedeemOrder(ctx context.Context, tx *dbent.Tx, code *RedeemCode, userID int64) error {
+func createRedeemOrder(ctx context.Context, tx *dbent.Tx, code *RedeemCode, userID int64) (*dbent.PaymentOrder, error) {
 	if !code.GenerateOrder {
-		return nil
+		return nil, nil
 	}
 	if (code.Type != RedeemTypeBalance && code.Type != RedeemTypeSubscription) || code.OrderAmount <= 0 || (code.OrderCurrency != "CNY" && code.OrderCurrency != "USD") {
-		return infraerrors.BadRequest("REDEEM_ORDER_INVALID", "invalid stored order snapshot")
+		return nil, infraerrors.BadRequest("REDEEM_ORDER_INVALID", "invalid stored order snapshot")
 	}
 	user, err := tx.User.Get(ctx, userID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	number, err := allocateOutTradeNo(ctx, tx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	now := time.Now()
 	b := tx.PaymentOrder.Create().SetUserID(userID).SetUserEmail(user.Email).SetUserName(user.Username).
 		SetAmount(code.OrderAmount).SetPayAmount(code.OrderAmount).SetRechargeCode("").
 		SetOutTradeNo(number).SetPaymentType("redeem").SetPaymentTradeNo("").
 		SetOrderType(code.Type).SetOrderSource(OrderSourceRedeem).SetCurrency(code.OrderCurrency).
+		SetNillableAffiliatePrincipal(code.AffiliatePrincipal).SetAffiliateCurrency(code.AffiliateCurrency).
 		SetPlanName(code.OrderPlanName).SetRedeemCodeID(code.ID).SetNillablePlanID(code.OrderPlanID).
 		SetStatus(OrderStatusCompleted).SetExpiresAt(now).SetPaidAt(now).SetCompletedAt(now).SetCreatedAt(now).
 		SetClientIP("").SetSrcHost("")
@@ -108,12 +120,12 @@ func createRedeemOrder(ctx context.Context, tx *dbent.Tx, code *RedeemCode, user
 	}
 	order, err := b.Save(ctx)
 	if err != nil {
-		return fmt.Errorf("create redeem order: %w", err)
+		return nil, fmt.Errorf("create redeem order: %w", err)
 	}
-	detail, err := json.Marshal(map[string]any{"redeem_code_id": code.ID, "order_source": OrderSourceRedeem, "amount": code.OrderAmount, "currency": code.OrderCurrency})
+	detail, err := json.Marshal(map[string]any{"redeem_code_id": code.ID, "order_source": OrderSourceRedeem, "amount": code.OrderAmount, "currency": code.OrderCurrency, "affiliate_confirmed_by": code.AffiliateConfirmedBy})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	_, err = tx.PaymentAuditLog.Create().SetOrderID(strconv.FormatInt(order.ID, 10)).SetAction("REDEEM_ORDER_COMPLETED").SetDetail(string(detail)).SetOperator("system").Save(ctx)
-	return err
+	return order, err
 }

@@ -574,9 +574,12 @@ type UpdateProxyInput struct {
 }
 
 type GenerateRedeemCodesInput struct {
-	GenerateOrder bool
-	OrderCurrency string
-	OrderPlanID   *int64
+	GenerateOrder        bool
+	AffiliatePrincipal   *float64
+	AffiliateCurrency    string
+	AffiliateConfirmedBy *int64
+	OrderCurrency        string
+	OrderPlanID          *int64
 
 	Count        int
 	Type         string

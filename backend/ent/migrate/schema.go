@@ -1201,6 +1201,9 @@ var (
 		{Name: "qr_code_img", Type: field.TypeString, Nullable: true, SchemaType: map[string]string{"postgres": "text"}},
 		{Name: "order_source", Type: field.TypeString, Size: 20, Default: "payment"},
 		{Name: "currency", Type: field.TypeString, Size: 3, Default: ""},
+		{Name: "affiliate_principal", Type: field.TypeFloat64, Nullable: true, SchemaType: map[string]string{"postgres": "decimal(20,8)"}},
+		{Name: "affiliate_fee", Type: field.TypeFloat64, Nullable: true, SchemaType: map[string]string{"postgres": "decimal(20,8)"}},
+		{Name: "affiliate_currency", Type: field.TypeString, Size: 3, Default: ""},
 		{Name: "plan_name", Type: field.TypeString, Size: 255, Default: ""},
 		{Name: "pricing_policy_version", Type: field.TypeInt64, Default: 0},
 		{Name: "pricing_summary", Type: field.TypeJSON, Nullable: true, SchemaType: map[string]string{"postgres": "jsonb"}},
@@ -1240,7 +1243,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "payment_orders_users_payment_orders",
-				Columns:    []*schema.Column{PaymentOrdersColumns[46]},
+				Columns:    []*schema.Column{PaymentOrdersColumns[49]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -1257,42 +1260,42 @@ var (
 			{
 				Name:    "paymentorder_user_id",
 				Unique:  false,
-				Columns: []*schema.Column{PaymentOrdersColumns[46]},
+				Columns: []*schema.Column{PaymentOrdersColumns[49]},
 			},
 			{
 				Name:    "paymentorder_status",
 				Unique:  false,
-				Columns: []*schema.Column{PaymentOrdersColumns[28]},
+				Columns: []*schema.Column{PaymentOrdersColumns[31]},
 			},
 			{
 				Name:    "paymentorder_expires_at",
 				Unique:  false,
-				Columns: []*schema.Column{PaymentOrdersColumns[36]},
+				Columns: []*schema.Column{PaymentOrdersColumns[39]},
 			},
 			{
 				Name:    "paymentorder_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{PaymentOrdersColumns[44]},
+				Columns: []*schema.Column{PaymentOrdersColumns[47]},
 			},
 			{
 				Name:    "paymentorder_paid_at",
 				Unique:  false,
-				Columns: []*schema.Column{PaymentOrdersColumns[37]},
+				Columns: []*schema.Column{PaymentOrdersColumns[40]},
 			},
 			{
 				Name:    "paymentorder_payment_type_paid_at",
 				Unique:  false,
-				Columns: []*schema.Column{PaymentOrdersColumns[10], PaymentOrdersColumns[37]},
+				Columns: []*schema.Column{PaymentOrdersColumns[10], PaymentOrdersColumns[40]},
 			},
 			{
 				Name:    "paymentorder_order_type",
 				Unique:  false,
-				Columns: []*schema.Column{PaymentOrdersColumns[21]},
+				Columns: []*schema.Column{PaymentOrdersColumns[24]},
 			},
 			{
 				Name:    "paymentorder_order_source_paid_at",
 				Unique:  false,
-				Columns: []*schema.Column{PaymentOrdersColumns[15], PaymentOrdersColumns[37]},
+				Columns: []*schema.Column{PaymentOrdersColumns[15], PaymentOrdersColumns[40]},
 			},
 		},
 	}
@@ -1737,6 +1740,9 @@ var (
 		{Name: "created_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
 		{Name: "expires_at", Type: field.TypeTime, Nullable: true, SchemaType: map[string]string{"postgres": "timestamptz"}},
 		{Name: "generate_order", Type: field.TypeBool, Default: false},
+		{Name: "affiliate_principal", Type: field.TypeFloat64, Nullable: true, SchemaType: map[string]string{"postgres": "decimal(20,8)"}},
+		{Name: "affiliate_currency", Type: field.TypeString, Size: 3, Default: ""},
+		{Name: "affiliate_confirmed_by", Type: field.TypeInt64, Nullable: true},
 		{Name: "order_currency", Type: field.TypeString, Size: 3, Default: "CNY"},
 		{Name: "order_amount", Type: field.TypeFloat64, Default: 0, SchemaType: map[string]string{"postgres": "decimal(20,2)"}},
 		{Name: "order_plan_id", Type: field.TypeInt64, Nullable: true},
@@ -1753,13 +1759,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "redeem_codes_groups_redeem_codes",
-				Columns:    []*schema.Column{RedeemCodesColumns[15]},
+				Columns:    []*schema.Column{RedeemCodesColumns[18]},
 				RefColumns: []*schema.Column{GroupsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
 				Symbol:     "redeem_codes_users_redeem_codes",
-				Columns:    []*schema.Column{RedeemCodesColumns[16]},
+				Columns:    []*schema.Column{RedeemCodesColumns[19]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -1773,12 +1779,12 @@ var (
 			{
 				Name:    "redeemcode_used_by",
 				Unique:  false,
-				Columns: []*schema.Column{RedeemCodesColumns[16]},
+				Columns: []*schema.Column{RedeemCodesColumns[19]},
 			},
 			{
 				Name:    "redeemcode_group_id",
 				Unique:  false,
-				Columns: []*schema.Column{RedeemCodesColumns[15]},
+				Columns: []*schema.Column{RedeemCodesColumns[18]},
 			},
 			{
 				Name:    "redeemcode_expires_at",

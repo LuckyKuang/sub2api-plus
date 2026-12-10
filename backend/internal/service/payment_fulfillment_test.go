@@ -14,6 +14,7 @@ import (
 	"github.com/LuckyKuang/sub2api-plus/ent/paymentauditlog"
 	"github.com/LuckyKuang/sub2api-plus/internal/payment"
 	infraerrors "github.com/LuckyKuang/sub2api-plus/internal/pkg/errors"
+	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -99,6 +100,7 @@ type paymentFulfillmentAffiliateRepoStub struct {
 	inviteeSummary *AffiliateSummary
 	inviterSummary *AffiliateSummary
 	accrueCalls    []paymentFulfillmentAffiliateAccrueCall
+	reverseOrder   func(int64, decimal.Decimal) error
 }
 
 func (r *paymentFulfillmentAffiliateRepoStub) EnsureUserAffiliate(_ context.Context, userID int64) (*AffiliateSummary, error) {
@@ -136,6 +138,19 @@ func (r *paymentFulfillmentAffiliateRepoStub) AccrueQuota(_ context.Context, inv
 		sourceOrderID: sourceCopy,
 	})
 	return true, nil
+}
+
+func (r *paymentFulfillmentAffiliateRepoStub) AccrueOrderQuota(ctx context.Context, inviterID, inviteeUserID int64, amount float64, freezeHours int, orderID int64) (bool, error) {
+	return r.AccrueQuota(ctx, inviterID, inviteeUserID, amount, freezeHours, &orderID)
+}
+func (r *paymentFulfillmentAffiliateRepoStub) LockRebateQuota(context.Context, int64) error {
+	return nil
+}
+func (r *paymentFulfillmentAffiliateRepoStub) ReverseOrderQuota(_ context.Context, orderID int64, fraction decimal.Decimal) error {
+	return r.reverseOrder(orderID, fraction)
+}
+func (r *paymentFulfillmentAffiliateRepoStub) CountSuccessfulInvitees(context.Context, int64) (int, error) {
+	panic("unexpected CountSuccessfulInvitees call")
 }
 
 func (r *paymentFulfillmentAffiliateRepoStub) GetAccruedRebateFromInvitee(context.Context, int64, int64) (float64, error) {

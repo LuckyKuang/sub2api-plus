@@ -177,6 +177,8 @@ type UpdateSettingsRequest struct {
 	AffiliateRebateFreezeHours                *int                              `json:"affiliate_rebate_freeze_hours"`
 	AffiliateRebateDurationDays               *int                              `json:"affiliate_rebate_duration_days"`
 	AffiliateRebatePerInviteeCap              *float64                          `json:"affiliate_rebate_per_invitee_cap"`
+	AffiliateOrderRequired                    *bool                             `json:"affiliate_order_required"`
+	AffiliateCNYPerUSD                        *string                           `json:"affiliate_cny_per_usd"`
 	AdminRechargeRebateEnabled                *bool                             `json:"affiliate_admin_recharge_enabled"`
 	DefaultUserRPMLimit                       int                               `json:"default_user_rpm_limit"`
 	AsyncImageUserImagesPerMinute             int                               `json:"async_image_user_images_per_minute"`
@@ -697,6 +699,14 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 	}
 	if affiliateRebatePerInviteeCap < 0 {
 		affiliateRebatePerInviteeCap = service.AffiliateRebatePerInviteeCapDefault
+	}
+	affiliateOrderRequired := previousSettings.AffiliateOrderRequired
+	if req.AffiliateOrderRequired != nil {
+		affiliateOrderRequired = *req.AffiliateOrderRequired
+	}
+	affiliateCNYPerUSD := previousSettings.AffiliateCNYPerUSD
+	if req.AffiliateCNYPerUSD != nil {
+		affiliateCNYPerUSD = *req.AffiliateCNYPerUSD
 	}
 	adminRechargeRebateEnabled := previousSettings.AdminRechargeRebateEnabled
 	if req.AdminRechargeRebateEnabled != nil {
@@ -1821,6 +1831,8 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		AffiliateRebateFreezeHours:             affiliateRebateFreezeHours,
 		AffiliateRebateDurationDays:            affiliateRebateDurationDays,
 		AffiliateRebatePerInviteeCap:           affiliateRebatePerInviteeCap,
+		AffiliateOrderRequired:                 affiliateOrderRequired,
+		AffiliateCNYPerUSD:                     affiliateCNYPerUSD,
 		AdminRechargeRebateEnabled:             adminRechargeRebateEnabled,
 		DefaultUserRPMLimit:                    req.DefaultUserRPMLimit,
 		AsyncImageUserImagesPerMinute:          req.AsyncImageUserImagesPerMinute,
@@ -2594,6 +2606,8 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		AffiliateRebateFreezeHours:                             updatedSettings.AffiliateRebateFreezeHours,
 		AffiliateRebateDurationDays:                            updatedSettings.AffiliateRebateDurationDays,
 		AffiliateRebatePerInviteeCap:                           updatedSettings.AffiliateRebatePerInviteeCap,
+		AffiliateOrderRequired:                                 updatedSettings.AffiliateOrderRequired,
+		AffiliateCNYPerUSD:                                     updatedSettings.AffiliateCNYPerUSD,
 		AdminRechargeRebateEnabled:                             updatedSettings.AdminRechargeRebateEnabled,
 		DefaultUserRPMLimit:                                    updatedSettings.DefaultUserRPMLimit,
 		AsyncImageUserImagesPerMinute:                          updatedSettings.AsyncImageUserImagesPerMinute,

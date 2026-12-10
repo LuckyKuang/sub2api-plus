@@ -40,7 +40,7 @@ type ctxKeySkipRedeemAffiliate struct{}
 
 // ContextSkipRedeemAffiliate returns a context that suppresses the redeem-level
 // affiliate rebate. Used by payment fulfillment which handles rebate separately
-// via applyAffiliateRebateForOrder (with audit-log deduplication).
+// on the original payment order.
 func ContextSkipRedeemAffiliate(ctx context.Context) context.Context {
 	return context.WithValue(ctx, ctxKeySkipRedeemAffiliate{}, true)
 }
@@ -495,6 +495,14 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 		return nil, fmt.Errorf("get user: %w", err)
 	}
 
+	var affiliatePolicy affiliateOrderPolicy
+	if redeemCode.GenerateOrder && ctx.Value(ctxKeySkipRedeemAffiliate{}) == nil {
+		affiliatePolicy, err = s.affiliateService.orderPolicy(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	// 使用数据库事务保证兑换码标记与权益发放的原子性
 	tx, err := s.entClient.Tx(ctx)
 	if err != nil {
@@ -596,8 +604,14 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 		return nil, unsupportedRedeemTypeError(redeemCode.Type)
 	}
 
-	if err := createRedeemOrder(txCtx, tx, redeemCode, userID); err != nil {
+	order, err := createRedeemOrder(txCtx, tx, redeemCode, userID)
+	if err != nil {
 		return nil, err
+	}
+	if affiliatePolicy.orderRequired {
+		if err := s.affiliateService.settleOrderRebate(txCtx, tx.Client(), order, affiliatePolicy); err != nil {
+			return nil, fmt.Errorf("settle redeem order rebate: %w", err)
+		}
 	}
 
 	// 在事务内回读已核销的记录，确保响应与核销、权益发放一起提交。
@@ -616,7 +630,7 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 	s.invalidateRedeemCaches(ctx, userID, redeemCode)
 
 	// 余额类正数兑换码触发邀请返利（best-effort，失败不影响兑换结果）
-	if redeemCode.Type == RedeemTypeBalance && redeemCode.Value > 0 {
+	if !affiliatePolicy.orderRequired && redeemCode.Type == RedeemTypeBalance && redeemCode.Value > 0 {
 		s.tryAccrueAffiliateRebateForRedeem(ctx, userID, redeemCode.Value)
 	}
 

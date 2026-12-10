@@ -18,11 +18,14 @@ type RedeemCode struct {
 	CreatedAt time.Time
 	ExpiresAt *time.Time
 
-	GenerateOrder bool
-	OrderCurrency string
-	OrderPlanID   *int64
-	OrderAmount   float64
-	OrderPlanName string
+	GenerateOrder        bool
+	OrderCurrency        string
+	OrderPlanID          *int64
+	OrderAmount          float64
+	OrderPlanName        string
+	AffiliatePrincipal   *float64
+	AffiliateCurrency    string
+	AffiliateConfirmedBy *int64
 
 	GroupID      *int64
 	ValidityDays int

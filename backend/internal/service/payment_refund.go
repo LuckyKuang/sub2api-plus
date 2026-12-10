@@ -502,7 +502,15 @@ func (s *PaymentService) finishRefund(ctx context.Context, p *RefundPlan, resp *
 	}
 	switch strings.TrimSpace(resp.Status) {
 	case payment.ProviderStatusSuccess, payment.ProviderStatusRefunded:
-		return s.markRefundOk(ctx, p)
+		result, err := s.markRefundOk(ctx, p)
+		if err != nil {
+			// A confirmed gateway refund can finish locally without issuing another refund.
+			slog.Error("confirmed refund needs local finalization", "orderID", p.OrderID, "error", err)
+			if pending, pendingErr := s.markRefundPending(ctx, p, resp); pendingErr == nil {
+				return pending, nil
+			}
+		}
+		return result, err
 	case payment.ProviderStatusPending:
 		return s.markRefundPending(ctx, p, resp)
 	default:
@@ -522,6 +530,19 @@ func (s *PaymentService) QueryAndFinalizeRefund(ctx context.Context, oid int64) 
 		return nil, infraerrors.BadRequest("INVALID_STATUS", "only refund pending orders can be finalized")
 	}
 
+	pendingDetail, err := s.latestRefundPendingDetail(ctx, oid)
+	if err != nil {
+		return nil, err
+	}
+	if pendingDetail.GatewayConfirmed {
+		plan, err := s.refundFinalizePlan(ctx, o)
+		if err != nil {
+			return nil, err
+		}
+		pendingDetail.applyTo(plan)
+		return s.finalizePendingRefundSuccess(ctx, plan)
+	}
+
 	prov, err := s.getRefundProvider(ctx, o)
 	if err != nil {
 		return nil, fmt.Errorf("get refund provider: %w", err)
@@ -531,17 +552,17 @@ func (s *PaymentService) QueryAndFinalizeRefund(ctx context.Context, oid int64) 
 		return nil, infraerrors.BadRequest("REFUND_QUERY_UNSUPPORTED", "this payment provider does not support refund status query; please verify manually")
 	}
 
-	pendingDetail, err := s.latestRefundPendingDetail(ctx, oid)
-	if err != nil {
-		return nil, err
-	}
 	finishProviderCall := servertiming.ObserveDependency(ctx, "payment")
+	gatewayAmount := pendingDetail.GatewayAmount
+	if gatewayAmount <= 0 {
+		gatewayAmount = o.RefundAmount
+	}
 	resp, err := queryProvider.QueryRefund(ctx, payment.RefundQueryRequest{
 		TradeNo:     o.PaymentTradeNo,
 		OrderID:     o.OutTradeNo,
 		RefundID:    pendingDetail.RefundID,
-		Amount:      formatGatewayRefundAmount(o.RefundAmount, o),
-		RequestedAt: pendingDetail.requestedAt,
+		Amount:      formatGatewayRefundAmount(gatewayAmount, o),
+		RequestedAt: pendingDetail.RequestedAt,
 	})
 	finishProviderCall()
 	if err != nil {
@@ -788,13 +809,22 @@ func createPaymentAuditLogTx(ctx context.Context, client *dbent.Client, oid int6
 	if err != nil {
 		return fmt.Errorf("marshal %s audit: %w", action, err)
 	}
-	if _, err := client.PaymentAuditLog.Create().
-		SetOrderID(strconv.FormatInt(oid, 10)).
-		SetAction(action).
-		SetDetail(string(raw)).
-		SetOperator("admin").
-		Save(ctx); err != nil {
-		return fmt.Errorf("write %s audit: %w", action, err)
+	return saveRefundAuditDetail(ctx, client, oid, action, string(raw))
+}
+
+func saveRefundAuditDetail(ctx context.Context, client *dbent.Client, oid int64, action, detail string) error {
+	orderID := strconv.FormatInt(oid, 10)
+	updated, err := client.PaymentAuditLog.Update().
+		Where(paymentauditlog.OrderIDEQ(orderID), paymentauditlog.ActionEQ(action)).
+		SetDetail(detail).Save(ctx)
+	if err != nil {
+		return fmt.Errorf("update %s audit: %w", action, err)
+	}
+	if updated == 0 {
+		if _, err := client.PaymentAuditLog.Create().SetOrderID(orderID).SetAction(action).
+			SetDetail(detail).SetOperator("admin").Save(ctx); err != nil {
+			return fmt.Errorf("write %s audit: %w", action, err)
+		}
 	}
 	return nil
 }
@@ -802,20 +832,20 @@ func createPaymentAuditLogTx(ctx context.Context, client *dbent.Client, oid int6
 // refundPendingAuditDetail 记录在 REFUND_PENDING 审计日志中。DeductionHeld 为 true 表示
 // 进入 pending 时扣减被保留；旧记录没有该字段，扣减已在 pending 时归还（DeductionRollbackOK）。
 type refundPendingAuditDetail struct {
-	RefundID               string  `json:"refundID"`
-	RefundAmount           float64 `json:"refundAmount"`
-	CumulativeRefundAmount float64 `json:"cumulativeRefundAmount,omitempty"`
-	GatewayAmount          float64 `json:"gatewayAmount,omitempty"`
-	Reason                 string  `json:"reason"`
-	Force                  bool    `json:"force"`
-	DeductionRollbackOK    bool    `json:"deductionRollbackOK,omitempty"`
-	DeductionHeld          bool    `json:"deductionHeld,omitempty"`
-	DeductionType          string  `json:"deductionType,omitempty"`
-	BalanceDeducted        float64 `json:"balanceDeducted"`
-	SubDaysDeducted        int     `json:"subDaysDeducted"`
-	SubscriptionID         int64   `json:"subscriptionID,omitempty"`
-	// requestedAt 取自审计记录的创建时间，不参与序列化。
-	requestedAt time.Time
+	GatewayConfirmed       bool      `json:"gatewayConfirmed,omitempty"`
+	RefundID               string    `json:"refundID"`
+	RefundAmount           float64   `json:"refundAmount"`
+	CumulativeRefundAmount float64   `json:"cumulativeRefundAmount,omitempty"`
+	GatewayAmount          float64   `json:"gatewayAmount,omitempty"`
+	Reason                 string    `json:"reason"`
+	Force                  bool      `json:"force"`
+	DeductionRollbackOK    bool      `json:"deductionRollbackOK,omitempty"`
+	DeductionHeld          bool      `json:"deductionHeld,omitempty"`
+	DeductionType          string    `json:"deductionType,omitempty"`
+	BalanceDeducted        float64   `json:"balanceDeducted"`
+	SubDaysDeducted        int       `json:"subDaysDeducted"`
+	SubscriptionID         int64     `json:"subscriptionID,omitempty"`
+	RequestedAt            time.Time `json:"requestedAt"`
 }
 
 func (d refundPendingAuditDetail) applyTo(p *RefundPlan) {
@@ -847,7 +877,9 @@ func (s *PaymentService) latestRefundPendingDetail(ctx context.Context, oid int6
 		return refundPendingAuditDetail{}, fmt.Errorf("parse refund pending audit: %w", err)
 	}
 	detail.RefundID = strings.TrimSpace(detail.RefundID)
-	detail.requestedAt = logEntry.CreatedAt
+	if detail.RequestedAt.IsZero() {
+		detail.RequestedAt = logEntry.CreatedAt
+	}
 	return detail, nil
 }
 
@@ -902,14 +934,16 @@ func planCumulativeCredited(p *RefundPlan) float64 {
 }
 
 func (s *PaymentService) markRefundOk(ctx context.Context, p *RefundPlan) (*RefundResult, error) {
-	fs := refundFinalStatus(p.Order, planCumulativeCredited(p))
-	now := time.Now()
-	_, err := s.entClient.PaymentOrder.UpdateOneID(p.OrderID).SetStatus(fs).SetRefundAmount(planCumulativeCredited(p)).SetRefundReason(p.Reason).SetRefundAt(now).SetForceRefund(p.Force).Save(ctx)
+	tx, err := s.entClient.Tx(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("mark refund: %w", err)
+		return nil, err
 	}
-	s.writeAuditLog(ctx, p.OrderID, "REFUND_SUCCESS", "admin", map[string]any{"refundAmount": p.RefundAmount, "cumulativeRefundAmount": planCumulativeCredited(p), "gatewayAmount": p.GatewayAmount, "reason": p.Reason, "balanceDeducted": p.BalanceToDeduct, "force": p.Force})
-	return &RefundResult{Success: true, BalanceDeducted: p.BalanceToDeduct, SubDaysDeducted: p.SubDaysToDeduct}, nil
+	defer func() { _ = tx.Rollback() }()
+	result, err := s.markRefundOkTx(dbent.NewTxContext(ctx, tx), tx.Client(), p)
+	if err != nil {
+		return nil, err
+	}
+	return result, tx.Commit()
 }
 
 func (s *PaymentService) markRefundOkTx(ctx context.Context, client *dbent.Client, p *RefundPlan) (*RefundResult, error) {
@@ -919,17 +953,25 @@ func (s *PaymentService) markRefundOkTx(ctx context.Context, client *dbent.Clien
 	if err != nil {
 		return nil, fmt.Errorf("mark refund: %w", err)
 	}
-	detail, err := json.Marshal(map[string]any{"refundAmount": p.RefundAmount, "cumulativeRefundAmount": planCumulativeCredited(p), "gatewayAmount": p.GatewayAmount, "reason": p.Reason, "balanceDeducted": p.BalanceToDeduct, "force": p.Force})
-	if err != nil {
-		return nil, fmt.Errorf("marshal refund audit: %w", err)
+	if s.affiliateService != nil && s.affiliateService.repo != nil && p.Order != nil && p.Order.Amount > 0 {
+		fraction := decimal.NewFromInt(1)
+		if fs != OrderStatusRefunded {
+			cash := cumulativeRefundCash(p.Order, planCumulativeCredited(p), PaymentOrderCurrency(p.Order))
+			if p.Order.PayAmount > 0 {
+				fraction = decimal.NewFromFloat(cash).DivRound(decimal.NewFromFloat(p.Order.PayAmount), 20)
+			} else {
+				fraction = decimal.Zero
+			}
+		}
+		if err := s.affiliateService.repo.ReverseOrderQuota(ctx, p.OrderID, fraction); err != nil {
+			return nil, fmt.Errorf("reverse order rebate: %w", err)
+		}
 	}
-	if _, err := client.PaymentAuditLog.Create().
-		SetOrderID(strconv.FormatInt(p.OrderID, 10)).
-		SetAction("REFUND_SUCCESS").
-		SetDetail(string(detail)).
-		SetOperator("admin").
-		Save(ctx); err != nil {
-		return nil, fmt.Errorf("write refund audit: %w", err)
+	if err := createPaymentAuditLogTx(ctx, client, p.OrderID, "REFUND_SUCCESS", map[string]any{
+		"refundAmount": p.RefundAmount, "cumulativeRefundAmount": planCumulativeCredited(p),
+		"gatewayAmount": p.GatewayAmount, "reason": p.Reason, "balanceDeducted": p.BalanceToDeduct, "force": p.Force,
+	}); err != nil {
+		return nil, err
 	}
 	return &RefundResult{Success: true, BalanceDeducted: p.BalanceToDeduct, SubDaysDeducted: p.SubDaysToDeduct}, nil
 }
@@ -938,7 +980,10 @@ func (s *PaymentService) markRefundOkTx(ctx context.Context, client *dbent.Clien
 // 消费这部分余额，终态成功时只能扣到剩余余额。网关确认失败后由 finalizeRefundFailed 归还。
 // 订单状态与审计记录同事务写入，确保终态收敛时能读到保留的扣减。
 func (s *PaymentService) markRefundPending(ctx context.Context, p *RefundPlan, resp *payment.RefundResponse) (_ *RefundResult, err error) {
+	gatewayConfirmed := resp != nil && (strings.TrimSpace(resp.Status) == payment.ProviderStatusSuccess || strings.TrimSpace(resp.Status) == payment.ProviderStatusRefunded)
 	detail, err := json.Marshal(refundPendingAuditDetail{
+		GatewayConfirmed:       gatewayConfirmed,
+		RequestedAt:            time.Now(),
 		RefundID:               refundResponseID(resp),
 		RefundAmount:           p.RefundAmount,
 		CumulativeRefundAmount: planCumulativeCredited(p),
@@ -965,7 +1010,11 @@ func (s *PaymentService) markRefundPending(ctx context.Context, p *RefundPlan, r
 			slog.Error("[CRITICAL] gateway refund pending but order not marked", "orderID", p.OrderID, "error", err)
 		}
 	}()
-	_, err = tx.PaymentOrder.UpdateOneID(p.OrderID).
+	update := tx.PaymentOrder.UpdateOneID(p.OrderID)
+	if gatewayConfirmed {
+		update.Where(paymentorder.StatusEQ(OrderStatusRefunding))
+	}
+	_, err = update.
 		SetStatus(OrderStatusRefundPending).
 		SetRefundAmount(planCumulativeCredited(p)).
 		SetRefundReason(p.Reason).
@@ -977,16 +1026,14 @@ func (s *PaymentService) markRefundPending(ctx context.Context, p *RefundPlan, r
 	if err != nil {
 		return nil, fmt.Errorf("mark refund pending: %w", err)
 	}
-	if _, err = tx.PaymentAuditLog.Create().
-		SetOrderID(strconv.FormatInt(p.OrderID, 10)).
-		SetAction("REFUND_PENDING").
-		SetDetail(string(detail)).
-		SetOperator("admin").
-		Save(ctx); err != nil {
-		return nil, fmt.Errorf("write refund pending audit: %w", err)
+	if err = saveRefundAuditDetail(ctx, tx.Client(), p.OrderID, "REFUND_PENDING", string(detail)); err != nil {
+		return nil, err
 	}
 	if err = tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit mark refund pending: %w", err)
+	}
+	if gatewayConfirmed {
+		return &RefundResult{Success: false, Warning: "gateway refund confirmed; local finalization is pending"}, nil
 	}
 	return &RefundResult{Success: false, Warning: "gateway refund is pending confirmation"}, nil
 }

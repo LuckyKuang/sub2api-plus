@@ -393,6 +393,10 @@ export default {
       groupBalanceGroup: 'Spending Group',
       groupBalanceGroupPlaceholder: 'Choose a group with balance billing',
       groupBalanceGroupRequired: 'Please select the group this balance can be spent in',
+      affiliatePrincipal: 'Paid principal eligible for rebate',
+      affiliatePrincipalCurrency: 'Paid currency',
+      affiliatePrincipalHint: 'Enter the confirmed external payment principal per code. Leave blank for no rebate.',
+      affiliatePrincipalInvalid: 'Enter a positive amount with up to two decimal places.',
       groupBalanceValidity: 'Balance Validity (Days)',
       groupBalancePermanentPlaceholder: 'Leave blank for a permanent balance',
       groupBalanceValidityHint:

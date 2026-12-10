@@ -942,6 +942,7 @@ export default {
       rebateRate: 'My Rebate Rate',
       rebateRateHint: 'What you earn each time an invitee recharges',
       invitedUsers: 'Invited Users',
+      successfulInvites: 'Successful Invites',
       availableQuota: 'Available Rebate Quota',
       frozenQuota: 'Frozen',
       frozenQuotaHint: 'Recently earned rebates pending release',
@@ -956,6 +957,8 @@ export default {
       success: '{amount} has been transferred to your balance'
     },
     invitees: {
+      successful: 'Successful',
+      pendingOrder: 'Awaiting first eligible order',
       title: 'Invited Users',
       empty: 'No invited users yet',
       columns: {

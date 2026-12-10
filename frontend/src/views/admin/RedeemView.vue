@@ -132,6 +132,7 @@
 
           <template #cell-value="{ value, row }">
             <p v-if="row.generate_order" class="mb-1 text-xs text-primary-600">{{ t('featureExtensions.redeemOrder') }} · {{ row.order_amount }} {{ row.order_currency }}<span v-if="row.order_plan_name"> · {{ row.order_plan_name }}</span></p>
+            <p v-if="row.affiliate_principal" class="mb-1 text-xs surface-muted">{{ t('admin.redeem.affiliatePrincipal') }} · {{ row.affiliate_principal }} {{ row.affiliate_currency }}</p>
             <span class="text-sm font-medium text-gray-900 dark:text-white">
               <template v-if="row.type === 'balance'">${{ value.toFixed(2) }}</template>
               <template v-else-if="row.type === 'group_balance'">
@@ -319,6 +320,17 @@
           <label class="input-label">{{ t('featureExtensions.orderCurrency') }}</label>
           <Select v-model="generateForm.order_currency" :options="[{ value: 'CNY', label: 'CNY' }, { value: 'USD', label: 'USD' }]" />
           <p class="mt-1 text-xs surface-muted">{{ t('featureExtensions.noExchange') }}</p>
+        </div>
+        <div v-if="generateForm.generate_order" class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label for="redeem-affiliate-principal" class="input-label">{{ t('admin.redeem.affiliatePrincipal') }}</label>
+            <input id="redeem-affiliate-principal" v-model="generateForm.affiliate_principal" class="input" inputmode="decimal" />
+            <p class="mt-1 text-xs surface-muted">{{ t('admin.redeem.affiliatePrincipalHint') }}</p>
+          </div>
+          <div>
+            <label class="input-label">{{ t('admin.redeem.affiliatePrincipalCurrency') }}</label>
+            <Select v-model="generateForm.affiliate_currency" :options="[{ value: 'CNY', label: 'CNY' }, { value: 'USD', label: 'USD' }]" :searchable="false" />
+          </div>
         </div>
         <!-- 指定分组的余额码：选择消费分组并设置到账余额期限 -->
         <template v-if="generateForm.type === 'balance' && generateForm.balance_purpose === 'group'">
@@ -914,6 +926,8 @@ const generateForm = reactive({
   // 余额码用途：通用余额，或限定消费分组的余额（group_balance）。
   balance_purpose: 'general' as 'general' | 'group',
   generate_order: false,
+  affiliate_principal: '',
+  affiliate_currency: 'CNY',
   order_currency: 'CNY',
   order_plan_id: null as number | null,
   value: 10,
@@ -1152,6 +1166,11 @@ const handleGenerateCodes = async () => {
   }
 
   if (generateForm.generate_order && generateForm.type === 'subscription' && !generateForm.order_plan_id) { appStore.showError(t('featureExtensions.selectPlan')); return }
+  const principal = generateForm.generate_order ? generateForm.affiliate_principal.trim() : ''
+  if (principal && (!/^[0-9]{1,12}(\.[0-9]{1,2})?$/.test(principal) || Number(principal) <= 0)) {
+    appStore.showError(t('admin.redeem.affiliatePrincipalInvalid'))
+    return
+  }
   const expiresInDays = getRedeemCodeExpiresInDays()
   if (expiresInDays === null) {
     appStore.showError(t('admin.redeem.expiryDaysRequired'))
@@ -1181,6 +1200,8 @@ const handleGenerateCodes = async () => {
       expiresInDays,
       {
         generate_order: isGroupBalance ? false : generateForm.generate_order,
+        affiliate_principal: principal ? Number(principal) : undefined,
+        affiliate_currency: principal ? generateForm.affiliate_currency : undefined,
         order_currency: generateForm.order_currency,
         order_plan_id: generateForm.order_plan_id == null ? null : Number(generateForm.order_plan_id)
       }
@@ -1192,6 +1213,8 @@ const handleGenerateCodes = async () => {
     generateForm.generate_order = false
     generateForm.order_currency = 'CNY'
     generateForm.order_plan_id = null
+    generateForm.affiliate_principal = ''
+    generateForm.affiliate_currency = 'CNY'
     generateForm.group_id = null
     generateForm.validity_days = 30
     generateForm.group_balance_validity_days = ''

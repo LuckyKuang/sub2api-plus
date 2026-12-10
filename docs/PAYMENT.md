@@ -407,6 +407,32 @@ If you previously used a legacy external payment service, you can migrate to the
 
 > **Note**: Historical order data from a legacy external payment service will not be automatically migrated. Keep that service available for a while to access historical records.
 
+## Affiliate rebates from eligible orders
+
+Under System Settings → Feature Switches → Affiliate, enabling completed-order
+rebates requires a positive CNY-per-USD rate. The switch is off and the rate is
+blank by default. The rebate rate is applied to the USD principal. Divide CNY
+principal by the configured rate and use USD principal directly. Payment quotes,
+credited balances, and subscription entitlements continue to use payment settings.
+
+The first eligible order makes a bound invitee successful. The eligible combinations
+are online balance and subscription purchases and order-generating balance and
+subscription redemptions. Each completed order can earn a single rebate. Online
+rebates use confirmed principal in the payment currency, excluding channel fees,
+top-up bonuses and exchange multipliers. Online subscription `amount` is the plan
+price and `pay_amount` includes the channel fee. Redemption amounts are display
+snapshots. Admins can confirm separate external paid principal and currency per code.
+Missing principal or currency conversion evidence skips the rebate and records the
+reason. An otherwise eligible order still counts for invite success. Redemptions
+without an order, manual admin top-ups and gifts earn no rebate in this mode.
+
+The order records its applied exchange rate and USD values on first completion.
+Historical eligible orders count toward successful invites. Historical rebates
+receive no recalculation or backfill. Pending online refunds hold unsettled rebates.
+Confirmed refunds reverse the original USD rebate proportionally, and full refunds
+remove the order from invite success. Already-transferred shortfalls are recovered
+from later rebates. Redemption orders prohibit platform refunds.
+
 ## External redeem purchase and redemption orders
 
 DB settings: `payment_redeem_purchase_enabled=false`, `payment_redeem_purchase_url=''`, and `payment_redeem_purchase_mode=new_tab` (`iframe` also supported). The built-in `payment_enabled` switch continues to control recharge/subscription navigation and routes. Both selection views show the optional purchase card at the bottom, including when no payment methods are available; payment and subscription-confirmation phases hide it.

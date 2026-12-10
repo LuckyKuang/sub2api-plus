@@ -18,6 +18,7 @@ import (
 	"github.com/LuckyKuang/sub2api-plus/internal/config"
 	"github.com/LuckyKuang/sub2api-plus/internal/service"
 	"github.com/gin-gonic/gin"
+	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/require"
 )
 
@@ -395,6 +396,19 @@ func (r *oauthEmailAffiliateRepoStub) BindInviter(_ context.Context, userID, inv
 
 func (r *oauthEmailAffiliateRepoStub) AccrueQuota(context.Context, int64, int64, float64, int, *int64) (bool, error) {
 	panic("unexpected AccrueQuota call")
+}
+
+func (r *oauthEmailAffiliateRepoStub) AccrueOrderQuota(context.Context, int64, int64, float64, int, int64) (bool, error) {
+	panic("unexpected AccrueOrderQuota call")
+}
+func (r *oauthEmailAffiliateRepoStub) LockRebateQuota(context.Context, int64) error {
+	panic("unexpected LockRebateQuota call")
+}
+func (r *oauthEmailAffiliateRepoStub) ReverseOrderQuota(context.Context, int64, decimal.Decimal) error {
+	panic("unexpected ReverseOrderQuota call")
+}
+func (r *oauthEmailAffiliateRepoStub) CountSuccessfulInvitees(context.Context, int64) (int, error) {
+	panic("unexpected CountSuccessfulInvitees call")
 }
 
 func (r *oauthEmailAffiliateRepoStub) GetAccruedRebateFromInvitee(context.Context, int64, int64) (float64, error) {

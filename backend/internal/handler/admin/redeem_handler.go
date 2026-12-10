@@ -34,13 +34,15 @@ func NewRedeemHandler(adminService service.AdminService, redeemService *service.
 
 // GenerateRedeemCodesRequest represents generate redeem codes request
 type GenerateRedeemCodesRequest struct {
-	GenerateOrder bool    `json:"generate_order"`
-	OrderCurrency string  `json:"order_currency"`
-	OrderPlanID   *int64  `json:"order_plan_id"`
-	Count         int     `json:"count" binding:"required,min=1,max=100"`
-	Type          string  `json:"type" binding:"required,oneof=balance concurrency subscription invitation group_balance"`
-	Value         float64 `json:"value"`
-	GroupID       *int64  `json:"group_id"` // 订阅类型必填；group_balance 为目标分组
+	GenerateOrder      bool     `json:"generate_order"`
+	AffiliatePrincipal *float64 `json:"affiliate_principal"`
+	AffiliateCurrency  string   `json:"affiliate_currency"`
+	OrderCurrency      string   `json:"order_currency"`
+	OrderPlanID        *int64   `json:"order_plan_id"`
+	Count              int      `json:"count" binding:"required,min=1,max=100"`
+	Type               string   `json:"type" binding:"required,oneof=balance concurrency subscription invitation group_balance"`
+	Value              float64  `json:"value"`
+	GroupID            *int64   `json:"group_id"` // 订阅类型必填；group_balance 为目标分组
 	// ValidityDays 订阅类型使用，正数增加/负数退款扣减；
 	// group_balance 为余额有效天数，省略或 null 表示永久，显式 0 无效。
 	ValidityDays  *int       `json:"validity_days"`
@@ -51,18 +53,28 @@ type GenerateRedeemCodesRequest struct {
 // CreateAndRedeemCodeRequest represents creating a fixed code and redeeming it for a target user.
 // Type 为 omitempty 而非 required 是为了向后兼容旧版调用方（不传 type 时默认 balance）。
 type CreateAndRedeemCodeRequest struct {
-	GenerateOrder bool       `json:"generate_order"`
-	OrderCurrency string     `json:"order_currency"`
-	OrderPlanID   *int64     `json:"order_plan_id"`
-	Code          string     `json:"code" binding:"required,min=3,max=128"`
-	Type          string     `json:"type" binding:"omitempty,oneof=balance concurrency subscription invitation"` // 不传时默认 balance（向后兼容）
-	Value         float64    `json:"value"`
-	UserID        int64      `json:"user_id" binding:"required,gt=0"`
-	GroupID       *int64     `json:"group_id"`      // subscription 类型必填
-	ValidityDays  int        `json:"validity_days"` // subscription 类型：正数增加，负数退款扣减
-	Notes         string     `json:"notes"`
-	ExpiresAt     *time.Time `json:"expires_at"`
-	ExpiresInDays *int       `json:"expires_in_days" binding:"omitempty,min=1,max=3650"`
+	GenerateOrder      bool       `json:"generate_order"`
+	AffiliatePrincipal *float64   `json:"affiliate_principal"`
+	AffiliateCurrency  string     `json:"affiliate_currency"`
+	OrderCurrency      string     `json:"order_currency"`
+	OrderPlanID        *int64     `json:"order_plan_id"`
+	Code               string     `json:"code" binding:"required,min=3,max=128"`
+	Type               string     `json:"type" binding:"omitempty,oneof=balance concurrency subscription invitation"` // 不传时默认 balance（向后兼容）
+	Value              float64    `json:"value"`
+	UserID             int64      `json:"user_id" binding:"required,gt=0"`
+	GroupID            *int64     `json:"group_id"`      // subscription 类型必填
+	ValidityDays       int        `json:"validity_days"` // subscription 类型：正数增加，负数退款扣减
+	Notes              string     `json:"notes"`
+	ExpiresAt          *time.Time `json:"expires_at"`
+	ExpiresInDays      *int       `json:"expires_in_days" binding:"omitempty,min=1,max=3650"`
+}
+
+func affiliateRedeemConfirmer(c *gin.Context, principal *float64) *int64 {
+	if principal == nil {
+		return nil
+	}
+	id := getAdminIDFromContext(c)
+	return &id
 }
 
 func resolveRedeemCodeExpiresAt(expiresAt *time.Time, expiresInDays *int) (*time.Time, error) {
@@ -171,16 +183,19 @@ func (h *RedeemHandler) Generate(c *gin.Context) {
 			validityDays = *req.ValidityDays
 		}
 		codes, execErr := h.adminService.GenerateRedeemCodes(ctx, &service.GenerateRedeemCodesInput{
-			GenerateOrder:   req.GenerateOrder,
-			OrderCurrency:   req.OrderCurrency,
-			OrderPlanID:     req.OrderPlanID,
-			Count:           req.Count,
-			Type:            req.Type,
-			Value:           req.Value,
-			GroupID:         req.GroupID,
-			ValidityDays:    validityDays,
-			ValidityDaysSet: validityDaysSet,
-			ExpiresAt:       expiresAt,
+			GenerateOrder:        req.GenerateOrder,
+			AffiliatePrincipal:   req.AffiliatePrincipal,
+			AffiliateCurrency:    req.AffiliateCurrency,
+			AffiliateConfirmedBy: affiliateRedeemConfirmer(c, req.AffiliatePrincipal),
+			OrderCurrency:        req.OrderCurrency,
+			OrderPlanID:          req.OrderPlanID,
+			Count:                req.Count,
+			Type:                 req.Type,
+			Value:                req.Value,
+			GroupID:              req.GroupID,
+			ValidityDays:         validityDays,
+			ValidityDaysSet:      validityDaysSet,
+			ExpiresAt:            expiresAt,
 		})
 		if execErr != nil {
 			return nil, execErr
@@ -245,17 +260,20 @@ func (h *RedeemHandler) CreateAndRedeem(c *gin.Context) {
 		}
 
 		createErr := h.redeemService.CreateCode(ctx, &service.RedeemCode{
-			GenerateOrder: req.GenerateOrder,
-			OrderCurrency: req.OrderCurrency,
-			OrderPlanID:   req.OrderPlanID,
-			Code:          req.Code,
-			Type:          req.Type,
-			Value:         req.Value,
-			Status:        service.StatusUnused,
-			Notes:         req.Notes,
-			GroupID:       req.GroupID,
-			ValidityDays:  req.ValidityDays,
-			ExpiresAt:     expiresAt,
+			GenerateOrder:        req.GenerateOrder,
+			AffiliatePrincipal:   req.AffiliatePrincipal,
+			AffiliateCurrency:    req.AffiliateCurrency,
+			AffiliateConfirmedBy: affiliateRedeemConfirmer(c, req.AffiliatePrincipal),
+			OrderCurrency:        req.OrderCurrency,
+			OrderPlanID:          req.OrderPlanID,
+			Code:                 req.Code,
+			Type:                 req.Type,
+			Value:                req.Value,
+			Status:               service.StatusUnused,
+			Notes:                req.Notes,
+			GroupID:              req.GroupID,
+			ValidityDays:         req.ValidityDays,
+			ExpiresAt:            expiresAt,
 		})
 		if createErr != nil {
 			// Unique code race: if code now exists, use idempotent semantics by used_by.

@@ -33239,6 +33239,11 @@ type PaymentOrderMutation struct {
 	qr_code_img               *string
 	order_source              *string
 	currency                  *string
+	affiliate_principal       *float64
+	addaffiliate_principal    *float64
+	affiliate_fee             *float64
+	addaffiliate_fee          *float64
+	affiliate_currency        *string
 	plan_name                 *string
 	pricing_policy_version    *int64
 	addpricing_policy_version *int64
@@ -34122,6 +34127,182 @@ func (m *PaymentOrderMutation) OldCurrency(ctx context.Context) (v string, err e
 // ResetCurrency resets all changes to the "currency" field.
 func (m *PaymentOrderMutation) ResetCurrency() {
 	m.currency = nil
+}
+
+// SetAffiliatePrincipal sets the "affiliate_principal" field.
+func (m *PaymentOrderMutation) SetAffiliatePrincipal(f float64) {
+	m.affiliate_principal = &f
+	m.addaffiliate_principal = nil
+}
+
+// AffiliatePrincipal returns the value of the "affiliate_principal" field in the mutation.
+func (m *PaymentOrderMutation) AffiliatePrincipal() (r float64, exists bool) {
+	v := m.affiliate_principal
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAffiliatePrincipal returns the old "affiliate_principal" field's value of the PaymentOrder entity.
+// If the PaymentOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PaymentOrderMutation) OldAffiliatePrincipal(ctx context.Context) (v *float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAffiliatePrincipal is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAffiliatePrincipal requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAffiliatePrincipal: %w", err)
+	}
+	return oldValue.AffiliatePrincipal, nil
+}
+
+// AddAffiliatePrincipal adds f to the "affiliate_principal" field.
+func (m *PaymentOrderMutation) AddAffiliatePrincipal(f float64) {
+	if m.addaffiliate_principal != nil {
+		*m.addaffiliate_principal += f
+	} else {
+		m.addaffiliate_principal = &f
+	}
+}
+
+// AddedAffiliatePrincipal returns the value that was added to the "affiliate_principal" field in this mutation.
+func (m *PaymentOrderMutation) AddedAffiliatePrincipal() (r float64, exists bool) {
+	v := m.addaffiliate_principal
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearAffiliatePrincipal clears the value of the "affiliate_principal" field.
+func (m *PaymentOrderMutation) ClearAffiliatePrincipal() {
+	m.affiliate_principal = nil
+	m.addaffiliate_principal = nil
+	m.clearedFields[paymentorder.FieldAffiliatePrincipal] = struct{}{}
+}
+
+// AffiliatePrincipalCleared returns if the "affiliate_principal" field was cleared in this mutation.
+func (m *PaymentOrderMutation) AffiliatePrincipalCleared() bool {
+	_, ok := m.clearedFields[paymentorder.FieldAffiliatePrincipal]
+	return ok
+}
+
+// ResetAffiliatePrincipal resets all changes to the "affiliate_principal" field.
+func (m *PaymentOrderMutation) ResetAffiliatePrincipal() {
+	m.affiliate_principal = nil
+	m.addaffiliate_principal = nil
+	delete(m.clearedFields, paymentorder.FieldAffiliatePrincipal)
+}
+
+// SetAffiliateFee sets the "affiliate_fee" field.
+func (m *PaymentOrderMutation) SetAffiliateFee(f float64) {
+	m.affiliate_fee = &f
+	m.addaffiliate_fee = nil
+}
+
+// AffiliateFee returns the value of the "affiliate_fee" field in the mutation.
+func (m *PaymentOrderMutation) AffiliateFee() (r float64, exists bool) {
+	v := m.affiliate_fee
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAffiliateFee returns the old "affiliate_fee" field's value of the PaymentOrder entity.
+// If the PaymentOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PaymentOrderMutation) OldAffiliateFee(ctx context.Context) (v *float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAffiliateFee is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAffiliateFee requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAffiliateFee: %w", err)
+	}
+	return oldValue.AffiliateFee, nil
+}
+
+// AddAffiliateFee adds f to the "affiliate_fee" field.
+func (m *PaymentOrderMutation) AddAffiliateFee(f float64) {
+	if m.addaffiliate_fee != nil {
+		*m.addaffiliate_fee += f
+	} else {
+		m.addaffiliate_fee = &f
+	}
+}
+
+// AddedAffiliateFee returns the value that was added to the "affiliate_fee" field in this mutation.
+func (m *PaymentOrderMutation) AddedAffiliateFee() (r float64, exists bool) {
+	v := m.addaffiliate_fee
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearAffiliateFee clears the value of the "affiliate_fee" field.
+func (m *PaymentOrderMutation) ClearAffiliateFee() {
+	m.affiliate_fee = nil
+	m.addaffiliate_fee = nil
+	m.clearedFields[paymentorder.FieldAffiliateFee] = struct{}{}
+}
+
+// AffiliateFeeCleared returns if the "affiliate_fee" field was cleared in this mutation.
+func (m *PaymentOrderMutation) AffiliateFeeCleared() bool {
+	_, ok := m.clearedFields[paymentorder.FieldAffiliateFee]
+	return ok
+}
+
+// ResetAffiliateFee resets all changes to the "affiliate_fee" field.
+func (m *PaymentOrderMutation) ResetAffiliateFee() {
+	m.affiliate_fee = nil
+	m.addaffiliate_fee = nil
+	delete(m.clearedFields, paymentorder.FieldAffiliateFee)
+}
+
+// SetAffiliateCurrency sets the "affiliate_currency" field.
+func (m *PaymentOrderMutation) SetAffiliateCurrency(s string) {
+	m.affiliate_currency = &s
+}
+
+// AffiliateCurrency returns the value of the "affiliate_currency" field in the mutation.
+func (m *PaymentOrderMutation) AffiliateCurrency() (r string, exists bool) {
+	v := m.affiliate_currency
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAffiliateCurrency returns the old "affiliate_currency" field's value of the PaymentOrder entity.
+// If the PaymentOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PaymentOrderMutation) OldAffiliateCurrency(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAffiliateCurrency is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAffiliateCurrency requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAffiliateCurrency: %w", err)
+	}
+	return oldValue.AffiliateCurrency, nil
+}
+
+// ResetAffiliateCurrency resets all changes to the "affiliate_currency" field.
+func (m *PaymentOrderMutation) ResetAffiliateCurrency() {
+	m.affiliate_currency = nil
 }
 
 // SetPlanName sets the "plan_name" field.
@@ -35587,7 +35768,7 @@ func (m *PaymentOrderMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *PaymentOrderMutation) Fields() []string {
-	fields := make([]string, 0, 46)
+	fields := make([]string, 0, 49)
 	if m.user != nil {
 		fields = append(fields, paymentorder.FieldUserID)
 	}
@@ -35638,6 +35819,15 @@ func (m *PaymentOrderMutation) Fields() []string {
 	}
 	if m.currency != nil {
 		fields = append(fields, paymentorder.FieldCurrency)
+	}
+	if m.affiliate_principal != nil {
+		fields = append(fields, paymentorder.FieldAffiliatePrincipal)
+	}
+	if m.affiliate_fee != nil {
+		fields = append(fields, paymentorder.FieldAffiliateFee)
+	}
+	if m.affiliate_currency != nil {
+		fields = append(fields, paymentorder.FieldAffiliateCurrency)
 	}
 	if m.plan_name != nil {
 		fields = append(fields, paymentorder.FieldPlanName)
@@ -35768,6 +35958,12 @@ func (m *PaymentOrderMutation) Field(name string) (ent.Value, bool) {
 		return m.OrderSource()
 	case paymentorder.FieldCurrency:
 		return m.Currency()
+	case paymentorder.FieldAffiliatePrincipal:
+		return m.AffiliatePrincipal()
+	case paymentorder.FieldAffiliateFee:
+		return m.AffiliateFee()
+	case paymentorder.FieldAffiliateCurrency:
+		return m.AffiliateCurrency()
 	case paymentorder.FieldPlanName:
 		return m.PlanName()
 	case paymentorder.FieldPricingPolicyVersion:
@@ -35869,6 +36065,12 @@ func (m *PaymentOrderMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldOrderSource(ctx)
 	case paymentorder.FieldCurrency:
 		return m.OldCurrency(ctx)
+	case paymentorder.FieldAffiliatePrincipal:
+		return m.OldAffiliatePrincipal(ctx)
+	case paymentorder.FieldAffiliateFee:
+		return m.OldAffiliateFee(ctx)
+	case paymentorder.FieldAffiliateCurrency:
+		return m.OldAffiliateCurrency(ctx)
 	case paymentorder.FieldPlanName:
 		return m.OldPlanName(ctx)
 	case paymentorder.FieldPricingPolicyVersion:
@@ -36054,6 +36256,27 @@ func (m *PaymentOrderMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetCurrency(v)
+		return nil
+	case paymentorder.FieldAffiliatePrincipal:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAffiliatePrincipal(v)
+		return nil
+	case paymentorder.FieldAffiliateFee:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAffiliateFee(v)
+		return nil
+	case paymentorder.FieldAffiliateCurrency:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAffiliateCurrency(v)
 		return nil
 	case paymentorder.FieldPlanName:
 		v, ok := value.(string)
@@ -36278,6 +36501,12 @@ func (m *PaymentOrderMutation) AddedFields() []string {
 	if m.addbonus_amount != nil {
 		fields = append(fields, paymentorder.FieldBonusAmount)
 	}
+	if m.addaffiliate_principal != nil {
+		fields = append(fields, paymentorder.FieldAffiliatePrincipal)
+	}
+	if m.addaffiliate_fee != nil {
+		fields = append(fields, paymentorder.FieldAffiliateFee)
+	}
 	if m.addpricing_policy_version != nil {
 		fields = append(fields, paymentorder.FieldPricingPolicyVersion)
 	}
@@ -36312,6 +36541,10 @@ func (m *PaymentOrderMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedFeeRate()
 	case paymentorder.FieldBonusAmount:
 		return m.AddedBonusAmount()
+	case paymentorder.FieldAffiliatePrincipal:
+		return m.AddedAffiliatePrincipal()
+	case paymentorder.FieldAffiliateFee:
+		return m.AddedAffiliateFee()
 	case paymentorder.FieldPricingPolicyVersion:
 		return m.AddedPricingPolicyVersion()
 	case paymentorder.FieldRedeemCodeID:
@@ -36360,6 +36593,20 @@ func (m *PaymentOrderMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddBonusAmount(v)
+		return nil
+	case paymentorder.FieldAffiliatePrincipal:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAffiliatePrincipal(v)
+		return nil
+	case paymentorder.FieldAffiliateFee:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAffiliateFee(v)
 		return nil
 	case paymentorder.FieldPricingPolicyVersion:
 		v, ok := value.(int64)
@@ -36422,6 +36669,12 @@ func (m *PaymentOrderMutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(paymentorder.FieldQrCodeImg) {
 		fields = append(fields, paymentorder.FieldQrCodeImg)
+	}
+	if m.FieldCleared(paymentorder.FieldAffiliatePrincipal) {
+		fields = append(fields, paymentorder.FieldAffiliatePrincipal)
+	}
+	if m.FieldCleared(paymentorder.FieldAffiliateFee) {
+		fields = append(fields, paymentorder.FieldAffiliateFee)
 	}
 	if m.FieldCleared(paymentorder.FieldPricingSummary) {
 		fields = append(fields, paymentorder.FieldPricingSummary)
@@ -36502,6 +36755,12 @@ func (m *PaymentOrderMutation) ClearField(name string) error {
 		return nil
 	case paymentorder.FieldQrCodeImg:
 		m.ClearQrCodeImg()
+		return nil
+	case paymentorder.FieldAffiliatePrincipal:
+		m.ClearAffiliatePrincipal()
+		return nil
+	case paymentorder.FieldAffiliateFee:
+		m.ClearAffiliateFee()
 		return nil
 	case paymentorder.FieldPricingSummary:
 		m.ClearPricingSummary()
@@ -36615,6 +36874,15 @@ func (m *PaymentOrderMutation) ResetField(name string) error {
 		return nil
 	case paymentorder.FieldCurrency:
 		m.ResetCurrency()
+		return nil
+	case paymentorder.FieldAffiliatePrincipal:
+		m.ResetAffiliatePrincipal()
+		return nil
+	case paymentorder.FieldAffiliateFee:
+		m.ResetAffiliateFee()
+		return nil
+	case paymentorder.FieldAffiliateCurrency:
+		m.ResetAffiliateCurrency()
 		return nil
 	case paymentorder.FieldPlanName:
 		m.ResetPlanName()
@@ -49489,35 +49757,40 @@ func (m *QualityInspectionRunMutation) ResetEdge(name string) error {
 // RedeemCodeMutation represents an operation that mutates the RedeemCode nodes in the graph.
 type RedeemCodeMutation struct {
 	config
-	op               Op
-	typ              string
-	id               *int64
-	code             *string
-	_type            *string
-	value            *float64
-	addvalue         *float64
-	status           *string
-	used_at          *time.Time
-	notes            *string
-	created_at       *time.Time
-	expires_at       *time.Time
-	generate_order   *bool
-	order_currency   *string
-	order_amount     *float64
-	addorder_amount  *float64
-	order_plan_id    *int64
-	addorder_plan_id *int64
-	order_plan_name  *string
-	validity_days    *int
-	addvalidity_days *int
-	clearedFields    map[string]struct{}
-	user             *int64
-	cleareduser      bool
-	group            *int64
-	clearedgroup     bool
-	done             bool
-	oldValue         func(context.Context) (*RedeemCode, error)
-	predicates       []predicate.RedeemCode
+	op                        Op
+	typ                       string
+	id                        *int64
+	code                      *string
+	_type                     *string
+	value                     *float64
+	addvalue                  *float64
+	status                    *string
+	used_at                   *time.Time
+	notes                     *string
+	created_at                *time.Time
+	expires_at                *time.Time
+	generate_order            *bool
+	affiliate_principal       *float64
+	addaffiliate_principal    *float64
+	affiliate_currency        *string
+	affiliate_confirmed_by    *int64
+	addaffiliate_confirmed_by *int64
+	order_currency            *string
+	order_amount              *float64
+	addorder_amount           *float64
+	order_plan_id             *int64
+	addorder_plan_id          *int64
+	order_plan_name           *string
+	validity_days             *int
+	addvalidity_days          *int
+	clearedFields             map[string]struct{}
+	user                      *int64
+	cleareduser               bool
+	group                     *int64
+	clearedgroup              bool
+	done                      bool
+	oldValue                  func(context.Context) (*RedeemCode, error)
+	predicates                []predicate.RedeemCode
 }
 
 var _ ent.Mutation = (*RedeemCodeMutation)(nil)
@@ -50099,6 +50372,182 @@ func (m *RedeemCodeMutation) ResetGenerateOrder() {
 	m.generate_order = nil
 }
 
+// SetAffiliatePrincipal sets the "affiliate_principal" field.
+func (m *RedeemCodeMutation) SetAffiliatePrincipal(f float64) {
+	m.affiliate_principal = &f
+	m.addaffiliate_principal = nil
+}
+
+// AffiliatePrincipal returns the value of the "affiliate_principal" field in the mutation.
+func (m *RedeemCodeMutation) AffiliatePrincipal() (r float64, exists bool) {
+	v := m.affiliate_principal
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAffiliatePrincipal returns the old "affiliate_principal" field's value of the RedeemCode entity.
+// If the RedeemCode object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RedeemCodeMutation) OldAffiliatePrincipal(ctx context.Context) (v *float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAffiliatePrincipal is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAffiliatePrincipal requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAffiliatePrincipal: %w", err)
+	}
+	return oldValue.AffiliatePrincipal, nil
+}
+
+// AddAffiliatePrincipal adds f to the "affiliate_principal" field.
+func (m *RedeemCodeMutation) AddAffiliatePrincipal(f float64) {
+	if m.addaffiliate_principal != nil {
+		*m.addaffiliate_principal += f
+	} else {
+		m.addaffiliate_principal = &f
+	}
+}
+
+// AddedAffiliatePrincipal returns the value that was added to the "affiliate_principal" field in this mutation.
+func (m *RedeemCodeMutation) AddedAffiliatePrincipal() (r float64, exists bool) {
+	v := m.addaffiliate_principal
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearAffiliatePrincipal clears the value of the "affiliate_principal" field.
+func (m *RedeemCodeMutation) ClearAffiliatePrincipal() {
+	m.affiliate_principal = nil
+	m.addaffiliate_principal = nil
+	m.clearedFields[redeemcode.FieldAffiliatePrincipal] = struct{}{}
+}
+
+// AffiliatePrincipalCleared returns if the "affiliate_principal" field was cleared in this mutation.
+func (m *RedeemCodeMutation) AffiliatePrincipalCleared() bool {
+	_, ok := m.clearedFields[redeemcode.FieldAffiliatePrincipal]
+	return ok
+}
+
+// ResetAffiliatePrincipal resets all changes to the "affiliate_principal" field.
+func (m *RedeemCodeMutation) ResetAffiliatePrincipal() {
+	m.affiliate_principal = nil
+	m.addaffiliate_principal = nil
+	delete(m.clearedFields, redeemcode.FieldAffiliatePrincipal)
+}
+
+// SetAffiliateCurrency sets the "affiliate_currency" field.
+func (m *RedeemCodeMutation) SetAffiliateCurrency(s string) {
+	m.affiliate_currency = &s
+}
+
+// AffiliateCurrency returns the value of the "affiliate_currency" field in the mutation.
+func (m *RedeemCodeMutation) AffiliateCurrency() (r string, exists bool) {
+	v := m.affiliate_currency
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAffiliateCurrency returns the old "affiliate_currency" field's value of the RedeemCode entity.
+// If the RedeemCode object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RedeemCodeMutation) OldAffiliateCurrency(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAffiliateCurrency is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAffiliateCurrency requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAffiliateCurrency: %w", err)
+	}
+	return oldValue.AffiliateCurrency, nil
+}
+
+// ResetAffiliateCurrency resets all changes to the "affiliate_currency" field.
+func (m *RedeemCodeMutation) ResetAffiliateCurrency() {
+	m.affiliate_currency = nil
+}
+
+// SetAffiliateConfirmedBy sets the "affiliate_confirmed_by" field.
+func (m *RedeemCodeMutation) SetAffiliateConfirmedBy(i int64) {
+	m.affiliate_confirmed_by = &i
+	m.addaffiliate_confirmed_by = nil
+}
+
+// AffiliateConfirmedBy returns the value of the "affiliate_confirmed_by" field in the mutation.
+func (m *RedeemCodeMutation) AffiliateConfirmedBy() (r int64, exists bool) {
+	v := m.affiliate_confirmed_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAffiliateConfirmedBy returns the old "affiliate_confirmed_by" field's value of the RedeemCode entity.
+// If the RedeemCode object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RedeemCodeMutation) OldAffiliateConfirmedBy(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAffiliateConfirmedBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAffiliateConfirmedBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAffiliateConfirmedBy: %w", err)
+	}
+	return oldValue.AffiliateConfirmedBy, nil
+}
+
+// AddAffiliateConfirmedBy adds i to the "affiliate_confirmed_by" field.
+func (m *RedeemCodeMutation) AddAffiliateConfirmedBy(i int64) {
+	if m.addaffiliate_confirmed_by != nil {
+		*m.addaffiliate_confirmed_by += i
+	} else {
+		m.addaffiliate_confirmed_by = &i
+	}
+}
+
+// AddedAffiliateConfirmedBy returns the value that was added to the "affiliate_confirmed_by" field in this mutation.
+func (m *RedeemCodeMutation) AddedAffiliateConfirmedBy() (r int64, exists bool) {
+	v := m.addaffiliate_confirmed_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearAffiliateConfirmedBy clears the value of the "affiliate_confirmed_by" field.
+func (m *RedeemCodeMutation) ClearAffiliateConfirmedBy() {
+	m.affiliate_confirmed_by = nil
+	m.addaffiliate_confirmed_by = nil
+	m.clearedFields[redeemcode.FieldAffiliateConfirmedBy] = struct{}{}
+}
+
+// AffiliateConfirmedByCleared returns if the "affiliate_confirmed_by" field was cleared in this mutation.
+func (m *RedeemCodeMutation) AffiliateConfirmedByCleared() bool {
+	_, ok := m.clearedFields[redeemcode.FieldAffiliateConfirmedBy]
+	return ok
+}
+
+// ResetAffiliateConfirmedBy resets all changes to the "affiliate_confirmed_by" field.
+func (m *RedeemCodeMutation) ResetAffiliateConfirmedBy() {
+	m.affiliate_confirmed_by = nil
+	m.addaffiliate_confirmed_by = nil
+	delete(m.clearedFields, redeemcode.FieldAffiliateConfirmedBy)
+}
+
 // SetOrderCurrency sets the "order_currency" field.
 func (m *RedeemCodeMutation) SetOrderCurrency(s string) {
 	m.order_currency = &s
@@ -50454,7 +50903,7 @@ func (m *RedeemCodeMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *RedeemCodeMutation) Fields() []string {
-	fields := make([]string, 0, 16)
+	fields := make([]string, 0, 19)
 	if m.code != nil {
 		fields = append(fields, redeemcode.FieldCode)
 	}
@@ -50487,6 +50936,15 @@ func (m *RedeemCodeMutation) Fields() []string {
 	}
 	if m.generate_order != nil {
 		fields = append(fields, redeemcode.FieldGenerateOrder)
+	}
+	if m.affiliate_principal != nil {
+		fields = append(fields, redeemcode.FieldAffiliatePrincipal)
+	}
+	if m.affiliate_currency != nil {
+		fields = append(fields, redeemcode.FieldAffiliateCurrency)
+	}
+	if m.affiliate_confirmed_by != nil {
+		fields = append(fields, redeemcode.FieldAffiliateConfirmedBy)
 	}
 	if m.order_currency != nil {
 		fields = append(fields, redeemcode.FieldOrderCurrency)
@@ -50533,6 +50991,12 @@ func (m *RedeemCodeMutation) Field(name string) (ent.Value, bool) {
 		return m.GroupID()
 	case redeemcode.FieldGenerateOrder:
 		return m.GenerateOrder()
+	case redeemcode.FieldAffiliatePrincipal:
+		return m.AffiliatePrincipal()
+	case redeemcode.FieldAffiliateCurrency:
+		return m.AffiliateCurrency()
+	case redeemcode.FieldAffiliateConfirmedBy:
+		return m.AffiliateConfirmedBy()
 	case redeemcode.FieldOrderCurrency:
 		return m.OrderCurrency()
 	case redeemcode.FieldOrderAmount:
@@ -50574,6 +51038,12 @@ func (m *RedeemCodeMutation) OldField(ctx context.Context, name string) (ent.Val
 		return m.OldGroupID(ctx)
 	case redeemcode.FieldGenerateOrder:
 		return m.OldGenerateOrder(ctx)
+	case redeemcode.FieldAffiliatePrincipal:
+		return m.OldAffiliatePrincipal(ctx)
+	case redeemcode.FieldAffiliateCurrency:
+		return m.OldAffiliateCurrency(ctx)
+	case redeemcode.FieldAffiliateConfirmedBy:
+		return m.OldAffiliateConfirmedBy(ctx)
 	case redeemcode.FieldOrderCurrency:
 		return m.OldOrderCurrency(ctx)
 	case redeemcode.FieldOrderAmount:
@@ -50670,6 +51140,27 @@ func (m *RedeemCodeMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetGenerateOrder(v)
 		return nil
+	case redeemcode.FieldAffiliatePrincipal:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAffiliatePrincipal(v)
+		return nil
+	case redeemcode.FieldAffiliateCurrency:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAffiliateCurrency(v)
+		return nil
+	case redeemcode.FieldAffiliateConfirmedBy:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAffiliateConfirmedBy(v)
+		return nil
 	case redeemcode.FieldOrderCurrency:
 		v, ok := value.(string)
 		if !ok {
@@ -50716,6 +51207,12 @@ func (m *RedeemCodeMutation) AddedFields() []string {
 	if m.addvalue != nil {
 		fields = append(fields, redeemcode.FieldValue)
 	}
+	if m.addaffiliate_principal != nil {
+		fields = append(fields, redeemcode.FieldAffiliatePrincipal)
+	}
+	if m.addaffiliate_confirmed_by != nil {
+		fields = append(fields, redeemcode.FieldAffiliateConfirmedBy)
+	}
 	if m.addorder_amount != nil {
 		fields = append(fields, redeemcode.FieldOrderAmount)
 	}
@@ -50735,6 +51232,10 @@ func (m *RedeemCodeMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case redeemcode.FieldValue:
 		return m.AddedValue()
+	case redeemcode.FieldAffiliatePrincipal:
+		return m.AddedAffiliatePrincipal()
+	case redeemcode.FieldAffiliateConfirmedBy:
+		return m.AddedAffiliateConfirmedBy()
 	case redeemcode.FieldOrderAmount:
 		return m.AddedOrderAmount()
 	case redeemcode.FieldOrderPlanID:
@@ -50756,6 +51257,20 @@ func (m *RedeemCodeMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddValue(v)
+		return nil
+	case redeemcode.FieldAffiliatePrincipal:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAffiliatePrincipal(v)
+		return nil
+	case redeemcode.FieldAffiliateConfirmedBy:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAffiliateConfirmedBy(v)
 		return nil
 	case redeemcode.FieldOrderAmount:
 		v, ok := value.(float64)
@@ -50801,6 +51316,12 @@ func (m *RedeemCodeMutation) ClearedFields() []string {
 	if m.FieldCleared(redeemcode.FieldGroupID) {
 		fields = append(fields, redeemcode.FieldGroupID)
 	}
+	if m.FieldCleared(redeemcode.FieldAffiliatePrincipal) {
+		fields = append(fields, redeemcode.FieldAffiliatePrincipal)
+	}
+	if m.FieldCleared(redeemcode.FieldAffiliateConfirmedBy) {
+		fields = append(fields, redeemcode.FieldAffiliateConfirmedBy)
+	}
 	if m.FieldCleared(redeemcode.FieldOrderPlanID) {
 		fields = append(fields, redeemcode.FieldOrderPlanID)
 	}
@@ -50832,6 +51353,12 @@ func (m *RedeemCodeMutation) ClearField(name string) error {
 		return nil
 	case redeemcode.FieldGroupID:
 		m.ClearGroupID()
+		return nil
+	case redeemcode.FieldAffiliatePrincipal:
+		m.ClearAffiliatePrincipal()
+		return nil
+	case redeemcode.FieldAffiliateConfirmedBy:
+		m.ClearAffiliateConfirmedBy()
 		return nil
 	case redeemcode.FieldOrderPlanID:
 		m.ClearOrderPlanID()
@@ -50876,6 +51403,15 @@ func (m *RedeemCodeMutation) ResetField(name string) error {
 		return nil
 	case redeemcode.FieldGenerateOrder:
 		m.ResetGenerateOrder()
+		return nil
+	case redeemcode.FieldAffiliatePrincipal:
+		m.ResetAffiliatePrincipal()
+		return nil
+	case redeemcode.FieldAffiliateCurrency:
+		m.ResetAffiliateCurrency()
+		return nil
+	case redeemcode.FieldAffiliateConfirmedBy:
+		m.ResetAffiliateConfirmedBy()
 		return nil
 	case redeemcode.FieldOrderCurrency:
 		m.ResetOrderCurrency()

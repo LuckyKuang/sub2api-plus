@@ -1290,7 +1290,7 @@ func (s *adminServiceImpl) GenerateRedeemCodes(ctx context.Context, input *Gener
 		groupBalanceValidityDays = days
 	}
 
-	snapshot := RedeemCode{Type: input.Type, Value: input.Value, GenerateOrder: input.GenerateOrder, OrderCurrency: input.OrderCurrency, OrderPlanID: input.OrderPlanID, GroupID: input.GroupID, ValidityDays: input.ValidityDays}
+	snapshot := RedeemCode{Type: input.Type, Value: input.Value, GenerateOrder: input.GenerateOrder, AffiliatePrincipal: input.AffiliatePrincipal, AffiliateCurrency: input.AffiliateCurrency, AffiliateConfirmedBy: input.AffiliateConfirmedBy, OrderCurrency: input.OrderCurrency, OrderPlanID: input.OrderPlanID, GroupID: input.GroupID, ValidityDays: input.ValidityDays}
 	if err := freezeRedeemOrder(ctx, s.entClient, &snapshot); err != nil {
 		return nil, err
 	}
@@ -1324,16 +1324,19 @@ func (s *adminServiceImpl) GenerateRedeemCodes(ctx context.Context, input *Gener
 			return nil, err
 		}
 		code := RedeemCode{
-			GenerateOrder: snapshot.GenerateOrder,
-			OrderAmount:   snapshot.OrderAmount,
-			OrderCurrency: snapshot.OrderCurrency,
-			OrderPlanID:   snapshot.OrderPlanID,
-			OrderPlanName: snapshot.OrderPlanName,
-			Code:          codeValue,
-			Type:          input.Type,
-			Value:         input.Value,
-			Status:        StatusUnused,
-			ExpiresAt:     input.ExpiresAt,
+			GenerateOrder:        snapshot.GenerateOrder,
+			AffiliatePrincipal:   snapshot.AffiliatePrincipal,
+			AffiliateCurrency:    snapshot.AffiliateCurrency,
+			AffiliateConfirmedBy: snapshot.AffiliateConfirmedBy,
+			OrderAmount:          snapshot.OrderAmount,
+			OrderCurrency:        snapshot.OrderCurrency,
+			OrderPlanID:          snapshot.OrderPlanID,
+			OrderPlanName:        snapshot.OrderPlanName,
+			Code:                 codeValue,
+			Type:                 input.Type,
+			Value:                input.Value,
+			Status:               StatusUnused,
+			ExpiresAt:            input.ExpiresAt,
 		}
 		// 订阅类型专用字段
 		if input.Type == RedeemTypeSubscription {

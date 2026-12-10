@@ -110,6 +110,21 @@ func GenerateOrder(v bool) predicate.RedeemCode {
 	return predicate.RedeemCode(sql.FieldEQ(FieldGenerateOrder, v))
 }
 
+// AffiliatePrincipal applies equality check predicate on the "affiliate_principal" field. It's identical to AffiliatePrincipalEQ.
+func AffiliatePrincipal(v float64) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldEQ(FieldAffiliatePrincipal, v))
+}
+
+// AffiliateCurrency applies equality check predicate on the "affiliate_currency" field. It's identical to AffiliateCurrencyEQ.
+func AffiliateCurrency(v string) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldEQ(FieldAffiliateCurrency, v))
+}
+
+// AffiliateConfirmedBy applies equality check predicate on the "affiliate_confirmed_by" field. It's identical to AffiliateConfirmedByEQ.
+func AffiliateConfirmedBy(v int64) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldEQ(FieldAffiliateConfirmedBy, v))
+}
+
 // OrderCurrency applies equality check predicate on the "order_currency" field. It's identical to OrderCurrencyEQ.
 func OrderCurrency(v string) predicate.RedeemCode {
 	return predicate.RedeemCode(sql.FieldEQ(FieldOrderCurrency, v))
@@ -653,6 +668,171 @@ func GenerateOrderEQ(v bool) predicate.RedeemCode {
 // GenerateOrderNEQ applies the NEQ predicate on the "generate_order" field.
 func GenerateOrderNEQ(v bool) predicate.RedeemCode {
 	return predicate.RedeemCode(sql.FieldNEQ(FieldGenerateOrder, v))
+}
+
+// AffiliatePrincipalEQ applies the EQ predicate on the "affiliate_principal" field.
+func AffiliatePrincipalEQ(v float64) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldEQ(FieldAffiliatePrincipal, v))
+}
+
+// AffiliatePrincipalNEQ applies the NEQ predicate on the "affiliate_principal" field.
+func AffiliatePrincipalNEQ(v float64) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldNEQ(FieldAffiliatePrincipal, v))
+}
+
+// AffiliatePrincipalIn applies the In predicate on the "affiliate_principal" field.
+func AffiliatePrincipalIn(vs ...float64) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldIn(FieldAffiliatePrincipal, vs...))
+}
+
+// AffiliatePrincipalNotIn applies the NotIn predicate on the "affiliate_principal" field.
+func AffiliatePrincipalNotIn(vs ...float64) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldNotIn(FieldAffiliatePrincipal, vs...))
+}
+
+// AffiliatePrincipalGT applies the GT predicate on the "affiliate_principal" field.
+func AffiliatePrincipalGT(v float64) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldGT(FieldAffiliatePrincipal, v))
+}
+
+// AffiliatePrincipalGTE applies the GTE predicate on the "affiliate_principal" field.
+func AffiliatePrincipalGTE(v float64) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldGTE(FieldAffiliatePrincipal, v))
+}
+
+// AffiliatePrincipalLT applies the LT predicate on the "affiliate_principal" field.
+func AffiliatePrincipalLT(v float64) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldLT(FieldAffiliatePrincipal, v))
+}
+
+// AffiliatePrincipalLTE applies the LTE predicate on the "affiliate_principal" field.
+func AffiliatePrincipalLTE(v float64) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldLTE(FieldAffiliatePrincipal, v))
+}
+
+// AffiliatePrincipalIsNil applies the IsNil predicate on the "affiliate_principal" field.
+func AffiliatePrincipalIsNil() predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldIsNull(FieldAffiliatePrincipal))
+}
+
+// AffiliatePrincipalNotNil applies the NotNil predicate on the "affiliate_principal" field.
+func AffiliatePrincipalNotNil() predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldNotNull(FieldAffiliatePrincipal))
+}
+
+// AffiliateCurrencyEQ applies the EQ predicate on the "affiliate_currency" field.
+func AffiliateCurrencyEQ(v string) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldEQ(FieldAffiliateCurrency, v))
+}
+
+// AffiliateCurrencyNEQ applies the NEQ predicate on the "affiliate_currency" field.
+func AffiliateCurrencyNEQ(v string) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldNEQ(FieldAffiliateCurrency, v))
+}
+
+// AffiliateCurrencyIn applies the In predicate on the "affiliate_currency" field.
+func AffiliateCurrencyIn(vs ...string) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldIn(FieldAffiliateCurrency, vs...))
+}
+
+// AffiliateCurrencyNotIn applies the NotIn predicate on the "affiliate_currency" field.
+func AffiliateCurrencyNotIn(vs ...string) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldNotIn(FieldAffiliateCurrency, vs...))
+}
+
+// AffiliateCurrencyGT applies the GT predicate on the "affiliate_currency" field.
+func AffiliateCurrencyGT(v string) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldGT(FieldAffiliateCurrency, v))
+}
+
+// AffiliateCurrencyGTE applies the GTE predicate on the "affiliate_currency" field.
+func AffiliateCurrencyGTE(v string) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldGTE(FieldAffiliateCurrency, v))
+}
+
+// AffiliateCurrencyLT applies the LT predicate on the "affiliate_currency" field.
+func AffiliateCurrencyLT(v string) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldLT(FieldAffiliateCurrency, v))
+}
+
+// AffiliateCurrencyLTE applies the LTE predicate on the "affiliate_currency" field.
+func AffiliateCurrencyLTE(v string) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldLTE(FieldAffiliateCurrency, v))
+}
+
+// AffiliateCurrencyContains applies the Contains predicate on the "affiliate_currency" field.
+func AffiliateCurrencyContains(v string) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldContains(FieldAffiliateCurrency, v))
+}
+
+// AffiliateCurrencyHasPrefix applies the HasPrefix predicate on the "affiliate_currency" field.
+func AffiliateCurrencyHasPrefix(v string) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldHasPrefix(FieldAffiliateCurrency, v))
+}
+
+// AffiliateCurrencyHasSuffix applies the HasSuffix predicate on the "affiliate_currency" field.
+func AffiliateCurrencyHasSuffix(v string) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldHasSuffix(FieldAffiliateCurrency, v))
+}
+
+// AffiliateCurrencyEqualFold applies the EqualFold predicate on the "affiliate_currency" field.
+func AffiliateCurrencyEqualFold(v string) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldEqualFold(FieldAffiliateCurrency, v))
+}
+
+// AffiliateCurrencyContainsFold applies the ContainsFold predicate on the "affiliate_currency" field.
+func AffiliateCurrencyContainsFold(v string) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldContainsFold(FieldAffiliateCurrency, v))
+}
+
+// AffiliateConfirmedByEQ applies the EQ predicate on the "affiliate_confirmed_by" field.
+func AffiliateConfirmedByEQ(v int64) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldEQ(FieldAffiliateConfirmedBy, v))
+}
+
+// AffiliateConfirmedByNEQ applies the NEQ predicate on the "affiliate_confirmed_by" field.
+func AffiliateConfirmedByNEQ(v int64) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldNEQ(FieldAffiliateConfirmedBy, v))
+}
+
+// AffiliateConfirmedByIn applies the In predicate on the "affiliate_confirmed_by" field.
+func AffiliateConfirmedByIn(vs ...int64) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldIn(FieldAffiliateConfirmedBy, vs...))
+}
+
+// AffiliateConfirmedByNotIn applies the NotIn predicate on the "affiliate_confirmed_by" field.
+func AffiliateConfirmedByNotIn(vs ...int64) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldNotIn(FieldAffiliateConfirmedBy, vs...))
+}
+
+// AffiliateConfirmedByGT applies the GT predicate on the "affiliate_confirmed_by" field.
+func AffiliateConfirmedByGT(v int64) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldGT(FieldAffiliateConfirmedBy, v))
+}
+
+// AffiliateConfirmedByGTE applies the GTE predicate on the "affiliate_confirmed_by" field.
+func AffiliateConfirmedByGTE(v int64) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldGTE(FieldAffiliateConfirmedBy, v))
+}
+
+// AffiliateConfirmedByLT applies the LT predicate on the "affiliate_confirmed_by" field.
+func AffiliateConfirmedByLT(v int64) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldLT(FieldAffiliateConfirmedBy, v))
+}
+
+// AffiliateConfirmedByLTE applies the LTE predicate on the "affiliate_confirmed_by" field.
+func AffiliateConfirmedByLTE(v int64) predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldLTE(FieldAffiliateConfirmedBy, v))
+}
+
+// AffiliateConfirmedByIsNil applies the IsNil predicate on the "affiliate_confirmed_by" field.
+func AffiliateConfirmedByIsNil() predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldIsNull(FieldAffiliateConfirmedBy))
+}
+
+// AffiliateConfirmedByNotNil applies the NotNil predicate on the "affiliate_confirmed_by" field.
+func AffiliateConfirmedByNotNil() predicate.RedeemCode {
+	return predicate.RedeemCode(sql.FieldNotNull(FieldAffiliateConfirmedBy))
 }
 
 // OrderCurrencyEQ applies the EQ predicate on the "order_currency" field.

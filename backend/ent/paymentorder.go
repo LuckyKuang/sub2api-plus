@@ -53,6 +53,12 @@ type PaymentOrder struct {
 	OrderSource string `json:"order_source,omitempty"`
 	// Currency holds the value of the "currency" field.
 	Currency string `json:"currency,omitempty"`
+	// AffiliatePrincipal holds the value of the "affiliate_principal" field.
+	AffiliatePrincipal *float64 `json:"affiliate_principal,omitempty"`
+	// AffiliateFee holds the value of the "affiliate_fee" field.
+	AffiliateFee *float64 `json:"affiliate_fee,omitempty"`
+	// AffiliateCurrency holds the value of the "affiliate_currency" field.
+	AffiliateCurrency string `json:"affiliate_currency,omitempty"`
 	// PlanName holds the value of the "plan_name" field.
 	PlanName string `json:"plan_name,omitempty"`
 	// PricingPolicyVersion holds the value of the "pricing_policy_version" field.
@@ -146,11 +152,11 @@ func (*PaymentOrder) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case paymentorder.FieldForceRefund:
 			values[i] = new(sql.NullBool)
-		case paymentorder.FieldAmount, paymentorder.FieldPayAmount, paymentorder.FieldFeeRate, paymentorder.FieldBonusAmount, paymentorder.FieldRefundAmount:
+		case paymentorder.FieldAmount, paymentorder.FieldPayAmount, paymentorder.FieldFeeRate, paymentorder.FieldBonusAmount, paymentorder.FieldAffiliatePrincipal, paymentorder.FieldAffiliateFee, paymentorder.FieldRefundAmount:
 			values[i] = new(sql.NullFloat64)
 		case paymentorder.FieldID, paymentorder.FieldUserID, paymentorder.FieldPricingPolicyVersion, paymentorder.FieldRedeemCodeID, paymentorder.FieldPlanID, paymentorder.FieldSubscriptionGroupID, paymentorder.FieldSubscriptionDays:
 			values[i] = new(sql.NullInt64)
-		case paymentorder.FieldUserEmail, paymentorder.FieldUserName, paymentorder.FieldUserNotes, paymentorder.FieldRechargeCode, paymentorder.FieldOutTradeNo, paymentorder.FieldPaymentType, paymentorder.FieldPaymentTradeNo, paymentorder.FieldPayURL, paymentorder.FieldQrCode, paymentorder.FieldQrCodeImg, paymentorder.FieldOrderSource, paymentorder.FieldCurrency, paymentorder.FieldPlanName, paymentorder.FieldOrderType, paymentorder.FieldProviderInstanceID, paymentorder.FieldProviderKey, paymentorder.FieldStatus, paymentorder.FieldRefundReason, paymentorder.FieldRefundRequestReason, paymentorder.FieldRefundRequestedBy, paymentorder.FieldFailedReason, paymentorder.FieldClientIP, paymentorder.FieldSrcHost, paymentorder.FieldSrcURL:
+		case paymentorder.FieldUserEmail, paymentorder.FieldUserName, paymentorder.FieldUserNotes, paymentorder.FieldRechargeCode, paymentorder.FieldOutTradeNo, paymentorder.FieldPaymentType, paymentorder.FieldPaymentTradeNo, paymentorder.FieldPayURL, paymentorder.FieldQrCode, paymentorder.FieldQrCodeImg, paymentorder.FieldOrderSource, paymentorder.FieldCurrency, paymentorder.FieldAffiliateCurrency, paymentorder.FieldPlanName, paymentorder.FieldOrderType, paymentorder.FieldProviderInstanceID, paymentorder.FieldProviderKey, paymentorder.FieldStatus, paymentorder.FieldRefundReason, paymentorder.FieldRefundRequestReason, paymentorder.FieldRefundRequestedBy, paymentorder.FieldFailedReason, paymentorder.FieldClientIP, paymentorder.FieldSrcHost, paymentorder.FieldSrcURL:
 			values[i] = new(sql.NullString)
 		case paymentorder.FieldRefundAt, paymentorder.FieldRefundRequestedAt, paymentorder.FieldExpiresAt, paymentorder.FieldPaidAt, paymentorder.FieldCompletedAt, paymentorder.FieldFailedAt, paymentorder.FieldCreatedAt, paymentorder.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -280,6 +286,26 @@ func (_m *PaymentOrder) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field currency", values[i])
 			} else if value.Valid {
 				_m.Currency = value.String
+			}
+		case paymentorder.FieldAffiliatePrincipal:
+			if value, ok := values[i].(*sql.NullFloat64); !ok {
+				return fmt.Errorf("unexpected type %T for field affiliate_principal", values[i])
+			} else if value.Valid {
+				_m.AffiliatePrincipal = new(float64)
+				*_m.AffiliatePrincipal = value.Float64
+			}
+		case paymentorder.FieldAffiliateFee:
+			if value, ok := values[i].(*sql.NullFloat64); !ok {
+				return fmt.Errorf("unexpected type %T for field affiliate_fee", values[i])
+			} else if value.Valid {
+				_m.AffiliateFee = new(float64)
+				*_m.AffiliateFee = value.Float64
+			}
+		case paymentorder.FieldAffiliateCurrency:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field affiliate_currency", values[i])
+			} else if value.Valid {
+				_m.AffiliateCurrency = value.String
 			}
 		case paymentorder.FieldPlanName:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -574,6 +600,19 @@ func (_m *PaymentOrder) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("currency=")
 	builder.WriteString(_m.Currency)
+	builder.WriteString(", ")
+	if v := _m.AffiliatePrincipal; v != nil {
+		builder.WriteString("affiliate_principal=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.AffiliateFee; v != nil {
+		builder.WriteString("affiliate_fee=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("affiliate_currency=")
+	builder.WriteString(_m.AffiliateCurrency)
 	builder.WriteString(", ")
 	builder.WriteString("plan_name=")
 	builder.WriteString(_m.PlanName)

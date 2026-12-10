@@ -319,6 +319,74 @@ func (_u *PaymentOrderUpdate) SetNillableCurrency(v *string) *PaymentOrderUpdate
 	return _u
 }
 
+// SetAffiliatePrincipal sets the "affiliate_principal" field.
+func (_u *PaymentOrderUpdate) SetAffiliatePrincipal(v float64) *PaymentOrderUpdate {
+	_u.mutation.ResetAffiliatePrincipal()
+	_u.mutation.SetAffiliatePrincipal(v)
+	return _u
+}
+
+// SetNillableAffiliatePrincipal sets the "affiliate_principal" field if the given value is not nil.
+func (_u *PaymentOrderUpdate) SetNillableAffiliatePrincipal(v *float64) *PaymentOrderUpdate {
+	if v != nil {
+		_u.SetAffiliatePrincipal(*v)
+	}
+	return _u
+}
+
+// AddAffiliatePrincipal adds value to the "affiliate_principal" field.
+func (_u *PaymentOrderUpdate) AddAffiliatePrincipal(v float64) *PaymentOrderUpdate {
+	_u.mutation.AddAffiliatePrincipal(v)
+	return _u
+}
+
+// ClearAffiliatePrincipal clears the value of the "affiliate_principal" field.
+func (_u *PaymentOrderUpdate) ClearAffiliatePrincipal() *PaymentOrderUpdate {
+	_u.mutation.ClearAffiliatePrincipal()
+	return _u
+}
+
+// SetAffiliateFee sets the "affiliate_fee" field.
+func (_u *PaymentOrderUpdate) SetAffiliateFee(v float64) *PaymentOrderUpdate {
+	_u.mutation.ResetAffiliateFee()
+	_u.mutation.SetAffiliateFee(v)
+	return _u
+}
+
+// SetNillableAffiliateFee sets the "affiliate_fee" field if the given value is not nil.
+func (_u *PaymentOrderUpdate) SetNillableAffiliateFee(v *float64) *PaymentOrderUpdate {
+	if v != nil {
+		_u.SetAffiliateFee(*v)
+	}
+	return _u
+}
+
+// AddAffiliateFee adds value to the "affiliate_fee" field.
+func (_u *PaymentOrderUpdate) AddAffiliateFee(v float64) *PaymentOrderUpdate {
+	_u.mutation.AddAffiliateFee(v)
+	return _u
+}
+
+// ClearAffiliateFee clears the value of the "affiliate_fee" field.
+func (_u *PaymentOrderUpdate) ClearAffiliateFee() *PaymentOrderUpdate {
+	_u.mutation.ClearAffiliateFee()
+	return _u
+}
+
+// SetAffiliateCurrency sets the "affiliate_currency" field.
+func (_u *PaymentOrderUpdate) SetAffiliateCurrency(v string) *PaymentOrderUpdate {
+	_u.mutation.SetAffiliateCurrency(v)
+	return _u
+}
+
+// SetNillableAffiliateCurrency sets the "affiliate_currency" field if the given value is not nil.
+func (_u *PaymentOrderUpdate) SetNillableAffiliateCurrency(v *string) *PaymentOrderUpdate {
+	if v != nil {
+		_u.SetAffiliateCurrency(*v)
+	}
+	return _u
+}
+
 // SetPlanName sets the "plan_name" field.
 func (_u *PaymentOrderUpdate) SetPlanName(v string) *PaymentOrderUpdate {
 	_u.mutation.SetPlanName(v)
@@ -931,6 +999,11 @@ func (_u *PaymentOrderUpdate) check() error {
 			return &ValidationError{Name: "currency", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.currency": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.AffiliateCurrency(); ok {
+		if err := paymentorder.AffiliateCurrencyValidator(v); err != nil {
+			return &ValidationError{Name: "affiliate_currency", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.affiliate_currency": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.PlanName(); ok {
 		if err := paymentorder.PlanNameValidator(v); err != nil {
 			return &ValidationError{Name: "plan_name", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.plan_name": %w`, err)}
@@ -1060,6 +1133,27 @@ func (_u *PaymentOrderUpdate) sqlSave(ctx context.Context) (_node int, err error
 	}
 	if value, ok := _u.mutation.Currency(); ok {
 		_spec.SetField(paymentorder.FieldCurrency, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.AffiliatePrincipal(); ok {
+		_spec.SetField(paymentorder.FieldAffiliatePrincipal, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedAffiliatePrincipal(); ok {
+		_spec.AddField(paymentorder.FieldAffiliatePrincipal, field.TypeFloat64, value)
+	}
+	if _u.mutation.AffiliatePrincipalCleared() {
+		_spec.ClearField(paymentorder.FieldAffiliatePrincipal, field.TypeFloat64)
+	}
+	if value, ok := _u.mutation.AffiliateFee(); ok {
+		_spec.SetField(paymentorder.FieldAffiliateFee, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedAffiliateFee(); ok {
+		_spec.AddField(paymentorder.FieldAffiliateFee, field.TypeFloat64, value)
+	}
+	if _u.mutation.AffiliateFeeCleared() {
+		_spec.ClearField(paymentorder.FieldAffiliateFee, field.TypeFloat64)
+	}
+	if value, ok := _u.mutation.AffiliateCurrency(); ok {
+		_spec.SetField(paymentorder.FieldAffiliateCurrency, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.PlanName(); ok {
 		_spec.SetField(paymentorder.FieldPlanName, field.TypeString, value)
@@ -1552,6 +1646,74 @@ func (_u *PaymentOrderUpdateOne) SetCurrency(v string) *PaymentOrderUpdateOne {
 func (_u *PaymentOrderUpdateOne) SetNillableCurrency(v *string) *PaymentOrderUpdateOne {
 	if v != nil {
 		_u.SetCurrency(*v)
+	}
+	return _u
+}
+
+// SetAffiliatePrincipal sets the "affiliate_principal" field.
+func (_u *PaymentOrderUpdateOne) SetAffiliatePrincipal(v float64) *PaymentOrderUpdateOne {
+	_u.mutation.ResetAffiliatePrincipal()
+	_u.mutation.SetAffiliatePrincipal(v)
+	return _u
+}
+
+// SetNillableAffiliatePrincipal sets the "affiliate_principal" field if the given value is not nil.
+func (_u *PaymentOrderUpdateOne) SetNillableAffiliatePrincipal(v *float64) *PaymentOrderUpdateOne {
+	if v != nil {
+		_u.SetAffiliatePrincipal(*v)
+	}
+	return _u
+}
+
+// AddAffiliatePrincipal adds value to the "affiliate_principal" field.
+func (_u *PaymentOrderUpdateOne) AddAffiliatePrincipal(v float64) *PaymentOrderUpdateOne {
+	_u.mutation.AddAffiliatePrincipal(v)
+	return _u
+}
+
+// ClearAffiliatePrincipal clears the value of the "affiliate_principal" field.
+func (_u *PaymentOrderUpdateOne) ClearAffiliatePrincipal() *PaymentOrderUpdateOne {
+	_u.mutation.ClearAffiliatePrincipal()
+	return _u
+}
+
+// SetAffiliateFee sets the "affiliate_fee" field.
+func (_u *PaymentOrderUpdateOne) SetAffiliateFee(v float64) *PaymentOrderUpdateOne {
+	_u.mutation.ResetAffiliateFee()
+	_u.mutation.SetAffiliateFee(v)
+	return _u
+}
+
+// SetNillableAffiliateFee sets the "affiliate_fee" field if the given value is not nil.
+func (_u *PaymentOrderUpdateOne) SetNillableAffiliateFee(v *float64) *PaymentOrderUpdateOne {
+	if v != nil {
+		_u.SetAffiliateFee(*v)
+	}
+	return _u
+}
+
+// AddAffiliateFee adds value to the "affiliate_fee" field.
+func (_u *PaymentOrderUpdateOne) AddAffiliateFee(v float64) *PaymentOrderUpdateOne {
+	_u.mutation.AddAffiliateFee(v)
+	return _u
+}
+
+// ClearAffiliateFee clears the value of the "affiliate_fee" field.
+func (_u *PaymentOrderUpdateOne) ClearAffiliateFee() *PaymentOrderUpdateOne {
+	_u.mutation.ClearAffiliateFee()
+	return _u
+}
+
+// SetAffiliateCurrency sets the "affiliate_currency" field.
+func (_u *PaymentOrderUpdateOne) SetAffiliateCurrency(v string) *PaymentOrderUpdateOne {
+	_u.mutation.SetAffiliateCurrency(v)
+	return _u
+}
+
+// SetNillableAffiliateCurrency sets the "affiliate_currency" field if the given value is not nil.
+func (_u *PaymentOrderUpdateOne) SetNillableAffiliateCurrency(v *string) *PaymentOrderUpdateOne {
+	if v != nil {
+		_u.SetAffiliateCurrency(*v)
 	}
 	return _u
 }
@@ -2181,6 +2343,11 @@ func (_u *PaymentOrderUpdateOne) check() error {
 			return &ValidationError{Name: "currency", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.currency": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.AffiliateCurrency(); ok {
+		if err := paymentorder.AffiliateCurrencyValidator(v); err != nil {
+			return &ValidationError{Name: "affiliate_currency", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.affiliate_currency": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.PlanName(); ok {
 		if err := paymentorder.PlanNameValidator(v); err != nil {
 			return &ValidationError{Name: "plan_name", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.plan_name": %w`, err)}
@@ -2327,6 +2494,27 @@ func (_u *PaymentOrderUpdateOne) sqlSave(ctx context.Context) (_node *PaymentOrd
 	}
 	if value, ok := _u.mutation.Currency(); ok {
 		_spec.SetField(paymentorder.FieldCurrency, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.AffiliatePrincipal(); ok {
+		_spec.SetField(paymentorder.FieldAffiliatePrincipal, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedAffiliatePrincipal(); ok {
+		_spec.AddField(paymentorder.FieldAffiliatePrincipal, field.TypeFloat64, value)
+	}
+	if _u.mutation.AffiliatePrincipalCleared() {
+		_spec.ClearField(paymentorder.FieldAffiliatePrincipal, field.TypeFloat64)
+	}
+	if value, ok := _u.mutation.AffiliateFee(); ok {
+		_spec.SetField(paymentorder.FieldAffiliateFee, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedAffiliateFee(); ok {
+		_spec.AddField(paymentorder.FieldAffiliateFee, field.TypeFloat64, value)
+	}
+	if _u.mutation.AffiliateFeeCleared() {
+		_spec.ClearField(paymentorder.FieldAffiliateFee, field.TypeFloat64)
+	}
+	if value, ok := _u.mutation.AffiliateCurrency(); ok {
+		_spec.SetField(paymentorder.FieldAffiliateCurrency, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.PlanName(); ok {
 		_spec.SetField(paymentorder.FieldPlanName, field.TypeString, value)

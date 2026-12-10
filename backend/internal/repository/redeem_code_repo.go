@@ -35,6 +35,9 @@ func (r *redeemCodeRepository) Create(ctx context.Context, code *service.RedeemC
 		SetNillableUsedAt(code.UsedAt).
 		SetNillableGroupID(code.GroupID).
 		SetGenerateOrder(code.GenerateOrder).
+		SetNillableAffiliatePrincipal(code.AffiliatePrincipal).
+		SetAffiliateCurrency(code.AffiliateCurrency).
+		SetNillableAffiliateConfirmedBy(code.AffiliateConfirmedBy).
 		SetOrderCurrency(code.OrderCurrency).
 		SetOrderAmount(code.OrderAmount).
 		SetNillableOrderPlanID(code.OrderPlanID).
@@ -67,6 +70,9 @@ func (r *redeemCodeRepository) CreateBatch(ctx context.Context, codes []service.
 			SetNillableUsedAt(c.UsedAt).
 			SetNillableGroupID(c.GroupID).
 			SetGenerateOrder(c.GenerateOrder).
+			SetNillableAffiliatePrincipal(c.AffiliatePrincipal).
+			SetAffiliateCurrency(c.AffiliateCurrency).
+			SetNillableAffiliateConfirmedBy(c.AffiliateConfirmedBy).
 			SetOrderCurrency(c.OrderCurrency).
 			SetOrderAmount(c.OrderAmount).
 			SetNillableOrderPlanID(c.OrderPlanID).
@@ -434,23 +440,26 @@ func redeemCodeEntityToService(m *dbent.RedeemCode) *service.RedeemCode {
 		return nil
 	}
 	out := &service.RedeemCode{
-		ID:            m.ID,
-		GenerateOrder: m.GenerateOrder,
-		OrderCurrency: m.OrderCurrency,
-		OrderAmount:   m.OrderAmount,
-		OrderPlanID:   m.OrderPlanID,
-		OrderPlanName: m.OrderPlanName,
-		Code:          m.Code,
-		Type:          m.Type,
-		Value:         m.Value,
-		Status:        m.Status,
-		UsedBy:        m.UsedBy,
-		UsedAt:        m.UsedAt,
-		Notes:         derefString(m.Notes),
-		CreatedAt:     m.CreatedAt,
-		ExpiresAt:     m.ExpiresAt,
-		GroupID:       m.GroupID,
-		ValidityDays:  m.ValidityDays,
+		ID:                   m.ID,
+		GenerateOrder:        m.GenerateOrder,
+		AffiliatePrincipal:   m.AffiliatePrincipal,
+		AffiliateCurrency:    m.AffiliateCurrency,
+		AffiliateConfirmedBy: m.AffiliateConfirmedBy,
+		OrderCurrency:        m.OrderCurrency,
+		OrderAmount:          m.OrderAmount,
+		OrderPlanID:          m.OrderPlanID,
+		OrderPlanName:        m.OrderPlanName,
+		Code:                 m.Code,
+		Type:                 m.Type,
+		Value:                m.Value,
+		Status:               m.Status,
+		UsedBy:               m.UsedBy,
+		UsedAt:               m.UsedAt,
+		Notes:                derefString(m.Notes),
+		CreatedAt:            m.CreatedAt,
+		ExpiresAt:            m.ExpiresAt,
+		GroupID:              m.GroupID,
+		ValidityDays:         m.ValidityDays,
 	}
 	if m.Edges.User != nil {
 		out.User = userEntityToService(m.Edges.User)

@@ -946,6 +946,7 @@ export default {
       rebateRate: '我的返利比例',
       rebateRateHint: '被邀请用户每次充值后你可获得的返利比例',
       invitedUsers: '邀请人数',
+      successfulInvites: '成功邀请人数',
       availableQuota: '可转返利额度',
       frozenQuota: '冻结中',
       frozenQuotaHint: '新产生的返利正在冻结期中',
@@ -960,6 +961,8 @@ export default {
       success: '已转入余额：{amount}'
     },
     invitees: {
+      successful: '邀请成功',
+      pendingOrder: '待完成首笔有效订单',
       title: '已邀请用户',
       empty: '暂无邀请记录',
       columns: {

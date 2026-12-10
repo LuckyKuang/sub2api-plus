@@ -572,11 +572,14 @@ type GroupBalanceSummary struct {
 // 注意：普通用户接口不得返回 notes 等内部信息。
 type AdminRedeemCode struct {
 	RedeemCode
-	GenerateOrder bool    `json:"generate_order"`
-	OrderCurrency string  `json:"order_currency"`
-	OrderAmount   float64 `json:"order_amount"`
-	OrderPlanID   *int64  `json:"order_plan_id"`
-	OrderPlanName string  `json:"order_plan_name"`
+	AffiliatePrincipal   *float64 `json:"affiliate_principal,omitempty"`
+	AffiliateCurrency    string   `json:"affiliate_currency,omitempty"`
+	AffiliateConfirmedBy *int64   `json:"affiliate_confirmed_by,omitempty"`
+	GenerateOrder        bool     `json:"generate_order"`
+	OrderCurrency        string   `json:"order_currency"`
+	OrderAmount          float64  `json:"order_amount"`
+	OrderPlanID          *int64   `json:"order_plan_id"`
+	OrderPlanName        string   `json:"order_plan_name"`
 
 	Notes string `json:"notes"`
 }

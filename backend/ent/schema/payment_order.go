@@ -80,6 +80,11 @@ func (PaymentOrder) Fields() []ent.Field {
 
 		field.String("order_source").MaxLen(20).Default("payment"),
 		field.String("currency").MaxLen(3).Default(""),
+		field.Float("affiliate_principal").Optional().Nillable().
+			SchemaType(map[string]string{dialect.Postgres: "decimal(20,8)"}),
+		field.Float("affiliate_fee").Optional().Nillable().
+			SchemaType(map[string]string{dialect.Postgres: "decimal(20,8)"}),
+		field.String("affiliate_currency").MaxLen(3).Default(""),
 		field.String("plan_name").MaxLen(255).Default(""),
 		field.Int64("pricing_policy_version").Default(0),
 		field.JSON("pricing_summary", map[string]any{}).

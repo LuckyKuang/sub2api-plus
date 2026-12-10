@@ -90,6 +90,29 @@ func TestUpdateSettingsFullPayloadStillClearsSentEmptyFields(t *testing.T) {
 		"an explicitly sent empty value is a deliberate clear, not an omission")
 }
 
+func TestUpdateSettingsAffiliateOrderModeAndRateAreAtomic(t *testing.T) {
+	h, repo := newStepUpSwitchTestHandler(t, map[string]string{service.SettingKeySiteName: "Example Gateway"})
+	rec := doUpdateSettings(t, h, map[string]any{"affiliate_order_required": true, "site_name": "Changed"}, nil)
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+	require.Contains(t, rec.Body.String(), "AFFILIATE_CNY_PER_USD_INVALID")
+	require.Equal(t, "Example Gateway", repo.values[service.SettingKeySiteName])
+	require.Empty(t, repo.values[service.SettingKeyAffiliateOrderRequired])
+
+	rec = doUpdateSettings(t, h, map[string]any{"affiliate_order_required": true, "affiliate_cny_per_usd": "7.15"}, nil)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, "true", repo.values[service.SettingKeyAffiliateOrderRequired])
+	require.Equal(t, "7.15", repo.values[service.SettingKeyAffiliateCNYPerUSD])
+
+	rec = doUpdateSettings(t, h, map[string]any{"affiliate_cny_per_usd": ""}, nil)
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+	require.Equal(t, "7.15", repo.values[service.SettingKeyAffiliateCNYPerUSD])
+
+	rec = doUpdateSettings(t, h, map[string]any{"affiliate_order_required": false, "affiliate_cny_per_usd": ""}, nil)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, "false", repo.values[service.SettingKeyAffiliateOrderRequired])
+	require.Empty(t, repo.values[service.SettingKeyAffiliateCNYPerUSD])
+}
+
 // PAYMENT.md: invalid purchase configuration must fail before unrelated system
 // settings writes, for both the combined settings and payment-only APIs.
 func TestUpdateSettingsInvalidRedeemPurchaseDoesNotPartiallySave(t *testing.T) {

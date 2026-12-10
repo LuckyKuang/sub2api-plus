@@ -199,11 +199,22 @@ Redeeming an opted-in code consumes the code, grants its benefits and writes a
 prevents duplicate orders. Retries reuse the original snapshot. Orders have
 `order_source=redeem` and retain `order_type=balance|subscription`; ordinary
 payments have `order_source=payment`. Omitted fields preserve the original
-fulfillment behavior without creating an extra order. The generated-code API
+fulfillment behavior without creating an extra order.
+
+Order-generating codes can optionally set `affiliate_principal` and
+`affiliate_currency` together. The principal is confirmed external paid
+principal per code, positive with at most two fractional digits. The currency
+is `CNY` or `USD`. The service records the authenticated admin as the confirmer
+and freezes the values when the code is issued. These fields work with both
+`create-and-redeem` and `generate`. A code without them can still count toward
+successful invites in completed-order rebate mode. It earns no rebate in that
+mode.
+
 `POST /api/v1/admin/redeem-codes/generate` accepts the same optional fields, with
-`count` instead of a fixed code/user; the whole batch uses one snapshot and is
-created atomically. Admin list/detail DTOs and redeem-code CSV exports include
-the frozen order fields.
+`count` instead of a fixed code and user. The whole batch uses one snapshot and
+is created atomically. Admin list and detail responses include the frozen
+order fields and the confirmed principal and currency. Redeem-code CSV exports
+include the frozen order fields.
 
 User/admin order lists and the payment dashboard accept
 `order_source=payment|redeem`; omitting it includes both, and an unknown source

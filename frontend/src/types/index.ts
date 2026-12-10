@@ -155,6 +155,7 @@ export interface AffiliateInvitee {
   username: string
   created_at?: string
   total_rebate: number
+  successful?: boolean
 }
 
 export interface UserAffiliateDetail {
@@ -162,6 +163,8 @@ export interface UserAffiliateDetail {
   aff_code: string
   inviter_id?: number | null
   aff_count: number
+  successful_invitee_count?: number
+  order_required?: boolean
   aff_quota: number
   aff_frozen_quota: number
   aff_history_quota: number
@@ -1938,6 +1941,9 @@ export interface RedeemCode {
   order_amount?: number
   order_plan_id?: number
   order_plan_name?: string
+  affiliate_principal?: number
+  affiliate_currency?: string
+  affiliate_confirmed_by?: number
   id: number
   code: string
   type: RedeemCodeType
@@ -1962,6 +1968,8 @@ export interface GenerateRedeemCodesRequest {
   generate_order?: boolean
   order_currency?: string
   order_plan_id?: number | null
+  affiliate_principal?: number
+  affiliate_currency?: string
   count: number
   type: RedeemCodeType
   value: number

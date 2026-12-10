@@ -71,7 +71,7 @@ export async function generate(
   groupId?: number | null,
   validityDays?: number,
   expiresInDays?: number | null,
-  order?: { generate_order: boolean; order_currency: string; order_plan_id: number | null }
+  order?: { generate_order: boolean; order_currency: string; order_plan_id: number | null; affiliate_principal?: number; affiliate_currency?: string }
 ): Promise<RedeemCode[]> {
   const payload: GenerateRedeemCodesRequest = {
     count,

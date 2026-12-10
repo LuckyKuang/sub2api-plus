@@ -21,6 +21,10 @@
             <p class="text-sm surface-muted">{{ t('affiliate.stats.invitedUsers') }}</p>
             <p class="mt-2 text-2xl font-semibold tabular-nums">{{ formatCount(detail.aff_count) }}</p>
           </div>
+          <div v-if="detail.order_required" class="card p-5">
+            <p class="text-sm surface-muted">{{ t('affiliate.stats.successfulInvites') }}</p>
+            <p class="mt-2 text-2xl font-semibold tabular-nums">{{ formatCount(detail.successful_invitee_count ?? 0) }}</p>
+          </div>
           <div class="card p-5">
             <p class="text-sm surface-muted">{{ t('affiliate.stats.availableQuota') }}</p>
             <p class="mt-2 text-2xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{{ formatCurrency(detail.aff_quota) }}</p>
@@ -115,6 +119,7 @@
                 <tr class="border-b border-[var(--surface-edge)] surface-muted">
                   <th class="px-3 py-2 font-medium">{{ t('affiliate.invitees.columns.email') }}</th>
                   <th class="px-3 py-2 font-medium">{{ t('affiliate.invitees.columns.username') }}</th>
+                  <th v-if="detail.order_required" class="px-3 py-2 font-medium">{{ t('common.status') }}</th>
                   <th class="px-3 py-2 font-medium text-right">{{ t('affiliate.invitees.columns.rebate') }}</th>
                   <th class="px-3 py-2 font-medium">{{ t('affiliate.invitees.columns.joinedAt') }}</th>
                 </tr>
@@ -123,6 +128,7 @@
                 <tr v-for="item in pagedInvitees" :key="item.user_id" class="border-b border-[var(--surface-edge)] last:border-b-0">
                   <td class="px-3 py-3">{{ item.email || '-' }}</td>
                   <td class="px-3 py-3 surface-muted">{{ item.username || '-' }}</td>
+                  <td v-if="detail.order_required" class="px-3 py-3">{{ t(item.successful ? 'affiliate.invitees.successful' : 'affiliate.invitees.pendingOrder') }}</td>
                   <td class="px-3 py-3 text-right font-medium tabular-nums text-emerald-600 dark:text-emerald-400">{{ formatCurrency(item.total_rebate) }}</td>
                   <td class="px-3 py-3 tabular-nums surface-muted">{{ formatDateTime(item.created_at) || '-' }}</td>
                 </tr>
