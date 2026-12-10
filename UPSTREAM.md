@@ -61,7 +61,7 @@ routing and reasoning support, and Zhipu's structured overload 429 uses the
 configured seconds-scale cooldown through the existing credential-owner write.
 
 The compiled Codex identity and manually installed runtime advance to official
-`rust-v0.172.0`, release commit `3d86e43b075adeba2193ec5c22ac92f55afd82e6`.
+`rust-v0.174.0`, release commit `2d42293d1d32079068f1e4ed8aa70fdbf146ec01`.
 Previously pinned account and global identities retain precedence. The official
 model catalog is byte-identical to the previous embedded catalog. See the
 [official agent baselines](docs/OFFICIAL_AGENT_BASELINES.md) and the

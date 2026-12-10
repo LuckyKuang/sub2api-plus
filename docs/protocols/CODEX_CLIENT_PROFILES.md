@@ -393,7 +393,7 @@ its result cannot overwrite a newer account binding.
 This source matrix applies identically to OAuth and API-key HTTP/WS provider
 requests, including retries, discovery and probes. Transport preference and
 inbound client classification never change the selected source.
-The November 29 manual upgrade selects stable `0.172.0`.
+The November 29 manual upgrade selects stable `0.174.0`.
 The upgrade changes only the version declaration. Valid administrator version overrides
 retain priority and every selected family, OS, architecture and terminal stays intact.
 
@@ -414,9 +414,9 @@ string clears it through an explicit null in the JSONB update.
 The exact compiled identity is:
 
 ```text
-User-Agent: codex_cli_rs/0.172.0 (Ubuntu 24.04; x86_64) xterm-256color
+User-Agent: codex_cli_rs/0.174.0 (Ubuntu 24.04; x86_64) xterm-256color
 Originator: codex_cli_rs
-Version: 0.172.0
+Version: 0.174.0
 ```
 
 The version resolver runs after source selection: a valid administrator version
@@ -667,7 +667,7 @@ Neither capability is implied by matching UA/Originator/Version.
 ## User-Agent suffix
 
 An administrator User-Agent may end with the official ` ({suffix})` group, for
-example `codex_cli_rs/0.172.0 (Ubuntu 24.04; x86_64) xterm-256color (mcp: server-a)`.
+example `codex_cli_rs/0.174.0 (Ubuntu 24.04; x86_64) xterm-256color (mcp: server-a)`.
 Pairing, validation, and manual version updates accept that form and keep the
 suffix unchanged. The gateway does not generate a suffix.
 
@@ -859,8 +859,8 @@ a replacement grant. Other models on that account remain schedulable.
 ## November 29 manual version upgrade
 
 The compiled Codex identity and managed CLI select official stable
-[`rust-v0.172.0`](https://github.com/openai/codex/releases/tag/rust-v0.172.0)
-at `3d86e43b075adeba2193ec5c22ac92f55afd82e6`. The source matrix above still
+[`rust-v0.174.0`](https://github.com/openai/codex/releases/tag/rust-v0.174.0)
+at `2d42293d1d32079068f1e4ed8aa70fdbf146ec01`. The source matrix above still
 owns the client family and fingerprint. Valid explicit administrator version
 settings retain priority over the compiled default. The release's model catalog
 has the same bytes and SHA-256 as the November 18 source below. The reviewed
