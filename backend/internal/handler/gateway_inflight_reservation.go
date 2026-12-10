@@ -207,7 +207,7 @@ func ensureAccountInflightReservationCtx(ctx context.Context, account *service.A
 		return ctx, service.ErrInsufficientBalance
 	}
 	estimate, priced := estimator.EstimateInflightReservationForAccount(ctx, plan.key, plan.request, account)
-	generalEstimate := estimate
+	var generalEstimate float64
 	if !priced {
 		if plan.billing.InflightReservationFailClosedOnUnpriced() {
 			return ctx, service.ErrInsufficientBalance
