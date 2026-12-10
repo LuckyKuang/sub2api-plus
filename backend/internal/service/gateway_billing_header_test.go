@@ -16,7 +16,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
-	"github.com/tidwall/sjson"
 )
 
 func TestSyncBillingHeaderVersion(t *testing.T) {
@@ -107,6 +106,64 @@ func TestSyncBillingHeaderVersion_UnicodeSuffix(t *testing.T) {
 	}
 }
 
+func TestSyncBillingHeaderVersion_Entrypoint(t *testing.T) {
+	// See docs/OUTBOUND_IDENTITY.md: the selected UA owns the billing declaration.
+	const cliUA = "claude-cli/2.1.258 (external, cli)"
+	const desktop = "cc_entrypoint=claude-desktop-3p;"
+	const version = "cc_version=2.1.258;"
+	const prefix = "x-anthropic-billing-header: "
+	const systemPrompt = `,{"type":"text","text":"Keep cc_entrypoint=claude-desktop-3p; in this prompt."}],"messages":[]}`
+	for _, tc := range []struct {
+		name, userAgent, billing, want string
+	}{
+		{
+			name:      "selected entrypoint replaces a mismatched field at the same version",
+			userAgent: cliUA,
+			billing:   version + " " + desktop + " cch=00000;",
+			want:      version + " cc_entrypoint=cli; cch=00000;",
+		},
+		{
+			name:      "first billing field follows another declared entrypoint",
+			userAgent: "claude-cli/2.1.258 (external, sdk-typescript, extra)",
+			billing:   desktop + " " + version,
+			want:      "cc_entrypoint=sdk-typescript; " + version,
+		},
+		{
+			name:      "absent declaration leaves entrypoint intact",
+			userAgent: "claude-cli/2.1.258",
+			billing:   version + " " + desktop,
+			want:      version + " " + desktop,
+		},
+		{
+			name:      "invalid declaration leaves entrypoint intact",
+			userAgent: "claude-cli/2.1.258 (external, cli.preview)",
+			billing:   version + " " + desktop,
+			want:      version + " " + desktop,
+		},
+		{
+			name:      "missing entrypoint is not added and other fields are preserved",
+			userAgent: cliUA,
+			billing:   version + " previous_" + desktop,
+			want:      version + " previous_" + desktop,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const bodyStart = `{"system":[{"type":"text","text":"` + prefix
+			body := []byte(bodyStart + tc.billing + `"}` + systemPrompt)
+			want := bodyStart + tc.want + `"}` + systemPrompt
+			require.Equal(t, want, string(syncBillingHeaderVersion(body, tc.userAgent)))
+		})
+	}
+}
+
+func TestSyncBillingHeaderVersion_Vm2apiWindowsPrompt(t *testing.T) {
+	// PR #219 records 94b from the vm2api verifier for this Windows CLI fixture.
+	body := []byte(`{"system":[{"type":"text","text":"x-anthropic-billing-header: cc_version=2.1.341.abc; cc_entrypoint=cli;"}],"messages":[{"role":"user","content":[{"type":"text","text":"纽约明天天气如何"}]}]}`)
+	result := syncBillingHeaderVersion(body, "claude-cli/2.1.258 (external, cli)")
+	require.Equal(t, "x-anthropic-billing-header: cc_version=2.1.258.94b; cc_entrypoint=cli;",
+		gjson.GetBytes(result, "system.0.text").String())
+}
+
 func TestBuildOAuthRequest_BillingMatchesWireUserAgent(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	for _, endpoint := range []string{"messages", "count_tokens"} {
@@ -128,11 +185,8 @@ func TestBuildOAuthRequest_BillingMatchesWireUserAgent(t *testing.T) {
 				resetGatewayForwardingSettingsCacheForTest(t)
 				c, _ := gin.CreateTestContext(httptest.NewRecorder())
 				c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
-				body := []byte(`{"model":"claude-haiku-4-5","system":[{"type":"text","text":""}],"messages":[{"role":"user","content":"这是一个用于验证中文指纹计算的测试消息，请保持一致。"}]}`)
-				billing, err := buildBillingAttributionText(body, "2.1.81")
-				require.NoError(t, err)
-				body, err = sjson.SetBytes(body, "system.0.text", billing)
-				require.NoError(t, err)
+				c.Request.Header.Set("User-Agent", "claude-cli/2.1.81 (external, claude-desktop-3p)")
+				body := []byte(`{"model":"claude-haiku-4-5","system":[{"type":"text","text":"x-anthropic-billing-header: cc_version=2.1.81.df2; cc_entrypoint=claude-desktop-3p;"}],"messages":[{"role":"user","content":"这是一个用于验证中文指纹计算的测试消息，请保持一致。"}]}`)
 
 				cfg := &config.Config{}
 				svc := &GatewayService{cfg: cfg}
@@ -153,6 +207,7 @@ func TestBuildOAuthRequest_BillingMatchesWireUserAgent(t *testing.T) {
 				}
 				var req *http.Request
 				var wireBody []byte
+				var err error
 				if endpoint == "messages" {
 					req, wireBody, err = svc.buildUpstreamRequest(context.Background(), c, account,
 						body, "test-token", "oauth", "claude-haiku-4-5", false, tc.mimic)
@@ -174,6 +229,7 @@ func TestBuildOAuthRequest_BillingMatchesWireUserAgent(t *testing.T) {
 					wantBilling = "cc_version=3.9.1.83d;"
 				}
 				require.Contains(t, gjson.GetBytes(wireBody, "system.0.text").String(), wantBilling)
+				require.Contains(t, gjson.GetBytes(wireBody, "system.0.text").String(), "cc_entrypoint=cli;")
 				require.NotContains(t, gjson.GetBytes(wireBody, "system.0.text").String(), "cc_version=2.9.0.")
 				actualBody, err := io.ReadAll(req.Body)
 				require.NoError(t, err)
