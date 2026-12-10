@@ -52,6 +52,10 @@ the same Content Moderation and Prompt Audit gates. Unknown valid blocks pass
 through, and recognized sibling content remains auditable under the shared
 [content coverage contract](../SECURITY_AUDIT_CONTENT_COVERAGE.md).
 
+In standard Messages and token-counting forwarding, the billing attribution
+block uses the selected Claude User-Agent's version and declared entrypoint.
+See [Outbound Identity](../OUTBOUND_IDENTITY.md#outbound-paths-and-invariants).
+
 ## Interrupted compatibility streams
 
 Anthropic-backed Chat Completions and Responses streams stop writing after

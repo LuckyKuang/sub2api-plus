@@ -15,6 +15,8 @@ import (
 )
 
 func TestForwardCountTokensRetryRetainsIdentitySnapshot(t *testing.T) {
+	// See docs/OUTBOUND_IDENTITY.md: the first send and signature retry keep
+	// the selected UA and its billing declarations across a settings change.
 	gin.SetMode(gin.TestMode)
 	resetGatewayForwardingSettingsCacheForTest(t)
 	settings, ctx := outboundIdentityTestSettings(t, OutboundIdentitySettings{Profiles: map[string]OutboundIdentitySelection{"claude": {Preset: "claude", Version: "3.9.1"}}})
@@ -39,13 +41,14 @@ func TestForwardCountTokensRetryRetainsIdentitySnapshot(t *testing.T) {
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 	c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages/count_tokens", nil)
 	c.Request.Header.Set("User-Agent", "claude-cli/3.9.1 (external, cli)")
-	body := []byte(`{"model":"claude-haiku-4-5","system":[{"type":"text","text":"x-anthropic-billing-header: cc_version=2.1.81; cc_entrypoint=cli;"}],"messages":[{"role":"user","content":"hello"}]}`)
+	body := []byte(`{"model":"claude-haiku-4-5","system":[{"type":"text","text":"x-anthropic-billing-header: cc_version=2.1.81; cc_entrypoint=claude-desktop-3p;"}],"messages":[{"role":"user","content":"hello"}]}`)
 	parsed := &ParsedRequest{Body: NewRequestBodyRef(body), Model: "claude-haiku-4-5"}
 	require.NoError(t, svc.ForwardCountTokens(ctx, c, account, parsed))
 	require.Len(t, headers, 2, "exercise the real signature retry path")
 	for index, header := range headers {
 		require.Equal(t, "claude-cli/3.9.1 (external, cli)", header.Get("User-Agent"))
 		require.Contains(t, bodies[index], "cc_version=3.9.1")
+		require.Contains(t, bodies[index], "cc_entrypoint=cli;")
 		require.Equal(t, "Bearer test-token", getHeaderRaw(header, "authorization"))
 	}
 	// The next independent request must observe the new global configuration.
@@ -57,4 +60,5 @@ func TestForwardCountTokensRetryRetainsIdentitySnapshot(t *testing.T) {
 	require.Len(t, headers, 3)
 	require.Contains(t, headers[2].Get("User-Agent"), "/3.9.2")
 	require.Contains(t, bodies[2], "cc_version=3.9.2")
+	require.Contains(t, bodies[2], "cc_entrypoint=cli;")
 }

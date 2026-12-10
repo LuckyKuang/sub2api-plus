@@ -1163,9 +1163,17 @@ remain unchanged.
 Claude fingerprint caching now preserves the account's device identifier while
 refreshing client declarations from project configuration. Cached or inbound
 UA/SDK headers no longer select an identity. Existing session masking behavior
-is preserved. Claude billing-header `cc_version` follows the same selected UA.
+is preserved. The standard Claude messages and token-counting builders align
+billing-header `cc_version` with the selected outbound UA. When that UA declares
+an entrypoint in its `(external, <entrypoint>)` suffix, these builders also align
+the existing body `cc_entrypoint` while constructing the upstream request. A
+declaration of `(external, cli)` rewrites `cc_entrypoint=claude-desktop-3p` to `cli`.
+Configured UAs may have extra spaces around comment separators. Without a
+complete entrypoint declaration, the gateway preserves the existing field.
+Rewriting applies to `x-anthropic-billing-header:` text blocks. Other system
+blocks retain their original contents.
 Token counting snapshots the identity before token acquisition and request
-construction, so signature retries keep the same UA and billing-header version
+construction, so signature retries keep the same UA and billing declarations
 even if global settings change. The next independent request sees the update.
 The security-audit extractor and its pass-through semantics are unchanged.
 
@@ -1436,6 +1444,7 @@ are insufficient for the final outbound privacy boundary.
 | --- | --- |
 | Native providers, both account types, official default UA/SDK/environment, probes | `service/domestic_identity_review_test.go` literal fixtures; `repository/outbound_identity_test.go` HTTP captures |
 | Account/global/environment precedence, invalid candidates, version updates, retry/failover snapshots | `service/outbound_identity_test.go`, `outbound_environment_test.go`, `domestic_outbound_identity_test.go`, complete Codex identity suites |
+| Claude standard Messages and token counting: version and entrypoint follow the selected UA through OAuth, setup-token and API-key sends | `service/gateway_billing_header_test.go` captures HTTP requests with default and configured UAs, and `service/gateway_count_tokens_identity_test.go` covers signature retry snapshots |
 | OpenAI bridge enabled/global disabled/account disabled: account/global/default fallback through Responses and automatic capability probes | `service/codex_cli_bridge_identity_fallback_test.go` captures the final provider-send request after production preparation |
 | OpenAI OAuth/API-key model discovery and Codex manifests: bridge permission, identity source, matching query version and credential owner | `service/openai_auxiliary_bridge_identity_test.go` captures HTTP requests at a local provider fixture |
 | OpenAI embeddings, Responses input-token count, Messages token count and legacy compaction: identity survives live bridge disable/re-enable; setup-token remains native | `service/openai_bridge_identity_contract_test.go` captures HTTP requests across successive switch changes |
