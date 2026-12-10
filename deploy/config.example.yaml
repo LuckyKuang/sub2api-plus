@@ -682,17 +682,9 @@ gateway:
     outbox_backlog_rebuild_rows: 10000
     # 全量重建周期（秒），0 表示禁用
     full_rebuild_interval_seconds: 300
-  # Legacy decoded fields; runtime selection uses account settings and stored profiles.
-  # 历史解析字段；运行时使用账号设置和数据库模板，见 deploy/README.md。
-  # The built-in fallback uses Node.js 24.x ClientHello parameters.
-  # 内置回退使用 Node.js 24.x ClientHello 参数；此处 enabled 不会启用账号指纹。
-  tls_fingerprint:
-    enabled: true
-    # profiles:
-    #   profile_1:
-    #     name: "Custom Profile 1"
-    #   profile_2:
-    #     name: "Custom Profile 2"
+  # TLS ClientHello profiles are managed per account and through stored templates.
+  # 历史 `gateway.tls_fingerprint` YAML 字段已移除：该配置不再被解析，也不再
+  # 影响运行时行为。指纹选择见 deploy/README.md 与 docs/TLS_FINGERPRINT.md。
 
 # =============================================================================
 # Logging Configuration

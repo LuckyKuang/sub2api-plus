@@ -145,6 +145,8 @@ func (s *OpenAIGatewayService) buildOpenAIWSHeaders(
 			"x-codex-window-id",
 			"x-codex-installation-id",
 			"x-codex-parent-thread-id",
+			openAICodexExcludeHeader,
+			openAICodexExcludeStreamFieldsHeader,
 			"x-openai-memgen-request",
 			"x-openai-subagent",
 			"x-responsesapi-include-timing-metrics",
@@ -238,6 +240,9 @@ func (s *OpenAIGatewayService) buildOpenAIWSHeaders(
 	// after generic overrides for both prewarm and turn-time handshakes, using
 	// the trusted account snapshot, even when the client declared other features.
 	applyOpenAICodexBetaFeatures(ctx, c, account, headers)
+	if codexStreamExclusionsApplyTo(account) {
+		ensureOpenAICodexStreamExclusions(headers)
+	}
 	identity := s.applyOpenAIOutboundIdentity(ctx, account, headers, true)
 	if selected, ok := outboundidentity.FromContext(WithAccountOutboundIdentity(ctx, account)); ok {
 		selected.ForProtocol(APIProtocolResponses).Apply(headers)

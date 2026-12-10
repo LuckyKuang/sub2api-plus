@@ -2564,23 +2564,47 @@ func (a *Account) IsAnthropicOAuthOrSetupToken() bool {
 	return a.Platform == PlatformAnthropic && (a.Type == AccountTypeOAuth || a.Type == AccountTypeSetupToken)
 }
 
-// IsTLSFingerprintEnabled 检查是否启用 TLS 指纹伪装
-// 仅适用于 Anthropic OAuth/SetupToken 类型账号
-// 启用后将模拟 Claude Code (Node.js) 客户端的 TLS 握手特征
+// IsTLSFingerprintEligible 报告账号是否在出站 TLS 兼容的适用范围内。
+//
+// Anthropic OAuth/SetupToken 账号沿用 Claude Code 默认模板（默认关闭，与历史
+// 行为一致）；OpenAI OAuth/SetupToken/APIKey 账号默认使用官方 Codex CLI 兼容
+// 握手（默认开启）。两者都可以用 extra.enable_tls_fingerprint 显式覆盖。
+func (a *Account) IsTLSFingerprintEligible() bool {
+	if a == nil {
+		return false
+	}
+	return a.IsAnthropicOAuthOrSetupToken() || a.IsOpenAITLSFingerprintType()
+}
+
+// IsOpenAITLSFingerprintType 报告账号是否为 Codex 出站可用的 OpenAI 类型。
+func (a *Account) IsOpenAITLSFingerprintType() bool {
+	if a == nil || !a.IsOpenAI() {
+		return false
+	}
+	switch a.Type {
+	case AccountTypeOAuth, AccountTypeSetupToken, AccountTypeAPIKey:
+		return true
+	default:
+		return false
+	}
+}
+
+// IsTLSFingerprintEnabled 检查是否启用出站 TLS 指纹兼容。
+//
+// 优先级：不具备资格 → 关闭；extra.enable_tls_fingerprint 显式值；否则按平台
+// 默认（OpenAI 开启官方 Codex CLI 兼容握手，Anthropic 关闭）。
 func (a *Account) IsTLSFingerprintEnabled() bool {
-	// 仅支持 Anthropic OAuth/SetupToken 账号
-	if !a.IsAnthropicOAuthOrSetupToken() {
+	if !a.IsTLSFingerprintEligible() {
 		return false
 	}
-	if a.Extra == nil {
-		return false
-	}
-	if v, ok := a.Extra["enable_tls_fingerprint"]; ok {
-		if enabled, ok := v.(bool); ok {
-			return enabled
+	if a.Extra != nil {
+		if v, ok := a.Extra["enable_tls_fingerprint"]; ok {
+			if enabled, ok := v.(bool); ok {
+				return enabled
+			}
 		}
 	}
-	return false
+	return a.IsOpenAITLSFingerprintType()
 }
 
 // GetTLSFingerprintProfileID 获取账号绑定的 TLS 指纹模板 ID

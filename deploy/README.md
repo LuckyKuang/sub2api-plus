@@ -891,12 +891,13 @@ Sub2API Plus supports TLS fingerprint simulation to make requests appear as if t
 
 ### Configuration
 
-Manage templates in the administrator UI or the
-`/api/v1/admin/tls-fingerprint-profiles` CRUD API, then bind the template to the
-account through `extra.tls_fingerprint_profile_id`. The legacy
-`gateway.tls_fingerprint` YAML fields are still decoded but are not consumed by
-the current account/profile resolution path; they do not enable accounts or
-populate stored templates.
+Account templates are managed in the administrator UI or through the
+`/api/v1/admin/tls-fingerprint-profiles` CRUD API, then bound to the account
+through `extra.tls_fingerprint_profile_id`. The historical
+`gateway.tls_fingerprint` YAML block has been removed: it is no longer decoded
+and cannot enable accounts or populate stored templates. See
+[TLS fingerprint compatibility](TLS_FINGERPRINT.md) for the transport contract
+and the official-client baselines.
 
 Example template body for `POST /api/v1/admin/tls-fingerprint-profiles`:
 

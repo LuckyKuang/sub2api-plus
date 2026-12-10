@@ -1843,6 +1843,9 @@ func (s *OpenAIGatewayService) buildUpstreamRequest(ctx context.Context, c *gin.
 	// x-codex-beta-features：按真实 Codex 的会话级行为补注（在账号级覆写之后，
 	// 保证不被覆盖丢失）。
 	applyOpenAICodexBetaFeatures(ctx, c, account, req.Header)
+	if codexStreamExclusionsApplyTo(credentialAccount) {
+		ensureOpenAICodexStreamExclusions(req.Header)
+	}
 	identity := s.applyOpenAIOutboundIdentity(ctx, account, req.Header, true)
 	ApplyAccountOutboundHeaders(ctx, account, req.Header)
 	clearOpenAICodexLegacySessionAliases(req.Header, account)

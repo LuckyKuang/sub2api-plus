@@ -168,12 +168,30 @@ func (s *TLSFingerprintProfileService) getRandomProfile() *tlsfingerprint.Profil
 	return profiles[rand.IntN(len(profiles))].ToTLSProfile()
 }
 
+// SetTLSFingerprintProfileService 把账号级 TLS 兼容模板接到 OpenAI 主转发。
+//
+// OpenAI 的每一条 provider 绑定发送都要与账号测试、count_tokens 等辅助路径
+// 使用同一份握手模板；缺少这份服务时主转发会静默退回标准库握手。
+func (s *OpenAIGatewayService) SetTLSFingerprintProfileService(service *TLSFingerprintProfileService) {
+	s.tlsFPProfileService = service
+}
+
+// resolveTLSProfile 返回凭据所有者的运行时握手模板；未配置时返回 nil。
+func (s *OpenAIGatewayService) resolveTLSProfile(account *Account) *tlsfingerprint.Profile {
+	if s == nil || s.tlsFPProfileService == nil {
+		return nil
+	}
+	return s.tlsFPProfileService.ResolveTLSProfile(account)
+}
+
 // ResolveTLSProfile 根据 Account 的配置解析出运行时 TLS Profile
 //
 // 逻辑：
-//  1. 未启用 TLS 指纹 → 返回 nil（不伪装）
+//  1. 账号不在适用范围或显式关闭 → 返回 nil（不使用兼容握手）
 //  2. 启用 + 绑定了 profile_id → 从缓存查找对应 profile
-//  3. 启用 + 未绑定或找不到 → 返回空 Profile（使用代码内置默认值）
+//  3. profile_id == -1 且为 Anthropic → 随机模板（既有行为）
+//  4. OpenAI Codex 可用账号 → 内置官方 Codex CLI 兼容 profile
+//  5. 其余 Anthropic 账号 → 内置 Node.js 24.x 默认 profile
 func (s *TLSFingerprintProfileService) ResolveTLSProfile(account *Account) *tlsfingerprint.Profile {
 	if account == nil || !account.IsTLSFingerprintEnabled() {
 		return nil
@@ -185,10 +203,16 @@ func (s *TLSFingerprintProfileService) ResolveTLSProfile(account *Account) *tlsf
 		}
 	}
 	if id == -1 {
-		// 随机选择一个 profile
-		if p := s.getRandomProfile(); p != nil {
-			return p
+		// 随机模板是 Anthropic 的既有行为；OpenAI 不接受 -1 随机化。
+		if account.IsAnthropicOAuthOrSetupToken() {
+			if p := s.getRandomProfile(); p != nil {
+				return p
+			}
 		}
+	}
+	if account.IsOpenAITLSFingerprintType() {
+		// OpenAI 账号默认对齐官方 Codex CLI 的 ClientHello。
+		return tlsfingerprint.CodexCLIProfile
 	}
 	// TLS 启用但无绑定 profile → 空 Profile → dialer 使用内置默认值
 	return &tlsfingerprint.Profile{Name: "Built-in Default (Node.js 24.x)"}

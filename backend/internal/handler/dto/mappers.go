@@ -342,9 +342,11 @@ func AccountFromServiceShallow(a *service.Account) *Account {
 		if mode := a.GetUserMsgQueueMode(); mode != "" {
 			out.UserMsgQueueMode = &mode
 		}
-		// TLS指纹伪装开关
-		if a.IsTLSFingerprintEnabled() {
-			enabled := true
+		// TLS 指纹兼容开关
+		// 始终输出解析后的结果（而不是只在开启时输出），前端才能区分
+		// 「平台默认开启」与「显式关闭」两种状态。
+		if a.IsTLSFingerprintEligible() {
+			enabled := a.IsTLSFingerprintEnabled()
 			out.EnableTLSFingerprint = &enabled
 		}
 		// TLS指纹模板ID

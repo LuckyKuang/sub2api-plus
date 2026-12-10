@@ -1205,9 +1205,6 @@ type GatewayConfig struct {
 	// Scheduling: 账号调度相关配置
 	Scheduling GatewaySchedulingConfig `mapstructure:"scheduling"`
 
-	// TLSFingerprint: TLS指纹伪装配置
-	TLSFingerprint TLSFingerprintConfig `mapstructure:"tls_fingerprint"`
-
 	// UsageRecord: 使用量记录异步队列配置（有界队列 + 固定 worker）
 	UsageRecord GatewayUsageRecordConfig `mapstructure:"usage_record"`
 
@@ -1540,46 +1537,6 @@ type GatewayUsageRecordConfig struct {
 	AutoScaleCheckIntervalSeconds int `mapstructure:"auto_scale_check_interval_seconds"`
 	// AutoScaleCooldownSeconds: 自动扩缩容冷却时间（秒）
 	AutoScaleCooldownSeconds int `mapstructure:"auto_scale_cooldown_seconds"`
-}
-
-// TLSFingerprintConfig 保留历史 YAML 字段的解析结构。
-// 当前运行时由账号设置和 TLSFingerprintProfileService 解析数据库模板；不读取此结构。
-type TLSFingerprintConfig struct {
-	// Enabled: 历史全局开关（当前运行时不读取）
-	Enabled bool `mapstructure:"enabled"`
-	// Profiles: 历史 YAML 模板（当前运行时使用数据库模板）
-	// key 为自定义模板名称
-	Profiles map[string]TLSProfileConfig `mapstructure:"profiles"`
-}
-
-// TLSProfileConfig 历史 YAML 中单个 TLS 指纹模板的配置结构。
-// 运行时模板的空列表默认值由 internal/pkg/tlsfingerprint/dialer.go 定义（Node.js 24.x）。
-// 采集验证入口见 internal/pkg/tlsfingerprint/dialer_capture_test.go。
-type TLSProfileConfig struct {
-	// Name: 模板显示名称
-	Name string `mapstructure:"name"`
-	// EnableGREASE: 是否启用GREASE扩展（Chrome使用，Node.js不使用）
-	EnableGREASE bool `mapstructure:"enable_grease"`
-	// CipherSuites: TLS加密套件列表
-	CipherSuites []uint16 `mapstructure:"cipher_suites"`
-	// Curves: 椭圆曲线列表
-	Curves []uint16 `mapstructure:"curves"`
-	// PointFormats: 点格式列表
-	PointFormats []uint16 `mapstructure:"point_formats"`
-	// SignatureAlgorithms: 签名算法列表
-	SignatureAlgorithms []uint16 `mapstructure:"signature_algorithms"`
-	// ALPNProtocols: ALPN协议列表（如 ["h2", "http/1.1"]）
-	ALPNProtocols []string `mapstructure:"alpn_protocols"`
-	// SupportedVersions: 支持的TLS版本列表（如 [0x0304, 0x0303] 即 TLS1.3, TLS1.2）
-	SupportedVersions []uint16 `mapstructure:"supported_versions"`
-	// KeyShareGroups: Key Share中发送的曲线组（如 [29] 即 X25519）
-	KeyShareGroups []uint16 `mapstructure:"key_share_groups"`
-	// PSKModes: PSK密钥交换模式（如 [1] 即 psk_dhe_ke）
-	PSKModes []uint16 `mapstructure:"psk_modes"`
-	// Extensions: TLS扩展类型ID列表，按发送顺序排列
-	// 运行时空列表使用 dialer.go 的 defaultExtensionOrder
-	// GREASE值(如0x0a0a)会自动插入GREASE扩展
-	Extensions []uint16 `mapstructure:"extensions"`
 }
 
 // GatewaySchedulingConfig accounts scheduling configuration.
@@ -2736,7 +2693,6 @@ func setDefaults() {
 	viper.SetDefault("gateway.user_message_queue.max_delay_ms", 2000)
 	viper.SetDefault("gateway.user_message_queue.cleanup_interval_seconds", 60)
 
-	viper.SetDefault("gateway.tls_fingerprint.enabled", true)
 	viper.SetDefault("concurrency.ping_interval", 10)
 
 	// TokenRefresh
