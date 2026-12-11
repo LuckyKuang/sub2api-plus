@@ -84,7 +84,7 @@ go test -tags=unit ./internal/pkg/tlsfingerprint \
 ## HTTP/2 客户端首帧
 
 官方 ALPN 首选 `h2`，且首帧与伪头都带指纹。标准库（`net/http` 的 h2 实现，以及
-`x/net/http2` v0.62.0 在 Go 1.27 下的包装层）无法表达 SETTINGS 序列、连接窗口
+`x/net/http2` 在 Go 1.27 下的包装层）无法表达 SETTINGS 序列、连接窗口
 增量与伪头顺序，因此按既定决策引入 vendored fork：`backend/internal/h2compat`。
 
 - 来源与补丁集：[`backend/internal/h2compat/PATCHES.md`](../backend/internal/h2compat/PATCHES.md)

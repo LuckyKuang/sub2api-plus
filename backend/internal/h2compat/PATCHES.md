@@ -20,13 +20,19 @@
 | 项 | 值 |
 | --- | --- |
 | 上游模块 | `golang.org/x/net` |
-| 上游版本 | `v0.62.0`（`backend/go.mod` 的固定版本） |
+| 上游版本 | `v0.64.0`（`backend/go.mod` 的固定版本） |
 | 复制范围 | 客户端 + 其编译所需的 server/common 文件、`internal/httpcommon`、`internal/httpsfv` |
 | 基线 | `backend/internal/pkg/tlsfingerprint/testdata/codex-0.174.0-tls-baseline.json` |
 
 已移除的构建约束：除 `client_priority_go126.go` / `client_priority_go127.go`
 这对互斥实现外，所有文件去掉了 `//go:build !(go1.27 && !http2legacy)`，让 legacy
 实现始终参与编译。`transport_wrap.go`、`server_wrap.go`、`h2c`、`h2i` 未复制。
+
+## 同步记录
+
+| 上游版本 | 原因 | 代码变化 |
+| --- | --- | --- |
+| `v0.62.0` → `v0.64.0` | GO-2026-7051（`golang.org/x/net/idna` 的 IDNA 处理 CPU 耗尽）在本仓库可达，`v0.64.0` 是唯一修复版本 | 仅 `server.go`：`declareTrailer` 去掉重复判断直接追加，`writeChunk` 在写出前用 `slices.Sort` + `slices.Compact` 去重排序，`promoteUndeclaredTrailers` 移除 `sorterPool` 排序。`internal/httpcommon`、`internal/httpsfv` 无差异 |
 
 ## 补丁集
 
