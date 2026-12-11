@@ -215,12 +215,23 @@ func TestCodexCLITaskUsesSavedReasoningWithoutRequestOverride(t *testing.T) {
 	require.Equal(t, "never", parsed["approval_policy"])
 }
 
+// materializeCodexCLITaskForTest composes the two production steps in the same
+// order the task endpoint uses: create the private tree, then write the state
+// into it. Keeping the composition in the test avoids a production helper that
+// nothing but tests call.
+func materializeCodexCLITaskForTest(t *testing.T, root string, owner int64, auth, config []byte) (run, home, workspace string) {
+	t.Helper()
+	run, home, workspace, err := createCodexCLITaskState(root, owner)
+	require.NoError(t, err)
+	require.NoError(t, writeCodexCLITaskState(home, auth, config))
+	return run, home, workspace
+}
+
 func TestCodexCLITaskHomesArePrivateAndNeverShared(t *testing.T) {
 	root := t.TempDir()
 	runs := make(map[string]bool)
 	for _, owner := range []int64{11, 11, 22} {
-		run, home, workspace, err := materializeCodexCLITask(root, owner, []byte(`{"tokens":{"access_token":"private-access"}}`), []byte("sandbox_mode = \"read-only\"\n"))
-		require.NoError(t, err)
+		run, home, workspace := materializeCodexCLITaskForTest(t, root, owner, []byte(`{"tokens":{"access_token":"private-access"}}`), []byte("sandbox_mode = \"read-only\"\n"))
 		require.False(t, runs[run], "separate requests must not reuse auth or tool state")
 		runs[run] = true
 		require.Equal(t, run, filepath.Dir(home))
@@ -247,12 +258,14 @@ func TestCodexCLITaskHomesArePrivateAndNeverShared(t *testing.T) {
 func TestCodexCLITaskMaterializationRejectsSymlinkAndInvalidOwner(t *testing.T) {
 	root, outside := t.TempDir(), t.TempDir()
 	require.NoError(t, os.Symlink(outside, filepath.Join(root, "codex")))
-	_, _, _, err := materializeCodexCLITask(root, 11, []byte("private-secret"), []byte("config"))
+	run, home, _, err := createCodexCLITaskState(root, 11)
 	require.Error(t, err)
+	require.Empty(t, run)
+	require.Empty(t, home)
 	entries, err := os.ReadDir(outside)
 	require.NoError(t, err)
 	require.Empty(t, entries, "an unsafe path cannot receive auth files")
-	_, _, _, err = materializeCodexCLITask(t.TempDir(), 0, []byte("private-secret"), []byte("config"))
+	_, _, _, err = createCodexCLITaskState(t.TempDir(), 0)
 	require.Error(t, err)
 }
 

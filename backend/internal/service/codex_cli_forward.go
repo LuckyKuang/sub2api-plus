@@ -292,18 +292,6 @@ func codexCLITaskResponse(task codexcli.TaskResult, model, id string) gin.H {
 			"input_tokens_details": gin.H{"cached_tokens": task.Usage.CachedInputTokens}, "output_tokens_details": gin.H{"reasoning_tokens": task.Usage.ReasoningOutputTokens}}}
 }
 
-func materializeCodexCLITask(root string, accountID int64, auth, config []byte) (run, home, workspace string, err error) {
-	run, home, workspace, err = createCodexCLITaskState(root, accountID)
-	if err != nil {
-		return "", "", "", err
-	}
-	if err = writeCodexCLITaskState(home, auth, config); err != nil {
-		_ = os.RemoveAll(run) //nolint:gosec // only this invocation's MkdirTemp path is removed after failed materialization.
-		return "", "", "", err
-	}
-	return run, home, workspace, nil
-}
-
 // createCodexCLITaskState makes the private run directory tree and reports the
 // paths. Splitting creation from the config write lets the caller generate a
 // config.toml that names the workspace, which the CLI needs for its project

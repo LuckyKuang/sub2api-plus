@@ -280,7 +280,7 @@ func newBufferedWriter(conn net.Conn, timeout time.Duration) *bufferedWriter {
 const bufWriterPoolBufferSize = 4 << 10
 
 var bufWriterPool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		return bufio.NewWriterSize(nil, bufWriterPoolBufferSize)
 	},
 }
@@ -376,7 +376,7 @@ type connectionStater interface {
 	ConnectionState() tls.ConnectionState
 }
 
-var sorterPool = sync.Pool{New: func() interface{} { return new(sorter) }}
+var sorterPool = sync.Pool{New: func() any { return new(sorter) }}
 
 type sorter struct {
 	v []string // owned by sorter

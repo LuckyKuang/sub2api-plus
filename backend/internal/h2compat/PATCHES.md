@@ -5,6 +5,16 @@
 上游逐字相同（Go 1.27 会把 `x/net/http2` 改成 `net/http.Transport` 的包装层，
 标准库无法表达这些字段，因此必须保留 legacy 客户端实现）。
 
+## 格式与 lint
+
+副本按仓库的 `golangci-lint fmt` 归一化（gofmt + `interface{}` → `any` 重写），
+因此与上游的差异只包含空白与该重写。同步更新上游后需重新执行
+`golangci-lint fmt ./internal/h2compat/...`。
+
+`backend/.golangci.yml` 对该路径豁免 `errcheck`、`staticcheck`、`ineffassign`：
+上游沿用标准库惯用法，逐点改写会掩盖真正的补丁差异。`unused` 仍对本目录新增的
+文件生效。
+
 ## 来源
 
 | 项 | 值 |

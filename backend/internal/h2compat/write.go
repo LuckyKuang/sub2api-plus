@@ -11,9 +11,9 @@ import (
 	"net/http"
 	"net/url"
 
+	"github.com/LuckyKuang/sub2api-plus/internal/h2compat/internal/httpcommon"
 	"golang.org/x/net/http/httpguts"
 	"golang.org/x/net/http2/hpack"
-	"github.com/LuckyKuang/sub2api-plus/internal/h2compat/internal/httpcommon"
 )
 
 // writeFramer is implemented by any type that is used to write frames.

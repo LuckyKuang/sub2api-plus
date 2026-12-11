@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
-
 // TODO: turn off the serve goroutine when idle, so
 // an idle conn only has the readFrames goroutine active. (which could
 // also be optimized probably to pin less memory in crypto/tls). This
@@ -49,9 +48,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/LuckyKuang/sub2api-plus/internal/h2compat/internal/httpcommon"
 	"golang.org/x/net/http/httpguts"
 	"golang.org/x/net/http2/hpack"
-	"github.com/LuckyKuang/sub2api-plus/internal/h2compat/internal/httpcommon"
 )
 
 const (
@@ -74,7 +73,7 @@ var (
 )
 
 var responseWriterStatePool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		rws := &responseWriterState{}
 		rws.bw = bufio.NewWriterSize(chunkWriter{rws}, handlerChunkWriteSize)
 		return rws
@@ -86,7 +85,7 @@ var (
 	testHookOnConn        func()
 	testHookGetServerConn func(*serverConn)
 	testHookOnPanicMu     *sync.Mutex // nil except in tests
-	testHookOnPanic       func(sc *serverConn, panicVal interface{}) (rePanic bool)
+	testHookOnPanic       func(sc *serverConn, panicVal any) (rePanic bool)
 )
 
 type serverInternalState struct {
@@ -273,7 +272,7 @@ func (s *Server) serveConn(c net.Conn, opts *ServeConnOpts, newf func(*serverCon
 		streams:                     make(map[uint32]*stream),
 		readFrameCh:                 make(chan readFrameResult),
 		wantWriteFrameCh:            make(chan FrameWriteRequest, 8),
-		serveMsgCh:                  make(chan interface{}, 8),
+		serveMsgCh:                  make(chan any, 8),
 		wroteFrameCh:                make(chan frameWriteResult, 1), // buffered; one send in writeFrameAsync
 		bodyReadCh:                  make(chan bodyReadMsg),         // buffering doesn't matter either way
 		doneServing:                 make(chan struct{}),
@@ -424,7 +423,7 @@ type serverConn struct {
 	wantWriteFrameCh chan FrameWriteRequest // from handlers -> serve
 	wroteFrameCh     chan frameWriteResult  // from writeFrameAsync -> serve, tickles more frame writes
 	bodyReadCh       chan bodyReadMsg       // from handlers -> serve
-	serveMsgCh       chan interface{}       // misc messages & code to send to / run on the serve loop
+	serveMsgCh       chan any               // misc messages & code to send to / run on the serve loop
 	flow             connOutflow            // conn-wide (not stream-specific) outbound flow control
 	inflow           inflow                 // conn-wide inbound flow control
 	tlsState         *tls.ConnectionState   // shared by all handlers, like net/http
@@ -584,13 +583,13 @@ func (sc *serverConn) setConnState(state http.ConnState) {
 	}
 }
 
-func (sc *serverConn) vlogf(format string, args ...interface{}) {
+func (sc *serverConn) vlogf(format string, args ...any) {
 	if VerboseLogs {
 		sc.logf(format, args...)
 	}
 }
 
-func (sc *serverConn) logf(format string, args ...interface{}) {
+func (sc *serverConn) logf(format string, args ...any) {
 	if lg := sc.hs.ErrorLog; lg != nil {
 		lg.Printf(format, args...)
 	} else {
@@ -638,7 +637,7 @@ func isClosedConnError(err error) bool {
 	return false
 }
 
-func (sc *serverConn) condlogf(err error, format string, args ...interface{}) {
+func (sc *serverConn) condlogf(err error, format string, args ...any) {
 	if err == nil {
 		return
 	}
@@ -959,7 +958,7 @@ func (sc *serverConn) onIdleTimer()     { sc.sendServeMsg(idleTimerMsg) }
 func (sc *serverConn) onReadIdleTimer() { sc.sendServeMsg(readIdleTimerMsg) }
 func (sc *serverConn) onShutdownTimer() { sc.sendServeMsg(shutdownTimerMsg) }
 
-func (sc *serverConn) sendServeMsg(msg interface{}) {
+func (sc *serverConn) sendServeMsg(msg any) {
 	sc.serveG.checkNotOn() // NOT
 	select {
 	case sc.serveMsgCh <- msg:
@@ -1004,7 +1003,7 @@ func (sc *serverConn) readPreface() error {
 }
 
 var writeDataPool = sync.Pool{
-	New: func() interface{} { return new(writeData) },
+	New: func() any { return new(writeData) },
 }
 
 // writeDataFromHandler writes DATA response frames from a handler on
@@ -3199,7 +3198,7 @@ func new400Handler(err error) http.HandlerFunc {
 // disabled. See comments on h1ServerShutdownChan above for why
 // the code is written this way.
 func h1ServerKeepAlivesDisabled(hs *http.Server) bool {
-	var x interface{} = hs
+	var x any = hs
 	type I interface {
 		doKeepAlives() bool
 	}

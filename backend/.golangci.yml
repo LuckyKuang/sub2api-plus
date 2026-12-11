@@ -123,6 +123,23 @@ linters:
 
   exclusions:
     rules:
+      # internal/h2compat 是 golang.org/x/net/http2 legacy 客户端的有补丁副本
+      # (见 internal/h2compat/PATCHES.md)。上游代码沿用标准库惯用法，errcheck /
+      # staticcheck / ineffassign 在这种同源副本上必然成批报警；逐点改写会让补丁集
+      # 掩盖真实的差异，下一次同步上游也无法比对。此处按路径豁免，仅限该副本。
+      - path: 'internal/h2compat/'
+        linters: [ errcheck, staticcheck, ineffassign ]
+      # unused 只对同步自上游、且上游以整包形态编译的文件豁免；补丁文件
+      # (codex_compat.go、errors_compat.go、httpcommon/header_order.go) 仍受检查，
+      # 避免副本里新增死代码无人发现。
+      - path: 'internal/h2compat/(ascii|ciphers|frame|transport)\.go$'
+        linters: [ unused ]
+      # h2compat 是 x/net/http2 legacy 客户端的有补丁副本，上游把 Transport 标注为
+      # deprecated（因为 x/net 期望使用者改走 net/http.Transport）。本项目刻意保留
+      # legacy 客户端以复刻官方客户端的首帧与伪头，因此该弃用提示在选用点是预期的。
+      - path: 'internal/repository/http_upstream\.go$'
+        linters: [ staticcheck ]
+        text: 'SA1019: .*internal/h2compat\.Transport'
       # x/net v0.60 deprecated the HTTP/2 compatibility adapters. Keep their
       # existing per-protocol idle timeout and PING configuration in this CI fix.
       - path: 'internal/(repository/http_upstream(_http2_keepalive_test)?|server/http)\.go$'

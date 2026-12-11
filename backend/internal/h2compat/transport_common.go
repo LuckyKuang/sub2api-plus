@@ -445,13 +445,13 @@ func canRetryError(err error) bool {
 	return false
 }
 
-func (t *Transport) vlogf(format string, args ...interface{}) {
+func (t *Transport) vlogf(format string, args ...any) {
 	if VerboseLogs {
 		t.logf(format, args...)
 	}
 }
 
-func (t *Transport) logf(format string, args ...interface{}) {
+func (t *Transport) logf(format string, args ...any) {
 	log.Printf(format, args...)
 }
 

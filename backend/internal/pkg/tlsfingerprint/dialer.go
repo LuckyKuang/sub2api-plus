@@ -350,9 +350,10 @@ func ProfileKey(profile *Profile) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "name=%s;grease=%t", profile.Name, profile.EnableGREASE)
 	appendU16 := func(label string, values []uint16) {
-		b.WriteString(";")
-		b.WriteString(label)
-		b.WriteString("=")
+		// strings.Builder 的写入不会失败；这里显式丢弃返回值以通过 errcheck。
+		_, _ = b.WriteString(";")
+		_, _ = b.WriteString(label)
+		_, _ = b.WriteString("=")
 		for _, v := range values {
 			fmt.Fprintf(&b, "%d,", v)
 		}
@@ -365,8 +366,8 @@ func ProfileKey(profile *Profile) string {
 	appendU16("keyshare", profile.KeyShareGroups)
 	appendU16("pskm", profile.PSKModes)
 	appendU16("exts", profile.Extensions)
-	b.WriteString(";alpn=")
-	b.WriteString(strings.Join(profile.ALPNProtocols, ","))
+	_, _ = b.WriteString(";alpn=")
+	_, _ = b.WriteString(strings.Join(profile.ALPNProtocols, ","))
 	sum := sha256.Sum256([]byte(b.String()))
 	return hex.EncodeToString(sum[:8])
 }

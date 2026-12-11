@@ -25,8 +25,8 @@ const codexBaselinePath = "../pkg/tlsfingerprint/testdata/codex-0.174.0-tls-base
 type codexBaseline struct {
 	Version string `json:"version"`
 	HTTP2   struct {
-		Preface   string `json:"preface"`
-		Settings  []struct {
+		Preface  string `json:"preface"`
+		Settings []struct {
 			ID    uint16 `json:"id"`
 			Value uint32 `json:"value"`
 		} `json:"settings"`
