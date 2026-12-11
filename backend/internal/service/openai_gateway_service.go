@@ -58,7 +58,7 @@ const (
 	openAIUpstreamEndpointContextKey   = "openai_actual_upstream_endpoint"
 	// codexCLIVersion is the manually reviewed default for the User-Agent and
 	// Version headers. It advances with the pinned official CLI manifest.
-	codexCLIVersion = "0.172.0"
+	codexCLIVersion = "0.174.0"
 	// openAICodexProbeVersion is kept as an explicit alias for probe callers
 	// and version-consistency tests; both declarations must remain identical.
 	openAICodexProbeVersion = codexCLIVersion
@@ -83,6 +83,8 @@ var openaiAllowedHeaders = map[string]bool{
 	"thread-id":                             true,
 	"x-client-request-id":                   true,
 	"x-codex-beta-features":                 true,
+	"x-codex-exclude":                       true,
+	"x-codex-exclude-stream-fields":         true,
 	"x-codex-installation-id":               true,
 	"x-codex-parent-thread-id":              true,
 	"x-codex-routing-hint":                  true,
@@ -110,6 +112,8 @@ var openaiPassthroughAllowedHeaders = map[string]bool{
 	"thread-id":                             true,
 	"x-client-request-id":                   true,
 	"x-codex-beta-features":                 true,
+	"x-codex-exclude":                       true,
+	"x-codex-exclude-stream-fields":         true,
 	"x-codex-installation-id":               true,
 	"x-codex-parent-thread-id":              true,
 	"x-codex-routing-hint":                  true,
@@ -635,6 +639,7 @@ type OpenAIGatewayService struct {
 	cnOAuthService        *CNOAuthService
 	projectTokens         *ZhipuProjectTokenManager
 	pluginManager         *PluginManager
+	tlsFPProfileService   *TLSFingerprintProfileService
 	codexCLIBridgeRuntime codexCLIHTTPBridgeRuntime
 	deferredService       *DeferredService
 	openAITokenProvider   *OpenAITokenProvider

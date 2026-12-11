@@ -2,7 +2,7 @@
 // implement the Responses protocol or start an app-server.
 package codexcli
 
-const targetVersion = "0.172.0"
+const targetVersion = "0.174.0"
 
 const releaseURL = "https://github.com/openai/codex/releases/download/rust-v" + targetVersion + "/"
 
@@ -21,38 +21,38 @@ type artifact struct {
 	Entry        string
 }
 
-// These SHA-256 digests are the official rust-v0.172.0 release asset digests.
-// Source: https://github.com/openai/codex/releases/tag/rust-v0.172.0
+// These SHA-256 digests are the official rust-v0.174.0 release asset digests.
+// Source: https://github.com/openai/codex/releases/tag/rust-v0.174.0
 // Native digests were independently computed from those verified archives.
 // Keep them embedded: release metadata downloaded at installation time cannot
 // authorize another executable or another version.
 var reviewedArtifacts = map[string]artifact{
 	"darwin/arm64": {
 		Name:         "codex-aarch64-apple-darwin.tar.gz",
-		SHA256:       "bd121f8abd6b28b3fc476da04a348e25a83e89eda19d39107f68f8e966053092",
-		BinarySHA256: "f30a99714dc984876864239ef60563949b1e21421a7c9180422f51fd39186bc6",
-		Size:         120160776,
+		SHA256:       "129aec211a2fcaffc7292fca4b7d9a413daa87b1cb562b83b31ed3058bb222d0",
+		BinarySHA256: "5a636cfee64f3f39399a37ba9808fdeb737c6d90c5534dfa90deab7b8b9126c7",
+		Size:         111757402,
 		Entry:        "codex-aarch64-apple-darwin",
 	},
 	"darwin/amd64": {
 		Name:         "codex-x86_64-apple-darwin.tar.gz",
-		SHA256:       "10a0972a1535206305e7b0ce2b096ddb4253542b4ac1599265b2d0c0898d278a",
-		BinarySHA256: "1464635556e3092fc8a4a341013106491a6d38c024443a8c407129544f45686d",
-		Size:         130339745,
+		SHA256:       "aa52912c59d71e6bfd61ec8af2b5da193a36a333fb54bb81cc2a51da45d5957c",
+		BinarySHA256: "eb2f2f803a94c7e2299f79c4fbd08c465bba0c09c6ab9e084f88e43cb4e054a8",
+		Size:         121166866,
 		Entry:        "codex-x86_64-apple-darwin",
 	},
 	"linux/arm64": {
 		Name:         "codex-aarch64-unknown-linux-musl.tar.gz",
-		SHA256:       "0b99526c185a4425fe96a2214fb7b6a6a7f7c1471883b7afbebe97e15e83e79e",
-		BinarySHA256: "28c24ad7fb3bf29c95cd66a12e72d2219f06170efefae8b02002ceb50e2866b9",
-		Size:         127043934,
+		SHA256:       "0e9d1672dababe7ff0acdb78126d44faefaba7481805e7f1adad6f96e371275f",
+		BinarySHA256: "33a9518a5c8a23bb9e6706f57dae81db0dd48c2f7defd024edb3e060411806f7",
+		Size:         118341914,
 		Entry:        "codex-aarch64-unknown-linux-musl",
 	},
 	"linux/amd64": {
 		Name:         "codex-x86_64-unknown-linux-musl.tar.gz",
-		SHA256:       "a2342a8f7f68f088be30620ccfe9cb84162c93a6b56177855961cda3ed6be392",
-		BinarySHA256: "ad83b94c093f0cdd8176a6bc8005a461bdf23a759863e157d40f562b8a9d664d",
-		Size:         125369335,
+		SHA256:       "f724403204e9c42ce4d4f7d4a3de15b1d7aadb267cd0dd86e1f8d6e6da54aca1",
+		BinarySHA256: "3ad531ae35b6619a9a6545d8d337aefb6efe9a63c7595da813a2c1e837944c1f",
+		Size:         116702170,
 		Entry:        "codex-x86_64-unknown-linux-musl",
 	},
 }

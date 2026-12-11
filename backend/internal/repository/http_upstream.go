@@ -23,6 +23,7 @@ import (
 	"github.com/klauspost/compress/zstd"
 
 	"github.com/LuckyKuang/sub2api-plus/internal/config"
+	http2compat "github.com/LuckyKuang/sub2api-plus/internal/h2compat"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/brandidentity"
 	pkghttputil "github.com/LuckyKuang/sub2api-plus/internal/pkg/httputil"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/ingress"
@@ -494,6 +495,12 @@ func (s *httpUpstreamService) acquireClientWithTLS(proxyURL string, accountID in
 	return s.getClientEntryWithTLS(proxyURL, accountID, accountConcurrency, profile, upstreamProfile, true, true)
 }
 
+// buildTLSCacheKey 是 TLS 指纹客户端的缓存键。profile 摘要参与键值：更换模板或
+// 默认 profile 时必须重建连接，不能复用一个仍在说旧握手的连接池。
+func buildTLSCacheKey(isolation, proxyKey string, accountID int64, profile *tlsfingerprint.Profile) string {
+	return "tls:" + buildCacheKey(isolation, proxyKey, accountID, upstreamProtocolModeDefault) + ":p=" + tlsfingerprint.ProfileKey(profile)
+}
+
 // getClientEntryWithTLS 获取或创建带 TLS 指纹的客户端条目
 // TLS 指纹客户端使用独立的缓存键，与普通客户端隔离
 func (s *httpUpstreamService) getClientEntryWithTLS(proxyURL string, accountID int64, accountConcurrency int, profile *tlsfingerprint.Profile, upstreamProfile service.HTTPUpstreamProfile, markInFlight bool, enforceLimit bool) (*upstreamClientEntry, error) {
@@ -504,8 +511,9 @@ func (s *httpUpstreamService) getClientEntryWithTLS(proxyURL string, accountID i
 	}
 	settings := s.resolvePoolSettings(isolation, accountConcurrency)
 	settings = s.applyProfilePoolSettings(settings, upstreamProfile)
-	// TLS 指纹客户端使用独立的缓存键，加 "tls:" 前缀
-	cacheKey := "tls:" + buildCacheKey(isolation, proxyKey, accountID, upstreamProtocolModeDefault)
+	// TLS 指纹客户端使用独立的缓存键，加 "tls:" 前缀，并带上 profile 摘要：
+	// 改模板或换默认 profile 必须重建连接，否则旧握手会被静默复用。
+	cacheKey := buildTLSCacheKey(isolation, proxyKey, accountID, profile)
 	poolKey := buildPoolKey(settings, upstreamProtocolModeDefault) + ":tls"
 
 	now := time.Now()
@@ -557,13 +565,13 @@ func (s *httpUpstreamService) getClientEntryWithTLS(proxyURL string, accountID i
 
 	// 创建带 TLS 指纹的 Transport
 	slog.Debug("tls_fingerprint_creating_new_client", "account_id", accountID, "cache_key", cacheKey, "proxy", proxyKey)
-	transport, err := buildUpstreamTransportWithTLSFingerprint(settings, parsedProxy, profile)
+	roundTripper, err := buildUpstreamRoundTripperWithTLSFingerprint(settings, parsedProxy, profile)
 	if err != nil {
 		s.mu.Unlock()
 		return nil, fmt.Errorf("build TLS fingerprint transport: %w", err)
 	}
 
-	client := &http.Client{Transport: firstbyte.WrapTransport(transport)}
+	client := &http.Client{Transport: wrapUpstreamRoundTripper(roundTripper)}
 	if s.shouldValidateResolvedIP() {
 		client.CheckRedirect = s.redirectChecker
 	}
@@ -1406,43 +1414,90 @@ func buildUpstreamTransportWithTLSFingerprint(settings poolSettings, proxyURL *u
 		MaxConnsPerHost:       settings.maxConnsPerHost,
 		IdleConnTimeout:       settings.idleConnTimeout,
 		ResponseHeaderTimeout: settings.responseHeaderTimeout,
+		// 与普通 transport 一致：指纹连接同样需要 TLS 握手超时，
+		// 否则握手卡住时只能等内核 TCP 重传耗尽。
+		TLSHandshakeTimeout: defaultUpstreamTLSHandshakeTimeout,
 		// 禁用默认的 TLS，我们使用自定义的 DialTLSContext
 		ForceAttemptHTTP2: false,
 	}
 
-	// 根据代理类型选择合适的 TLS 指纹 Dialer
-	if proxyURL == nil {
-		// 直连：使用 TLSFingerprintDialer
-		slog.Debug("tls_fingerprint_transport_direct")
-		dialer := tlsfingerprint.NewDialer(profile, nil)
-		transport.DialTLSContext = dialer.DialTLSContext
-	} else {
-		scheme := strings.ToLower(proxyURL.Scheme)
-		switch scheme {
-		case "socks5", "socks5h":
-			// SOCKS5 代理：使用 SOCKS5ProxyDialer
-			slog.Debug("tls_fingerprint_transport_socks5", "proxy", proxyURL.Host)
-			socks5Dialer := tlsfingerprint.NewSOCKS5ProxyDialer(profile, proxyURL)
-			transport.DialTLSContext = socks5Dialer.DialTLSContext
-		case "https":
-			// The fingerprint dialer emits a plaintext CONNECT preface and cannot
-			// establish TLS to an HTTPS proxy. Keep proxy routing via net/http.
-			return buildUpstreamTransport(settings, proxyURL, upstreamProtocolModeDefault)
-		case "http":
-			// HTTP/HTTPS 代理：使用 HTTPProxyDialer（CONNECT 隧道）
-			slog.Debug("tls_fingerprint_transport_http_connect", "proxy", proxyURL.Host)
-			httpDialer := tlsfingerprint.NewHTTPProxyDialer(profile, proxyURL)
-			transport.DialTLSContext = httpDialer.DialTLSContext
-		default:
-			// 未知代理类型，回退到普通代理配置（无 TLS 指纹）
-			slog.Debug("tls_fingerprint_transport_unknown_scheme_fallback", "scheme", scheme)
-			if err := proxyutil.ConfigureTransportProxy(transport, proxyURL); err != nil {
-				return nil, err
-			}
-		}
+	dialTLS, fallback := fingerprintDialTLSContext(proxyURL, profile)
+	if fallback {
+		return buildUpstreamTransport(settings, proxyURL, upstreamProtocolModeDefault)
 	}
-
+	transport.DialTLSContext = dialTLS
 	return transport, nil
+}
+
+// buildCodexCLIHTTP2Transport 构建官方 Codex CLI 兼容的 HTTP/2 写端。
+//
+// 官方客户端协商 ALPN h2 并发出固定的 SETTINGS / WINDOW_UPDATE 序列与伪头
+// 顺序，标准库无法表达这些字段，所以这里使用 vendored 客户端（见
+// internal/h2compat/PATCHES.md）。指纹握手仍由 tlsfingerprint 的 dialer 完成。
+func buildCodexCLIHTTP2Transport(settings poolSettings, proxyURL *url.URL, profile *tlsfingerprint.Profile) (http.RoundTripper, error) {
+	dialTLS, fallback := fingerprintDialTLSContext(proxyURL, profile)
+	if fallback {
+		return buildUpstreamTransport(settings, proxyURL, upstreamProtocolModeDefault)
+	}
+	return &http2compat.Transport{
+		DialTLSContext: func(ctx context.Context, network, addr string, _ *tls.Config) (net.Conn, error) {
+			return dialTLS(ctx, network, addr)
+		},
+		// 压缩协商统一交给 firstbyte 包装层，避免两处重复加 Accept-Encoding。
+		DisableCompression: true,
+		// 与 openai_h2 一致：用 PING 剔除被代理/NAT 静默掐断的死连接。
+		ReadIdleTimeout: openAIHTTP2ReadIdleTimeout,
+		PingTimeout:     openAIHTTP2PingTimeout,
+		IdleConnTimeout: settings.idleConnTimeout,
+		// HTTP/1.1 transport 用 ResponseHeaderTimeout 给「已发出请求但等不到响应头」
+		// 加界；h2 没有等价配置，缺了它上游接受请求却不回应时只能等调用方 ctx。
+		// 写超时保持上游默认（禁用），与 net/http 的 HTTP/1.1 行为一致。
+		ResponseHeaderTimeout: settings.responseHeaderTimeout,
+		// 请求头顺序来自官方客户端 HEADERS 帧的抓包（见 docs/TLS_FINGERPRINT.md）。
+		HeaderOrder: tlsfingerprint.CodexHeaderOrder,
+	}, nil
+}
+
+// buildUpstreamRoundTripperWithTLSFingerprint 返回带指纹的 RoundTripper。
+// Codex 兼容 profile 使用 HTTP/2 写端，其余 profile（含 HTTPS 代理回退）
+// 保持既有的 HTTP/1.1 指纹 transport。
+func buildUpstreamRoundTripperWithTLSFingerprint(settings poolSettings, proxyURL *url.URL, profile *tlsfingerprint.Profile) (http.RoundTripper, error) {
+	if tlsfingerprint.IsCodexCLIProfile(profile) {
+		return buildCodexCLIHTTP2Transport(settings, proxyURL, profile)
+	}
+	return buildUpstreamTransportWithTLSFingerprint(settings, proxyURL, profile)
+}
+
+// wrapUpstreamRoundTripper centralizes first-byte observation and gzip
+// negotiation for both the HTTP/1.1 and the captured HTTP/2 transports.
+func wrapUpstreamRoundTripper(rt http.RoundTripper) http.RoundTripper {
+	if h1, ok := rt.(*http.Transport); ok {
+		return firstbyte.WrapTransport(h1)
+	}
+	return firstbyte.WrapRoundTripper(rt, true)
+}
+
+// fingerprintDialTLSContext 返回指纹握手的拨号函数。第二个返回值为 true 表示
+// 当前代理无法承载指纹握手，调用方应回退到普通 transport。
+func fingerprintDialTLSContext(proxyURL *url.URL, profile *tlsfingerprint.Profile) (func(context.Context, string, string) (net.Conn, error), bool) {
+	if proxyURL == nil {
+		// 直连：沿用普通 transport 的建连超时、TCP keepalive 与 Control 钩子
+		// （nil 会退化成零值 net.Dialer，没有超时）。
+		return tlsfingerprint.NewDialer(profile, newUpstreamDialer().DialContext).DialTLSContext, false
+	}
+	switch strings.ToLower(proxyURL.Scheme) {
+	case "socks5", "socks5h":
+		slog.Debug("tls_fingerprint_transport_socks5", "proxy", proxyURL.Host)
+		return tlsfingerprint.NewSOCKS5ProxyDialer(profile, proxyURL).DialTLSContext, false
+	case "http":
+		slog.Debug("tls_fingerprint_transport_http_connect", "proxy", proxyURL.Host)
+		return tlsfingerprint.NewHTTPProxyDialer(profile, proxyURL).DialTLSContext, false
+	default:
+		// HTTPS 代理需要先与代理建立 TLS，指纹 dialer 只发明文 CONNECT，
+		// 无法在隧道内复刻 ClientHello；未知类型同样走普通代理配置。
+		slog.Debug("tls_fingerprint_transport_unsupported_proxy", "scheme", strings.ToLower(proxyURL.Scheme))
+		return nil, true
+	}
 }
 
 // trackedBody 带跟踪功能的响应体包装器

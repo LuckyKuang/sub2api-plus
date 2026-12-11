@@ -1,4 +1,4 @@
-FROM golang:1.27.4-alpine
+FROM golang:1.27.5-alpine
 
 ARG VERSION=0.2.27+custom.001
 

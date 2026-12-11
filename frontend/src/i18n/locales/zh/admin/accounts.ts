@@ -775,6 +775,9 @@ export default {
         oauthSessionSharing: 'OAuth 会话共享白名单',
         oauthSessionSharingDesc: '此策略仅适用于 OpenAI OAuth 账号：仅允许关联分组中的 API Key 使用该 OAuth 账号，并在这些分组间续接同一上游会话；不会影响 OpenAI API Key 账号。',
         oauthSessionSharingGroupsHint: '当前账号的关联分组即白名单；保存时必须至少选择一个分组。白名单外的请求不会发送到上游。',
+        codexCliTaskOnly: '仅执行 Codex CLI 任务',
+        codexCliTaskOnlyDesc: '启用后该账号只接受 Codex CLI task 请求，普通 Responses/WebSocket 请求会跳过它；用于把 task 专用账号与常规出站隔离。',
+        codexCliTaskOnlyNeedsBridge: '需要先开启上方的「官方 Codex CLI」桥接；否则该账号既被普通流量跳过，也无法执行 task。',
         passthroughModelFilter: '透传时按账号模型筛选',
         passthroughModelFilterDesc:
           '使用账号模型白名单与映射的来源模型名筛选候选账号，映射目标不会改写透传请求的模型名。列表为空时允许所有模型。默认关闭。',
@@ -1254,13 +1257,14 @@ export default {
           umqModeSerialize: '串行队列',
         },
         tlsFingerprint: {
-          label: 'TLS 指纹模拟',
-          hint: '模拟 Node.js/Claude Code 客户端的 TLS 指纹',
+          label: 'TLS 指纹兼容',
+          hint: '按所选客户端模板对齐 TLS 握手特征（默认跟随官方客户端基线）',
           defaultProfile: '内置默认',
+          codexProfile: '官方 Codex CLI 兼容（默认）',
           randomProfile: '随机'
         },
         sessionIdMasking: {
-          label: '会话 ID 伪装',
+          label: '会话 ID 对齐',
           hint: '启用后将在 15 分钟内固定 metadata.user_id 中的 session ID，使上游认为请求来自同一会话'
         },
         cacheTTLOverride: {

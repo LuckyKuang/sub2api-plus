@@ -138,6 +138,54 @@ func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 func (t *transport) CloseIdleConnections()     { t.base.CloseIdleConnections() }
 func (t *transport) Unwrap() http.RoundTripper { return t.base }
 
+// WrapRoundTripper is WrapTransport for transports that are not an
+// *http.Transport, such as the captured HTTP/2 client preface transport. The
+// caller states whether the underlying transport already negotiates
+// compressed responses on its own.
+func WrapRoundTripper(base http.RoundTripper, autoGzip bool) http.RoundTripper {
+	return &roundTripper{base: base, autoGzip: autoGzip}
+}
+
+type roundTripper struct {
+	base     http.RoundTripper
+	autoGzip bool
+}
+
+func (t *roundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	if timing, _ := req.Context().Value(contextKey{}).(*Timing); timing != nil {
+		timing.mu.Lock()
+		timing.current = nil
+		timing.mu.Unlock()
+	}
+	auto := t.autoGzip && req.Header.Get("Accept-Encoding") == "" && req.Header.Get("Range") == "" && req.Method != http.MethodHead
+	wire := req
+	if auto {
+		wire = req.Clone(req.Context())
+		wire.Header.Set("Accept-Encoding", "gzip")
+	}
+	resp, err := t.base.RoundTrip(wire)
+	if err != nil {
+		return resp, err
+	}
+	Track(req, resp)
+	if auto && resp.Header.Get("Content-Encoding") == "gzip" {
+		resp.Body = &gzipBody{ReadCloser: resp.Body}
+		resp.Header.Del("Content-Encoding")
+		resp.Header.Del("Content-Length")
+		resp.ContentLength = -1
+		resp.Uncompressed = true
+	}
+	return resp, nil
+}
+
+func (t *roundTripper) CloseIdleConnections() {
+	if closer, ok := t.base.(interface{ CloseIdleConnections() }); ok {
+		closer.CloseIdleConnections()
+	}
+}
+
+func (t *roundTripper) Unwrap() http.RoundTripper { return t.base }
+
 type gzipBody struct {
 	io.ReadCloser
 	reader *gzip.Reader

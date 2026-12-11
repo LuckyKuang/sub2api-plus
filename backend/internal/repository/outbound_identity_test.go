@@ -33,7 +33,7 @@ func TestHTTPUpstreamTrustedIdentityPreservedWithoutCrossHost403Replay(t *testin
 				cacheKey, poolKey := buildCacheKey(isolation, proxyKey, accountID, mode), buildPoolKey(settings, mode)
 				if withTLS {
 					mode = upstreamProtocolModeDefault
-					cacheKey = "tls:" + buildCacheKey(isolation, proxyKey, accountID, mode)
+					cacheKey = buildTLSCacheKey(isolation, proxyKey, accountID, &tlsfingerprint.Profile{Name: "test"})
 					poolKey = buildPoolKey(settings, mode) + ":tls"
 				}
 				var captured []*http.Request

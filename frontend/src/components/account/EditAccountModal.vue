@@ -1989,6 +1989,24 @@
         </div>
       </div>
 
+      <div
+        v-if="account?.platform === 'openai' && (account?.type === 'oauth' || codexCLITaskOnlyEnabled)"
+        class="border-t border-[var(--surface-edge)] pt-4"
+      >
+        <div class="flex items-center justify-between gap-4">
+          <div>
+            <label class="input-label mb-0">{{ t('admin.accounts.openai.codexCliTaskOnly') }}</label>
+            <p class="mt-1 text-xs surface-muted">
+              {{ t('admin.accounts.openai.codexCliTaskOnlyDesc') }}
+            </p>
+            <p v-if="!codexCLIBridgeEnabled" class="mt-1 text-xs text-amber-600 dark:text-amber-400">
+              {{ t('admin.accounts.openai.codexCliTaskOnlyNeedsBridge') }}
+            </p>
+          </div>
+          <Toggle v-model="codexCLITaskOnlyEnabled" :disabled="!codexCLIBridgeEnabled && !codexCLITaskOnlyEnabled" data-testid="codex-cli-task-only" />
+        </div>
+      </div>
+
       <!-- OpenAI Codex hosted image_generation bridge policy -->
       <div
         v-if="account?.platform === 'openai' && (account?.type === 'oauth' || account?.type === 'setup-token' || account?.type === 'apikey')"
@@ -2813,30 +2831,7 @@
           </div>
         </div>
 
-        <!-- TLS Fingerprint -->
-        <div class="rounded-lg border border-[var(--surface-edge)] p-4">
-          <div class="flex items-center justify-between">
-            <div>
-              <label class="input-label mb-0">{{ t('admin.accounts.quotaControl.tlsFingerprint.label') }}</label>
-              <p class="mt-1 text-xs surface-muted">
-                {{ t('admin.accounts.quotaControl.tlsFingerprint.hint') }}
-              </p>
-            </div>
-            <Toggle
-              v-model="tlsFingerprintEnabled"
-            />
-          </div>
-          <!-- Profile selector -->
-          <div v-if="tlsFingerprintEnabled" class="mt-3">
-            <Select
-              v-model="tlsFingerprintProfileId"
-              :searchable="false"
-              :options="[{ value: null, label: t('admin.accounts.quotaControl.tlsFingerprint.defaultProfile') }, ...(tlsFingerprintProfiles.length > 0 ? [{ value: -1, label: t('admin.accounts.quotaControl.tlsFingerprint.randomProfile') }] : []), ...tlsFingerprintProfiles.map(p => ({ value: p.id, label: p.name }))]"
-            />
-          </div>
-        </div>
-
-        <!-- Session ID Masking -->
+        <!-- Session ID alignment -->
         <div class="rounded-lg border border-[var(--surface-edge)] p-4">
           <div class="flex items-center justify-between">
             <div>
@@ -2899,6 +2894,31 @@
               :placeholder="t('admin.accounts.quotaControl.customBaseUrl.urlHint')"
             />
           </div>
+        </div>
+      </div>
+
+      <!-- TLS handshake template: applies to every platform whose accounts can
+           send a client-specific ClientHello, not only to the Anthropic block. -->
+      <div
+        v-if="tlsFingerprintEligible"
+        class="border-t border-[var(--surface-edge)] pt-4"
+        data-testid="edit-tls-fingerprint"
+      >
+        <div class="flex items-center justify-between gap-4">
+          <div>
+            <label class="input-label mb-0">{{ t('admin.accounts.quotaControl.tlsFingerprint.label') }}</label>
+            <p class="mt-1 text-xs surface-muted">
+              {{ t('admin.accounts.quotaControl.tlsFingerprint.hint') }}
+            </p>
+          </div>
+          <Toggle v-model="tlsFingerprintEnabled" data-testid="edit-tls-fingerprint-toggle" />
+        </div>
+        <div v-if="tlsFingerprintEnabled" class="mt-3">
+          <Select
+            v-model="tlsFingerprintProfileId"
+            :searchable="false"
+            :options="tlsFingerprintProfileOptions"
+          />
         </div>
       </div>
 
@@ -3704,6 +3724,41 @@ const umqModeOptions = computed(() => [
 const tlsFingerprintEnabled = ref(false)
 const tlsFingerprintProfileId = ref<number | null>(null)
 const tlsFingerprintProfiles = ref<{ id: number; name: string }[]>([])
+
+// 与后端 Account.IsTLSFingerprintEnabled 的平台默认保持一致。
+const isCodexTLSPlatform = (platform: string | undefined, type: string | undefined) =>
+  platform === 'openai' && (type === 'oauth' || type === 'setup-token' || type === 'apikey')
+
+// 指纹控件只对能发送专属 ClientHello 的账号出现；范围与后端
+// Account.IsTLSFingerprintEligible 一致。
+const tlsFingerprintEligible = computed(() => {
+  const platform = props.account?.platform
+  const type = props.account?.type
+  if (platform === 'anthropic') return type === 'oauth' || type === 'setup-token'
+  return isCodexTLSPlatform(platform, type)
+})
+
+const tlsFingerprintProfileOptions = computed(() => {
+  const codex = isCodexTLSPlatform(props.account?.platform, props.account?.type)
+  const options: { value: number | null; label: string }[] = [
+    {
+      value: null,
+      label: t(
+        codex
+          ? 'admin.accounts.quotaControl.tlsFingerprint.codexProfile'
+          : 'admin.accounts.quotaControl.tlsFingerprint.defaultProfile'
+      ),
+    },
+  ]
+  // 随机模板只对 Anthropic 生效，Codex 账号不提供该选项。
+  if (!codex && tlsFingerprintProfiles.value.length > 0) {
+    options.push({ value: -1, label: t('admin.accounts.quotaControl.tlsFingerprint.randomProfile') })
+  }
+  for (const profile of tlsFingerprintProfiles.value) {
+    options.push({ value: profile.id, label: profile.name })
+  }
+  return options
+})
 const sessionIdMaskingEnabled = ref(false)
 const cacheTTLOverrideEnabled = ref(false)
 const cacheTTLOverrideTarget = ref<string>('5m')
@@ -3732,6 +3787,10 @@ const openAIEndpointCapabilities = ref<OpenAIEndpointCapability[]>(['chat_comple
 const openaiOAuthResponsesWebSocketV2Mode = ref<OpenAIWSMode>(OPENAI_WS_MODE_OFF)
 const openaiAPIKeyResponsesWebSocketV2Mode = ref<OpenAIWSMode>(OPENAI_WS_MODE_OFF)
 const codexCLIOnlyEnabled = ref(false)
+const codexCLITaskOnlyEnabled = ref(false)
+// 桥接开关由 CodexCLIEditor 自己维护；任务专用账号必须同时打开它，否则既被普通
+// 流量跳过又无法执行 task，所以这里读它的实时值来门控 task-only 开关。
+const codexCLIBridgeEnabled = computed(() => codexCLIEditor.value?.enabled === true)
 type CodexFingerprintMode = 'off' | 'device' | 'session' | 'full'
 const codexFingerprintMode = ref<CodexFingerprintMode>('device')
 const codexEnvironmentTimezone = ref('')
@@ -4293,6 +4352,7 @@ const syncFormFromAccount = (newAccount: Account | null) => {
     })
     if (newAccount.type === 'oauth' || newAccount.type === 'setup-token') {
       codexCLIOnlyEnabled.value = extra?.codex_cli_only === true
+      codexCLITaskOnlyEnabled.value = extra?.codex_cli_task_only === true
     }
     if (newAccount.type === 'oauth') {
       const fpMode = extra?.codex_fingerprint_mode as string | undefined
@@ -4987,9 +5047,8 @@ function loadQuotaControlSettings(account: Account) {
   userMsgQueueMode.value = account.user_msg_queue_mode ?? ''
 
   // Load TLS fingerprint setting
-  if (account.enable_tls_fingerprint === true) {
-    tlsFingerprintEnabled.value = true
-  }
+  // 适用账号的 DTO 始终输出解析结果（平台默认或显式值），直接用它渲染开关。
+  tlsFingerprintEnabled.value = account.enable_tls_fingerprint === true
   tlsFingerprintProfileId.value = account.tls_fingerprint_profile_id ?? null
 
   // Load session ID masking setting
@@ -5780,6 +5839,10 @@ const handleSubmit = async () => {
         } else {
           delete newExtra.tls_fingerprint_profile_id
         }
+      } else if (isCodexTLSPlatform(props.account?.platform, props.account?.type)) {
+        // OpenAI 账号默认开启官方 Codex CLI 兼容握手，关闭时必须显式写入 false。
+        newExtra.enable_tls_fingerprint = false
+        delete newExtra.tls_fingerprint_profile_id
       } else {
         delete newExtra.enable_tls_fingerprint
         delete newExtra.tls_fingerprint_profile_id
@@ -5971,6 +6034,13 @@ const handleSubmit = async () => {
         delete newExtra.codex_cli_only_allowed_clients
         // Clean up the retired app-server exception when an account is next edited.
         delete newExtra.codex_cli_only_allow_app_server
+      }
+
+      // task 专用账号不参与普通 Responses/WS 调度。
+      if (codexCLITaskOnlyEnabled.value) {
+        newExtra.codex_cli_task_only = true
+      } else {
+        delete newExtra.codex_cli_task_only
       }
 
       // Every mode is persisted explicitly so account behavior is version-independent.

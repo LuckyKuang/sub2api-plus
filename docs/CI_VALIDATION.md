@@ -88,8 +88,9 @@ Go security patch updates synchronize `backend/go.mod`, all application
 Dockerfiles and the validation Dockerfile default. The backend security lane
 scans the pinned compiler's standard library as well as application modules;
 standard-library findings require updating that compiler, not an audit exception.
-The [Go release history](https://go.dev/doc/devel/release#go1.27.4) records the
-`net/http` security fixes in the patch adopted for GO-2026-6859.
+The [Go release history](https://go.dev/doc/devel/release#go1.27.5) records the
+`encoding/json`, `net/http` and `mime/multipart` security fixes in the patch
+adopted for GO-2026-7037 and the earlier `net/http` fixes for GO-2026-6859.
 The image includes GCC and libc development headers so focused Go race tests
 can execute with `CGO_ENABLED=1` under the same pinned container toolchain.
 Compose's official Linux binary is pinned by `.tool-versions`, verified against

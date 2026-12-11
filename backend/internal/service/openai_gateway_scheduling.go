@@ -540,6 +540,13 @@ func openAICompatibleAccountEligibilityFailureReasonBeforeProfit(ctx context.Con
 	if account.Platform != platform || !account.IsOpenAICompatible() {
 		return "platform_mismatch"
 	}
+	// Task-only accounts are reserved for the Codex CLI task endpoint. This gate
+	// is shared by the candidate pool, the sticky owner refresh and the fresh
+	// recheck, so the exclusion also covers a sticky session that still points
+	// at the account after an administrator flipped the switch.
+	if account.IsCodexCLITaskOnly() && !IsCodexCLITask(ctx) {
+		return "task_only_account"
+	}
 	if !account.IsSchedulableForModelWithContext(ctx, requestedModel) {
 		if account.IsSchedulable() {
 			return "model_rate_limited"

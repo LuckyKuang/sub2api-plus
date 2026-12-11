@@ -91,7 +91,7 @@
 | A18 | `unsupported_media_type` | 上游明确拒绝请求的媒体类型或编码（415），且调用方能修改 | 415 | `unsupported_media_type` | 请求的内容格式不受支持，请更换格式后重新提交。 |
 | A19 | `continuation_unsupported` | `openai_http_continuation_unsupported`，服务不能按此方式处理 HTTP 续接，且没有可用回退 | 400 | `continuation_unsupported` | 当前请求方式不支持续接上一轮，请携带所需历史重新提交。 |
 
-如果错误来自网关添加的参数、隐藏的路由配置、服务层级或代填字段，应按 B05 或 C08 处理。用户只能修正自己提交的内容。WS 单个流上的失败要绑定原 stream；连接寿命与账号并发限流分别处理。[模型和终止码契约](CODEX_CLIENT_PROFILES.md#november-18-protocol-compatibility) · [Codex 固定版本解析](https://github.com/openai/codex/blob/3d86e43b075adeba2193ec5c22ac92f55afd82e6/codex-rs/codex-api/src/error.rs) · [OpenAI WebSocket 错误](https://developers.openai.com/api/docs/guides/websocket-mode)
+如果错误来自网关添加的参数、隐藏的路由配置、服务层级或代填字段，应按 B05 或 C08 处理。用户只能修正自己提交的内容。WS 单个流上的失败要绑定原 stream；连接寿命与账号并发限流分别处理。[模型和终止码契约](CODEX_CLIENT_PROFILES.md#november-18-protocol-compatibility) · [Codex 固定版本解析](https://github.com/openai/codex/blob/2d42293d1d32079068f1e4ed8aa70fdbf146ec01/codex-rs/codex-api/src/error.rs) · [OpenAI WebSocket 错误](https://developers.openai.com/api/docs/guides/websocket-mode)
 
 ### 凭据、配额、策略和容量
 
@@ -113,9 +113,9 @@
 
 凭据别名应在内部记录归因。B01 包括 `invalid_api_key`、`api_key_disabled`、`unauthorized`、`authentication_error`、`authentication_failed`、`unauthorized_error`、`invalid_token`、`access_token_invalid`、`token_revoked`、`token_invalidated`、`invalid_credentials`、`credential_invalid`、`token_expired`、`refresh_token_expired`、`refresh_token_reused` 和 `refresh_token_invalidated`。B02 包括可归因到供应侧的 `insufficient_scope`、`missing_scope`，以及 subject 与 deactivated/disabled/suspended 的既有组合。B03 需要额度证据；普通 429 进入 B06。本平台用户的余额、API Key、配额、分组或政策错误继续走其本地契约。[流式凭据识别](../../backend/internal/service/openai_gateway_passthrough.go#L1559) · [账户停用识别](../../backend/internal/service/openai_gateway_upstream_errors.go#L1135) · [额度类型](OPENAI_RESPONSES.md#upstream-capacity-shed)
 
-B01–B05 对外统一为 503。把供应端硬额度错误从可能的 429 改成 503 会影响第三方 SDK 的重试、告警和统计，实施验收要分别覆盖 B03、B06 和 B13。短时限流保持 429。网关内部的换号、冷却、停用、恢复仍根据原始信号工作。客户端对部分码会显示自己的固定文字，表内中文是网关承诺发出的内容。[Plus 容量契约](OPENAI_RESPONSES.md#upstream-capacity-shed) · [Codex 流式错误解析](https://github.com/openai/codex/blob/3d86e43b075adeba2193ec5c22ac92f55afd82e6/codex-rs/codex-api/src/sse/responses_error.rs)
+B01–B05 对外统一为 503。把供应端硬额度错误从可能的 429 改成 503 会影响第三方 SDK 的重试、告警和统计，实施验收要分别覆盖 B03、B06 和 B13。短时限流保持 429。网关内部的换号、冷却、停用、恢复仍根据原始信号工作。客户端对部分码会显示自己的固定文字，表内中文是网关承诺发出的内容。[Plus 容量契约](OPENAI_RESPONSES.md#upstream-capacity-shed) · [Codex 流式错误解析](https://github.com/openai/codex/blob/2d42293d1d32079068f1e4ed8aa70fdbf146ec01/codex-rs/codex-api/src/sse/responses_error.rs)
 
-B07 的对外 `server_error` 是 Plus 的兼容约定。固定版本 Codex 的 SSE 解析器把 `slow_down` 归入限流分支，模型过载另有分支。客户端最终怎样展示或重试要以真实 CLI 验收为准。[Plus 改写点](../../backend/internal/service/openai_gateway_passthrough.go#L1451) · [固定版本解析器](https://github.com/openai/codex/blob/3d86e43b075adeba2193ec5c22ac92f55afd82e6/codex-rs/codex-api/src/sse/responses_error.rs#L82-L98)
+B07 的对外 `server_error` 是 Plus 的兼容约定。固定版本 Codex 的 SSE 解析器把 `slow_down` 归入限流分支，模型过载另有分支。客户端最终怎样展示或重试要以真实 CLI 验收为准。[Plus 改写点](../../backend/internal/service/openai_gateway_passthrough.go#L1451) · [固定版本解析器](https://github.com/openai/codex/blob/2d42293d1d32079068f1e4ed8aa70fdbf146ec01/codex-rs/codex-api/src/sse/responses_error.rs#L82-L98)
 
 ### 传输、服务和未知错误
 

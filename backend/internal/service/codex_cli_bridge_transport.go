@@ -45,6 +45,10 @@ func (s *OpenAIGatewayService) codexCLIBridgeEnabled(ctx context.Context, accoun
 	if ValidateCodexCLIAccount(owner) != nil {
 		return false, nil
 	}
+	// 仅 task 账号不参与普通 Responses/WS 出站。
+	if owner.IsCodexCLITaskOnly() {
+		return false, nil
+	}
 	global, globalErr := s.settingService.GetCodexCLIBridgeEnabled(ctx)
 	if globalErr == nil && !global {
 		return false, nil
@@ -75,6 +79,10 @@ func (s *OpenAIGatewayService) latestCodexCLIAccountBridgeEnabled(ctx context.Co
 		return false, ErrCodexCLIBridgeSettingUnavailable
 	}
 	if current.Type != owner.Type || ValidateCodexCLIAccount(current) != nil {
+		return false, nil
+	}
+	// live 读路径同样尊重 task-only：调度快照可能早于本次开关变更。
+	if current.IsCodexCLITaskOnly() {
 		return false, nil
 	}
 	raw, exists := current.Credentials[CodexCLIConfigCredentialKey]

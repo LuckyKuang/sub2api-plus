@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/LuckyKuang/sub2api-plus/internal/config"
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/tlsfingerprint"
 	"github.com/LuckyKuang/sub2api-plus/internal/server/middleware"
 	"github.com/LuckyKuang/sub2api-plus/internal/service"
 	"github.com/gin-gonic/gin"
@@ -39,6 +40,10 @@ func (u *openAIClientProfileFallbackUpstream) Do(_ *http.Request, _ string, acco
 		Header:     http.Header{"Content-Type": []string{"application/json"}},
 		Body:       io.NopCloser(strings.NewReader(u.body)),
 	}, nil
+}
+
+func (u *openAIClientProfileFallbackUpstream) DoWithTLS(req *http.Request, proxy string, accountID int64, concurrency int, _ *tlsfingerprint.Profile) (*http.Response, error) {
+	return u.Do(req, proxy, accountID, concurrency)
 }
 
 func (u *openAIClientProfileFallbackUpstream) calls() []int64 {

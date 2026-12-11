@@ -266,5 +266,5 @@ onBeforeUnmount(() => {
   controller?.abort()
   resetSecrets()
 })
-defineExpose({ prepareSave, save })
+defineExpose({ prepareSave, save, enabled, runtime })
 </script>

@@ -2,7 +2,7 @@
 
 Sub2API Plus can install the reviewed official Codex CLI and bridge existing
 gateway traffic for credential-owning OpenAI ChatGPT OAuth and API Key accounts. The
-project pins CLI **0.172.0**, matching the compiled default outbound identity.
+project pins CLI **0.174.0**, matching the compiled default outbound identity.
 Each manual default identity upgrade must include reviewed runtime artifacts
 and wire regressions; the version-consistency gate rejects drift.
 Installation never resolves `latest`, upgrades a
@@ -13,8 +13,12 @@ selected credential owner's account setting. Both default off. Installation or
 detection never opts traffic in. Enabled traffic keeps the gateway's existing
 authentication, canonical ingress audit, scheduling, concurrency, billing,
 protocol conversion and conversation affinity. The reviewed official
-`responses-api-proxy` supplies the HTTP transport hop; it does not run an agent,
-execute local tools or select a different account.
+`responses-api-proxy` supplies a loopback HTTP transport hop only: its
+`--upstream-url` points at the gateway's private relay and `NO_PROXY=*` is set,
+so the provider TLS handshake and HTTP/2 framing are established by the gateway's
+own sender, not by the CLI. It does not run an agent, execute local tools or
+select a different account. See
+[TLS fingerprint compatibility](TLS_FINGERPRINT.md) for the handshake contract.
 
 The separate `POST /v1/codex-cli/responses` single-turn task endpoint remains an
 `exec --json` agent interface with the narrower task contract below. It also
@@ -51,10 +55,17 @@ Installation failures return the static `CODEX_CLI_INSTALL_FAILED` reason;
 transport and filesystem diagnostics are never returned. Refresh runtime status
 to inspect the sanitized readiness reason before retrying.
 
+Each task's `config.toml` also names the run workspace in a project trust table
+(`[projects."<workspace>"] trust_level = "trusted"`) and disables history
+persistence (`[history] persistence = "none"`). The trust entry keeps an
+administrator's explicit `sandbox_mode` from being escalated by an
+unknown-project default; the history entry avoids leaving plaintext turns behind,
+because the run home is deleted when the task ends.
+
 The installer downloads only the embedded official release asset, checks its
 embedded SHA-256 digest and verifies the executable version. The retained
 release archive is part of later integrity verification. Files are stored
-under `${DATA_DIR:-./data}/codex/cli/versions/0.172.0/`; the host's global
+under `${DATA_DIR:-./data}/codex/cli/versions/0.174.0/<GOOS>-<GOARCH>/`; the host's global
 `codex` installation is left in place.
 
 After the runtime is installed and verified, enable **Enable bridge environment**
@@ -307,6 +318,19 @@ read or write the ordinary HTTP/WebSocket conversation route or sticky-account
 cache, so reusing a client session ID cannot change an existing conversation's
 owner or apply its first-output migration timeout to a task.
 
+Account `extra.codex_cli_task_only` reserves an account for this endpoint. A
+task-only account never enters the ordinary Responses/WebSocket candidate set:
+those requests skip it and fail closed with reason `task_only_account` when it
+was the only candidate. It also disables the transparent bridge for that
+account, so the same account never produces both a task run and a compatible
+outbound observation.
+
+The reservation requires the account's own Codex CLI configuration to be
+enabled. Without it the account serves no path at all: ordinary scheduling vetoes
+it, the bridge refuses it, and this endpoint refuses it too. Saving that
+combination returns `CODEX_CLI_TASK_ONLY_REQUIRES_BRIDGE`, and the form keeps the
+toggle disabled until the bridge is switched on.
+
 Input plus instructions are limited to 1 MiB. CLI JSONL output is bounded at
 8 MiB total and 2 MiB per line; stderr is bounded at 256 KiB and never exposed
 in client errors or logs. Exceeding an execution output limit terminates the
@@ -491,7 +515,7 @@ separate download transport and URL policy; they are not inference bridge hops.
 
 ## Usage accuracy and outbound evidence
 
-The pinned executable remains **0.172.0**. A task's execution mode is not a
+The pinned executable remains **0.174.0**. A task's execution mode is not a
 `usage_source`: the database's existing accuracy enum remains unchanged.
 A valid `turn.completed` JSONL usage object (including all-zero counters) is
 `upstream_exact`, independently of a later process, output or client failure.
@@ -559,11 +583,11 @@ the on case must render none. Both must complete the answer, retain usage, keep
 the client session alive, and make exactly one upstream generation request.
 The pinned TUI also creates an independent structured-output request for the
 session title. The fixture identifies it by the official
-[`thread_title.rs`](https://github.com/openai/codex/blob/3d86e43b075adeba2193ec5c22ac92f55afd82e6/codex-rs/tui/src/app/thread_title.rs)
+[`thread_title.rs`](https://github.com/openai/codex/blob/2d42293d1d32079068f1e4ed8aa70fdbf146ec01/codex-rs/tui/src/app/thread_title.rs)
 prompt and title schema, serves it separately, and counts it independently;
 the single-generation assertion applies to the user's original turn.
 The pinned client's UI contract follows
-[`safety_buffering.rs`](https://github.com/openai/codex/blob/3d86e43b075adeba2193ec5c22ac92f55afd82e6/codex-rs/tui/src/chatwidget/safety_buffering.rs).
+[`safety_buffering.rs`](https://github.com/openai/codex/blob/2d42293d1d32079068f1e4ed8aa70fdbf146ec01/codex-rs/tui/src/chatwidget/safety_buffering.rs).
 This consumer test does not claim to execute the desktop App UI.
 
 ### Downstream session error wording

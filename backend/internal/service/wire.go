@@ -354,6 +354,10 @@ func ProvideAccountTestService(
 	service.SetOpenAIGatewayService(openAIGatewayService)
 	service.SetSettingService(settingService)
 	service.SetPluginManager(pluginManager)
+	// The OpenAI gateway's own provider-bound sends resolve the same account
+	// handshake template this service uses. Wire it here because both services
+	// already exist at this point in the graph.
+	openAIGatewayService.SetTLSFingerprintProfileService(tlsFPProfileService)
 	return service
 }
 

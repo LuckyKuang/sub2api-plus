@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import DateTimePicker from '@/components/common/DateTimePicker.vue'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import {
   BUILTIN_PLATFORM_CATALOG,
   resetPlatformCatalog,
@@ -2133,5 +2133,42 @@ describe('EditAccountModal temp-unschedulable rule scope', () => {
 
     expect(checkedScopes(wrapper)).toEqual(['temp-unsched-scope-model'])
     wrapper.unmount()
+  })
+})
+
+describe('EditAccountModal TLS handshake template visibility', () => {
+  // The control must appear for every account type that can send a
+  // client-specific ClientHello and stay hidden elsewhere, so an administrator
+  // can turn the OpenAI default off from the form that created the account.
+  it.each([
+    [{ platform: 'openai', type: 'oauth' }, true],
+    [{ platform: 'openai', type: 'setup-token' }, true],
+    [{ platform: 'openai', type: 'apikey' }, true],
+    [{ platform: 'anthropic', type: 'oauth' }, true],
+    [{ platform: 'anthropic', type: 'setup-token' }, true],
+    [{ platform: 'anthropic', type: 'apikey' }, false],
+    [{ platform: 'gemini', type: 'oauth' }, false],
+    [{ platform: 'gemini', type: 'service_account' }, false],
+  ])('renders the control for %j as %s', async (shape, expected) => {
+    const account = { ...buildAccount(), ...shape, credentials: { access_token: 'token' }, extra: {} } as any
+    const wrapper = mountModal(account)
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="edit-tls-fingerprint"]').exists()).toBe(expected)
+  })
+
+  it('reflects an explicit opt-out for an OpenAI account', async () => {
+    const account = {
+      ...buildAccount(),
+      platform: 'openai',
+      type: 'oauth',
+      credentials: { access_token: 'token' },
+      extra: { enable_tls_fingerprint: false },
+    } as any
+    const wrapper = mountModal(account)
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="edit-tls-fingerprint"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="edit-tls-fingerprint-toggle"]').exists()).toBe(true)
   })
 })

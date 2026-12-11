@@ -1992,6 +1992,12 @@ func (s *defaultOpenAIAccountScheduler) isAccountRequestCompatibleReason(ctx con
 	if !openAIOAuthSessionPolicyAllowsSchedulingGroup(account, req.GroupID) {
 		return false, "oauth_session_group_denied", nil
 	}
+	// Duplicate the task-only veto here for the same reason quota auto-pause is
+	// duplicated below: the TopK pool must not be filled with accounts that can
+	// never serve an ordinary Responses request.
+	if account.IsCodexCLITaskOnly() && !IsCodexCLITask(ctx) {
+		return false, "task_only_account", nil
+	}
 	// Composite routing may bind a public model to a specific account; that
 	// ownership veto is a separate policy layer from the OAuth session group
 	// veto above and must not replace it.

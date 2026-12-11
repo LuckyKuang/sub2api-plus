@@ -593,7 +593,7 @@ PROFILES = {
             "TestChatToolDeclarationsPreserveCurrentToolResults",
         )),
         RegressionGroup("./internal/service", (
-            "TestCodex172ManualUpgradePreservesSourceAndFingerprintOnWire",
+            "TestCodexManualUpgradePreservesSourceAndFingerprintOnWire",
             "TestOpenAIChatSessionIDHeaderIsolatesAPIKeys",
             "TestNormalizeOpenAIWSCodexStringInputMatchesHTTPTransform",
             "TestWSIngress_OAuthStringInputConvertedBeforeUpstream",

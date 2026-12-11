@@ -5,12 +5,16 @@ package tlsfingerprint
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"fmt"
 	"log/slog"
+	"math/rand"
 	"net"
 	"net/http"
 	"net/url"
+	"strings"
 
 	utls "github.com/refraction-networking/utls"
 	"golang.org/x/net/proxy"
@@ -30,6 +34,10 @@ type Profile struct {
 	KeyShareGroups      []uint16 // Empty uses [X25519]
 	PSKModes            []uint16 // Empty uses [psk_dhe_ke]
 	Extensions          []uint16 // Extension type IDs in order; empty uses default Node.js 24.x order
+	// PermuteExtensions randomizes the extension wire order on every connection.
+	// The official client does this, so its JA3 changes per handshake while the
+	// extension set and JA4 stay fixed.
+	PermuteExtensions bool
 }
 
 // Dialer creates TLS connections with custom fingerprints.
@@ -331,6 +339,39 @@ func isGREASEValue(v uint16) bool {
 	return v&0x0f0f == 0x0a0a && v>>8 == v&0xff
 }
 
+// ProfileKey returns a stable digest of the effective ClientHello parameters.
+// Upstream client pools are keyed by account, proxy and this digest: editing a
+// template or switching the default must rebuild the connection instead of
+// silently reusing a pool that still speaks the previous handshake.
+func ProfileKey(profile *Profile) string {
+	if profile == nil {
+		return "none"
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "name=%s;grease=%t", profile.Name, profile.EnableGREASE)
+	appendU16 := func(label string, values []uint16) {
+		// strings.Builder 的写入不会失败；这里显式丢弃返回值以通过 errcheck。
+		_, _ = b.WriteString(";")
+		_, _ = b.WriteString(label)
+		_, _ = b.WriteString("=")
+		for _, v := range values {
+			fmt.Fprintf(&b, "%d,", v)
+		}
+	}
+	appendU16("ciphers", profile.CipherSuites)
+	appendU16("curves", profile.Curves)
+	appendU16("points", profile.PointFormats)
+	appendU16("sigalgs", profile.SignatureAlgorithms)
+	appendU16("versions", profile.SupportedVersions)
+	appendU16("keyshare", profile.KeyShareGroups)
+	appendU16("pskm", profile.PSKModes)
+	appendU16("exts", profile.Extensions)
+	_, _ = b.WriteString(";alpn=")
+	_, _ = b.WriteString(strings.Join(profile.ALPNProtocols, ","))
+	sum := sha256.Sum256([]byte(b.String()))
+	return hex.EncodeToString(sum[:8])
+}
+
 // buildClientHelloSpecFromProfile constructs ClientHelloSpec from a Profile.
 // This is a standalone function that can be used by both Dialer and HTTPProxyDialer.
 func buildClientHelloSpecFromProfile(profile *Profile) *utls.ClientHelloSpec {
@@ -445,6 +486,15 @@ func buildClientHelloSpecFromProfile(profile *Profile) *utls.ClientHelloSpec {
 	if enableGREASE && (profile == nil || len(profile.Extensions) == 0) {
 		extensions = append([]utls.TLSExtension{&utls.UtlsGREASEExtension{}}, extensions...)
 		extensions = append(extensions, &utls.UtlsGREASEExtension{})
+	}
+
+	// The official client permutes its extension order on every connection, so a
+	// fixed order would never match a real handshake. Shuffle the same set
+	// instead; the extension set and JA4 stay fixed while JA3 varies per dial.
+	if profile != nil && profile.PermuteExtensions && len(extensions) > 1 {
+		rand.Shuffle(len(extensions), func(i, j int) {
+			extensions[i], extensions[j] = extensions[j], extensions[i]
+		})
 	}
 
 	return &utls.ClientHelloSpec{

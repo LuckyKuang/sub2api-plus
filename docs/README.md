@@ -50,6 +50,7 @@ belong in GitHub Release notes.
 ## Deployment and Operations
 
 - [Outbound client identity and account inheritance](OUTBOUND_IDENTITY.md)
+- [TLS and HTTP/2 compatibility with the official Codex CLI client](TLS_FINGERPRINT.md)
 - [Deployment guide](../deploy/README.md)
 - [Local deployment and image lifecycle](../deploy/DEPLOYMENT_LIFECYCLE.md)
 - [Docker](../deploy/DOCKER.md)

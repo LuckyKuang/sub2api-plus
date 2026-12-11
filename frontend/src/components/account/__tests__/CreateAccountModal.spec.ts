@@ -1309,3 +1309,61 @@ describe('CreateAccountModal Vertex API key auth', () => {
     expect(wrapper.find('[data-testid="vertex-api-key-input"]').exists()).toBe(false)
   })
 })
+
+describe('CreateAccountModal Codex CLI task-only gating', () => {
+  // The task endpoint accepts only a credential-owning ChatGPT OAuth account, and
+  // the reservation is unusable while the account's own bridge is off: ordinary
+  // traffic skips the account and task execution refuses it. The control appears
+  // only where the combination can actually be satisfied.
+  beforeEach(() => {
+    createAccountMock.mockReset().mockResolvedValue({ id: 42, platform: 'openai', type: 'oauth' })
+    showWarningMock.mockReset()
+    codexRuntimeMock.mockReset().mockResolvedValue({
+      execution_available: true,
+      bridge_enabled: true,
+      default_config_toml: 'sandbox_mode = "danger-full-access"\napproval_policy = "never"\ncli_auth_credentials_store = "file"\n',
+    })
+  })
+
+  it('hides the reservation for an API-key account', async () => {
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'OpenAI')
+    await selectButtonByText(wrapper, 'API Key')
+    await flushPromises()
+
+    expect(wrapper.findAll('[data-testid="codex-cli-task-only"]')).toHaveLength(0)
+  })
+
+  it('shows the reservation for an OAuth account but keeps it disabled until the bridge is on', async () => {
+    const wrapper = await openCodexImportStep()
+    await flushPromises()
+
+    const toggles = wrapper.findAll('[data-testid="codex-cli-task-only"]')
+    expect(toggles).toHaveLength(1)
+    expect(toggles[0]?.attributes('disabled')).toBeDefined()
+  })
+
+  it('enables the reservation once the account bridge is switched on', async () => {
+    const wrapper = await openCodexImportStep()
+    await flushPromises()
+
+    const bridge = wrapper.find('[data-testid="codex-cli-create-mode"]')
+    expect(bridge.exists()).toBe(true)
+    await bridge.trigger('click')
+    await flushPromises()
+
+    const toggles = wrapper.findAll('[data-testid="codex-cli-task-only"]')
+    expect(toggles).toHaveLength(1)
+    expect(toggles[0]?.attributes('disabled')).toBeUndefined()
+  })
+
+  it.each(['agent_identity', 'codex_pat'])('hides the reservation for the %s input method', async (inputMethod) => {
+    const wrapper = await openCodexImportStep()
+    await flushPromises()
+    const flow = wrapper.getComponent(OAuthAuthorizationFlowStub)
+    flow.vm.inputMethod = inputMethod
+    await flushPromises()
+
+    expect(wrapper.findAll('[data-testid="codex-cli-task-only"]')).toHaveLength(0)
+  })
+})
