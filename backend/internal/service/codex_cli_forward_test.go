@@ -843,3 +843,46 @@ func TestCodexCLITaskStateRemovesOnlyStaleRunDirectories(t *testing.T) {
 	require.DirExists(t, foreign, "the sweep only removes directories it created")
 	require.DirExists(t, home)
 }
+
+// A deployment may place DATA_DIR below a symlinked ancestor such as macOS
+// "/var" → "/private/var". Those ancestors belong to the deployment, so only the
+// segments the task itself creates must be real directories.
+func TestCodexCLITaskStateAcceptsSymlinkedDeploymentAncestor(t *testing.T) {
+	realParent := t.TempDir()
+	linkParent := t.TempDir()
+	linked := filepath.Join(linkParent, "linked")
+	require.NoError(t, os.Symlink(realParent, linked))
+
+	root := filepath.Join(linked, "data")
+	run, home, _, err := createCodexCLITaskState(root, 91)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(run) })
+	require.DirExists(t, home)
+	require.DirExists(t, filepath.Join(realParent, "data", "codex", "accounts", "91"))
+}
+
+// The configured data root is stricter than its ancestors: a symlink there would
+// redirect every account below it.
+func TestCodexCLITaskStateRejectsSymlinkedDataRoot(t *testing.T) {
+	realRoot := t.TempDir()
+	linkParent := t.TempDir()
+	root := filepath.Join(linkParent, "data")
+	require.NoError(t, os.Symlink(realRoot, root))
+
+	_, _, _, err := createCodexCLITaskState(root, 92)
+	require.Error(t, err)
+	require.EqualError(t, err, "unsafe CLI data directory")
+}
+
+// An account directory is created by this task, so a pre-existing symlink there
+// must be refused even though deployment ancestors are not.
+func TestCodexCLITaskStateRejectsSymlinkedAccountDirectory(t *testing.T) {
+	root := t.TempDir()
+	elsewhere := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "codex", "accounts"), 0o700))
+	require.NoError(t, os.Symlink(elsewhere, filepath.Join(root, "codex", "accounts", "93")))
+
+	_, _, _, err := createCodexCLITaskState(root, 93)
+	require.Error(t, err)
+	require.EqualError(t, err, "unsafe CLI data directory")
+}

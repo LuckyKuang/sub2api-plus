@@ -390,15 +390,28 @@ func privateCodexCLIDirectory(root, directory string) error {
 		if err != nil {
 			return err
 		}
-		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-			return errors.New("unsafe CLI data directory")
-		}
-		if _, mine := owned[path]; !mine {
-			continue
-		}
-		// Only directories below the configured data root are ours to tighten.
-		if err := os.Chmod(path, 0700); err != nil { //nolint:gosec // path is one of the generated account directories below the data root.
-			return err
+		switch _, mine := owned[path]; {
+		case mine:
+			// Segments this function creates must be real directories: a symlink
+			// here would redirect this account's auth.json elsewhere.
+			if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+				return errors.New("unsafe CLI data directory")
+			}
+			// Only directories below the configured data root are ours to tighten.
+			if err := os.Chmod(path, 0700); err != nil { //nolint:gosec // path is one of the generated account directories below the data root.
+				return err
+			}
+		case path == root:
+			if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+				return errors.New("unsafe CLI data directory")
+			}
+		default:
+			// Ancestors above the configured data root belong to the deployment,
+			// and a symlinked mount point there is legitimate (macOS "/var"). Only
+			// reject a path that cannot be traversed as a directory.
+			if info.Mode()&os.ModeSymlink == 0 && !info.IsDir() {
+				return errors.New("unsafe CLI data directory")
+			}
 		}
 	}
 	return nil
