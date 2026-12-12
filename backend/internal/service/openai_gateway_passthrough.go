@@ -1168,6 +1168,26 @@ func (s *OpenAIGatewayService) handleErrorResponsePassthrough(
 	} else {
 		SetOpenAIErrorMessageSource(c, resp.StatusCode, body)
 	}
+	if resp.StatusCode == http.StatusBadRequest &&
+		(isOpenAIInvalidEncryptedContentError(resp.StatusCode, upstreamMsg, body) || (isOpenAIContextWindowError(upstreamMsg, body) && upstreamMsg != "")) {
+		MarkOpsRequestScopedError(c, openAIUpstreamClientErrorFallbackType)
+	}
+	if status, _, errMsg, matched := applyErrorPassthroughRule(
+		c,
+		account.Platform,
+		resp.StatusCode,
+		body,
+		resp.StatusCode,
+		"upstream_error",
+		"Upstream request failed",
+	); matched {
+		errMsg = sanitizeOpenAIPassthroughClientErrorText(account, errMsg)
+		if errMsg == "" {
+			errMsg = "Upstream request failed"
+		}
+		writeOpenAIPassthroughErrorEnvelope(c, status, resp.Header, errMsg)
+		return fmt.Errorf("upstream error: %d (passthrough rule matched)", resp.StatusCode)
+	}
 	clientMsg := sanitizeOpenAIPassthroughClientErrorText(account, upstreamMsg)
 	if isOpenAIModelNotFoundError(resp.StatusCode, body) || openAIInputTerminalCode(resp.StatusCode, body) != "" ||
 		isOpenAIInvalidEncryptedContentError(resp.StatusCode, upstreamMsg, body) {
@@ -1902,6 +1922,9 @@ func openAIStreamFailedEventShouldFailover(payload []byte, message string) bool 
 	if isOpenAITransientProcessingError(http.StatusBadRequest, message, payload) {
 		return true
 	}
+	if isOpenAIStreamDeterministicClientError(payload, message) {
+		return false
+	}
 	code := strings.ToLower(strings.TrimSpace(gjson.GetBytes(payload, "response.error.code").String()))
 	if code == "" {
 		code = strings.ToLower(strings.TrimSpace(gjson.GetBytes(payload, "error.code").String()))
@@ -1958,6 +1981,9 @@ func openAIStreamErrorEventShouldFailover(payload []byte, message string) bool {
 	}
 	if isOpenAITransientProcessingError(http.StatusBadRequest, message, payload) {
 		return true
+	}
+	if isOpenAIStreamDeterministicClientError(payload, message) {
+		return false
 	}
 	combined := strings.ToLower(strings.TrimSpace(message + " " +
 		gjson.GetBytes(payload, "error.message").String() + " " +
@@ -2019,6 +2045,9 @@ func (s *OpenAIGatewayService) handleOpenAIStreamTerminalAccountSideEffectsConte
 		}
 		return statusCode, s.handleOpenAIInbandAccountError(ctx, account, statusCode, accountHeaders, payload, model)
 	default:
+		if isOpenAIStreamDeterministicClientError(payload, message) {
+			return statusCode, false
+		}
 		_, updated := s.applyOpenAIStreamFailureTempUnschedRules(ctx, account, statusCode, payload, model)
 		return statusCode, updated
 	}
@@ -2402,6 +2431,7 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 	sawDone := false
 	sawTerminalEvent := false
 	sawFailedEvent := false
+	failedRequestScoped := false
 	sawBareError := false
 	sawResponseFailed := false
 	terminalEventType := ""
@@ -2730,6 +2760,7 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 				}
 				forceFlushFailedEvent = true
 				sawFailedEvent = true
+				failedRequestScoped = isOpenAIStreamDeterministicClientError(dataBytes, failedMessage)
 			}
 			if trimmedData == "[DONE]" {
 				sawDone = true
@@ -2833,6 +2864,9 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 			return resultWithUsage(), nil
 		}
 		if sawFailedEvent {
+			if failedRequestScoped {
+				MarkOpsRequestScopedError(c, openAIUpstreamClientErrorFallbackType)
+			}
 			return resultWithUsage(), fmt.Errorf("upstream response failed: %s", failedMessage)
 		}
 		if isCodexCLIBridgeFailure(err) {
@@ -2867,6 +2901,9 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 		return resultWithUsage(), fmt.Errorf("stream read error: %w", err)
 	}
 	if sawFailedEvent {
+		if failedRequestScoped {
+			MarkOpsRequestScopedError(c, openAIUpstreamClientErrorFallbackType)
+		}
 		return resultWithUsage(), fmt.Errorf("upstream response failed: %s", failedMessage)
 	}
 	if !clientDisconnected && !sawDone && !sawTerminalEvent && ctx.Err() == nil {
@@ -3037,7 +3074,7 @@ func (s *OpenAIGatewayService) handlePassthroughSSEToJSON(resp *http.Response, c
 			return nil, failoverErr
 		}
 		SetOpenAIErrorMessageSource(c, openAIErrorEventStatus(terminalPayload), terminalPayload)
-		return nil, s.writeOpenAINonStreamingProtocolError(resp, c, account, msg)
+		return nil, s.writeOpenAINonStreamingProtocolError(resp, c, account, terminalPayload, msg)
 	}
 	finalResponse, ok := extractCodexFinalResponse(bodyText)
 	if !ok && terminalOK {
