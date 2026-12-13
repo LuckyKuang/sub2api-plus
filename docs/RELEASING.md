@@ -89,11 +89,12 @@ python3 skills/push-cli/scripts/push_cli.py submit-pr
 requires it in the branch, records exact base/head SHAs, classifies the exact
 diff inside the validation container, and runs the complete matrix for a
 `release/*` candidate. It refetches and rechecks both SHAs, pushes the exact
-head, publishes the typed `sub2api/local-validation` status, and creates or
-reuses the PR. Any later head or base change requires another `submit-pr`.
+head, creates or reuses the PR, verifies its marker, then publishes the typed
+`sub2api/local-validation` status. Any later head or base change requires another `submit-pr`.
 `--profile full` explicitly requests the complete matrix; `--profile focused`
-is allowed only for non-release branches. `check --serial` remains available
-for diagnosis and same-commit timing comparisons.
+is allowed only for non-release branches. Every local full matrix runs
+serially, including release candidates and automatic escalation. The
+`--serial` flag alone does not request full coverage.
 
 The documentation updater reads the current version from
 `backend/cmd/server/VERSION`. Its rollback example uses the nearest lower

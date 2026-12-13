@@ -2,7 +2,8 @@
 
 Thank you for contributing. Repository-wide mandatory rules are in
 [`AGENTS.md`](AGENTS.md); this guide provides the working commands and review
-flow.
+flow. Any agent adding or changing a feature can read the
+[task workflow](skills/task-cli/SKILL.md) directly from the checkout.
 
 ## Toolchain
 
@@ -432,16 +433,19 @@ python3 skills/push-cli/scripts/push_cli.py submit-pr
 base, classifies the exact diff inside the validation container, and runs the
 impact-scoped matrix for an ordinary branch or the complete matrix for a
 `release/*` candidate. All checks run inside Colima Docker containers on macOS,
-Docker inside WSL2 Debian or Ubuntu on Windows, and Docker on Linux. Backend
-tests run before backend lint/policy while the frontend lane runs concurrently
-within the 4-CPU/8-GiB container. Go test/lint and frontend production builds
-share one memory slot to avoid cold-cache memory exhaustion; other frontend
-checks may overlap Go work.
+Docker inside WSL2 Debian or Ubuntu on Windows, and Docker on Linux.
+Every full local matrix runs serially in inventory order, including automatic
+escalation and release candidates. The frontend audit runs last. A failed
+step stops the run. Only focused runs may overlap light frontend checks with
+Go work, with heavy steps sharing one memory slot.
 The launcher fixes `GOMEMLIMIT=6GiB` for Go processes inside the 8-GiB VM,
 including cold-cache lint. This soft managed-memory target leaves runtime
 headroom; it is not a hard RSS limit or a replacement for the shared memory slot.
-Host-side execution of any validation is forbidden. For diagnosis or a
-same-commit timing baseline, pass `--serial` to `check`.
+Host-side execution of any validation is forbidden. For a complete local
+check of a clean candidate without pushing, use
+`python3 skills/push-cli/scripts/push_cli.py check --profile full --serial`.
+The profile selects coverage. `--serial` alone also serializes focused runs
+and leaves individual tools' worker budgets intact.
 Production builds force fresh TypeScript compiler state with `vue-tsc -b --force`;
 dependency caches remain reusable. This ensures incremental state cannot hide a
 production compiler memory failure. Every step streams progress and records a

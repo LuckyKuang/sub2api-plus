@@ -543,7 +543,11 @@ def run_local_checks(
     profile: str = FULL_PROFILE,
     scope: dict[str, object] | None = None,
 ) -> None:
+    # Enforce the resolved profile even for a direct in-container check.
+    if profile not in {FULL_PROFILE, FOCUSED_PROFILE}:
+        raise PushCliError("application checks require a resolved full or focused profile")
     python = sys.executable
+    serial = profile == FULL_PROFILE or serial
     frontend_workers = 4 if serial else 2
     migration_base = base_ref or f"{remote}/{branch}"
     base_check = run_command(
@@ -566,9 +570,9 @@ def run_local_checks(
     frontend_selected = any(step.lane == "frontend" for step in steps)
     if serial:
         for step in steps:
-            run_step(step.name, step.command, step.cwd)
+            run_step(step.name, step.command, step.cwd, lane=step.lane, capture_output=True)
         if frontend_selected:
-            run_frontend_security_check()
+            run_frontend_security_check(lane="frontend")
     else:
         # Go compilation and whole-program lint each consume several GiB. Run
         # those lanes in order within the 8-GiB VM; frontend remains concurrent.
@@ -1126,7 +1130,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--serial",
         action="store_true",
-        help="run the full validation matrix serially for diagnostics or benchmarking",
+        help="also run focused steps serially. Full matrices always run serially. Use --profile full for complete coverage",
     )
     parser.add_argument(
         "--yes",
@@ -1167,8 +1171,6 @@ def main() -> int:
                 scope = validation_scope.scope_from_dict(
                     json.loads(os.environ[validation_runtime.VALIDATION_SCOPE_ENV])
                 ).to_dict()
-            if args.profile == AUTO_PROFILE:
-                raise PushCliError("in-container validation requires a resolved profile")
             with validation_output.report_scope(
                 ROOT, base=args.base_ref, profile=args.profile,
                 scope_digest=scope.get("scope_digest") if scope else None,
@@ -1292,7 +1294,7 @@ def main() -> int:
                 runtime,
                 args.remote,
                 base_ref=proof.base,
-                serial=args.serial,
+                serial=proof.profile == FULL_PROFILE or args.serial,
                 exact_head=proof.head,
                 exact_base=proof.base,
                 source_mode=args.wsl_workspace,

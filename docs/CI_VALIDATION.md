@@ -25,6 +25,11 @@ security/audit/identity/provider transport, billing/pricing, unknown paths and
 empty diffs fail closed to the complete matrix. A focused proof binds the exact
 base/head and canonical scope digest.
 
+The local launcher runs every resolved full matrix one step at a time,
+including escalations from ordinary PRs and all release candidates. Focused
+local checks can opt into serial scheduling without expanding their scope.
+Separate CI jobs retain their own scheduling and required status checks.
+
 The full integration command uses `go test -count=1 -tags=integration ./...` in
 both local submission and CI. PostgreSQL/Redis availability and fixture state
 must be exercised in the current run. Setup and environment reads before

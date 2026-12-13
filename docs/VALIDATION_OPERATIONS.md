@@ -8,6 +8,13 @@ full matrix for a `release/*` candidate. A new head or default-branch base
 requires a new proof. CI may run alongside local validation for the same
 candidate; neither result substitutes for the other.
 
+For a standalone complete check on a clean candidate, run
+`python3 skills/push-cli/scripts/push_cli.py check --profile full --serial`.
+Every local full run follows the shared inventory sequentially and stops on
+the first failed command. This includes automatic escalation under `check`
+and `submit-pr`. The `--serial` flag alone preserves auto selection and
+can also serialize a focused run. Each tool retains its own worker settings.
+
 ## macOS Colima
 
 macOS validation and deployment use Colima with the Docker runtime, Compose and

@@ -20,8 +20,9 @@ validation containers.
 - There is no fixed 15-35 line target. A rule required for correctness or
   security must never be removed to satisfy a size recommendation.
 - Explanations and command catalogs belong in linked sources of truth.
-- `Local Skill` owns both the repository skill path and its trigger; no separate
-  trigger category is required.
+- `Local Skill` points any agent adding or changing features to the readable
+  [task workflow](../../task-cli/SKILL.md). Preserve the distinct mandatory
+  compress-cli trigger for work on AGENTS.md.
 
 ## Rule Scope
 
@@ -126,7 +127,9 @@ tests. Preserve secret handling, generated-code, migration, pnpm,
 default-branch, container-only validation, protected PR, immutable tag,
 publication authorization, and upstream-merge rules. Every validation command,
 including focused iteration checks, must run in Colima Docker containers on macOS,
-Docker inside WSL2 Debian or Ubuntu on Windows, or Docker on Linux. macOS
+Docker inside WSL2 Debian or Ubuntu on Windows, or Docker on Linux. Every full
+local matrix runs serially, including automatic escalation and release
+candidates. Preserve focused selection for ordinary changes. macOS
 deployments also use Colima Docker. Host-side validation is forbidden, including focused release metadata and deterministic
 finalization checks. `Submit PR` references this same environment for all
 profiles. After every validation attempt, remove project

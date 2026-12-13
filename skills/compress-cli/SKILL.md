@@ -18,7 +18,8 @@ line count.
 1. Read the current `AGENTS.md` and the linked sources of truth before editing.
 2. Preserve every existing rule unless the user's current requirement replaces
    it. Never weaken the `Security Audit`, `Outbound Identity` or `Codex Identity`
-   categories during compression.
+   categories during compression. Preserve the shared task-cli entry for any
+   agent and serial execution of every full local validation matrix.
 3. Verify referenced repository scripts or Make targets exist and prefer these
    maintained entrypoints. For native tool commands, verify syntax, supported
    version, and execution environment.

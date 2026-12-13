@@ -184,7 +184,14 @@ class CompressCliTest(unittest.TestCase):
             self.assertEqual(before, path.read_bytes())
 
     def test_clarified_rules_preserve_publication_and_validation_boundaries(self) -> None:
+        # AGENTS.md Verification and Local Skill. The valid document passes
+        # read-only checks above. Reject partial coverage and agent-specific
+        # routing without rewriting the input or relaxing other boundaries.
         regressions = (
+            ("Run every full local validation matrix serially, including automatic escalation and release candidates",
+             "Run only explicitly requested full validation serially"),
+            ("Any agent adding or changing features can follow skills/task-cli/SKILL.md directly",
+             "Only Codex can follow skills/task-cli/SKILL.md for complex defects"),
             ("release tags, Releases, or publication images", "public images only"),
             ("without explicit publication request", "when convenient"),
             ("Local validation image builds, reuse, and scoped cleanup follow Verification", "Local validation images are unregulated"),
