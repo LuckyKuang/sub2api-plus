@@ -2199,17 +2199,3 @@ func openAISchedulingPlatformMatchesAccount(ctx context.Context, account *Accoun
 	}
 	return account != nil && account.Platform == NormalizeOpenAICompatiblePlatform(platform)
 }
-
-func (s *OpenAIGatewayService) hydrateSelectedAccount(ctx context.Context, account *Account) (*Account, error) {
-	if account == nil || s.schedulerSnapshot == nil {
-		return account, nil
-	}
-	hydrated, err := s.schedulerSnapshot.GetAccount(ctx, account.ID)
-	if err != nil {
-		return nil, err
-	}
-	if hydrated == nil {
-		return nil, fmt.Errorf("selected openai account %d not found during hydration", account.ID)
-	}
-	return hydrated, nil
-}
