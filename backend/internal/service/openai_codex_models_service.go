@@ -263,6 +263,11 @@ func loadCodexGroupCatalogAccounts(ctx context.Context, repo AccountRepository, 
 			PlatformDeepseek,
 			PlatformMiniMax,
 			PlatformStepFun,
+			PlatformOllamaCloud,
+			// PlatformOpenCodeGo 是方案标注的同类历史漏点：同为转售型平台，
+			// 不进目录则 Codex 客户端同样看不到其映射模型，随本行一并补上。
+			PlatformOpenCodeGo,
+			PlatformCommandCode,
 		},
 		false,
 	)
@@ -1201,7 +1206,7 @@ func groupCodexModelSupportsImageInput(
 			return false
 		}
 	}
-	if platform != PlatformOpenAI && platform != PlatformGrok && platform != PlatformDeepseek {
+	if platform != PlatformOllamaCloud && platform != PlatformOpenAI && platform != PlatformGrok && platform != PlatformDeepseek {
 		return false
 	}
 
@@ -1340,7 +1345,10 @@ func accountCodexModelSupportsImageInput(account *Account, upstreamModel string)
 		return false
 	}
 	switch account.Platform {
-	case PlatformOpenAI, PlatformDeepseek:
+	case PlatformOpenAI, PlatformDeepseek, PlatformOpenCodeGo, PlatformCommandCode, PlatformOllamaCloud:
+		if accountDeclaresImageInputModel(account, upstreamModel) {
+			return true
+		}
 		if metadata, ok := account.GetUpstreamModelMetadata(upstreamModel); ok {
 			if modalities := normalizeCodexInputModalities(metadata.InputModalities); len(modalities) > 0 {
 				// Official GPT-6 Astra metadata briefly shipped with a stale
@@ -2212,6 +2220,7 @@ func CodexModelsManifestETag(body []byte) string {
 }
 
 var apiKeyCodexModelsWithoutResponsesLite = map[string]struct{}{
+	"gpt-6.3-astra": {},
 	"gpt-6.2-sol":   {},
 	"gpt-6.2-astra": {},
 	"gpt-6.1-terra": {},
@@ -2568,7 +2577,16 @@ func completeAPIKeyCodexModelsManifestMetadata(body []byte, completeAll bool, ac
 			continue
 		}
 
+		capabilityModel := slug
+		if account != nil {
+			capabilityModel = account.GetMappedModel(slug)
+		}
 		descriptor := newConfiguredCodexModelDescriptor(slug)
+		// 别名按实际目标补齐模板，避免将 GPT-5.5 的默认提示词发给 Astra。
+		astra := openai.GPT63ModelID(capabilityModel) != ""
+		if capabilityModel != slug && (astra || openai.GPT63ModelID(slug) != "") {
+			descriptor.ModelMessages.InstructionsTemplate = openai.CodexBaseInstructionsForModel(capabilityModel)
+		}
 		// A subscription descriptor alone cannot establish audio support for an API key.
 		descriptor.InputModalities = codexAudioInputModalities(descriptor.InputModalities, false)
 		descriptor.SupportsSearchTool = shouldForwardOpenAIResponsesViaRawChatCompletions(account)
@@ -2588,13 +2606,18 @@ func completeAPIKeyCodexModelsManifestMetadata(body []byte, completeAll bool, ac
 			return nil, fmt.Errorf("decode default model %q: %w", slug, err)
 		}
 
-		capabilityModel := slug
-		if account != nil {
-			capabilityModel = account.GetMappedModel(slug)
-		}
+		var declaredModalities []string
+		_ = json.Unmarshal(model["input_modalities"], &declaredModalities)
+		declaredModalities = normalizeCodexInputModalities(declaredModalities)
+
 		capabilities := accountCodexToolCapabilities(account, capabilityModel)
 		modelChanged := applyCodexToolCapabilities(model, capabilities, false)
 		if completeDescriptor {
+			if astra {
+				if err := clearLegacyAstraTemplate(model); err != nil {
+					return nil, fmt.Errorf("更新 %q 的旧版提示词失败: %w", slug, err)
+				}
+			}
 			merged, err := mergeMissingCodexModelFields(model, defaults)
 			if err != nil {
 				return nil, fmt.Errorf("complete model %q: %w", slug, err)
@@ -2602,7 +2625,17 @@ func completeAPIKeyCodexModelsManifestMetadata(body []byte, completeAll bool, ac
 			modelChanged = merged || modelChanged
 		}
 		if forceOfficialImage {
-			modalities, err := json.Marshal([]string{"text", "image"})
+			audioModalities := declaredModalities
+			if len(audioModalities) == 0 && account != nil {
+				if synced, ok := account.GetUpstreamModelMetadata(capabilityModel); ok {
+					audioModalities = synced.InputModalities
+				}
+			}
+			officialModalities := codexAudioInputModalities(
+				[]string{"text", "image"},
+				account != nil && accountCodexModelSupportsAudioInput(account, capabilityModel, audioModalities),
+			)
+			modalities, err := json.Marshal(officialModalities)
 			if err != nil {
 				return nil, fmt.Errorf("encode input modalities for model %q: %w", slug, err)
 			}
@@ -2649,6 +2682,28 @@ func completeAPIKeyCodexModelsManifestMetadata(body []byte, completeAll bool, ac
 		return nil, fmt.Errorf("encode JSON object: %w", err)
 	}
 	return completed, nil
+}
+
+// 只移除空模板或与旧默认值完全一致的模板，交给清单补全逻辑填入官方内容。
+func clearLegacyAstraTemplate(model map[string]json.RawMessage) error {
+	var messages map[string]json.RawMessage
+	if json.Unmarshal(model["model_messages"], &messages) != nil || messages == nil {
+		return nil
+	}
+	var template string
+	if json.Unmarshal(messages["instructions_template"], &template) != nil {
+		return nil
+	}
+	if template != "" && template != openai.CodexBaseInstructionsForModel("gpt-5.5") {
+		return nil
+	}
+	delete(messages, "instructions_template")
+	encoded, err := json.Marshal(messages)
+	if err != nil {
+		return err
+	}
+	model["model_messages"] = encoded
+	return nil
 }
 
 func mergeMissingCodexModelFields(current, defaults map[string]json.RawMessage) (bool, error) {
@@ -2887,4 +2942,20 @@ func (d configuredCodexModelDescriptor) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 	return json.Marshal(fields)
+}
+
+const ImageInputModelsExtraKey = "image_input_models"
+
+func accountDeclaresImageInputModel(account *Account, upstreamModel string) bool {
+	model := strings.TrimSpace(upstreamModel)
+	if account == nil || account.Extra == nil || model == "" {
+		return false
+	}
+	declared, _ := account.Extra[ImageInputModelsExtraKey].([]any)
+	for _, value := range declared {
+		if name, ok := value.(string); ok && strings.EqualFold(strings.TrimSpace(name), model) {
+			return true
+		}
+	}
+	return false
 }

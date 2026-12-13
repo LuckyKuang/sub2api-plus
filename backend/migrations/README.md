@@ -444,3 +444,9 @@ configuration, key rotation, retention and the default process-local mode.
 defaulting to false for both existing and new keys. Previously saved client and
 endpoint preferences remain native access until the owner explicitly enables
 conversion. See [Composite groups](../../docs/COMPOSITE_GROUPS.md).
+
+### Ollama Cloud channel monitors (326)
+
+Migration 326 extends the provider checks for channel monitors and templates
+to permit `ollama_cloud` while retaining existing platforms including StepFun.
+Apply it before saving Ollama Cloud monitors. No account rewrite is required.

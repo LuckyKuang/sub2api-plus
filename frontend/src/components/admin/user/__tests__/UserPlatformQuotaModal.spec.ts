@@ -50,7 +50,12 @@ vi.mock('@/components/common/BaseDialog.vue', () => ({
 }))
 
 import UserPlatformQuotaModal from '../UserPlatformQuotaModal.vue'
+import { platformQuotaPlatforms } from '@/api/admin/users'
+
 import type { PlatformQuotaUpdateItem, UserSubscription } from '@/types'
+
+// 与后端 AllowedQuotaPlatforms 同源：平台清单中的全部具体平台。
+const QUOTA_PLATFORMS = platformQuotaPlatforms()
 
 function makeUser(overrides: { subscriptions?: UserSubscription[] } = {}) {
   return { id: 99, email: 'u@example.com', ...overrides } as any
@@ -103,24 +108,27 @@ describe('UserPlatformQuotaModal', () => {
 
   it('renders all fourteen supported platforms with empty limits', async () => {
     const w = await mountAndOpen()
+    const html = w.html()
+    for (const p of QUOTA_PLATFORMS) {
+      expect(html).toContain(p)
+    }
     const rows = w.findAll('tbody tr')
     expect(rows.map(row => row.find('td').text())).toEqual([
       'anthropic', 'openai', 'gemini', 'antigravity', 'grok',
-      'kimi', 'zhipu', 'deepseek', 'minimax', 'stepfun', 'opencode_go', 'typesafe', 'command_code', 'cline',
+      'kimi', 'zhipu', 'deepseek', 'minimax', 'stepfun', 'opencode_go', 'typesafe', 'command_code', 'cline', 'ollama_cloud',
     ])
     for (const row of rows) {
       const inputs = row.findAll('input[type=number]')
       expect(inputs).toHaveLength(3)
       expect(inputs.map(input => input.element.value)).toEqual(['', '', ''])
     }
-    w.unmount()
   })
 
-  it.each(['kimi', 'zhipu', 'deepseek', 'minimax', 'stepfun', 'opencode_go', 'typesafe', 'command_code', 'cline'] as const)(
+  it.each(['kimi', 'zhipu', 'deepseek', 'minimax', 'stepfun', 'opencode_go', 'typesafe', 'command_code', 'cline', 'ollama_cloud'] as const)(
     'saves edits to %s without erasing existing platform limits', async (platform) => {
       const existing: PlatformQuotaUpdateItem[] = [
         { platform: 'openai', daily_limit_usd: 10, weekly_limit_usd: 20, monthly_limit_usd: 100 },
-        ...(['kimi', 'zhipu', 'deepseek', 'minimax', 'stepfun', 'opencode_go', 'typesafe', 'command_code', 'cline'] as const).map(p => ({
+        ...(['kimi', 'zhipu', 'deepseek', 'minimax', 'stepfun', 'opencode_go', 'typesafe', 'command_code', 'cline', 'ollama_cloud'] as const).map(p => ({
           platform: p, daily_limit_usd: 0, weekly_limit_usd: null, monthly_limit_usd: 50,
         })),
       ]
@@ -137,7 +145,7 @@ describe('UserPlatformQuotaModal', () => {
         : item)
       expect(apiMocks.updatePlatformQuotas).toHaveBeenCalledTimes(1)
       expect(apiMocks.updatePlatformQuotas).toHaveBeenCalledWith(99, expect.arrayContaining(expected))
-      expect(apiMocks.updatePlatformQuotas.mock.calls[0][1]).toHaveLength(14)
+      expect(apiMocks.updatePlatformQuotas.mock.calls[0][1]).toHaveLength(15)
       expect(w.emitted('success')).toHaveLength(1)
       w.unmount()
     },
@@ -152,8 +160,8 @@ describe('UserPlatformQuotaModal', () => {
     })
     const w = await mountAndOpen()
     const inputs = w.findAll('input[type=number]')
-    // 14 platforms × 3 windows = 42 inputs
-    expect(inputs.length).toBe(42)
+    // 15 platforms × 3 windows = 45 inputs
+    expect(inputs.length).toBe(45)
     // 第一个 input 是 anthropic.daily = 10
     expect((inputs[0].element as HTMLInputElement).value).toBe('10')
   })
@@ -175,9 +183,77 @@ describe('UserPlatformQuotaModal', () => {
     expect(apiMocks.updatePlatformQuotas).toHaveBeenCalledTimes(1)
     const [uid, payload] = apiMocks.updatePlatformQuotas.mock.calls[0]
     expect(uid).toBe(99)
-    expect(payload).toHaveLength(14) // 14 platforms always submitted
+    expect(payload).toHaveLength(15) // 15 platforms always submitted
     const openai = payload.find((p: any) => p.platform === 'openai')
     expect(openai.weekly_limit_usd).toBe(20)
+  })
+
+  it('预置 ollama_cloud 配额后不做修改直接保存，payload 仍包含该配额（整体替换不丢行）', async () => {
+    apiMocks.getPlatformQuotas.mockResolvedValueOnce({
+      platform_quotas: [
+        { platform: 'ollama_cloud', daily_limit_usd: 3, weekly_limit_usd: 30, monthly_limit_usd: 300,
+          daily_usage_usd: 0.5, weekly_usage_usd: 2, monthly_usage_usd: 10 },
+      ],
+    })
+    const w = await mountAndOpen()
+    const saveBtn = w.findAll('button').find((b) => b.text() === 'admin.users.platformQuota.save')
+    await saveBtn!.trigger('click')
+    await flushPromises()
+    expect(apiMocks.updatePlatformQuotas).toHaveBeenCalledTimes(1)
+    const [, payload] = apiMocks.updatePlatformQuotas.mock.calls[0]
+    const ollama = payload.find((p: any) => p.platform === 'ollama_cloud')
+    expect(ollama).toEqual({
+      platform: 'ollama_cloud',
+      daily_limit_usd: 3,
+      weekly_limit_usd: 30,
+      monthly_limit_usd: 300,
+    })
+  })
+
+  it('kimi/zhipu/deepseek/minimax/opencode_go 预置配额保存后不丢', async () => {
+    apiMocks.getPlatformQuotas.mockResolvedValueOnce({
+      platform_quotas: (['kimi', 'zhipu', 'deepseek', 'minimax', 'opencode_go'] as const).map((platform, i) => ({
+        platform,
+        daily_limit_usd: i + 1,
+        weekly_limit_usd: null,
+        monthly_limit_usd: null,
+        daily_usage_usd: 0,
+        weekly_usage_usd: 0,
+        monthly_usage_usd: 0,
+      })),
+    })
+    const w = await mountAndOpen()
+    const saveBtn = w.findAll('button').find((b) => b.text() === 'admin.users.platformQuota.save')
+    await saveBtn!.trigger('click')
+    await flushPromises()
+    const [, payload] = apiMocks.updatePlatformQuotas.mock.calls[0]
+    for (const platform of ['kimi', 'zhipu', 'deepseek', 'minimax', 'opencode_go']) {
+      const row = payload.find((p: any) => p.platform === platform)
+      expect(row).toBeDefined()
+      expect(row.daily_limit_usd).not.toBeNull()
+    }
+  })
+
+  it('响应中的未知平台 key 被保留并随保存提交', async () => {
+    apiMocks.getPlatformQuotas.mockResolvedValueOnce({
+      platform_quotas: [
+        { platform: 'some_future_platform', daily_limit_usd: 7, weekly_limit_usd: null, monthly_limit_usd: 9,
+          daily_usage_usd: 0, weekly_usage_usd: 0, monthly_usage_usd: 0 },
+      ],
+    })
+    const w = await mountAndOpen()
+    expect(w.html()).toContain('some_future_platform')
+    const saveBtn = w.findAll('button').find((b) => b.text() === 'admin.users.platformQuota.save')
+    await saveBtn!.trigger('click')
+    await flushPromises()
+    const [, payload] = apiMocks.updatePlatformQuotas.mock.calls[0]
+    const row = payload.find((p: any) => p.platform === 'some_future_platform')
+    expect(row).toEqual({
+      platform: 'some_future_platform',
+      daily_limit_usd: 7,
+      weekly_limit_usd: null,
+      monthly_limit_usd: 9,
+    })
   })
 
   it('全部清空把所有 limit 置 null（确认通过）', async () => {
@@ -240,7 +316,7 @@ describe('UserPlatformQuotaModal', () => {
   it('未配置限额的平台重置按钮禁用并提示不可用', async () => {
     const w = await mountAndOpen()
     const resetBtns = w.findAll('button').filter((b) => b.text() === '↻')
-    expect(resetBtns.length).toBe(42) // 14 平台 × 3 窗口
+    expect(resetBtns.length).toBe(45) // 14 平台 × 3 窗口
     for (const b of resetBtns) {
       expect((b.element as HTMLButtonElement).disabled).toBe(true)
       expect(b.attributes('title')).toBe('admin.users.platformQuota.reset.unavailable')

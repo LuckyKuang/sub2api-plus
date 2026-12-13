@@ -72,7 +72,7 @@ func TestNativeAccessHTTPAdvertisesUsableImageEndpoints(t *testing.T) {
 			users := &userHandlerRepoStub{user: &service.User{ID: 42}}
 			keys := service.NewAPIKeyService(nil, users, groups, nativeAccessSubscriptionRepo{}, nil, nil, nil)
 			plaza := service.NewModelPlazaService(&catalogChannelRepository{}, nil, nil, nil, nil)
-			h := NewAPIKeyHandler(keys, service.NewAccountService(accounts, groups), plaza,
+			h := NewAPIKeyHandler(keys, service.NewAccountService(accounts, groups, nil), plaza,
 				service.NewCompositeRouteResolver(nativeImageRoutes{routes: routes}), &service.OpenAIGatewayService{})
 			w := httptest.NewRecorder()
 			c, _ := gin.CreateTestContext(w)

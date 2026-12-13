@@ -14,7 +14,7 @@ admin-configured model route registry for public model aliases.
 Composite groups accept every concrete account platform registered in
 `backend/internal/domain/platforms.go`, including Anthropic, Gemini, OpenAI,
 Antigravity, Grok, Kimi, Zhipu GLM, DeepSeek, MiniMax, StepFun, OpenCode,
-TypeSafe / Jev, Command Code and Cline. The same registry supplies route targets,
+TypeSafe / Jev, Command Code, Cline and [Ollama Cloud](protocols/OLLAMA_CLOUD.md). The same registry supplies route targets,
 platform quota buckets, channel pricing keys and the built frontend platform
 catalog. Newly registered platforms inherit this configuration support; their
 protocol/authentication adapters and supported endpoints still require their own
@@ -31,6 +31,16 @@ resolve to a supported OpenAI/Grok target; catalog visibility alone does not
 enable image permission. The key picker retains expiry and quota restrictions,
 and capability reads inspect local concrete account metadata without generation
 or billing. Batch image support and ownership remain unchanged.
+
+## Cross-platform account pools
+
+Equal-strength claims on the same public model may form an account pool.
+An explicit route still wins. Do not broaden a pinned continuation to another
+owner. Compact and input-token requests require suitable endpoint capabilities;
+a preflight never runs generation. Native access and explicit conversion consent
+apply before dispatch. Evaluate the selected platform's quota and price card on
+each attempt. Keep the public alias for reporting and use the concrete model for
+hosted-model settlement. Exhausted concurrency still rejects immediately.
 
 ## Route Registry
 
@@ -538,7 +548,7 @@ has been executed. Run checks in the repository validation container.
 | Public price ownership, frozen routing and historical durable selection | `backend/internal/service/public_model_pricing_acceptance_test.go` |
 | Codex terminal-model observations cannot replace selected request/mapped prices or explicit paid/free public cards; explicit response billing retains its guards | `backend/internal/service/codex_public_price_correction_acceptance_test.go` |
 | Selected Sol billing despite Luna observations, account mappings, credential types, stream settlement and durable evidence | `backend/internal/service/openai_selected_model_billing_test.go`, `backend/internal/handler/openai_gateway_ws_selected_billing_test.go` |
-| All 14 platform defaults retain their own fallback bill across estimates and durable settlement | `backend/internal/service/platform_pricing_default_settlement_test.go` |
+| All 15 platform defaults retain their own fallback bill across estimates and durable settlement | `backend/internal/service/platform_pricing_default_settlement_test.go` |
 | Inflight per-request/media effort factors, endpoint metadata and foreign-field isolation | `backend/internal/service/inflight_request_effort_acceptance_test.go`, `backend/internal/handler/gateway_inflight_reservation_test.go`, `backend/internal/handler/inflight_pricing_protocol_test.go` |
 | Selected-account price reconciliation, Luna mappings, public cards/zero, source precedence and final settlement | `backend/internal/service/inflight_account_mapping_acceptance_test.go`, `backend/internal/service/inflight_selected_contract_test.go` |
 | Final mapped-price rejection before HTTP forwarding, own-resource cleanup and preservation of other owners | `backend/internal/handler/gateway_account_inflight_boundary_test.go`, `backend/internal/handler/openai_account_inflight_boundary_test.go`, `backend/internal/handler/gateway_inflight_account_plan_test.go`, `backend/internal/handler/gateway_account_inflight_retail_success_test.go` |

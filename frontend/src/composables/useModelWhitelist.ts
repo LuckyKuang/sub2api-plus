@@ -8,7 +8,7 @@ import { getProviderProfile } from '@/constants/platformCatalog'
 // OpenAI
 const openaiModels = [
   // GPT-6 系列，保留 Plus 的 canonical Astra 和新系列优先顺序
-  'gpt-6-astra', 'gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-sol', 'gpt-6-luna',
+  'gpt-6.3-astra', 'gpt-6-astra', 'gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-sol', 'gpt-6-luna',
   // GPT-5.6 系列
   'gpt-5.6', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna',
   // GPT-5.5 系列
@@ -340,6 +340,7 @@ const anthropicPresetMappings = [
 ]
 
 const openaiPresetMappings = [
+  { label: 'GPT-6.3 Astra', from: 'gpt-6.3-astra', to: 'gpt-6.3-astra', color: 'bg-orange-100 text-orange-700 hover:bg-orange-200 dark:bg-orange-900/30 dark:text-orange-400' },
   { label: 'GPT-6 Astra', from: 'gpt-6-astra', to: 'gpt-6-astra', color: 'bg-cyan-100 text-cyan-700 hover:bg-cyan-200 dark:bg-cyan-900/30 dark:text-cyan-400' },
   { label: 'GPT-6.2 Sol', from: 'gpt-6.2-sol', to: 'gpt-6.2-sol', color: 'bg-orange-100 text-orange-700 hover:bg-orange-200 dark:bg-orange-900/30 dark:text-orange-400' },
   { label: 'GPT-6.2 Astra', from: 'gpt-6.2-astra', to: 'gpt-6.2-astra', color: 'bg-orange-100 text-orange-700 hover:bg-orange-200 dark:bg-orange-900/30 dark:text-orange-400' },
@@ -523,6 +524,28 @@ export function getModelsByPlatform(platform: string): string[] {
     case 'kimi': return moonshotModels
     case 'opencode_go': return opencodeGoModels
     case 'typesafe': return typesafeModels
+    case 'ollama_cloud': return [
+      'nemotron-3-super',
+      'glm-5.3',
+      'gpt-oss:120b',
+      'glm-5.3-flash',
+      'kimi-k2.6',
+      'kimi-k3',
+      'deepseek-v4.1-flash',
+      'minimax-m2.7',
+      'mistral-large-3:675b',
+      'glm-5.1',
+      'glm-5.2',
+      'gpt-oss:20b',
+      'qwen3.5:397b',
+      'kimi-k2.7-code',
+      'nemotron-3-nano:30b',
+      'minimax-m3',
+      'gemma4:31b',
+      'nemotron-3-ultra',
+      'deepseek-v4-flash:0731',
+      'deepseek-v4-pro:0813'
+    ]
     case 'doubao': return doubaoModels
     case 'stepfun': return stepfunModels
     case 'minimax': return minimaxModels

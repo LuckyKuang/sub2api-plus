@@ -40,7 +40,7 @@ describe('platform pricing fallback settings', () => {
 
     expect(platforms).toEqual([
       'anthropic', 'openai', 'gemini', 'antigravity', 'grok', 'kimi', 'zhipu',
-      'deepseek', 'minimax', 'stepfun', 'opencode_go', 'typesafe', 'command_code', 'cline',
+      'deepseek', 'minimax', 'stepfun', 'opencode_go', 'typesafe', 'command_code', 'cline', 'ollama_cloud',
     ])
     expect(wrapper.find('select').exists()).toBe(false)
     expect(wrapper.find('input').exists()).toBe(false)

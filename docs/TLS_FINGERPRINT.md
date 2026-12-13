@@ -10,9 +10,9 @@
 
 | 项 | 值 |
 | --- | --- |
-| 官方版本 | `rust-v0.174.0`（commit `2d42293d1d32079068f1e4ed8aa70fdbf146ec01`） |
+| 官方版本 | `rust-v0.177.3`（commit `58a34cdec07973026e933ce8ee6d436df11d22b9`） |
 | 制品 | `codex-aarch64-unknown-linux-musl` / `codex-x86_64-unknown-linux-musl` |
-| 基线文件 | [`backend/internal/pkg/tlsfingerprint/testdata/codex-0.174.0-tls-baseline.json`](../backend/internal/pkg/tlsfingerprint/testdata/codex-0.174.0-tls-baseline.json) |
+| 基线文件 | [`backend/internal/pkg/tlsfingerprint/testdata/codex-0.177.3-tls-baseline.json`](../backend/internal/pkg/tlsfingerprint/testdata/codex-0.177.3-tls-baseline.json) |
 | JA4 | `t13d1011h2_b9b30c653583_d0f89c11dd05` |
 | ALPN | `h2`, `http/1.1` |
 | GREASE | 无 |
@@ -47,12 +47,12 @@ docker run --rm --add-host chatgpt.com:127.0.0.1 \
   <validation-image> sh -c \
   'python3 tools/capture_codex_clienthello.py \
      --binary /work/codex-aarch64-unknown-linux-musl \
-     --out /src/backend/internal/pkg/tlsfingerprint/testdata/codex-0.174.0-tls-baseline.json \
-     --version 0.174.0 --samples 4'
+     --out /src/backend/internal/pkg/tlsfingerprint/testdata/codex-0.177.3-tls-baseline.json \
+     --version 0.177.3 --samples 4'
 
 # 2. 由基线生成 ClientHello profile（禁止手抄常量）
 python3 tools/gen_codex_tls_profile.py \
-  --baseline backend/internal/pkg/tlsfingerprint/testdata/codex-0.174.0-tls-baseline.json \
+  --baseline backend/internal/pkg/tlsfingerprint/testdata/codex-0.177.3-tls-baseline.json \
   --out backend/internal/pkg/tlsfingerprint/codex_profile.go
 
 # 3. 由基线生成请求头顺序表（同样禁止手抄）
@@ -69,9 +69,9 @@ go test -tags=unit ./internal/pkg/tlsfingerprint \
 ## 请求头顺序
 
 `tlsfingerprint.CodexHeaderOrder` 是从 Responses POST 的 HEADERS 块 HPACK 解码出的
-头名顺序（19 项）：`authorization`、`originator`、`user-agent`、`accept`、
+头名顺序（20 项，含 4 个伪头）：`authorization`、`originator`、`user-agent`、`accept`、
 `content-type` 之外还包括 `x-codex-exclude-stream-fields`、`x-codex-exclude`、
-`x-codex-beta-features`、`x-codex-window-id`、`x-codex-turn-metadata`、
+`x-codex-beta-features`、`x-codex-window-id`、`x-codex-turn-metadata`、`x-codex-installation-id`、
 `x-client-request-id`、`session-id`、`thread-id`。
 
 排序规则（`internal/h2compat/internal/httpcommon/header_order.go`）：

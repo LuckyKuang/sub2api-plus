@@ -11,7 +11,7 @@ import (
 	"github.com/tidwall/gjson"
 )
 
-// Oracle: openai/codex rust-v0.174.0 core/src/client.rs build_responses_headers
+// Oracle: openai/codex rust-v0.177.3 core/src/client.rs build_responses_headers
 // and with_default_stream_exclusions. The official client declares
 // x-codex-exclude on every Responses request and adds
 // x-codex-exclude-stream-fields with one fixed default in both the HTTP and the
@@ -28,11 +28,11 @@ func TestCodexStreamExclusionDefaultsMatchOfficialClient(t *testing.T) {
 
 func TestEnsureCodexStreamExclusionsFillsOnlyMissingValues(t *testing.T) {
 	tests := []struct {
-		name      string
-		exclude   string
-		stream    string
-		wantExc   string
-		wantStrm  string
+		name       string
+		exclude    string
+		stream     string
+		wantExc    string
+		wantStrm   string
 		deliberate string
 	}{
 		{name: "empty map takes both defaults", wantExc: "tools", wantStrm: "delta.sequence_number,reasoning.added.encrypted_content"},

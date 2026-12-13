@@ -1500,7 +1500,7 @@ func TestOpenAIGatewayService_ProxyResponsesWebSocketFromClient_PassthroughHeade
 	require.NotEmpty(t, expectedCacheIdentity)
 	require.Empty(t, captureDialer.lastHeaders.Get(codexSessionIDHeader), "native cache cannot create an absent session")
 	require.Empty(t, captureDialer.lastHeaders.Get("session_id"))
-	require.Empty(t, captureDialer.lastHeaders.Get("x-codex-installation-id"))
+	require.Equal(t, "passthrough-owner-installation", captureDialer.lastHeaders.Get("x-codex-installation-id"))
 	require.Empty(t, captureDialer.lastHeaders.Get("thread-id"), "missing thread is not synthesized")
 	require.Equal(t, captureDialer.lastHeaders.Get("thread-id"), captureDialer.lastHeaders.Get("x-client-request-id"))
 	require.Empty(t, captureDialer.lastHeaders.Get(openAIWSTurnStateHeader), "unknown opaque provenance must not authorize replay")
@@ -4024,11 +4024,11 @@ func TestOpenAIGatewayService_ProxyResponsesWebSocketFromClient_PreviousResponse
 		return message
 	}
 
-	writeMessage(`{"type":"response.create","model":"gpt-5.1","stream":false,"previous_response_id":"resp_seed_anchor"}`)
+	writeMessage(`{"type":"response.create","model":"gpt-5.1","stream":false,"input":[{"type":"input_text","text":"seed"}]}`)
 	firstTurn := readMessage()
 	require.Equal(t, "resp_turn_prev_recover_1", gjson.GetBytes(firstTurn, "response.id").String())
 
-	writeMessage(`{"type":"response.create","model":"gpt-5.1","stream":false,"previous_response_id":"resp_turn_prev_recover_1"}`)
+	writeMessage(`{"type":"response.create","model":"gpt-5.1","stream":false,"previous_response_id":"resp_turn_prev_recover_1","input":[{"type":"input_text","text":"follow-up"}]}`)
 	secondTurn := readMessage()
 	require.Equal(t, "response.completed", gjson.GetBytes(secondTurn, "type").String())
 	require.Equal(t, "resp_turn_prev_recover_2", gjson.GetBytes(secondTurn, "response.id").String())

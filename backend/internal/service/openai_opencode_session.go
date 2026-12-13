@@ -1,9 +1,9 @@
 package service
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -31,7 +31,19 @@ func rememberOpenCodeInboundBody(c *gin.Context, body []byte) {
 	if c == nil || len(body) == 0 {
 		return
 	}
-	c.Set(openCodeInboundBodyContextKey, body)
+	c.Set(openCodeInboundBodyContextKey, openCodeSessionHintBody(NormalizeClientSessionID(openCodeSessionIDFromPayload(body))))
+}
+
+func rememberOpenCodeInboundSessionFromView(c *gin.Context, view openAIRequestView) {
+	if c == nil || len(view.body) == 0 {
+		return
+	}
+	raw := view.PromptCacheKey
+	if raw == "" {
+		raw = openCodeSessionIDFromMetadataUserID(view.MetadataUserID)
+	}
+	sessionID := NormalizeClientSessionID(raw)
+	c.Set(openCodeInboundBodyContextKey, openCodeSessionHintBody(sessionID))
 }
 
 func openCodeInboundBodies(c *gin.Context) [][]byte {
@@ -204,7 +216,14 @@ func openCodeSessionHintBody(promptCacheKey string) []byte {
 	if key == "" {
 		return nil
 	}
-	return []byte(`{"prompt_cache_key":` + strconv.Quote(key) + `}`)
+	// strconv.Quote emits Go escapes such as \U000f0001 that are not JSON, so a
+	// reader would truncate the id at that rune; json.Marshal escapes every
+	// string into valid JSON.
+	encoded, err := json.Marshal(key)
+	if err != nil {
+		return nil
+	}
+	return []byte(`{"prompt_cache_key":` + string(encoded) + `}`)
 }
 
 func existingOpenCodeSessionHeader(headers http.Header) string {

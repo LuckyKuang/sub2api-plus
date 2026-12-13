@@ -49,7 +49,32 @@ func TestPlatformPricingFallback_DefaultsHaveExactSystemPricesForAllConcretePlat
 		{"cline", "deepseek-v4.1-flash", 0.15e-6, 0.60e-6},
 	}
 	defaults := DefaultPricingFallbackModels()
-	require.Len(t, defaults, 14)
+	require.Len(t, defaults, 15)
+	// Hosted Ollama sizes have independent prices. Do not substitute another
+	// size or a platform fallback when the requested tag is unpriced.
+	t.Run("ollama_cloud", func(t *testing.T) {
+		require.Contains(t, defaults, "ollama_cloud")
+		require.Empty(t, defaults["ollama_cloud"])
+		billing := platformFallbackTestBilling(nil)
+		for _, sku := range []struct {
+			model         string
+			input, output float64
+		}{
+			{"gpt-oss:120b-cloud", 0.15e-6, 0.60e-6},
+			{"gpt-oss:20b-cloud", 0.07e-6, 0.30e-6},
+		} {
+			exact, err := billing.GetModelPricingForPlatform(context.Background(), "ollama_cloud", sku.model)
+			require.NoError(t, err)
+			requirePlatformFallbackRates(t, exact, sku.input, sku.output)
+			require.Empty(t, exact.FallbackModel)
+			require.Empty(t, exact.FallbackPlatform)
+		}
+		for _, model := range []string{"gpt-oss:1200b-cloud", "unpublished-request-sku"} {
+			price, err := billing.GetModelPricingForPlatform(context.Background(), "ollama_cloud", model)
+			require.ErrorIs(t, err, ErrModelPricingUnavailable)
+			require.Nil(t, price)
+		}
+	})
 	for _, tc := range cases {
 		t.Run(tc.platform, func(t *testing.T) {
 			billing := platformFallbackTestBilling(nil)

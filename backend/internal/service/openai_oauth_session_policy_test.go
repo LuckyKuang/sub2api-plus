@@ -43,7 +43,7 @@ func (r *oauthSessionPolicyAccountRepo) GetByID(_ context.Context, id int64) (*A
 func (r *oauthSessionPolicyAccountRepo) ListSchedulableByGroupIDAndPlatform(_ context.Context, groupID int64, platform string) ([]Account, error) {
 	accounts := make([]Account, 0, len(r.accounts))
 	for _, account := range r.accounts {
-		if account.Platform == platform && account.IsSchedulable() && openAIStickyAccountMatchesGroup(account, &groupID) {
+		if account.Platform == platform && account.IsSchedulable() && account.matchesSchedulingGroup(&groupID) {
 			accounts = append(accounts, *account)
 		}
 	}
@@ -63,7 +63,7 @@ func (r *oauthSessionPolicyAccountRepo) ListSchedulableByPlatform(_ context.Cont
 func (r *oauthSessionPolicyAccountRepo) ListSchedulableUngroupedByPlatform(_ context.Context, platform string) ([]Account, error) {
 	accounts := make([]Account, 0, len(r.accounts))
 	for _, account := range r.accounts {
-		if account.Platform == platform && account.IsSchedulable() && openAIStickyAccountMatchesGroup(account, nil) {
+		if account.Platform == platform && account.IsSchedulable() && account.matchesSchedulingGroup(nil) {
 			accounts = append(accounts, *account)
 		}
 	}

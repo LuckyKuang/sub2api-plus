@@ -1314,7 +1314,8 @@ function generateRoutedCodexFiles(
     stepfun: '<model-id>',
     opencode_go: 'glm-5.3',
     composite: 'MODEL',
-    custom: 'MODEL'
+    custom: 'MODEL',
+    ollama_cloud: 'gpt-oss:120b',
   }
   const preferredModel = preferredModels[platform] || ''
   const model = selectCodexCatalogModel(preferredModel)
@@ -1334,7 +1335,8 @@ function generateRoutedCodexFiles(
     command_code: 'Command Code',
     cline: 'Cline',
     composite: 'Composite',
-    custom: 'Custom'
+    custom: 'Custom',
+    ollama_cloud: 'Ollama Cloud',
   }
   const label = labels[platform]
   const envContent = isWindows
@@ -1462,6 +1464,7 @@ function generateOpenCodeConfig(platform: string, baseUrl: string, apiKey: strin
         max: {}
       }
     },
+    'gpt-6.3-astra': { name: 'GPT-6.3 Astra', ...solAstraOptions },
     'gpt-6.2-sol': { name: 'GPT-6.2 Sol', ...solAstraOptions },
     'gpt-6.2-astra': { name: 'GPT-6.2 Astra', ...solAstraOptions },
     'gpt-6.1-sol': { name: 'GPT-6.1 Sol', ...solAstraOptions },

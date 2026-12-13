@@ -261,13 +261,6 @@ func parseOpenAIRequestScopedRetryDelay(raw string) (time.Duration, bool) {
 	return 0, false
 }
 
-func parseOpenAIRequestScopedRetryDelayMilliseconds(raw string) (time.Duration, bool) {
-	if millis, err := strconv.ParseFloat(raw, 64); err == nil && millis > 0 {
-		return time.Duration(millis * float64(time.Millisecond)), true
-	}
-	return 0, false
-}
-
 func isOpenAIContextWindowError(upstreamMsg string, upstreamBody []byte) bool {
 	match := func(text string) bool {
 		lower := strings.ToLower(strings.TrimSpace(text))
@@ -467,12 +460,17 @@ func newOpenAIUpstreamFailoverError(
 		responseHeaders = openAIPolicyCapacityRetryHeaders(responseHeaders, responseBody)
 	}
 	requestScopedCapacity := isOpenAIHTTPCapacityShed(statusCode, upstreamMsg, responseBody)
+	var upstreamRetryAfter time.Duration
+	if requestScopedCapacity {
+		upstreamRetryAfter, _ = parseUpstreamRetryAfterDelay(responseHeaders, responseBody)
+	}
 	failoverErr := &UpstreamFailoverError{
 		StatusCode:             statusCode,
 		ResponseBody:           responseBody,
 		ResponseHeaders:        responseHeaders.Clone(),
 		RetryableOnSameAccount: retryableOnSameAccount && !requestScopedCapacity,
 		RequestScopedTransient: requestScopedCapacity,
+		UpstreamRetryAfter:     upstreamRetryAfter,
 	}
 	if openAIInputTerminalCode(statusCode, responseBody) != "" {
 		failoverErr.RetryableOnSameAccount = false
@@ -571,6 +569,9 @@ func (s *OpenAIGatewayService) newOpenAIAccountFailoverErrorWithClassificationHe
 	retryableOnSameAccount bool,
 ) *UpstreamFailoverError {
 	oauth429Retry := s.shouldRetryOpenAIOAuth429OnSameAccountWithResponse(account, statusCode, shouldDisable, classificationHeaders, responseBody)
+	if isOpenAIRequestScopedCapacityShed(upstreamMsg, responseBody) {
+		oauth429Retry = false
+	}
 	failoverErr := newOpenAIUpstreamFailoverError(
 		statusCode,
 		responseHeaders,
@@ -894,6 +895,19 @@ func (s *OpenAIGatewayService) handleErrorResponse(
 	// 回真实状态码 + invalid_request_error + 真实 message；/v1/images 还额外透传
 	// code/param。原生 Responses 是唯一漏掉的一条。
 	if isOpenAIDeterministicClientError(resp.StatusCode) || isOpenAIModelNotFoundError(resp.StatusCode, body) {
+		// xAI reports an oversized prompt as a flat invalid-argument body that the
+		// shared extractor cannot read; keep the explicit reason as the OpenAI code
+		// and the context window Grok Build needs to compact and resend.
+		if account != nil && account.Platform == PlatformGrok {
+			if exceeded, ok := detectGrokContextLengthExceeded(resp.StatusCode, body); ok {
+				setOpsUpstreamError(c, resp.StatusCode, exceeded.Message, upstreamDetail)
+				if window := grokContextWindowForClient(resp.Header, exceeded.Window); window > 0 {
+					c.Header(grokContextWindowHeader, strconv.FormatInt(window, 10))
+				}
+				writeOpenAIContextLengthExceededError(c, resp.StatusCode, exceeded.Message)
+				return nil, fmt.Errorf("upstream error: %d context_length_exceeded message=%s", resp.StatusCode, exceeded.Message)
+			}
+		}
 		writeOpenAIUpstreamClientError(c, resp.StatusCode, body, upstreamMsg)
 		if isOpenAIModelNotFoundError(resp.StatusCode, body) || openAIInputTerminalCode(resp.StatusCode, body) != "" {
 			return nil, &openAIRequestTerminalError{cause: fmt.Errorf("upstream error: %d message=%s", resp.StatusCode, upstreamMsg)}
@@ -1229,3 +1243,10 @@ const (
 	OpenAIHTTPContinuationUnsupportedReason      = GatewayFailureReason("openai_http_continuation_unsupported")
 	openAICapacityShedReason                     = GatewayFailureReason("openai_capacity_shed")
 )
+
+func parseOpenAIRequestScopedRetryDelayMilliseconds(raw string) (time.Duration, bool) {
+	if millis, err := strconv.ParseFloat(raw, 64); err == nil && millis > 0 {
+		return time.Duration(millis * float64(time.Millisecond)), true
+	}
+	return 0, false
+}

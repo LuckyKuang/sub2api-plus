@@ -290,7 +290,7 @@ async function mockAdminUsage(page: Page, empty = false) {
         requested_service_tier: 'priority', response_service_tier: 'default',
         inbound_domain: 'www.demo.com', inbound_endpoint: '/v1/responses', upstream_endpoint: '/v1/responses', reasoning_effort: 'high', ip_address: `192.0.2.${id % 3 + 1}`,
         outbound_transport: id % 2 === 1 ? 'native' : 'codex_cli_bridge',
-        outbound_metadata: { transport: id % 2 === 1 ? 'native' : 'codex_cli_bridge', evidence: 'gateway_send', user_agent: 'codex-tui/0.174.0', tier_known: true, service_tier: 'priority' },
+        outbound_metadata: { transport: id % 2 === 1 ? 'native' : 'codex_cli_bridge', evidence: 'gateway_send', user_agent: 'codex-tui/0.177.3', tier_known: true, service_tier: 'priority' },
         input_tokens: 1200, output_tokens: 300, cache_creation_tokens: 0, cache_read_tokens: 0,
         input_cost: .01, output_cost: .02, total_cost: .03, actual_cost: .03, rate_multiplier: 1,
         billing_type: 0, billing_mode: 'token', stream: true, request_type: 'stream', duration_ms: 1000,
@@ -363,7 +363,7 @@ test('real admin usage lists separate controls, scrolling records and paging wit
   await expect(firstRow.locator('[data-field="endpoint"]')).toContainText(locale === 'zh' ? '入口:www.demo.com' : 'Ingress:www.demo.com')
   await expect(firstRow.locator('[data-field="endpoint"]')).toContainText(locale === 'zh' ? '入站:/v1/responses' : 'Inbound:/v1/responses')
   await expect(firstRow.locator('[data-field="endpoint"]')).toContainText(locale === 'zh' ? '上游:/v1/responses' : 'Upstream:/v1/responses')
-  await expect(firstRow.getByTestId('outbound-cell')).toContainText(locale === 'zh' ? '出站(原生): codex-tui/0.174.0' : 'Egress (native): codex-tui/0.174.0')
+  await expect(firstRow.getByTestId('outbound-cell')).toContainText(locale === 'zh' ? '出站(原生): codex-tui/0.177.3' : 'Egress (native): codex-tui/0.177.3')
   await enableUsageColumn(page, 'service_tier')
   await expect(firstRow.getByTestId('service-tier-cell')).toContainText(locale === 'zh' ? '请求 Fast' : 'Request Fast')
   await expect(firstRow.getByTestId('service-tier-cell')).toContainText(locale === 'zh' ? '响应 default' : 'Response default')

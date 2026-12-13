@@ -80,7 +80,7 @@ func TestAccountServiceUpdatePreservesExplicitCodexFingerprintModeWhenReplacemen
 			"unrelated":                  true,
 		},
 	}}
-	svc := NewAccountService(repo, nil)
+	svc := NewAccountService(repo, nil, nil)
 	replacement := map[string]any{"unrelated": false}
 
 	account, err := svc.Update(context.Background(), 1, UpdateAccountRequest{Extra: &replacement})
@@ -99,7 +99,7 @@ func TestAccountServiceUpdateRepairsMalformedCodexFingerprintModeWhenReplacement
 			CodexFingerprintModeExtraKey: false,
 		},
 	}}
-	svc := NewAccountService(repo, nil)
+	svc := NewAccountService(repo, nil, nil)
 	replacement := map[string]any{}
 
 	account, err := svc.Update(context.Background(), 1, UpdateAccountRequest{Extra: &replacement})
@@ -118,7 +118,7 @@ func TestAccountServiceUpdateRepairsMalformedCodexFingerprintModeWhenExtraOmitte
 			CodexFingerprintModeExtraKey: false,
 		},
 	}}
-	svc := NewAccountService(repo, nil)
+	svc := NewAccountService(repo, nil, nil)
 	name := "after"
 
 	account, err := svc.Update(context.Background(), 1, UpdateAccountRequest{Name: &name})

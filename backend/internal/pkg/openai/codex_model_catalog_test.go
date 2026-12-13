@@ -21,10 +21,10 @@ func TestCodexModelCatalogMatchesPinnedOfficialBytes(t *testing.T) {
 func TestCodexModelCatalogCoversReviewedRelease(t *testing.T) {
 	slugs := CodexModelCatalogSlugs()
 	require.NotEmpty(t, slugs)
-	// The reviewed release ships 14 descriptors; GPT-6.2 Sol/Astra arrival is the
-	// change that made this catalog refresh necessary.
-	require.Len(t, slugs, 14)
+	// The 0.177.3 catalog adds Astra while retaining all previous descriptors.
+	require.Len(t, slugs, 15)
 	for _, slug := range []string{
+		"gpt-6.3-astra",
 		"gpt-6.2-sol", "gpt-6.2-astra",
 		"gpt-6.1-sol", "gpt-6.1-terra",
 		"gpt-6-astra", "gpt-6-sol", "gpt-6-luna",

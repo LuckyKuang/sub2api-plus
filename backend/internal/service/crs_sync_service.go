@@ -650,7 +650,7 @@ func (s *CRSSyncService) SyncFromCRS(ctx context.Context, input SyncFromCRSInput
 		if existing != nil {
 			existingExtra = existing.Extra
 		}
-		extra, err = mergeCRSOpenAILongContextBillingExtra(existingExtra, extra)
+		extra, err = mergeCRSOpenAIExtra(AccountTypeOAuth, existingExtra, extra)
 		if err != nil {
 			item.Action = "failed"
 			item.Error = err.Error()
@@ -809,7 +809,8 @@ func (s *CRSSyncService) SyncFromCRS(ctx context.Context, input SyncFromCRSInput
 		if existing != nil {
 			existingExtra = existing.Extra
 		}
-		extra, err = mergeCRSOpenAILongContextBillingExtra(existingExtra, extra)
+		_, explicitTier := extra[OpenAIIgnoreDefaultServiceTierDowngradeExtraKey]
+		extra, err = mergeCRSOpenAIExtra(AccountTypeAPIKey, existingExtra, extra)
 		if err != nil {
 			item.Action = "failed"
 			item.Error = err.Error()
@@ -822,6 +823,10 @@ func (s *CRSSyncService) SyncFromCRS(ctx context.Context, input SyncFromCRSInput
 		}
 		removeOpenAIOAuthSessionPolicyExtra(extra)
 		reconcileCRSOllamaCloudUsageExtra(existing, PlatformOpenAI, AccountTypeAPIKey, credentials, extra)
+		baseURL, _ := credentials["base_url"].(string)
+		if !isCustomOpenAITierEndpoint(baseURL) || (!explicitTier && existing != nil && existing.GetCredential("base_url") != baseURL) {
+			delete(extra, OpenAIIgnoreDefaultServiceTierDowngradeExtraKey)
+		}
 
 		if existing == nil {
 			if !shouldCreateAccount(src.ID, selectedSet) {
@@ -1201,8 +1206,12 @@ func reconcileCRSOllamaCloudUsageExtra(
 	}
 }
 
-func mergeCRSOpenAILongContextBillingExtra(existing, updates map[string]any) (map[string]any, error) {
-	return normalizeOpenAILongContextBillingExtra(PlatformOpenAI, mergeMap(existing, updates))
+func mergeCRSOpenAIExtra(accountType string, existing, updates map[string]any) (map[string]any, error) {
+	merged, err := normalizeOpenAILongContextBillingExtra(PlatformOpenAI, mergeMap(existing, updates))
+	if err != nil {
+		return nil, err
+	}
+	return normalizeOpenAIIgnoreDefaultServiceTierDowngradeExtra(PlatformOpenAI, accountType, merged)
 }
 
 // preserveLocalOpenAIOAuthSessionPolicyExtra keeps session-sharing access

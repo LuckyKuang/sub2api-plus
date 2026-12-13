@@ -338,8 +338,10 @@ Native Responses HTTP/WS requests keep explicit execution session and custom cac
 keys separate; omitted cache keys remain omitted for both roots and subagents.
 Gateway-created compatibility adapters and legacy compact retain their own
 explicit fallback policies. Native OAuth and API-key requests use only
-`session-id`, removing legacy aliases and direct installation headers.
-Installation appears in `client_metadata` and existing canonical turn metadata.
+`session-id`, removing legacy aliases. Installation appears in `client_metadata`
+and canonical turn metadata. Codex 0.177.3 also projects that owner-mapped ID
+to `x-codex-installation-id` on authenticated official HTTPS/WSS Responses.
+Caller and override headers are discarded; a custom relay gets no direct ID.
 
 Session/thread/turn/context-window IDs use UUIDv7, preserving the timestamp of
 valid incoming v7 values. Legacy values use the durable atomic mapping store;
@@ -393,7 +395,7 @@ its result cannot overwrite a newer account binding.
 This source matrix applies identically to OAuth and API-key HTTP/WS provider
 requests, including retries, discovery and probes. Transport preference and
 inbound client classification never change the selected source.
-The November 29 manual upgrade selects stable `0.174.0`.
+The December 12 manual upgrade selects stable `0.177.3`.
 The upgrade changes only the version declaration. Valid administrator version overrides
 retain priority and every selected family, OS, architecture and terminal stays intact.
 
@@ -414,9 +416,9 @@ string clears it through an explicit null in the JSONB update.
 The exact compiled identity is:
 
 ```text
-User-Agent: codex_cli_rs/0.174.0 (Ubuntu 24.04; x86_64) xterm-256color
+User-Agent: codex_cli_rs/0.177.3 (Ubuntu 24.04; x86_64) xterm-256color
 Originator: codex_cli_rs
-Version: 0.174.0
+Version: 0.177.3
 ```
 
 The version resolver runs after source selection: a valid administrator version
@@ -667,7 +669,7 @@ Neither capability is implied by matching UA/Originator/Version.
 ## User-Agent suffix
 
 An administrator User-Agent may end with the official ` ({suffix})` group, for
-example `codex_cli_rs/0.174.0 (Ubuntu 24.04; x86_64) xterm-256color (mcp: server-a)`.
+example `codex_cli_rs/0.177.3 (Ubuntu 24.04; x86_64) xterm-256color (mcp: server-a)`.
 Pairing, validation, and manual version updates accept that form and keep the
 suffix unchanged. The gateway does not generate a suffix.
 
@@ -856,14 +858,16 @@ scoped negative model cache prevents a late old-grant response from blocking
 a replacement grant. Other models on that account remain schedulable.
 
 
-## November 29 manual version upgrade
+## December 12 manual version upgrade
 
 The compiled Codex identity and managed CLI select official stable
-[`rust-v0.174.0`](https://github.com/openai/codex/releases/tag/rust-v0.174.0)
-at `2d42293d1d32079068f1e4ed8aa70fdbf146ec01`. The source matrix above still
+[`rust-v0.177.3`](https://github.com/openai/codex/releases/tag/rust-v0.177.3)
+at `58a34cdec07973026e933ce8ee6d436df11d22b9`. The source matrix above still
 owns the client family and fingerprint. Valid explicit administrator version
 settings retain priority over the compiled default. The release's model catalog
-has the same bytes and SHA-256 as the November 18 source below. The reviewed
+adds GPT-6.3 Astra, bringing the total to 15 descriptors. The catalog SHA-256
+is `46a084eb29fd60c0c70794695f30cf0a427f02622e5c5888001bd010de64d8cb`.
+The reviewed
 archive and executable digests are embedded, and the official binary wire
 suite exercises transparent HTTP relay, task JSONL and interactive TUI.
 
@@ -948,13 +952,10 @@ gateway mirrors that contract without inventing a value:
   already exceeds it, the attempt starts on the HTTP bridge instead of dialing a
   socket it must abandon.
 
-The gateway cannot relay the header on its own 101. It accepts the downstream
-upgrade before any account is selected, while the declaration arrives with the
-upstream handshake that follows the client's first frame. The turn-level outcome
-is preserved (the oversized turn is served over HTTP exactly once), but the
-client does not learn the announced byte cap up front, so it discovers the limit
-through the size close rather than skipping the WebSocket upload. See
-`openai_ws_declared_message_limit.go`.
+The gateway advertises **its own client read limit** on the downstream 101.
+Account selection happens only after the first frame is audited, so this value
+cannot represent a specific upstream. See `openai_ws_declared_message_limit.go`
+for write enforcement and `openai_ws_message_limit.go` for HTTP bridge routing.
 
 ### Allocated response item IDs
 
@@ -990,8 +991,8 @@ See `openai_codex_account_identity.go`.
 The Codex `/models` manifest is built from the official
 `codex-rs/models-manager/models.json`, embedded byte for byte
 as `codex_models_catalog.json` and pinned by SHA-256 in
-`internal/pkg/openai/codex_model_catalog.go`. Fourteen descriptors, including
-the GPT-6.2 Sol/Astra entries added by `176cbbe92c`, replace the previous
+`internal/pkg/openai/codex_model_catalog.go`. Fifteen descriptors, including
+GPT-6.2 Sol/Astra and GPT-6.3 Astra, replace the previous
 per-model extracts and the synthesized values they could not cover.
 
 Official values are authoritative for everything the client reads: context and

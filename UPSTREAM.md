@@ -6,6 +6,30 @@ publication status. Release naming and procedures live in
 
 ## Integrated Baseline
 
+Plus imports the reviewed v0.2.27 → [v0.2.28](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.28)
+→ [v0.2.29](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.29) delta
+(peeled commits `aa5d53fe81509314f371d53e3b3aa6495ac88b00` and
+`b0d97176144fddc6e860a011bb43e10397650165`) on Plus
+`2abff2a45d00890d05e39aa9dc7c54235b5024af`. The common ancestor remains
+v0.2.22, so this is a selective import.
+
+The delta includes GPT-6.3 Astra, reasoning and tier policy, per-window quota
+resets, image inputs on the unified generation endpoint, continuation and SSE
+handling, cross-platform Composite dispatch, Ollama Cloud, Gemini/Antigravity
+compatibility, billing, payment reconciliation and administration changes.
+Migration 326 extends the platform constraints while retaining StepFun. The
+independent OpenAI review pins the Codex catalog, managed CLI and compiled
+identity to [rust-v0.177.3](https://github.com/openai/codex/releases/tag/rust-v0.177.3).
+
+Plus retains immediate external concurrency rejection (including WS turns),
+full canonical prompt audit before side effects, credential-owner identity,
+manual version pinning, frozen prices, session isolation, existing Zstd handling
+and Plus release tooling. The upstream WS user wait queue, inline prompt
+redaction, automated catalog identity, duplicate compression implementation,
+branding and unrelated dependency pins are excluded.
+
+## Previous v0.2.27 baseline
+
 Plus prepares the reviewed v0.2.26→v0.2.27 delta from
 [official v0.2.27](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.27),
 peeled commit `4f41f253f4422753ce7ba16f7ad7ab5d0bdf05e5`, on branch
@@ -315,8 +339,8 @@ strict proxy binding and frozen billing contracts remain mandatory.
 This import adds scoped administrator keys, owner-bound Grok catalog diagnostics,
 and opt-in image-count billing for dedicated image requests. New upstream SQL
 migrations 247/248 are imported as 302/303, preserving deployed Plus migrations.
-At the v0.2.19 import Codex used manually selected 0.165.0; the current
-0.170.0 identity and reviewed Terra descriptor follow the official-agent baseline;
+At the v0.2.19 import Codex used manually selected 0.165.0; the later
+0.170.0 identity and reviewed Terra descriptor followed the official-agent baseline;
 Terra API pricing/specifications are verified separately from the pinned client
 descriptor. Shared domestic-provider keyword/90% quota cooldown heuristics remain
 deferred. DeepSeek Pro pricing no longer switches
@@ -391,9 +415,9 @@ These identifiers describe the current source revision. The release mapping
 below records its publication status.
 
 ```text
-Git/GitHub: v0.2.27+custom.001
-Application: 0.2.27+custom.001
-GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.27-custom.001
+Git/GitHub: v0.2.29+custom.001
+Application: 0.2.29+custom.001
+GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.29-custom.001
 ```
 
 ## Release Mapping
@@ -491,6 +515,7 @@ GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.27-custom.001
 | `v0.2.26+custom.001` | `v0.2.26` | `9494105c7e350937a61bd78b3f913a5a10867f58` | published |
 | `v0.2.26+custom.002` | `v0.2.26` | `9494105c7e350937a61bd78b3f913a5a10867f58` | published |
 | `v0.2.27+custom.001` | `v0.2.27` | `4f41f253f4422753ce7ba16f7ad7ab5d0bdf05e5` | published |
+| `v0.2.29+custom.001` | `v0.2.29` | `b0d97176144fddc6e860a011bb43e10397650165` | planned |
 
 `v0.2.15+custom.003` records the integrated official main snapshot in the
 Official Commit column. Its tagged official baseline remains

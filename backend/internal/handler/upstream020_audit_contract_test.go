@@ -41,7 +41,7 @@ func TestUpstream020NativeImageAuditsPrecedeSideEffects(t *testing.T) {
 				coordinator, supplier := newCountTokensAuditCoordinator(t, engine, true, 1)
 				account := service.Account{ID: 101, Platform: service.PlatformOpenAI, Type: accountType, Status: service.StatusActive, Schedulable: true, Concurrency: 1, Credentials: map[string]any{"access_token": "fixture", "api_key": "fixture"}}
 				h, boundary := newCodexCLIIngressHandler(t, coordinator, []service.Account{account}, false)
-				c, w := codexCLIIngressContext(`{"model":"gpt-image-2.6-flare","prompt":"audit native image","complexity":"high","svg":{"model":"gpt-6.1-sol"},"future_options":{"opaque":true}}`, true)
+				c, w := codexCLIIngressContext(`{"model":"gpt-image-2.6-flare","prompt":"audit native image","images":[{"image_url":"https://example.com/source.png"}],"mask":{"image_url":"https://example.com/mask.png"},"markup":{"image_url":"https://example.com/markup.png"},"complexity":"high","svg":{"model":"gpt-6.1-sol"},"future_options":{"opaque":true}}`, true)
 				c.Request.URL.Path = "/v1/images/generations"
 				c.Request.Header.Set("Content-Type", "application/json")
 				key, _ := middleware2.GetAPIKeyFromContext(c)
@@ -59,10 +59,18 @@ func TestUpstream020NativeImageAuditsPrecedeSideEffects(t *testing.T) {
 
 // Native edits add markup as a distinct image input. The canonical contract
 // must audit it alongside the prompt, primary image and mask (coverage doc).
+// Both routes must audit valid base, mask and markup input. Unknown siblings
+// retain the text, URLs never enter the prompt, and denial precedes selection.
 func TestUpstream020MarkupEntersCanonicalAudits(t *testing.T) {
+	for _, endpoint := range []string{"/v1/images/edits", "/v1/images/generations"} {
+		t.Run(endpoint, func(t *testing.T) { testUnifiedImageAudits(t, endpoint) })
+	}
+}
+
+func testUnifiedImageAudits(t *testing.T, endpoint string) {
 	const body = `{"model":"gpt-image-2.6-flare","prompt":"edit the diagram","images":[{"image_url":"https://example.com/base.png"}],"mask":{"image_url":"https://example.com/mask.png"},"markup":{"image_url":"https://example.com/markup.png"},"svg":{"model":"gpt-6.1-sol"},"future_options":{"opaque":true}}`
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
-	c.Request = httptest.NewRequest(http.MethodPost, "/v1/images/edits", nil)
+	c.Request = httptest.NewRequest(http.MethodPost, endpoint, nil)
 	c.Request.Header.Set("Content-Type", "application/json")
 	parsed, err := (&service.OpenAIGatewayService{}).ParseOpenAIImagesRequest(c, []byte(body))
 	require.NoError(t, err)

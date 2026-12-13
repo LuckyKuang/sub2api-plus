@@ -44,4 +44,5 @@ do
   done < "$gateway_variables"
 done
 
+sh deploy/tests/docker-compose-simple-mode-env-test.sh
 printf 'docker compose Gateway environment test passed\n'

@@ -164,7 +164,7 @@ func TestForwardSystemOneAppliesAccountModelMapping(t *testing.T) {
 	require.Equal(t, []byte(responseBody), result.Body)
 	apiKey := &APIKey{Group: &Group{Platform: PlatformTypeSafe}}
 	usageFields := ChannelUsageFields{OriginalModel: result.Model, BillingModelSource: BillingModelSourceUpstream}
-	billingModel := svc.recordUsageBillingModel(context.Background(), apiKey, &result.ForwardResult, usageFields)
+	billingModel := svc.recordUsageBillingModel(context.Background(), apiKey, account, &result.ForwardResult, usageFields)
 	require.Equal(t, "decision-model-preview", billingModel)
 	price, err := svc.billingService.GetModelPricingForPlatform(context.Background(), PlatformTypeSafe, billingModel)
 	require.NoError(t, err)

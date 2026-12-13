@@ -797,6 +797,10 @@ func modelLookupCandidates(model string) []string {
 	// before looking at any registered spelling of its native SKU.
 	add(normalized)
 	add(lastPricingSegment(normalized))
+	// Only register the exact hosted variant. Distinct sizes have different prices.
+	if sku, cloud := strings.CutSuffix(lastPricingSegment(normalized), "-cloud"); cloud && strings.Contains(sku, ":") {
+		add(sku)
+	}
 	for i := 0; i < len(out); i++ {
 		candidate := out[i]
 		add(canonicalizeOpenAIModelAliasSpelling(candidate))

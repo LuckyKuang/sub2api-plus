@@ -10,14 +10,14 @@ import (
 )
 
 func TestCodexManualUpgradePreservesSourceAndFingerprintOnWire(t *testing.T) {
-	// Oracle: official stable rust-v0.174.0, peeled 2d42293d1d32079068f1e4ed8aa70fdbf146ec01;
+	// Oracle: official stable rust-v0.177.3, peeled 58a34cdec07973026e933ce8ee6d436df11d22b9;
 	// docs/protocols/CODEX_CLIENT_PROFILES.md source matrix and version-only contract.
 	for _, kind := range []string{AccountTypeOAuth, AccountTypeAPIKey} {
 		for _, tc := range []struct{ name, accountUA, globalUA, pinnedVersion, source, ua, originator, version string }{
-			{"compiled", "", "", "", "compiled_default", "codex_cli_rs/0.174.0 (Ubuntu 24.04; x86_64) xterm-256color", "codex_cli_rs", "0.174.0"},
-			{"account before global", "codex_vscode/0.164.0 (Windows 11; aarch64) WindowsTerminal", "codex_cli_rs/0.163.0 (Ubuntu 22.04; x86_64) tmux", "", "account", "codex_vscode/0.174.0 (Windows 11; aarch64) WindowsTerminal", "codex_vscode", "0.174.0"},
-			{"invalid account falls to global", "foreign/1.0", "codex_cli_rs/0.163.0 (Ubuntu 22.04; x86_64) tmux", "", "global", "codex_cli_rs/0.174.0 (Ubuntu 22.04; x86_64) tmux", "codex_cli_rs", "0.174.0"},
-			{"invalid both fall to compiled", "foreign/1.0", "foreign/2.0", "", "compiled_default", "codex_cli_rs/0.174.0 (Ubuntu 24.04; x86_64) xterm-256color", "codex_cli_rs", "0.174.0"},
+			{"compiled", "", "", "", "compiled_default", "codex_cli_rs/0.177.3 (Ubuntu 24.04; x86_64) xterm-256color", "codex_cli_rs", "0.177.3"},
+			{"account before global", "codex_vscode/0.164.0 (Windows 11; aarch64) WindowsTerminal", "codex_cli_rs/0.163.0 (Ubuntu 22.04; x86_64) tmux", "", "account", "codex_vscode/0.177.3 (Windows 11; aarch64) WindowsTerminal", "codex_vscode", "0.177.3"},
+			{"invalid account falls to global", "foreign/1.0", "codex_cli_rs/0.163.0 (Ubuntu 22.04; x86_64) tmux", "", "global", "codex_cli_rs/0.177.3 (Ubuntu 22.04; x86_64) tmux", "codex_cli_rs", "0.177.3"},
+			{"invalid both fall to compiled", "foreign/1.0", "foreign/2.0", "", "compiled_default", "codex_cli_rs/0.177.3 (Ubuntu 24.04; x86_64) xterm-256color", "codex_cli_rs", "0.177.3"},
 			{"explicit previous release pin", "codex_vscode/0.163.0 (Windows 11; aarch64) WindowsTerminal", "", "0.170.0", "account", "codex_vscode/0.170.0 (Windows 11; aarch64) WindowsTerminal", "codex_vscode", "0.170.0"},
 		} {
 			t.Run(kind+"/"+tc.name, func(t *testing.T) {

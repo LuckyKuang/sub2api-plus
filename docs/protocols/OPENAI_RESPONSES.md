@@ -80,6 +80,23 @@ account. An image turn rejected by group policy also closes with `1008`.
 
 ## Compatibility and per-turn billing
 
+GPT-6.3 Astra uses the manually pinned Codex catalog. Forwarding preserves
+dated model IDs and the supported `max` effort unless the group imposes a
+lower ceiling. On this model, an object at
+`reasoning.experimental.persistent` also obeys an active group ceiling:
+deny mode rejects the request and cap mode removes the object. The gateway
+applies the policy to the final routed model, including passthrough, Chat
+adapters and subsequent WebSocket turns.
+
+The built-in `gpt-6.3-astra` card, including its dated snapshot, is distinct
+from `gpt-6-astra`. Per million tokens it charges $8 input, $40 output,
+$0.40 cache reads, $10 for 30-minute writes and $20 for 12-hour writes.
+Fast doubles these amounts. There is no Ultrafast tier. Where long-context
+billing applies, the first higher-priced request has 272,001 input tokens
+(2× input, 1.5× output); subscription OAuth remains exempt. Tool calls
+require a Responses-capable upstream, including requests converted from
+Messages and Chat Completions.
+
 OpenAI API-key accounts in passthrough mode accept every model by default.
 The account `extra.openai_passthrough_model_filter` switch defaults to `false`.
 When explicitly enabled together with `extra.openai_passthrough`, scheduling
@@ -101,7 +118,11 @@ OpenAI Fast/default settlement uses the final outbound tier. A request whose las
 prepared body carries `priority` or `fast` is billed at the Fast card when the
 upstream response declares `default`; this covers OAuth, setup-token and API-key
 credentials, including official direct and compatible relay connections. The rule
-applies only to that combination. An explicit `flex` declaration still
+does not generally extend to API-key Ultra Fast. OAuth-like accounts ignore a
+`default` echo for Ultra Fast too. A custom OpenAI API-key relay can opt into
+the same treatment with `extra.openai_ignore_default_service_tier_downgrade`
+(default off). The option is validated against the effective destination;
+returning to an official endpoint clears it. An explicit `flex` declaration still
 downgrades, a policy-filtered Fast request is billed at the tier actually sent,
 and a response cannot raise an untiered request or an API-key Ultra Fast request.
 Request, response and billing diagnostics remain separate, and historical usage
@@ -361,8 +382,11 @@ failover while remaining stable for repeated sends to the same owner. Native
 sessions and threads use UUIDv7. Valid incoming UUIDv7 timestamps are retained;
 legacy IDs use an atomic durable UUIDv7 mapping. Installation uses a preserved
 configured device pin or a persistent UUIDv4 mapping. It is carried in body
-`client_metadata` and canonical turn metadata, never a direct
-`x-codex-installation-id` Responses/WS header. Both OAuth and API-key native
+`client_metadata` and canonical turn metadata. For authenticated HTTPS/WSS
+Responses on supported official origins, Codex 0.177.3 also sends the mapped
+`x-codex-installation-id` when available. Inbound and override values are
+removed before projection. Custom relays, other paths and unauthenticated
+requests receive no direct installation header. Both OAuth and API-key native
 requests emit the official `session-id` spelling and remove `session_id` and
 `conversation_id`; compatible supplier protocols retain their defined aliases.
 Inbound legacy aliases remain accepted for sticky routing.
@@ -467,6 +491,14 @@ is never assumed to be the 7-day window. Reset scoring prefers the canonical
 time does not slide the countdown forward on each score. Scheduler weights,
 pause thresholds, and Plus session/quota accounting are unchanged.
 
+Automatic credit reset is opt-in on the primary OpenAI OAuth account only.
+With `auto_reset_credit_enabled`, the 5h and 7d windows each have a reset
+threshold (default 1.0) and an independent `auto_reset_credit_5h_disabled`
+or `auto_reset_credit_7d_disabled` flag. Reaching an enabled threshold
+pauses selection pending reset. Disabling a window does not disable its
+ordinary quota pause. Between the pause and reset thresholds, scheduling
+requires fresh evidence of an available credit.
+
 ## Upstream Capacity Shed
 
 OpenAI capacity-shed signals (`server_is_overloaded`, `slow_down`, and messages
@@ -481,9 +513,11 @@ no-retry rule applies whether or not a model cooldown matches.
 
 When forwarding these capacity events, Plus uses `server_error` for both
 `server_is_overloaded` and `slow_down`, preserving the original message.
+The rewritten event omits embedded retry-delay headers and reset hints.
+This does not remove the reset metadata from real rate-limit events.
 The pinned Codex SSE parser classifies the original `slow_down` as a rate
 limit and `server_is_overloaded` as overload. Plus keeps
-`rate_limit_exceeded` intact. [Codex SSE error parser](https://github.com/openai/codex/blob/2d42293d1d32079068f1e4ed8aa70fdbf146ec01/codex-rs/codex-api/src/sse/responses_error.rs#L82-L98)
+`rate_limit_exceeded` intact. [Codex SSE error parser](https://github.com/openai/codex/blob/58a34cdec07973026e933ce8ee6d436df11d22b9/codex-rs/codex-api/src/sse/responses_error.rs#L82-L98)
 Codex WebSocket HTTP-bridge and native WS turns deliver that rewritten event
 on the current connection instead of switching accounts or closing with a
 generic proxy failure.
@@ -968,8 +1002,10 @@ Native Codex WebSocket upstreams receive the same string-`input` normalization a
 HTTP Responses: a nonempty string becomes one user message and whitespace becomes
 an empty list. Only the outbound copy changes; the original payload remains the
 audit, replay and session-history source. Agent namespace `function_call_output`
-items without `call_id`, including `browser_tabs` and future context names, are
-normalized to untrusted user text under the canonical audit boundary.
+items without `call_id`, including `browser_tabs` and future context names,
+are audited as untrusted context. Native non-flattened Responses preserve the
+source namespace. Compact and flattened requests strip residual namespaces;
+third-party HTTP destinations receive the user-text adaptation described below.
 
 Client-visible `response.failed` and `error` events strip only the upstream
 `misalignment` detail on HTTP/SSE, native WS, WSv2 and HTTP-bridge paths. Stable
@@ -979,8 +1015,9 @@ gateway emits an API-key-isolated `X-Session-ID` derived from the canonical
 session source without selecting or replacing outbound identity.
 
 HTTP-bridge replay history is byte-bounded. When a turn cannot be retained, the
-gateway drops the history atomically; a later continuation that requires it closes
-with `1013` and asks the client to reconnect with full input. An independent
+gateway drops the history atomically. A subsequent frame requiring that lost
+history closes with `1012` before admission. An in-progress turn that exceeds
+the history budget closes with `1013`. Both require full input on reconnect. An independent
 uncached turn still retains its current-turn failover payload.
 
 `gateway.openai_retry_on_connection_reset_before_output` defaults to `false`.
@@ -998,11 +1035,21 @@ sessions independently from per-turn user and account concurrency:
 ```yaml
 gateway:
   openai_ws:
+    http_bridge_enabled: true
+    http_bridge_threshold_bytes: 0
     client_first_message_timeout_seconds: 30
     ingress_inter_turn_idle_timeout_seconds: 300
     max_ingress_connections_per_api_key: 64
 ```
 
+- The gateway announces its own read limit via
+  `x-codex-websocket-max-message-bytes`. The optional first-frame HTTP bridge
+  uses a separate routing hint from the account's last successful handshake.
+  A positive limit up to 1 GiB is usable for 24 hours; a new handshake with
+  no valid hint clears it. Reserve 1 MiB when the hint exceeds that margin.
+  A positive configured threshold caps that value. With neither, use 15 MiB.
+  This routing hint never raises the socket's enforced write limit or the
+  gateway's read limit.
 - The first-message timeout covers receiving and decompressing the complete
   first client message.
 - The inter-turn timeout closes idle sockets after a completed turn; `0`
@@ -1340,6 +1387,9 @@ return base64 and do not support that legacy parameter, per the
 [official Images API](https://developers.openai.com/api/reference/resources/images/methods/generate).
 Transport-error cooldown remains enabled unless
 `gateway.disable_openai_transport_error_cooldown` is explicitly true.
+For pool-mode accounts a reachability failure can switch attempts without
+cooling down the entire account. Rejected proxy credentials remain a
+persistent failure. A shared proxy still uses its own circuit.
 Native Anthropic-to-Chat/Responses conversion preserves the original read-limit
 or cancellation error in the returned error chain, including buffered responses.
 Already observed usage remains available as incomplete usage; failed streams

@@ -2566,13 +2566,13 @@ func TestProxyOpenAIWSHTTPBridgeTurn_StagesCodexFingerprint(t *testing.T) {
 	}
 
 	// OUTBOUND_IDENTITY.md: installation belongs in provider-defined body
-	// metadata. Never synthesize account-wide session or direct installation headers.
+	// metadata. Only the mapped installation ID goes to the official Responses header.
 	full := newTestOAuthAccount(7101, map[string]any{"codex_fingerprint_mode": "full"})
 	ids := resolveCodexFingerprintIDsFromRequest(full, nil)
 	require.NotNil(t, ids)
 	first, body := run(full)
 	require.Empty(t, first.Header.Get("session_id"))
-	require.Empty(t, first.Header.Get("x-codex-installation-id"))
+	require.Equal(t, ids.installationID, first.Header.Get("x-codex-installation-id"))
 	require.Equal(t, ids.installationID, gjson.GetBytes(body, "client_metadata.x-codex-installation-id").String())
 	_, nextBody := run(full)
 	require.Equal(t, gjson.GetBytes(body, "client_metadata.x-codex-installation-id").String(), gjson.GetBytes(nextBody, "client_metadata.x-codex-installation-id").String())

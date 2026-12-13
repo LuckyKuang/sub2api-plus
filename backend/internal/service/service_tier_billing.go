@@ -71,8 +71,8 @@ func serviceTierCostRank(tier string) (rank int, known bool) {
 // observation remains the only trusted request-side evidence.
 //
 // OAuth-like credentials also retain their earlier behaviour for every tier on
-// a default echo, including Ultra Fast. API-key Ultra Fast is intentionally not
-// covered and keeps the generic downgrade. Other combinations keep the generic
+// a default echo, including Ultra Fast. API-key Ultra Fast keeps the generic downgrade
+// unless an eligible custom relay explicitly ignores default. Other combinations keep the generic
 // response contract: an explicit flex downgrade still lowers the bill, a
 // response cannot raise an untiered request, and unknown or missing declarations
 // leave the requested tier unchanged.
@@ -81,7 +81,7 @@ func ResolveOpenAIServiceTierBilling(account *Account, requested, observed strin
 	if account == nil || !account.IsOpenAI() || !openAIResponseDefaultTierIsNonAuthoritative(resolution.Observed) {
 		return resolution
 	}
-	if account.IsOpenAIOAuthLike() || resolution.Requested == OpenAIFastTierPriority || resolution.Requested == "fast" {
+	if account.IgnoresOpenAIDefaultServiceTierDowngrade() || resolution.Requested == OpenAIFastTierPriority || resolution.Requested == "fast" {
 		resolution.Billing = resolution.Requested
 		resolution.Downgraded = false
 	}

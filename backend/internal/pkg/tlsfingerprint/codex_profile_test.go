@@ -26,28 +26,28 @@ import (
 type baseline struct {
 	Version string `json:"version"`
 	TLS     struct {
-		CipherSuites        []uint16 `json:"cipher_suites"`
-		Extensions          []uint16 `json:"extensions"`
-		SupportedVersions   []uint16 `json:"supported_versions"`
-		SupportedGroups     []uint16 `json:"supported_groups"`
-		PointFormats        []uint16 `json:"point_formats"`
-		SignatureAlgorithms []uint16 `json:"signature_algorithms"`
-		ALPN                []string `json:"alpn"`
-		KeyShareGroups      []uint16 `json:"key_share_groups"`
-		PSKModes            []uint16 `json:"psk_modes"`
-		ServerName              string     `json:"server_name"`
-		JA3Raw                  string     `json:"ja3_raw"`
-		JA3Hash                 string     `json:"ja3_hash"`
-		JA3HashSamples          []string   `json:"ja3_hash_samples"`
-		JA4                     string     `json:"ja4"`
-		ExtensionOrderSamples   [][]uint16 `json:"extension_order_samples"`
-		ExtensionOrderRandomized bool      `json:"extension_order_randomized"`
+		CipherSuites             []uint16   `json:"cipher_suites"`
+		Extensions               []uint16   `json:"extensions"`
+		SupportedVersions        []uint16   `json:"supported_versions"`
+		SupportedGroups          []uint16   `json:"supported_groups"`
+		PointFormats             []uint16   `json:"point_formats"`
+		SignatureAlgorithms      []uint16   `json:"signature_algorithms"`
+		ALPN                     []string   `json:"alpn"`
+		KeyShareGroups           []uint16   `json:"key_share_groups"`
+		PSKModes                 []uint16   `json:"psk_modes"`
+		ServerName               string     `json:"server_name"`
+		JA3Raw                   string     `json:"ja3_raw"`
+		JA3Hash                  string     `json:"ja3_hash"`
+		JA3HashSamples           []string   `json:"ja3_hash_samples"`
+		JA4                      string     `json:"ja4"`
+		ExtensionOrderSamples    [][]uint16 `json:"extension_order_samples"`
+		ExtensionOrderRandomized bool       `json:"extension_order_randomized"`
 	} `json:"tls"`
 }
 
 func loadBaseline(t *testing.T) baseline {
 	t.Helper()
-	path := filepath.Join("testdata", "codex-0.174.0-tls-baseline.json")
+	path := filepath.Join("testdata", "codex-0.177.3-tls-baseline.json")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read baseline: %v", err)
@@ -340,7 +340,7 @@ func ja4Of(h parsedHello) string {
 }
 
 func TestCodexProfileBaselinePinMatchesDocument(t *testing.T) {
-	path := filepath.Join("testdata", "codex-0.174.0-tls-baseline.json")
+	path := filepath.Join("testdata", "codex-0.177.3-tls-baseline.json")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read baseline: %v", err)

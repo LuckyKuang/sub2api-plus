@@ -32,6 +32,7 @@ func DefaultPricingFallbackModels() map[string]string {
 		PlatformTypeSafe:    "jev-latest",
 		PlatformCommandCode: "deepseek-v4.1-flash",
 		PlatformCline:       "deepseek-v4.1-flash",
+		PlatformOllamaCloud: "", // Require a price for the actual hosted SKU.
 	}
 }
 
