@@ -239,6 +239,7 @@ func TestStripOpenAIImageGenerationToolsFromRawPayload(t *testing.T) {
 		payload := []byte(`{
 			"type":"response.create",
 			"model":"gpt-5.4",
+			"client_metadata":{"x-codex-turn-metadata":{"opaque":9007199254740993}},
 			"tools":[
 				{"type":"function","name":"shell"},
 				{"type":"image_generation","output_format":"png"}
@@ -250,6 +251,7 @@ func TestStripOpenAIImageGenerationToolsFromRawPayload(t *testing.T) {
 
 		require.NoError(t, err)
 		require.True(t, changed)
+		require.Equal(t, "9007199254740993", gjson.GetBytes(updated, "client_metadata.x-codex-turn-metadata.opaque").Raw)
 		require.False(t, gjson.GetBytes(updated, `tools.#(type=="image_generation")`).Exists())
 		require.True(t, gjson.GetBytes(updated, `tools.#(type=="function")`).Exists())
 		require.False(t, gjson.GetBytes(updated, "tool_choice").Exists())

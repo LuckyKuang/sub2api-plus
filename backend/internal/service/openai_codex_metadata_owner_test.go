@@ -62,6 +62,7 @@ func codexMetadataOwnerInput(t *testing.T, messages bool) ([]byte, string) {
 		"forked_from_thread_id": "legacy-parent", "turn_id": "legacy-turn", "parent_turn_id": "legacy-turn",
 		"root_turn_id": "legacy-turn", "window_id": "legacy-thread:4", "context_window_id": "legacy-context-window",
 		"turn_started_at_unix_ms": int64(1730000000000), "installation_id": "legacy-installation",
+		"opaque": json.Number("9007199254740993"),
 	}
 	encoded, err := json.Marshal(metadata)
 	require.NoError(t, err)
@@ -70,6 +71,7 @@ func codexMetadataOwnerInput(t *testing.T, messages bool) ([]byte, string) {
 		"forked_from_thread_id": "legacy-parent", "turn_id": "legacy-turn", "parent_turn_id": "legacy-turn",
 		"root_turn_id": "legacy-turn", "x-codex-window-id": "legacy-thread:4",
 		"context_window_id": "legacy-context-window", "x-codex-turn-metadata": string(encoded),
+		"opaque": json.Number("9007199254740993"),
 	}
 	payload := map[string]any{
 		"model": "gpt-5.4", "instructions": "be helpful", "stream": false,
@@ -247,6 +249,7 @@ func TestCodexHTTPMetadataUsesAcquiredOwnerAfterSelectedRowRelink(t *testing.T) 
 			racedTurnMetadata := gjson.Parse(raced.headers.Get("x-codex-turn-metadata"))
 			newTurnMetadata := gjson.Parse(newOnly.headers.Get("x-codex-turn-metadata"))
 			require.True(t, racedTurnMetadata.IsObject())
+			require.Equal(t, "9007199254740993", racedTurnMetadata.Get("opaque").Raw)
 			require.Equal(t, "11111111-1111-4111-8111-111111111111", racedTurnMetadata.Get("installation_id").String())
 			require.Equal(t, "22222222-2222-4222-8222-222222222222", newTurnMetadata.Get("installation_id").String())
 			for _, field := range []string{"session_id", "thread_id", "parent_thread_id", "forked_from_thread_id", "turn_id", "parent_turn_id", "root_turn_id", "window_id", "context_window_id"} {
@@ -266,6 +269,8 @@ func TestCodexHTTPMetadataUsesAcquiredOwnerAfterSelectedRowRelink(t *testing.T) 
 				racedMetadata := gjson.GetBytes(raced.body, "client_metadata")
 				newMetadata := gjson.GetBytes(newOnly.body, "client_metadata")
 				require.True(t, racedMetadata.IsObject())
+				require.Equal(t, "9007199254740993", racedMetadata.Get("opaque").Raw)
+				require.Equal(t, "9007199254740993", gjson.Get(racedMetadata.Get("x-codex-turn-metadata").String(), "opaque").Raw)
 				require.JSONEq(t, oldMetadata.Raw, racedMetadata.Raw)
 				require.Equal(t, "11111111-1111-4111-8111-111111111111", racedMetadata.Get("x-codex-installation-id").String())
 				for _, field := range []string{"session_id", "thread_id", "parent_thread_id", "turn_id", "x-codex-window-id", "context_window_id"} {

@@ -926,7 +926,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		}
 		if account.UsesOpenAICodexProtocol() && owner.GetOpenAIDeviceID() != "" {
 			var decoded map[string]any
-			if err := json.Unmarshal(body, &decoded); err != nil {
+			if err := decodeOpenAIJSONUseNumber(body, &decoded); err != nil {
 				return nil, err
 			}
 			if applyCodexClientMetadata(decoded, owner) {

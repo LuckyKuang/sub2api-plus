@@ -445,8 +445,8 @@ func rewriteCodexTurnMetadataFields(h http.Header, fields map[string]any) {
 		return
 	}
 	raw := strings.TrimSpace(values[0])
-	var metadata map[string]any
-	if err := json.Unmarshal([]byte(raw), &metadata); err != nil || metadata == nil {
+	metadata := decodeCodexTurnMetadata(raw)
+	if metadata == nil {
 		metadata = make(map[string]any, len(fields))
 	}
 	for k, v := range fields {
@@ -508,7 +508,7 @@ func applyCodexFingerprintClientMetadataRaw(body []byte, ids *codexFingerprintID
 
 	existing := map[string]any{}
 	if cm := gjson.GetBytes(body, "client_metadata"); cm.IsObject() {
-		if err := json.Unmarshal([]byte(cm.Raw), &existing); err != nil {
+		if err := decodeOpenAIJSONUseNumber([]byte(cm.Raw), &existing); err != nil {
 			return body, false, fmt.Errorf("decode client_metadata for fingerprint: %w", err)
 		}
 	}
@@ -536,18 +536,7 @@ func rewriteClientMetadataEmbeddedTurnMetadata(clientMetadata map[string]any, fi
 	if !exists {
 		return
 	}
-	var metadata map[string]any
-	switch typed := value.(type) {
-	case string:
-		_ = json.Unmarshal([]byte(typed), &metadata)
-	case map[string]any:
-		metadata = typed
-	case map[string]string:
-		metadata = make(map[string]any, len(typed))
-		for key, item := range typed {
-			metadata[key] = item
-		}
-	}
+	metadata := decodeCodexTurnMetadata(value)
 	if metadata == nil {
 		metadata = make(map[string]any, len(fields))
 	}

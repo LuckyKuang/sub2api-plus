@@ -5,6 +5,27 @@ import (
 	"unicode/utf16"
 )
 
+// The official carrier is a JSON string. Compatibility clients also send the
+// object directly. Both representations must go through the same ID mapper.
+func decodeCodexTurnMetadata(value any) map[string]any {
+	switch typed := value.(type) {
+	case string:
+		var metadata map[string]any
+		if err := decodeOpenAIJSONUseNumber([]byte(typed), &metadata); err == nil {
+			return metadata
+		}
+	case map[string]any:
+		return typed
+	case map[string]string:
+		metadata := make(map[string]any, len(typed))
+		for key, item := range typed {
+			metadata[key] = item
+		}
+		return metadata
+	}
+	return nil
+}
+
 // Turn metadata is also used as an HTTP header, including when carried in WS JSON.
 func marshalCodexTurnMetadata(metadata map[string]any) ([]byte, error) {
 	raw, err := json.Marshal(metadata)

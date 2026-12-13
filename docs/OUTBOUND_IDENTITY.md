@@ -1647,6 +1647,14 @@ projection is never a source. Without a mapped value or on a custom relay,
 omit this header. Session and thread IDs remain separate. Manual identity
 selection stays credential owner → global Codex setting → compiled default.
 
+Typed references in string and object forms of embedded turn metadata share
+the same owner mapping, including when fingerprint projection is off.
+The [carrier contract](protocols/CODEX_CLIENT_PROFILES.md) applies to HTTP,
+passthrough, Responses Lite, WS and the WS-to-HTTP bridge. Wire regressions
+cover precision, retries and owner changes in
+`openai_codex_typed_identity_regression_test.go`, `openai_codex_metadata_owner_test.go`
+and `openai_ws_credential_state_regression_test.go`.
+
 Ollama Cloud uses the compatible `ollama_cloud:apikey` policy. Its native
 preset is Codex; explicit account and compatible global mappings take
 precedence. Probe and inference use the selected identity. The provider is

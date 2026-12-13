@@ -625,6 +625,7 @@ func TestOpenAIGatewayService_OAuthPassthrough_FlattenEnabledNamespaceRequestAnd
 	originalBody := []byte(`{
 		"model":"gpt-5.5",
 		"stream":true,
+		"client_metadata":{"opaque":9007199254740993},
 		"instructions":"local-test-instructions",
 		"tools":[
 			{"type":"function","name":"plain","description":"keep","parameters":{"type":"object"}},
@@ -668,6 +669,7 @@ func TestOpenAIGatewayService_OAuthPassthrough_FlattenEnabledNamespaceRequestAnd
 	require.NotNil(t, result)
 
 	require.Len(t, gjson.GetBytes(upstream.lastBody, "tools").Array(), 2)
+	require.Equal(t, "9007199254740993", gjson.GetBytes(upstream.lastBody, "client_metadata.opaque").Raw)
 	require.Equal(t, "plain", gjson.GetBytes(upstream.lastBody, "tools.0.name").String())
 	require.Equal(t, "function", gjson.GetBytes(upstream.lastBody, "tools.1.type").String())
 	require.Equal(t, "collaboration__spawn_agent", gjson.GetBytes(upstream.lastBody, "tools.1.name").String())

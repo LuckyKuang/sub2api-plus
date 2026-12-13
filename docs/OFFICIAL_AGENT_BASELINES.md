@@ -79,6 +79,13 @@ ZCode's selected product version matches the published
 the project-access-token implementation at the reviewed commit. DeepSeek
 explicitly follows the `dsh-v0.2.2-rc.1` prerelease; it is not a stable Release.
 
+The supplementary Codex source comparison at `640a5d9e24` confirms
+`codex-rs/core/src/responses_metadata.rs` builds string-valued client metadata.
+Object-shaped embedded metadata is gateway compatibility input, not a change
+to the reviewed CLI version. See `service/openai_codex_turn_metadata.go`,
+`service/openai_codex_account_identity.go` and
+`service/openai_codex_fingerprint.go` for normalization and owner projection.
+
 | Agent | Official code entrypoints to review | Project owners |
 | --- | --- | --- |
 | Codex | `codex-rs/login/src/auth/default_client.rs`, `codex-rs/model-provider`, `codex-rs/model-provider-info/src/lib.rs` (`uses_openai_actor_authorization`), `codex-rs/codex-api`, auth and WebSocket clients, `codex-rs/protocol/src/{session_id,thread_id}.rs`, `codex-rs/runtime-agent-instance/src/installation_id.rs`, `codex-rs/core/src/{responses_metadata,client,realtime_conversation}.rs`, `codex-rs/core/src/state/auto_compact_window.rs`, `codex-rs/core/src/session/mod.rs`, `codex-rs/exec/src/exec_events.rs`, `codex-rs/responses-api-proxy/src/{lib,read_api_key}.rs` | `service/openai_codex_identity.go`, `service/account_header_override.go`, `openai_gateway_service.go`, `openai_ws_client.go`, `pkg/openai`, `internal/codexcli`, `service/codex_cli_{account,forward,request,bridge_setting,bridge_transport}.go`, `service/openai_plugin_transport.go`, `service/openai_codex_transport.go`, `tools/test_codex_cli_wire.py`, complete Codex transport/identity suites |

@@ -50,7 +50,11 @@ func TestCodexProtocolOptionsPreserveCanonicalAuditContent(t *testing.T) {
 		for _, input := range []struct{ body, want string }{
 			{`[{"type":"additional_tools","tools":[{"type":"namespace","name":"shell","tools":[]}]},{"type":"message","role":"user","content":[{"type":"input_text","text":"audit current request"},{"type":"future_media","opaque":true}]}]`, "audit current request"},
 			{`[{"type":"future_item","opaque":{"value":1}}]`, ""},
-			// SECURITY_AUDIT_CONTENT_COVERAGE.md: the final input item is current.
+			// A trailing unknown cannot hide a recognized sibling, or revive a
+			// historical turn across an intervening recognized control.
+			{`[{"type":"message","role":"user","content":"audit current request"},{"type":"future_item","opaque":true}]`, "audit current request"},
+			{`[{"type":"message","role":"user","content":"historical user request"},{"type":"compaction_trigger"},{"type":"future_item","opaque":true}]`, ""},
+			// SECURITY_AUDIT_CONTENT_COVERAGE.md: the final recognized boundary is current.
 			// A bare trigger has no user text; preceding conversation is history.
 			{`[{"type":"message","role":"user","content":[{"type":"input_text","text":"historical user request"}]},{"type":"compaction_trigger"}]`, ""},
 			// A control item earlier in the input cannot hide the current user tail.

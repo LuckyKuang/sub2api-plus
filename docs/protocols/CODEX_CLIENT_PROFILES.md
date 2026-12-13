@@ -352,9 +352,16 @@ time is preserved, repeated generations of the same turn retain its ID, and
 missing turns/prewarm do not acquire fabricated IDs. Metadata session/full
 convergence never changes the routing session's authorization domain.
 
-Malformed embedded metadata that already has a carrier is rebuilt with only
-known installation information; it does not invent logical session, thread,
-turn or window state. Unknown valid fields stay intact. Missing canonical
+The official CLI sends `client_metadata.x-codex-turn-metadata` as a JSON
+string. The gateway also accepts an object here and emits the same canonical
+string after mapping its typed references once for the acquired owner.
+Preserve unknown fields, including integers beyond binary64's exact range,
+in the metadata header, flat metadata and embedded object. Do not recursively
+rewrite matching keys in user input or tool results.
+
+When projecting installation information, rebuild an existing malformed
+carrier with only that information. Trailing JSON invalidates the entire
+embedded string. Never invent session, thread, turn or window state. Missing canonical
 carriers are not fabricated. WebSocket reuse compares final stable handshake
 carriers in all four modes.
 

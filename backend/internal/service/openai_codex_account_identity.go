@@ -310,16 +310,13 @@ func applyCodexAccountIdentityFields(ctx context.Context, values map[string]any,
 }
 
 func applyCodexAccountIdentityEmbeddedMetadata(ctx context.Context, values map[string]any, account *Account, apiKeyID int64) (bool, error) {
-	raw, ok := values[openAIWSTurnMetadataHeader].(string)
-	if !ok || strings.TrimSpace(raw) == "" {
-		return false, nil
-	}
-	metadata := map[string]any{}
-	if err := json.Unmarshal([]byte(raw), &metadata); err != nil || metadata == nil {
+	raw := values[openAIWSTurnMetadataHeader]
+	metadata := decodeCodexTurnMetadata(raw)
+	if metadata == nil {
 		return false, nil
 	}
 	changed, err := applyCodexAccountIdentityFields(ctx, metadata, account, apiKeyID)
-	if err != nil || !changed {
+	if _, isString := raw.(string); err != nil || (isString && !changed) {
 		return changed, err
 	}
 	rebuilt, err := marshalCodexTurnMetadata(metadata)
@@ -374,7 +371,7 @@ func applyCodexAccountIdentityClientMetadataRaw(body []byte, account *Account, a
 		return body, false, nil
 	}
 	values := map[string]any{}
-	if err := json.Unmarshal([]byte(cm.Raw), &values); err != nil {
+	if err := decodeOpenAIJSONUseNumber([]byte(cm.Raw), &values); err != nil {
 		return body, false, fmt.Errorf("decode client metadata: %w", err)
 	}
 	wrapper := map[string]any{"client_metadata": values}
@@ -418,8 +415,7 @@ func applyCodexAccountIdentityHeaders(ctx context.Context, headers http.Header, 
 		headers.Set(field.name, mapped)
 	}
 	if raw := strings.TrimSpace(headers.Get(openAIWSTurnMetadataHeader)); raw != "" {
-		metadata := map[string]any{}
-		if err := json.Unmarshal([]byte(raw), &metadata); err == nil && metadata != nil {
+		if metadata := decodeCodexTurnMetadata(raw); metadata != nil {
 			changed, err := applyCodexAccountIdentityFields(ctx, metadata, account, apiKeyID)
 			if err != nil {
 				return err

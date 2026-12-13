@@ -267,7 +267,7 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 
 		// 仅在确实需要修改 payload 且 sjson 失败时，退回 map 路径确保兼容性。
 		payload := make(map[string]any)
-		if unmarshalErr := json.Unmarshal(current, &payload); unmarshalErr != nil {
+		if unmarshalErr := decodeOpenAIJSONUseNumber(current, &payload); unmarshalErr != nil {
 			return nil, err
 		}
 		switch path {
