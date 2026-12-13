@@ -7,9 +7,38 @@ from pathlib import Path
 import shutil
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import check_openai_codex_identity as guard
+import capture_codex_clienthello as capture
+
+
+class CodexCaptureTests(unittest.TestCase):
+    def test_models_only_connection_is_not_a_responses_sample(self) -> None:
+        # A models GET may use its own connection. Retain the opening frame
+        # without attributing it to a Responses POST on another connection.
+        wire = io.BytesIO(b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n" + bytes.fromhex("00000101050000000182"))
+        conn = Mock()
+        conn.recv.side_effect = wire.read
+        opening = capture.read_http2_opening(conn)
+        self.assertEqual("82", opening["headers_frame"]["block_hex"])
+        self.assertNotIn("responses_headers_frame", opening)
+
+    def test_wrong_version_cannot_label_a_capture(self) -> None:
+        # A previous patch or prerelease must fail before generating keys,
+        # opening a listener or replacing the previous baseline.
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = Path(tmp) / "codex"
+            baseline = Path(tmp) / "previous.json"
+            baseline.write_text("unchanged", encoding="utf-8")
+            for reported in ("0.177.3", "0.177.4-alpha.1", "0.177.40"):
+                with self.subTest(reported=reported):
+                    binary.write_text(f"#!/bin/sh\necho codex-cli {reported}\n", encoding="utf-8")
+                    binary.chmod(0o700)
+                    args = ["capture", "--binary", str(binary), "--out", str(baseline), "--version", "0.177.4"]
+                    with patch("sys.argv", args), patch.object(capture, "make_material", side_effect=AssertionError), redirect_stderr(io.StringIO()):
+                        self.assertEqual(2, capture.main())
+                    self.assertEqual("unchanged", baseline.read_text(encoding="utf-8"))
 
 
 class CodexIdentityGuardTests(unittest.TestCase):
@@ -47,14 +76,14 @@ class CodexIdentityGuardTests(unittest.TestCase):
         # pinned runtime and browser catalog. Restoring the old runtime version
         # alone must fail even when the outbound declarations remain coherent.
         for filename, pattern in (
-            ("backend/internal/codexcli/manifest.go", 'const targetVersion = "0.177.3"'),
-            ("frontend/src/api/codex.ts", "const DEFAULT_CODEX_CLIENT_VERSION = '0.177.3'"),
+            ("backend/internal/codexcli/manifest.go", 'const targetVersion = "0.177.4"'),
+            ("frontend/src/api/codex.ts", "const DEFAULT_CODEX_CLIENT_VERSION = '0.177.4'"),
         ):
             with self.subTest(path=filename):
                 target = self.root / filename
                 original = target.read_text(encoding="utf-8")
                 self.assertIn(pattern, original)
-                target.write_text(original.replace(pattern, pattern.replace("0.177.3", "0.165.0"), 1), encoding="utf-8")
+                target.write_text(original.replace(pattern, pattern.replace("0.177.4", "0.165.0"), 1), encoding="utf-8")
                 try:
                     result, errors = self.check()
                     self.assertEqual(1, result, errors)

@@ -473,7 +473,7 @@ func mapCodexOutboundMetadata(ctx context.Context, c *gin.Context, account *Acco
 	return mapped, changed, err
 }
 
-// Codex 0.177.3 core/src/client.rs adds the installation header only on
+// Codex 0.177.4 core/src/client.rs adds the installation header only on
 // authenticated requests to supported Responses origins. This runs after all
 // overrides, using the same owner projection that prepared client_metadata.
 func finalizeCodexInstallationHeader(c *gin.Context, headers http.Header, owner *Account, destination string) {

@@ -22,7 +22,7 @@
 | 上游模块 | `golang.org/x/net` |
 | 上游版本 | `v0.64.0`（`backend/go.mod` 的固定版本） |
 | 复制范围 | 客户端 + 其编译所需的 server/common 文件、`internal/httpcommon`、`internal/httpsfv` |
-| 基线 | `backend/internal/pkg/tlsfingerprint/testdata/codex-0.177.3-tls-baseline.json` |
+| 基线 | `backend/internal/pkg/tlsfingerprint/testdata/codex-0.177.4-tls-baseline.json` |
 
 已移除的构建约束：除 `client_priority_go126.go` / `client_priority_go127.go`
 这对互斥实现外，所有文件去掉了 `//go:build !(go1.27 && !http2legacy)`，让 legacy

@@ -383,7 +383,7 @@ sessions and threads use UUIDv7. Valid incoming UUIDv7 timestamps are retained;
 legacy IDs use an atomic durable UUIDv7 mapping. Installation uses a preserved
 configured device pin or a persistent UUIDv4 mapping. It is carried in body
 `client_metadata` and canonical turn metadata. For authenticated HTTPS/WSS
-Responses on supported official origins, Codex 0.177.3 also sends the mapped
+Responses on supported official origins, Codex 0.177.4 also sends the mapped
 `x-codex-installation-id` when available. Inbound and override values are
 removed before projection. Custom relays, other paths and unauthenticated
 requests receive no direct installation header. Both OAuth and API-key native
@@ -517,7 +517,7 @@ The rewritten event omits embedded retry-delay headers and reset hints.
 This does not remove the reset metadata from real rate-limit events.
 The pinned Codex SSE parser classifies the original `slow_down` as a rate
 limit and `server_is_overloaded` as overload. Plus keeps
-`rate_limit_exceeded` intact. [Codex SSE error parser](https://github.com/openai/codex/blob/58a34cdec07973026e933ce8ee6d436df11d22b9/codex-rs/codex-api/src/sse/responses_error.rs#L82-L98)
+`rate_limit_exceeded` intact. [Codex SSE error parser](https://github.com/openai/codex/blob/50c90d2e9294930c2a5ee77eb106498f1e2a096e/codex-rs/codex-api/src/sse/responses_error.rs#L82-L98)
 Codex WebSocket HTTP-bridge and native WS turns deliver that rewritten event
 on the current connection instead of switching accounts or closing with a
 generic proxy failure.

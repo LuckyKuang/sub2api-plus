@@ -58,7 +58,7 @@ const (
 	openAIUpstreamEndpointContextKey   = "openai_actual_upstream_endpoint"
 	// codexCLIVersion is the manually reviewed default for the User-Agent and
 	// Version headers. It advances with the pinned official CLI manifest.
-	codexCLIVersion = "0.177.3"
+	codexCLIVersion = "0.177.4"
 	// openAICodexProbeVersion is kept as an explicit alias for probe callers
 	// and version-consistency tests; both declarations must remain identical.
 	openAICodexProbeVersion = codexCLIVersion

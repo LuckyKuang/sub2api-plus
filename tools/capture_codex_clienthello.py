@@ -8,7 +8,8 @@ with the pinned Linux artifact, for example:
 
     python3 tools/capture_codex_clienthello.py \
         --binary /work/codex-aarch64-unknown-linux-musl \
-        --out backend/internal/pkg/tlsfingerprint/testdata/codex-0.177.3-tls-baseline.json
+        --version 0.177.4 \
+        --out backend/internal/pkg/tlsfingerprint/testdata/codex-0.177.4-tls-baseline.json
 
 The capture server terminates TLS on 127.0.0.1:443 with a throwaway CA, reads
 the client's plaintext HTTP/2 preface and opening frames, and then closes the
@@ -240,9 +241,8 @@ def write_http2_response(conn: ssl.SSLSocket, stream_id: int, body: bytes) -> No
 def read_http2_opening(conn: ssl.SSLSocket, response_body: bytes = b'{"models":[]}') -> dict:
     """Read the client preface, then its request HEADERS frames.
 
-    The first request on a fresh connection is the models lookup; the client only
-    sends the Responses request after that answer arrives, so the first request is
-    answered with an empty fixture and the Responses headers are the ones kept.
+    A models lookup and a Responses POST can use separate connections. Keep
+    the blocks in wire order and let the HPACK tests select POST requests.
     """
     preface = b""
     while len(preface) < 24:
@@ -314,14 +314,12 @@ def read_http2_opening(conn: ssl.SSLSocket, response_body: bytes = b'{"models":[
                 answered.add(stream_id)
                 write_http2_response(conn, stream_id, response_body)
             in_progress = None
-        # The Responses request is the second request on the connection; stop as
-        # soon as its header block is complete.
+        # Bound each connection; other connections are collected separately.
         if len(request_blocks) >= 2:
             break
     result["request_headers"] = request_blocks
     if request_blocks:
         result["headers_frame"] = request_blocks[0]
-        result["responses_headers_frame"] = request_blocks[-1]
     result["frames"] = frames
     return result
 
@@ -436,7 +434,7 @@ def run_client(binary: Path, home: Path, work: Path, ca: Path, model: str, token
         proc_result = {
             "exit_code": proc.returncode,
             "stdout_bytes": len(proc.stdout),
-            "stderr_tail": proc.stderr[-400:].decode("utf-8", "replace"),
+            "stderr_bytes": len(proc.stderr),
         }
     except subprocess.TimeoutExpired as exc:
         # The client keeps the turn open after the capture server hangs up; the
@@ -446,7 +444,7 @@ def run_client(binary: Path, home: Path, work: Path, ca: Path, model: str, token
             "exit_code": None,
             "timed_out": True,
             "stdout_bytes": len(exc.stdout or b""),
-            "stderr_tail": (exc.stderr or b"")[-400:].decode("utf-8", "replace"),
+            "stderr_bytes": len(exc.stderr or b""),
         }
     return proc_result
 
@@ -507,7 +505,7 @@ def main() -> int:
     parser.add_argument("--binary", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--model", default=DEFAULT_MODEL)
-    parser.add_argument("--version", default="", help="expected binary version, e.g. 0.177.3")
+    parser.add_argument("--version", required=True, help="expected binary version, e.g. 0.177.4")
     parser.add_argument("--auth-mode", choices=("apikey", "oauth"), default="apikey",
                         help="apikey keeps env_key auth; oauth sends the ChatGPT account headers")
     parser.add_argument("--samples", type=int, default=3,
@@ -523,10 +521,23 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory(prefix="codex-capture-") as tmp:
         root = Path(tmp)
-        ca, leaf = make_material(root)
         home, work = root / "home", root / "workspace"
         home.mkdir()
         work.mkdir()
+        args.binary = args.binary.resolve()
+        try:
+            probe = subprocess.run(
+                [str(args.binary), "--version"], cwd=work, timeout=10,
+                env={"HOME": str(home), "CODEX_HOME": str(home), "PATH": os.defpath},
+                capture_output=True, check=True,
+            )
+        except (OSError, subprocess.SubprocessError):
+            print("cannot verify Codex CLI version", file=sys.stderr)
+            return 2
+        if not args.version or probe.stdout.strip() != f"codex-cli {args.version}".encode():
+            print("Codex CLI version does not match --version", file=sys.stderr)
+            return 2
+        ca, leaf = make_material(root)
         requires_openai_auth = "true" if args.auth_mode == "oauth" else "false"
         (home / "config.toml").write_text(
             CODEX_HOME_TEMPLATE.format(model=args.model, requires_openai_auth=requires_openai_auth),

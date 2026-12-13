@@ -13,7 +13,7 @@ import (
 // levels, service tiers, priorities and model messages all come from here, and
 // Plus-specific policy is layered on top instead of being written back into it.
 //
-// Source: openai/codex rust-v0.177.3 codex-rs/models-manager/models.json
+// Source: openai/codex rust-v0.177.4 codex-rs/models-manager/models.json
 // (byte-identical to the rust-v0.177.3 catalog; the release label advances with
 // every identity/CLI upgrade even when the catalog content is unchanged).
 //
@@ -24,7 +24,7 @@ const (
 	// CodexModelCatalogRelease is the reviewed Codex release that produced the
 	// embedded catalog. Every identity/CLI upgrade must refresh it or document why
 	// the catalog is unchanged.
-	CodexModelCatalogRelease = "rust-v0.177.3"
+	CodexModelCatalogRelease = "rust-v0.177.4"
 	// CodexModelCatalogSHA256 pins the embedded bytes so an accidental edit of the
 	// official file fails the catalog regression test.
 	CodexModelCatalogSHA256 = "46a084eb29fd60c0c70794695f30cf0a427f02622e5c5888001bd010de64d8cb"

@@ -25,7 +25,7 @@ type headerOrderBaseline struct {
 
 func loadHeaderOrderBaseline(t *testing.T) headerOrderBaseline {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join("testdata", "codex-0.177.3-tls-baseline.json"))
+	data, err := os.ReadFile(filepath.Join("testdata", "codex-0.177.4-tls-baseline.json"))
 	if err != nil {
 		t.Fatalf("read baseline: %v", err)
 	}

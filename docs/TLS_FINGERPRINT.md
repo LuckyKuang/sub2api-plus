@@ -10,9 +10,9 @@
 
 | 项 | 值 |
 | --- | --- |
-| 官方版本 | `rust-v0.177.3`（commit `58a34cdec07973026e933ce8ee6d436df11d22b9`） |
-| 制品 | `codex-aarch64-unknown-linux-musl` / `codex-x86_64-unknown-linux-musl` |
-| 基线文件 | [`backend/internal/pkg/tlsfingerprint/testdata/codex-0.177.3-tls-baseline.json`](../backend/internal/pkg/tlsfingerprint/testdata/codex-0.177.3-tls-baseline.json) |
+| 官方版本 | `rust-v0.177.4`（commit `50c90d2e9294930c2a5ee77eb106498f1e2a096e`） |
+| 实测制品 | `codex-aarch64-unknown-linux-musl`（Colima，4 次连接） |
+| 基线文件 | [`backend/internal/pkg/tlsfingerprint/testdata/codex-0.177.4-tls-baseline.json`](../backend/internal/pkg/tlsfingerprint/testdata/codex-0.177.4-tls-baseline.json) |
 | JA4 | `t13d1011h2_b9b30c653583_d0f89c11dd05` |
 | ALPN | `h2`, `http/1.1` |
 | GREASE | 无 |
@@ -21,7 +21,7 @@
 | 连接级 WINDOW_UPDATE | `5177345` |
 | 请求伪头顺序 | `:method`, `:scheme`, `:authority`, `:path` |
 
-基线只对上述 Linux 制品成立。macOS 制品不保证相同握手，跨平台结论需重新取证。
+本次采集只覆盖 Linux arm64。Linux amd64 与两种 macOS 制品均已核对归档和可执行文件摘要，未实测握手。
 
 ### 扩展顺序是随机的（读这一节再改 profile）
 
@@ -39,29 +39,32 @@
 ## 采集与生成
 
 ```bash
-# 1. 采集基线（容器内；不需要真实账号或上游）
-#    服务端会先回答 models 查询，客户端才会发出 Responses 请求，
-#    因此基线同时记录两个请求的 HEADERS 块。
-docker run --rm --add-host chatgpt.com:127.0.0.1 \
+# 1. 采集基线（macOS 使用 docker --context colima；不需要真实账号或上游）
+#    models 查询与 Responses 请求可能走不同连接。
+#    保存各连接上的 HEADERS 块，由 Go 回归解码并选择 POST 样本。
+docker --context colima run --rm --network none --add-host chatgpt.com:127.0.0.1 \
   -v "$PWD":/src -w /src -v <dir-with-binary>:/work \
   <validation-image> sh -c \
   'python3 tools/capture_codex_clienthello.py \
      --binary /work/codex-aarch64-unknown-linux-musl \
-     --out /src/backend/internal/pkg/tlsfingerprint/testdata/codex-0.177.3-tls-baseline.json \
-     --version 0.177.3 --samples 4'
+     --out /src/backend/internal/pkg/tlsfingerprint/testdata/codex-0.177.4-tls-baseline.json \
+     --version 0.177.4 --samples 4'
 
-# 2. 由基线生成 ClientHello profile（禁止手抄常量）
+# 2. 以下两步均在项目验证容器内，从仓库根目录执行。
+#    由基线生成 ClientHello profile（禁止手抄常量）
 python3 tools/gen_codex_tls_profile.py \
-  --baseline backend/internal/pkg/tlsfingerprint/testdata/codex-0.177.3-tls-baseline.json \
+  --baseline backend/internal/pkg/tlsfingerprint/testdata/codex-0.177.4-tls-baseline.json \
   --out backend/internal/pkg/tlsfingerprint/codex_profile.go
 
 # 3. 由基线生成请求头顺序表（同样禁止手抄）
-go test -tags=unit ./internal/pkg/tlsfingerprint \
+go test -C backend -tags=unit ./internal/pkg/tlsfingerprint \
   -run TestCodexHeaderOrderMatchesCapturedBaseline -update
 ```
 
-采集器只用一次性 CA + `SSL_CERT_FILE`，不改系统信任库，不读凭据；只记录头名，
-不记录头值。`--samples N` 会连抓 N 次连接：脚本会校验除扩展顺序以外的所有字段
+采集器会先检查二进制自报版本与必填的 `--version` 精确一致，不一致时退出且不写文件。
+采集只用一次性 CA 和 `SSL_CERT_FILE`，不改系统信任库。基线保留可解码的 HTTP/2
+HEADERS 帧，必须使用合成数据；由此生成的顺序表只包含头名。
+`--samples N` 会连抓 N 次连接：脚本会校验除扩展顺序以外的稳定字段
 逐项相等，扩展集合也必须一致，否则直接失败，不产出基线。
 
 生成物里固定写入基线文档的 SHA-256，任何一侧漂移都会让回归失败。

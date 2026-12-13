@@ -179,7 +179,7 @@ func TestCodexForwardWireKeepsIDGraphAndNativeCacheSemantics(t *testing.T) {
 				for _, h := range []string{"session-id", "thread-id", "x-client-request-id", "x-codex-window-id", "x-codex-turn-metadata"} {
 					require.Equal(t, request.Header.Get(h), again.Header.Get(h), h)
 				}
-				// The official 0.177.3 carrier mirrors the mapped owner value only.
+				// The official 0.177.4 carrier mirrors the mapped owner value only.
 				var declared []string
 				for key, values := range request.Header {
 					if strings.EqualFold(key, "x-codex-installation-id") {

@@ -16,7 +16,7 @@ const managedPreferencesTimeout = 5 * time.Second
 
 // The reviewed CLI reads these Unix system sources independently of CODEX_HOME.
 // Its legacy managed source and macOS forced preferences even outrank -c flags.
-// Source: openai/codex rust-v0.177.3 (58a34cdec07973026e933ce8ee6d436df11d22b9),
+// Source: openai/codex rust-v0.177.4 (50c90d2e9294930c2a5ee77eb106498f1e2a096e),
 // codex-rs/config/src/loader/{mod.rs,layer_io.rs,macos.rs}.
 var hostConfigurationPaths = [...]string{
 	"/etc/codex/config.toml",

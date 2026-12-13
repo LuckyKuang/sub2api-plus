@@ -6,8 +6,8 @@
 
 package http2
 
-// Captured from the official Codex CLI 0.177.3 client preface
-// (backend/internal/pkg/tlsfingerprint/testdata/codex-0.177.3-tls-baseline.json).
+// Captured from the official Codex CLI 0.177.4 client preface
+// (backend/internal/pkg/tlsfingerprint/testdata/codex-0.177.4-tls-baseline.json).
 const (
 	// codexStreamUploadBuffer is SETTINGS_INITIAL_WINDOW_SIZE (id 4).
 	codexStreamUploadBuffer = 2097152

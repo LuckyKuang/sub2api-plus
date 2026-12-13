@@ -10,15 +10,16 @@ import (
 )
 
 func TestCodexManualUpgradePreservesSourceAndFingerprintOnWire(t *testing.T) {
-	// Oracle: official stable rust-v0.177.3, peeled 58a34cdec07973026e933ce8ee6d436df11d22b9;
+	// Oracle: official stable rust-v0.177.4, peeled 50c90d2e9294930c2a5ee77eb106498f1e2a096e;
 	// docs/protocols/CODEX_CLIENT_PROFILES.md source matrix and version-only contract.
 	for _, kind := range []string{AccountTypeOAuth, AccountTypeAPIKey} {
 		for _, tc := range []struct{ name, accountUA, globalUA, pinnedVersion, source, ua, originator, version string }{
-			{"compiled", "", "", "", "compiled_default", "codex_cli_rs/0.177.3 (Ubuntu 24.04; x86_64) xterm-256color", "codex_cli_rs", "0.177.3"},
-			{"account before global", "codex_vscode/0.164.0 (Windows 11; aarch64) WindowsTerminal", "codex_cli_rs/0.163.0 (Ubuntu 22.04; x86_64) tmux", "", "account", "codex_vscode/0.177.3 (Windows 11; aarch64) WindowsTerminal", "codex_vscode", "0.177.3"},
-			{"invalid account falls to global", "foreign/1.0", "codex_cli_rs/0.163.0 (Ubuntu 22.04; x86_64) tmux", "", "global", "codex_cli_rs/0.177.3 (Ubuntu 22.04; x86_64) tmux", "codex_cli_rs", "0.177.3"},
-			{"invalid both fall to compiled", "foreign/1.0", "foreign/2.0", "", "compiled_default", "codex_cli_rs/0.177.3 (Ubuntu 24.04; x86_64) xterm-256color", "codex_cli_rs", "0.177.3"},
+			{"compiled", "", "", "", "compiled_default", "codex_cli_rs/0.177.4 (Ubuntu 24.04; x86_64) xterm-256color", "codex_cli_rs", "0.177.4"},
+			{"account before global", "codex_vscode/0.164.0 (Windows 11; aarch64) WindowsTerminal", "codex_cli_rs/0.163.0 (Ubuntu 22.04; x86_64) tmux", "", "account", "codex_vscode/0.177.4 (Windows 11; aarch64) WindowsTerminal", "codex_vscode", "0.177.4"},
+			{"invalid account falls to global", "foreign/1.0", "codex_cli_rs/0.163.0 (Ubuntu 22.04; x86_64) tmux", "", "global", "codex_cli_rs/0.177.4 (Ubuntu 22.04; x86_64) tmux", "codex_cli_rs", "0.177.4"},
+			{"invalid both fall to compiled", "foreign/1.0", "foreign/2.0", "", "compiled_default", "codex_cli_rs/0.177.4 (Ubuntu 24.04; x86_64) xterm-256color", "codex_cli_rs", "0.177.4"},
 			{"explicit previous release pin", "codex_vscode/0.163.0 (Windows 11; aarch64) WindowsTerminal", "", "0.170.0", "account", "codex_vscode/0.170.0 (Windows 11; aarch64) WindowsTerminal", "codex_vscode", "0.170.0"},
+			{"previous patch pinned globally", "", "codex_cli_rs/0.163.0 (Ubuntu 22.04; x86_64) tmux", "0.177.3", "global", "codex_cli_rs/0.177.3 (Ubuntu 22.04; x86_64) tmux", "codex_cli_rs", "0.177.3"},
 		} {
 			t.Run(kind+"/"+tc.name, func(t *testing.T) {
 				settings := &SettingService{settingRepo: &openAIIdentitySettingRepoStub{values: map[string]string{
