@@ -193,7 +193,10 @@ func (s *OpenAIGatewayService) handleOpenAIUpstreamTransportError(ctx context.Co
 		return err
 	}
 
-	if classification.Persistent && s.shouldTempUnscheduleOpenAITransportAccount(account) {
+	// A reachability failure affects one member of a pool. Invalid proxy
+	// credentials still affect every attempt through that account.
+	poolReachability := account != nil && account.IsPoolMode() && classification.Classification != "proxy_authentication_failed"
+	if classification.Persistent && !poolReachability && s.shouldTempUnscheduleOpenAITransportAccount(account) {
 		s.tempUnscheduleOpenAITransportError(ctx, account, safeErr)
 	}
 
@@ -214,7 +217,7 @@ func (s *OpenAIGatewayService) handleOpenAIUpstreamTransportError(ctx context.Co
 // the same endpoint. If the circuit is explicitly disabled for incident
 // diagnosis, retain the legacy account-level protection instead.
 func (s *OpenAIGatewayService) shouldTempUnscheduleOpenAITransportAccount(account *Account) bool {
-	if _, usesProxyCircuit := openAIProxyStreamCircuitProxyID(account); !usesProxyCircuit {
+	if _, usesProxyCircuit := openAIProxyStreamCircuitKeyForAccount(account); !usesProxyCircuit {
 		return true
 	}
 	circuit := s.getOpenAIProxyStreamCircuit()

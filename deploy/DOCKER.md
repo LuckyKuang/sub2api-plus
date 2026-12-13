@@ -27,6 +27,16 @@ These maintained definitions own environment bindings, dependency readiness
 and security defaults. Keep the same files, project name, directory, private
 environment and image override on every invocation.
 
+In simple mode, set `SIMPLE_MODE_GROUP_ISOLATION=true` to restrict a bound key to
+its group and an unbound key to ungrouped accounts. The default retains the
+shared pool. Default group creation and API key spending windows are separate
+settings. Blank Compose overrides preserve the mounted YAML configuration.
+
+`GATEWAY_UPSTREAM_GZIP_REQUEST_HOSTS` accepts comma-separated exact hosts or
+wildcards such as `*.relay.example.org`. Only enable this for upstreams that
+accept gzipped request bodies. A blank override uses the YAML host list, which
+defaults to empty.
+
 ## WSL2 Availability
 
 If the published port stops responding after deployment, run
@@ -89,7 +99,7 @@ application container after changing these values.
 ## Tags
 
 - `latest` - Latest stable release
-- `vX.Y.Z-custom.NNN` - Immutable fork release, for example `v0.2.27-custom.001`
+- `vX.Y.Z-custom.NNN` - Immutable fork release, for example `v0.2.29-custom.001`
 
 The maintained image publisher emits the immutable custom-release tag and
 `latest`; it does not publish rolling major/minor aliases.
@@ -99,8 +109,8 @@ preserves the leading `v` and replaces only `+` with `-` to produce the
 OCI-compatible image tag. For example:
 
 ```text
-Git/GitHub: v0.2.27+custom.001
-GHCR:       ghcr.io/luckykuang/sub2api-plus:v0.2.27-custom.001
+Git/GitHub: v0.2.29+custom.001
+GHCR:       ghcr.io/luckykuang/sub2api-plus:v0.2.29-custom.001
 ```
 
 Pin the immutable release tag in production. Use `latest` only when automatic

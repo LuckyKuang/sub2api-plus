@@ -802,6 +802,12 @@ func matchModelsDevProviderByKnownHost(registry map[string]modelsDevProvider, ac
 		providerID = "openai"
 	case "opencode.ai":
 		providerID = "opencode-go"
+	case "ollama.com", "www.ollama.com":
+		// 实测 models.dev registry（api.json）：provider ID 是 `ollama-cloud`
+		// （不是 "ollama"），且其 api 字段为 https://ollama.com/v1 —— 常规
+		// base 走上方 API-URL 匹配即可命中；本 case 兜底 registry 形态漂移
+		// （api 字段缺失/变更）或非常规路径形式，避免官方 host 静默丢元数据。
+		providerID = "ollama-cloud"
 	default:
 		return modelsDevProvider{}, false
 	}
@@ -1410,6 +1416,9 @@ func buildOpenAIAPIKeyModelsRequest(ctx context.Context, account *Account, valid
 	// 列表同步需使用 OpenAI 格式 base（供应商 × 模式默认）。
 	baseURL := account.GetOpenAIFormatBaseURL()
 	if strings.TrimSpace(baseURL) == "" {
+		if account.IsMultiProtocolAPIKey() {
+			return nil, newUpstreamModelSyncConfigError("No OpenAI base URL is configured for this account", nil)
+		}
 		baseURL = "https://api.openai.com"
 	}
 	normalizedBaseURL, err := validateBaseURL(baseURL)
@@ -1857,6 +1866,9 @@ func upstreamMetadataFromCapabilityEntry(modelID string, entry upstreamModelCapa
 	if len(levels) == 0 && (reasoning == nil || *reasoning) && entry.SupportsThinking != nil && *entry.SupportsThinking {
 		level := "high"
 		fixedLevel := normalizeReasoningLevel(modelID[strings.LastIndex(modelID, "-")+1:])
+		if fixedLevel == "ultra" || fixedLevel == "persistent" {
+			fixedLevel = ""
+		}
 		if fixedLevel != "" && fixedLevel != "none" {
 			level = fixedLevel
 		} else if entry.ThinkingBudget != nil {
@@ -1982,7 +1994,7 @@ func normalizeReasoningLevel(level string) string {
 		return "none"
 	case "extra-high", "extra_high":
 		return "xhigh"
-	case "none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra":
+	case "none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra", "persistent":
 		return level
 	default:
 		return ""

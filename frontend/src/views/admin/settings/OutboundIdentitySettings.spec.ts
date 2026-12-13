@@ -81,7 +81,7 @@ describe('OutboundIdentitySettings', () => {
     vi.mocked(updateOutboundIdentity).mockResolvedValue(fixture())
   })
 
-  it('offers exactly eleven compatible mappings in a collapsed advanced section', async () => {
+  it('offers exactly twelve compatible mappings in a collapsed advanced section', async () => {
     const wrapper = mount(OutboundIdentitySettings)
     await flushPromises()
     const advanced = wrapper.get('[data-testid="outbound-identity-defaults"]')
@@ -90,7 +90,7 @@ describe('OutboundIdentitySettings', () => {
     expect(advanced.findAll('[data-identity-mapping]').map(row => row.attributes('data-identity-mapping')).sort()).toEqual([
       'openai:upstream', 'anthropic:apikey', 'anthropic:upstream',
       'gemini:apikey', 'gemini:upstream', 'grok:upstream',
-      'antigravity:upstream', 'typesafe:apikey', 'opencode_go:apikey', 'cline:apikey', 'command_code:apikey'
+      'antigravity:upstream', 'typesafe:apikey', 'opencode_go:apikey', 'cline:apikey', 'command_code:apikey', 'ollama_cloud:apikey'
     ].sort())
     const select = advanced.get('[data-identity-mapping="opencode_go:apikey"]')
     const panel = await openSelect(select)

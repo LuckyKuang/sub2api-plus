@@ -250,6 +250,23 @@ func (r *ModelPricingResolver) resolveConfiguredPricingForRequest(ctx context.Co
 	return resolved
 }
 
+// normalizePricingModelNameForLookup 返回模型名的第二级查价备选：剥掉最后一个
+// ":tag" 后缀（如 "deepseek-v4-flash:0731" → "deepseek-v4-flash"）。ok=false 表示
+// 没有可用备选（不含 ":"、":" 在首/末位或剥后为空）。
+//
+// 只作字面名 miss 后的第二级 fallback，调用方必须先完成字面查找；严禁把本函数
+// 接入 normalizeChannelPricingModelName 之类的 cache key 归一化——bedrock 的
+// canonical key（如 us.anthropic.claude-sonnet-4-5-20250929-v1:0）本身含 ":0"，
+// 字面名与剥 tag 名塌缩成同一 cache key 会静默互覆渠道定价。
+func normalizePricingModelNameForLookup(model string) (string, bool) {
+	trimmed := strings.TrimSpace(model)
+	idx := strings.LastIndex(trimmed, ":")
+	if idx <= 0 || idx == len(trimmed)-1 {
+		return "", false
+	}
+	return trimmed[:idx], true
+}
+
 func matchGroupModelPricing(group *Group, model string) *ChannelModelPricing {
 	return matchGroupModelPricingForPlatform(group, model, requestBillingPlatform(context.Background(), group, ""))
 }
@@ -258,7 +275,21 @@ func matchGroupModelPricingForPlatform(group *Group, model, platform string) *Ch
 	if group == nil {
 		return nil
 	}
+	if cp := matchGroupModelPricingOnce(group, model, platform); cp != nil {
+		return cp
+	}
+	// 字面名（含 ":tag"）未命中时按剥 tag 名再跑一轮。通配 "prefix*" 本就能
+	// 前缀命中带 tag 名，仅 exact 需要补；字面优先，配置名本身带 tag（如
+	// bedrock 的 "-v1:0"）时字面即命中，不会走到这里。
+	if stripped, ok := normalizePricingModelNameForLookup(model); ok {
+		return matchGroupModelPricingOnce(group, stripped, platform)
+	}
+	return nil
+}
+
+func matchGroupModelPricingOnce(group *Group, model, platform string) *ChannelModelPricing {
 	model = normalizeChannelPricingModelName(model)
+	stripped, tagged := normalizePricingModelNameForLookup(model)
 	var best *ChannelModelPricing
 	bestModel, bestPlatform := -1, -1
 	for i := range group.ModelPricing {
@@ -281,6 +312,8 @@ func matchGroupModelPricingForPlatform(group *Group, model, platform string) *Ch
 			normalized := normalizeChannelPricingModelName(pattern)
 			specificity := -1
 			if normalized == model {
+				specificity = len(normalized) + 514
+			} else if tagged && normalized == stripped {
 				specificity = len(normalized) + 257
 			} else if strings.HasSuffix(normalized, "*") {
 				prefix := strings.TrimSuffix(normalized, "*")
@@ -335,6 +368,32 @@ func (r *ModelPricingResolver) lookupChannelPricingNormalized(ctx context.Contex
 	return nil
 }
 
+func channelModelPricingHasTopLevelTokenRate(chPricing *ChannelModelPricing) bool {
+	if chPricing == nil {
+		return false
+	}
+	return chPricing.InputPrice != nil ||
+		chPricing.OutputPrice != nil ||
+		chPricing.CacheWritePrice != nil ||
+		chPricing.CacheWrite1hPrice != nil ||
+		chPricing.CacheWrite12hPrice != nil ||
+		chPricing.CacheReadPrice != nil ||
+		chPricing.ImageInputPrice != nil ||
+		chPricing.ImageOutputPrice != nil
+}
+
+func intervalHasConcreteTokenRate(iv *PricingInterval) bool {
+	if iv == nil {
+		return false
+	}
+	return iv.InputPrice != nil ||
+		iv.OutputPrice != nil ||
+		iv.CacheWritePrice != nil ||
+		iv.CacheWrite1hPrice != nil ||
+		iv.CacheWrite12hPrice != nil ||
+		iv.CacheReadPrice != nil
+}
+
 // applyTokenOverrides 应用 token 模式的渠道覆盖
 func (r *ModelPricingResolver) applyTokenOverrides(chPricing *ChannelModelPricing, resolved *ResolvedPricing) {
 	resolved.Intervals = filterValidIntervals(chPricing.Intervals)
@@ -380,9 +439,6 @@ func (r *ModelPricingResolver) applyTokenOverrides(chPricing *ChannelModelPricin
 		resolved.BasePricing.ReasoningEffortMultipliers = maps.Clone(chPricing.ReasoningEffortMultipliers)
 	}
 	applyChannelImagePriceOverrides(chPricing, resolved.BasePricing)
-
-	// 区间未命中时回退到上面已经应用渠道覆盖的基础价。
-	resolved.Intervals = filterValidIntervals(chPricing.Intervals)
 }
 
 // applyChannelImagePriceOverrides 应用渠道图片输入/输出价，规则与其他 token 字段一致：
@@ -447,6 +503,12 @@ func (r *ModelPricingResolver) GetIntervalPricing(resolved *ResolvedPricing, tot
 	}
 
 	pricing := intervalToModelPricing(iv, resolved.BasePricing, resolved.channelPricing)
+	if resolved.BasePricing == nil && resolved.channelPricing != nil {
+		pricing.FastMultiplier = resolved.channelPricing.FastMultiplier
+		pricing.FlexMultiplier = resolved.channelPricing.FlexMultiplier
+		pricing.UltrafastMultiplierOverride = resolved.channelPricing.UltrafastMultiplier
+		pricing.ReasoningEffortMultipliers = maps.Clone(resolved.channelPricing.ReasoningEffortMultipliers)
+	}
 	// BasePricing 为 nil（仅配置区间）时拷贝不到该标志，从 resolved 回填，
 	// 保证 computeCacheCreationCost 的 5m/1h 分档判断不被区间路径吞掉。
 	pricing.SupportsCacheBreakdown = resolved.SupportsCacheBreakdown

@@ -26,7 +26,11 @@ func pricingFallbackResponseModels(t *testing.T, rec *httptest.ResponseRecorder)
 		} `json:"data"`
 	}
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
-	require.Len(t, body.Data.PricingFallbackModels, 14)
+	// Omitting, resetting or overriding other providers preserves the
+	// independent disabled fallback for the hosted Ollama models.
+	require.Len(t, body.Data.PricingFallbackModels, 15)
+	require.Contains(t, body.Data.PricingFallbackModels, "ollama_cloud")
+	require.Empty(t, body.Data.PricingFallbackModels["ollama_cloud"])
 	return body.Data.PricingFallbackModels
 }
 

@@ -817,19 +817,36 @@ func TestSyncPricingModels_PricingMatchesSingleModelLookup(t *testing.T) {
 	}
 }
 
-// 平台与型号都是必填项：缺任一字段都是 400，而不是静默返回 found=false。
-func TestGetModelDefaultPricing_RequiresPlatformAndModel(t *testing.T) {
-	router := setupSyncPricingModelsRouter(newCatalogBackedPricingService(t))
+// C24：ollama_cloud 故意不进 platformToLiteLLMProvider（LiteLLM 目录无 ollama
+// 条目，加映射只会返回空列表 = 静默空池），必须保持 400 UNSUPPORTED_PLATFORM；
+// 其余平台不受影响。
+func TestSyncPricingModels_OllamaCloudUnsupported(t *testing.T) {
+	svc := service.NewPricingService(nil, nil)
+	router := setupSyncPricingModelsRouter(svc)
 
-	for _, query := range []string{
-		"",
-		"?model=gpt-6-sol",
-		"?platform=openai",
-		"?platform=unknown&model=gpt-6-sol",
-	} {
-		w := getModelPricing(t, router, query)
-		require.Equalf(t, http.StatusBadRequest, w.Code, "query=%s", query)
+	w, _ := syncPricingModels(t, router, `{"platform":"ollama_cloud"}`)
+	require.Equal(t, http.StatusBadRequest, w.Code)
+	var body struct {
+		Code   int    `json:"code"`
+		Reason string `json:"reason"`
 	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	require.Equal(t, http.StatusBadRequest, body.Code)
+	require.Equal(t, "UNSUPPORTED_PLATFORM", body.Reason)
+
+	// 非回归：其它平台照常 200。
+	for _, platform := range []string{"anthropic", "openai", service.PlatformOpenCodeGo} {
+		w, _ := syncPricingModels(t, router, `{"platform":"`+platform+`"}`)
+		require.Equal(t, http.StatusOK, w.Code, "platform=%s", platform)
+	}
+}
+
+func setupModelDefaultPricingRouter() *gin.Engine {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	h := &ChannelHandler{billingService: service.NewBillingService(nil, nil)}
+	router.GET("/channels/model-pricing", h.GetModelDefaultPricing)
+	return router
 }
 
 // 没有安全参考价不是错误：200 + manual_required + pricing=null + 稳定 reason code。
@@ -934,4 +951,18 @@ func TestGetModelDefaultPricing_PreservesExplicitZero(t *testing.T) {
 	output, ok := envelope.Data.price("output_price")
 	require.True(t, ok, "an explicit free field must still be present as 0")
 	require.Zero(t, *output)
+}
+
+func TestGetModelDefaultPricing_RequiresPlatformAndModel(t *testing.T) {
+	router := setupSyncPricingModelsRouter(newCatalogBackedPricingService(t))
+
+	for _, query := range []string{
+		"",
+		"?model=gpt-6-sol",
+		"?platform=openai",
+		"?platform=unknown&model=gpt-6-sol",
+	} {
+		w := getModelPricing(t, router, query)
+		require.Equalf(t, http.StatusBadRequest, w.Code, "query=%s", query)
+	}
 }

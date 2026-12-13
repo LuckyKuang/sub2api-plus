@@ -404,6 +404,56 @@ describe('user KeysView column settings', () => {
     wrapper.unmount()
   })
 
+  // Cancel must not launch, selecting one transport launches once, and
+  // Antigravity retains its independent client choices.
+  it.each([
+    { platform: 'openai', choice: 'codexHttp', app: 'codex', webSocket: false },
+    { platform: 'openai', choice: 'codexWebSocket', app: 'codex', webSocket: true },
+    { platform: 'antigravity', choice: 'geminiCli', app: 'gemini', webSocket: undefined },
+  ])('imports a $platform key to CC Switch after choosing $choice', async ({ platform, choice, app, webSocket }) => {
+    listKeys.mockResolvedValueOnce({
+      items: [{ ...createApiKey(), group_id: 1, group: { id: 1, name: 'Test group', platform } }],
+      total: 1,
+      page: 1,
+      page_size: 20,
+      pages: 1,
+    })
+    const wrapper = await mountView()
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+
+    try {
+      await getButtonByText(wrapper, 'common.more').trigger('click')
+      await getButtonByText(wrapper, 'keys.importToCcSwitch').trigger('click')
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
+      await wrapper.get('[data-test="close-dialog"]').trigger('click')
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+      expect(open).not.toHaveBeenCalled()
+
+      await getButtonByText(wrapper, 'common.more').trigger('click')
+      await getButtonByText(wrapper, 'keys.importToCcSwitch').trigger('click')
+      await getButtonByText(wrapper, `keys.ccsClientSelect.${choice}`).trigger('click')
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+      expect(open).toHaveBeenCalledTimes(1)
+      expect(open).toHaveBeenCalledWith(expect.stringMatching(/^ccswitch:\/\/v1\/import\?/), '_self')
+      const params = new URL(open.mock.calls[0][0] as string).searchParams
+      expect(params.get('app')).toBe(app)
+
+      if (webSocket === undefined) {
+        expect(params.get('endpoint')).toBe(`${window.location.origin}/antigravity`)
+        expect(params.has('config')).toBe(false)
+      } else {
+        const { config } = JSON.parse(atob(params.get('config') || '')) as { config: string }
+        const [, provider] = config.split('[model_providers.sub2api]\n')
+        expect(provider).toContain(`\nsupports_websockets = ${webSocket}\n`)
+        expect(provider).toContain(`base_url = "${window.location.origin}"`)
+        expect(provider).toContain('experimental_bearer_token = "sk-test-key"')
+      }
+    } finally {
+      open.mockRestore()
+      wrapper.unmount()
+    }
+  })
+
   it('shows Test and Use Key before one more menu and opens the row test dialog', async () => {
     const wrapper = await mountView()
     const actions = wrapper.get('.table-actions').findAll('button')

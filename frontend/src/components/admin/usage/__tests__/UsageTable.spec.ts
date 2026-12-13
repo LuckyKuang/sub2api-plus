@@ -1637,28 +1637,28 @@ describe('outbound dispatch evidence', () => {
   const table = { props: ['data'], template: `<div><template v-for="row in data" :key="row.id"><slot name="cell-outbound" :row="row" /></template></div>` }
   it('shows only inbound and outbound user agents', () => {
     const wrapper = mount(UsageTable, {
-      props: { data: [{ ...baseImageRow, user_agent: 'codex-tui/0.174.0', outbound_transport: 'codex_cli_bridge', outbound_metadata: {
-        transport: 'codex_cli_bridge', evidence: 'gateway_send', cli_version: '0.174.0',
-        user_agent: 'codex-tui/0.174.0', originator: 'codex_cli_rs', client_version: '0.174.0', tier_known: true, service_tier: 'priority',
+      props: { data: [{ ...baseImageRow, user_agent: 'codex-tui/0.177.3', outbound_transport: 'codex_cli_bridge', outbound_metadata: {
+        transport: 'codex_cli_bridge', evidence: 'gateway_send', cli_version: '0.177.3',
+        user_agent: 'codex-tui/0.177.3', originator: 'codex_cli_rs', client_version: '0.177.3', tier_known: true, service_tier: 'priority',
       } }], columns: [], loading: false },
       global: { stubs: { DataTable: table, EmptyState: true, Icon: true } },
     })
     const text = wrapper.get('[data-testid="outbound-cell"]').text()
-    expect(text).toContain('入站: codex-tui/0.174.0')
-    expect(text).toContain('出站: codex-tui/0.174.0')
+    expect(text).toContain('入站: codex-tui/0.177.3')
+    expect(text).toContain('出站: codex-tui/0.177.3')
     expect(text).not.toMatch(/CLI|Originator|Version|发送档位|已在网关|未观测/)
     wrapper.unmount()
   })
   it.each(['native', 'codex_cli_bridge', 'codex_cli_task'] as const)('labels %s without extra evidence', (transport) => {
     const wrapper = mount(UsageTable, {
       props: { data: [{ ...baseImageRow, outbound_transport: transport, outbound_metadata: {
-        transport, evidence: transport === 'codex_cli_task' ? 'cli_process' : 'gateway_send', cli_version: '0.174.0',
-        user_agent: 'codex-tui/0.174.0', tier_known: true, service_tier: 'priority',
+        transport, evidence: transport === 'codex_cli_task' ? 'cli_process' : 'gateway_send', cli_version: '0.177.3',
+        user_agent: 'codex-tui/0.177.3', tier_known: true, service_tier: 'priority',
       } }], columns: [], loading: false },
       global: { stubs: { DataTable: table, EmptyState: true, Icon: true } },
     })
     const text = wrapper.get('[data-testid="outbound-cell"]').text()
-    expect(text).toContain(`${transport === 'native' ? '出站(原生)' : '出站'}: codex-tui/0.174.0`)
+    expect(text).toContain(`${transport === 'native' ? '出站(原生)' : '出站'}: codex-tui/0.177.3`)
     expect(text).not.toMatch(/CLI|发送档位|已在网关|未观测/)
     wrapper.unmount()
   })

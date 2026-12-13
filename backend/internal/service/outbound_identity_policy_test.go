@@ -57,7 +57,7 @@ func TestNativeIdentityPolicyRejectsEveryForeignFamilyAndDefaultMapping(t *testi
 }
 
 func TestCompatibleIdentityPolicyHasExactlyElevenAdvancedMappings(t *testing.T) {
-	expected := []string{"openai:upstream", "anthropic:apikey", "anthropic:upstream", "gemini:apikey", "gemini:upstream", "grok:upstream", "antigravity:upstream", "typesafe:apikey", "opencode_go:apikey", "cline:apikey", "command_code:apikey"}
+	expected := []string{"openai:upstream", "anthropic:apikey", "anthropic:upstream", "gemini:apikey", "gemini:upstream", "grok:upstream", "antigravity:upstream", "typesafe:apikey", "opencode_go:apikey", "cline:apikey", "command_code:apikey", "ollama_cloud:apikey"}
 	svc, ctx := outboundIdentityTestSettings(t, emptyOutboundIdentitySettings())
 	var actual []string
 	for _, policy := range svc.GetOutboundIdentityView(ctx).AccountPolicies {
@@ -92,7 +92,7 @@ func TestNativeIdentityStoredForeignCandidatesNeverReachWire(t *testing.T) {
 		"minimax_apikey": "Anthropic/JS 0.91.1", "zcode": "ZCode/3.17.2",
 		"stepfun": "stepcode (linux 6.8.0-31-generic; x64)",
 		"grok":    "grok-shell/1.0.100 (linux; x86_64)",
-		"codex":   "codex_cli_rs/0.174.0 (Ubuntu 24.04; x86_64) xterm-256color",
+		"codex":   "codex_cli_rs/0.177.3 (Ubuntu 24.04; x86_64) xterm-256color",
 	}
 	for _, tc := range fixedIdentityCases[:14] {
 		t.Run(tc.platform+":"+tc.kind, func(t *testing.T) {

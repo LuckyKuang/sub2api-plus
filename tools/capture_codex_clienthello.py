@@ -8,7 +8,7 @@ with the pinned Linux artifact, for example:
 
     python3 tools/capture_codex_clienthello.py \
         --binary /work/codex-aarch64-unknown-linux-musl \
-        --out backend/internal/pkg/tlsfingerprint/testdata/codex-0.174.0-tls-baseline.json
+        --out backend/internal/pkg/tlsfingerprint/testdata/codex-0.177.3-tls-baseline.json
 
 The capture server terminates TLS on 127.0.0.1:443 with a throwaway CA, reads
 the client's plaintext HTTP/2 preface and opening frames, and then closes the
@@ -507,7 +507,7 @@ def main() -> int:
     parser.add_argument("--binary", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--model", default=DEFAULT_MODEL)
-    parser.add_argument("--version", default="", help="expected binary version, e.g. 0.174.0")
+    parser.add_argument("--version", default="", help="expected binary version, e.g. 0.177.3")
     parser.add_argument("--auth-mode", choices=("apikey", "oauth"), default="apikey",
                         help="apikey keeps env_key auth; oauth sends the ChatGPT account headers")
     parser.add_argument("--samples", type=int, default=3,

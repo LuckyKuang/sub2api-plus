@@ -170,8 +170,21 @@ func TestCodexForwardWireKeepsIDGraphAndNativeCacheSemantics(t *testing.T) {
 				for _, h := range []string{"session-id", "thread-id", "x-client-request-id", "x-codex-window-id", "x-codex-turn-metadata"} {
 					require.Equal(t, request.Header.Get(h), again.Header.Get(h), h)
 				}
-				for key := range request.Header {
-					require.False(t, strings.EqualFold(key, "x-codex-installation-id"), "unsupported direct installation carrier")
+				// The official 0.177.3 carrier mirrors the mapped owner value only.
+				var declared []string
+				for key, values := range request.Header {
+					if strings.EqualFold(key, "x-codex-installation-id") {
+						declared = append(declared, values...)
+					}
+				}
+				if accountType == "apikey" {
+					require.Empty(t, declared)
+				} else {
+					installation := gjson.GetBytes(sent, "client_metadata.x-codex-installation-id").String()
+					require.NotEmpty(t, installation)
+					require.NotEqual(t, "must-not-escape", installation)
+					require.Equal(t, []string{installation}, declared)
+					require.Equal(t, declared, again.Header.Values("x-codex-installation-id"))
 				}
 				require.Equal(t, uuid.Version(7), uuid.MustParse(request.Header.Get("session-id")).Version())
 				require.Equal(t, request.Header.Get("thread-id"), request.Header.Get("x-client-request-id"))

@@ -56,6 +56,8 @@ type OpenAIRecordUsageInput struct {
 // 用量按上游真实 token 计费，与 WS cyber 及正常请求口径一致（InputTokens/OutputTokens
 // 取自上游 response.failed 报告的 usage，即 mark.UpstreamInTok/OutTok）。
 type CyberPolicyUsageInput struct {
+	UpstreamModel   string
+	PricingAt       time.Time
 	PricingSnapshot *BillingPricingSnapshot
 	APIKey          *APIKey
 	Account         *Account
@@ -89,10 +91,21 @@ func (s *OpenAIGatewayService) RecordCyberPolicyUsageLog(ctx context.Context, in
 		return
 	}
 	isComplete := false
+	forwardInputModel := strings.TrimSpace(in.Model)
+	if mapped := strings.TrimSpace(in.ChannelMappedModel); mapped != "" {
+		forwardInputModel = mapped
+	}
+	billingModel := resolveOpenAIForwardModel(in.Account, forwardInputModel, "")
+	upstreamModel := strings.TrimSpace(in.UpstreamModel)
+	if upstreamModel == "" {
+		upstreamModel = normalizeOpenAIModelForUpstream(in.Account, billingModel)
+	}
 	result := &OpenAIForwardResult{
-		RequestID: in.RequestID,
-		Model:     in.Model,
-		Stream:    in.Stream,
+		RequestID:     in.RequestID,
+		Model:         in.Model,
+		BillingModel:  billingModel,
+		UpstreamModel: upstreamModel,
+		Stream:        in.Stream,
 		Usage: OpenAIUsage{
 			InputTokens:  in.InputTokens,
 			OutputTokens: in.OutputTokens,
@@ -105,6 +118,7 @@ func (s *OpenAIGatewayService) RecordCyberPolicyUsageLog(ctx context.Context, in
 		User:               in.APIKey.User,
 		Account:            in.Account,
 		Subscription:       in.Subscription,
+		PricingAt:          in.PricingAt,
 		InboundEndpoint:    in.InboundEndpoint,
 		UpstreamEndpoint:   in.UpstreamEndpoint,
 		UserAgent:          in.UserAgent,
@@ -188,14 +202,24 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		ctx = withBillingBaseUnit(ctx, "second")
 	}
 	input.PricingSnapshot = BillingPricingSnapshotFromContext(ctx)
-	if s.rateLimitService != nil && input.Account != nil && input.Account.Platform == PlatformOpenAI {
-		s.rateLimitService.ResetOpenAI403Counter(ctx, input.Account.ID)
-	}
 
 	apiKey := input.APIKey
 	user := input.User
 	account := input.Account
 	subscription := input.Subscription
+	// 配额平台在入口即回退到选中账号平台（含 RecordCyberPolicyUsageLog 等缺省调用方），
+	// 使 usagePricingContext 的渠道定价作用域与下方 user×platform 配额扣减严格同源。
+	quotaPlatform := input.QuotaPlatform
+	if quotaPlatform == "" {
+		quotaPlatform = PlatformFromAPIKey(apiKey)
+		if quotaPlatform == PlatformComposite && account != nil {
+			quotaPlatform = account.Platform
+		}
+	}
+	ctx = usagePricingContext(ctx, apiKey, quotaPlatform)
+	if s.rateLimitService != nil && account != nil && account.Platform == PlatformOpenAI {
+		s.rateLimitService.ResetOpenAI403Counter(ctx, account.ID)
+	}
 	billingAccount, err := resolveCredentialAccount(ctx, s.accountRepo, account)
 	if err != nil {
 		return err
@@ -258,10 +282,18 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	videoMultiplier = customerBillingRate(ctx, apiKey, "second", videoMultiplier)
 
 	var cost *CostBreakdown
-	billingModel := forwardResultBillingModel(result.Model, result.UpstreamModel)
+	concreteBillingModel := forwardResultBillingModel(result.Model, result.UpstreamModel)
 	if result.BillingModel != "" {
-		billingModel = strings.TrimSpace(result.BillingModel)
+		concreteBillingModel = strings.TrimSpace(result.BillingModel)
 	}
+	if apiKey != nil && apiKey.Group != nil && apiKey.Group.Platform == PlatformComposite &&
+		strings.TrimSpace(result.UpstreamModel) != "" &&
+		strings.EqualFold(concreteBillingModel, strings.TrimSpace(result.Model)) &&
+		!strings.EqualFold(strings.TrimSpace(result.Model), strings.TrimSpace(result.UpstreamModel)) &&
+		(s.billingService == nil || !s.billingService.HasIdentifiedPositiveTokenPricing(result.Model)) {
+		concreteBillingModel = strings.TrimSpace(result.UpstreamModel)
+	}
+	billingModel := concreteBillingModel
 	if input.BillingModelSource == BillingModelSourceChannelMapped && input.ChannelMappedModel != "" && input.ChannelMappedModel != input.OriginalModel {
 		billingModel = input.ChannelMappedModel
 	}
@@ -273,8 +305,14 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	if publicPriceModel != "" {
 		billingModel = publicPriceModel
 	}
+	if apiKey != nil && apiKey.Group != nil && apiKey.Group.Platform == PlatformComposite &&
+		concreteBillingModel != "" && billingModel != concreteBillingModel &&
+		!compositeAliasHasExplicitChannelPrice(s.resolveOpenAIChannelPricing(ctx, billingModel, apiKey), billingModel) {
+		billingModel = concreteBillingModel
+	}
 	billingModels := usageBillingModelCandidates(
 		billingModel,
+		concreteBillingModel,
 		result.BillingModel,
 		input.ChannelMappedModel,
 		input.OriginalModel,
@@ -636,13 +674,6 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		return nil
 	}
 
-	// Async usage billing runs outside the original request context, so it
-	// cannot recover ForcePlatform there. Fall back for internal/test callers.
-	quotaPlatform := input.QuotaPlatform
-	if quotaPlatform == "" {
-		quotaPlatform = PlatformFromAPIKey(apiKey)
-	}
-
 	usageLogPersisted, billingErr := func() (bool, error) {
 		persisted, err := applyUsageBilling(ctx, requestID, usageLog, &postUsageBillingParams{
 			Cost:                  cost,
@@ -712,7 +743,7 @@ func openAILongContextBillingGate(account *Account, billingModels ...string) *bo
 }
 
 // openAISubscriptionLongContextExempt 按实际凭据和最终发送模型判断订阅豁免。
-// GPT-6.1 Sol / Terra 的订阅请求不再收取模型长上下文附加费；API Key 仍使用 API 价卡。
+// GPT-6.1 / GPT-6.2 / GPT-6.3 的订阅请求不再收取模型长上下文附加费；API Key 仍使用 API 价卡。
 // 使用发送模型，避免客户别名、渠道计费模型或响应模型计费切换改变上游订阅规则。
 func openAISubscriptionLongContextExempt(account *Account, result *OpenAIForwardResult) bool {
 	if !account.IsOpenAIOAuthLike() || result == nil {
@@ -722,7 +753,7 @@ func openAISubscriptionLongContextExempt(account *Account, result *OpenAIForward
 	if model == "" {
 		model = result.Model
 	}
-	return openai.GPT62ModelID(model) != "" || openai.IsGPT61SolModelSpelling(model) || openai.IsGPT61TerraModelSpelling(model)
+	return openai.GPT63ModelID(model) != "" || openai.GPT62ModelID(model) != "" || openai.IsGPT61SolModelSpelling(model) || openai.IsGPT61TerraModelSpelling(model)
 }
 
 func (s *OpenAIGatewayService) calculateOpenAIRecordUsageCost(
@@ -1294,29 +1325,45 @@ func groupMediaPricingLooksIncomplete(group *Group) bool {
 		group.VideoPrice480P == nil && group.VideoPrice720P == nil && group.VideoPrice1080P == nil
 }
 
-// filterCNProviderBillingModelCandidates 过滤国产供应商（kimi/zhipu/deepseek）
-// 账号的计费候选模型名：claude-* 候选仅在运营者显式配置了分组/渠道定价时保留。
+// filterCNProviderBillingModelCandidates 过滤 CN/类 CN 平台（kimi/zhipu/deepseek/
+// opencode_go/ollama_cloud）账号的计费候选模型名：claude-* 候选仅在运营者显式
+// 配置了分组/渠道定价时保留。
 //
 // 背景：候选链的兜底候选含客户端请求的原始模型名。CN 上游的 Anthropic 兼容端点
 // 接受 claude-* 模型名但从不真正服务 Claude 模型；若放行，目录里的 Claude 价卡
 // 与 getFallbackPricing 的 "claude"→Sonnet 统一兜底会把 CN 流量按 Claude 原价
 // （数倍～数十倍）静默误计，且 usage 日志显示的正是 claude-* 名，无从察觉。
+// ollama_cloud 同理：它服务的是自家托管模型（qwen3.5/gpt-oss/nemotron 等），
+// 请求里的 claude-* 名不会真的被 Claude 服务，放行即按 Anthropic 价误计。
 // 候选全部落空时走既有的零成本+告警路径（openai_usage.pricing_missing_record_
-// zero_cost），与定价层「未知型号不回退以避免误计价」的既有设计意图一致；
-// 运营者的修复手段是配置账号级 model_mapping（映射到已定价的 CN 模型）或
-// 分组/渠道显式定价。
+// zero_cost；ollama_cloud 已由 B2-④ 收窄为显式拒绝），与定价层「未知型号不回退
+// 以避免误计价」的既有设计意图一致；运营者的修复手段是配置账号级 model_mapping
+// （映射到已定价的 CN/ollama 模型）或分组/渠道显式定价。
 func (s *OpenAIGatewayService) filterCNProviderBillingModelCandidates(ctx context.Context, account *Account, apiKey *APIKey, candidates []string) []string {
-	if account == nil || (!account.IsCNProvider() && !account.IsOpenCodeGo()) {
+	if !accountServesHostedModels(account) {
 		return candidates
 	}
+	return dropUnpricedClaudeBillingCandidates(candidates, func(model string) bool {
+		return hasExplicitChannelOrGroupRate(s.resolveOpenAIChannelPricing(ctx, model, apiKey))
+	})
+}
+
+// accountServesHostedModels 报告账号上游是否只服务自家托管模型（CN 供应商 /
+// OpenCode Go / Ollama Cloud）：请求里的 claude-* 等名字只是入站别名，计费须按
+// 实际转发的模型，不能按请求名。
+func accountServesHostedModels(account *Account) bool {
+	return account != nil && (account.IsCNProvider() || account.IsOpenCodeGo() || account.IsOllamaCloud())
+}
+
+// dropUnpricedClaudeBillingCandidates 剔除未显式配置分组/渠道定价的 claude-* 候选。
+func dropUnpricedClaudeBillingCandidates(candidates []string, channelPriced func(model string) bool) []string {
 	out := make([]string, 0, len(candidates))
 	for _, candidate := range candidates {
 		trimmed := strings.TrimSpace(candidate)
 		if trimmed == "" {
 			continue
 		}
-		if strings.Contains(strings.ToLower(trimmed), "claude") &&
-			s.resolveOpenAIChannelPricing(ctx, trimmed, apiKey) == nil {
+		if strings.Contains(strings.ToLower(trimmed), "claude") && !channelPriced(trimmed) {
 			continue
 		}
 		out = append(out, candidate)

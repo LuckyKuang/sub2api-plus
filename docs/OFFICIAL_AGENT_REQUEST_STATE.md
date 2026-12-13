@@ -8,7 +8,7 @@ apply it, including retries, probes, HTTP/WS and auxiliary calls.
 
 | Agent | Field | Format and lifetime |
 | --- | --- | --- |
-| Codex | installation | Persistent UUIDv4 for the credential owner; carried in protocol metadata, not a direct Responses installation header. |
+| Codex | installation | Persistent UUIDv4 for the credential owner; carried in protocol metadata and projected into the authenticated official Responses HTTP/WS installation header when available. |
 | Codex | session, thread, turn | UUIDv7. Mapping a valid v7 preserves its 48-bit creation timestamp; independently mapped random bits preserve references. Legacy or synthetic IDs receive persistent random v7 values. |
 | Codex | window ID | Mapped thread UUIDv7 plus the original `:<counter>`. A retry does not reset the counter. |
 | Codex | context window ID | UUIDv7 with its own compaction-window mapping; changes only when the original context window advances. |

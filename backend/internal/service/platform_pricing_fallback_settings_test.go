@@ -32,6 +32,7 @@ func expectedPlatformPricingFallbackModels() map[string]string {
 		"typesafe":     "jev-latest",
 		"command_code": "deepseek-v4.1-flash",
 		"cline":        "deepseek-v4.1-flash",
+		"ollama_cloud": "",
 	}
 }
 

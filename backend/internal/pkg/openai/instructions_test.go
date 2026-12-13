@@ -21,6 +21,13 @@ func TestCodexBaseInstructionsForModel(t *testing.T) {
 		model    string
 		wantHead string
 	}{
+		{"gpt-6.3-astra", "You are Codex, an agent based on GPT-6"},
+		{"gpt-6.2-sol", "You are Codex, an agent based on GPT-6"},
+		{"gpt-6.2-astra", "You are Codex, an agent based on GPT-6"},
+		{"gpt-6.1-sol", "You are Codex, an agent based on GPT-6"},
+		{"gpt-6.1-terra", "You are Codex, an agent based on GPT-6"},
+		{"gpt-6-sol", "You are Codex, an agent based on GPT-6"},
+		{"gpt-6-luna", "You are Codex, an agent based on GPT-6"},
 		{"gpt-6-astra", "You are Codex, an agent based on GPT-6"},
 		{"gpt-6", "You are Codex, an agent based on GPT-6"},
 		{"openai/gpt-6-astra", "You are Codex, an agent based on GPT-6"},

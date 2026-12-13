@@ -81,6 +81,7 @@ All concrete platforms in the shared registry have an independent entry:
 | `typesafe` | `jev-latest` |
 | `command_code` | `deepseek-v4.1-flash` |
 | `cline` | `deepseek-v4.1-flash` |
+| `ollama_cloud` | Disabled (empty string); use the actual hosted SKU |
 
 These defaults name existing price cards and introduce no new price numbers.
 `glm-5.4` carries a compiled same-model card copied from the reviewed `glm-5.3`

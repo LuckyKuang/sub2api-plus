@@ -178,6 +178,7 @@ func ProvideGatewayHandler(
 	clientDisconnectRisk *service.ClientDisconnectRiskService,
 	coordinator *securityaudit.Coordinator,
 	geminiCachedContentService *service.GeminiCachedContentService,
+	openAIHandler *OpenAIGatewayHandler,
 ) *GatewayHandler {
 	gatewayService.SetPluginManager(pluginManager)
 	geminiCompatService.SetPluginManager(pluginManager)
@@ -188,6 +189,7 @@ func ProvideGatewayHandler(
 	h.securityAuditCoordinator = coordinator
 	h.SetClientDisconnectRiskService(clientDisconnectRisk)
 	h.geminiCachedContentService = geminiCachedContentService
+	h.openAIHandler = openAIHandler
 	return h
 }
 

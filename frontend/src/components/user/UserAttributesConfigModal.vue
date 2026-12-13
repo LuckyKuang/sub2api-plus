@@ -48,7 +48,7 @@
 
           <!-- Attribute Info -->
           <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
               <span class="font-medium text-gray-900 dark:text-white">{{ attr.name }}</span>
               <span class="rounded surface-inset px-1.5 py-0.5 font-mono text-xs surface-muted">
                 {{ attr.key }}

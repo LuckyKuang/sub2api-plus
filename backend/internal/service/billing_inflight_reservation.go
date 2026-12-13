@@ -843,6 +843,33 @@ func (d inflightEstimateDeps) estimate(ctx context.Context, apiKey *APIKey, req 
 	if req.Kind == InflightEstimateVideo {
 		ctx = withBillingBaseUnit(ctx, "second")
 	}
+	composite := apiKey.Group != nil && apiKey.Group.Platform == PlatformComposite
+	if composite {
+		if _, resolved := ResolvedTargetPlatformFromContext(ctx); !resolved {
+			if candidates := CompositeCandidatePlatformsFromContext(ctx); len(candidates) > 0 {
+				best, priced := 0.0, false
+				for _, candPlatform := range candidates {
+					if compositePoolPlatformDenied(ctx, candPlatform) {
+						continue
+					}
+					candCtx := WithResolvedTargetPlatform(ctx, candPlatform)
+					if c, ok := d.estimateForContext(candCtx, apiKey, req, textRate, imageRate, true); ok {
+						priced = true
+						best = math.Max(best, c)
+					}
+				}
+				if !priced {
+					logInflightUnpriced(req.Model, apiKey.GroupID)
+					return 0, false
+				}
+				return best, true
+			}
+		}
+	}
+	return d.estimateForContext(ctx, apiKey, req, textRate, imageRate, composite)
+}
+
+func (d inflightEstimateDeps) estimateForContext(ctx context.Context, apiKey *APIKey, req InflightEstimateRequest, textRate, imageRate float64, composite bool) (float64, bool) {
 	primary, fallbacks, upstreamInput := inflightBillingModelCandidates(ctx, d, apiKey, req.Model)
 	if d.selectedAccount != nil {
 		primary, fallbacks, upstreamInput = d.selectedBillingModelCandidates(ctx, apiKey, req.Model)
@@ -891,7 +918,6 @@ func (d inflightEstimateDeps) estimate(ctx context.Context, apiKey *APIKey, req 
 	best, priced := bestOf(primary)
 	// composite 分组：计费侧除非别名有显式渠道价，否则按实际转发的具体模型计费；
 	// 别名本身可能命中家族模糊价（低估），因此与候选具体模型一起取最高。
-	composite := apiKey.Group != nil && apiKey.Group.Platform == PlatformComposite
 	if !priced || (composite && best > 0) {
 		// 与 billableModelWithFallback 同口径：首选模型无价时回退到实际转发模型。
 		if c, ok := bestOf(fallbacks); ok {
@@ -955,7 +981,7 @@ func (s *GatewayService) inflightEstimateDeps() inflightEstimateDeps {
 			return listInflightSnapshotAccounts(ctx, snap, groupID, platform, forced)
 		}
 		resolvePlatform := func(ctx context.Context, apiKey *APIKey, model string) (string, bool, bool) {
-			platform, forced, err := s.resolvePlatform(ctx, apiKey.GroupID, apiKey.Group, model)
+			_, platform, forced, err := s.resolvePlatform(ctx, apiKey.GroupID, apiKey.Group, model)
 			return platform, forced, err == nil
 		}
 		d.accountMappedModels = inflightAccountMappedModelsFromSnapshot(list, resolvePlatform)

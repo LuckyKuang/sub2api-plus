@@ -28,7 +28,31 @@ func requestMaxOutputTokens(protocol string, body []byte) int {
 	case service.ContentModerationProtocolOpenAIResponses:
 		paths = []string{"max_output_tokens"}
 	case service.ContentModerationProtocolGemini:
-		paths = []string{"generationConfig.maxOutputTokens", "generation_config.max_output_tokens"}
+		// A duplicate parent without a cap must not hide a later cap.
+		root := gjson.ParseBytes(body)
+		if !root.IsObject() {
+			return 0
+		}
+		var camel, snake gjson.Result
+		root.ForEach(func(k, v gjson.Result) bool {
+			switch k.Str {
+			case "generationConfig":
+				if !camel.Exists() {
+					camel = v.Get("maxOutputTokens")
+				}
+			case "generation_config":
+				if !snake.Exists() {
+					snake = v.Get("max_output_tokens")
+				}
+			}
+			return !camel.Exists() || !snake.Exists()
+		})
+		for _, cap := range []gjson.Result{camel, snake} {
+			if cap.Type == gjson.Number && cap.Int() > 0 {
+				return int(cap.Int())
+			}
+		}
+		return 0
 	}
 	for _, path := range paths {
 		if v := gjson.GetBytes(body, path); v.Exists() && v.Type == gjson.Number && v.Int() > 0 {

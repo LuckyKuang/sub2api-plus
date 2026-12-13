@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"math/bits"
 	"net/http"
+	"net/url"
+
 	"strconv"
 	"strings"
 
@@ -15,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
+	"golang.org/x/net/http/httpguts"
 )
 
 const codexAccountIdentitySourceContextKey = "openai_codex_account_identity_source"
@@ -33,6 +36,7 @@ func (s *OpenAIGatewayService) prepareCodexAccountIdentitySource(ctx context.Con
 	}
 	if c != nil {
 		c.Set(codexAccountIdentitySourceContextKey, source)
+		c.Set(codexMappedInstallationKey, nil)
 	}
 	return source, nil
 }
@@ -432,7 +436,7 @@ func applyCodexAccountIdentityHeaders(ctx context.Context, headers http.Header, 
 	return nil
 }
 
-// Responses/WS carries installation in metadata, not this direct header.
+// Remove any client or override value before projecting trusted Responses metadata.
 // Remote-control endpoints have their own carriers and do not call this helper.
 func stripCodexDirectInstallationHeader(headers http.Header, account *Account) {
 	if account == nil || account.Platform != PlatformOpenAI {
@@ -443,4 +447,77 @@ func stripCodexDirectInstallationHeader(headers http.Header, account *Account) {
 			delete(headers, key)
 		}
 	}
+}
+
+const codexMappedInstallationKey = "codex_mapped_installation"
+
+type codexMappedInstallation struct {
+	namespace string
+	value     string
+}
+
+// Only stage a value from the typed mapper. The same projection is used for
+// HTTP and the WebSocket handshake, which has no access to the first payload.
+func mapCodexOutboundMetadata(ctx context.Context, c *gin.Context, account *Account, body []byte) ([]byte, bool, error) {
+	owner, err := codexRequestIdentityOwner(ctx, codexAccountIdentitySource(c, account))
+	if err != nil {
+		return body, false, err
+	}
+	if c != nil {
+		c.Set(codexMappedInstallationKey, nil)
+	}
+	mapped, changed, err := applyCodexAccountIdentityClientMetadataRaw(body, owner, getAPIKeyIDFromContext(c), ctx)
+	if err == nil && changed && c != nil && owner.GetCodexFingerprintMode() == codexFingerprintOff {
+		const field = "client_metadata.x-codex-installation-id"
+		id := gjson.GetBytes(mapped, field)
+		if id.Type == gjson.String && id.Str != gjson.GetBytes(body, field).String() {
+			c.Set(codexMappedInstallationKey, codexMappedInstallation{codexAccountIdentityNamespace(owner), id.Str})
+		}
+	}
+	return mapped, changed, err
+}
+
+// Codex 0.177.3 core/src/client.rs adds the installation header only on
+// authenticated requests to supported Responses origins. This runs after all
+// overrides, using the same owner projection that prepared client_metadata.
+func finalizeCodexInstallationHeader(c *gin.Context, headers http.Header, owner *Account, destination string) {
+	stripCodexDirectInstallationHeader(headers, owner)
+	if owner == nil || owner.Platform != PlatformOpenAI ||
+		codexAccountIdentityNamespace(owner) == "" || strings.TrimSpace(strings.TrimPrefix(headers.Get("Authorization"), "Bearer ")) == "" ||
+		!strings.HasPrefix(headers.Get("Authorization"), "Bearer ") || !trustedCodexResponsesDestination(destination) {
+		return
+	}
+	var installation string
+	if ids := loadCodexFingerprintIDs(c, owner); ids != nil {
+		installation = ids.installationID
+	} else if c != nil && owner.GetCodexFingerprintMode() == codexFingerprintOff {
+		value, _ := c.Get(codexMappedInstallationKey)
+		if mapped, ok := value.(codexMappedInstallation); ok && mapped.namespace == codexAccountIdentityNamespace(owner) {
+			installation = mapped.value
+		}
+	}
+	if installation != "" && httpguts.ValidHeaderFieldValue(installation) {
+		headers.Set("x-codex-installation-id", installation)
+	}
+}
+
+func trustedCodexResponsesDestination(destination string) bool {
+	u, err := url.Parse(destination)
+	if err != nil || u.User != nil || u.Fragment != "" || (u.Scheme != "https" && u.Scheme != "wss") ||
+		(u.Port() != "" && u.Port() != "443") || !strings.HasSuffix(u.EscapedPath(), "/responses") {
+		return false
+	}
+	return officialCodexResponsesHost(u.Hostname())
+}
+
+func officialCodexResponsesHost(host string) bool {
+	host = strings.TrimSuffix(strings.ToLower(host), ".")
+	switch host {
+	case "chatgpt.com", "chat.openai.com", "chatgpt-staging.com", "api.openai.com", "api.openai.org", "api.openai-staging.com",
+		"gov.api.openai.com", "us.api.openai.com", "eu.api.openai.com", "au.api.openai.com", "ca.api.openai.com",
+		"jp.api.openai.com", "in.api.openai.com", "sg.api.openai.com", "kr.api.openai.com", "gb.api.openai.com",
+		"ae.api.openai.com", "mtls.api.openai.com", "mtls-us.api.openai.com", "mtls-eu.api.openai.com":
+		return true
+	}
+	return strings.HasSuffix(host, ".chatgpt.com") || strings.HasSuffix(host, ".chatgpt-staging.com")
 }

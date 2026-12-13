@@ -736,7 +736,7 @@ func TestBuildUpstreamRequest_UsesCredentialOwnerFingerprintIDsForShadow(t *test
 		t.Context(), c, shadow, []byte(`{"model":"gpt-5"}`), "test-token", false, "", true,
 	)
 	require.NoError(t, err)
-	assert.Empty(t, req.Header.Get("x-codex-installation-id"))
+	assert.Equal(t, ids.installationID, req.Header.Get("x-codex-installation-id"))
 	assert.Empty(t, req.Header.Get("session-id"), "an absent native session stays absent")
 }
 
@@ -853,7 +853,7 @@ func TestBuildUpstreamRequestOpenAIPassthrough_AppliesStoredFingerprint(t *testi
 
 	assert.Equal(t, uuid.Version(7), uuid.MustParse(req.Header.Get("session-id")).Version())
 	assert.Empty(t, req.Header.Get("session_id"), "Codex 协议出站不再携带下划线别名")
-	assert.Empty(t, req.Header.Get("x-codex-installation-id"))
+	assert.Equal(t, ids.installationID, req.Header.Get("x-codex-installation-id"))
 	assert.Empty(t, req.Header.Get("x-codex-window-id"))
 	assert.Empty(t, req.Header.Get("x-client-request-id"))
 	assert.Empty(t, req.Header.Get("thread-id"))
@@ -888,7 +888,7 @@ func TestBuildUpstreamRequestOpenAIPassthrough_PromptCacheIdentityIsIndependentO
 	assert.NotEqual(t, cacheIdentity, req.Header.Get("session-id"))
 	assert.Equal(t, uuid.Version(7), uuid.MustParse(req.Header.Get("session-id")).Version())
 	assert.Empty(t, req.Header.Get("session_id"))
-	assert.Empty(t, req.Header.Get("x-codex-installation-id"))
+	assert.Equal(t, []string{ids.installationID}, req.Header.Values("x-codex-installation-id"))
 	assert.Equal(t, uuid.Version(7), uuid.MustParse(req.Header.Get("thread-id")).Version())
 	assert.Equal(t, req.Header.Get("thread-id"), req.Header.Get("x-client-request-id"))
 }
@@ -943,7 +943,8 @@ func TestPrepareCodexFingerprintRaw_WebSocketPrewarmDoesNotInventTurn(t *testing
 	require.NoError(t, err)
 	require.Equal(t, uuid.Version(7), uuid.MustParse(headers.Get("session-id")).Version())
 	require.NotEqual(t, "custom-cache", headers.Get("session-id"))
-	for _, header := range []string{"session_id", "x-codex-installation-id", "thread-id", "x-client-request-id", "x-codex-window-id"} {
+	require.Equal(t, []string{"ws-owner-installation"}, headers.Values("x-codex-installation-id"))
+	for _, header := range []string{"session_id", "thread-id", "x-client-request-id", "x-codex-window-id"} {
 		require.Empty(t, headers.Get(header), header)
 	}
 }
@@ -1059,4 +1060,29 @@ func resolveCodexFingerprintIDsForPolicy(
 // applyCodexFingerprintHeaders 和 applyCodexFingerprintClientMetadata。
 func resolveCodexFingerprintIDsFromRequest(account *Account, clientHeaders http.Header) *codexFingerprintIDs {
 	return resolveCodexFingerprintIDsForPolicy(account, clientHeaders, codexFingerprintPolicyOrdinary)
+}
+
+// Official Responses HTTP and WS may declare the acquired owner. Custom hosts,
+// missing authorization, other endpoints and owner changes cannot reuse it.
+// An override must be removed even when the destination does not qualify.
+func TestCodexInstallationHeaderDestinationAndOwner(t *testing.T) {
+	c, _ := gin.CreateTestContext(nil)
+	owner := newTestOAuthAccount(172, map[string]any{CodexFingerprintModeExtraKey: "device"})
+	stageCodexFingerprintIDs(c, &codexFingerprintIDs{accountID: 172, installationID: "fixture-owner"})
+	for _, tc := range []struct{ url, auth, want string }{
+		{"https://chatgpt.com/backend-api/codex/responses", "Bearer fixture", "fixture-owner"},
+		{"wss://us.api.openai.com/v1/responses", "Bearer fixture", "fixture-owner"},
+		{"https://api.openai.com:8443/v1/responses", "Bearer fixture", ""},
+		{"https://relay.example/v1/responses", "Bearer fixture", ""},
+		{"https://chatgpt.com/backend-api/codex/responses/compact", "Bearer fixture", ""},
+		{"https://api.openai.com/v1/responses", "", ""},
+	} {
+		h := http.Header{}
+		h.Set("Authorization", tc.auth)
+		h.Set("x-codex-installation-id", "override")
+		finalizeCodexInstallationHeader(c, h, owner, tc.url)
+		require.Equal(t, tc.want, h.Get("x-codex-installation-id"), tc.url)
+		finalizeCodexInstallationHeader(c, h, newTestOAuthAccount(173, nil), tc.url)
+		require.Empty(t, h.Get("x-codex-installation-id"))
+	}
 }

@@ -326,3 +326,34 @@ func TestCodexForkKeepsParentPromptCacheKeyUpstream(t *testing.T) {
 		})
 	}
 }
+
+// Success: HTTP and WS use the same scoped projection. Missing metadata,
+// untrusted destinations and failover must never inherit the prior device.
+func TestMappedInstallationNativeAPIKeyHTTPAndWS(t *testing.T) {
+	ctx := context.Background()
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest("POST", "/v1/responses", nil)
+	c.Request.Header.Set("x-codex-installation-id", "untrusted")
+	svc := &OpenAIGatewayService{}
+	owner := &Account{Platform: PlatformOpenAI, Type: AccountTypeAPIKey, ID: 501}
+	body := []byte(`{"model":"gpt-6.3-astra","client_metadata":{"x-codex-installation-id":"client"}}`)
+	mapped, changed, err := mapCodexOutboundMetadata(ctx, c, owner, body)
+	require.NoError(t, err)
+	require.True(t, changed)
+	installation := gjson.GetBytes(mapped, "client_metadata.x-codex-installation-id").String()
+	require.NotEmpty(t, installation)
+	require.NotEqual(t, "client", installation)
+	req, err := svc.buildUpstreamRequest(ctx, c, owner, mapped, "fixture", true, "", true)
+	require.NoError(t, err)
+	require.Equal(t, installation, req.Header.Get("x-codex-installation-id"))
+	h, _, err := svc.buildOpenAIWSHeaders(ctx, c, owner, "fixture", OpenAIWSProtocolDecision{Transport: OpenAIUpstreamTransportResponsesWebsocketV2}, true, "", "", "", "gpt-6.3-astra", "")
+	require.NoError(t, err)
+	require.Equal(t, installation, h.Get("x-codex-installation-id"))
+	other := &Account{ID: 502, Platform: PlatformOpenAI, Type: AccountTypeAPIKey}
+	finalizeCodexInstallationHeader(c, h, other, "https://api.openai.com/v1/responses")
+	require.Empty(t, h.Get("x-codex-installation-id"))
+	_, _, err = mapCodexOutboundMetadata(ctx, c, owner, []byte("{}"))
+	require.NoError(t, err)
+	finalizeCodexInstallationHeader(c, h, owner, "https://api.openai.com/v1/responses")
+	require.Empty(t, h.Get("x-codex-installation-id"))
+}

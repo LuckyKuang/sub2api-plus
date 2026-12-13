@@ -19,7 +19,7 @@ var compatibleOutboundDefaultKeys = []string{
 	"gemini:apikey", "gemini:upstream",
 	"grok:upstream",
 	"antigravity:upstream", "typesafe:apikey", "opencode_go:apikey",
-	"cline:apikey", "command_code:apikey",
+	"cline:apikey", "command_code:apikey", "ollama_cloud:apikey",
 }
 
 func allowsOutboundDefaultMapping(key string) bool {

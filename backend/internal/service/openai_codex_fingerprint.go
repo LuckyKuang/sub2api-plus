@@ -432,8 +432,7 @@ func applyCodexFingerprintHeaders(h http.Header, ids *codexFingerprintIDs) {
 	if h == nil || ids == nil {
 		return
 	}
-	// Official Responses carries installation in body and canonical turn metadata,
-	// never as a synthesized direct header.
+	// Only the authenticated destination finalizer can add the direct header.
 	h.Del("x-codex-installation-id")
 	rewriteCodexTurnMetadataFields(h, map[string]any{"installation_id": ids.installationID})
 }
