@@ -10,7 +10,7 @@ For a review, identify obligations and gaps without making changes.
 | Trigger | Decision and source |
 | --- | --- |
 | Cross-cutting feature, public API, persistent data, security boundary or multi-module behavior | Follow [Specifications](../../../CONTRIBUTING.md#specifications). Plan locally under untracked `openspec/changes/`. Keep durable behavior in docs and tests. Small fixes and documentation-only changes are exempt. |
-| Endpoint, payload, tool field or request path | Apply [audit coverage](../../../docs/SECURITY_AUDIT_CONTENT_COVERAGE.md). Audit accepted HTTP requests and WS turns after auth and basic validation, before selection, billing, concurrency or upstream effects. Preserve unknown valid content and audit extractable siblings. Check both engines, account types, ordering, safe logs and coverage updates. |
+| Endpoint, payload, tool field or request path | Apply [audit coverage](../../../docs/SECURITY_AUDIT_CONTENT_COVERAGE.md). Audit accepted HTTP requests and WS turns after auth and basic validation, before selection, billing, concurrency or upstream effects. Verify exact current-user selection against the [shared extractor tests](../../../backend/internal/auditcontent/extract_test.go). For Responses, an unknown trailing item must not hide an immediately preceding recognized sibling. Test unknown-only pass-through and historical exclusion across a recognized turn boundary separately. Check both engines, account types, ordering, safe logs and coverage updates. |
 | Provider traffic, client version, signing, transport or dependency changes | Consult [outbound identity](../../../docs/OUTBOUND_IDENTITY.md) and [official baselines](../../../docs/OFFICIAL_AGENT_BASELINES.md). Check credential ownership, precedence, snapshot reuse, signing, retries and failover. Preserve the Codex fingerprint and manual version policy. Update source, wire and regression coverage as required. |
 | Protocol behavior or upstream merge | Update owning [provider docs](../../../docs/providers/) for affected behavior. Preserve Plus changes and update [UPSTREAM.md](../../../UPSTREAM.md) for merges. Recheck audit and identity contracts. |
 | Go interfaces, schema or SQL | Update implementations, stubs and mocks. Follow [generation rules](../../../CONTRIBUTING.md#generated-code) for Ent and Wire and [migration rules](../../../backend/migrations/README.md) for new forward-only migrations. Never edit existing migrations. |
@@ -40,6 +40,10 @@ separately when the matrix does not include them.
   Include relevant Go tests for backend changes. For frontend changes run
   `lint:check`, typecheck and relevant Vitest cases. Shared styles, dialogs
   and dropdowns also require [layout tests](../../../frontend/layout-tests/README.md).
+  In a disposable frontend replica, include imported files outside the frontend
+  tree. If Vue template types disappear, check dependency resolution before
+  changing source. Mount dependencies at the normal `frontend/node_modules`
+  path or copy them there with symlinks preserved. Never move a mounted cache.
   Include dedicated locale, migration, deployment, release and provider checks
   when affected. Verify referenced entrypoints before use.
 - Follow [validation operations](../../../docs/VALIDATION_OPERATIONS.md) for

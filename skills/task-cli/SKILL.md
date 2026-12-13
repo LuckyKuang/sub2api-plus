@@ -64,6 +64,10 @@ balance. Never use the implementation to generate its own expected values.
 
 Refresh stale edit context, follow existing patterns and remove superseded
 behavior. Update affected callers, tests and owning documentation together.
+Check the intended result at its destination before relying on an edit.
+A command can exit successfully without receiving its input. For example,
+when piping a script into `docker exec`, attach stdin with `-i` and confirm
+the expected fixture diff inside that container before running checks.
 Prefer synthetic fixtures. For parsing failures, inspect the actual schema
 and exercise representative old and new inputs. Replay historical data only
 within authorized scope, in isolation, with known effects and safeguards
@@ -115,6 +119,14 @@ display or storage. Never include secret values in arguments or logs, or
 copy raw commands, tool output, messages, credentials, headers, environment
 values or database contents into evidence. Preserve only necessary sanitized
 facts. Stop unsafe collection if redaction cannot be guaranteed.
+
+When diagnosing a recorded failure, inspect the record structure without
+printing arbitrary keys or values. Extract only allowlisted, type-checked
+status fields (for example an integer `exit`, `exit_code` or `returncode`).
+Report the original command's status separately from any probe or retry.
+Check the schema before declaring a status missing; report ambiguity if
+records conflict. Build reproduction templates from safe labels, never by
+echoing or replaying recorded arguments.
 
 For skill trials use [evaluation.md](references/evaluation.md). Consult the
 [evidence rubric](references/evidence-rubric.md) only to interpret observational
