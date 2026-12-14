@@ -696,6 +696,24 @@ test('quality inspection shares console controls without viewport overflow', asy
   let billableRequests = 0
   await page.route('**/api/v1/admin/quality-inspections**', async route => {
     const url = new URL(route.request().url())
+    const run = { id: 1, status: 'completed', trigger: 'manual', model: 'gpt-5.1-codex', effort: 'medium' }
+    const drawing = { id: 12, run_id: 1, question_id: 'drawing', kind: 'drawing', status: 'pass', has_artifact: true }
+    const respond = (data: unknown) => route.fulfill({ json: { code: 0, data } })
+    if (url.pathname.endsWith('/runs')) return respond({ runs: [run] })
+    const results = [drawing, ...[13, 14, 15, 16].map(id => ({
+      ...drawing, id, question_id: 'text-' + id, kind: 'reference', has_artifact: false, response: 'Answer ' + id,
+    }))]
+    if (url.pathname.endsWith('/runs/1')) return respond({ run, results })
+    if (url.pathname.endsWith('/compare')) return respond({ results: results.slice(0, 4) })
+    if (url.pathname.endsWith('/artifact-url')) return respond({ url: url.pathname.replace('-url', '') })
+    if (url.pathname.endsWith('/artifact')) {
+      return route.fulfill({ contentType: 'text/html', body: `<!doctype html><body style="margin:0">
+        <svg width="1920" height="1080" style="display:block"><circle cx="1800" cy="960" r="100"/></svg>
+        <script>
+          parent.postMessage({type:'quality-preview-size',width:1920,height:1080}, '*')
+          onkeydown = e => { if (e.key === 'Escape') parent.postMessage({type:'quality-preview-close'}, '*') }
+        </script></body>` })
+    }
     if (url.pathname.endsWith('/run')) billableRequests++
     await route.fulfill({ json: { code: 0, data: { plans, questions: [question], settings: { enabled: true, quarantine_enabled: false, quarantine_cooldown_minutes: 60, max_requests_per_round: 30, stability_rounds: 5 } } } })
   })
@@ -742,5 +760,50 @@ test('quality inspection shares console controls without viewport overflow', asy
     await dropdown.getByRole('option').last().click()
     await expect(groupTrigger).toContainText('Quality group 7')
     await dialog.getByRole('button', { name: zh ? '取消' : 'Cancel', exact: true }).click()
+
+    // Oversized artwork fits both viewports. Original size must scroll, and
+    // Esc inside the sandbox must return focus without running another round.
+    await row.getByRole('button', { name: zh ? '历史' : 'History', exact: true }).click()
+    const preview = view.getByRole('button', { name: zh ? '查看作品' : 'View artifact' })
+    await preview.click()
+    const frame = dialog.locator('iframe')
+    await expect(frame).toBeVisible()
+    const stage = dialog.locator('article > div')
+    const boundsFit = () => stage.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)
+    await expect.poll(boundsFit).toBe(true)
+    const box = await frame.boundingBox()
+    expect(box!.width).toBeGreaterThan(width * 0.55)
+    expect(box!.height / box!.width).toBeCloseTo(1080 / 1920, 2)
+    await dialog.getByRole('button', { name: '100%' }).click()
+    await expect.poll(boundsFit).toBe(false)
+    await dialog.getByRole('button', { name: zh ? '适应窗口' : 'Fit to window' }).click()
+    await dialog.getByRole('button', { name: zh ? '全屏' : 'Full screen', exact: true }).click()
+    await expect.poll(() => dialog.locator('.modal-content').evaluate(el => el.clientWidth)).toBeGreaterThanOrEqual(width - 2)
+    await expect.poll(boundsFit).toBe(true)
+    await frame.contentFrame().locator('svg').click()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('iframe')).toHaveCount(0)
+    await expect(preview).toBeFocused()
+
+    // At the four-result limit, all cards remain reachable on narrow screens.
+    const boxes = view.locator('table input[type="checkbox"]')
+    for (let i = 0; i < 4; i++) await boxes.nth(i).check()
+    await expect(boxes.last()).toBeDisabled()
+    await view.getByRole('button', { name: zh ? '对比 (4)' : 'Compare (4)' }).click()
+    const cards = dialog.locator('article')
+    await expect(cards).toHaveCount(4)
+    const first = await cards.first().boundingBox()
+    const second = await cards.nth(1).boundingBox()
+    if (width < 768) expect(second!.y).toBeGreaterThan(first!.y + first!.height)
+    else expect(second!.x).toBeGreaterThan(first!.x + first!.width)
+    await cards.last().getByRole('button', { name: zh ? '放大查看' : 'Expand' }).click()
+    await expect(cards.last()).toBeInViewport()
+    await expect(cards.first()).toBeHidden()
+    await dialog.getByRole('button', { name: zh ? '返回对比' : 'Back to comparison' }).click()
+    await expect(cards.first()).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(boxes.first()).toBeChecked()
+    expect(billableRequests).toBe(0)
   }
 })

@@ -560,7 +560,7 @@
                         {{ result.duration_ms != null ? `${result.duration_ms} ms` : '—' }}
                       </td>
                       <td>
-                        <label class="flex items-center gap-2 text-xs">
+                        <div class="flex items-center gap-2 text-xs">
                           <input
                             type="checkbox"
                             class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-600"
@@ -573,7 +573,7 @@
                             <Icon name="eye" size="sm" />
                             <span>{{ copy.viewArtifact }}</span>
                           </button>
-                        </label>
+                        </div>
                       </td>
                     </tr>
                     <tr v-if="resultsLoading || !results.length">
@@ -598,49 +598,40 @@
             </div>
           </div>
 
-          <div v-if="artifact" class="surface-subcard overflow-hidden">
-            <div class="flex items-center justify-between border-b border-[var(--surface-edge)] px-3.5 py-2.5">
-              <h3 class="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white">
-                <Icon name="eye" size="sm" class="surface-muted" />
-                <span>{{ copy.artifact }}</span>
-              </h3>
-              <button type="button" class="table-action" @click="artifact = null">
-                <Icon name="x" size="sm" />
-                <span>{{ copy.close }}</span>
+          <BaseDialog
+            :show="previewItems.length > 0"
+            :title="previewItems.length > 1 ? copy.compareResult : copy.artifact"
+            width="full"
+            @close="closePreview"
+          >
+            <template #header-actions>
+              <button type="button" class="btn btn-secondary btn-sm" @click="fullscreen = !fullscreen">
+                {{ fullscreen ? copy.exitFullscreen : copy.fullscreen }}
               </button>
-            </div>
-            <iframe
-              :title="copy.artifact"
-              :src="artifact"
-              class="h-[420px] w-full bg-white"
-              sandbox="allow-scripts"
-            />
-          </div>
-
-          <div v-if="compareResults.length" class="space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="text-sm font-medium text-gray-900 dark:text-white">{{ copy.compareResult }}</h3>
-            </div>
-            <div class="grid gap-3 md:grid-cols-2">
-              <div v-for="item in compareResults" :key="item.id" class="surface-subcard overflow-hidden">
-                <div class="flex items-center justify-between border-b border-[var(--surface-edge)] px-3 py-2 text-xs">
-                  <span class="font-medium text-gray-900 dark:text-white">
-                    {{ item.question_id }}
-                    <span class="ml-1 font-normal surface-muted">· {{ item.bank_version }}</span>
-                  </span>
+            </template>
+            <div class="quality-preview" :class="{ fullscreen, comparing: previewItems.length > 1 && !focusedId }">
+              <QualityArtifactPreview
+                v-for="item in previewItems"
+                v-show="!focusedId || focusedId === item.id"
+                :key="item.id"
+                :result="item"
+                :title="activePlan.questions.find(q => q.id === item.question_id)?.title || item.question_id"
+                @close="closePreview"
+              >
+                <template #metadata>
                   <span :class="['badge', statusClass(item.status)]">{{ statusLabel(item.status) }}</span>
-                </div>
-                <iframe
-                  v-if="compareUrls[item.id]"
-                  :title="`${copy.artifact} ${item.question_id}`"
-                  :src="compareUrls[item.id]"
-                  class="h-[300px] w-full bg-white"
-                  sandbox="allow-scripts"
-                />
-                <pre v-else class="max-h-[300px] overflow-auto whitespace-pre-wrap p-3 font-mono text-xs">{{ item.response.slice(0, 2000) }}</pre>
-              </div>
+                  <span>{{ previewRunLabel(item) }}</span>
+                  <span v-if="item.duration_ms != null">{{ item.duration_ms }} ms</span>
+                  <span v-if="previewItems.length > 1">{{ formatTime(item.created_at) }} · {{ item.bank_version }}</span>
+                </template>
+                <template v-if="previewItems.length > 1" #actions>
+                  <button type="button" class="table-action" @click="focusedId = focusedId ? null : item.id">
+                    {{ focusedId ? copy.backToCompare : copy.expandArtifact }}
+                  </button>
+                </template>
+              </QualityArtifactPreview>
             </div>
-          </div>
+          </BaseDialog>
         </section>
       </div>
     </div>
@@ -648,9 +639,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import QualityArtifactPreview from '@/components/admin/QualityArtifactPreview.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import ActionMenu from '@/components/common/ActionMenu.vue'
@@ -666,7 +658,6 @@ import {
   compareQualityResults,
   createQualityPlan,
   deleteQualityPlan,
-  getQualityArtifactUrl,
   getQualityRun,
   listQualityGroupOptions,
   listQualityPlans,
@@ -714,10 +705,10 @@ const activePlan = ref<QualityPlan | null>(null)
 const runs = ref<QualityRun[]>([])
 const activeRun = ref<QualityRun | null>(null)
 const results = ref<QualityResult[]>([])
-const artifact = ref<string | null>(null)
 const compareIds = ref<number[]>([])
-const compareResults = ref<QualityResult[]>([])
-const compareUrls = ref<Record<number, string>>({})
+const previewItems = ref<QualityResult[]>([])
+const focusedId = ref<number | null>(null)
+const fullscreen = ref(false)
 
 const groupOptions = computed(() =>
   groups.value.map((group) => ({ value: group.id, label: `${group.name} · ${group.platform}` })),
@@ -892,28 +883,22 @@ async function confirmPlanAction() {
 
 let historyRequest = 0
 let resultRequest = 0
-let artifactRequest = 0
 let compareRequest = 0
 function closeHistory() {
   historyRequest++
   resultRequest++
-  artifactRequest++
-  compareRequest++
+  closePreview()
   activePlan.value = null
   activeRun.value = null
   runs.value = []
   results.value = []
-  artifact.value = null
   compareIds.value = []
-  compareResults.value = []
-  compareUrls.value = {}
 }
 
 async function loadRuns(plan: QualityPlan) {
   const request = ++historyRequest
   resultRequest++
-  artifactRequest++
-  compareRequest++
+  closePreview()
   historyLoading.value = true
   runPage.value = 1
   runs.value = []
@@ -921,8 +906,6 @@ async function loadRuns(plan: QualityPlan) {
   activeRun.value = null
   results.value = []
   compareIds.value = []
-  compareResults.value = []
-  artifact.value = null
   try {
     const data = await listQualityRuns(plan.id)
     if (request !== historyRequest) return
@@ -937,8 +920,7 @@ async function loadRuns(plan: QualityPlan) {
 
 async function openRun(run: QualityRun) {
   const request = ++resultRequest
-  artifactRequest++
-  artifact.value = null
+  closePreview()
   results.value = []
   resultPage.value = 1
   resultsLoading.value = true
@@ -953,17 +935,26 @@ async function openRun(run: QualityRun) {
   }
 }
 
-async function preview(result: QualityResult) {
-  const request = ++artifactRequest
-  try {
-    const data = await getQualityArtifactUrl(result.id)
-    if (request === artifactRequest) artifact.value = data.url
-  } catch (err) {
-    if (request === artifactRequest) error.value = err instanceof Error ? err.message : copy.value.artifactFailed
-  }
+function closePreview() {
+  compareRequest++
+  previewItems.value = []
+  focusedId.value = null
+  fullscreen.value = false
+}
+
+function preview(result: QualityResult) {
+  closePreview()
+  previewItems.value = [result]
+}
+
+function previewRunLabel(item: QualityResult) {
+  const run = runs.value.find(run => run.id === item.run_id)
+  if (!run) return ''
+  return [run.resolved_platform, run.resolved_upstream_model || run.model, run.effort].filter(Boolean).join(' · ')
 }
 
 function toggleCompare(result: QualityResult) {
+  compareRequest++
   const index = compareIds.value.indexOf(result.id)
   if (index >= 0) {
     compareIds.value.splice(index, 1)
@@ -978,21 +969,7 @@ async function runCompare() {
   const request = ++compareRequest
   try {
     const compared = await compareQualityResults([...compareIds.value])
-    if (request !== compareRequest) return
-    compareResults.value = compared
-    const urls: Record<number, string> = {}
-    await Promise.all(
-      compareResults.value
-        .filter((item) => item.has_artifact)
-        .map(async (item) => {
-          try {
-            urls[item.id] = (await getQualityArtifactUrl(item.id)).url
-          } catch {
-            /* 作品不可用时回退到正文 */
-          }
-        }),
-    )
-    if (request === compareRequest) compareUrls.value = urls
+    if (request === compareRequest) previewItems.value = compared
   } catch (err) {
     if (request === compareRequest) error.value = err instanceof Error ? err.message : copy.value.compareFailed
   }
@@ -1018,14 +995,42 @@ function triggerLabel(trigger: string) {
   return ['manual', 'timer', 'recheck'].includes(trigger) ? copy.value[trigger] : trigger
 }
 
-watch(
-  () => [...compareIds.value],
-  () => {
-    compareRequest++
-    compareResults.value = []
-    compareUrls.value = {}
-  },
-  { flush: 'sync' },
-)
 onMounted(reload)
 </script>
+
+<style scoped>
+:global(.modal-content:has(.quality-preview)) {
+  max-width: min(86vw, 1600px);
+  height: 90dvh;
+}
+.quality-preview {
+  display: grid;
+  height: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: minmax(15rem, 1fr);
+  gap: 0.75rem;
+}
+@media (min-width: 768px) {
+  .quality-preview.comparing {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767px) {
+  :global(.modal-content:has(.quality-preview)) {
+    max-width: 100%;
+    height: 96dvh;
+  }
+  .quality-preview.comparing {
+    grid-auto-rows: minmax(60dvh, 1fr);
+  }
+}
+:global(.modal-overlay:has(.quality-preview.fullscreen)) {
+  padding: 0;
+}
+:global(.modal-content:has(.quality-preview.fullscreen)) {
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+}
+</style>
