@@ -203,4 +203,10 @@ onMounted(async () => {
     justify-content: center;
   }
 }
+
+@media (max-width: 359px) {
+  .mode-switcher-track {
+    flex-direction: column;
+  }
+}
 </style>

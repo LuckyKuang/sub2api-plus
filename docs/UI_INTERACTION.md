@@ -4,7 +4,7 @@ The console retains its typography, navigation and business permissions.
 Public, user and administrator pages share neutral light/dark surfaces, the
 configured accent and quiet shadows. The brand and toolbar retain the shell
 surface; business panels use compact cards. Workspace controls, table bodies
-and pagination occupy separate rounded surface cards with 16px vertical gaps.
+and pagination occupy separate rounded surface cards with 10px vertical gaps.
 Inactive navigation links and tabs remain transparent inside their containers.
 Admin and operations pages use fluid content columns. User and support-user
 content shares the centered width and responsive insets described below.
@@ -15,7 +15,7 @@ content may retain a readable inner width.
 `frontend/src/styles/product.css` owns the shared neutral palette and separate
 user/admin presentation rules. User content geometry remains explicitly scoped
 to `.app-layout-user`; administrator pages keep their existing horizontal
-insets and fluid width, including the 24px desktop sidebar-to-content spacing.
+insets and fluid width, including the 14px desktop sidebar-to-content spacing.
 Applying shared appearance through AppLayout does not opt administrator pages
 into the user layout's centered width or horizontal padding.
 
@@ -33,12 +33,12 @@ sanitization and sandboxed email previews retain their own protections.
 
 | Viewport | Outer inset on all four sides | Card gap | Navigation |
 | --- | --- | --- | --- |
-| Desktop, at least 1024px | 24px | 24px | 256px column; 72px when collapsed |
-| Tablet, 768–1023px | 16px | 16px | Drawer |
-| Phone, below 768px | 12px | 12px | Drawer |
+| Desktop, at least 1024px | 14px | 14px | 212px column, 68px when collapsed |
+| Tablet, 768–1023px | 10px | 10px | Drawer |
+| Phone, below 768px | 8px | 8px | Drawer |
 
 Safe-area insets may increase the outer inset. The brand, toolbar and toolbar
-inner row are 64px high. The toolbar centers its inner row across its border,
+inner row are 52px high. The toolbar centers its inner row across its border,
 including fractional border widths at browser zoom; navigation and business
 content start on the same horizontal line.
 The desktop console fills the viewport. Its toolbar and brand start at the same
@@ -71,8 +71,8 @@ indented record rows with 6px corners, aligned with the model summary columns.
 Operations separates monitoring, alert events and system logs; risk control
 separates configuration and audit records; IP access control separates automatic
 protection, trusted proxies, login failures and rules. Existing rule links activate
-the rules tab. The risk-control heading keeps its title, frameless tabs and
-right-aligned actions in three successive rows at every viewport width.
+the rules tab. Below the risk-control title, frameless tabs and right-aligned
+actions share a toolbar. The actions wrap below the tabs on narrow screens.
 Admin usage is the usage-list workspace, retaining its
 history/error/ranking/client-disconnect subviews; the chart statistics that used
 to share the page now live on the dashboard, whose cards scroll vertically in one
@@ -104,6 +104,8 @@ settings and other page actions remain reachable in the same query row.
 Plugin management and channel monitoring keep their heading/control cards fixed.
 Prompt Audit keeps its title, events/configuration navigation, event filters and
 pagination fixed, scrolling only event rows; configuration scrolls independently.
+The primary event filters end with the advanced filter toggle and right-aligned
+actions. The optional second row contains the start and end times.
 System Settings keeps its navigation and save actions in the same form with an
 independently scrolling configuration body, preserving hidden sections and drafts.
 User usage, My Orders, API Keys, asynchronous-image and batch-image lists use
@@ -111,6 +113,7 @@ User usage, My Orders, API Keys, asynchronous-image and batch-image lists use
 the main branch. Both native tables and responsive record cards scroll inside
 the remaining space; pagination and filters remain visible. User usage keeps its
 server-side `page`/`page_size` interface and loads only the selected page.
+Image task mode buttons stack below 360px and share a row at wider sizes.
 API-key create/edit failures use the shared API error extractor, preserving the
 response interceptor's normalized message. Count and creation-frequency limits
 show localized recovery guidance; other API/network failures retain their
@@ -119,7 +122,7 @@ not change the creation limits described in [deployment settings](../deploy/READ
 Admin Order Management and Subscription Plans also use the fixed workspace:
 query controls, refresh/create actions and pagination stay outside the scrolling
 table. Available Channels keeps controls outside its scrolling model catalog,
-shows three larger cards per desktop row and retains the natural width of wrapped
+shows up to four cards per desktop row and retains the natural width of wrapped
 platform buttons. Filters operate locally. On entry and locale changes it reuses
 a successful catalog for up to three minutes in document memory, isolated by
 signed-in actor, assistance target and locale. Logging out clears this cache.
@@ -161,7 +164,7 @@ records behind a transparent header. Portalled menus and dialogs retain their
 positioning; no global mask, transform or clip-path is used.
 
 Administrator and user workspace controls, table viewports and pagination use
-independent theme fills, 1px edges and rounded corners, separated by 16px vertical
+independent theme fills, 1px edges and rounded corners, separated by 10px vertical
 gaps. Transparent outer scrolling frames add no second fill or outline. Nested
 business cards and controls retain their own borders. Secondary navigation has
 transparent inactive tabs and a soft accent fill with an outline on selection;
@@ -306,19 +309,17 @@ the shell's top/right inset, fits narrow screens, and preserves announcement,
 timeout and dismissal behavior.
 
 Record tables retain table semantics while presenting each record as a separate
-16px rounded card. Hover and selection paint the same rounded row without
-filling its 8px gap. Each record has a 1px outline that follows its rounded
-corners, with an accent outline on hover or selection. Outer table outlines and
-vertical pinned-column shadows are omitted; visible outer insets are 12px.
-Data cells, footer totals and frozen-column paint layers have no static fill;
-the enclosing card supplies their background at every transparency setting.
-This also applies to grouped price tiers in Model Plaza. Hover and selection
-add only their shared state tint and outline.
+card with 6px corners and a 1px outline. Hover and selection tint the outline
+and fill while preserving the 4px gap between rows. Outer table outlines and
+vertical pinned-column shadows are omitted. The scrollport has 8px side insets.
+Data cells, footer totals and frozen columns share the same soft record fill.
+The fill stays visible at every card transparency setting, including grouped
+price tiers in Model Plaza.
 Frozen columns paint these states and rounded corners directly on their cells,
 without a negative-z pseudo layer; horizontal clipping still keeps scrolling
 content out of their transparent cutouts.
 Headers match the surrounding table background, have no independent card, and
-remain 12px from the first data row. Header groups and cells add no fill layers
+reserve a 4px bottom border before the first row. Header cells add no fill layers
 over the enclosing card. A static header rail and a separate body scrollport
 prevent vertical overlap without a scroll-driven masking delay. Their geometry
 remains stable during reactive row updates and resize, including empty lists.
@@ -336,14 +337,10 @@ inside the native horizontal scrollport instead of widening the page. Container
 Chromium checks a narrow centered parent, long columns and synchronized header
 scrolling independently of the production CSS declarations.
 
-Short data rows use `record-table-compact` with 10px visible outside corners
-instead of the default 16px. This includes model, group and endpoint
-distributions, compact rankings and model summaries, including expanded user
-breakdowns, price tiers and short reference/monitor tables. The extra-model
-table inside monitor tooltips uses `record-table-dense` for 6px corners on its
-very short rows. Hover and selected states keep the same corners. Available
-channel cards use at most three columns; their actual content width selects one,
-two or three columns. Redeem balance cards use the ordinary theme surface.
+Short rows in `record-table-compact` tables have 4px corners. Adding
+`record-table-dense` reduces the radius to 3px. Hover and selected states
+keep the same corners. Available channel cards use one to four columns
+depending on container width. Redeem balance cards use the ordinary theme surface.
 
 Pagination responds to its containing card rather than the browser width. Wide
 cards keep information and navigation on one line; narrower cards put controls
@@ -356,10 +353,12 @@ remains reachable when navigation collapses or the viewport changes.
 
 Sidebar links have no card frame or shadow. Hover has a subtle theme tint;
 the active link has a soft accent fill and readable accent text. Keyboard focus
-keeps its visible outline and the 44px navigation hit area remains intact.
+keeps its visible outline. Links have a 34px minimum height, or 30px in submenus.
 
-Shared buttons use 9px corners, 13px text and compact padding; small buttons use
-8px corners and 12px text. Primary actions use the configured accent gradient,
+Shared buttons use 6px corners, 13px text and a 32px minimum height. Small
+buttons use the same corners, 12px text and a 28px minimum height. Compact
+table actions have a 24px minimum height on desktop.
+Primary actions use the configured accent gradient,
 with fill alpha following appearance settings and opaque black/white foreground
 chosen after compositing the configured accent over the active theme surface.
 Both theme choices update when transparency changes; switching themes selects
@@ -660,7 +659,7 @@ unavailable, the API validates midnight without a browser-local assumption.
 
 User pages (including admin support views and embedded Model Plaza) use an explicit
 `appearance="user"` on AppLayout. The shared shell supplies the horizontal
-inset of 12px below 768px and 16px from 768px to 1023px.
+inset of 8px below 768px and 10px from 768px to 1023px.
 From 1024px the shared page occupies 94% of the main content viewport, capped at
 100rem (1600px at the default root size), with equal automatic side margins.
 This follows Café Shop's centered content-width limit and adds proportional

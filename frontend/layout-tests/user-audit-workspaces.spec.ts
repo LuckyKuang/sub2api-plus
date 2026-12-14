@@ -34,7 +34,7 @@ test('image task cards fit phones and gate creation while preserving history', a
     else if (path === '/api/v1/auth/me' || path === '/api/v1/user/profile') data = user
     await route.fulfill({ json: { code: 0, data } })
   })
-  for (const width of [320, 768, 1440]) {
+  for (const width of [320, 359, 360, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto(`/layout-tests/index.html?view=user-layout&auditPage=image-tasks&product=1&theme=${theme}&locale=${locale}`)
     const ordinary = page.getByTestId('image-task-mode-ordinary')
@@ -48,7 +48,14 @@ test('image task cards fit phones and gate creation while preserving history', a
     const batchBox = (await batch.boundingBox())!
     expect(ordinaryBox.x).toBeGreaterThanOrEqual(0)
     expect(batchBox.x + batchBox.width).toBeLessThanOrEqual(width)
-    if (width === 320) expect(batchBox.y).toBeGreaterThanOrEqual(ordinaryBox.y + ordinaryBox.height)
+    if (width < 360) {
+      expect(batchBox.y).toBeGreaterThanOrEqual(ordinaryBox.y + ordinaryBox.height)
+      expect(batchBox.x).toBe(ordinaryBox.x)
+      expect(batchBox.width).toBe(ordinaryBox.width)
+    } else {
+      expect(batchBox.y).toBe(ordinaryBox.y)
+      expect(batchBox.x).toBeGreaterThanOrEqual(ordinaryBox.x + ordinaryBox.width)
+    }
     await batch.focus()
     await page.keyboard.press('Enter')
     await expect(batch).toHaveAttribute('aria-pressed', 'true')
@@ -461,6 +468,15 @@ for (const width of [1440, 2560]) {
     await expect(rows.first()).toContainText('Invitee 01')
     await assertEqualPairAndFourGuides(page, '.affiliate-top-row > .card', '.affiliate-guide-grid > li')
     await assertFooterAtWorkspaceBottom(footer, root)
+    // At full height all ten compact rows fit. Resizing the same page must
+    // activate the split header as soon as the records need to scroll.
+    if (width === 2560) {
+      const body = page.locator('.affiliate-invitees-viewport')
+      await expect(rows.last()).toBeInViewport({ ratio: 1 })
+      expect(await body.evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0)
+      await page.setViewportSize({ width, height: 900 })
+      await assertFooterAtWorkspaceBottom(footer, root)
+    }
     // The production App.vue table adapter owns the header rail and native body.
     const viewport = page.locator('.affiliate-invitees [data-static-table-body-viewport]')
     await expect(viewport).toBeVisible()
