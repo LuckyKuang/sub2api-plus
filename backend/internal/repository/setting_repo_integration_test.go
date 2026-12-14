@@ -254,3 +254,42 @@ func TestSettingRepositoryClientDisconnectGenerationWriteIsAtomic(t *testing.T) 
 	require.Equal("false", values[service.SettingKeyClientDisconnectConsecutiveBanEnabled])
 	require.Equal(strconv.FormatInt(101, 10), values[service.SettingKeyClientDisconnectConsecutiveBanGeneration])
 }
+
+// Concurrent edits to text and scheduling share one revision, even on first save.
+func TestCodexAutoSwitchAndMessageCommitTogether(t *testing.T) {
+	ctx := context.Background()
+	repo := NewSettingRepository(testEntClient(t))
+	keys := []string{service.SettingKeyOpenAIErrorMessagesNormalized, service.SettingKeyOpenAIErrorMessageOverrides, service.SettingKeyOpenAIErrorAutoSwitch}
+	previous, err := repo.GetMultiple(ctx, keys)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		for _, key := range keys {
+			if value, ok := previous[key]; ok {
+				require.NoError(t, repo.Set(ctx, key, value))
+			} else {
+				require.NoError(t, repo.Delete(ctx, key))
+			}
+		}
+	})
+	for _, key := range keys {
+		require.NoError(t, repo.Delete(ctx, key))
+	}
+	first, second := service.NewSettingService(repo, nil), service.NewSettingService(repo, nil)
+	revision := first.CodexPublicErrorSnapshot(ctx).Revision
+	require.Equal(t, revision, second.CodexPublicErrorSnapshot(ctx).Revision)
+	on, text := true, "busy"
+	saved, err := first.SaveCodexPublicErrorSettings(ctx, revision, &on, map[string]*string{"model_overloaded": &text}, map[string]*bool{"model_overloaded": &on})
+	require.NoError(t, err)
+	_, err = second.SaveCodexPublicErrorSettings(ctx, revision, nil, map[string]*string{"model_overloaded": nil}, nil)
+	require.ErrorIs(t, err, service.ErrCodexPublicErrorRevisionConflict)
+	reloaded := service.NewSettingService(repo, nil).CodexPublicErrorSnapshot(ctx)
+	require.Equal(t, saved.Revision, reloaded.Revision)
+	var active []string
+	for _, item := range reloaded.Items {
+		if item.AutoSwitch {
+			active = append(active, item.Key)
+			require.Equal(t, "busy", item.EffectiveMessage)
+		}
+	}
+	require.Equal(t, []string{"model_overloaded"}, active)
+}

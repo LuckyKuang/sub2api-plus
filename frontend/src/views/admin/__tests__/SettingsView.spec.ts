@@ -28,16 +28,17 @@ vi.mock("@/api/admin/groups", async (original) => ({
   getAllIncludingInactive: vi.fn().mockResolvedValue([]),
 }));
 
-const { getCodexErrorMessages, patchCodexErrorMessages } = vi.hoisted(() => {
+const { getCodexErrorMessages, patchCodexErrorMessages, codexErrorFixture } = vi.hoisted(() => {
   const fixture = {
     revision: "r1",
     custom_enabled: false,
     items: [
-      { key: "rate_limit_exceeded", group: "service", public_code: "rate_limit_exceeded", default_message: "当前请求受到频率限制，请稍后再试。", custom_message: null, effective_message: "当前请求受到频率限制，请稍后再试。" },
-      { key: "output_length_limit", group: "media", public_code: null, default_message: "输出已达到长度上限，可缩小请求范围或调整输出上限。", custom_message: null, effective_message: "输出已达到长度上限，可缩小请求范围或调整输出上限。" },
+      { key: "rate_limit_exceeded", auto_switch_allowed: true, auto_switch: false, group: "service", public_code: "rate_limit_exceeded", default_message: "当前请求受到频率限制，请稍后再试。", custom_message: null, effective_message: "当前请求受到频率限制，请稍后再试。" },
+      { key: "output_length_limit", auto_switch_allowed: false, auto_switch: false, group: "media", public_code: null, default_message: "输出已达到长度上限，可缩小请求范围或调整输出上限。", custom_message: null, effective_message: "输出已达到长度上限，可缩小请求范围或调整输出上限。" },
     ],
   };
   return {
+    codexErrorFixture: fixture,
     getCodexErrorMessages: vi.fn().mockResolvedValue(fixture),
     patchCodexErrorMessages: vi.fn(),
   };
@@ -1053,13 +1054,56 @@ describe("admin SettingsView payment visible method controls", () => {
     } finally { wrapper.unmount(); }
   });
 
+  it("filters eligible switch drafts and saves a switch without enabling custom text", async () => {
+    patchCodexErrorMessages.mockResolvedValueOnce({
+      ...codexErrorFixture,
+      revision: "r2",
+      items: [{ ...codexErrorFixture.items[0], auto_switch: true }, codexErrorFixture.items[1]],
+    });
+    const wrapper = mountView();
+    try {
+      await flushPromises();
+      await openIdentityTab(wrapper);
+      await wrapper.get('[data-testid="codex-error-messages-open"]').trigger("click");
+      const panel = wrapper.get('[data-testid="codex-error-messages-panel"]');
+      const rows = panel.findAll("tr.record-row-parent");
+      await rows[1]!.get("button").trigger("click");
+      expect(panel.find('[data-testid="codex-auto-switch"]').exists()).toBe(false);
+      await rows[0]!.get("button").trigger("click");
+      await panel.get('[data-testid="codex-auto-switch"]').setValue(true);
+      await panel.findAll("button").find(button => button.text() === "admin.settings.gatewayForwarding.codexErrorMessages.apply")!.trigger("click");
+      await panel.get('[data-testid="codex-only-auto-switch"]').setValue(true);
+      expect(panel.findAll("tr.record-row-parent")).toHaveLength(1);
+      expect(panel.text()).toContain("rate_limit_exceeded");
+      await panel.get('[data-testid="codex-error-messages-save"]').trigger("click");
+      await flushPromises();
+      expect(patchCodexErrorMessages).toHaveBeenCalledWith({
+        revision: "r1", custom_enabled: false, changes: {}, auto_switch: { rate_limit_exceeded: true },
+      });
+      const save = panel.get('[data-testid="codex-error-messages-save"]');
+      expect(save.attributes("disabled")).toBeDefined();
+      await panel.get("tr.record-row-parent button").trigger("click");
+      await panel.get('[data-testid="codex-auto-switch"]').setValue(false);
+      await panel.findAll("button").find(button => button.text() === "admin.settings.gatewayForwarding.codexErrorMessages.apply")!.trigger("click");
+      expect(panel.findAll("tr.record-row-parent")).toHaveLength(0);
+      patchCodexErrorMessages.mockRejectedValueOnce({ status: 409 });
+      await save.trigger("click");
+      await flushPromises();
+      expect(patchCodexErrorMessages).toHaveBeenLastCalledWith({
+        revision: "r2", custom_enabled: false, changes: {}, auto_switch: { rate_limit_exceeded: false },
+      });
+      expect(panel.get('[data-testid="codex-error-messages-conflict"]').exists()).toBe(true);
+      expect(panel.findAll("tr.record-row-parent")).toHaveLength(0);
+    } finally { wrapper.unmount(); }
+  });
+
   it("saves and enables a default-mode text edit in one revisioned PATCH", async () => {
     patchCodexErrorMessages.mockResolvedValueOnce({
       revision: "r2",
       custom_enabled: true,
       items: [
-        { key: "rate_limit_exceeded", group: "service", public_code: "rate_limit_exceeded", default_message: "当前请求受到频率限制，请稍后再试。", custom_message: "自定义限流提示", effective_message: "自定义限流提示" },
-        { key: "output_length_limit", group: "media", public_code: null, default_message: "输出已达到长度上限，可缩小请求范围或调整输出上限。", custom_message: null, effective_message: "输出已达到长度上限，可缩小请求范围或调整输出上限。" },
+        { key: "rate_limit_exceeded", auto_switch_allowed: true, auto_switch: false, group: "service", public_code: "rate_limit_exceeded", default_message: "当前请求受到频率限制，请稍后再试。", custom_message: "自定义限流提示", effective_message: "自定义限流提示" },
+        { key: "output_length_limit", auto_switch_allowed: false, auto_switch: false, group: "media", public_code: null, default_message: "输出已达到长度上限，可缩小请求范围或调整输出上限。", custom_message: null, effective_message: "输出已达到长度上限，可缩小请求范围或调整输出上限。" },
       ],
     });
     const wrapper = mountView();

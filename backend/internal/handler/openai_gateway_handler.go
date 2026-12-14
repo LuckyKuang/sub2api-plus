@@ -4965,6 +4965,10 @@ func (h *OpenAIGatewayHandler) closeOpenAIWSFailoverExhausted(c *gin.Context, co
 	if failoverErr != nil {
 		statusCode = failoverErr.StatusCode
 		responseBody = failoverErr.ResponseBody
+		if frame := failoverErr.StreamFailedFrame; frame != nil && frame.Platform == service.PlatformOpenAI {
+			// The sanitized stream envelope may have dropped the original code.
+			responseBody = frame.Payload
+		}
 		stage = failoverErr.Stage
 	}
 	key, publicStatus := service.ClassifyCodexPublicFailure(statusCode, responseBody)

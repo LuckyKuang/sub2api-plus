@@ -15,6 +15,7 @@ import (
 type patchCodexPublicErrorMessagesRequest struct {
 	Revision      string             `json:"revision"`
 	CustomEnabled *bool              `json:"custom_enabled"`
+	AutoSwitch    map[string]*bool   `json:"auto_switch"`
 	Changes       map[string]*string `json:"changes"`
 }
 
@@ -39,7 +40,7 @@ func (h *SettingHandler) PatchCodexErrorMessages(c *gin.Context) {
 		response.Error(c, 400, "invalid request body")
 		return
 	}
-	snapshot, err := h.settingService.SaveCodexPublicErrorSettings(c.Request.Context(), request.Revision, request.CustomEnabled, request.Changes)
+	snapshot, err := h.settingService.SaveCodexPublicErrorSettings(c.Request.Context(), request.Revision, request.CustomEnabled, request.Changes, request.AutoSwitch)
 	if err != nil {
 		switch {
 		case errors.Is(err, service.ErrCodexPublicErrorRevisionConflict):
@@ -73,6 +74,7 @@ func (h *SettingHandler) PatchCodexErrorMessages(c *gin.Context) {
 		"role", role,
 		"set", setKeys,
 		"restored", restoredKeys,
+		"auto_switch", request.AutoSwitch,
 		"mode_changed", modeChanged,
 		"custom_enabled", snapshot.CustomEnabled,
 	)

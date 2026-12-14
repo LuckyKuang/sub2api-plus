@@ -136,6 +136,7 @@ func TestCodexHTTPWebSocketTransportWire(t *testing.T) {
 			{name: "handshake rejected", enabled: true, prefer: true, mode: "reject", ws: 1, http: 1},
 			{name: "Lite handshake rejected", enabled: true, prefer: true, mode: "reject", ws: 1, http: 1, lite: true},
 			{name: "Lite opaque metadata stays HTTP", enabled: true, prefer: true, http: 1, lite: true, body: `{"model":"gpt-6.1-sol","stream":true,"input":"hello","client_metadata":["future-shape"]}`},
+			{name: "configured rejection before output", enabled: true, prefer: true, mode: "switch", ws: 1, failed: true},
 			{name: "disconnect after submit", enabled: true, prefer: true, mode: "disconnect", ws: 1, failed: true},
 			{name: "continuation stays HTTP", enabled: true, prefer: true, mode: "success", body: `{"model":"gpt-6.1-sol","stream":true,"previous_response_id":"resp_existing","input":"continue"}`, http: 1},
 			{name: "background stays HTTP", enabled: true, prefer: true, body: `{"model":"gpt-6.1-sol","stream":true,"background":true,"input":"hello"}`, http: 1},
@@ -165,6 +166,10 @@ func TestCodexHTTPWebSocketTransportWire(t *testing.T) {
 						if payload["type"] != "response.create" {
 							return
 						}
+						if tc.mode == "switch" {
+							_ = conn.WriteMessage(websocket.TextMessage, []byte(`{"type":"error","error":{"code":"server_is_overloaded","message":"busy"}}`))
+							return
+						}
 						if tc.mode == "disconnect" {
 							return
 						}
@@ -191,6 +196,9 @@ func TestCodexHTTPWebSocketTransportWire(t *testing.T) {
 				settings := &SettingService{}
 				// Supplying a real repo makes cached runtime settings authoritative.
 				settings.settingRepo = &openAIIdentitySettingRepoStub{values: map[string]string{}}
+				if tc.mode == "switch" {
+					settings.settingRepo = &openAIIdentitySettingRepoStub{values: map[string]string{SettingKeyOpenAIErrorAutoSwitch: `{"model_overloaded":true}`}}
+				}
 				settings.storeCodexTransportSettings(CodexTransportSettings{WSEnabled: tc.enabled, HTTPWSEnabled: tc.prefer})
 				svc := newOpenAIRejectedFieldTestService(nil)
 				svc.cfg = cfg
@@ -228,6 +236,12 @@ func TestCodexHTTPWebSocketTransportWire(t *testing.T) {
 					require.Error(t, err)
 				} else {
 					require.NoError(t, err)
+				}
+				if tc.mode == "switch" {
+					var retry *UpstreamFailoverError
+					require.ErrorAs(t, err, &retry)
+					require.True(t, retry.AllowsOpenAIAccountSwitch())
+					require.False(t, c.Writer.Written())
 				}
 				require.Equal(t, tc.ws, wsCalls.Load())
 				require.Equal(t, tc.http, httpCalls.Load(), "never replay a submitted WS generation")

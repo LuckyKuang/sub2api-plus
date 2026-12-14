@@ -1419,6 +1419,10 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 			}
 			if eventType == "error" || eventType == "response.failed" {
 				markOpenAICyberPolicyEvent(c, upstreamMessage, http.StatusOK, &usage)
+				if turn == 1 && !wroteDownstream && turnPreviousResponseID == "" && s.codexAutoSwitch(account, 0, upstreamMessage) {
+					lease.MarkBroken()
+					return nil, s.newOpenAIStreamFailoverErrorWithModel(c, account, false, "", upstreamMessage, extractOpenAISSEErrorMessage(upstreamMessage), mappedModel, lease.HandshakeHeaders())
+				}
 			}
 			terminateOnRelayedError := false
 			if eventType == "error" {

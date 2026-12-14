@@ -15,6 +15,7 @@ const SettingKeyOpenAIErrorMessagesNormalized = "openai_error_messages_normalize
 // SettingKeyOpenAIErrorMessageOverrides stores only the keys an administrator
 // explicitly overrode. A missing value means an empty object.
 const SettingKeyOpenAIErrorMessageOverrides = "openai_error_message_overrides"
+const SettingKeyOpenAIErrorAutoSwitch = "openai_error_auto_switch"
 
 const codexSafetyBufferingRefreshInterval = time.Second
 
@@ -37,7 +38,7 @@ type codexSafetyBufferingRuntime struct {
 func defaultCodexPublicErrorSettings() codexPublicErrorSettings {
 	return codexPublicErrorSettings{
 		overrides: map[string]string{},
-		revision:  codexPublicErrorRevision(false, nil),
+		revision:  codexPublicErrorRevision(false, nil, nil),
 	}
 }
 
@@ -101,7 +102,7 @@ func (s *SettingService) readCodexPublicErrorSettingsLocked(ctx context.Context)
 	}
 	readCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	values, err := s.settingRepo.GetMultiple(readCtx, []string{SettingKeyOpenAICodexSafetyBufferingSuppressed, SettingKeyOpenAIErrorMessagesNormalized, SettingKeyOpenAIErrorMessageOverrides})
+	values, err := s.settingRepo.GetMultiple(readCtx, []string{SettingKeyOpenAICodexSafetyBufferingSuppressed, SettingKeyOpenAIErrorMessagesNormalized, SettingKeyOpenAIErrorMessageOverrides, SettingKeyOpenAIErrorAutoSwitch})
 	if err != nil {
 		if ctx.Err() == nil {
 			slog.Warn("codex safety buffering setting refresh failed", "stage", "settings_refresh", "code", "codex_safety_buffering_setting_read_failed")
@@ -213,7 +214,9 @@ func (s *SettingService) persistSystemSettingsWithCodexSafetyBuffering(ctx conte
 				refreshPublicErrors = true
 			}
 		}
-		if _, ok := updates[SettingKeyOpenAIErrorMessageOverrides]; ok {
+		_, messagesChanged := updates[SettingKeyOpenAIErrorMessageOverrides]
+		_, switchesChanged := updates[SettingKeyOpenAIErrorAutoSwitch]
+		if messagesChanged || switchesChanged {
 			changed = true
 			refreshPublicErrors = true
 		}

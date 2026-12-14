@@ -696,7 +696,12 @@ export default {
         openaiErrorMessagesNormalizedHint: '适用于 OpenAI OAuth 和 API Key，包括官方 Codex CLI 统一出站。网关始终按失败原因分类并返回平台文案；开启「使用自定义提示」后，已保存的覆盖项生效，其余项继续使用内置默认。错误码、失败状态、用量、原始错误记录及重放策略保持原样。',
         codexErrorMessages: {
           title: '上游错误提示',
-          description: '所有经 OpenAI OAuth 或 API Key 的调用都会先分类，再返回平台生成的中文文案。开启自定义后逐项覆盖；未覆盖项继续使用内置默认。HTTP 状态、协议 code、计费、重试和管理员诊断不受影响。',
+          description: 'OpenAI OAuth 和 API Key 的上游错误按原因分类。可分别设置提示文案和自动切换账号，两项设置独立生效。',
+          autoSwitch: '自动切换可用账号',
+          onlyAutoSwitch: '只看已开启自动切换',
+          switchOn: '开启',
+          switchOff: '关闭',
+          autoSwitchHint: '开启后，命中此错误且可以安全重试时，优先尝试其他可用账号。切换成功后用户看不到本次错误，最终失败时显示对应提示。关闭时沿用原有重试策略。',
           customEnabled: '使用自定义提示',
           configure: '配置',
           customOn: '已启用自定义提示',

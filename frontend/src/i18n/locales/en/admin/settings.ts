@@ -703,7 +703,12 @@ export default {
         openaiErrorMessagesNormalizedHint: 'Applies to OpenAI OAuth and API Key accounts, including official Codex CLI outbound bridging. The gateway always classifies the final failure and returns platform text; with custom messages enabled, saved overrides apply and every other item keeps its built-in default. Error codes, failure status, usage, original diagnostics and replay policy are preserved.',
         codexErrorMessages: {
           title: 'Upstream error messages',
-          description: 'Every OpenAI OAuth and API Key call is classified and returns platform-generated text. Enable custom messages to override individual entries; disabled entries and uncustomized items keep their built-in defaults. HTTP status, protocol code, billing, retries and administrator diagnostics are unchanged.',
+          description: 'Configure messages and account switching independently for each OpenAI OAuth and API key error.',
+          autoSwitch: 'Switch accounts automatically',
+          onlyAutoSwitch: 'Only auto-switching',
+          switchOn: 'On',
+          switchOff: 'Off',
+          autoSwitchHint: 'When safe to retry, try another available account first. A successful retry hides this error. Only the final failure is shown. When off, the existing retry policy applies.',
           customEnabled: 'Use custom messages',
           configure: 'Configure',
           customOn: 'Custom messages enabled',

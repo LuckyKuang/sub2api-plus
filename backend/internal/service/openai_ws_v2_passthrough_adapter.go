@@ -1381,6 +1381,10 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 			return nil
 		}
 		errCodeRaw, errTypeRaw, errMsgRaw := parseOpenAIWSErrorEventFields(payload)
+		if (eventType == "error" || eventType == "response.failed") && !wroteDownstream && completedTurns.Load() == 0 &&
+			requestPreviousResponseID == "" && s.codexAutoSwitch(account, 0, payload) {
+			return s.newOpenAIStreamFailoverErrorWithModel(c, account, true, "", payload, extractOpenAISSEErrorMessage(payload), capturedSessionModel, handshakeHeaders)
+		}
 		isPreOutputRateLimit := eventType == "error" && !wroteDownstream && isOpenAIWSRateLimitEvent(payload, errCodeRaw, errTypeRaw, errMsgRaw)
 		if (eventType == "error" || eventType == "response.failed") && !failureAccountSideEffectsApplied && !isPreOutputRateLimit {
 			failureAccountSideEffectsApplied = s.handleOpenAIWSFailureAccountSideEffects(ctx, account, capturedSessionModel, handshakeHeaders, payload)
