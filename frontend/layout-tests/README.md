@@ -65,6 +65,10 @@ preserves landscape, portrait and long-image proportions.
 The affiliate table shows all ten rows at 2560×1205. Shrinking the same
 window to 900px height checks the transition to a fixed header, independent
 body scrolling and stationary pagination.
+My Subscriptions shows all current cards followed by expired subscriptions
+in descending expiration order, with no pagination. Desktop checks scroll
+through 28 cards under a fixed heading. At 320px and 1280px the oldest history
+row remains reachable after ten current cards and ten expired subscriptions.
 The administrator fixture checks the compact 8/10/14px shell insets, expanded
 and collapsed sidebars, independent toolbar and pagination surfaces, pinned
 columns during horizontal scrolling, full mobile record fields and actions,

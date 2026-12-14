@@ -7,16 +7,17 @@
           <p class="mt-0.5 text-xs surface-muted">{{ t('userSubscriptions.description') }}</p>
         </div>
       </header>
-      <UserCardScroll :label="t('userSubscriptions.title')" :reset-key="currentPage" data-testid="subscriptions-activity">
+      <UserCardScroll :label="t('userSubscriptions.title')" data-testid="subscriptions-activity">
       <header v-if="!loading" class="flex flex-wrap items-baseline justify-between gap-2 px-1">
         <h3 id="current-subscriptions-title" class="text-sm font-semibold">{{ t('userSubscriptions.currentTitle') }}</h3>
         <span v-if="currentSubscriptions.length" class="text-xs tabular-nums surface-muted">
-          {{ t('userSubscriptions.count', { count: currentSubscriptions.length }) }} · {{ t('userSubscriptions.pageSize', { count: PAGE_SIZE }) }}
+          {{ t('userSubscriptions.count', { count: currentSubscriptions.length }) }}
         </span>
       </header>
 
       <!-- Loading State -->
-      <div v-if="loading" class="flex justify-center py-10">
+      <div v-if="loading" role="status" class="flex justify-center py-10">
+        <span class="sr-only">{{ t('common.loading') }}</span>
         <div
           class="h-7 w-7 animate-spin rounded-full border-2 border-primary-500 border-t-transparent"
         ></div>
@@ -40,7 +41,7 @@
       <!-- Subscriptions Grid -->
       <section v-else aria-labelledby="current-subscriptions-title" class="subscriptions-grid grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         <div
-          v-for="subscription in pagedCurrentSubscriptions"
+          v-for="subscription in currentSubscriptions"
           :key="subscription.id"
           data-testid="subscription-card"
           class="glass-surface overflow-hidden border"
@@ -292,7 +293,7 @@
             {{ t('userSubscriptions.count', { count: historicalSubscriptions.length }) }}
           </span>
         </header>
-        <DataTable :columns="historyColumns" :data="pagedHistoricalSubscriptions" :sticky-first-column="false">
+        <DataTable :columns="historyColumns" :data="historicalSubscriptions" :sticky-first-column="false">
           <template #cell-name="{ row }">
             <span class="font-medium [overflow-wrap:anywhere]">{{ row.group?.name || `Group #${row.group_id}` }}</span>
           </template>
@@ -311,36 +312,15 @@
             <span v-else class="surface-muted">–</span>
           </template>
         </DataTable>
-        <Pagination
-          v-if="historicalSubscriptions.length > PAGE_SIZE"
-          :total="historicalSubscriptions.length"
-          :page="historyPage"
-          :page-size="PAGE_SIZE"
-          :show-page-size-selector="false"
-          embedded
-          @update:page="historyPage = $event"
-        />
       </section>
       </UserCardScroll>
-      <Pagination
-        v-if="!loading && currentSubscriptions.length"
-        class="subscriptions-pagination workspace-fixed"
-        :total="currentSubscriptions.length"
-        :page="currentPage"
-        :page-size="PAGE_SIZE"
-        :show-page-size-selector="false"
-        @update:page="currentPage = $event"
-      />
-      <footer v-else-if="loading || !historicalSubscriptions.length" class="card workspace-fixed subscriptions-pagination p-3.5 text-xs surface-muted">
-        {{ loading ? t('common.loading') : t('userSubscriptions.count', { count: 0 }) }}
-      </footer>
     </div>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
 import { useLocaleRefresh } from '@/utils/localeRefresh'
-import { computed, ref, onMounted, watch } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
@@ -348,7 +328,6 @@ import subscriptionsAPI from '@/api/subscriptions'
 import type { UserSubscription } from '@/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import DataTable from '@/components/common/DataTable.vue'
-import Pagination from '@/components/common/Pagination.vue'
 import UserCardScroll from '@/components/user/UserCardScroll.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { formatDateTimeToMinute } from '@/utils/format'
@@ -377,25 +356,16 @@ const appStore = useAppStore()
 
 const subscriptions = ref<UserSubscription[]>([])
 const loading = ref(true)
-const PAGE_SIZE = 9
-const currentPage = ref(1)
-const historyPage = ref(1)
 const currentSubscriptions = computed(() => subscriptions.value.filter(subscription => subscription.status !== 'expired'))
 const historicalSubscriptions = computed(() => subscriptions.value
   .filter(subscription => subscription.status === 'expired')
   .sort((a, b) => expirationTimestamp(b.expires_at) - expirationTimestamp(a.expires_at)))
-const pagedCurrentSubscriptions = computed(() => currentSubscriptions.value.slice((currentPage.value - 1) * PAGE_SIZE, currentPage.value * PAGE_SIZE))
-const pagedHistoricalSubscriptions = computed(() => historicalSubscriptions.value.slice((historyPage.value - 1) * PAGE_SIZE, historyPage.value * PAGE_SIZE))
 const historyColumns = computed(() => [
   { key: 'name', label: t('userSubscriptions.subscriptionName') },
   { key: 'platform', label: t('userSubscriptions.platform') },
   { key: 'status', label: t('common.status') },
   { key: 'expires_at', label: t('userSubscriptions.expires') }
 ])
-watch([() => currentSubscriptions.value.length, () => historicalSubscriptions.value.length], ([currentCount, historyCount]) => {
-  currentPage.value = Math.min(currentPage.value, Math.max(1, Math.ceil(currentCount / PAGE_SIZE)))
-  historyPage.value = Math.min(historyPage.value, Math.max(1, Math.ceil(historyCount / PAGE_SIZE)))
-})
 
 function expirationTimestamp(expiresAt: string | null): number {
   const timestamp = Date.parse(expiresAt ?? '')
@@ -517,9 +487,6 @@ useLocaleRefresh(loadSubscriptions)
 </script>
 
 <style scoped>
-.subscriptions-page > :is(.subscriptions-heading, .subscriptions-pagination) {
-  flex: none;
-}
 .subscriptions-grid { grid-auto-rows: max-content; align-content: start; }
 .subscriptions-grid > .glass-surface { min-width: 0; border-radius: var(--surface-radius) !important; }
 </style>
