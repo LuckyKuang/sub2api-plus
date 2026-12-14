@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"math/rand/v2"
+	"strings"
 	"sync"
 	"time"
 
@@ -35,7 +36,7 @@ type monitorRunnerSvc interface {
 // ChannelMonitorRunner 渠道监控调度器。
 //
 // 设计：
-//   - 每个 enabled monitor 对应一个独立 goroutine + ticker（按各自 IntervalSeconds）
+//   - 每个 enabled monitor 对应一个独立 goroutine + timer（按各自时段和间隔）
 //   - Start 时一次性加载所有 enabled monitor 并为每个建立任务
 //   - Service 在 Create/Update/Delete 后通过 MonitorScheduler 接口回调，
 //     即时重建/取消对应任务（无需轮询 DB）
@@ -71,6 +72,7 @@ type scheduledMonitor struct {
 	name     string
 	interval time.Duration
 	jitter   time.Duration // 每轮 ± [0, jitter] 的均匀随机偏移；0 = 固定间隔
+	window   string
 	cancel   context.CancelFunc
 }
 
@@ -142,12 +144,12 @@ func (r *ChannelMonitorRunner) Start() {
 // Schedule 为指定监控创建（或重置）独立定时任务。
 //   - m.Enabled=false 或 APIKeyDecryptFailed=true → 等同于 Unschedule(m.ID)
 //   - 已存在的任务会先被取消再重建（适用于 IntervalSeconds 变更场景）
-//   - 新任务立即触发首次检测，之后按 IntervalSeconds 周期触发
+//   - 新任务在允许时段内立即触发首次检测，之后按 IntervalSeconds 周期触发
 func (r *ChannelMonitorRunner) Schedule(m *ChannelMonitor) {
 	if r == nil || m == nil {
 		return
 	}
-	if !m.Enabled || m.APIKeyDecryptFailed {
+	if !m.Enabled || m.APIKeyDecryptFailed || validateMonitorWindow(m.DailyWindow) != nil {
 		r.Unschedule(m.ID)
 		return
 	}
@@ -188,6 +190,7 @@ func (r *ChannelMonitorRunner) Schedule(m *ChannelMonitor) {
 		name:     m.Name,
 		interval: interval,
 		jitter:   jitter,
+		window:   m.DailyWindow,
 		cancel:   cancel,
 	}
 	r.tasks[m.ID] = task
@@ -198,7 +201,7 @@ func (r *ChannelMonitorRunner) Schedule(m *ChannelMonitor) {
 }
 
 // Unschedule 取消指定监控的定时任务（若存在）。
-// 已经在执行中的检测会通过 ctx 取消信号传递。
+// 取消定时器，已提交的检测使用独立超时。
 func (r *ChannelMonitorRunner) Unschedule(id int64) {
 	if r == nil {
 		return
@@ -233,23 +236,55 @@ func (r *ChannelMonitorRunner) Stop() {
 	r.pool.StopAndWait()
 }
 
-// runScheduled 单个监控的循环：立即触发首次（满足"新建/启用即跑"），
-// 之后按 interval ± jitter 周期触发；ctx 取消即退出。
-// 用 timer 而非 ticker：jitter > 0 时每轮等待时长都需要重新随机化。
+// 系统启动时 timezone.Init 已将 time.Local 设为配置时区。
+func monitorWindowOpen(window string, now time.Time) bool {
+	if window == "" {
+		return true
+	}
+	start, end, _ := strings.Cut(window, "-")
+	clock := now.Format("15:04")
+	if start > end {
+		return clock >= start || clock < end
+	}
+	return clock >= start && clock < end
+}
+
+// 时段外睡到下一次开始。即使间隔较长或有抖动，也不会错过一个短时段。
+func (t *scheduledMonitor) scheduleDelay(now time.Time, open bool) time.Duration {
+	if t.window == "" {
+		return t.nextDelay()
+	}
+	start, _, _ := strings.Cut(t.window, "-")
+	minutes := parseClockMinutes(start) - (now.Hour()*60 + now.Minute())
+	if minutes <= 0 {
+		minutes += 24 * 60
+	}
+	delay := now.Truncate(time.Minute).Add(time.Duration(minutes) * time.Minute).Sub(now)
+	if open {
+		return min(delay, t.nextDelay())
+	}
+	// 夏令时切换时按新偏移重新计算本地时间。
+	if _, transition := now.ZoneBounds(); !transition.IsZero() {
+		return min(delay, transition.Sub(now))
+	}
+	return delay
+}
+
 func (r *ChannelMonitorRunner) runScheduled(ctx context.Context, task *scheduledMonitor) {
 	defer r.wg.Done()
-
-	r.fire(ctx, task)
-
-	timer := time.NewTimer(task.nextDelay())
+	timer := time.NewTimer(0)
 	defer timer.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-timer.C:
-			r.fire(ctx, task)
-			timer.Reset(task.nextDelay())
+			now := time.Now()
+			open := monitorWindowOpen(task.window, now)
+			if open {
+				r.fire(ctx, task)
+			}
+			timer.Reset(task.scheduleDelay(now, open))
 		}
 	}
 }
@@ -313,6 +348,9 @@ func (r *ChannelMonitorRunner) runOne(id int64, name string) {
 	}()
 
 	if _, err := r.svc.RunCheck(ctx, id); err != nil {
+		if errors.Is(err, ErrChannelMonitorOutsideWindow) {
+			return
+		}
 		if errors.Is(err, ErrChannelMonitorAPIKeyDecryptFailed) {
 			r.Unschedule(id)
 		}

@@ -120,6 +120,11 @@ func JitterSeconds(v int) predicate.ChannelMonitor {
 	return predicate.ChannelMonitor(sql.FieldEQ(FieldJitterSeconds, v))
 }
 
+// DailyWindow applies equality check predicate on the "daily_window" field. It's identical to DailyWindowEQ.
+func DailyWindow(v string) predicate.ChannelMonitor {
+	return predicate.ChannelMonitor(sql.FieldEQ(FieldDailyWindow, v))
+}
+
 // LastCheckedAt applies equality check predicate on the "last_checked_at" field. It's identical to LastCheckedAtEQ.
 func LastCheckedAt(v time.Time) predicate.ChannelMonitor {
 	return predicate.ChannelMonitor(sql.FieldEQ(FieldLastCheckedAt, v))
@@ -848,6 +853,71 @@ func JitterSecondsLT(v int) predicate.ChannelMonitor {
 // JitterSecondsLTE applies the LTE predicate on the "jitter_seconds" field.
 func JitterSecondsLTE(v int) predicate.ChannelMonitor {
 	return predicate.ChannelMonitor(sql.FieldLTE(FieldJitterSeconds, v))
+}
+
+// DailyWindowEQ applies the EQ predicate on the "daily_window" field.
+func DailyWindowEQ(v string) predicate.ChannelMonitor {
+	return predicate.ChannelMonitor(sql.FieldEQ(FieldDailyWindow, v))
+}
+
+// DailyWindowNEQ applies the NEQ predicate on the "daily_window" field.
+func DailyWindowNEQ(v string) predicate.ChannelMonitor {
+	return predicate.ChannelMonitor(sql.FieldNEQ(FieldDailyWindow, v))
+}
+
+// DailyWindowIn applies the In predicate on the "daily_window" field.
+func DailyWindowIn(vs ...string) predicate.ChannelMonitor {
+	return predicate.ChannelMonitor(sql.FieldIn(FieldDailyWindow, vs...))
+}
+
+// DailyWindowNotIn applies the NotIn predicate on the "daily_window" field.
+func DailyWindowNotIn(vs ...string) predicate.ChannelMonitor {
+	return predicate.ChannelMonitor(sql.FieldNotIn(FieldDailyWindow, vs...))
+}
+
+// DailyWindowGT applies the GT predicate on the "daily_window" field.
+func DailyWindowGT(v string) predicate.ChannelMonitor {
+	return predicate.ChannelMonitor(sql.FieldGT(FieldDailyWindow, v))
+}
+
+// DailyWindowGTE applies the GTE predicate on the "daily_window" field.
+func DailyWindowGTE(v string) predicate.ChannelMonitor {
+	return predicate.ChannelMonitor(sql.FieldGTE(FieldDailyWindow, v))
+}
+
+// DailyWindowLT applies the LT predicate on the "daily_window" field.
+func DailyWindowLT(v string) predicate.ChannelMonitor {
+	return predicate.ChannelMonitor(sql.FieldLT(FieldDailyWindow, v))
+}
+
+// DailyWindowLTE applies the LTE predicate on the "daily_window" field.
+func DailyWindowLTE(v string) predicate.ChannelMonitor {
+	return predicate.ChannelMonitor(sql.FieldLTE(FieldDailyWindow, v))
+}
+
+// DailyWindowContains applies the Contains predicate on the "daily_window" field.
+func DailyWindowContains(v string) predicate.ChannelMonitor {
+	return predicate.ChannelMonitor(sql.FieldContains(FieldDailyWindow, v))
+}
+
+// DailyWindowHasPrefix applies the HasPrefix predicate on the "daily_window" field.
+func DailyWindowHasPrefix(v string) predicate.ChannelMonitor {
+	return predicate.ChannelMonitor(sql.FieldHasPrefix(FieldDailyWindow, v))
+}
+
+// DailyWindowHasSuffix applies the HasSuffix predicate on the "daily_window" field.
+func DailyWindowHasSuffix(v string) predicate.ChannelMonitor {
+	return predicate.ChannelMonitor(sql.FieldHasSuffix(FieldDailyWindow, v))
+}
+
+// DailyWindowEqualFold applies the EqualFold predicate on the "daily_window" field.
+func DailyWindowEqualFold(v string) predicate.ChannelMonitor {
+	return predicate.ChannelMonitor(sql.FieldEqualFold(FieldDailyWindow, v))
+}
+
+// DailyWindowContainsFold applies the ContainsFold predicate on the "daily_window" field.
+func DailyWindowContainsFold(v string) predicate.ChannelMonitor {
+	return predicate.ChannelMonitor(sql.FieldContainsFold(FieldDailyWindow, v))
 }
 
 // LastCheckedAtEQ applies the EQ predicate on the "last_checked_at" field.

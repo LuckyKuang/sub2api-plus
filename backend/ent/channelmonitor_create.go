@@ -179,6 +179,20 @@ func (_c *ChannelMonitorCreate) SetNillableJitterSeconds(v *int) *ChannelMonitor
 	return _c
 }
 
+// SetDailyWindow sets the "daily_window" field.
+func (_c *ChannelMonitorCreate) SetDailyWindow(v string) *ChannelMonitorCreate {
+	_c.mutation.SetDailyWindow(v)
+	return _c
+}
+
+// SetNillableDailyWindow sets the "daily_window" field if the given value is not nil.
+func (_c *ChannelMonitorCreate) SetNillableDailyWindow(v *string) *ChannelMonitorCreate {
+	if v != nil {
+		_c.SetDailyWindow(*v)
+	}
+	return _c
+}
+
 // SetLastCheckedAt sets the "last_checked_at" field.
 func (_c *ChannelMonitorCreate) SetLastCheckedAt(v time.Time) *ChannelMonitorCreate {
 	_c.mutation.SetLastCheckedAt(v)
@@ -369,6 +383,10 @@ func (_c *ChannelMonitorCreate) defaults() {
 		v := channelmonitor.DefaultJitterSeconds
 		_c.mutation.SetJitterSeconds(v)
 	}
+	if _, ok := _c.mutation.DailyWindow(); !ok {
+		v := channelmonitor.DefaultDailyWindow
+		_c.mutation.SetDailyWindow(v)
+	}
 	if _, ok := _c.mutation.ExtraHeaders(); !ok {
 		v := channelmonitor.DefaultExtraHeaders
 		_c.mutation.SetExtraHeaders(v)
@@ -474,6 +492,14 @@ func (_c *ChannelMonitorCreate) check() error {
 			return &ValidationError{Name: "jitter_seconds", err: fmt.Errorf(`ent: validator failed for field "ChannelMonitor.jitter_seconds": %w`, err)}
 		}
 	}
+	if _, ok := _c.mutation.DailyWindow(); !ok {
+		return &ValidationError{Name: "daily_window", err: errors.New(`ent: missing required field "ChannelMonitor.daily_window"`)}
+	}
+	if v, ok := _c.mutation.DailyWindow(); ok {
+		if err := channelmonitor.DailyWindowValidator(v); err != nil {
+			return &ValidationError{Name: "daily_window", err: fmt.Errorf(`ent: validator failed for field "ChannelMonitor.daily_window": %w`, err)}
+		}
+	}
 	if _, ok := _c.mutation.CreatedBy(); !ok {
 		return &ValidationError{Name: "created_by", err: errors.New(`ent: missing required field "ChannelMonitor.created_by"`)}
 	}
@@ -577,6 +603,10 @@ func (_c *ChannelMonitorCreate) createSpec() (*ChannelMonitor, *sqlgraph.CreateS
 	if value, ok := _c.mutation.JitterSeconds(); ok {
 		_spec.SetField(channelmonitor.FieldJitterSeconds, field.TypeInt, value)
 		_node.JitterSeconds = value
+	}
+	if value, ok := _c.mutation.DailyWindow(); ok {
+		_spec.SetField(channelmonitor.FieldDailyWindow, field.TypeString, value)
+		_node.DailyWindow = value
 	}
 	if value, ok := _c.mutation.LastCheckedAt(); ok {
 		_spec.SetField(channelmonitor.FieldLastCheckedAt, field.TypeTime, value)
@@ -898,6 +928,18 @@ func (u *ChannelMonitorUpsert) UpdateJitterSeconds() *ChannelMonitorUpsert {
 // AddJitterSeconds adds v to the "jitter_seconds" field.
 func (u *ChannelMonitorUpsert) AddJitterSeconds(v int) *ChannelMonitorUpsert {
 	u.Add(channelmonitor.FieldJitterSeconds, v)
+	return u
+}
+
+// SetDailyWindow sets the "daily_window" field.
+func (u *ChannelMonitorUpsert) SetDailyWindow(v string) *ChannelMonitorUpsert {
+	u.Set(channelmonitor.FieldDailyWindow, v)
+	return u
+}
+
+// UpdateDailyWindow sets the "daily_window" field to the value that was provided on create.
+func (u *ChannelMonitorUpsert) UpdateDailyWindow() *ChannelMonitorUpsert {
+	u.SetExcluded(channelmonitor.FieldDailyWindow)
 	return u
 }
 
@@ -1282,6 +1324,20 @@ func (u *ChannelMonitorUpsertOne) AddJitterSeconds(v int) *ChannelMonitorUpsertO
 func (u *ChannelMonitorUpsertOne) UpdateJitterSeconds() *ChannelMonitorUpsertOne {
 	return u.Update(func(s *ChannelMonitorUpsert) {
 		s.UpdateJitterSeconds()
+	})
+}
+
+// SetDailyWindow sets the "daily_window" field.
+func (u *ChannelMonitorUpsertOne) SetDailyWindow(v string) *ChannelMonitorUpsertOne {
+	return u.Update(func(s *ChannelMonitorUpsert) {
+		s.SetDailyWindow(v)
+	})
+}
+
+// UpdateDailyWindow sets the "daily_window" field to the value that was provided on create.
+func (u *ChannelMonitorUpsertOne) UpdateDailyWindow() *ChannelMonitorUpsertOne {
+	return u.Update(func(s *ChannelMonitorUpsert) {
+		s.UpdateDailyWindow()
 	})
 }
 
@@ -1850,6 +1906,20 @@ func (u *ChannelMonitorUpsertBulk) AddJitterSeconds(v int) *ChannelMonitorUpsert
 func (u *ChannelMonitorUpsertBulk) UpdateJitterSeconds() *ChannelMonitorUpsertBulk {
 	return u.Update(func(s *ChannelMonitorUpsert) {
 		s.UpdateJitterSeconds()
+	})
+}
+
+// SetDailyWindow sets the "daily_window" field.
+func (u *ChannelMonitorUpsertBulk) SetDailyWindow(v string) *ChannelMonitorUpsertBulk {
+	return u.Update(func(s *ChannelMonitorUpsert) {
+		s.SetDailyWindow(v)
+	})
+}
+
+// UpdateDailyWindow sets the "daily_window" field to the value that was provided on create.
+func (u *ChannelMonitorUpsertBulk) UpdateDailyWindow() *ChannelMonitorUpsertBulk {
+	return u.Update(func(s *ChannelMonitorUpsert) {
+		s.UpdateDailyWindow()
 	})
 }
 

@@ -15155,6 +15155,7 @@ type ChannelMonitorMutation struct {
 	addinterval_seconds     *int
 	jitter_seconds          *int
 	addjitter_seconds       *int
+	daily_window            *string
 	last_checked_at         *time.Time
 	created_by              *int64
 	addcreated_by           *int64
@@ -15916,6 +15917,42 @@ func (m *ChannelMonitorMutation) ResetJitterSeconds() {
 	m.addjitter_seconds = nil
 }
 
+// SetDailyWindow sets the "daily_window" field.
+func (m *ChannelMonitorMutation) SetDailyWindow(s string) {
+	m.daily_window = &s
+}
+
+// DailyWindow returns the value of the "daily_window" field in the mutation.
+func (m *ChannelMonitorMutation) DailyWindow() (r string, exists bool) {
+	v := m.daily_window
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDailyWindow returns the old "daily_window" field's value of the ChannelMonitor entity.
+// If the ChannelMonitor object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ChannelMonitorMutation) OldDailyWindow(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDailyWindow is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDailyWindow requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDailyWindow: %w", err)
+	}
+	return oldValue.DailyWindow, nil
+}
+
+// ResetDailyWindow resets all changes to the "daily_window" field.
+func (m *ChannelMonitorMutation) ResetDailyWindow() {
+	m.daily_window = nil
+}
+
 // SetLastCheckedAt sets the "last_checked_at" field.
 func (m *ChannelMonitorMutation) SetLastCheckedAt(t time.Time) {
 	m.last_checked_at = &t
@@ -16409,7 +16446,7 @@ func (m *ChannelMonitorMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ChannelMonitorMutation) Fields() []string {
-	fields := make([]string, 0, 22)
+	fields := make([]string, 0, 23)
 	if m.created_at != nil {
 		fields = append(fields, channelmonitor.FieldCreatedAt)
 	}
@@ -16454,6 +16491,9 @@ func (m *ChannelMonitorMutation) Fields() []string {
 	}
 	if m.jitter_seconds != nil {
 		fields = append(fields, channelmonitor.FieldJitterSeconds)
+	}
+	if m.daily_window != nil {
+		fields = append(fields, channelmonitor.FieldDailyWindow)
 	}
 	if m.last_checked_at != nil {
 		fields = append(fields, channelmonitor.FieldLastCheckedAt)
@@ -16514,6 +16554,8 @@ func (m *ChannelMonitorMutation) Field(name string) (ent.Value, bool) {
 		return m.IntervalSeconds()
 	case channelmonitor.FieldJitterSeconds:
 		return m.JitterSeconds()
+	case channelmonitor.FieldDailyWindow:
+		return m.DailyWindow()
 	case channelmonitor.FieldLastCheckedAt:
 		return m.LastCheckedAt()
 	case channelmonitor.FieldCreatedBy:
@@ -16567,6 +16609,8 @@ func (m *ChannelMonitorMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldIntervalSeconds(ctx)
 	case channelmonitor.FieldJitterSeconds:
 		return m.OldJitterSeconds(ctx)
+	case channelmonitor.FieldDailyWindow:
+		return m.OldDailyWindow(ctx)
 	case channelmonitor.FieldLastCheckedAt:
 		return m.OldLastCheckedAt(ctx)
 	case channelmonitor.FieldCreatedBy:
@@ -16694,6 +16738,13 @@ func (m *ChannelMonitorMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetJitterSeconds(v)
+		return nil
+	case channelmonitor.FieldDailyWindow:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDailyWindow(v)
 		return nil
 	case channelmonitor.FieldLastCheckedAt:
 		v, ok := value.(time.Time)
@@ -16921,6 +16972,9 @@ func (m *ChannelMonitorMutation) ResetField(name string) error {
 		return nil
 	case channelmonitor.FieldJitterSeconds:
 		m.ResetJitterSeconds()
+		return nil
+	case channelmonitor.FieldDailyWindow:
+		m.ResetDailyWindow()
 		return nil
 	case channelmonitor.FieldLastCheckedAt:
 		m.ResetLastCheckedAt()

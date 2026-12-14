@@ -175,6 +175,7 @@ func (s *ChannelMonitorService) Create(ctx context.Context, p ChannelMonitorCrea
 		Enabled:          p.Enabled,
 		IntervalSeconds:  p.IntervalSeconds,
 		JitterSeconds:    p.JitterSeconds,
+		DailyWindow:      p.DailyWindow,
 		CreatedBy:        p.CreatedBy,
 		TemplateID:       p.TemplateID,
 		ExtraHeaders:     emptyHeadersIfNil(p.ExtraHeaders),
@@ -243,6 +244,7 @@ func (s *ChannelMonitorService) Duplicate(
 		Enabled:              false,
 		IntervalSeconds:      source.IntervalSeconds,
 		JitterSeconds:        source.JitterSeconds,
+		DailyWindow:          source.DailyWindow,
 		CreatedBy:            createdBy,
 		TemplateID:           cloneInt64Pointer(source.TemplateID),
 		ExtraHeaders:         cloneChannelMonitorHeaders(source.ExtraHeaders),
@@ -389,6 +391,9 @@ func validateCreateParams(p ChannelMonitorCreateParams) error {
 		return err
 	}
 	if err := validateJitter(p.JitterSeconds, p.IntervalSeconds); err != nil {
+		return err
+	}
+	if err := validateMonitorWindow(p.DailyWindow); err != nil {
 		return err
 	}
 	usesQuota := monitorCheckModeUsesQuota(checkMode)
@@ -625,6 +630,10 @@ func (s *ChannelMonitorService) RunCheck(ctx context.Context, id int64) ([]*Chec
 	if err != nil {
 		return nil, err
 	}
+	// 手动检测和已排队的任务都必须按最新配置重新判断。
+	if !monitorWindowOpen(m.DailyWindow, time.Now()) {
+		return nil, ErrChannelMonitorOutsideWindow
+	}
 	checkMode := defaultCheckMode(m.CheckMode)
 	if checkMode != MonitorCheckModeQuota && m.APIKeyDecryptFailed {
 		return nil, ErrChannelMonitorAPIKeyDecryptFailed
@@ -640,11 +649,14 @@ func (s *ChannelMonitorService) RunCheck(ctx context.Context, id int64) ([]*Chec
 	switch checkMode {
 	case MonitorCheckModeQuota:
 		results = s.runQuotaOnlyCheck(ctx, m)
-	case MonitorCheckModeQuotaProbe:
-		results = s.runChecksConcurrent(ctx, m, probeTimeouts)
-		attachQuotaSnapshot(results, s.fetchQuotaSnapshot(ctx, m))
 	default:
 		results = s.runChecksConcurrent(ctx, m, probeTimeouts)
+		if len(results) == 0 {
+			return nil, ErrChannelMonitorOutsideWindow
+		}
+		if checkMode == MonitorCheckModeQuotaProbe && monitorWindowOpen(m.DailyWindow, time.Now()) {
+			attachQuotaSnapshot(results, s.fetchQuotaSnapshot(ctx, m))
+		}
 	}
 	s.persistCheckResults(ctx, m, results)
 	return results, nil
@@ -722,6 +734,9 @@ func (s *ChannelMonitorService) runChecksConcurrent(ctx context.Context, m *Chan
 
 	// ping 共享一次，所有模型记录同一个 ping 延迟。
 	pingMs := pingEndpointOrigin(ctx, m.Endpoint)
+	if !monitorWindowOpen(m.DailyWindow, time.Now()) {
+		return nil
+	}
 
 	// 所有模型共用同一份 CheckOptions（来自监控的快照字段）。
 	opts := &CheckOptions{
@@ -977,6 +992,12 @@ func applyMonitorUpdate(existing *ChannelMonitor, p ChannelMonitorUpdateParams) 
 	}
 	if p.JitterSeconds != nil {
 		existing.JitterSeconds = *p.JitterSeconds
+	}
+	if p.DailyWindow != nil {
+		if err := validateMonitorWindow(*p.DailyWindow); err != nil {
+			return err
+		}
+		existing.DailyWindow = *p.DailyWindow
 	}
 	if p.IntervalSeconds != nil || p.JitterSeconds != nil {
 		// interval 与 jitter 任一变化都需要重新校验组合约束（interval - jitter >= 下限）。

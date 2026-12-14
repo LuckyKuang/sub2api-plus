@@ -45,6 +45,8 @@ const (
 	FieldIntervalSeconds = "interval_seconds"
 	// FieldJitterSeconds holds the string denoting the jitter_seconds field in the database.
 	FieldJitterSeconds = "jitter_seconds"
+	// FieldDailyWindow holds the string denoting the daily_window field in the database.
+	FieldDailyWindow = "daily_window"
 	// FieldLastCheckedAt holds the string denoting the last_checked_at field in the database.
 	FieldLastCheckedAt = "last_checked_at"
 	// FieldCreatedBy holds the string denoting the created_by field in the database.
@@ -108,6 +110,7 @@ var Columns = []string{
 	FieldEnabled,
 	FieldIntervalSeconds,
 	FieldJitterSeconds,
+	FieldDailyWindow,
 	FieldLastCheckedAt,
 	FieldCreatedBy,
 	FieldTemplateID,
@@ -164,6 +167,10 @@ var (
 	DefaultJitterSeconds int
 	// JitterSecondsValidator is a validator for the "jitter_seconds" field. It is called by the builders before save.
 	JitterSecondsValidator func(int) error
+	// DefaultDailyWindow holds the default value on creation for the "daily_window" field.
+	DefaultDailyWindow string
+	// DailyWindowValidator is a validator for the "daily_window" field. It is called by the builders before save.
+	DailyWindowValidator func(string) error
 	// DefaultExtraHeaders holds the default value on creation for the "extra_headers" field.
 	DefaultExtraHeaders map[string]string
 	// DefaultStreamProbe holds the default value on creation for the "stream_probe" field.
@@ -283,6 +290,11 @@ func ByIntervalSeconds(opts ...sql.OrderTermOption) OrderOption {
 // ByJitterSeconds orders the results by the jitter_seconds field.
 func ByJitterSeconds(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldJitterSeconds, opts...).ToFunc()
+}
+
+// ByDailyWindow orders the results by the daily_window field.
+func ByDailyWindow(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDailyWindow, opts...).ToFunc()
 }
 
 // ByLastCheckedAt orders the results by the last_checked_at field.

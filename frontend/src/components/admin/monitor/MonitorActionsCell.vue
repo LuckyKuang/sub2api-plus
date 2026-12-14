@@ -1,11 +1,11 @@
 <template>
   <div class="table-actions">
-    <span :title="runTitle" :class="running || probesEnabled === false ? 'cursor-not-allowed' : ''">
+    <span :title="runTitle" :class="runDisabled ? 'cursor-not-allowed' : ''">
       <button
         data-testid="monitor-run"
         :title="runTitle"
         @click="$emit('run', row)"
-        :disabled="running || probesEnabled === false"
+        :disabled="runDisabled"
         class="table-action disabled:pointer-events-none"
       >
         <Icon name="refresh" size="sm" :class="running ? 'animate-spin' : ''" />
@@ -34,6 +34,7 @@ const props = defineProps<{
   row: ChannelMonitor
   running: boolean
   probesEnabled?: boolean
+  systemTime?: string
   duplicating: boolean
 }>()
 
@@ -45,9 +46,17 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const outsideWindow = computed(() => {
+  const time = props.systemTime
+  if (!props.row.daily_window || !time) return false
+  const [start, end] = props.row.daily_window.split('-')
+  return start < end ? time < start || time >= end : time < start && time >= end
+})
+const runDisabled = computed(() => props.running || props.probesEnabled === false || outsideWindow.value)
 const runTitle = computed(() => {
   if (props.running) return t('admin.channelMonitor.running')
   if (props.probesEnabled === false) return t('admin.channelMonitor.probesDisabledHint')
+  if (outsideWindow.value) return t('admin.channelMonitor.outsideWindow')
   return t('admin.channelMonitor.runNow')
 })
 

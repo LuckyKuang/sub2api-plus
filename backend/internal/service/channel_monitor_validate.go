@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"strings"
+	"time"
 )
 
 // 渠道监控参数校验与归一化辅助函数。
@@ -107,6 +108,22 @@ func validateAPIMode(provider, apiMode string) error {
 	default:
 		return ErrChannelMonitorInvalidAPIMode
 	}
+}
+
+func validateMonitorWindow(window string) error {
+	if window == "" {
+		return nil
+	}
+	start, end, _ := strings.Cut(window, "-")
+	if len(start) != 5 || len(end) != 5 || start == end {
+		return ErrChannelMonitorInvalidWindow
+	}
+	for _, clock := range []string{start, end} {
+		if _, err := time.Parse("15:04", clock); err != nil {
+			return ErrChannelMonitorInvalidWindow
+		}
+	}
+	return nil
 }
 
 // validateInterval 校验 interval_seconds 范围。
