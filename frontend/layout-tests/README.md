@@ -62,6 +62,8 @@ check viewport bounds, keyboard switching and access to history when new
 submissions are disabled. The ordinary image gallery
 checks that the browser requests the small list and large detail variants and
 preserves landscape, portrait and long-image proportions.
+The affiliate summary keeps both invitation counts in one card when orders
+are required, so all four cards including historical rebates fit one desktop row.
 The affiliate table shows all ten rows at 2560×1205. Shrinking the same
 window to 900px height checks the transition to a fixed header, independent
 body scrolling and stationary pagination.

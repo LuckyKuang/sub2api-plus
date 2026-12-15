@@ -85,6 +85,27 @@ describe('AffiliateView', () => {
     })
   })
 
+  // Both invitation counts share one card. Only order-based rebates show the
+  // successful count, including zero. Rendering must not initiate a transfer.
+  it.each([
+    { order_required: true, successful_invitee_count: 7 },
+    { order_required: true, successful_invitee_count: 0 },
+    { order_required: false, successful_invitee_count: 7 },
+  ])('keeps four rebate cards for %o', async settings => {
+    getAffiliateDetail.mockResolvedValue({ ...detailWithInvitees(12), ...settings })
+    const wrapper = mountView()
+    await flushPromises()
+
+    const cards = wrapper.findAll('.affiliate-stats > .card')
+    expect(cards).toHaveLength(4)
+    const counts = cards[1].findAll('p').map(item => item.text())
+    expect(counts).toEqual(settings.order_required
+      ? ['affiliate.stats.invitedUsers', '12', 'affiliate.stats.successfulInvites', String(settings.successful_invitee_count)]
+      : ['affiliate.stats.invitedUsers', '12'])
+    expect(cards[3].text()).toContain('affiliate.stats.totalQuota')
+    expect(transferAffiliateQuota).not.toHaveBeenCalled()
+  })
+
   it('stacks long values and copy controls on mobile while retaining desktop rows', async () => {
     const wrapper = mount(AffiliateView, {
       global: {

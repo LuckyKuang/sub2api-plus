@@ -437,6 +437,40 @@ async function wheelBodyWithoutMovingFooter(page: Page, viewport: Locator, foote
   expect(await footer.boundingBox()).toEqual(originalFooter)
 }
 
+// With order-based rebates both counts belong together, history must not
+// wrap to a fifth card, and large counts must not collide on a narrow desktop.
+test('affiliate invitation counts share a card and history stays in the desktop row', async ({ page }, info) => {
+  const { writes } = await interceptAuditAPI(page)
+  const detail = {
+    user_id: 9999, aff_code: 'AUDIT-INVITE', aff_count: 0, successful_invitee_count: 0, order_required: true,
+    aff_quota: 0, aff_frozen_quota: 0, aff_history_quota: 0, effective_rebate_rate_percent: 5, invitees: [],
+  }
+  await page.route(url => url.pathname === '/api/v1/user/aff', route => route.fulfill({ json: { code: 0, data: detail } }))
+  await openAuditPage(page, 'affiliate', info, 2560)
+  const cards = page.locator('.affiliate-stats > .card')
+  await expect(cards).toHaveCount(4)
+  const zh = presentation(info).locale === 'zh'
+  await expect(cards.nth(1)).toContainText(zh ? '邀请人数' : 'Invited Users')
+  await expect(cards.nth(1)).toContainText(zh ? '成功邀请人数' : 'Successful Invites')
+  await expect(cards.last()).toContainText(zh ? '历史返利额度' : 'Historical Rebate Quota')
+  for (const [width, height] of [[2560, 1205], [1440, 900], [1024, 900], [375, 812]]) {
+    await page.setViewportSize({ width, height })
+    const tops = await cards.evaluateAll(items => items.map(item => item.getBoundingClientRect().top))
+    expect(new Set(tops).size).toBe(width >= 1024 ? 1 : 4)
+    expect(await cards.nth(1).evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
+  detail.aff_count = 12345
+  detail.successful_invitee_count = 4507
+  await openAuditPage(page, 'affiliate', info, 1024)
+  const counts = cards.nth(1).locator('.tabular-nums')
+  await expect(counts).toHaveText(['12,345', '4,507'])
+  for (const height of [900, 1205]) {
+    await page.setViewportSize({ width: 1024, height })
+    expect(await counts.evaluateAll(values => values.every(value => value.scrollWidth <= value.clientWidth))).toBe(true)
+  }
+  expect(writes).toEqual([])
+})
+
 for (const width of [1440, 2560]) {
   test(`real redemption layout keeps equal cards, four guidance panels and fixed paging at ${width}px`, async ({ page }, info) => {
     const { writes, historyRequests } = await interceptAuditAPI(page)
