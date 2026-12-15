@@ -76,6 +76,8 @@ and neutral colors in body-portalled controls across both themes and languages.
 Real risk-control, prompt-audit and proxy views also check the accepted header
 order, frameless embedded tabs, actions after the advanced filter toggle,
 right alignment, uniform control heights and wrapping without page overflow.
+Prompt audit records keep the API Key label on one line beside a long name
+and copy that name in full at desktop widths.
 Centered distribution tables keep their scrollport within the parent card while
 preserving wide columns and synchronized horizontal header scrolling.
 The admin Model Distribution chart checks the four uniform 6 px rounded corners

@@ -215,8 +215,8 @@ const FilterInput = defineComponent({
 const CopyLine = defineComponent({
   props: { label: { type: String, required: true }, value: { type: String, default: '' } },
   setup(componentProps) {
-    return () => h('div', { class: 'flex max-w-56 items-center gap-1 text-xs' }, [
-      h('span', { class: 'w-16 flex-none surface-muted' }, componentProps.label),
+    return () => h('div', { class: 'flex max-w-60 items-center gap-1 text-xs' }, [
+      h('span', { class: 'min-w-20 flex-none whitespace-nowrap surface-muted' }, componentProps.label),
       h('span', { class: 'min-w-0 flex-1 truncate text-gray-800 dark:text-dark-100' }, componentProps.value || '—'),
       componentProps.value ? h('button', {
         type: 'button', class: 'text-primary-600 hover:underline', 'aria-label': `${t('common.copy')} ${componentProps.label}`,

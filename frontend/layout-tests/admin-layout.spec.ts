@@ -632,6 +632,47 @@ test('risk heading keeps frameless tabs and right aligned actions below the titl
   }
 })
 
+// Prompt audit rows must show the whole API Key label on one line. A long
+// name may truncate, but must not overlap the label or change the copied text.
+test('prompt audit keeps API Key labels on one line beside long names', async ({ page }, info) => {
+  const theme = info.project.use.colorScheme === 'dark' ? 'dark' : 'light'
+  const locale = info.project.use.locale?.startsWith('zh') ? 'zh' : 'en'
+  const keyName = 'layout-key-' + 'x'.repeat(80)
+  const event = {
+    id: 1, created_at: '2026-01-01T00:00:00Z', categories: [], decision: 'pass', risk_level: 'low',
+    snapshot: { username: 'Alice', user_email: 'alice@example.test', api_key_name: keyName },
+  }
+  await page.route(url => url.pathname === '/api/v1/admin/groups/all', route => route.fulfill({ json: { code: 0, data: [] } }))
+  await page.route(url => url.pathname === '/api/v1/admin/prompt-audit/config', route => route.fulfill({ json: {
+    code: 0, data: { enabled: false, all_groups: true, group_ids: [], scanners: [], endpoints: [], config_version: 1 },
+  } }))
+  await page.route(url => url.pathname === '/api/v1/admin/prompt-audit/runtime', route => route.fulfill({ json: {
+    code: 0, data: { process_status: 'disabled', effective_mode: 'off', queue: { active: 0 }, endpoints: {} },
+  } }))
+  await page.route(url => url.pathname === '/api/v1/admin/prompt-audit/events', route => route.fulfill({ json: {
+    code: 0, data: { items: [event], total: 1, page: 1, page_size: 20, pages: 1 },
+  } }))
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: {
+      writeText: async (text: string) => sessionStorage.setItem('copied-key-name', text),
+    } })
+  })
+  await page.goto(`/layout-tests/index.html?view=admin-layout&promptAudit=1&theme=${theme}&locale=${locale}`)
+  const row = page.locator('[data-test="event-1"]')
+  const label = row.getByText(locale === 'zh' ? 'API Key 名称' : 'API Key name', { exact: true })
+  await expect(label).toBeVisible({ timeout: 60_000 })
+  for (const width of [1024, 3072]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await label.evaluate(el => el.clientHeight <= parseFloat(getComputedStyle(el).lineHeight)
+      && el.scrollWidth <= el.clientWidth)).toBe(true)
+    const value = row.getByText(keyName, { exact: true })
+    const box = (await label.boundingBox())!
+    expect((await value.boundingBox())!.x).toBeGreaterThanOrEqual(box.x + box.width)
+  }
+  await row.getByRole('button', { name: /API Key/ }).click()
+  expect(await page.evaluate(() => sessionStorage.getItem('copied-key-name'))).toBe(keyName)
+})
+
 // Expanding the date fields keeps the primary actions aligned and reachable.
 test('prompt actions stay right aligned after the advanced toggle with date filters expanded', async ({ page }, info) => {
   const theme = info.project.use.colorScheme === 'dark' ? 'dark' : 'light'
