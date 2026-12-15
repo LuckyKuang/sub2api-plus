@@ -174,6 +174,42 @@ describe('ChannelMonitorView duplicate action', () => {
     wrapper.unmount()
   })
 
+  // docs/CHANNEL_MONITOR.md — use the server zone and update at closing without a reload.
+  it('disables the run action when the system clock reaches the end of the daily window', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(new Date('2026-07-16T09:59:59Z'))
+    listMonitors.mockResolvedValue({
+      items: [makeMonitor({ daily_window: '08:00-18:00' })],
+      timezone: 'Asia/Shanghai',
+      total: 1,
+    })
+    const wrapper = mountView()
+    try {
+      await flushPromises()
+      const run = wrapper.get('[data-testid="monitor-run"]')
+      expect(run.attributes('disabled')).toBeUndefined()
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(run.attributes('disabled')).toBeDefined()
+      await run.trigger('click')
+      expect(runNow).not.toHaveBeenCalled()
+      expect(listMonitors).toHaveBeenCalledTimes(1)
+    } finally {
+      wrapper.unmount()
+      vi.useRealTimers()
+    }
+  })
+
+  it('explains a window that closed before the server received the manual run', async () => {
+    runNow.mockRejectedValueOnce({ reason: 'CHANNEL_MONITOR_OUTSIDE_WINDOW' })
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.get('[data-testid="monitor-run"]').trigger('click')
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('admin.channelMonitor.outsideWindow')
+    expect(showSuccess).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('allows manual V1 probes alongside V3 and labels the active tab', async () => {
     runtime.mode = 'v3'
     const wrapper = mountView()

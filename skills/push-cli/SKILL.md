@@ -29,7 +29,7 @@ Run commands from the repository root:
     python3 skills/push-cli/scripts/push_cli.py push
     python3 skills/push-cli/scripts/push_cli.py submit-pr
     python3 skills/push-cli/scripts/push_cli.py check
-    python3 skills/push-cli/scripts/push_cli.py check --serial
+    python3 skills/push-cli/scripts/push_cli.py check --profile full --serial
     python3 skills/push-cli/scripts/push_cli.py ensure
     python3 skills/push-cli/scripts/push_cli.py watch
     python3 skills/push-cli/scripts/push_cli.py clean --yes
@@ -66,10 +66,11 @@ validation container. Treat the profile and tag as implementation
 inputs; do not use them to accelerate an ordinary or release-candidate PR.
 
 `check` defaults to the same auto classification without pushing or creating a
-PR; `--profile full` explicitly runs every check. Backend tests precede Go lint,
-while frontend checks run concurrently by default. Go test/lint and frontend
-production builds share one memory slot; `--serial` preserves serial ordering
-for diagnosis. `ensure` only prepares the runtime and image. `watch` observes
+PR. `--profile full` explicitly selects the complete matrix. Both `check` and
+`submit-pr` execute every full matrix serially, including automatic escalation
+and release candidates. Focused runs may overlap light checks by default.
+`--serial` also serializes focused runs without changing their scope.
+`ensure` only prepares the runtime and image. `watch` observes
 pull-request Actions for the current branch and SHA when a PR exists; there are
 no main-push validation runs. Release candidates reuse successful full PR-head
 evidence after verifying exact merge parents/tree, and finalization keeps its
@@ -97,9 +98,12 @@ Only `check`, `submit-pr`, `ensure`, and `clean` access the validation runtime.
 - macOS: Colima with Docker, Compose and Buildx only. Use the verified Colima profile's
   explicit Docker context and matching builder; see the
   [macOS setup](../../docs/VALIDATION_OPERATIONS.md#macos-colima).
-- Windows: Docker inside WSL2 Debian or Ubuntu only. The launcher starts an
-  installed supported distribution if stopped and owns its foreground session
-  until the action ends.
+- Windows: Docker inside WSL2 Debian or Ubuntu only. Validation source must be
+  an independent checkout on the WSL2 Linux filesystem, supplied with
+  `--wsl-checkout` or `SUB2API_VALIDATION_WSL_CHECKOUT`; `/mnt/*` Windows mounts
+  are forbidden. Keep editing on the host, push with this CLI, then pull the
+  WSL checkout before validation. The launcher starts an installed supported
+  distribution if stopped and owns its foreground session until the action ends.
 - Linux: directly reachable Docker Engine and Compose plugin.
 
 Every full-profile or impact-scoped Go, frontend, Python policy, installer, and
@@ -111,10 +115,11 @@ host-validation exception.
 The shared launcher fixes the Go and Node memory budgets described in
 [CI validation](../../docs/CI_VALIDATION.md#containers-and-platform-coverage),
 so local and CI builds do not inherit different host defaults.
-WSL validation checks use an exact-commit disposable Linux checkout; `--wsl-workspace
-bind` is the diagnostic comparison mode. WSL checks that select backend
-integration provision disposable PostgreSQL and Redis unless an explicit fixture
-or validation network is configured. Complete commands, progress/report
+WSL validation checks require a clean standalone Linux checkout with the same
+branch/HEAD and origin as the host candidate, then use an exact-commit disposable
+Linux checkout inside the container. Windows bind-mount validation is rejected.
+WSL checks that select backend integration provision disposable PostgreSQL and
+Redis unless an explicit fixture or validation network is configured. Complete commands, progress/report
 retention, proxy handling and scoped BuildKit ownership are in
 [validation operations](../../docs/VALIDATION_OPERATIONS.md).
 After every container validation attempt, push-cli relies on `--rm` to remove

@@ -27,6 +27,14 @@ def git(root: Path, *args: str) -> str:
     return result.stdout.decode("utf-8").strip()
 
 
+def require_linux_source(source: Path) -> None:
+    if source == Path("/mnt") or Path("/mnt") in source.parents:
+        raise RuntimeError(
+            "Windows validation source must live on the WSL2 Linux filesystem; "
+            "/mnt/* Windows mounts are forbidden"
+        )
+
+
 @contextmanager
 def snapshot(source: Path, head: str, base: str) -> Iterator[Path]:
     """Check out the exact proof inputs; all writable state dies with the container.
@@ -35,6 +43,7 @@ def snapshot(source: Path, head: str, base: str) -> Iterator[Path]:
     it never copies uncommitted source or reuses a historical writable snapshot.
     """
     source = source.resolve()
+    require_linux_source(source)
     host_settings = os.environ if os.environ.get(validation_runtime.SOURCE_GIT_ROOT_ENV) == str(source) else {}
     settings = {
         setting: host_settings.get(name) or git(source, "config", "--get", "--default", default, setting)

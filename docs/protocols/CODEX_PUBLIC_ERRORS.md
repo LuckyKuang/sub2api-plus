@@ -36,11 +36,25 @@
 
 **配置粒度。** 下列 57 个审计场景用来核对行为。可编辑目录按稳定的“公开错误码及其具体含义”生成。一个场景有多个公开码时拆为多项，即使默认文字相同也能分别编辑，如 `invalid_audio_data` 与 `invalid_audio_format`。若协议为兼容性复用一个公开码，界面用原因区分，例如「模型繁忙」与「服务内部错误」都可输出 `server_error`，但各自有独立文案。多个上游别名映射为同一含义、同一公开码时共用一项。未知错误使用对应兜底项，它们也可编辑。只在已有展示位置呈现 D13–D16 的终态说明。
 
-**存储与生效。** 后端维护一份内置目录，每项有稳定配置键、原因、公开码和默认文案。管理界面和网关都从该目录取默认值。复用系统设置存储，只持久化模式和实际覆盖的文案。恢复默认即删除覆盖，所以下次版本修订默认时，使用默认的项自动更新，已自定义的项继续保留。保存仅提交修改过的条目，删除覆盖有明确操作；普通系统设置保存若未涉及文案，不可清空它。模式和覆盖在同一次写入中生效，同时编辑同一项时提示重新载入，避免旧页面覆盖新值。
+**存储与生效。** 后端维护一份内置目录，每项有稳定配置键、原因、公开码和默认文案。管理界面和网关都从该目录取默认值。复用系统设置存储，持久化模式、实际覆盖的文案和已开启自动切换的条目。恢复默认即删除覆盖，所以下次版本修订默认时，使用默认的项自动更新，已自定义的项继续保留。保存仅提交修改过的条目，删除覆盖有明确操作；普通系统设置保存若未涉及文案，不可清空它。模式和覆盖在同一次写入中生效，同时编辑同一项时提示重新载入，避免旧页面覆盖新值。
 
 **文案边界。** 自定义输入为普通文本，保存时检查空白、长度和控制字符；空白草稿可以通过「恢复默认」清除。系统不执行 HTML、脚本或模板插值，也不接受上游 message、body、headers 作为变量。管理员能编辑展示文字，HTTP 状态、协议 code/type、重试、换号、计费与安全审计由各自的协议规则决定。现有错误透传规则命中该范围时，最终展示仍取本目录对应项。HTTP、SSE、WS、CLI 桥接以及用户侧错误详情复用同一解析结果；WS 关闭原因按协议字节上限保留完整 UTF-8 字符，有错误事件可用时在事件中发送完整文案。
 
 **配置故障与验证。** 保存失败保留上一套已生效配置；进程首次取不到有效配置时使用内置目录。复用现有设置变更通知与后台刷新，使保存后同实例后续尚未发出的错误使用新版本，其他实例按现有机制同步。同一次失败的错误事件和关闭原因使用同一配置快照。验收覆盖首次默认、只改一项、同码不同原因、多个码默认相同、未知错误兜底、切换停用再启用、单项与全部恢复、取消、保存失败和升级继承。[现有设置刷新机制](../../backend/internal/service/setting_codex_safety_buffering.go#L48)
+
+## 按错误原因自动切换账号
+
+在「上游错误提示」中编辑可用条目，开启「自动切换可用账号」，应用后保存。列表可筛选已开启的条目。所有开关默认关闭，升级或关闭时沿用原有重试和换号策略，部分账号错误原本就会换号。开关与「使用自定义提示」独立。仅改开关不会启用自定义文案，恢复一条或全部文案也不会重置开关。
+
+网关在改写公开错误前，按上游错误对象的精确字符串 code 及目录别名匹配。仅支持以下配置键。
+
+- 凭据与权益包括 `credential_unavailable`、`account_access_unavailable`、`service_capacity_unavailable`、`feature_unavailable` 和 `model_not_found`。
+- 限流与容量包括 `rate_limit_exceeded`、`model_overloaded`、`flex_unavailable` 和 `service_usage_limit_reached`。
+- 服务与连接包括 `server_error`、`service_connection_failed` 和 `upstream_unavailable`。
+
+例如 `server_is_overloaded` 和 `slow_down` 归入 `model_overloaded`。仅开启该项不会匹配原始 `server_error`。未知码、仅有状态或自由文本、上下文超限、请求策略拒绝和 `policy_capacity_unavailable` 不增加重试。其他供应商、本地鉴权、计费与安全审计不受影响。
+
+OpenAI HTTP、SSE 和 WebSocket 在允许安全重放且尚未输出有效内容时，跳过可选的同账号重试，交由现有调度器排除失败账号，并按分组、模型、会话约束和切换上限重新选择。凭据刷新和协议修复仍按原规则处理。原生 WS 仅对能重放的首轮新增切换，WS 转 HTTP 的后续轮次需要能重建本轮输入。成功只返回最终结果，失败或耗尽时按最终错误展示有效文案。Ops 保留每次尝试的诊断。开关不额外惩罚账号，模型繁忙仍按请求级故障处理。共用容量池时重试可能增加延迟及上游消耗。
 
 ## 管理接口和持久化
 
@@ -48,14 +62,14 @@
 
 | 操作 | 契约 |
 |---|---|
-| `GET /api/v1/admin/settings/codex-error-messages` | 返回 `revision`、`custom_enabled`、完整 `items`。每项含 `key`、`group`（request/service/transport/media，对应 A/B/C/D）、`public_code`（仅展示终态时为 null）、`default_message`、`custom_message`（无覆盖时为 null）、`effective_message`。界面按稳定键显示本地化原因标签。C09 复用已有项时只展示一次。 |
-| `PATCH /api/v1/admin/settings/codex-error-messages` | 提交读取时的 `revision`，以及可选的 `custom_enabled` 和 `changes`。例如 `{"revision":"r7","custom_enabled":true,"changes":{"rate_limit_exceeded":"调用频率较高，请稍后再试。","invalid_audio":null}}`。字符串写覆盖，null 删除覆盖，缺失键保留。成功返回与 GET 相同形状的新快照。 |
+| `GET /api/v1/admin/settings/codex-error-messages` | 返回 `revision`、`custom_enabled`、完整 `items`。每项含 `key`、`group`（request/service/transport/media，对应 A/B/C/D）、`public_code`（仅展示终态时为 null）、`default_message`、`custom_message`（无覆盖时为 null）、`effective_message`、`auto_switch_allowed`（是否可配置）、`auto_switch`（当前开关）。界面按稳定键显示本地化原因标签。C09 复用已有项时只展示一次。 |
+| `PATCH /api/v1/admin/settings/codex-error-messages` | 提交读取时的 `revision`，以及可选的 `custom_enabled`、`changes` 和 `auto_switch`。开关按键增量提交，例如 `{"revision":"r7","auto_switch":{"model_overloaded":true,"server_error":false}}`。true 开启，false 移除，未提交的键保持不变。不可配置的键或非布尔值返回 400。例如 `{"revision":"r7","custom_enabled":true,"changes":{"rate_limit_exceeded":"调用频率较高，请稍后再试。","invalid_audio":null}}`。字符串写覆盖，null 删除覆盖，缺失键保留。成功返回与 GET 相同形状的新快照。 |
 | 恢复全部 | 根据读取的完整快照，将每个已覆盖键放入同一个 `changes` 并设为 null。一次保存，独立于页面筛选、搜索或分页，模式维持用户选择。 |
 | 校验和冲突 | 同项修改、模式变化或恢复全部遇到过期 revision，整次写入返回 409，保留草稿以便重新载入核对。空白、非法控制字符、未知键或错误类型返回 400 并标明出错项。文案按修剪首尾空白后 1–500 个 Unicode 码点校验，采用单行纯文本，序列化和 UI 渲染按文本处理。每个键逐字保存，预览与实际正文一致。 |
 
 模式沿用系统设置 `openai_error_messages_normalized`。新设置 `openai_error_message_overrides` 仅存已覆盖键到文案的 JSON 对象，缺失视为 `{}`。沿用旧布尔值：缺失或 false 走分类默认，true 优先使用已保存覆盖。旧客户端显式修改旧布尔字段只改变模式，未传字段保留；新界面在本节专用接口保存，页面通用设置保存要省略该字段，避免旧表单回写覆盖刚保存的模式。旧透传规则的 CustomMessage 不自动导入，没有可靠的一对一目录映射。
 
-数据库内原子比较当前 revision 并提交模式和覆盖；跨实例的并发校验须使用同一数据库写入边界。可采用整个配置的一致性版本，过期修改均返回 409。变更公告在提交成功后发出。读取新快照失败时保留最后一次成功加载的配置，首次无有效快照时用内置默认；未知的历史覆盖键不参与渲染。模式、目录和覆盖按同一快照读取。[设置存储](../../backend/internal/repository/setting_repo.go) · [现有管理员设置路由](../../backend/internal/server/routes/admin.go) · [现有设置保存与通知](../../backend/internal/service/setting_codex_safety_buffering.go)
+系统设置 `openai_error_auto_switch` 仅保存值为 true 的配置键，缺失视为 `{}`。数据库内原子比较当前 revision 并提交模式、文案和开关；跨实例的并发校验须使用同一数据库写入边界。可采用整个配置的一致性版本，过期修改均返回 409。变更公告在提交成功后发出。读取新快照失败时保留最后一次成功加载的配置，首次无有效快照时用内置默认；未知的历史覆盖键不参与渲染。模式、目录、覆盖和开关按同一快照读取。[设置存储](../../backend/internal/repository/setting_repo.go) · [现有管理员设置路由](../../backend/internal/server/routes/admin.go) · [现有设置保存与通知](../../backend/internal/service/setting_codex_safety_buffering.go)
 
 ## 审计表的读法
 
@@ -91,7 +105,7 @@
 | A18 | `unsupported_media_type` | 上游明确拒绝请求的媒体类型或编码（415），且调用方能修改 | 415 | `unsupported_media_type` | 请求的内容格式不受支持，请更换格式后重新提交。 |
 | A19 | `continuation_unsupported` | `openai_http_continuation_unsupported`，服务不能按此方式处理 HTTP 续接，且没有可用回退 | 400 | `continuation_unsupported` | 当前请求方式不支持续接上一轮，请携带所需历史重新提交。 |
 
-如果错误来自网关添加的参数、隐藏的路由配置、服务层级或代填字段，应按 B05 或 C08 处理。用户只能修正自己提交的内容。WS 单个流上的失败要绑定原 stream；连接寿命与账号并发限流分别处理。[模型和终止码契约](CODEX_CLIENT_PROFILES.md#november-18-protocol-compatibility) · [Codex 固定版本解析](https://github.com/openai/codex/blob/58a34cdec07973026e933ce8ee6d436df11d22b9/codex-rs/codex-api/src/error.rs) · [OpenAI WebSocket 错误](https://developers.openai.com/api/docs/guides/websocket-mode)
+如果错误来自网关添加的参数、隐藏的路由配置、服务层级或代填字段，应按 B05 或 C08 处理。用户只能修正自己提交的内容。WS 单个流上的失败要绑定原 stream；连接寿命与账号并发限流分别处理。[模型和终止码契约](CODEX_CLIENT_PROFILES.md#november-18-protocol-compatibility) · [Codex 固定版本解析](https://github.com/openai/codex/blob/50c90d2e9294930c2a5ee77eb106498f1e2a096e/codex-rs/codex-api/src/error.rs) · [OpenAI WebSocket 错误](https://developers.openai.com/api/docs/guides/websocket-mode)
 
 ### 凭据、配额、策略和容量
 
@@ -113,9 +127,9 @@
 
 凭据别名应在内部记录归因。B01 包括 `invalid_api_key`、`api_key_disabled`、`unauthorized`、`authentication_error`、`authentication_failed`、`unauthorized_error`、`invalid_token`、`access_token_invalid`、`token_revoked`、`token_invalidated`、`invalid_credentials`、`credential_invalid`、`token_expired`、`refresh_token_expired`、`refresh_token_reused` 和 `refresh_token_invalidated`。B02 包括可归因到供应侧的 `insufficient_scope`、`missing_scope`，以及 subject 与 deactivated/disabled/suspended 的既有组合。B03 需要额度证据；普通 429 进入 B06。本平台用户的余额、API Key、配额、分组或政策错误继续走其本地契约。[流式凭据识别](../../backend/internal/service/openai_gateway_passthrough.go#L1559) · [账户停用识别](../../backend/internal/service/openai_gateway_upstream_errors.go#L1135) · [额度类型](OPENAI_RESPONSES.md#upstream-capacity-shed)
 
-B01–B05 对外统一为 503。把供应端硬额度错误从可能的 429 改成 503 会影响第三方 SDK 的重试、告警和统计，实施验收要分别覆盖 B03、B06 和 B13。短时限流保持 429。网关内部的换号、冷却、停用、恢复仍根据原始信号工作。客户端对部分码会显示自己的固定文字，表内中文是网关承诺发出的内容。[Plus 容量契约](OPENAI_RESPONSES.md#upstream-capacity-shed) · [Codex 流式错误解析](https://github.com/openai/codex/blob/58a34cdec07973026e933ce8ee6d436df11d22b9/codex-rs/codex-api/src/sse/responses_error.rs)
+B01–B05 对外统一为 503。把供应端硬额度错误从可能的 429 改成 503 会影响第三方 SDK 的重试、告警和统计，实施验收要分别覆盖 B03、B06 和 B13。短时限流保持 429。网关内部的换号、冷却、停用、恢复仍根据原始信号工作。客户端对部分码会显示自己的固定文字，表内中文是网关承诺发出的内容。[Plus 容量契约](OPENAI_RESPONSES.md#upstream-capacity-shed) · [Codex 流式错误解析](https://github.com/openai/codex/blob/50c90d2e9294930c2a5ee77eb106498f1e2a096e/codex-rs/codex-api/src/sse/responses_error.rs)
 
-B07 的对外 `server_error` 是 Plus 的兼容约定。固定版本 Codex 的 SSE 解析器把 `slow_down` 归入限流分支，模型过载另有分支。客户端最终怎样展示或重试要以真实 CLI 验收为准。[Plus 改写点](../../backend/internal/service/openai_gateway_passthrough.go#L1451) · [固定版本解析器](https://github.com/openai/codex/blob/58a34cdec07973026e933ce8ee6d436df11d22b9/codex-rs/codex-api/src/sse/responses_error.rs#L82-L98)
+B07 的对外 `server_error` 是 Plus 的兼容约定。固定版本 Codex 的 SSE 解析器把 `slow_down` 归入限流分支，模型过载另有分支。客户端最终怎样展示或重试要以真实 CLI 验收为准。[Plus 改写点](../../backend/internal/service/openai_gateway_passthrough.go#L1451) · [固定版本解析器](https://github.com/openai/codex/blob/50c90d2e9294930c2a5ee77eb106498f1e2a096e/codex-rs/codex-api/src/sse/responses_error.rs#L82-L98)
 
 ### 传输、服务和未知错误
 

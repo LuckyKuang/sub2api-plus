@@ -5,9 +5,9 @@ Current macOS validation and deployment use Colima Docker under
 Containers results below describe their historical runs and are not current
 runtime instructions or proof for a changed source tree.
 
-## v0.2.29 import requirements
+## v0.2.29 import and subsequent Codex patch requirements
 
-- Manually selected Codex `rust-v0.177.3`: owner/global/default precedence,
+- Manually selected Codex `rust-v0.177.4`: owner/global/default precedence,
   four managed binary targets and the official catalog. Exercise HTTP, WS,
   retries, owner changes, custom relays and missing credentials. The installation
   header must agree with mapped metadata; see

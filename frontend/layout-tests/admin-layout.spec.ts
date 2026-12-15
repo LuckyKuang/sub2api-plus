@@ -5,6 +5,66 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/v1/**', route => route.fulfill({ json: { code: 0, data: { items: [], total: 0, pages: 0, enabled: false } } }))
 })
 
+// Channel editor regression: keep the 30m unit on one line and prices aligned
+// even with increased text spacing. Reflow must preserve both prices and show
+// the timezone and effective days in full, with the add action still usable.
+test('channel interval prices keep cache units and inputs aligned', async ({ page }, info) => {
+  const theme = info.project.use.colorScheme === 'dark' ? 'dark' : 'light'
+  const locale = info.project.use.locale?.startsWith('zh') ? 'zh' : 'en'
+  const channel = {
+    id: 1, name: 'Layout channel', status: 'active', group_ids: [1], created_at: '2026-01-01T00:00:00Z',
+    model_pricing: [{
+      platform: 'openai', models: ['layout-price-model'], billing_mode: 'token',
+      intervals: [{ min_tokens: 272000, max_tokens: null, cache_write_price: 0.00002, cache_write_12h_price: 0.00004 }],
+    }],
+  }
+  await page.route(url => url.pathname === '/api/v1/admin/groups/all', route => route.fulfill({ json: {
+    code: 0, data: [{ id: 1, name: 'Layout group', platform: 'openai' }],
+  } }))
+  await page.route('**/api/v1/admin/channels?*', route => route.fulfill({ json: { code: 0, data: { items: [channel], total: 1 } } }))
+  await page.goto(`/layout-tests/index.html?view=admin-layout&channels=1&theme=${theme}&locale=${locale}`)
+  await page.getByRole('button', { name: /^(Edit|编辑)$/ }).click()
+  await page.getByRole('tab', { name: 'OpenAI' }).click()
+  await page.getByText('layout-price-model', { exact: true }).first().click()
+
+  const grid = page.locator('.pricing-interval-grid')
+  await expect(grid).toBeVisible()
+  const timezone = page.getByTestId('time-pricing-timezone')
+  const days = page.getByTestId('time-pricing-day-scope')
+  for (const width of [375, 640, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const [duration, price] of [['30m', '20'], ['12h', '40']]) {
+      const field = grid.locator('> div').filter({ hasText: duration })
+      await expect(field.locator('input')).toHaveValue(price)
+      const label = field.locator('label')
+      await expect(label).toContainText('$/M')
+      const singleLine = await label.evaluate(el => el.getBoundingClientRect().height <= parseFloat(getComputedStyle(el).lineHeight))
+      expect(singleLine, `${duration} cache price at ${width}px`).toBe(true)
+    }
+    expect(await grid.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    for (const select of [timezone, days]) {
+      const value = select.locator('.select-value')
+      await expect(value).toBeVisible()
+      expect(await value.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    }
+    const zoneBox = (await timezone.boundingBox())!
+    const daysBox = (await days.boundingBox())!
+    if (width === 375) {
+      expect(daysBox.y).toBeGreaterThanOrEqual(zoneBox.y + zoneBox.height)
+    } else {
+      expect(daysBox.y).toBe(zoneBox.y)
+      expect(daysBox.width).toBeCloseTo(zoneBox.width, 0)
+    }
+  }
+  for (const spacing of ['normal', '0.12em']) {
+    await page.addStyleTag({ content: `.pricing-interval-grid label { letter-spacing: ${spacing} !important; }` })
+    const tops = await grid.locator('input').evaluateAll(inputs => inputs.slice(0, 7).map(input => input.getBoundingClientRect().top))
+    expect(new Set(tops).size, `Desktop price row with ${spacing} spacing`).toBe(1)
+  }
+  await page.getByTestId('add-time-period').click()
+  await expect(page.getByPlaceholder('HH:mm:ss')).toHaveCount(2)
+})
+
 test('admin model distribution keeps rounded expanded rows aligned with the summary', async ({ page }, info) => {
   const theme = info.project.use.colorScheme === 'dark' ? 'dark' : 'light'
   const locale = info.project.use.locale?.startsWith('zh') ? 'zh' : 'en'
@@ -106,21 +166,21 @@ test('admin keeps original horizontal reservations and fixed record chrome', asy
   const pagination = page.locator('.pagination-card')
   const table = page.locator('.record-table-scroll')
   await expect(pagination).toBeVisible()
-  const assertInset = async () => {
+  const assertInset = async (expectedSidebarWidth: number) => {
     const side = await page.locator('.sidebar').boundingBox()
     const card = await toolbar.boundingBox()
-    // Existing desktop shell contract is exactly 24px beyond either sidebar.
-    expect(Math.abs(card!.x - side!.x - side!.width - 24)).toBeLessThanOrEqual(1)
-    expect(Math.abs(1440 - card!.x - card!.width - 24)).toBeLessThanOrEqual(1)
+    expect(side!.width).toBe(expectedSidebarWidth)
+    expect(Math.abs(card!.x - side!.x - side!.width - 14)).toBeLessThanOrEqual(1)
+    expect(Math.abs(1440 - card!.x - card!.width - 14)).toBeLessThanOrEqual(1)
   }
-  await assertInset()
+  await assertInset(212)
   await page.getByTestId('admin-collapse').click()
-  await expect.poll(() => page.locator('.sidebar').evaluate(el => Math.round(el.getBoundingClientRect().width))).toBe(72)
-  await assertInset()
+  await expect.poll(() => page.locator('.sidebar').evaluate(el => Math.round(el.getBoundingClientRect().width))).toBe(68)
+  await assertInset(68)
   for (const surface of [toolbar, pagination]) {
     const style = await surface.evaluate(el => ({ radius: parseFloat(getComputedStyle(el).borderRadius), border: parseFloat(getComputedStyle(el).borderTopWidth), fill: getComputedStyle(el).backgroundColor }))
     // Zone containers carry the shell page radius, never the card radius.
-    expect(style.radius).toBe(16)
+    expect(style.radius).toBe(12)
     expect(style.border).toBe(1)
     expect(style.fill).not.toBe('rgba(0, 0, 0, 0)')
   }
@@ -174,8 +234,8 @@ test('admin neutral theme reaches portalled controls at every transparency', asy
 test('admin mobile cards retain every field, selection and actions within original shell insets', async ({ page }, info) => {
   const theme = info.project.use.colorScheme === 'dark' ? 'dark' : 'light'
   const locale = info.project.use.locale?.startsWith('zh') ? 'zh' : 'en'
-  // console.css authorizes 12px below 768px and 16px from 768px to 1023px.
-  for (const [width, inset] of [[320, 12], [390, 12], [768, 16]]) {
+  // console.css authorizes 8px below 768px and 10px from 768px to 1023px.
+  for (const [width, inset] of [[320, 8], [390, 8], [768, 10]]) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto(`/layout-tests/index.html?view=admin-layout&theme=${theme}&locale=${locale}`)
     const toolbar = page.locator('.table-page-layout > .layout-section-fixed').first()
@@ -290,7 +350,7 @@ async function mockAdminUsage(page: Page, empty = false) {
         requested_service_tier: 'priority', response_service_tier: 'default',
         inbound_domain: 'www.demo.com', inbound_endpoint: '/v1/responses', upstream_endpoint: '/v1/responses', reasoning_effort: 'high', ip_address: `192.0.2.${id % 3 + 1}`,
         outbound_transport: id % 2 === 1 ? 'native' : 'codex_cli_bridge',
-        outbound_metadata: { transport: id % 2 === 1 ? 'native' : 'codex_cli_bridge', evidence: 'gateway_send', user_agent: 'codex-tui/0.177.3', tier_known: true, service_tier: 'priority' },
+        outbound_metadata: { transport: id % 2 === 1 ? 'native' : 'codex_cli_bridge', evidence: 'gateway_send', user_agent: 'codex-tui/0.177.4', tier_known: true, service_tier: 'priority' },
         input_tokens: 1200, output_tokens: 300, cache_creation_tokens: 0, cache_read_tokens: 0,
         input_cost: .01, output_cost: .02, total_cost: .03, actual_cost: .03, rate_multiplier: 1,
         billing_type: 0, billing_mode: 'token', stream: true, request_type: 'stream', duration_ms: 1000,
@@ -363,7 +423,7 @@ test('real admin usage lists separate controls, scrolling records and paging wit
   await expect(firstRow.locator('[data-field="endpoint"]')).toContainText(locale === 'zh' ? '入口:www.demo.com' : 'Ingress:www.demo.com')
   await expect(firstRow.locator('[data-field="endpoint"]')).toContainText(locale === 'zh' ? '入站:/v1/responses' : 'Inbound:/v1/responses')
   await expect(firstRow.locator('[data-field="endpoint"]')).toContainText(locale === 'zh' ? '上游:/v1/responses' : 'Upstream:/v1/responses')
-  await expect(firstRow.getByTestId('outbound-cell')).toContainText(locale === 'zh' ? '出站(原生): codex-tui/0.177.3' : 'Egress (native): codex-tui/0.177.3')
+  await expect(firstRow.getByTestId('outbound-cell')).toContainText(locale === 'zh' ? '出站(原生): codex-tui/0.177.4' : 'Egress (native): codex-tui/0.177.4')
   await enableUsageColumn(page, 'service_tier')
   await expect(firstRow.getByTestId('service-tier-cell')).toContainText(locale === 'zh' ? '请求 Fast' : 'Request Fast')
   await expect(firstRow.getByTestId('service-tier-cell')).toContainText(locale === 'zh' ? '响应 default' : 'Response default')
@@ -525,8 +585,8 @@ test('expanded admin filter controls stack full width on a phone', async ({ page
 })
 
 
-// The accepted header has three distinct rows, with no second frame around tabs.
-test('risk heading places tabs between title and right aligned actions', async ({ page }, info) => {
+// The toolbar follows the title. Actions wrap below the tabs on phones only.
+test('risk heading keeps frameless tabs and right aligned actions below the title', async ({ page }, info) => {
   const theme = info.project.use.colorScheme === 'dark' ? 'dark' : 'light'
   const locale = info.project.use.locale?.startsWith('zh') ? 'zh' : 'en'
   await page.route('**/api/v1/admin/**', route => {
@@ -545,14 +605,22 @@ test('risk heading places tabs between title and right aligned actions', async (
     const header = page.getByTestId('risk-page-heading')
     await expect(header).toBeVisible({ timeout: 60_000 })
     const title = header.locator('h1')
-    const tabs = header.getByRole('tablist')
-    const actions = page.getByTestId('risk-page-actions')
+    const toolbar = header.getByTestId('risk-page-toolbar')
+    const tabs = toolbar.getByRole('tablist')
+    const actions = toolbar.getByTestId('risk-page-actions')
     await expect(actions).toBeVisible()
     const titleBox = (await title.boundingBox())!
     const tabBox = (await tabs.boundingBox())!
     const actionBox = (await actions.boundingBox())!
     expect(tabBox.y).toBeGreaterThan(titleBox.y + titleBox.height)
-    expect(actionBox.y).toBeGreaterThanOrEqual(tabBox.y + tabBox.height)
+    if (width === 390) {
+      expect(actionBox.y).toBeGreaterThanOrEqual(tabBox.y + tabBox.height)
+    } else {
+      expect(actionBox.x).toBeGreaterThanOrEqual(tabBox.x + tabBox.width)
+      expect(actionBox.y + actionBox.height / 2).toBe(tabBox.y + tabBox.height / 2)
+    }
+    const toolbarBox = (await toolbar.boundingBox())!
+    expect(Math.abs(actionBox.x + actionBox.width - toolbarBox.x - toolbarBox.width)).toBeLessThanOrEqual(1)
     const buttonBox = (await actions.getByRole('button').last().boundingBox())!
     expect(Math.abs(buttonBox.x + buttonBox.width - actionBox.x - actionBox.width)).toBeLessThanOrEqual(1)
     const tabStyle = await tabs.evaluate(el => {
@@ -564,7 +632,49 @@ test('risk heading places tabs between title and right aligned actions', async (
   }
 })
 
-test('prompt actions follow the end time field in the same right aligned filter flow', async ({ page }, info) => {
+// Prompt audit rows must show the whole API Key label on one line. A long
+// name may truncate, but must not overlap the label or change the copied text.
+test('prompt audit keeps API Key labels on one line beside long names', async ({ page }, info) => {
+  const theme = info.project.use.colorScheme === 'dark' ? 'dark' : 'light'
+  const locale = info.project.use.locale?.startsWith('zh') ? 'zh' : 'en'
+  const keyName = 'layout-key-' + 'x'.repeat(80)
+  const event = {
+    id: 1, created_at: '2026-01-01T00:00:00Z', categories: [], decision: 'pass', risk_level: 'low',
+    snapshot: { username: 'Alice', user_email: 'alice@example.test', api_key_name: keyName },
+  }
+  await page.route(url => url.pathname === '/api/v1/admin/groups/all', route => route.fulfill({ json: { code: 0, data: [] } }))
+  await page.route(url => url.pathname === '/api/v1/admin/prompt-audit/config', route => route.fulfill({ json: {
+    code: 0, data: { enabled: false, all_groups: true, group_ids: [], scanners: [], endpoints: [], config_version: 1 },
+  } }))
+  await page.route(url => url.pathname === '/api/v1/admin/prompt-audit/runtime', route => route.fulfill({ json: {
+    code: 0, data: { process_status: 'disabled', effective_mode: 'off', queue: { active: 0 }, endpoints: {} },
+  } }))
+  await page.route(url => url.pathname === '/api/v1/admin/prompt-audit/events', route => route.fulfill({ json: {
+    code: 0, data: { items: [event], total: 1, page: 1, page_size: 20, pages: 1 },
+  } }))
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: {
+      writeText: async (text: string) => sessionStorage.setItem('copied-key-name', text),
+    } })
+  })
+  await page.goto(`/layout-tests/index.html?view=admin-layout&promptAudit=1&theme=${theme}&locale=${locale}`)
+  const row = page.locator('[data-test="event-1"]')
+  const label = row.getByText(locale === 'zh' ? 'API Key 名称' : 'API Key name', { exact: true })
+  await expect(label).toBeVisible({ timeout: 60_000 })
+  for (const width of [1024, 3072]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await label.evaluate(el => el.clientHeight <= parseFloat(getComputedStyle(el).lineHeight)
+      && el.scrollWidth <= el.clientWidth)).toBe(true)
+    const value = row.getByText(keyName, { exact: true })
+    const box = (await label.boundingBox())!
+    expect((await value.boundingBox())!.x).toBeGreaterThanOrEqual(box.x + box.width)
+  }
+  await row.getByRole('button', { name: /API Key/ }).click()
+  expect(await page.evaluate(() => sessionStorage.getItem('copied-key-name'))).toBe(keyName)
+})
+
+// Expanding the date fields keeps the primary actions aligned and reachable.
+test('prompt actions stay right aligned after the advanced toggle with date filters expanded', async ({ page }, info) => {
   const theme = info.project.use.colorScheme === 'dark' ? 'dark' : 'light'
   const locale = info.project.use.locale?.startsWith('zh') ? 'zh' : 'en'
   await page.route('**/api/v1/admin/prompt-audit/config', route => route.fulfill({ json: { code: 0, data: {
@@ -576,19 +686,31 @@ test('prompt actions follow the end time field in the same right aligned filter 
     await page.goto(`/layout-tests/index.html?view=admin-layout&promptAudit=1&theme=${theme}&locale=${locale}`)
     await page.locator('[data-test="tab-events"]').click()
     const form = page.locator('.event-filters')
-    const actions = form.locator('.event-actions')
+    const primary = form.getByTestId('event-primary-filters')
+    const toggle = primary.getByTestId('event-advanced-toggle')
+    const advanced = form.getByTestId('event-advanced-panel')
+    const actions = primary.locator('.event-actions')
     await expect(actions).toBeVisible()
-    expect(await actions.evaluate(el => el.previousElementSibling?.tagName)).toBe('LABEL')
+    await expect(advanced).toBeHidden()
+    expect(await actions.evaluate(el => el.previousElementSibling?.getAttribute('data-testid'))).toBe('event-advanced-toggle')
     expect(await actions.evaluate(el => el.parentElement?.lastElementChild === el)).toBe(true)
-    const end = (await form.locator('label').last().boundingBox())!
+    const before = await actions.boundingBox()
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await expect(advanced.locator('.event-date-field')).toHaveCount(2)
+    const end = (await toggle.boundingBox())!
     const group = (await actions.boundingBox())!
-    const formBox = (await form.boundingBox())!
+    expect(group).toEqual(before)
+    const formBox = (await primary.boundingBox())!
+    const endTime = (await advanced.locator('.event-date-field').last().boundingBox())!
+    expect(endTime.y).toBeGreaterThanOrEqual(group.y + group.height)
+    expect(endTime.x + endTime.width).toBeLessThanOrEqual(formBox.x + formBox.width + 1)
     expect(group.y).toBeGreaterThanOrEqual(end.y)
     expect(group.y > end.y + end.height - 1 || group.x >= end.x + end.width).toBe(true)
     expect(Math.abs(group.x + group.width - formBox.x - formBox.width)).toBeLessThanOrEqual(1)
     const last = (await actions.getByRole('button').last().boundingBox())!
     expect(Math.abs(last.x + last.width - group.x - group.width)).toBeLessThanOrEqual(1)
-    const controls = await form.locator('.input, .select-trigger, .event-actions > button').evaluateAll(elements =>
+    const controls = await form.locator('.input, .select-trigger, .event-filters-more, .event-actions > button').evaluateAll(elements =>
       elements.map(el => Math.round(el.getBoundingClientRect().height)).filter(height => height > 0))
     expect(new Set(controls)).toEqual(new Set([32]))
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
@@ -616,14 +738,14 @@ test('proxy filters and wrapping actions share control heights and stay within t
     }))
     expect(buttons).toHaveLength(7)
     for (const button of buttons) {
-      expect(button.height).toBe(36)
+      expect(button.height).toBe(32)
       expect(button.x).toBeGreaterThanOrEqual(barBox.x - 1)
       expect(button.right).toBeLessThanOrEqual(barBox.x + barBox.width + 1)
     }
     const last = buttons.at(-1)!
     expect(Math.abs(last.right - barBox.x - barBox.width)).toBeLessThanOrEqual(1)
     const heights = await bar.locator('.input, .select-trigger').evaluateAll(elements => elements.map(el => el.getBoundingClientRect().height))
-    expect(new Set(heights)).toEqual(new Set([36]))
+    expect(new Set(heights)).toEqual(new Set([32]))
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
   }
 })
@@ -675,6 +797,24 @@ test('quality inspection shares console controls without viewport overflow', asy
   let billableRequests = 0
   await page.route('**/api/v1/admin/quality-inspections**', async route => {
     const url = new URL(route.request().url())
+    const run = { id: 1, status: 'completed', trigger: 'manual', model: 'gpt-5.1-codex', effort: 'medium' }
+    const drawing = { id: 12, run_id: 1, question_id: 'drawing', kind: 'drawing', status: 'pass', has_artifact: true }
+    const respond = (data: unknown) => route.fulfill({ json: { code: 0, data } })
+    if (url.pathname.endsWith('/runs')) return respond({ runs: [run] })
+    const results = [drawing, ...[13, 14, 15, 16].map(id => ({
+      ...drawing, id, question_id: 'text-' + id, kind: 'reference', has_artifact: false, response: 'Answer ' + id,
+    }))]
+    if (url.pathname.endsWith('/runs/1')) return respond({ run, results })
+    if (url.pathname.endsWith('/compare')) return respond({ results: results.slice(0, 4) })
+    if (url.pathname.endsWith('/artifact-url')) return respond({ url: url.pathname.replace('-url', '') })
+    if (url.pathname.endsWith('/artifact')) {
+      return route.fulfill({ contentType: 'text/html', body: `<!doctype html><body style="margin:0">
+        <svg width="1920" height="1080" style="display:block"><circle cx="1800" cy="960" r="100"/></svg>
+        <script>
+          parent.postMessage({type:'quality-preview-size',width:1920,height:1080}, '*')
+          onkeydown = e => { if (e.key === 'Escape') parent.postMessage({type:'quality-preview-close'}, '*') }
+        </script></body>` })
+    }
     if (url.pathname.endsWith('/run')) billableRequests++
     await route.fulfill({ json: { code: 0, data: { plans, questions: [question], settings: { enabled: true, quarantine_enabled: false, quarantine_cooldown_minutes: 60, max_requests_per_round: 30, stability_rounds: 5 } } } })
   })
@@ -721,5 +861,50 @@ test('quality inspection shares console controls without viewport overflow', asy
     await dropdown.getByRole('option').last().click()
     await expect(groupTrigger).toContainText('Quality group 7')
     await dialog.getByRole('button', { name: zh ? '取消' : 'Cancel', exact: true }).click()
+
+    // Oversized artwork fits both viewports. Original size must scroll, and
+    // Esc inside the sandbox must return focus without running another round.
+    await row.getByRole('button', { name: zh ? '历史' : 'History', exact: true }).click()
+    const preview = view.getByRole('button', { name: zh ? '查看作品' : 'View artifact' })
+    await preview.click()
+    const frame = dialog.locator('iframe')
+    await expect(frame).toBeVisible()
+    const stage = dialog.locator('article > div')
+    const boundsFit = () => stage.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)
+    await expect.poll(boundsFit).toBe(true)
+    const box = await frame.boundingBox()
+    expect(box!.width).toBeGreaterThan(width * 0.55)
+    expect(box!.height / box!.width).toBeCloseTo(1080 / 1920, 2)
+    await dialog.getByRole('button', { name: '100%' }).click()
+    await expect.poll(boundsFit).toBe(false)
+    await dialog.getByRole('button', { name: zh ? '适应窗口' : 'Fit to window' }).click()
+    await dialog.getByRole('button', { name: zh ? '全屏' : 'Full screen', exact: true }).click()
+    await expect.poll(() => dialog.locator('.modal-content').evaluate(el => el.clientWidth)).toBeGreaterThanOrEqual(width - 2)
+    await expect.poll(boundsFit).toBe(true)
+    await frame.contentFrame().locator('svg').click()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('iframe')).toHaveCount(0)
+    await expect(preview).toBeFocused()
+
+    // At the four-result limit, all cards remain reachable on narrow screens.
+    const boxes = view.locator('table input[type="checkbox"]')
+    for (let i = 0; i < 4; i++) await boxes.nth(i).check()
+    await expect(boxes.last()).toBeDisabled()
+    await view.getByRole('button', { name: zh ? '对比 (4)' : 'Compare (4)' }).click()
+    const cards = dialog.locator('article')
+    await expect(cards).toHaveCount(4)
+    const first = await cards.first().boundingBox()
+    const second = await cards.nth(1).boundingBox()
+    if (width < 768) expect(second!.y).toBeGreaterThan(first!.y + first!.height)
+    else expect(second!.x).toBeGreaterThan(first!.x + first!.width)
+    await cards.last().getByRole('button', { name: zh ? '放大查看' : 'Expand' }).click()
+    await expect(cards.last()).toBeInViewport()
+    await expect(cards.first()).toBeHidden()
+    await dialog.getByRole('button', { name: zh ? '返回对比' : 'Back to comparison' }).click()
+    await expect(cards.first()).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(boxes.first()).toBeChecked()
+    expect(billableRequests).toBe(0)
   }
 })

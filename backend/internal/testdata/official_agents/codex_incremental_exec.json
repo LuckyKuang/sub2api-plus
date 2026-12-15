@@ -3,6 +3,14 @@
   "stream": true,
   "reasoning": {"effort": "low", "context": "all_turns"},
   "parallel_tool_calls": false,
+  "client_metadata": {
+    "thread_id": "fixture-thread",
+    "x-codex-turn-metadata": {
+      "parent_thread_id": "fixture-thread",
+      "opaque": 9007199254740993,
+      "note": "non-content metadata"
+    }
+  },
   "tools": [{"type": "namespace", "name": "workspace", "tools": [{"type": "function", "name": "inspect", "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": false}}]}],
   "input": [
     {"type": "additional_tools", "role": "developer", "tools": [{"type": "namespace", "name": "functions", "tools": [{"type": "custom", "name": "exec", "description": "Initial exec catalog."}]}]},

@@ -18,7 +18,7 @@ describe('aligned user card scroll area', () => {
     let clientWidth = 1600
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(1608)
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => clientWidth)
-    const wrapper = mount(UserCardScroll, { props: { label: 'Subscription cards', resetKey: 1 }, slots: { default: '<article>Real subscription</article>' } })
+    const wrapper = mount(UserCardScroll, { props: { label: 'Subscription cards' }, slots: { default: '<article>Real subscription</article>' } })
     await wrapper.vm.$nextTick()
     const viewport = wrapper.get('.user-card-scroll-viewport')
     expect((viewport.element as HTMLElement).style.getPropertyValue('--user-card-scrollbar')).toBe('8px')
@@ -31,14 +31,19 @@ describe('aligned user card scroll area', () => {
     expect(disconnect).toHaveBeenCalledOnce()
   })
 
-  it('returns to the top only when the displayed page changes', async () => {
-    const wrapper = mount(UserCardScroll, { props: { resetKey: 1 } })
+  // Both the unlabelled dashboard and labelled subscription region keep
+  // their scroll position when the accessible label changes.
+  it('preserves scroll position when adding or updating the region label', async () => {
+    const wrapper = mount(UserCardScroll)
     const viewport = wrapper.get('.user-card-scroll-viewport').element as HTMLElement
     viewport.scrollTop = 240
-    await wrapper.setProps({ resetKey: 1 })
+    expect(viewport.hasAttribute('role')).toBe(false)
+    await wrapper.setProps({ label: 'My subscriptions' })
+    expect(viewport.getAttribute('role')).toBe('region')
     expect(viewport.scrollTop).toBe(240)
-    await wrapper.setProps({ resetKey: 2 })
-    expect(viewport.scrollTop).toBe(0)
+    await wrapper.setProps({ label: '我的订阅' })
+    expect(viewport.getAttribute('aria-label')).toBe('我的订阅')
+    expect(viewport.scrollTop).toBe(240)
     wrapper.unmount()
   })
 })

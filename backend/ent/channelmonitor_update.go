@@ -251,6 +251,20 @@ func (_u *ChannelMonitorUpdate) AddJitterSeconds(v int) *ChannelMonitorUpdate {
 	return _u
 }
 
+// SetDailyWindow sets the "daily_window" field.
+func (_u *ChannelMonitorUpdate) SetDailyWindow(v string) *ChannelMonitorUpdate {
+	_u.mutation.SetDailyWindow(v)
+	return _u
+}
+
+// SetNillableDailyWindow sets the "daily_window" field if the given value is not nil.
+func (_u *ChannelMonitorUpdate) SetNillableDailyWindow(v *string) *ChannelMonitorUpdate {
+	if v != nil {
+		_u.SetDailyWindow(*v)
+	}
+	return _u
+}
+
 // SetLastCheckedAt sets the "last_checked_at" field.
 func (_u *ChannelMonitorUpdate) SetLastCheckedAt(v time.Time) *ChannelMonitorUpdate {
 	_u.mutation.SetLastCheckedAt(v)
@@ -548,6 +562,11 @@ func (_u *ChannelMonitorUpdate) check() error {
 			return &ValidationError{Name: "jitter_seconds", err: fmt.Errorf(`ent: validator failed for field "ChannelMonitor.jitter_seconds": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.DailyWindow(); ok {
+		if err := channelmonitor.DailyWindowValidator(v); err != nil {
+			return &ValidationError{Name: "daily_window", err: fmt.Errorf(`ent: validator failed for field "ChannelMonitor.daily_window": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.BodyOverrideMode(); ok {
 		if err := channelmonitor.BodyOverrideModeValidator(v); err != nil {
 			return &ValidationError{Name: "body_override_mode", err: fmt.Errorf(`ent: validator failed for field "ChannelMonitor.body_override_mode": %w`, err)}
@@ -629,6 +648,9 @@ func (_u *ChannelMonitorUpdate) sqlSave(ctx context.Context) (_node int, err err
 	}
 	if value, ok := _u.mutation.AddedJitterSeconds(); ok {
 		_spec.AddField(channelmonitor.FieldJitterSeconds, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.DailyWindow(); ok {
+		_spec.SetField(channelmonitor.FieldDailyWindow, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.LastCheckedAt(); ok {
 		_spec.SetField(channelmonitor.FieldLastCheckedAt, field.TypeTime, value)
@@ -1015,6 +1037,20 @@ func (_u *ChannelMonitorUpdateOne) AddJitterSeconds(v int) *ChannelMonitorUpdate
 	return _u
 }
 
+// SetDailyWindow sets the "daily_window" field.
+func (_u *ChannelMonitorUpdateOne) SetDailyWindow(v string) *ChannelMonitorUpdateOne {
+	_u.mutation.SetDailyWindow(v)
+	return _u
+}
+
+// SetNillableDailyWindow sets the "daily_window" field if the given value is not nil.
+func (_u *ChannelMonitorUpdateOne) SetNillableDailyWindow(v *string) *ChannelMonitorUpdateOne {
+	if v != nil {
+		_u.SetDailyWindow(*v)
+	}
+	return _u
+}
+
 // SetLastCheckedAt sets the "last_checked_at" field.
 func (_u *ChannelMonitorUpdateOne) SetLastCheckedAt(v time.Time) *ChannelMonitorUpdateOne {
 	_u.mutation.SetLastCheckedAt(v)
@@ -1325,6 +1361,11 @@ func (_u *ChannelMonitorUpdateOne) check() error {
 			return &ValidationError{Name: "jitter_seconds", err: fmt.Errorf(`ent: validator failed for field "ChannelMonitor.jitter_seconds": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.DailyWindow(); ok {
+		if err := channelmonitor.DailyWindowValidator(v); err != nil {
+			return &ValidationError{Name: "daily_window", err: fmt.Errorf(`ent: validator failed for field "ChannelMonitor.daily_window": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.BodyOverrideMode(); ok {
 		if err := channelmonitor.BodyOverrideModeValidator(v); err != nil {
 			return &ValidationError{Name: "body_override_mode", err: fmt.Errorf(`ent: validator failed for field "ChannelMonitor.body_override_mode": %w`, err)}
@@ -1423,6 +1464,9 @@ func (_u *ChannelMonitorUpdateOne) sqlSave(ctx context.Context) (_node *ChannelM
 	}
 	if value, ok := _u.mutation.AddedJitterSeconds(); ok {
 		_spec.AddField(channelmonitor.FieldJitterSeconds, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.DailyWindow(); ok {
+		_spec.SetField(channelmonitor.FieldDailyWindow, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.LastCheckedAt(); ok {
 		_spec.SetField(channelmonitor.FieldLastCheckedAt, field.TypeTime, value)

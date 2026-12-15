@@ -6,7 +6,7 @@ import (
 )
 
 // 官方 Codex CLI 对 Responses 请求与 Responses WebSocket 握手固定声明两个流式
-// 字段排除头（rust-v0.177.3：codex-rs/core/src/client.rs 的
+// 字段排除头（rust-v0.177.4：codex-rs/core/src/client.rs 的
 // build_responses_headers 与 with_default_stream_exclusions）。
 //
 // x-codex-exclude-stream-fields 只让上游省略 added 事件上的密文与文本 delta 的

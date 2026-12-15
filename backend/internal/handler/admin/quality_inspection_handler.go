@@ -433,7 +433,12 @@ func (h *QualityInspectionHandler) Artifact(c *gin.Context) {
 			"form-action 'none'; base-uri 'none'; frame-ancestors 'self'")
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Header("Cache-Control", "no-store")
-	c.Data(http.StatusOK, "text/html; charset=utf-8", data)
+	doc := qualityPreviewDocument(data)
+	if doc == nil {
+		c.Status(http.StatusUnprocessableEntity)
+		return
+	}
+	c.Data(http.StatusOK, "text/html; charset=utf-8", append(doc, qualityPreviewScript...))
 }
 
 // Compare 返回 2–4 条记录的元数据，作品由前端逐个换取签名链接。

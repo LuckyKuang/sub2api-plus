@@ -18,7 +18,6 @@ import shlex
 import shutil
 import stat
 import subprocess
-import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -47,6 +46,7 @@ PROXY_ENDPOINT_ENV_NAMES = ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_pr
 LOOPBACK_PROXY_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
 VALIDATION_SCOPE_ENV = "VALIDATION_SCOPE"
 SOURCE_GIT_ROOT_ENV = "SUB2API_VALIDATION_SOURCE_GIT_ROOT"
+WSL_CHECKOUT_ENV = "SUB2API_VALIDATION_WSL_CHECKOUT"
 SOURCE_GIT_SETTINGS = {
     "core.autocrlf": ("SUB2API_VALIDATION_SOURCE_AUTOCRLF", "false"),
     "core.eol": ("SUB2API_VALIDATION_SOURCE_EOL", "native"),
@@ -111,6 +111,71 @@ def in_validation_container() -> bool:
 
 def host_os_forbids_in_validation(system_name: str | None = None) -> bool:
     return (system_name or platform.system()) in {"Darwin", "Windows"}
+
+
+def normalize_wsl_checkout(value: str | None, *, required: bool = True) -> str | None:
+    cleaned = (value or "").strip()
+    if not cleaned:
+        if required:
+            raise ValidationRuntimeError(
+                f"Windows validation requires {WSL_CHECKOUT_ENV} or --wsl-checkout "
+                "to name an independent checkout on the WSL2 Linux filesystem"
+            )
+        return None
+    if (not posixpath.isabs(cleaned) or posixpath.normpath(cleaned) == "/"
+            or any(character in cleaned for character in "\r\n\0")):
+        raise ValidationRuntimeError("WSL checkout must be an absolute Linux filesystem path")
+    normalized = posixpath.normpath(cleaned)
+    if normalized == "/mnt" or normalized.startswith("/mnt/"):
+        raise ValidationRuntimeError(
+            "Windows validation source must live on the WSL2 Linux filesystem; "
+            "/mnt/* Windows mounts are forbidden"
+        )
+    return normalized
+
+
+def verify_wsl_checkout(
+    runtime: Runtime,
+    *,
+    root: Path,
+    capture: Capture,
+    remote: str = "origin",
+) -> None:
+    if runtime.name != "wsl2-docker" or not runtime.compose_root:
+        return
+    checkout = normalize_wsl_checkout(runtime.compose_root)
+    assert checkout is not None
+    host_head = capture(["git", "-C", str(root), "rev-parse", "HEAD"])
+    host_branch = capture(["git", "-C", str(root), "branch", "--show-current"])
+    wsl_head = capture([*runtime.prefix, "git", "-C", checkout, "rev-parse", "HEAD"])
+    wsl_branch = capture([*runtime.prefix, "git", "-C", checkout, "branch", "--show-current"])
+    top_level = capture([*runtime.prefix, "git", "-C", checkout, "rev-parse", "--show-toplevel"])
+    git_dir = capture([*runtime.prefix, "git", "-C", checkout, "rev-parse", "--git-dir"])
+    status = capture([*runtime.prefix, "git", "-C", checkout, "status", "--porcelain=v1", "--untracked-files=all"])
+    if top_level != checkout or git_dir != ".git":
+        raise ValidationRuntimeError(
+            "WSL checkout must be an independent clone with its own .git directory"
+        )
+    if not host_branch or wsl_branch != host_branch or wsl_head != host_head:
+        raise ValidationRuntimeError(
+            "WSL checkout branch/HEAD does not match the host candidate; "
+            "commit and push host edits, then pull the WSL checkout before validation"
+        )
+    if status:
+        raise ValidationRuntimeError("WSL checkout must be clean before validation")
+    host_remote = capture(["git", "-C", str(root), "remote", "get-url", remote])
+    wsl_remote = capture([*runtime.prefix, "git", "-C", checkout, "remote", "get-url", remote])
+    if host_remote != wsl_remote:
+        raise ValidationRuntimeError("WSL checkout origin does not match the host candidate")
+    print(f"Validation source: {checkout} (WSL2 Linux filesystem)")
+
+
+def verify_wsl_checkout_base(runtime: Runtime, base: str, *, capture: Capture) -> None:
+    if runtime.name != "wsl2-docker" or not runtime.compose_root:
+        return
+    checkout = normalize_wsl_checkout(runtime.compose_root)
+    assert checkout is not None
+    capture([*runtime.prefix, "git", "-C", checkout, "cat-file", "-e", f"{base}^{{commit}}"])
 
 
 def require_in_validation(*, tool: str) -> None:
@@ -204,7 +269,12 @@ def probe_windows_runtime(
     capture: Capture,
     probe_docker_fn: ProbeDocker,
     which: Callable[[str], str | None] = shutil.which,
+    wsl_checkout: str | None = None,
+    require_wsl_checkout: bool = True,
 ) -> Runtime:
+    checkout = normalize_wsl_checkout(
+        wsl_checkout or os.environ.get(WSL_CHECKOUT_ENV), required=require_wsl_checkout
+    )
     wsl = which("wsl.exe") or which("wsl")
     if not wsl:
         raise ValidationRuntimeError("Windows push validation requires wsl.exe")
@@ -236,14 +306,11 @@ def probe_windows_runtime(
                 time.sleep(1)
         if not docker_ok:
             continue
-        # --exec preserves argv without a login shell interpreting regular
-        # expressions, parentheses, paths or command substitutions.
-        windows_root = str(root).replace("\\", "/")
-        linux_root = capture(
-            [*prefix, "wslpath", "-a", windows_root]
-        )
+        selected = Runtime("wsl2-docker", prefix, checkout)
+        if checkout:
+            verify_wsl_checkout(selected, root=root, capture=capture)
         print(f"Runtime: WSL2/{distro} with Docker ({detail})")
-        return Runtime("wsl2-docker", prefix, linux_root)
+        return selected
     raise ValidationRuntimeError(
         "a supported WSL2 Debian/Ubuntu distribution was found, but Docker and "
         "Docker Compose are not usable inside it. Host Docker fallback is forbidden"
@@ -344,6 +411,8 @@ def probe_runtime(
     probe_docker_fn: ProbeDocker,
     which: Callable[[str], str | None] = shutil.which,
     system_name: str | None = None,
+    wsl_checkout: str | None = None,
+    require_wsl_checkout: bool = True,
 ) -> Runtime:
     system = system_name or platform.system()
     if system == "Windows":
@@ -352,6 +421,8 @@ def probe_runtime(
             capture=capture,
             probe_docker_fn=probe_docker_fn,
             which=which,
+            wsl_checkout=wsl_checkout,
+            require_wsl_checkout=require_wsl_checkout,
         )
     if system == "Darwin":
         return probe_macos_runtime(optional_capture=optional_capture, which=which)
@@ -558,6 +629,10 @@ def worktree_git_mount(runtime: Runtime, root: Path) -> list[str]:
     marker = root / ".git"
     if not marker.is_file():
         return []
+    if runtime.name == "wsl2-docker":
+        raise ValidationRuntimeError(
+            "WSL validation requires an independent clone, not a linked worktree"
+        )
     declaration = marker.read_text(encoding="utf-8").strip()
     if not declaration.startswith("gitdir: "):
         raise ValidationRuntimeError("invalid linked-worktree .git declaration")
@@ -573,13 +648,7 @@ def worktree_git_mount(runtime: Runtime, root: Path) -> list[str]:
         return []
     except ValueError:
         pass
-    if runtime.name == "wsl2-docker":
-        # Relative metadata pointers resolve in both Windows and WSL.
-        relative = os.path.relpath(common, root).replace("\\", "/")
-        source = posixpath.normpath(posixpath.join(mount_root(runtime, root), relative))
-    else:
-        source = str(common)
-    return bind_mount_args(runtime, source, source)
+    return bind_mount_args(runtime, str(common), str(common))
 
 
 @contextmanager
@@ -588,31 +657,15 @@ def wsl_source_git_args(runtime: Runtime, root: Path, *, capture: Capture):
         yield []
         return
 
-    args = ["--env", f"{SOURCE_GIT_ROOT_ENV}={mount_root(runtime, root)}"]
+    checkout = normalize_wsl_checkout(mount_root(runtime, root))
+    assert checkout is not None
+    args = ["--env", f"{SOURCE_GIT_ROOT_ENV}={checkout}"]
     for setting, (name, default) in SOURCE_GIT_SETTINGS.items():
-        value = capture(["git", "-C", str(root), "config", "--get", "--default", default, setting])
-        if setting == "core.eol" and value == "native":
-            value = "crlf"
+        value = capture([
+            *runtime.prefix, "git", "-C", checkout, "config", "--get", "--default", default, setting,
+        ])
         args.extend(["--env", f"{name}={value}"])
-
-    marker = root / ".git"
-    if not marker.is_file():
-        yield args
-        return
-    declaration = marker.read_text(encoding="utf-8").strip().removeprefix("gitdir: ")
-    if not re.match(r"^[A-Za-z]:[\\/]", declaration):
-        yield args
-        return
-
-    def linux_path(path: str) -> str:
-        return capture([*runtime.prefix, "wslpath", "-a", path.replace("\\", "/")])
-
-    with tempfile.TemporaryDirectory(prefix="sub2api-worktree-") as directory:
-        translated = Path(directory) / "gitfile"
-        translated.write_text(f"gitdir: {linux_path(declaration)}\n", encoding="utf-8")
-        source = linux_path(str(translated))
-        destination = f"{mount_root(runtime, root)}/.git"
-        yield [*args, "--volume", f"{source}:{destination}:ro"]
+    yield args
 
 
 def validation_network_args(runtime: Runtime) -> list[str]:

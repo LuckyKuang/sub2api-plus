@@ -21,12 +21,14 @@ var ErrCodexPublicErrorRevisionConflict = errors.New("codex public error message
 var ErrCodexPublicErrorInvalid = errors.New("invalid codex public error message setting")
 
 type CodexPublicErrorItem struct {
-	Key              string  `json:"key"`
-	Group            string  `json:"group"`
-	PublicCode       *string `json:"public_code"`
-	DefaultMessage   string  `json:"default_message"`
-	CustomMessage    *string `json:"custom_message"`
-	EffectiveMessage string  `json:"effective_message"`
+	Key               string  `json:"key"`
+	Group             string  `json:"group"`
+	PublicCode        *string `json:"public_code"`
+	DefaultMessage    string  `json:"default_message"`
+	CustomMessage     *string `json:"custom_message"`
+	EffectiveMessage  string  `json:"effective_message"`
+	AutoSwitchAllowed bool    `json:"auto_switch_allowed"`
+	AutoSwitch        bool    `json:"auto_switch"`
 }
 
 type CodexPublicErrorSnapshot struct {
@@ -38,6 +40,7 @@ type CodexPublicErrorSnapshot struct {
 type codexPublicErrorSettings struct {
 	customEnabled bool
 	overrides     map[string]string
+	autoSwitch    map[string]bool
 	revision      string
 }
 
@@ -86,14 +89,25 @@ func validateCodexPublicErrorMessage(message string) (string, error) {
 	return message, nil
 }
 
-func codexPublicErrorRevision(customEnabled bool, overrides map[string]string) string {
+func codexAutoSwitchAllowed(key string) bool {
+	switch key {
+	case "credential_unavailable", "account_access_unavailable", "service_capacity_unavailable",
+		"feature_unavailable", "rate_limit_exceeded", "model_overloaded", "flex_unavailable",
+		"service_usage_limit_reached", "model_not_found", "server_error", "service_connection_failed", "upstream_unavailable":
+		return true
+	}
+	return false
+}
+
+func codexPublicErrorRevision(customEnabled bool, overrides map[string]string, autoSwitch map[string]bool) string {
 	if overrides == nil {
 		overrides = map[string]string{}
 	}
 	payload, _ := json.Marshal(struct {
 		CustomEnabled bool              `json:"custom_enabled"`
 		Overrides     map[string]string `json:"overrides"`
-	}{customEnabled, overrides})
+		AutoSwitch    map[string]bool   `json:"auto_switch,omitempty"`
+	}{customEnabled, overrides, autoSwitch})
 	sum := sha256.Sum256(payload)
 	return "r" + hex.EncodeToString(sum[:8])
 }
@@ -103,11 +117,23 @@ func codexPublicErrorSettingsFromValues(values map[string]string) (codexPublicEr
 	if err != nil {
 		return codexPublicErrorSettings{}, err
 	}
+	autoSwitch := make(map[string]bool)
+	if raw := strings.TrimSpace(values[SettingKeyOpenAIErrorAutoSwitch]); raw != "" {
+		if err := json.Unmarshal([]byte(raw), &autoSwitch); err != nil || autoSwitch == nil {
+			return codexPublicErrorSettings{}, errors.New("invalid codex auto switch settings")
+		}
+		for key, enabled := range autoSwitch {
+			if !enabled || !codexAutoSwitchAllowed(key) {
+				delete(autoSwitch, key)
+			}
+		}
+	}
 	enabled := strings.TrimSpace(values[SettingKeyOpenAIErrorMessagesNormalized]) == "true"
 	return codexPublicErrorSettings{
 		customEnabled: enabled,
 		overrides:     overrides,
-		revision:      codexPublicErrorRevision(enabled, overrides),
+		autoSwitch:    autoSwitch,
+		revision:      codexPublicErrorRevision(enabled, overrides, autoSwitch),
 	}, nil
 }
 
@@ -122,7 +148,6 @@ func (s *SettingService) codexPublicErrorSettings(ctx context.Context) codexPubl
 	if settings.overrides == nil {
 		return defaultCodexPublicErrorSettings()
 	}
-	settings.overrides = cloneCodexPublicErrorOverrides(settings.overrides)
 	return settings
 }
 
@@ -140,14 +165,6 @@ func (s *SettingService) storeCodexPublicErrorSnapshotLocked(ctx context.Context
 	}
 	s.codexSafetyBuffering.publicErrors.Store(result.settings)
 	return true
-}
-
-func cloneCodexPublicErrorOverrides(overrides map[string]string) map[string]string {
-	cloned := make(map[string]string, len(overrides))
-	for key, value := range overrides {
-		cloned[key] = value
-	}
-	return cloned
 }
 
 func (s *SettingService) CodexPublicErrorCustomEnabled(ctx context.Context) bool {
@@ -194,12 +211,14 @@ func buildCodexPublicErrorSnapshot(settings codexPublicErrorSettings) *CodexPubl
 			effective = *custom
 		}
 		items = append(items, CodexPublicErrorItem{
-			Key:              definition.Key,
-			Group:            definition.Group,
-			PublicCode:       publicCode,
-			DefaultMessage:   definition.DefaultMessage,
-			CustomMessage:    custom,
-			EffectiveMessage: effective,
+			Key:               definition.Key,
+			Group:             definition.Group,
+			PublicCode:        publicCode,
+			DefaultMessage:    definition.DefaultMessage,
+			CustomMessage:     custom,
+			EffectiveMessage:  effective,
+			AutoSwitchAllowed: codexAutoSwitchAllowed(definition.Key),
+			AutoSwitch:        settings.autoSwitch[definition.Key],
 		})
 	}
 	return &CodexPublicErrorSnapshot{
@@ -211,11 +230,11 @@ func buildCodexPublicErrorSnapshot(settings codexPublicErrorSettings) *CodexPubl
 
 // SaveCodexPublicErrorSettings applies a revision-checked draft. A nil
 // customEnabled keeps the current mode; a nil change value removes the override.
-func (s *SettingService) SaveCodexPublicErrorSettings(ctx context.Context, expectedRevision string, customEnabled *bool, changes map[string]*string) (*CodexPublicErrorSnapshot, error) {
+func (s *SettingService) SaveCodexPublicErrorSettings(ctx context.Context, expectedRevision string, customEnabled *bool, changes map[string]*string, switches map[string]*bool) (*CodexPublicErrorSnapshot, error) {
 	if s == nil || s.settingRepo == nil {
 		return nil, errors.New("setting repository unavailable")
 	}
-	values, err := s.settingRepo.GetMultiple(ctx, []string{SettingKeyOpenAIErrorMessagesNormalized, SettingKeyOpenAIErrorMessageOverrides})
+	values, err := s.settingRepo.GetMultiple(ctx, []string{SettingKeyOpenAIErrorMessagesNormalized, SettingKeyOpenAIErrorMessageOverrides, SettingKeyOpenAIErrorAutoSwitch})
 	if err != nil {
 		return nil, err
 	}
@@ -226,10 +245,8 @@ func (s *SettingService) SaveCodexPublicErrorSettings(ctx context.Context, expec
 	if strings.TrimSpace(expectedRevision) == "" || expectedRevision != current.revision {
 		return nil, ErrCodexPublicErrorRevisionConflict
 	}
-	next := codexPublicErrorSettings{
-		customEnabled: current.customEnabled,
-		overrides:     cloneCodexPublicErrorOverrides(current.overrides),
-	}
+	// Parsed from this read, so edits never mutate the published maps.
+	next := current
 	if customEnabled != nil {
 		next.customEnabled = *customEnabled
 	}
@@ -249,16 +266,32 @@ func (s *SettingService) SaveCodexPublicErrorSettings(ctx context.Context, expec
 		}
 		next.overrides[definition.Key] = message
 	}
-	next.revision = codexPublicErrorRevision(next.customEnabled, next.overrides)
+	for key, enabled := range switches {
+		if !codexAutoSwitchAllowed(key) || enabled == nil {
+			return nil, fmt.Errorf("%w: invalid auto switch for %s", ErrCodexPublicErrorInvalid, key)
+		}
+		if *enabled {
+			next.autoSwitch[key] = true
+		} else {
+			delete(next.autoSwitch, key)
+		}
+	}
+	next.revision = codexPublicErrorRevision(next.customEnabled, next.overrides, next.autoSwitch)
+	switchJSON, err := json.Marshal(next.autoSwitch)
+	if err != nil {
+		return nil, err
+	}
 	overridesJSON, err := json.Marshal(next.overrides)
 	if err != nil {
 		return nil, err
 	}
 	updates := map[string]string{
+		SettingKeyOpenAIErrorAutoSwitch:         string(switchJSON),
 		SettingKeyOpenAIErrorMessagesNormalized: fmt.Sprintf("%t", next.customEnabled),
 		SettingKeyOpenAIErrorMessageOverrides:   string(overridesJSON),
 	}
 	expected := map[string]string{
+		SettingKeyOpenAIErrorAutoSwitch:         values[SettingKeyOpenAIErrorAutoSwitch],
 		SettingKeyOpenAIErrorMessagesNormalized: values[SettingKeyOpenAIErrorMessagesNormalized],
 		SettingKeyOpenAIErrorMessageOverrides:   values[SettingKeyOpenAIErrorMessageOverrides],
 	}
@@ -273,7 +306,7 @@ func (s *SettingService) SaveCodexPublicErrorSettings(ctx context.Context, expec
 	runtime := &s.codexSafetyBuffering
 	runtime.mu.Lock()
 	// Another instance may have committed a newer revision while this save was
-	// finishing. Re-read the committed pair so this late publish cannot regress
+	// finishing. Re-read the committed settings so this late publish cannot regress
 	// the runtime to an older snapshot.
 	s.storeCodexPublicErrorSnapshotLocked(ctx)
 	bus := runtime.bus
@@ -298,27 +331,17 @@ func (s *SettingService) compareAndSetCodexPublicErrors(ctx context.Context, exp
 	}
 	// Test doubles and older repositories fall back to a re-read. Production
 	// settingsRepository implements the atomic compare-and-set path.
-	values, err := s.settingRepo.GetMultiple(ctx, []string{SettingKeyOpenAIErrorMessagesNormalized, SettingKeyOpenAIErrorMessageOverrides})
+	values, err := s.settingRepo.GetMultiple(ctx, []string{SettingKeyOpenAIErrorMessagesNormalized, SettingKeyOpenAIErrorMessageOverrides, SettingKeyOpenAIErrorAutoSwitch})
 	if err != nil {
 		return false, err
 	}
-	current, err := codexPublicErrorSettingsFromValues(values)
-	if err != nil {
-		return false, err
-	}
-	if current.revision != codexPublicErrorRevision(expected[SettingKeyOpenAIErrorMessagesNormalized] == "true", mustParseCodexPublicErrorOverrides(expected[SettingKeyOpenAIErrorMessageOverrides])) {
-		return false, nil
+	for key, value := range expected {
+		if values[key] != value {
+			return false, nil
+		}
 	}
 	if err := s.settingRepo.SetMultiple(ctx, updates); err != nil {
 		return false, err
 	}
 	return true, nil
-}
-
-func mustParseCodexPublicErrorOverrides(raw string) map[string]string {
-	overrides, err := parseCodexPublicErrorOverrides(raw)
-	if err != nil {
-		return map[string]string{}
-	}
-	return overrides
 }

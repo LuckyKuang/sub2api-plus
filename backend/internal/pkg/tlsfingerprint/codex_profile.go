@@ -4,14 +4,14 @@ package tlsfingerprint
 
 // CodexCLIProfileName identifies the built-in compatibility profile generated
 // from the reviewed official Codex client baseline.
-const CodexCLIProfileName = "official-codex-0.177.3"
+const CodexCLIProfileName = "official-codex-0.177.4"
 
 // CodexCLIProfileBaselineSHA256 pins the baseline document this profile was
 // generated from, so an edit of either side fails the baseline regression.
-const CodexCLIProfileBaselineSHA256 = "b295e07ebafbfc62341ec6a96d4a81ea4681e6d82be76534e5b4c9f8de55dd2b"
+const CodexCLIProfileBaselineSHA256 = "d4984233e952e0a1fe274d2dc7e3d686606d6275b18d1d5451738d5c92dee4f8"
 
 // CodexCLIProfile reproduces the official client's ClientHello:
-// JA3 8b47b5e58517faa4dafcedd14c204215 / JA4 t13d1011h2_b9b30c653583_d0f89c11dd05
+// JA3 6b02a76d31c00c49fb8509070732ccf5 / JA4 t13d1011h2_b9b30c653583_d0f89c11dd05
 //
 // The official client permutes its extension order on every connection, so the
 // baseline stores the extension set plus the sampled orders and this profile

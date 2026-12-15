@@ -54,6 +54,9 @@
                 <Icon name="exclamationTriangle" size="sm" class="text-red-500" />
               </HelpTooltip>
             </div>
+            <div v-if="row.daily_window" class="mt-1 text-xs tabular-nums surface-muted">
+              {{ row.daily_window }} {{ monitorTimezone }}
+            </div>
           </template>
 
           <template #cell-provider="{ row }">
@@ -91,6 +94,7 @@
               :row="row"
               :running="runningId === row.id"
               :probes-enabled="activeProbesEnabled"
+              :system-time="systemTime"
               :duplicating="duplicatingIds.has(row.id)"
               @run="handleRunNow"
               @duplicate="handleDuplicate"
@@ -128,6 +132,7 @@
     <MonitorFormDialog
       :show="showDialog"
       :monitor="editing"
+      :timezone="monitorTimezone"
       @close="closeDialog"
       @saved="reload"
     />
@@ -159,9 +164,10 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
+import { useNow } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
-import { extractApiErrorMessage } from '@/utils/apiError'
+import { extractApiErrorCode, extractApiErrorMessage } from '@/utils/apiError'
 import { adminAPI } from '@/api/admin'
 import type {
   ChannelMonitor,
@@ -213,6 +219,18 @@ const {
 } = useChannelMonitorFormat()
 
 const monitors = ref<ChannelMonitor[]>([])
+const monitorTimezone = ref('')
+const now = useNow({ interval: 1000 })
+const clock = computed(() => {
+  if (!monitorTimezone.value) return null
+  try {
+    return new Intl.DateTimeFormat('en-GB', { timeZone: monitorTimezone.value, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  } catch {
+    // Older browsers may lack this time zone. The server still enforces the window.
+    return null
+  }
+})
+const systemTime = computed(() => clock.value?.format(now.value))
 const loading = ref(false)
 const runningId = ref<number | null>(null)
 const searchQuery = ref('')
@@ -265,6 +283,7 @@ async function reload() {
     const res = await adminAPI.channelMonitor.list(params, { signal: ctrl.signal })
     if (ctrl.signal.aborted || abortController !== ctrl) return
     monitors.value = res.items || []
+    monitorTimezone.value = res.timezone || ''
     pagination.total = res.total
   } catch (err: unknown) {
     const e = err as { name?: string; code?: string }
@@ -337,7 +356,9 @@ async function handleRunNow(row: ChannelMonitor) {
     // Refresh row to get latest status from backend
     void reload()
   } catch (err: unknown) {
-    appStore.showError(extractApiErrorMessage(err, t('admin.channelMonitor.runFailed')))
+    appStore.showError(extractApiErrorCode(err) === 'CHANNEL_MONITOR_OUTSIDE_WINDOW'
+      ? t('admin.channelMonitor.outsideWindow')
+      : extractApiErrorMessage(err, t('admin.channelMonitor.runFailed')))
   } finally {
     runningId.value = null
   }

@@ -55,6 +55,25 @@ function menuItem(wrapper: ReturnType<typeof mount>, label: string) {
 // docs/CHANNEL_MONITOR.md: manual probes require the runtime probe gate,
 // while a monitor's enabled flag governs scheduled checks, not manual checks.
 describe('MonitorActionsCell run action', () => {
+  // docs/CHANNEL_MONITOR.md — opening permits a manual run, closing forbids it.
+  it.each([
+    ['08:00-18:00', '07:59', false],
+    ['08:00-18:00', '08:00', true],
+    ['08:00-18:00', '18:00', false],
+    ['22:00-06:00', '00:00', true],
+    ['22:00-06:00', '06:00', false],
+    ['', '18:00', true],
+  ] as const)('checks %s at %s in system time', async (daily_window, systemTime, allowed) => {
+    const row = makeMonitor({ daily_window })
+    const wrapper = mount(MonitorActionsCell, {
+      props: { row, systemTime, probesEnabled: true, running: false, duplicating: false },
+    })
+    const button = wrapper.get('[data-testid="monitor-run"]')
+    expect(button.attributes('title')).toBe(allowed ? 'admin.channelMonitor.runNow' : 'admin.channelMonitor.outsideWindow')
+    await button.trigger('click')
+    expect(wrapper.emitted('run')).toEqual(allowed ? [[row]] : undefined)
+  })
+
   it('explains a disabled probe gate and allows a click after it is enabled', async () => {
     const row = makeMonitor()
     const wrapper = mount(MonitorActionsCell, {

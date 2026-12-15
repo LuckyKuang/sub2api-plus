@@ -17,13 +17,15 @@
             </p>
             <p class="mt-1 text-xs surface-muted">{{ t('affiliate.stats.rebateRateHint') }}</p>
           </div>
-          <div class="card p-5">
-            <p class="text-sm surface-muted">{{ t('affiliate.stats.invitedUsers') }}</p>
-            <p class="mt-2 text-2xl font-semibold tabular-nums">{{ formatCount(detail.aff_count) }}</p>
-          </div>
-          <div v-if="detail.order_required" class="card p-5">
-            <p class="text-sm surface-muted">{{ t('affiliate.stats.successfulInvites') }}</p>
-            <p class="mt-2 text-2xl font-semibold tabular-nums">{{ formatCount(detail.successful_invitee_count ?? 0) }}</p>
+          <div class="card affiliate-counts flex flex-wrap content-start gap-3 p-5">
+            <div class="flex flex-1 flex-col justify-between">
+              <p class="text-sm surface-muted">{{ t('affiliate.stats.invitedUsers') }}</p>
+              <p class="mt-2 text-2xl font-semibold tabular-nums">{{ formatCount(detail.aff_count) }}</p>
+            </div>
+            <div v-if="detail.order_required" class="flex flex-1 flex-col justify-between">
+              <p class="text-sm surface-muted">{{ t('affiliate.stats.successfulInvites') }}</p>
+              <p class="mt-2 text-2xl font-semibold tabular-nums">{{ formatCount(detail.successful_invitee_count ?? 0) }}</p>
+            </div>
           </div>
           <div class="card p-5">
             <p class="text-sm surface-muted">{{ t('affiliate.stats.availableQuota') }}</p>
@@ -284,7 +286,8 @@ onMounted(() => {
 @media (min-width: 1024px) and (max-height: 1000px) {
   .affiliate-invitees :deep(.static-table-frame) { padding-top: 0 !important; }
   .affiliate-stats > .card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: center; gap: 6px 12px; padding: 12px 16px; }
-  .affiliate-stats > .card > p:nth-child(2) { margin-top: 0; font-size: 22px; }
+  .affiliate-counts > div { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 12px; }
+  .affiliate-stats > .card p:nth-child(2) { margin-top: 0; font-size: 22px; }
   .affiliate-stats > .card > p:nth-child(n + 3) { grid-column: 1 / -1; margin-top: 0; }
   .affiliate-top-row > .card { min-height: 170px; padding: 16px 20px; }
   .affiliate-guide-card { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 8px; padding: 12px 16px; }

@@ -167,6 +167,27 @@
         <p class="mt-1 text-xs surface-muted">{{ t('admin.channelMonitor.form.jitterSecondsHint') }}</p>
       </div>
 
+      <div>
+        <div class="flex items-center justify-between">
+          <label for="monitor-window" class="input-label mb-0">{{ t('admin.channelMonitor.form.dailyWindow') }}</label>
+          <Toggle id="monitor-window" v-model="windowEnabled" />
+        </div>
+        <div v-if="windowEnabled" class="mt-2 grid grid-cols-2 gap-3">
+          <div>
+            <label class="input-label">{{ t('admin.channelMonitor.form.windowStart') }}</label>
+            <DateTimePicker v-model="windowStart" type="time" required class="input" :aria-label="t('admin.channelMonitor.form.windowStart')" />
+          </div>
+          <div>
+            <label class="input-label">{{ t('admin.channelMonitor.form.windowEnd') }}</label>
+            <DateTimePicker v-model="windowEnd" type="time" required class="input" :aria-label="t('admin.channelMonitor.form.windowEnd')" />
+          </div>
+        </div>
+        <p class="mt-1 text-xs surface-muted">
+          {{ t(windowEnabled ? 'admin.channelMonitor.form.windowHint' : 'admin.channelMonitor.form.allDay') }}
+          <span v-if="windowEnabled && timezone">({{ timezone }})</span>
+        </p>
+      </div>
+
       <div class="flex items-center justify-between">
         <label class="input-label mb-0">{{ t('admin.channelMonitor.form.enabled') }}</label>
         <Toggle v-model="form.enabled" />
@@ -256,6 +277,7 @@ import type {
 import type { ChannelMonitorTemplate } from '@/api/admin/channelMonitorTemplate'
 import type { ApiKey } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import DateTimePicker from '@/components/common/DateTimePicker.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import Select from '@/components/common/Select.vue'
 import ModelTagInput from '@/components/admin/channel/ModelTagInput.vue'
@@ -296,6 +318,7 @@ import {
 const props = defineProps<{
   show: boolean
   monitor: ChannelMonitor | null
+  timezone?: string
 }>()
 
 const emit = defineEmits<{
@@ -318,6 +341,9 @@ const systemDefaultInterval = computed<number>(() => {
 const editing = computed<ChannelMonitor | null>(() => props.monitor)
 
 const submitting = ref(false)
+const windowEnabled = ref(false)
+const windowStart = ref('')
+const windowEnd = ref('')
 
 // API key picker
 const showKeyPicker = ref(false)
@@ -780,6 +806,10 @@ watch(
   () => [props.show, props.monitor] as const,
   ([show, m]) => {
     if (!show) return
+    windowEnabled.value = !!m?.daily_window
+    const [start, end] = (m?.daily_window || '08:00-18:00').split('-')
+    windowStart.value = start
+    windowEnd.value = end
     void loadTemplates()
     if (m) loadFromMonitor(m)
     else resetForm()
@@ -835,6 +865,7 @@ function buildPayload(): CreateParams {
     enabled: form.enabled,
     interval_seconds: form.interval_seconds,
     jitter_seconds: form.jitter_seconds || 0,
+    daily_window: windowEnabled.value ? `${windowStart.value}-${windowEnd.value}` : '',
     template_id: usesProbePart.value ? form.template_id : null,
     extra_headers: form.extra_headers,
     stream_probe: form.stream_probe && supportsStreamProbe(form.provider) && usesProbePart.value,
@@ -845,6 +876,10 @@ function buildPayload(): CreateParams {
 
 async function handleSubmit() {
   if (submitting.value) return
+  if (windowEnabled.value && (!windowStart.value || !windowEnd.value || windowStart.value === windowEnd.value)) {
+    appStore.showError(t('admin.channelMonitor.form.invalidWindow'))
+    return
+  }
   if (!form.name.trim()) {
     appStore.showError(t('admin.channelMonitor.nameRequired'))
     return

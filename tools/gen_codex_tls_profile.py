@@ -6,7 +6,7 @@ order would silently move the handshake away from the baseline and still pass a
 hand-written test. Re-run after any reviewed baseline change:
 
     python3 tools/gen_codex_tls_profile.py \
-        --baseline backend/internal/pkg/tlsfingerprint/testdata/codex-0.177.3-tls-baseline.json \
+        --baseline backend/internal/pkg/tlsfingerprint/testdata/codex-0.177.4-tls-baseline.json \
         --out backend/internal/pkg/tlsfingerprint/codex_profile.go
 """
 

@@ -82,6 +82,7 @@ func setupDuplicateChannelMonitorRouter(t *testing.T) (*gin.Engine, *duplicateCh
 			ExtraModels:      []string{"gpt-5.4"},
 			Enabled:          true,
 			IntervalSeconds:  60,
+			DailyWindow:      "08:00-18:00",
 			BodyOverrideMode: service.MonitorBodyOverrideModeOff,
 		},
 	}
@@ -112,6 +113,7 @@ func TestDuplicateChannelMonitorHandlerRedactsKeyAndReplaysRetry(t *testing.T) {
 	require.Contains(t, first.Body.String(), `"api_key_masked":"top-***"`)
 	require.Contains(t, first.Body.String(), `"created_by":77`)
 	require.Contains(t, first.Body.String(), `"enabled":false`)
+	require.Contains(t, first.Body.String(), `"daily_window":"08:00-18:00"`)
 	require.NotContains(t, first.Body.String(), "top-secret")
 
 	retryRequest := httptest.NewRequest(http.MethodPost, "/api/v1/admin/channel-monitors/42/duplicate", nil)

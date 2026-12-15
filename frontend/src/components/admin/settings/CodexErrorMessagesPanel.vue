@@ -72,6 +72,10 @@
             <input v-model="onlyCustom" type="checkbox" class="h-4 w-4" />
             {{ t('admin.settings.gatewayForwarding.codexErrorMessages.onlyCustom') }}
           </label>
+          <label class="filter-pair text-xs surface-muted">
+            <input v-model="onlyAutoSwitch" type="checkbox" class="h-4 w-4" data-testid="codex-only-auto-switch" />
+            {{ t('admin.settings.gatewayForwarding.codexErrorMessages.onlyAutoSwitch') }}
+          </label>
           <span class="text-xs surface-muted">
             {{ t('admin.settings.gatewayForwarding.codexErrorMessages.customCount', { count: customCount }) }}
           </span>
@@ -93,6 +97,7 @@
                 <th class="px-2 py-2 font-medium">{{ t('admin.settings.gatewayForwarding.codexErrorMessages.code') }}</th>
                 <th class="px-2 py-2 font-medium">{{ t('admin.settings.gatewayForwarding.codexErrorMessages.effective') }}</th>
                 <th class="px-2 py-2 font-medium">{{ t('admin.settings.gatewayForwarding.codexErrorMessages.source') }}</th>
+                <th class="px-2 py-2 font-medium">{{ t('admin.settings.gatewayForwarding.codexErrorMessages.autoSwitch') }}</th>
                 <th class="px-2 py-2 font-medium" />
               </tr>
             </thead>
@@ -113,6 +118,12 @@
                       {{ sourceLabel(item) }}
                     </span>
                   </td>
+                  <td class="px-2 py-2">
+                    <span v-if="item.auto_switch_allowed" :class="{ 'text-emerald-600 dark:text-emerald-400': draftSwitches[item.key] }">
+                      {{ draftSwitches[item.key] ? t('admin.settings.gatewayForwarding.codexErrorMessages.switchOn') : t('admin.settings.gatewayForwarding.codexErrorMessages.switchOff') }}
+                    </span>
+                    <span v-else>—</span>
+                  </td>
                   <td class="px-2 py-2 text-right">
                     <button type="button" class="table-action" @click="startEditing(item)">
                       {{ t('admin.settings.gatewayForwarding.codexErrorMessages.edit') }}
@@ -128,7 +139,7 @@
                   </td>
                 </tr>
                 <tr v-if="editingKey === item.key" class="record-row-leaf border-t border-[var(--border-color)]">
-                  <td colspan="6" class="px-2 py-3">
+                  <td colspan="7" class="px-2 py-3">
                     <div class="grid gap-3 lg:grid-cols-2">
                       <div>
                         <div class="mb-1 text-[11px] font-medium surface-muted">
@@ -160,6 +171,13 @@
                         </p>
                       </div>
                     </div>
+                    <div v-if="item.auto_switch_allowed" class="mt-3 flex items-center justify-between gap-3">
+                      <div>
+                        <label for="codex-auto-switch" class="font-medium">{{ t('admin.settings.gatewayForwarding.codexErrorMessages.autoSwitch') }}</label>
+                        <p id="codex-auto-switch-hint" class="mt-1 surface-muted">{{ t('admin.settings.gatewayForwarding.codexErrorMessages.autoSwitchHint') }}</p>
+                      </div>
+                      <Toggle id="codex-auto-switch" v-model="editorAutoSwitch" data-testid="codex-auto-switch" aria-describedby="codex-auto-switch-hint" />
+                    </div>
                     <div class="mt-3 flex flex-wrap justify-end gap-2">
                       <button type="button" class="btn btn-secondary" @click="cancelEditing">
                         {{ t('admin.settings.gatewayForwarding.codexErrorMessages.cancel') }}
@@ -172,7 +190,7 @@
                 </tr>
               </template>
               <tr v-if="filteredItems.length === 0">
-                <td colspan="6" class="px-2 py-6 text-center surface-muted">
+                <td colspan="7" class="px-2 py-6 text-center surface-muted">
                   {{ t('admin.settings.gatewayForwarding.codexErrorMessages.empty') }}
                 </td>
               </tr>
@@ -232,6 +250,9 @@ const errorText = ref('')
 const search = ref('')
 const groupFilter = ref('all')
 const onlyCustom = ref(false)
+const onlyAutoSwitch = ref(false)
+const editorAutoSwitch = ref(false)
+const draftSwitches = ref<Record<string, boolean>>({})
 const editingKey = ref('')
 const editorText = ref('')
 const editorError = ref('')
@@ -258,6 +279,7 @@ const filteredItems = computed(() => {
   return items.value.filter((item) => {
     if (groupFilter.value !== 'all' && item.group !== groupFilter.value) return false
     if (onlyCustom.value && !draftOverrides.value[item.key]) return false
+    if (onlyAutoSwitch.value && !draftSwitches.value[item.key]) return false
     if (!needle) return true
     return (
       item.key.toLowerCase().includes(needle) ||
@@ -271,7 +293,12 @@ const filteredItems = computed(() => {
 
 const customCount = computed(() => Object.values(draftOverrides.value).filter(Boolean).length)
 
+const switchChanges = computed(() => Object.fromEntries(items.value
+  .filter(item => item.auto_switch_allowed && item.auto_switch !== draftSwitches.value[item.key])
+  .map(item => [item.key, draftSwitches.value[item.key]])))
+
 const dirty = computed(() => {
+  if (Object.keys(switchChanges.value).length) return true
   if (customEnabled.value !== baselineCustomEnabled.value) return true
   const keys = new Set([...Object.keys(baselineOverrides.value), ...Object.keys(draftOverrides.value)])
   for (const key of keys) {
@@ -314,6 +341,8 @@ function sourceLabel(item: CodexPublicErrorItem) {
 
 function applySnapshot(next: CodexPublicErrorSnapshot) {
   snapshot.value = next
+  cancelEditing()
+  draftSwitches.value = Object.fromEntries(next.items.map(item => [item.key, item.auto_switch]))
   baselineCustomEnabled.value = next.custom_enabled
   customEnabled.value = next.custom_enabled
   modeTouched.value = false
@@ -343,6 +372,7 @@ const editorCodePoints = computed(() => Array.from(editorText.value).length)
 
 function startEditing(item: CodexPublicErrorItem) {
   editingKey.value = item.key
+  editorAutoSwitch.value = draftSwitches.value[item.key] ?? false
   editorText.value = draftOverrides.value[item.key] || ''
   editorError.value = ''
 }
@@ -366,6 +396,7 @@ function applyEditing(item: CodexPublicErrorItem) {
     editorError.value = t('admin.settings.gatewayForwarding.codexErrorMessages.singleLineRequired')
     return
   }
+  if (item.auto_switch_allowed) draftSwitches.value[item.key] = editorAutoSwitch.value
   if (!value) {
     delete draftOverrides.value[item.key]
   } else {
@@ -388,6 +419,7 @@ function restoreAll() {
 }
 
 function resetDraft() {
+  draftSwitches.value = Object.fromEntries(items.value.map(item => [item.key, item.auto_switch]))
   draftOverrides.value = { ...baselineOverrides.value }
   customEnabled.value = baselineCustomEnabled.value
   modeTouched.value = false
@@ -412,6 +444,7 @@ async function save() {
       revision: snapshot.value.revision,
       custom_enabled: saveEnablesCustom.value ? true : customEnabled.value,
       changes,
+      ...(Object.keys(switchChanges.value).length && { auto_switch: switchChanges.value }),
     }))
   } catch (error: any) {
     if (error?.status === 409) {

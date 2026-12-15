@@ -242,10 +242,10 @@ class ReleaseContainerTests(unittest.TestCase):
         probe.assert_not_called()
 
     def test_container_failure_preserves_status_and_cleans_runtime(self) -> None:
-        selected = validation_runtime.Runtime("wsl2-docker", ("wsl.exe", "-d", "Debian", "--"), "/mnt/c/repo")
+        selected = validation_runtime.Runtime("wsl2-docker", ("wsl.exe", "-d", "Debian", "--"), "/home/fixture/repo")
         results = [
-            subprocess.CompletedProcess([], 0, "true\n"),
-            subprocess.CompletedProcess([], 0, "crlf\n"),
+            subprocess.CompletedProcess([], 0, "false\n"),
+            subprocess.CompletedProcess([], 0, "lf\n"),
             subprocess.CompletedProcess([], 7, "bad metadata"),
         ]
         with (
@@ -266,9 +266,9 @@ class ReleaseContainerTests(unittest.TestCase):
         self.assertEqual(argv[:6], ["wsl.exe", "-d", "Debian", "--", "docker", "run"])
         self.assertIn("--rm", argv)
         self.assertIn("PYTHONDONTWRITEBYTECODE=1", argv)
-        self.assertIn("SUB2API_VALIDATION_SOURCE_AUTOCRLF=true", argv)
-        self.assertIn("SUB2API_VALIDATION_SOURCE_EOL=crlf", argv)
-        self.assertEqual(argv[-4:], ["python3", "/mnt/c/repo/tools/check_release.py", "--tag", TAG])
+        self.assertIn("SUB2API_VALIDATION_SOURCE_AUTOCRLF=false", argv)
+        self.assertIn("SUB2API_VALIDATION_SOURCE_EOL=lf", argv)
+        self.assertEqual(argv[-4:], ["python3", "/home/fixture/repo/tools/check_release.py", "--tag", TAG])
 
     def test_external_notes_are_staged_and_removed_even_on_failure(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -281,12 +281,12 @@ class ReleaseContainerTests(unittest.TestCase):
             notes = Path(temp) / "external notes.md"
             content = valid_notes()
             notes.write_text(content, encoding="utf-8")
-            selected = validation_runtime.Runtime("wsl2-docker", (), "/mnt/c/repo with spaces")
+            selected = validation_runtime.Runtime("wsl2-docker", (), "/home/fixture/repo with spaces")
             staged: list[Path] = []
 
             def launch(runtime, argv, **kwargs):
                 argument = argv[argv.index("--notes-file") + 1]
-                relative = argument.removeprefix("/mnt/c/repo with spaces/")
+                relative = argument.removeprefix("/home/fixture/repo with spaces/")
                 stage = root / relative
                 self.assertEqual(stage.read_text(encoding="utf-8"), content)
                 self.assertNotEqual(stage, notes)

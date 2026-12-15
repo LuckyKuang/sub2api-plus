@@ -78,7 +78,10 @@ focused checks, not the full application matrix.
 
 ## In-Container Matrix
 
-The full matrix includes every existing command and keeps three logical lanes with two concurrent workers:
+Every local full matrix runs one command at a time in inventory order,
+followed by the production audit. Both `check` and `submit-pr` apply this
+after classification, including release candidates and automatic upgrades.
+Use `check --profile full --serial` for a standalone complete check.
 
 Commands are maintained in `tools/validation_checks.py` and shared with CI.
 `tools/validation_scope.py` selects the focused subset from the exact diff and
@@ -97,13 +100,11 @@ suites do not produce local success.
 - Installer syntax, pinned Compose configuration parsing, Docker deployment security/resources, Caddy cache policy,
   and the Colima runtime/deployment regressions.
 
-The backend-test lane keeps module tidiness before unit and integration tests.
-The backend-lint/policy lane starts after the backend-test lane finishes,
-preventing two large Go heaps from exhausting the 8-GiB container. It serializes
-lint and repository policy commands. Go test/lint commands, including the Go
-tests launched by the seven-provider Python gates, and the frontend production
-build share one memory slot; cold compilation must not overlap the
-production build in the 8-GiB VM.
+In a full run, module tidiness precedes unit and integration tests. Both
+seven-provider Go gates finish before lint and frontend work. Only focused
+runs may overlap lighter frontend checks with backend checks. Their backend
+tests precede lint, and Go tests, lint and the production build share a memory
+slot. Pass `--serial` to serialize focused checks without adding more steps.
 The shared launcher sets `GOMEMLIMIT=6GiB` for Go processes, including cold-cache
 lint, while preserving the exact matrix commands. This per-process soft
 managed-memory target leaves runtime headroom and does not replace heavy-step
@@ -112,10 +113,10 @@ The launcher's fixed Node budget also keeps production `vue-tsc` builds
 independent of host heap defaults; see the
 [shared memory budgets](../../../docs/CI_VALIDATION.md#containers-and-platform-coverage).
 The frontend lane keeps install before lint, typecheck, full Vitest, build, and
-audit. Default parallel execution limits Vitest to two workers within the
-four-CPU container; `--serial` uses four. Every command and lane reports elapsed
-monotonic time. A failure stops new steps and joins already-running commands;
-neither scheduling mode can publish a partial proof.
+audit. Serial scheduling permits four Vitest workers within a single command.
+Parallel focused runs permit two. Commands report elapsed monotonic time.
+Failure stops new steps and joins any running commands. Neither scheduling
+mode can publish a partial proof.
 
 Colima Docker, WSL2 Docker and Linux Docker all run the same Compose
 configuration gate inside the pinned validation image. It parses all four
@@ -153,10 +154,14 @@ the next validation to rebuild the whole toolchain and re-download every
 dependency.
 
 WSL starts an installed supported distribution when needed and holds an owned
-foreground session until exit. Validation checks default to a disposable exact-commit
-Linux checkout; `--wsl-workspace bind` selects direct-bind diagnosis. Streaming
-progress, durable summaries, proxy setup, I/O comparison and precise cleanup
-ownership are documented in [validation operations](../../../docs/VALIDATION_OPERATIONS.md).
+foreground session until exit. Windows validation requires `--wsl-checkout` or
+`SUB2API_VALIDATION_WSL_CHECKOUT` to name an independent checkout on the WSL2
+Linux filesystem; `/mnt/*` Windows mounts and bind-mount validation are rejected.
+The host and WSL checkout must have the same clean branch/HEAD and origin, and the
+WSL checkout must contain the exact base commit. Validation then uses a disposable
+exact-commit Linux checkout inside the container. Streaming progress, durable
+summaries, proxy setup and precise cleanup ownership are documented in
+[validation operations](../../../docs/VALIDATION_OPERATIONS.md).
 For backend integration on WSL, the launcher provisions isolated PostgreSQL and
 Redis on a disposable Docker network when fixture and network settings are unset.
 

@@ -11,6 +11,7 @@ import (
 	"github.com/LuckyKuang/sub2api-plus/internal/handler/dto"
 	infraerrors "github.com/LuckyKuang/sub2api-plus/internal/pkg/errors"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/response"
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/timezone"
 	middleware2 "github.com/LuckyKuang/sub2api-plus/internal/server/middleware"
 	"github.com/LuckyKuang/sub2api-plus/internal/service"
 
@@ -50,6 +51,7 @@ type channelMonitorCreateRequest struct {
 	Enabled          *bool             `json:"enabled"`
 	IntervalSeconds  int               `json:"interval_seconds" binding:"required,min=15,max=3600"`
 	JitterSeconds    int               `json:"jitter_seconds" binding:"omitempty,min=0,max=3585"`
+	DailyWindow      string            `json:"daily_window"`
 	TemplateID       *int64            `json:"template_id"`
 	ExtraHeaders     map[string]string `json:"extra_headers"`
 	BodyOverrideMode string            `json:"body_override_mode" binding:"omitempty,oneof=off merge replace"`
@@ -75,6 +77,7 @@ type channelMonitorUpdateRequest struct {
 	Enabled          *bool              `json:"enabled"`
 	IntervalSeconds  *int               `json:"interval_seconds" binding:"omitempty,min=15,max=3600"`
 	JitterSeconds    *int               `json:"jitter_seconds" binding:"omitempty,min=0,max=3585"`
+	DailyWindow      *string            `json:"daily_window"`
 	TemplateID       *int64             `json:"template_id"`
 	ClearTemplate    bool               `json:"clear_template"` // true 时把 template_id 置空，忽略 TemplateID
 	ExtraHeaders     *map[string]string `json:"extra_headers"`
@@ -101,6 +104,7 @@ type channelMonitorResponse struct {
 	Enabled             bool                                 `json:"enabled"`
 	IntervalSeconds     int                                  `json:"interval_seconds"`
 	JitterSeconds       int                                  `json:"jitter_seconds"`
+	DailyWindow         string                               `json:"daily_window"`
 	LastCheckedAt       *string                              `json:"last_checked_at"`
 	CreatedBy           int64                                `json:"created_by"`
 	CreatedAt           string                               `json:"created_at"`
@@ -186,6 +190,7 @@ func channelMonitorToResponse(m *service.ChannelMonitor) *channelMonitorResponse
 		Enabled:             m.Enabled,
 		IntervalSeconds:     m.IntervalSeconds,
 		JitterSeconds:       m.JitterSeconds,
+		DailyWindow:         m.DailyWindow,
 		CreatedBy:           m.CreatedBy,
 		CreatedAt:           m.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt:           m.UpdatedAt.UTC().Format(time.RFC3339),
@@ -290,7 +295,14 @@ func (h *ChannelMonitorHandler) List(c *gin.Context) {
 	for _, m := range items {
 		out = append(out, buildListItemResponse(m, summaries[m.ID]))
 	}
-	response.Paginated(c, out, total, page, pageSize)
+	pages := max(1, (int(total)+pageSize-1)/pageSize)
+	response.Success(c, struct {
+		response.PaginatedData
+		Timezone string `json:"timezone"`
+	}{
+		PaginatedData: response.PaginatedData{Items: out, Total: total, Page: page, PageSize: pageSize, Pages: pages},
+		Timezone:      timezone.Name(),
+	})
 }
 
 // batchSummaryFor 批量聚合 latest + 7d 可用率，避免每行 2 次 SQL（消除 N+1）。
@@ -369,6 +381,7 @@ func (h *ChannelMonitorHandler) Create(c *gin.Context) {
 		Enabled:          enabled,
 		IntervalSeconds:  req.IntervalSeconds,
 		JitterSeconds:    req.JitterSeconds,
+		DailyWindow:      req.DailyWindow,
 		CreatedBy:        subject.UserID,
 		TemplateID:       req.TemplateID,
 		ExtraHeaders:     req.ExtraHeaders,
@@ -466,6 +479,7 @@ func (h *ChannelMonitorHandler) Update(c *gin.Context) {
 		Enabled:          req.Enabled,
 		IntervalSeconds:  req.IntervalSeconds,
 		JitterSeconds:    req.JitterSeconds,
+		DailyWindow:      req.DailyWindow,
 		TemplateID:       req.TemplateID,
 		ClearTemplate:    req.ClearTemplate,
 		ExtraHeaders:     req.ExtraHeaders,

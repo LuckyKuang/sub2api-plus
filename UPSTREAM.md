@@ -18,8 +18,11 @@ resets, image inputs on the unified generation endpoint, continuation and SSE
 handling, cross-platform Composite dispatch, Ollama Cloud, Gemini/Antigravity
 compatibility, billing, payment reconciliation and administration changes.
 Migration 326 extends the platform constraints while retaining StepFun. The
-independent OpenAI review pins the Codex catalog, managed CLI and compiled
-identity to [rust-v0.177.3](https://github.com/openai/codex/releases/tag/rust-v0.177.3).
+independent OpenAI review originally pinned the Codex catalog, managed CLI and
+compiled identity to [rust-v0.177.3](https://github.com/openai/codex/releases/tag/rust-v0.177.3).
+The subsequent [manual review](docs/OFFICIAL_AGENT_BASELINES.md) advances
+them to [rust-v0.177.4](https://github.com/openai/codex/releases/tag/rust-v0.177.4)
+without changing the imported application baseline.
 
 Plus retains immediate external concurrency rejection (including WS turns),
 full canonical prompt audit before side effects, credential-owner identity,

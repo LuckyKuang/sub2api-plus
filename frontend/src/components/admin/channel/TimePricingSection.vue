@@ -1,49 +1,47 @@
 <template>
   <section class="mt-3 border-t border-[var(--surface-edge)] pt-3">
-    <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-      <div class="min-w-0 flex-1 sm:max-w-2xl">
-        <label class="block text-xs font-medium surface-muted">
-          {{ t('admin.channels.form.timePricing') }}
-        </label>
-        <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <div class="min-w-0">
-            <label class="block text-xs surface-muted">
-              {{ t('admin.channels.form.timezone') }}
-            </label>
-            <Select
-              :model-value="modelValue.timezone"
-              :options="timezoneOptions"
-              :aria-label="t('admin.channels.form.timezone')"
-              data-testid="time-pricing-timezone"
-              searchable
-              creatable
-              class="mt-1 w-full"
-              @update:model-value="updateTimezone"
-            />
-          </div>
-          <div class="min-w-0">
-            <label class="block text-xs surface-muted">
-              {{ t('admin.channels.form.timePricingDayScope') }}
-            </label>
-            <Select
-              :model-value="modelValue.weekdays_only"
-              :options="dayScopeOptions"
-              :aria-label="t('admin.channels.form.timePricingDayScope')"
-              data-testid="time-pricing-day-scope"
-              class="mt-1 w-full"
-              @update:model-value="updateDayScope"
-            />
-          </div>
-        </div>
-      </div>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h4 class="text-xs font-medium surface-muted">
+        {{ t('admin.channels.form.timePricing') }}
+      </h4>
       <button
         type="button"
-        class="self-start text-xs text-primary-600 hover:text-primary-700 sm:self-end sm:pb-2 surface-control"
+        class="text-xs text-primary-600 hover:text-primary-700 surface-control"
         data-testid="add-time-period"
         @click="addPeriod"
       >
         + {{ t('admin.channels.form.addTimePeriod') }}
       </button>
+    </div>
+    <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div class="min-w-0">
+        <label class="block text-xs surface-muted">
+          {{ t('admin.channels.form.timezone') }}
+        </label>
+        <Select
+          :model-value="modelValue.timezone"
+          :options="timezoneOptions"
+          :aria-label="t('admin.channels.form.timezone')"
+          data-testid="time-pricing-timezone"
+          searchable
+          creatable
+          class="mt-1 w-full"
+          @update:model-value="updateTimezone"
+        />
+      </div>
+      <div class="min-w-0">
+        <label class="block text-xs surface-muted">
+          {{ t('admin.channels.form.timePricingDayScope') }}
+        </label>
+        <Select
+          :model-value="modelValue.weekdays_only"
+          :options="dayScopeOptions"
+          :aria-label="t('admin.channels.form.timePricingDayScope')"
+          data-testid="time-pricing-day-scope"
+          class="mt-1 w-full"
+          @update:model-value="updateDayScope"
+        />
+      </div>
     </div>
 
     <div v-if="modelValue.periods.length > 0" class="mt-3 space-y-3">

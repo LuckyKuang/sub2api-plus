@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { wheelScroll } from './wheel'
 import { group, offer } from '../src/components/channels/__tests__/catalogFixtures'
 
-// Approved UI audit: 12/16px on narrow screens; 94%, capped at 1600px,
+// Approved UI audit: 8/10px on narrow screens; 94%, capped at 1600px,
 // centered within the desktop main viewport regardless of sidebar width.
 // Exercise the real AppLayout, sidebar, header, Select and production CSS.
 test.beforeEach(async ({ page }) => {
@@ -82,8 +82,8 @@ test('user content stays centered with natural page scrolling and portal theme',
   const theme = info.project.use.colorScheme === 'dark' ? 'dark' : 'light'
   const locale = info.project.use.locale?.startsWith('zh') ? 'zh' : 'en'
   // Both consoles share --shell-gutter, so the user client keeps the admin
-  // client's 12/16px screen insets and no longer adds a second one inside them.
-  const cases = [[320, 12], [390, 12], [767, 12], [768, 16], [1023, 16], [1024, 0], [1440, 0], [1920, 0], [3072, 0]] as const
+  // client's 8/10px screen insets and no longer adds a second one inside them.
+  const cases = [[320, 8], [390, 8], [767, 8], [768, 10], [1023, 10], [1024, 0], [1440, 0], [1920, 0], [3072, 0]] as const
   for (const [width, inset] of cases) {
     await page.setViewportSize({ width, height: 600 })
     await page.goto(`/layout-tests/index.html?view=user-layout&workspace=0&theme=${theme}&locale=${locale}`)
@@ -132,7 +132,7 @@ test('user content stays centered with natural page scrolling and portal theme',
       expect((await page.getByTestId('page-pagination').boundingBox())!.y).toBeLessThan(before!.y)
       await main.evaluate(el => { el.scrollTop = 0 })
       await page.getByTestId('collapse-sidebar').click()
-      await expect.poll(() => page.locator('.sidebar').evaluate(el => Math.round(el.getBoundingClientRect().width))).toBe(72)
+      await expect.poll(() => page.locator('.sidebar').evaluate(el => Math.round(el.getBoundingClientRect().width))).toBe(68)
       await assertGeometry()
       if (width >= 1920) expect(await page.getByTestId('page-table').evaluate(el => el.getBoundingClientRect().width)).toBe(1600)
     }
@@ -165,7 +165,7 @@ test('user workspace scrolls rows with the wheel while pagination stays in a sep
       mainBottom: el.closest('.app-main')!.getBoundingClientRect().bottom,
     }))
     expect(card.fill).not.toBe('rgba(0, 0, 0, 0)')
-    expect(card.radius).toBe(16)
+    expect(card.radius).toBe(12)
     expect(card.border).toBe(1)
     expect(Math.abs(card.bottom - card.mainBottom)).toBeLessThanOrEqual(1)
     const before = await pagination.boundingBox()
@@ -303,7 +303,7 @@ test('ordinary pages, empty groups and admin defaults retain their layout owners
   await expect(page.locator('html')).toHaveAttribute('data-product-ui')
   const sidebar = await page.locator('.sidebar').boundingBox()
   const title = await page.getByTestId('page-title').boundingBox()
-  expect(title!.x - sidebar!.x - sidebar!.width).toBe(24)
+  expect(title!.x - sidebar!.x - sidebar!.width).toBe(14)
   const pagination = await page.getByTestId('page-pagination').boundingBox()
   const viewport = page.locator('.workspace-table-viewport')
   expect(await viewport.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true)
@@ -359,7 +359,8 @@ test('user tables keep full single-line names and headings with wrapped actions 
   }))
   expect(actionGeometry.wrap).toBe('wrap')
   expect(actionGeometry.lines).toBeGreaterThan(1)
-  expect(actionGeometry.buttons.every(button => button.height >= 28 && button.border === 'solid')).toBe(true)
+  expect(actionGeometry.buttons).toHaveLength(5)
+  expect(actionGeometry.buttons.every(button => button.height === 24 && button.border === 'solid')).toBe(true)
 
   const first = row.locator('td').first()
   const beforeHover = await first.evaluate(el => getComputedStyle(el).backgroundImage)

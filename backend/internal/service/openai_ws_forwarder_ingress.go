@@ -267,7 +267,7 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 
 		// 仅在确实需要修改 payload 且 sjson 失败时，退回 map 路径确保兼容性。
 		payload := make(map[string]any)
-		if unmarshalErr := json.Unmarshal(current, &payload); unmarshalErr != nil {
+		if unmarshalErr := decodeOpenAIJSONUseNumber(current, &payload); unmarshalErr != nil {
 			return nil, err
 		}
 		switch path {
@@ -1419,6 +1419,10 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 			}
 			if eventType == "error" || eventType == "response.failed" {
 				markOpenAICyberPolicyEvent(c, upstreamMessage, http.StatusOK, &usage)
+				if turn == 1 && !wroteDownstream && turnPreviousResponseID == "" && s.codexAutoSwitch(account, 0, upstreamMessage) {
+					lease.MarkBroken()
+					return nil, s.newOpenAIStreamFailoverErrorWithModel(c, account, false, "", upstreamMessage, extractOpenAISSEErrorMessage(upstreamMessage), mappedModel, lease.HandshakeHeaders())
+				}
 			}
 			terminateOnRelayedError := false
 			if eventType == "error" {

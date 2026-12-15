@@ -95,6 +95,7 @@ func TestCodexIncrementalExecRealAuditsBeforeSideEffects(t *testing.T) {
 						if recognized {
 							require.Contains(t, observed[0], "audit current request")
 							require.NotContains(t, observed[0], "Updated tool definition")
+							require.NotContains(t, observed[0], "non-content metadata")
 							assertCodexCLIIngressNoSideEffects(t, boundary)
 						} else {
 							require.Equal(t, int32(1), boundary.userSlots.Load(), "unknown content must pass audit and reach admission")

@@ -728,6 +728,11 @@ readLoop:
 
 		if eventType == "error" || eventType == "response.failed" {
 			markOpenAICyberPolicyEvent(c, message, http.StatusOK, usage)
+			if !clientDisconnected && !wroteDownstream && !responseCommitted && tokenEventCount == 0 &&
+				previousResponseID == "" && s.codexAutoSwitch(account, 0, message) {
+				lease.MarkBroken()
+				return nil, s.newOpenAIStreamFailoverErrorWithModel(c, account, false, "", message, extractOpenAISSEErrorMessage(message), mappedModel, lease.HandshakeHeaders())
+			}
 		}
 
 		if eventType == "error" {

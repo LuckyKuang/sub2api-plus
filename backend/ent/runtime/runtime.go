@@ -737,16 +737,22 @@ func init() {
 	channelmonitor.DefaultJitterSeconds = channelmonitorDescJitterSeconds.Default.(int)
 	// channelmonitor.JitterSecondsValidator is a validator for the "jitter_seconds" field. It is called by the builders before save.
 	channelmonitor.JitterSecondsValidator = channelmonitorDescJitterSeconds.Validators[0].(func(int) error)
+	// channelmonitorDescDailyWindow is the schema descriptor for daily_window field.
+	channelmonitorDescDailyWindow := channelmonitorFields[13].Descriptor()
+	// channelmonitor.DefaultDailyWindow holds the default value on creation for the daily_window field.
+	channelmonitor.DefaultDailyWindow = channelmonitorDescDailyWindow.Default.(string)
+	// channelmonitor.DailyWindowValidator is a validator for the "daily_window" field. It is called by the builders before save.
+	channelmonitor.DailyWindowValidator = channelmonitorDescDailyWindow.Validators[0].(func(string) error)
 	// channelmonitorDescExtraHeaders is the schema descriptor for extra_headers field.
-	channelmonitorDescExtraHeaders := channelmonitorFields[16].Descriptor()
+	channelmonitorDescExtraHeaders := channelmonitorFields[17].Descriptor()
 	// channelmonitor.DefaultExtraHeaders holds the default value on creation for the extra_headers field.
 	channelmonitor.DefaultExtraHeaders = channelmonitorDescExtraHeaders.Default.(map[string]string)
 	// channelmonitorDescStreamProbe is the schema descriptor for stream_probe field.
-	channelmonitorDescStreamProbe := channelmonitorFields[17].Descriptor()
+	channelmonitorDescStreamProbe := channelmonitorFields[18].Descriptor()
 	// channelmonitor.DefaultStreamProbe holds the default value on creation for the stream_probe field.
 	channelmonitor.DefaultStreamProbe = channelmonitorDescStreamProbe.Default.(bool)
 	// channelmonitorDescBodyOverrideMode is the schema descriptor for body_override_mode field.
-	channelmonitorDescBodyOverrideMode := channelmonitorFields[18].Descriptor()
+	channelmonitorDescBodyOverrideMode := channelmonitorFields[19].Descriptor()
 	// channelmonitor.DefaultBodyOverrideMode holds the default value on creation for the body_override_mode field.
 	channelmonitor.DefaultBodyOverrideMode = channelmonitorDescBodyOverrideMode.Default.(string)
 	// channelmonitor.BodyOverrideModeValidator is a validator for the "body_override_mode" field. It is called by the builders before save.

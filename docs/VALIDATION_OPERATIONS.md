@@ -8,6 +8,13 @@ full matrix for a `release/*` candidate. A new head or default-branch base
 requires a new proof. CI may run alongside local validation for the same
 candidate; neither result substitutes for the other.
 
+For a standalone complete check on a clean candidate, run
+`python3 skills/push-cli/scripts/push_cli.py check --profile full --serial`.
+Every local full run follows the shared inventory sequentially and stops on
+the first failed command. This includes automatic escalation under `check`
+and `submit-pr`. The `--serial` flag alone preserves auto selection and
+can also serialize a focused run. Each tool retains its own worker settings.
+
 ## macOS Colima
 
 macOS validation and deployment use Colima with the Docker runtime, Compose and
@@ -60,6 +67,16 @@ starts it and allows a bounded Docker-readiness retry. Docker Engine and Compose
 must be available there; the launcher never starts host Docker or installs a
 daemon automatically.
 
+Windows validation must read source from an independent checkout on the WSL2
+Linux filesystem. Pass that absolute Linux path with `--wsl-checkout` or
+`SUB2API_VALIDATION_WSL_CHECKOUT`; `/mnt/*` Windows mounts are rejected. Keep
+editing on the host, commit and push through `skills/push-cli`, then run
+`git pull` in the WSL checkout before validation. The launcher verifies that the
+host and WSL checkout have the same clean branch and HEAD, that the WSL checkout
+is a standalone clone with its own `.git` directory and matching origin, and
+that the exact base commit is available. It never translates a Windows drive
+path into a validation source.
+
 An owned foreground `cat` process with piped stdin holds the selected WSL session
 for the action. Success, failure and interruption close stdin and join the child.
 No detached sleep, user startup task, systemd change or global WSL setting is
@@ -84,52 +101,28 @@ settings select the operator-managed path described in [CONTRIBUTING](../CONTRIB
 
 ## Source storage and I/O evidence
 
-WSL validation defaults to a fresh Git checkout on the container's Linux
-filesystem. It requires clean source and the exact recorded head; the exact base
-must be readable in its object store. Git probes disable optional index refresh
-locks so interrupted source reads cannot leave a host index lock. Mandatory
-locks for writes in the disposable clone remain enabled.
-The clone shares source objects read-only,
-but owns its index, refs, source and build outputs. The frozen Linux dependency
-generation remains reusable. Checkout conversion follows the effective Windows
-Git settings, including system and user settings, for the clean-source probe
-and the disposable checkout. A linked Windows worktree with an absolute Git
-pointer gets a translated, read-only pointer mounted in the container.
-Post-matrix host worktree/base/head checks still run.
-The private checkout path depends only on the resolved source location, preserving
-Go build-cache identity across disposable containers without changing compiler
-flags. Each invocation creates the directory exclusively; an existing active or
-stale path is rejected, never reused or removed by a competing invocation. Separate
-containers have isolated writable layers at the same path.
+WSL validation reads the verified Linux checkout, then creates a fresh
+exact-commit checkout on the validation container's Linux filesystem. It requires
+clean source and the exact recorded head; the exact base must be readable in the
+WSL checkout's object store. Git probes disable optional index refresh locks so
+interrupted source reads cannot leave an index lock. Mandatory locks for writes
+in the disposable clone remain enabled.
+
+The clone shares source objects read-only, but owns its index, refs, source and
+build outputs. The frozen Linux dependency generation remains reusable. Checkout
+conversion follows the WSL checkout's Git settings for the clean-source probe and
+the disposable checkout. Post-matrix host worktree/base/head checks still run.
+The private checkout path depends only on the resolved WSL source location,
+preserving Go build-cache identity across disposable containers without changing
+compiler flags. Each invocation creates the directory exclusively; an existing
+active or stale path is rejected, never reused or removed by a competing
+invocation. Separate containers have isolated writable layers at the same path.
 The checkout is removed in `finally` and lives in the `--rm` container writable
 layer, so a stopped-container sweep also reclaims interrupted snapshots.
 
-`check --wsl-workspace bind` retains direct-bind execution for diagnosis. The same
-selected matrix, resource limits and proof rules apply to both storage modes. macOS
-and Linux continue to use their platform runtime and ordinary source binding.
-
-For an isolated filesystem comparison, run this **inside the pinned validation
-container**, with the clean Windows source mounted as `/workspace` and the same
-four-CPU/eight-GiB limits:
-
-```bash
-python3 tools/validation_workspace.py benchmark --source /workspace \
-  --head "$(git rev-parse HEAD)" --base "$(git rev-parse origin/main)" \
-  --report /tmp/sub2api-validation-report/io.json
-```
-
-Mount `/tmp/sub2api-validation-report` to the persistent report directory if the
-comparison must survive container deletion. The comparison reads the same tracked
-bytes in both locations and alternates order for three paired rounds. An initial
-parity pass reads both trees, synchronizes only LF/CRLF representation differences
-in the disposable benchmark tree, and rejects other differences. Each measured
-pair must have the same content digest. The report records preparation time and
-the number of representation corrections. It measures repeated file reads, not clean OS
-caches, application speed, network throughput or IOPS. Do not flush global OS
-caches or extrapolate this ratio into an end-to-end speed claim. Compare full
-matrix summaries for the latter, retaining toolchain, head, limits and dependency
-cache state. Microsoft's [filesystem guidance](https://learn.microsoft.com/en-us/windows/wsl/filesystems)
-explains why a Linux checkout is the candidate to measure.
+Windows bind-mount validation and the `--wsl-workspace bind` diagnostic mode are
+not supported. macOS and Linux continue to use their platform runtime and
+ordinary source binding.
 
 ## Progress and retained evidence
 

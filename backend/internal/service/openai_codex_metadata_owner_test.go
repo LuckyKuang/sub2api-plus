@@ -62,6 +62,7 @@ func codexMetadataOwnerInput(t *testing.T, messages bool) ([]byte, string) {
 		"forked_from_thread_id": "legacy-parent", "turn_id": "legacy-turn", "parent_turn_id": "legacy-turn",
 		"root_turn_id": "legacy-turn", "window_id": "legacy-thread:4", "context_window_id": "legacy-context-window",
 		"turn_started_at_unix_ms": int64(1730000000000), "installation_id": "legacy-installation",
+		"opaque": json.Number("9007199254740993"),
 	}
 	encoded, err := json.Marshal(metadata)
 	require.NoError(t, err)
@@ -70,6 +71,7 @@ func codexMetadataOwnerInput(t *testing.T, messages bool) ([]byte, string) {
 		"forked_from_thread_id": "legacy-parent", "turn_id": "legacy-turn", "parent_turn_id": "legacy-turn",
 		"root_turn_id": "legacy-turn", "x-codex-window-id": "legacy-thread:4",
 		"context_window_id": "legacy-context-window", "x-codex-turn-metadata": string(encoded),
+		"opaque": json.Number("9007199254740993"),
 	}
 	payload := map[string]any{
 		"model": "gpt-5.4", "instructions": "be helpful", "stream": false,
@@ -121,10 +123,10 @@ func TestCodexHTTPMetadataUsesAcquiredOwnerAfterSelectedRowRelink(t *testing.T) 
 			newAccount := func(principal string) *Account {
 				selected := codexMetadataOwnerAccount(principal, adapter == "passthrough")
 				proxyURL := oldProxyServer.URL
-				ua := "codex_cli_rs/0.177.3 (Ubuntu 24.04; x86_64) xterm-256color"
+				ua := "codex_cli_rs/0.177.4 (Ubuntu 24.04; x86_64) xterm-256color"
 				if principal == "new" {
 					proxyURL = newProxyServer.URL
-					ua = "codex_vscode/0.177.3 (Windows 11; aarch64) WindowsTerminal"
+					ua = "codex_vscode/0.177.4 (Windows 11; aarch64) WindowsTerminal"
 				}
 				parsed, err := url.Parse(proxyURL)
 				require.NoError(t, err)
@@ -204,9 +206,9 @@ func TestCodexHTTPMetadataUsesAcquiredOwnerAfterSelectedRowRelink(t *testing.T) 
 			newOnly := send("new", false)
 			require.Equal(t, "old", raced.proxy, "the actual HTTP transport must use the acquired grant's proxy")
 			require.Equal(t, "new", newOnly.proxy)
-			require.Equal(t, "codex_cli_rs/0.177.3 (Ubuntu 24.04; x86_64) xterm-256color", raced.headers.Get("User-Agent"))
+			require.Equal(t, "codex_cli_rs/0.177.4 (Ubuntu 24.04; x86_64) xterm-256color", raced.headers.Get("User-Agent"))
 			require.Equal(t, "codex_cli_rs", raced.headers.Get("Originator"))
-			require.Equal(t, "0.177.3", raced.headers.Get("Version"))
+			require.Equal(t, "0.177.4", raced.headers.Get("Version"))
 			require.Equal(t, "codex_vscode", newOnly.headers.Get("Originator"))
 			require.Equal(t, "Bearer old-token", raced.headers.Get("Authorization"))
 			require.Equal(t, "old-principal", raced.headers.Get("Chatgpt-Account-Id"))
@@ -247,6 +249,7 @@ func TestCodexHTTPMetadataUsesAcquiredOwnerAfterSelectedRowRelink(t *testing.T) 
 			racedTurnMetadata := gjson.Parse(raced.headers.Get("x-codex-turn-metadata"))
 			newTurnMetadata := gjson.Parse(newOnly.headers.Get("x-codex-turn-metadata"))
 			require.True(t, racedTurnMetadata.IsObject())
+			require.Equal(t, "9007199254740993", racedTurnMetadata.Get("opaque").Raw)
 			require.Equal(t, "11111111-1111-4111-8111-111111111111", racedTurnMetadata.Get("installation_id").String())
 			require.Equal(t, "22222222-2222-4222-8222-222222222222", newTurnMetadata.Get("installation_id").String())
 			for _, field := range []string{"session_id", "thread_id", "parent_thread_id", "forked_from_thread_id", "turn_id", "parent_turn_id", "root_turn_id", "window_id", "context_window_id"} {
@@ -266,6 +269,8 @@ func TestCodexHTTPMetadataUsesAcquiredOwnerAfterSelectedRowRelink(t *testing.T) 
 				racedMetadata := gjson.GetBytes(raced.body, "client_metadata")
 				newMetadata := gjson.GetBytes(newOnly.body, "client_metadata")
 				require.True(t, racedMetadata.IsObject())
+				require.Equal(t, "9007199254740993", racedMetadata.Get("opaque").Raw)
+				require.Equal(t, "9007199254740993", gjson.Get(racedMetadata.Get("x-codex-turn-metadata").String(), "opaque").Raw)
 				require.JSONEq(t, oldMetadata.Raw, racedMetadata.Raw)
 				require.Equal(t, "11111111-1111-4111-8111-111111111111", racedMetadata.Get("x-codex-installation-id").String())
 				for _, field := range []string{"session_id", "thread_id", "parent_thread_id", "turn_id", "x-codex-window-id", "context_window_id"} {
@@ -357,7 +362,7 @@ func TestCodexAPIKeyDestinationAndOverridesUseAcquiredGrant(t *testing.T) {
 				defer newServer.Close()
 				selected := &Account{ID: 9705, Platform: PlatformOpenAI, Type: AccountTypeAPIKey, Credentials: map[string]any{
 					"api_key": "old-key", "base_url": oldServer.URL, "header_override_enabled": true,
-					"user_agent":       "codex_vscode/0.177.3 (Ubuntu 24.04; aarch64) vscode",
+					"user_agent":       "codex_vscode/0.177.4 (Ubuntu 24.04; aarch64) vscode",
 					"header_overrides": map[string]any{"X-Acquired-Grant": "old"}}}
 				ctx := WithOutboundIdentityScope(t.Context(), nil)
 				recordRequestCredentialOwner(ctx, selected, "old-key")
@@ -411,9 +416,9 @@ func TestCodexAPIKeyDestinationAndOverridesUseAcquiredGrant(t *testing.T) {
 				require.Equal(t, strings.TrimPrefix(oldServer.URL, "http://"), wire.host, "the acquired API key cannot acquire the replacement OAuth Host")
 				require.Equal(t, "Bearer old-key", wire.headers.Get("Authorization"))
 				require.Equal(t, "old", wire.headers.Get("X-Acquired-Grant"))
-				require.Equal(t, "codex_vscode/0.177.3 (Ubuntu 24.04; aarch64) vscode", wire.headers.Get("User-Agent"))
+				require.Equal(t, "codex_vscode/0.177.4 (Ubuntu 24.04; aarch64) vscode", wire.headers.Get("User-Agent"))
 				require.Equal(t, "codex_vscode", wire.headers.Get("Originator"))
-				require.Equal(t, "0.177.3", wire.headers.Get("Version"))
+				require.Equal(t, "0.177.4", wire.headers.Get("Version"))
 				require.Empty(t, wire.headers.Get("Chatgpt-Account-Id"))
 				if transport != "websocket" {
 					require.True(t, gjson.GetBytes(wire.body, "store").Bool(), "an OpenAI API-key body cannot adopt replacement native-CN stateless normalization")

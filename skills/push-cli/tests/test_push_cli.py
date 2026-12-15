@@ -138,6 +138,7 @@ class ProbeRuntimeTest(unittest.TestCase):
 
     def test_windows_requires_wsl2_before_any_docker_probe(self) -> None:
         with (
+            mock.patch.dict(os.environ, {push_cli.validation_runtime.WSL_CHECKOUT_ENV: "/home/fixture/repo"}),
             mock.patch.object(push_cli.platform, "system", return_value="Windows"),
             mock.patch.object(push_cli.shutil, "which", return_value=None),
             mock.patch.object(push_cli, "probe_docker") as probe_docker,
@@ -147,22 +148,48 @@ class ProbeRuntimeTest(unittest.TestCase):
 
         probe_docker.assert_not_called()
 
+    def test_windows_requires_linux_checkout_before_any_docker_probe(self) -> None:
+        with (
+            mock.patch.dict(os.environ, {}, clear=True),
+            mock.patch.object(push_cli.platform, "system", return_value="Windows"),
+            mock.patch.object(push_cli, "probe_docker") as probe_docker,
+        ):
+            with self.assertRaisesRegex(push_cli.PushCliError, "independent checkout"):
+                push_cli.probe_runtime()
+        probe_docker.assert_not_called()
+
+    def test_windows_rejects_windows_mount_checkout(self) -> None:
+        with (
+            mock.patch.dict(os.environ, {
+                push_cli.validation_runtime.WSL_CHECKOUT_ENV: "/mnt/c/DevTools/sub2api-plus",
+            }),
+            mock.patch.object(push_cli.platform, "system", return_value="Windows"),
+            mock.patch.object(push_cli, "probe_docker") as probe_docker,
+        ):
+            with self.assertRaisesRegex(push_cli.PushCliError, "/mnt/.*forbidden"):
+                push_cli.probe_runtime()
+        probe_docker.assert_not_called()
+
     def test_windows_starts_a_supported_stopped_distribution(self) -> None:
         # An idle WSL shutdown must not require a user-owned keepalive process.
         wsl = "C:/Windows/System32/wsl.exe"
         def captured(command, **kwargs):
             if command == [wsl, "-l", "-v"]:
                 return "NAME STATE VERSION\nUbuntu Stopped 2\nFedora Running 2"
-            return "/mnt/c/repo"
+            self.fail(f"unexpected command: {command}")
         with (
+            mock.patch.dict(os.environ, {push_cli.validation_runtime.WSL_CHECKOUT_ENV: "/home/fixture/repo"}),
             mock.patch.object(push_cli.platform, "system", return_value="Windows"),
             mock.patch.object(push_cli.shutil, "which", return_value=wsl),
             mock.patch.object(push_cli, "capture", side_effect=captured),
             mock.patch.object(push_cli, "probe_docker", return_value=(True, "Docker Compose")) as probe,
+            mock.patch.object(push_cli.validation_runtime, "verify_wsl_checkout") as verify,
         ):
             runtime = push_cli.probe_runtime()
         self.assertEqual("wsl2-docker", runtime.name)
+        self.assertEqual("/home/fixture/repo", runtime.compose_root)
         probe.assert_called_once_with((wsl, "-d", "Ubuntu", "--exec"))
+        verify.assert_called_once()
 
     def test_windows_uses_docker_inside_running_wsl2_linux(self) -> None:
         wsl = "C:/Windows/System32/wsl.exe"
@@ -171,19 +198,12 @@ class ProbeRuntimeTest(unittest.TestCase):
         def captured(command: list[str], **_: object) -> str:
             if command == [wsl, "-l", "-v"]:
                 return "NAME STATE VERSION\nUbuntu-24.04 Running 2"
-            if command == [
-                wsl,
-                "-d",
-                "Ubuntu-24.04",
-                "--exec",
-                "wslpath",
-                "-a",
-                "C:/DevTools/code/github/sub2api-plus",
-            ]:
-                return "/mnt/c/DevTools/code/github/sub2api-plus"
             self.fail(f"unexpected command: {command}")
 
         with (
+            mock.patch.dict(os.environ, {
+                push_cli.validation_runtime.WSL_CHECKOUT_ENV: "/home/fixture/sub2api-plus-validation",
+            }),
             mock.patch.object(push_cli.platform, "system", return_value="Windows"),
             mock.patch.object(
                 push_cli.shutil,
@@ -197,21 +217,21 @@ class ProbeRuntimeTest(unittest.TestCase):
                 "probe_docker",
                 return_value=(True, "Docker Compose version v2.40.0"),
             ) as probe_docker,
+            mock.patch.object(push_cli.validation_runtime, "verify_wsl_checkout") as verify,
         ):
             runtime = push_cli.probe_runtime()
 
         prefix = (wsl, "-d", "Ubuntu-24.04", "--exec")
         self.assertEqual("wsl2-docker", runtime.name)
         self.assertEqual(prefix, runtime.prefix)
-        self.assertEqual(
-            "/mnt/c/DevTools/code/github/sub2api-plus",
-            runtime.compose_root,
-        )
+        self.assertEqual("/home/fixture/sub2api-plus-validation", runtime.compose_root)
         probe_docker.assert_called_once_with(prefix)
+        verify.assert_called_once()
 
     def test_windows_never_falls_back_to_host_docker(self) -> None:
         wsl = "C:/Windows/System32/wsl.exe"
         with (
+            mock.patch.dict(os.environ, {push_cli.validation_runtime.WSL_CHECKOUT_ENV: "/home/fixture/repo"}),
             mock.patch.object(push_cli.platform, "system", return_value="Windows"),
             mock.patch.object(
                 push_cli.shutil,
@@ -240,6 +260,7 @@ class ProbeRuntimeTest(unittest.TestCase):
     def test_windows_rejects_non_debian_ubuntu_distributions(self) -> None:
         wsl = "C:/Windows/System32/wsl.exe"
         with (
+            mock.patch.dict(os.environ, {push_cli.validation_runtime.WSL_CHECKOUT_ENV: "/home/fixture/repo"}),
             mock.patch.object(push_cli.platform, "system", return_value="Windows"),
             mock.patch.object(
                 push_cli.shutil,
@@ -275,11 +296,10 @@ class ProbeRuntimeTest(unittest.TestCase):
                     "FedoraLinux-42 Running 2\n"
                     "Debian Running 2"
                 )
-            if command == [wsl, "-d", "Debian", "--exec", "wslpath", "-a", "/repo"]:
-                return "/mnt/c/repo"
             self.fail(f"unexpected command: {command}")
 
         with (
+            mock.patch.dict(os.environ, {push_cli.validation_runtime.WSL_CHECKOUT_ENV: "/home/fixture/repo"}),
             mock.patch.object(push_cli.platform, "system", return_value="Windows"),
             mock.patch.object(
                 push_cli.shutil,
@@ -293,12 +313,13 @@ class ProbeRuntimeTest(unittest.TestCase):
                 "probe_docker",
                 return_value=(True, "Docker Compose version v2.40.0"),
             ) as probe_docker,
+            mock.patch.object(push_cli.validation_runtime, "verify_wsl_checkout"),
         ):
             runtime = push_cli.probe_runtime()
 
         probe_docker.assert_called_once_with((wsl, "-d", "Debian", "--exec"))
         self.assertEqual("wsl2-docker", runtime.name)
-        self.assertEqual("/mnt/c/repo", runtime.compose_root)
+        self.assertEqual("/home/fixture/repo", runtime.compose_root)
 
     def test_windows_parses_utf16_default_marker_and_ignores_other_distros(self) -> None:
         wsl = "C:/Windows/System32/wsl.exe"
@@ -311,11 +332,10 @@ class ProbeRuntimeTest(unittest.TestCase):
         def captured(command: list[str], **_: object) -> str:
             if command == [wsl, "-l", "-v"]:
                 return listing
-            if command == [wsl, "-d", "Ubuntu-24.04", "--exec", "wslpath", "-a", "/repo"]:
-                return "/mnt/c/repo"
             self.fail(f"unexpected command: {command}")
 
         with (
+            mock.patch.dict(os.environ, {push_cli.validation_runtime.WSL_CHECKOUT_ENV: "/home/fixture/repo"}),
             mock.patch.object(push_cli.platform, "system", return_value="Windows"),
             mock.patch.object(
                 push_cli.shutil,
@@ -329,11 +349,13 @@ class ProbeRuntimeTest(unittest.TestCase):
                 "probe_docker",
                 return_value=(True, "Docker Compose version v2.40.0"),
             ) as probe_docker,
+            mock.patch.object(push_cli.validation_runtime, "verify_wsl_checkout"),
         ):
             runtime = push_cli.probe_runtime()
 
         probe_docker.assert_called_once_with((wsl, "-d", "Ubuntu-24.04", "--exec"))
         self.assertEqual("wsl2-docker", runtime.name)
+        self.assertEqual("/home/fixture/repo", runtime.compose_root)
 
 
 class DebianUbuntuNameTest(unittest.TestCase):
@@ -437,6 +459,76 @@ class FrontendSecurityCheckTest(unittest.TestCase):
 
 
 class LocalChecksTest(unittest.TestCase):
+    # AGENTS.md Verification. Every full run must finish each command before
+    # starting the next, including light frontend work and the final audit.
+    # A failure stops subsequent effects. Focused work keeps its selected scope.
+    def test_full_runs_in_inventory_order_and_stops_at_first_failure(self) -> None:
+        inventory = [
+            ("Backend unit tests", "backend-tests"),
+            ("Backend integration tests", "backend-tests"),
+            ("Seven-provider required unit regressions", "backend-tests"),
+            ("Seven-provider required integration regressions", "backend-tests"),
+            ("Backend lint", "backend-lint-policy"),
+            ("Frontend frozen install", "frontend"),
+            ("Frontend production build", "frontend"),
+            ("Release policy tests", "backend-lint-policy"),
+        ]
+        steps = [push_cli.validation_checks.ValidationStep(name, ["fixture"], Path("/repo"), lane)
+                 for name, lane in inventory]
+        for runtime in ("colima-docker", "wsl2-docker", "docker"):
+            for failed in (None, "Backend integration tests", "Release policy tests"):
+                with self.subTest(runtime=runtime, failed=failed):
+                    events = []
+                    def execute(name, *args, **kwargs):
+                        events.append(("start", name))
+                        if name == failed:
+                            raise push_cli.PushCliError("fixture failure")
+                        # Allow an erroneously concurrent lane to start.
+                        if name == "Backend unit tests":
+                            time.sleep(0.02)
+                        events.append(("end", name))
+
+                    with (
+                        mock.patch.object(push_cli, "run_command", return_value=subprocess.CompletedProcess([], 1, "")),
+                        mock.patch.object(push_cli.validation_checks, "full_steps", return_value=steps),
+                        mock.patch.object(push_cli, "run_step", side_effect=execute),
+                        mock.patch.object(push_cli, "run_frontend_security_check",
+                                          side_effect=lambda **kw: execute("audit")),
+                    ):
+                        def run():
+                            push_cli.run_local_checks("origin", "feature", push_cli.Runtime(runtime))
+                        if failed:
+                            with self.assertRaisesRegex(push_cli.PushCliError, "fixture failure"):
+                                run()
+                        else:
+                            run()
+                    expected = []
+                    for name, _ in inventory:
+                        expected.append(("start", name))
+                        if name == failed:
+                            break
+                        expected.append(("end", name))
+                    else:
+                        expected.extend([("start", "audit"), ("end", "audit")])
+                    self.assertEqual(expected, events)
+
+    def test_unresolved_or_finalization_profile_cannot_start_application_matrix(self) -> None:
+        # Only resolved full and focused profiles own application checks.
+        # Reject auto and metadata-only finalization before any command or audit.
+        for profile in (push_cli.AUTO_PROFILE, push_cli.FINALIZATION_PROFILE):
+            with (
+                self.subTest(profile=profile),
+                mock.patch.object(push_cli, "run_command") as command,
+                mock.patch.object(push_cli, "run_step") as step,
+                mock.patch.object(push_cli, "run_frontend_security_check") as audit,
+            ):
+                with self.assertRaisesRegex(push_cli.PushCliError, "resolved"):
+                    push_cli.run_local_checks("origin", "feature", push_cli.Runtime("docker"),
+                                              profile=profile)
+                command.assert_not_called()
+                step.assert_not_called()
+                audit.assert_not_called()
+
     def test_focused_local_checks_use_scope_and_skip_unselected_frontend_audit(self) -> None:
         scope = {"paths": ["docs/guide.md"], "go_packages": [], "frontend_files": [],
                  "frontend_full": False, "lanes": ["repository-policy"]}
@@ -461,43 +553,35 @@ class LocalChecksTest(unittest.TestCase):
         run_step.assert_called_once()
         audit.assert_not_called()
 
-    def test_required_provider_go_commands_do_not_overlap_frontend_build(self):
-        for provider_step in ("Seven-provider required unit regressions",
-                              "Seven-provider required integration regressions"):
-            with self.subTest(provider_step=provider_step):
-                frontend_started = threading.Event()
-                go_started = threading.Event()
-                go_active = threading.Event()
-                steps = [
-                    push_cli.validation_checks.ValidationStep(
-                        provider_step, ["python3", "gate.py"], Path("/repo"), "backend-tests"),
-                    push_cli.validation_checks.ValidationStep(
-                        "Frontend frozen install", ["pnpm", "install"], Path("/repo"), "frontend"),
-                    push_cli.validation_checks.ValidationStep(
-                        "Frontend production build", ["pnpm", "build"], Path("/repo"), "frontend"),
-                ]
+    def test_full_inventory_runs_provider_gates_before_frontend_work(self) -> None:
+        # The real full inventory must retain both provider gates and their
+        # ordering even when the caller does not request --serial.
+        with (
+            mock.patch.object(push_cli, "ROOT", Path("/repo")),
+            mock.patch.object(push_cli, "run_command", return_value=subprocess.CompletedProcess([], 1, "")),
+            mock.patch.object(push_cli, "run_step") as run_step,
+            mock.patch.object(push_cli, "run_frontend_security_check"),
+        ):
+            push_cli.run_local_checks("origin", "feature", push_cli.Runtime("docker"))
+        names = [call.args[0] for call in run_step.call_args_list]
+        required = [
+            "Backend unit tests", "Backend integration tests",
+            "Seven-provider required unit regressions",
+            "Seven-provider required integration regressions",
+            "Backend lint", "Frontend frozen install", "Frontend production build",
+        ]
+        self.assertEqual(required, [name for name in names if name in required])
 
-                def step(name, *args, **kwargs):
-                    if name == "Frontend frozen install":
-                        frontend_started.set()
-                        self.assertTrue(go_started.wait(3))
-                    elif name == provider_step:
-                        self.assertTrue(frontend_started.wait(3))
-                        go_active.set()
-                        go_started.set()
-                        time.sleep(0.05)
-                        go_active.clear()
-                    elif name == "Frontend production build":
-                        self.assertFalse(go_active.is_set(), "provider Go gate and frontend build must share the memory slot")
-
-                with (
-                    mock.patch.object(push_cli, "ROOT", Path("/repo")),
-                    mock.patch.object(push_cli, "run_command", return_value=subprocess.CompletedProcess([], 1, "")),
-                    mock.patch.object(push_cli.validation_checks, "full_steps", return_value=steps),
-                    mock.patch.object(push_cli, "run_step", side_effect=step),
-                    mock.patch.object(push_cli, "run_frontend_security_check"),
-                ):
-                    push_cli.run_local_checks("origin", "feature", push_cli.Runtime("docker"))
+    def run_mixed_focused_checks(self):
+        # Focused checks still allow light work to overlap within the VM budget.
+        push_cli.run_local_checks(
+            "origin", "feature", push_cli.Runtime("docker"),
+            profile=push_cli.FOCUSED_PROFILE,
+            scope={"paths": ["backend/a.go", "frontend/src/a.ts"],
+                   "go_packages": ["./internal/a"], "frontend_files": ["src/a.ts"],
+                   "frontend_full": True, "lanes": ["test-unit", "test-integration",
+                                                    "golangci-lint", "frontend"]},
+        )
 
     def test_cold_go_compilation_and_frontend_build_do_not_share_the_memory_budget(self):
         # Observed cold compilation plus frontend production build exhausted the
@@ -524,9 +608,9 @@ class LocalChecksTest(unittest.TestCase):
             mock.patch.object(push_cli, 'run_step', side_effect=step),
             mock.patch.object(push_cli, 'run_frontend_security_check'),
         ):
-            push_cli.run_local_checks('origin', 'feature', push_cli.Runtime('docker'))
+            self.run_mixed_focused_checks()
 
-    def test_go_lint_waits_for_tests_while_frontend_can_overlap(self) -> None:
+    def test_focused_go_lint_waits_for_tests_while_frontend_can_overlap(self) -> None:
         # The prescribed 8-GiB runtime cannot sustain two Go analysis heaps
         # together. Keep all checks and allow the lighter frontend in parallel.
         frontend_started = threading.Event()
@@ -546,7 +630,7 @@ class LocalChecksTest(unittest.TestCase):
             mock.patch.object(push_cli, "run_step", side_effect=step),
             mock.patch.object(push_cli, "run_frontend_security_check"),
         ):
-            push_cli.run_local_checks("origin", "feature", push_cli.Runtime("docker"))
+            self.run_mixed_focused_checks()
 
     def test_static_checks_still_run_for_colima_runtime(self) -> None:
         git_miss = subprocess.CompletedProcess(["git"], 1, "")
@@ -593,7 +677,7 @@ class LocalChecksTest(unittest.TestCase):
         names = [call.args[0] for call in run_step.call_args_list]
         self.assertIn("Docker deployment helper syntax", names)
 
-    def test_parallel_frontend_tests_respect_validation_container_cpu_budget(self) -> None:
+    def test_focused_parallel_frontend_tests_respect_validation_container_cpu_budget(self) -> None:
         git_miss = subprocess.CompletedProcess(["git"], 1, "")
         with (
             mock.patch.object(push_cli, "ROOT", Path("/repo")),
@@ -601,7 +685,7 @@ class LocalChecksTest(unittest.TestCase):
             mock.patch.object(push_cli, "run_step") as run_step,
             mock.patch.object(push_cli, "run_frontend_security_check"),
         ):
-            push_cli.run_local_checks("origin", "feature", push_cli.Runtime("docker"))
+            self.run_mixed_focused_checks()
 
         frontend_test = next(
             call for call in run_step.call_args_list if call.args[0] == "Frontend tests"
@@ -1052,12 +1136,12 @@ class ValidationLaunchTest(unittest.TestCase):
             (git_dir / "commondir").write_text("../..\n", encoding="utf-8")
             runtime = push_cli.Runtime(
                 "wsl2-docker", ("wsl", "-d", "Debian", "--exec"),
-                "/mnt/c/project/tmp/candidate",
+                "/home/fixture/project/tmp/candidate",
             )
-            mount = push_cli.validation_runtime.worktree_git_mount(runtime, worktree)
-            self.assertEqual(
-                ["--volume", "/mnt/c/project/.git:/mnt/c/project/.git"], mount
-            )
+            with self.assertRaisesRegex(
+                push_cli.validation_runtime.ValidationRuntimeError, "independent clone"
+            ):
+                push_cli.validation_runtime.worktree_git_mount(runtime, worktree)
             native_mount = push_cli.validation_runtime.worktree_git_mount(
                 push_cli.Runtime("docker"), worktree
             )
@@ -1134,7 +1218,7 @@ class ValidationLaunchTest(unittest.TestCase):
         runtime = push_cli.Runtime(
             "wsl2-docker",
             (wsl, "-d", "Ubuntu-24.04", "--exec"),
-            "/mnt/c/repo",
+            "/home/fixture/repo",
         )
         with (
             mock.patch.dict(os.environ, {"GOMEMLIMIT": "off", "NODE_OPTIONS": "--max-old-space-size=256"}),
@@ -1177,7 +1261,7 @@ class ValidationLaunchTest(unittest.TestCase):
             [wsl, "-d", "Ubuntu-24.04", "--exec", "docker", "run", "--rm", "--cpus", "4", "--memory", "8G"],
             command[:11],
         )
-        self.assertIn("/mnt/c/repo:/mnt/c/repo", command)
+        self.assertIn("/home/fixture/repo:/home/fixture/repo", command)
         self.assertIn("SUB2API_VALIDATION_SOURCE_AUTOCRLF=true", command)
         fixtures.assert_called_once_with(runtime, root=Path("/repo"), needed=True)
         self.assertIn("GOMEMLIMIT=6GiB", command)
@@ -1455,7 +1539,7 @@ class ValidationCleanupTest(unittest.TestCase):
 
     def test_wsl_cleanup_deletes_only_stale_project_generations(self) -> None:
         prefix = ("wsl.exe", "-d", "Ubuntu-24.04", "--exec")
-        runtime = push_cli.Runtime("wsl2-docker", prefix, "/mnt/c/repo")
+        runtime = push_cli.Runtime("wsl2-docker", prefix, "/home/fixture/repo")
         commands: list[tuple[str, list[str]]] = []
 
         def capture(command: list[str]) -> str:
@@ -1619,7 +1703,7 @@ class MainFlowTest(unittest.TestCase):
             tag=tag,
             serial=serial,
             yes=want_yes,
-            wsl_workspace="linux",
+            wsl_checkout=None,
         )
 
     def test_check_rejects_dirty_worktree_before_runtime_start(self) -> None:
@@ -1701,7 +1785,7 @@ class MainFlowTest(unittest.TestCase):
         ):
             self.assertEqual(0, push_cli.main())
 
-        probe.assert_called_once_with()
+        probe.assert_called_once_with(None)
         ensure_image.assert_called_once()
         check.assert_not_called()
         clean.assert_not_called()
@@ -1775,7 +1859,7 @@ class MainFlowTest(unittest.TestCase):
             runtime,
             "origin",
             base_ref="a" * 40,
-            serial=False,
+            serial=True,
             exact_head="a" * 40,
             exact_base="a" * 40,
             source_mode="linux",
@@ -1835,7 +1919,8 @@ class MainFlowTest(unittest.TestCase):
         probe.assert_not_called()
 
     def test_submit_pr_runs_validation_before_push_and_pr_creation(self) -> None:
-        args = self.args("submit-pr")
+        # An automatic upgrade to full has the same serial boundary as explicit full.
+        args = self.args("submit-pr", profile=push_cli.AUTO_PROFILE)
         runtime = push_cli.Runtime("colima-docker", docker_context="colima")
         proof = push_cli.ValidationProof("a" * 40, "b" * 40)
         order: list[str] = []
@@ -1856,7 +1941,8 @@ class MainFlowTest(unittest.TestCase):
             mock.patch.object(push_cli, "probe_runtime", return_value=runtime),
             mock.patch.object(push_cli, "ensure_validation_image"),
             mock.patch.object(push_cli, "require_latest_base", return_value=proof),
-            mock.patch.object(push_cli, "launch_in_validation", side_effect=record("validate")),
+            mock.patch.object(push_cli, "classify_scope", return_value=(proof, None)),
+            mock.patch.object(push_cli, "launch_in_validation", side_effect=record("validate")) as launch,
             mock.patch.object(push_cli, "ensure_clean_after_checks"),
             mock.patch.object(push_cli, "require_unchanged_proof", side_effect=record("recheck")),
             mock.patch.object(push_cli, "push_branch", side_effect=record("push")),
@@ -1866,6 +1952,8 @@ class MainFlowTest(unittest.TestCase):
         ):
             self.assertEqual(0, push_cli.main())
 
+        self.assertEqual("full", launch.call_args.kwargs["profile"])
+        self.assertTrue(launch.call_args.kwargs["serial"])
         # A required success status can immediately trigger GitHub auto-merge.
         # The exact PR marker must already exist when that boundary opens.
         self.assertEqual(["validate", "recheck", "push", "pr", "status"], order)

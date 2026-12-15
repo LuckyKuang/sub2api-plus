@@ -61,6 +61,7 @@ REQUIRED_PATHS = (
     "docs/SECURITY_AUDIT_CONTENT_COVERAGE.md",
     "docs/OUTBOUND_IDENTITY.md",
     "skills/compress-cli",
+    "skills/task-cli/SKILL.md",
     "skills/push-cli",
     "skills/release-cli",
 )
@@ -145,6 +146,10 @@ PROTECTED_FRAGMENTS = {
         "macOS deployments also use Colima Docker",
         "Docker inside WSL2 Debian/Ubuntu on Windows",
         "Docker on Linux",
+        "On Windows, validation must use an independent checkout on the WSL2 Linux filesystem",
+        "/mnt/* Windows mounts are forbidden",
+        "commit and push host edits, then pull the WSL checkout before container validation",
+        "Run every full local validation matrix serially, including automatic escalation and release candidates",
         "Host-side validation is forbidden",
         "After every validation remove project validation containers, temporary resources, and historical writable snapshots",
         "Retain only project validation images and dependency caches whose deterministic identities match the current pinned toolchain and dependency-lock inputs",
@@ -197,6 +202,7 @@ PROTECTED_FRAGMENTS = {
         "Never reuse or retag a published version",
     ),
     "Local Skill": (
+        "Any agent adding or changing features can follow skills/task-cli/SKILL.md directly",
         "Use compress-cli at skills/compress-cli",
         "when a request creates, compresses, validates, or updates AGENTS.md repository rules",
     ),

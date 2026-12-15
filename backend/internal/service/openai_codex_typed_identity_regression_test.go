@@ -125,8 +125,11 @@ func TestNativeCodexCacheOmissionAndCustomSessionIndependence(t *testing.T) {
 // API keys. Each fixture states protocol IDs independently of the implementation.
 func TestCodexForwardWireKeepsIDGraphAndNativeCacheSemantics(t *testing.T) {
 	for _, accountType := range []string{"oauth", "oauth-passthrough", "apikey"} {
-		for _, withCache := range []bool{false, true} {
-			t.Run(fmt.Sprintf("%s/cache=%v", accountType, withCache), func(t *testing.T) {
+		for _, tc := range []struct{ withCache, object bool }{
+			{false, false}, {true, false}, {false, true}, {true, true},
+		} {
+			withCache, object := tc.withCache, tc.object
+			t.Run(fmt.Sprintf("%s/cache=%v/object=%v", accountType, withCache, object), func(t *testing.T) {
 				const session = "01912345-6789-7abc-8def-0123456789ab"
 				const thread = "01912345-7000-7fed-9234-123456789abc"
 				const turn = "01912345-7777-7123-b456-789012345678"
@@ -140,9 +143,15 @@ func TestCodexForwardWireKeepsIDGraphAndNativeCacheSemantics(t *testing.T) {
 					account.Credentials = map[string]any{"api_key": "wire-key"}
 				}
 				metadata := map[string]any{"session_id": session, "thread_id": thread, "turn_id": turn, "parent_turn_id": turn, "root_turn_id": turn, "window_id": thread + ":4", "turn_started_at_unix_ms": int64(1730000000000)}
+				const opaque = "9007199254740993"
+				metadata["opaque"] = json.Number(opaque)
 				encoded, err := json.Marshal(metadata)
 				require.NoError(t, err)
-				payload := map[string]any{"model": "gpt-5.6-sol", "instructions": "be helpful", "input": "hello", "stream": false, "client_metadata": map[string]any{"session_id": session, "thread_id": thread, "turn_id": turn, "x-codex-window-id": thread + ":4", "x-codex-turn-metadata": string(encoded)}}
+				var carrier any = string(encoded)
+				if object {
+					carrier = metadata
+				}
+				payload := map[string]any{"model": "gpt-5.6-sol", "instructions": "be helpful", "input": "hello", "stream": false, "client_metadata": map[string]any{"session_id": session, "thread_id": thread, "turn_id": turn, "x-codex-window-id": thread + ":4", "x-codex-turn-metadata": carrier, "opaque": json.Number(opaque)}}
 				if withCache {
 					payload["prompt_cache_key"] = "custom-account-independent-cache"
 				}
@@ -170,7 +179,7 @@ func TestCodexForwardWireKeepsIDGraphAndNativeCacheSemantics(t *testing.T) {
 				for _, h := range []string{"session-id", "thread-id", "x-client-request-id", "x-codex-window-id", "x-codex-turn-metadata"} {
 					require.Equal(t, request.Header.Get(h), again.Header.Get(h), h)
 				}
-				// The official 0.177.3 carrier mirrors the mapped owner value only.
+				// The official 0.177.4 carrier mirrors the mapped owner value only.
 				var declared []string
 				for key, values := range request.Header {
 					if strings.EqualFold(key, "x-codex-installation-id") {
@@ -193,6 +202,13 @@ func TestCodexForwardWireKeepsIDGraphAndNativeCacheSemantics(t *testing.T) {
 				require.Equal(t, request.Header.Get("session-id"), cm.Get("session_id").String())
 				require.Equal(t, request.Header.Get("thread-id"), cm.Get("thread_id").String())
 				require.Equal(t, cm.Get("turn_id").String(), gjson.GetBytes(sentAgain, "client_metadata.turn_id").String())
+				embedded := cm.Get("x-codex-turn-metadata")
+				require.NotEqual(t, turn, gjson.Get(embedded.String(), "turn_id").String())
+				require.Equal(t, cm.Get("turn_id").String(), gjson.Get(embedded.String(), "turn_id").String())
+				require.Equal(t, gjson.String, embedded.Type)
+				require.Equal(t, opaque, cm.Get("opaque").Raw)
+				require.Equal(t, opaque, gjson.Get(embedded.String(), "opaque").Raw)
+				require.Equal(t, opaque, gjson.Get(request.Header.Get("x-codex-turn-metadata"), "opaque").Raw)
 				var headerMetadata, bodyMetadata map[string]any
 				require.NoError(t, json.Unmarshal([]byte(request.Header.Get("x-codex-turn-metadata")), &headerMetadata))
 				require.NoError(t, json.Unmarshal([]byte(cm.Get("x-codex-turn-metadata").String()), &bodyMetadata))

@@ -170,6 +170,31 @@ describe('MonitorFormDialog linked account selector', () => {
     monitorUpdate.mockReset().mockResolvedValue({})
   })
 
+  // docs/CHANNEL_MONITOR.md — load and save overnight, block equal clocks, clear to all day.
+  it('edits the daily window without saving invalid or stale values', async () => {
+    const wrapper = mountDialog(makeMonitor({ daily_window: '22:30-06:00' }))
+    await flushPromises()
+    const form = wrapper.get('#channel-monitor-form')
+    const times = wrapper.findAllComponents({ name: 'DateTimePicker' })
+    expect(times.map(input => input.props('modelValue'))).toEqual(['22:30', '06:00'])
+    await form.trigger('submit')
+    await flushPromises()
+    expect(monitorUpdate).toHaveBeenCalledWith(42, expect.objectContaining({ daily_window: '22:30-06:00' }))
+    times[1].vm.$emit('update:modelValue', '22:30')
+    await form.trigger('submit')
+    expect(monitorUpdate).toHaveBeenCalledTimes(1)
+    wrapper.getComponent('#monitor-window').vm.$emit('update:modelValue', false)
+    await nextTick()
+    expect(wrapper.findComponent({ name: 'DateTimePicker' }).exists()).toBe(false)
+    await form.trigger('submit')
+    await flushPromises()
+    expect(monitorUpdate).toHaveBeenLastCalledWith(42, expect.objectContaining({ daily_window: '' }))
+    await wrapper.setProps({ monitor: null })
+    wrapper.getComponent('#monitor-window').vm.$emit('update:modelValue', true)
+    await nextTick()
+    expect(wrapper.findAllComponents({ name: 'DateTimePicker' }).map(input => input.props('modelValue'))).toEqual(['08:00', '18:00'])
+  })
+
   it('loads, saves and clears streaming selection through the monitor form', async () => {
     const wrapper = mountDialog(makeMonitor({ stream_probe: true }))
     await flushPromises()

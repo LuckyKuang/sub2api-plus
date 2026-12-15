@@ -2,9 +2,9 @@
 """Real interactive consumer for the Go gateway's isolated safety notice fixture.
 
 The maintained official wire gate calls this through the Go test. Expectations
-come from the reviewed official 0.177.3 TUI, not gateway projection internals:
+come from the reviewed official 0.177.4 TUI, not gateway projection internals:
 codex-rs/tui/src/chatwidget/safety_buffering.rs at
-58a34cdec07973026e933ce8ee6d436df11d22b9.
+50c90d2e9294930c2a5ee77eb106498f1e2a096e.
 """
 
 from __future__ import annotations

@@ -25,6 +25,11 @@ security/audit/identity/provider transport, billing/pricing, unknown paths and
 empty diffs fail closed to the complete matrix. A focused proof binds the exact
 base/head and canonical scope digest.
 
+The local launcher runs every resolved full matrix one step at a time,
+including escalations from ordinary PRs and all release candidates. Focused
+local checks can opt into serial scheduling without expanding their scope.
+Separate CI jobs retain their own scheduling and required status checks.
+
 The full integration command uses `go test -count=1 -tags=integration ./...` in
 both local submission and CI. PostgreSQL/Redis availability and fixture state
 must be exercised in the current run. Setup and environment reads before
@@ -157,11 +162,12 @@ GitHub runners and exhaust the heap during the full production `vue-tsc` build.
 The fixed budget applies to local and CI containers and cannot be replaced by
 host `NODE_OPTIONS`. It is a per-process old-space limit, not a total RSS cap;
 the 8-GiB container limit and existing heavy-step serialization remain in force.
-WSL local checks use disposable exact-commit Linux checkouts to avoid Windows
-bind-mount source I/O; direct-bind diagnosis remains available. Local and CI checks
-share streaming output, report mounts and scoped cleanup. See
-[validation operations](VALIDATION_OPERATIONS.md) for lifecycle, benchmarks,
-network handling and evidence retention.
+WSL local checks require an independent checkout on the WSL2 Linux filesystem,
+reject `/mnt/*` Windows mounts, and use disposable exact-commit Linux checkouts
+inside the validation container. Host edits are pushed before the WSL checkout is
+pulled and validated. Local and CI checks share streaming output, report mounts
+and scoped cleanup. See [validation operations](VALIDATION_OPERATIONS.md) for
+lifecycle, network handling and evidence retention.
 
 Colima runtime regressions verify profile/socket/context selection, resource
 requirements, Buildx driver/node binding, profile-isolated dependency cleanup,

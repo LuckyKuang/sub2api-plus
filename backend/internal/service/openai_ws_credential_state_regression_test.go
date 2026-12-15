@@ -138,7 +138,7 @@ func TestCodexWSIngressProvenanceUsesAcquiredCredentialOwner(t *testing.T) {
 				}
 				client, _, err := coderws.Dial(ctx, "ws"+strings.TrimPrefix(ingress.URL, "http"), &coderws.DialOptions{HTTPHeader: header})
 				require.NoError(t, err)
-				require.NoError(t, client.Write(ctx, coderws.MessageText, []byte(`{"type":"response.create","model":"gpt-5.1","stream":true,"input":"hello","client_metadata":{"thread_id":"legacy-body-thread"}}`)))
+				require.NoError(t, client.Write(ctx, coderws.MessageText, []byte(`{"type":"response.create","model":"gpt-5.1","stream":true,"input":"hello","client_metadata":{"thread_id":"legacy-body-thread","x-codex-turn-metadata":{"parent_thread_id":"legacy-body-thread","opaque":9007199254740993}}}`)))
 				_, event, err := client.Read(ctx)
 				require.NoError(t, err)
 				require.Contains(t, string(event), `"type":"response.completed"`)
@@ -154,6 +154,10 @@ func TestCodexWSIngressProvenanceUsesAcquiredCredentialOwner(t *testing.T) {
 					require.Equal(t, "Bearer "+current.token, sent.Get("Authorization"))
 					body := <-capturedBodies
 					bodyThread := gjson.GetBytes(body, "client_metadata.thread_id").String()
+					turn := gjson.GetBytes(body, "client_metadata.x-codex-turn-metadata")
+					require.Equal(t, gjson.String, turn.Type)
+					require.Equal(t, bodyThread, gjson.Get(turn.String(), "parent_thread_id").String())
+					require.Equal(t, "9007199254740993", gjson.Get(turn.String(), "opaque").Raw)
 					for _, raw := range []string{sent.Get("thread-id"), bodyThread} {
 						id, err := uuid.Parse(raw)
 						require.NoError(t, err)

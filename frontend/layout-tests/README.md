@@ -43,7 +43,7 @@ and the complete saved key detail, matching the production response contracts.
 JSDOM component tests cannot establish these geometry requirements.
 
 The user layout fixture mounts the real AppLayout, sidebar, header and Select.
-It checks independent narrow-screen inset expectations (12/16 CSS px) and desktop
+It checks independent narrow-screen inset expectations (8/10 CSS px) and desktop
 centered content (94% of the main viewport, capped at 1600 CSS px) at 320,
 390, 767, 768, 1023, 1024, 1440, 1920 and 3072px, expanded/collapsed sidebars,
 natural user-page scrolling in a 600px window, fixed user record workspaces, ordinary pages and empty/partial
@@ -56,24 +56,38 @@ at 390×844, that copying a model ID and opening its full-screen details use
 distinct click targets, and that the 1440px catalog has four cards per row.
 The standalone Model Plaza also checks a list-only setting, and the embedded
 view checks that offering both layouts starts with cards and can switch to a list.
-Administrator fixed-scroll ownership remains covered. The unified image-task
-case mounts the real mode cards and ordinary history at phone widths in both
-themes/languages, checks their viewport bounds and confirms that disabled new
-submissions preserve history and explain the reason. The ordinary image gallery
+Administrator fixed-scroll ownership remains covered. The image task buttons
+stack at 320px and 359px and share a row from 360px. Both themes and languages
+check viewport bounds, keyboard switching and access to history when new
+submissions are disabled. The ordinary image gallery
 checks that the browser requests the small list and large detail variants and
 preserves landscape, portrait and long-image proportions.
-The administrator fixture checks the original 12/16/24px shell insets, expanded
+The affiliate summary keeps both invitation counts in one card when orders
+are required, so all four cards including historical rebates fit one desktop row.
+The affiliate table shows all ten rows at 2560×1205. Shrinking the same
+window to 900px height checks the transition to a fixed header, independent
+body scrolling and stationary pagination.
+My Subscriptions shows all current cards followed by expired subscriptions
+in descending expiration order, with no pagination. Desktop checks scroll
+through 28 cards under a fixed heading. At 320px and 1280px the oldest history
+row remains reachable after ten current cards and ten expired subscriptions.
+The administrator fixture checks the compact 8/10/14px shell insets, expanded
 and collapsed sidebars, independent toolbar and pagination surfaces, pinned
 columns during horizontal scrolling, full mobile record fields and actions,
 and neutral colors in body-portalled controls across both themes and languages.
 Real risk-control, prompt-audit and proxy views also check the accepted header
-order, frameless embedded tabs, actions following the final query field,
+order, frameless embedded tabs, actions after the advanced filter toggle,
 right alignment, uniform control heights and wrapping without page overflow.
+Prompt audit records keep the API Key label on one line beside a long name
+and copy that name in full at desktop widths.
 Centered distribution tables keep their scrollport within the parent card while
 preserving wide columns and synchronized horizontal header scrolling.
 The admin Model Distribution chart checks the four uniform 6 px rounded corners
 and 1 px borders on expanded breakdown cards, inset alignment inside their
 parent card, and reachability of the last detail card.
+The channel editor checks that OpenAI interval prices align on desktop, even
+with wider text spacing. At 375, 640 and 1440px the 30m and 12h labels, units,
+prices, timezone and effective days must fit without clipping.
 Admin and user usage pages position the IP batch action before the date range
 on desktop and above it on phones. Counts follow the active tab and page.
 Admin usage checks the compact 14px desktop and 8px phone shell insets and

@@ -72,3 +72,26 @@ func TestCodexPublicErrorMessagesAdminContract(t *testing.T) {
 	recorder = codexPublicErrorRequest(t, http.MethodPatch, `{"revision":"`+envelope.Data.Revision+`","changes":{"rate_limit_exceeded":"one\ntwo"}}`, handler.PatchCodexErrorMessages)
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
 }
+
+func TestCodexAutoSwitchAdminPatch(t *testing.T) {
+	handler, _ := codexPublicErrorHandler(t)
+	initial := handler.settingService.CodexPublicErrorSnapshot(t.Context())
+	for _, patch := range []string{`{"context_length_exceeded":true}`, `{"model_overloaded":null}`, `{"server_error":"true"}`} {
+		rec := codexPublicErrorRequest(t, http.MethodPatch, `{"revision":"`+initial.Revision+`","auto_switch":`+patch+`}`, handler.PatchCodexErrorMessages)
+		require.Equal(t, 400, rec.Code)
+	}
+	rec := codexPublicErrorRequest(t, http.MethodPatch, `{"revision":"`+initial.Revision+`","auto_switch":{"model_overloaded":true}}`, handler.PatchCodexErrorMessages)
+	require.Equal(t, 200, rec.Code)
+	var result struct {
+		Data service.CodexPublicErrorSnapshot
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &result))
+	require.False(t, result.Data.CustomEnabled)
+	var active []string
+	for _, item := range result.Data.Items {
+		if item.AutoSwitch {
+			active = append(active, item.Key)
+		}
+	}
+	require.Equal(t, []string{"model_overloaded"}, active)
+}

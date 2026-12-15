@@ -56,12 +56,15 @@
 ## 结果与作品
 
 - 轮次时间轴 + 单轮详情：每题显示判定、识别答案、标准答案、耗时、原始回答。
-- 作品题（`drawing`）在通过时把 HTML 写入**与异步生图同一个对象存储桶**，键为
-  `<prefix>/quality-inspection/<yyyy/mm/dd>/<planID>/<runID>-<resultID>.html`。
+- 作品题（`drawing`）在通过时把模型原始回答（可含说明和 Markdown 代码块，最多 8 MiB）写入**与异步生图同一个对象存储桶**，键为
+  `<prefix>/quality-inspection/<yyyy/mm/dd>/<planID>/<runID>-<resultID>.html`，日期目录随对象存储设置启用。
 - 作品经本服务固定路由转出，携带 `sandbox allow-scripts` + `default-src 'none'` 的 CSP；
   **不使用预签名 URL**（会在桶域名上绕过 CSP）。
 - 浏览器 iframe 无法携带 `Authorization`，因此作品链接由管理员会话换取 10 分钟签名。
-- 对比视图支持勾选 2–4 条历史并排渲染。
+- 点击「查看作品」在弹窗中播放。读取时提取 HTML 文档或 SVG，历史作品无需重跑，不改写原始回答。
+  默认按窗口缩放，可切到 100% 滚动查看、全屏、重新加载或查看原始回答。关闭或按 Esc 后卸载作品，保留历史位置和勾选项。
+- 勾选 2–4 条历史结果后在同一弹窗对比，桌面双列、手机纵向排列，支持单独放大和返回对比。纯文本结果直接显示原文。
+- 每个作品在独立沙箱中运行。仅接收对应沙箱发出的尺寸和退出消息。签名或加载失败时显示原始回答，可重新加载以获取新签名。
 
 > 对象存储是**硬依赖**：未配置或被关闭时，含 `drawing` 题的计划无法启用。纯标准答案题不受影响。
 > 关闭存储后禁止写入新作品；保留已配置客户端供历史作品读取和轮次淘汰清理。每次写入单独检查当前开关。
@@ -85,7 +88,7 @@
 计划、轮次和单轮结果分别在客户端分页；表格在窄屏内横向滚动。运行前通过费用弹窗确认，取消不产生请求。
 页面控件支持中文和英文；题库标题、题干和回答保留业务内容原文。
 
-全部位于 `/api/v1/admin/quality-inspections`，需管理员 JWT：
+接口前缀为 `/api/v1/admin/quality-inspections`。除作品预览使用短时签名外，其余接口需管理员 JWT。
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
@@ -99,7 +102,7 @@
 | POST | `/runs/:runId/stop` | 取消排队中的轮次 |
 | GET | `/results/:id` | 单条结果 |
 | GET | `/results/:id/artifact-url` | 换取作品签名 URL（10 分钟） |
-| GET | `/results/:id/artifact?exp=&token=` | 作品字节流（签名校验，CSP 沙箱） |
+| GET | `/results/:id/artifact?exp=&token=` | 作品预览文档（签名校验，CSP 沙箱，无法提取作品时返回 422） |
 | GET | `/compare?ids=` | 2–4 条记录对比元数据 |
 | GET | `/questions` | 内置题库 |
 | POST | `/estimate` | 预估请求数 |

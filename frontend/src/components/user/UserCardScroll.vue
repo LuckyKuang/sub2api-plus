@@ -14,9 +14,9 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 
-const props = defineProps<{ label?: string; resetKey?: string | number }>()
+defineProps<{ label?: string }>()
 const viewport = ref<HTMLElement | null>(null)
 const content = ref<HTMLElement | null>(null)
 const scrollbarWidth = ref(0)
@@ -29,10 +29,6 @@ function measureScrollbar() {
   const element = viewport.value
   if (element) scrollbarWidth.value = Math.max(0, element.offsetWidth - element.clientWidth)
 }
-
-watch(() => props.resetKey, () => {
-  if (viewport.value) viewport.value.scrollTop = 0
-})
 
 onMounted(() => {
   measureScrollbar()

@@ -50,8 +50,8 @@ test.describe('three-zone console shell', () => {
     // The three zones are siblings in that order, separated by the shared gap.
     expect(middleBox.y).toBeGreaterThanOrEqual(topBox.y + topBox.height - 1)
     expect(bottomBox.y).toBeGreaterThanOrEqual(middleBox.y + middleBox.height - 1)
-    expect(Math.abs(middleBox.y - topBox.y - topBox.height - 16)).toBeLessThanOrEqual(1)
-    expect(Math.abs(bottomBox.y - middleBox.y - middleBox.height - 16)).toBeLessThanOrEqual(1)
+    expect(Math.abs(middleBox.y - topBox.y - topBox.height - 10)).toBeLessThanOrEqual(1)
+    expect(Math.abs(bottomBox.y - middleBox.y - middleBox.height - 10)).toBeLessThanOrEqual(1)
 
     // Every zone container shares the shell page radius, and it is never
     // smaller than a card nested inside it.
@@ -60,7 +60,7 @@ test.describe('three-zone console shell', () => {
         radius: parseFloat(getComputedStyle(element).borderRadius),
         cards: [...element.querySelectorAll('.card')].map(card => parseFloat(getComputedStyle(card).borderRadius)),
       }))
-      expect(measured.radius).toBe(16)
+      expect(measured.radius).toBe(12)
       for (const card of measured.cards) expect(card).toBeLessThanOrEqual(measured.radius)
     }
 
@@ -111,14 +111,14 @@ test.describe('three-zone console shell', () => {
     const atMiddle = await measure()
     // The outermost clipping ancestor owns the whole curve, so every corner
     // agrees; the scrollport owns none of it.
-    expect(atMiddle.geometry.radius).toBe(16)
-    expect(atMiddle.geometry.corners.every(corner => corner === 16)).toBe(true)
+    expect(atMiddle.geometry.radius).toBe(12)
+    expect(atMiddle.geometry.corners.every(corner => corner === 12)).toBe(true)
     expect(atMiddle.scrollport).toBe(0)
 
     await wheelScroll(page, viewport, 5000)
     const atBottom = await measure()
-    expect(atBottom.geometry.radius).toBe(16)
-    expect(atBottom.geometry.corners.every(corner => corner === 16)).toBe(true)
+    expect(atBottom.geometry.radius).toBe(12)
+    expect(atBottom.geometry.corners.every(corner => corner === 12)).toBe(true)
     expect(atBottom.scrollport).toBe(0)
     // The header rail is a separate box and must not move with the body.
     if (atMiddle.railBefore && atBottom.railBefore) expect(atBottom.railBefore).toEqual(atMiddle.railBefore)
@@ -139,7 +139,7 @@ test.describe('three-zone console shell', () => {
     // Only the user console opts into a cap; the ratio and ceiling are its own.
     expect(Math.abs(pageWidth - Math.min(mainWidth * 0.94, 1600))).toBeLessThanOrEqual(1)
     for (const zone of [top, middle, bottom]) {
-      expect(await zone.evaluate(element => parseFloat(getComputedStyle(element).borderRadius))).toBe(16)
+      expect(await zone.evaluate(element => parseFloat(getComputedStyle(element).borderRadius))).toBe(12)
     }
   })
 
@@ -168,13 +168,13 @@ test.describe('three-zone console shell', () => {
       [...new Set(elements.map(element => parseFloat(getComputedStyle(element).borderRadius)))])
     expect(cardRadii.length).toBeGreaterThan(0)
     expect(cardRadii.every(radius => radius <= zoneRadius)).toBe(true)
-    expect(cardRadii.every(radius => [12, 16].includes(radius))).toBe(true)
+    expect(cardRadii.every(radius => [10, 12].includes(radius))).toBe(true)
     const inset = await (await visible(page, zoneTop)).evaluate(element => Math.round(element.getBoundingClientRect().left))
-    expect(inset).toBe(12)
+    expect(inset).toBe(8)
 
     await page.goto(`/layout-tests/index.html?view=user-layout&theme=${theme}&locale=${locale}`)
     const userInset = await page.locator('.app-page > *').first().evaluate(element => Math.round(element.getBoundingClientRect().left))
-    expect(userInset).toBe(12)
+    expect(userInset).toBe(8)
     const userScrollers = await page.evaluate(() => {
       const offenders: string[] = []
       for (const element of document.querySelectorAll('.app-page *')) {

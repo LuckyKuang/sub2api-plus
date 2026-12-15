@@ -1,5 +1,10 @@
 # Database Migrations
 
+Migration `327_channel_monitor_daily_window.sql` adds `channel_monitors.daily_window`.
+The empty default retains all-day checking. A nonempty value specifies one
+daily `HH:mm-HH:mm` window with distinct endpoints, including overnight ranges.
+See [channel monitoring](../../docs/CHANNEL_MONITOR.md#v1-每日监控时段).
+
 Migration `325_affiliate_order_available_quota.sql` tracks the available
 portion of each order rebate so a pending refund holds only that order's
 unpaid quota. On deployments that already used migration 323, the backfill

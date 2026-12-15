@@ -2,7 +2,8 @@
 
 Thank you for contributing. Repository-wide mandatory rules are in
 [`AGENTS.md`](AGENTS.md); this guide provides the working commands and review
-flow.
+flow. Any agent adding or changing a feature can read the
+[task workflow](skills/task-cli/SKILL.md) directly from the checkout.
 
 ## Toolchain
 
@@ -239,6 +240,10 @@ typechecking, builds, policy checks, or other validation on the host.
 When that runtime is missing, unreachable, or cannot start, stop and report the
 blocker. The absence of a container is never a reason to execute a check on the
 host, and no partial or reduced substitute run may stand in for the matrix.
+On Windows, validation must use an independent checkout on the WSL2 Linux
+filesystem. `/mnt/*` Windows mounts are forbidden as validation source. Keep
+editing on the host, commit and push with the maintained push-cli entrypoint,
+then pull the same branch in the WSL checkout before running container validation.
 After every validation attempt, successful or failed, remove the one-shot
 project validation container, temporary resources, and historical writable
 snapshots. Retain the Sub2API validation image whose deterministic identity
@@ -266,12 +271,16 @@ including validation images, caches and labelled containers, run
 and it deletes the current generation, so the next validation rebuilds the
 toolchain and redownloads dependencies.
 
-WSL validation checks use a fresh exact-commit checkout on Linux storage and retain
-only deterministic dependency caches. The launcher owns the WSL session until
-exit. Automatic cleanup defers when another validation is running; otherwise it
-also removes precisely owned validation BuildKit records. See
-[validation operations](docs/VALIDATION_OPERATIONS.md) for the direct-bind
-comparison option, I/O benchmark, proxy setup and persistent timing summaries.
+WSL validation checks read from an independent checkout on the WSL2 Linux
+filesystem, then create a fresh exact-commit checkout inside the validation
+container. The host candidate and WSL checkout must have the same clean branch
+and HEAD; the WSL checkout must be a standalone clone with its own `.git`
+directory. Pass its Linux path with `--wsl-checkout` or
+`SUB2API_VALIDATION_WSL_CHECKOUT`. The launcher owns the WSL session until exit.
+Automatic cleanup defers when another validation is running; otherwise it also
+removes precisely owned validation BuildKit records. See
+[validation operations](docs/VALIDATION_OPERATIONS.md) for proxy setup and
+persistent timing summaries.
 
 Inside that container, with GNU Make available, run the repository checks from
 the root:
@@ -432,16 +441,19 @@ python3 skills/push-cli/scripts/push_cli.py submit-pr
 base, classifies the exact diff inside the validation container, and runs the
 impact-scoped matrix for an ordinary branch or the complete matrix for a
 `release/*` candidate. All checks run inside Colima Docker containers on macOS,
-Docker inside WSL2 Debian or Ubuntu on Windows, and Docker on Linux. Backend
-tests run before backend lint/policy while the frontend lane runs concurrently
-within the 4-CPU/8-GiB container. Go test/lint and frontend production builds
-share one memory slot to avoid cold-cache memory exhaustion; other frontend
-checks may overlap Go work.
+Docker inside WSL2 Debian or Ubuntu on Windows, and Docker on Linux.
+Every full local matrix runs serially in inventory order, including automatic
+escalation and release candidates. The frontend audit runs last. A failed
+step stops the run. Only focused runs may overlap light frontend checks with
+Go work, with heavy steps sharing one memory slot.
 The launcher fixes `GOMEMLIMIT=6GiB` for Go processes inside the 8-GiB VM,
 including cold-cache lint. This soft managed-memory target leaves runtime
 headroom; it is not a hard RSS limit or a replacement for the shared memory slot.
-Host-side execution of any validation is forbidden. For diagnosis or a
-same-commit timing baseline, pass `--serial` to `check`.
+Host-side execution of any validation is forbidden. For a complete local
+check of a clean candidate without pushing, use
+`python3 skills/push-cli/scripts/push_cli.py check --profile full --serial`.
+The profile selects coverage. `--serial` alone also serializes focused runs
+and leaves individual tools' worker budgets intact.
 Production builds force fresh TypeScript compiler state with `vue-tsc -b --force`;
 dependency caches remain reusable. This ensures incremental state cannot hide a
 production compiler memory failure. Every step streams progress and records a

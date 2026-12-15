@@ -1107,6 +1107,7 @@ func TestSanitizeEmptyBase64InputImagesInOpenAIRequestBodyMap(t *testing.T) {
 func TestSanitizeEmptyBase64InputImagesInOpenAIBody(t *testing.T) {
 	body, changed, err := sanitizeEmptyBase64InputImagesInOpenAIBody([]byte(`{
 		"model":"gpt-5.4",
+		"client_metadata":{"opaque":9007199254740993},
 		"stream":true,
 		"input":[
 			{"role":"user","content":[
@@ -1117,8 +1118,10 @@ func TestSanitizeEmptyBase64InputImagesInOpenAIBody(t *testing.T) {
 	}`))
 	require.NoError(t, err)
 	require.True(t, changed)
+	require.Contains(t, string(body), "9007199254740993")
 	require.JSONEq(t, `{
 		"model":"gpt-5.4",
+		"client_metadata":{"opaque":9007199254740993},
 		"stream":true,
 		"input":[
 			{"role":"user","content":[

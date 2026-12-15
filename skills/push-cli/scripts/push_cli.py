@@ -356,7 +356,11 @@ def is_debian_or_ubuntu_wsl(name: str) -> bool:
     return validation_runtime.is_debian_or_ubuntu_wsl(name)
 
 
-def probe_runtime() -> Runtime:
+def probe_runtime(
+    wsl_checkout: str | None = None,
+    *,
+    require_wsl_checkout: bool = True,
+) -> Runtime:
     try:
         return validation_runtime.probe_runtime(
             root=ROOT,
@@ -365,6 +369,8 @@ def probe_runtime() -> Runtime:
             probe_docker_fn=probe_docker,
             which=shutil.which,
             system_name=platform.system(),
+            wsl_checkout=wsl_checkout,
+            require_wsl_checkout=require_wsl_checkout,
         )
     except validation_runtime.ValidationRuntimeError as error:
         raise PushCliError(str(error)) from error
@@ -543,7 +549,11 @@ def run_local_checks(
     profile: str = FULL_PROFILE,
     scope: dict[str, object] | None = None,
 ) -> None:
+    # Enforce the resolved profile even for a direct in-container check.
+    if profile not in {FULL_PROFILE, FOCUSED_PROFILE}:
+        raise PushCliError("application checks require a resolved full or focused profile")
     python = sys.executable
+    serial = profile == FULL_PROFILE or serial
     frontend_workers = 4 if serial else 2
     migration_base = base_ref or f"{remote}/{branch}"
     base_check = run_command(
@@ -566,9 +576,9 @@ def run_local_checks(
     frontend_selected = any(step.lane == "frontend" for step in steps)
     if serial:
         for step in steps:
-            run_step(step.name, step.command, step.cwd)
+            run_step(step.name, step.command, step.cwd, lane=step.lane, capture_output=True)
         if frontend_selected:
-            run_frontend_security_check()
+            run_frontend_security_check(lane="frontend")
     else:
         # Go compilation and whole-program lint each consume several GiB. Run
         # those lanes in order within the 8-GiB VM; frontend remains concurrent.
@@ -1126,15 +1136,17 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--serial",
         action="store_true",
-        help="run the full validation matrix serially for diagnostics or benchmarking",
+        help="also run focused steps serially. Full matrices always run serially. Use --profile full for complete coverage",
     )
     parser.add_argument(
         "--yes",
         action="store_true",
         help="confirm deleting Sub2API validation images, caches, and containers in the selected runtime/profile (only for clean)",
     )
-    parser.add_argument("--wsl-workspace", choices=("linux", "bind"), default="linux",
-                        help="WSL validation source storage; bind is the diagnostic comparison mode")
+    parser.add_argument(
+        "--wsl-checkout",
+        help="independent checkout path on the WSL2 Linux filesystem (required for Windows validation)",
+    )
     return parser.parse_args()
 
 
@@ -1143,6 +1155,8 @@ def main() -> int:
     validation_output.configure_console()
     args = parse_args()
     ROOT = args.repo_root.resolve()
+    if args.wsl_checkout:
+        os.environ[validation_runtime.WSL_CHECKOUT_ENV] = args.wsl_checkout
     if args.profile is None:
         args.profile = AUTO_PROFILE if args.action in {"check", "submit-pr"} else FULL_PROFILE
     sessions = ExitStack()
@@ -1167,8 +1181,6 @@ def main() -> int:
                 scope = validation_scope.scope_from_dict(
                     json.loads(os.environ[validation_runtime.VALIDATION_SCOPE_ENV])
                 ).to_dict()
-            if args.profile == AUTO_PROFILE:
-                raise PushCliError("in-container validation requires a resolved profile")
             with validation_output.report_scope(
                 ROOT, base=args.base_ref, profile=args.profile,
                 scope_digest=scope.get("scope_digest") if scope else None,
@@ -1196,7 +1208,7 @@ def main() -> int:
         repository = github_gate(args.remote)
         default_branch = repository_default_branch(repository)
         if args.action == "clean":
-            runtime = probe_runtime()
+            runtime = probe_runtime(require_wsl_checkout=False)
             sessions.enter_context(validation_runtime.runtime_session(runtime))
             validation_runtime.purge_validation_resources(
                 runtime,
@@ -1222,7 +1234,7 @@ def main() -> int:
         if args.profile == FINALIZATION_PROFILE and args.serial:
             raise PushCliError("release-finalization does not run the full serial matrix")
         if args.action == "ensure":
-            runtime = probe_runtime()
+            runtime = probe_runtime(args.wsl_checkout)
             sessions.enter_context(validation_runtime.runtime_session(runtime))
             validation_runtime.cleanup_validation_runtime(
                 runtime,
@@ -1279,8 +1291,9 @@ def main() -> int:
         if proof is not None and proof.profile == FINALIZATION_PROFILE:
             run_release_finalization_checks(proof, branch, args.remote)
         else:
-            runtime = probe_runtime()
+            runtime = probe_runtime(args.wsl_checkout)
             sessions.enter_context(validation_runtime.runtime_session(runtime))
+            validation_runtime.verify_wsl_checkout_base(runtime, proof.base, capture=capture)
             validation_runtime.cleanup_validation_runtime(
                 runtime,
                 root=ROOT,
@@ -1292,10 +1305,10 @@ def main() -> int:
                 runtime,
                 args.remote,
                 base_ref=proof.base,
-                serial=args.serial,
+                serial=proof.profile == FULL_PROFILE or args.serial,
                 exact_head=proof.head,
                 exact_base=proof.base,
-                source_mode=args.wsl_workspace,
+                source_mode="linux",
                 profile=proof.profile,
                 scope=scope,
             )

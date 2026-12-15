@@ -726,7 +726,7 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 							shouldFailover = openAIStreamFailedEventShouldFailover(dataBytes, failedMessage)
 						}
 					}
-					if shouldFailover {
+					if shouldFailover || (!cyberHit && s.codexAutoSwitch(account, 0, dataBytes)) {
 						sawFailedEvent = true
 						streamEarlyErr = s.newOpenAIStreamFailoverErrorWithModel(c, account, false, upstreamRequestID, dataBytes, failedMessage, mappedModel, resp.Header)
 						return
@@ -2094,7 +2094,7 @@ func (s *OpenAIGatewayService) handleSSEToJSON(resp *http.Response, c *gin.Conte
 		if openAIInputTerminalCode(0, terminalPayload) != "" {
 			return nil, s.writeOpenAINonStreamingInputTerminal(resp, c, account, terminalPayload, msg)
 		}
-		if status, ok := openAIModelNotFoundEventStatus(terminalPayload); ok {
+		if status, ok := openAIModelNotFoundEventStatus(terminalPayload); ok && !s.codexAutoSwitch(account, status, terminalPayload) {
 			return nil, s.writeOpenAINonStreamingModelNotFound(resp, c, account, status, terminalPayload, msg)
 		}
 		if !openAIStreamClientOutputStarted(c, false) {

@@ -306,6 +306,38 @@ func isOpenAIContextWindowError(upstreamMsg string, upstreamBody []byte) bool {
 	return !gjson.ValidBytes(upstreamBody) && match(string(upstreamBody))
 }
 
+// Only an explicit provider code can opt in. Status fallbacks also cover
+// unknown errors and must never turn a local or policy denial into a retry.
+func (s *OpenAIGatewayService) codexAutoSwitch(account *Account, status int, body []byte) bool {
+	if s == nil || s.settingService == nil || account == nil || account.Platform != PlatformOpenAI {
+		return false
+	}
+	switches := s.settingService.codexPublicErrorSettings(context.Background()).autoSwitch
+	if len(switches) == 0 {
+		return false
+	}
+	key, ok := codexPublicErrorKeyFromCode(openAIErrorMessageCode(body))
+	if !ok || !switches[key] {
+		return false
+	}
+	if status == 0 {
+		status = openAIErrorEventStatus(body)
+	}
+	if status == http.StatusUnauthorized && !account.ShouldHandleErrorCode(status) {
+		return false
+	}
+	if (codexPublicErrorCodeConflicts(key, status) && codexPublicErrorFallbackKey(status) != key) ||
+		gjson.GetBytes(body, "response.output.#").Int() > 0 || gjson.GetBytes(body, "response.usage.output_tokens").Int() > 0 ||
+		openAIInputTerminalCode(status, body) != "" || isOpenAIContextWindowError("", body) ||
+		IsOpenAIPolicyCapacityUnavailable(body) || isOpenAIProxyRetryBufferLimitError(status, "", body) {
+		return false
+	}
+	if hit, _, _ := detectOpenAICyberPolicy(body); hit {
+		return false
+	}
+	return true
+}
+
 func (s *OpenAIGatewayService) shouldFailoverUpstreamError(statusCode int) bool {
 	switch statusCode {
 	case 401, 402, 403, 405, http.StatusRequestTimeout, 429, 529:
@@ -328,7 +360,7 @@ func (s *OpenAIGatewayService) shouldFailoverOpenAIUpstreamResponse(account *Acc
 	if isOpenAIContextWindowError(upstreamMsg, upstreamBody) {
 		return false
 	}
-	if isOpenAIHTTPUpstreamAccessStateError(statusCode, upstreamMsg, upstreamBody) {
+	if s.codexAutoSwitch(account, statusCode, upstreamBody) || isOpenAIHTTPUpstreamAccessStateError(statusCode, upstreamMsg, upstreamBody) {
 		return true
 	}
 	if isOpenAIRequestBodyTooLargeError(statusCode, upstreamMsg, upstreamBody) {
@@ -579,7 +611,13 @@ func (s *OpenAIGatewayService) newOpenAIAccountFailoverErrorWithClassificationHe
 		upstreamMsg,
 		retryableOnSameAccount || oauth429Retry,
 	)
-	if oauth429Retry {
+	if (failoverErr.NextAccountAction != NextAccountStop || failoverErr.Reason == openAICapacityShedReason) &&
+		s.codexAutoSwitch(account, statusCode, responseBody) {
+		// Owner selection and account health are independent. In particular,
+		// overload stays request-scoped even when another owner may be tried.
+		failoverErr.NextAccountAction = NextAccountRetry
+		failoverErr.RetryableOnSameAccount = false
+	} else if oauth429Retry {
 		failoverErr.SameAccountRetryDeadline = s.openAIOAuth429RetryDeadline(account)
 		failoverErr.SameAccountRetryDelay = openAIOAuth429SameAccountRetryDelay(responseHeaders, failoverErr.SameAccountRetryDeadline)
 	}

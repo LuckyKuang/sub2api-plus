@@ -39,13 +39,13 @@ async function rowPixels(page: Page, row: Locator): Promise<PixelSamples[]> {
     const ctx = canvas.getContext('2d')!
     ctx.drawImage(image, 0, 0)
     const pixel = (x: number, y: number) => [...ctx.getImageData(Math.round(x), Math.round(y), 1, 1).data]
-    // The cell's 3px transparent block border is the gap; the outline is the
+    // The cell's 2px transparent block border is the gap; the outline is the
     // last row of the padding box; the fill is read just inside the top
     // outline, clear of the label; the corner sample sits outside the rounded
     // card.
-    return boxes.map(b => ({ field: b.field, hairline: pixel(b.x + b.width / 2, b.y + b.height - 4),
-      fill: pixel(b.x + b.width / 2, b.y + 6), gap: pixel(b.x + b.width / 2, b.y + 1),
-      corner: pixel(b.x + 0.5, b.y + 3.5), left: b.x, right: b.x + b.width }))
+    return boxes.map(b => ({ field: b.field, hairline: pixel(b.x + b.width / 2, b.y + b.height - 3),
+      fill: pixel(b.x + b.width / 2, b.y + 5), gap: pixel(b.x + b.width / 2, b.y + 1),
+      corner: pixel(b.x, b.y + 2), left: b.x, right: b.x + b.width }))
   }, { boxes, screenshot })
 }
 

@@ -383,7 +383,7 @@ sessions and threads use UUIDv7. Valid incoming UUIDv7 timestamps are retained;
 legacy IDs use an atomic durable UUIDv7 mapping. Installation uses a preserved
 configured device pin or a persistent UUIDv4 mapping. It is carried in body
 `client_metadata` and canonical turn metadata. For authenticated HTTPS/WSS
-Responses on supported official origins, Codex 0.177.3 also sends the mapped
+Responses on supported official origins, Codex 0.177.4 also sends the mapped
 `x-codex-installation-id` when available. Inbound and override values are
 removed before projection. Custom relays, other paths and unauthenticated
 requests receive no direct installation header. Both OAuth and API-key native
@@ -503,30 +503,42 @@ requires fresh evidence of an available credit.
 
 OpenAI capacity-shed signals (`server_is_overloaded`, `slow_down`, and messages
 such as `Our servers are currently overloaded` or `Selected model is at
-capacity`) are request-scoped. The gateway does not retry the same account and
+capacity`) are request-scoped. By default the gateway does not retry the same account and
 does not switch accounts. The first upstream response is returned to the
 client as HTTP 503. Account health, account-wide scheduling, and pause state
 are unchanged. An enabled explicit model-scoped temporary-unschedulable rule
 may park only the already mapped model when its status and error fields match;
 output text, request metadata, and model names cannot trigger that rule. The
-no-retry rule applies whether or not a model cooldown matches.
+default no-retry rule applies whether or not a model cooldown matches.
+
+An administrator can enable [per-reason account switching](CODEX_PUBLIC_ERRORS.md#按错误原因自动切换账号)
+independently of custom text. Only a recognized original error code can opt in.
+For example, `model_overloaded` permits an attempt on a different eligible
+account for `server_is_overloaded` or `slow_down` before semantic output. A
+message-only match, `policy_capacity_unavailable` or the shared public code
+does not activate that switch. The scheduler retains its owner exclusions,
+session and replay checks, account health attribution and switch limits.
+Optional same-account retries yield to owner selection. A recovered attempt
+stays out of the client response. Exhaustion uses the final failure's catalog
+entry. Native WS requires a replayable first turn. Later WS-to-HTTP bridge
+turns must supply a safe current-turn replay payload.
 
 When forwarding these capacity events, Plus uses `server_error` for both
-`server_is_overloaded` and `slow_down`, preserving the original message.
+`server_is_overloaded` and `slow_down`. The public error layer applies the effective catalog message.
 The rewritten event omits embedded retry-delay headers and reset hints.
 This does not remove the reset metadata from real rate-limit events.
 The pinned Codex SSE parser classifies the original `slow_down` as a rate
 limit and `server_is_overloaded` as overload. Plus keeps
-`rate_limit_exceeded` intact. [Codex SSE error parser](https://github.com/openai/codex/blob/58a34cdec07973026e933ce8ee6d436df11d22b9/codex-rs/codex-api/src/sse/responses_error.rs#L82-L98)
-Codex WebSocket HTTP-bridge and native WS turns deliver that rewritten event
+`rate_limit_exceeded` intact. [Codex SSE error parser](https://github.com/openai/codex/blob/50c90d2e9294930c2a5ee77eb106498f1e2a096e/codex-rs/codex-api/src/sse/responses_error.rs#L82-L98)
+With switching disabled, Codex WebSocket HTTP-bridge and native WS turns deliver that rewritten event
 on the current connection instead of switching accounts or closing with a
 generic proxy failure.
 
 Anthropic `overloaded_error` / HTTP 529 and Grok shared model-capacity errors
 follow the same no-retry rule for the current request.
 
-Transport failures, account-scoped 401/403/429, and OAuth 429 windows keep
-their existing retry and failover behavior.
+Without a matching switch rule, transport failures, account-scoped 401/403/429
+and OAuth 429 windows keep their existing retry and failover behavior.
 
 Account health scoring and permission to try another account are independent.
 A connection failure or gateway timeout explicitly permits a bounded attempt
@@ -586,7 +598,7 @@ Explicit custom-status exclusions retain their existing meaning. Other
 passthrough statuses continue to use their documented classifications.
 
 The replacement becomes the session owner only after accepted semantic output
-or a successful metered result. Later turns retain that owner. Capacity shedding,
+or a successful metered result. Later turns retain that owner. Capacity shedding without an explicit switch rule,
 unsafe continuations that cannot be reconstructed, and failures after actual
 output retain their existing no-replay boundaries on HTTP and WebSocket paths.
 

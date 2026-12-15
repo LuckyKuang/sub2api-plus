@@ -4,7 +4,7 @@ import { group, offer } from '../src/components/channels/__tests__/catalogFixtur
 
 // Acceptance source: the approved Chrome user-page audit requires fixed page
 // chrome, independent record/card scrolling, aligned rounded panels, 10 invited
-// users per page, and a responsive nine-card subscription page. These tests
+// users per page, and a single scrolling subscription list. These tests
 // mount production views and intercept only their HTTP boundary; they never
 // inject CSS or replacement DOM to obtain the expected geometry.
 const user = {
@@ -34,7 +34,7 @@ test('image task cards fit phones and gate creation while preserving history', a
     else if (path === '/api/v1/auth/me' || path === '/api/v1/user/profile') data = user
     await route.fulfill({ json: { code: 0, data } })
   })
-  for (const width of [320, 768, 1440]) {
+  for (const width of [320, 359, 360, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto(`/layout-tests/index.html?view=user-layout&auditPage=image-tasks&product=1&theme=${theme}&locale=${locale}`)
     const ordinary = page.getByTestId('image-task-mode-ordinary')
@@ -48,7 +48,14 @@ test('image task cards fit phones and gate creation while preserving history', a
     const batchBox = (await batch.boundingBox())!
     expect(ordinaryBox.x).toBeGreaterThanOrEqual(0)
     expect(batchBox.x + batchBox.width).toBeLessThanOrEqual(width)
-    if (width === 320) expect(batchBox.y).toBeGreaterThanOrEqual(ordinaryBox.y + ordinaryBox.height)
+    if (width < 360) {
+      expect(batchBox.y).toBeGreaterThanOrEqual(ordinaryBox.y + ordinaryBox.height)
+      expect(batchBox.x).toBe(ordinaryBox.x)
+      expect(batchBox.width).toBe(ordinaryBox.width)
+    } else {
+      expect(batchBox.y).toBe(ordinaryBox.y)
+      expect(batchBox.x).toBeGreaterThanOrEqual(ordinaryBox.x + ordinaryBox.width)
+    }
     await batch.focus()
     await page.keyboard.press('Enter')
     await expect(batch).toHaveAttribute('aria-pressed', 'true')
@@ -430,6 +437,40 @@ async function wheelBodyWithoutMovingFooter(page: Page, viewport: Locator, foote
   expect(await footer.boundingBox()).toEqual(originalFooter)
 }
 
+// With order-based rebates both counts belong together, history must not
+// wrap to a fifth card, and large counts must not collide on a narrow desktop.
+test('affiliate invitation counts share a card and history stays in the desktop row', async ({ page }, info) => {
+  const { writes } = await interceptAuditAPI(page)
+  const detail = {
+    user_id: 9999, aff_code: 'AUDIT-INVITE', aff_count: 0, successful_invitee_count: 0, order_required: true,
+    aff_quota: 0, aff_frozen_quota: 0, aff_history_quota: 0, effective_rebate_rate_percent: 5, invitees: [],
+  }
+  await page.route(url => url.pathname === '/api/v1/user/aff', route => route.fulfill({ json: { code: 0, data: detail } }))
+  await openAuditPage(page, 'affiliate', info, 2560)
+  const cards = page.locator('.affiliate-stats > .card')
+  await expect(cards).toHaveCount(4)
+  const zh = presentation(info).locale === 'zh'
+  await expect(cards.nth(1)).toContainText(zh ? '邀请人数' : 'Invited Users')
+  await expect(cards.nth(1)).toContainText(zh ? '成功邀请人数' : 'Successful Invites')
+  await expect(cards.last()).toContainText(zh ? '历史返利额度' : 'Historical Rebate Quota')
+  for (const [width, height] of [[2560, 1205], [1440, 900], [1024, 900], [375, 812]]) {
+    await page.setViewportSize({ width, height })
+    const tops = await cards.evaluateAll(items => items.map(item => item.getBoundingClientRect().top))
+    expect(new Set(tops).size).toBe(width >= 1024 ? 1 : 4)
+    expect(await cards.nth(1).evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
+  detail.aff_count = 12345
+  detail.successful_invitee_count = 4507
+  await openAuditPage(page, 'affiliate', info, 1024)
+  const counts = cards.nth(1).locator('.tabular-nums')
+  await expect(counts).toHaveText(['12,345', '4,507'])
+  for (const height of [900, 1205]) {
+    await page.setViewportSize({ width: 1024, height })
+    expect(await counts.evaluateAll(values => values.every(value => value.scrollWidth <= value.clientWidth))).toBe(true)
+  }
+  expect(writes).toEqual([])
+})
+
 for (const width of [1440, 2560]) {
   test(`real redemption layout keeps equal cards, four guidance panels and fixed paging at ${width}px`, async ({ page }, info) => {
     const { writes, historyRequests } = await interceptAuditAPI(page)
@@ -461,6 +502,15 @@ for (const width of [1440, 2560]) {
     await expect(rows.first()).toContainText('Invitee 01')
     await assertEqualPairAndFourGuides(page, '.affiliate-top-row > .card', '.affiliate-guide-grid > li')
     await assertFooterAtWorkspaceBottom(footer, root)
+    // At full height all ten compact rows fit. Resizing the same page must
+    // activate the split header as soon as the records need to scroll.
+    if (width === 2560) {
+      const body = page.locator('.affiliate-invitees-viewport')
+      await expect(rows.last()).toBeInViewport({ ratio: 1 })
+      expect(await body.evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0)
+      await page.setViewportSize({ width, height: 900 })
+      await assertFooterAtWorkspaceBottom(footer, root)
+    }
     // The production App.vue table adapter owns the header rail and native body.
     const viewport = page.locator('.affiliate-invitees [data-static-table-body-viewport]')
     await expect(viewport).toBeVisible()
@@ -504,9 +554,9 @@ for (const width of [1440, 2560]) {
     expect(writes).toEqual([])
   })
 
-  // The wide desktop grid has two full rows of four and one final card.
-  // Scrolling and paging must keep the header/footer aligned and reachable.
-  test(`real subscriptions keep four columns, nine cards, aligned transparent scroll and fixed footer at ${width}px`, async ({ page }, info) => {
+  // All 28 cards must fit a four-column grid with no paging or clipping.
+  // Scrolling to the last row keeps the heading fixed and performs no writes.
+  test(`real subscriptions keep four columns and scroll to the last card without pagination at ${width}px`, async ({ page }, info) => {
     const { writes } = await interceptAuditAPI(page)
     const { theme, locale } = presentation(info)
     await page.setViewportSize({ width, height: width === 2560 ? 1205 : 900 })
@@ -514,12 +564,13 @@ for (const width of [1440, 2560]) {
     // or reserve a blank strip between the cards and the fixed chrome.
     await page.goto(`/layout-tests/index.html?view=user-layout&auditPage=subscriptions&theme=${theme}&locale=${locale}&alpha=0`)
     const header = page.getByTestId('subscriptions-heading')
-    const footer = page.locator('.subscriptions-pagination')
     const cards = page.getByTestId('subscription-card')
     const frame = page.getByTestId('subscriptions-activity')
     const viewport = frame.locator('.user-card-scroll-viewport')
-    await expect(cards).toHaveCount(9)
+    await expect(cards).toHaveCount(28)
     await expect(cards.first()).toContainText('Audit plan 01')
+    await expect(cards.last()).toContainText('Audit plan 28')
+    await expect(page.locator('.subscriptions-page .pagination-container')).toHaveCount(0)
     const cardBoxes = await cards.evaluateAll(elements => elements.map(el => {
       const r = el.getBoundingClientRect()
       return { left: r.left, right: r.right, top: r.top }
@@ -547,29 +598,18 @@ for (const width of [1440, 2560]) {
     expect(Math.abs(frameBox.x - headingBox.x)).toBeLessThanOrEqual(1)
     expect(Math.abs(frameBox.width - headingBox.width)).toBeLessThanOrEqual(1)
     expect(await viewport.evaluate(el => ['borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomLeftRadius', 'borderBottomRightRadius'].every(property => parseFloat(getComputedStyle(el).getPropertyValue(property.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`))) >= 12))).toBe(true)
-    await assertFooterAtWorkspaceBottom(footer, page.locator('.subscriptions-page'))
     const beforeHeader = await header.boundingBox()
-    await wheelBodyWithoutMovingFooter(page, viewport, footer)
+    await wheelScroll(page, viewport, await viewport.evaluate(el => el.scrollHeight))
+    await expect(cards.last()).toBeInViewport({ ratio: 0.99 })
     expect(await header.boundingBox()).toEqual(beforeHeader)
-    const labels = locale === 'zh' ? { next: '下一页', pageFour: '跳转到第 4 页' } : { next: 'Next', pageFour: 'Go to page 4' }
-    await footer.getByRole('button', { name: labels.next, exact: true }).filter({ visible: true }).click()
-    await expect(cards).toHaveCount(9)
-    await expect(cards.first()).toContainText('Audit plan 10')
-    await expect.poll(() => viewport.evaluate(el => el.scrollTop)).toBe(0)
-    await footer.getByRole('button', { name: labels.pageFour, exact: true }).filter({ visible: true }).click()
-    await expect(cards).toHaveCount(1)
-    await expect(cards.first()).toContainText('Audit plan 28')
-    await expect(footer.getByRole('button', { name: labels.next, exact: true }).filter({ visible: true })).toBeDisabled()
-    await assertFooterAtWorkspaceBottom(footer, page.locator('.subscriptions-page'))
     expect(writes).toEqual([])
   })
 }
 
-// Approved subscription history sits below the current cards. Tight screens
-// keep the complete history name and expiration reachable. History paging
-// keeps current cards in place and never triggers renewal or an API write.
+// History follows all cards, even when both lists exceed nine. Long names
+// must not overflow on phones. Reading the oldest row never triggers a write.
 for (const width of [320, 1280]) {
-  test(`subscription history fits below current cards and pages independently at ${width}px`, async ({ page }, info) => {
+  test(`subscription history follows all current cards without pagination at ${width}px`, async ({ page }, info) => {
     const { writes } = await interceptAuditAPI(page)
     const longName = `ExpiredPlan${'LongGroupLabel'.repeat(7)}`
     const historyRows = subscriptions.slice(0, 10).map((subscription, index) => ({
@@ -579,31 +619,32 @@ for (const width of [320, 1280]) {
       group: { ...subscription.group, name: index === 9 ? longName : subscription.group.name },
     }))
     await page.route(url => url.pathname === '/api/v1/subscriptions', route => route.fulfill({
-      json: { code: 0, data: [subscriptions[27], ...historyRows] },
+      json: { code: 0, data: [...historyRows, ...subscriptions.slice(-10)] },
     }))
     await openAuditPage(page, 'subscriptions', info, width)
 
-    const currentCard = page.getByTestId('subscription-card')
+    const cards = page.getByTestId('subscription-card')
     const history = page.getByTestId('subscription-history')
     const latestName = history.getByText(longName, { exact: true }).filter({ visible: true })
     const latestExpiry = history.locator('time[datetime="2026-03-10T12:00:00Z"]').filter({ visible: true })
-    await expect(currentCard).toHaveCount(1)
-    await expect(currentCard).toContainText('Audit plan 28')
+    await expect(cards).toHaveCount(10)
+    await expect(cards.last()).toContainText('Audit plan 28')
     await expect(latestName).toBeVisible()
     await expect(latestExpiry).toBeVisible()
-    await expect(history.locator('time').filter({ visible: true })).toHaveCount(9)
-    expect((await history.boundingBox())!.y).toBeGreaterThan((await currentCard.boundingBox())!.y)
+    await expect(history.locator('time').filter({ visible: true })).toHaveCount(10)
+    await expect(page.locator('.subscriptions-page .pagination-container')).toHaveCount(0)
+    const lastCard = (await cards.last().boundingBox())!
     const historyBounds = (await history.boundingBox())!
+    expect(historyBounds.y).toBeGreaterThanOrEqual(lastCard.y + lastCard.height)
     const nameBounds = (await latestName.boundingBox())!
     expect(nameBounds.x).toBeGreaterThanOrEqual(historyBounds.x)
     expect(nameBounds.x + nameBounds.width).toBeLessThanOrEqual(historyBounds.x + historyBounds.width + 1)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
 
-    const next = presentation(info).locale === 'zh' ? '下一页' : 'Next'
-    await history.getByRole('button', { name: next, exact: true }).filter({ visible: true }).click()
-    await expect(history.locator('time').filter({ visible: true })).toHaveCount(1)
-    await expect(history).toContainText('Audit plan 01')
-    await expect(currentCard).toContainText('Audit plan 28')
+    const oldest = history.getByText('Audit plan 01', { exact: true }).filter({ visible: true })
+    await oldest.scrollIntoViewIfNeeded()
+    await expect(oldest).toBeInViewport()
+    await expect(cards.last()).toContainText('Audit plan 28')
     expect(writes).toEqual([])
   })
 }

@@ -544,6 +544,7 @@ func TestCodexEmbeddedTurnMetadata_RebuildsInvalidValues(t *testing.T) {
 		raw  string
 	}{
 		{name: "invalid JSON", raw: "not-json"},
+		{name: "trailing JSON", raw: `{"session_id":"untrusted"} {}`},
 		{name: "null", raw: "null"},
 		{name: "array", raw: `[]`},
 		{name: "scalar", raw: `"scalar"`},
