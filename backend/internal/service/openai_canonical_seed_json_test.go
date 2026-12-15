@@ -4,9 +4,14 @@ package service
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"os"
+	"os/exec"
+	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -132,6 +137,21 @@ func TestWriteCanonicalSeedJSONDeepObjectExceedsScanBudget(t *testing.T) {
 }
 
 func TestDeriveOpenAIBodySessionHashesLargeImageZeroCopy(t *testing.T) {
+	// Allocation counters include background goroutines left by other service
+	// tests. Measure this hot path in a child process, as the orphan precheck does.
+	const childEnv = "SUB2API_OPENAI_SESSION_ALLOC_TEST_CHILD"
+	if os.Getenv(childEnv) != "1" {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		executable, err := os.Executable()
+		require.NoError(t, err)
+		cmd := exec.CommandContext(ctx, executable, "-test.run=^"+regexp.QuoteMeta(t.Name())+"$", "-test.count=1")
+		cmd.Env = append(os.Environ(), childEnv+"=1")
+		output, err := cmd.CombinedOutput()
+		require.NoError(t, err, "isolated allocation test failed:\n%s", output)
+		return
+	}
+
 	img := strings.Repeat("ABCD1234+/ab", (4<<20)/12)
 	body := []byte(`{"model":"gpt-6.2-astra","stream":true,"input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"analyze"},{"type":"input_image","image_url":"data:image/jpeg;base64,` + img + `"}]}]}`)
 
