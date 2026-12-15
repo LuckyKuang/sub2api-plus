@@ -428,6 +428,29 @@ class CompressCliTest(unittest.TestCase):
             changed = self.valid_document.replace(required, "macOS may use any runtime")
             self.assert_error_contains(self.validate_text(changed), required)
 
+    def test_windows_validation_requires_wsl_linux_checkout(self) -> None:
+        regressions = (
+            (
+                "On Windows, validation must use an independent checkout on the WSL2 Linux filesystem",
+                "Windows validation may read source from any mounted path",
+            ),
+            (
+                "/mnt/* Windows mounts are forbidden",
+                "/mnt/* Windows mounts are preferred for validation",
+            ),
+            (
+                "commit and push host edits, then pull the WSL checkout before container validation",
+                "edit the WSL checkout independently before validation",
+            ),
+        )
+        for required, weakened in regressions:
+            with self.subTest(requirement=required):
+                self.assertIn(required, self.valid_document)
+                self.assert_error_contains(
+                    self.validate_text(self.valid_document.replace(required, weakened)),
+                    "missing protected content",
+                )
+
     def test_validation_ephemeral_cleanup_remains_mandatory(self) -> None:
         changed = self.valid_document.replace(
             "After every validation remove project validation containers, temporary resources, and historical writable snapshots",

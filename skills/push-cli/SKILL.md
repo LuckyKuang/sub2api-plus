@@ -98,9 +98,12 @@ Only `check`, `submit-pr`, `ensure`, and `clean` access the validation runtime.
 - macOS: Colima with Docker, Compose and Buildx only. Use the verified Colima profile's
   explicit Docker context and matching builder; see the
   [macOS setup](../../docs/VALIDATION_OPERATIONS.md#macos-colima).
-- Windows: Docker inside WSL2 Debian or Ubuntu only. The launcher starts an
-  installed supported distribution if stopped and owns its foreground session
-  until the action ends.
+- Windows: Docker inside WSL2 Debian or Ubuntu only. Validation source must be
+  an independent checkout on the WSL2 Linux filesystem, supplied with
+  `--wsl-checkout` or `SUB2API_VALIDATION_WSL_CHECKOUT`; `/mnt/*` Windows mounts
+  are forbidden. Keep editing on the host, push with this CLI, then pull the
+  WSL checkout before validation. The launcher starts an installed supported
+  distribution if stopped and owns its foreground session until the action ends.
 - Linux: directly reachable Docker Engine and Compose plugin.
 
 Every full-profile or impact-scoped Go, frontend, Python policy, installer, and
@@ -112,10 +115,11 @@ host-validation exception.
 The shared launcher fixes the Go and Node memory budgets described in
 [CI validation](../../docs/CI_VALIDATION.md#containers-and-platform-coverage),
 so local and CI builds do not inherit different host defaults.
-WSL validation checks use an exact-commit disposable Linux checkout; `--wsl-workspace
-bind` is the diagnostic comparison mode. WSL checks that select backend
-integration provision disposable PostgreSQL and Redis unless an explicit fixture
-or validation network is configured. Complete commands, progress/report
+WSL validation checks require a clean standalone Linux checkout with the same
+branch/HEAD and origin as the host candidate, then use an exact-commit disposable
+Linux checkout inside the container. Windows bind-mount validation is rejected.
+WSL checks that select backend integration provision disposable PostgreSQL and
+Redis unless an explicit fixture or validation network is configured. Complete commands, progress/report
 retention, proxy handling and scoped BuildKit ownership are in
 [validation operations](../../docs/VALIDATION_OPERATIONS.md).
 After every container validation attempt, push-cli relies on `--rm` to remove

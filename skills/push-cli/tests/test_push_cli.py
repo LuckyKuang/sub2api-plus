@@ -138,6 +138,7 @@ class ProbeRuntimeTest(unittest.TestCase):
 
     def test_windows_requires_wsl2_before_any_docker_probe(self) -> None:
         with (
+            mock.patch.dict(os.environ, {push_cli.validation_runtime.WSL_CHECKOUT_ENV: "/home/fixture/repo"}),
             mock.patch.object(push_cli.platform, "system", return_value="Windows"),
             mock.patch.object(push_cli.shutil, "which", return_value=None),
             mock.patch.object(push_cli, "probe_docker") as probe_docker,
@@ -147,22 +148,48 @@ class ProbeRuntimeTest(unittest.TestCase):
 
         probe_docker.assert_not_called()
 
+    def test_windows_requires_linux_checkout_before_any_docker_probe(self) -> None:
+        with (
+            mock.patch.dict(os.environ, {}, clear=True),
+            mock.patch.object(push_cli.platform, "system", return_value="Windows"),
+            mock.patch.object(push_cli, "probe_docker") as probe_docker,
+        ):
+            with self.assertRaisesRegex(push_cli.PushCliError, "independent checkout"):
+                push_cli.probe_runtime()
+        probe_docker.assert_not_called()
+
+    def test_windows_rejects_windows_mount_checkout(self) -> None:
+        with (
+            mock.patch.dict(os.environ, {
+                push_cli.validation_runtime.WSL_CHECKOUT_ENV: "/mnt/c/DevTools/sub2api-plus",
+            }),
+            mock.patch.object(push_cli.platform, "system", return_value="Windows"),
+            mock.patch.object(push_cli, "probe_docker") as probe_docker,
+        ):
+            with self.assertRaisesRegex(push_cli.PushCliError, "/mnt/.*forbidden"):
+                push_cli.probe_runtime()
+        probe_docker.assert_not_called()
+
     def test_windows_starts_a_supported_stopped_distribution(self) -> None:
         # An idle WSL shutdown must not require a user-owned keepalive process.
         wsl = "C:/Windows/System32/wsl.exe"
         def captured(command, **kwargs):
             if command == [wsl, "-l", "-v"]:
                 return "NAME STATE VERSION\nUbuntu Stopped 2\nFedora Running 2"
-            return "/mnt/c/repo"
+            self.fail(f"unexpected command: {command}")
         with (
+            mock.patch.dict(os.environ, {push_cli.validation_runtime.WSL_CHECKOUT_ENV: "/home/fixture/repo"}),
             mock.patch.object(push_cli.platform, "system", return_value="Windows"),
             mock.patch.object(push_cli.shutil, "which", return_value=wsl),
             mock.patch.object(push_cli, "capture", side_effect=captured),
             mock.patch.object(push_cli, "probe_docker", return_value=(True, "Docker Compose")) as probe,
+            mock.patch.object(push_cli.validation_runtime, "verify_wsl_checkout") as verify,
         ):
             runtime = push_cli.probe_runtime()
         self.assertEqual("wsl2-docker", runtime.name)
+        self.assertEqual("/home/fixture/repo", runtime.compose_root)
         probe.assert_called_once_with((wsl, "-d", "Ubuntu", "--exec"))
+        verify.assert_called_once()
 
     def test_windows_uses_docker_inside_running_wsl2_linux(self) -> None:
         wsl = "C:/Windows/System32/wsl.exe"
@@ -171,19 +198,12 @@ class ProbeRuntimeTest(unittest.TestCase):
         def captured(command: list[str], **_: object) -> str:
             if command == [wsl, "-l", "-v"]:
                 return "NAME STATE VERSION\nUbuntu-24.04 Running 2"
-            if command == [
-                wsl,
-                "-d",
-                "Ubuntu-24.04",
-                "--exec",
-                "wslpath",
-                "-a",
-                "C:/DevTools/code/github/sub2api-plus",
-            ]:
-                return "/mnt/c/DevTools/code/github/sub2api-plus"
             self.fail(f"unexpected command: {command}")
 
         with (
+            mock.patch.dict(os.environ, {
+                push_cli.validation_runtime.WSL_CHECKOUT_ENV: "/home/fixture/sub2api-plus-validation",
+            }),
             mock.patch.object(push_cli.platform, "system", return_value="Windows"),
             mock.patch.object(
                 push_cli.shutil,
@@ -197,21 +217,21 @@ class ProbeRuntimeTest(unittest.TestCase):
                 "probe_docker",
                 return_value=(True, "Docker Compose version v2.40.0"),
             ) as probe_docker,
+            mock.patch.object(push_cli.validation_runtime, "verify_wsl_checkout") as verify,
         ):
             runtime = push_cli.probe_runtime()
 
         prefix = (wsl, "-d", "Ubuntu-24.04", "--exec")
         self.assertEqual("wsl2-docker", runtime.name)
         self.assertEqual(prefix, runtime.prefix)
-        self.assertEqual(
-            "/mnt/c/DevTools/code/github/sub2api-plus",
-            runtime.compose_root,
-        )
+        self.assertEqual("/home/fixture/sub2api-plus-validation", runtime.compose_root)
         probe_docker.assert_called_once_with(prefix)
+        verify.assert_called_once()
 
     def test_windows_never_falls_back_to_host_docker(self) -> None:
         wsl = "C:/Windows/System32/wsl.exe"
         with (
+            mock.patch.dict(os.environ, {push_cli.validation_runtime.WSL_CHECKOUT_ENV: "/home/fixture/repo"}),
             mock.patch.object(push_cli.platform, "system", return_value="Windows"),
             mock.patch.object(
                 push_cli.shutil,
@@ -240,6 +260,7 @@ class ProbeRuntimeTest(unittest.TestCase):
     def test_windows_rejects_non_debian_ubuntu_distributions(self) -> None:
         wsl = "C:/Windows/System32/wsl.exe"
         with (
+            mock.patch.dict(os.environ, {push_cli.validation_runtime.WSL_CHECKOUT_ENV: "/home/fixture/repo"}),
             mock.patch.object(push_cli.platform, "system", return_value="Windows"),
             mock.patch.object(
                 push_cli.shutil,
@@ -275,11 +296,10 @@ class ProbeRuntimeTest(unittest.TestCase):
                     "FedoraLinux-42 Running 2\n"
                     "Debian Running 2"
                 )
-            if command == [wsl, "-d", "Debian", "--exec", "wslpath", "-a", "/repo"]:
-                return "/mnt/c/repo"
             self.fail(f"unexpected command: {command}")
 
         with (
+            mock.patch.dict(os.environ, {push_cli.validation_runtime.WSL_CHECKOUT_ENV: "/home/fixture/repo"}),
             mock.patch.object(push_cli.platform, "system", return_value="Windows"),
             mock.patch.object(
                 push_cli.shutil,
@@ -293,12 +313,13 @@ class ProbeRuntimeTest(unittest.TestCase):
                 "probe_docker",
                 return_value=(True, "Docker Compose version v2.40.0"),
             ) as probe_docker,
+            mock.patch.object(push_cli.validation_runtime, "verify_wsl_checkout"),
         ):
             runtime = push_cli.probe_runtime()
 
         probe_docker.assert_called_once_with((wsl, "-d", "Debian", "--exec"))
         self.assertEqual("wsl2-docker", runtime.name)
-        self.assertEqual("/mnt/c/repo", runtime.compose_root)
+        self.assertEqual("/home/fixture/repo", runtime.compose_root)
 
     def test_windows_parses_utf16_default_marker_and_ignores_other_distros(self) -> None:
         wsl = "C:/Windows/System32/wsl.exe"
@@ -311,11 +332,10 @@ class ProbeRuntimeTest(unittest.TestCase):
         def captured(command: list[str], **_: object) -> str:
             if command == [wsl, "-l", "-v"]:
                 return listing
-            if command == [wsl, "-d", "Ubuntu-24.04", "--exec", "wslpath", "-a", "/repo"]:
-                return "/mnt/c/repo"
             self.fail(f"unexpected command: {command}")
 
         with (
+            mock.patch.dict(os.environ, {push_cli.validation_runtime.WSL_CHECKOUT_ENV: "/home/fixture/repo"}),
             mock.patch.object(push_cli.platform, "system", return_value="Windows"),
             mock.patch.object(
                 push_cli.shutil,
@@ -329,11 +349,13 @@ class ProbeRuntimeTest(unittest.TestCase):
                 "probe_docker",
                 return_value=(True, "Docker Compose version v2.40.0"),
             ) as probe_docker,
+            mock.patch.object(push_cli.validation_runtime, "verify_wsl_checkout"),
         ):
             runtime = push_cli.probe_runtime()
 
         probe_docker.assert_called_once_with((wsl, "-d", "Ubuntu-24.04", "--exec"))
         self.assertEqual("wsl2-docker", runtime.name)
+        self.assertEqual("/home/fixture/repo", runtime.compose_root)
 
 
 class DebianUbuntuNameTest(unittest.TestCase):
@@ -1114,12 +1136,12 @@ class ValidationLaunchTest(unittest.TestCase):
             (git_dir / "commondir").write_text("../..\n", encoding="utf-8")
             runtime = push_cli.Runtime(
                 "wsl2-docker", ("wsl", "-d", "Debian", "--exec"),
-                "/mnt/c/project/tmp/candidate",
+                "/home/fixture/project/tmp/candidate",
             )
-            mount = push_cli.validation_runtime.worktree_git_mount(runtime, worktree)
-            self.assertEqual(
-                ["--volume", "/mnt/c/project/.git:/mnt/c/project/.git"], mount
-            )
+            with self.assertRaisesRegex(
+                push_cli.validation_runtime.ValidationRuntimeError, "independent clone"
+            ):
+                push_cli.validation_runtime.worktree_git_mount(runtime, worktree)
             native_mount = push_cli.validation_runtime.worktree_git_mount(
                 push_cli.Runtime("docker"), worktree
             )
@@ -1196,7 +1218,7 @@ class ValidationLaunchTest(unittest.TestCase):
         runtime = push_cli.Runtime(
             "wsl2-docker",
             (wsl, "-d", "Ubuntu-24.04", "--exec"),
-            "/mnt/c/repo",
+            "/home/fixture/repo",
         )
         with (
             mock.patch.dict(os.environ, {"GOMEMLIMIT": "off", "NODE_OPTIONS": "--max-old-space-size=256"}),
@@ -1239,7 +1261,7 @@ class ValidationLaunchTest(unittest.TestCase):
             [wsl, "-d", "Ubuntu-24.04", "--exec", "docker", "run", "--rm", "--cpus", "4", "--memory", "8G"],
             command[:11],
         )
-        self.assertIn("/mnt/c/repo:/mnt/c/repo", command)
+        self.assertIn("/home/fixture/repo:/home/fixture/repo", command)
         self.assertIn("SUB2API_VALIDATION_SOURCE_AUTOCRLF=true", command)
         fixtures.assert_called_once_with(runtime, root=Path("/repo"), needed=True)
         self.assertIn("GOMEMLIMIT=6GiB", command)
@@ -1517,7 +1539,7 @@ class ValidationCleanupTest(unittest.TestCase):
 
     def test_wsl_cleanup_deletes_only_stale_project_generations(self) -> None:
         prefix = ("wsl.exe", "-d", "Ubuntu-24.04", "--exec")
-        runtime = push_cli.Runtime("wsl2-docker", prefix, "/mnt/c/repo")
+        runtime = push_cli.Runtime("wsl2-docker", prefix, "/home/fixture/repo")
         commands: list[tuple[str, list[str]]] = []
 
         def capture(command: list[str]) -> str:
@@ -1681,7 +1703,7 @@ class MainFlowTest(unittest.TestCase):
             tag=tag,
             serial=serial,
             yes=want_yes,
-            wsl_workspace="linux",
+            wsl_checkout=None,
         )
 
     def test_check_rejects_dirty_worktree_before_runtime_start(self) -> None:
@@ -1763,7 +1785,7 @@ class MainFlowTest(unittest.TestCase):
         ):
             self.assertEqual(0, push_cli.main())
 
-        probe.assert_called_once_with()
+        probe.assert_called_once_with(None)
         ensure_image.assert_called_once()
         check.assert_not_called()
         clean.assert_not_called()

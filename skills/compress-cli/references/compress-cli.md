@@ -127,9 +127,11 @@ tests. Preserve secret handling, generated-code, migration, pnpm,
 default-branch, container-only validation, protected PR, immutable tag,
 publication authorization, and upstream-merge rules. Every validation command,
 including focused iteration checks, must run in Colima Docker containers on macOS,
-Docker inside WSL2 Debian or Ubuntu on Windows, or Docker on Linux. Every full
-local matrix runs serially, including automatic escalation and release
-candidates. Preserve focused selection for ordinary changes. macOS
+Docker inside WSL2 Debian or Ubuntu on Windows, or Docker on Linux. On Windows,
+validation source must be an independent checkout on the WSL2 Linux filesystem;
+`/mnt/*` Windows mounts are forbidden. Host edits are committed and pushed before
+the WSL checkout is pulled and validated. Every full local matrix runs serially,
+including automatic escalation and release candidates. Preserve focused selection for ordinary changes. macOS
 deployments also use Colima Docker. Host-side validation is forbidden, including focused release metadata and deterministic
 finalization checks. `Submit PR` references this same environment for all
 profiles. After every validation attempt, remove project

@@ -162,11 +162,12 @@ GitHub runners and exhaust the heap during the full production `vue-tsc` build.
 The fixed budget applies to local and CI containers and cannot be replaced by
 host `NODE_OPTIONS`. It is a per-process old-space limit, not a total RSS cap;
 the 8-GiB container limit and existing heavy-step serialization remain in force.
-WSL local checks use disposable exact-commit Linux checkouts to avoid Windows
-bind-mount source I/O; direct-bind diagnosis remains available. Local and CI checks
-share streaming output, report mounts and scoped cleanup. See
-[validation operations](VALIDATION_OPERATIONS.md) for lifecycle, benchmarks,
-network handling and evidence retention.
+WSL local checks require an independent checkout on the WSL2 Linux filesystem,
+reject `/mnt/*` Windows mounts, and use disposable exact-commit Linux checkouts
+inside the validation container. Host edits are pushed before the WSL checkout is
+pulled and validated. Local and CI checks share streaming output, report mounts
+and scoped cleanup. See [validation operations](VALIDATION_OPERATIONS.md) for
+lifecycle, network handling and evidence retention.
 
 Colima runtime regressions verify profile/socket/context selection, resource
 requirements, Buildx driver/node binding, profile-isolated dependency cleanup,

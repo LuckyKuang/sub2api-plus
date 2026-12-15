@@ -356,7 +356,11 @@ def is_debian_or_ubuntu_wsl(name: str) -> bool:
     return validation_runtime.is_debian_or_ubuntu_wsl(name)
 
 
-def probe_runtime() -> Runtime:
+def probe_runtime(
+    wsl_checkout: str | None = None,
+    *,
+    require_wsl_checkout: bool = True,
+) -> Runtime:
     try:
         return validation_runtime.probe_runtime(
             root=ROOT,
@@ -365,6 +369,8 @@ def probe_runtime() -> Runtime:
             probe_docker_fn=probe_docker,
             which=shutil.which,
             system_name=platform.system(),
+            wsl_checkout=wsl_checkout,
+            require_wsl_checkout=require_wsl_checkout,
         )
     except validation_runtime.ValidationRuntimeError as error:
         raise PushCliError(str(error)) from error
@@ -1137,8 +1143,10 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="confirm deleting Sub2API validation images, caches, and containers in the selected runtime/profile (only for clean)",
     )
-    parser.add_argument("--wsl-workspace", choices=("linux", "bind"), default="linux",
-                        help="WSL validation source storage; bind is the diagnostic comparison mode")
+    parser.add_argument(
+        "--wsl-checkout",
+        help="independent checkout path on the WSL2 Linux filesystem (required for Windows validation)",
+    )
     return parser.parse_args()
 
 
@@ -1147,6 +1155,8 @@ def main() -> int:
     validation_output.configure_console()
     args = parse_args()
     ROOT = args.repo_root.resolve()
+    if args.wsl_checkout:
+        os.environ[validation_runtime.WSL_CHECKOUT_ENV] = args.wsl_checkout
     if args.profile is None:
         args.profile = AUTO_PROFILE if args.action in {"check", "submit-pr"} else FULL_PROFILE
     sessions = ExitStack()
@@ -1198,7 +1208,7 @@ def main() -> int:
         repository = github_gate(args.remote)
         default_branch = repository_default_branch(repository)
         if args.action == "clean":
-            runtime = probe_runtime()
+            runtime = probe_runtime(require_wsl_checkout=False)
             sessions.enter_context(validation_runtime.runtime_session(runtime))
             validation_runtime.purge_validation_resources(
                 runtime,
@@ -1224,7 +1234,7 @@ def main() -> int:
         if args.profile == FINALIZATION_PROFILE and args.serial:
             raise PushCliError("release-finalization does not run the full serial matrix")
         if args.action == "ensure":
-            runtime = probe_runtime()
+            runtime = probe_runtime(args.wsl_checkout)
             sessions.enter_context(validation_runtime.runtime_session(runtime))
             validation_runtime.cleanup_validation_runtime(
                 runtime,
@@ -1281,8 +1291,9 @@ def main() -> int:
         if proof is not None and proof.profile == FINALIZATION_PROFILE:
             run_release_finalization_checks(proof, branch, args.remote)
         else:
-            runtime = probe_runtime()
+            runtime = probe_runtime(args.wsl_checkout)
             sessions.enter_context(validation_runtime.runtime_session(runtime))
+            validation_runtime.verify_wsl_checkout_base(runtime, proof.base, capture=capture)
             validation_runtime.cleanup_validation_runtime(
                 runtime,
                 root=ROOT,
@@ -1297,7 +1308,7 @@ def main() -> int:
                 serial=proof.profile == FULL_PROFILE or args.serial,
                 exact_head=proof.head,
                 exact_base=proof.base,
-                source_mode=args.wsl_workspace,
+                source_mode="linux",
                 profile=proof.profile,
                 scope=scope,
             )

@@ -240,6 +240,10 @@ typechecking, builds, policy checks, or other validation on the host.
 When that runtime is missing, unreachable, or cannot start, stop and report the
 blocker. The absence of a container is never a reason to execute a check on the
 host, and no partial or reduced substitute run may stand in for the matrix.
+On Windows, validation must use an independent checkout on the WSL2 Linux
+filesystem. `/mnt/*` Windows mounts are forbidden as validation source. Keep
+editing on the host, commit and push with the maintained push-cli entrypoint,
+then pull the same branch in the WSL checkout before running container validation.
 After every validation attempt, successful or failed, remove the one-shot
 project validation container, temporary resources, and historical writable
 snapshots. Retain the Sub2API validation image whose deterministic identity
@@ -267,12 +271,16 @@ including validation images, caches and labelled containers, run
 and it deletes the current generation, so the next validation rebuilds the
 toolchain and redownloads dependencies.
 
-WSL validation checks use a fresh exact-commit checkout on Linux storage and retain
-only deterministic dependency caches. The launcher owns the WSL session until
-exit. Automatic cleanup defers when another validation is running; otherwise it
-also removes precisely owned validation BuildKit records. See
-[validation operations](docs/VALIDATION_OPERATIONS.md) for the direct-bind
-comparison option, I/O benchmark, proxy setup and persistent timing summaries.
+WSL validation checks read from an independent checkout on the WSL2 Linux
+filesystem, then create a fresh exact-commit checkout inside the validation
+container. The host candidate and WSL checkout must have the same clean branch
+and HEAD; the WSL checkout must be a standalone clone with its own `.git`
+directory. Pass its Linux path with `--wsl-checkout` or
+`SUB2API_VALIDATION_WSL_CHECKOUT`. The launcher owns the WSL session until exit.
+Automatic cleanup defers when another validation is running; otherwise it also
+removes precisely owned validation BuildKit records. See
+[validation operations](docs/VALIDATION_OPERATIONS.md) for proxy setup and
+persistent timing summaries.
 
 Inside that container, with GNU Make available, run the repository checks from
 the root:

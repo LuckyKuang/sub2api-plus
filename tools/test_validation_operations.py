@@ -24,35 +24,85 @@ spec.loader.exec_module(push)
 
 
 class OperationsTests(unittest.TestCase):
-    def test_wsl_worktree_mount_translates_only_the_container_git_pointer(self):
-        selected = runtime.Runtime("wsl2-docker", ("wsl", "--exec"), "/mnt/c/worktree")
+    def test_wsl_source_git_args_reads_linux_checkout_settings(self):
+        selected = runtime.Runtime("wsl2-docker", ("wsl", "--exec"), "/home/fixture/worktree")
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            declaration = "gitdir: C:/main repo/.git/worktrees/test\n"
-            marker = root / ".git"
-            marker.write_text(declaration)
 
             def capture(command):
                 if command[-1] == "core.autocrlf":
-                    return "true"
+                    return "false"
                 if command[-1] == "core.eol":
-                    return "native"
-                if command[-1] == "C:/main repo/.git/worktrees/test":
-                    return "/mnt/c/main repo/.git/worktrees/test"
-                return command[-1]
+                    return "lf"
+                self.fail(f"unexpected command: {command}")
 
             with runtime.wsl_source_git_args(selected, root, capture=capture) as args:
-                self.assertIn("SUB2API_VALIDATION_SOURCE_AUTOCRLF=true", args)
-                self.assertIn("SUB2API_VALIDATION_SOURCE_EOL=crlf", args)
-                source, destination = args[-1].split(":", 1)
-                self.assertEqual("/mnt/c/worktree/.git:ro", destination)
-                translated = Path(source)
-                self.assertEqual("gitdir: /mnt/c/main repo/.git/worktrees/test\n", translated.read_text())
-                self.assertEqual(declaration, marker.read_text())
-            self.assertFalse(translated.exists())
+                self.assertIn("SUB2API_VALIDATION_SOURCE_GIT_ROOT=/home/fixture/worktree", args)
+                self.assertIn("SUB2API_VALIDATION_SOURCE_AUTOCRLF=false", args)
+                self.assertIn("SUB2API_VALIDATION_SOURCE_EOL=lf", args)
+
+    def test_wsl_checkout_verification_requires_matching_clean_standalone_clone(self):
+        selected = runtime.Runtime("wsl2-docker", ("wsl", "--exec"), "/home/fixture/repo")
+        root = Path("/host/repo")
+        replies = {
+            "host-head": "a" * 40,
+            "host-branch": "fix/general-bugfixes",
+            "host-remote": "https://github.com/LuckyKuang/sub2api-plus.git",
+            "wsl-head": "a" * 40,
+            "wsl-branch": "fix/general-bugfixes",
+            "top": "/home/fixture/repo",
+            "git-dir": ".git",
+            "status": "",
+            "wsl-remote": "https://github.com/LuckyKuang/sub2api-plus.git",
+        }
+
+        def capture(command):
+            if command[:3] == ["git", "-C", str(root)]:
+                if command[-2:] == ["rev-parse", "HEAD"]:
+                    return replies["host-head"]
+                if command[-2:] == ["branch", "--show-current"]:
+                    return replies["host-branch"]
+                if command[-3:] == ["remote", "get-url", "origin"]:
+                    return replies["host-remote"]
+            if command[:3] == ["wsl", "--exec", "git"]:
+                if command[-2:] == ["rev-parse", "HEAD"]:
+                    return replies["wsl-head"]
+                if command[-2:] == ["branch", "--show-current"]:
+                    return replies["wsl-branch"]
+                if command[-2:] == ["rev-parse", "--show-toplevel"]:
+                    return replies["top"]
+                if command[-2:] == ["rev-parse", "--git-dir"]:
+                    return replies["git-dir"]
+                if command[-3:] == ["status", "--porcelain=v1", "--untracked-files=all"]:
+                    return replies["status"]
+                if command[-3:] == ["remote", "get-url", "origin"]:
+                    return replies["wsl-remote"]
+            self.fail(f"unexpected command: {command}")
+
+        runtime.verify_wsl_checkout(selected, root=root, capture=capture)
+        replies["wsl-head"] = "b" * 40
+        with self.assertRaisesRegex(runtime.ValidationRuntimeError, "branch/HEAD"):
+            runtime.verify_wsl_checkout(selected, root=root, capture=capture)
+        replies["wsl-head"] = "a" * 40
+        replies["status"] = " M changed.go"
+        with self.assertRaisesRegex(runtime.ValidationRuntimeError, "clean"):
+            runtime.verify_wsl_checkout(selected, root=root, capture=capture)
+
+    def test_wsl_checkout_base_must_exist_before_validation(self):
+        selected = runtime.Runtime("wsl2-docker", ("wsl", "--exec"), "/home/fixture/repo")
+        commands = []
+
+        def capture(command):
+            commands.append(command)
+            return ""
+
+        runtime.verify_wsl_checkout_base(selected, "a" * 40, capture=capture)
+        self.assertEqual([
+            "wsl", "--exec", "git", "-C", "/home/fixture/repo", "cat-file", "-e", "a" * 40 + "^{commit}",
+        ], commands[0])
 
     def test_wsl_integration_owns_services_and_restores_environment_on_validation_failure(self):
-        selected = runtime.Runtime("wsl2-docker", ("fake-wsl",), "/mnt/c/repo")
+        selected = runtime.Runtime("wsl2-docker", ("fake-wsl",), "/home/fixture/repo")
         with (
             mock.patch.dict(os.environ, {"WSLENV": "OTHER/u"}, clear=True),
             mock.patch.object(validation_fixtures.secrets, "token_hex", return_value="0123456789abcdef"),
@@ -183,7 +233,7 @@ class OperationsTests(unittest.TestCase):
     def test_wsl_dependency_mounts_use_persistent_linux_storage(self):
         # /tmp disappeared between real helper invocations on the workstation;
         # a later container could no longer find the installed vitest binary.
-        selected = runtime.Runtime("wsl2-docker", ("fake-wsl",), "/mnt/c/source")
+        selected = runtime.Runtime("wsl2-docker", ("fake-wsl",), "/home/fixture/source")
         commands = []
         def capture(command):
             commands.append(command)
@@ -193,11 +243,11 @@ class OperationsTests(unittest.TestCase):
         for source, _ in mounts:
             self.assertTrue(source.startswith("/home/fixture/.cache/sub2api-validation/" + "a" * 16 + "/"))
         self.assertIn(("/home/fixture/.cache/sub2api-validation/" + "a" * 16 + "/frontend-node-modules",
-                       "/mnt/c/source/frontend/node_modules"), mounts)
+                       "/home/fixture/source/frontend/node_modules"), mounts)
 
     def test_package_store_cannot_fall_back_to_the_windows_source_disk(self):
         command = runtime.validation_run_command(
-            runtime.Runtime("wsl2-docker", ("wsl", "--exec"), "/mnt/c/source"), ["pnpm", "store", "path"],
+            runtime.Runtime("wsl2-docker", ("wsl", "--exec"), "/home/fixture/source"), ["pnpm", "store", "path"],
             root=ROOT, image="fixture", user=None, caches=[], cache_generation="a" * 16,
         )
         self.assertIn("npm_config_store_dir=/tmp/sub2api-home/pnpm/store", command)

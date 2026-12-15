@@ -70,6 +70,11 @@ class WorkspaceTests(unittest.TestCase):
                 else:
                     workspace.git(self.source, "checkout", "--", name)
 
+    def test_windows_mount_source_is_rejected_before_git_access(self):
+        with self.assertRaisesRegex(RuntimeError, "/mnt/.*forbidden"):
+            with workspace.snapshot(Path("/mnt/c/repo"), self.head, self.head):
+                self.fail("Windows mount source was accepted")
+
     def test_wrong_head_is_rejected_and_failure_removes_writable_snapshot(self):
         with self.assertRaisesRegex(RuntimeError, "recorded HEAD"):
             with workspace.snapshot(self.source, "0" * 40, self.head):

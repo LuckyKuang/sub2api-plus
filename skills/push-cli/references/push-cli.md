@@ -154,10 +154,14 @@ the next validation to rebuild the whole toolchain and re-download every
 dependency.
 
 WSL starts an installed supported distribution when needed and holds an owned
-foreground session until exit. Validation checks default to a disposable exact-commit
-Linux checkout; `--wsl-workspace bind` selects direct-bind diagnosis. Streaming
-progress, durable summaries, proxy setup, I/O comparison and precise cleanup
-ownership are documented in [validation operations](../../../docs/VALIDATION_OPERATIONS.md).
+foreground session until exit. Windows validation requires `--wsl-checkout` or
+`SUB2API_VALIDATION_WSL_CHECKOUT` to name an independent checkout on the WSL2
+Linux filesystem; `/mnt/*` Windows mounts and bind-mount validation are rejected.
+The host and WSL checkout must have the same clean branch/HEAD and origin, and the
+WSL checkout must contain the exact base commit. Validation then uses a disposable
+exact-commit Linux checkout inside the container. Streaming progress, durable
+summaries, proxy setup and precise cleanup ownership are documented in
+[validation operations](../../../docs/VALIDATION_OPERATIONS.md).
 For backend integration on WSL, the launcher provisions isolated PostgreSQL and
 Redis on a disposable Docker network when fixture and network settings are unset.
 
