@@ -81,6 +81,9 @@ preserving wide columns and synchronized horizontal header scrolling.
 The admin Model Distribution chart checks the four uniform 6 px rounded corners
 and 1 px borders on expanded breakdown cards, inset alignment inside their
 parent card, and reachability of the last detail card.
+The channel editor checks that OpenAI interval prices align on desktop, even
+with wider text spacing. At 375, 640 and 1440px the 30m and 12h labels, units,
+prices, timezone and effective days must fit without clipping.
 Admin and user usage pages position the IP batch action before the date range
 on desktop and above it on phones. Counts follow the active tab and page.
 Admin usage checks the compact 14px desktop and 8px phone shell insets and

@@ -5,6 +5,66 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/v1/**', route => route.fulfill({ json: { code: 0, data: { items: [], total: 0, pages: 0, enabled: false } } }))
 })
 
+// Channel editor regression: keep the 30m unit on one line and prices aligned
+// even with increased text spacing. Reflow must preserve both prices and show
+// the timezone and effective days in full, with the add action still usable.
+test('channel interval prices keep cache units and inputs aligned', async ({ page }, info) => {
+  const theme = info.project.use.colorScheme === 'dark' ? 'dark' : 'light'
+  const locale = info.project.use.locale?.startsWith('zh') ? 'zh' : 'en'
+  const channel = {
+    id: 1, name: 'Layout channel', status: 'active', group_ids: [1], created_at: '2026-01-01T00:00:00Z',
+    model_pricing: [{
+      platform: 'openai', models: ['layout-price-model'], billing_mode: 'token',
+      intervals: [{ min_tokens: 272000, max_tokens: null, cache_write_price: 0.00002, cache_write_12h_price: 0.00004 }],
+    }],
+  }
+  await page.route(url => url.pathname === '/api/v1/admin/groups/all', route => route.fulfill({ json: {
+    code: 0, data: [{ id: 1, name: 'Layout group', platform: 'openai' }],
+  } }))
+  await page.route('**/api/v1/admin/channels?*', route => route.fulfill({ json: { code: 0, data: { items: [channel], total: 1 } } }))
+  await page.goto(`/layout-tests/index.html?view=admin-layout&channels=1&theme=${theme}&locale=${locale}`)
+  await page.getByRole('button', { name: /^(Edit|编辑)$/ }).click()
+  await page.getByRole('tab', { name: 'OpenAI' }).click()
+  await page.getByText('layout-price-model', { exact: true }).first().click()
+
+  const grid = page.locator('.pricing-interval-grid')
+  await expect(grid).toBeVisible()
+  const timezone = page.getByTestId('time-pricing-timezone')
+  const days = page.getByTestId('time-pricing-day-scope')
+  for (const width of [375, 640, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const [duration, price] of [['30m', '20'], ['12h', '40']]) {
+      const field = grid.locator('> div').filter({ hasText: duration })
+      await expect(field.locator('input')).toHaveValue(price)
+      const label = field.locator('label')
+      await expect(label).toContainText('$/M')
+      const singleLine = await label.evaluate(el => el.getBoundingClientRect().height <= parseFloat(getComputedStyle(el).lineHeight))
+      expect(singleLine, `${duration} cache price at ${width}px`).toBe(true)
+    }
+    expect(await grid.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    for (const select of [timezone, days]) {
+      const value = select.locator('.select-value')
+      await expect(value).toBeVisible()
+      expect(await value.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    }
+    const zoneBox = (await timezone.boundingBox())!
+    const daysBox = (await days.boundingBox())!
+    if (width === 375) {
+      expect(daysBox.y).toBeGreaterThanOrEqual(zoneBox.y + zoneBox.height)
+    } else {
+      expect(daysBox.y).toBe(zoneBox.y)
+      expect(daysBox.width).toBeCloseTo(zoneBox.width, 0)
+    }
+  }
+  for (const spacing of ['normal', '0.12em']) {
+    await page.addStyleTag({ content: `.pricing-interval-grid label { letter-spacing: ${spacing} !important; }` })
+    const tops = await grid.locator('input').evaluateAll(inputs => inputs.slice(0, 7).map(input => input.getBoundingClientRect().top))
+    expect(new Set(tops).size, `Desktop price row with ${spacing} spacing`).toBe(1)
+  }
+  await page.getByTestId('add-time-period').click()
+  await expect(page.getByPlaceholder('HH:mm:ss')).toHaveCount(2)
+})
+
 test('admin model distribution keeps rounded expanded rows aligned with the summary', async ({ page }, info) => {
   const theme = info.project.use.colorScheme === 'dark' ? 'dark' : 'light'
   const locale = info.project.use.locale?.startsWith('zh') ? 'zh' : 'en'

@@ -6,6 +6,7 @@
   <PluginsView v-else-if="plugins" />
   <UsersView v-else-if="users" />
   <GroupsView v-else-if="groups" />
+  <ChannelsView v-else-if="channels" />
   <IPAccessControlView v-else-if="ipAccessControl" />
   <PromptAuditView v-else-if="promptAudit" />
   <UsageView v-else-if="usage" />
@@ -71,9 +72,11 @@ const emptyWide = new URLSearchParams(location.search).get('emptyWide') === '1'
 const promptAudit = new URLSearchParams(location.search).get('promptAudit') === '1'
 const users = new URLSearchParams(location.search).get('users') === '1'
 const groups = new URLSearchParams(location.search).get('groups') === '1'
+const channels = new URLSearchParams(location.search).get('channels') === '1'
 const ipAccessControl = new URLSearchParams(location.search).get('ipAccessControl') === '1'
 const UsersView = defineAsyncComponent(() => import('../src/views/admin/UsersView.vue'))
 const GroupsView = defineAsyncComponent(() => import('../src/views/admin/GroupsView.vue'))
+const ChannelsView = defineAsyncComponent(() => import('../src/views/admin/ChannelsView.vue'))
 const IPAccessControlView = defineAsyncComponent(() => import('../src/views/admin/IPAccessControlView.vue'))
 const UsageView = defineAsyncComponent(() => import('../src/views/admin/UsageView.vue'))
 const RiskControlView = defineAsyncComponent(() => import('../src/views/admin/RiskControlView.vue'))
@@ -86,7 +89,7 @@ app.siteName = 'Admin layout review'
 app.sidebarCollapsed = false
 const auth = useAuthStore()
 auth.user = { id: 9998, role: 'admin', email: 'fixture@example.test', username: 'Reviewer', balance: 0 } as User
-if (qualityInspection || settings || dashboard || usage || promptAudit || users || groups || ipAccessControl || riskControl || proxies || emptyWide || ops || plugins) auth.token = 'browser-fixture-token'
+if (qualityInspection || settings || dashboard || usage || promptAudit || users || groups || channels || ipAccessControl || riskControl || proxies || emptyWide || ops || plugins) auth.token = 'browser-fixture-token'
 localStorage.setItem('admin_guide', 'true')
 localStorage.setItem('admin_guide_9998_admin_v4_interactive', 'true')
 const { t } = useI18n()

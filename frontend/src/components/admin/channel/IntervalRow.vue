@@ -3,44 +3,44 @@
        :class="isEmpty ? 'border-red-400 bg-red-50/[0.15] dark:border-red-500 dark:bg-red-950/20' : 'border-[var(--surface-edge)] surface-inset'">
     <!-- Token mode: context range + prices ($/MTok) -->
     <template v-if="mode === 'token'">
-      <div class="pricing-interval-grid grid min-w-0 flex-1 gap-2">
+      <div class="pricing-interval-grid grid min-w-0 flex-1 items-end gap-2">
         <div>
           <label class="text-xs surface-muted">{{ t('admin.channels.form.minTokens') }}</label>
           <input :value="interval.min_tokens" @input="emitField('min_tokens', toInt(($event.target as HTMLInputElement).value))"
             type="number" min="0" class="input mt-0.5 text-xs" />
         </div>
         <div>
-          <label class="text-xs surface-muted">{{ t('admin.channels.form.maxTokens') }} <span class="text-gray-300">{{ t('admin.channels.form.inclusive') }}</span></label>
+          <label class="text-xs surface-muted">{{ t('admin.channels.form.maxTokens') }} {{ t('admin.channels.form.inclusive') }}</label>
           <input :value="interval.max_tokens ?? ''" @input="emitField('max_tokens', toIntOrNull(($event.target as HTMLInputElement).value))"
             type="number" min="0" class="input mt-0.5 text-xs" :placeholder="'∞'" />
         </div>
         <div>
-          <label class="text-xs surface-muted">{{ t('admin.channels.form.inputPrice') }} <span v-if="isEmpty" class="text-red-500">*</span> <span class="text-gray-300">$/M</span></label>
+          <label class="text-xs surface-muted">{{ t('admin.channels.form.inputPrice') }} <span v-if="isEmpty" class="text-red-500">*</span> $/M</label>
           <input :value="interval.input_price" @input="emitField('input_price', ($event.target as HTMLInputElement).value)"
             type="number" step="any" min="0" class="input mt-0.5 text-xs" />
         </div>
         <div>
-          <label class="text-xs surface-muted">{{ t('admin.channels.form.outputPrice') }} <span v-if="isEmpty" class="text-red-500">*</span> <span class="text-gray-300">$/M</span></label>
+          <label class="text-xs surface-muted">{{ t('admin.channels.form.outputPrice') }} <span v-if="isEmpty" class="text-red-500">*</span> $/M</label>
           <input :value="interval.output_price" @input="emitField('output_price', ($event.target as HTMLInputElement).value)"
             type="number" step="any" min="0" class="input mt-0.5 text-xs" />
         </div>
         <div>
-          <label class="text-xs surface-muted">{{ t(props.platform === 'openai' ? 'admin.channels.form.cacheWrite30mPrice' : 'admin.channels.form.cacheWrite5mPriceShort') }} <span class="text-gray-300">$/M</span></label>
+          <label class="text-xs surface-muted">{{ t(props.platform === 'openai' ? 'admin.channels.form.cacheWrite30mPriceShort' : 'admin.channels.form.cacheWrite5mPriceShort') }} $/M</label>
           <input :value="interval.cache_write_price" @input="emitField('cache_write_price', ($event.target as HTMLInputElement).value)"
             type="number" step="any" min="0" class="input mt-0.5 text-xs" />
         </div>
         <div v-if="props.platform !== 'openai'">
-          <label class="text-xs surface-muted">{{ t('admin.channels.form.cacheWrite1hPriceShort') }} <span class="text-gray-300">$/M</span></label>
+          <label class="text-xs surface-muted">{{ t('admin.channels.form.cacheWrite1hPriceShort') }} $/M</label>
           <input :value="interval.cache_write_1h_price" @input="emitField('cache_write_1h_price', ($event.target as HTMLInputElement).value)"
             type="number" step="any" min="0" class="input mt-0.5 text-xs" />
         </div>
         <div v-if="props.platform === 'openai'">
-          <label class="text-xs surface-muted">{{ t('admin.channels.form.cacheWrite12hPriceShort') }} <span class="text-gray-300">$/M</span></label>
+          <label class="text-xs surface-muted">{{ t('admin.channels.form.cacheWrite12hPriceShort') }} $/M</label>
           <input :value="interval.cache_write_12h_price" @input="emitField('cache_write_12h_price', ($event.target as HTMLInputElement).value)"
             type="number" step="any" min="0" class="input mt-0.5 text-xs" />
         </div>
         <div>
-          <label class="text-xs surface-muted">{{ t('admin.channels.form.cacheReadPriceShort') }} <span class="text-gray-300">$/M</span></label>
+          <label class="text-xs surface-muted">{{ t('admin.channels.form.cacheReadPriceShort') }} $/M</label>
           <input :value="interval.cache_read_price" @input="emitField('cache_read_price', ($event.target as HTMLInputElement).value)"
             type="number" step="any" min="0" class="input mt-0.5 text-xs" />
         </div>

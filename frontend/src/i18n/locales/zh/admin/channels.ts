@@ -139,6 +139,7 @@ export default {
         cacheReadPrice: '缓存读取',
         cacheWritePriceShort: '缓存写',
         cacheWrite5mPriceShort: '缓存写 5m',
+        cacheWrite30mPriceShort: '缓存写 30m',
         cacheWrite1hPriceShort: '缓存写 1h',
         cacheWrite12hPriceShort: '缓存写 12h',
         cacheReadPriceShort: '缓存读',
