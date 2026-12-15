@@ -58,15 +58,20 @@ func TestChannelMonitorWindowValidation(t *testing.T) {
 // A one-minute window must fire at opening even with an hourly interval.
 // No immediate startup probe, catch-up burst, or extra probe at closing.
 func TestChannelMonitorWindowScheduler(t *testing.T) {
+	svc := &stubMonitorSvc{}
+	runner := newRunnerForTest(svc)
+	defer runner.Stop()
 	synctest.Test(t, func(t *testing.T) {
 		start := time.Now().Add(time.Minute)
-		svc := &stubMonitorSvc{enabled: []*ChannelMonitor{{
+		svc.enabled = []*ChannelMonitor{{
 			ID: 1, Enabled: true, IntervalSeconds: 3600,
 			DailyWindow: start.Format("15:04") + "-" + start.Add(time.Minute).Format("15:04"),
-		}}}
-		runner := newRunnerForTest(svc)
+		}}
 		runner.Start()
-		defer runner.Stop()
+		defer func() {
+			runner.parentCancel()
+			runner.wg.Wait()
+		}()
 		synctest.Wait()
 		require.Zero(t, svc.runCount.Load())
 		time.Sleep(time.Minute)
