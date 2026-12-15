@@ -1,0 +1,19 @@
+/* Keep the hover bridge between the trigger and the solid tooltip panel. */
+.help-tooltip-panel {
+  border-radius: var(--surface-radius-panel);
+  max-width: calc(100vw - 24px);
+}
+.help-tooltip-content {
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.help-tooltip-panel::before {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 0.75rem;
+}
+.help-tooltip-panel[data-placement='below']::before {
+  inset: auto 0 100%;
+}

@@ -3,8 +3,8 @@
 The console retains its typography, navigation and business permissions.
 Public, user and administrator pages share neutral light/dark surfaces, the
 configured accent and quiet shadows. The brand and toolbar retain the shell
-surface; business panels use compact cards. Workspace controls, table bodies
-and pagination occupy separate rounded surface cards with 16px vertical gaps.
+surface; business panels use compact cards. Desktop workspace zones use `--shell-zone-gap` from `console.css`.
+Tabs and pagination use transparent outer frames.
 Inactive navigation links and tabs remain transparent inside their containers.
 Admin and operations pages use fluid content columns. User and support-user
 content shares the centered width and responsive insets described below.
@@ -15,7 +15,7 @@ content may retain a readable inner width.
 `frontend/src/styles/product.css` owns the shared neutral palette and separate
 user/admin presentation rules. User content geometry remains explicitly scoped
 to `.app-layout-user`; administrator pages keep their existing horizontal
-insets and fluid width, including the 24px desktop sidebar-to-content spacing.
+insets and fluid width, including the desktop sidebar gap set by `--shell-gap`.
 Applying shared appearance through AppLayout does not opt administrator pages
 into the user layout's centered width or horizontal padding.
 
@@ -31,14 +31,20 @@ named/list interpolation, plurals, fallback, trusted onboarding HTML and the
 Trusted tour markup remains separate from user-provided content; existing Markdown
 sanitization and sandboxed email previews retain their own protections.
 
-| Viewport | Outer inset on all four sides | Card gap | Navigation |
+The table describes the current CSS. The layout suites in
+`frontend/layout-tests/{admin-layout,user-layout,three-zone-contract}.spec.ts`
+still assert different insets, gaps or radii. Resolve those differences against
+the governing UI requirements before using these measurements as acceptance
+baselines.
+
+| Viewport | Outer inset on all four sides | Shell gap | Navigation |
 | --- | --- | --- | --- |
-| Desktop, at least 1024px | 24px | 24px | 256px column; 72px when collapsed |
-| Tablet, 768–1023px | 16px | 16px | Drawer |
-| Phone, below 768px | 12px | 12px | Drawer |
+| Desktop, at least 1024px | 14px | 14px | 212px column, 68px when collapsed |
+| Tablet, 768–1023px | 10px | 10px | Drawer |
+| Phone, below 768px | 8px | 8px | Drawer |
 
 Safe-area insets may increase the outer inset. The brand, toolbar and toolbar
-inner row are 64px high. The toolbar centers its inner row across its border,
+inner row are 52px high. The toolbar centers its inner row across its border,
 including fractional border widths at browser zoom; navigation and business
 content start on the same horizontal line.
 The desktop console fills the viewport. Its toolbar and brand start at the same
@@ -160,9 +166,8 @@ header above the body scrollport, so even rapid upward scrolling cannot paint
 records behind a transparent header. Portalled menus and dialogs retain their
 positioning; no global mask, transform or clip-path is used.
 
-Administrator and user workspace controls, table viewports and pagination use
-independent theme fills, 1px edges and rounded corners, separated by 16px vertical
-gaps. Transparent outer scrolling frames add no second fill or outline. Nested
+Desktop workspaces separate controls, table viewports and pagination
+with a 10px zone gap. Transparent outer scrolling frames add no second fill or outline. Nested
 business cards and controls retain their own borders. Secondary navigation has
 transparent inactive tabs and a soft accent fill with an outline on selection;
 hover and keyboard focus remain visible. Administrator desktop tables keep
@@ -299,27 +304,20 @@ DOM-only tests do not establish browser geometry. Deployment browser checks use
 the real login and deployed pages inside Docker, separately from isolated
 component fixtures and the full submission matrix.
 
-Error, warning, success and information notifications share a 20px rounded solid
-card with a rounded semantic icon well, close button and inset progress track.
+Error, warning, success and information notifications share a solid
+card using `--surface-radius`. Each has a rounded semantic icon well, a close
+button and an inset progress track.
 Color identifies severity without changing the card shape. The stack follows
 the shell's top/right inset, fits narrow screens, and preserves announcement,
 timeout and dismissal behavior.
 
-Record tables retain table semantics while presenting each record as a separate
-16px rounded card. Hover and selection paint the same rounded row without
-filling its 8px gap. Each record has a 1px outline that follows its rounded
-corners, with an accent outline on hover or selection. Outer table outlines and
-vertical pinned-column shadows are omitted; visible outer insets are 12px.
-Data cells, footer totals and frozen-column paint layers have no static fill;
-the enclosing card supplies their background at every transparency setting.
-This also applies to grouped price tiers in Model Plaza. Hover and selection
-add only their shared state tint and outline.
-Frozen columns paint these states and rounded corners directly on their cells,
-without a negative-z pseudo layer; horizontal clipping still keeps scrolling
-content out of their transparent cutouts.
-Headers match the surrounding table background, have no independent card, and
-remain 12px from the first data row. Header groups and cells add no fill layers
-over the enclosing card. A static header rail and a separate body scrollport
+Record tables follow `frontend/src/styles/tables.css`. Each record uses
+item-radius corners, a soft fill, a hairline outline and 2px transparent
+block borders to separate adjacent rows. Hover and selection tint the row
+and strengthen its outline. Parent and leaf rows remain separate cards.
+Frozen columns preserve the same state and clip scrolling content. The
+scroll frame uses 8px transparent inline borders. Keep the header transparent
+over the enclosing card with its 4px bottom separator. A static header rail and a separate body scrollport
 prevent vertical overlap without a scroll-driven masking delay. Their geometry
 remains stable during reactive row updates and resize, including empty lists.
 Every constrained scrolling record table uses this separation, including distribution tables whose
@@ -660,7 +658,7 @@ unavailable, the API validates midnight without a browser-local assumption.
 
 User pages (including admin support views and embedded Model Plaza) use an explicit
 `appearance="user"` on AppLayout. The shared shell supplies the horizontal
-inset of 12px below 768px and 16px from 768px to 1023px.
+insets in the viewport table above.
 From 1024px the shared page occupies 94% of the main content viewport, capped at
 100rem (1600px at the default root size), with equal automatic side margins.
 This follows Café Shop's centered content-width limit and adds proportional

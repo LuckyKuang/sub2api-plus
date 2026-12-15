@@ -1,0 +1,180 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { authAPI } from '@/api/auth'
+import KeysPage from '../KeysPage'
+import { renderUser, testKey, testSettings } from './helpers'
+
+const mocks = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), update: vi.fn(), getById: vi.fn(), bulkUpdate: vi.fn(), remove: vi.fn(), usage: vi.fn(), groups: vi.fn(), rates: vi.fn(), native: vi.fn(), quotes: vi.fn(), settings: vi.fn() }))
+vi.mock('@/api/keys', () => ({ keysAPI: { list: mocks.list, create: mocks.create, update: mocks.update, getById: mocks.getById, bulkUpdate: mocks.bulkUpdate, delete: mocks.remove, toggleStatus: mocks.update } }))
+vi.mock('@/api/usage', () => ({ usageAPI: { getDashboardApiKeysUsage: mocks.usage } }))
+vi.mock('@/api/groups', () => ({ default: { getAvailable: mocks.groups, getUserGroupRates: mocks.rates }, userGroupsAPI: { getAvailable: mocks.groups, getUserGroupRates: mocks.rates } }))
+vi.mock('@/api/channels', async importOriginal => ({ ...await importOriginal<typeof import('@/api/channels')>(), getKeyQuotes: mocks.quotes }))
+vi.mock('@/api/auth', async importOriginal => ({ ...await importOriginal<typeof import('@/api/auth')>(), getPublicSettings: mocks.settings }))
+vi.mock('@/api/keyTest', async importOriginal => ({ ...await importOriginal<typeof import('@/api/keyTest')>(), fetchNativeAccess: mocks.native }))
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mocks.list.mockResolvedValue({ items: [testKey], total: 1, page: 1, page_size: 20, pages: 1 })
+  mocks.create.mockResolvedValue({ ...testKey, id: 2, key: 'sk-new' })
+  mocks.update.mockResolvedValue(testKey)
+  mocks.getById.mockResolvedValue(testKey)
+  mocks.bulkUpdate.mockResolvedValue({ succeededIds: [1], failures: [] })
+  mocks.remove.mockResolvedValue({ message: 'deleted' })
+  mocks.usage.mockResolvedValue({ stats: { 1: { api_key_id: 1, today_actual_cost: 1.25, total_actual_cost: 5 } } })
+  mocks.groups.mockResolvedValue([{ id: 2, name: 'Standard', platform: 'openai', rate_multiplier: 1, subscription_type: 'standard' }])
+  mocks.rates.mockResolvedValue({ 2: 0.8 })
+  mocks.quotes.mockResolvedValue({ user_rate_status: 'ok', groups: [] })
+  mocks.settings.mockResolvedValue(testSettings)
+  mocks.native.mockResolvedValue({ endpoints: ['/v1/responses', '/v1/chat/completions'], conversion_endpoints: ['/v1/responses', '/v1/chat/completions'], models: [{ name: 'gpt-test', platform: 'openai', endpoints: ['/v1/chat/completions'], conversion_endpoints: ['/v1/responses', '/v1/chat/completions'] }] })
+  vi.spyOn(authAPI, 'getPublicSettings').mockResolvedValue(testSettings)
+  vi.stubGlobal('fetch', vi.fn())
+})
+
+describe('KeysPage (1:1 Vue view)', () => {
+  it('loads the key list with server sorting and keeps the key value masked', async () => {
+    await renderUser(<KeysPage />)
+    const row = (await screen.findByText('Primary')).closest('tr')!
+    expect(mocks.list).toHaveBeenCalledWith(1, 20, expect.objectContaining({ sort_by: 'name', sort_order: 'asc' }), expect.anything())
+    const headings = Array.from(row.closest('table')!.querySelectorAll('thead th'), th => th.textContent?.trim())
+    expect(headings[1]).toMatch(/^Name/)
+    expect(headings[2]).toBe('API Key')
+    expect(row.cells[1]).toHaveTextContent('Primary')
+    expect(row.cells[2]).not.toHaveTextContent(testKey.key)
+    expect(row).toHaveTextContent('sk-tes...cret')
+  })
+
+  it('creates a key with the chosen group and refreshes the authorized list', async () => {
+    const u = userEvent.setup()
+    const { baseElement } = await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    await u.click(screen.getByRole('button', { name: 'Create API Key' }))
+    const dialog = within(screen.getByRole('dialog'))
+    const nameInput = baseElement.querySelector('[data-tour="key-form-name"]') as HTMLInputElement
+    await u.type(nameInput, 'Created key')
+    fireEvent.click(baseElement.querySelector('[data-tour="key-form-provider"] input[value="openai"]') as HTMLElement)
+    await new Promise(resolve => setTimeout(resolve, 30))
+    fireEvent.click(baseElement.querySelector('#key-form-group') as HTMLElement)
+    const option = await screen.findByRole('option', { name: /Standard/ })
+    fireEvent.click(option)
+    await u.click(dialog.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    expect(mocks.create).toHaveBeenCalledWith(
+      'Created key', 2, undefined, [], [], 0, undefined,
+      { rate_limit_5h: 0, rate_limit_1d: 0, rate_limit_7d: 0 },
+      { conversion_enabled: false, default_client: '', default_endpoint: '' },
+      undefined,
+    )
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2))
+  })
+
+  it('keeps the create dialog open when creation fails', async () => {
+    mocks.create.mockRejectedValue({ message: 'Name already exists' })
+    const u = userEvent.setup()
+    const { baseElement } = await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    await u.click(screen.getByRole('button', { name: 'Create API Key' }))
+    await u.type(baseElement.querySelector('[data-tour="key-form-name"]') as HTMLInputElement, 'Duplicate')
+    fireEvent.click(baseElement.querySelector('[data-tour="key-form-provider"] input[value="openai"]') as HTMLElement)
+    await new Promise(resolve => setTimeout(resolve, 30))
+    fireEvent.click(baseElement.querySelector('#key-form-group') as HTMLElement)
+    fireEvent.click(await screen.findByRole('option', { name: /Standard/ }))
+    await u.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('requires a group before submitting', async () => {
+    const u = userEvent.setup()
+    const { baseElement } = await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    await u.click(screen.getByRole('button', { name: 'Create API Key' }))
+    await u.type(baseElement.querySelector('[data-tour="key-form-name"]') as HTMLInputElement, 'No group')
+    await u.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(mocks.create).not.toHaveBeenCalled())
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('searches after the debounce and reloads from the first page', async () => {
+    const u = userEvent.setup()
+    const { baseElement } = await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    const input = baseElement.querySelector('.keys-search-field input') as HTMLInputElement
+    await u.type(input, 'new-filter')
+    await waitFor(() => expect(mocks.list).toHaveBeenLastCalledWith(1, 20, expect.objectContaining({ search: 'new-filter' }), expect.anything()), { timeout: 2000 })
+  })
+
+  it('changes a key group through the inline selector', async () => {
+    mocks.groups.mockResolvedValue([
+      { id: 2, name: 'Standard', platform: 'openai', rate_multiplier: 1, subscription_type: 'standard' },
+      { id: 3, name: 'Extra', platform: 'openai', rate_multiplier: 1.5, subscription_type: 'standard' },
+    ])
+    const u = userEvent.setup()
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    fireEvent.click(screen.getByTitle('Click to change group'))
+    await waitFor(() => expect(document.querySelector('[data-test="key-inline-group-selector"]')).toBeTruthy())
+    const portal = document.querySelector('[data-test="key-inline-group-selector"]') as HTMLElement
+    const option = Array.from(portal.querySelectorAll('button')).find(button => button.textContent?.includes('Extra'))!
+    fireEvent.click(option)
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(1, { group_id: 3 }))
+  })
+
+  it('bulk edits the selected key through one bounded request', async () => {
+    const u = userEvent.setup()
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    await u.click(screen.getByRole('checkbox', { name: 'Select key Primary' }))
+    await u.click(screen.getByRole('button', { name: 'Bulk Edit' }))
+    const dialog = within(screen.getByRole('dialog'))
+    await u.click(dialog.getByRole('checkbox', { name: 'Status' }))
+    await u.click(dialog.getByRole('button', { name: 'Apply to 1 keys' }))
+    await waitFor(() => expect(mocks.bulkUpdate).toHaveBeenCalledWith([1], expect.objectContaining({ status: 'active' })))
+  })
+
+  it('edits IP restriction lists and clears them only after a confirmed save', async () => {
+    mocks.list.mockResolvedValue({ items: [{ ...testKey, ip_whitelist: ['192.0.2.5'], ip_blacklist: ['198.51.100.8'] }], total: 1, page: 1, page_size: 20, pages: 1 })
+    const u = userEvent.setup()
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    await u.click(screen.getByRole('button', { name: 'More' }))
+    await u.click(await screen.findByRole('menuitem', { name: 'Edit' }))
+    const dialog = screen.getByRole('dialog')
+    const switches = within(dialog).getAllByRole('switch')
+    expect(switches[0]).toHaveAttribute('aria-checked', 'true')
+    const textareas = dialog.querySelectorAll('textarea')
+    expect(textareas[0]).toHaveValue('192.0.2.5')
+    expect(textareas[1]).toHaveValue('198.51.100.8')
+    await u.click(switches[0])
+    expect(dialog.querySelectorAll('textarea')).toHaveLength(0)
+    expect(mocks.update).not.toHaveBeenCalled()
+    await u.click(within(dialog).getByRole('button', { name: 'Update' }))
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(1, expect.objectContaining({ ip_whitelist: [], ip_blacklist: [] })))
+  })
+
+  it('opens a key test modal and sends exactly one selected-model request', async () => {
+    const u = userEvent.setup()
+    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ choices: [{ message: { content: 'hello from model' } }] }), { status: 200, headers: { 'Content-Type': 'application/json', 'X-Request-ID': 'req-1' } }))
+    await renderUser(<KeysPage />)
+    const row = (await screen.findByText('Primary')).closest('tr')!
+    await screen.findByTestId('keys-endpoint-bar')
+    await u.click(within(row).getByTestId('test-key-action'))
+    expect(fetch).not.toHaveBeenCalled()
+    await screen.findByTestId('key-test-endpoint')
+    await u.click(screen.getByTestId('key-test-start'))
+    expect(await screen.findByTestId('key-test-result')).toHaveTextContent('Test passed')
+    expect(screen.getByTestId('key-test-output-text')).toHaveTextContent('hello from model')
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(fetch).mock.calls[0][0]).toBe('https://api.example.com/v1/chat/completions')
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body))).toEqual(expect.objectContaining({ model: 'gpt-test', stream: false }))
+  })
+
+  it('keeps the headers and create hint when the table is empty', async () => {
+    mocks.list.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 20, pages: 0 })
+    await renderUser(<KeysPage />)
+    await screen.findByText('No API keys yet')
+    expect(screen.getByRole('columnheader', { name: 'Created' })).toBeInTheDocument()
+    expect(screen.getByText('Create your first API key to get started with the API.')).toBeVisible()
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+})

@@ -1,0 +1,234 @@
+/* Content scrolls inside the console; its toolbar shares the brand's top inset. */
+:root :is(.workspace-tabs, .pagination-card) {
+  background-color: transparent;
+  background-image: none;
+  border: 0;
+  box-shadow: none;
+}
+
+.workspace-tabs {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  min-width: 0;
+  padding: 3px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+:root .workspace-tabs.workspace-tabs--embedded { padding: 0; border-radius: 0; }
+
+.workspace-tab {
+  flex: 0 0 auto;
+  min-width: max-content;
+  min-height: var(--control-height);
+  padding: 4px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--surface-radius-control);
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--surface-muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  transition: background-color 150ms, border-color 150ms, color 150ms, box-shadow 150ms;
+}
+.workspace-tab[aria-selected="false"] { border-color: transparent; }
+.workspace-tab:hover:not(:disabled) { background: var(--surface-hover); color: var(--surface-text); }
+.workspace-tab[aria-selected="true"] {
+  background: rgb(var(--console-accent-500, 20 184 166) / calc(.18 * var(--console-card-alpha, 1)));
+  border-color: rgb(var(--console-accent-500, 20 184 166) / 45%);
+  box-shadow: 0 1px 3px rgb(0 0 0 / calc(.15 * var(--console-card-alpha, 1)));
+  color: var(--console-accent-readable, var(--surface-text));
+}
+.workspace-tab[aria-selected="true"]:is(:hover, :active, :focus, :focus-visible) {
+  background: rgb(var(--console-accent-500, 20 184 166) / calc(.24 * var(--console-card-alpha, 1)));
+  border-color: rgb(var(--console-accent-500, 20 184 166) / 60%);
+  color: var(--console-accent-readable, var(--surface-text));
+}
+.workspace-tab:focus-visible { outline: 2px solid rgb(var(--console-accent-500, 20 184 166) / 75%); outline-offset: 2px; }
+.workspace-tab:disabled { opacity: .5; cursor: not-allowed; }
+
+@media (min-width: 1024px) {
+  /* Both consoles read one width token; only the user console opts into a
+     content cap, so the admin console stays full width on ultra-wide screens.
+     Narrow screens keep the shell gutter instead of a proportional inset. */
+  .app-page {
+    width: var(--shell-page-width);
+    max-width: var(--shell-page-max-width, none);
+    margin-inline: auto;
+  }
+  .app-layout { height: 100dvh; min-height: 0; grid-template-rows: minmax(0, 1fr); overflow: hidden; }
+  .app-content { height: 100%; min-height: 0; }
+  /* A sticky inset here would count the shell padding twice. */
+  .app-layout .app-header { position: relative; top: auto; flex: none; }
+  .app-main { flex: 1; min-height: 0; overflow: auto; border-radius: var(--surface-radius); overscroll-behavior: contain; }
+  .app-layout-workspace .app-main { overflow: hidden; border-radius: var(--surface-radius); }
+  .app-layout-workspace .app-page { display: flex; flex-direction: column; height: 100%; min-height: 0; gap: var(--shell-zone-gap); }
+  .app-layout-workspace .support-banner-spacing { flex: none; margin-bottom: 0; }
+  .workspace-page { display: flex; flex: 1; flex-direction: column; height: 100%; min-width: 0; min-height: 0; gap: var(--shell-zone-gap) !important; }
+  .workspace-page > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+  .workspace-body, .workspace-stack, .workspace-scroll, .workspace-table-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  .workspace-body, .workspace-scroll, .workspace-table-card { flex: 1 1 0%; }
+  .workspace-body, .workspace-scroll, .workspace-stack { gap: var(--shell-zone-gap) !important; }
+  .workspace-fixed { flex: 0 0 auto; }
+  .workspace-scroll { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; border-radius: var(--surface-radius); }
+  .workspace-scroll > * { flex-shrink: 0; margin-top: 0 !important; margin-bottom: 0 !important; }
+  .workspace-scroll > .workspace-body { flex-shrink: 1; }
+  .workspace-clip, .workspace-table-card { overflow: hidden; border-radius: var(--surface-radius); }
+  .workspace-clip > :first-child:is(.card, .surface-card, .settings-tabs-shell):not(.workspace-tabs) { border-radius: var(--surface-radius); }
+  .workspace-table-viewport {
+    flex: 1 1 0%; min-height: 0; min-width: 0; height: auto !important; max-height: none !important;
+    overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable;
+    border-radius: var(--surface-radius);
+  }
+  .workspace-table-viewport thead { position: sticky; top: 0; z-index: 12; }
+  .workspace-table-card > .pagination-card { flex: none; margin: 0; }
+  .app-layout-workspace .table-page-layout:not(.mobile-mode) { flex: 1; height: 100%; min-height: 0; gap: var(--shell-zone-gap); }
+  /* Embedded panels (image-task modes) continue the workspace flex chain. With
+     an auto-height wrapper the table grew past the overflow-hidden .app-main,
+     so the page could not scroll at all. */
+  .image-task-embedded { display: flex; flex: 1 1 0%; flex-direction: column; min-height: 0; }
+}
+
+/* Filter bars own their fill and corners, without an extra page-level frame. */
+.table-page-layout > .layout-section-fixed:not(.table-page-pagination):has(input.input, .select-trigger):not(:has(.card, .surface-card)) {
+  padding: 8px 12px;
+  border-radius: var(--surface-radius);
+  background-color: var(--surface-fill);
+  background-image: linear-gradient(135deg, var(--surface-glint), transparent 65%);
+}
+
+/* Every data-table filter row shares one control width. `.filter-bar` is the
+   row, `.filter-field` wraps exactly one control; action buttons stay outside
+   `.filter-field` so they keep their natural width. */
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--filter-gap);
+}
+
+/* Component boundaries do not create a separate wrapping lane. */
+.filter-bar--inline { display: contents; }
+.filter-actions {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--filter-gap);
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+.filter-pair { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.filter-pair > span { white-space: nowrap; }
+.filter-field > div { width: 100%; }
+.date-time-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: 0 0.625rem;
+  line-height: 18px;
+  border-radius: var(--surface-radius-control);
+  background-color: var(--surface-field);
+  border: 1px solid var(--surface-edge);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: all 200ms;
+}
+.date-time-trigger:focus-visible {
+  border-color: var(--primary-500, rgb(var(--console-accent-500, 20 184 166)));
+  outline: none;
+  box-shadow: 0 0 0 2px rgb(var(--console-accent-500, 20 184 166) / .3);
+}
+.date-time-trigger-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filter-field :where(.input, .select-trigger, .date-picker-trigger, .date-time-trigger),
+.filter-actions > .btn, .filter-actions > .relative > .btn {
+  height: var(--filter-control-height, var(--control-height));
+  min-height: var(--filter-control-height, var(--control-height));
+}
+
+.filter-field {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .filter-field { width: var(--filter-control-width); }
+  .filter-field--search { width: var(--filter-search-width); }
+  .filter-field--date { width: var(--filter-date-width); }
+  /* Scoped so form controls elsewhere keep their own sizing. `:where` keeps
+     this at zero specificity, letting a field opt out with its own width. */
+  .filter-field :where(.input, .select-trigger, .date-picker-trigger, .date-time-picker, .date-picker-input) {
+    width: 100%;
+  }
+}
+
+/* Narrow screens stack full-width controls instead of squeezing them. */
+@media (max-width: 1023px) {
+  .filter-field { width: 100%; }
+  .filter-pair { width: 100%; justify-content: space-between; }
+  .filter-pair > .filter-field { flex: 1; width: auto; }
+}
+
+@media (max-width: 1023px) {
+  .workspace-page, .workspace-body, .workspace-scroll, .workspace-stack {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: var(--shell-zone-gap);
+  }
+  .workspace-page > *, .workspace-body > *, .workspace-scroll > *, .workspace-stack > * {
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+  .workspace-tab { padding-inline: 12px; }
+}
+
+/* Vue TablePageLayout scoped cell padding: horizontal 20px for table-slot pages. */
+.table-page-layout .table-scroll-container :is(th, td) { padding-inline: 1.25rem; }
+.table-page-layout .table-scroll-container .table-wrapper { scrollbar-gutter: stable; }
+
+/* Vue TablePageLayout mobile-mode: table pages release the fixed viewport height
+   below 1024px and let tables size to their content width. */
+@media (max-width: 1023px) {
+  .table-page-layout .layout-section-scrollable { flex: none; min-height: fit-content; }
+  .table-page-layout .table-scroll-container { height: auto; overflow: visible; border: none; box-shadow: none; background: transparent; }
+  .table-page-layout .table-scroll-container table.record-table { flex: none; display: table; min-width: 100%; }
+}
+
+/* Vue TablePageLayout filter collapse for narrow screens. */
+.table-page-layout .mobile-filters-toggle {
+  display: flex;
+  width: 100%;
+  min-height: var(--control-height);
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius-control);
+  background-color: var(--surface-soft);
+  color: var(--surface-text);
+  font-size: 13px;
+  transition: background-color 150ms, border-color 150ms;
+}
+.table-page-layout .mobile-filters-toggle:hover {
+  background-color: var(--surface-hover);
+  border-color: var(--console-control-hover-edge);
+}
+.table-page-layout .mobile-filters-collapsed .filter-field { display: none; }
+@media (max-width: 1023px) {
+  .table-page-layout { gap: var(--shell-gap, 24px) !important; }
+}

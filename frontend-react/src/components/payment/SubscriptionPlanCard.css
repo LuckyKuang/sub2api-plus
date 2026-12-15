@@ -1,0 +1,29 @@
+/* Ported from the scoped styles of frontend/src/components/payment/SubscriptionPlanCard.vue */
+.subscription-plan-catalog {
+  height: 100%;
+}
+
+@media (min-width: 1024px) {
+  .subscription-plan-catalog .plan-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .subscription-plan-catalog .plan-price {
+    text-align: left;
+  }
+
+  .subscription-plan-catalog .plan-price > div {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .subscription-plan-catalog .plan-content {
+    padding: 12px;
+  }
+
+  .subscription-plan-catalog .plan-quota {
+    padding-inline: 8px;
+  }
+}

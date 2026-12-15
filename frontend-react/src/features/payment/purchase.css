@@ -1,0 +1,11 @@
+/* Ported from the scoped styles of frontend/src/views/user/PaymentView.vue */
+.payment-tabs {
+  flex: none;
+}
+
+.payment-tabs { padding: 4px; }
+.payment-activity { border-radius: var(--surface-radius); }
+
+.payment-tabs .workspace-tab {
+  flex: 1 1 0%;
+}

@@ -1,0 +1,7 @@
+export { default as PluginsPage } from './PluginsPage'
+export { default as AnnouncementsPage } from './AnnouncementsPage'
+export { default as SettingsPage } from './SettingsPage'
+export { default as RiskControlPage } from './RiskControlPage'
+export { default as PromptAuditPage } from './PromptAuditPage'
+export { default as BackupPage } from './BackupPage'
+export { default as SystemVersionPage } from './SystemVersionPanel'

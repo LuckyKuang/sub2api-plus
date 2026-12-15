@@ -1,0 +1,40 @@
+.admin-compliance-dialog .legal-document-content {
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+  color: inherit;
+}
+
+.admin-compliance-dialog .legal-document-content h1 {
+  @apply mb-4 text-2xl font-bold text-gray-950 dark:text-white;
+}
+
+.admin-compliance-dialog .legal-document-content h2 {
+  @apply mb-3 mt-6 text-xl font-semibold text-gray-900 dark:text-white;
+}
+
+.admin-compliance-dialog .legal-document-content p {
+  @apply mb-4 text-sm;
+  color: var(--surface-muted);
+}
+
+.admin-compliance-dialog .legal-document-content ul,
+.admin-compliance-dialog .legal-document-content ol {
+  @apply mb-4 pl-6 text-sm;
+  color: var(--surface-muted);
+}
+
+.admin-compliance-dialog .legal-document-content ul {
+  @apply list-disc;
+}
+
+.admin-compliance-dialog .legal-document-content ol {
+  @apply list-decimal;
+}
+
+.admin-compliance-dialog .legal-document-content li {
+  @apply mb-1;
+}
+
+.admin-compliance-dialog .legal-document-content strong {
+  @apply font-semibold text-gray-950 dark:text-white;
+}

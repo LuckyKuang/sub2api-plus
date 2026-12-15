@@ -1,0 +1,152 @@
+/* Terminal Container */
+.home-default .terminal-container {
+  position: relative;
+  display: inline-block;
+  width: 100%;
+  max-width: 420px;
+}
+
+/* Terminal Window */
+.home-default .terminal-window {
+  width: 100%;
+  background: #222326;
+  border-radius: var(--surface-radius-panel);
+  box-shadow: 0 16px 40px -20px rgb(0 0 0 / 45%);
+  border: 1px solid rgb(255 255 255 / 12%);
+  overflow: hidden;
+}
+
+/* Terminal Header */
+.home-default .terminal-header {
+  display: flex;
+  align-items: center;
+  padding: 9px 12px;
+  background: rgba(42, 42, 42, 0.8);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.home-default .terminal-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.home-default .terminal-buttons span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.home-default .btn-close {
+  background: #ef4444;
+}
+.home-default .btn-minimize {
+  background: #eab308;
+}
+.home-default .btn-maximize {
+  background: #22c55e;
+}
+
+.home-default .terminal-title {
+  flex: 1;
+  text-align: center;
+  font-size: 11px;
+  font-family: ui-monospace, monospace;
+  color: #a1a1aa;
+  margin-right: 42px;
+}
+
+/* Terminal Body */
+.home-default .terminal-body {
+  padding: 14px 18px;
+  font-family: ui-monospace, 'Fira Code', monospace;
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+.home-default .code-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  opacity: 0;
+  animation: home-line-appear 0.35s ease forwards;
+}
+
+.home-default .line-1 {
+  animation-delay: 0s;
+}
+.home-default .line-2 {
+  animation-delay: 0.15s;
+}
+.home-default .line-3 {
+  animation-delay: 0.3s;
+}
+.home-default .line-4 {
+  animation-delay: 0.45s;
+}
+
+@keyframes home-line-appear {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.home-default .code-prompt {
+  color: #22c55e;
+  font-weight: bold;
+}
+.home-default .code-cmd {
+  color: rgb(var(--console-accent-500, 20 184 166));
+}
+.home-default .code-flag {
+  color: #a78bfa;
+}
+.home-default .code-url {
+  color: rgb(var(--console-accent-500, 20 184 166));
+}
+.home-default .code-comment {
+  color: #a1a1aa;
+  font-style: italic;
+}
+.home-default .code-success {
+  color: #22c55e;
+  background: rgba(34, 197, 94, 0.15);
+  padding: 2px 8px;
+  border-radius: var(--surface-radius-xs);
+  font-weight: 600;
+}
+.home-default .code-response {
+  color: #fbbf24;
+}
+
+/* Blinking Cursor */
+.home-default .cursor {
+  display: inline-block;
+  width: 8px;
+  height: 16px;
+  background: #22c55e;
+  animation: home-blink 1s step-end infinite;
+}
+
+@keyframes home-blink {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  51%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Public presentation follows the same restrained surface hierarchy. */
+.home-default .home-feature-icon { background: var(--surface-soft); color: var(--console-accent-readable); }
+@media (prefers-reduced-motion: reduce) {
+  .home-default .code-line { opacity: 1; animation: none; }
+  .home-default .cursor { animation: none; }
+}

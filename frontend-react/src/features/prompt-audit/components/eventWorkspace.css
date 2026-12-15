@@ -1,0 +1,37 @@
+/* Ported scoped style from frontend/src/features/prompt-audit/components/EventWorkspace.vue */
+.event-workspace .event-actions { gap: 8px; }
+.event-workspace .event-filters-more {
+  height: var(--filter-control-height, var(--control-height));
+  min-height: var(--filter-control-height, var(--control-height));
+}
+.event-workspace .event-filters .input:not(.date-time-picker),
+.event-workspace .event-filters .select-trigger {
+  height: var(--filter-control-height, var(--control-height));
+  min-height: var(--filter-control-height, var(--control-height));
+  min-width: 0;
+  font-size: 12px;
+  line-height: 18px;
+}
+.event-workspace .event-filters .date-time-picker.input {
+  height: var(--filter-control-height, var(--control-height));
+  min-height: var(--filter-control-height, var(--control-height));
+  padding: 0;
+}
+.event-workspace .event-filters .date-time-trigger { gap: 4px; font-size: 12px; line-height: 18px; }
+.event-workspace .event-actions .btn {
+  height: var(--filter-control-height, var(--control-height));
+  min-height: var(--filter-control-height, var(--control-height));
+}
+@media (min-width: 1024px) {
+  .event-workspace { padding-top: 12px; }
+  .event-workspace .event-heading p { margin-top: 0; font-size: 12px; line-height: 18px; }
+  .event-workspace .event-filters label.filter-field { min-width: 0; line-height: 16px; }
+  .event-workspace .event-filters .event-date-field { width: 204px; }
+  .event-workspace .event-pagination { padding: 8px 12px; }
+  .event-workspace .event-pagination .pagination-desktop { gap: 8px; }
+  .event-workspace .event-pagination .pagination-button { min-height: 32px; min-width: 32px; padding: 5px 8px; }
+  .event-workspace .event-pagination .select-trigger, .event-workspace .event-pagination .input { min-height: 32px; height: 32px; padding: 5px 8px; }
+}
+@media (min-width: 1024px) and (max-height: 900px) {
+  .event-workspace { gap: 8px !important; }
+}

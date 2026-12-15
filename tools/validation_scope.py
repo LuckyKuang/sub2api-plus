@@ -22,6 +22,7 @@ FOCUSED_PROFILE = "focused"
 FULL_PROFILE = "full"
 FINALIZATION_PROFILE = "release-finalization"
 MAIN_PROFILE = "main"
+SCOPE_SCHEMA = 2
 RELEASE_CANDIDATE_PREFIX = "release/"
 FINALIZATION_PREFIX = release_finalization.FINALIZATION_PREFIX
 ALL_LANES = (
@@ -31,12 +32,16 @@ ALL_LANES = (
 )
 FULL_PATH_PREFIXES = (
     ".github/", "tools/", "skills/", "backend/migrations/", "backend/ent/",
+    "tools/frontend-migrate/",
 )
 FULL_PATHS = frozenset({
     "AGENTS.md", "CONTRIBUTING.md", "backend/go.mod", "backend/go.sum",
     "backend/cmd/server/VERSION", "UPSTREAM.md", "deploy/Dockerfile.validation",
     "frontend/package.json", "frontend/pnpm-lock.yaml", "frontend/vitest.config.ts",
-    "frontend/vite.config.ts", "docs/CI_VALIDATION.md", "docs/RELEASING.md",
+    "frontend/vite.config.ts", "frontend-react/package.json",
+    "frontend-react/pnpm-lock.yaml", "frontend-react/vitest.config.ts",
+    "frontend-react/vite.config.ts", "frontend-migration.json",
+    "docs/CI_VALIDATION.md", "docs/RELEASING.md",
 })
 HIGH_RISK_PARTS = (
     "auditcontent", "securityaudit", "content_moderation", "prompt_audit",
@@ -46,6 +51,12 @@ FRONTEND_FULL_PREFIXES = (
     "src/main.ts", "src/App.vue", "src/router/", "src/stores/", "src/api/",
     "src/components/common/", "src/composables/", "src/styles/",
 )
+REACT_FRONTEND_FULL_PREFIXES = (
+    "src/main.tsx", "src/App.tsx", "src/router/", "src/stores/", "src/api/",
+    "src/components/common/", "src/composables/", "src/styles/", "src/i18n/",
+)
+FRONTEND_SOURCE_SUFFIXES = (".ts", ".tsx", ".js", ".jsx", ".vue")
+REACT_FRONTEND_SOURCE_SUFFIXES = (".ts", ".tsx", ".js", ".jsx")
 DYNAMIC_IMPORT_RE = re.compile(r"\bimport\s*\(|import\.meta\.glob\s*\(")
 
 
@@ -66,15 +77,19 @@ class ValidationScope:
     frontend_full: bool
     reasons: tuple[str, ...]
     tag: str | None = None
+    frontend_react_files: tuple[str, ...] = ()
+    frontend_react_full: bool = False
 
     def payload(self) -> dict[str, object]:
         return {
-            "schema": 1, "profile": self.profile, "base": self.base,
+            "schema": SCOPE_SCHEMA, "profile": self.profile, "base": self.base,
             "head": self.head, "branch": self.branch, "paths": list(self.paths),
             "lanes": list(self.lanes), "go_packages": list(self.go_packages),
             "frontend_files": list(self.frontend_files),
-            "frontend_full": self.frontend_full, "reasons": list(self.reasons),
-            "tag": self.tag,
+            "frontend_full": self.frontend_full,
+            "frontend_react_files": list(self.frontend_react_files),
+            "frontend_react_full": self.frontend_react_full,
+            "reasons": list(self.reasons), "tag": self.tag,
         }
 
     def digest(self) -> str:
@@ -196,31 +211,39 @@ def go_packages_for_paths(root: Path, paths: tuple[str, ...]) -> tuple[str, ...]
     }))
 
 
-def frontend_scope(root: Path, head: str, paths: tuple[str, ...]) -> tuple[tuple[str, ...], bool, tuple[str, ...]]:
+def frontend_scope(
+    root: Path, head: str, paths: tuple[str, ...], *, tree: str = "frontend",
+) -> tuple[tuple[str, ...], bool, tuple[str, ...]]:
+    prefix = tree + "/src/"
+    source_suffixes = (FRONTEND_SOURCE_SUFFIXES if tree == "frontend"
+                       else REACT_FRONTEND_SOURCE_SUFFIXES)
     files = tuple(sorted(
-        path.removeprefix("frontend/") for path in paths
-        if path.startswith("frontend/src/")
+        path.removeprefix(tree + "/") for path in paths
+        if path.startswith(prefix) and path.endswith(source_suffixes)
     ))
     if not files:
         return (), False, ()
+    full_prefixes = (FRONTEND_FULL_PREFIXES if tree == "frontend"
+                     else REACT_FRONTEND_FULL_PREFIXES)
     reasons: list[str] = []
     full = any(
-        path in FRONTEND_FULL_PREFIXES or path.startswith(FRONTEND_FULL_PREFIXES)
+        path in full_prefixes or path.startswith(full_prefixes)
         for path in files
     )
     if full:
-        reasons.append("shared frontend entrypoint or module")
+        reasons.append(f"shared {tree} entrypoint or module")
     for path in files:
-        if path.endswith((".test.ts", ".spec.ts", ".test.tsx", ".spec.tsx")):
+        if path.endswith((".test.ts", ".spec.ts", ".test.tsx", ".spec.tsx",
+                          ".test.js", ".spec.js", ".test.jsx", ".spec.jsx")):
             continue
         result = subprocess.run(
-            ["git", "show", f"{head}:frontend/{path}"], cwd=root, check=False,
+            ["git", "show", f"{head}:{tree}/{path}"], cwd=root, check=False,
             text=True, encoding="utf-8", errors="replace", stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
         )
         if result.returncode != 0 or DYNAMIC_IMPORT_RE.search(result.stdout or ""):
             full = True
-            reasons.append("dynamic or unreadable frontend import")
+            reasons.append(f"dynamic or unreadable {tree} import")
             break
     return files, full, tuple(sorted(set(reasons)))
 
@@ -267,10 +290,10 @@ def classify(
     if event == "schedule" or is_release_candidate(branch):
         reason = "scheduled security scan" if event == "schedule" else "release-candidate branch"
         return ValidationScope(FULL_PROFILE, base, head, branch, paths, ALL_LANES,
-                               ("./...",), (), True, (reason,))
+                               ("./...",), (), True, (reason,), frontend_react_full=True)
 
     high_risk = tuple(path for path in paths if high_risk_path(path))
-    allowed_roots = ("backend/", "frontend/", "docs/", "deploy/", "README", "LICENSE", ".gitignore")
+    allowed_roots = ("backend/", "frontend/", "frontend-react/", "docs/", "deploy/", "README", "LICENSE", ".gitignore")
     unknown = tuple(path for path in paths if not path.startswith(allowed_roots))
     if high_risk or unknown or not paths:
         reasons: list[str] = []
@@ -281,45 +304,59 @@ def classify(
         if not paths:
             reasons.append("empty diff")
         return ValidationScope(FULL_PROFILE, base, head, branch, paths, ALL_LANES,
-                               ("./...",), (), True, tuple(reasons))
+                               ("./...",), (), True, tuple(reasons), frontend_react_full=True)
 
     backend_paths = tuple(path for path in paths if path.startswith("backend/"))
     frontend_paths = tuple(path for path in paths if path.startswith("frontend/"))
-    if any(not path.startswith("frontend/src/") for path in frontend_paths):
-        return ValidationScope(FULL_PROFILE, base, head, branch, paths, ALL_LANES,
-                               ("./...",), (), True, ("non-source frontend configuration or suite",))
+    frontend_react_paths = tuple(path for path in paths if path.startswith("frontend-react/"))
+    for tree, tree_paths in (("frontend", frontend_paths), ("frontend-react", frontend_react_paths)):
+        suffixes = FRONTEND_SOURCE_SUFFIXES if tree == "frontend" else REACT_FRONTEND_SOURCE_SUFFIXES
+        if any(not path.startswith(tree + "/src/") or not path.endswith(suffixes)
+               for path in tree_paths):
+            return ValidationScope(FULL_PROFILE, base, head, branch, paths, ALL_LANES,
+                                   ("./...",), (), True, (f"non-source {tree} configuration or suite",),
+                                   frontend_react_full=True)
     if any(not path.endswith(".go") for path in backend_paths):
         return ValidationScope(FULL_PROFILE, base, head, branch, paths, ALL_LANES,
-                               ("./...",), (), True, ("non-Go backend runtime asset",))
+                               ("./...",), (), True, ("non-Go backend runtime asset",),
+                               frontend_react_full=True)
     try:
         packages = go_packages_for_paths(root, paths)
     except ValidationScopeError as error:
         return ValidationScope(FULL_PROFILE, base, head, branch, paths, ALL_LANES,
-                               ("./...",), (), True, (str(error),))
+                               ("./...",), (), True, (str(error),), frontend_react_full=True)
     frontend_files, frontend_full, frontend_reasons = frontend_scope(root, head, paths)
-    lanes = select_lanes(paths, backend=bool(backend_paths), frontend=bool(frontend_paths))
-    reasons = ("changed-path impact selection", *frontend_reasons)
+    react_files, react_full, react_reasons = frontend_scope(
+        root, head, paths, tree="frontend-react",
+    )
+    lanes = select_lanes(
+        paths, backend=bool(backend_paths), frontend=bool(frontend_paths or frontend_react_paths),
+    )
+    reasons = ("changed-path impact selection", *frontend_reasons, *react_reasons)
     return ValidationScope(FOCUSED_PROFILE, base, head, branch, paths, lanes,
-                           packages, frontend_files, frontend_full, reasons)
+                           packages, frontend_files, frontend_full, reasons,
+                           frontend_react_files=react_files, frontend_react_full=react_full)
 
 
 def scope_from_dict(data: object) -> ValidationScope:
     if not isinstance(data, dict):
         raise ValidationScopeError("validation scope must be an object")
     expected = {"schema", "profile", "base", "head", "branch", "paths", "lanes",
-                "go_packages", "frontend_files", "frontend_full", "reasons", "tag",
-                "scope_digest"}
-    if set(data) != expected or data.get("schema") != 1:
+                "go_packages", "frontend_files", "frontend_full", "frontend_react_files",
+                "frontend_react_full", "reasons", "tag", "scope_digest"}
+    if set(data) != expected or data.get("schema") != SCOPE_SCHEMA:
         raise ValidationScopeError("validation scope has an invalid schema")
     if data.get("profile") not in {FOCUSED_PROFILE, FULL_PROFILE, FINALIZATION_PROFILE, MAIN_PROFILE}:
         raise ValidationScopeError("validation scope has an invalid profile")
     require_sha(str(data.get("base")), "scope base")
     require_sha(str(data.get("head")), "scope head")
-    for key in ("paths", "lanes", "go_packages", "frontend_files", "reasons"):
+    for key in ("paths", "lanes", "go_packages", "frontend_files", "frontend_react_files", "reasons"):
         if not isinstance(data.get(key), list) or any(not isinstance(item, str) for item in data[key]):
             raise ValidationScopeError(f"validation scope {key} must be a string list")
     if not isinstance(data.get("branch"), str) or not isinstance(data.get("frontend_full"), bool):
         raise ValidationScopeError("validation scope has invalid branch or frontend mode")
+    if not isinstance(data.get("frontend_react_full"), bool):
+        raise ValidationScopeError("validation scope has invalid React frontend mode")
     tag = data.get("tag")
     if tag is not None and not isinstance(tag, str):
         raise ValidationScopeError("validation scope tag must be a string or null")
@@ -327,6 +364,7 @@ def scope_from_dict(data: object) -> ValidationScope:
         str(data["profile"]), str(data["base"]), str(data["head"]), str(data["branch"]),
         tuple(data["paths"]), tuple(data["lanes"]), tuple(data["go_packages"]),
         tuple(data["frontend_files"]), data["frontend_full"], tuple(data["reasons"]), tag,
+        tuple(data["frontend_react_files"]), data["frontend_react_full"],
     )
     if data.get("scope_digest") != scope.digest():
         raise ValidationScopeError("validation scope digest mismatch")

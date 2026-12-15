@@ -1,0 +1,145 @@
+# Frontend Testing
+
+## Test design
+
+Every changed behavior enumerates success, failure, boundary and required or
+forbidden side effects before implementation. Expected values come from the
+approved requirement or authoritative protocol, never from the code under test.
+Defect regressions must detect the original incorrect behavior.
+
+## Layers
+
+- Unit: pure logic, contracts, storage migration, cancellation and lifecycle.
+- Component: React Testing Library behavior, keyboard, focus and state coverage.
+- Integration: real API adapters with controlled fixtures and observable request
+  and side-effect assertions.
+- Browser: Playwright routes, layout geometry, overlays, realtime, payment
+  sandboxes, files, clipboard and plugin bridges.
+- Performance: cold and route-level bundle budgets, 10,000-row table scrolling,
+  memory and payment SDK lazy loading.
+- Security: Markdown/HTML sanitization, iframe sandbox, callback source/origin,
+  credential handling and audit side-effect ordering.
+
+## Container rule
+
+All lint, typecheck, test, build, policy and browser validation runs in the
+repository's Colima/Docker validation environment. Host execution is forbidden.
+One-shot containers and writable snapshots are removed after every attempt;
+only the deterministic current validation image and dependency-cache generation
+are retained.
+
+## Candidate commands
+
+The `frontend-react/` package provides the same focused scripts as the Vue tree
+plus `test:e2e`. Run these only inside the validation container after a frozen
+install:
+
+```bash
+pnpm --dir frontend-react install --frozen-lockfile --config.confirmModulesPurge=false
+pnpm --dir frontend-react run lint:check
+pnpm --dir frontend-react run typecheck
+pnpm --dir frontend-react run test:run
+pnpm --dir frontend-react run check:i18n
+pnpm --dir frontend-react run build
+pnpm --dir frontend-react run test:e2e
+pnpm --dir frontend-react run test:layout
+```
+
+Local Playwright home and routing checks provide a public configuration fixture
+when there is no external server. Separate cases exercise a failed configuration
+request. Check the default login destination, unchanged guest 404 URL and
+invalid reset flow with no password input or write. Configured external smoke
+targets retain their own settings outside the explicit failure cases.
+
+## Unit migration inventory
+
+Inside the validation container, install each frontend from its own frozen
+lockfile, then collect expanded Vue titles and run the React suite. Use the
+repository root and disposable paths; the JSON reporter can contain fixture
+details and is not a repository artifact.
+
+```bash
+pnpm --dir frontend exec vitest list --json=/tmp/vue-cases.json --maxWorkers=3
+pnpm --dir frontend-react run test:run --maxWorkers=3 --reporter=default --reporter=json --outputFile.json=/tmp/react-results.json
+node frontend-react/scripts/unitParity.mjs /tmp/vue-cases.json /tmp/react-results.json > /tmp/unit-parity.json
+```
+
+The comparison pairs the mapped file and full suite/test title, counting
+repeated names one at a time. It reports every source case with a stable
+hashed ID, target or gap, plus unmatched React cases. It exits nonzero on
+a difference or failed run. A title match is a review aid, not proof that
+the test drives the same UI, inputs, assertions or side effects. A renamed
+test remains unmatched pending review. Leave unstarted groups pending.
+Use `in-progress` for every entry of an active owner task while implementation
+or review is underway. A group can still contain planned targets at that
+stage. Mark entries `ported` only after reviewing their behavior and evidence.
+See the [December 15 route review](frontend-migration/route-comparison-20261215.md)
+and [unit comparison](frontend-migration/unit-comparison-20261215.md) for the
+current evidence and gaps.
+
+## Compare live public data
+
+For local side-by-side acceptance, both frontends must point to the **same**
+backend. The local React static server forwards API and setup calls to the
+Vue backend. Use the two container origins, not the validation container's
+loopback interface. Keep the backend and database running throughout the
+comparison. From the repository root in the validation container:
+
+```bash
+node frontend-react/scripts/comparePublicBackend.mjs http://sub2api-vue:8080 http://sub2api-react
+```
+
+The check compares the complete public settings payload before opening 21
+guest entry points in separate Chromium contexts, in Chinese and English,
+light and dark. It compares the final path, title, rendered text, input count
+and palette at 1440 px and checks overflow at 1440, 1024, 1023 and 375 px.
+It reports field names and counts, never payload values. It permits same-origin
+GETs only. A mismatch, blocked request or page error exits nonzero; restrictions
+are counted separately because blocked callbacks and third-party resources
+cannot establish an end-to-end result. An unavailable or different backend
+stops comparison before rendering. This is not a pixel comparison.
+
+Protected pages require independent normal sign-in on both origins with the
+same test account, scope, filters and time range. Do not copy login state
+between origins. Live counters can change between reads; record that separately
+from presentation differences. Never substitute the fixtures below for this
+acceptance step.
+
+## Route appearance smoke check
+
+With a production build served at a local origin reachable from the validation
+container, run this from the repository root inside that container:
+
+```bash
+node frontend-react/scripts/checkRouteAppearance.mjs http://sub2api-react
+node frontend-react/scripts/checkAdminInteractions.mjs http://sub2api-react
+```
+
+The script reads the durable Vue route inventory. Each of its 87 entries runs
+in Chromium with a fresh profile at 375 px (Chinese) and 1440 px (English),
+in light and dark. It checks the destination, non-empty content, canvas color,
+horizontal overflow, browser errors and leaked translation keys. Synthetic
+profiles and controlled API failures exercise error rendering. External
+requests and WebSockets are blocked. The layout tests add populated user
+records, theme persistence, locale menus, public settings and access guards.
+The interaction check exercises four independent combinations of English,
+Chinese, light and dark with a synthetic administrator. It clicks through
+the moderation dialog, verifies appearance preview rollback and retained
+drafts when changing tabs, opens the account editor, and switches audit views.
+It exercises user, group and account rows at desktop/tablet/mobile widths,
+including fixed-column clipping, action menus, mobile filters and absent
+versus zero charges. It also opens an available-channel
+card with two synthetic quotes, checks the effective price range and focus
+restoration, switches to list mode and opens the same model at 375 px. Layout
+changes must not trigger a second directory read. On the usage page it
+verifies that opening and dismissing the nested calendar at 375 px preserves
+focus and the original query. Applying a new preset on desktop must perform
+one new read using the selected dates. An incomplete template list, TLS
+profile list or event response must produce a local error while the rest
+of the page remains usable. It fails on unexpected writes or browser errors.
+
+These checks do not certify pixel parity or successful live account flows.
+
+The final acceptance matrix is
+[`frontend-migration/acceptance-matrix.md`](frontend-migration/acceptance-matrix.md).
+A file-count match or passing unit suite alone does not establish product parity.

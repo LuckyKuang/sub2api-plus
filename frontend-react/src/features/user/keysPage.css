@@ -1,0 +1,7 @@
+/* Ported scoped style from frontend/src/views/user/KeysView.vue */
+@media (min-width: 1024px) {
+  .keys-search-field {
+    flex: 0 0 210px;
+    width: 210px;
+  }
+}

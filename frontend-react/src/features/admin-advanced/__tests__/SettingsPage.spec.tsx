@@ -1,0 +1,297 @@
+import { useAppStore } from '@/stores/app'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import SettingsPage from '../SettingsPage'
+import { renderWithQuery } from '../testUtils'
+
+const api = vi.hoisted(() => ({ identity: vi.fn(), updateIdentity: vi.fn(), get: vi.fn(), update: vi.fn(), checkUpdates: vi.fn(), rollbackVersions: vi.fn(), list: vi.fn(), getS3: vi.fn(), getSchedule: vi.fn(), updateS3: vi.fn(), updateSchedule: vi.fn() }))
+vi.mock('@/api/admin/outboundIdentity', async original => ({
+  ...await original<typeof import('@/api/admin/outboundIdentity')>(),
+  getOutboundIdentity: api.identity, updateOutboundIdentity: api.updateIdentity,
+}))
+vi.mock('@/api/client', async importOriginal => ({ ...(await importOriginal<typeof import('@/api/client')>()), apiClient: { get: vi.fn(async (url: string) => ({ data: url.endsWith('admin-api-keys') ? { items: [], permissions: [] } : { background_url: '', light_mask: 30, dark_mask: 48, accent_color: '#14B8A6', card_transparency: 0 } })), put: vi.fn() } }))
+vi.mock('../api', async importOriginal => ({ ...(await importOriginal<typeof import('../api')>()), settingsAPI: { get: api.get, update: api.update }, systemAPI: { checkUpdates: api.checkUpdates, rollbackVersions: api.rollbackVersions } }))
+vi.mock('@/api/admin/backup', () => ({ backupAPI: {
+  listBackups: api.list, getS3Config: api.getS3, getSchedule: api.getSchedule,
+  updateS3Config: api.updateS3, updateSchedule: api.updateSchedule,
+} }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ i18n: { language: 'en' }, t: (key: string) => key }) }))
+vi.mock('../stepUp', async importOriginal => ({ ...(await importOriginal<typeof import('../stepUp')>()), useStepUp: () => ({ run: (action: () => unknown) => action(), dialog: null }) }))
+
+describe('admin SettingsView payment visible method controls', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    useAppStore.setState({ toasts: [] })
+    api.get.mockResolvedValue({ site_name: 'Sub2API', future_field: { retained: true }, smtp_host: 'mail.example.test', gateway_ingress_timeouts: [] })
+    api.update.mockImplementation(async payload => payload)
+    const identity = { settings: { profiles: {}, defaults: {} }, effective: [], account_policies: [], declarations: [], presets: [] }
+    api.identity.mockResolvedValue(identity)
+    api.updateIdentity.mockImplementation(async settings => ({ ...identity, settings }))
+    api.checkUpdates.mockResolvedValue({ current_version: '1', latest_version: '1', has_update: false, build_type: 'source' })
+    api.rollbackVersions.mockResolvedValue({ versions: [] })
+    api.getS3.mockResolvedValue({ endpoint: '', region: 'auto', bucket: '', access_key_id: '', prefix: 'backups/', append_date_path: true, force_path_style: false })
+    api.getSchedule.mockResolvedValue({ enabled: false, cron_expr: '0 2 * * *', retain_days: 14, retain_count: 10 })
+    api.list.mockResolvedValue({ items: [] })
+  })
+  // Round-trip unknown fields and other tabs. Unchanged gateway rules must be omitted to avoid replacing a concurrent edit.
+  // A broken template list cannot initialize a template, but the global draft
+  // must remain usable when navigating back. Switching tabs must never save.
+  it('handles a missing email template list without losing the site draft', async () => {
+    renderWithQuery(<SettingsPage />)
+    fireEvent.change(await screen.findByDisplayValue('Sub2API'), { target: { value: 'Draft site' } })
+    fireEvent.click(screen.getByRole('tab', { name: 'admin.settings.tabs.email' }))
+    expect(await screen.findByText('admin.settings.failedToLoad')).toBeVisible()
+    fireEvent.click(screen.getByRole('tab', { name: 'admin.settings.tabs.general' }))
+    expect(screen.getByDisplayValue('Draft site')).toBeVisible()
+    expect(api.update).not.toHaveBeenCalled()
+  })
+  it('retains unknown fields and fields owned by other tabs when saving', async () => {
+    renderWithQuery(<SettingsPage />)
+    const input = await screen.findByLabelText('site_name')
+    fireEvent.change(input, { target: { value: 'Renamed' } })
+    fireEvent.click(screen.getByText('admin.settings.saveSettings'))
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ site_name: 'Renamed', future_field: { retained: true }, smtp_host: 'mail.example.test' })))
+    expect(api.update.mock.calls[0][0]).not.toHaveProperty('gateway_ingress_timeouts')
+  })
+  // Ownership: structured editors save through the global settings owner and preserve unknown fields.
+  it('edits OpenAI Fast policy rules without a raw JSON editor', async () => {
+    api.get.mockResolvedValue({ site_name: 'Sub2API', future_field: { retained: true }, openai_fast_policy_settings: { rules: [], future_policy: true } })
+    renderWithQuery(<SettingsPage />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'admin.settings.tabs.features' }))
+    expect(screen.queryByLabelText('openai_fast_policy_settings')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByText('admin.settings.openaiFastPolicy.addRule'))
+    fireEvent.click(screen.getByText('admin.settings.saveSettings'))
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ openai_fast_policy_settings: expect.objectContaining({ future_policy: true, rules: [expect.objectContaining({ action: 'pass' })] }) })))
+  })
+  // Ownership: the backup tab has its own fetch/save surface and must not invoke global settings update.
+  it('mounts the backup owner independently of global settings', async () => {
+    renderWithQuery(<SettingsPage />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'admin.settings.tabs.backup' }))
+    expect(await screen.findByTestId('backup-page')).toBeInTheDocument()
+    await waitFor(() => expect(api.list).toHaveBeenCalled())
+    expect(api.update).not.toHaveBeenCalled()
+  })
+  // The embedded tab loads both backup forms and preserves unsaved changes
+  // when switching tabs. Zero retention must reach only the schedule API.
+  // A failed schedule save keeps its draft. Neither operation saves the site.
+  it('keeps storage and schedule drafts independent across settings tabs and failed saves', async () => {
+    api.updateSchedule.mockRejectedValueOnce(new Error('unavailable'))
+    renderWithQuery(<SettingsPage />)
+    const tab = await screen.findByRole('tab', { name: 'admin.settings.tabs.backup' })
+    fireEvent.click(tab)
+    const bucket = await screen.findByLabelText('admin.backup.s3.bucket')
+    expect(bucket).toBeVisible()
+    expect(api.getS3).toHaveBeenCalledOnce()
+    expect(api.getSchedule).toHaveBeenCalledOnce()
+    fireEvent.change(bucket, { target: { value: 'draft' } })
+    fireEvent.change(screen.getByLabelText('admin.backup.schedule.retainDays'), { target: { value: '0' } })
+    fireEvent.click(screen.getByRole('tab', { name: 'admin.settings.tabs.general' }))
+    expect(bucket).not.toBeVisible()
+    fireEvent.click(tab)
+    expect(screen.getByLabelText('admin.backup.s3.bucket')).toHaveValue('draft')
+    expect(screen.queryByText('admin.settings.saveSettings')).toBeNull()
+    fireEvent.click(screen.getByTestId('save-backup-schedule'))
+    await waitFor(() => expect(api.updateSchedule).toHaveBeenCalledExactlyOnceWith({
+      enabled: false, cron_expr: '0 2 * * *', retain_days: 0, retain_count: 10,
+    }))
+    await waitFor(() => expect(screen.getByTestId('save-backup-schedule')).toBeEnabled())
+    expect(screen.getByLabelText('admin.backup.schedule.retainDays')).toHaveValue(0)
+    expect(api.updateS3).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByTestId('save-backup-s3'))
+    await waitFor(() => expect(api.updateS3).toHaveBeenCalledExactlyOnceWith({
+      endpoint: '', region: 'auto', bucket: 'draft', access_key_id: '', secret_access_key: '',
+      prefix: 'backups/', append_date_path: true, force_path_style: false,
+    }))
+    expect(api.update).not.toHaveBeenCalled()
+    expect(api.updateSchedule).toHaveBeenCalledOnce()
+  })
+  // Failure: a failed save keeps the draft and surfaces an error rather than resetting fields.
+  it('retains the draft after a failed save', async () => {
+    api.update.mockRejectedValue(new Error('save failed'))
+    renderWithQuery(<SettingsPage />)
+    const input = await screen.findByLabelText('site_name')
+    fireEvent.change(input, { target: { value: 'Draft stays' } })
+    fireEvent.click(screen.getByText('admin.settings.saveSettings'))
+    await waitFor(() => expect(api.update).toHaveBeenCalled())
+    expect(input).toHaveValue('Draft stays')
+  })
+  // The scroll area must contain the active editor only. Focus wraps across
+  // tabs, independent owners hide the global save button, navigation never writes.
+  async function tab(key: string) {
+    const button = await screen.findByRole('tab', { name: 'admin.settings.tabs.' + key })
+    await act(async () => { fireEvent.click(button) })
+  }
+  function submit() {
+    fireEvent.click(screen.getByText('admin.settings.saveSettings'))
+  }
+  const error = (message: string) => waitFor(() => expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'error', message }))
+  it('keeps all security and gateway sections in the scroll area while tabs and saving remain outside', async () => {
+    const { container } = renderWithQuery(<SettingsPage />)
+    const first = await screen.findByRole('tab', { name: 'admin.settings.tabs.general' })
+    const body = screen.getByRole('tabpanel')
+    expect(body).not.toContainElement(first)
+    expect(body).not.toContainElement(container.querySelector('[data-test="settings-save-bar"]'))
+    fireEvent.keyDown(first, { key: 'ArrowUp' })
+    const last = screen.getByRole('tab', { name: 'admin.settings.tabs.backup' })
+    expect(last).toHaveFocus()
+    expect(screen.queryByText('admin.settings.saveSettings')).toBeNull()
+    fireEvent.keyDown(last, { key: 'ArrowDown' })
+    expect(first).toHaveFocus()
+    await tab('security')
+    expect(body).toContainElement(await screen.findByTestId('admin-access-key-settings'))
+    body.scrollTop = 700
+    await tab('gateway')
+    expect(body.scrollTop).toBe(0)
+    expect(body).toContainElement(screen.getByTestId('codex-runtime-settings'))
+    expect(body).toContainElement(screen.getByText('admin.settings.gatewayIngressTimeouts.title'))
+    expect(body).not.toContainElement(screen.getByText('admin.settings.saveSettings'))
+    expect(api.update).not.toHaveBeenCalled()
+  })
+  it('allows a failed load to be retried without submitting defaults', async () => {
+    api.get.mockRejectedValueOnce(new Error('offline'))
+    renderWithQuery(<SettingsPage />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('admin.settings.failedToLoad')
+    expect(screen.queryByText('admin.settings.saveSettings')).toBeNull()
+    fireEvent.click(screen.getByText('common.retry'))
+    expect(await screen.findByDisplayValue('Sub2API')).toBeVisible()
+    expect(api.update).not.toHaveBeenCalled()
+  })
+
+  // General settings: round-trip visible switches, preserve menu identity and
+  // unknown metadata when reordering, validate bounds before any write.
+  it('submits the compact home page toggle', async () => {
+    renderWithQuery(<SettingsPage />)
+    fireEvent.click(await screen.findByTestId('compact-home-toggle'))
+    await tab('agreement')
+    submit()
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ compact_home_enabled: true })))
+  })
+  it('loads and saves the open button visibility for each custom menu', async () => {
+    const first = { id: 'a', label: 'First', visibility: 'user', url: '/one', sort_order: 0, icon_svg: '', hide_open_button: true, page_slug: 'one' }
+    const last = { ...first, id: 'b', label: 'Second', hide_open_button: false, sort_order: 1 }
+    api.get.mockResolvedValue({ custom_menu_items: [first, last] })
+    renderWithQuery(<SettingsPage />)
+    const checkboxes = await screen.findAllByTestId('custom-menu-hide-open-button')
+    expect(checkboxes[0]).toBeChecked()
+    expect(checkboxes[1]).not.toBeChecked()
+    fireEvent.click(checkboxes[1])
+    fireEvent.click(screen.getByTitle('admin.settings.customMenu.moveUp'))
+    submit()
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({
+      custom_menu_items: [{ ...last, hide_open_button: true, sort_order: 0 }, { ...first, sort_order: 1 }],
+    })))
+  })
+  it('accepts both page size limits and sorts deduplicated choices before saving', async () => {
+    renderWithQuery(<SettingsPage />)
+    fireEvent.change(await screen.findByLabelText('table_default_page_size'), { target: { value: '1000' } })
+    fireEvent.change(screen.getByLabelText('table_page_size_options'), { target: { value: '1000, 20,, 5, 20' } })
+    submit()
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ table_default_page_size: 1000, table_page_size_options: [5, 20, 1000] })))
+  })
+  it.each(['', '4, 5', '10,1001', '10.5,20', '10,a'])('rejects invalid page sizes %s across tabs without overwriting the draft', async value => {
+    renderWithQuery(<SettingsPage />)
+    fireEvent.change(await screen.findByLabelText('table_page_size_options'), { target: { value } })
+    await tab('features')
+    submit()
+    await error('admin.settings.site.tablePageSizeOptionsFormatError')
+    expect(api.update).not.toHaveBeenCalled()
+    await tab('general')
+    expect(screen.getByLabelText('table_page_size_options')).toHaveValue(value)
+  })
+
+  // Gateway rules are an atomic replacement. Unchanged rules are omitted,
+  // explicitly clearing writes [], invalid rows never reach either API.
+  it('replaces ingress timeout rules from the Gateway tab', async () => {
+    api.get.mockResolvedValue({ gateway_ingress_timeouts: [{ domain: 'a.demo.com', timeout_seconds: 120 }] })
+    renderWithQuery(<SettingsPage />)
+    await tab('gateway')
+    fireEvent.change(screen.getByDisplayValue('a.demo.com'), { target: { value: ' b.demo.com ' } })
+    submit()
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({
+      gateway_ingress_timeouts: [{ domain: 'b.demo.com', timeout_seconds: 120 }],
+    })))
+    fireEvent.click(await screen.findByRole('button', { name: 'common.remove b.demo.com' }))
+    submit()
+    await waitFor(() => expect(api.update).toHaveBeenLastCalledWith(expect.objectContaining({ gateway_ingress_timeouts: [] })))
+  })
+  it.each([[' ', '120'], ['a.demo.com', '0'], ['a.demo.com', '1.5'], ['a.demo.com', '']])('rejects invalid timeout row %s / %s', async (domain, seconds) => {
+    renderWithQuery(<SettingsPage />)
+    await tab('gateway')
+    fireEvent.click(screen.getByText('admin.settings.gatewayIngressTimeouts.add'))
+    fireEvent.change(screen.getByPlaceholderText('a.demo.com'), { target: { value: domain } })
+    fireEvent.change(screen.getByDisplayValue('120'), { target: { value: seconds } })
+    submit()
+    await error('admin.settings.gatewayIngressTimeouts.invalid')
+    expect(api.update).not.toHaveBeenCalled()
+    expect(api.updateIdentity).not.toHaveBeenCalled()
+  })
+
+  // Agreement documents retain Markdown and use the same slug for preview
+  // and save. An enabled agreement cannot lose its last document.
+  it('normalizes document routes, removes empty drafts and saves the checkbox mode', async () => {
+    api.get.mockResolvedValue({ login_agreement_enabled: true, login_agreement_documents: [{ id: ' Terms__OF Service ', title: ' Terms ', content_md: '  # Hi  ' }] })
+    renderWithQuery(<SettingsPage />)
+    await tab('agreement')
+    expect(screen.getByText('/legal/terms-of-service')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'common.remove Terms' })).toBeDisabled()
+    fireEvent.click(screen.getByText('admin.settings.agreementEditor.checkbox'))
+    fireEvent.click(screen.getByText('admin.settings.agreementEditor.add'))
+    submit()
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({
+      login_agreement_mode: 'checkbox', login_agreement_documents: [{ id: 'terms-of-service', title: 'Terms', content_md: '# Hi' }],
+    })))
+  })
+  it.each([
+    ['required', [{ id: 'a', title: '', content_md: '' }]],
+    ['emptyTitle', [{ id: 'b', title: ' ', content_md: 'Body' }]],
+    ['duplicate', [{ id: 'terms', title: 'A', content_md: '' }, { id: 'TERMS', title: 'B', content_md: '' }]],
+  ] as const)('blocks invalid agreement documents with %s before submitting', async (reason, documents) => {
+    api.get.mockResolvedValue({ login_agreement_enabled: true, login_agreement_documents: documents })
+    renderWithQuery(<SettingsPage />)
+    await tab('agreement')
+    submit()
+    await error('admin.settings.agreementEditor.' + reason)
+    expect(api.update).not.toHaveBeenCalled()
+  })
+
+  // Pending identity changes must survive navigation and a rejected save.
+  // Never commit the global draft if the identity update failed.
+  async function editIdentity() {
+    renderWithQuery(<SettingsPage />)
+    await tab('identity')
+    const fields = await screen.findAllByLabelText('admin.settings.outboundIdentity.version')
+    fireEvent.change(fields[0], { target: { value: '3.9.1' } })
+    await tab('gateway')
+  }
+  it('saves pending identity edits after switching settings tabs', async () => {
+    await editIdentity()
+    await act(async () => submit())
+    await waitFor(() => expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'success', message: 'admin.settings.settingsSaved' }))
+    expect(api.update).toHaveBeenCalledTimes(1)
+    expect(api.updateIdentity).toHaveBeenCalledWith(expect.objectContaining({ profiles: expect.objectContaining({ claude: expect.objectContaining({ version: '3.9.1' }) }) }))
+    expect(api.updateIdentity).toHaveBeenCalledBefore(api.update)
+  })
+  it('keeps pending identity edits after a failed cross-tab save and retries them', async () => {
+    api.updateIdentity.mockRejectedValueOnce(new Error('identity save failed'))
+    await editIdentity()
+    await act(async () => submit())
+    await error('identity save failed')
+    expect(api.update).not.toHaveBeenCalled()
+    expect(useAppStore.getState().toasts.some(toast => toast.type === 'success')).toBe(false)
+    await act(async () => submit())
+    await waitFor(() => expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'success', message: 'admin.settings.settingsSaved' }))
+    expect(api.update).toHaveBeenCalledTimes(1)
+    expect(api.updateIdentity).toHaveBeenCalledTimes(2)
+    expect(api.updateIdentity.mock.calls[1][0].profiles.claude.version).toBe('3.9.1')
+  })
+  it('does not rewrite unchanged identity settings after visiting the identity tab', async () => {
+    renderWithQuery(<SettingsPage />)
+    await tab('identity')
+    await screen.findByTestId('outbound-identity-settings')
+    await tab('gateway')
+    await act(async () => submit())
+    await waitFor(() => expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'success', message: 'admin.settings.settingsSaved' }))
+    expect(api.update).toHaveBeenCalledTimes(1)
+    expect(api.updateIdentity).not.toHaveBeenCalled()
+  })
+})

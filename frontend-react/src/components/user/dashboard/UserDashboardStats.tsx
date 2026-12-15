@@ -1,0 +1,229 @@
+import { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
+import { usageMoney } from '@/utils/usageInspection'
+import { formatTokenShare, sumTokenBuckets } from '@/utils/tokenShare'
+import type { PlatformDashboardStats, UserDashboardStats as UserStatsType } from '@/api/usage'
+import type { PlatformQuotaItem } from '@/types'
+import './userDashboard.css'
+
+interface FusedPlatformCard {
+  platform: string
+  total_actual_cost: number
+  today_actual_cost: number
+  total_requests: number
+  total_tokens: number
+  isOther?: boolean
+  quota?: PlatformQuotaItem
+}
+
+type Section = 'summary' | 'details' | 'overview' | 'platforms' | 'all'
+
+const PLATFORM_LABELS: Record<string, string> = {
+  anthropic: 'Claude',
+  openai: 'OpenAI',
+  gemini: 'Gemini',
+  antigravity: 'Antigravity',
+  grok: 'Grok',
+  kimi: 'Kimi',
+  zhipu: 'Zhipu GLM',
+  deepseek: 'DeepSeek',
+  minimax: 'MiniMax',
+  stepfun: 'StepFun',
+  typesafe: 'TypeSafe / Jev',
+}
+const platformLabel = (p: string) => PLATFORM_LABELS[p] ?? p
+
+const OTHER_THRESHOLD = 0.0001
+const PLATFORM_ORDER = ['anthropic', 'openai', 'gemini', 'antigravity', 'grok', 'typesafe']
+
+type QuotaWindow = 'daily' | 'weekly' | 'monthly'
+type QuotaField = `${QuotaWindow}_limit_usd` | `${QuotaWindow}_usage_usd` | `${QuotaWindow}_window_resets_at`
+const quotaVal = (q: PlatformQuotaItem | undefined, key: QuotaField) => q?.[key]
+
+function hasAnyLimit(q: PlatformQuotaItem | undefined): boolean {
+  if (!q) return false
+  return q.daily_limit_usd != null || q.weekly_limit_usd != null || q.monthly_limit_usd != null
+}
+const calcPercent = (usage: number, limit: number): number => !limit || limit <= 0 ? 0 : Math.min(100, Math.max(0, Math.round((usage / limit) * 100)))
+const quotaBarClass = (p: number) => p >= 95 ? 'bg-red-500' : p >= 75 ? 'bg-amber-500' : 'bg-green-500'
+
+const usdFormatter = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const formatUsd = (n: number) => Number.isFinite(n) ? usdFormatter.format(n) : '0.00'
+
+function formatResetTime(iso: string | null | undefined): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  return d.toLocaleString(undefined, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+}
+
+const balanceFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const formatNumber = (n = 0) => n.toLocaleString()
+const formatCost = (c = 0) => c.toFixed(4)
+const formatTokens = (t = 0) => t >= 1_000_000 ? `${(t / 1_000_000).toFixed(1)}M` : t >= 1000 ? `${(t / 1000).toFixed(1)}K` : t.toString()
+const formatDuration = (ms = 0) => ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${ms.toFixed(0)}ms`
+
+/** Port of components/user/dashboard/UserDashboardStats.vue. */
+export function UserDashboardStats({ section = 'all', workspace = false, stats, balance, frozenBalance, isSimple, platformQuotas }: {
+  section?: Section
+  workspace?: boolean
+  stats: UserStatsType
+  balance: number
+  frozenBalance?: number
+  isSimple: boolean
+  platformQuotas?: PlatformQuotaItem[] | null
+}) {
+  const { t } = useTranslation()
+  const showSummary = section === 'all' || section === 'summary' || section === 'overview'
+  const showPerformance = section === 'all' || section === 'details' || section === 'overview'
+  const showPlatforms = section === 'all' || section === 'details' || section === 'platforms'
+  const kpiCardClass = section === 'overview' ? 'surface-subcard min-w-0 rounded-lg p-3 sm:p-3.5' : 'card p-3.5 sm:p-4'
+
+  const platformCards = useMemo<FusedPlatformCard[]>(() => {
+    const byPlat = new Map<string, PlatformDashboardStats>()
+    for (const item of stats?.by_platform ?? []) byPlat.set(item.platform, item)
+    const byQuota = new Map<string, PlatformQuotaItem>()
+    for (const q of platformQuotas ?? []) byQuota.set(q.platform, q)
+    const platforms = new Set<string>(byPlat.keys())
+    for (const [platform, q] of byQuota) if (hasAnyLimit(q)) platforms.add(platform)
+    const cards: FusedPlatformCard[] = []
+    for (const p of platforms) {
+      const stat = byPlat.get(p)
+      cards.push({
+        platform: p,
+        total_actual_cost: stat?.total_actual_cost ?? 0,
+        today_actual_cost: stat?.today_actual_cost ?? 0,
+        total_requests: stat?.total_requests ?? 0,
+        total_tokens: stat?.total_tokens ?? 0,
+        quota: byQuota.get(p),
+      })
+    }
+    cards.sort((a, b) => {
+      const ai = PLATFORM_ORDER.indexOf(a.platform)
+      const bi = PLATFORM_ORDER.indexOf(b.platform)
+      if (ai === -1 && bi === -1) return a.platform.localeCompare(b.platform)
+      if (ai === -1) return 1
+      if (bi === -1) return -1
+      return ai - bi
+    })
+    const total = stats?.total_actual_cost ?? 0
+    const today = stats?.today_actual_cost ?? 0
+    const sumTotal = cards.reduce((s, c) => s + c.total_actual_cost, 0)
+    const sumToday = cards.reduce((s, c) => s + c.today_actual_cost, 0)
+    const diffTotal = Math.max(0, total - sumTotal)
+    const diffToday = Math.max(0, today - sumToday)
+    const summedTokens = cards.reduce((sum, card) => sum + card.total_tokens, 0)
+    const diffTotalTokens = Math.max(0, (stats?.total_tokens ?? 0) - summedTokens)
+    if (diffTotal > OTHER_THRESHOLD || diffToday > OTHER_THRESHOLD || diffTotalTokens > 0) {
+      cards.push({ platform: '__other__', total_actual_cost: diffTotal, today_actual_cost: diffToday, total_requests: 0, total_tokens: diffTotalTokens, isOther: true })
+    }
+    return cards
+  }, [stats, platformQuotas])
+
+  const todayCacheTokens = sumTokenBuckets(stats?.today_cache_creation_tokens, stats?.today_cache_read_tokens)
+  const totalCacheTokens = sumTokenBuckets(stats?.total_cache_creation_tokens, stats?.total_cache_read_tokens)
+  const todayTokenShare = (tokens: number | null | undefined) => formatTokenShare(tokens, stats?.today_tokens)
+  const totalTokenShare = (tokens: number | null | undefined) => formatTokenShare(tokens, stats?.total_tokens)
+  const platformTokenShare = (tokens: number | null | undefined) => formatTokenShare(tokens, stats?.total_tokens)
+  const platformCount = platformCards.filter(c => !c.isOther).length
+  const share = (value: string | null) => value ? ` (${value})` : ''
+
+  return <>
+    {showSummary && <div className={['grid grid-cols-1 gap-3 sm:grid-cols-2', section === 'overview' ? 'mt-3' : '', workspace && section !== 'overview' ? 'dashboard-kpis workspace-fixed' : '', isSimple ? 'xl:grid-cols-3' : 'xl:grid-cols-4'].filter(Boolean).join(' ')}>
+      {!isSimple && <div className={kpiCardClass} data-testid="kpi-card">
+        <p className="text-xs sm:text-[13px] surface-muted">{t('dashboard.balance')} · {t('common.available')}</p>
+        <p className="stat-value mt-2 text-xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">${balanceFormat.format(balance)}</p>
+        {!!frozenBalance && <p className="mt-1.5 text-xs text-amber-600">{t('inspection.frozen')} ${balanceFormat.format(frozenBalance)}</p>}
+      </div>}
+      <div className={kpiCardClass} data-testid="kpi-card">
+        <p className="text-xs sm:text-[13px] surface-muted">{t('inspection.todayRecords')}</p>
+        <p className="stat-value mt-2 text-xl font-semibold tabular-nums">{formatNumber(stats.today_requests)}</p>
+        <p className="mt-1.5 text-xs surface-muted">{t('inspection.recordsHint')}</p>
+      </div>
+      <div className={kpiCardClass} data-testid="kpi-card">
+        <p className="text-xs sm:text-[13px] surface-muted">{t('dashboard.todayCost')} · {t('dashboard.actual')}</p>
+        <p className="stat-value mt-2 text-xl font-semibold tabular-nums">{usageMoney(stats.today_actual_cost)}</p>
+        <p className="mt-1.5 text-xs surface-muted">{t('dashboard.standard')} ${formatCost(stats.today_cost)}</p>
+      </div>
+      <div className={kpiCardClass} data-testid="kpi-card">
+        <p className="text-xs sm:text-[13px] surface-muted">{t('dashboard.todayTokens')}</p>
+        <p className="stat-value mt-2 text-xl font-semibold tabular-nums">{formatTokens(stats.today_tokens)}</p>
+        <div className="mt-1.5 flex flex-wrap gap-x-2 gap-y-0.5 text-xs tabular-nums surface-muted">
+          <span>{t('dashboard.input')}: {formatTokens(stats.today_input_tokens)}{share(todayTokenShare(stats.today_input_tokens))}</span>
+          <span>{t('dashboard.output')}: {formatTokens(stats.today_output_tokens)}{share(todayTokenShare(stats.today_output_tokens))}</span>
+          <span>{t('dashboard.cache')}: {formatTokens(todayCacheTokens)}{share(todayTokenShare(todayCacheTokens))}</span>
+        </div>
+      </div>
+    </div>}
+    {showPerformance && <section className={section === 'overview' ? 'mt-3 border-t border-[var(--surface-edge)] pt-3' : 'card p-3.5 sm:p-4'}
+      data-testid="dashboard-performance" aria-label={t('dashboard.performance')}>
+      <h3 className={section === 'overview' ? 'mb-2 text-xs font-semibold surface-muted' : 'mb-2.5 text-sm font-semibold text-gray-900 dark:text-white'}>{t('dashboard.performance')}</h3>
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+        <div data-testid="performance-card" className="surface-subcard min-w-0 rounded-lg p-3"><p className="text-xs surface-muted">{t('dashboard.apiKeys')}</p><p className="mt-1 text-base font-semibold tabular-nums text-gray-900 dark:text-white">{stats.active_api_keys} / {stats.total_api_keys}</p></div>
+        <div data-testid="performance-card" className="surface-subcard min-w-0 rounded-lg p-3"><p className="text-xs surface-muted">RPM / TPM</p><p className="mt-1 text-base font-semibold tabular-nums text-gray-900 dark:text-white">{formatNumber(stats.rpm)} / {formatTokens(stats.tpm)}</p><p className="mt-1 text-xs surface-muted">{t('inspection.performanceHint')}</p></div>
+        <div data-testid="performance-card" className="surface-subcard min-w-0 rounded-lg p-3"><p className="text-xs surface-muted">{t('dashboard.avgResponse')}</p><p className="mt-1 text-base font-semibold tabular-nums text-gray-900 dark:text-white">{stats.total_requests ? formatDuration(stats.average_duration_ms) : '—'}</p><p className="mt-1 text-xs surface-muted">{t('inspection.durationHint')}</p></div>
+        <div data-testid="performance-card" className="surface-subcard min-w-0 rounded-lg p-3"><p className="text-xs surface-muted">{t('dashboard.totalTokens')}</p><p className="mt-1 text-base font-semibold tabular-nums text-gray-900 dark:text-white">{formatTokens(stats.total_tokens)}</p><p className="mt-1 text-xs tabular-nums surface-muted">{t('dashboard.cache')} {formatTokens(totalCacheTokens)}{share(totalTokenShare(totalCacheTokens))}</p></div>
+      </div>
+    </section>}
+    {showPlatforms && !isSimple && platformCards.length > 0 && <div className="card p-3.5 sm:p-4">
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('dashboard.platformBreakdown')}</h3>
+        <span className="badge badge-gray">{t('dashboard.platformCount', { count: platformCount })}</span>
+      </div>
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5">
+        {platformCards.map(item => <div key={item.platform} data-testid="platform-card" data-platform={item.platform}
+          className={'surface-subcard min-w-0 p-3' + (item.isOther ? ' border-dashed' : '')}>
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-semibold text-gray-900 dark:text-white">{item.isOther ? t('dashboard.platformOther') : platformLabel(item.platform)}</span>
+            <span className="font-mono text-sm text-purple-600 dark:text-purple-400" title={t('dashboard.actual')}>${formatCost(item.total_actual_cost)}</span>
+          </div>
+          <div className="mt-2 space-y-1 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="surface-muted">{t('dashboard.todayCost')}</span>
+              <span className="font-mono text-gray-900 dark:text-white">${formatCost(item.today_actual_cost)}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="surface-muted">{t('dashboard.requests')}</span>
+              <span className="font-mono surface-muted">{item.total_requests > 0 ? formatNumber(item.total_requests) : '-'}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="surface-muted">{t('dashboard.tokens')}</span>
+              <span className="font-mono surface-muted">
+                {item.total_tokens > 0 ? <>{formatTokens(item.total_tokens)} {platformTokenShare(item.total_tokens) && <span className="surface-muted">({platformTokenShare(item.total_tokens)})</span>}</> : '-'}
+              </span>
+            </div>
+          </div>
+          {hasAnyLimit(item.quota) && !item.isOther && <div className="mt-3 space-y-1.5 border-t border-[var(--surface-edge)] pt-2.5">
+            <p className="text-[10px] uppercase tracking-wide surface-muted">{t('dashboard.platformQuota.title')}</p>
+            {(['daily', 'weekly', 'monthly'] as const).map(w => {
+              const limit = quotaVal(item.quota, `${w}_limit_usd`) as number | null | undefined
+              if (limit == null) return null
+              const usage = (quotaVal(item.quota, `${w}_usage_usd`) as number | null | undefined) ?? 0
+              const resets = quotaVal(item.quota, `${w}_window_resets_at`) as string | null | undefined
+              if (limit === 0) return <div key={w} className="space-y-0.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="surface-muted">{t(`dashboard.platformQuota.${w}`)}</span>
+                  <span className="font-mono text-red-500">{t('dashboard.platformQuota.disabled')}</span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-700">
+                  <div className="console-data-mark h-full w-full rounded-full bg-red-500" />
+                </div>
+              </div>
+              const percent = calcPercent(usage, limit)
+              return <div key={w} className="space-y-0.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="surface-muted">{t(`dashboard.platformQuota.${w}`)}</span>
+                  <span className="font-mono surface-muted">${formatUsd(usage)} / ${formatUsd(limit)}</span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-700">
+                  <div className={'console-data-mark h-full rounded-full transition-all ' + quotaBarClass(percent)} style={{ width: percent + '%' }} />
+                </div>
+                {resets && <p className="text-[10px] surface-muted">{t('dashboard.platformQuota.resetsAt', { time: formatResetTime(resets) })}</p>}
+              </div>
+            })}
+          </div>}
+        </div>)}
+      </div>
+    </div>}
+  </>
+}

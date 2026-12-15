@@ -1,0 +1,772 @@
+/* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
+// @ts-nocheck
+// Ported 1:1 from frontend/src/views/user/ChannelStatusV2View.vue
+import { useSetup, ref, computed, watch, onMounted, onBeforeUnmount, useI18n, cls, sty, vFor } from '@/lib/vueCompat'
+import { Fragment } from 'react'
+import { useRoute, useRouter } from '@/lib/vueCompatServices'
+import type { MatrixViewState } from '@/features/channel-monitor-v2/monitorZoom'
+import { useUserView as useAuthStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/vueCompatServices'
+import { extractApiErrorMessage } from '@/utils/apiError'
+import { isChannelMonitorThroughputHidden, isChannelMonitorUserRankingHidden } from '@/utils/featureFlags'
+import * as api from '@/api/channelMonitorV2'
+import type {
+  HealthState,
+  MonitorDimensions,
+  MonitorErrorRow,
+  MonitorFilter,
+  MonitorHealth,
+  MonitorMatrixGroupBy,
+  MonitorMatrixResponse,
+  MonitorModelRow,
+  MonitorRange,
+  MonitorSnapshot,
+  MonitorUserRow,
+} from '@/api/channelMonitorV2'
+import {
+  formatLatencyKpiSecondary,
+  formatLatencyPrivacy,
+  formatMonitorMs,
+  formatMonitorPercent,
+  formatMonitorThroughput,
+  formatMonitorTokensPerSecond,
+  tokensPerSecondFromTpm,
+  healthScoreClass,
+  monitorErrorCategoryLabel,
+  ttftDisplayState,
+} from '@/features/channel-monitor-v2/monitorFormat'
+import { Icon } from '@/components/common/Icon'
+import { LoadingSpinner } from '@/components/common/primitives'
+import FilterMultiSelect from '@/features/channel-monitor-v2/FilterMultiSelect'
+import { Select } from '@/components/common/Select'
+import MetricCell from '@/features/channel-monitor-v2/MetricCell'
+import MonitorTrendChart from '@/features/channel-monitor-v2/MonitorTrendChart'
+import RelayPulseMatrix from '@/features/channel-monitor-v2/RelayPulseMatrix'
+import MonitorRankBadge from '@/features/channel-monitor-v2/MonitorRankBadge'
+import MonitorStaticTable from '@/features/channel-monitor-v2/MonitorStaticTable'
+import './channelStatusV2.css'
+
+type Tab = 'models' | 'errors' | 'users'
+
+type HealthMode = 'overall' | 'success' | 'ttft' | 'cache'
+
+type TrendView = 'pulse' | 'line'
+
+export default function ChannelStatusV2View(props: any) {
+  const $s = useSetup((props: any) => {
+
+
+    const route = useRoute()
+    const router = useRouter()
+    const authStore = useAuthStore()
+    const appStore = useAppStore()
+    const { t, te, locale } = useI18n()
+    const isAdmin = computed(() => authStore.isAdmin)
+    /** Admins always see RPM/TPM; users honor the hide-throughput system setting. */
+    const showThroughput = computed(() => isAdmin.value || !isChannelMonitorThroughputHidden())
+    /** Admins always see ranking; users honor the hide-user-ranking system setting. */
+    const showUserRanking = computed(() => isAdmin.value || !isChannelMonitorUserRankingHidden())
+
+    const ranges = computed(() => [
+      { value: '90m' as MonitorRange, label: t('channelMonitorV2.ranges.90m') },
+      { value: '24h' as MonitorRange, label: t('channelMonitorV2.ranges.24h') },
+      { value: '7d' as MonitorRange, label: t('channelMonitorV2.ranges.7d') },
+      { value: '30d' as MonitorRange, label: t('channelMonitorV2.ranges.30d') },
+    ])
+    const tabs = computed(() => {
+      const items: Array<{ value: Tab; label: string }> = [
+        { value: 'models', label: t('channelMonitorV2.tabs.models') },
+        { value: 'errors', label: t('channelMonitorV2.tabs.errors') },
+      ]
+      if (showUserRanking.value) {
+        items.push({ value: 'users', label: t('channelMonitorV2.tabs.users') })
+      }
+      return items
+    })
+    const matrixGroupOptions = computed(() => [
+      { value: 'platform' as MonitorMatrixGroupBy, label: t('channelMonitorV2.groupBy.platform') },
+      { value: 'platform_group' as MonitorMatrixGroupBy, label: t('channelMonitorV2.groupBy.platformGroup') },
+      { value: 'platform_model' as MonitorMatrixGroupBy, label: t('channelMonitorV2.groupBy.platformModel') },
+      { value: 'platform_group_model' as MonitorMatrixGroupBy, label: t('channelMonitorV2.groupBy.platformGroupModel') },
+    ])
+    const healthModeOptions = computed(() => [
+      { value: 'overall' as HealthMode, label: t('channelMonitorV2.healthMode.overall') },
+      { value: 'success' as HealthMode, label: t('channelMonitorV2.healthMode.success') },
+      { value: 'ttft' as HealthMode, label: t('channelMonitorV2.healthMode.ttft') },
+      { value: 'cache' as HealthMode, label: t('channelMonitorV2.healthMode.cache') },
+    ])
+
+    const filter = ref<MonitorFilter>({
+      range: parseRange(route.query.range),
+      platforms: csv(route.query.platform),
+      groupIds: csv(route.query.group).map(Number).filter(Boolean),
+      models: csv(route.query.model),
+    })
+    const activeTab = ref<Tab>(parseTab(route.query.tab, showUserRanking.value))
+    const matrixGroupBy = ref<MonitorMatrixGroupBy>(parseMatrixGroupBy(route.query.group_by))
+    const healthMode = ref<HealthMode>(parseHealthMode(route.query.health_mode))
+    const trendView = ref<TrendView>(parseTrendView(route.query.trend_view))
+    const dimensions = ref<MonitorDimensions>({ platforms: [], groups: [], models: [] })
+    const snapshot = ref<MonitorSnapshot | null>(null)
+    const matrix = ref<MonitorMatrixResponse | null>(null)
+    const matrixViewState = ref<MatrixViewState>()
+    const matrixDimensionKey = ref('')
+    const modelRows = ref<MonitorModelRow[]>([])
+    const errorRows = ref<MonitorErrorRow[]>([])
+    const userRows = ref<MonitorUserRow[]>([])
+    const loading = ref(false)
+    const tabLoading = ref(false)
+    const refreshing = ref(false)
+    const expandedErrors = ref(new Set<string>())
+    let controller: AbortController | null = null
+    let sequence = 0
+    let autoRefreshTimer: number | null = null
+
+    const hasDimensionFilter = computed(
+      () => filter.value.platforms.length + filter.value.groupIds.length + filter.value.models.length > 0
+    )
+    // Full platform catalog (never pruned). Groups/models cascade by selected platforms
+    // so choosing a platform narrows the other pickers without collapsing platforms.
+    const platformOptions = computed(() =>
+      (dimensions.value.platforms || []).map((item) => ({
+        value: item.value,
+        label: item.label,
+      }))
+    )
+    const selectedPlatforms = computed(() => new Set(filter.value.platforms))
+    const groupOptions = computed(() =>
+      (dimensions.value.groups || [])
+        .filter(
+          (item) =>
+            selectedPlatforms.value.size === 0 ||
+            !item.platform ||
+            selectedPlatforms.value.has(item.platform),
+        )
+        .map((item) => ({
+          value: String(item.id),
+          label: item.platform ? `${item.platform} / ${item.name || `#${item.id}`}` : item.name || `#${item.id}`,
+        }))
+    )
+    const modelOptions = computed(() =>
+      (dimensions.value.models || [])
+        .filter(
+          (item) =>
+            selectedPlatforms.value.size === 0 ||
+            !item.platform ||
+            selectedPlatforms.value.has(item.platform),
+        )
+        .map((item) => ({
+          value: item.value,
+          label:
+            item.platform && !item.label.includes(item.platform)
+              ? `${item.platform} / ${item.label}`
+              : item.label,
+        }))
+    )
+    const selectedGroupIds = computed({
+      get: () => filter.value.groupIds.map(String),
+      set: (value: string[]) => {
+        filter.value.groupIds = value.map(Number).filter((id) => Number.isInteger(id) && id > 0)
+      },
+    })
+    // Soft-prune group/model selections that fall outside the platform cascade.
+    // Do NOT wipe when options are temporarily empty (loading); only drop invalid ids.
+    watch(
+      [groupOptions, modelOptions],
+      () => {
+        if (groupOptions.value.length > 0) {
+          const allowed = new Set(groupOptions.value.map((item) => item.value))
+          const next = filter.value.groupIds.filter((id) => allowed.has(String(id)))
+          if (next.length !== filter.value.groupIds.length) {
+            filter.value.groupIds = next
+          }
+        }
+        if (modelOptions.value.length > 0) {
+          const allowed = new Set(modelOptions.value.map((item) => item.value))
+          const next = filter.value.models.filter((model) => allowed.has(model))
+          if (next.length !== filter.value.models.length) {
+            filter.value.models = next
+          }
+        }
+      },
+      { flush: 'post' },
+    )
+    const activeRowsEmpty = computed(() =>
+      activeTab.value === 'models'
+        ? modelRows.value.length === 0
+        : activeTab.value === 'errors'
+          ? errorRows.value.length === 0
+          : userRows.value.length === 0
+    )
+    /** First-upgrade backfill toward 90m/24h/7d/30d; banner hides when backend omits bootstrap. */
+    const bootstrapActive = computed(() => Boolean(snapshot.value?.coverage?.bootstrap?.active))
+    const bootstrapPercent = computed(() => {
+      const raw = snapshot.value?.coverage?.bootstrap?.progress_percent
+      if (typeof raw !== 'number' || Number.isNaN(raw)) return 0
+      return Math.min(100, Math.max(0, Math.round(raw)))
+    })
+    const matrixRows = computed(() => {
+      const items = matrix.value?.items || []
+      // platform_group views should only show real groups, never bare platform placeholders.
+      if (matrix.value?.group_by === 'platform_group' || matrix.value?.group_by === 'platform_group_model') {
+        return items.filter((row) => row.group_id != null && Number(row.group_id) > 0)
+      }
+      return items
+    })
+
+    function csv(value: unknown) {
+      return typeof value === 'string' ? value.split(',').filter(Boolean) : []
+    }
+    function parseRange(value: unknown): MonitorRange {
+      return ['90m', '24h', '7d', '30d'].includes(String(value)) ? (value as MonitorRange) : '90m'
+    }
+    function parseMatrixGroupBy(value: unknown): MonitorMatrixGroupBy {
+      const allowed: MonitorMatrixGroupBy[] = [
+        'platform',
+        'platform_group',
+        'platform_model',
+        'platform_group_model',
+      ]
+      return allowed.includes(value as MonitorMatrixGroupBy)
+        ? (value as MonitorMatrixGroupBy)
+        : 'platform_group'
+    }
+    function parseTab(value: unknown, allowUsers: boolean): Tab {
+      const allowed: Tab[] = allowUsers ? ['models', 'errors', 'users'] : ['models', 'errors']
+      return allowed.includes(value as Tab) ? (value as Tab) : 'models'
+    }
+    function parseHealthMode(value: unknown): HealthMode {
+      const allowed: HealthMode[] = ['overall', 'success', 'ttft', 'cache']
+      return allowed.includes(value as HealthMode) ? (value as HealthMode) : 'overall'
+    }
+    function parseTrendView(value: unknown): TrendView {
+      return value === 'line' ? 'line' : 'pulse'
+    }
+    function syncQuery() {
+      void router.replace({
+        query: {
+          range: filter.value.range,
+          platform: filter.value.platforms.join(',') || undefined,
+          group: filter.value.groupIds.join(',') || undefined,
+          model: filter.value.models.join(',') || undefined,
+          group_by: matrixGroupBy.value,
+          health_mode: healthMode.value,
+          trend_view: trendView.value === 'line' ? 'line' : undefined,
+          tab: activeTab.value,
+        },
+      })
+    }
+    /** Dimensions catalog: range only — never re-filtered by platform/group/model selection. */
+    async function loadDimensions(signal?: AbortSignal, id = sequence) {
+      const rangeOnly: MonitorFilter = {
+        range: filter.value.range,
+        platforms: [],
+        groupIds: [],
+        models: [],
+      }
+      const next = await api.getDimensions(rangeOnly, isAdmin.value, signal)
+      if (id !== sequence) return
+      dimensions.value = next
+    }
+
+    async function loadMetrics(signal?: AbortSignal, id = sequence) {
+      // Keep the visible payload and its dimension identity together while a new request is pending.
+      const dimensionKey = JSON.stringify([
+        filter.value.range,
+        [...filter.value.platforms].sort(),
+        [...filter.value.groupIds].sort((a, b) => a - b),
+        [...filter.value.models].sort(),
+        matrixGroupBy.value,
+      ])
+      const [nextSnapshot, nextMatrix] = await Promise.all([
+        api.getSnapshot(filter.value, isAdmin.value, signal),
+        api.getMatrix(filter.value, matrixGroupBy.value, isAdmin.value, signal),
+      ])
+      if (id !== sequence) return
+      snapshot.value = nextSnapshot
+      matrix.value = nextMatrix
+      matrixDimensionKey.value = dimensionKey
+      scheduleAutoRefresh()
+      await loadTab(signal, id)
+    }
+
+    async function reload(silent = true) {
+      controller?.abort()
+      const request = new AbortController()
+      controller = request
+      const id = ++sequence
+      refreshing.value = true
+      if (!silent) loading.value = true
+      try {
+        // Catalog + metrics in parallel; catalog ignores dimension filters so options never shrink.
+        await Promise.all([
+          loadDimensions(request.signal, id),
+          loadMetrics(request.signal, id),
+        ])
+      } catch (error) {
+        if ((error as { name?: string }).name !== 'CanceledError') {
+          appStore.showError(extractApiErrorMessage(error, t('channelMonitorV2.loadFailed')))
+        }
+      } finally {
+        if (id === sequence) {
+          loading.value = false
+          tabLoading.value = false
+          refreshing.value = false
+        }
+      }
+    }
+
+    /** When only range changes, still refresh dimensions; dimension filters only re-load metrics. */
+    async function reloadMetricsOnly(silent = true) {
+      controller?.abort()
+      const request = new AbortController()
+      controller = request
+      const id = ++sequence
+      refreshing.value = true
+      if (!silent) loading.value = true
+      try {
+        await loadMetrics(request.signal, id)
+      } catch (error) {
+        if ((error as { name?: string }).name !== 'CanceledError') {
+          appStore.showError(extractApiErrorMessage(error, t('channelMonitorV2.loadFailed')))
+        }
+      } finally {
+        if (id === sequence) {
+          loading.value = false
+          tabLoading.value = false
+          refreshing.value = false
+        }
+      }
+    }
+    async function loadTab(signal?: AbortSignal, id = sequence) {
+      tabLoading.value = true
+      try {
+        if (activeTab.value === 'models') {
+          modelRows.value = (await api.getModels(filter.value, isAdmin.value, signal)).items || []
+        } else if (activeTab.value === 'errors') {
+          errorRows.value = (await api.getErrors(filter.value, isAdmin.value, signal)).items || []
+        } else if (showUserRanking.value) {
+          userRows.value = (await api.getUsers(filter.value, isAdmin.value, signal)).items || []
+        } else {
+          userRows.value = []
+        }
+      } catch (error) {
+        const e = error as { name?: string; code?: string }
+        if (e?.name === 'AbortError' || e?.name === 'CanceledError' || e?.code === 'ERR_CANCELED') return
+        appStore.showError(extractApiErrorMessage(error, t('channelMonitorV2.detailLoadFailed')))
+      } finally {
+        if (id === sequence) tabLoading.value = false
+      }
+    }
+    function setRange(value: MonitorRange) {
+      filter.value.range = value
+    }
+    function clearDimensions() {
+      // Replace arrays so deep watch always fires and metrics reload full window.
+      filter.value = {
+        ...filter.value,
+        platforms: [],
+        groupIds: [],
+        models: [],
+      }
+    }
+    function scheduleAutoRefresh() {
+      if (autoRefreshTimer) {
+        window.clearInterval(autoRefreshTimer)
+        autoRefreshTimer = null
+      }
+      // Poll faster while first-upgrade bootstrap is filling 90m→30d so the progress bar moves.
+      const seconds = bootstrapActive.value
+        ? 10
+        : snapshot.value?.config?.refresh_interval_seconds || 300
+      autoRefreshTimer = window.setInterval(() => {
+        if (!loading.value && !refreshing.value) {
+          void reload(true)
+        }
+      }, Math.max(bootstrapActive.value ? 10 : 60, seconds) * 1000)
+    }
+    function drillModel(row: MonitorModelRow) {
+      filter.value.platforms = [row.platform]
+      filter.value.models = [row.model]
+    }
+    function formatRate(value: number) {
+      return formatMonitorThroughput(value)
+    }
+    function exactRate(value: number) {
+      return Intl.NumberFormat(locale.value || undefined, { maximumFractionDigits: 2 }).format(value || 0)
+    }
+    function formatTps(tpm: number | null | undefined) {
+      return formatMonitorTokensPerSecond(tpm)
+    }
+    function exactTps(tpm: number | null | undefined) {
+      return Intl.NumberFormat(locale.value || undefined, { maximumFractionDigits: 3 }).format(
+        tokensPerSecondFromTpm(tpm),
+      )
+    }
+    function formatPercent(value: number) {
+      return formatMonitorPercent(value)
+    }
+    function formatMs(value: number | null) {
+      return formatMonitorMs(value)
+    }
+    function ttftCellState(state: HealthState | undefined, metric: { p50_ms: number | null; sample_count?: number }) {
+      return ttftDisplayState(state, metric)
+    }
+    function latencyDetail(metric: {
+      p50_ms: number | null
+      p90_ms?: number | null
+      p95_ms: number | null
+      avg_ms?: number | null
+    }) {
+      return formatLatencyPrivacy(metric.p50_ms, metric.p90_ms, metric.avg_ms, metric.p95_ms)
+    }
+    /** KPI secondary: AVG · P90 under the P50 primary value. */
+    function latencyKpiSecondary(metric: {
+      p90_ms?: number | null
+      p95_ms: number | null
+      avg_ms?: number | null
+    }) {
+      return formatLatencyKpiSecondary(metric.avg_ms, metric.p90_ms, metric.p95_ms)
+    }
+    function formatTime(value: string) {
+      return new Intl.DateTimeFormat(locale.value || undefined, {
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(new Date(value))
+    }
+    function statusDot(health?: MonitorHealth | HealthState) {
+      if (!health || typeof health === 'string') {
+        return `status-dot health-${health || 'unknown'}`
+      }
+      // Prefer multi-band score when available; otherwise fall back to the coarse
+      // overall state for mixed-version/older payloads.
+      const klass =
+        health.score != null
+          ? healthScoreClass(health, 'overall', 0)
+          : `health-${health.overall || 'unknown'}`
+      return `status-dot ${klass}`
+    }
+    function errorLabel(value: string) {
+      const key = `channelMonitorV2.errorCategories.${value}`
+      return te(key) ? t(key) : monitorErrorCategoryLabel(value)
+    }
+    function toggleError(category: string) {
+      const next = new Set(expandedErrors.value)
+      if (next.has(category)) next.delete(category)
+      else next.add(category)
+      expandedErrors.value = next
+    }
+
+    let lastRange: MonitorRange = filter.value.range
+    watch(
+      () => [filter.value.range, filter.value.platforms, filter.value.groupIds, filter.value.models],
+      () => {
+        syncQuery()
+        const rangeChanged = filter.value.range !== lastRange
+        lastRange = filter.value.range
+        if (rangeChanged) void reload(true)
+        else void reloadMetricsOnly(true)
+      }
+    )
+    watch(matrixGroupBy, () => {
+      syncQuery()
+      void reloadMetricsOnly(true)
+    })
+    watch(healthMode, syncQuery)
+    watch(trendView, syncQuery)
+    watch(activeTab, () => {
+      syncQuery()
+      void loadTab()
+    })
+    watch(showUserRanking, (allowed) => {
+      if (!allowed && activeTab.value === 'users') {
+        activeTab.value = 'models'
+      }
+    })
+    onMounted(() => void reload(false))
+    onBeforeUnmount(() => {
+      controller?.abort()
+      if (autoRefreshTimer) window.clearInterval(autoRefreshTimer)
+    })
+
+    return { t, formatTime, reload, setRange, clearDimensions, formatPercent, formatMs, latencyKpiSecondary, latencyDetail, ttftCellState, formatTps, exactTps, formatRate, exactRate, drillModel, statusDot, toggleError, errorLabel, loading, refreshing, snapshot, bootstrapActive, bootstrapPercent, ranges, filter, platformOptions, groupOptions, selectedGroupIds, modelOptions, hasDimensionFilter, matrixGroupOptions, matrixGroupBy, trendView, healthModeOptions, healthMode, showThroughput, matrixDimensionKey, matrixRows, matrix, matrixViewState, tabs, activeTab, modelRows, errorRows, expandedErrors, isAdmin, userRows, tabLoading, activeRowsEmpty }
+  }, props)
+  const { t, formatTime, reload, setRange, clearDimensions, formatPercent, formatMs, latencyKpiSecondary, latencyDetail, ttftCellState, formatTps, exactTps, formatRate, exactRate, drillModel, statusDot, toggleError, errorLabel, loading, refreshing, snapshot, bootstrapActive, bootstrapPercent, ranges, filter, platformOptions, groupOptions, selectedGroupIds, modelOptions, hasDimensionFilter, matrixGroupOptions, matrixGroupBy, trendView, healthModeOptions, healthMode, showThroughput, matrixDimensionKey, matrixRows, matrix, matrixViewState, tabs, activeTab, modelRows, errorRows, expandedErrors, isAdmin, userRows, tabLoading, activeRowsEmpty } = $s
+  return (
+    <>
+      <div className={cls("workspace-page", props.className)}>
+              <section className="channel-monitor-toolbar card workspace-shell workspace-fixed p-0">
+                <header className="page-header mb-0 flex flex-wrap items-start justify-between gap-3 border-b border-[var(--surface-edge)] px-4 py-3 sm:px-5">
+                  <div className="min-w-0">
+                    <h1 className="page-title flex items-center gap-2 text-lg font-black text-gray-900 dark:text-white">
+                      <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50/[0.15] text-blue-500 dark:bg-blue-900/30 dark:text-blue-400"><Icon name="chart" size="sm" /></span>
+                      {" "}
+                      {t('channelMonitorV2.title')}
+                    </h1>
+                    <div className="page-description mt-1 flex flex-wrap items-center gap-2 text-xs surface-muted">
+                      <span className="relative flex h-2 w-2 shrink-0">
+                        <span className={cls("console-data-mark relative inline-flex h-2 w-2 rounded-full", loading.value || refreshing.value ? 'bg-gray-400' : 'bg-green-500')}></span>
+                      </span>
+                      {refreshing.value ? <span className="inline-flex items-center gap-1 text-primary-600 dark:text-primary-300"><LoadingSpinner size="sm" />{" "}{t('channelMonitorV2.updating')}</span> : snapshot.value?.coverage.data_through ? <span>
+                          {t('channelMonitorV2.updatedTo', { time: formatTime(snapshot.value.coverage.data_through) })}
+                        </span> : <span className="surface-muted">{t('common.loading')}</span>}
+                      {snapshot.value && !snapshot.value.coverage.coverage_complete && !bootstrapActive.value ? <span className="badge badge-warning">{t('channelMonitorV2.partialCoverage')}</span> : null}
+                      {bootstrapActive.value ? <span className="badge badge-primary inline-flex items-center gap-1">
+                          <LoadingSpinner size="sm" />
+                          {" "}
+                          {t('channelMonitorV2.bootstrap.progress', { percent: bootstrapPercent.value })}
+                        </span> : null}
+                    </div>
+                  </div>
+                  <button className="btn btn-secondary btn-icon flex h-8 w-8 items-center justify-center rounded-lg surface-inset hover:surface-hover surface-muted"
+                    type="button"
+                    title={t('common.refresh')}
+                    disabled={loading.value}
+                    onClick={($event: any) => reload(false)}><Icon className={cls(loading.value ? 'animate-spin' : '')} name="refresh" size="sm" /></button>
+                </header>
+                {bootstrapActive.value ? <div className="bg-blue-50/90 px-4 py-2.5 dark:bg-blue-950/40 sm:px-5" role="status" aria-live="polite">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-blue-900 dark:text-blue-100">{t('channelMonitorV2.bootstrap.title')}</p>
+                        <p className="mt-0.5 text-xs text-blue-800/80 dark:text-blue-200/80">{t('channelMonitorV2.bootstrap.description')}</p>
+                      </div>
+                      <span className="shrink-0 text-xs font-medium tabular-nums text-blue-700 dark:text-blue-300">{t('channelMonitorV2.bootstrap.progress', { percent: bootstrapPercent.value })}</span>
+                    </div>
+                    <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-blue-200/80 dark:bg-blue-900/60"
+                      role="progressbar"
+                      aria-valuenow={bootstrapPercent.value}
+                      aria-valuemin="0"
+                      aria-valuemax="100"
+                      aria-label={t('channelMonitorV2.bootstrap.working')}>
+                      <div className="console-data-mark h-full rounded-full bg-blue-500 transition-[width] duration-500 ease-out dark:bg-blue-400"
+                        style={sty({ width: `${bootstrapPercent.value}%` })}></div>
+                    </div>
+                  </div> : null}
+                <div className="monitor-toolbar flex flex-nowrap items-center gap-1.5 overflow-x-auto px-3 py-2 sm:gap-2 sm:px-4">
+                  <div className="tabs inline-flex shrink-0" role="group" aria-label={t('channelMonitorV2.timeRange')}>
+                    {vFor(ranges.value, (option) => (<button className={cls("tab !px-2 !py-1 text-xs sm:!px-2.5", filter.value.range === option.value ? 'tab-active' : '')}
+                        type="button"
+                        onClick={($event: any) => setRange(option.value)}
+                        key={option.value}>{option.label}</button>))}
+                  </div>
+                  <span className="mx-0.5 hidden h-5 w-px shrink-0 surface-inset sm:block" aria-hidden="true"></span>
+                  <FilterMultiSelect compact
+                    label={t('channelMonitorV2.filters.platform')}
+                    allLabel={t('channelMonitorV2.filters.allPlatforms')}
+                    options={platformOptions.value}
+                    value={filter.value.platforms}
+                    onChange={(v: any) => { filter.value.platforms = v }} />
+                  <FilterMultiSelect compact
+                    label={t('channelMonitorV2.filters.group')}
+                    allLabel={t('channelMonitorV2.filters.allGroups')}
+                    options={groupOptions.value}
+                    value={selectedGroupIds.value}
+                    onChange={(v: any) => { selectedGroupIds.value = v }} />
+                  <FilterMultiSelect compact
+                    label={t('channelMonitorV2.filters.model')}
+                    allLabel={t('channelMonitorV2.filters.allModels')}
+                    options={modelOptions.value}
+                    value={filter.value.models}
+                    onChange={(v: any) => { filter.value.models = v }} />
+                  <button className={cls("btn btn-ghost btn-sm shrink-0 !px-2 !py-1 text-xs", !hasDimensionFilter.value ? 'opacity-40' : '')}
+                    type="button"
+                    disabled={!hasDimensionFilter.value}
+                    onClick={clearDimensions}>{t('channelMonitorV2.clearFilters')}</button>
+                  <span className="mx-0.5 hidden h-5 w-px shrink-0 surface-inset md:block" aria-hidden="true"></span>
+                  <Select className="monitor-toolbar-select w-[7.5rem] shrink-0 sm:w-[8.5rem]"
+                    options={matrixGroupOptions.value}
+                    placeholder={t('channelMonitorV2.groupBy.label')}
+                    value={matrixGroupBy.value}
+                    onChange={(v: any) => { matrixGroupBy.value = v }} />
+                  <div className="tabs inline-flex shrink-0" role="group" aria-label={t('channelMonitorV2.trendView.label')}>
+                    <button className={cls("tab !px-2 !py-1 text-xs", trendView.value === 'pulse' ? 'tab-active' : '')}
+                      type="button"
+                      onClick={($event: any) => trendView.value = 'pulse'}>{t('channelMonitorV2.trendView.pulse')}</button>
+                    <button className={cls("tab !px-2 !py-1 text-xs", trendView.value === 'line' ? 'tab-active' : '')}
+                      type="button"
+                      onClick={($event: any) => trendView.value = 'line'}>{t('channelMonitorV2.trendView.line')}</button>
+                  </div>
+                  {trendView.value === 'pulse' ? <div className="tabs inline-flex shrink-0" role="group" aria-label={t('channelMonitorV2.healthMode.label')}>
+                      {vFor(healthModeOptions.value, (option) => (<button className={cls("tab !px-2 !py-1 text-xs", healthMode.value === option.value ? 'tab-active' : '')}
+                          type="button"
+                          onClick={($event: any) => healthMode.value = option.value}
+                          key={option.value}>{option.label}</button>))}
+                    </div> : null}
+                </div>
+              </section>
+              <div className="workspace-shell workspace-scroll" data-testid="channel-status-activity">
+                {snapshot.value ? <section className={cls("grid grid-cols-2 gap-2.5 sm:grid-cols-3", showThroughput.value ? 'xl:grid-cols-5' : 'xl:grid-cols-4')}
+                    aria-label={t('channelMonitorV2.summaryAria')}>
+                    <MetricCell label={t('channelMonitorV2.metrics.successRate')}
+                      value={formatPercent(1 - snapshot.value.metrics.error_rate)}
+                      detail={t('channelMonitorV2.metrics.errorRateValue', { value: formatPercent(snapshot.value.metrics.error_rate) })}
+                      state={snapshot.value.health.error_rate} />
+                    <MetricCell label={t('channelMonitorV2.metrics.ttftP50')}
+                      value={formatMs(snapshot.value.metrics.ttft.p50_ms)}
+                      detail={latencyKpiSecondary(snapshot.value.metrics.ttft)}
+                      title={latencyDetail(snapshot.value.metrics.ttft)}
+                      state={ttftCellState(snapshot.value.health.ttft, snapshot.value.metrics.ttft)} />
+                    {showThroughput.value ? <MetricCell label={t('channelMonitorV2.metrics.tps')}
+                        value={formatTps(snapshot.value.metrics.tpm)}
+                        detail={t('channelMonitorV2.metrics.tpsDetail')}
+                        title={exactTps(snapshot.value.metrics.tpm)} /> : null}
+                    <MetricCell label={t('channelMonitorV2.metrics.cacheRate')}
+                      value={formatPercent(snapshot.value.metrics.cache_rate)}
+                      detail={t('channelMonitorV2.metrics.cacheDetail')}
+                      state={snapshot.value.health.cache || snapshot.value.health.overall} />
+                    {showThroughput.value ? <MetricCell label={t('channelMonitorV2.metrics.rpm')}
+                        value={formatRate(snapshot.value.metrics.rpm)}
+                        detail={t('channelMonitorV2.metrics.rpmDetail')}
+                        title={exactRate(snapshot.value.metrics.rpm)} /> : null}
+                  </section> : loading.value ? <section className={cls("grid grid-cols-2 gap-3 sm:grid-cols-3", showThroughput.value ? 'xl:grid-cols-5' : 'xl:grid-cols-4')}
+                    aria-hidden="true">
+                    {vFor((showThroughput.value ? 5 : 4), (i) => (<div className="card h-24 animate-pulse" key={i}></div>))}
+                  </section> : null}
+                <div className="relative min-h-[320px]">
+                  {trendView.value === 'line' ? <MonitorTrendChart className="workspace-shell"
+                      trend={snapshot.value?.trend || []}
+                      coverage={snapshot.value?.coverage || null}
+                      loading={loading.value && !snapshot.value} /> : matrix.value ? <RelayPulseMatrix dimensionKey={matrixDimensionKey.value}
+                      rows={matrixRows.value}
+                      coverage={matrix.value.coverage}
+                      healthMode={healthMode.value}
+                      showThroughput={showThroughput.value}
+                      viewState={matrixViewState.value}
+                      onUpdateViewState={(v: any) => { matrixViewState.value = v }} /> : loading.value ? <div className="card workspace-shell flex min-h-[320px] items-center justify-center text-sm surface-muted"><span className="animate-pulse">{t('common.loading')}</span></div> : null}
+                </div>
+                <section className="card workspace-shell flex min-h-0 flex-col overflow-hidden">
+                  <div className="px-4 pt-3 sm:px-5">
+                    <nav className="card-tabs w-full max-w-md sm:w-auto" role="tablist" aria-label={t('channelMonitorV2.tabs.aria')}>
+                      {vFor(tabs.value, (item) => (<button className="card-tab flex-1 sm:flex-none"
+                          type="button"
+                          role="tab"
+                          aria-selected={activeTab.value === item.value}
+                          onClick={($event: any) => activeTab.value = item.value}
+                          key={item.value}>{item.label}</button>))}
+                    </nav>
+                  </div>
+                  <div className="min-h-0 p-3 sm:p-4">
+                    {activeTab.value === 'models' ? <MonitorStaticTable
+                      tableClassName="record-table table monitor-table min-w-[720px]"
+                      viewportClassName="monitor-tab-viewport record-table-scroll table-container min-h-0 overflow-auto border-0"
+                      columns={[
+                        t('channelMonitorV2.table.platformModel'),
+                        t('channelMonitorV2.metrics.successRate'),
+                        t('channelMonitorV2.metrics.ttftP50'),
+                        ...(showThroughput.value ? [t('channelMonitorV2.metrics.tps')] : []),
+                        t('channelMonitorV2.metrics.cacheRate'),
+                        ...(showThroughput.value ? [t('channelMonitorV2.metrics.rpm')] : []),
+                      ]}
+                      rows={modelRows.value.map((row) => ({
+                        key: `${row.platform}:${row.model}`,
+                        className: 'cursor-pointer',
+                        onClick: () => drillModel(row),
+                        cells: [
+                          <div className="flex items-center gap-2">
+                            <span className={statusDot(row.health)} aria-hidden="true"></span>
+                            <div>
+                              <span className="block text-xs surface-muted">{row.platform}</span>
+                              <strong className="font-semibold text-gray-900 dark:text-white">{row.model === '__other__' ? t('channelMonitorV2.otherModels') : row.model}</strong>
+                            </div>
+                          </div>,
+                          <>
+                            <span className="block">{formatPercent(1 - row.metrics.error_rate)}</span>
+                            <small className="text-xs surface-muted">{t('channelMonitorV2.metrics.errorRateValue', { value: formatPercent(row.metrics.error_rate) })}</small>
+                          </>,
+                          <>
+                            <span className="block">{formatMs(row.metrics.ttft.p50_ms)}</span>
+                            <small className="text-xs surface-muted">{latencyDetail(row.metrics.ttft)}</small>
+                          </>,
+                          ...(showThroughput.value ? [<span title={exactTps(row.metrics.tpm)}>{formatTps(row.metrics.tpm)}</span>] : []),
+                          formatPercent(row.metrics.cache_rate),
+                          ...(showThroughput.value ? [formatRate(row.metrics.rpm)] : []),
+                        ],
+                      }))}
+                    /> : activeTab.value === 'errors' ? <div className="monitor-tab-viewport min-h-0 space-y-2 overflow-auto">
+                        {vFor(errorRows.value, (row) => (<div className={cls("surface-subcard p-3 text-sm", row.ignored ? 'opacity-60' : '')} key={row.category}>
+                            <button className="grid w-full grid-cols-[minmax(100px,200px)_1fr_auto_auto] items-center gap-3 text-left"
+                              type="button"
+                              onClick={($event: any) => toggleError(row.category)}>
+                              <span className="flex min-w-0 items-center gap-1.5 truncate surface-muted">
+                                <span className="truncate">{errorLabel(row.category)}</span>
+                                {row.ignored ? <span className="badge badge-gray shrink-0 !px-1.5 !py-0 text-[10px]">{t('channelMonitorV2.ignored')}</span> : null}
+                              </span>
+                              <span className="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-dark-700">
+                                <i className={cls("console-data-mark block h-full rounded-full", row.ignored ? 'bg-gray-400 dark:bg-gray-500' : 'bg-gradient-to-r from-red-400 to-red-500')}
+                                  style={sty({ width: `${Math.max(2, row.rate * 100)}%` })}></i>
+                              </span>
+                              <small className={cls("w-14 text-right text-xs tabular-nums", row.ignored ? 'text-gray-400' : 'text-gray-500')}>{formatPercent(row.rate)}</small>
+                              <Icon className={cls(['text-gray-400 transition-transform', expandedErrors.value.has(row.category) ? 'rotate-180' : ''])}
+                                name="chevronDown"
+                                size="sm" />
+                            </button>
+                            {expandedErrors.value.has(row.category) ? <div className="mt-3 space-y-2 border-t border-[var(--surface-edge)] pt-3">
+                                {isAdmin.value && (row.details || []).length ? <Fragment>{vFor(row.details || [], (detail, index) => (<div className="rounded-lg border border-[var(--surface-edge)] surface-inset px-3 py-2 text-xs surface-muted"
+                                        key={`${row.category}:${index}:${detail.message}`}>
+                                        <div className="mb-1 flex flex-wrap items-center gap-2">
+                                          <span className="badge badge-gray !px-1.5 !py-0 text-[10px]">{detail.platform || '-'}</span>
+                                          <span className="truncate font-medium">{detail.model || '-'}</span>
+                                          {detail.status_code ? <span className="surface-muted">{t('channelMonitorV2.errorDetail.http', { code: detail.status_code })}</span> : null}
+                                          {detail.upstream_status_code ? <span className="surface-muted">{t('channelMonitorV2.errorDetail.upstream', { code: detail.upstream_status_code })}</span> : null}
+                                          <span className="ml-auto surface-muted">×{detail.count}</span>
+                                        </div>
+                                        <p className="break-words leading-relaxed">{detail.message || detail.error_type || t('channelMonitorV2.errorDetail.noMessage')}</p>
+                                      </div>))}</Fragment> : <p className="text-xs surface-muted">{t('channelMonitorV2.errorDetail.empty')}</p>}
+                              </div> : null}
+                          </div>))}
+                      </div> : <MonitorStaticTable
+                      tableClassName="record-table table monitor-table min-w-[640px]"
+                      viewportClassName="monitor-tab-viewport record-table-scroll table-container min-h-0 overflow-auto border-0"
+                      columns={[
+                        <span className="w-16">{t('channelMonitorV2.table.rank')}</span>,
+                        t('channelMonitorV2.table.user'),
+                        t('channelMonitorV2.metrics.successRate'),
+                        t('channelMonitorV2.metrics.ttftP50'),
+                        ...(showThroughput.value ? [t('channelMonitorV2.metrics.tps')] : []),
+                        t('channelMonitorV2.metrics.cacheRate'),
+                        ...(showThroughput.value ? [t('channelMonitorV2.metrics.rpm')] : []),
+                      ]}
+                      rows={userRows.value.map((row) => ({
+                        key: row.user_id || row.display_label,
+                        className: row.is_self ? 'bg-primary-50/[0.15] ring-1 ring-inset ring-primary-200/80 dark:bg-primary-900/25 dark:ring-primary-700/50' : '',
+                        cells: [
+                          <MonitorRankBadge rank={row.rank} />,
+                          <strong className={'font-semibold ' + (row.is_self ? 'text-primary-700 dark:text-primary-300' : 'text-gray-900 dark:text-white')}>
+                            {row.display_label}{' '}
+                            {row.is_self ? <span className="badge badge-primary ml-2 !px-1.5 !py-0 text-[10px]">{t('channelMonitorV2.currentUser')}</span> : null}
+                          </strong>,
+                          <>
+                            <span className="block">{formatPercent(1 - row.metrics.error_rate)}</span>
+                            <small className="text-xs surface-muted">{t('channelMonitorV2.metrics.errorRateValue', { value: formatPercent(row.metrics.error_rate) })}</small>
+                          </>,
+                          <>
+                            <span className="block">{formatMs(row.metrics.ttft.p50_ms)}</span>
+                            <small className="text-xs surface-muted">{latencyDetail(row.metrics.ttft)}</small>
+                          </>,
+                          ...(showThroughput.value ? [<span title={exactTps(row.metrics.tpm)}>{formatTps(row.metrics.tpm)}</span>] : []),
+                          formatPercent(row.metrics.cache_rate),
+                          ...(showThroughput.value ? [formatRate(row.metrics.rpm)] : []),
+                        ],
+                      }))}
+                    />}
+                    {tabLoading.value ? <div className="empty-state py-10 text-sm surface-muted">{t('common.loading')}</div> : activeRowsEmpty.value ? <div className="empty-state py-10">
+                        <p className="empty-state-title text-base">
+                          {bootstrapActive.value
+                        ? t('channelMonitorV2.bootstrap.title')
+                        : t('channelMonitorV2.empty.title')}
+                        </p>
+                        <p className="empty-state-description">
+                          {bootstrapActive.value
+                        ? t('channelMonitorV2.bootstrap.description')
+                        : t('channelMonitorV2.empty.description')}
+                        </p>
+                      </div> : null}
+                  </div>
+                </section>
+              </div>
+            </div>
+    </>
+  )
+}

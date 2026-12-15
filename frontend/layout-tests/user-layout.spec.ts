@@ -81,9 +81,9 @@ test('user content stays centered with natural page scrolling and portal theme',
   test.setTimeout(120_000)
   const theme = info.project.use.colorScheme === 'dark' ? 'dark' : 'light'
   const locale = info.project.use.locale?.startsWith('zh') ? 'zh' : 'en'
-  // Both consoles share --shell-gutter, so the user client keeps the admin
-  // client's 12/16px screen insets and no longer adds a second one inside them.
-  const cases = [[320, 12], [390, 12], [767, 12], [768, 16], [1023, 16], [1024, 0], [1440, 0], [1920, 0], [3072, 0]] as const
+  // Both consoles share styles/console.css --shell-gutter: 8px below 768px,
+  // 10px from 768–1023px, with no second inset inside that shell gutter.
+  const cases = [[320, 8], [390, 8], [767, 8], [768, 10], [1023, 10], [1024, 0], [1440, 0], [1920, 0], [3072, 0]] as const
   for (const [width, inset] of cases) {
     await page.setViewportSize({ width, height: 600 })
     await page.goto(`/layout-tests/index.html?view=user-layout&workspace=0&theme=${theme}&locale=${locale}`)
@@ -101,7 +101,7 @@ test('user content stays centered with natural page scrolling and portal theme',
           mainWidth: main.clientWidth,
           edges: ['page-title', 'page-filter', 'card-group', 'page-table', 'page-pagination'].map(id => {
             const r = document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect()
-            return { left: r.left, right: r.right }
+            return { id, left: r.left, right: r.right }
           }),
           overflow: document.documentElement.scrollWidth > innerWidth,
         }
@@ -115,8 +115,8 @@ test('user content stays centered with natural page scrolling and portal theme',
           expect(Math.abs(edge.left - geometry.mainLeft - desktopMargin)).toBeLessThanOrEqual(1)
           expect(Math.abs(geometry.mainLeft + geometry.mainWidth - edge.right - desktopMargin)).toBeLessThanOrEqual(1)
         } else {
-          expect(Math.abs(edge.left - geometry.leftOrigin - inset)).toBeLessThanOrEqual(1)
-          expect(Math.abs(geometry.rightOrigin - edge.right - inset)).toBeLessThanOrEqual(1)
+          expect(Math.abs(edge.left - geometry.leftOrigin - inset), `${width}px ${edge.id} left inset`).toBeLessThanOrEqual(1)
+          expect(Math.abs(geometry.rightOrigin - edge.right - inset), `${width}px ${edge.id} right inset`).toBeLessThanOrEqual(1)
         }
       }
     }
@@ -132,7 +132,8 @@ test('user content stays centered with natural page scrolling and portal theme',
       expect((await page.getByTestId('page-pagination').boundingBox())!.y).toBeLessThan(before!.y)
       await main.evaluate(el => { el.scrollTop = 0 })
       await page.getByTestId('collapse-sidebar').click()
-      await expect.poll(() => page.locator('.sidebar').evaluate(el => Math.round(el.getBoundingClientRect().width))).toBe(72)
+      // styles/console.css collapsed desktop shell token is 68px.
+      await expect.poll(() => page.locator('.sidebar').evaluate(el => Math.round(el.getBoundingClientRect().width))).toBe(68)
       await assertGeometry()
       if (width >= 1920) expect(await page.getByTestId('page-table').evaluate(el => el.getBoundingClientRect().width)).toBe(1600)
     }
@@ -165,7 +166,8 @@ test('user workspace scrolls rows with the wheel while pagination stays in a sep
       mainBottom: el.closest('.app-main')!.getBoundingClientRect().bottom,
     }))
     expect(card.fill).not.toBe('rgba(0, 0, 0, 0)')
-    expect(card.radius).toBe(16)
+    // CONTRIBUTING.md radius ladder: bottom zone containers use 12px.
+    expect(card.radius).toBe(12)
     expect(card.border).toBe(1)
     expect(Math.abs(card.bottom - card.mainBottom)).toBeLessThanOrEqual(1)
     const before = await pagination.boundingBox()
@@ -303,7 +305,8 @@ test('ordinary pages, empty groups and admin defaults retain their layout owners
   await expect(page.locator('html')).toHaveAttribute('data-product-ui')
   const sidebar = await page.locator('.sidebar').boundingBox()
   const title = await page.getByTestId('page-title').boundingBox()
-  expect(title!.x - sidebar!.x - sidebar!.width).toBe(24)
+  // Shared desktop shell tokens: --shell-gap is 14px from 1024px upward.
+  expect(title!.x - sidebar!.x - sidebar!.width).toBe(14)
   const pagination = await page.getByTestId('page-pagination').boundingBox()
   const viewport = page.locator('.workspace-table-viewport')
   expect(await viewport.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true)
@@ -355,11 +358,14 @@ test('user tables keep full single-line names and headings with wrapped actions 
     buttons: Array.from(el.querySelectorAll('button')).map(button => ({
       height: button.getBoundingClientRect().height,
       border: getComputedStyle(button).borderTopStyle,
+      radius: parseFloat(getComputedStyle(button).borderTopLeftRadius),
     })),
   }))
   expect(actionGeometry.wrap).toBe('wrap')
   expect(actionGeometry.lines).toBeGreaterThan(1)
-  expect(actionGeometry.buttons.every(button => button.height >= 28 && button.border === 'solid')).toBe(true)
+  // CONTRIBUTING.md radius ladder: compact row actions are at least the 24px
+  // xs control and keep a visible solid border and the 4px tag radius.
+  expect(actionGeometry.buttons.every(button => button.height >= 24 && button.border === 'solid' && button.radius === 4)).toBe(true)
 
   const first = row.locator('td').first()
   const beforeHover = await first.evaluate(el => getComputedStyle(el).backgroundImage)

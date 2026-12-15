@@ -1,0 +1,156 @@
+import { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { SubscriptionPlan } from '@/types/payment'
+import type { UserSubscription } from '@/types'
+import { cx } from '@/components/common/primitives'
+import { useAppStore } from '@/stores/app'
+import { hasPeakRate as groupHasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
+import { currencySymbol, planValiditySuffix } from '@/features/payment/paymentUtils'
+import { platformBadgeLightClass, platformBorderClass, platformTextClass, platformIconClass, platformDiscountClass, platformLabel } from '@/utils/platformColors'
+import { PlanModelCatalog } from './PlanModelCatalog'
+import './SubscriptionPlanCard.css'
+
+// Monthly is the most saturated; weekly, daily, 5h progressively fainter.
+const LIMIT_DEFS = [
+  { key: 'monthly', field: 'monthly_limit_usd', label: 'monthlyLimit', barClass: 'bg-violet-600 dark:bg-violet-500' },
+  { key: 'weekly', field: 'weekly_limit_usd', label: 'weeklyLimit', barClass: 'bg-blue-500 dark:bg-blue-500/90' },
+  { key: 'daily', field: 'daily_limit_usd', label: 'dailyLimit', barClass: 'bg-sky-400 dark:bg-sky-500/80' },
+  { key: 'fiveHour', field: 'five_hour_limit_usd', label: 'fiveHourLimit', barClass: 'bg-slate-400 dark:bg-slate-500' },
+] as const
+
+const MIN_BAR_RATIO = 0.03
+const MODEL_SCOPE_LABELS: Record<string, string> = { claude: 'Claude', gemini_text: 'Gemini', gemini_image: 'Imagen' }
+
+const formatRateX = (rate: number) => `${Number(rate.toPrecision(10))}x`
+const formatUsd = (value: number) => `$${Number(value.toFixed(2))}`
+
+/** Port of frontend components/payment/SubscriptionPlanCard.vue. */
+export function SubscriptionPlanCard({ plan, activeSubscriptions, catalog, onSelect }: {
+  plan: SubscriptionPlan
+  activeSubscriptions?: UserSubscription[]
+  catalog?: boolean
+  onSelect: (plan: SubscriptionPlan) => void
+}) {
+  const { t } = useTranslation()
+  const utcOffset = useAppStore(state => state.cachedPublicSettings?.server_utc_offset)
+  const platform = plan.group_platform || ''
+  const isRenewal = activeSubscriptions?.some(s => s.group_id === plan.group_id && s.status === 'active') ?? false
+  const textClass = platformTextClass(platform)
+
+  const discountText = (() => {
+    if (!plan.original_price || plan.original_price <= 0) return ''
+    const pct = Math.round((1 - plan.price / plan.original_price) * 100)
+    return pct > 0 ? `-${pct}%` : ''
+  })()
+
+  // Prefer the model-catalog quote; when the catalog has no priced model, fall
+  // back to the group/personal multiplier the API sends. null means truly unknown.
+  const rateValue = (() => {
+    const modelCatalog = plan.model_catalog
+    const min = modelCatalog?.models.length ? modelCatalog.rate_min : null
+    const max = modelCatalog?.models.length ? modelCatalog.rate_max : null
+    if (min != null && max != null && Number.isFinite(min) && Number.isFinite(max)) {
+      return min === max ? formatRateX(min) : `${formatRateX(min)}–${formatRateX(max)}`
+    }
+    // Composite groups price per model, so a bare group multiplier would mislead.
+    if (platform === 'composite') return null
+    const base = plan.rate_multiplier
+    return typeof base === 'number' && Number.isFinite(base) && base > 0 ? formatRateX(base) : null
+  })()
+
+  // A plan card describes the plan, not the buyer's current usage, so each bar
+  // shows its limit relative to the largest limit on the card.
+  const limitBars = useMemo(() => {
+    const rows = LIMIT_DEFS
+      .map(def => ({ def, limit: plan[def.field] }))
+      .filter((row): row is { def: (typeof LIMIT_DEFS)[number]; limit: number } => typeof row.limit === 'number' && row.limit > 0)
+    const largest = Math.max(0, ...rows.map(row => row.limit))
+    return rows.map(({ def, limit }) => ({
+      key: def.key,
+      label: t(`payment.planCard.${def.label}`),
+      amount: formatUsd(limit),
+      barClass: def.barClass,
+      width: `${Math.round(Math.min(Math.max(limit / largest, MIN_BAR_RATIO), 1) * 100)}%`,
+    }))
+  }, [plan, t])
+
+  const peak = groupHasPeakRate(plan)
+  const modelScopeLabels = platform === 'antigravity' && plan.supported_model_scopes?.length ? plan.supported_model_scopes.map(s => MODEL_SCOPE_LABELS[s] || s) : []
+
+  return <div className={cx('subscription-plan-card card group relative flex min-w-0 flex-col overflow-hidden transition-all', catalog && 'subscription-plan-catalog', 'hover:shadow-xl hover:-translate-y-0.5', platformBorderClass(platform))}>
+    <div className="plan-content flex min-w-0 flex-1 flex-col p-3.5">
+      {/* Header: name + badge + price */}
+      <div className="plan-header mb-2.5 flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <h3 title={plan.name} className="h-10 min-w-0 break-words [overflow-wrap:anywhere] text-[15px] font-bold leading-5 text-gray-900 dark:text-white line-clamp-2">{plan.name}</h3>
+          {plan.description && <p className="mt-0.5 text-xs leading-relaxed line-clamp-2 surface-muted">{plan.description}</p>}
+        </div>
+        <div className="plan-price shrink-0 text-right">
+          <div className="flex items-baseline gap-1">
+            <span className="text-xs surface-muted">{currencySymbol(plan.currency || 'USD')}</span>
+            <span className={cx('text-xl font-extrabold tracking-tight tabular-nums', textClass)}>{plan.price}</span>
+            {plan.currency && <span className="text-xs font-medium surface-muted">{plan.currency}</span>}
+          </div>
+          <div className="flex items-center justify-end gap-1">
+            <span className={cx('inline-flex shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-medium', platformBadgeLightClass(platform))}>{platformLabel(platform)}</span>
+            <span className="text-[11px] surface-muted">/ {planValiditySuffix(plan, t)}</span>
+          </div>
+          {plan.original_price ? <div className="mt-0.5 flex items-center justify-end gap-1.5">
+            <span className="text-xs line-through surface-muted">{currencySymbol(plan.currency || 'USD')}{plan.original_price}{plan.currency}</span>
+            <span className={cx('rounded px-1 py-0.5 text-[10px] font-semibold', platformDiscountClass(platform))}>{discountText}</span>
+          </div> : null}
+        </div>
+      </div>
+
+      {/* Group quota info: rate tag top-left, then one labelled bar per limit */}
+      <div className="plan-quota surface-subcard mb-2.5 space-y-1.5 px-2.5 py-2 text-xs">
+        <div className="flex items-center gap-2">
+          <span className="surface-muted">{t('payment.planCard.rate')}</span>
+          {rateValue
+            ? <span className="rounded-md bg-primary-100 px-1.5 py-0.5 text-xs font-bold tabular-nums text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">{rateValue}</span>
+            : <span className="font-medium surface-muted">{t('billingRates.unknown')}</span>}
+        </div>
+        {peak && <div className="flex items-center justify-between gap-2">
+          <span className="surface-muted">{t('payment.planCard.peakRate')}</span>
+          <span className="text-right font-medium text-amber-700 dark:text-amber-300">{formatPeakRateWindow(plan, serverTimezoneLabel(utcOffset))}</span>
+        </div>}
+        {limitBars.map(bar => <div key={bar.key} className="space-y-1" data-limit={bar.key}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-medium surface-muted">{bar.label}</span>
+            <span className="tabular-nums surface-muted">{bar.amount}</span>
+          </div>
+          <div className="relative h-1.5 overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
+            <div className={cx('console-data-mark absolute inset-y-0 left-0 rounded-full transition-all duration-300', bar.barClass)} style={{ width: bar.width }} />
+          </div>
+        </div>)}
+        {limitBars.length === 0 && <div className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-emerald-50 to-teal-50 px-2 py-1 dark:from-emerald-900/20 dark:to-teal-900/20">
+          <span className="text-base text-emerald-600 dark:text-emerald-400">∞</span>
+          <span className="font-medium text-emerald-700 dark:text-emerald-300">{t('payment.planCard.unlimited')}</span>
+        </div>}
+        {modelScopeLabels.length > 0 && <div className="flex items-center justify-between gap-2">
+          <span className="surface-muted">{t('payment.planCard.models')}</span>
+          <div className="flex flex-wrap justify-end gap-1">
+            {modelScopeLabels.map(scope => <span key={scope} className="rounded surface-inset px-1.5 py-0.5 text-[10px] font-medium surface-muted">{scope}</span>)}
+          </div>
+        </div>}
+      </div>
+
+      <PlanModelCatalog className="mb-2.5" dialog catalog={plan.model_catalog} />
+
+      {/* Features list (compact) */}
+      {plan.features?.length > 0 && <div className="mb-2.5 space-y-1">
+        {plan.features.map(feature => <div key={feature} className="flex items-start gap-1.5">
+          <svg className={cx('mt-0.5 h-3.5 w-3.5 flex-shrink-0', platformIconClass(platform))} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+          </svg>
+          <span className="text-xs surface-muted">{feature}</span>
+        </div>)}
+      </div>}
+
+      {/* Subscribe Button */}
+      <button type="button" className="btn btn-primary btn-lg plan-purchase-action mt-auto w-full text-sm font-semibold active:scale-[0.98]" onClick={() => onSelect(plan)}>
+        {isRenewal ? t('payment.renewNow') : t('payment.subscribeNow')}
+      </button>
+    </div>
+  </div>
+}

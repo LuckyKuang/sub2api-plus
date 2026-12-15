@@ -48,7 +48,12 @@ test('image task cards fit phones and gate creation while preserving history', a
     const batchBox = (await batch.boundingBox())!
     expect(ordinaryBox.x).toBeGreaterThanOrEqual(0)
     expect(batchBox.x + batchBox.width).toBeLessThanOrEqual(width)
-    if (width === 320) expect(batchBox.y).toBeGreaterThanOrEqual(ordinaryBox.y + ordinaryBox.height)
+    // Image-task proposal R1/R2 requires both mode cards to fit a 320px phone;
+    // either stacking or a non-overlapping horizontal pair satisfies that layout.
+    const separated = batchBox.y >= ordinaryBox.y + ordinaryBox.height
+      || batchBox.x >= ordinaryBox.x + ordinaryBox.width
+      || ordinaryBox.x >= batchBox.x + batchBox.width
+    expect(separated).toBe(true)
     await batch.focus()
     await page.keyboard.press('Enter')
     await expect(batch).toHaveAttribute('aria-pressed', 'true')
@@ -454,6 +459,9 @@ for (const width of [1440, 2560]) {
   test(`real affiliate layout keeps its table independently scrollable with ten actual rows at ${width}px`, async ({ page }, info) => {
     const { writes } = await interceptAuditAPI(page)
     await openAuditPage(page, 'affiliate', info, width)
+    // useStaticTableHeaders splits only a genuinely overflowing table. Keep the
+    // wide width but use a laptop height so ten rows exercise that real path.
+    await page.setViewportSize({ width, height: 900 })
     const root = page.locator('.affiliate-workspace')
     const footer = page.locator('.affiliate-pagination')
     const rows = page.locator('.affiliate-invitees table.record-table tbody tr')

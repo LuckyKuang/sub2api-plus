@@ -131,6 +131,12 @@ Provider identity tests additionally follow the
 
 ## Development Checks
 
+During the React migration, `frontend/` remains the Vue production tree and
+`frontend-react/` is the candidate. Candidate install, lint, typecheck, test,
+build, E2E and layout commands are maintained in
+[`docs/FRONTEND_TESTING.md`](docs/FRONTEND_TESTING.md); the Vue-specific component
+guidance below continues to govern the production tree until cutover.
+
 Selection dropdowns use `frontend/src/components/common/Select.vue` and the shared
 panel in `SearchableSelect.vue` for both closed and expanded appearance. Do not
 introduce native HTML `select` controls or use `.input` for dropdowns: native
@@ -371,8 +377,9 @@ temporary service containers and their writable state after validation.
 The separate [real Chromium management suite](frontend/e2e/README.md) runs
 `python3 tools/run_seven_provider_browser.py` as root inside a disposable
 validation container with explicit disposable PostgreSQL/Redis settings and
-`SUB2API_E2E_ISOLATED=1`. Its runner requires all fourteen browser scenarios to
-execute successfully; missing/skipped cases fail. The ordinary frontend gate
+`SUB2API_E2E_ISOLATED=1`. Its runner requires all fourteen provider
+management scenarios and both Composite scenarios to execute successfully.
+Missing or skipped cases fail. The ordinary frontend gate
 checks Vue/API lifecycle regressions and does not claim browser execution.
 For shared styling, dialog and dropdown changes, run
 `pnpm --dir frontend run test:layout` in the validation container as well. This

@@ -1,0 +1,99 @@
+/* Port of the scoped <style> block of Vue components/layout/TablePageLayout.vue. */
+.table-page-layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shell-gap, 24px);
+  height: var(--table-page-height, auto);
+}
+
+.table-page-layout .layout-section-fixed { flex-shrink: 0; }
+
+.table-page-layout .mobile-filters-toggle {
+  display: flex;
+  width: 100%;
+  min-height: var(--control-height);
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius-control);
+  background-color: var(--surface-soft);
+  color: var(--surface-text);
+  font-size: 13px;
+  transition: background-color 150ms, border-color 150ms;
+}
+
+.table-page-layout .mobile-filters-toggle:hover {
+  background-color: var(--surface-hover);
+  border-color: var(--console-control-hover-edge);
+}
+
+/* Page actions share the query row and must remain available when it folds. */
+.table-page-layout .mobile-filters-collapsed .filter-field { display: none; }
+
+.table-page-layout .table-page-pagination { container-name: table-page-pagination; container-type: inline-size; }
+
+.table-page-layout .layout-section-scrollable {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.table-page-layout .table-scroll-container {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  height: 100%;
+  border-radius: var(--surface-radius);
+}
+
+.table-page-layout .table-scroll-container .table-wrapper {
+  border-radius: inherit;
+  flex: 1 1 0%;
+  overflow-x: auto;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.table-page-layout .table-scroll-container table {
+  width: 100%;
+  min-width: max-content;
+  display: table;
+}
+
+.table-page-layout .table-scroll-container th {
+  padding: 1rem 1.25rem;
+  text-align: left;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  color: var(--surface-muted);
+}
+
+.table-page-layout .table-scroll-container td {
+  padding: 1rem 1.25rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--surface-muted);
+}
+
+.table-page-layout.mobile-mode .table-scroll-container {
+  height: auto;
+  overflow: visible;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+.table-page-layout.mobile-mode .layout-section-scrollable {
+  flex: none;
+  min-height: fit-content;
+}
+
+.table-page-layout.mobile-mode .table-scroll-container table {
+  flex: none;
+  display: table;
+  min-width: 100%;
+}

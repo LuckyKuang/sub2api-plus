@@ -1,0 +1,10 @@
+.app-layout-user .error-compact table.record-table { table-layout: fixed !important; min-width: var(--error-table-width) !important; width: 100%; }
+.app-layout-user .error-compact table.record-table :is(th, td)[data-field="created_at"] { width: 124px !important; }
+.app-layout-user .error-compact table.record-table :is(th, td)[data-field="key_name"] { width: 140px !important; }
+.app-layout-user .error-compact table.record-table :is(th, td)[data-field="category"] { width: 100px !important; }
+.app-layout-user .error-compact table.record-table :is(th, td)[data-field="status"] { width: 90px !important; }
+.app-layout-user .error-compact table.record-table :is(th, td)[data-field="message"] { width: 240px !important; }
+.app-layout-user .error-compact td [class*="max-w-"] { max-width: 100%; }
+@media (max-width: 767px) {
+  .app-layout-user .error-compact table.record-table [data-field] { width: auto !important; padding-inline: 0; }
+}

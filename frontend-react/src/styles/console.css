@@ -1,0 +1,350 @@
+:root {
+  --console-accent-readable: rgb(var(--console-accent-700, 15 118 110));
+  --console-control-edge: rgb(var(--console-accent-500, 20 184 166) / 36%);
+  --console-control-hover-edge: rgb(var(--console-accent-500, 20 184 166) / 65%);
+  --shell-gap: 8px;
+  --shell-gutter: 8px;
+  /* One gap separates the three console zones (top / middle / bottom). */
+  --shell-zone-gap: 10px;
+  /* One page width token; the admin console takes it at full width, the user
+     console narrows it and opts into its own cap. */
+  --shell-page-width: 100%;
+  /* Data-table filter bars read one control width everywhere; the free-text
+     search field is the only wider sibling. Both floors are mirrored by
+     SearchableSelect's dropdownMinimumWidth and .select-dropdown-portal. */
+  /* One width for every query control (search included), sized to the longest
+     default label ("全部Privacy状态"); date ranges need two dates. */
+  --filter-control-width: 144px;
+  --filter-search-width: var(--filter-control-width);
+  --filter-date-width: 184px;
+  --filter-gap: 8px;
+  --shell-header-height: 52px;
+  --shell-inset-top: max(var(--shell-gutter), env(safe-area-inset-top));
+  --shell-inset-bottom: max(var(--shell-gutter), env(safe-area-inset-bottom));
+  --shell-sticky-offset: calc(var(--shell-inset-top) + var(--shell-header-height) + var(--shell-gap));
+  /* The radius ladder: five steps, outermost first. Every rounded element takes
+     exactly one step by role, so an inner curve always sits inside its clipping
+     ancestor and no corner is cut mid-arc. Fully round (9999px) shapes are only
+     avatars, status dots, switches, progress tracks and spinners; text never
+     sits in a capsule.
+     L0 container: shell chrome, page zones, dialogs.
+     L1 card/panel: business cards, floating menus, popovers, inner frames.
+     L2 control/item: buttons, fields, select triggers, menu items, table rows.
+     L3 tag: badges, chips, segmented options, compact buttons.
+     L4 xs: checkboxes, inline code, micro marks. */
+  --surface-radius: 12px;
+  --surface-radius-panel: 10px;
+  --surface-radius-card: 10px;
+  --surface-radius-item: 6px;
+  --surface-radius-control: 6px;
+  --surface-radius-tag: 4px;
+  --surface-radius-xs: 3px;
+  /* One control height per size, shared by buttons, fields, select and date
+     triggers and pagination, so controls in one row always line up. */
+  --control-height: 32px;
+  --control-height-sm: 28px;
+  --control-height-xs: 24px;
+  --control-height-lg: 38px;
+  --surface-fill: var(--surface-solid);
+  --surface-shell: var(--surface-solid);
+  --surface-soft: rgb(240 237 232 / var(--console-card-alpha, 1));
+  --surface-field: var(--surface-solid);
+  /* Floating layers (dialogs, menus, popovers) sit over content, so they keep
+     a near-opaque fill at any card transparency setting. */
+  --surface-panel: rgb(253 251 248 / 97%);
+  --surface-sticky: var(--surface-solid);
+  --surface-text: #221f1c;
+  --surface-muted: #635e57;
+  --surface-glint: rgb(255 255 255 / calc(.18 * var(--console-card-alpha, 1)));
+  --surface-hover: rgb(var(--console-accent-500, 20 184 166) / calc(.12 * var(--console-card-alpha, 1)));
+  --surface-selected: rgb(var(--console-accent-500, 20 184 166) / calc(.18 * var(--console-card-alpha, 1)));
+  /* The scrim dims the page behind a dialog by a fixed amount; it must not
+     fade out when the user makes cards more transparent. */
+  --surface-overlay: rgb(24 20 18 / 32%);
+  --surface-solid: rgb(253 251 248 / var(--console-card-alpha, 1));
+  /* Outlines remain visible even when all surface fills are transparent. The
+     frame is the only separator once card fills sit this close to the canvas,
+     so it keeps enough alpha to read as an edge rather than a stain. */
+  --surface-edge: rgb(120 112 102 / 30%);
+  /* Record cards (tables.css): fixed strengths, independent of card alpha. */
+  --record-card-fill: rgb(120 112 102 / 7%);
+  --record-card-fill-strong: rgb(120 112 102 / 12%);
+  --record-card-fill-leaf: rgb(120 112 102 / 3.5%);
+  --surface-shadow: 0 2px 8px -4px rgb(24 24 27 / calc(.1 * var(--console-card-alpha, 1))), inset 0 1px 0 rgb(255 255 255 / calc(.5 * var(--console-card-alpha, 1)));
+  --console-canvas: #f4f1ed;
+  --console-glow: rgb(var(--console-accent-500, 20 184 166) / 13%);
+  --console-glow-secondary: rgb(125 149 212 / 12%);
+  --console-background-mask: rgb(244 241 237 / var(--console-light-mask-alpha, 0.3));
+}
+
+.dark {
+  --console-accent-readable: rgb(var(--console-accent-300, 94 234 212));
+  --console-control-edge: rgb(var(--console-accent-400, 45 212 191) / 42%);
+  --console-control-hover-edge: rgb(var(--console-accent-400, 45 212 191) / 72%);
+  --surface-soft: rgb(34 31 29 / var(--console-card-alpha, 1));
+  --surface-text: #f2f0ed;
+  --surface-muted: #b8b3ac;
+  --surface-glint: rgb(255 255 255 / calc(.05 * var(--console-card-alpha, 1)));
+  --surface-hover: rgb(var(--console-accent-400, 45 212 191) / calc(.13 * var(--console-card-alpha, 1)));
+  --surface-selected: rgb(var(--console-accent-400, 45 212 191) / calc(.20 * var(--console-card-alpha, 1)));
+  --surface-overlay: rgb(4 3 2 / 55%);
+  --surface-panel: rgb(41 38 36 / 97%);
+  --surface-solid: rgb(41 38 36 / var(--console-card-alpha, 1));
+  --surface-edge: rgb(170 162 152 / 30%);
+  --record-card-fill: rgb(255 255 255 / 5%);
+  --record-card-fill-strong: rgb(255 255 255 / 9%);
+  --record-card-fill-leaf: rgb(255 255 255 / 2.5%);
+  --surface-shadow: 0 2px 10px -4px rgb(0 0 0 / calc(.26 * var(--console-card-alpha, 1))), inset 0 1px 0 rgb(255 255 255 / calc(.04 * var(--console-card-alpha, 1)));
+  --console-canvas: #1c1a18;
+  --console-glow: rgb(var(--console-accent-500, 20 184 166) / 10%);
+  --console-glow-secondary: rgb(103 125 190 / 10%);
+  --console-background-mask: rgb(28 26 24 / var(--console-dark-mask-alpha, 0.48));
+}
+
+.app-layout {
+  --sidebar-width: 212px;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--shell-gap);
+  min-height: 100dvh;
+  padding: var(--shell-inset-top) max(var(--shell-gutter), env(safe-area-inset-right)) var(--shell-inset-bottom) max(var(--shell-gutter), env(safe-area-inset-left));
+}
+
+.app-layout::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 8% 10%, var(--console-glow), transparent 55%),
+    radial-gradient(ellipse at 95% 80%, var(--console-glow-secondary), transparent 60%), var(--console-canvas);
+}
+
+:root[data-console-background] .app-layout::before {
+  background-image: linear-gradient(var(--console-background-mask), var(--console-background-mask)), var(--console-custom-background-image);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.app-content {
+  display: flex;
+  min-width: 0;
+  min-height: calc(100dvh - var(--shell-inset-top) - var(--shell-inset-bottom));
+  flex-direction: column;
+  gap: var(--shell-gap);
+}
+/* Below the shell breakpoint the page fills the shell gutter; at and above it
+   workspace.css applies the width token. Keeping the narrow width explicit
+   avoids relying on flex stretching to size the page. */
+.app-main, .app-page { width: 100%; min-width: 0; }
+.app-main { scroll-margin-top: var(--shell-sticky-offset); }
+.support-banner-spacing { margin-bottom: var(--shell-gap); }
+.app-layout .app-page > :where(.space-y-4, .space-y-5, .space-y-6, .space-y-8),
+.app-layout .app-page :where(.space-y-4, .space-y-5, .space-y-6, .space-y-8):has(> :is(.card, .glass-surface)) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shell-gap);
+}
+.app-layout .app-page > :where(.space-y-4, .space-y-5, .space-y-6, .space-y-8) > :not([hidden]) ~ :not([hidden]),
+.app-layout .app-page :where(.space-y-4, .space-y-5, .space-y-6, .space-y-8):has(> :is(.card, .glass-surface)) > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.app-layout .app-page :where(.grid.gap-6, .grid:has(> :is(.card, .glass-surface, .glass-card, .card-glass))) { gap: var(--shell-gap); }
+.app-page :where([id]) { scroll-margin-top: var(--shell-sticky-offset); }
+
+.app-header {
+  position: sticky;
+  top: var(--shell-inset-top);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: var(--shell-header-height);
+  min-width: 0;
+}
+.app-header-inner { flex: 1; height: var(--shell-header-height); min-width: 0; padding-inline: 8px; }
+.app-header :where(button, select) { min-height: var(--control-height); }
+.app-header .btn-icon, .app-header :where(button[aria-label]) { min-width: var(--control-height); }
+.header-user-dropdown {
+  /* Anchor to the trigger button's right edge instead of relying on the
+     absolute-position static box, so the panel stays aligned in every portal. */
+  top: calc(100% + 6px);
+  right: 0;
+  left: auto;
+  width: min(296px, calc(100vw - var(--shell-gutter) * 2));
+  max-height: calc(100dvh - var(--shell-sticky-offset) - var(--shell-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* Announcement list: anchored under the bell like the user menu (position
+   and width are set inline from the bell's rect, see AnnouncementBell.vue). */
+.announcement-dropdown {
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  outline: none;
+}
+.announcement-dropdown-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px 8px 12px;
+  border-bottom: 1px solid var(--surface-edge);
+}
+.announcement-dropdown-list {
+  display: flex;
+  min-height: 0;
+  /* Keep the panel to roughly a third of its former height: a few rows stay
+     visible and the rest scrolls inside the list. */
+  max-height: min(32dvh, 240px);
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.announcement-dropdown-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: var(--surface-radius-item);
+  text-align: left;
+  transition: background-color 150ms;
+}
+.announcement-dropdown-item.is-unread { background-color: var(--surface-soft); }
+.announcement-dropdown-item:is(:hover, :focus-visible) { background-color: var(--surface-hover); outline: none; }
+.announcement-dropdown-item:focus-visible { box-shadow: inset 0 0 0 2px rgb(var(--console-accent-500, 20 184 166) / 70%); }
+.announcement-dropdown-icon {
+  display: flex;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--surface-radius-control);
+}
+
+.sidebar {
+  position: fixed;
+  left: max(var(--shell-gutter), env(safe-area-inset-left));
+  top: var(--shell-inset-top);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: var(--shell-gap);
+  width: min(248px, calc(100vw - var(--shell-gutter) * 2));
+  height: calc(100dvh - var(--shell-inset-top) - var(--shell-inset-bottom));
+  min-height: 0;
+  transform: translateX(calc(-100% - var(--shell-gutter) - 32px));
+  transition: transform 200ms ease-out;
+  outline: none;
+}
+.sidebar-mobile-open { transform: translateX(0); }
+.sidebar-header { position: relative; z-index: 2; }
+.sidebar-panel { display: flex; min-height: 0; flex: 1; flex-direction: column; }
+.sidebar-footer { flex-shrink: 0; }
+.sidebar-mobile-close { flex: none; width: var(--control-height); height: var(--control-height); }
+.sidebar-nav { min-height: 0; overscroll-behavior: contain; scrollbar-width: thin; }
+.sidebar-link { min-height: 34px; }
+.sidebar-nav .sidebar-subnav .sidebar-link { min-height: 30px; padding: 4px 8px; font-size: 13px; }
+.sidebar .sidebar-link {
+  border: 0;
+  border-radius: var(--surface-radius-control);
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  color: var(--surface-muted);
+  transition: background-color 150ms, color 150ms;
+}
+.sidebar .sidebar-link:is(:hover, :focus-visible) {
+  background-color: var(--surface-hover);
+  color: var(--surface-text);
+}
+/* The current page wears the same card tint as a hovered link (no edge
+   bar); only the icon keeps the accent so it stays findable at a glance. */
+.sidebar-nav .sidebar-link-active {
+  background-color: var(--surface-hover);
+  box-shadow: none;
+  color: var(--surface-text);
+  font-weight: 600;
+}
+.sidebar-nav .sidebar-link-active:is(:hover, :focus-visible) {
+  background-color: var(--surface-hover);
+  color: var(--surface-text);
+}
+.sidebar-nav .sidebar-link-active > :is(svg, .sidebar-svg-icon):first-child { color: var(--console-accent-readable, #0f766e); }
+.dark .sidebar-nav .sidebar-link-active > :is(svg, .sidebar-svg-icon):first-child { color: var(--console-accent-readable, #5eead4); }
+.sidebar .sidebar-link:focus-visible { outline: 2px solid rgb(var(--console-accent-500, 20 184 166) / 75%); outline-offset: 2px; }
+.sidebar-nav .sidebar-link:active { background-color: rgb(var(--console-accent-500, 20 184 166) / calc(.18 * var(--console-card-alpha, 1))); }
+
+/* Keyboard focus must stay visible across the shell chrome. Nav links
+   (.sidebar-link) and .btn controls already render their own rings; this
+   covers the remaining header controls, the brand links, and the mobile
+   close button, which previously had no visible focus indicator. */
+.app-header :is(a, button):not(.btn):focus-visible,
+.sidebar :is(a, button):not(.btn, .sidebar-link):focus-visible {
+  outline: 2px solid rgb(var(--console-accent-500, 20 184 166) / 75%);
+  outline-offset: 2px;
+}
+
+/* Align a floating page action card with the shell's actual content column. */
+.app-layout { --console-content-left: max(var(--shell-gutter), env(safe-area-inset-left)); }
+.console-save-bar {
+  left: var(--console-content-left);
+  right: max(var(--shell-gutter), env(safe-area-inset-right));
+  bottom: var(--shell-inset-bottom);
+}
+.version-dropdown { max-height: calc(100dvh - var(--shell-sticky-offset) - var(--shell-inset-bottom)); overflow-y: auto; }
+@media (max-width: 1023px) {
+  .sidebar .version-dropdown { left: -48px; max-width: calc(100vw - (var(--shell-gutter) + 18px) * 2); }
+}
+
+@media (min-width: 768px) {
+  :root { --shell-gap: 10px; --shell-gutter: 10px; }
+}
+@media (min-width: 1024px) {
+  :root { --shell-gap: 14px; --shell-gutter: 14px; }
+  .app-layout { grid-template-columns: var(--sidebar-width) minmax(0, 1fr); transition: grid-template-columns 200ms ease-out; }
+  .app-layout { --console-content-left: calc(max(var(--shell-gutter), env(safe-area-inset-left)) + var(--sidebar-width) + var(--shell-gap)); }
+  .app-layout.sidebar-is-collapsed { --sidebar-width: 68px; }
+  .sidebar { position: sticky; left: auto; align-self: start; width: 100%; transform: none; }
+  .app-header-inner { padding-inline: 12px; }
+}
+
+/* Keep this fallback outside Tailwind's component variants, including !card/!dropdown. */
+:where(.card, .glass, .glass-card, .card-glass, .glass-surface, .shell-surface, .modal-content, .dialog-container, .dropdown) {
+  position: relative;
+}
+
+@layer components {
+  .card, .glass, .glass-card, .card-glass, .glass-surface, .shell-surface {
+    background-color: var(--surface-fill);
+    border: 1px solid var(--surface-edge);
+    border-radius: var(--surface-radius-card);
+    box-shadow: var(--surface-shadow);
+  }
+  .shell-surface { background-color: var(--surface-shell); border-radius: var(--surface-radius); }
+  .glass-inset { background-color: var(--surface-soft); }
+  .modal-content, .dialog-container, .dropdown {
+    background-color: var(--surface-panel);
+    border-color: var(--surface-edge);
+    box-shadow: var(--surface-shadow);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-layout * {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}

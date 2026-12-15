@@ -6,8 +6,14 @@ Coverage ownership: docs/CI_VALIDATION.md. CI success is not local proof.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+import json
 from pathlib import Path
 from typing import Sequence
+
+
+FRONTEND_TREES = ("frontend", "frontend-react")
+FRONTEND_SCRIPTS = ("lint:check", "typecheck", "test:run", "check:i18n", "build")
+REACT_FRONTEND_SCRIPTS = (*FRONTEND_SCRIPTS, "test:e2e", "test:layout")
 
 
 @dataclass(frozen=True)
@@ -18,11 +24,70 @@ class ValidationStep:
     lane: str
 
 
-def frontend_install_command() -> list[str]:
+def frontend_install_command(tree: str = "frontend") -> list[str]:
+    if tree not in FRONTEND_TREES:
+        raise ValueError(f"unsupported frontend tree: {tree}")
     # pnpm 9 otherwise exits zero at a closed-stdin modules-purge prompt.
     # Only the validation-owned dependency mount may be rebuilt this way.
-    return ["pnpm", "--dir", "frontend", "install", "--frozen-lockfile",
+    return ["pnpm", "--dir", tree, "install", "--frozen-lockfile",
             "--config.confirmModulesPurge=false"]
+
+
+def frontend_contract_errors(root: Path) -> list[str]:
+    """Fail closed when either dual-tree package cannot run its required gates."""
+    errors: list[str] = []
+    packages: dict[str, dict] = {}
+    playwright_pins: dict[str, str | None] = {}
+    for tree in FRONTEND_TREES:
+        package_path = root / tree / "package.json"
+        lock_path = root / tree / "pnpm-lock.yaml"
+        if not package_path.is_file():
+            errors.append(f"missing {tree}/package.json")
+            continue
+        if not lock_path.is_file():
+            errors.append(f"missing {tree}/pnpm-lock.yaml")
+        try:
+            package = json.loads(package_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as error:
+            errors.append(f"invalid {tree}/package.json: {error}")
+            continue
+        if not isinstance(package, dict):
+            errors.append(f"invalid {tree}/package.json object")
+            continue
+        packages[tree] = package
+        manager = package.get("packageManager", "")
+        if not isinstance(manager, str) or not manager.startswith("pnpm@"):
+            errors.append(f"{tree}/package.json must declare packageManager as pnpm@VERSION")
+        scripts = package.get("scripts")
+        if not isinstance(scripts, dict):
+            errors.append(f"{tree}/package.json must declare scripts")
+            continue
+        required = REACT_FRONTEND_SCRIPTS if tree == "frontend-react" else FRONTEND_SCRIPTS
+        for script in required:
+            if not isinstance(scripts.get(script), str) or not scripts[script].strip():
+                errors.append(f"{tree}/package.json is missing a non-empty {script} script")
+        dev_dependencies = package.get("devDependencies", {})
+        if not isinstance(dev_dependencies, dict):
+            errors.append(f"{tree}/package.json has invalid devDependencies")
+            dev_dependencies = {}
+        playwright_pin = dev_dependencies.get("@playwright/test")
+        if playwright_pin is not None and not isinstance(playwright_pin, str):
+            errors.append(f"{tree}/package.json has an invalid @playwright/test pin")
+            playwright_pin = None
+        playwright_pins[tree] = playwright_pin
+    if len(packages) == 2:
+        managers = {package.get("packageManager") for package in packages.values()}
+        if len(managers) != 1 or not isinstance(next(iter(managers)), str):
+            errors.append("frontend trees must use the same pinned pnpm packageManager")
+        if playwright_pins["frontend"] != playwright_pins["frontend-react"]:
+            errors.append("frontend trees must pin the same @playwright/test version")
+    return errors
+
+
+def require_frontend_contract(root: Path) -> None:
+    errors = frontend_contract_errors(root)
+    if errors:
+        raise ValueError("frontend validation contract failed: " + "; ".join(errors))
 
 
 def full_steps(
@@ -138,6 +203,68 @@ def full_steps(
             ["pnpm", "--dir", "frontend", "run", "build"],
             root,
             "frontend",
+        ),
+        ValidationStep(
+            "Frontend contract policy",
+            [python, "-c", "from pathlib import Path; import validation_checks; "
+             "validation_checks.require_frontend_contract(Path.cwd())"],
+            root,
+            "repository-policy",
+        ),
+        ValidationStep(
+            "Frontend React frozen install",
+            frontend_install_command("frontend-react"),
+            root,
+            "frontend",
+        ),
+        ValidationStep(
+            "Frontend React lint",
+            ["pnpm", "--dir", "frontend-react", "run", "lint:check"],
+            root,
+            "frontend",
+        ),
+        ValidationStep(
+            "Frontend React typecheck",
+            ["pnpm", "--dir", "frontend-react", "run", "typecheck"],
+            root,
+            "frontend",
+        ),
+        ValidationStep(
+            "Frontend React tests",
+            ["pnpm", "--dir", "frontend-react", "run", "test:run", f"--maxWorkers={frontend_workers}"],
+            root,
+            "frontend",
+        ),
+        ValidationStep(
+            "Frontend React locale checks",
+            ["pnpm", "--dir", "frontend-react", "run", "check:i18n"],
+            root,
+            "frontend",
+        ),
+        ValidationStep(
+            "Frontend React production build",
+            ["pnpm", "--dir", "frontend-react", "run", "build"],
+            root,
+            "frontend",
+        ),
+        ValidationStep(
+            "Frontend React browser tests",
+            ["pnpm", "--dir", "frontend-react", "run", "test:e2e"],
+            root,
+            "frontend",
+        ),
+        ValidationStep(
+            "Frontend React layout tests",
+            ["pnpm", "--dir", "frontend-react", "run", "test:layout"],
+            root,
+            "frontend",
+        ),
+        ValidationStep(
+            "Frontend migration tool tests",
+            [python, "-m", "unittest", "discover", "-s", "tools/frontend-migrate/tests",
+             "-t", "tools/frontend-migrate", "-v"],
+            root,
+            "repository-policy",
         ),
         ValidationStep(
             "Release policy tests",
@@ -266,11 +393,15 @@ CI_STEP_NAMES = {
     "frontend": (
         "Frontend frozen install", "Frontend lint", "Frontend typecheck",
         "Frontend tests", "Seven-provider required frontend regressions", "Frontend production build",
+        "Frontend React frozen install", "Frontend React lint", "Frontend React typecheck",
+        "Frontend React tests", "Frontend React locale checks", "Frontend React production build",
+        "Frontend React browser tests", "Frontend React layout tests",
     ),
     "golangci-lint": ("Backend lint",),
     "repository-policy": (
         "Compress CLI self-tests", "Push CLI self-tests", "Release CLI self-tests", "Admin CLI self-tests",
         "Release policy tests", "Codex outbound identity", "Codex identity guard tests", "README synchronization",
+        "Frontend contract policy", "Frontend migration tool tests",
         "Go test build tags", "Go test build-tag regressions",
         "CI validation regressions", "Validation scope regressions", "Release metadata sources", "Migration policy",
         "Validation operations regressions", "Validation workspace regressions",
@@ -293,8 +424,10 @@ def focused_steps(
     )}
     paths = scope["paths"]
     packages = scope["go_packages"]
-    frontend_files = scope["frontend_files"]
-    steps = [full["Validation scope regressions"], full["CI validation regressions"]]
+    frontend_files = scope.get("frontend_files", [])
+    react_files = scope.get("frontend_react_files", [])
+    steps = [full["Validation scope regressions"], full["CI validation regressions"],
+             full["Frontend contract policy"], full["Frontend migration tool tests"]]
     if any(path.startswith("README") for path in paths):
         steps.append(full["README synchronization"])
     if any(path.startswith("backend/") and path.endswith("_test.go") for path in paths):
@@ -311,7 +444,16 @@ def focused_steps(
                 "--passWithNoTests", f"--maxWorkers={frontend_workers}", *frontend_files,
             ])
         steps.extend(full[name] for name in CI_STEP_NAMES["frontend"]
-                     if name != "Seven-provider required frontend regressions")
+                     if name.startswith("Frontend ") and not name.startswith("Frontend React ")
+                     and name != "Seven-provider required frontend regressions")
+    if react_files:
+        if not scope.get("frontend_react_full", True):
+            full["Frontend React tests"] = replace(full["Frontend React tests"], command=[
+                "pnpm", "--dir", "frontend-react", "exec", "vitest", "related", "--run",
+                "--passWithNoTests", f"--maxWorkers={frontend_workers}", *react_files,
+            ])
+        steps.extend(full[name] for name in CI_STEP_NAMES["frontend"]
+                     if name.startswith("Frontend React "))
     if "deployment-config" in scope["lanes"]:
         steps.extend(full[name] for name in CI_STEP_NAMES["deployment-config"])
     return steps

@@ -1,0 +1,18 @@
+.admin-support-selector {
+  width: 100%;
+}
+
+.admin-support-selector .select-trigger {
+  min-height: 38px;
+  padding: 0.3125rem 0.5rem;
+}
+
+.admin-support-selector-collapsed .select-trigger {
+  min-height: 40px;
+  justify-content: center;
+  padding: 0.4rem;
+}
+
+.admin-support-selector-collapsed .select-icon {
+  display: none;
+}

@@ -1,0 +1,4 @@
+.price-section { min-width: 0; padding: 14px; border: 1px solid var(--surface-edge); border-radius: var(--surface-radius-card); }
+.breakdown { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--surface-edge); }
+.breakdown summary { color: var(--console-accent-readable); }
+.price-line { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: .8125rem; }

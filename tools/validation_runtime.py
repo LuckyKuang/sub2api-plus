@@ -69,10 +69,10 @@ CONTAINER_HOME = "/tmp/sub2api-home"
 VALIDATION_GIT_NAME = "sub2api-validation"
 VALIDATION_GIT_EMAIL = "validation@sub2api.local"
 NODE_VERSION = "24.22.2"
-CACHE_LAYOUT_VERSION = "2"
+CACHE_LAYOUT_VERSION = "3"
 GO_VERSION_RE = re.compile(r"^go\s+(\d+\.\d+(?:\.\d+)?)\s*$", re.MULTILINE)
 VALIDATION_GENERATION_RE = re.compile(r"^[0-9a-f]{16}$")
-LEGACY_CACHE_DIRECTORIES = frozenset({"go", "pnpm", "frontend-node-modules"})
+LEGACY_CACHE_DIRECTORIES = frozenset({"go", "pnpm", "frontend-node-modules", "frontend-react-node-modules"})
 WSL_DEBIAN_UBUNTU_RE = re.compile(r"^(debian|ubuntu)(?:-[\w.]+)?$", re.IGNORECASE)
 Capture = Callable[..., str]
 OptionalCapture = Callable[..., tuple[bool, str]]
@@ -395,15 +395,31 @@ def validation_cache_digest(root: Path) -> str:
     hasher.update(validation_image_digest(root).encode("utf-8"))
     hasher.update(b"\0")
     for relative in (
-        Path("backend/go.mod"),
-        Path("backend/go.sum"),
-        Path("frontend/package.json"),
-        Path("frontend/pnpm-lock.yaml"),
+        Path("backend/go.mod"), Path("backend/go.sum"),
+        Path("frontend/package.json"), Path("frontend/pnpm-lock.yaml"),
     ):
         path = root / relative
         if not path.is_file():
             raise ValidationRuntimeError(f"missing validation cache input: {path}")
         hasher.update(relative.as_posix().encode("utf-8"))
+        hasher.update(b"\0")
+        hasher.update(path.read_bytes())
+        hasher.update(b"\0")
+    return hasher.hexdigest()[:16]
+
+
+def frontend_react_cache_digest(root: Path) -> str | None:
+    """Identify candidate dependencies without rotating the Vue generation."""
+    paths = [root / "frontend-react/package.json", root / "frontend-react/pnpm-lock.yaml"]
+    present = [path.is_file() for path in paths]
+    if not any(present):
+        return None
+    if not all(present):
+        raise ValidationRuntimeError("frontend-react cache inputs must include both package and lockfile")
+    hasher = hashlib.sha256()
+    hasher.update(f"frontend-react-cache-layout:1\0{validation_cache_digest(root)}\0".encode("utf-8"))
+    for path in paths:
+        hasher.update(path.name.encode("utf-8"))
         hasher.update(b"\0")
         hasher.update(path.read_bytes())
         hasher.update(b"\0")
@@ -424,12 +440,29 @@ def declared_validation_pins(root: Path) -> dict[str, str]:
     )
     if not go_match:
         raise ValidationRuntimeError("backend/go.mod does not declare a Go version")
-    package = json.loads((root / "frontend/package.json").read_text(encoding="utf-8"))
-    pnpm_match = re.fullmatch(r"pnpm@(.+)", package.get("packageManager", ""))
-    if not pnpm_match:
-        raise ValidationRuntimeError(
-            "frontend/package.json must declare packageManager as pnpm@VERSION"
-        )
+    package_paths = [root / "frontend/package.json"]
+    # Historical release/finalization sources predate the candidate. Current
+    # repository policy requires it, but immutable old tags keep Vue-only pins.
+    if (root / "frontend-react/package.json").is_file():
+        package_paths.append(root / "frontend-react/package.json")
+    packages = []
+    for path in package_paths:
+        package = json.loads(path.read_text(encoding="utf-8"))
+        pnpm_match = re.fullmatch(r"pnpm@(.+)", package.get("packageManager", ""))
+        if not pnpm_match:
+            raise ValidationRuntimeError(
+                f"{path.relative_to(root).as_posix()} must declare packageManager as pnpm@VERSION"
+            )
+        packages.append((path, package, pnpm_match.group(1)))
+    pnpm_versions = {version for _, _, version in packages}
+    if len(pnpm_versions) != 1:
+        raise ValidationRuntimeError("frontend trees must use the same pinned pnpm version")
+    playwright_versions = {
+        package["devDependencies"]["@playwright/test"]
+        for _, package, _ in packages if "@playwright/test" in package.get("devDependencies", {})
+    }
+    if len(playwright_versions) > 1:
+        raise ValidationRuntimeError("frontend trees must pin the same @playwright/test version")
     release_requirements = (root / ".github/release-tools/requirements-release.txt").read_text()
     yaml_match = re.search(r"^PyYAML==([0-9]+\.[0-9]+\.[0-9]+)$", release_requirements, re.MULTILINE)
     if not yaml_match:
@@ -437,14 +470,14 @@ def declared_validation_pins(root: Path) -> dict[str, str]:
     return {
         "GO_VERSION": go_match.group(1),
         "NODE_VERSION": NODE_VERSION,
-        "PNPM_VERSION": pnpm_match.group(1),
+        "PNPM_VERSION": next(iter(pnpm_versions)),
         "GOLANGCI_LINT_VERSION": declared_tool_version(root, "golangci-lint"),
         "GORELEASER_VERSION": declared_tool_version(root, "goreleaser"),
         "GOVULNCHECK_VERSION": declared_tool_version(root, "govulncheck"),
         "DOCKER_COMPOSE_VERSION": declared_tool_version(root, "docker-compose"),
         "PYYAML_VERSION": yaml_match.group(1),
-        **({"PLAYWRIGHT_VERSION": package["devDependencies"]["@playwright/test"]}
-           if "@playwright/test" in package.get("devDependencies", {}) else {}),
+        **({"PLAYWRIGHT_VERSION": next(iter(playwright_versions))}
+           if playwright_versions else {}),
     }
 
 
@@ -510,38 +543,50 @@ def cache_mounts(
     root: Path,
     capture: Capture,
     generation: str | None = None,
+    frontend_react_generation: str | None = None,
 ) -> list[tuple[str, str]]:
     generation = generation or validation_cache_digest(root)
+    candidate_generation = (frontend_react_generation if frontend_react_generation is not None
+                            else frontend_react_cache_digest(root))
+    candidate_enabled = candidate_generation is not None
     if runtime.name == "wsl2-docker":
         base = posixpath.join(wsl_home_directory(runtime, capture=capture),
                               ".cache/sub2api-validation", generation)
-        capture(
-            [
-                *runtime.prefix,
-                "mkdir",
-                "-p",
-                f"{base}/go/golangci-lint",
-                f"{base}/go/xdg-cache",
-                f"{base}/pnpm",
-                f"{base}/frontend-node-modules",
-            ]
-        )
-        return [
+        candidate_base = (posixpath.join(wsl_home_directory(runtime, capture=capture),
+                                        ".cache/sub2api-validation", candidate_generation)
+                          if candidate_enabled else None)
+        directories = [
+            f"{base}/go/golangci-lint", f"{base}/go/xdg-cache", f"{base}/pnpm",
+            f"{base}/frontend-node-modules",
+        ]
+        mounts = [
             (f"{base}/go", f"{CONTAINER_HOME}/go"),
             (f"{base}/pnpm", f"{CONTAINER_HOME}/pnpm"),
             (f"{base}/frontend-node-modules", f"{mount_root(runtime, root)}/frontend/node_modules"),
         ]
+        if candidate_base is not None:
+            directories.append(f"{candidate_base}/frontend-react-node-modules")
+            mounts.append((f"{candidate_base}/frontend-react-node-modules",
+                           f"{mount_root(runtime, root)}/frontend-react/node_modules"))
+        capture([*runtime.prefix, "mkdir", "-p", *directories])
+        return mounts
     base = host_cache_root(runtime) / generation
     (base / "go").mkdir(parents=True, exist_ok=True)
     (base / "pnpm").mkdir(parents=True, exist_ok=True)
     (base / "go" / "golangci-lint").mkdir(parents=True, exist_ok=True)
     (base / "go" / "xdg-cache").mkdir(parents=True, exist_ok=True)
     (base / "frontend-node-modules").mkdir(parents=True, exist_ok=True)
-    return [
+    mounts = [
         (str(base / "go"), f"{CONTAINER_HOME}/go"),
         (str(base / "pnpm"), f"{CONTAINER_HOME}/pnpm"),
         (str(base / "frontend-node-modules"), f"{mount_root(runtime, root)}/frontend/node_modules"),
     ]
+    if candidate_enabled:
+        candidate_root = host_cache_root(runtime) / str(candidate_generation)
+        (candidate_root / "frontend-react-node-modules").mkdir(parents=True, exist_ok=True)
+        mounts.append((str(candidate_root / "frontend-react-node-modules"),
+                       f"{mount_root(runtime, root)}/frontend-react/node_modules"))
+    return mounts
 
 
 def image_inspect_command(runtime: Runtime, image: str) -> list[str]:
@@ -858,8 +903,10 @@ def launch_in_validation(
     inputs = toolchain_root or root
     image = validation_image_ref(inputs)
     cache_generation = validation_cache_digest(inputs)
+    frontend_react_generation = frontend_react_cache_digest(inputs)
     try:
-        caches = cache_mounts(runtime, root=root, capture=capture, generation=cache_generation)
+        caches = cache_mounts(runtime, root=root, capture=capture, generation=cache_generation,
+                              frontend_react_generation=frontend_react_generation)
         if reports:
             caches.append(validation_report_mount(runtime, capture=capture))
         command = validation_run_command(
@@ -894,6 +941,7 @@ def launch_in_validation(
                 runtime,
                 image=image,
                 cache_generation=cache_generation,
+                frontend_react_generation=frontend_react_generation,
                 capture=capture,
                 run_step=run_step,
             )
@@ -905,6 +953,7 @@ def launch_in_validation(
             runtime,
             image=image,
             cache_generation=cache_generation,
+            frontend_react_generation=frontend_react_generation,
             capture=capture,
             run_step=run_step,
         )
@@ -985,6 +1034,7 @@ def cleanup_validation_runtime(
     *,
     image: str | None = None,
     cache_generation: str | None = None,
+    frontend_react_generation: str | None = None,
     root: Path | None = None,
     capture: Capture,
     run_step: Callable[[str, Sequence[str]], None],
@@ -998,22 +1048,33 @@ def cleanup_validation_runtime(
     `image` and `cache_generation` may be omitted and derived from `root`; this
     keeps the push_cli pre-run cleanup cheap to call without eagerly computing
     the digests (and reading the validation Dockerfile) at the call site.
+    Both current frontend generations are retained; only stale ones are removed.
     """
-    if image is None or cache_generation is None:
+    if image is None or cache_generation is None or (frontend_react_generation is None and root is not None):
         if root is None:
             raise ValidationRuntimeError(
-                "cleanup_validation_runtime requires root when image or "
-                "cache_generation is omitted"
+                "cleanup_validation_runtime requires root when image, cache or "
+                "candidate generation is omitted"
             )
         if image is None:
             image = validation_image_ref(root)
         if cache_generation is None:
             cache_generation = validation_cache_digest(root)
+        if frontend_react_generation is None:
+            frontend_react_generation = frontend_react_cache_digest(root)
 
     if not VALIDATION_GENERATION_RE.fullmatch(cache_generation):
         raise ValidationRuntimeError(
             f"invalid validation cache generation: {cache_generation!r}"
         )
+    if (frontend_react_generation is not None
+            and not VALIDATION_GENERATION_RE.fullmatch(frontend_react_generation)):
+        raise ValidationRuntimeError(
+            f"invalid candidate validation cache generation: {frontend_react_generation!r}"
+        )
+    current_generations = {cache_generation}
+    if frontend_react_generation is not None:
+        current_generations.add(frontend_react_generation)
     engine = engine_command(runtime)
     current_tag = image.rsplit(":", 1)[-1]
     if not VALIDATION_GENERATION_RE.fullmatch(current_tag):
@@ -1076,7 +1137,7 @@ def cleanup_validation_runtime(
             if not path.startswith(cache_root + "/"):
                 continue
             generation = path[len(cache_root) + 1:]
-            if generation == cache_generation:
+            if generation in current_generations:
                 continue
             if (
                 VALIDATION_GENERATION_RE.fullmatch(generation)
@@ -1093,7 +1154,7 @@ def cleanup_validation_runtime(
         cache_root = host_cache_root(runtime)
         if cache_root.exists():
             for path in cache_root.iterdir():
-                if path.name == cache_generation:
+                if path.name in current_generations:
                     continue
                 if path.is_symlink():
                     path.unlink()

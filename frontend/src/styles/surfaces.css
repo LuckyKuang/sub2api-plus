@@ -5,7 +5,7 @@
 .surface-card { background-color: var(--surface-fill); }
 .surface-control { background-color: var(--surface-field); color: var(--surface-text); }
 :where(.surface-control) { border-radius: var(--surface-radius-control); }
-/* Nested sub-cards inside a 12px card or 16px zone take the 8px control/item radius so corners stay concentric. */
+/* Nested sub-cards inside a 12px container or 10px card take the 6px control/item radius. */
 .surface-subcard,
 .surface-subcard-interactive {
   border: 1px solid var(--surface-edge);

@@ -109,18 +109,20 @@ test('admin keeps original horizontal reservations and fixed record chrome', asy
   const assertInset = async () => {
     const side = await page.locator('.sidebar').boundingBox()
     const card = await toolbar.boundingBox()
-    // Existing desktop shell contract is exactly 24px beyond either sidebar.
-    expect(Math.abs(card!.x - side!.x - side!.width - 24)).toBeLessThanOrEqual(1)
-    expect(Math.abs(1440 - card!.x - card!.width - 24)).toBeLessThanOrEqual(1)
+    // styles/console.css desktop shell contract: a 14px column gap on both sides.
+    expect(Math.abs(card!.x - side!.x - side!.width - 14)).toBeLessThanOrEqual(1)
+    expect(Math.abs(1440 - card!.x - card!.width - 14)).toBeLessThanOrEqual(1)
   }
   await assertInset()
   await page.getByTestId('admin-collapse').click()
-  await expect.poll(() => page.locator('.sidebar').evaluate(el => Math.round(el.getBoundingClientRect().width))).toBe(72)
+  // styles/console.css collapsed desktop shell token is 68px.
+  await expect.poll(() => page.locator('.sidebar').evaluate(el => Math.round(el.getBoundingClientRect().width))).toBe(68)
   await assertInset()
   for (const surface of [toolbar, pagination]) {
     const style = await surface.evaluate(el => ({ radius: parseFloat(getComputedStyle(el).borderRadius), border: parseFloat(getComputedStyle(el).borderTopWidth), fill: getComputedStyle(el).backgroundColor }))
     // Zone containers carry the shell page radius, never the card radius.
-    expect(style.radius).toBe(16)
+    // CONTRIBUTING.md radius ladder: zone containers are 12px, not cards.
+    expect(style.radius).toBe(12)
     expect(style.border).toBe(1)
     expect(style.fill).not.toBe('rgba(0, 0, 0, 0)')
   }
@@ -174,8 +176,8 @@ test('admin neutral theme reaches portalled controls at every transparency', asy
 test('admin mobile cards retain every field, selection and actions within original shell insets', async ({ page }, info) => {
   const theme = info.project.use.colorScheme === 'dark' ? 'dark' : 'light'
   const locale = info.project.use.locale?.startsWith('zh') ? 'zh' : 'en'
-  // console.css authorizes 12px below 768px and 16px from 768px to 1023px.
-  for (const [width, inset] of [[320, 12], [390, 12], [768, 16]]) {
+  // styles/console.css authorizes 8px below 768px and 10px from 768–1023px.
+  for (const [width, inset] of [[320, 8], [390, 8], [768, 10]]) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto(`/layout-tests/index.html?view=admin-layout&theme=${theme}&locale=${locale}`)
     const toolbar = page.locator('.table-page-layout > .layout-section-fixed').first()
@@ -525,7 +527,8 @@ test('expanded admin filter controls stack full width on a phone', async ({ page
 })
 
 
-// The accepted header has three distinct rows, with no second frame around tabs.
+// The accepted desktop heading keeps tabs and actions in one wrapping toolbar
+// below the title; narrow widths may place the right-aligned actions on a new row.
 test('risk heading places tabs between title and right aligned actions', async ({ page }, info) => {
   const theme = info.project.use.colorScheme === 'dark' ? 'dark' : 'light'
   const locale = info.project.use.locale?.startsWith('zh') ? 'zh' : 'en'
@@ -552,7 +555,10 @@ test('risk heading places tabs between title and right aligned actions', async (
     const tabBox = (await tabs.boundingBox())!
     const actionBox = (await actions.boundingBox())!
     expect(tabBox.y).toBeGreaterThan(titleBox.y + titleBox.height)
-    expect(actionBox.y).toBeGreaterThanOrEqual(tabBox.y + tabBox.height)
+    expect(actionBox.y).toBeGreaterThanOrEqual(tabBox.y)
+    // Tab order is title -> tabs -> actions. Sharing a row is valid only when
+    // the boxes do not overlap; wrapping must retain that same reading order.
+    expect(actionBox.y >= tabBox.y + tabBox.height || actionBox.x >= tabBox.x + tabBox.width).toBe(true)
     const buttonBox = (await actions.getByRole('button').last().boundingBox())!
     expect(Math.abs(buttonBox.x + buttonBox.width - actionBox.x - actionBox.width)).toBeLessThanOrEqual(1)
     const tabStyle = await tabs.evaluate(el => {
@@ -564,7 +570,7 @@ test('risk heading places tabs between title and right aligned actions', async (
   }
 })
 
-test('prompt actions follow the end time field in the same right aligned filter flow', async ({ page }, info) => {
+test('prompt actions follow the final primary control in the same right aligned filter flow', async ({ page }, info) => {
   const theme = info.project.use.colorScheme === 'dark' ? 'dark' : 'light'
   const locale = info.project.use.locale?.startsWith('zh') ? 'zh' : 'en'
   await page.route('**/api/v1/admin/prompt-audit/config', route => route.fulfill({ json: { code: 0, data: {
@@ -578,9 +584,12 @@ test('prompt actions follow the end time field in the same right aligned filter 
     const form = page.locator('.event-filters')
     const actions = form.locator('.event-actions')
     await expect(actions).toBeVisible()
-    expect(await actions.evaluate(el => el.previousElementSibling?.tagName)).toBe('LABEL')
+    // CONTRIBUTING.md filter contract: actions stay outside .filter-field and
+    // follow the final control (the advanced-filters toggle), right-aligned.
+    expect(await actions.evaluate(el => el.previousElementSibling?.classList.contains('event-filters-more'))).toBe(true)
+    expect(await actions.evaluate(el => !el.closest('.filter-field'))).toBe(true)
     expect(await actions.evaluate(el => el.parentElement?.lastElementChild === el)).toBe(true)
-    const end = (await form.locator('label').last().boundingBox())!
+    const end = (await form.locator('.event-filters-more').boundingBox())!
     const group = (await actions.boundingBox())!
     const formBox = (await form.boundingBox())!
     expect(group.y).toBeGreaterThanOrEqual(end.y)
@@ -616,14 +625,15 @@ test('proxy filters and wrapping actions share control heights and stay within t
     }))
     expect(buttons).toHaveLength(7)
     for (const button of buttons) {
-      expect(button.height).toBe(36)
+      // CONTRIBUTING.md shared control sizes: these ordinary controls are 32px.
+      expect(button.height).toBe(32)
       expect(button.x).toBeGreaterThanOrEqual(barBox.x - 1)
       expect(button.right).toBeLessThanOrEqual(barBox.x + barBox.width + 1)
     }
     const last = buttons.at(-1)!
     expect(Math.abs(last.right - barBox.x - barBox.width)).toBeLessThanOrEqual(1)
     const heights = await bar.locator('.input, .select-trigger').evaluateAll(elements => elements.map(el => el.getBoundingClientRect().height))
-    expect(new Set(heights)).toEqual(new Set([36]))
+    expect(new Set(heights)).toEqual(new Set([32]))
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
   }
 })

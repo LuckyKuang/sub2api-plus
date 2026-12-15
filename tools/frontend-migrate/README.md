@@ -1,0 +1,176 @@
+# Frontend migration tools
+
+A Python-standard-library-only Phase 0/1 tool suite. No installation, network
+access, npm/pnpm, or third-party schema package is required. Python 3.11+ and Git
+are required. Run from the repository root:
+
+```bash
+python3 tools/frontend-migrate/dossier.py --vue frontend/src/views/user/KeysView.vue --output /tmp/keys.json
+python3 tools/frontend-migrate/scaffold.py --dossier /tmp/keys.json --target frontend-react/src/features/keys
+python3 tools/frontend-migrate/upstream_delta.py --base <base-sha> --head <head-sha> --output /tmp/delta.json
+python3 tools/frontend-migrate/parity_check.py --manifest frontend-migration.json
+python3 tools/frontend-migrate/manifest.py --path frontend-migration.json
+python3 tools/frontend-migrate/ledger_check.py --ledger docs/frontend-migration/ledger.md --manifest frontend-migration.json
+```
+
+The package also supports `python3 -m frontend_migrate` when run from this tool
+directory. Every command accepts global `--root REPO` and `--json`. Add `--help` for all
+options. Exit codes are `0` success, `1` failed checks or dossier blockers, and
+`2` invalid/corrupt input.
+
+## Commands and outputs
+
+### Inventory
+
+```bash
+python3 -m frontend_migrate inventory --output /tmp/inventory
+python3 -m frontend_migrate inventory --check /tmp/inventory
+```
+
+`inventory` uses `git ls-files -z` for both `frontend/` and `frontend-react/`.
+Untracked files are excluded; tracked files missing from the worktree fail.
+`generated.json` records the exact ordered paths, counts, categories, route
+records, imports/direct requests, SFC parse evidence, and external references.
+Markdown category lists, `routes.md`, and `summary.json` are also emitted. Counts
+are computed independently of any documentation; they are not hard-coded.
+`--check` recomputes the complete document and reports missing/extra paths.
+Outputs use exclusive creation and never overwrite an existing file.
+
+### Dossier
+
+`dossier.py` accepts a tracked or untracked Vue path inside the repository. It
+returns blocks, imports (including dynamic imports and Vue aliases), components,
+API dependencies, locale/i18n keys, storage keys, browser APIs, timers, realtime,
+state, lifecycle, directives, emitted/DOM events, route records, permission
+evidence, related tests, mapping decisions, blockers, and unknowns. JSON and
+Markdown output are deterministic. Markdown is selected by a `.md` suffix.
+
+The parser recognizes empty/simple/Options API/`script setup` SFCs and scoped or
+plain blocks. Unclosed blocks, duplicate scripts, invalid top-level content,
+missing inputs, and non-UTF-8 text are diagnosed. Parse findings remain available
+in JSON even for malformed SFCs; a dossier with blockers exits `1`.
+
+### Mapping registries
+
+`python3 -m frontend_migrate registry` prints versioned component, directive,
+composable, and store registries. `--write` creates `registry.json` in this tool
+directory and refuses to replace it. `dossier.py --registry FILE` loads an edited
+registry. Names are matched across PascalCase/kebab-case/path/basename forms.
+Unknown components, directives, composables, and stores are blockers, not silent
+fallbacks. Registry targets are architectural decisions requiring review.
+
+### Unverified scaffold
+
+```bash
+python3 -m frontend_migrate scaffold --dossier /tmp/keys.json --target frontend-react/src/features/keys --write
+```
+
+Without `--write`, this is a dry run. The compatibility `scaffold.py` writes by
+default, matching the playbook. Existing targets/files are never overwritten.
+Output is a `.tsx` skeleton, `BEHAVIOR_CHECKLIST.md`, and
+`migration-status.json`, all explicitly `unverified`. No correctness claim is
+made. Malformed dossiers and unresolved mapping blockers are refused.
+
+### Contracts and manifest
+
+```bash
+python3 -m frontend_migrate contract frontend/src/api/example.ts
+python3 -m frontend_migrate contract frontend/src/utils/date.ts --write-target frontend-react/src/utils/date.ts
+python3 -m frontend_migrate manifest --generate --path /tmp/manifest.json --plus-baseline HEAD --upstream-baseline HEAD --owner-task 1.1
+python3 -m frontend_migrate manifest --path frontend-migration.json --inventory /tmp/inventory/generated.json
+python3 -m frontend_migrate manifest --path frontend-migration.json --unmapped-base <sha> --unmapped-head <sha>
+```
+
+The contract command extracts exports, types, constants, locale keys, functions,
+and endpoint literals. Its guarded codemod only accepts deterministic contract,
+pure-logic, and locale inputs. It copies content with explicit warnings; Vue
+runtime/reactive/lifecycle semantics and Vue component imports are refused.
+This is extraction plus a safety gate, **not** a general TypeScript transpiler.
+
+The manifest generator creates one pending entry per tracked input across both
+inventoried trees and a proposed target. It never claims the proposed paths
+exist or are ported. Manifest validation implements the conditional rules from
+the checked-in schema: `skipped` has no targets and requires reason plus
+evidence; every other status requires a target; `ported` additionally requires
+route/API/i18n/storage arrays, tests, evidence, and existing target/test/evidence
+files. Pending targets may be plans. Duplicate sources, missing ported files,
+unsafe paths, and coverage gaps fail. The unmapped-change gate compares a
+trusted Git pair against manifest source coverage.
+
+### Upstream delta
+
+```bash
+python3 tools/frontend-migrate/upstream_delta.py --base <sha> --head <sha> --output /tmp/delta.json
+python3 tools/frontend-migrate/upstream_delta.py --path upstream-frontend-delta.json --base <sha> --head <sha>
+```
+
+The generator resolves full commit SHAs locally, uses `git diff --no-renames
+--name-status -z`, and represents renames as deletion plus addition. It
+classifies each changed `frontend/` path as contract, pure logic, component,
+page, test, asset, configuration, or conflict and assigns conservative risk.
+Draft rows are `pending`. `--manifest` may attach approved target/test mappings.
+
+Validation independently recomputes the path/operation set, rejects duplicates,
+missing/substituted paths, stale or swapped SHAs, pending rows (when complete),
+weak skip reasons, absent migrated targets, and non-surviving tests. Deletions
+using `removedPaths` must no longer exist at head and must have prior evidence.
+The tool does not contact GitHub, fetch credentials, or determine trusted upstream
+identity; callers must supply the authoritative repository/base/head pair and
+keep that evidence outside this package.
+
+### Parity and ledger
+
+```bash
+python3 -m frontend_migrate parity --manifest frontend-migration.json --require-complete
+python3 -m frontend_migrate ledger --ledger docs/frontend-migration/ledger.md --manifest frontend-migration.json --mirror openspec/changes/react-frontend-full-rewrite/tasks.md
+```
+
+Parity compares static route paths, API endpoint literals, locale leaf keys, and
+storage key literals between Vue and React trees. It excludes test and layout
+fixture inputs, expands the existing dynamic admin-support resource map and Vue
+route aliases, recognizes React `route()`/JSX/template declarations, resolves
+simple same-module API base constants, and normalizes path-parameter names.
+Both missing and extra values are reported. `--require-complete` refuses
+pending/in-progress entries. Prefixes support the final cutover
+(`--vue-prefix`/`--react-prefix`). Historical Vue paths resolve through the
+current inventory; after cutover, use a preserved inventory and React prefixes
+as appropriate.
+
+Ledger checking parses durable Markdown table rows, validates statuses and owner
+references, requires complete tasks to have evidence, rejects completed tasks
+with non-ported entries and mixed statuses under one owner, and optionally
+compares an ignored OpenSpec checkbox mirror. CI uses the durable ledger without
+the mirror.
+
+## Tests
+
+Formal tests must run in the project's validation container, never on the host:
+
+```bash
+python3 -m unittest discover -s tools/frontend-migrate/tests -t tools/frontend-migrate -v
+```
+
+Tests create temporary Git repositories and cover success, failure, boundary,
+corrupt input, duplicate/missing paths, traversal, overwrite refusal, schema
+conditionals, renames, stale deltas, parity failures, and ledger drift. No live
+repository files or remotes are modified.
+
+## Limitations
+
+- Static extraction is lexical, not a JS/TS/Vue AST. Dynamic keys, aliases,
+  re-exports, generated routes, computed imports, macros, and runtime behavior
+  need human review; unknowns are surfaced rather than guessed.
+- SFC script blocks are treated as opaque text for tag boundaries. A literal
+  closing `</script>` inside a JS string is not valid HTML-style SFC escaping and
+  is conservatively rejected/truncated as malformed.
+- Route extraction handles explicit lazy route declarations and the existing
+  `adminSupport` resource map, not arbitrary router composition.
+- Test association uses filename/layout conventions; it cannot prove coverage.
+- Existence of tests/evidence is not a passing result. Browser, unit, layout,
+  accessibility, security, and lifecycle evidence must be supplied by the owning
+  validation workflow.
+- The bundled schema validator supports the assertion keywords used by the two
+  schemas and fails closed on unsupported keywords. It does not implement the
+  entire JSON Schema specification.
+- Upstream trust/repository identity and CI wiring are intentionally outside this
+  tool suite.

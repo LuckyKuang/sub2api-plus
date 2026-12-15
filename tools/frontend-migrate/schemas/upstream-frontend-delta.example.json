@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "base": "aa5d53fe81509314f371d53e3b3aa6495ac88b00",
+  "head": "b0d97176144fddc6e860a011bb43e10397650165",
+  "repository": "Wei-Shaw/sub2api",
+  "files": [
+    {
+      "path": "frontend/src/api/example.ts",
+      "changeType": "modified",
+      "classification": "contract",
+      "reactTargets": ["frontend/src/api/example.ts"],
+      "status": "migrated",
+      "tests": ["frontend/src/api/__tests__/example.spec.ts"],
+      "notes": ["Request and response contract preserved."],
+      "risk": "medium"
+    },
+    {
+      "path": "frontend/src/views/ExampleView.vue",
+      "changeType": "added",
+      "classification": "page",
+      "reactTargets": ["frontend/src/features/example/pages/ExamplePage.tsx"],
+      "status": "pending",
+      "notes": ["Generate dossier before implementation."],
+      "risk": "high"
+    },
+    {
+      "path": "frontend/src/views/ConflictingView.vue",
+      "changeType": "modified",
+      "classification": "conflict",
+      "status": "skipped",
+      "skipReason": "Conflicts with the Plus-owned security boundary documented in docs/SECURITY_AUDIT_CONTENT_COVERAGE.md.",
+      "notes": ["React behavior remains authoritative."],
+      "risk": "high"
+    },
+    {
+      "path": "frontend/src/views/Removed.vue",
+      "changeType": "deleted",
+      "classification": "page",
+      "risk": "high",
+      "removedPaths": ["frontend/src/features/removed/Page.tsx"],
+      "tests": ["frontend/src/app/__tests__/removedRoute.spec.ts"],
+      "status": "migrated"
+    }
+  ]
+}
