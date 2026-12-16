@@ -95,8 +95,15 @@ P2 added 26 Settings owner/image-task scenarios and expanded the existing
 Settings suites. The combined reauth/account/settings run passes 102/102 with
 typecheck, test-file ESLint and migration checks in WSL2 Docker. The two legacy
 Settings production files still have 18 pre-existing ESLint errors; no new test
-lint errors were introduced. Exhaustive runtime parameter matrices and some
-access-key/email-preview variants remain unported.
+lint errors were introduced.
+
+A follow-up added 42 Settings variants for Codex runtime matrices, access-key
+confirmation/expiry and email-template preview/restore. The six-suite run passes
+108/108 with typecheck and scoped test ESLint in WSL2 Docker. Email preview now
+uses React `srcDoc` so the iframe renders. Source comparison still finds pending
+SettingsView coverage for monitoring/probe modes, upstream error catalog, Codex
+transport, scheduler/Grok/Ollama controls, provider enablement, OAuth/passkey/OIDC,
+platform quotas, recharge/rebate and remaining gateway fields.
 
 P2 migrated all 85 Vue account-creation scenarios into 95 React cases. The suite
 covers provider payloads, OAuth/session/PAT/device/refresh/setup-token branches,

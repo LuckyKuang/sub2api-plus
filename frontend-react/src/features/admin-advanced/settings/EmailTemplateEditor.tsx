@@ -611,7 +611,7 @@ export default function EmailTemplateEditor(props: any) {
                             <div className="surface-inset p-3">
                               <iframe className="h-[36rem] w-full rounded-md border border-[var(--surface-edge)] bg-white"
                                 sandbox=""
-                                srcdoc={previewHtml.value}
+                                srcDoc={previewHtml.value}
                                 title={t('admin.settings.emailTemplates.livePreview')}></iframe>
                             </div>
                           </div>
