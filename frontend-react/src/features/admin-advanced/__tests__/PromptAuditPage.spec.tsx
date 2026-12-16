@@ -4,16 +4,34 @@ import PromptAuditPage from '../PromptAuditPage'
 import { renderWithQuery } from '../testUtils'
 
 const api = vi.hoisted(() => ({ config: vi.fn(), update: vi.fn(), probe: vi.fn(), runtime: vi.fn(), events: vi.fn(), event: vi.fn(), delete: vi.fn(), batchDelete: vi.fn(), previewDelete: vi.fn(), deleteByFilter: vi.fn(), all: vi.fn() }))
-vi.mock('../api', async importOriginal => ({ ...(await importOriginal<typeof import('../api')>()), promptAPI: api, groupsAPI: { all: api.all } }))
+const promptAPI = vi.hoisted(() => ({
+  getConfig: api.config,
+  updateConfig: api.update,
+  probeEndpoint: api.probe,
+  getRuntime: api.runtime,
+  listEvents: api.events,
+  getEvent: api.event,
+  deleteEvent: api.delete,
+  batchDeleteEvents: api.batchDelete,
+  previewDelete: api.previewDelete,
+  deleteEventsByFilter: api.deleteByFilter,
+  listGroups: api.all,
+}))
+vi.mock('@/features/prompt-audit/api', () => ({ default: promptAPI, promptAuditAPI: promptAPI }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, values?: Record<string, unknown>) => values?.count === undefined ? key : `${key}:${values.count}` }) }))
+vi.mock('@/lib/vueCompat', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/vueCompat')>()),
+  useI18n: () => ({ locale: { value: 'en' }, t: (key: string, values?: Record<string, unknown>) => values?.count === undefined ? key : `${key}:${values.count}` }),
+}))
 const config = { enabled: true, blocking_enabled: false, store_pass_events: false, effective_mode: 'async_audit', strategy: 'priority', worker_count: 4, queue_capacity: 100, scanners: [], all_groups: true, group_ids: [], endpoints: [], config_version: 3, updated_at: '', change_summary: '' }
 const event = { id: 9, snapshot: { request_id: 'req-9', user_email: 'u@example.test', model: 'gpt', full_prompt: 'bounded', redacted_preview: 'bounded', full_prompt_truncated: false }, decision: 'flag', risk_level: 'medium', action: 'Warn', categories: [], issue_summaries: [], latency_ms: 1, created_at: '2026-01-01T00:00:00Z' }
 
+const runtime = { process_status: 'running', effective_mode: 'async_audit', expected_config_version: 3, active_config_version: 3, worker_active: 1, worker_total: 4, queue_capacity: 100, queue: { staging: 0, queued: 0, processing: 0, retry: 0, done: 5, failed: 0, active: 0 }, processed_total: 5, failed_total: 0, enqueued_total: 5, dropped_total: 0, extraction_attempted: 0, extraction_succeeded: 0, extraction_empty: 0, extraction_failed: 0, database_status: 'ok', redis_status: 'ok', endpoints: {}, guard_metrics: { total: 0, allowed: 0, flagged: 0, blocked: 0, unavailable: 0, invalid: 0, timeouts: 0, failovers: 0, bulkhead_full: 0, record_failed: 0 } }
 describe('PromptAuditPage deletion scope', () => {
   beforeEach(() => {
-    vi.clearAllMocks(); api.config.mockResolvedValue(config); api.runtime.mockResolvedValue({ process_status: 'running', worker_active: 1, worker_total: 4, processed_total: 5 }); api.all.mockResolvedValue([])
+    vi.clearAllMocks(); api.config.mockResolvedValue(config); api.runtime.mockResolvedValue(runtime); api.all.mockResolvedValue([])
     api.events.mockResolvedValue({ items: [event], total: 1, page: 1, page_size: 20, pages: 1 })
-    api.previewDelete.mockResolvedValue({ matched_count: 12, snapshot_max_id: 50, filter_hash: 'hash', confirmation_token: 'confirmation', expires_at: '' })
+    api.previewDelete.mockResolvedValue({ matched_count: 12, snapshot_max_id: 50, filter_hash: 'hash', confirmation_token: 'confirmation', expires_at: '2026-01-01T00:00:00Z' })
     api.deleteByFilter.mockResolvedValue({ deleted_events: 12 })
   })
   // Success: filter deletion uses the applied filter snapshot and the exact preview proof, never a fresh current filter.
@@ -27,16 +45,27 @@ describe('PromptAuditPage deletion scope', () => {
     expect(screen.getByRole('tab', { name: 'admin.promptAudit.tabs.events' })).toBeVisible()
     expect(api.delete).not.toHaveBeenCalled()
   })
+  it('keeps the audit tabs available when runtime details are incomplete', async () => {
+    api.runtime.mockResolvedValue({})
+    renderWithQuery(<PromptAuditPage />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'admin.promptAudit.tabs.events' }))
+    expect(screen.getByRole('tab', { name: 'admin.promptAudit.tabs.events' })).toBeVisible()
+    expect(api.delete).not.toHaveBeenCalled()
+  })
   it('binds filter deletion to the preview snapshot and confirmation token', async () => {
     renderWithQuery(<PromptAuditPage />)
     fireEvent.click(await screen.findByRole('tab', { name: 'admin.promptAudit.tabs.events' }))
-    fireEvent.change(await screen.findByLabelText('admin.promptAudit.filters.keyword'), { target: { value: 'needle' } })
-    fireEvent.click(screen.getByText('common.apply'))
-    await screen.findByText('req-9')
-    fireEvent.click(screen.getByText('admin.promptAudit.deleteByFilter'))
-    fireEvent.click(screen.getByText('admin.promptAudit.previewDelete'))
-    await screen.findByText('admin.promptAudit.matchedCount:12')
-    fireEvent.click(screen.getByTestId('prompt-confirm-filter-delete'))
+    const keyword = await screen.findByLabelText('admin.promptAudit.events.keyword')
+    fireEvent.change(keyword, { target: { value: 'needle' } })
+    expect(keyword).toHaveValue('needle')
+    fireEvent.click(screen.getByText('common.search'))
+    await waitFor(() => expect(api.events).toHaveBeenLastCalledWith(expect.objectContaining({ keyword: 'needle' }), 1, 20))
+    await screen.findByText('u@example.test')
+    fireEvent.click(screen.getByText('admin.promptAudit.events.deleteByFilter'))
+    await screen.findByRole('dialog', { name: 'admin.promptAudit.events.filterDeleteDialogTitle' })
+    fireEvent.click(screen.getByText('admin.promptAudit.events.filterDeletePreviewAction'))
+    await screen.findByText('admin.promptAudit.events.filterDeleteCount:12')
+    fireEvent.click(screen.getByRole('button', { name: 'admin.promptAudit.events.confirmFilterDelete' }))
     await waitFor(() => expect(api.deleteByFilter).toHaveBeenCalledWith(expect.objectContaining({ keyword: 'needle' }), expect.objectContaining({ snapshot_max_id: 50, filter_hash: 'hash', confirmation_token: 'confirmation' })))
   })
   // Boundary: deleting one ID uses the single endpoint; batch deletion never silently widens to a filter.
@@ -44,7 +73,7 @@ describe('PromptAuditPage deletion scope', () => {
     api.delete.mockResolvedValue({ deleted_events: 1 })
     renderWithQuery(<PromptAuditPage />)
     fireEvent.click(await screen.findByRole('tab', { name: 'admin.promptAudit.tabs.events' }))
-    await screen.findByText('req-9')
+    await screen.findByText('u@example.test')
     fireEvent.click(screen.getByText('common.delete'))
     expect(await screen.findByText('admin.promptAudit.events.deleteConfirmMessage:1')).toBeInTheDocument()
     fireEvent.click(screen.getAllByText('common.delete').at(-1)!)
@@ -56,9 +85,10 @@ describe('PromptAuditPage deletion scope', () => {
     api.previewDelete.mockRejectedValue(new Error('preview failed'))
     renderWithQuery(<PromptAuditPage />)
     fireEvent.click(await screen.findByRole('tab', { name: 'admin.promptAudit.tabs.events' }))
-    await screen.findByText('req-9')
-    fireEvent.click(screen.getByText('admin.promptAudit.deleteByFilter'))
-    fireEvent.click(screen.getByText('admin.promptAudit.previewDelete'))
+    await screen.findByText('u@example.test')
+    fireEvent.click(screen.getByText('admin.promptAudit.events.deleteByFilter'))
+    await screen.findByRole('dialog', { name: 'admin.promptAudit.events.filterDeleteDialogTitle' })
+    fireEvent.click(screen.getByText('admin.promptAudit.events.filterDeletePreviewAction'))
     await waitFor(() => expect(api.previewDelete).toHaveBeenCalled())
     expect(screen.queryByTestId('prompt-confirm-filter-delete')).not.toBeInTheDocument()
     expect(api.deleteByFilter).not.toHaveBeenCalled()

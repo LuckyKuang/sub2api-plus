@@ -11,8 +11,33 @@ const scheduledAPI = vi.hoisted(() => ({ listByAccount: vi.fn(), create: vi.fn()
 vi.mock('@/api/admin/errorPassthrough', () => ({ default: errorAPI }))
 vi.mock('@/api/admin/scheduledTests', () => ({ default: scheduledAPI }))
 vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
-vi.mock('@/stores/auth', () => ({ useAuthStore: { getState: () => ({ user: { id: 99 } }) } }))
-vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: { showToast: ReturnType<typeof vi.fn> }) => unknown) => selector({ showToast: vi.fn() }), { getState: () => ({ showToast: vi.fn() }) }) }))
+const authState = vi.hoisted(() => ({
+  user: { id: 99, role: 'admin' },
+  token: 'test-token',
+  isAuthenticated: true,
+  isAdmin: true,
+  isSimpleMode: false,
+  runMode: 'standard'
+}))
+const appState = vi.hoisted(() => ({
+  showSuccess: vi.fn(),
+  showError: vi.fn(),
+  showInfo: vi.fn(),
+  showWarning: vi.fn(),
+  showToast: vi.fn()
+}))
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: Object.assign(
+    (selector?: (state: typeof authState) => unknown) => selector ? selector(authState) : authState,
+    { getState: () => authState, subscribe: () => () => undefined }
+  )
+}))
+vi.mock('@/stores/app', () => ({
+  useAppStore: Object.assign(
+    (selector?: (state: typeof appState) => unknown) => selector ? selector(appState) : appState,
+    { getState: () => appState, subscribe: () => () => undefined }
+  )
+}))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -49,13 +74,34 @@ describe('account tool parity panels', () => {
     expect(errorAPI.create.mock.calls[0][0]).toMatchObject({ name: 'Rate limit', keywords: ['rate limit'], passthrough_code: false, response_code: 429, passthrough_body: true, custom_message: null })
   })
 
+  it('drops late scheduled-test plans after the selected account changes', async () => {
+    let resolveFirst!: (value: ReturnType<typeof plan>[]) => void
+    scheduledAPI.listByAccount
+      .mockReturnValueOnce(new Promise(resolve => { resolveFirst = resolve }))
+      .mockResolvedValueOnce([{ ...plan(2, 2), model_id: 'current-model' }])
+    const view = render(<ScheduledTestsPanel show={false} onClose={() => undefined} accountId={1} modelOptions={[{ value: 'gpt-5', label: 'gpt-5' }]} />, { wrapper })
+    view.rerender(<ScheduledTestsPanel show onClose={() => undefined} accountId={1} modelOptions={[{ value: 'gpt-5', label: 'gpt-5' }]} />)
+    await waitFor(() => expect(scheduledAPI.listByAccount).toHaveBeenCalledWith(1))
+    view.rerender(<ScheduledTestsPanel show onClose={() => undefined} accountId={2} modelOptions={[{ value: 'gpt-5', label: 'gpt-5' }]} />)
+    expect(await screen.findByText('current-model')).toBeVisible()
+    await act(async () => {
+      resolveFirst([{ ...plan(1, 1), model_id: 'stale-model' }])
+      await Promise.resolve()
+    })
+    expect(screen.queryByText('stale-model')).not.toBeInTheDocument()
+    expect(screen.getByText('current-model')).toBeVisible()
+  })
+
   it('drops late scheduled-test results after the selected account changes', async () => {
     let resolveResults!: (value: Array<{ id: number; response_text: string }>) => void
     scheduledAPI.listResults.mockReturnValue(new Promise(resolve => { resolveResults = resolve }))
     const user = userEvent.setup()
-    const view = render(<ScheduledTestsPanel open onClose={() => undefined} accountId={1} modelOptions={[{ value: 'gpt-5', label: 'gpt-5' }]} />, { wrapper })
-    await user.click(await screen.findByRole('button', { name: 'Results' }))
-    view.rerender(<ScheduledTestsPanel open onClose={() => undefined} accountId={2} modelOptions={[{ value: 'gpt-5', label: 'gpt-5' }]} />)
+    const view = render(<ScheduledTestsPanel show={false} onClose={() => undefined} accountId={1} modelOptions={[{ value: 'gpt-5', label: 'gpt-5' }]} />, { wrapper })
+    view.rerender(<ScheduledTestsPanel show onClose={() => undefined} accountId={1} modelOptions={[{ value: 'gpt-5', label: 'gpt-5' }]} />)
+    await user.click(await screen.findByText('gpt-5'))
+    expect(await screen.findByText('admin.scheduledTests.results')).toBeVisible()
+    expect(scheduledAPI.listResults).toHaveBeenCalledWith(1, 20)
+    view.rerender(<ScheduledTestsPanel show onClose={() => undefined} accountId={2} modelOptions={[{ value: 'gpt-5', label: 'gpt-5' }]} />)
     await act(async () => { resolveResults([{ id: 1, response_text: 'stale-response' }]); await Promise.resolve() })
     await waitFor(() => expect(screen.queryByText('stale-response')).not.toBeInTheDocument())
   })

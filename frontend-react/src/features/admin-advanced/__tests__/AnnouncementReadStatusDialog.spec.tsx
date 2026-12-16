@@ -24,7 +24,7 @@ describe('AnnouncementReadStatusDialog', () => {
   it('closes by aborting active requests and clearing debounced reloads', async () => {
     let activeSignal: AbortSignal | undefined
     readStatus.mockImplementation(async (...args: unknown[]) => {
-      activeSignal = (args[4] as { signal?: AbortSignal } | undefined)?.signal
+      activeSignal = args[4] as AbortSignal | undefined
       return new Promise(() => {})
     })
     const onClose = vi.fn()

@@ -70,8 +70,8 @@ export default function ResetPasswordPage() {
       {' '}
       <Link to="/login" className="font-medium text-primary-600 transition-colors hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300">{t('auth.signIn')}</Link>
     </p>}>
-    {invalid ? <div className="space-y-6">
-      <div className="rounded-lg border border-amber-200 bg-amber-50/[0.15] p-6 dark:border-amber-800/50 dark:bg-amber-900/20">
+    {invalid ? <form onSubmit={event => event.preventDefault()} className="space-y-6">
+      <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50/[0.15] p-6 dark:border-amber-800/50 dark:bg-amber-900/20">
         <div className="flex flex-col items-center gap-4 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-100/[0.15] dark:bg-amber-800/50">
             <Icon name="exclamationCircle" size="lg" className="text-amber-600 dark:text-amber-400" />
@@ -85,7 +85,8 @@ export default function ResetPasswordPage() {
       <div className="text-center">
         <Link to="/forgot-password" className="inline-flex items-center gap-2 font-medium text-primary-600 transition-colors hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300">{t('auth.requestNewResetLink')}</Link>
       </div>
-    </div> : success ? <div className="space-y-6">
+      <button type="submit" disabled className="btn btn-primary w-full">{t('auth.resetPassword')}</button>
+    </form> : success ? <div className="space-y-6">
       <div className="rounded-lg border border-green-200 bg-green-50/[0.15] p-6 dark:border-green-800/50 dark:bg-green-900/20">
         <div className="flex flex-col items-center gap-4 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-100/[0.15] dark:bg-green-800/50">

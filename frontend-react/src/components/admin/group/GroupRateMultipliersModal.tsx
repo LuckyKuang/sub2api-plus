@@ -189,12 +189,16 @@ export default function GroupRateMultipliersModal(props: Props) {
       const entry = localEntries.value.find(e => e.user_id === userId)
       if (!entry) return
       if (value.trim() === '') {
-        entry.rate_multiplier = null
+        localEntries.value = localEntries.value.map((entry) =>
+          entry.user_id === userId ? { ...entry, rate_multiplier: null } : entry,
+        )
         return
       }
       const num = parseFloat(value)
       if (!Number.isFinite(num) || num <= 0) return
-      entry.rate_multiplier = num
+      localEntries.value = localEntries.value.map((entry) =>
+        entry.user_id === userId ? { ...entry, rate_multiplier: num } : entry,
+      )
     }
 
     // 本地删除

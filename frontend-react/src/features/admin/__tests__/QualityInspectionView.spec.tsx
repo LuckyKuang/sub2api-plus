@@ -1,10 +1,11 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { initI18n, setLocale } from '@/i18n'
+import { MemoryRouter } from 'react-router-dom'
 import { renderWithQuery } from '@/features/admin-advanced/testUtils'
 import * as api from '@/api/admin/qualityInspection'
 import type { QualityPlan, QualityRun } from '@/api/admin/qualityInspection'
-import QualityInspectionPage from '../QualityInspectionPage'
+import QualityInspectionView from '../QualityInspectionView'
 
 vi.mock('@/api/admin/qualityInspection')
 const question = { id: 'numeric', version: 'bank-2', title: 'Calculation', kind: 'number' as const, prompt: '17 * 19', instructions: '', expected: '323', choices: [], unit: '', rounds: 1, enabled: true }
@@ -33,7 +34,7 @@ beforeEach(async () => {
 })
 
 async function mount() {
-  renderWithQuery(<QualityInspectionPage />)
+  renderWithQuery(<MemoryRouter><QualityInspectionView /></MemoryRouter>)
   await screen.findByText('Plan 1')
 }
 async function action(label: string, more = 'More') {

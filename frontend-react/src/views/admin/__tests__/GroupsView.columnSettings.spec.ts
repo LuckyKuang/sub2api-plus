@@ -3,14 +3,15 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import GroupsPage from '@/features/admin/GroupsPage'
+import GroupsView from '@/features/admin/GroupsView'
 
-const groupsAPI = vi.hoisted(() => ({ list: vi.fn(), getUsageSummary: vi.fn(), getCapacitySummary: vi.fn(), getModelAllowlistCandidates: vi.fn(), getAllIncludingInactive: vi.fn() }))
+const groupsAPI = vi.hoisted(() => ({ list: vi.fn(), getUsageSummary: vi.fn(), getCapacitySummary: vi.fn(), getModelAllowlistCandidates: vi.fn(), getLiveCapability: vi.fn(), getAllIncludingInactive: vi.fn() }))
 vi.mock('@/api/admin/groups', () => ({ default: groupsAPI }))
 vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
 const auth = vi.hoisted(() => ({ user: { id: 99 }, isSimpleMode: false }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: { getState: () => auth } }))
-vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: { showToast: ReturnType<typeof vi.fn> }) => unknown) => selector({ showToast: vi.fn() }), { getState: () => ({ showToast: vi.fn() }) }) }))
+const toast = vi.hoisted(() => vi.fn())
+vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: { showToast: ReturnType<typeof vi.fn>; showError: ReturnType<typeof vi.fn>; showSuccess: ReturnType<typeof vi.fn> }) => unknown) => selector({ showToast: toast, showError: toast, showSuccess: toast }), { getState: () => ({ showToast: toast, showError: toast, showSuccess: toast }) }) }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -24,11 +25,13 @@ beforeEach(() => {
   groupsAPI.list.mockResolvedValue({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 })
   groupsAPI.getUsageSummary.mockResolvedValue([])
   groupsAPI.getCapacitySummary.mockResolvedValue([])
+  groupsAPI.getModelAllowlistCandidates.mockResolvedValue([])
+  groupsAPI.getLiveCapability.mockResolvedValue({ supported: false })
   auth.isSimpleMode = false
   groupsAPI.getAllIncludingInactive.mockResolvedValue([])
 })
 
-const mount = () => render(createElement(GroupsPage), { wrapper })
+const mount = () => render(createElement(GroupsView), { wrapper })
 
 const fields = () => Array.from(document.querySelectorAll('thead th'), th => th.getAttribute('data-field'))
 const defaults = ['name', 'platform', 'billing_type', 'rate_multiplier', 'is_exclusive', 'account_count', 'capacity', 'usage', 'status', 'actions']
@@ -71,15 +74,15 @@ describe('admin GroupsView column settings', () => {
   })
   it('toggles a column and persists hidden column keys', async () => {
     const user = await ready()
-    await user.click(screen.getByRole('button', { name: 'Columns' }))
-    await user.click(screen.getByRole('button', { name: 'Usage' }))
+    await user.click(screen.getByRole('button', { name: 'admin.groups.columnSettings' }))
+    await user.click(screen.getByRole('button', { name: 'admin.groups.columns.usage' }))
     expect(fields()).toEqual(defaults.filter(key => key !== 'usage'))
     expect(hidden()).toEqual(['id','usage'])
   })
   it('can show the id column from column settings', async () => {
     const user = await ready()
-    await user.click(screen.getByRole('button', { name: 'Columns' }))
-    await user.click(screen.getByRole('button', { name: 'ID' }))
+    await user.click(screen.getByRole('button', { name: 'admin.groups.columnSettings' }))
+    await user.click(screen.getByRole('button', { name: 'admin.groups.columns.id' }))
     expect(fields()).toEqual(['name','id', ...defaults.slice(1)])
     expect(hidden()).toEqual([])
   })
@@ -88,17 +91,17 @@ describe('admin GroupsView column settings', () => {
     const user = await ready()
     expect(groupsAPI.getUsageSummary).not.toHaveBeenCalled()
     expect(groupsAPI.getCapacitySummary).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: 'Columns' }))
-    await user.click(screen.getByRole('button', { name: 'Usage' }))
+    await user.click(screen.getByRole('button', { name: 'admin.groups.columnSettings' }))
+    await user.click(screen.getByRole('button', { name: 'admin.groups.columns.usage' }))
     expect(groupsAPI.getUsageSummary).toHaveBeenCalledWith()
     expect(groupsAPI.getCapacitySummary).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: 'Capacity' }))
+    await user.click(screen.getByRole('button', { name: 'admin.groups.columns.capacity' }))
     expect(groupsAPI.getUsageSummary).toHaveBeenCalledTimes(1)
     expect(groupsAPI.getCapacitySummary).toHaveBeenCalledTimes(1)
   })
   it('renders yesterday usage between today and total', async () => {
     groupsAPI.getUsageSummary.mockResolvedValue([{ group_id: 4, today_cost: 1.25, yesterday_cost: 2.5, total_cost: 9.75 }])
     await ready()
-    await waitFor(() => expect(document.querySelector('td[data-field="usage"]')?.textContent).toMatch(/Today\$1.25Yesterday\$2.50Total\$9.75/))
+    await waitFor(() => expect(document.querySelector('td[data-field="usage"]')?.textContent).toMatch(/admin\.groups\.usageToday\$1.25admin\.groups\.usageYesterday\$2.50admin\.groups\.usageTotal\$9.75/))
   })
 })

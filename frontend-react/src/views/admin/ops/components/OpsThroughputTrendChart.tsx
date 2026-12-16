@@ -3,7 +3,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/views/admin/ops/components/OpsThroughputTrendChart.vue
 import { useSetup, ref, computed, watch, useI18n, cls, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
+import { Fragment, useCallback } from 'react'
 import { chartTooltipStyle } from '@/utils/chartTooltip'
 import { useDocumentDarkMode } from '@/lib/vueCompatServices'
 import { Chart as ChartJS, CategoryScale, Filler, Legend, LineElement, LinearScale, PointElement, Title, Tooltip } from 'chart.js'
@@ -186,6 +186,9 @@ export default function OpsThroughputTrendChart(props: Props) {
     return { t, emit, resetZoom, downloadChart, state, throughputChartRef, chartData, options }
   }, props)
   const { t, emit, resetZoom, downloadChart, state, throughputChartRef, chartData, options } = $s
+  const setThroughputChartRef = useCallback((instance: any) => {
+    if (throughputChartRef.value !== instance) throughputChartRef.value = instance
+  }, [])
   return (
     <>
       <div className={cls("glass-surface flex h-full min-w-0 flex-col p-6", props.className)}>
@@ -240,7 +243,7 @@ export default function OpsThroughputTrendChart(props: Props) {
                     </button>))}
                 </div> : null}
               <div className="min-h-0 min-w-0 flex-1">
-                {state.value === 'ready' && chartData.value ? <Line data={chartData.value} options={options.value} ref={(instance: any) => { throughputChartRef.value = instance }} /> : <div className="flex h-full items-center justify-center">
+                {state.value === 'ready' && chartData.value ? <Line data={chartData.value} options={options.value} ref={setThroughputChartRef} /> : <div className="flex h-full items-center justify-center">
                     {state.value === 'loading' ? <div className="animate-pulse text-sm text-gray-400">{t('common.loading')}</div> : <EmptyState title={t('common.noData')} description={t('admin.ops.charts.emptyRequest')} />}
                   </div>}
               </div>

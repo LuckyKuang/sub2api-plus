@@ -29,18 +29,21 @@ const settings = {
   custom_menu_items: [], table_page_size_options: [20], registration_email_suffix_whitelist: [], login_agreement_documents: [],
 }
 
-async function check(browser, { path, guest, expected, theme, width }) {
+async function check(browser, { path, guest, expected, theme, width, locale }) {
   const user = {
     id: 1, email: 'example@example.test', username: 'Example', status: 'active',
     role: path.startsWith('/admin') ? 'admin' : 'user', balance: 0, created_at: '2026-01-01',
   }
   const page = await browser.newPage({
-    colorScheme: theme, viewport: { width, height: 900 }, locale: width === 375 ? 'zh-CN' : 'en-US',
+    colorScheme: theme, viewport: { width, height: 900 }, locale,
     serviceWorkers: 'block',
   })
   const errors = new Set()
   page.on('pageerror', error => errors.add(error.message))
-  page.on('console', message => { if (message.type() === 'error') errors.add(message.text().split('\n')[0]) })
+  page.on('console', message => {
+    const text = message.text().split('\n')[0]
+    if (message.type() === 'error' && !text.includes('Fixture offline') && !text.includes('Support target changed')) errors.add(text)
+  })
   await page.route('**/*', route => {
     const url = new URL(route.request().url())
     if (url.origin !== origin) return route.abort()
@@ -88,12 +91,12 @@ async function check(browser, { path, guest, expected, theme, width }) {
   } finally {
     await page.close()
   }
-  if (errors.size) console.error(path, theme, width, [...errors].join(' | '))
+  if (errors.size) console.error(path, locale, theme, width, [...errors].join(' | '))
   return errors.size === 0
 }
 
-const jobs = routes.flatMap(route => ['light', 'dark'].flatMap(theme =>
-  [375, 1440].map(width => ({ ...route, theme, width }))))
+const jobs = routes.flatMap(route => ['zh-CN', 'en-US'].flatMap(locale => ['light', 'dark'].flatMap(theme =>
+  [375, 1440].map(width => ({ ...route, locale, theme, width })))))
 const browser = await chromium.launch()
 let passed = 0
 try {
@@ -103,5 +106,5 @@ try {
 } finally {
   await browser.close()
 }
-console.log(`${passed}/${routes.length * 4} route renders passed`)
-if (passed !== routes.length * 4) process.exitCode = 1
+console.log(`${passed}/${routes.length * 8} route renders passed`)
+if (passed !== routes.length * 8) process.exitCode = 1

@@ -1,11 +1,11 @@
 import { createElement, type ReactNode } from 'react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AccountsPage from '@/features/admin/AccountsPage'
 
-const accountsAPI = vi.hoisted(() => ({ list: vi.fn(), getExportRequirements: vi.fn() }))
+const accountsAPI = vi.hoisted(() => ({ list: vi.fn(), getExportRequirements: vi.fn(), bulkUpdate: vi.fn() }))
 const groupsAPI = vi.hoisted(() => ({ getAllIncludingInactive: vi.fn() }))
 const proxiesAPI = vi.hoisted(() => ({ getAll: vi.fn() }))
 const tlsAPI = vi.hoisted(() => ({ list: vi.fn() }))
@@ -14,8 +14,33 @@ vi.mock('@/api/admin/groups', () => ({ default: groupsAPI }))
 vi.mock('@/api/admin/proxies', () => ({ default: proxiesAPI }))
 vi.mock('@/api/admin/tlsFingerprintProfile', () => ({ default: tlsAPI }))
 vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
-vi.mock('@/stores/auth', () => ({ useAuthStore: { getState: () => ({ user: { id: 99 } }) } }))
-vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: { showToast: ReturnType<typeof vi.fn> }) => unknown) => selector({ showToast: vi.fn() }), { getState: () => ({ showToast: vi.fn() }) }) }))
+const authState = vi.hoisted(() => ({
+  user: { id: 99, role: 'admin' },
+  token: 'test-token',
+  isAuthenticated: true,
+  isAdmin: true,
+  isSimpleMode: false,
+  runMode: 'standard'
+}))
+const appState = vi.hoisted(() => ({
+  showSuccess: vi.fn(),
+  showError: vi.fn(),
+  showInfo: vi.fn(),
+  showWarning: vi.fn(),
+  showToast: vi.fn()
+}))
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: Object.assign(
+    (selector?: (state: typeof authState) => unknown) => selector ? selector(authState) : authState,
+    { getState: () => authState, subscribe: () => () => undefined }
+  )
+}))
+vi.mock('@/stores/app', () => ({
+  useAppStore: Object.assign(
+    (selector?: (state: typeof appState) => unknown) => selector ? selector(appState) : appState,
+    { getState: () => appState, subscribe: () => () => undefined }
+  )
+}))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -28,6 +53,7 @@ beforeEach(() => {
   vi.clearAllMocks(); localStorage.clear()
   accountsAPI.list.mockResolvedValue({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 })
   accountsAPI.getExportRequirements.mockResolvedValue({ step_up_required: false })
+  accountsAPI.bulkUpdate.mockResolvedValue({ success: 1, failed: 0 })
   groupsAPI.getAllIncludingInactive.mockResolvedValue([])
   proxiesAPI.getAll.mockResolvedValue([])
   tlsAPI.list.mockResolvedValue([])
@@ -56,8 +82,16 @@ describe('admin AccountsView bulk edit scope', () => {
     expect(edit.closest('.filter-bar')).toBeNull()
     expect(edit.closest('.layout-section-fixed')).toBeTruthy()
     await userEvent.click(edit)
-    expect(await screen.findByRole('button', { name: 'Apply to all filtered accounts' })).toBeEnabled()
-    expect(accountsAPI.list).toHaveBeenCalledTimes(1)
+    const dialog = await screen.findByRole('dialog', { name: 'admin.accounts.bulkEdit.title' })
+    expect(within(dialog).getByRole('button', { name: 'admin.accounts.bulkEdit.submit' })).toBeEnabled()
+    expect(accountsAPI.list).toHaveBeenCalledTimes(2)
+    expect(accountsAPI.list).toHaveBeenLastCalledWith(1, 100, expect.objectContaining({ lite: '1', sort_by: 'name', sort_order: 'asc' }))
+    await userEvent.click(within(dialog).getByLabelText('common.status'))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'admin.accounts.bulkEdit.submit' }))
+    await waitFor(() => expect(accountsAPI.bulkUpdate).toHaveBeenCalledWith(expect.objectContaining({
+      filters: expect.objectContaining({ sort_by: 'name', sort_order: 'asc' }),
+      status: 'active',
+    })))
   })
   it('renders the created_at column by default', async () => {
     mount()

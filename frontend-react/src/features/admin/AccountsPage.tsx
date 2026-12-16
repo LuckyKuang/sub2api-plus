@@ -11,6 +11,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { Icon } from '@/components/common/Icon'
 import { AccountTableFilters } from '@/components/admin/account/AccountTableFilters'
+import { TablePageLayout } from '@/components/layout/TablePageLayout'
 import { AccountTableActions } from '@/components/admin/account/AccountTableActions'
 import { AccountBulkActionsBar } from '@/components/admin/account/AccountBulkActionsBar'
 import { AccountActionMenu } from '@/components/admin/account/AccountActionMenu'
@@ -299,8 +300,12 @@ export default function AccountsPage() {
     setShowUsageAlert(true)
   }
   const openEditAccount = async (account: Account) => {
+    const generation = supportRequestGeneration()
+    const request = ++editorRequest.current
     try {
       const full = await accountsAPI.getById(account.id)
+      assertSupportGeneration(generation)
+      if (request !== editorRequest.current) return
       setEditAcc(full)
     } catch (err) {
       useAppStore.getState().showError(err instanceof Error ? err.message : 'Could not load account')
@@ -435,14 +440,14 @@ export default function AccountsPage() {
   const visibleRecordColumns = visibleColumns.map(column => ({
     key: column.key,
     label: column.header as unknown as ReactNode,
+    mobileLabel: column.key === 'select' ? '' : column.key === 'name' ? t('admin.accounts.columns.name') : column.mobileLabel ?? labels[column.key] ?? '',
     render: (row: Account) => column.render(row),
   }))
   const activeGroups = catalog.filter(item => item.status === 'active')
   const intervalLabel = (sec: number) => sec === 5 ? t('admin.accounts.refreshInterval5s') : sec === 10 ? t('admin.accounts.refreshInterval10s') : sec === 15 ? t('admin.accounts.refreshInterval15s') : sec === 30 ? t('admin.accounts.refreshInterval30s') : `${sec}s`
   const refreshAll = () => { usage.refresh(); void accounts.refetch() }
-  return <div className="table-page-layout workspace-page accounts-page">
-    <div className="layout-section-fixed workspace-fixed">
-      <div className="filter-bar">
+  return <><TablePageLayout filters={<>
+    <div className="filter-bar">
         <AccountTableFilters
           searchQuery={searchInput}
           filters={{ platform, type, status, privacy_mode: privacy, group }}
@@ -529,9 +534,9 @@ export default function AccountsPage() {
           </>}
         />
       </div>
-    </div>
-    <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={async event => { const file = event.target.files?.[0]; event.target.value = ''; if (!file) return; try { const data = JSON.parse(await file.text()); setImportResult(await importData.mutateAsync(data)) } catch (err) { setImportResult({ error: err instanceof Error ? err.message : 'Import failed' }) } }} />
-    <div className="layout-section-fixed workspace-fixed">
+      <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={async event => { const file = event.target.files?.[0]; event.target.value = ''; if (!file) return; try { const data = JSON.parse(await file.text()); setImportResult(await importData.mutateAsync(data)) } catch (err) { setImportResult({ error: err instanceof Error ? err.message : 'Import failed' }) } }} />
+    </>}
+    bulkActions={<>
       <AccountBulkActionsBar selectedIds={selected} totalResults={accounts.data?.total ?? 0} selectingAll={selecting} allResultsSelected={false}
         onDelete={() => batchDelete.mutate(selected)}
         onResetStatus={() => batchClear.mutate(selected)}
@@ -543,10 +548,9 @@ export default function AccountsPage() {
         onSelectAllResults={() => void selectAll()}
         onToggleSchedulable={() => { /* bulk scheduling is handled by the bulk editor */ }}
       />
-    </div>
-    <div className="layout-section-scrollable workspace-scroll">
-      <div className="card table-scroll-container workspace-shell workspace-table-card">
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden" aria-busy={accounts.isLoading}>
+    </>}
+    table={<>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden" aria-busy={accounts.isLoading}>
           <RecordDataTable<Account>
             columns={visibleRecordColumns as any}
             data={rows}
@@ -556,13 +560,11 @@ export default function AccountsPage() {
           />
           {accounts.error && <p role="alert" className="p-3 text-red-600">{(accounts.error as Error).message}</p>}
         </div>
-      </div>
-    </div>
-    {(accounts.data?.total ?? 0) > 0 ? <div className="layout-section-fixed table-page-pagination workspace-fixed">
-      <RecordPagination total={accounts.data?.total ?? 0} page={pagination.page} pageSize={pagination.pageSize}
-        onPageChange={next => pagination.setPagination(next, pagination.pageSize)}
-        onPageSizeChange={size => pagination.setPagination(1, size)} />
-    </div> : null}
+      </>}
+    pagination={(accounts.data?.total ?? 0) > 0 ? <RecordPagination total={accounts.data?.total ?? 0} page={pagination.page} pageSize={pagination.pageSize}
+      onPageChange={next => pagination.setPagination(next, pagination.pageSize)}
+      onPageSizeChange={size => pagination.setPagination(1, size)} /> : undefined}
+    />
     <AccountActionMenu show={menu.show} account={menu.acc} anchorRect={menu.rect} onClose={() => setMenu({ show: false, acc: null, rect: null })}
       onTest={account => { void handleTest(account) }}
       onStats={account => { void handleViewStats(account) }}
@@ -615,7 +617,7 @@ export default function AccountsPage() {
       </form>
     </Dialog>
     <ConfirmDialog open={!!deleting} onClose={() => setDeleting(null)} title={t('admin.accounts.deleteAccount')} message={t('admin.accounts.deleteConfirm', { name: deleting?.name ?? '' })} danger confirmText={t('common.delete')} cancelText={t('common.cancel')} loading={remove.isPending} onConfirm={() => deleting && remove.mutate(deleting)} />
-    {paused && !save.readOnly && <TempUnschedStatusModalV2 key={paused.id} show={true} account={paused} onClose={() => setPaused(null)} onReset={() => { setPaused(null); void refresh() }} />}
+    <TempUnschedStatusModalV2 show={!!paused && !save.readOnly} account={paused} onClose={() => setPaused(null)} onReset={() => { setPaused(null); void refresh() }} />
     <Dialog open={!!importResult} onClose={() => setImportResult(null)} title={t('adminConsole.importResult', { defaultValue: 'Import result' })} width="wide"><JsonBlock value={importResult} /></Dialog>
     <Dialog open={!!batchResult} onClose={() => setBatchResult(null)} title={t('adminConsole.batchOperationResult', { defaultValue: 'Batch operation result' })} width="wide"><JsonBlock value={batchResult} /></Dialog>
     <BulkEditAccountModal show={bulkOpen}
@@ -629,7 +631,7 @@ export default function AccountsPage() {
     <ErrorPassthroughRulesModal show={errorRulesOpen} onClose={() => setErrorRulesOpen(false)} />
     <SyncFromCrsModal show={syncCrsOpen} onClose={() => setSyncCrsOpen(false)} onSynced={() => void refresh()} />
     <AccountImportDataModal show={importOpen} onClose={() => setImportOpen(false)} onImported={() => void refresh()} />
-  </div>
+  </>
 }
 
 function CredentialFields({ draft, update, updateSecret }: { draft: AccountDraft; update: (patch: Partial<AccountDraft>) => void; updateSecret: (key: string, value: string) => void }) {

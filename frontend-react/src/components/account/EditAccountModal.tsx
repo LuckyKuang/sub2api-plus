@@ -11,6 +11,7 @@ import OutboundIdentityEditor from './OutboundIdentityEditor'
 import CodexCLIEditor from './CodexCLIEditor'
 import type { IdentitySelection } from '@/api/admin/outboundIdentity'
 import { accountOAuthOwnerSnapshot } from '@/utils/accountOAuthOwnerSnapshot'
+import { assertCredentialOwner, credentialOwner } from '@/features/admin/safety'
 import StepFunUsageSettings from './StepFunUsageSettings'
 import { useAppStore } from '@/lib/vueCompatServices'
 import { adminAPI } from '@/api/admin'
@@ -2416,6 +2417,8 @@ export default function EditAccountModal(props: Props) {
 
       const updatePayload: Record<string, unknown> = { ...form }
       try {
+        const currentAccount = await adminAPI.accounts.getById(accountID)
+        assertCredentialOwner(credentialOwner(props.account), currentAccount, props.account.type)
         // 后端期望 proxy_id: 0 表示清除代理，而不是 null
         if (updatePayload.proxy_id === null) {
           updatePayload.proxy_id = 0

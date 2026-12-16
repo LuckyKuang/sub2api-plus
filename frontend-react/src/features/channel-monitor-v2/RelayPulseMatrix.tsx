@@ -99,8 +99,8 @@ export default function RelayPulseMatrix({ rows, coverage, healthMode, showThrou
   const formatMs = (value: number | null) => formatMonitorMs(value)
   const formatTps = (tpm: number | null | undefined) => formatRate(tokensPerSecondFromTpm(tpm))
   const exactTps = (tpm: number | null | undefined) => numberFormatter.format(tokensPerSecondFromTpm(tpm))
-  const latencyPrivacy = (metric: { p50_ms?: number | null; p90_ms?: number | null; avg_ms?: number | null; p95_ms?: number | null }) =>
-    formatLatencyPrivacy(metric.p50_ms ?? null, metric.p90_ms, metric.avg_ms, metric.p95_ms ?? null)
+  const latencyPrivacy = (metric: { p50_ms?: number | null; p90_ms?: number | null; avg_ms?: number | null; p95_ms?: number | null } | null | undefined) =>
+    formatLatencyPrivacy(metric?.p50_ms ?? null, metric?.p90_ms, metric?.avg_ms, metric?.p95_ms ?? null)
   const cellClass = (health: MonitorHealth, requestCount: number) => healthScoreClass(health, healthMode, requestCount)
   const successRate = (metrics: MonitorMetric) => {
     const noCount = metrics.request_count <= 0

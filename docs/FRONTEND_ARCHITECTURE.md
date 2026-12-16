@@ -12,11 +12,13 @@ During migration, `frontend/` remains the Vue production tree and
 Vue Router, Pinia, Vue I18n or Vue SFC files. After acceptance, React moves to
 `frontend/` and the Vue tree is removed.
 
-Implement all forms directly in React, including administrator settings and
-account editors. Keep the React components as the only implementation. Do
-not generate TSX from Vue templates or emulate Vue reactivity. Use `src/components/common/DataTable.tsx` and `Pagination.tsx` for
-console tables. Some screens still use the older record list in
-`features/admin/AdminUI.tsx`. Track those conversions in the migration ledger.
+Forms are implemented as React components. Much of the candidate was ported
+from Vue templates and currently uses the local compatibility layer in
+`src/lib/vueCompat.ts` and `src/lib/vueCompatServices.ts`; new work should use
+direct React state and effects unless it is repairing an existing port. Use
+`src/components/common/DataTable.tsx` and `Pagination.tsx` for console tables.
+Some screens still use the older record list in `features/admin/AdminUI.tsx`.
+Track those conversions in the migration ledger.
 
 The Ops dashboard reads the snapshot and advanced refresh settings. It
 refreshes the five-hour switch trend and concurrency on the same cadence.

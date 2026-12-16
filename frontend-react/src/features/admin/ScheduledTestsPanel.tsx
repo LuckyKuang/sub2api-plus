@@ -41,6 +41,7 @@ export default function ScheduledTestsPanel(props: Props) {
     const results = ref<ScheduledTestResult[]>([])
     const expandedPlanId = ref<number | null>(null)
     let resultsRequestId = 0
+    let plansRequestId = 0
     watch(expandedPlanId, () => {
       resultsRequestId++
       results.value = []
@@ -79,12 +80,22 @@ export default function ScheduledTestsPanel(props: Props) {
 
     // Load plans when dialog opens
     watch(
-      () => props.show,
-      async (visible) => {
-        if (visible && props.accountId) {
+      [() => props.show, () => props.accountId],
+      async ([visible, accountId], [wasVisible, previousAccountId]) => {
+        plansRequestId++
+        if (visible && accountId) {
+          plans.value = []
+          if (!wasVisible || previousAccountId !== accountId) {
+            expandedPlanId.value = null
+            results.value = []
+            expandedResultIds.clear()
+            showAddForm.value = false
+            showDeleteConfirm.value = false
+          }
           await loadPlans()
         } else {
           plans.value = []
+          loading.value = false
           results.value = []
           expandedPlanId.value = null
           expandedResultIds.clear()
@@ -95,14 +106,18 @@ export default function ScheduledTestsPanel(props: Props) {
     )
 
     const loadPlans = async () => {
-      if (!props.accountId) return
+      const accountId = props.accountId
+      if (!accountId) return
+      const request = ++plansRequestId
       loading.value = true
       try {
-        plans.value = await adminAPI.scheduledTests.listByAccount(props.accountId)
+        const result = await adminAPI.scheduledTests.listByAccount(accountId)
+        if (request === plansRequestId && props.show && props.accountId === accountId) plans.value = result
       } catch (error: any) {
+        if (request !== plansRequestId || !props.show || props.accountId !== accountId) return
         appStore.showError(error?.message || 'Failed to load plans')
       } finally {
-        loading.value = false
+        if (request === plansRequestId) loading.value = false
       }
     }
 

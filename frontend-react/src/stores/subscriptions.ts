@@ -42,8 +42,9 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
     set({ loading: true })
     const request: Promise<UserSubscription[]> = getActiveSubscriptions()
       .then(data => {
-        if (generation === requestGeneration) set({ activeSubscriptions: data, loaded: true, lastFetchedAt: Date.now() })
-        return data
+        const subscriptions = Array.isArray(data) ? data : []
+        if (generation === requestGeneration) set({ activeSubscriptions: subscriptions, loaded: true, lastFetchedAt: Date.now() })
+        return subscriptions
       })
       .catch(error => {
         console.error('Failed to fetch active subscriptions:', error)

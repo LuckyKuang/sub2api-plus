@@ -681,6 +681,7 @@ export default function GroupsView() {
       reason?: string;
     }> | null = null;
     const showSortModal = ref(false);
+    let sortSnapshot: AdminGroup[] = [];
     const submitting = ref(false);
     const sortSubmitting = ref(false);
     const editingGroup = ref<AdminGroup | null>(null);
@@ -938,15 +939,16 @@ export default function GroupsView() {
     }));
 
     // 搜索账号（仅限 anthropic 平台）
-    const searchAccounts = (key: string) => {
-      accountSearchRunner.trigger(key, accountSearchKeyword.value[key] || "");
+    const searchAccounts = (key: string, keyword?: string) => {
+      accountSearchRunner.trigger(key, keyword ?? accountSearchKeyword.value[key] ?? "");
     };
 
     const searchAccountsByRule = (
       rule: ModelRoutingRule,
       isEdit: boolean = false,
+      keyword?: string,
     ) => {
-      searchAccounts(getRuleSearchKey(rule, isEdit));
+      searchAccounts(getRuleSearchKey(rule, isEdit), keyword);
     };
 
     // 选择账号
@@ -2034,7 +2036,10 @@ export default function GroupsView() {
       );
       editForm.platform = group.platform;
       editForm.rate_multiplier = group.rate_multiplier;
-      editForm.billing_rate_policy = cloneBillingRatePolicy(group.billing_rate_policy);
+      editForm.billing_rate_policy = {
+        ...(group.billing_rate_policy ?? {}),
+        ...cloneBillingRatePolicy(group.billing_rate_policy),
+      };
       editForm.expected_billing_policy_version = group.billing_policy_version;
       editForm.is_exclusive = group.is_exclusive;
       editForm.status = group.status;
@@ -2281,6 +2286,11 @@ export default function GroupsView() {
       try {
         // 转换 fallback_group_id: null -> 0 (后端使用 0 表示清除)
         const payload = {
+          ...Object.fromEntries(
+            Object.entries(editingGroup.value ?? {}).filter(
+              ([key]) => !['id', 'created_at', 'updated_at'].includes(key),
+            ),
+          ),
           ...editForm,
           force_openai_fast: normalizeGroupOpenAIFast(
             editForm.platform,
@@ -2994,6 +3004,7 @@ export default function GroupsView() {
         sortableGroups.value = [...allGroups].sort(
           (a, b) => a.sort_order - b.sort_order,
         );
+        sortSnapshot = [...sortableGroups.value];
         showSortModal.value = true;
       } catch (error) {
         appStore.showError(t("admin.groups.failedToLoad"));
@@ -3020,6 +3031,7 @@ export default function GroupsView() {
         closeSortModal();
         loadGroups();
       } catch (error: any) {
+        sortableGroups.value = [...sortSnapshot];
         appStore.showError(
           error.response?.data?.detail || t("admin.groups.failedToUpdateSortOrder"),
         );
@@ -3278,6 +3290,7 @@ export default function GroupsView() {
                   <GroupI18nField label={t('admin.groups.form.name')}
                     field="name"
                     required
+                    aria-label={t('admin.groups.form.name')}
                     placeholder={t('admin.groups.enterGroupName')}
                     data-tour="group-form-name"
                     value={createForm.name}
@@ -3346,7 +3359,7 @@ export default function GroupsView() {
                       showModels={false}
                       idPrefix="create-billing-rate"
                       value={createForm.billing_rate_policy}
-                      onChange={(v: any) => { createForm.billing_rate_policy = v }}
+                      onChange={(v: any) => { createForm.billing_rate_policy = { ...createForm.billing_rate_policy, ...v } }}
                       ref={__refSetter(createBillingRatePolicyRef)} /><div>
                       <label className="input-label">{t("admin.groups.form.rpmLimit")}</label>
                       <input className="input"
@@ -3395,6 +3408,7 @@ export default function GroupsView() {
                         <label className="input-label">{t("admin.groups.subscription.type")}</label>
                         <Select options={subscriptionTypeOptions.value}
                           value={createForm.subscription_type}
+                          ariaLabel={t('admin.groups.subscription.type')}
                           onChange={(v: any) => { createForm.subscription_type = v }} />
                         <p className="input-hint">{t("admin.groups.subscription.typeHint")}</p>
                       </div>
@@ -3407,6 +3421,7 @@ export default function GroupsView() {
                               min="0"
                               placeholder={t('admin.groups.subscription.noLimit')}
                               value={createForm.daily_limit_usd ?? ''}
+                              aria-label={t('admin.groups.subscription.dailyLimit')}
                               onChange={($event: any) => { createForm.daily_limit_usd = toNumber($event.target.value) }} />
                           </div>
                           <div>
@@ -3417,6 +3432,7 @@ export default function GroupsView() {
                               min="0"
                               placeholder={t('admin.groups.subscription.noLimit')}
                               value={createForm.weekly_limit_usd ?? ''}
+                              aria-label={t('admin.groups.subscription.weeklyLimit')}
                               onChange={($event: any) => { createForm.weekly_limit_usd = toNumber($event.target.value) }} />
                           </div>
                           <div>
@@ -3473,7 +3489,7 @@ export default function GroupsView() {
                           <label className="text-sm font-medium surface-muted">{t("admin.groups.modelAllowlist.title")}</label>
                           <p className="mt-1 text-xs surface-muted">{t("admin.groups.modelAllowlist.hint")}</p>
                         </div>
-                        <Toggle modelValue={createModelAllowlistState.enabled} onChange={(v: any) => { createModelAllowlistState.enabled = v }} />
+                        <Toggle aria-label={t('admin.groups.modelAllowlist.title')} modelValue={createModelAllowlistState.enabled} onChange={(v: any) => { createModelAllowlistState.enabled = v }} />
                       </div>
                       {createModelAllowlistState.enabled ? <div className="overflow-hidden rounded-lg border border-[var(--surface-edge)] surface-inset">
                           {!createModelAllowlistLoading.value && createModelAllowlistState.items.length > 0 ? <div className="flex items-center justify-between gap-2 border-b border-[var(--surface-edge)] surface-inset px-3 py-2 text-xs">
@@ -3519,6 +3535,7 @@ export default function GroupsView() {
                               <input className="min-w-0 flex-1 rounded border border-[var(--surface-edge)] surface-inset px-2 py-1.5 text-sm focus:border-primary-500 focus:outline-none surface-muted"
                                 type="text"
                                 placeholder={t('admin.groups.modelAllowlist.customPlaceholder')}
+                                aria-label={t('admin.groups.modelAllowlist.customPlaceholder')}
                                 onKeyDown={($event: any) => { if ($event.key !== "Enter") return; $event.preventDefault(); submitCreateAllowlistCustomEntry($event) }}
                                 value={createAllowlistCustomEntry.value ?? ''}
                                 onChange={($event: any) => { createAllowlistCustomEntry.value = $event.target.value }} />
@@ -3711,7 +3728,7 @@ export default function GroupsView() {
                                       min="0"
                                       data-testid={`create-grok-video-price-${family.key}-${resolution.key}`}
                                       value={createForm.video_model_prices[family.key][resolution.key] ?? ''}
-                                      onChange={($event: any) => { createForm.video_model_prices[family.key][resolution.key] = toNumber($event.target.value) }} />
+                                      onChange={($event: any) => { createForm.video_model_prices[family.key][resolution.key] = $event.target.value === '' ? null : toNumber($event.target.value) }} />
                                   </label>))}
                               </div>))}
                           </div>
@@ -3903,7 +3920,7 @@ export default function GroupsView() {
                       </div>
                       <LongContextPolicyFields platform={createForm.platform}
                         value={createForm.billing_rate_policy}
-                        onChange={(v: any) => { createForm.billing_rate_policy = v }}
+                        onChange={(v: any) => { createForm.billing_rate_policy = { ...createForm.billing_rate_policy, ...v } }}
                         ref={__refSetter(createLongContextRef)} />
                       {createForm.platform !== 'composite' ? <label className="mt-3 flex items-start gap-2">
                           <input className="mt-0.5"
@@ -3930,13 +3947,13 @@ export default function GroupsView() {
                                 onPlatformChange={($event: any) => entry.platform = $event}
                                 onRateOnly={($event: any) => createForm.model_pricing.splice(index, 1)}
                                 value={createForm.billing_rate_policy}
-                                onChange={(v: any) => { createForm.billing_rate_policy = v }} /></Fragment>} />))}
+                                onChange={(v: any) => { createForm.billing_rate_policy = { ...createForm.billing_rate_policy, ...v } }} /></Fragment>} />))}
                         <BillingRatePolicyFields platform={createForm.platform}
                           showPlatforms={false}
                           cardModelKeys={modelRateCardKeys(createForm.model_pricing, createForm.platform)}
                           idPrefix="create-model-billing-rate"
                           value={createForm.billing_rate_policy}
-                          onChange={(v: any) => { createForm.billing_rate_policy = v }}
+                          onChange={(v: any) => { createForm.billing_rate_policy = { ...createForm.billing_rate_policy, ...v } }}
                           ref={__refSetter(createModelBillingRatePolicyRef)} />
                       </div>
                     </div>{createForm.platform === 'grok' ? <div className="border-t border-[var(--surface-edge)] dark:border-dark-400 pt-4 mt-4">
@@ -4173,7 +4190,7 @@ export default function GroupsView() {
                           </HelpTooltip>
                         </div>
                         <div className="flex items-center gap-3 mb-3">
-                          <Toggle modelValue={createForm.model_routing_enabled} onChange={(v: any) => { createForm.model_routing_enabled = v }} />
+                          <Toggle aria-label={t('admin.groups.modelRouting.title')} modelValue={createForm.model_routing_enabled} onChange={(v: any) => { createForm.model_routing_enabled = v }} />
                           <span className="text-sm surface-muted">
                             {createForm.model_routing_enabled
                         ? t("admin.groups.modelRouting.enabled")
@@ -4190,6 +4207,7 @@ export default function GroupsView() {
                                       <input className="input text-sm"
                                         type="text"
                                         placeholder={t('admin.groups.modelRouting.modelPatternPlaceholder')}
+                                        aria-label={t('admin.groups.modelRouting.modelPattern')}
                                         value={rule.pattern ?? ''}
                                         onChange={($event: any) => { rule.pattern = $event.target.value }} />
                                     </div>
@@ -4211,7 +4229,8 @@ export default function GroupsView() {
                                           placeholder={t(
                                   'admin.groups.modelRouting.searchAccountPlaceholder',
                                 )}
-                                          onInput={($event: any) => searchAccountsByRule(rule)}
+                                          aria-label={t('admin.groups.modelRouting.searchAccountPlaceholder')}
+                                          onInput={($event: any) => searchAccountsByRule(rule, false, $event.target.value)}
                                           onFocus={($event: any) => onAccountSearchFocus(rule)}
                                           value={accountSearchKeyword.value[getCreateRuleSearchKey(rule)] ?? ''}
                                           onChange={($event: any) => { accountSearchKeyword.value[getCreateRuleSearchKey(rule)] = $event.target.value }} />
@@ -4277,6 +4296,7 @@ export default function GroupsView() {
                     <GroupI18nField label={t('admin.groups.form.name')}
                       field="name"
                       required
+                      aria-label={t('admin.groups.form.name')}
                       data-tour="edit-group-form-name"
                       value={editForm.name}
                       onChange={(v: any) => { editForm.name = v }}
@@ -4342,7 +4362,7 @@ export default function GroupsView() {
                         showModels={false}
                         idPrefix="edit-billing-rate"
                         value={editForm.billing_rate_policy}
-                        onChange={(v: any) => { editForm.billing_rate_policy = v }}
+                        onChange={(v: any) => { editForm.billing_rate_policy = { ...editForm.billing_rate_policy, ...v } }}
                         ref={__refSetter(editBillingRatePolicyRef)} /><div>
                         <label className="input-label">{t("admin.groups.form.rpmLimit")}</label>
                         <input className="input"
@@ -4395,6 +4415,7 @@ export default function GroupsView() {
                           <Select options={subscriptionTypeOptions.value}
                             disabled={true}
                             value={editForm.subscription_type}
+                            ariaLabel={t('admin.groups.subscription.type')}
                             onChange={(v: any) => { editForm.subscription_type = v }} />
                           <p className="input-hint">{t("admin.groups.subscription.typeNotEditable")}</p>
                         </div>
@@ -4407,6 +4428,7 @@ export default function GroupsView() {
                                 min="0"
                                 placeholder={t('admin.groups.subscription.noLimit')}
                                 value={editForm.daily_limit_usd ?? ''}
+                                aria-label={t('admin.groups.subscription.dailyLimit')}
                                 onChange={($event: any) => { editForm.daily_limit_usd = toNumber($event.target.value) }} />
                             </div>
                             <div>
@@ -4417,6 +4439,7 @@ export default function GroupsView() {
                                 min="0"
                                 placeholder={t('admin.groups.subscription.noLimit')}
                                 value={editForm.weekly_limit_usd ?? ''}
+                                aria-label={t('admin.groups.subscription.weeklyLimit')}
                                 onChange={($event: any) => { editForm.weekly_limit_usd = toNumber($event.target.value) }} />
                             </div>
                             <div>
@@ -4483,7 +4506,7 @@ export default function GroupsView() {
                             <label className="text-sm font-medium surface-muted">{t("admin.groups.modelAllowlist.title")}</label>
                             <p className="mt-1 text-xs surface-muted">{t("admin.groups.modelAllowlist.hint")}</p>
                           </div>
-                          <Toggle modelValue={editModelAllowlistState.enabled} onChange={(v: any) => { editModelAllowlistState.enabled = v }} />
+                          <Toggle aria-label={t('admin.groups.modelAllowlist.title')} modelValue={editModelAllowlistState.enabled} onChange={(v: any) => { editModelAllowlistState.enabled = v }} />
                         </div>
                         {editModelAllowlistState.enabled ? <div className="overflow-hidden rounded-lg border border-[var(--surface-edge)] surface-inset">
                             {!editModelAllowlistLoading.value && editModelAllowlistState.items.length > 0 ? <div className="flex items-center justify-between gap-2 border-b border-[var(--surface-edge)] surface-inset px-3 py-2 text-xs">
@@ -4529,6 +4552,7 @@ export default function GroupsView() {
                                 <input className="min-w-0 flex-1 rounded border border-[var(--surface-edge)] surface-inset px-2 py-1.5 text-sm focus:border-primary-500 focus:outline-none surface-muted"
                                   type="text"
                                   placeholder={t('admin.groups.modelAllowlist.customPlaceholder')}
+                                aria-label={t('admin.groups.modelAllowlist.customPlaceholder')}
                                   onKeyDown={($event: any) => { if ($event.key !== "Enter") return; $event.preventDefault(); submitEditAllowlistCustomEntry($event) }}
                                   value={editAllowlistCustomEntry.value ?? ''}
                                   onChange={($event: any) => { editAllowlistCustomEntry.value = $event.target.value }} />
@@ -4721,7 +4745,7 @@ export default function GroupsView() {
                                         min="0"
                                         data-testid={`edit-grok-video-price-${family.key}-${resolution.key}`}
                                         value={editForm.video_model_prices[family.key][resolution.key] ?? ''}
-                                        onChange={($event: any) => { editForm.video_model_prices[family.key][resolution.key] = toNumber($event.target.value) }} />
+                                        onChange={($event: any) => { editForm.video_model_prices[family.key][resolution.key] = $event.target.value === '' ? null : toNumber($event.target.value) }} />
                                     </label>))}
                                 </div>))}
                             </div>
@@ -4917,7 +4941,7 @@ export default function GroupsView() {
                         </div>
                         <LongContextPolicyFields platform={editForm.platform}
                           value={editForm.billing_rate_policy}
-                          onChange={(v: any) => { editForm.billing_rate_policy = v }}
+                          onChange={(v: any) => { editForm.billing_rate_policy = { ...editForm.billing_rate_policy, ...v } }}
                           ref={__refSetter(editLongContextRef)} />
                         {editForm.platform !== 'composite' ? <label className="mt-3 flex items-start gap-2">
                             <input className="mt-0.5"
@@ -4944,13 +4968,13 @@ export default function GroupsView() {
                                   onPlatformChange={($event: any) => entry.platform = $event}
                                   onRateOnly={($event: any) => editForm.model_pricing.splice(index, 1)}
                                   value={editForm.billing_rate_policy}
-                                  onChange={(v: any) => { editForm.billing_rate_policy = v }} /></Fragment>} />))}
+                                  onChange={(v: any) => { editForm.billing_rate_policy = { ...editForm.billing_rate_policy, ...v } }} /></Fragment>} />))}
                           <BillingRatePolicyFields platform={editForm.platform}
                             showPlatforms={false}
                             cardModelKeys={modelRateCardKeys(editForm.model_pricing, editForm.platform)}
                             idPrefix="edit-model-billing-rate"
                             value={editForm.billing_rate_policy}
-                            onChange={(v: any) => { editForm.billing_rate_policy = v }}
+                            onChange={(v: any) => { editForm.billing_rate_policy = { ...editForm.billing_rate_policy, ...v } }}
                             ref={__refSetter(editModelBillingRatePolicyRef)} />
                         </div>
                       </div>{editForm.platform === 'grok' ? <div className="border-t border-[var(--surface-edge)] dark:border-dark-400 pt-4 mt-4">
@@ -5186,7 +5210,7 @@ export default function GroupsView() {
                             </HelpTooltip>
                           </div>
                           <div className="flex items-center gap-3 mb-3">
-                            <Toggle modelValue={editForm.model_routing_enabled} onChange={(v: any) => { editForm.model_routing_enabled = v }} />
+                            <Toggle aria-label={t('admin.groups.modelRouting.title')} modelValue={editForm.model_routing_enabled} onChange={(v: any) => { editForm.model_routing_enabled = v }} />
                             <span className="text-sm surface-muted">
                               {editForm.model_routing_enabled
                         ? t("admin.groups.modelRouting.enabled")
@@ -5224,7 +5248,7 @@ export default function GroupsView() {
                                             placeholder={t(
                                   'admin.groups.modelRouting.searchAccountPlaceholder',
                                 )}
-                                            onInput={($event: any) => searchAccountsByRule(rule, true)}
+                                            onInput={($event: any) => searchAccountsByRule(rule, true, $event.target.value)}
                                             onFocus={($event: any) => onAccountSearchFocus(rule, true)}
                                             value={accountSearchKeyword.value[getEditRuleSearchKey(rule)] ?? ''}
                                             onChange={($event: any) => { accountSearchKeyword.value[getEditRuleSearchKey(rule)] = $event.target.value }} />
@@ -5424,6 +5448,7 @@ export default function GroupsView() {
                         type="text"
                         required
                         placeholder="openrouter/gpt-5"
+                        aria-label={t('admin.groups.compositeRoutes.publicModel')}
                         value={compositeRouteForm.public_model ?? ''}
                         onChange={($event: any) => { compositeRouteForm.public_model = $event.target.value.trim() }} />
                     </div>
@@ -5445,6 +5470,7 @@ export default function GroupsView() {
                       <div>
                         <label className="input-label">{t("admin.groups.compositeRoutes.targetPlatform")}</label>
                         <Select options={compositeRoutePlatformOptions.value}
+                          ariaLabel={t('admin.groups.compositeRoutes.targetPlatform')}
                           value={compositeRouteForm.target_platform}
                           onChange={(v: any) => { compositeRouteForm.target_platform = v }} />
                       </div>
@@ -5463,6 +5489,7 @@ export default function GroupsView() {
                       <input className="input"
                         type="text"
                         placeholder="gpt-5"
+                        aria-label={t('admin.groups.compositeRoutes.upstreamModel')}
                         value={compositeRouteForm.upstream_model ?? ''}
                         onChange={($event: any) => { compositeRouteForm.upstream_model = $event.target.value.trim() }} />
                       <p className="mt-1 text-xs surface-muted">{t("admin.groups.compositeRoutes.upstreamModelHint")}</p>

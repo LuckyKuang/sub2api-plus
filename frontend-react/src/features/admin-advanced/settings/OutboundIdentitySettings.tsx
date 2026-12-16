@@ -8,6 +8,37 @@ import IdentityRuntimeField from '@/components/account/IdentityRuntimeField'
 import IdentityEnvironmentSummary from '@/components/account/IdentityEnvironmentSummary'
 import { Select } from '@/components/common/Select'
 
+export function identityPayload(
+  saved: Record<string, any>,
+  profiles: Record<string, IdentitySelection>,
+  defaults: Record<string, IdentityPreset | ''>,
+  runtime: Record<string, Record<string, string>>,
+) {
+  const savedProfiles = saved.profiles ?? {}
+  const nextProfiles: Record<string, IdentitySelection> = { ...savedProfiles }
+  for (const [preset, selection] of Object.entries(profiles)) {
+    if (preset === 'codex') continue
+    if (!selection.user_agent?.trim() && !selection.version?.trim() && !selection.timezone && !selection.language) continue
+    nextProfiles[preset] = { ...savedProfiles[preset], ...selection }
+  }
+
+  const nextDefaults = { ...(saved.defaults ?? {}) }
+  for (const [mapping, preset] of Object.entries(defaults)) {
+    if (preset) nextDefaults[mapping] = preset
+    else delete nextDefaults[mapping]
+  }
+
+  const savedRuntime = saved.runtime ?? {}
+  const nextRuntime: Record<string, Record<string, string>> = { ...savedRuntime }
+  for (const preset of identityPresets) {
+    const values = runtime[preset]
+    if (values && Object.keys(values).length) nextRuntime[preset] = { ...savedRuntime[preset], ...values }
+    else delete nextRuntime[preset]
+  }
+
+  return { ...saved, profiles: nextProfiles, defaults: nextDefaults, runtime: nextRuntime }
+}
+
 export default function OutboundIdentitySettings(props: any) {
   const $s = useSetup((props: any) => {
 
@@ -58,18 +89,8 @@ export default function OutboundIdentitySettings(props: any) {
       if (trimmed) runtime[preset][name] = trimmed
       else delete runtime[preset][name]
     }
-    // A versionless family exposes no editable declaration, so a profile the
-    // management API already persisted for it cannot be re-derived from user input.
-    // Keep that profile through unrelated saves rather than silently dropping
-    // configuration this page never presented a control for.
-    function isPreservedProfile(preset: string) {
-      return isVersionless(preset as IdentityPreset) && Boolean(view.value?.settings.profiles?.[preset as IdentityPreset])
-    }
     function formSettings() {
-      const selectedProfiles = Object.fromEntries(Object.entries(profiles).filter(([preset, selection]) => preset !== 'codex' && (selection.user_agent?.trim() || selection.version?.trim() || selection.timezone || selection.language || isPreservedProfile(preset))).map(([preset, selection]) => [preset, { ...selection }]))
-      const selectedDefaults = Object.fromEntries(Object.entries(defaults).filter(([, preset]) => preset)) as Record<string, IdentityPreset>
-      const selectedRuntime = Object.fromEntries(Object.entries(runtime).filter(([, values]) => Object.keys(values).length).map(([preset, values]) => [preset, { ...values }]))
-      return { profiles: selectedProfiles, defaults: selectedDefaults, runtime: selectedRuntime }
+      return identityPayload(view.value?.settings ?? {}, profiles, defaults, runtime)
     }
     const isDirty = computed(() => !!view.value && JSON.stringify(formSettings()) !== savedForm.value)
     async function refresh() {

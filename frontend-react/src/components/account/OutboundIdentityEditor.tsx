@@ -72,8 +72,8 @@ export default function OutboundIdentityEditor(props: Props) {
       declarationsRequested = true
       try {
         const view = await getOutboundIdentity()
-        declarations.value = view.declarations
-        policies.value = view.account_policies
+        declarations.value = Array.isArray(view?.declarations) ? view.declarations : []
+        policies.value = Array.isArray(view?.account_policies) ? view.account_policies : []
         policyError.value = false
       } catch { declarationsRequested = false; policyError.value = true }
     }, { immediate: true })
@@ -88,7 +88,7 @@ export default function OutboundIdentityEditor(props: Props) {
           const result = props.platform === 'openai' && props.codexUserAgent
             ? await previewOutboundIdentity(props.platform, props.accountType, props.modelValue || undefined, props.codexUserAgent)
             : await previewOutboundIdentity(props.platform, props.accountType, props.modelValue || undefined)
-          if (current === generation) { preview.value = result; error.value = '' }
+          if (current === generation) { preview.value = { ...result, headers: result?.headers ?? {} }; error.value = '' }
         } catch { if (current === generation) error.value = t('admin.settings.outboundIdentity.previewFailed') }
       }, 250)
     }, { immediate: true, deep: true })

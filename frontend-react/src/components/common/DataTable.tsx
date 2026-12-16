@@ -12,6 +12,7 @@ export interface SortState { key: string; order: 'asc' | 'desc' }
 export interface DataColumn<T = Record<string, unknown>> {
   key: string
   label: ReactNode
+  mobileLabel?: ReactNode
   sortable?: boolean
   sticky?: 'left' | 'right' | false
   width?: number | string
@@ -443,8 +444,8 @@ export function DataTable<T = Record<string, unknown>>({
                 </div>}
                 {dataColumns.map(column => <div key={column.key} data-field={column.key}
                   className={cx('flex min-w-0 items-start justify-between gap-4', column.key === primaryDataColumnKey && !userTableLayout && 'record-card-primary', column.key === 'select' && 'record-card-select-row')}>
-                  {column.label ? <span className="text-xs font-medium surface-muted">{column.label}</span> : null}
-                  <div className={cx('min-w-0 max-w-full text-sm text-gray-900 dark:text-gray-100', column.label ? 'text-right' : 'ml-auto', column.key === primaryDataColumnKey && 'font-medium')}>
+                  {column.key !== 'select' && (column.mobileLabel ?? column.label) ? <span className="text-xs font-medium surface-muted">{column.mobileLabel ?? column.label}</span> : null}
+                  <div className={cx('min-w-0 max-w-full text-sm text-gray-900 dark:text-gray-100', column.key !== 'select' && (column.mobileLabel ?? column.label) ? 'text-right' : 'ml-auto', column.key === primaryDataColumnKey && 'font-medium')}>
                     {renderCell(column, row)}
                   </div>
                 </div>)}

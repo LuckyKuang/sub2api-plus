@@ -29,7 +29,7 @@ export default function RuntimeOverview(props: Props) {
         { label: t('admin.promptAudit.runtime.mode'), value: t(`admin.promptAudit.mode.${runtime.effective_mode}`) },
         { label: t('admin.promptAudit.runtime.version'), value: `${runtime.active_config_version} / ${runtime.expected_config_version}` },
         { label: t('admin.promptAudit.runtime.workers'), value: `${runtime.worker_active} / ${runtime.worker_total}` },
-        { label: t('admin.promptAudit.runtime.queue'), value: `${runtime.queue.active} / ${runtime.queue_capacity}` },
+        { label: t('admin.promptAudit.runtime.queue'), value: `${runtime.queue?.active ?? 0} / ${runtime.queue_capacity ?? 0}` },
         { label: t('admin.promptAudit.runtime.dependencies'), value: t('admin.promptAudit.runtime.dependencySummary', {
           database: dependencyLabel(runtime.database_status), redis: dependencyLabel(runtime.redis_status),
         }) },
@@ -118,11 +118,11 @@ export default function RuntimeOverview(props: Props) {
                       </div>
                       <p className="mt-3 text-xs leading-5 surface-muted">
                         {t('admin.promptAudit.runtime.queueBreakdown', {
-                    queued: props.runtime.queue.queued,
-                    processing: props.runtime.queue.processing,
-                    retry: props.runtime.queue.retry,
-                    done: props.runtime.queue.done,
-                    failed: props.runtime.queue.failed,
+                    queued: props.runtime.queue?.queued ?? 0,
+                    processing: props.runtime.queue?.processing ?? 0,
+                    retry: props.runtime.queue?.retry ?? 0,
+                    done: props.runtime.queue?.done ?? 0,
+                    failed: props.runtime.queue?.failed ?? 0,
                   })}
                         {" "}
                         <span className="mx-1.5 text-gray-300 dark:text-dark-600">·</span>
@@ -148,7 +148,7 @@ export default function RuntimeOverview(props: Props) {
                             </dd> : <dd className="mt-1 surface-muted">{t('admin.promptAudit.common.never')}</dd>}
                         </div>
                       </dl>
-                      {Object.keys(props.runtime.endpoints).length ? <div className="mt-3 flex flex-wrap gap-2">
+                      {Object.keys(props.runtime.endpoints || {}).length ? <div className="mt-3 flex flex-wrap gap-2">
                           {vFor(props.runtime.endpoints, (probe, id) => (<span className={cls("rounded-md px-2 py-1 text-xs", probe.ok ? 'bg-emerald-50/[0.15] text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-red-50/[0.15] text-red-700 dark:bg-red-950/40 dark:text-red-300')}
                               key={id}>{id}{" · "}{probe.status}{" · "}{probe.latency_ms}{" ms "}</span>))}
                         </div> : null}

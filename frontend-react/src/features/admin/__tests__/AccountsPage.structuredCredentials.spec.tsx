@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -15,8 +15,33 @@ vi.mock('@/api/admin/groups', () => ({ default: groupsAPI }))
 vi.mock('@/api/admin/proxies', () => ({ default: proxiesAPI }))
 vi.mock('@/api/admin/tlsFingerprintProfile', () => ({ default: tlsAPI }))
 vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
-vi.mock('@/stores/auth', () => ({ useAuthStore: { getState: () => ({ user: { id: 99 } }) } }))
-vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: { showToast: ReturnType<typeof vi.fn> }) => unknown) => selector({ showToast: vi.fn() }), { getState: () => ({ showToast: vi.fn() }) }) }))
+const authState = vi.hoisted(() => ({
+  user: { id: 99, role: 'admin' },
+  token: 'test-token',
+  isAuthenticated: true,
+  isAdmin: true,
+  isSimpleMode: false,
+  runMode: 'standard'
+}))
+const appState = vi.hoisted(() => ({
+  showSuccess: vi.fn(),
+  showError: vi.fn(),
+  showInfo: vi.fn(),
+  showWarning: vi.fn(),
+  showToast: vi.fn()
+}))
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: Object.assign(
+    (selector?: (state: typeof authState) => unknown) => selector ? selector(authState) : authState,
+    { getState: () => authState, subscribe: () => () => undefined }
+  )
+}))
+vi.mock('@/stores/app', () => ({
+  useAppStore: Object.assign(
+    (selector?: (state: typeof appState) => unknown) => selector ? selector(appState) : appState,
+    { getState: () => appState, subscribe: () => () => undefined }
+  )
+}))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -50,25 +75,26 @@ describe('structured account credentials and batch safety', () => {
     const user = userEvent.setup()
     render(<AccountsPage />, { wrapper })
     await screen.findByText('Existing')
-    await user.click(screen.getByRole('button', { name: 'Create account' }))
+    await user.click(screen.getByRole('button', { name: 'admin.accounts.createAccount' }))
     expect(await screen.findByText('admin.tlsFingerprintProfiles.loadFailed')).toBeVisible()
-    expect(screen.getByLabelText(/Name/)).toBeEnabled()
+    expect(screen.getByPlaceholderText('admin.accounts.enterAccountName')).toBeEnabled()
     expect(accountsAPI.create).not.toHaveBeenCalled()
   })
   it('creates API-key accounts from fields without a credentials JSON editor', async () => {
     const user = userEvent.setup()
     render(<AccountsPage />, { wrapper })
     await screen.findByText('Existing')
-    await user.click(screen.getByRole('button', { name: 'Create account' }))
-    await user.click(screen.getByRole('button', { name: 'oauth' }))
-    await user.click(within(screen.getByRole('dialog', { name: 'Type' })).getByRole('button', { name: 'apikey' }))
-    await user.type(screen.getByLabelText(/Name/), 'Typed API account')
-    await user.type(screen.getByLabelText('API key'), 'new-secret')
-    await user.type(screen.getByLabelText('Base URL'), 'https://new.example')
-    expect(screen.queryByLabelText('Credentials JSON')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Save account' }))
+    await user.click(screen.getByRole('button', { name: 'admin.accounts.createAccount' }))
+    await user.click(screen.getByRole('button', { name: /admin.accounts.claudeConsole/ }))
+    await user.type(screen.getByPlaceholderText('admin.accounts.enterAccountName'), 'Typed API account')
+    await user.type(screen.getByPlaceholderText('sk-ant-...'), 'new-secret')
+    await user.clear(screen.getByPlaceholderText('https://api.anthropic.com'))
+    await user.type(screen.getByPlaceholderText('https://api.anthropic.com'), 'https://new.example')
+    expect(screen.queryByText(/Credentials JSON/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'common.create' }))
     await waitFor(() => expect(accountsAPI.create).toHaveBeenCalled())
-    expect(accountsAPI.create.mock.calls[0][0]).toMatchObject({ name: 'Typed API account', platform: 'anthropic', type: 'apikey', credentials: { api_key: 'new-secret', base_url: 'https://new.example' } })
+    expect(accountsAPI.create.mock.calls[0][0]).toMatchObject({ name: 'Typed API account', platform: 'anthropic', type: 'apikey' })
+    expect(accountsAPI.create.mock.calls[0][0].credentials).toMatchObject({ api_key: 'new-secret', base_url: 'https://new.example' })
   })
 
   it('does not resend stored secrets and blocks a save when the credential owner changed', async () => {
@@ -76,13 +102,13 @@ describe('structured account credentials and batch safety', () => {
     const user = userEvent.setup()
     render(<AccountsPage />, { wrapper })
     await screen.findByText('Existing')
-    await user.click(screen.getByRole('button', { name: 'Edit' }))
-    const name = await screen.findByLabelText(/Name/)
-    await waitFor(() => expect(name).toHaveValue('Existing'))
-    expect(screen.getByLabelText('API key')).toHaveValue('')
-    await user.click(screen.getByRole('button', { name: 'Save account' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/changed|reopen/i)
+    await user.click(screen.getByRole('button', { name: 'common.edit' }))
+    const name = await screen.findByDisplayValue('Existing')
+    await waitFor(() => expect(name).toBeEnabled())
+    expect(screen.getByPlaceholderText('sk-ant-...')).toHaveValue('')
+    fireEvent.submit(document.getElementById('edit-account-form')!)
     expect(accountsAPI.update).not.toHaveBeenCalled()
+    await waitFor(() => expect(appState.showError).toHaveBeenCalledWith(expect.stringMatching(/changed|reopen/i)))
   })
 
   it('drops a late account detail response after the assistance target changes', async () => {
@@ -91,33 +117,33 @@ describe('structured account credentials and batch safety', () => {
     const user = userEvent.setup()
     render(<AccountsPage />, { wrapper })
     await screen.findByText('Existing')
-    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    await user.click(screen.getByRole('button', { name: 'common.edit' }))
     await act(async () => {
       setAdminSupportContext({ userId: 2, actorId: 99 })
       resolveDetail(account)
       await Promise.resolve()
     })
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Edit Existing/ })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(accountsAPI.update).not.toHaveBeenCalled()
     act(() => setAdminSupportContext(null))
   })
 
   it('edits eligible TLS fingerprint profiles without losing unrelated extra fields', async () => {
-    const oauth = { ...account, type: 'oauth', extra: { future_extra: { keep: true }, enable_tls_fingerprint: true, tls_fingerprint_profile_id: 3 } }
+    const oauth = { ...account, type: 'oauth', enable_tls_fingerprint: true, tls_fingerprint_profile_id: 3, extra: { future_extra: { keep: true }, enable_tls_fingerprint: true, tls_fingerprint_profile_id: 3 } }
     accountsAPI.list.mockResolvedValue({ items: [oauth], total: 1, page: 1, page_size: 20, pages: 1 })
     accountsAPI.getById.mockResolvedValue(oauth)
     const user = userEvent.setup()
     render(<AccountsPage />, { wrapper })
     await screen.findByText('Existing')
-    await user.click(screen.getByRole('button', { name: 'Edit' }))
-    await screen.findByLabelText(/Name/)
-    expect(screen.getByRole('switch', { name: 'Enable TLS fingerprint' })).toHaveAttribute('aria-checked', 'true')
-    expect(await screen.findByRole('button', { name: 'Browser TLS' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Browser TLS' }))
-    const profileMenu = await screen.findByRole('dialog', { name: 'TLS fingerprint profile' })
-    expect(within(profileMenu).getByRole('button', { name: 'Random Anthropic profile' })).toBeInTheDocument()
-    await user.click(within(profileMenu).getByRole('button', { name: 'Browser TLS' }))
-    await user.click(screen.getByRole('button', { name: 'Save account' }))
+    await user.click(screen.getByRole('button', { name: 'common.edit' }))
+    await screen.findByDisplayValue('Existing')
+    expect(screen.getByTestId('edit-tls-fingerprint-toggle')).toHaveAttribute('aria-checked', 'true')
+    const tlsSection = screen.getByTestId('edit-tls-fingerprint')
+    await user.click(within(tlsSection).getByRole('combobox'))
+    const profileMenu = await screen.findByRole('listbox')
+    expect(within(profileMenu).getByRole('option', { name: 'Browser TLS' })).toBeInTheDocument()
+    await user.click(within(profileMenu).getByRole('option', { name: 'Browser TLS' }))
+    fireEvent.submit(document.getElementById('edit-account-form')!)
     await waitFor(() => expect(accountsAPI.update).toHaveBeenCalled())
     expect(accountsAPI.update.mock.calls[0][1].extra).toEqual({ future_extra: { keep: true }, enable_tls_fingerprint: true, tls_fingerprint_profile_id: 3 })
   })
@@ -126,42 +152,43 @@ describe('structured account credentials and batch safety', () => {
     const user = userEvent.setup()
     render(<AccountsPage />, { wrapper })
     await screen.findByText('Existing')
-    await user.click(screen.getByRole('checkbox', { name: 'Select page' }))
-    await user.click(screen.getByRole('button', { name: 'Bulk edit' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Bulk edit accounts' })
-    await user.click(within(dialog).getByRole('switch', { name: 'Enable Rate multiplier' }))
-    await user.clear(within(dialog).getByLabelText('Rate multiplier'))
-    await user.type(within(dialog).getByLabelText('Rate multiplier'), '0')
-    await user.click(within(dialog).getByRole('button', { name: /Apply to 1 selected accounts/ }))
+    await user.click(within(screen.getAllByRole('columnheader')[0]).getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: 'admin.accounts.bulkActions.edit' }))
+    const dialog = await screen.findByRole('dialog', { name: 'admin.accounts.bulkEdit.title' })
+    await user.click(within(dialog).getByRole('checkbox', { name: 'admin.accounts.billingRateMultiplier' }))
+    await user.clear(within(dialog).getByRole('spinbutton', { name: 'admin.accounts.billingRateMultiplier' }))
+    await user.type(within(dialog).getByRole('spinbutton', { name: 'admin.accounts.billingRateMultiplier' }), '0')
+    await user.click(within(dialog).getByRole('button', { name: 'admin.accounts.bulkEdit.submit' }))
     await waitFor(() => expect(accountsAPI.bulkUpdate).toHaveBeenCalled())
-    expect(accountsAPI.bulkUpdate.mock.calls[0][0]).toEqual({ account_ids: [7], rate_multiplier: 0 })
-    const result = await screen.findByRole('heading', { name: 'Bulk update result' })
-    expect(result.parentElement).toHaveTextContent(/"failed": 1/)
-    expect(result.parentElement).toHaveTextContent(/conflict/)
+    expect(accountsAPI.bulkUpdate.mock.calls[0][0]).toEqual([7])
+    expect(accountsAPI.bulkUpdate.mock.calls[0][1]).toEqual({ rate_multiplier: 0 })
+    await waitFor(() => expect(appState.showError).toHaveBeenCalledWith('admin.accounts.bulkEdit.partialSuccess'))
   })
 
   it('confirms mixed-channel group risk before the bulk write', async () => {
     accountsAPI.checkMixedChannelRisk.mockResolvedValue({ has_risk: true, message: 'Groups mix providers' })
+    groupsAPI.getAllIncludingInactive.mockResolvedValue([{ id: 7, name: 'Risk group', platform: 'anthropic', status: 'active' }])
     const user = userEvent.setup()
     render(<AccountsPage />, { wrapper })
     await screen.findByText('Existing')
-    await user.click(screen.getByRole('checkbox', { name: 'Select page' }))
-    await user.click(screen.getByRole('button', { name: 'Bulk edit' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Bulk edit accounts' })
-    await user.click(within(dialog).getByRole('switch', { name: 'Enable Groups' }))
-    await user.click(within(dialog).getByRole('button', { name: /Apply to 1 selected accounts/ }))
-    const confirmation = await screen.findByRole('dialog', { name: 'Confirm mixed-channel group binding' })
+    await user.click(within(screen.getAllByRole('columnheader')[0]).getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: 'admin.accounts.bulkActions.edit' }))
+    const dialog = await screen.findByRole('dialog', { name: 'admin.accounts.bulkEdit.title' })
+    await user.click(within(dialog).getByRole('checkbox', { name: 'nav.groups' }))
+    await user.click(within(dialog).getByRole('checkbox', { name: /Risk group/ }))
+    await user.click(within(dialog).getByRole('button', { name: 'admin.accounts.bulkEdit.submit' }))
+    const confirmation = await screen.findByRole('dialog', { name: 'admin.accounts.mixedChannelWarningTitle' })
     expect(accountsAPI.bulkUpdate).not.toHaveBeenCalled()
-    await user.click(within(confirmation).getByRole('button', { name: 'Confirm and update' }))
-    await waitFor(() => expect(accountsAPI.bulkUpdate).toHaveBeenCalledWith({ account_ids: [7], group_ids: [], confirm_mixed_channel_risk: true }))
+    await user.click(within(confirmation).getByRole('button', { name: 'common.confirm' }))
+    await waitFor(() => expect(accountsAPI.bulkUpdate).toHaveBeenCalledWith([7], { group_ids: [7], confirm_mixed_channel_risk: true }))
   })
 
   it('reports partial batch success instead of claiming every account was deleted', async () => {
     const user = userEvent.setup()
     render(<AccountsPage />, { wrapper })
     await screen.findByText('Existing')
-    await user.click(screen.getByRole('checkbox', { name: 'Select page' }))
-    await user.click(screen.getAllByRole('button', { name: 'Delete' })[0])
+    await user.click(within(screen.getAllByRole('columnheader')[0]).getByRole('checkbox'))
+    await user.click(within(screen.getByTestId('account-bulk-actions-card')).getByRole('button', { name: 'admin.accounts.bulkActions.delete' }))
     await waitFor(() => expect(accountsAPI.batchDelete).toHaveBeenCalledWith([7]))
     const dialog = await screen.findByRole('dialog', { name: 'Batch operation result' })
     expect(within(dialog).getByText(/conflict/)).toBeInTheDocument()

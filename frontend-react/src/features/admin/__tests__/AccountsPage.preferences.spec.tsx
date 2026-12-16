@@ -16,7 +16,7 @@ vi.mock('@/api/admin/proxies', () => ({ default: proxiesAPI }))
 vi.mock('@/api/admin/tlsFingerprintProfile', () => ({ default: tlsAPI }))
 vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: { getState: () => ({ user: { id: 99 } }) } }))
-vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: { showToast: ReturnType<typeof vi.fn> }) => unknown) => selector({ showToast: vi.fn() }), { getState: () => ({ showToast: vi.fn() }) }) }))
+vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: { showToast: ReturnType<typeof vi.fn>; showSuccess: ReturnType<typeof vi.fn>; showError: ReturnType<typeof vi.fn> }) => unknown) => selector({ showToast: vi.fn(), showSuccess: vi.fn(), showError: vi.fn() }), { getState: () => ({ showToast: vi.fn(), showSuccess: vi.fn(), showError: vi.fn() }) }) }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -38,6 +38,38 @@ beforeEach(() => {
 })
 
 describe('account preference requirements', () => {
+  it('uses the shared collapsed filter layout on narrow screens', async () => {
+    vi.stubGlobal('innerWidth', 375)
+    try {
+      const user = userEvent.setup()
+      render(<AccountsPage />, { wrapper })
+      const toggle = await screen.findByRole('button', { name: /common.filters/ })
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      expect(document.querySelector('.mobile-filters-collapsed')).not.toBeNull()
+      await user.click(toggle)
+      expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      expect(document.querySelector('.mobile-filters-collapsed')).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('uses plain labels in mobile record cards instead of sortable headers', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('width <'), addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    }) as unknown as MediaQueryList)
+    try {
+      render(<AccountsPage />, { wrapper })
+      await screen.findByText('Primary')
+      const statusField = document.querySelector('.record-cards [data-field="status"]')!
+      expect(statusField.querySelector('span')).toHaveTextContent('admin.accounts.columns.status')
+      expect(statusField.querySelector('span')?.children).toHaveLength(0)
+      expect(statusField.querySelector('button')).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('uses Vue-compatible sort and hidden-column defaults', async () => {
     render(<AccountsPage />, { wrapper })
     expect(await screen.findByText('Primary')).toBeInTheDocument()
@@ -57,8 +89,9 @@ describe('account preference requirements', () => {
     render(<AccountsPage />, { wrapper })
     expect(await screen.findByText('Primary')).toBeInTheDocument()
     expect(accountsAPI.list).toHaveBeenCalledWith(1, 20, expect.objectContaining({ platform: 'openai', status: 'error', sort_by: 'priority', sort_order: 'desc' }), expect.anything())
-    expect(screen.getByRole('switch', { name: 'Auto refresh' })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByRole('button', { name: '5s' })).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem('account-auto-refresh') || '{}')).toEqual({ enabled: true, interval_seconds: 5 })
+    await userEvent.click(screen.getByTitle('admin.accounts.autoRefresh'))
+    expect(screen.getByText('admin.accounts.enableAutoRefresh')).toBeInTheDocument()
     expect(screen.getByText('Rate multiplier')).toBeInTheDocument()
   })
 
@@ -66,10 +99,11 @@ describe('account preference requirements', () => {
     const user = userEvent.setup()
     render(<AccountsPage />, { wrapper })
     await screen.findByText('Primary')
-    await user.click(screen.getByRole('switch', { name: 'Auto refresh' }))
+    await user.click(screen.getByTitle('admin.accounts.autoRefresh'))
+    await user.click(screen.getByText('admin.accounts.enableAutoRefresh'))
     expect(JSON.parse(localStorage.getItem('account-auto-refresh') || '{}')).toEqual({ enabled: true, interval_seconds: 30 })
-    await user.click(screen.getByRole('button', { name: 'Columns' }))
-    await user.click(screen.getByRole('button', { name: 'Notes' }))
+    await user.click(screen.getByTitle('admin.accounts.moreActions'))
+    await user.click(screen.getByText('Notes'))
     await waitFor(() => expect(JSON.parse(localStorage.getItem('account-hidden-columns') || '[]')).not.toContain('notes'))
     expect(screen.getByText('Keep me')).toBeInTheDocument()
   })
@@ -157,6 +191,52 @@ describe('admin AccountsView — 账号行展示', () => {
     expect(accountsAPI.recoverState).toHaveBeenCalledTimes(2)
     expect(accountsAPI.recoverState).toHaveBeenLastCalledWith(1)
     expect(accountsAPI.list).toHaveBeenCalledTimes(2)
+  })
+  it('ignores a late status response after switching accounts', async () => {
+    let resolveFirst!: (value: unknown) => void
+    accountsAPI.getTempUnschedulableStatus
+      .mockReturnValueOnce(new Promise(resolve => { resolveFirst = resolve }))
+      .mockResolvedValueOnce({ ...status, state: { ...status.state, matched_keyword: 'current-keyword' } })
+    const user = userEvent.setup()
+    show(
+      { temp_unschedulable_until: '2100-01-01T00:00:00Z' },
+      { name: 'Secondary', temp_unschedulable_until: '2100-01-01T00:00:00Z' },
+    )
+    const triggers = await screen.findAllByTitle('admin.accounts.status.viewTempUnschedDetails')
+    await user.click(triggers[0]!)
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'common.close' }))
+    await user.click(triggers[1]!)
+    expect(await screen.findByText('current-keyword')).toBeVisible()
+    await act(async () => {
+      resolveFirst({ ...status, state: { ...status.state, matched_keyword: 'stale-keyword' } })
+      await Promise.resolve()
+    })
+    expect(screen.queryByText('stale-keyword')).not.toBeInTheDocument()
+    expect(screen.getByText('current-keyword')).toBeVisible()
+  })
+  it('does not close or refresh a different account when recovery resolves late', async () => {
+    let resolveRecovery!: (value: unknown) => void
+    accountsAPI.getTempUnschedulableStatus.mockResolvedValue(status)
+    accountsAPI.recoverState.mockReturnValueOnce(new Promise(resolve => { resolveRecovery = resolve }))
+    const user = userEvent.setup()
+    show(
+      { temp_unschedulable_until: '2100-01-01T00:00:00Z' },
+      { name: 'Secondary', temp_unschedulable_until: '2100-01-01T00:00:00Z' },
+    )
+    const triggers = await screen.findAllByTitle('admin.accounts.status.viewTempUnschedDetails')
+    await user.click(triggers[0]!)
+    const recover = await screen.findByRole('button', { name: 'admin.accounts.recoverState' })
+    await user.click(recover)
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'common.close' }))
+    await user.click(triggers[1]!)
+    expect(within(screen.getByRole('dialog')).getByText('Secondary')).toBeVisible()
+    await act(async () => {
+      resolveRecovery(row)
+      await Promise.resolve()
+    })
+    expect(screen.getByRole('dialog')).toBeVisible()
+    expect(within(screen.getByRole('dialog')).getByText('Secondary')).toBeVisible()
+    expect(accountsAPI.list).toHaveBeenCalledOnce()
   })
   it.each(['inactive', 'expired', 'failed'])('blocks recovery for %s status', async reason => {
     if (reason === 'failed') accountsAPI.getTempUnschedulableStatus.mockRejectedValueOnce(new Error('Unavailable'))

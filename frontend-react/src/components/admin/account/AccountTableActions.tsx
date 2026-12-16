@@ -10,7 +10,7 @@ export function AccountTableActions({ loading, onRefresh, onCreate, before, afte
   const { t } = useTranslation()
   return <div className="filter-actions">
     {before}
-    <button onClick={onRefresh} disabled={loading} className="btn btn-secondary">
+    <button onClick={onRefresh} disabled={loading} className="btn btn-secondary" aria-label={t('common.refresh')}>
       <Icon name="refresh" size="md" className={loading ? 'animate-spin' : ''} />
     </button>
     {after}

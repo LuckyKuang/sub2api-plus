@@ -208,27 +208,6 @@
   .table-page-layout .table-scroll-container table.record-table { flex: none; display: table; min-width: 100%; }
 }
 
-/* Vue TablePageLayout filter collapse for narrow screens. */
-.table-page-layout .mobile-filters-toggle {
-  display: flex;
-  width: 100%;
-  min-height: var(--control-height);
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  border: 1px solid var(--surface-edge);
-  border-radius: var(--surface-radius-control);
-  background-color: var(--surface-soft);
-  color: var(--surface-text);
-  font-size: 13px;
-  transition: background-color 150ms, border-color 150ms;
-}
-.table-page-layout .mobile-filters-toggle:hover {
-  background-color: var(--surface-hover);
-  border-color: var(--console-control-hover-edge);
-}
-.table-page-layout .mobile-filters-collapsed .filter-field { display: none; }
 @media (max-width: 1023px) {
   .table-page-layout { gap: var(--shell-gap, 24px) !important; }
 }

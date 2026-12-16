@@ -106,6 +106,10 @@ export default function PromptAuditView() {
       loadErrors.events = ''
       try {
         const result = await promptAuditAPI.listEvents(appliedFilters.value, events.page, events.page_size)
+        if (!result || !Array.isArray(result.items)) {
+          loadErrors.events = t('admin.promptAudit.errors.loadEvents')
+          return
+        }
         Object.assign(events, result)
         selectedEventIds.value = []
       } catch (error) {

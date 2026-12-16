@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,8 +14,33 @@ vi.mock('@/api/admin/groups', () => ({ default: groupsAPI }))
 vi.mock('@/api/admin/proxies', () => ({ default: proxiesAPI }))
 vi.mock('@/api/admin/tlsFingerprintProfile', () => ({ default: tlsAPI }))
 vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
-vi.mock('@/stores/auth', () => ({ useAuthStore: { getState: () => ({ user: { id: 99 } }) } }))
-vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: { showToast: ReturnType<typeof vi.fn> }) => unknown) => selector({ showToast: vi.fn() }), { getState: () => ({ showToast: vi.fn() }) }) }))
+const authState = vi.hoisted(() => ({
+  user: { id: 99, role: 'admin' },
+  token: 'test-token',
+  isAuthenticated: true,
+  isAdmin: true,
+  isSimpleMode: false,
+  runMode: 'standard'
+}))
+const appState = vi.hoisted(() => ({
+  showSuccess: vi.fn(),
+  showError: vi.fn(),
+  showInfo: vi.fn(),
+  showWarning: vi.fn(),
+  showToast: vi.fn()
+}))
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: Object.assign(
+    (selector?: (state: typeof authState) => unknown) => selector ? selector(authState) : authState,
+    { getState: () => authState, subscribe: () => () => undefined }
+  )
+}))
+vi.mock('@/stores/app', () => ({
+  useAppStore: Object.assign(
+    (selector?: (state: typeof appState) => unknown) => selector ? selector(appState) : appState,
+    { getState: () => appState, subscribe: () => () => undefined }
+  )
+}))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -42,8 +67,8 @@ describe('admin AccountsView priority column preferences', () => {
     mount()
     await screen.findByText('Primary')
     const user = userEvent.setup()
-    const priority = () => document.querySelector<HTMLButtonElement>('th[data-field="priority"] button')!
-    expect(priority()).toBeEnabled()
+    const priority = () => within(screen.getByRole('columnheader', { name: 'admin.accounts.columns.priority' })).getByText('admin.accounts.columns.priority')
+    expect(priority()).toBeVisible()
     await user.click(priority())
     await screen.findByText('Primary')
     await user.click(priority())
@@ -54,14 +79,14 @@ describe('admin AccountsView priority column preferences', () => {
     localStorage.setItem('account-hidden-columns-version','scheduler-score-hidden-by-default')
     mount()
     await screen.findByText('Primary')
-    expect(document.querySelector('th[data-field="priority"]')).toBeNull()
+    expect(screen.queryByRole('columnheader', { name: 'admin.accounts.columns.priority' })).not.toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem('account-hidden-columns')!)).toEqual(['priority','today_stats'])
   })
   it('keeps priority visible while migrating older saved preferences', async () => {
     localStorage.setItem('account-hidden-columns','["today_stats"]')
     mount()
     await screen.findByText('Primary')
-    expect(document.querySelector('th[data-field="priority"] button')).toBeEnabled()
+    expect(screen.getByRole('columnheader', { name: 'admin.accounts.columns.priority' })).toBeVisible()
     expect(JSON.parse(localStorage.getItem('account-hidden-columns')!)).toEqual(['today_stats','scheduler_score'])
   })
 })

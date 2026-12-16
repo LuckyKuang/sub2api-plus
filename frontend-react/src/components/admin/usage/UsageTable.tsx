@@ -407,7 +407,7 @@ export function UsageTable({
           defaultSortKey={defaultSortKey}
           defaultSortOrder={defaultSortOrder}
           onSortChange={onSort}
-          emptyState={<EmptyState size="sm" title={t('usage.noRecords')} />}
+          emptyState={<EmptyState size="sm" title={t('common.noData')} description={t('usage.noRecords')} />}
         />
       </div>
     </div>

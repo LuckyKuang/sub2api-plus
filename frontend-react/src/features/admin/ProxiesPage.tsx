@@ -221,7 +221,12 @@ export default function ProxiesView() {
 
     const allProxiesForBackup = ref<Proxy[]>([])
     const loadBackupProxyOptions = async () => {
-      allProxiesForBackup.value = await adminAPI.proxies.getAllWithCount()
+      try {
+        allProxiesForBackup.value = await adminAPI.proxies.getAllWithCount()
+      } catch (error) {
+        allProxiesForBackup.value = []
+        appStore.showError(t('admin.proxies.failedToLoad'))
+      }
     }
     const backupProxyOptions = (excludeId?: number) =>
       allProxiesForBackup.value

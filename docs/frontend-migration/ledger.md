@@ -32,6 +32,18 @@ samples each. Four changed entries were sampled again after r18. All
 comparison found 1,852 matching Vue cases and 3,342 unmatched cases.
 Of 1,279 frozen inputs, 230 are in progress and 1,049 are pending. No entry has completed acceptance.
 
+## 2026-12-16 pre-production UI audit
+
+The [secondary-menu UI audit](ui-parity-20261216.md) covers the 40 requested
+release entries against the frozen Vue baseline. It records the UI fixes,
+requirement-driven regressions, screenshot matrix, validation evidence and
+remaining release blockers. The final React candidate passed 2,349 Vitest
+cases, 42 layout checks, 6 E2E checks, 696 route renders and all four
+admin-interaction locale/theme combinations in Colima. Repository-wide ESLint
+still reports 272 errors in existing ported files and is not counted as passed.
+Production build and release tooling still target Vue; switching them is a
+separate release blocker and was outside this UI-only audit.
+
 ## Tasks
 
 | Task | Status | Description | Evidence / handoff |

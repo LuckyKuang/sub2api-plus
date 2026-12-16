@@ -7,6 +7,7 @@ import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { formatCurrency, formatDateTime } from '@/utils/format'
 import { Icon } from '@/components/common/Icon'
+import { ErrorState } from '@/components/common/primitives'
 import { Pagination } from '@/components/common/Pagination'
 import { useClipboard } from '@/composables/useClipboard'
 import { useSupportReadonly } from '@/composables/useSupportReadonly'
@@ -200,6 +201,8 @@ export default function AffiliateViewPage() {
 
       <Pagination className="workspace-fixed affiliate-pagination" total={detail.invitees.length} page={page} pageSize={inviteePageSize}
         showPageSizeSelector={false} onPageChange={changePage} />
-    </> : null}
+    </> : detailQuery.isError ? <ErrorState title={t('affiliate.loadFailed')}
+      message={extractApiErrorMessage(detailQuery.error, t('affiliate.loadFailed'))}
+      onRetry={() => { void detailQuery.refetch() }} retryLabel={t('common.retry')} /> : null}
   </div>
 }

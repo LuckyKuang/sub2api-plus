@@ -3,19 +3,19 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import UsersPage from '@/features/admin/UsersPage'
+import UsersView from '@/features/admin/UsersView'
 
-const usersAPI = vi.hoisted(() => ({ list: vi.fn(), delete: vi.fn(), batchUpdateLimits: vi.fn() }))
-const groupsAPI = vi.hoisted(() => ({ getAllIncludingInactive: vi.fn() }))
+const usersAPI = vi.hoisted(() => ({ list: vi.fn(), delete: vi.fn(), batchUpdateLimits: vi.fn(), getPlatformQuotas: vi.fn() }))
+const groupsAPI = vi.hoisted(() => ({ getAll: vi.fn(), getAllIncludingInactive: vi.fn() }))
 const dashboardAPI = vi.hoisted(() => ({ getBatchUsersUsage: vi.fn() }))
-vi.mock('@/api/admin/userAttributes', () => ({ default: { listDefinitions: async () => [] } }))
+const toast = vi.hoisted(() => vi.fn())
+vi.mock('@/api/admin/userAttributes', () => ({ default: { listEnabledDefinitions: async () => [], getBatchUserAttributes: async () => ({ attributes: {} }) } }))
 vi.mock('@/api/admin/users', () => ({ default: usersAPI }))
 vi.mock('@/api/admin/groups', () => ({ default: groupsAPI }))
 vi.mock('@/api/admin/dashboard', () => ({ default: dashboardAPI }))
 vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: { getState: () => ({ user: { id: 99 } }) } }))
-const toast = vi.hoisted(() => vi.fn())
-vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: { showToast: ReturnType<typeof vi.fn> }) => unknown) => selector({ showToast: toast }), { getState: () => ({ showToast: toast }) }) }))
+vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: { showToast: ReturnType<typeof vi.fn>; showSuccess: ReturnType<typeof vi.fn>; showError: ReturnType<typeof vi.fn> }) => unknown) => selector({ showToast: toast, showSuccess: toast, showError: toast }), { getState: () => ({ showToast: toast, showSuccess: toast, showError: toast }) }) }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -28,11 +28,13 @@ beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
   usersAPI.list.mockResolvedValue({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 })
+  groupsAPI.getAll.mockResolvedValue([])
   groupsAPI.getAllIncludingInactive.mockResolvedValue([])
-  dashboardAPI.getBatchUsersUsage.mockResolvedValue({ stats: { '1': { today_actual_cost: 1.25, total_actual_cost: 3.5, by_platform: [{ platform: 'openai', today_actual_cost: 1.25 }] } } })
+  usersAPI.getPlatformQuotas.mockResolvedValue({ platform_quotas: [] })
+  dashboardAPI.getBatchUsersUsage.mockResolvedValue({ stats: { '1': { today_actual_cost: 1.25, total_actual_cost: 3.5, by_platform: [{ platform: 'openai', today_actual_cost: 1.25, total_actual_cost: 3.5 }] } } })
 })
 
-const mount = () => render(createElement(UsersPage), { wrapper })
+const mount = () => render(createElement(UsersView), { wrapper })
 
 // Confirm a snapshot across pages, keep failures and later selections, and cancel
 // without writes. Sorting must request the server order and reset pagination.
@@ -43,11 +45,12 @@ const select = async (id: number) => {
 const click = (name: string) => userEvent.click((name.startsWith('Go to page') ? within(document.querySelector<HTMLElement>('.pagination-pages')!) : screen).getByRole('button', { name }))
 const remove = () => click('admin.users.bulkDelete.action')
 const confirm = () => click('common.delete')
+const cancel = () => click('Cancel')
 const checked = () => document.querySelector<HTMLInputElement>('tbody input[type="checkbox"]')!.checked
 const sortBy = (key: string) => userEvent.click(document.querySelector<HTMLButtonElement>('th[data-field="' + key + '"] button')!)
-async function usage() {
-  await sortBy('usage')
-  await click('Today')
+async function usage(key = 'usage') {
+  await userEvent.click(document.querySelector<HTMLButtonElement>('[data-test="usage-sort-trigger-' + key + '"]')!)
+  await userEvent.click(document.querySelector<HTMLButtonElement>('[data-test="usage-sort-' + key + '-today"]')!)
   await screen.findByText('42@example.test')
 }
 describe('admin UsersView', () => {
@@ -62,7 +65,7 @@ describe('admin UsersView', () => {
     await select(42)
     await remove()
     expect(screen.getByText('admin.users.bulkDelete.confirm')).toBeVisible()
-    await click('common.cancel')
+    await cancel()
     expect(usersAPI.delete).not.toHaveBeenCalled()
     expect(checked()).toBe(true)
   })
@@ -83,11 +86,14 @@ describe('admin UsersView', () => {
     await confirm()
     await waitFor(() => expect(usersAPI.delete.mock.calls).toEqual([[42],[43]]))
     if (deleted) {
-      expect(toast).toHaveBeenCalledWith('success','admin.users.bulkDelete.success')
+      expect(toast).toHaveBeenCalledWith('admin.users.bulkDelete.success')
       expect(usersAPI.list.mock.lastCall?.[0]).toBe(1)
-    } else expect(toast).not.toHaveBeenCalledWith('success', expect.anything())
-    if (failedIds.length) expect(toast).toHaveBeenCalledWith('error','admin.users.bulkDelete.failed')
-    else expect(toast).not.toHaveBeenCalledWith('error', expect.anything())
+    }
+    if (failedIds.length) expect(toast).toHaveBeenCalledWith('admin.users.bulkDelete.failed')
+    expect(toast.mock.calls.map(([key]) => key)).toEqual([
+      ...(deleted ? ['admin.users.bulkDelete.success'] : []),
+      ...(failedIds.length ? ['admin.users.bulkDelete.failed'] : []),
+    ])
     for (const id of [42,43]) {
       if (!screen.queryByText(id+'@example.test')) await click('Go to page '+(id-41))
       await screen.findByText(id+'@example.test')
@@ -105,7 +111,7 @@ describe('admin UsersView', () => {
     await click('Go to page 2')
     await select(43)
     finish()
-    await waitFor(() => expect(toast).toHaveBeenCalledWith('success','admin.users.bulkDelete.success'))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('admin.users.bulkDelete.success'))
     await screen.findByText('42@example.test')
     await click('Go to page 2')
     await screen.findByText('43@example.test')
@@ -153,13 +159,25 @@ describe('admin UsersView', () => {
     }
     expect(localStorage.getItem('admin-users-usage-sort')).toBeNull()
   })
+  it('closes the custom row action menu with Escape', async () => {
+    const user = userEvent.setup()
+    mount()
+    await screen.findByText('42@example.test')
+    await user.click(screen.getByRole('button', { name: 'common.more' }))
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
   it('keeps selected user IDs across pages and clears them after a successful bulk update', async () => {
     usersAPI.batchUpdateLimits.mockResolvedValue({ affected: 2 })
     mount()
     await select(42)
     await click('Go to page 2')
     await select(43)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
     await click('admin.users.bulkLimits.action')
+    await userEvent.click(screen.getByRole('switch', { name: 'admin.users.bulkLimits.enableConcurrency' }))
+    await userEvent.type(screen.getByLabelText('admin.users.columns.concurrency'), '5')
     await click('admin.users.bulkLimits.apply')
     await waitFor(() => expect(usersAPI.batchUpdateLimits).toHaveBeenCalledWith(expect.objectContaining({user_ids:[42,43]})))
     expect(screen.queryByText('admin.users.bulkLimits.action')).toBeNull()

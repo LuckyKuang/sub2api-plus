@@ -405,8 +405,7 @@ function FilterInput({ label, modelValue, type = 'text', onUpdateModelValue, onC
       value={modelValue ?? ''}
       type={type}
       aria-label={label}
-      onInput={(event: any) => onUpdateModelValue?.(event.target.value)}
-      onChange={() => onChange?.()}
+      onChange={event => { onUpdateModelValue?.(event.target.value); onChange?.() }}
     />
   </label>
 }

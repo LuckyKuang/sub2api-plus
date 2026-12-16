@@ -747,9 +747,9 @@ export default function RiskControlView(props: any) {
           adminAPI.proxies.getAll().catch(() => [] as Proxy[]),
         ])
         applyConfig(config)
-        groups.value = groupItems
+        groups.value = Array.isArray(groupItems) ? groupItems : []
         status.value = runtimeStatus
-        proxies.value = proxyItems
+        proxies.value = Array.isArray(proxyItems) ? proxyItems : []
         if (Array.isArray(runtimeStatus.api_key_statuses)) {
           configForm.api_key_statuses = [...runtimeStatus.api_key_statuses]
           prunePendingDeleteAPIKeyHashes()
@@ -879,11 +879,11 @@ export default function RiskControlView(props: any) {
           to: normalizeDateTimeLocal(filters.to),
         }
         const result = await adminAPI.riskControl.listLogs(params)
-        logs.value = result.items
-        pagination.total = result.total
-        pagination.page = result.page
-        pagination.page_size = result.page_size
-        pagination.pages = result.pages
+        logs.value = Array.isArray(result?.items) ? result.items : []
+        pagination.total = Number(result?.total) || 0
+        pagination.page = Number(result?.page) || 1
+        pagination.page_size = Number(result?.page_size) || pagination.page_size
+        pagination.pages = Number(result?.pages) || 0
       } catch (err: unknown) {
         appStore.showError(extractApiErrorMessage(err, t('admin.riskControl.logsFailed')))
       } finally {
@@ -963,11 +963,11 @@ export default function RiskControlView(props: any) {
           page_size: sessionPagination.page_size,
           search: sessionFilters.search || undefined,
         })
-        sessionBlocks.value = result.items || []
-        sessionPagination.total = result.total
-        sessionPagination.pages = result.pages
-        sessionPagination.page = result.page
-        sessionPagination.page_size = result.page_size
+        sessionBlocks.value = Array.isArray(result?.items) ? result.items : []
+        sessionPagination.total = Number(result?.total) || 0
+        sessionPagination.pages = Number(result?.pages) || 0
+        sessionPagination.page = Number(result?.page) || 1
+        sessionPagination.page_size = Number(result?.page_size) || sessionPagination.page_size
       } catch (err: unknown) {
         appStore.showError(extractApiErrorMessage(err, t('admin.riskControl.sessionBlockDeleteFailed')))
       } finally {
@@ -1823,6 +1823,7 @@ export default function RiskControlView(props: any) {
                           onChange={(v: any) => { filters.endpoint = v; reloadLogsFromFirstPage() }} />
                         <input className="input"
                           type="search"
+                          aria-label={t('admin.riskControl.filters.search')}
                           placeholder={t('admin.riskControl.filters.search')}
                           onKeyUp={($event: any) => { if ($event.key !== "Enter") return; reloadLogsFromFirstPage($event) }}
                           value={filters.search ?? ''}
@@ -1933,7 +1934,7 @@ export default function RiskControlView(props: any) {
                 onClose={($event: any) => settingsOpen.value = false}
                 footer={<Fragment><div className="flex justify-end gap-2">
                     <button className="btn btn-secondary" type="button" onClick={($event: any) => settingsOpen.value = false}>{t('common.cancel')}</button>
-                    <button className="btn btn-primary inline-flex items-center gap-2" type="button" disabled={saving.value} onClick={saveConfig}>
+                    <button className="btn btn-primary inline-flex items-center gap-2" type="button" data-testid="risk-save-config" disabled={saving.value} onClick={saveConfig}>
                       {saving.value ? <Icon className="animate-spin" name="refresh" size="sm" /> : <Icon name="check" size="sm" />}
                       {saving.value ? t('common.saving') : t('admin.riskControl.saveConfig')}
                     </button>
@@ -2190,6 +2191,7 @@ export default function RiskControlView(props: any) {
                                 </div>
                               </div>
                               <textarea className="input min-h-44 resize-y font-mono text-sm"
+                                aria-label={t('admin.riskControl.apiKeys')}
                                 placeholder={apiKeysPlaceholder.value}
                                 autoComplete="new-password"
                                 disabled={configForm.clear_api_key}
@@ -2282,6 +2284,7 @@ export default function RiskControlView(props: any) {
                                             </span>
                                             {row.configured && !configForm.clear_api_key ? <button className="inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:surface-hover hover:text-gray-700 dark:hover:text-gray-200 surface-control surface-muted"
                                                 type="button"
+                                                aria-label={isStoredApiKeyPendingDelete(row) ? t('admin.riskControl.undoDeleteApiKey') : t('admin.riskControl.deleteApiKey')}
                                                 title={isStoredApiKeyPendingDelete(row) ? t('admin.riskControl.undoDeleteApiKey') : t('admin.riskControl.deleteApiKey')}
                                                 onClick={($event: any) => toggleDeleteStoredApiKey(row)}><Icon name={isStoredApiKeyPendingDelete(row) ? 'refresh' : 'trash'} size="xs" /></button> : null}
                                           </div>
@@ -2393,6 +2396,8 @@ export default function RiskControlView(props: any) {
                           ? 'border-primary-300 bg-primary-50/[0.15] text-primary-900 shadow-sm dark:border-primary-700 dark:bg-primary-900/20 dark:text-primary-100'
                           : 'border-[var(--surface-edge)] hover:surface-hover')}
                               type="button"
+                              aria-label={option.label}
+                              aria-pressed={configForm.model_filter_type === option.value}
                               onClick={($event: any) => setModelFilterType(option.value)}
                               key={option.value}>
                               <div className="flex items-center justify-between gap-2">

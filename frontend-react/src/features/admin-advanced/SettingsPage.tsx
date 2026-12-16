@@ -2172,12 +2172,14 @@ export default function SettingsView(props: any) {
     });
 
     let savedGatewayIngressTimeouts = "[]";
+    const loadedSettings = ref<Record<string, any>>({});
 
     async function loadSettings() {
       loading.value = true;
       loadFailed.value = false;
       try {
         const settings = await adminAPI.settings.getSettings();
+        loadedSettings.value = { ...settings };
         settings.payment_load_balance_strategy =
           settings.payment_load_balance_strategy || "round-robin";
         // Only assign non-null values from backend (null means unconfigured, keep defaults)
@@ -2539,35 +2541,20 @@ export default function SettingsView(props: any) {
         const normalizedLoginAgreementDocuments =
           normalizeLoginAgreementDocumentsForSave();
         if (form.login_agreement_enabled && normalizedLoginAgreementDocuments.length === 0) {
-          appStore.showError(
-            localText(
-              "启用登录条款确认时，至少需要保留一份文档。",
-              "At least one document is required when login agreement is enabled.",
-            ),
-          );
+          appStore.showError(t('admin.settings.agreementEditor.required'));
           return;
         }
         const emptyTitleDocument = normalizedLoginAgreementDocuments.find(
           (doc) => !doc.title,
         );
         if (emptyTitleDocument) {
-          appStore.showError(
-            localText(
-              "登录条款文档名称不能为空。",
-              "Login agreement document title cannot be empty.",
-            ),
-          );
+          appStore.showError(t('admin.settings.agreementEditor.emptyTitle'));
           return;
         }
         const duplicateLoginAgreementDocumentId =
           findDuplicateLoginAgreementDocumentId(normalizedLoginAgreementDocuments);
         if (duplicateLoginAgreementDocumentId) {
-          appStore.showError(
-            localText(
-              `登录条款文档路由不能重复：/legal/${duplicateLoginAgreementDocumentId}`,
-              `Login agreement document routes cannot be duplicated: /legal/${duplicateLoginAgreementDocumentId}`,
-            ),
-          );
+          appStore.showError(t('admin.settings.agreementEditor.duplicate', { id: duplicateLoginAgreementDocumentId }));
           return;
         }
         form.login_agreement_mode =
@@ -2886,7 +2873,6 @@ export default function SettingsView(props: any) {
           // Payment configuration
           payment_enabled: form.payment_enabled,
           risk_control_enabled: form.risk_control_enabled,
-          gateway_ingress_timeouts: JSON.stringify(ingressRules) !== savedGatewayIngressTimeouts ? ingressRules : undefined,
           client_disconnect_consecutive_ban_enabled:
             form.client_disconnect_consecutive_ban_enabled,
           client_disconnect_consecutive_ban_threshold: Math.min(
@@ -3020,12 +3006,14 @@ export default function SettingsView(props: any) {
         // 否则省略整个字段，让后端保留既有规则（含默认值）。
         if (openaiFastPolicyLoaded.value) {
           payload.openai_fast_policy_settings = {
+            ...(loadedSettings.value.openai_fast_policy_settings ?? {}),
             rules: openaiFastPolicyForm.rules.map((rule) => {
               const whitelist = (rule.model_whitelist || [])
                 .map((p) => p.trim())
                 .filter((p) => p !== "");
               const hasWhitelist = whitelist.length > 0;
               return {
+                ...rule,
                 service_tier: rule.service_tier,
                 action: rule.action,
                 scope: rule.scope,
@@ -3053,6 +3041,14 @@ export default function SettingsView(props: any) {
           form.account_scheduling_thresholds,
         );
         appendAuthSourceDefaultsToUpdateRequest(payload, authSourceDefaults);
+        if (JSON.stringify(ingressRules) !== savedGatewayIngressTimeouts) {
+          payload.gateway_ingress_timeouts = ingressRules;
+        }
+        for (const [key, value] of Object.entries(loadedSettings.value)) {
+          if (key !== 'gateway_ingress_timeouts' && !(key in payload)) {
+            (payload as Record<string, unknown>)[key] = value;
+          }
+        }
 
         if (activeTab.value === 'identity' || outboundIdentitySettings.value?.isDirty) {
           await outboundIdentitySettings.value?.save();
@@ -3060,6 +3056,7 @@ export default function SettingsView(props: any) {
         const updated = await settingsStepUp.run(() =>
           adminAPI.settings.updateSettings(payload),
         );
+        loadedSettings.value = { ...loadedSettings.value, ...updated };
         for (const [key, value] of Object.entries(updated)) {
           if (key === "openai_fast_policy_settings") continue;
           if (value !== null && value !== undefined) {
@@ -4465,13 +4462,16 @@ export default function SettingsView(props: any) {
       },
     );
 
-    return { saveSettings, t, settingsTabs, selectSettingsTab, handleSettingsTabKeydown, regenerateAdminApiKey, deleteAdminApiKey, copyNewKey, form, overloadCooldownForm, saveOverloadCooldownSettings, rateLimit429CooldownForm, saveRateLimit429CooldownSettings, streamTimeoutForm, saveStreamTimeoutSettings, rectifierForm, saveRectifierSettings, betaPolicyForm, getBetaDisplayName, betaPresets, applyBetaPreset, commonModelPatterns, addQuickPattern, saveBetaPolicySettings, openaiFastPolicyForm, removeOpenAIFastPolicyRule, hasOpenAIFastPolicyTargetModels, openaiFastPolicyActionSummary, removeOpenAIFastPolicyModelPattern, addOpenAIFastPolicyModelPattern, addOpenAIFastPolicyRule, removeRegistrationEmailSuffixWhitelistTag, handleRegistrationEmailSuffixWhitelistDraftInput, handleRegistrationEmailSuffixWhitelistDraftKeydown, commitRegistrationEmailSuffixWhitelistDraft, handleRegistrationEmailSuffixWhitelistPaste, removeForwardedClientIpHeader, handleForwardedClientIpHeaderKeydown, commitForwardedClientIpHeaderDraft, handleForwardedClientIpHeaderPaste, panelRateLimitForm, savePanelRateLimitSettings, selectCaptchaProvider, setAndCopyLinuxdoRedirectUrl, localText, setAndCopyEmailOAuthRedirectUrl, handleWeChatOpenEnabledChange, handleWeChatMPEnabledChange, handleWeChatMobileEnabledChange, setAndCopyWeChatRedirectUrl, setAndCopyOIDCRedirectUrl, addDefaultSubscription, removeDefaultSubscription, platformQuotaRows, authSourceDefaults, addAuthSourceDefaultSubscription, removeAuthSourceDefaultSubscription, removeCodexFingerprintRow, addCodexFingerprintRow, removeCodexBlacklistRow, addCodexBlacklistRow, removeCodexWhitelistRow, addCodexWhitelistRow, ollamaCloudUsageForm, saveOllamaCloudUsageSettings, schedulingThresholdPlatforms, getClaudeOAuthPresetLabel, toggleClaudeOAuthSystemPromptBlock, moveClaudeOAuthSystemPromptBlock, removeClaudeOAuthSystemPromptBlock, applyClaudeOAuthSystemPromptPreset, markClaudeOAuthSystemPromptBlockCustom, addClaudeOAuthSystemPromptBlock, resetClaudeOAuthSystemPromptBlocks, webSearchConfig, addWebSearchProvider, toggleProviderExpand, expandedProviders, removeWebSearchProvider, apiKeyVisible, copyApiKey, formatSubscribedAt, parseSubscribedAt, quotaPercentage, resetWebSearchUsage, openTestDialog, testWebSearchProvider, removeEndpoint, addEndpoint, moveMenuItem, removeMenuItem, addMenuItem, addLoginAgreementDocument, loginAgreementRoutePath, removeLoginAgreementDocument, channelMonitorModes, channelMonitorProbeTimeoutMaxSeconds, openAffiliateModal, onAffiliateSearchInput, affiliateState, openAffiliateBatchModal, toggleAffiliateSelectAll, toggleAffiliateSelect, askResetAffiliateUser, changeAffiliatePage, closeAffiliateModal, affiliateModal, clearSelectedAffiliateUser, onAffiliateUserSearchInput, selectAffiliateUser, submitAffiliateModal, affiliateBatchModal, submitAffiliateBatchModal, togglePaymentType, isPaymentTypeEnabled, loadProviders, openCreateProvider, openEditProvider, confirmDeleteProvider, handleToggleField, handleToggleType, handleReorderProviders, testSmtpConnection, sendTestEmail, currentOrigin, addQuotaNotifyEmail, handleSaveProvider, handleDeleteProvider, affiliateConfirmDialog, handleAffiliateConfirm, cancelAffiliateConfirm, settingsStepUp, loading, activeTab, settingsBody, adminApiKeyLoading, adminApiKeyMasked, adminApiKeyOperating, newAdminApiKey, adminApiKeyExists, saving, loadFailed, pricingFallbackLoaded, overloadCooldownLoading, overloadCooldownSaving, rateLimit429CooldownLoading, rateLimit429CooldownSaving, streamTimeoutLoading, streamTimeoutSaving, rectifierLoading, rectifierSaving, betaPolicyLoading, betaPolicyActionOptions, betaPolicyScopeOptions, betaPolicySaving, openaiFastPolicyTierOptions, openaiFastPolicyActionOptions, openaiFastPolicyScopeOptions, registrationEmailSuffixWhitelistTags, registrationEmailSuffixWhitelistDraft, forwardedClientIpHeaderDraft, panelRateLimitLoading, panelRateLimitSaving, captchaMasterEnabled, captchaProviderSelection, tencentCaptchaLinks, linuxdoRedirectUrlSuggestion, isZhLocale, githubOAuthRedirectUrlSuggestion, googleOAuthRedirectUrlSuggestion, wechatRedirectUrlSuggestion, oidcRedirectUrlSuggestion, subscriptionGroups, defaultSubscriptionGroupOptions, authSourceDefaultsMeta, codexFingerprintRows, codexFingerprintNoRequired, codexBlacklistRows, codexWhitelistRows, ollamaCloudUsageLoading, ollamaCloudUsageSaving, openAIAdvancedSchedulerWeightFields, claudeOAuthSystemPromptBlocks, claudeOAuthSystemPromptPresetOptions, claudeOAuthSystemPromptBlockTypeOptions, claudeOAuthSystemPromptCacheTTLOptions, webSearchProxies, wsTestDialogOpen, wsTestQuery, wsTestLoading, wsTestResult, tablePageSizeOptionsInput, showChannelMonitorProbeTimeouts, catalogLayoutOptions, siteBillingModeHint, siteBillingMode, siteBillingModeOptions, riskControlAllowlistedUserIds, affiliateModalCanSubmit, paymentGuideHref, loadBalanceOptions, cancelRateLimitModeOptions, cancelRateLimitUnitOptions, allPaymentTypes, paymentMethodsHref, providers, providersLoading, hasAnyPaymentTypeEnabled, testingSmtp, smtpPasswordManuallyEdited, testEmailAddress, sendingTestEmail, outboundIdentitySettings, codexTimezoneOptions, codexEgressCountryOptions, codexResidencyOptions, codexEffectiveVersionLabel, identityTabVisited, providerDialogRef, showProviderDialog, providerSaving, editingProvider, providerKeyOptions, enabledProviderKeyOptions, showDeleteProviderDialog, bindSettingsBody, bindOutboundIdentitySettings, bindProviderDialogRef }
+    return { loadSettings, saveSettings, t, settingsTabs, selectSettingsTab, handleSettingsTabKeydown, regenerateAdminApiKey, deleteAdminApiKey, copyNewKey, form, overloadCooldownForm, saveOverloadCooldownSettings, rateLimit429CooldownForm, saveRateLimit429CooldownSettings, streamTimeoutForm, saveStreamTimeoutSettings, rectifierForm, saveRectifierSettings, betaPolicyForm, getBetaDisplayName, betaPresets, applyBetaPreset, commonModelPatterns, addQuickPattern, saveBetaPolicySettings, openaiFastPolicyForm, removeOpenAIFastPolicyRule, hasOpenAIFastPolicyTargetModels, openaiFastPolicyActionSummary, removeOpenAIFastPolicyModelPattern, addOpenAIFastPolicyModelPattern, addOpenAIFastPolicyRule, removeRegistrationEmailSuffixWhitelistTag, handleRegistrationEmailSuffixWhitelistDraftInput, handleRegistrationEmailSuffixWhitelistDraftKeydown, commitRegistrationEmailSuffixWhitelistDraft, handleRegistrationEmailSuffixWhitelistPaste, removeForwardedClientIpHeader, handleForwardedClientIpHeaderKeydown, commitForwardedClientIpHeaderDraft, handleForwardedClientIpHeaderPaste, panelRateLimitForm, savePanelRateLimitSettings, selectCaptchaProvider, setAndCopyLinuxdoRedirectUrl, localText, setAndCopyEmailOAuthRedirectUrl, handleWeChatOpenEnabledChange, handleWeChatMPEnabledChange, handleWeChatMobileEnabledChange, setAndCopyWeChatRedirectUrl, setAndCopyOIDCRedirectUrl, addDefaultSubscription, removeDefaultSubscription, platformQuotaRows, authSourceDefaults, addAuthSourceDefaultSubscription, removeAuthSourceDefaultSubscription, removeCodexFingerprintRow, addCodexFingerprintRow, removeCodexBlacklistRow, addCodexBlacklistRow, removeCodexWhitelistRow, addCodexWhitelistRow, ollamaCloudUsageForm, saveOllamaCloudUsageSettings, schedulingThresholdPlatforms, getClaudeOAuthPresetLabel, toggleClaudeOAuthSystemPromptBlock, moveClaudeOAuthSystemPromptBlock, removeClaudeOAuthSystemPromptBlock, applyClaudeOAuthSystemPromptPreset, markClaudeOAuthSystemPromptBlockCustom, addClaudeOAuthSystemPromptBlock, resetClaudeOAuthSystemPromptBlocks, webSearchConfig, addWebSearchProvider, toggleProviderExpand, expandedProviders, removeWebSearchProvider, apiKeyVisible, copyApiKey, formatSubscribedAt, parseSubscribedAt, quotaPercentage, resetWebSearchUsage, openTestDialog, testWebSearchProvider, removeEndpoint, addEndpoint, moveMenuItem, removeMenuItem, addMenuItem, addLoginAgreementDocument, loginAgreementRoutePath, removeLoginAgreementDocument, channelMonitorModes, channelMonitorProbeTimeoutMaxSeconds, openAffiliateModal, onAffiliateSearchInput, affiliateState, openAffiliateBatchModal, toggleAffiliateSelectAll, toggleAffiliateSelect, askResetAffiliateUser, changeAffiliatePage, closeAffiliateModal, affiliateModal, clearSelectedAffiliateUser, onAffiliateUserSearchInput, selectAffiliateUser, submitAffiliateModal, affiliateBatchModal, submitAffiliateBatchModal, togglePaymentType, isPaymentTypeEnabled, loadProviders, openCreateProvider, openEditProvider, confirmDeleteProvider, handleToggleField, handleToggleType, handleReorderProviders, testSmtpConnection, sendTestEmail, currentOrigin, addQuotaNotifyEmail, handleSaveProvider, handleDeleteProvider, affiliateConfirmDialog, handleAffiliateConfirm, cancelAffiliateConfirm, settingsStepUp, loading, activeTab, settingsBody, adminApiKeyLoading, adminApiKeyMasked, adminApiKeyOperating, newAdminApiKey, adminApiKeyExists, saving, loadFailed, pricingFallbackLoaded, overloadCooldownLoading, overloadCooldownSaving, rateLimit429CooldownLoading, rateLimit429CooldownSaving, streamTimeoutLoading, streamTimeoutSaving, rectifierLoading, rectifierSaving, betaPolicyLoading, betaPolicyActionOptions, betaPolicyScopeOptions, betaPolicySaving, openaiFastPolicyTierOptions, openaiFastPolicyActionOptions, openaiFastPolicyScopeOptions, registrationEmailSuffixWhitelistTags, registrationEmailSuffixWhitelistDraft, forwardedClientIpHeaderDraft, panelRateLimitLoading, panelRateLimitSaving, captchaMasterEnabled, captchaProviderSelection, tencentCaptchaLinks, linuxdoRedirectUrlSuggestion, isZhLocale, githubOAuthRedirectUrlSuggestion, googleOAuthRedirectUrlSuggestion, wechatRedirectUrlSuggestion, oidcRedirectUrlSuggestion, subscriptionGroups, defaultSubscriptionGroupOptions, authSourceDefaultsMeta, codexFingerprintRows, codexFingerprintNoRequired, codexBlacklistRows, codexWhitelistRows, ollamaCloudUsageLoading, ollamaCloudUsageSaving, openAIAdvancedSchedulerWeightFields, claudeOAuthSystemPromptBlocks, claudeOAuthSystemPromptPresetOptions, claudeOAuthSystemPromptBlockTypeOptions, claudeOAuthSystemPromptCacheTTLOptions, webSearchProxies, wsTestDialogOpen, wsTestQuery, wsTestLoading, wsTestResult, tablePageSizeOptionsInput, showChannelMonitorProbeTimeouts, catalogLayoutOptions, siteBillingModeHint, siteBillingMode, siteBillingModeOptions, riskControlAllowlistedUserIds, affiliateModalCanSubmit, paymentGuideHref, loadBalanceOptions, cancelRateLimitModeOptions, cancelRateLimitUnitOptions, allPaymentTypes, paymentMethodsHref, providers, providersLoading, hasAnyPaymentTypeEnabled, testingSmtp, smtpPasswordManuallyEdited, testEmailAddress, sendingTestEmail, outboundIdentitySettings, codexTimezoneOptions, codexEgressCountryOptions, codexResidencyOptions, codexEffectiveVersionLabel, identityTabVisited, providerDialogRef, showProviderDialog, providerSaving, editingProvider, providerKeyOptions, enabledProviderKeyOptions, showDeleteProviderDialog, bindSettingsBody, bindOutboundIdentitySettings, bindProviderDialogRef }
   }, props)
-  const { saveSettings, t, settingsTabs, selectSettingsTab, handleSettingsTabKeydown, regenerateAdminApiKey, deleteAdminApiKey, copyNewKey, form, overloadCooldownForm, saveOverloadCooldownSettings, rateLimit429CooldownForm, saveRateLimit429CooldownSettings, streamTimeoutForm, saveStreamTimeoutSettings, rectifierForm, saveRectifierSettings, betaPolicyForm, getBetaDisplayName, betaPresets, applyBetaPreset, commonModelPatterns, addQuickPattern, saveBetaPolicySettings, openaiFastPolicyForm, removeOpenAIFastPolicyRule, hasOpenAIFastPolicyTargetModels, openaiFastPolicyActionSummary, removeOpenAIFastPolicyModelPattern, addOpenAIFastPolicyModelPattern, addOpenAIFastPolicyRule, removeRegistrationEmailSuffixWhitelistTag, handleRegistrationEmailSuffixWhitelistDraftInput, handleRegistrationEmailSuffixWhitelistDraftKeydown, commitRegistrationEmailSuffixWhitelistDraft, handleRegistrationEmailSuffixWhitelistPaste, removeForwardedClientIpHeader, handleForwardedClientIpHeaderKeydown, commitForwardedClientIpHeaderDraft, handleForwardedClientIpHeaderPaste, panelRateLimitForm, savePanelRateLimitSettings, selectCaptchaProvider, setAndCopyLinuxdoRedirectUrl, localText, setAndCopyEmailOAuthRedirectUrl, handleWeChatOpenEnabledChange, handleWeChatMPEnabledChange, handleWeChatMobileEnabledChange, setAndCopyWeChatRedirectUrl, setAndCopyOIDCRedirectUrl, addDefaultSubscription, removeDefaultSubscription, platformQuotaRows, authSourceDefaults, addAuthSourceDefaultSubscription, removeAuthSourceDefaultSubscription, removeCodexFingerprintRow, addCodexFingerprintRow, removeCodexBlacklistRow, addCodexBlacklistRow, removeCodexWhitelistRow, addCodexWhitelistRow, ollamaCloudUsageForm, saveOllamaCloudUsageSettings, schedulingThresholdPlatforms, getClaudeOAuthPresetLabel, toggleClaudeOAuthSystemPromptBlock, moveClaudeOAuthSystemPromptBlock, removeClaudeOAuthSystemPromptBlock, applyClaudeOAuthSystemPromptPreset, markClaudeOAuthSystemPromptBlockCustom, addClaudeOAuthSystemPromptBlock, resetClaudeOAuthSystemPromptBlocks, webSearchConfig, addWebSearchProvider, toggleProviderExpand, expandedProviders, removeWebSearchProvider, apiKeyVisible, copyApiKey, formatSubscribedAt, parseSubscribedAt, quotaPercentage, resetWebSearchUsage, openTestDialog, testWebSearchProvider, removeEndpoint, addEndpoint, moveMenuItem, removeMenuItem, addMenuItem, addLoginAgreementDocument, loginAgreementRoutePath, removeLoginAgreementDocument, channelMonitorModes, channelMonitorProbeTimeoutMaxSeconds, openAffiliateModal, onAffiliateSearchInput, affiliateState, openAffiliateBatchModal, toggleAffiliateSelectAll, toggleAffiliateSelect, askResetAffiliateUser, changeAffiliatePage, closeAffiliateModal, affiliateModal, clearSelectedAffiliateUser, onAffiliateUserSearchInput, selectAffiliateUser, submitAffiliateModal, affiliateBatchModal, submitAffiliateBatchModal, togglePaymentType, isPaymentTypeEnabled, loadProviders, openCreateProvider, openEditProvider, confirmDeleteProvider, handleToggleField, handleToggleType, handleReorderProviders, testSmtpConnection, sendTestEmail, currentOrigin, addQuotaNotifyEmail, handleSaveProvider, handleDeleteProvider, affiliateConfirmDialog, handleAffiliateConfirm, cancelAffiliateConfirm, settingsStepUp, loading, activeTab, settingsBody, adminApiKeyLoading, adminApiKeyMasked, adminApiKeyOperating, newAdminApiKey, adminApiKeyExists, saving, loadFailed, pricingFallbackLoaded, overloadCooldownLoading, overloadCooldownSaving, rateLimit429CooldownLoading, rateLimit429CooldownSaving, streamTimeoutLoading, streamTimeoutSaving, rectifierLoading, rectifierSaving, betaPolicyLoading, betaPolicyActionOptions, betaPolicyScopeOptions, betaPolicySaving, openaiFastPolicyTierOptions, openaiFastPolicyActionOptions, openaiFastPolicyScopeOptions, registrationEmailSuffixWhitelistTags, registrationEmailSuffixWhitelistDraft, forwardedClientIpHeaderDraft, panelRateLimitLoading, panelRateLimitSaving, captchaMasterEnabled, captchaProviderSelection, tencentCaptchaLinks, linuxdoRedirectUrlSuggestion, isZhLocale, githubOAuthRedirectUrlSuggestion, googleOAuthRedirectUrlSuggestion, wechatRedirectUrlSuggestion, oidcRedirectUrlSuggestion, subscriptionGroups, defaultSubscriptionGroupOptions, authSourceDefaultsMeta, codexFingerprintRows, codexFingerprintNoRequired, codexBlacklistRows, codexWhitelistRows, ollamaCloudUsageLoading, ollamaCloudUsageSaving, openAIAdvancedSchedulerWeightFields, claudeOAuthSystemPromptBlocks, claudeOAuthSystemPromptPresetOptions, claudeOAuthSystemPromptBlockTypeOptions, claudeOAuthSystemPromptCacheTTLOptions, webSearchProxies, wsTestDialogOpen, wsTestQuery, wsTestLoading, wsTestResult, tablePageSizeOptionsInput, showChannelMonitorProbeTimeouts, catalogLayoutOptions, siteBillingModeHint, siteBillingMode, siteBillingModeOptions, riskControlAllowlistedUserIds, affiliateModalCanSubmit, paymentGuideHref, loadBalanceOptions, cancelRateLimitModeOptions, cancelRateLimitUnitOptions, allPaymentTypes, paymentMethodsHref, providers, providersLoading, hasAnyPaymentTypeEnabled, testingSmtp, smtpPasswordManuallyEdited, testEmailAddress, sendingTestEmail, outboundIdentitySettings, codexTimezoneOptions, codexEgressCountryOptions, codexResidencyOptions, codexEffectiveVersionLabel, identityTabVisited, providerDialogRef, showProviderDialog, providerSaving, editingProvider, providerKeyOptions, enabledProviderKeyOptions, showDeleteProviderDialog, bindSettingsBody, bindOutboundIdentitySettings, bindProviderDialogRef } = $s
+  const { loadSettings, saveSettings, t, settingsTabs, selectSettingsTab, handleSettingsTabKeydown, regenerateAdminApiKey, deleteAdminApiKey, copyNewKey, form, overloadCooldownForm, saveOverloadCooldownSettings, rateLimit429CooldownForm, saveRateLimit429CooldownSettings, streamTimeoutForm, saveStreamTimeoutSettings, rectifierForm, saveRectifierSettings, betaPolicyForm, getBetaDisplayName, betaPresets, applyBetaPreset, commonModelPatterns, addQuickPattern, saveBetaPolicySettings, openaiFastPolicyForm, removeOpenAIFastPolicyRule, hasOpenAIFastPolicyTargetModels, openaiFastPolicyActionSummary, removeOpenAIFastPolicyModelPattern, addOpenAIFastPolicyModelPattern, addOpenAIFastPolicyRule, removeRegistrationEmailSuffixWhitelistTag, handleRegistrationEmailSuffixWhitelistDraftInput, handleRegistrationEmailSuffixWhitelistDraftKeydown, commitRegistrationEmailSuffixWhitelistDraft, handleRegistrationEmailSuffixWhitelistPaste, removeForwardedClientIpHeader, handleForwardedClientIpHeaderKeydown, commitForwardedClientIpHeaderDraft, handleForwardedClientIpHeaderPaste, panelRateLimitForm, savePanelRateLimitSettings, selectCaptchaProvider, setAndCopyLinuxdoRedirectUrl, localText, setAndCopyEmailOAuthRedirectUrl, handleWeChatOpenEnabledChange, handleWeChatMPEnabledChange, handleWeChatMobileEnabledChange, setAndCopyWeChatRedirectUrl, setAndCopyOIDCRedirectUrl, addDefaultSubscription, removeDefaultSubscription, platformQuotaRows, authSourceDefaults, addAuthSourceDefaultSubscription, removeAuthSourceDefaultSubscription, removeCodexFingerprintRow, addCodexFingerprintRow, removeCodexBlacklistRow, addCodexBlacklistRow, removeCodexWhitelistRow, addCodexWhitelistRow, ollamaCloudUsageForm, saveOllamaCloudUsageSettings, schedulingThresholdPlatforms, getClaudeOAuthPresetLabel, toggleClaudeOAuthSystemPromptBlock, moveClaudeOAuthSystemPromptBlock, removeClaudeOAuthSystemPromptBlock, applyClaudeOAuthSystemPromptPreset, markClaudeOAuthSystemPromptBlockCustom, addClaudeOAuthSystemPromptBlock, resetClaudeOAuthSystemPromptBlocks, webSearchConfig, addWebSearchProvider, toggleProviderExpand, expandedProviders, removeWebSearchProvider, apiKeyVisible, copyApiKey, formatSubscribedAt, parseSubscribedAt, quotaPercentage, resetWebSearchUsage, openTestDialog, testWebSearchProvider, removeEndpoint, addEndpoint, moveMenuItem, removeMenuItem, addMenuItem, addLoginAgreementDocument, loginAgreementRoutePath, removeLoginAgreementDocument, channelMonitorModes, channelMonitorProbeTimeoutMaxSeconds, openAffiliateModal, onAffiliateSearchInput, affiliateState, openAffiliateBatchModal, toggleAffiliateSelectAll, toggleAffiliateSelect, askResetAffiliateUser, changeAffiliatePage, closeAffiliateModal, affiliateModal, clearSelectedAffiliateUser, onAffiliateUserSearchInput, selectAffiliateUser, submitAffiliateModal, affiliateBatchModal, submitAffiliateBatchModal, togglePaymentType, isPaymentTypeEnabled, loadProviders, openCreateProvider, openEditProvider, confirmDeleteProvider, handleToggleField, handleToggleType, handleReorderProviders, testSmtpConnection, sendTestEmail, currentOrigin, addQuotaNotifyEmail, handleSaveProvider, handleDeleteProvider, affiliateConfirmDialog, handleAffiliateConfirm, cancelAffiliateConfirm, settingsStepUp, loading, activeTab, settingsBody, adminApiKeyLoading, adminApiKeyMasked, adminApiKeyOperating, newAdminApiKey, adminApiKeyExists, saving, loadFailed, pricingFallbackLoaded, overloadCooldownLoading, overloadCooldownSaving, rateLimit429CooldownLoading, rateLimit429CooldownSaving, streamTimeoutLoading, streamTimeoutSaving, rectifierLoading, rectifierSaving, betaPolicyLoading, betaPolicyActionOptions, betaPolicyScopeOptions, betaPolicySaving, openaiFastPolicyTierOptions, openaiFastPolicyActionOptions, openaiFastPolicyScopeOptions, registrationEmailSuffixWhitelistTags, registrationEmailSuffixWhitelistDraft, forwardedClientIpHeaderDraft, panelRateLimitLoading, panelRateLimitSaving, captchaMasterEnabled, captchaProviderSelection, tencentCaptchaLinks, linuxdoRedirectUrlSuggestion, isZhLocale, githubOAuthRedirectUrlSuggestion, googleOAuthRedirectUrlSuggestion, wechatRedirectUrlSuggestion, oidcRedirectUrlSuggestion, subscriptionGroups, defaultSubscriptionGroupOptions, authSourceDefaultsMeta, codexFingerprintRows, codexFingerprintNoRequired, codexBlacklistRows, codexWhitelistRows, ollamaCloudUsageLoading, ollamaCloudUsageSaving, openAIAdvancedSchedulerWeightFields, claudeOAuthSystemPromptBlocks, claudeOAuthSystemPromptPresetOptions, claudeOAuthSystemPromptBlockTypeOptions, claudeOAuthSystemPromptCacheTTLOptions, webSearchProxies, wsTestDialogOpen, wsTestQuery, wsTestLoading, wsTestResult, tablePageSizeOptionsInput, showChannelMonitorProbeTimeouts, catalogLayoutOptions, siteBillingModeHint, siteBillingMode, siteBillingModeOptions, riskControlAllowlistedUserIds, affiliateModalCanSubmit, paymentGuideHref, loadBalanceOptions, cancelRateLimitModeOptions, cancelRateLimitUnitOptions, allPaymentTypes, paymentMethodsHref, providers, providersLoading, hasAnyPaymentTypeEnabled, testingSmtp, smtpPasswordManuallyEdited, testEmailAddress, sendingTestEmail, outboundIdentitySettings, codexTimezoneOptions, codexEgressCountryOptions, codexResidencyOptions, codexEffectiveVersionLabel, identityTabVisited, providerDialogRef, showProviderDialog, providerSaving, editingProvider, providerKeyOptions, enabledProviderKeyOptions, showDeleteProviderDialog, bindSettingsBody, bindOutboundIdentitySettings, bindProviderDialogRef } = $s
   return (
     <>
       <div className={cls("workspace-page", props.className)}>
-              {loading.value ? <div className="flex items-center justify-center py-12"><div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary-600"></div></div> : <form className="settings-workspace-form workspace-body workspace-clip"
+              {loading.value ? <div className="flex items-center justify-center py-12"><div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary-600"></div></div> : loadFailed.value ? <div className="card workspace-shell p-6" role="alert">
+                  <p className="text-sm text-red-700 dark:text-red-300">{t('admin.settings.failedToLoad')}</p>
+                  <button className="btn btn-secondary btn-sm mt-3" type="button" onClick={loadSettings}>{t('common.retry')}</button>
+                </div> : <form className="settings-workspace-form workspace-body workspace-clip"
                   onSubmit={($event: any) => { $event.preventDefault(); saveSettings($event) }}
                   noValidate>
                   <div className="settings-tabs-shell workspace-fixed">
@@ -4496,6 +4496,8 @@ export default function SettingsView(props: any) {
                     </nav>
                   </div>
                   <div className="workspace-shell workspace-scroll workspace-stack space-y-6"
+                    role="tabpanel"
+                    aria-labelledby={`settings-tab-${activeTab.value}`}
                     data-test="settings-body-scroll"
                     ref={bindSettingsBody}>
                     <div className="space-y-6" style={sty({ display: (activeTab.value === 'security') ? undefined : 'none' })}>
@@ -7715,8 +7717,8 @@ export default function SettingsView(props: any) {
                           </div>
                           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                             <div>
-                              <label className="mb-2 block text-sm font-medium surface-muted">{t("admin.settings.site.siteName")}</label>
-                              <input className="input"
+                              <label className="mb-2 block text-sm font-medium surface-muted" htmlFor="settings-site-name">{t("admin.settings.site.siteName")}</label>
+                              <input id="settings-site-name" className="input"
                                 type="text"
                                 placeholder={t('admin.settings.site.siteNamePlaceholder')}
                                 value={form.site_name ?? ''}
@@ -7724,8 +7726,8 @@ export default function SettingsView(props: any) {
                               <p className="mt-1.5 text-xs surface-muted">{t("admin.settings.site.siteNameHint")}</p>
                             </div>
                             <div>
-                              <label className="mb-2 block text-sm font-medium surface-muted">{t("admin.settings.site.siteSubtitle")}</label>
-                              <input className="input"
+                              <label className="mb-2 block text-sm font-medium surface-muted" htmlFor="settings-site-subtitle">{t("admin.settings.site.siteSubtitle")}</label>
+                              <input id="settings-site-subtitle" className="input"
                                 type="text"
                                 placeholder={t('admin.settings.site.siteSubtitlePlaceholder')}
                                 value={form.site_subtitle ?? ''}
@@ -7747,8 +7749,8 @@ export default function SettingsView(props: any) {
                             <p className="mt-1 text-xs surface-muted">{t("admin.settings.site.tablePreferencesDescription")}</p>
                             <div className="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
                               <div>
-                                <label className="mb-2 block text-sm font-medium surface-muted">{t("admin.settings.site.tableDefaultPageSize")}</label>
-                                <input className="input w-40"
+                                <label className="mb-2 block text-sm font-medium surface-muted" htmlFor="settings-table-page-size">{t("admin.settings.site.tableDefaultPageSize")}</label>
+                                <input id="settings-table-page-size" className="input w-40"
                                   type="number"
                                   min="5"
                                   max="1000"
@@ -7758,8 +7760,8 @@ export default function SettingsView(props: any) {
                                 <p className="mt-1.5 text-xs surface-muted">{t("admin.settings.site.tableDefaultPageSizeHint")}</p>
                               </div>
                               <div>
-                                <label className="mb-2 block text-sm font-medium surface-muted">{t("admin.settings.site.tablePageSizeOptions")}</label>
-                                <input className="input font-mono text-sm"
+                                <label className="mb-2 block text-sm font-medium surface-muted" htmlFor="settings-table-page-size-options">{t("admin.settings.site.tablePageSizeOptions")}</label>
+                                <input id="settings-table-page-size-options" className="input font-mono text-sm"
                                   type="text"
                                   placeholder={t('admin.settings.site.tablePageSizeOptionsPlaceholder')}
                                   value={tablePageSizeOptionsInput.value ?? ''}
@@ -8008,12 +8010,12 @@ export default function SettingsView(props: any) {
                                 ? 'surface-field text-primary-700 shadow-sm dark:text-primary-300'
                                 : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white')}
                                   type="button"
-                                  onClick={($event: any) => form.login_agreement_mode = 'modal'}><Icon name="shield" size="sm" />{" "}{localText("弹窗", "Modal")}</button>
+                                  onClick={($event: any) => form.login_agreement_mode = 'modal'}><Icon name="shield" size="sm" />{" "}{t('admin.settings.agreementEditor.modal')}</button>
                                 <button className={cls("inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition surface-control", form.login_agreement_mode === 'checkbox'
                                 ? 'surface-field text-primary-700 shadow-sm dark:text-primary-300'
                                 : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white')}
                                   type="button"
-                                  onClick={($event: any) => form.login_agreement_mode = 'checkbox'}><Icon name="checkCircle" size="sm" />{" "}{localText("复选框", "Checkbox")}</button>
+                                  onClick={($event: any) => form.login_agreement_mode = 'checkbox'}><Icon name="checkCircle" size="sm" />{" "}{t('admin.settings.agreementEditor.checkbox')}</button>
                               </div>
                               <p className="mt-1.5 text-xs surface-muted">
                                 {form.login_agreement_mode === "checkbox"
@@ -8044,7 +8046,7 @@ export default function SettingsView(props: any) {
                               )}
                                 </p>
                               </div>
-                              <button className="btn btn-primary btn-sm inline-flex items-center gap-1.5" type="button" onClick={addLoginAgreementDocument}><Icon name="plus" size="sm" />{" "}{localText("添加文档", "Add document")}</button>
+                              <button className="btn btn-primary btn-sm inline-flex items-center gap-1.5" type="button" onClick={addLoginAgreementDocument}><Icon name="plus" size="sm" />{" "}{t('admin.settings.agreementEditor.add')}</button>
                             </div>
                             <div className="mt-4 space-y-3">
                               {vFor(form.login_agreement_documents, (doc, index) => (<div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-4" key={doc.id || index}>
@@ -8067,6 +8069,7 @@ export default function SettingsView(props: any) {
                                     </div>
                                     <button className="rounded-md p-2 text-red-400 transition hover:bg-red-50/25 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-red-900/20 surface-control"
                                       type="button"
+                                      aria-label={`${t('common.remove')} ${doc.title}`}
                                       disabled={form.login_agreement_enabled &&
                                 form.login_agreement_documents.length <= 1}
                                       onClick={($event: any) => removeLoginAgreementDocument(index)}><Icon name="trash" size="sm" /></button>
@@ -8345,7 +8348,7 @@ export default function SettingsView(props: any) {
                               <label className="text-sm font-medium surface-muted">{t('admin.settings.features.modelPlaza.enabled')}</label>
                               <p className="mt-0.5 text-xs surface-muted">{t('admin.settings.features.modelPlaza.enabledHint')}</p>
                             </div>
-                            <Toggle modelValue={form.model_plaza_enabled} onChange={(v: any) => { form.model_plaza_enabled = v }} />
+                            <Toggle aria-label={t('admin.settings.features.modelPlaza.enabled')} modelValue={form.model_plaza_enabled} onChange={(v: any) => { form.model_plaza_enabled = v }} />
                           </div>
                           <div>
                             <label className="input-label" htmlFor="model-plaza-layout">{t('admin.settings.features.catalogLayout.title')}</label>
@@ -9430,9 +9433,8 @@ export default function SettingsView(props: any) {
                     <div style={sty({ display: (activeTab.value === 'backup') ? undefined : 'none' })}><BackupSettings /></div>
                     <div style={sty({ display: (activeTab.value === 'imageTasks') ? undefined : 'none' })}><ImageTaskSettings /></div>
                   </div>
-                  <div className="settings-save-dock"
-                    data-test="settings-save-bar"
-                    style={sty({ display: (activeTab.value !== 'backup' && activeTab.value !== 'imageTasks') ? undefined : 'none' })}>
+                  {(activeTab.value !== 'backup' && activeTab.value !== 'imageTasks') ? <div className="settings-save-dock"
+                    data-test="settings-save-bar">
                     <button className="btn btn-primary" type="submit" disabled={saving.value || loadFailed.value}>
                       {saving.value ? <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
@@ -9444,7 +9446,7 @@ export default function SettingsView(props: any) {
                       ? t("admin.settings.saving")
                       : t("admin.settings.saveSettings")}
                     </button>
-                  </div>
+                  </div> : null}
                 </form>}
               <PaymentProviderDialog show={showProviderDialog.value}
                 saving={providerSaving.value}

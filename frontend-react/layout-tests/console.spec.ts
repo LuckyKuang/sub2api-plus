@@ -26,10 +26,10 @@ for (const width of [375, 1024]) {
     await page.emulateMedia({ colorScheme: 'dark' })
     await page.goto('/admin/announcements')
     await expect(page.getByRole('heading', { name: 'Announcements', exact: true })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Create Announcement' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Create Announcement' }).first()).toBeVisible()
     await expect(page.locator('main')).not.toContainText(/admin\.announcements\.|common\./)
-    // Only the pager matching the available card width may be displayed.
-    await expect(page.getByRole('navigation', { name: 'Pagination' })).toHaveCount(1)
+    // The offline fixture has no records, so no pager is rendered.
+    await expect(page.getByRole('navigation', { name: 'Pagination' })).toHaveCount(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
     const toggle = page.getByRole('button', { name: 'Toggle menu' })
     if (width < 1024) await toggle.click()
@@ -69,9 +69,9 @@ test('admin user records fit in cards with a single bulk selection control', asy
   await expect(page.getByText(items[0].email, { exact: true })).toBeVisible()
   for (const width of [1440, 375]) {
     await page.setViewportSize({ width, height: 850 })
-    const records = page.locator('main article')
+    const records = width < 768 ? page.locator('main .record-cards > .surface-card') : page.locator('main tbody tr.table-data-row')
     await expect(records).toHaveCount(2)
-    await expect(records.first()).toHaveCSS('border-radius', '10px')
+    if (width < 768) await expect(records.first()).toHaveCSS('border-radius', '10px')
     await expect(page.locator('main input[type=checkbox]')).toHaveCount(3)
     await expect(page.locator('main input:checked')).toHaveCount(0)
     await expect(page.locator('main')).not.toContainText('admin.users.')

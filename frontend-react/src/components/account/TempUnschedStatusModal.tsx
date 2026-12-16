@@ -29,6 +29,7 @@ export default function TempUnschedStatusModalVue(props: Props) {
     const loading = ref(false)
     const resetting = ref(false)
     const status = ref<TempUnschedulableStatus | null>(null)
+    let statusRequestId = 0
 
     const state = computed(() => status.value?.state || null)
 
@@ -89,15 +90,20 @@ export default function TempUnschedStatusModalVue(props: Props) {
     })
 
     const loadStatus = async () => {
-      if (!props.account) return
+      const accountId = props.account?.id
+      if (!accountId) return
+      const request = ++statusRequestId
+      status.value = null
       loading.value = true
       try {
-        status.value = await adminAPI.accounts.getTempUnschedulableStatus(props.account.id)
+        const result = await adminAPI.accounts.getTempUnschedulableStatus(accountId)
+        if (request === statusRequestId && props.show && props.account?.id === accountId) status.value = result
       } catch (error: any) {
+        if (request !== statusRequestId || !props.show || props.account?.id !== accountId) return
         appStore.showError(error?.message || t('admin.accounts.tempUnschedulable.failedToLoad'))
         status.value = null
       } finally {
-        loading.value = false
+        if (request === statusRequestId) loading.value = false
       }
     }
 
@@ -106,23 +112,30 @@ export default function TempUnschedStatusModalVue(props: Props) {
     }
 
     const handleReset = async () => {
-      if (!props.account) return
+      const accountId = props.account?.id
+      if (!accountId) return
+      const request = ++statusRequestId
       resetting.value = true
       try {
-        const updated = await adminAPI.accounts.recoverState(props.account.id)
+        const updated = await adminAPI.accounts.recoverState(accountId)
+        if (request !== statusRequestId || !props.show || props.account?.id !== accountId) return
         appStore.showSuccess(t('admin.accounts.recoverStateSuccess'))
         emit('reset', updated)
         handleClose()
       } catch (error: any) {
+        if (request !== statusRequestId || !props.show || props.account?.id !== accountId) return
         appStore.showError(error?.message || t('admin.accounts.recoverStateFailed'))
       } finally {
-        resetting.value = false
+        if (request === statusRequestId) resetting.value = false
       }
     }
 
     watch(
       () => [props.show, props.account?.id],
       ([visible]) => {
+        statusRequestId++
+        loading.value = false
+        resetting.value = false
         if (visible && props.account) {
           loadStatus()
           return

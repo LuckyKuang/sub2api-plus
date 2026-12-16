@@ -168,8 +168,9 @@ export default function GroupRPMOverridesModal(props: Props) {
       if (!value.trim()) return
       const num = Number(value)
       if (!Number.isInteger(num) || num < 0) return
-      const entry = localEntries.value.find(e => e.user_id === userId)
-      if (entry) entry.rpm_override = num
+      localEntries.value = localEntries.value.map((entry) =>
+        entry.user_id === userId ? { ...entry, rpm_override: num } : entry,
+      )
     }
 
     const removeLocal = (userId: number) => {

@@ -208,8 +208,8 @@ export function ConfirmDialog({ open, onClose, onConfirm, title, message, childr
   confirmText?: string; cancelText?: string; danger?: boolean; loading?: boolean
 }) {
   const { t } = useTranslation()
-  const confirmLabel = confirmText ?? t('common.confirm')
-  const cancelLabel = cancelText ?? t('common.cancel')
+  const confirmLabel = confirmText ?? t('common.confirm', { defaultValue: 'Confirm' })
+  const cancelLabel = cancelText ?? t('common.cancel', { defaultValue: 'Cancel' })
   return <Dialog open={open} onClose={() => { if (!loading) onClose() }} title={title} width="narrow" closeOnEscape={!loading} showCloseButton={!loading}
     footer={<div className="flex min-w-0 max-w-full flex-wrap justify-end gap-3 [overflow-wrap:anywhere]">
       <Button variant="secondary" disabled={loading} onClick={() => { if (!loading) onClose() }}>{cancelLabel}</Button>

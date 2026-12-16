@@ -86,7 +86,7 @@ describe('date time picker', () => {
   it('enforces min/max boundaries and clears only through an explicit action', async () => {
     const user = userEvent.setup(); const change = vi.fn()
     render(<DateTimePicker value="2026-06-10" onChange={change} type="date" min="2026-06-05" max="2026-06-15" />)
-    await user.click(screen.getByRole('button', { name: 'Select date and time' }))
+    await user.click(screen.getByRole('button', { name: 'Select date' }))
     expect(screen.getByRole('gridcell', { name: /June 4, 2026/ })).toBeDisabled()
     expect(screen.getByRole('gridcell', { name: /June 16, 2026/ })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Clear' }))
@@ -96,7 +96,7 @@ describe('date time picker', () => {
   it('keeps seconds and rejects an out-of-range draft without emitting', async () => {
     const user = userEvent.setup(); const change = vi.fn()
     render(<DateTimePicker value="2026-06-10T09:30:45" onChange={change} type="time" step={1} />)
-    await user.click(screen.getByRole('button', { name: 'Select date and time' }))
+    await user.click(screen.getByRole('button', { name: 'Select time' }))
     const seconds = screen.getByRole('spinbutton', { name: 'Seconds' })
     fireEvent.change(seconds, { target: { value: '99' } })
     expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled()

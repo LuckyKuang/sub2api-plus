@@ -109,8 +109,10 @@ function ImageTasksShell() {
         </ul>
       </div>
     </div>}
-    {!loading && anyAvailable && (mode === 'ordinary'
-      ? <AsyncImageView key="ordinary" embedded canSubmit={canSubmit} />
-      : <BatchImageGuideView key="batch" embedded canSubmit={canSubmit} />)}
+    {!loading && anyAvailable && <div data-testid="image-task-panel" data-mode={mode}>
+      {mode === 'ordinary'
+        ? <AsyncImageView key="ordinary" embedded canSubmit={canSubmit} />
+        : <BatchImageGuideView key="batch" embedded canSubmit={canSubmit} />}
+    </div>}
   </div>
 }

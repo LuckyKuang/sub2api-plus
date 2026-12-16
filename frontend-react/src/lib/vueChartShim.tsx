@@ -13,7 +13,7 @@ function wrap(Component: any) {
       update() { chartRef.current?.update?.() },
       resize() { chartRef.current?.resize?.() },
       destroy() { chartRef.current?.destroy?.() },
-    }))
+    }), [])
     const { data, options, className, style, id } = props
     return <Component ref={chartRef} data={data} options={options} className={className} style={style} id={id} />
   })

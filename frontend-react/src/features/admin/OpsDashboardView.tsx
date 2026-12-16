@@ -34,6 +34,7 @@ import OpsAlertRulesCard from '@/views/admin/ops/components/OpsAlertRulesCard'
 import OpsErrorDetailsModal from '@/views/admin/ops/components/OpsErrorDetailsModal'
 import OpsErrorDetailModal from '@/views/admin/ops/components/OpsErrorDetailModal'
 import OpsRequestDetailsModal from '@/views/admin/ops/components/OpsRequestDetailsModal'
+import '@/views/admin/ops/opsCharts.css'
 
 type TimeRange = '5m' | '30m' | '1h' | '6h' | '24h' | 'custom'
 
@@ -614,6 +615,9 @@ export default function OpsDashboard() {
 
       loading.value = true
       errorMessage.value = ''
+      // Trigger child component refreshes using the same cadence as the header,
+      // even when the core snapshot is still pending.
+      dashboardRefreshToken.value += 1
       try {
         await Promise.all([
           refreshCoreSnapshotWithCancel(fetchSeq, dashboardFetchController.signal),
@@ -622,9 +626,6 @@ export default function OpsDashboard() {
         if (fetchSeq !== dashboardFetchSeq) return
 
         lastUpdated.value = new Date()
-
-        // Trigger child component refreshes using the same cadence as the header.
-        dashboardRefreshToken.value += 1
 
         // Reset auto refresh countdown after successful fetch
         if (autoRefreshEnabled.value) {

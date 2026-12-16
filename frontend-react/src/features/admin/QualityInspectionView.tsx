@@ -182,6 +182,11 @@ export default function QualityInspectionView(props: any) {
       error.value = ''
       try {
         const payload = {
+          ...Object.fromEntries(
+            Object.entries(plan).filter(
+              ([key]) => !['id', 'group_name', 'estimated_requests', 'created_at', 'updated_at'].includes(key),
+            ),
+          ),
           group_id: Number(plan.group_id),
           name: plan.name ?? '',
           model: plan.model ?? '',
@@ -686,7 +691,13 @@ export default function QualityInspectionView(props: any) {
                                   <input className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-600"
                                     type="checkbox"
                                     checked={chkChecked(question.enabled, undefined, undefined)}
-                                    onChange={($event: any) => { question.enabled = chkNext(question.enabled, undefined, $event.target.checked, undefined, undefined) as any }} />
+                                    onChange={($event: any) => {
+                                      const enabled = chkNext(question.enabled, undefined, $event.target.checked, undefined, undefined) as boolean
+                                      draft.value = {
+                                        ...draft.value,
+                                        questions: draft.value.questions.map((item) => item.id === question.id ? { ...item, enabled } : item),
+                                      }
+                                    }} />
                                   <span>{question.title || question.id}</span>
                                   <span className={cls(['badge text-[11px]', kindBadgeClass(question.kind)])}>{kindLabel(question.kind)}</span>
                                 </label>
@@ -750,7 +761,7 @@ export default function QualityInspectionView(props: any) {
                       </div>
                     </div>
                     <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
-                      <div className="min-w-0 space-y-2">
+                      <div className="min-w-0 space-y-2" data-testid="quality-rounds">
                         {vFor(pagedRuns.value, (run) => (<button className={cls("surface-subcard-interactive w-full p-3 text-left text-sm", activeRun.value?.id === run.id ? 'border-primary-500 bg-primary-500/10 ring-1 ring-primary-500/30' : '')}
                             type="button"
                             onClick={($event: any) => openRun(run)}
@@ -776,7 +787,7 @@ export default function QualityInspectionView(props: any) {
                             embedded
                             onPageChange={($event: any) => runPage.value = $event} /> : null}
                       </div>
-                      {activeRun.value ? <div className="min-w-0 space-y-3">
+                      {activeRun.value ? <div className="min-w-0 space-y-3" data-testid="quality-results">
                           <div className="surface-subcard flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
                             <div className="flex min-w-0 flex-wrap items-center gap-2">
                               <PlatformIcon platform={((activeRun.value.resolved_platform || activePlan.value.platform) as GroupPlatform)} size="sm" />

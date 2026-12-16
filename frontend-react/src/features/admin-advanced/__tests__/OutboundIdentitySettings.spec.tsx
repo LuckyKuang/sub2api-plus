@@ -1,5 +1,6 @@
+import { createRef } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import OutboundIdentitySettings, { identityPayload } from '../settings/OutboundIdentitySettings'
 import { identityPresets } from '@/api/admin/outboundIdentity'
 import { renderWithQuery } from '../testUtils'
@@ -15,11 +16,12 @@ describe('outbound identity settings requirements', () => {
   beforeEach(() => { vi.clearAllMocks(); api.get.mockResolvedValue(fixture()); api.update.mockImplementation(async value => ({ ...fixture(), settings: value })) })
   // Success: version-only edits retain the compiled family/originator/environment declarations.
   it('saves a version-only change and preserves unknown settings', async () => {
-    renderWithQuery(<OutboundIdentitySettings />)
+    const ref = createRef<any>()
+    renderWithQuery(<OutboundIdentitySettings ref={ref} />)
     await screen.findByTestId('outbound-identity-settings')
     const version = screen.getAllByLabelText('admin.settings.outboundIdentity.version')[0]!
     fireEvent.change(version, { target: { value: '2.0.0' } })
-    fireEvent.click(screen.getByTestId('save-outbound-identity'))
+    await act(async () => { await ref.current!.save() })
     await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ future_setting: { keep: true }, profiles: expect.objectContaining({ claude: expect.objectContaining({ version: '2.0.0' }) }) })))
   })
   // Boundary: MiniMax and StepFun are versionless and expose no version control.
@@ -30,21 +32,23 @@ describe('outbound identity settings requirements', () => {
   })
   // Success: a declaration-driven runtime override is saved separately from profiles.
   it('saves an editable runtime declaration without changing the identity triple', async () => {
-    renderWithQuery(<OutboundIdentitySettings />)
+    const ref = createRef<any>()
+    renderWithQuery(<OutboundIdentitySettings ref={ref} />)
     await screen.findByTestId('outbound-identity-settings')
     const header = screen.getAllByLabelText('X-Runtime')[0]!
-    fireEvent.change(header, { target: { value: 'configured' } })
-    fireEvent.click(screen.getByTestId('save-outbound-identity'))
+    fireEvent.input(header, { target: { value: 'configured' } })
+    await act(async () => { await ref.current!.save() })
     await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ runtime: expect.objectContaining({ codex: { 'X-Runtime': 'configured' } }), profiles: {} })))
   })
   // Success/side effect: cancellation must leave the draft and issue no write.
   it('retains drafts across cancellation errors without reporting success', async () => {
     api.update.mockRejectedValue(new Error('cancelled'))
-    renderWithQuery(<OutboundIdentitySettings />)
+    const ref = createRef<any>()
+    renderWithQuery(<OutboundIdentitySettings ref={ref} />)
     await screen.findByTestId('outbound-identity-settings')
     const version = screen.getAllByLabelText('admin.settings.outboundIdentity.version')[0]!
     fireEvent.change(version, { target: { value: '3.0.0' } })
-    fireEvent.click(screen.getByTestId('save-outbound-identity'))
+    await act(async () => { await expect(ref.current!.save()).rejects.toThrow('cancelled') })
     await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1))
     expect(version).toHaveValue('3.0.0')
   })

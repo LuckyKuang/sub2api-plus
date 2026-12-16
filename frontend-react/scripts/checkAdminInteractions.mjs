@@ -15,7 +15,7 @@ const catalog = {
   groups: [1, 2].map(id => ({
     id, name: 'Group ' + id, platform: 'openai', rate_multiplier: 1,
     models: [{
-      name: 'sample-model', offer_key: 'offer-' + id, platform: 'openai', billing_unit: 'token',
+      name: 'sample-model', offer_key: 'offer-' + id, source: { name: 'openai', description: '' }, platform: 'openai', billing_unit: 'token',
       price_status: 'resolved', pricing: { input_price: 0.000002, output_price: 0.00001, intervals: [] },
       rate_quote: { effective_multiplier: id - 1, base_multiplier: id - 1, platform_multiplier: 1, model_multiplier: 1, peak_multiplier: 1 },
     }],
@@ -23,6 +23,7 @@ const catalog = {
 }
 const responses = {
   '/channels/available': catalog,
+  '/announcements': [],
   '/usage': empty,
   '/keys': empty,
   '/groups/available': [],
@@ -78,6 +79,7 @@ async function check(browser, locale, colorScheme) {
       const path = url.pathname.replace(/^\/api\/v1/, '')
       if (path === '/usage') ranges.push([url.searchParams.get('start_date'), url.searchParams.get('end_date')])
       if (path === '/channels/available') reads.push(url.searchParams.get('model'))
+      if (path === '/admin/settings/email-templates') return route.fulfill({ json: { code: 503, message: 'Fixture offline' } })
       return route.fulfill({ json: { code: 0, data: responses[path] ?? {} } })
     }
     return route.continue()
@@ -89,10 +91,10 @@ async function check(browser, locale, colorScheme) {
     await click('button', zh ? '内容审计设置' : 'Moderation Settings')
     const dialog = page.getByRole('dialog')
     const tabs = dialog.getByRole('tab')
-    await expect(tabs).toHaveCount(6)
+    await expect(tabs).toHaveCount(8)
     const labels = await tabs.allTextContents()
-    expect(labels).toEqual(expect.arrayContaining(zh ? ['基础', '审计范围', '风险阈值', '日志保留', '命中通知']
-      : ['Basic', 'Scope', 'Risk Thresholds', 'Retention', 'Hit Notice']))
+    expect(labels).toEqual(expect.arrayContaining(zh ? ['基础', '审计范围', '运行队列', '命中通知', '风险阈值', '关键词拦截', '会话封禁', '日志保留']
+      : ['Basic', 'Scope', 'Runtime', 'Hit Notice', 'Risk Thresholds', 'Keyword Block', 'Session Block', 'Retention']))
     for (const tab of await tabs.all()) {
       await tab.click()
       await expect(tab).toHaveAttribute('aria-selected', 'true')
@@ -111,15 +113,16 @@ async function check(browser, locale, colorScheme) {
     await expect.poll(alpha).toBe('0.55')
     await click('tab', zh ? '邮件设置' : 'Email')
     await expect.poll(alpha).toBe('1')
-    await expect(page.getByText(zh ? '加载设置失败' : 'Failed to load settings', { exact: true })).toBeVisible()
+    await expect(page.getByText(zh ? '暂无可用的邮件模板事件或语言。' : 'No email template events or locales are available yet.', { exact: true })).toBeVisible()
     await click('tab', zh ? '通用设置' : 'General')
     await expect(site).toHaveValue('Draft site')
     await expect(page.locator('#console-appearance-transparency-number')).toHaveValue('45')
     // Wide tables: one shared header, a separate pager and a single menu per record.
     // Small screens: preserve the row and actions, collapse dense filters only.
     for (const path of ['users','groups','accounts']) {
+      console.log('checking table', path)
       await open(path)
-      const workspace = page.locator('.admin-list')
+      const workspace = page.locator('main .table-page-layout').first()
       await expect(workspace.locator('thead')).toHaveCount(1)
       await expect(workspace.locator('tbody tr')).toHaveCount(1)
       await expect(workspace.locator('.table-page-pagination')).toBeVisible()
@@ -132,9 +135,18 @@ async function check(browser, locale, colorScheme) {
         await expect(usage).toContainText('A $1.50')
         await expect(usage).not.toContainText('U $')
       }
-      await workspace.locator('td[data-field="actions"] button[aria-haspopup="menu"]').click()
-      await expect(page.getByRole('menu')).toBeVisible()
+      if (path === 'users') {
+        await workspace.locator('td[data-field="actions"] .action-menu-trigger').click()
+        await expect(page.locator('.action-menu-content')).toBeVisible()
+      } else if (path === 'accounts') {
+        await workspace.locator('td[data-field="actions"] .table-action-neutral').click()
+        await expect(page.locator('.action-menu-content')).toBeVisible()
+      } else {
+        await workspace.locator('td[data-field="actions"] button[aria-haspopup="menu"]').click()
+        await expect(page.getByRole('menu')).toBeVisible()
+      }
       await page.keyboard.press('Escape')
+      await expect(page.locator('.action-menu-content')).toHaveCount(0)
       await expect(page.getByRole('menu')).toHaveCount(0)
       await page.setViewportSize({width:1024,height:900})
       const viewport = workspace.locator('.record-table-scroll')
@@ -155,7 +167,7 @@ async function check(browser, locale, colorScheme) {
       await page.setViewportSize({width:1440,height:900})
       await expect(workspace.locator('tbody tr')).toHaveCount(1)
     }
-    await click('button', zh ? '创建账号' : 'Create account')
+    await click('button', zh ? '添加账号' : 'Create Account')
     await expect(dialog.getByText(zh ? '加载模板失败' : 'Failed to load profiles')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
@@ -167,6 +179,9 @@ async function check(browser, locale, colorScheme) {
     const card = page.locator('.catalog-model-card')
     await expect(card).toHaveCount(1)
     await expect(card).toContainText('$0–$2')
+    expect(reads.length).toBeGreaterThan(0)
+    expect(reads.every(read => read === null)).toBe(true)
+    reads.length = 0
     const trigger = page.getByRole('button', { name: zh ? '查看 sample-model 的全部报价详情' : 'View all quotes for sample-model' })
     await trigger.click()
     await dialog.getByRole('button', { name: 'Group 1', exact: true }).click({ timeout: 5000 })
@@ -182,7 +197,7 @@ async function check(browser, locale, colorScheme) {
     await click('button', zh ? '卡片' : 'Cards')
     await expect(card).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    expect(reads).toEqual([null, 'sample-model', 'sample-model'])
+    expect(reads).toEqual(['sample-model', 'sample-model'])
     // The nested calendar must stay on screen and must not commit the
     // draft on Escape. Only applying the outer range may issue another read.
     await page.goto(origin + '/usage', { waitUntil: 'networkidle' })

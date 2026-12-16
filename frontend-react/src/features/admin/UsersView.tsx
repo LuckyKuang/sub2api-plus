@@ -718,6 +718,10 @@ export default function UsersView() {
       }
     }
 
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeActionMenu()
+    }
+
     // Allowed groups modal state
     const showAllowedGroupsModal = ref(false)
     const allowedGroupsUser = ref<AdminUser | null>(null)
@@ -1073,19 +1077,21 @@ export default function UsersView() {
         loadAllGroupsForApiKeyFilter()
       }
       document.addEventListener('click', handleClickOutside)
+      document.addEventListener('keydown', handleKeyDown)
       window.addEventListener('scroll', handleScroll, true)
     })
 
     onUnmounted(() => {
       document.removeEventListener('click', handleClickOutside)
+      document.removeEventListener('keydown', handleKeyDown)
       window.removeEventListener('scroll', handleScroll, true)
       clearTimeout(searchTimeout)
       abortController?.abort()
     })
 
-    return { t, handleSearch, applyFilter, filters, visibleFilters, activeAttributeFilters, updateAttributeFilter, getAttributeDefinitionName, getAttributeDefinition, loadUsers, toggleBuiltInFilter, toggleAttributeFilter, isForcedVisibleColumn, toggleColumn, isColumnVisible, selectedCount, selectedIds, getUserSelectionLabel, USER_SORT_STORAGE_KEY, handleSort, handleSelectedKeysUpdate, getAttributeValue, toggleExpandedGroup, getUserGroups, openGroupReplace, getDaysRemaining, handleBalanceHistory, handleDeposit, handlePlatformQuota, toggleUsageSortMenu, isUsageSortActive, toggleUsageSort, getUsageSortOrder, getPlatformUsage, handleEdit, handleToggleStatus, openActionMenu, pagination, handlePageChange, handlePageSizeChange, handleViewApiKeys, closeActionMenu, handleAllowedGroups, handleWithdraw, handleDelete, confirmDelete, confirmBulkDelete, closeEditModal, handleBulkLimitsSuccess, closePlatformQuotaModal, closeApiKeysModal, closeAllowedGroupsModal, closeBalanceModal, closeBalanceHistoryModal, handleDepositFromHistory, handleWithdrawFromHistory, closeGroupReplaceModal, handleAttributesModalClose, searchQuery, groupFilterOptions, apiKeyGroupFilterOptions, loading, filterDropdownRef, showFilterDropdown, builtInFilters, filterableAttributes, columnDropdownRef, showColumnDropdown, toggleableColumns, showAttributesModal, showBulkEditModal, bulkDeleting, bulkDeleteIds, showCreateModal, columns, users, expandedGroupUserId, allGroups, platformQuotaStats, usageSort, openUsageSortMenu, usageStats, activeMenuId, menuPosition, showDeleteDialog, deletingUser, showEditModal, editingUser, showPlatformQuotaModal, platformQuotaUser, showApiKeysModal, viewingUser, showAllowedGroupsModal, allowedGroupsUser, showBalanceModal, balanceUser, balanceOperation, showBalanceHistoryModal, balanceHistoryUser, showGroupReplaceModal, groupReplaceUser, groupReplaceOldGroup }
+    return { t, handleSearch, applyFilter, filters, visibleFilters, activeAttributeFilters, updateAttributeFilter, getAttributeDefinitionName, getAttributeDefinition, loadUsers, toggleBuiltInFilter, toggleAttributeFilter, isForcedVisibleColumn, toggleColumn, isColumnVisible, selectedCount, selectedIds, getUserSelectionLabel, USER_SORT_STORAGE_KEY, handleSort, handleSelectedKeysUpdate, getAttributeValue, toggleExpandedGroup, getUserGroups, openGroupReplace, getDaysRemaining, handleBalanceHistory, handleDeposit, handlePlatformQuota, toggleUsageSortMenu, isUsageSortActive, toggleUsageSort, getUsageSortOrder, getPlatformUsage, handleEdit, handleToggleStatus, openActionMenu, pagination, handlePageChange, handlePageSizeChange, handleViewApiKeys, closeActionMenu, handleAllowedGroups, handleWithdraw, handleDelete, confirmDelete, confirmBulkDelete, closeEditModal, handleBulkLimitsSuccess, closePlatformQuotaModal, closeApiKeysModal, closeAllowedGroupsModal, closeBalanceModal, closeBalanceHistoryModal, handleDepositFromHistory, handleWithdrawFromHistory, closeGroupReplaceModal, handleAttributesModalClose, searchQuery, groupFilterOptions, apiKeyGroupFilterOptions, loading, filterDropdownRef, showFilterDropdown, builtInFilters, filterableAttributes, columnDropdownRef, showColumnDropdown, toggleableColumns, showAttributesModal, showBulkEditModal, bulkDeleting, bulkDeleteIds, showCreateModal, columns, users, expandedGroupUserId, allGroups, platformQuotaStats, USAGE_COLUMN_KEYS, usageSort, openUsageSortMenu, usageStats, activeMenuId, menuPosition, showDeleteDialog, deletingUser, showEditModal, editingUser, showPlatformQuotaModal, platformQuotaUser, showApiKeysModal, viewingUser, showAllowedGroupsModal, allowedGroupsUser, showBalanceModal, balanceUser, balanceOperation, showBalanceHistoryModal, balanceHistoryUser, showGroupReplaceModal, groupReplaceUser, groupReplaceOldGroup }
   })
-  const { t, handleSearch, applyFilter, filters, visibleFilters, activeAttributeFilters, updateAttributeFilter, getAttributeDefinitionName, getAttributeDefinition, loadUsers, toggleBuiltInFilter, toggleAttributeFilter, isForcedVisibleColumn, toggleColumn, isColumnVisible, selectedCount, selectedIds, getUserSelectionLabel, USER_SORT_STORAGE_KEY, handleSort, handleSelectedKeysUpdate, getAttributeValue, toggleExpandedGroup, getUserGroups, openGroupReplace, getDaysRemaining, handleBalanceHistory, handleDeposit, handlePlatformQuota, toggleUsageSortMenu, isUsageSortActive, toggleUsageSort, getUsageSortOrder, getPlatformUsage, handleEdit, handleToggleStatus, openActionMenu, pagination, handlePageChange, handlePageSizeChange, handleViewApiKeys, closeActionMenu, handleAllowedGroups, handleWithdraw, handleDelete, confirmDelete, confirmBulkDelete, closeEditModal, handleBulkLimitsSuccess, closePlatformQuotaModal, closeApiKeysModal, closeAllowedGroupsModal, closeBalanceModal, closeBalanceHistoryModal, handleDepositFromHistory, handleWithdrawFromHistory, closeGroupReplaceModal, handleAttributesModalClose, searchQuery, groupFilterOptions, apiKeyGroupFilterOptions, loading, filterDropdownRef, showFilterDropdown, builtInFilters, filterableAttributes, columnDropdownRef, showColumnDropdown, toggleableColumns, showAttributesModal, showBulkEditModal, bulkDeleting, bulkDeleteIds, showCreateModal, columns, users, expandedGroupUserId, allGroups, platformQuotaStats, usageSort, openUsageSortMenu, usageStats, activeMenuId, menuPosition, showDeleteDialog, deletingUser, showEditModal, editingUser, showPlatformQuotaModal, platformQuotaUser, showApiKeysModal, viewingUser, showAllowedGroupsModal, allowedGroupsUser, showBalanceModal, balanceUser, balanceOperation, showBalanceHistoryModal, balanceHistoryUser, showGroupReplaceModal, groupReplaceUser, groupReplaceOldGroup } = $s
+  const { t, handleSearch, applyFilter, filters, visibleFilters, activeAttributeFilters, updateAttributeFilter, getAttributeDefinitionName, getAttributeDefinition, loadUsers, toggleBuiltInFilter, toggleAttributeFilter, isForcedVisibleColumn, toggleColumn, isColumnVisible, selectedCount, selectedIds, getUserSelectionLabel, USER_SORT_STORAGE_KEY, handleSort, handleSelectedKeysUpdate, getAttributeValue, toggleExpandedGroup, getUserGroups, openGroupReplace, getDaysRemaining, handleBalanceHistory, handleDeposit, handlePlatformQuota, toggleUsageSortMenu, isUsageSortActive, toggleUsageSort, getUsageSortOrder, getPlatformUsage, handleEdit, handleToggleStatus, openActionMenu, pagination, handlePageChange, handlePageSizeChange, handleViewApiKeys, closeActionMenu, handleAllowedGroups, handleWithdraw, handleDelete, confirmDelete, confirmBulkDelete, closeEditModal, handleBulkLimitsSuccess, closePlatformQuotaModal, closeApiKeysModal, closeAllowedGroupsModal, closeBalanceModal, closeBalanceHistoryModal, handleDepositFromHistory, handleWithdrawFromHistory, closeGroupReplaceModal, handleAttributesModalClose, searchQuery, groupFilterOptions, apiKeyGroupFilterOptions, loading, filterDropdownRef, showFilterDropdown, builtInFilters, filterableAttributes, columnDropdownRef, showColumnDropdown, toggleableColumns, showAttributesModal, showBulkEditModal, bulkDeleting, bulkDeleteIds, showCreateModal, columns, users, expandedGroupUserId, allGroups, platformQuotaStats, USAGE_COLUMN_KEYS, usageSort, openUsageSortMenu, usageStats, activeMenuId, menuPosition, showDeleteDialog, deletingUser, showEditModal, editingUser, showPlatformQuotaModal, platformQuotaUser, showApiKeysModal, viewingUser, showAllowedGroupsModal, allowedGroupsUser, showBalanceModal, balanceUser, balanceOperation, showBalanceHistoryModal, balanceHistoryUser, showGroupReplaceModal, groupReplaceUser, groupReplaceOldGroup } = $s
   return (
     <>
       <TablePageLayout filters={<Fragment><div className="flex flex-wrap items-center gap-3">
@@ -1108,6 +1114,7 @@ export default function UsersView() {
                         { value: 'user', label: t('admin.users.user') }
                       ]}
                           value={filters.role}
+                          ariaLabel={t('admin.users.columns.role')}
                           onChange={(v: any) => { filters.role = v; applyFilter() }} />
                       </div> : null}
                     {visibleFilters.has('status') ? <div className="filter-field">
@@ -1117,6 +1124,7 @@ export default function UsersView() {
                         { value: 'disabled', label: t('admin.users.disabled') }
                       ]}
                           value={filters.status}
+                          ariaLabel={t('admin.users.columns.status')}
                           onChange={(v: any) => { filters.status = v; applyFilter() }} />
                       </div> : null}
                     {visibleFilters.has('group') ? <div className="filter-field">
@@ -1311,7 +1319,7 @@ export default function UsersView() {
                     </div></Fragment>), "cell-balance_platform_quota": ({ row }: any) => (<Fragment><button className="block text-left underline decoration-dashed decoration-gray-300 underline-offset-4 transition-colors hover:decoration-primary-400 dark:decoration-dark-500 surface-control"
                       type="button"
                       title={t('admin.users.platformQuota.cellColumnTooltip')}
-                      onClick={($event: any) => handlePlatformQuota(row)}><UserPlatformQuotaCell quotas={platformQuotaStats.value[row.id]} /></button></Fragment>), "`header-${usageKey}`": ({ column }: any) => (<Fragment><div className="flex items-center gap-1.5">
+                      onClick={($event: any) => handlePlatformQuota(row)}><UserPlatformQuotaCell quotas={platformQuotaStats.value[row.id]} /></button></Fragment>), ...Object.fromEntries(USAGE_COLUMN_KEYS.map((usageKey) => [`header-${usageKey}`, ({ column }: any) => (<Fragment><div className="flex items-center gap-1.5">
                       <span>{column.label}</span>
                       <div className="usage-sort-trigger relative">
                         <button className={cls("flex items-center gap-1 rounded px-1 py-0.5 transition-colors hover:surface-hover surface-control", usageSort.value && usageSort.value.key === usageKey
@@ -1350,7 +1358,7 @@ export default function UsersView() {
                             <div className="mt-1 border-t border-[var(--surface-edge)] px-3 py-1 text-[10px] normal-case tracking-normal surface-muted">{t('admin.users.sortAllMatchingUsers')}</div>
                           </div> : null}
                       </div>
-                    </div></Fragment>), "cell-usage": ({ row }: any) => (<Fragment><PlatformUsageBreakdown today={usageStats.value[row.id]?.today_actual_cost ?? 0}
+                    </div></Fragment>)])), "cell-usage": ({ row }: any) => (<Fragment><PlatformUsageBreakdown today={usageStats.value[row.id]?.today_actual_cost ?? 0}
                       total={usageStats.value[row.id]?.total_actual_cost ?? 0}
                       byPlatform={usageStats.value[row.id]?.by_platform} /></Fragment>), "cell-usage_anthropic": ({ row }: any) => (<Fragment><PlatformCostCell usage={getPlatformUsage(row.id, 'anthropic')} /></Fragment>), "cell-usage_openai": ({ row }: any) => (<Fragment><PlatformCostCell usage={getPlatformUsage(row.id, 'openai')} /></Fragment>), "cell-usage_gemini": ({ row }: any) => (<Fragment><PlatformCostCell usage={getPlatformUsage(row.id, 'gemini')} /></Fragment>), "cell-usage_antigravity": ({ row }: any) => (<Fragment><PlatformCostCell usage={getPlatformUsage(row.id, 'antigravity')} /></Fragment>), "cell-concurrency": ({ row }: any) => (<Fragment><UserConcurrencyCell current={row.current_concurrency ?? 0} max={row.concurrency} /></Fragment>), "cell-status": ({ value }: any) => (<Fragment><div className="flex items-center gap-1.5">
                       <span className={cls([
@@ -1382,6 +1390,9 @@ export default function UsersView() {
                     onPageChange={handlePageChange}
                     onPageSizeChange={handlePageSizeChange} /> : null}</Fragment>} />
       <Portal>{activeMenuId.value !== null && menuPosition.value ? <div className="action-menu-content fixed z-[9999] w-48 overflow-hidden shadow-lg ring-1 ring-black/5 dark:ring-white/10 surface-panel"
+                  role="menu"
+                  tabIndex={-1}
+                  onKeyDown={($event: any) => { if ($event.key === 'Escape') { $event.preventDefault(); closeActionMenu() } }}
                   style={sty({ top: menuPosition.value.top + 'px', left: menuPosition.value.left + 'px' })}>
                   <div className="py-1">
                     {vFor(users.value, (user) => (<Fragment key={user.id}>{user.id === activeMenuId.value ? <Fragment><button className="flex w-full items-center gap-2 px-4 py-2 text-sm hover:surface-hover surface-control surface-muted"

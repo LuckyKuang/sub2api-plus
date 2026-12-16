@@ -456,19 +456,19 @@ export default function ChannelsView() {
         const res = await adminAPI.accounts.list(1, 20, { platform, search: keyword }, { signal })
         return res.items.map(a => ({ id: a.id, name: a.name, platform: a.platform }))
       },
-      onSuccess: (key: string, result: SimpleAccount[]) => { ruleAccountSearchResults.value[key] = result },
-      onError: (key: string) => { ruleAccountSearchResults.value[key] = [] },
+      onSuccess: (key: string, result: SimpleAccount[]) => { ruleAccountSearchResults.value = { ...ruleAccountSearchResults.value, [key]: result } },
+      onError: (key: string) => { ruleAccountSearchResults.value = { ...ruleAccountSearchResults.value, [key]: [] } },
     }))
 
-    function onRuleAccountSearchInput(platform: string, ruleIndex: number) {
+    function onRuleAccountSearchInput(platform: string, ruleIndex: number, keyword: string) {
       const key = `${platform}-${ruleIndex}`
-      showRuleAccountDropdown.value[key] = true
-      ruleAccountSearchRunner.trigger(key, ruleAccountSearchKeyword.value[key] || '')
+      showRuleAccountDropdown.value = { ...showRuleAccountDropdown.value, [key]: true }
+      ruleAccountSearchRunner.trigger(key, keyword)
     }
 
     function onRuleAccountSearchFocus(platform: string, ruleIndex: number) {
       const key = `${platform}-${ruleIndex}`
-      showRuleAccountDropdown.value[key] = true
+      showRuleAccountDropdown.value = { ...showRuleAccountDropdown.value, [key]: true }
       if (!ruleAccountSearchResults.value[key]?.length) {
         ruleAccountSearchRunner.trigger(key, ruleAccountSearchKeyword.value[key] || '')
       }
@@ -481,17 +481,17 @@ export default function ChannelsView() {
       ruleIndex: number,
     ) {
       if (!rule.account_ids.includes(account.id)) {
-        rule.account_ids.push(account.id)
-        ruleAccountNameCache.value[account.id] = account.name
+        rule.account_ids = [...rule.account_ids, account.id]
+        ruleAccountNameCache.value = { ...ruleAccountNameCache.value, [account.id]: account.name }
       }
       const key = `${platform}-${ruleIndex}`
-      ruleAccountSearchKeyword.value[key] = ''
-      showRuleAccountDropdown.value[key] = false
+      ruleAccountSearchKeyword.value = { ...ruleAccountSearchKeyword.value, [key]: '' }
+      showRuleAccountDropdown.value = { ...showRuleAccountDropdown.value, [key]: false }
     }
 
     function removeRuleAccount(rule: { account_ids: number[] }, accountId: number) {
       const idx = rule.account_ids.indexOf(accountId)
-      if (idx !== -1) rule.account_ids.splice(idx, 1)
+      if (idx !== -1) rule.account_ids = rule.account_ids.filter((_, index) => index !== idx)
     }
 
     function getRuleAccountLabel(accountId: number): string {
@@ -812,19 +812,28 @@ export default function ChannelsView() {
     }
 
     async function openEditDialog(channel: Channel) {
-      editingChannel.value = channel
-      form.name = channel.name
-      form.description = channel.description || ''
-      form.status = channel.status
-      form.restrict_models = channel.restrict_models || false
-      form.billing_model_source = channel.billing_model_source || 'channel_mapped'
-      form.apply_pricing_to_account_stats = channel.apply_pricing_to_account_stats || false
-      // Must load groups first so apiToForm can map groupID → platform
-      await Promise.all([loadGroups(), loadAllChannelsForConflict()])
-      form.platforms = apiToForm(channel)
+      let fullChannel: Channel
+      try {
+        [fullChannel] = await Promise.all([
+          channelsAPI.getById(channel.id),
+          loadGroups(),
+          loadAllChannelsForConflict(),
+        ])
+      } catch (error) {
+        appStore.showError(extractApiErrorMessage(error, t('admin.channels.updateError', 'Failed to update channel')))
+        return
+      }
+      editingChannel.value = fullChannel
+      form.name = fullChannel.name
+      form.description = fullChannel.description || ''
+      form.status = fullChannel.status
+      form.restrict_models = fullChannel.restrict_models || false
+      form.billing_model_source = fullChannel.billing_model_source || 'channel_mapped'
+      form.apply_pricing_to_account_stats = fullChannel.apply_pricing_to_account_stats || false
+      form.platforms = apiToForm(fullChannel)
 
       // Distribute channel-level rules into per-platform sections
-      distributeRulesToPlatforms(channel.account_stats_pricing_rules || [])
+      distributeRulesToPlatforms(fullChannel.account_stats_pricing_rules || [])
 
       // Populate ruleAccountNameCache for existing rule accounts
       await populateRuleAccountNameCache()
@@ -1179,7 +1188,7 @@ export default function ChannelsView() {
                   defaultSortKey="created_at"
                   defaultSortOrder="desc"
                   onSortChange={handleSort}
-                  slots={{ "cell-name": ({ value }: any) => (<Fragment><span className="font-medium text-gray-900 dark:text-white">{value}</span></Fragment>), "cell-description": ({ value }: any) => (<Fragment><span className="text-sm surface-muted">{value || '-'}</span></Fragment>), "cell-status": ({ row }: any) => (<Fragment><Toggle modelValue={row.status === 'active'} onChange={($event: any) => toggleChannelStatus(row)} /></Fragment>), "cell-group_count": ({ row }: any) => (<Fragment><span className="inline-flex items-center rounded surface-inset px-2 py-0.5 text-xs font-medium text-gray-800 dark:text-gray-300">{(row.group_ids || []).length}{" "}{t('admin.channels.groupsUnit', 'groups')}</span></Fragment>), "cell-pricing_count": ({ row }: any) => (<Fragment><span className="inline-flex items-center rounded surface-inset px-2 py-0.5 text-xs font-medium text-gray-800 dark:text-gray-300">{(row.model_pricing || []).length}{" "}{t('admin.channels.pricingUnit', 'pricing rules')}</span></Fragment>), "cell-created_at": ({ value }: any) => (<Fragment><span className="text-sm surface-muted">{formatDate(value)}</span></Fragment>), "cell-actions": ({ row }: any) => (<Fragment><div className="table-actions">
+                  slots={{ "cell-name": ({ value }: any) => (<Fragment><span className="font-medium text-gray-900 dark:text-white">{value}</span></Fragment>), "cell-description": ({ value }: any) => (<Fragment><span className="text-sm surface-muted">{value || '-'}</span></Fragment>), "cell-status": ({ row }: any) => (<Fragment><Toggle aria-label={`${t('admin.channels.form.status')} ${row.name}`} modelValue={row.status === 'active'} onChange={($event: any) => toggleChannelStatus(row)} /></Fragment>), "cell-group_count": ({ row }: any) => (<Fragment><span className="inline-flex items-center rounded surface-inset px-2 py-0.5 text-xs font-medium text-gray-800 dark:text-gray-300">{(row.group_ids || []).length}{" "}{t('admin.channels.groupsUnit', 'groups')}</span></Fragment>), "cell-pricing_count": ({ row }: any) => (<Fragment><span className="inline-flex items-center rounded surface-inset px-2 py-0.5 text-xs font-medium text-gray-800 dark:text-gray-300">{(row.model_pricing || []).length}{" "}{t('admin.channels.pricingUnit', 'pricing rules')}</span></Fragment>), "cell-created_at": ({ value }: any) => (<Fragment><span className="text-sm surface-muted">{formatDate(value)}</span></Fragment>), "cell-actions": ({ row }: any) => (<Fragment><div className="table-actions">
                       <button className="table-action" onClick={($event: any) => openEditDialog(row)}><Icon name="edit" size="sm" /><span className="text-xs">{t('common.edit', 'Edit')}</span></button>
                       <button className="table-action table-action-danger" onClick={($event: any) => handleDelete(row)}>
                         <Icon name="trash" size="sm" />
@@ -1235,6 +1244,7 @@ export default function ChannelsView() {
                         type="text"
                         required
                         placeholder={t('admin.channels.form.namePlaceholder', 'Enter channel name')}
+                        aria-label={t('admin.channels.form.name')}
                         value={form.name ?? ''}
                         onChange={($event: any) => { form.name = $event.target.value }} />
                     </div>
@@ -1248,7 +1258,7 @@ export default function ChannelsView() {
                     </div>
                     {editingChannel.value ? <div>
                         <label className="input-label">{t('admin.channels.form.status', 'Status')}</label>
-                        <Select options={statusEditOptions.value} value={form.status} onChange={(v: any) => { form.status = v }} />
+                        <Select options={statusEditOptions.value} ariaLabel={t('admin.channels.form.status')} value={form.status} onChange={(v: any) => { form.status = v }} />
                       </div> : null}
                     <div>
                       <label className="flex items-center gap-2 cursor-pointer">
@@ -1366,6 +1376,7 @@ export default function ChannelsView() {
                               <label className="input-label text-xs mb-0">{t('admin.channels.form.modelMapping', 'Model Mapping')}</label>
                               <button className="text-xs text-primary-600 hover:text-primary-700 surface-control"
                                 type="button"
+                                aria-label={`${t('common.add')} ${t('admin.channels.form.modelMapping')}`}
                                 onClick={($event: any) => addMappingEntry(sIdx)}>{" + "}{t('common.add', 'Add')}</button>
                             </div>
                             {Object.keys(section.model_mapping).length === 0 ? <div className="rounded border border-dashed border-[var(--surface-edge)] p-2 text-center text-xs surface-muted">{t('admin.channels.form.noMappingRules', 'No mapping rules. Click "Add" to create one.')}</div> : <div className="space-y-1">
@@ -1374,12 +1385,14 @@ export default function ChannelsView() {
                                       value={srcModel}
                                       type="text"
                                       placeholder={t('admin.channels.form.mappingSource', 'Source model')}
+                                      aria-label={t('admin.channels.form.mappingSource')}
                                       onBlur={($event: any) => renameMappingKey(sIdx, srcModel, ($event.target as HTMLInputElement).value)} />
                                     <span className="text-xs surface-muted">→</span>
                                     <input className={cls("input flex-1 text-xs", platformTextClass(section.platform))}
                                       value={section.model_mapping[srcModel]}
                                       type="text"
                                       placeholder={t('admin.channels.form.mappingTarget', 'Target model')}
+                                      aria-label={t('admin.channels.form.mappingTarget')}
                                       onInput={($event: any) => section.model_mapping[srcModel] = ($event.target as HTMLInputElement).value} />
                                     <button className="rounded p-0.5 hover:text-red-500 surface-control surface-muted"
                                       type="button"
@@ -1398,6 +1411,7 @@ export default function ChannelsView() {
                                   </button> : null}
                                 <button className="text-xs text-primary-600 hover:text-primary-700 surface-control"
                                   type="button"
+                                  aria-label={`${t('common.add')} ${t('admin.channels.form.modelPricing')}`}
                                   onClick={($event: any) => addPricingEntry(sIdx)}>{" + "}{t('common.add', 'Add')}</button>
                               </div>
                             </div>
@@ -1418,6 +1432,7 @@ export default function ChannelsView() {
                               <h4 className="text-sm font-medium surface-muted">{t('admin.channels.form.accountStatsPricingRules')}</h4>
                               <button className="rounded-lg border border-primary-300 px-3 py-1 text-xs font-medium text-primary-600 hover:bg-primary-50/25 dark:border-primary-600 dark:text-primary-400 dark:hover:bg-primary-900/20 surface-control"
                                 type="button"
+                                aria-label={`${t('common.add')} ${t('admin.channels.form.accountStatsPricingRules')}`}
                                 onClick={($event: any) => addAccountStatsRule(sIdx)}>{" + "}{t('admin.channels.form.addRule')}</button>
                             </div>
                             {section.account_stats_pricing_rules.length === 0 ? <p className="text-xs italic surface-muted">{t('admin.channels.form.noRulesConfigured')}</p> : null}
@@ -1462,7 +1477,8 @@ export default function ChannelsView() {
                                     <input className="input text-sm"
                                       type="text"
                                       placeholder={t('admin.channels.form.searchAccountPlaceholder')}
-                                      onInput={($event: any) => onRuleAccountSearchInput(section.platform, ruleIndex)}
+                                      aria-label={t('admin.channels.form.searchAccountPlaceholder')}
+                                      onInput={($event: any) => onRuleAccountSearchInput(section.platform, ruleIndex, $event.target.value)}
                                       onFocus={($event: any) => onRuleAccountSearchFocus(section.platform, ruleIndex)}
                                       value={ruleAccountSearchKeyword.value[`${section.platform}-${ruleIndex}`] ?? ''}
                                       onChange={($event: any) => { ruleAccountSearchKeyword.value[`${section.platform}-${ruleIndex}`] = $event.target.value }} />
@@ -1484,6 +1500,7 @@ export default function ChannelsView() {
                                     <label className="text-xs surface-muted">{t('admin.channels.form.ruleModelPricing')}</label>
                                     <button className="text-xs text-primary-600 hover:text-primary-700 surface-control"
                                       type="button"
+                                      aria-label={`${t('common.add')} ${t('admin.channels.form.ruleModelPricing')}`}
                                       onClick={($event: any) => addRulePricingEntry(sIdx, ruleIndex)}>{" + "}{t('common.add')}</button>
                                   </div>
                                   {rule.pricing.length === 0 ? <div className="rounded border border-dashed border-[var(--surface-edge)] p-2 text-center text-xs surface-muted">{t('admin.channels.form.noPricingRules')}</div> : <div className="space-y-2">

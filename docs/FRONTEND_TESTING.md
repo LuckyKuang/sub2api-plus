@@ -116,12 +116,13 @@ node frontend-react/scripts/checkAdminInteractions.mjs http://sub2api-react
 ```
 
 The script reads the durable Vue route inventory. Each of its 87 entries runs
-in Chromium with a fresh profile at 375 px (Chinese) and 1440 px (English),
-in light and dark. It checks the destination, non-empty content, canvas color,
-horizontal overflow, browser errors and leaked translation keys. Synthetic
-profiles and controlled API failures exercise error rendering. External
-requests and WebSockets are blocked. The layout tests add populated user
-records, theme persistence, locale menus, public settings and access guards.
+in Chromium with a fresh profile across the full cross-product of Chinese and
+English, light and dark, and 375 px and 1440 px widths (696 renders). It checks
+the destination, non-empty content, canvas color, horizontal overflow, browser
+errors and leaked translation keys. Synthetic profiles and controlled API
+failures exercise error rendering. External requests and WebSockets are
+blocked. The layout tests add populated user records, theme persistence,
+locale menus, public settings and access guards.
 The interaction check exercises four independent combinations of English,
 Chinese, light and dark with a synthetic administrator. It clicks through
 the moderation dialog, verifies appearance preview rollback and retained
@@ -139,6 +140,10 @@ profile list or event response must produce a local error while the rest
 of the page remains usable. It fails on unexpected writes or browser errors.
 
 These checks do not certify pixel parity or successful live account flows.
+`src/router/__tests__/secondaryMenuInventory.spec.ts` separately locks the
+40-page release scope: 26 admin pages, 12 user pages and both Model Plaza
+contexts. Live Vue/React screenshot audits remain a release acceptance step and
+must use independent same-backend sign-ins rather than copied storage state.
 
 The final acceptance matrix is
 [`frontend-migration/acceptance-matrix.md`](frontend-migration/acceptance-matrix.md).

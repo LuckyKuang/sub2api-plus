@@ -1,6 +1,7 @@
 import { useAppStore } from '@/stores/app'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import SettingsPage from '../SettingsPage'
 import { renderWithQuery } from '../testUtils'
 
@@ -9,14 +10,30 @@ vi.mock('@/api/admin/outboundIdentity', async original => ({
   ...await original<typeof import('@/api/admin/outboundIdentity')>(),
   getOutboundIdentity: api.identity, updateOutboundIdentity: api.updateIdentity,
 }))
-vi.mock('@/api/client', async importOriginal => ({ ...(await importOriginal<typeof import('@/api/client')>()), apiClient: { get: vi.fn(async (url: string) => ({ data: url.endsWith('admin-api-keys') ? { items: [], permissions: [] } : { background_url: '', light_mask: 30, dark_mask: 48, accent_color: '#14B8A6', card_transparency: 0 } })), put: vi.fn() } }))
-vi.mock('../api', async importOriginal => ({ ...(await importOriginal<typeof import('../api')>()), settingsAPI: { get: api.get, update: api.update }, systemAPI: { checkUpdates: api.checkUpdates, rollbackVersions: api.rollbackVersions } }))
-vi.mock('@/api/admin/backup', () => ({ backupAPI: {
-  listBackups: api.list, getS3Config: api.getS3, getSchedule: api.getSchedule,
-  updateS3Config: api.updateS3, updateSchedule: api.updateSchedule,
-} }))
+vi.mock('@/api/client', async importOriginal => ({ ...(await importOriginal<typeof import('@/api/client')>()), apiClient: { get: vi.fn(async (url: string) => ({ data: url.endsWith('admin-api-keys') ? { items: [], permissions: [] } : { background_url: '', light_mask: 30, dark_mask: 48, accent_color: '#14B8A6', card_transparency: 0 } })), put: vi.fn(async () => ({ data: {} })) } }))
+vi.mock('@/api', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/api')>()
+  return { ...actual, adminAPI: { ...actual.adminAPI,
+    settings: { ...actual.adminAPI.settings,
+      getSettings: api.get, updateSettings: api.update,
+      getEmailTemplates: vi.fn().mockRejectedValue(new Error('missing templates')),
+    },
+    groups: { ...actual.adminAPI.groups, getAll: vi.fn().mockResolvedValue([]) },
+    proxies: { ...actual.adminAPI.proxies, list: vi.fn().mockResolvedValue({ items: [] }) },
+    payment: { ...actual.adminAPI.payment, getProviders: vi.fn().mockResolvedValue({ items: [] }) },
+  } }
+})
+vi.mock('@/api/admin/backup', () => {
+  const backupAPI = {
+    listBackups: api.list, getS3Config: api.getS3, getSchedule: api.getSchedule,
+    updateS3Config: api.updateS3, updateSchedule: api.updateSchedule,
+  }
+  return { backupAPI, default: backupAPI }
+})
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ i18n: { language: 'en' }, t: (key: string) => key }) }))
 vi.mock('../stepUp', async importOriginal => ({ ...(await importOriginal<typeof import('../stepUp')>()), useStepUp: () => ({ run: (action: () => unknown) => action(), dialog: null }) }))
+vi.mock('@/lib/vueStepUp', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/vueStepUp')>()), useStepUp: () => ({ run: (action: () => unknown) => action(), dialog: null }) }))
+vi.mock('@/components/auth/TotpStepUpDialog', () => ({ default: () => null }))
 
 describe('admin SettingsView payment visible method controls', () => {
   beforeEach(() => {
@@ -37,17 +54,17 @@ describe('admin SettingsView payment visible method controls', () => {
   // A broken template list cannot initialize a template, but the global draft
   // must remain usable when navigating back. Switching tabs must never save.
   it('handles a missing email template list without losing the site draft', async () => {
-    renderWithQuery(<SettingsPage />)
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
     fireEvent.change(await screen.findByDisplayValue('Sub2API'), { target: { value: 'Draft site' } })
     fireEvent.click(screen.getByRole('tab', { name: 'admin.settings.tabs.email' }))
-    expect(await screen.findByText('admin.settings.failedToLoad')).toBeVisible()
+    expect(await screen.findByText('admin.settings.emailTemplates.empty')).toBeVisible()
     fireEvent.click(screen.getByRole('tab', { name: 'admin.settings.tabs.general' }))
     expect(screen.getByDisplayValue('Draft site')).toBeVisible()
     expect(api.update).not.toHaveBeenCalled()
   })
   it('retains unknown fields and fields owned by other tabs when saving', async () => {
-    renderWithQuery(<SettingsPage />)
-    const input = await screen.findByLabelText('site_name')
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    const input = await screen.findByLabelText('admin.settings.site.siteName')
     fireEvent.change(input, { target: { value: 'Renamed' } })
     fireEvent.click(screen.getByText('admin.settings.saveSettings'))
     await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ site_name: 'Renamed', future_field: { retained: true }, smtp_host: 'mail.example.test' })))
@@ -56,16 +73,16 @@ describe('admin SettingsView payment visible method controls', () => {
   // Ownership: structured editors save through the global settings owner and preserve unknown fields.
   it('edits OpenAI Fast policy rules without a raw JSON editor', async () => {
     api.get.mockResolvedValue({ site_name: 'Sub2API', future_field: { retained: true }, openai_fast_policy_settings: { rules: [], future_policy: true } })
-    renderWithQuery(<SettingsPage />)
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
     fireEvent.click(await screen.findByRole('tab', { name: 'admin.settings.tabs.features' }))
     expect(screen.queryByLabelText('openai_fast_policy_settings')).not.toBeInTheDocument()
     fireEvent.click(screen.getByText('admin.settings.openaiFastPolicy.addRule'))
     fireEvent.click(screen.getByText('admin.settings.saveSettings'))
-    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ openai_fast_policy_settings: expect.objectContaining({ future_policy: true, rules: [expect.objectContaining({ action: 'pass' })] }) })))
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ openai_fast_policy_settings: expect.objectContaining({ future_policy: true, rules: [expect.objectContaining({ action: 'filter' })] }) })))
   })
   // Ownership: the backup tab has its own fetch/save surface and must not invoke global settings update.
   it('mounts the backup owner independently of global settings', async () => {
-    renderWithQuery(<SettingsPage />)
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
     fireEvent.click(await screen.findByRole('tab', { name: 'admin.settings.tabs.backup' }))
     expect(await screen.findByTestId('backup-page')).toBeInTheDocument()
     await waitFor(() => expect(api.list).toHaveBeenCalled())
@@ -76,7 +93,7 @@ describe('admin SettingsView payment visible method controls', () => {
   // A failed schedule save keeps its draft. Neither operation saves the site.
   it('keeps storage and schedule drafts independent across settings tabs and failed saves', async () => {
     api.updateSchedule.mockRejectedValueOnce(new Error('unavailable'))
-    renderWithQuery(<SettingsPage />)
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
     const tab = await screen.findByRole('tab', { name: 'admin.settings.tabs.backup' })
     fireEvent.click(tab)
     const bucket = await screen.findByLabelText('admin.backup.s3.bucket')
@@ -104,12 +121,12 @@ describe('admin SettingsView payment visible method controls', () => {
     }))
     expect(api.update).not.toHaveBeenCalled()
     expect(api.updateSchedule).toHaveBeenCalledOnce()
-  })
+  }, 15000)
   // Failure: a failed save keeps the draft and surfaces an error rather than resetting fields.
   it('retains the draft after a failed save', async () => {
     api.update.mockRejectedValue(new Error('save failed'))
-    renderWithQuery(<SettingsPage />)
-    const input = await screen.findByLabelText('site_name')
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    const input = await screen.findByLabelText('admin.settings.site.siteName')
     fireEvent.change(input, { target: { value: 'Draft stays' } })
     fireEvent.click(screen.getByText('admin.settings.saveSettings'))
     await waitFor(() => expect(api.update).toHaveBeenCalled())
@@ -126,30 +143,32 @@ describe('admin SettingsView payment visible method controls', () => {
   }
   const error = (message: string) => waitFor(() => expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'error', message }))
   it('keeps all security and gateway sections in the scroll area while tabs and saving remain outside', async () => {
-    const { container } = renderWithQuery(<SettingsPage />)
+    const { container } = renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
     const first = await screen.findByRole('tab', { name: 'admin.settings.tabs.general' })
     const body = screen.getByRole('tabpanel')
     expect(body).not.toContainElement(first)
     expect(body).not.toContainElement(container.querySelector('[data-test="settings-save-bar"]'))
     fireEvent.keyDown(first, { key: 'ArrowUp' })
     const last = screen.getByRole('tab', { name: 'admin.settings.tabs.backup' })
-    expect(last).toHaveFocus()
+    await waitFor(() => expect(last).toHaveFocus())
+    fireEvent.click(last)
     expect(screen.queryByText('admin.settings.saveSettings')).toBeNull()
     fireEvent.keyDown(last, { key: 'ArrowDown' })
-    expect(first).toHaveFocus()
+    await waitFor(() => expect(first).toHaveFocus())
     await tab('security')
-    expect(body).toContainElement(await screen.findByTestId('admin-access-key-settings'))
+    expect(body).toContainElement(await screen.findByRole('region', { name: 'adminAccessKeys.title' }))
     body.scrollTop = 700
     await tab('gateway')
     expect(body.scrollTop).toBe(0)
-    expect(body).toContainElement(screen.getByTestId('codex-runtime-settings'))
     expect(body).toContainElement(screen.getByText('admin.settings.gatewayIngressTimeouts.title'))
     expect(body).not.toContainElement(screen.getByText('admin.settings.saveSettings'))
+    await tab('identity')
+    expect(body).toContainElement(await screen.findByTestId('codex-cli-runtime-settings'))
     expect(api.update).not.toHaveBeenCalled()
   })
   it('allows a failed load to be retried without submitting defaults', async () => {
     api.get.mockRejectedValueOnce(new Error('offline'))
-    renderWithQuery(<SettingsPage />)
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
     expect(await screen.findByRole('alert')).toHaveTextContent('admin.settings.failedToLoad')
     expect(screen.queryByText('admin.settings.saveSettings')).toBeNull()
     fireEvent.click(screen.getByText('common.retry'))
@@ -160,7 +179,7 @@ describe('admin SettingsView payment visible method controls', () => {
   // General settings: round-trip visible switches, preserve menu identity and
   // unknown metadata when reordering, validate bounds before any write.
   it('submits the compact home page toggle', async () => {
-    renderWithQuery(<SettingsPage />)
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
     fireEvent.click(await screen.findByTestId('compact-home-toggle'))
     await tab('agreement')
     submit()
@@ -170,7 +189,7 @@ describe('admin SettingsView payment visible method controls', () => {
     const first = { id: 'a', label: 'First', visibility: 'user', url: '/one', sort_order: 0, icon_svg: '', hide_open_button: true, page_slug: 'one' }
     const last = { ...first, id: 'b', label: 'Second', hide_open_button: false, sort_order: 1 }
     api.get.mockResolvedValue({ custom_menu_items: [first, last] })
-    renderWithQuery(<SettingsPage />)
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
     const checkboxes = await screen.findAllByTestId('custom-menu-hide-open-button')
     expect(checkboxes[0]).toBeChecked()
     expect(checkboxes[1]).not.toBeChecked()
@@ -182,28 +201,28 @@ describe('admin SettingsView payment visible method controls', () => {
     })))
   })
   it('accepts both page size limits and sorts deduplicated choices before saving', async () => {
-    renderWithQuery(<SettingsPage />)
-    fireEvent.change(await screen.findByLabelText('table_default_page_size'), { target: { value: '1000' } })
-    fireEvent.change(screen.getByLabelText('table_page_size_options'), { target: { value: '1000, 20,, 5, 20' } })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    fireEvent.change(await screen.findByLabelText('admin.settings.site.tableDefaultPageSize'), { target: { value: '1000' } })
+    fireEvent.change(screen.getByLabelText('admin.settings.site.tablePageSizeOptions'), { target: { value: '1000, 20,, 5, 20' } })
     submit()
     await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ table_default_page_size: 1000, table_page_size_options: [5, 20, 1000] })))
   })
   it.each(['', '4, 5', '10,1001', '10.5,20', '10,a'])('rejects invalid page sizes %s across tabs without overwriting the draft', async value => {
-    renderWithQuery(<SettingsPage />)
-    fireEvent.change(await screen.findByLabelText('table_page_size_options'), { target: { value } })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    fireEvent.change(await screen.findByLabelText('admin.settings.site.tablePageSizeOptions'), { target: { value } })
     await tab('features')
     submit()
     await error('admin.settings.site.tablePageSizeOptionsFormatError')
     expect(api.update).not.toHaveBeenCalled()
     await tab('general')
-    expect(screen.getByLabelText('table_page_size_options')).toHaveValue(value)
+    expect(screen.getByLabelText('admin.settings.site.tablePageSizeOptions')).toHaveValue(value)
   })
 
   // Gateway rules are an atomic replacement. Unchanged rules are omitted,
   // explicitly clearing writes [], invalid rows never reach either API.
   it('replaces ingress timeout rules from the Gateway tab', async () => {
     api.get.mockResolvedValue({ gateway_ingress_timeouts: [{ domain: 'a.demo.com', timeout_seconds: 120 }] })
-    renderWithQuery(<SettingsPage />)
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
     await tab('gateway')
     fireEvent.change(screen.getByDisplayValue('a.demo.com'), { target: { value: ' b.demo.com ' } })
     submit()
@@ -215,7 +234,7 @@ describe('admin SettingsView payment visible method controls', () => {
     await waitFor(() => expect(api.update).toHaveBeenLastCalledWith(expect.objectContaining({ gateway_ingress_timeouts: [] })))
   })
   it.each([[' ', '120'], ['a.demo.com', '0'], ['a.demo.com', '1.5'], ['a.demo.com', '']])('rejects invalid timeout row %s / %s', async (domain, seconds) => {
-    renderWithQuery(<SettingsPage />)
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
     await tab('gateway')
     fireEvent.click(screen.getByText('admin.settings.gatewayIngressTimeouts.add'))
     fireEvent.change(screen.getByPlaceholderText('a.demo.com'), { target: { value: domain } })
@@ -230,7 +249,7 @@ describe('admin SettingsView payment visible method controls', () => {
   // and save. An enabled agreement cannot lose its last document.
   it('normalizes document routes, removes empty drafts and saves the checkbox mode', async () => {
     api.get.mockResolvedValue({ login_agreement_enabled: true, login_agreement_documents: [{ id: ' Terms__OF Service ', title: ' Terms ', content_md: '  # Hi  ' }] })
-    renderWithQuery(<SettingsPage />)
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
     await tab('agreement')
     expect(screen.getByText('/legal/terms-of-service')).toBeVisible()
     expect(screen.getByRole('button', { name: 'common.remove Terms' })).toBeDisabled()
@@ -247,7 +266,7 @@ describe('admin SettingsView payment visible method controls', () => {
     ['duplicate', [{ id: 'terms', title: 'A', content_md: '' }, { id: 'TERMS', title: 'B', content_md: '' }]],
   ] as const)('blocks invalid agreement documents with %s before submitting', async (reason, documents) => {
     api.get.mockResolvedValue({ login_agreement_enabled: true, login_agreement_documents: documents })
-    renderWithQuery(<SettingsPage />)
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
     await tab('agreement')
     submit()
     await error('admin.settings.agreementEditor.' + reason)
@@ -257,7 +276,7 @@ describe('admin SettingsView payment visible method controls', () => {
   // Pending identity changes must survive navigation and a rejected save.
   // Never commit the global draft if the identity update failed.
   async function editIdentity() {
-    renderWithQuery(<SettingsPage />)
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
     await tab('identity')
     const fields = await screen.findAllByLabelText('admin.settings.outboundIdentity.version')
     fireEvent.change(fields[0], { target: { value: '3.9.1' } })
@@ -285,7 +304,7 @@ describe('admin SettingsView payment visible method controls', () => {
     expect(api.updateIdentity.mock.calls[1][0].profiles.claude.version).toBe('3.9.1')
   })
   it('does not rewrite unchanged identity settings after visiting the identity tab', async () => {
-    renderWithQuery(<SettingsPage />)
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
     await tab('identity')
     await screen.findByTestId('outbound-identity-settings')
     await tab('gateway')

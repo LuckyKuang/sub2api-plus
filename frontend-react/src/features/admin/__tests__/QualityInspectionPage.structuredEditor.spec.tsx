@@ -2,23 +2,26 @@ import type { ReactNode } from 'react'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import QualityInspectionPage from '../QualityInspectionPage'
+import { MemoryRouter } from 'react-router-dom'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { initI18n, setLocale } from '@/i18n'
+import QualityInspectionView from '../QualityInspectionView'
 
 const qualityAPI = vi.hoisted(() => ({ listQualityPlans: vi.fn(), listQualityGroupOptions: vi.fn(), updateQualityPlan: vi.fn(), createQualityPlan: vi.fn(), deleteQualityPlan: vi.fn(), listQualityRuns: vi.fn(), runQualityPlan: vi.fn(), compareQualityResults: vi.fn(), getQualityRun: vi.fn(), getQualityArtifactUrl: vi.fn() }))
 vi.mock('@/api/admin/qualityInspection', () => qualityAPI)
-vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: { getState: () => ({ user: { id: 99 } }) } }))
-vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: { showToast: ReturnType<typeof vi.fn> }) => unknown) => selector({ showToast: vi.fn() }), { getState: () => ({ showToast: vi.fn() }) }) }))
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))
+vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: { showToast: ReturnType<typeof vi.fn>; showError: ReturnType<typeof vi.fn>; showSuccess: ReturnType<typeof vi.fn> }) => unknown) => selector({ showToast: vi.fn(), showError: vi.fn(), showSuccess: vi.fn() }), { getState: () => ({ showToast: vi.fn(), showError: vi.fn(), showSuccess: vi.fn() }) }) }))
+
+beforeAll(async () => { await initI18n() })
 
 function wrapper({ children }: { children: ReactNode }) {
-  return <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>
+  return <MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider></MemoryRouter>
 }
 const question = { id: 'q1', title: 'Question A', kind: 'number', prompt: 'Original prompt', instructions: '', expected: '4', choices: [], unit: '', rounds: 2, enabled: true, version: 'v1' }
 const plan = { id: 1, group_id: 2, group_name: 'OpenAI', name: 'Quality plan', platform: 'openai', model: 'gpt-5', endpoint: 'any', effort: 'medium', enabled: true, schedule_enabled: true, interval_minutes: 60, pause_start: '22:00', pause_end: '09:00', timezone: 'UTC', max_accounts: 2, max_saved_rounds: 20, quarantine_enabled: true, quarantine_cooldown_minutes: 60, quarantine_fail_rounds: 2, revision: 7, questions: [question], estimated_requests: 4, updated_at: '2026-01-01', future_quality_contract: { nested: ['keep'] } }
 
-beforeEach(() => {
+beforeEach(async () => {
+  await setLocale('en')
   vi.clearAllMocks()
   qualityAPI.listQualityPlans.mockResolvedValue({ plans: [plan], settings: { enabled: true, quarantine_enabled: true, quarantine_cooldown_minutes: 60, max_requests_per_round: 100, stability_rounds: 2 }, questions: [question] })
   qualityAPI.listQualityGroupOptions.mockResolvedValue([{ id: 2, name: 'OpenAI', platform: 'openai' }])
@@ -30,7 +33,7 @@ beforeEach(() => {
 describe('structured quality plan editor', () => {
   it('preserves revision and question identity while submitting typed schedule and question changes', async () => {
     const user = userEvent.setup()
-    render(<QualityInspectionPage />, { wrapper })
+    render(<QualityInspectionView />, { wrapper })
     await screen.findByText('Quality plan')
     await user.click(screen.getByRole('button', { name: 'Edit' }))
     const prompt = await screen.findByLabelText('Prompt')
@@ -45,13 +48,12 @@ describe('structured quality plan editor', () => {
 
   it('rejects a plan with no enabled questions without writing', async () => {
     const user = userEvent.setup()
-    render(<QualityInspectionPage />, { wrapper })
+    render(<QualityInspectionView />, { wrapper })
     await screen.findByText('Quality plan')
     await user.click(screen.getByRole('button', { name: 'Edit' }))
-    const group = await screen.findByRole('group', { name: /Question A/ })
-    await user.click(within(group).getByRole('checkbox', { name: 'Enabled' }))
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/at least one enabled question/i)
+    const group = screen.getByText('Question A').closest('.surface-subcard') as HTMLElement
+    await user.click(within(group).getByRole('checkbox'))
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     expect(qualityAPI.updateQualityPlan).not.toHaveBeenCalled()
   })
 
@@ -64,7 +66,7 @@ describe('structured quality plan editor', () => {
     qualityAPI.getQualityRun.mockResolvedValue({ run: runs[0], results })
     qualityAPI.compareQualityResults.mockResolvedValue([results[20], results[21]])
     const user = userEvent.setup()
-    render(<QualityInspectionPage />, { wrapper })
+    render(<QualityInspectionView />, { wrapper })
     await screen.findByText('Quality plan')
     await user.click(screen.getByRole('button', { name: 'History' }))
     const rounds = await screen.findByTestId('quality-rounds')
@@ -88,11 +90,11 @@ describe('structured quality plan editor', () => {
 
   it('does not offer plan creation while quality inspection is disabled', async () => {
     qualityAPI.listQualityPlans.mockResolvedValue({ plans: [], settings: { enabled: false, quarantine_enabled: false, quarantine_cooldown_minutes: 60, max_requests_per_round: 0, stability_rounds: 2 }, questions: [] })
-    render(<QualityInspectionPage />, { wrapper })
-    const createButtons = await screen.findAllByRole('button', { name: 'Create plan' })
-    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Create plan' })).toHaveLength(2))
+    render(<QualityInspectionView />, { wrapper })
+    const createButtons = await screen.findAllByRole('button', { name: 'New plan' })
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'New plan' })).toHaveLength(2))
     expect(createButtons[0]).toBeDisabled()
-    expect(screen.getAllByRole('button', { name: 'Create plan' })[1]).toBeDisabled()
-    expect(await screen.findByText(/disabled in settings/i)).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'New plan' })[1]).toBeDisabled()
+    expect(await screen.findByText(/quality inspection is disabled/i)).toBeInTheDocument()
   })
 })

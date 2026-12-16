@@ -88,12 +88,7 @@ const pages = {
 
 function NotFoundPage(): ReactNode {
   const { t } = useTranslation()
-  const location = useLocation()
-  const authenticated = useAuthStore(state => state.isAuthenticated)
-  if (!authenticated) {
-    return <Navigate to={`/login?redirect=${encodeURIComponent(location.pathname + location.search + location.hash)}`} replace />
-  }
-  return <div className="auth-layout relative flex min-h-screen items-center justify-center overflow-hidden p-[var(--shell-gutter)]">
+  return <main className="auth-layout relative flex min-h-screen items-center justify-center overflow-hidden p-[var(--shell-gutter)]">
     <div className="card relative z-10 w-full max-w-md p-6 text-center sm:p-8">
       <div className="mb-6">
         <div className="relative inline-flex items-center justify-center">
@@ -114,7 +109,7 @@ function NotFoundPage(): ReactNode {
         <Link to="/home" className="btn btn-primary"><Icon name="home" size="sm" className="mr-1.5" />{t('errors.backToHome')}</Link>
       </div>
     </div>
-  </div>
+  </main>
 }
 
 function RouteEffects(): null {
