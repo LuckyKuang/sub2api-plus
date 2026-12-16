@@ -3499,7 +3499,7 @@
       "ownerTask": "5.1",
       "status": "pending",
       "notes": [
-        "Initial pending mapping generated from the frozen Vue inventory."
+        "React behavior suite expanded; full feature and screenshot review remains pending."
       ]
     },
     {
@@ -9981,11 +9981,11 @@
     },
     {
       "vue": "frontend/src/views/admin/__tests__/UsageView.spec.ts",
-      "react": "frontend-react/src/views/admin/__tests__/UsageView.spec.ts",
+      "react": "frontend-react/src/features/admin/__tests__/UsagePage.spec.tsx",
       "ownerTask": "5.1",
       "status": "pending",
       "notes": [
-        "Initial pending mapping generated from the frozen Vue inventory."
+        "React behavior suite added; full feature and screenshot review remains pending."
       ]
     },
     {

@@ -1,22 +1,25 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DataTable, type DataColumn } from '@/components/common/DataTable'
 import { EmptyState } from '@/components/common/primitives'
 import { Icon } from '@/components/common/Icon'
+import { IpGeoCell } from '@/components/common/IpGeoCell'
 import { Portal } from '@/components/common/overlay'
 import type { AdminUsageLog } from '@/types'
 import { formatDateTime, formatReasoningEffort, reasoningEffortValuesEqual } from '@/utils/format'
 import { formatCacheTokens, formatMultiplier } from '@/utils/formatters'
 import { formatTokenShare, sumTokenBuckets } from '@/utils/tokenShare'
+import { formatTokenPricePerMillion } from '@/utils/usagePricing'
 import { formatRequestedServiceTier, formatResponseServiceTier, getUsageServiceTierLabel } from '@/utils/usageServiceTier'
 import { resolveUsageRequestType } from '@/utils/usageRequestType'
 import {
   LATENCY_BAR_CLASSES, LATENCY_BAR_FROM_CLASSES, LATENCY_BAR_TO_CLASSES, LATENCY_TEXT_CLASSES,
   durationSeverity, firstByteSeverity,
 } from '@/utils/latencyHealth'
-import { getBillingModeLabel, getBillingModeBadgeClass, isImageUsage, getDisplayBillingMode } from '@/utils/billingMode'
+import { BILLING_MODE_TOKEN, getBillingModeLabel, getBillingModeBadgeClass, isImageUsage, getDisplayBillingMode, imageUnitPrice } from '@/utils/billingMode'
 import {
-  formatImageBillingSize, hasImageOutputTokens, textOutputTokens, hasImageInputTokens, textInputTokens,
+  formatImageBillingSize, formatImageInputSize, formatImageOutputSize, formatImageSizeBreakdown, formatImageSizeSource,
+  hasImageOutputTokens, textOutputTokens, hasImageInputTokens, textInputTokens,
   hasImageInputCost, hasImageOutputCost,
 } from '@/utils/imageUsage'
 import { firstByteMs, formatTpsNumber, strictFirstTokenMs, averageTps, tpsNote, firstTokenUnavailableReason } from '@/utils/usageTiming'
@@ -76,6 +79,9 @@ function formatDuration(ms: number | null | undefined): string {
   if (totalSec < 3600) return `${Math.floor(totalSec / 60)}m ${totalSec % 60}s`
   return `${Math.floor(totalSec / 3600)}h ${Math.floor((totalSec % 3600) / 60)}m`
 }
+function formatFirstByteDuration(ms: number | null | undefined): string {
+  return ms != null && ms >= 1000 && ms <= 60_000 ? `${(ms / 1000).toFixed(2)}s` : formatDuration(ms)
+}
 function formatTpsDisplay(value: number | null): string {
   if (value == null) return '-'
   return `${formatTpsNumber(value)} tok/s`
@@ -89,8 +95,27 @@ export function UsageTable({
 }: UsageTableProps) {
   const { t } = useTranslation()
   const [tooltip, setTooltip] = useState<{ x: number; y: number; row: AdminUsageLog; kind: 'cost' | 'token' | 'latency' } | null>(null)
+  const [copied, setCopied] = useState<{ field: 'request_id' | 'user_agent'; value: string } | null>(null)
+  const [copyError, setCopyError] = useState<{ field: 'request_id' | 'user_agent'; value: string } | null>(null)
+  const copyTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(copyTimer.current), [])
 
-  const show = (event: React.MouseEvent | React.FocusEvent, row: AdminUsageLog, kind: 'cost' | 'token' | 'latency') => {
+  const copyValue = async (field: 'request_id' | 'user_agent', value: string) => {
+    setCopyError(null)
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopied({ field, value })
+      window.clearTimeout(copyTimer.current)
+      copyTimer.current = window.setTimeout(() => {
+        setCopied(current => current?.field === field && current.value === value ? null : current)
+      }, 2000)
+    } catch {
+      setCopied(null)
+      setCopyError({ field, value })
+    }
+  }
+
+  const show = (event: React.SyntheticEvent<HTMLElement>, row: AdminUsageLog, kind: 'cost' | 'token' | 'latency') => {
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
     const x = kind === 'latency' ? Math.max(12, Math.min(rect.right + 8, window.innerWidth - 300)) : rect.right + 8
     const y = kind === 'latency' ? Math.max(160, Math.min(rect.top + rect.height / 2, window.innerHeight - 160)) : rect.top + rect.height / 2
@@ -134,6 +159,36 @@ export function UsageTable({
   const hasLatencyDetails = (row: AdminUsageLog): boolean =>
     row.first_byte_ms != null || row.first_token_ms != null || row.last_token_ms != null || row.duration_ms != null ||
     row.first_output_ms != null || !!row.first_output_kind || !!firstTokenUnavailableReason(row) || !!tpsNote(row)
+
+  const firstOutputModalityLabel = (row: AdminUsageLog, role: 'kind' | 'timing'): string => {
+    switch (row.first_output_kind) {
+      case 'compaction': return t('usage.latencyCompaction')
+      case 'image': return t('usage.latencyFirstImage')
+      case 'audio': return t('usage.latencyFirstAudio')
+      case 'reasoning': return t('usage.latencyFirstReasoning')
+      case 'tool': return t('usage.latencyFirstTool')
+      case 'text': return role === 'kind' ? t('usage.latencyOutputKindText') : t('usage.latencyFirstOutput')
+      default: return role === 'kind' ? (row.first_output_kind ?? '-') : t('usage.latencyFirstOutput')
+    }
+  }
+
+  const latencyDetailFirstOutputMs = (row: AdminUsageLog): number | null => row.first_output_ms ?? null
+
+  const latencyTooltipNote = (row: AdminUsageLog): string | null => {
+    const reason = firstTokenUnavailableReason(row)
+    if (reason) return t(reason)
+    if (row.first_output_kind === 'image' || row.first_output_kind === 'audio') {
+      if (row.first_token_ms == null) return t('usage.latencyMediaOnlyHint')
+      if (row.first_output_ms != null && row.first_output_ms !== row.first_token_ms) return t('usage.latencyMixedModalityHint')
+    }
+    if ((row.first_output_kind === 'tool' || row.first_output_kind === 'reasoning') && row.first_token_ms != null) {
+      return t('usage.latencyNonTextFirstHint')
+    }
+    if (row.first_output_kind === 'text' && row.first_output_ms != null && row.first_token_ms != null && row.first_output_ms !== row.first_token_ms) {
+      return t('usage.latencyMixedModalityHint')
+    }
+    return null
+  }
 
   const infoIcon = (testId: string, kind: 'cost' | 'token' | 'latency', row: AdminUsageLog, latency = false): ReactNode =>
     <div className={latency ? 'group relative' : 'group relative'} data-testid={testId}
@@ -264,6 +319,9 @@ export function UsageTable({
                 <svg className="h-3.5 w-3.5 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
                 <span className="font-medium text-amber-600 dark:text-amber-400">{formatCacheTokens(row.cache_creation_tokens)}</span>
                 {requestTokenShare(row, row.cache_creation_tokens) ? <span className="text-[10px] surface-muted">{requestTokenShare(row, row.cache_creation_tokens)}</span> : null}
+                {row.cache_creation_1h_tokens > 0 ? <span className="inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-orange-100/[0.15] text-orange-600 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/20 dark:text-orange-400 dark:ring-orange-500/30">1h</span> : null}
+                {(row.cache_creation_12h_tokens ?? 0) > 0 ? <span className="inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-orange-100/[0.15] text-orange-600 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/20 dark:text-orange-400 dark:ring-orange-500/30">12h</span> : null}
+                {row.cache_ttl_overridden ? <span title={t('usage.cacheTtlOverriddenHint')} className="inline-flex cursor-help items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-rose-100/[0.15] text-rose-600 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/20 dark:text-rose-400 dark:ring-rose-500/30">R</span> : null}
               </div> : null}
             </div> : null}
             {hasImageInputTokens(row) ? <div className="flex items-center gap-2"><div className="inline-flex items-center gap-1">
@@ -273,8 +331,8 @@ export function UsageTable({
             </div></div> : null}
             {hasImageOutputTokens(row) ? <div className="flex items-center gap-2"><div className="inline-flex items-center gap-1">
               <svg className="h-3.5 w-3.5 text-pink-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-              <span className="font-medium text-pink-600 dark:text-pink-400">{row.output_tokens.toLocaleString()}</span>
-              {requestTokenShare(row, row.output_tokens) ? <span className="text-[10px] surface-muted">{requestTokenShare(row, row.output_tokens)}</span> : null}
+              <span className="font-medium text-pink-600 dark:text-pink-400">{row.image_output_tokens.toLocaleString()}</span>
+              {requestTokenShare(row, row.image_output_tokens) ? <span className="text-[10px] surface-muted">{requestTokenShare(row, row.image_output_tokens)}</span> : null}
             </div></div> : null}
           </div>
           {infoIcon('token-details-trigger', 'token', row)}
@@ -301,13 +359,17 @@ export function UsageTable({
               {t('usage.latencyFirstByte')}
               {hasLatencyDetails(row) ? <div data-testid="latency-details-trigger" className="group relative" tabIndex={0} role="button"
                 aria-label={t('usage.latencyDetails')} onFocus={event => show(event, row, 'latency')} onBlur={() => setTooltip(null)}
+                onKeyDown={event => {
+                  if (event.key === 'Enter') { event.preventDefault(); show(event, row, 'latency') }
+                  if (event.key === 'Escape') setTooltip(null)
+                }}
                 onClick={event => show(event, row, 'latency')} onMouseEnter={event => show(event, row, 'latency')} onMouseLeave={() => setTooltip(null)}>
                 <div className="flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full surface-inset transition-colors group-hover:bg-blue-100/25 dark:group-hover:bg-blue-900/50">
                   <Icon name="infoCircle" size="xs" className="text-gray-400 group-hover:text-blue-500 dark:text-gray-500 dark:group-hover:text-blue-400" />
                 </div>
               </div> : null}
             </span>
-            {firstByteMs(row) != null ? <span data-testid="first-latency-value" className={'font-medium tabular-nums ' + primaryFirstByteTextClass(row)}>{formatDuration(firstByteMs(row))}</span>
+            {firstByteMs(row) != null ? <span data-testid="first-latency-value" className={'font-medium tabular-nums ' + primaryFirstByteTextClass(row)}>{formatFirstByteDuration(firstByteMs(row))}</span>
               : <span data-testid="first-latency-value" className="surface-muted">-</span>}
             <span className="surface-muted">{t('usage.latencyDuration')}</span>
             <span data-testid="latency-duration" className={'font-medium tabular-nums ' + durationTextClass(row)}>{formatDuration(row.duration_ms)}</span>
@@ -317,28 +379,53 @@ export function UsageTable({
         </div>
       case 'created_at':
         return <span className="text-sm surface-muted">{formatDateTime(row.created_at)}</span>
-      case 'request_id':
-        return row.request_id ? <div className="flex max-w-[160px] items-center gap-1.5">
-          <span className="truncate font-mono text-xs surface-muted" title={row.request_id}>{row.request_id}</span>
+      case 'request_id': {
+        const requestId = row.request_id
+        return requestId ? <div className="space-y-1">
+          <div className="flex max-w-[160px] items-center gap-1.5">
+            <span className="truncate font-mono text-xs surface-muted" title={requestId}>{requestId}</span>
+            <button type="button"
+              className={'shrink-0 rounded p-0.5 transition-colors hover:surface-hover hover:text-gray-600 dark:hover:text-gray-300 surface-control surface-muted ' + (copied?.field === 'request_id' && copied.value === requestId ? 'text-green-500 hover:text-green-500' : '')}
+              title={copied?.field === 'request_id' && copied.value === requestId ? t('keys.copied') : t('keys.copyToClipboard')}
+              onClick={() => void copyValue('request_id', requestId)}>
+              <Icon name={copied?.field === 'request_id' && copied.value === requestId ? 'check' : 'copy'} size="sm" className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          {copyError?.field === 'request_id' && copyError.value === requestId ? <span role="alert" className="block text-[11px] text-red-600 dark:text-red-400">{t('common.copyFailed')}</span> : null}
         </div> : <span className="text-sm surface-muted">-</span>
+      }
       case 'session_id':
         return row.session_id ? <span data-testid="usage-session-id" className="block max-w-[320px] truncate font-mono text-sm surface-muted" title={row.session_id}>{row.session_id}</span>
           : <span className="text-sm surface-muted">-</span>
       case 'ip_address':
-        return row.ip_address ? <div><span className="text-sm font-mono surface-muted">{row.ip_address}</span></div>
+        return row.ip_address ? <div><span className="text-sm font-mono surface-muted">{row.ip_address}</span><IpGeoCell ip={row.ip_address} /></div>
           : <span className="text-sm surface-muted">-</span>
-      case 'user_agent':
-        return row.user_agent ? <span className="text-sm surface-muted">{row.user_agent}</span> : <span className="text-sm surface-muted">-</span>
+      case 'user_agent': {
+        const userAgent = row.user_agent
+        return userAgent ? <div className="space-y-1">
+          <div className="flex max-w-[320px] items-center gap-1.5">
+            <span className="truncate text-sm surface-muted" title={userAgent}>{userAgent}</span>
+            <button type="button"
+              className={'shrink-0 rounded p-0.5 transition-colors hover:surface-hover hover:text-gray-600 dark:hover:text-gray-300 surface-control surface-muted ' + (copied?.field === 'user_agent' && copied.value === userAgent ? 'text-green-500 hover:text-green-500' : '')}
+              title={copied?.field === 'user_agent' && copied.value === userAgent ? t('keys.copied') : t('keys.copyToClipboard')}
+              onClick={() => void copyValue('user_agent', userAgent)}>
+              <Icon name={copied?.field === 'user_agent' && copied.value === userAgent ? 'check' : 'copy'} size="sm" className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          {copyError?.field === 'user_agent' && copyError.value === userAgent ? <span role="alert" className="block text-[11px] text-red-600 dark:text-red-400">{t('common.copyFailed')}</span> : null}
+        </div> : <span className="text-sm surface-muted">-</span>
+      }
       default:
         return <span className="text-sm surface-muted">-</span>
     }
   }
 
+  const identityColumns = new Set(['user', 'api_key', 'account'])
   const availableColumns: DataColumn<AdminUsageLog>[] = columns.map((column, index) => ({
     key: column.key,
     label: column.label,
     sortable: column.sortable,
-    sticky: column.sticky ?? (index === 0 ? 'left' : false),
+    sticky: column.sticky ?? (index === 0 || identityColumns.has(column.key) ? 'left' : false),
     render: (row) => renderCell(column.key, row),
   }))
 
@@ -349,12 +436,26 @@ export function UsageTable({
           <div className="mb-2 border-b border-[var(--surface-edge)] pb-1.5">
             <div className="text-xs font-semibold surface-muted mb-1">{t('usage.costDetails')}</div>
             {tooltip.row.input_cost > 0 ? <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('admin.usage.inputCost')}</span><span className="font-medium text-[var(--surface-text)]">${tooltip.row.input_cost.toFixed(8)}</span></div> : null}
-            {tooltip.row.output_cost > 0 ? <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('admin.usage.outputCost')}</span><span className="font-medium text-[var(--surface-text)]">${tooltip.row.output_cost.toFixed(8)}</span></div> : null}
             {hasImageInputCost(tooltip.row) ? <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('usage.imageInputCost')}</span><span className="font-medium text-fuchsia-300">${(tooltip.row.image_input_cost ?? 0).toFixed(8)}</span></div> : null}
+            {tooltip.row.output_cost > 0 ? <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('admin.usage.outputCost')}</span><span className="font-medium text-[var(--surface-text)]">${tooltip.row.output_cost.toFixed(8)}</span></div> : null}
             {hasImageOutputCost(tooltip.row) ? <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('usage.imageOutputCost')}</span><span className="font-medium text-pink-300">${(tooltip.row.image_output_cost ?? 0).toFixed(8)}</span></div> : null}
+            {!isImageUsage(tooltip.row) && (!tooltip.row.billing_mode || tooltip.row.billing_mode === BILLING_MODE_TOKEN) ? <>
+              {textInputTokens(tooltip.row) > 0 ? <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('usage.inputTokenPrice')}</span><span className="font-medium text-sky-300">{formatTokenPricePerMillion(tooltip.row.input_cost, textInputTokens(tooltip.row))} {t('usage.perMillionTokens')}</span></div> : null}
+              {hasImageInputTokens(tooltip.row) ? <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('usage.imageInputTokenPrice')}</span><span className="font-medium text-fuchsia-300">{formatTokenPricePerMillion(tooltip.row.image_input_cost ?? 0, tooltip.row.image_input_tokens)} {t('usage.perMillionTokens')}</span></div> : null}
+              {tooltip.row.output_cost > 0 && textOutputTokens(tooltip.row) > 0 ? <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('usage.outputTokenPrice')}</span><span className="font-medium text-violet-300">{formatTokenPricePerMillion(tooltip.row.output_cost, textOutputTokens(tooltip.row))} {t('usage.perMillionTokens')}</span></div> : null}
+              {hasImageOutputTokens(tooltip.row) ? <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('usage.imageOutputTokenPrice')}</span><span className="font-medium text-pink-300">{formatTokenPricePerMillion(tooltip.row.image_output_cost ?? 0, tooltip.row.image_output_tokens)} {t('usage.perMillionTokens')}</span></div> : null}
+            </> : isImageUsage(tooltip.row) ? <>
+              <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('usage.imageCount')}</span><span className="font-medium text-[var(--surface-text)]">{tooltip.row.image_count}{t('usage.imageUnit')}</span></div>
+              <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('usage.imageBillingSize')}</span><span className="font-medium text-[var(--surface-text)]">{formatImageBillingSize(tooltip.row, t)}</span></div>
+              <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('usage.imageSizeSource')}</span><span className="font-medium text-[var(--surface-text)]">{formatImageSizeSource(tooltip.row, t)}</span></div>
+              <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('usage.imageInputSize')}</span><span className="font-medium text-[var(--surface-text)]">{formatImageInputSize(tooltip.row, t)}</span></div>
+              <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('usage.imageOutputSize')}</span><span className="font-medium text-[var(--surface-text)]">{formatImageOutputSize(tooltip.row, t)}</span></div>
+              {formatImageSizeBreakdown(tooltip.row) ? <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('usage.imageSizeBreakdown')}</span><span className="font-medium text-[var(--surface-text)]">{formatImageSizeBreakdown(tooltip.row)}</span></div> : null}
+              <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('usage.imageUnitPrice')}</span><span className="font-medium text-sky-300">${imageUnitPrice(tooltip.row).toFixed(8)}</span></div>
+              <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('usage.imageTotalPrice')}</span><span className="font-medium text-[var(--surface-text)]">${tooltip.row.total_cost?.toFixed(8) || '0.00000000'}</span></div>
+            </> : <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('usage.unitPrice')}</span><span className="font-medium text-sky-300">${tooltip.row.total_cost?.toFixed(8) || '0.00000000'}</span></div>}
             {tooltip.row.cache_creation_cost > 0 ? <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('admin.usage.cacheCreationCost')}</span><span className="font-medium text-[var(--surface-text)]">${tooltip.row.cache_creation_cost.toFixed(8)}</span></div> : null}
             {tooltip.row.cache_read_cost > 0 ? <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('admin.usage.cacheReadCost')}</span><span className="font-medium text-[var(--surface-text)]">${tooltip.row.cache_read_cost.toFixed(8)}</span></div> : null}
-            {!isImageUsage(tooltip.row) ? <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('usage.unitPrice')}</span><span className="font-medium text-sky-300">${tooltip.row.total_cost?.toFixed(8) || '0.00000000'}</span></div> : null}
           </div>
           <div data-testid="billing-service-tier" className="flex items-center justify-between gap-6"><span className="surface-muted">{t('usage.serviceTier')}</span><span className="font-semibold text-cyan-300">{getUsageServiceTierLabel(tooltip.row.service_tier, t)}</span></div>
           <div className="flex items-center justify-between gap-6"><span className="surface-muted">{t('usage.rate')}</span><span className="font-semibold text-blue-400">{formatMultiplier(tooltip.row.rate_multiplier ?? 1)}x</span></div>
@@ -373,7 +474,27 @@ export function UsageTable({
             {tooltip.row.output_tokens > 0 && !hasImageOutputTokens(tooltip.row) ? <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('admin.usage.outputTokens')}</span><span className="font-medium text-[var(--surface-text)]">{tooltip.row.output_tokens.toLocaleString()} {requestTokenShare(tooltip.row, tooltip.row.output_tokens) ? <span className="surface-muted">({requestTokenShare(tooltip.row, tooltip.row.output_tokens)})</span> : null}</span></div> : null}
             {hasImageOutputTokens(tooltip.row) && textOutputTokens(tooltip.row) > 0 ? <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('admin.usage.outputTokens')}</span><span className="font-medium text-[var(--surface-text)]">{textOutputTokens(tooltip.row).toLocaleString()} {requestTokenShare(tooltip.row, textOutputTokens(tooltip.row)) ? <span className="surface-muted">({requestTokenShare(tooltip.row, textOutputTokens(tooltip.row))})</span> : null}</span></div> : null}
             {hasImageOutputTokens(tooltip.row) ? <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('usage.imageOutputTokens')}</span><span className="font-medium text-pink-300">{tooltip.row.output_tokens.toLocaleString()} {requestTokenShare(tooltip.row, tooltip.row.output_tokens) ? <span className="surface-muted">({requestTokenShare(tooltip.row, tooltip.row.output_tokens)})</span> : null}</span></div> : null}
-            {tooltip.row.cache_creation_tokens > 0 ? <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('admin.usage.cacheCreationTokens')}</span><span className="font-medium text-[var(--surface-text)]">{tooltip.row.cache_creation_tokens.toLocaleString()} {requestTokenShare(tooltip.row, tooltip.row.cache_creation_tokens) ? <span className="surface-muted">({requestTokenShare(tooltip.row, tooltip.row.cache_creation_tokens)})</span> : null}</span></div> : null}
+            {tooltip.row.cache_creation_tokens > 0 ? tooltip.row.cache_creation_5m_tokens > 0 || tooltip.row.cache_creation_1h_tokens > 0 || (tooltip.row.cache_creation_30m_tokens ?? 0) > 0 || (tooltip.row.cache_creation_12h_tokens ?? 0) > 0 ? <>
+              {tooltip.row.cache_creation_5m_tokens > 0 ? <div className="flex items-center justify-between gap-4">
+                <span className="flex items-center gap-1.5 surface-muted">{t('admin.usage.cacheCreation5mTokens')}<span className="inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-amber-500/20 text-amber-400 ring-1 ring-inset ring-amber-500/30">5m</span></span>
+                <span className="font-medium text-[var(--surface-text)]">{tooltip.row.cache_creation_5m_tokens.toLocaleString()} {formatTokenShare(tooltip.row.cache_creation_5m_tokens, tooltip.row.cache_creation_tokens) ? <span className="surface-muted">({formatTokenShare(tooltip.row.cache_creation_5m_tokens, tooltip.row.cache_creation_tokens)})</span> : null}</span>
+              </div> : null}
+              {tooltip.row.cache_creation_1h_tokens > 0 ? <div className="flex items-center justify-between gap-4">
+                <span className="flex items-center gap-1.5 surface-muted">{t('admin.usage.cacheCreation1hTokens')}<span className="inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-orange-500/20 text-orange-400 ring-1 ring-inset ring-orange-500/30">1h</span></span>
+                <span className="font-medium text-[var(--surface-text)]">{tooltip.row.cache_creation_1h_tokens.toLocaleString()} {formatTokenShare(tooltip.row.cache_creation_1h_tokens, tooltip.row.cache_creation_tokens) ? <span className="surface-muted">({formatTokenShare(tooltip.row.cache_creation_1h_tokens, tooltip.row.cache_creation_tokens)})</span> : null}</span>
+              </div> : null}
+              {[
+                { ttl: '30m', tokens: tooltip.row.cache_creation_30m_tokens ?? 0 },
+                { ttl: '12h', tokens: tooltip.row.cache_creation_12h_tokens ?? 0 },
+              ].filter(bucket => bucket.tokens > 0).map(bucket => <div key={bucket.ttl} className="flex items-center justify-between gap-4">
+                <span className="flex items-center gap-1.5 surface-muted">{t('admin.usage.cacheCreationTokens')}<span className="inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-amber-500/20 text-amber-400 ring-1 ring-inset ring-amber-500/30">{bucket.ttl}</span></span>
+                <span className="font-medium text-[var(--surface-text)]">{bucket.tokens.toLocaleString()}</span>
+              </div>)}
+            </> : <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('admin.usage.cacheCreationTokens')}</span><span className="font-medium text-[var(--surface-text)]">{tooltip.row.cache_creation_tokens.toLocaleString()} {requestTokenShare(tooltip.row, tooltip.row.cache_creation_tokens) ? <span className="surface-muted">({requestTokenShare(tooltip.row, tooltip.row.cache_creation_tokens)})</span> : null}</span></div> : null}
+            {tooltip.row.cache_ttl_overridden ? <div className="flex items-center justify-between gap-4">
+              <span className="flex items-center gap-1.5 surface-muted">{t('usage.cacheTtlOverriddenLabel')}<span className="inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-rose-500/20 text-rose-400 ring-1 ring-inset ring-rose-500/30">R-{tooltip.row.cache_creation_1h_tokens > 0 ? '5m' : '1H'}</span></span>
+              <span className="font-medium text-rose-400">{tooltip.row.cache_creation_1h_tokens > 0 ? t('usage.cacheTtlOverridden1h') : t('usage.cacheTtlOverridden5m')}</span>
+            </div> : null}
             {tooltip.row.cache_read_tokens > 0 ? <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('admin.usage.cacheReadTokens')}</span><span className="font-medium text-[var(--surface-text)]">{tooltip.row.cache_read_tokens.toLocaleString()} {requestTokenShare(tooltip.row, tooltip.row.cache_read_tokens) ? <span className="surface-muted">({requestTokenShare(tooltip.row, tooltip.row.cache_read_tokens)})</span> : null}</span></div> : null}
           </div>
           <div className="flex items-center justify-between gap-6 border-t border-[var(--surface-edge)] pt-1.5">
@@ -382,13 +503,16 @@ export function UsageTable({
           </div>
         </div> : <div className="space-y-1.5" data-testid="latency-details-tooltip">
           <div className="text-xs font-semibold surface-muted mb-1">{t('usage.latencyDetails')}</div>
-          <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('usage.latencyFirstByte')}</span><span data-testid="detail-first-byte" className="font-medium text-[var(--surface-text)]">{formatDuration(firstByteMs(tooltip.row))}</span></div>
+          <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('usage.latencyFirstByte')}</span><span data-testid="detail-first-byte" className="font-medium text-[var(--surface-text)]">{formatFirstByteDuration(firstByteMs(tooltip.row))}</span></div>
           {firstByteMs(tooltip.row) == null ? <p className="text-[11px] surface-muted">{t('usage.latencyFirstByteUnavailable')}</p> : null}
+          {tooltip.row.first_output_kind ? <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('usage.latencyFirstOutputKind')}</span><span className="font-medium text-[var(--surface-text)]">{firstOutputModalityLabel(tooltip.row, 'kind')}</span></div> : null}
+          {latencyDetailFirstOutputMs(tooltip.row) != null ? <div className="flex items-center justify-between gap-4"><span className="surface-muted">{firstOutputModalityLabel(tooltip.row, 'timing')}</span><span className="font-medium text-[var(--surface-text)]">{formatDuration(latencyDetailFirstOutputMs(tooltip.row))}</span></div> : null}
           <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('usage.latencyFirstToken')}</span><span className="font-medium text-[var(--surface-text)]">{formatDuration(strictFirstTokenMs(tooltip.row))}</span></div>
           <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('usage.latencyLastToken')}</span><span className="font-medium text-[var(--surface-text)]">{formatDuration(strictFirstTokenMs(tooltip.row) == null ? null : tooltip.row.last_token_ms)}</span></div>
           {tooltip.row.duration_ms != null ? <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('usage.latencyDuration')}</span><span className="font-medium text-[var(--surface-text)]">{formatDuration(tooltip.row.duration_ms)}</span></div> : null}
           {averageTps(tooltip.row) != null ? <div className="flex items-center justify-between gap-4"><span className="surface-muted">{t('usage.latencyTps')}</span><span className="font-medium text-cyan-300">{formatTpsDisplay(averageTps(tooltip.row))}</span></div> : null}
           {tpsNote(tooltip.row) ? <div data-testid="latency-tps-note" className="border-t border-[var(--surface-edge)] pt-1.5 text-[11px] leading-relaxed surface-muted">{t(tpsNote(tooltip.row)!)}</div> : null}
+          {latencyTooltipNote(tooltip.row) ? <div className="border-t border-[var(--surface-edge)] pt-1.5 text-[11px] leading-relaxed surface-muted">{latencyTooltipNote(tooltip.row)}</div> : null}
         </div>}
         <div className="absolute right-full top-1/2 h-0 w-0 -translate-y-1/2 border-b-[6px] border-r-[6px] border-t-[6px] border-b-transparent border-r-gray-900 border-t-transparent dark:border-r-gray-800" />
       </div>

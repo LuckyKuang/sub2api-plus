@@ -253,8 +253,15 @@ export function UsageFilters({
   }, [])
 
   useEffect(() => {
-    if (!filters.user_id) { clearPendingUserSearch(); setUserKeyword(''); setUserResults([]) }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const userId = filters.user_id
+    if (!userId) return
+    let current = true
+    const sequence = ++userSeq.current
+    setUserKeyword(String(userId))
+    void adminAPI.users.getById(userId, true).then(user => {
+      if (current && sequence === userSeq.current) setUserKeyword(user.email || String(userId))
+    }).catch(() => {})
+    return () => { current = false; userSeq.current += 1 }
   }, [filters.user_id])
   useEffect(() => { if (!filters.api_key_id) { setApiKeyKeyword(''); setApiKeyResults([]) } }, [filters.api_key_id])
   useEffect(() => { if (!filters.account_id) { setAccountKeyword(''); setAccountResults([]) } }, [filters.account_id])

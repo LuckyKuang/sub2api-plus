@@ -64,6 +64,12 @@ isolation. The suites pass in the WSL2 Docker validation container. The migratio
 manifest points at the new test files; full feature and screenshot review remains
 pending.
 
+P1 added the admin Usage page suite and expanded UsageTable coverage (166
+expanded cases). The React implementation now matches the Vue query, routing,
+export, cleanup, token/image/cost, service-tier, identity, outbound-evidence and
+latency contracts exercised by those suites. Both files pass in WSL2 Docker;
+full feature and screenshot review remains pending.
+
 ## Tasks
 
 | Task | Status | Description | Evidence / handoff |

@@ -17,12 +17,14 @@ import { useAppStore } from '@/stores/app'
 import UserBalanceHistoryModal from '@/components/admin/user/UserBalanceHistoryModal'
 import UsageCleanupDialog from '@/components/admin/usage/UsageCleanupDialog'
 import OpsErrorDetailModal from '@/views/admin/ops/components/OpsErrorDetailModal'
-import { formatDateLocalInput } from '@/utils/format'
-import { requestTypeToLegacyStream } from '@/utils/usageRequestType'
+import { formatDateLocalInput, formatReasoningEffort } from '@/utils/format'
+import { requestTypeToLegacyStream, resolveUsageRequestType } from '@/utils/usageRequestType'
+import { averageTps, firstByteMs, strictFirstTokenMs, tpsNote } from '@/utils/usageTiming'
 import { getConfiguredTableDefaultPageSize, normalizeTablePageSize } from '@/utils/tablePreferences'
 import './usageView.css'
 
 type DetailTab = 'usage' | 'errors' | 'ranking' | 'disconnects'
+const ALWAYS_VISIBLE = ['user', 'created_at']
 
 function last24HoursRange() {
   const end = new Date()
@@ -41,14 +43,26 @@ function initialPageSize() {
   return normalizeTablePageSize(getConfiguredTableDefaultPageSize() || 20)
 }
 
+function initialRange(searchParams: URLSearchParams) {
+  const fallback = last24HoursRange()
+  return { start: searchParams.get('start_date') || fallback.start, end: searchParams.get('end_date') || fallback.end }
+}
+
+function initialUserId(searchParams: URLSearchParams) {
+  const raw = searchParams.get('user_id')
+  if (!raw) return undefined
+  const parsed = Number(raw)
+  return Number.isFinite(parsed) ? parsed : undefined
+}
+
 export default function UsagePage() {
   const { t } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
-  const initial = last24HoursRange()
+  const initial = initialRange(searchParams)
   const [startDate, setStartDate] = useState(initial.start)
   const [endDate, setEndDate] = useState(initial.end)
   const [filters, setFilters] = useState<AdminUsageQueryParams>({
-    user_id: undefined, model: undefined, group_id: undefined, request_type: undefined,
+    user_id: initialUserId(searchParams), model: undefined, group_id: undefined, request_type: undefined,
     native_compaction_v2: null, billing_type: null, start_date: initial.start, end_date: initial.end,
   })
   const [pagination, setPagination] = useState({ page: 1, page_size: initialPageSize(), total: 0 })
@@ -76,8 +90,13 @@ export default function UsagePage() {
   const [rankingRows, setRankingRows] = useState<any[]>([])
   const columnRef = useRef<HTMLDivElement>(null)
   const abortRef = useRef<AbortController | null>(null)
+  const exportAbortRef = useRef<AbortController | null>(null)
+  const exportLockRef = useRef(false)
+  const statsSeq = useRef(0)
+  const modelStatsSeq = useRef(0)
+  const errorSeq = useRef(0)
+  const rankingSeq = useRef(0)
 
-  const ALWAYS_VISIBLE = ['user', 'created_at']
   const DEFAULT_HIDDEN_COLUMNS = ['api_key', 'billing_mode', 'request_id', 'session_id', 'ip_address', 'service_tier']
   const LEGACY_HIDDEN_COLUMNS_KEY = useColumnPreferenceKey('admin-usage-restored-v2-hidden-columns')
   const HIDDEN_COLUMNS_KEY = useColumnPreferenceKey('admin-usage-native-v3-hidden-columns')
@@ -151,7 +170,7 @@ export default function UsagePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   })
 
-  const visibleColumns = useMemo(() => allColumns.filter(column => ALWAYS_VISIBLE.includes(column.key) || !hiddenColumns.has(column.key)), [allColumns, hiddenColumns])
+  const visibleColumns = useMemo(() => allColumns.filter(column => ALWAYS_VISIBLE.includes(column.key) || !hiddenColumns.has(column.key)), [allColumns, hiddenColumns, ALWAYS_VISIBLE])
   const modelNameOptions = useMemo(() => Array.from(new Set(requestedModelStats.map(item => item.model).filter(Boolean))).sort(), [requestedModelStats])
 
   const buildListParams = useCallback((page: number, pageSize: number, exactTotal: boolean): AdminUsageQueryParams => {
@@ -185,19 +204,21 @@ export default function UsagePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buildListParams, pagination.page, pagination.page_size])
 
-  const loadStats = useCallback(async (force = false) => {
+  const loadStats = useCallback(async (force = false, listParams?: AdminUsageQueryParams) => {
+    const sequence = ++statsSeq.current
     try {
       const requestType = filters.request_type
       const legacyStream = requestType ? requestTypeToLegacyStream(requestType) : filters.stream
       const stats = await usageAPI.getStats({
-        ...filters, stream: legacyStream === null ? undefined : legacyStream,
+        ...(listParams ?? filters), stream: legacyStream === null ? undefined : legacyStream,
         ...(force ? { nocache: 1 } : {}),
       } as any)
-      setUsageStats(stats)
-    } catch (error) { console.error('Failed to load usage stats:', error) }
+      if (sequence === statsSeq.current) setUsageStats(stats)
+    } catch (error) { if (sequence === statsSeq.current) console.error('Failed to load usage stats:', error) }
   }, [filters])
 
   const loadModelStats = useCallback(async () => {
+    const sequence = ++modelStatsSeq.current
     try {
       const requestType = filters.request_type
       const legacyStream = requestType ? requestTypeToLegacyStream(requestType) : filters.stream
@@ -209,14 +230,18 @@ export default function UsagePage() {
         native_compaction_v2: filters.native_compaction_v2, billing_type: filters.billing_type,
         upstream_model_mismatch: filters.upstream_model_mismatch, model_source: 'requested',
       } as any)
-      setRequestedModelStats(response.models || [])
-    } catch (error) { console.error('Failed to load model stats:', error); setRequestedModelStats([]) }
+      if (sequence === modelStatsSeq.current) setRequestedModelStats(response.models || [])
+    } catch (error) {
+      if (sequence !== modelStatsSeq.current) return
+      console.error('Failed to load model stats:', error); setRequestedModelStats([])
+    }
   }, [filters, startDate, endDate])
 
   const toRFC3339 = (date: string | undefined, endOfDay = false): string | undefined =>
     date ? new Date(date + (endOfDay ? 'T23:59:59.999' : 'T00:00:00')).toISOString() : undefined
 
   const loadAdminErrors = useCallback(async () => {
+    const sequence = ++errorSeq.current
     setErrLoading(true)
     try {
       const resp = await adminAPI.ops.listRequestErrors({
@@ -229,12 +254,17 @@ export default function UsagePage() {
         status_codes: (filters as any).status_code != null ? String((filters as any).status_code) : undefined,
         sort_by: 'created_at', sort_order: 'desc',
       } as any)
+      if (sequence !== errorSeq.current) return
       setErrRows(resp.items || [])
       setErrTotal(resp.total || 0)
-    } catch (error) { console.error('Failed to load admin errors:', error); setErrRows([]) } finally { setErrLoading(false) }
+    } catch (error) {
+      if (sequence !== errorSeq.current) return
+      console.error('Failed to load admin errors:', error); setErrRows([])
+    } finally { if (sequence === errorSeq.current) setErrLoading(false) }
   }, [errPage, errPageSize, errView, filters])
 
   const loadRanking = useCallback(async () => {
+    const sequence = ++rankingSeq.current
     try {
       const response = await getUserBreakdown({
         start_date: filters.start_date || startDate, end_date: filters.end_date || endDate,
@@ -243,8 +273,8 @@ export default function UsagePage() {
         native_compaction_v2: filters.native_compaction_v2, billing_type: filters.billing_type,
         model: filters.model, sort_by: 'total_tokens', sort_order: 'desc', limit: 100,
       } as any)
-      setRankingRows((response as any).items || (response as any).users || (response as any).breakdown || [])
-    } catch { setRankingRows([]) }
+      if (sequence === rankingSeq.current) setRankingRows((response as any).items || (response as any).users || (response as any).breakdown || [])
+    } catch { if (sequence === rankingSeq.current) setRankingRows([]) }
   }, [filters, startDate, endDate])
 
   const applyFilters = useCallback((nextFilters: AdminUsageQueryParams) => {
@@ -254,7 +284,8 @@ export default function UsagePage() {
   }, [])
 
   const refreshData = () => {
-    void loadStats(true); void loadModelStats()
+    const params = buildListParams(pagination.page, pagination.page_size, false)
+    void loadStats(true, params); void loadModelStats()
     if (activeTab === 'errors') void loadAdminErrors()
     if (activeTab === 'ranking') void loadRanking()
     void loadLogs()
@@ -279,21 +310,12 @@ export default function UsagePage() {
   useEffect(() => { if (activeTab === 'ranking' && rankingMounted) void loadRanking() }, [activeTab, rankingMounted, loadRanking])
 
   useEffect(() => {
-    const start = searchParams.get('start_date')
-    const end = searchParams.get('end_date')
-    const userId = searchParams.get('user_id')
-    if (!start && !end && !userId) return
-    const nextStart = start || startDate
-    const nextEnd = end || endDate
-    const parsedUser = userId && Number.isFinite(Number(userId)) ? Number(userId) : undefined
-    if (start) setStartDate(nextStart)
-    if (end) setEndDate(nextEnd)
-    setFilters(current => ({ ...current, user_id: parsedUser, start_date: nextStart, end_date: nextEnd }))
     if (searchParams.has('record')) {
       const next = new URLSearchParams(searchParams)
       next.delete('record')
       setSearchParams(next, { replace: true })
     }
+    // Route-derived state is initialized before the first query.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -306,7 +328,7 @@ export default function UsagePage() {
     return () => document.removeEventListener('click', outside)
   }, [showColumnMenu])
 
-  useEffect(() => () => abortRef.current?.abort(), [])
+  useEffect(() => () => { abortRef.current?.abort(); exportAbortRef.current?.abort() }, [])
 
   const toggleColumn = (key: string) => {
     setHiddenColumns(current => {
@@ -366,19 +388,69 @@ export default function UsagePage() {
     }
   }
 
+  const handleRankingSelectUser = (userId: number) => {
+    setFilters(current => ({ ...current, user_id: userId }))
+    setPagination(current => ({ ...current, page: 1 }))
+    setActiveTab('usage')
+  }
+
+  const getRequestTypeLabel = (log: AdminUsageLog) => {
+    const requestType = resolveUsageRequestType(log)
+    const labels: Record<string, string> = { cyber: 'usage.cyber', live: 'usage.live', ws_v2: 'usage.ws', stream: 'usage.stream', sync: 'usage.sync' }
+    return t(labels[requestType] || 'usage.unknown')
+  }
+
   const exportToExcel = async () => {
-    if (exporting) return
+    if (exportLockRef.current) return
+    exportLockRef.current = true
     setExporting(true)
+    const controller = new AbortController()
+    exportAbortRef.current = controller
+    const exportParams = buildListParams(1, 100, true)
     try {
       const XLSX = await import('xlsx')
-      const res = await usageAPI.list({ ...buildListParams(1, 100, true), page: 1 })
       const headers = [t('usage.time'), t('admin.usage.user'), t('usage.apiKeyFilter'), t('admin.usage.account'), t('usage.requestedModel'), t('usage.sentUpstreamModel'), t('usage.upstreamResponseModel'), t('usage.upstreamModelMismatch'), t('usage.requestedReasoningEffort'), t('usage.reasoningEffort'), t('admin.usage.group'), t('usage.inboundEndpoint'), t('usage.upstreamEndpoint'), t('usage.type'), t('admin.usage.inputTokens'), t('admin.usage.outputTokens'), t('admin.usage.cacheReadTokens'), t('admin.usage.cacheCreationTokens'), t('admin.usage.inputCost'), t('admin.usage.outputCost'), t('usage.imageInputCost'), t('usage.imageOutputCost'), t('admin.usage.cacheReadCost'), t('admin.usage.cacheCreationCost'), t('usage.rate'), t('usage.accountMultiplier'), t('usage.original'), t('usage.userBilled'), t('usage.accountBilled'), t('usage.latencyFirstByte'), t('usage.latencyFirstToken'), t('usage.latencyFirstOutput'), t('usage.latencyFirstOutputKind'), t('usage.duration'), t('usage.averageTps'), t('usage.averageTpsNote'), t('admin.usage.requestId'), t('usage.sessionId'), t('usage.userAgent'), t('admin.usage.ipAddress')]
-      const rows = (res.items || []).map((log: AdminUsageLog) => [log.created_at, log.user?.email || '', log.api_key?.name || '', log.account?.name || '', log.model, log.upstream_model || log.model, log.upstream_response_model || '', '', '', '', log.group?.name || '', log.inbound_endpoint || '', log.upstream_endpoint || '', '', log.input_tokens, log.output_tokens, log.cache_read_tokens, log.cache_creation_tokens, log.input_cost ?? 0, log.output_cost ?? 0, log.image_input_cost ?? 0, log.image_output_cost ?? 0, log.cache_read_cost ?? 0, log.cache_creation_cost ?? 0, log.rate_multiplier?.toPrecision(4) || '1.00', (log.account_rate_multiplier ?? 1).toPrecision(4), log.total_cost?.toFixed(6) || '0.000000', log.actual_cost?.toFixed(6) || '0.000000', ((log.account_stats_cost ?? log.total_cost ?? 0) * (log.account_rate_multiplier ?? 1)).toFixed(6), '', '', '', '', log.duration_ms ?? '', '', '', log.request_id || '', log.session_id || '', log.user_agent || '', log.ip_address || ''])
+      const rows: unknown[][] = []
+      let total = pagination.total
+      for (let page = 1; ; page += 1) {
+        const res = await usageAPI.list({ ...exportParams, page }, { signal: controller.signal })
+        if (controller.signal.aborted) return
+        if (page === 1) {
+          total = res.total
+          if (res.snapshot_max_id != null) exportParams.snapshot_max_id = res.snapshot_max_id
+        }
+        rows.push(...(res.items || []).map((log: AdminUsageLog) => [
+          log.created_at, log.user?.email || '', log.api_key?.name || '', log.account?.name || '', log.model,
+          log.upstream_model || log.model, log.upstream_response_model || '', log.upstream_model_mismatch == null ? '' : t(log.upstream_model_mismatch ? 'common.yes' : 'common.no'), formatReasoningEffort(log.reasoning_effort), formatReasoningEffort(log.upstream_reasoning_effort || log.reasoning_effort), log.group?.name || '',
+          log.inbound_endpoint || '', log.upstream_endpoint || '', getRequestTypeLabel(log),
+          log.input_tokens, log.output_tokens, log.cache_read_tokens, log.cache_creation_tokens,
+          log.input_cost ?? 0, log.output_cost ?? 0, log.image_input_cost ?? 0, log.image_output_cost ?? 0,
+          log.cache_read_cost ?? 0, log.cache_creation_cost ?? 0,
+          log.rate_multiplier?.toPrecision(4) || '1.00', (log.account_rate_multiplier ?? 1).toPrecision(4),
+          log.total_cost?.toFixed(6) || '0.000000', log.actual_cost?.toFixed(6) || '0.000000',
+          ((log.account_stats_cost ?? log.total_cost ?? 0) * (log.account_rate_multiplier ?? 1)).toFixed(6),
+          firstByteMs(log) ?? '', strictFirstTokenMs(log) ?? '', log.first_output_ms ?? '', log.first_output_kind ?? '', log.duration_ms ?? '', averageTps(log) ?? '', tpsNote(log) ? t(tpsNote(log)!) : '',
+          log.request_id || '', log.session_id || '', log.user_agent || '', log.ip_address || '',
+        ]))
+        if (rows.length >= total || (res.items || []).length < 100) break
+      }
       const ws = XLSX.utils.aoa_to_sheet([headers, ...rows])
       const wb = XLSX.utils.book_new()
       XLSX.utils.book_append_sheet(wb, ws, 'Usage')
-      XLSX.writeFile(wb, `usage_${filters.start_date}_to_${filters.end_date}.xlsx`)
-    } catch (error) { console.error('Failed to export:', error) } finally { setExporting(false) }
+      XLSX.writeFile(wb, `usage_${exportParams.start_date}_to_${exportParams.end_date}.xlsx`)
+      useAppStore.getState().showSuccess(t('usage.exportSuccess'))
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        console.error('Failed to export:', error)
+        useAppStore.getState().showError(t('usage.exportFailed'))
+      }
+    } finally {
+      if (exportAbortRef.current === controller) {
+        exportAbortRef.current = null
+        exportLockRef.current = false
+        setExporting(false)
+      }
+    }
   }
 
   const errVisibleBase = errAllColumns.filter(column => ERR_ALWAYS_VISIBLE.includes(column.key) || !errHiddenColumns.has(column.key))
@@ -493,7 +565,7 @@ export default function UsagePage() {
           <div className="card overflow-hidden">
             <div className="p-4 text-sm surface-muted">{t('admin.usage.tokenRanking.subtitle')}</div>
             <DataTable columns={[
-              { key: 'user', label: t('admin.usage.tokenRanking.columns.user'), render: (row: any) => row.email || row.user_email || row.user?.email || `#${row.user_id ?? row.id}` },
+              { key: 'user', label: t('admin.usage.tokenRanking.columns.user'), render: (row: any) => <button type="button" className="table-action" onClick={() => handleRankingSelectUser(row.user_id ?? row.id)}>{row.email || row.user_email || row.user?.email || `#${row.user_id ?? row.id}`}</button> },
               { key: 'requests', label: t('admin.usage.tokenRanking.columns.requests'), render: (row: any) => row.request_count ?? row.requests ?? 0 },
               { key: 'total_tokens', label: t('admin.usage.tokenRanking.columns.totalTokens'), render: (row: any) => (row.total_tokens ?? 0).toLocaleString() },
             ]} data={rankingRows} rowKey={row => row.user_id ?? row.id} emptyState={<EmptyState size="sm" title={t('admin.usage.tokenRanking.subtitle')} description={t('admin.usage.tokenRanking.emptyDescription')} />} />
