@@ -833,6 +833,7 @@ export default function ReAuthAccountModal(props: Props) {
                     onValidateRefreshToken={handleValidateRefreshToken}
                     onImportSso={handleGrokImportSSO}
                     onUpdateInputMethod={() => setOauthFlowRevision((revision) => revision + 1)}
+                    onAuthCodeChange={() => setOauthFlowRevision((revision) => revision + 1)}
                     ref={__refSetter(oauthFlowRef)} />
                 </div> : null}
             </BaseDialog>
