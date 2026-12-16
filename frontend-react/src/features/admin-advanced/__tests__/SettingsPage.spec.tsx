@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import SettingsPage from '../SettingsPage'
 import { renderWithQuery } from '../testUtils'
 
-const api = vi.hoisted(() => ({ identity: vi.fn(), updateIdentity: vi.fn(), get: vi.fn(), update: vi.fn(), checkUpdates: vi.fn(), rollbackVersions: vi.fn(), list: vi.fn(), getS3: vi.fn(), getSchedule: vi.fn(), updateS3: vi.fn(), updateSchedule: vi.fn() }))
+const api = vi.hoisted(() => ({ identity: vi.fn(), updateIdentity: vi.fn(), get: vi.fn(), update: vi.fn(), checkUpdates: vi.fn(), rollbackVersions: vi.fn(), list: vi.fn(), getS3: vi.fn(), getSchedule: vi.fn(), updateS3: vi.fn(), updateSchedule: vi.fn(), templates: vi.fn(), updateTemplate: vi.fn() }))
 vi.mock('@/api/admin/outboundIdentity', async original => ({
   ...await original<typeof import('@/api/admin/outboundIdentity')>(),
   getOutboundIdentity: api.identity, updateOutboundIdentity: api.updateIdentity,
@@ -16,13 +16,21 @@ vi.mock('@/api', async importOriginal => {
   return { ...actual, adminAPI: { ...actual.adminAPI,
     settings: { ...actual.adminAPI.settings,
       getSettings: api.get, updateSettings: api.update,
-      getEmailTemplates: vi.fn().mockRejectedValue(new Error('missing templates')),
+      getEmailTemplates: api.templates,
+      getEmailTemplate: vi.fn().mockResolvedValue({ subject: 'Verify', html: '<p>Code</p>', placeholders: ['verification_code'] }),
+      previewEmailTemplate: vi.fn().mockResolvedValue({ subject: 'Preview', html: '<p>Preview</p>' }),
+      updateEmailTemplate: api.updateTemplate,
+      restoreOfficialEmailTemplate: vi.fn(),
     },
     groups: { ...actual.adminAPI.groups, getAll: vi.fn().mockResolvedValue([]) },
     proxies: { ...actual.adminAPI.proxies, list: vi.fn().mockResolvedValue({ items: [] }) },
     payment: { ...actual.adminAPI.payment, getProviders: vi.fn().mockResolvedValue({ items: [] }) },
   } }
 })
+vi.mock('@/api/admin/adminAccessKeys', async importOriginal => ({ ...(await importOriginal<typeof import('@/api/admin/adminAccessKeys')>()), list: vi.fn().mockResolvedValue({ items: [], permissions: [] }), create: vi.fn().mockResolvedValue({ key: 'once', item: { id: 'key-1' } }) }))
+vi.mock('@/api/admin/groups', async importOriginal => ({ ...(await importOriginal<typeof import('@/api/admin/groups')>()), getAllIncludingInactive: vi.fn().mockResolvedValue([]) }))
+vi.mock('@/api/admin/codexCliRuntime', () => ({ getCodexCLIRuntime: vi.fn().mockResolvedValue({ target_version: '0.177.3', installed_version: '', path: '', source: '', source_verified: false, platform: 'linux-arm64', installed: false, version_match: false, can_install: true, execution_available: false, bridge_enabled: false, unavailable_code: 'not_installed' }), installCodexCLI: vi.fn(), updateCodexCLIBridge: vi.fn() }))
+vi.mock('@/api/imageTasks', () => ({ getImageTaskSettings: vi.fn().mockResolvedValue({ ordinary_enabled: true, batch_enabled: false, storage_secret_configured: false, storage: { reuse_backup_s3: false, prefix: 'images/' } }), updateImageTaskSettings: vi.fn(), testImageTaskStorage: vi.fn(), getImageTaskModes: vi.fn().mockResolvedValue({ ordinary: { can_view: true, can_submit: true }, batch: { can_view: true, can_submit: true } }) }))
 vi.mock('@/api/admin/backup', () => {
   const backupAPI = {
     listBackups: api.list, getS3Config: api.getS3, getSchedule: api.getSchedule,
@@ -49,6 +57,8 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     api.getS3.mockResolvedValue({ endpoint: '', region: 'auto', bucket: '', access_key_id: '', prefix: 'backups/', append_date_path: true, force_path_style: false })
     api.getSchedule.mockResolvedValue({ enabled: false, cron_expr: '0 2 * * *', retain_days: 14, retain_count: 10 })
     api.list.mockResolvedValue({ items: [] })
+    api.templates.mockRejectedValue(new Error('missing templates'))
+    api.updateTemplate.mockImplementation(async (_event, _locale, value) => value)
   })
   afterEach(() => useAppStore.getState().clearAllToasts())
   // Round-trip unknown fields and other tabs. Unchanged gateway rules must be omitted to avoid replacing a concurrent edit.
@@ -342,5 +352,124 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     await waitFor(() => expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'success', message: 'admin.settings.settingsSaved' }))
     expect(api.update).toHaveBeenCalledTimes(1)
     expect(api.updateIdentity).not.toHaveBeenCalled()
+  })
+
+  // Success/forbidden side effect: reset sends {}, then the server defaults replace the draft.
+  it('resets pricing fallback defaults and renders the server defaults after saving', async () => {
+    const defaults = { openai: 'gpt-default' }
+    api.get.mockResolvedValue({ pricing_fallback_models: { openai: 'custom', future_platform: 'keep' } })
+    api.update.mockResolvedValue({ pricing_fallback_models: defaults })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('gateway')
+    fireEvent.click(await screen.findByTestId('pricing-fallback-restore'))
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ pricing_fallback_models: {} })))
+    await waitFor(() => expect(screen.queryByTestId('pricing-fallback-defaults-pending')).not.toBeInTheDocument())
+  })
+
+  // Boundary/forbidden side effect: an unavailable structured field is omitted, not reset to defaults.
+  it('omits unavailable pricing fallback settings on an unrelated save', async () => {
+    api.get.mockResolvedValue({ site_name: 'Sub2API', future_field: 1 })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('gateway')
+    expect(screen.getByTestId('pricing-fallback-restore')).toBeDisabled()
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledOnce())
+    expect(api.update.mock.calls[0][0]).not.toHaveProperty('pricing_fallback_models')
+  })
+
+  // Failure: pricing validation errors retain the rejected SKU draft for correction.
+  it('retains a rejected pricing fallback draft', async () => {
+    api.get.mockResolvedValue({ pricing_fallback_models: { openai: 'custom' } })
+    api.update.mockRejectedValueOnce(new Error('Pricing SKU has no system price'))
+    const { container } = renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('gateway')
+    const select = container.querySelector('#pricing-fallback-model-openai')!
+    expect(select).toBeVisible()
+    fireEvent.click(select)
+    const search = await screen.findByPlaceholderText('admin.settings.pricingFallback.searchPlaceholder')
+    fireEvent.change(search, { target: { value: 'unpriced-sku' } })
+    fireEvent.click(screen.getByRole('option', { name: 'admin.settings.pricingFallback.useModel "unpriced-sku"' }))
+    await act(async () => submit())
+    await error('Pricing SKU has no system price')
+    expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ pricing_fallback_models: expect.objectContaining({ openai: 'unpriced-sku' }) }))
+  })
+
+  // Success/boundary: manual Codex identity remains editable without retired synchronization controls.
+  it('saves the manual Codex version without retired synchronization fields', async () => {
+    api.get.mockResolvedValue({ openai_codex_client_version: '', openai_codex_client_version_effective: '0.165.0', openai_codex_client_version_synced: '9.9.9', openai_codex_version_auto_sync_enabled: true })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('identity')
+    const version = await screen.findByPlaceholderText('admin.settings.gatewayForwarding.openaiCodexClientVersionPlaceholder')
+    fireEvent.change(version, { target: { value: '0.177.3' } })
+    expect(screen.getByText('admin.settings.gatewayForwarding.openaiCodexVersionEffective')).toBeVisible()
+    expect(screen.queryByText('9.9.9')).not.toBeInTheDocument()
+    expect(screen.queryByText('admin.settings.gatewayForwarding.openaiCodexVersionAutoSync')).not.toBeInTheDocument()
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ openai_codex_client_version: '0.177.3' })))
+    expect(api.update.mock.calls[0][0]).not.toHaveProperty('openai_codex_client_version_synced')
+    expect(api.update.mock.calls[0][0]).not.toHaveProperty('openai_codex_version_auto_sync_enabled')
+  })
+
+  // Success/failure boundary: WeChat legacy fields map to the mode flags and the secret is cleared after save.
+  it('loads, saves, and clears WeChat Connect secrets through the backend contract', async () => {
+    api.get.mockResolvedValue({ wechat_connect_enabled: true, wechat_connect_app_id: 'wx-old', wechat_connect_open_enabled: false, wechat_connect_mp_enabled: true, wechat_connect_mp_app_id: 'wx-mp', wechat_connect_mp_app_secret_configured: true, wechat_connect_redirect_url: 'https://old/callback', wechat_connect_frontend_redirect_url: '/auth/wechat/callback' })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('security')
+    expect(await screen.findByTestId('wechat-connect-mp-app-id')).toHaveValue('wx-mp')
+    expect(screen.getByTestId('wechat-connect-mp-enabled')).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByTestId('wechat-connect-open-enabled')).toHaveAttribute('aria-checked', 'false')
+    expect(screen.queryByTestId('wechat-connect-scopes')).not.toBeInTheDocument()
+    expect(screen.getByTestId('wechat-connect-mp-app-secret')).toHaveAttribute('placeholder', expect.stringContaining('密钥已配置'))
+    fireEvent.change(screen.getByTestId('wechat-connect-mp-app-id'), { target: { value: 'wx-updated' } })
+    fireEvent.change(screen.getByTestId('wechat-connect-mp-app-secret'), { target: { value: 'new-secret' } })
+    fireEvent.click(screen.getByTestId('wechat-connect-open-enabled'))
+    fireEvent.change(screen.getByTestId('wechat-connect-redirect-url'), { target: { value: 'https://new/callback' } })
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ wechat_connect_enabled: true, wechat_connect_app_id: 'wx-updated', wechat_connect_open_enabled: true, wechat_connect_mp_enabled: true, wechat_connect_mp_app_id: 'wx-updated', wechat_connect_mp_app_secret: 'new-secret', wechat_connect_redirect_url: 'https://new/callback', wechat_connect_frontend_redirect_url: '/auth/wechat/callback' })))
+    expect(screen.getByTestId('wechat-connect-mp-app-secret')).toHaveValue('')
+    expect(screen.getByTestId('wechat-connect-mp-app-secret')).toHaveAttribute('placeholder', expect.stringContaining('密钥已配置'))
+  })
+
+  // Draft isolation: email owner survives tab switches; its Save never invokes global settings.
+  it('keeps an email template draft across tabs without a global save', async () => {
+    api.templates.mockResolvedValue({ events: [{ value: 'auth.verify_code' }], locales: ['en'], placeholders: ['verification_code'] })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    fireEvent.change(await screen.findByDisplayValue('Sub2API'), { target: { value: 'Site draft' } })
+    await tab('email')
+    const subject = await screen.findByDisplayValue('Verify')
+    fireEvent.change(subject, { target: { value: 'Email draft' } })
+    await tab('general')
+    expect(screen.getByDisplayValue('Site draft')).toBeVisible()
+    await tab('email')
+    expect(screen.getByDisplayValue('Email draft')).toBeVisible()
+    fireEvent.click(screen.getByText('admin.settings.emailTemplates.save'))
+    await waitFor(() => expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'success', message: 'admin.settings.emailTemplates.saveSuccess' }))
+    expect(api.update).not.toHaveBeenCalled()
+    expect(screen.getByDisplayValue('Email draft')).toBeVisible()
+  })
+
+  // Owner isolation: access keys are managed on the security tab, never through global settings.
+  it('keeps access-key saves independent of global settings', async () => {
+    const { container } = renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('security')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'adminAccessKeys.create' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: 'adminAccessKeys.create' }))
+    fireEvent.change(container.querySelector('[data-test="name"]')!, { target: { value: 'Scoped key' } })
+    fireEvent.click(container.querySelector('[data-test="save"]')!)
+    await waitFor(() => expect(screen.getByText('adminAccessKeys.saved')).toBeVisible())
+    expect(api.update).not.toHaveBeenCalled()
+    expect(api.updateIdentity).not.toHaveBeenCalled()
+  })
+
+  // Owner isolation: image task persistence never invokes global settings; its local save button owns the tab.
+  it('keeps image-task saves independent of global settings', async () => {
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('imageTasks')
+    const toggle = await screen.findByTestId('image-task-ordinary-toggle')
+    fireEvent.click(toggle)
+    expect(screen.queryByText('admin.settings.saveSettings')).not.toBeInTheDocument()
+    expect(screen.getByTestId('save-image-task-settings')).toBeVisible()
+    expect(api.update).not.toHaveBeenCalled()
   })
 })

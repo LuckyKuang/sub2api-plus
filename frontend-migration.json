@@ -2541,11 +2541,14 @@
     },
     {
       "vue": "frontend/src/components/admin/ImageTaskSettings.vue",
-      "react": "frontend-react/src/features/admin-advanced/SettingsPage.tsx",
+      "react": "frontend-react/src/components/admin/ImageTaskSettings.tsx",
       "ownerTask": "8.9",
       "status": "in-progress",
       "notes": [
         "Working React target. Scenario and screenshot review is still in progress."
+      ],
+      "tests": [
+        "frontend-react/src/components/admin/__tests__/ImageTaskSettings.spec.tsx"
       ]
     },
     {
@@ -2568,11 +2571,11 @@
     },
     {
       "vue": "frontend/src/components/admin/__tests__/ImageTaskSettings.spec.ts",
-      "react": "frontend-react/src/components/admin/__tests__/ImageTaskSettings.test.tsx",
+      "react": "frontend-react/src/components/admin/__tests__/ImageTaskSettings.spec.tsx",
       "ownerTask": "5.1",
       "status": "pending",
       "notes": [
-        "Initial pending mapping generated from the frozen Vue inventory."
+        "React behavior suite added; full feature and screenshot review remains pending."
       ]
     },
     {
@@ -2636,6 +2639,9 @@
       "status": "pending",
       "notes": [
         "Initial pending mapping generated from the frozen Vue inventory."
+      ],
+      "tests": [
+        "frontend-react/src/components/admin/account/__tests__/AccountTestModal.spec.tsx"
       ]
     },
     {
@@ -2654,6 +2660,9 @@
       "status": "pending",
       "notes": [
         "Initial pending mapping generated from the frozen Vue inventory."
+      ],
+      "tests": [
+        "frontend-react/src/components/admin/account/__tests__/ReAuthAccountModal.spec.tsx"
       ]
     },
     {
@@ -2694,20 +2703,20 @@
     },
     {
       "vue": "frontend/src/components/admin/account/__tests__/AccountTestModal.spec.ts",
-      "react": "frontend-react/src/components/admin/account/__tests__/AccountTestModal.test.tsx",
+      "react": "frontend-react/src/components/admin/account/__tests__/AccountTestModal.spec.tsx",
       "ownerTask": "7.9",
       "status": "pending",
       "notes": [
-        "Initial pending mapping generated from the frozen Vue inventory."
+        "React behavior suite added; full feature and screenshot review remains pending."
       ]
     },
     {
       "vue": "frontend/src/components/admin/account/__tests__/ReAuthAccountModal.grok.spec.ts",
-      "react": "frontend-react/src/components/admin/account/__tests__/ReAuthAccountModal.grok.test.tsx",
+      "react": "frontend-react/src/components/admin/account/__tests__/ReAuthAccountModal.spec.tsx",
       "ownerTask": "7.9",
       "status": "pending",
       "notes": [
-        "Initial pending mapping generated from the frozen Vue inventory."
+        "React behavior suite added; full feature and screenshot review remains pending."
       ]
     },
     {
@@ -9628,6 +9637,9 @@
       ],
       "tests": [
         "frontend-react/src/features/admin-advanced/__tests__/SettingsPage.spec.tsx",
+        "frontend-react/src/features/admin-advanced/__tests__/SettingsOwners.spec.tsx",
+        "frontend-react/src/features/admin-advanced/__tests__/StructuredSettings.spec.tsx",
+        "frontend-react/src/features/admin-advanced/__tests__/settingsLabels.spec.tsx",
         "frontend-react/layout-tests/routeParity.spec.ts"
       ]
     },

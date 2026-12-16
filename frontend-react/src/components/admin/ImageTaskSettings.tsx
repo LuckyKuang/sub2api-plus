@@ -40,6 +40,7 @@ export default function ImageTaskSettings(props: any) {
     const secretConfigured = ref(false)
     const saving = ref(false)
     const testing = ref(false)
+    const switchSaving = reactive({ ordinary: false, batch: false })
 
     const storage = reactive<StorageForm>({
       reuse_backup_s3: false,
@@ -99,16 +100,36 @@ export default function ImageTaskSettings(props: any) {
       appStore.showError(extractApiErrorMessage(error, t('errors.networkError')))
     }
 
-    // Both switches are local draft state and commit through the Save button
-    // below, together with the storage configuration.
-    function persistSwitch(mode: 'ordinary' | 'batch', value: boolean) {
-      if (saving.value) return
+    // Each switch persists independently so a rejection cannot roll back the other switch.
+    async function persistSwitch(mode: 'ordinary' | 'batch', value: boolean) {
+      if (saving.value || switchSaving[mode]) return
       const target = mode === 'ordinary' ? ordinaryEnabled : batchEnabled
+      const previous = target.value
       target.value = value
+      switchSaving[mode] = true
+      try {
+        const next = await stepUp.run(() => updateImageTaskSettings(
+          mode === 'ordinary' ? { ordinary_enabled: value } : { batch_enabled: value },
+        ))
+        // Only this switch's value is acknowledged; the other response is a stale snapshot.
+        target.value = mode === 'ordinary' ? next.ordinary_enabled : next.batch_enabled
+        void refreshImageTaskModes(true)
+        appStore.showSuccess(t('admin.imageTasks.saved'))
+      } catch (error) {
+        target.value = previous
+        if (isStepUpCancelled(error)) return
+        if (extractApiErrorCode(error) === 'IMAGE_STORAGE_INCOMPLETE') {
+          appStore.showError(t('admin.imageTasks.switches.storageRequired'))
+          return
+        }
+        reportError(error)
+      } finally {
+        switchSaving[mode] = false
+      }
     }
 
     async function save() {
-      if (saving.value) return
+      if (saving.value || switchSaving.ordinary || switchSaving.batch) return
       saving.value = true
       try {
         const next = await stepUp.run(() => updateImageTaskSettings({
@@ -149,9 +170,9 @@ export default function ImageTaskSettings(props: any) {
 
     onMounted(load)
 
-    return { t, persistSwitch, storage, testConnection, save, stepUp, ordinaryEnabled, saving, batchEnabled, prefixPreview, secretConfigured, testing }
+    return { t, persistSwitch, storage, testConnection, save, stepUp, ordinaryEnabled, saving, batchEnabled, prefixPreview, secretConfigured, testing, switchSaving }
   }, props)
-  const { t, persistSwitch, storage, testConnection, save, stepUp, ordinaryEnabled, saving, batchEnabled, prefixPreview, secretConfigured, testing } = $s
+  const { t, persistSwitch, storage, testConnection, save, stepUp, ordinaryEnabled, saving, batchEnabled, prefixPreview, secretConfigured, testing, switchSaving } = $s
   return (
     <>
       <div className={cls("space-y-6", props.className)}>
@@ -167,7 +188,7 @@ export default function ImageTaskSettings(props: any) {
                       <span className="mt-1 block text-xs surface-muted">{t('admin.imageTasks.switches.ordinaryHint')}</span>
                     </span>
                     <Toggle modelValue={ordinaryEnabled.value}
-                      disabled={saving.value}
+                      disabled={saving.value || switchSaving.ordinary}
                       data-testid="image-task-ordinary-toggle"
                       aria-label={t('admin.imageTasks.switches.ordinary')}
                       onChange={value => persistSwitch('ordinary', value)} />
@@ -178,7 +199,7 @@ export default function ImageTaskSettings(props: any) {
                       <span className="mt-1 block text-xs surface-muted">{t('admin.imageTasks.switches.batchHint')}</span>
                     </span>
                     <Toggle modelValue={batchEnabled.value}
-                      disabled={saving.value}
+                      disabled={saving.value || switchSaving.batch}
                       data-testid="image-task-batch-toggle"
                       aria-label={t('admin.imageTasks.switches.batch')}
                       onChange={value => persistSwitch('batch', value)} />
@@ -275,7 +296,7 @@ export default function ImageTaskSettings(props: any) {
                   <button className="btn btn-primary btn-sm"
                     type="button"
                     data-testid="save-image-task-settings"
-                    disabled={saving.value}
+                    disabled={saving.value || switchSaving.ordinary || switchSaving.batch}
                     onClick={save}>{saving.value ? t('common.loading') : t('common.save')}</button>
                 </div>
               </div>

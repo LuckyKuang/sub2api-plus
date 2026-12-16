@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */ // @ts-nocheck
 // Ported 1:1 from frontend/src/components/admin/account/ReAuthAccountModal.vue
 import { useSetup, ref, computed, watch, useI18n, cls, looseEq, onScopeDispose } from '@/lib/vueCompat'
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 const __refCache = new WeakMap<object, (el: any) => void>()
 function __refSetter(refObj: any) { let fn = __refCache.get(refObj); if (!fn) { fn = (el: any) => { refObj.value = el }; __refCache.set(refObj, fn) } return fn }
 import { useAppStore } from '@/lib/vueCompatServices'
@@ -44,6 +44,7 @@ interface Props {
 }
 
 export default function ReAuthAccountModal(props: Props) {
+  const [, setOauthFlowRevision] = useState(0)
   const $s = useSetup((props: Props) => {
 
 
@@ -831,6 +832,7 @@ export default function ReAuthAccountModal(props: Props) {
                     onCookieAuth={handleCookieAuth}
                     onValidateRefreshToken={handleValidateRefreshToken}
                     onImportSso={handleGrokImportSSO}
+                    onUpdateInputMethod={() => setOauthFlowRevision((revision) => revision + 1)}
                     ref={__refSetter(oauthFlowRef)} />
                 </div> : null}
             </BaseDialog>

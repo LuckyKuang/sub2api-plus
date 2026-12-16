@@ -85,6 +85,19 @@ ranges, detail rendering, TOTP-gated cleanup, failure recovery, duplicate
 submission and stale-response isolation. The migration manifest points at the new
 suites; full feature and screenshot review remains pending.
 
+P2 added ReAuth and AccountTest behavior suites (36 expanded cases). They cover
+Grok SSO/refresh-token reauthorization, expected-owner and generation isolation,
+secret clearing, account-test payloads, model selection, SSE streaming, duplicate
+starts and cancellation. The focused run, typecheck and changed-file ESLint pass
+in WSL2 Docker; full feature and screenshot review remains pending.
+
+P2 added 26 Settings owner/image-task scenarios and expanded the existing
+Settings suites. The combined reauth/account/settings run passes 102/102 with
+typecheck, test-file ESLint and migration checks in WSL2 Docker. The two legacy
+Settings production files still have 18 pre-existing ESLint errors; no new test
+lint errors were introduced. Exhaustive runtime parameter matrices and some
+access-key/email-preview variants remain unported.
+
 ## Tasks
 
 | Task | Status | Description | Evidence / handoff |

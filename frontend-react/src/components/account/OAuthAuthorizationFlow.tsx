@@ -41,6 +41,8 @@ interface Props {
    */
   initialEmailPassword?: string
   platform?: AccountPlatform // Platform type for different UI/text
+  /** Called whenever the selected authorization input method changes. */
+  onInputMethodChange?: (method: AuthInputMethod) => void
   showProjectId?: boolean // New prop to control project ID visibility
 
   className?: string
@@ -114,7 +116,9 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
        */
       initialEmailPassword?: string
       platform?: AccountPlatform // Platform type for different UI/text
-      showProjectId?: boolean // New prop to control project ID visibility
+      /** Called whenever the selected authorization input method changes. */
+  onInputMethodChange?: (method: AuthInputMethod) => void
+  showProjectId?: boolean // New prop to control project ID visibility
     }
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -157,6 +161,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
 
     // Local state
     const inputMethod = ref<AuthInputMethod>(props.initialInputMethod)
+    watch(inputMethod, (method) => { props.onInputMethodChange?.(method) }, { immediate: true })
     const isAgentIdentityInput = computed(() => inputMethod.value === 'agent_identity')
     const authCodeInput = ref('')
     const sessionKeyInput = ref('')
@@ -504,7 +509,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                             rows="3"
                             placeholder={t(getOAuthKey('refreshTokenPlaceholder'))}
                             value={refreshTokenInput.value ?? ''}
-                            onChange={($event: any) => { refreshTokenInput.value = $event.target.value }}></textarea>
+                            onInput={($event: any) => { refreshTokenInput.value = $event.target.value }}></textarea>
                           {parsedRefreshTokenCount.value > 1 ? <p className="mt-1 text-xs text-blue-600 dark:text-blue-400">{t('admin.accounts.oauth.batchCreateAccounts', { count: parsedRefreshTokenCount.value })}</p> : null}
                         </div>
                         {props.error ? <div className="mb-4 rounded-lg border border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
@@ -542,7 +547,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                             placeholder={t(getOAuthKey('ssoCookiePlaceholder'))}
                             spellCheck="false"
                             value={ssoCookieInput.value ?? ''}
-                            onChange={($event: any) => { ssoCookieInput.value = $event.target.value }}></textarea>
+                            onInput={($event: any) => { ssoCookieInput.value = $event.target.value }}></textarea>
                           <p className="mt-1 text-xs text-blue-600 dark:text-blue-400">{t(getOAuthKey('ssoCookieHint'))}</p>
                         </div>
                         {props.error ? <div className="mb-4 rounded-lg border border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">

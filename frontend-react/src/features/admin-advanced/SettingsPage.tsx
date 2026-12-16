@@ -3045,8 +3045,9 @@ export default function SettingsView(props: any) {
         if (JSON.stringify(ingressRules) !== savedGatewayIngressTimeouts) {
           payload.gateway_ingress_timeouts = ingressRules;
         }
+        if (!pricingFallbackLoaded.value) delete payload.pricing_fallback_models;
         for (const [key, value] of Object.entries(loadedSettings.value)) {
-          if (key !== 'gateway_ingress_timeouts' && !(key in payload)) {
+          if (key !== 'gateway_ingress_timeouts' && key !== 'openai_codex_client_version_synced' && key !== 'openai_codex_version_auto_sync_enabled' && !(key in payload)) {
             (payload as Record<string, unknown>)[key] = value;
           }
         }

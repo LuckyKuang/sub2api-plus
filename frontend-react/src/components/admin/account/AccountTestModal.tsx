@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */ // @ts-nocheck
 // Ported 1:1 from frontend/src/components/admin/account/AccountTestModal.vue
-import { useSetup, ref, computed, watch, nextTick, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, nextTick, useI18n, cls, vFor, onScopeDispose } from '@/lib/vueCompat'
 import { Fragment } from 'react'
 import { Portal } from '@/components/common/overlay'
 import { Icon } from '@/components/common/Icon'
@@ -15,6 +15,7 @@ import type { Account, ClaudeModel } from '@/types'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
 import { Select } from '@/components/common/Select'
 import TextArea from '@/components/common/TextArea'
+import { readSSEBody } from '@/lib/sse'
 
 interface OutputLine {
   text: string
@@ -387,10 +388,8 @@ export default function AccountTestModal(props: Props) {
           grokTestMode.value = 'text'
           resetState()
           await loadAvailableModels()
-          if (isGrokAccount.value) {
-            pickDefaultModelForMode()
-            applyDefaultPromptForMode()
-          }
+          pickDefaultModelForMode()
+          applyDefaultPromptForMode()
         } else {
           abortStream()
         }
@@ -460,6 +459,7 @@ export default function AccountTestModal(props: Props) {
         abortController = null
       }
     }
+    onScopeDispose(abortStream)
 
     const addLine = (text: string, className: string = 'text-gray-300') => {
       outputLines.value.push({ text, class: className })
@@ -474,7 +474,7 @@ export default function AccountTestModal(props: Props) {
     }
 
     const startTest = async () => {
-      if (!props.account || !canStartTest.value) return
+      if (!props.account || !canStartTest.value || abortController) return
 
       resetState()
       status.value = 'connecting'
@@ -489,7 +489,8 @@ export default function AccountTestModal(props: Props) {
 
       abortStream()
 
-      abortController = new AbortController()
+      const controller = new AbortController()
+      abortController = controller
 
       try {
         const requestBody: {
@@ -537,44 +538,29 @@ export default function AccountTestModal(props: Props) {
             [ADMIN_UI_REQUEST_HEADER]: '1'
           },
           body: JSON.stringify(requestBody),
-          signal: abortController.signal
+          signal: controller.signal
         })
 
         if (!response.ok) {
           throw new Error(`HTTP error! status: ${response.status}`)
         }
 
-        const reader = response.body?.getReader()
-        if (!reader) {
+        if (!response.body) {
           throw new Error(t('admin.accounts.grok.noResponseBody'))
         }
 
-        const decoder = new TextDecoder()
-        let buffer = ''
-
-        while (true) {
-          const { done, value } = await reader.read()
-          if (done) break
-
-          buffer += decoder.decode(value, { stream: true })
-          const lines = buffer.split('\n')
-          buffer = lines.pop() || ''
-
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              const jsonStr = line.slice(6).trim()
-              if (jsonStr) {
-                try {
-                  const event = JSON.parse(jsonStr)
-                  handleEvent(event)
-                } catch (e) {
-                  console.error('Failed to parse SSE event:', e)
-                }
-              }
-            }
+        await readSSEBody(response, ({ data }) => {
+          const jsonStr = data.trim()
+          if (!jsonStr) return
+          try {
+            handleEvent(JSON.parse(jsonStr))
+          } catch (error) {
+            console.error('Failed to parse SSE event:', error)
           }
-        }
+        }, controller.signal)
+        if (abortController === controller) abortController = null
       } catch (error: unknown) {
+        if (abortController !== controller) return
         if (error instanceof DOMException && error.name === 'AbortError') {
           status.value = 'idle'
           return
@@ -583,6 +569,8 @@ export default function AccountTestModal(props: Props) {
         const msg = error instanceof Error ? error.message : t('common.unknownError')
         errorMessage.value = msg
         addLine(t('admin.accounts.errorPrefix', { message: msg }), 'text-red-400')
+      } finally {
+        if (abortController === controller) abortController = null
       }
     }
 
