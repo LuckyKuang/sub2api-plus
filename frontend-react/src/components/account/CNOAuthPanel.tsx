@@ -27,9 +27,9 @@ export default function CNOAuthPanel(props: Props) {
       { value: 'global', label: t('admin.accounts.oauth.domestic.international') }
     ])
     watch(() => props.proxyId, cancel)
-    watch([session, expired], () => { if (!session.value || expired.value || session.value.status !== 'pending') callback.value = '' })
+    watch([session, expired], () => { if (!session.value.value || expired.value || session.value.value.status !== 'pending') callback.value = '' })
     watch([session, expired], () => {
-      emit('ready-session', !expired.value && session.value?.status === 'ready' ? session.value.session_id : undefined)
+      emit('ready-session', !expired.value && session.value.value?.status === 'ready' ? session.value.value.session_id : undefined)
     })
     async function startLogin() {
       callback.value = ''
@@ -51,30 +51,30 @@ export default function CNOAuthPanel(props: Props) {
               <p className="input-hint">
                 {t(props.platform === 'stepfun' ? 'admin.accounts.oauth.domestic.stepfunDescription' : 'admin.accounts.oauth.domestic.description')}
               </p>
-              {!session ? <Fragment>{props.platform !== 'deepseek' ? <label className="block">
+              {!session.value ? <Fragment>{props.platform !== 'deepseek' ? <label className="block">
                       <span className="input-label">{t('admin.accounts.oauth.domestic.region')}</span>
                       <Select options={regionOptions.value}
                         searchable={false}
-                        disabled={busy || (props.platform === 'stepfun' && !!props.accountId)}
+                        disabled={busy.value || (props.platform === 'stepfun' && !!props.accountId)}
                         value={region.value}
                         onChange={(v: any) => { region.value = v }} />
-                    </label> : null}<button className="btn btn-secondary" type="button" disabled={busy} onClick={startLogin}>
+                    </label> : null}<button className="btn btn-secondary" type="button" disabled={busy.value} onClick={startLogin}>
                     {t(props.accountId ? 'admin.accounts.oauth.domestic.reauthorize' : 'admin.accounts.oauth.domestic.start')}
-                  </button></Fragment> : <Fragment>{session.user_code ? <p className="font-mono text-lg" data-testid="cn-oauth-user-code">{session.user_code}</p> : null}{session.status === 'pending' && !expired ? <a className="btn btn-secondary" href={session.authorize_url} target="_blank" rel="noopener noreferrer">{t('admin.accounts.oauth.domestic.open')}</a> : null}{props.platform === 'deepseek' && session.status === 'pending' && !expired ? <Fragment><p className="input-hint">{t('admin.accounts.oauth.domestic.callbackHint')}</p><textarea className="input"
+                  </button></Fragment> : <Fragment>{session.value.user_code ? <p className="font-mono text-lg" data-testid="cn-oauth-user-code">{session.value.user_code}</p> : null}{session.value.status === 'pending' && !expired.value ? <a className="btn btn-secondary" href={session.value.authorize_url} target="_blank" rel="noopener noreferrer">{t('admin.accounts.oauth.domestic.open')}</a> : null}{props.platform === 'deepseek' && session.value.status === 'pending' && !expired.value ? <Fragment><p className="input-hint">{t('admin.accounts.oauth.domestic.callbackHint')}</p><textarea className="input"
                         rows="3"
                         aria-label={t('admin.accounts.oauth.domestic.callback')}
                         placeholder={t('admin.accounts.oauth.domestic.callback')}
                         value={callback.value ?? ''}
                         onChange={($event: any) => { callback.value = $event.target.value }}></textarea><button className="btn btn-secondary"
                         type="button"
-                        disabled={busy || !callback.value.trim()}
-                        onClick={($event: any) => advance(callback.value.trim())}>{t('admin.accounts.oauth.domestic.exchange')}</button></Fragment> : null}{session.status === 'pending' && !expired ? <p className="input-hint" role="status">{t('admin.accounts.oauth.domestic.waiting')}</p> : null}{expired ? <p className="text-sm text-red-600" role="alert">{t('admin.accounts.oauth.domestic.expired')}</p> : null}<div className="flex gap-2">
-                    {session.status === 'ready' ? <button className="btn btn-primary" type="button" disabled={busy || expired} onClick={save}>
+                        disabled={busy.value || !callback.value.trim()}
+                        onClick={($event: any) => advance(callback.value.trim())}>{t('admin.accounts.oauth.domestic.exchange')}</button></Fragment> : null}{session.value.status === 'pending' && !expired.value ? <p className="input-hint" role="status">{t('admin.accounts.oauth.domestic.waiting')}</p> : null}{expired.value ? <p className="text-sm text-red-600" role="alert">{t('admin.accounts.oauth.domestic.expired')}</p> : null}<div className="flex gap-2">
+                    {session.value.status === 'ready' ? <button className="btn btn-primary" type="button" disabled={busy.value || expired.value} onClick={save}>
                         {t(props.accountId ? 'admin.accounts.oauth.domestic.save' : 'admin.accounts.oauth.domestic.create')}
                       </button> : null}
                     <button className="btn btn-secondary" type="button" onClick={cancel}>{t('common.cancel')}</button>
                   </div></Fragment>}
-              {failed ? <p className="text-sm text-red-600" role="alert">{t('admin.accounts.oauth.domestic.failed')}</p> : null}
+              {failed.value ? <p className="text-sm text-red-600" role="alert">{t('admin.accounts.oauth.domestic.failed')}</p> : null}
             </div>
     </>
   )

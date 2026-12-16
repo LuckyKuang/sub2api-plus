@@ -392,56 +392,56 @@
     },
     {
       "vue": "frontend/src/__tests__/integration/data-import.spec.ts",
-      "react": "frontend-react/src/__tests__/integration/data-import.test.tsx",
+      "react": "frontend-react/src/__tests__/integration/data-import.spec.tsx",
       "ownerTask": "3.15",
       "status": "pending",
       "notes": [
-        "Initial pending mapping generated from the frozen Vue inventory."
+        "React behavior suite added; full feature and screenshot review remains pending."
       ]
     },
     {
       "vue": "frontend/src/__tests__/integration/native-reauth-management.spec.ts",
-      "react": "frontend-react/src/__tests__/integration/native-reauth-management.test.tsx",
+      "react": "frontend-react/src/__tests__/integration/native-reauth-management.spec.tsx",
       "ownerTask": "3.15",
       "status": "pending",
       "notes": [
-        "Initial pending mapping generated from the frozen Vue inventory."
+        "React behavior suite added; full feature and screenshot review remains pending."
       ]
     },
     {
       "vue": "frontend/src/__tests__/integration/navigation.spec.ts",
-      "react": "frontend-react/src/__tests__/integration/navigation.test.tsx",
+      "react": "frontend-react/src/__tests__/integration/navigation.spec.tsx",
       "ownerTask": "3.15",
       "status": "pending",
       "notes": [
-        "Initial pending mapping generated from the frozen Vue inventory."
+        "React behavior suite added; full feature and screenshot review remains pending."
       ]
     },
     {
       "vue": "frontend/src/__tests__/integration/oauth-proxy-generation.spec.ts",
-      "react": "frontend-react/src/__tests__/integration/oauth-proxy-generation.test.tsx",
+      "react": "frontend-react/src/__tests__/integration/oauth-proxy-generation.spec.tsx",
       "ownerTask": "3.15",
       "status": "pending",
       "notes": [
-        "Initial pending mapping generated from the frozen Vue inventory."
+        "React behavior suite added; full feature and screenshot review remains pending."
       ]
     },
     {
       "vue": "frontend/src/__tests__/integration/proxy-data-import.spec.ts",
-      "react": "frontend-react/src/__tests__/integration/proxy-data-import.test.tsx",
+      "react": "frontend-react/src/__tests__/integration/proxy-data-import.spec.tsx",
       "ownerTask": "3.15",
       "status": "pending",
       "notes": [
-        "Initial pending mapping generated from the frozen Vue inventory."
+        "React behavior suite added; full feature and screenshot review remains pending."
       ]
     },
     {
       "vue": "frontend/src/__tests__/integration/reauth-owner-generation.spec.ts",
-      "react": "frontend-react/src/__tests__/integration/reauth-owner-generation.test.tsx",
+      "react": "frontend-react/src/__tests__/integration/reauth-owner-generation.spec.tsx",
       "ownerTask": "3.15",
       "status": "pending",
       "notes": [
-        "Initial pending mapping generated from the frozen Vue inventory."
+        "React behavior suite added; full feature and screenshot review remains pending."
       ]
     },
     {
@@ -455,11 +455,11 @@
     },
     {
       "vue": "frontend/src/__tests__/integration/usage-reasoning-effort.spec.ts",
-      "react": "frontend-react/src/__tests__/integration/usage-reasoning-effort.test.tsx",
+      "react": "frontend-react/src/__tests__/integration/usage-reasoning-effort.spec.tsx",
       "ownerTask": "3.15",
       "status": "pending",
       "notes": [
-        "Initial pending mapping generated from the frozen Vue inventory."
+        "React behavior suite added; full feature and screenshot review remains pending."
       ]
     },
     {
