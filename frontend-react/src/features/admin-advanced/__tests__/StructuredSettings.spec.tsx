@@ -42,6 +42,20 @@ describe('structured settings requirements', () => {
     expect(screen.getByLabelText('admin.settings.openaiFastPolicy.fallbackAction')).toBeInTheDocument()
   })
 
+  // Success/boundary: target/fallback summary disappears when the final target model is cleared.
+  it('summarizes target and other-model actions, then switches to all models', () => {
+    const { rerender } = renderWithQuery(<OpenAIFastPolicySettings value={{ rules: [{ service_tier: 'all', action: 'filter', scope: 'all', model_whitelist: ['gpt-5.6-sol'], fallback_action: 'pass' }] }} onChange={vi.fn()} />)
+    const summary = screen.getByTestId('openai-fast-policy-summary-0')
+    expect(summary).toHaveTextContent('admin.settings.openaiFastPolicy.summaryTargetModels')
+    expect(summary).toHaveTextContent('filter')
+    expect(summary).toHaveTextContent('admin.settings.openaiFastPolicy.summaryOtherModels')
+    expect(summary).toHaveTextContent('pass')
+    rerender(<OpenAIFastPolicySettings value={{ rules: [{ service_tier: 'all', action: 'filter', scope: 'all', model_whitelist: [], fallback_action: 'pass' }] }} onChange={vi.fn()} />)
+    expect(screen.getByTestId('openai-fast-policy-summary-0')).toHaveTextContent('admin.settings.openaiFastPolicy.summaryAllModels')
+    expect(screen.getByTestId('openai-fast-policy-summary-0')).not.toHaveTextContent('admin.settings.openaiFastPolicy.summaryOtherModels')
+    expect(screen.getByTestId('openai-fast-policy-summary-0')).not.toHaveTextContent('pass')
+  })
+
   // Success/boundary: selecting a searched user emits positive unique IDs and supports removal.
   it('selects and removes OpenAI Fast users without duplicate IDs', async () => {
     users.search.mockResolvedValue([{ id: 7, email: 'user@example.test' }])

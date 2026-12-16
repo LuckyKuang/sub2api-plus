@@ -28,6 +28,23 @@ describe('payment provider requirements', () => {
     fireEvent.click(await screen.findByText('common.edit'))
     expect(screen.getByRole('combobox', { name: 'admin.settings.payment.providerKey' })).toHaveAttribute('aria-disabled', 'true')
   })
+  // Success/side effect: enablement writes the provider endpoint and refreshes the owned list.
+  it('updates provider enablement immediately and reloads providers', async () => {
+    get.mockResolvedValueOnce({ data: [{ ...provider, enabled: false }] }).mockResolvedValueOnce({ data: [provider] })
+    renderWithQuery(<PaymentProviderSettings enabledTypes={['alipay']} />)
+    const toggle = await screen.findByRole('checkbox', { name: 'common.enabled' })
+    expect(toggle).not.toBeChecked()
+    fireEvent.click(toggle)
+    await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({ url: '/admin/payment/providers/1', method: 'put', data: { enabled: true } })))
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2))
+  })
+  // Boundary: a nil Go slice serializes as null and must not hide the provider card.
+  it('keeps a provider card visible when supported_types is null', async () => {
+    get.mockResolvedValue({ data: [{ ...provider, supported_types: null }] })
+    renderWithQuery(<PaymentProviderSettings enabledTypes={['alipay']} />)
+    expect(await screen.findByText('Official')).toBeVisible()
+    expect(screen.getByRole('checkbox', { name: 'common.enabled' })).toBeVisible()
+  })
   // Boundary/side effect: delete is confirmed and cancel does not write.
   it('cancels provider deletion without a request', async () => {
     renderWithQuery(<PaymentProviderSettings />)

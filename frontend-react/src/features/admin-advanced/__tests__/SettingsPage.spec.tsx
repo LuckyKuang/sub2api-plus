@@ -1,11 +1,12 @@
 import { useAppStore } from '@/stores/app'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import SettingsPage from '../SettingsPage'
 import { renderWithQuery } from '../testUtils'
 
-const api = vi.hoisted(() => ({ identity: vi.fn(), updateIdentity: vi.fn(), get: vi.fn(), update: vi.fn(), checkUpdates: vi.fn(), rollbackVersions: vi.fn(), list: vi.fn(), getS3: vi.fn(), getSchedule: vi.fn(), updateS3: vi.fn(), updateSchedule: vi.fn(), templates: vi.fn(), updateTemplate: vi.fn() }))
+const api = vi.hoisted(() => ({ identity: vi.fn(), updateIdentity: vi.fn(), get: vi.fn(), update: vi.fn(), checkUpdates: vi.fn(), rollbackVersions: vi.fn(), list: vi.fn(), getS3: vi.fn(), getSchedule: vi.fn(), updateS3: vi.fn(), updateSchedule: vi.fn(), templates: vi.fn(), updateTemplate: vi.fn(), errorCatalog: vi.fn(), patchErrors: vi.fn(), panel: vi.fn(), updatePanel: vi.fn(), ollama: vi.fn(), updateOllama: vi.fn() }))
+vi.mock('@/api/admin/settings', async original => ({ ...await original<typeof import('@/api/admin/settings')>(), getCodexErrorMessages: api.errorCatalog, patchCodexErrorMessages: api.patchErrors }))
 vi.mock('@/api/admin/outboundIdentity', async original => ({
   ...await original<typeof import('@/api/admin/outboundIdentity')>(),
   getOutboundIdentity: api.identity, updateOutboundIdentity: api.updateIdentity,
@@ -16,6 +17,7 @@ vi.mock('@/api', async importOriginal => {
   return { ...actual, adminAPI: { ...actual.adminAPI,
     settings: { ...actual.adminAPI.settings,
       getSettings: api.get, updateSettings: api.update,
+      getPanelRateLimitSettings: api.panel, updatePanelRateLimitSettings: api.updatePanel,
       getEmailTemplates: api.templates,
       getEmailTemplate: vi.fn().mockResolvedValue({ subject: 'Verify', html: '<p>Code</p>', placeholders: ['verification_code'] }),
       previewEmailTemplate: vi.fn().mockResolvedValue({ subject: 'Preview', html: '<p>Preview</p>' }),
@@ -23,6 +25,7 @@ vi.mock('@/api', async importOriginal => {
       restoreOfficialEmailTemplate: vi.fn(),
     },
     groups: { ...actual.adminAPI.groups, getAll: vi.fn().mockResolvedValue([]) },
+    accounts: { ...actual.adminAPI.accounts, getOllamaCloudUsageSettings: api.ollama, updateOllamaCloudUsageSettings: api.updateOllama },
     proxies: { ...actual.adminAPI.proxies, list: vi.fn().mockResolvedValue({ items: [] }) },
     payment: { ...actual.adminAPI.payment, getProviders: vi.fn().mockResolvedValue({ items: [] }) },
   } }
@@ -59,6 +62,15 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     api.list.mockResolvedValue({ items: [] })
     api.templates.mockRejectedValue(new Error('missing templates'))
     api.updateTemplate.mockImplementation(async (_event, _locale, value) => value)
+    api.errorCatalog.mockResolvedValue({ revision: 'r1', custom_enabled: false, items: [
+      { key: 'rate_limit_exceeded', group: 'service', public_code: 'rate_limit_exceeded', default_message: 'Rate limited', custom_message: null, effective_message: 'Rate limited' },
+      { key: 'output_length_limit', group: 'media', public_code: null, default_message: 'Output limit', custom_message: null, effective_message: 'Output limit' },
+    ] })
+    api.patchErrors.mockImplementation(async payload => ({ ...await api.errorCatalog(), ...payload }))
+    api.panel.mockResolvedValue({ enabled: true, user_rpm: 240, heavy_rpm: 60, exempt_admin: true, public_ip_rpm: 300 })
+    api.updatePanel.mockImplementation(async payload => payload)
+    api.ollama.mockResolvedValue({ enabled: false, interval_minutes: 60, debounce_minutes: 1 })
+    api.updateOllama.mockImplementation(async payload => payload)
   })
   afterEach(() => useAppStore.getState().clearAllToasts())
   // Round-trip unknown fields and other tabs. Unchanged gateway rules must be omitted to avoid replacing a concurrent edit.
@@ -471,5 +483,448 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     expect(screen.queryByText('admin.settings.saveSettings')).not.toBeInTheDocument()
     expect(screen.getByTestId('save-image-task-settings')).toBeVisible()
     expect(api.update).not.toHaveBeenCalled()
+  })
+
+  // Success/failure boundary: V1 probe timeouts default to 30/45 and require header <= total.
+  it('defaults V1 probe timeouts and saves only a valid pair', async () => {
+    api.get.mockResolvedValue({ channel_monitor_enabled: true, channel_monitor_mode: 'v1' })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('features')
+    const header = screen.getByLabelText('admin.settings.features.channelMonitor.probeResponseHeaderTimeout')
+    const total = screen.getByLabelText('admin.settings.features.channelMonitor.probeTotalTimeout')
+    expect(header).toHaveValue(30)
+    expect(total).toHaveValue(45)
+    fireEvent.change(header, { target: { value: '60' } })
+    await act(async () => submit())
+    await error('admin.settings.features.channelMonitor.probeTimeoutsError')
+    expect(api.update).not.toHaveBeenCalled()
+    fireEvent.change(total, { target: { value: '90' } })
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ channel_monitor_probe_response_header_timeout_seconds: 60, channel_monitor_probe_total_timeout_seconds: 90 })))
+  })
+  it('retains stored V3 probe timeouts and omits them for V2', async () => {
+    api.get.mockResolvedValue({ channel_monitor_enabled: true, channel_monitor_mode: 'v3', channel_monitor_v1_enabled: true, channel_monitor_probe_response_header_timeout_seconds: 75, channel_monitor_probe_total_timeout_seconds: 100 })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('features')
+    expect(screen.getByLabelText('admin.settings.features.channelMonitor.probeResponseHeaderTimeout')).toHaveValue(75)
+    expect(screen.getByLabelText('admin.settings.features.channelMonitor.probeTotalTimeout')).toHaveValue(100)
+    fireEvent.click(within(screen.getByTestId('channel-monitor-mode')).getByRole('button', { name: 'admin.settings.features.channelMonitor.modeV2' }))
+    expect(screen.queryByLabelText('admin.settings.features.channelMonitor.probeTotalTimeout')).not.toBeInTheDocument()
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledOnce())
+    expect(api.update.mock.calls[0][0].channel_monitor_probe_total_timeout_seconds).toBeUndefined()
+  })
+  it.each(['v1', 'v2', 'v3'])('saves monitor mode %s and refreshes invalidated public settings', async mode => {
+    const store = useAppStore.getState()
+    const clear = vi.spyOn(store, 'clearPublicSettingsCache')
+    const refresh = vi.spyOn(store, 'fetchPublicSettings').mockResolvedValue(undefined)
+    api.get.mockResolvedValue({ channel_monitor_enabled: true, channel_monitor_mode: mode })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('features')
+    const modes = screen.getByTestId('channel-monitor-mode')
+    expect(within(modes).getAllByRole('button')).toHaveLength(3)
+    expect(within(modes).getByRole('button', { name: `admin.settings.features.channelMonitor.mode${mode.toUpperCase()}` })).toHaveAttribute('aria-pressed', 'true')
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ channel_monitor_enabled: true, channel_monitor_mode: mode })))
+    expect(clear).toHaveBeenCalledOnce()
+    expect(refresh).toHaveBeenCalledWith(true)
+    expect(clear.mock.invocationCallOrder[0]).toBeLessThan(refresh.mock.invocationCallOrder[0])
+    clear.mockRestore(); refresh.mockRestore()
+  })
+  it('allows an existing V2 monitor configuration to switch to V3', async () => {
+    api.get.mockResolvedValue({ channel_monitor_enabled: true, channel_monitor_mode: 'v2' })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('features')
+    const modes = screen.getByTestId('channel-monitor-mode')
+    expect(within(modes).getByRole('button', { name: 'admin.settings.features.channelMonitor.modeV2' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(modes).getByRole('button', { name: 'admin.settings.features.channelMonitor.modeV3' }))
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ channel_monitor_mode: 'v3' })))
+  })
+
+  // Success/boundary: transport flags are independent; the disabled dependent preference retains its draft.
+  it('saves Codex transport and safety switches independently', async () => {
+    api.get.mockResolvedValue({ openai_codex_safety_buffering_suppressed: true })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('identity')
+    const http = screen.getByTestId('codex-http-ws')
+    expect(screen.getByTestId('codex-safety-buffering-suppressed')).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(http)
+    fireEvent.click(screen.getByTestId('codex-upstream-ws'))
+    expect(http).toBeDisabled()
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ openai_codex_ws_enabled: false, openai_codex_http_ws_enabled: true, openai_codex_safety_buffering_suppressed: true })))
+    fireEvent.click(screen.getByTestId('codex-safety-buffering-suppressed'))
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenLastCalledWith(expect.objectContaining({ openai_codex_safety_buffering_suppressed: false })))
+  })
+
+  // Ownership/success: the catalog is dialog-only and persists through its dedicated revisioned API.
+  it('opens the error catalog dialog and saves custom mode outside global settings', async () => {
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('identity')
+    const panel = screen.getByTestId('codex-error-messages-panel')
+    expect(within(panel).queryByTestId('codex-error-messages-save')).not.toBeInTheDocument()
+    expect(within(panel).queryByText('Rate limited')).not.toBeInTheDocument()
+    fireEvent.click(within(panel).getByTestId('codex-error-messages-open'))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Rate limited')).toBeVisible()
+    fireEvent.click(within(dialog).getByTestId('codex-error-messages-custom-enabled'))
+    fireEvent.click(within(dialog).getByTestId('codex-error-messages-save'))
+    await waitFor(() => expect(api.patchErrors).toHaveBeenCalledWith({ revision: 'r1', custom_enabled: true, changes: {} }))
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledOnce())
+    expect(api.update.mock.calls[0][0]).not.toHaveProperty('openai_error_messages_normalized')
+  })
+  it('saves and enables one default-mode error edit in a single revisioned PATCH', async () => {
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('identity')
+    fireEvent.click(screen.getByTestId('codex-error-messages-open'))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getAllByRole('button', { name: 'admin.settings.gatewayForwarding.codexErrorMessages.edit' })[0]!)
+    fireEvent.change(within(dialog).getByTestId('codex-error-messages-editor'), { target: { value: 'Custom limit' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'admin.settings.gatewayForwarding.codexErrorMessages.apply' }))
+    const save = within(dialog).getByTestId('codex-error-messages-save')
+    expect(save).toHaveTextContent('admin.settings.gatewayForwarding.codexErrorMessages.saveAndEnable')
+    fireEvent.click(save)
+    await waitFor(() => expect(api.patchErrors).toHaveBeenCalledWith({ revision: 'r1', custom_enabled: true, changes: { rate_limit_exceeded: 'Custom limit' } }))
+  })
+  it('retains the error draft and offers conflict reload after a 409', async () => {
+    api.patchErrors.mockRejectedValueOnce({ status: 409 })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('identity')
+    fireEvent.click(screen.getByTestId('codex-error-messages-open'))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getAllByRole('button', { name: 'admin.settings.gatewayForwarding.codexErrorMessages.edit' })[0]!)
+    fireEvent.change(within(dialog).getByTestId('codex-error-messages-editor'), { target: { value: 'Keep draft' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'admin.settings.gatewayForwarding.codexErrorMessages.apply' }))
+    fireEvent.click(within(dialog).getByTestId('codex-error-messages-save'))
+    expect(await within(dialog).findByTestId('codex-error-messages-conflict')).toBeVisible()
+    expect(within(dialog).getByTestId('codex-error-messages-conflict-reload')).toBeVisible()
+    expect(within(dialog).getByText('admin.settings.gatewayForwarding.codexErrorMessages.customDraft')).toBeVisible()
+    expect(useAppStore.getState().toasts.some(toast => toast.type === 'success')).toBe(false)
+  })
+  it('counts error editor Unicode code points rather than UTF-16 units', async () => {
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('identity')
+    fireEvent.click(screen.getByTestId('codex-error-messages-open'))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getAllByRole('button', { name: 'admin.settings.gatewayForwarding.codexErrorMessages.edit' })[0]!)
+    const editor = within(dialog).getByTestId('codex-error-messages-editor')
+    fireEvent.change(editor, { target: { value: '😀'.repeat(501) } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'admin.settings.gatewayForwarding.codexErrorMessages.apply' }))
+    expect(within(dialog).getByText('admin.settings.gatewayForwarding.codexErrorMessages.limitExceeded')).toBeVisible()
+    fireEvent.change(editor, { target: { value: '😀'.repeat(500) } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'admin.settings.gatewayForwarding.codexErrorMessages.apply' }))
+    expect(within(dialog).getByText('admin.settings.gatewayForwarding.codexErrorMessages.customDraft')).toBeVisible()
+  })
+
+  it('links the GitHub OAuth Apps guide to developer settings', async () => {
+    api.get.mockResolvedValue({ github_oauth_enabled: true })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('security')
+    expect(screen.getByTestId('github-oauth-apps-guide-link')).toHaveAttribute('href', 'https://github.com/settings/developers')
+  })
+  // Success/boundary: valid RP configuration permits sign-in changes; missing configuration blocks them.
+  it.each([true, false])('renders passkey availability and persists sign-in when configured=%s', async configured => {
+    api.get.mockResolvedValue({ passkey_configured: configured, passkey_enabled: configured, passkey_rp_id: configured ? 'sub3.nebula-spaces.com' : '', passkey_rp_origins: configured ? ['https://sub3.nebula-spaces.com'] : [] })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('security')
+    const section = screen.getByTestId('passkey-settings')
+    const toggle = within(section).getByTestId('passkey-toggle')
+    if (configured) {
+      expect(toggle).toBeEnabled()
+      expect(section).toHaveTextContent('sub3.nebula-spaces.com')
+      expect(section).toHaveTextContent('https://sub3.nebula-spaces.com')
+      fireEvent.click(toggle)
+    } else {
+      expect(toggle).toBeDisabled()
+      expect(within(section).getByText('admin.settings.security.passkeyNotConfigured')).toBeVisible()
+    }
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ passkey_enabled: false })))
+  })
+
+  // Success/boundary: provider switches are exclusive, region-specific links follow the selection.
+  it('saves Tencent captcha credentials with provider exclusivity and console links', async () => {
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('security')
+    fireEvent.click(screen.getByTestId('captcha-enabled-toggle'))
+    expect(screen.getByText('admin.settings.turnstile.siteKey')).toBeVisible()
+    fireEvent.click(screen.getByTestId('captcha-provider-tencent'))
+    expect(screen.queryByText('admin.settings.turnstile.siteKey')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'admin.settings.tencentCaptcha.openCaptchaConsole' })).toHaveAttribute('href', 'https://console.cloud.tencent.com/captcha')
+    expect(screen.getByRole('link', { name: 'admin.settings.tencentCaptcha.createCloudKeys' })).toHaveAttribute('href', 'https://console.cloud.tencent.com/cam/capi')
+    const fields = screen.getAllByPlaceholderText(/123456789|admin.settings.tencentCaptcha.keepExisting/)
+    fireEvent.change(fields[0]!, { target: { value: '123456789' } })
+    fireEvent.change(fields[1]!, { target: { value: 'app-secret' } })
+    fireEvent.change(fields[2]!, { target: { value: 'cloud-id' } })
+    fireEvent.change(fields[3]!, { target: { value: 'cloud-secret' } })
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ turnstile_enabled: false, tencent_captcha_enabled: true, aliyun_captcha_enabled: false, tencent_captcha_app_id: '123456789', tencent_captcha_app_secret_key: 'app-secret', tencent_captcha_cloud_secret_id: 'cloud-id', tencent_captcha_cloud_secret_key: 'cloud-secret', tencent_captcha_region: 'cn' })))
+  })
+  it('saves Tencent international region and updates console links', async () => {
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('security')
+    fireEvent.click(screen.getByTestId('captcha-enabled-toggle'))
+    fireEvent.click(screen.getByTestId('captcha-provider-tencent'))
+    fireEvent.click(screen.getByTestId('tencent-captcha-region-intl'))
+    expect(screen.getByRole('link', { name: 'admin.settings.tencentCaptcha.openCaptchaConsole' })).toHaveAttribute('href', 'https://console.tencentcloud.com/captcha/graphical')
+    expect(screen.getByRole('link', { name: 'admin.settings.tencentCaptcha.createCloudKeys' })).toHaveAttribute('href', 'https://console.tencentcloud.com/cam/capi')
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ tencent_captcha_enabled: true, tencent_captcha_region: 'intl' })))
+  })
+  it('saves Aliyun captcha credentials exclusively', async () => {
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('security')
+    fireEvent.click(screen.getByTestId('captcha-enabled-toggle'))
+    fireEvent.click(screen.getByTestId('captcha-provider-aliyun'))
+    expect(screen.queryByText('admin.settings.turnstile.siteKey')).not.toBeInTheDocument()
+    const fields = screen.getAllByPlaceholderText(/14xxxxx|1cxxxxxx|LTAI/)
+    fireEvent.change(fields[0]!, { target: { value: 'prefix-1' } })
+    fireEvent.change(fields[1]!, { target: { value: 'scene-1' } })
+    fireEvent.change(fields[2]!, { target: { value: 'ak-id' } })
+    fireEvent.change(screen.getByPlaceholderText('••••••••'), { target: { value: 'ak-secret' } })
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ turnstile_enabled: false, tencent_captcha_enabled: false, aliyun_captcha_enabled: true, aliyun_captcha_prefix: 'prefix-1', aliyun_captcha_scene_id: 'scene-1', aliyun_captcha_access_key_id: 'ak-id', aliyun_captcha_access_key_secret: 'ak-secret', aliyun_captcha_region: 'cn' })))
+  })
+  it('disables every captcha provider when the master switch is turned off', async () => {
+    api.get.mockResolvedValue({ tencent_captcha_enabled: true, tencent_captcha_app_id: '123456789', tencent_captcha_app_secret_key_configured: true, tencent_captcha_cloud_secret_id_configured: true, tencent_captcha_cloud_secret_key_configured: true })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('security')
+    expect(screen.getByTestId('captcha-enabled-toggle')).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByText('admin.settings.tencentCaptcha.appId')).toBeVisible()
+    fireEvent.click(screen.getByTestId('captcha-enabled-toggle'))
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ turnstile_enabled: false, tencent_captcha_enabled: false, aliyun_captcha_enabled: false })))
+  })
+
+  it('loads, validates, edits, and saves forwarded client-IP headers', async () => {
+    api.get.mockResolvedValue({ api_key_acl_trust_forwarded_ip: true, forwarded_client_ip_headers: ['X-Client-Ip'] })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('security')
+    expect(screen.getByText('X-Client-Ip')).toBeVisible()
+    const input = screen.getByTestId('forwarded-client-ip-headers-input')
+    fireEvent.change(input, { target: { value: 'Bad Header' } })
+    fireEvent.blur(input)
+    await error('admin.settings.apiKeyAcl.forwardedClientIpHeaderInvalid')
+    expect(api.update).not.toHaveBeenCalled()
+    fireEvent.change(input, { target: { value: 'Cf-Connecting-Ip' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ forwarded_client_ip_headers: ['X-Client-Ip', 'Cf-Connecting-Ip'] })))
+  })
+
+  // Success/boundary: tiers sort, inline validation rejects duplicates and invalid discounts, incomplete rows are dropped.
+  it('round-trips recharge tiers, validates duplicates and discounts, and saves the notice', async () => {
+    api.get.mockResolvedValue({ payment_enabled: true, payment_recharge_bonus_tiers: [{ min_amount: 500, bonus_percent: 30 }, { min_amount: 100, bonus_percent: 20 }], payment_recharge_bonus_notice: 'Old notice' })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('payment')
+    expect(screen.getAllByTestId('recharge-bonus-tier-min-input').map(input => input.getAttribute('value'))).toEqual(['100', '500'])
+    expect(screen.getByTestId('recharge-bonus-notice-input')).toHaveValue('Old notice')
+    expect(screen.getByTestId('recharge-bonus-tier-preview')).toHaveTextContent('admin.settings.payment.rechargeBonus.previewRangeNone')
+    fireEvent.click(screen.getByTestId('recharge-bonus-tier-add'))
+    expect(screen.getByTestId('recharge-bonus-tier-incomplete')).toBeVisible()
+    fireEvent.input(screen.getAllByTestId('recharge-bonus-tier-min-input')[2]!, { target: { value: '100' } })
+    fireEvent.input(screen.getAllByTestId('recharge-bonus-tier-percent-input')[2]!, { target: { value: '25' } })
+    expect(screen.getAllByTestId('recharge-bonus-tier-error').at(-1)).toHaveTextContent('duplicateMinAmount')
+    fireEvent.input(screen.getAllByTestId('recharge-bonus-tier-min-input')[2]!, { target: { value: '1000' } })
+    expect(screen.queryByTestId('recharge-bonus-tier-error')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('recharge-bonus-mode-discount'))
+    fireEvent.input(screen.getAllByTestId('recharge-bonus-tier-percent-input')[2]!, { target: { value: '100' } })
+    expect(screen.getByTestId('recharge-bonus-tier-error')).toHaveTextContent('invalidDiscountPercent')
+    fireEvent.input(screen.getAllByTestId('recharge-bonus-tier-percent-input')[2]!, { target: { value: '25' } })
+    expect(screen.queryByTestId('recharge-bonus-tier-error')).not.toBeInTheDocument()
+    expect(screen.getByTestId('recharge-bonus-tier-preview')).toHaveTextContent('admin.settings.payment.rechargeBonus.previewRangeDiscount')
+    fireEvent.input(screen.getByTestId('recharge-bonus-notice-input'), { target: { value: '**New notice**' } })
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ payment_recharge_bonus_tiers: [{ min_amount: 100, bonus_percent: 20 }, { min_amount: 500, bonus_percent: 30 }, { min_amount: 1000, bonus_percent: 25 }], payment_recharge_bonus_mode: 'discount', payment_recharge_bonus_notice: '**New notice**' })))
+  })
+  it('drops an incomplete recharge row and submits an empty list when cleared', async () => {
+    api.get.mockResolvedValue({ payment_enabled: true, payment_recharge_bonus_tiers: [{ min_amount: 100, bonus_percent: 20 }] })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('payment')
+    fireEvent.click(screen.getByTestId('recharge-bonus-tier-remove'))
+    fireEvent.click(screen.getByTestId('recharge-bonus-tier-add'))
+    expect(screen.getAllByTestId('recharge-bonus-tier-row')).toHaveLength(1)
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ payment_recharge_bonus_tiers: [] })))
+  })
+
+  // Success/failure boundary: rebate settings round-trip and order rebates require a positive FX rate.
+  it('submits the admin recharge affiliate rebate setting', async () => {
+    api.get.mockResolvedValue({ affiliate_enabled: true, affiliate_admin_recharge_enabled: true })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('features')
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ affiliate_admin_recharge_enabled: true })))
+  })
+  it('requires a positive exchange rate for enabled order rebates', async () => {
+    api.get.mockResolvedValue({ affiliate_enabled: true, affiliate_order_required: true, affiliate_cny_per_usd: '' })
+    const { container } = renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await screen.findByLabelText('admin.settings.site.siteName')
+    await tab('features')
+    await act(async () => fireEvent.submit(container.querySelector('form')!))
+    expect(api.update).not.toHaveBeenCalled()
+    const rate = container.querySelector('#affiliate-cny-per-usd')!
+    fireEvent.change(rate, { target: { value: '0' } })
+    await act(async () => fireEvent.submit(container.querySelector('form')!))
+    expect(api.update).not.toHaveBeenCalled()
+    fireEvent.change(rate, { target: { value: '7.15' } })
+    await act(async () => fireEvent.submit(container.querySelector('form')!))
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ affiliate_order_required: true, affiliate_cny_per_usd: '7.15' })))
+  })
+
+  it.each([
+    ['enable_anthropic_cache_ttl_1h_injection', true],
+    ['rewrite_message_cache_control', true],
+    ['enable_claude_oauth_system_prompt_injection', false],
+    ['antigravity_user_agent_version', '1.23.2'],
+  ])('round-trips gateway field %s', async (field, value) => {
+    const settings = field === 'enable_claude_oauth_system_prompt_injection'
+      ? { [field]: value, claude_oauth_system_prompt_blocks: '[{"type":"text","text":"custom block","cache_control":true}]' }
+      : { [field]: value }
+    api.get.mockResolvedValue(settings)
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('gateway')
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ [field]: value })))
+    if (field === 'enable_claude_oauth_system_prompt_injection') {
+      expect(JSON.parse(api.update.mock.calls[0][0].claude_oauth_system_prompt_blocks)).toEqual([{ enabled: true, type: 'text', text: 'custom block', cache_control: { type: 'ephemeral', ttl: '5m' } }])
+    }
+  })
+  it('loads and saves the legacy Codex client profile compatibility switch', async () => {
+    api.get.mockResolvedValue({ codex_legacy_client_profile_compatibility_enabled: true })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('gateway')
+    const toggle = screen.getByTestId('codex-legacy-client-profile-compatibility-toggle')
+    expect(toggle).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(toggle)
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ codex_legacy_client_profile_compatibility_enabled: false })))
+  })
+
+  // Success/boundary: scheduler modes expose different explanations and rate controls in the required order.
+  it('renders experimental scheduler copy and switches rate-control explanations by mode', async () => {
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('gateway')
+    expect(screen.getByText('admin.settings.openaiExperimentalScheduler.title')).toBeVisible()
+    expect(screen.getByText('admin.settings.openaiExperimentalScheduler.description')).toBeVisible()
+    expect(screen.queryByTestId('openai-ttft-mode')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('openai-oauth-scheduling-rate-multiplier')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('openai-low-rate-priority-toggle'))
+    const lowRate = screen.getByTestId('openai-low-rate-priority-toggle')
+    const priorityRate = screen.getByTestId('openai-oauth-scheduling-rate-multiplier')
+    expect(lowRate.compareDocumentPosition(priorityRate) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(priorityRate.compareDocumentPosition(screen.getByTestId('openai-advanced-scheduler-toggle')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByText('admin.settings.openaiExperimentalScheduler.oauthRatePriorityDescription')).toBeVisible()
+    fireEvent.change(priorityRate, { target: { value: '0.05' } })
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ openai_low_upstream_rate_priority_enabled: true, openai_oauth_scheduling_rate_multiplier: 0.05 })))
+    fireEvent.click(screen.getByTestId('openai-advanced-scheduler-toggle'))
+    expect(screen.queryByTestId('openai-low-rate-priority-toggle')).not.toBeInTheDocument()
+    expect(screen.getByText('admin.settings.openaiExperimentalScheduler.oauthRateWeightedDescription')).toBeVisible()
+    expect(screen.queryByText('admin.settings.openaiExperimentalScheduler.oauthRatePriorityDescription')).not.toBeInTheDocument()
+    expect(screen.getByText('admin.settings.openaiExperimentalScheduler.subscriptionPriorityTitle')).toBeVisible()
+    const weightedRate = screen.getByTestId('openai-oauth-scheduling-rate-multiplier')
+    const weights = screen.getByText('admin.settings.openaiExperimentalScheduler.weightsTitle')
+    expect(screen.getByText('admin.settings.openaiExperimentalScheduler.subscriptionPriorityTitle').compareDocumentPosition(weightedRate) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(weightedRate.compareDocumentPosition(weights) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(weights).toBeVisible()
+  })
+  it('round-trips Grok model mapping and omits retired TTFT mode', async () => {
+    api.get.mockResolvedValue({ grok_default_text_model: 'grok-4.1-fast', grok_cross_client_model_map_enabled: true })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('gateway')
+    const model = screen.getByTestId('grok-default-text-model')
+    const toggle = screen.getByTestId('grok-cross-client-model-map-toggle')
+    expect(model).toHaveValue('grok-4.1-fast')
+    expect(toggle).toHaveAttribute('aria-checked', 'true')
+    fireEvent.change(model, { target: { value: 'grok-custom-text' } })
+    fireEvent.click(toggle)
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ grok_default_text_model: 'grok-custom-text', grok_cross_client_model_map_enabled: false })))
+    expect(api.update.mock.calls[0][0]).not.toHaveProperty('openai_ttft_mode')
+  })
+  // Owner isolation/success: Ollama refresh defaults off and writes only its account API after explicit opt-in.
+  it('loads fail-safe-off Ollama refresh and saves explicit opt-in separately', async () => {
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('gateway')
+    const card = screen.getByTestId('ollama-cloud-usage-global-settings')
+    expect(within(card).getByTestId('ollama-cloud-usage-global-enabled')).toHaveAttribute('aria-checked', 'false')
+    expect(within(card).queryByTestId('ollama-cloud-usage-global-interval')).not.toBeInTheDocument()
+    fireEvent.click(within(card).getByTestId('ollama-cloud-usage-global-enabled'))
+    fireEvent.change(within(card).getByTestId('ollama-cloud-usage-global-debounce'), { target: { value: '3' } })
+    fireEvent.change(within(card).getByTestId('ollama-cloud-usage-global-interval'), { target: { value: '90' } })
+    fireEvent.click(within(card).getByTestId('ollama-cloud-usage-global-save'))
+    await waitFor(() => expect(api.updateOllama).toHaveBeenCalledWith({ enabled: true, interval_minutes: 90, debounce_minutes: 3 }))
+    expect(api.update).not.toHaveBeenCalled()
+  })
+  it('loads and saves the panel rate-limit owner without global settings', async () => {
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('security')
+    expect(await screen.findByTestId('panel-rate-limit-user-rpm')).toHaveValue(240)
+    fireEvent.change(screen.getByTestId('panel-rate-limit-user-rpm'), { target: { value: '300' } })
+    fireEvent.click(screen.getByTestId('panel-rate-limit-save'))
+    await waitFor(() => expect(api.updatePanel).toHaveBeenCalledWith({ enabled: true, user_rpm: 300, heavy_rpm: 60, exempt_admin: true, public_ip_rpm: 300 }))
+    expect(api.update).not.toHaveBeenCalled()
+  })
+  it('round-trips consecutive client disconnect ban settings', async () => {
+    api.get.mockResolvedValue({ client_disconnect_consecutive_ban_enabled: true, client_disconnect_consecutive_ban_threshold: 7 })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('features')
+    expect(screen.getByTestId('client-disconnect-ban-toggle')).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByTestId('client-disconnect-ban-threshold')).toHaveValue(7)
+    fireEvent.change(screen.getByTestId('client-disconnect-ban-threshold'), { target: { value: '8' } })
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ client_disconnect_consecutive_ban_enabled: true, client_disconnect_consecutive_ban_threshold: 8 })))
+  })
+
+  // Success/boundary: auth defaults stay collapsed until enabled; optional OIDC flags remain false.
+  it('collapses auth source defaults until enabled', async () => {
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('users')
+    expect(screen.getByTestId('auth-source-email-enabled')).toHaveAttribute('aria-checked', 'false')
+    expect(screen.queryByTestId('auth-source-email-panel')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('auth-source-email-enabled'))
+    expect(screen.getByTestId('auth-source-email-panel')).toBeVisible()
+    expect(screen.getByText('admin.settings.authSourceDefaults.enabledHint')).toBeVisible()
+  })
+  it('preserves optional OIDC compatibility flags on save', async () => {
+    api.get.mockResolvedValue({ oidc_connect_enabled: true, oidc_connect_use_pkce: false, oidc_connect_validate_id_token: false })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('security')
+    expect(screen.getByTestId('oidc-connect-use-pkce')).toHaveAttribute('aria-checked', 'false')
+    expect(screen.getByTestId('oidc-connect-validate-id-token')).toHaveAttribute('aria-checked', 'false')
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ oidc_connect_use_pkce: false, oidc_connect_validate_id_token: false })))
+  })
+
+  // Success/boundary: nested quota objects preserve null vs zero, unknown platforms, and source isolation.
+  it('round-trips all six platform quotas and preserves unknown platform rows', async () => {
+    const quotas = { anthropic: { daily: 5, weekly: null, monthly: null }, openai: { daily: null, weekly: 12.5, monthly: null }, ollama_cloud: { daily: 3, weekly: 30, monthly: 300 }, kimi: { daily: 1, weekly: null, monthly: null }, future_platform: { daily: 0, weekly: null, monthly: 2 } }
+    api.get.mockResolvedValue({ default_platform_quotas: quotas })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('users')
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ default_platform_quotas: expect.objectContaining({ ...quotas, gemini: { daily: null, weekly: null, monthly: null }, antigravity: { daily: null, weekly: null, monthly: null }, typesafe: { daily: null, weekly: null, monthly: null } }) })))
+    expect(api.update.mock.calls[0][0]).not.toHaveProperty('default_platform_quota_openai_weekly')
+  })
+  it('keeps seven auth-source quota matrices independent and preserves zero versus blank', async () => {
+    const sources = ['email', 'linuxdo', 'oidc', 'wechat', 'github', 'google', 'dingtalk']
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('users')
+    for (const [index, source] of sources.entries()) {
+      fireEvent.click(screen.getByTestId(`auth-source-${source}-enabled`))
+      const table = within(screen.getByTestId(`auth-source-${source}-panel`)).getByRole('table')
+      const row = within(table).getByText('openai').closest('tr')!
+      const inputs = within(row).getAllByRole('spinbutton')
+      fireEvent.change(inputs[0]!, { target: { value: String(index + 1.25) } })
+      fireEvent.change(inputs[1]!, { target: { value: '0' } })
+      fireEvent.change(inputs[2]!, { target: { value: '' } })
+    }
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledOnce())
+    sources.forEach((source, index) => expect(api.update.mock.calls[0][0][`auth_source_default_${source}_platform_quotas`].openai).toEqual({ daily: index + 1.25, weekly: 0, monthly: null }))
   })
 })

@@ -2639,6 +2639,9 @@
       "status": "pending",
       "notes": [
         "Initial pending mapping generated from the frozen Vue inventory."
+      ],
+      "tests": [
+        "frontend-react/src/components/admin/account/__tests__/AccountTestModal.spec.tsx"
       ]
     },
     {
@@ -2648,9 +2651,6 @@
       "status": "pending",
       "notes": [
         "Initial pending mapping generated from the frozen Vue inventory."
-      ],
-      "tests": [
-        "frontend-react/src/components/admin/account/__tests__/AccountTestModal.spec.tsx"
       ]
     },
     {
@@ -2660,6 +2660,9 @@
       "status": "pending",
       "notes": [
         "Initial pending mapping generated from the frozen Vue inventory."
+      ],
+      "tests": [
+        "frontend-react/src/components/admin/account/__tests__/ReAuthAccountModal.spec.tsx"
       ]
     },
     {
@@ -2669,9 +2672,6 @@
       "status": "pending",
       "notes": [
         "Initial pending mapping generated from the frozen Vue inventory."
-      ],
-      "tests": [
-        "frontend-react/src/components/admin/account/__tests__/ReAuthAccountModal.spec.tsx"
       ]
     },
     {
@@ -9486,6 +9486,9 @@
       "status": "pending",
       "notes": [
         "Current candidate entry point. Full feature and visual acceptance is pending."
+      ],
+      "tests": [
+        "frontend-react/src/features/admin/__tests__/AuditLogPage.spec.tsx"
       ]
     },
     {
@@ -9512,9 +9515,6 @@
       "status": "pending",
       "notes": [
         "Current candidate entry point. Full feature and visual acceptance is pending."
-      ],
-      "tests": [
-        "frontend-react/src/features/admin/__tests__/AuditLogPage.spec.tsx"
       ]
     },
     {
@@ -9572,6 +9572,9 @@
       "status": "pending",
       "notes": [
         "Current candidate entry point. Full feature and visual acceptance is pending."
+      ],
+      "tests": [
+        "frontend-react/src/features/admin/__tests__/PromoCodesPage.spec.tsx"
       ]
     },
     {
@@ -9581,9 +9584,6 @@
       "status": "pending",
       "notes": [
         "Current candidate entry point. Full feature and visual acceptance is pending."
-      ],
-      "tests": [
-        "frontend-react/src/features/admin/__tests__/PromoCodesPage.spec.tsx"
       ]
     },
     {
@@ -9648,6 +9648,7 @@
         "frontend-react/src/features/admin-advanced/__tests__/SettingsPage.spec.tsx",
         "frontend-react/src/features/admin-advanced/__tests__/SettingsOwners.spec.tsx",
         "frontend-react/src/features/admin-advanced/__tests__/StructuredSettings.spec.tsx",
+        "frontend-react/src/features/admin-advanced/__tests__/PaymentProviderSettings.spec.tsx",
         "frontend-react/src/features/admin-advanced/__tests__/settingsLabels.spec.tsx",
         "frontend-react/layout-tests/routeParity.spec.ts"
       ]

@@ -100,10 +100,17 @@ lint errors were introduced.
 A follow-up added 42 Settings variants for Codex runtime matrices, access-key
 confirmation/expiry and email-template preview/restore. The six-suite run passes
 108/108 with typecheck and scoped test ESLint in WSL2 Docker. Email preview now
-uses React `srcDoc` so the iframe renders. Source comparison still finds pending
-SettingsView coverage for monitoring/probe modes, upstream error catalog, Codex
-transport, scheduler/Grok/Ollama controls, provider enablement, OAuth/passkey/OIDC,
-platform quotas, recharge/rebate and remaining gateway fields.
+uses React `srcDoc` so the iframe renders.
+
+The final source-title checklist added 40 scenarios for monitoring/probes,
+upstream error catalog, Codex transport, scheduler/Grok/Ollama, gateway fields,
+passkey/CAPTCHA/OAuth/OIDC, forwarded headers, quotas, recharge/rebate and provider
+enablement. All 74 Vue SettingsView scenarios now have behavior coverage; the
+CSS-only quota padding/vertical-alignment measurement remains a layout-suite
+concern. Payment provider cards normalize null `supported_types`. The complete
+seven-suite Settings run passes 151/151 with typecheck and scoped ESLint in WSL2
+Docker. The manifest test associations for AccountTestModal, ReAuthAccountModal,
+AuditLogPage and PromoCodesPage were corrected to their owning source entries.
 
 P2 migrated all 85 Vue account-creation scenarios into 95 React cases. The suite
 covers provider payloads, OAuth/session/PAT/device/refresh/setup-token branches,
