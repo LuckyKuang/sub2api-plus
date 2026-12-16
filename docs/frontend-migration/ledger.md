@@ -98,6 +98,12 @@ Settings production files still have 18 pre-existing ESLint errors; no new test
 lint errors were introduced. Exhaustive runtime parameter matrices and some
 access-key/email-preview variants remain unported.
 
+P2 migrated all 85 Vue account-creation scenarios into 95 React cases. The suite
+covers provider payloads, OAuth/session/PAT/device/refresh/setup-token branches,
+CLI settings, identity declarations, validation, failure retention, duplicate
+prevention and sensitive-field handling. Focused tests, typecheck and scoped
+ESLint pass in WSL2 Docker; two pre-existing compatibility-hook warnings remain.
+
 ## Tasks
 
 | Task | Status | Description | Evidence / handoff |

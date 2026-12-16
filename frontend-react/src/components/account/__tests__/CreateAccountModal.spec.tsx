@@ -1,0 +1,732 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AdminGroup, CreateAccountRequest } from '@/types'
+import {
+  BUILTIN_PLATFORM_CATALOG,
+  resetPlatformCatalog,
+  setPlatformCatalog,
+} from '@/constants/platformCatalog'
+import CreateAccountModal from '../CreateAccountModal'
+
+const mocks = vi.hoisted(() => ({
+  create: vi.fn(), sync: vi.fn(), warning: vi.fn(), error: vi.fn(), success: vi.fn(),
+  importSession: vi.fn(), importPAT: vi.fn(), runtime: vi.fn(),
+  refresh: vi.fn(), startDevice: vi.fn(), pollDevice: vi.fn(), preview: vi.fn(),
+  mixedRisk: vi.fn(), close: vi.fn(), created: vi.fn(), generateAuthUrl: vi.fn(),
+  grokRefresh: vi.fn(), grokSSO: vi.fn(),
+  simpleMode: { value: true },
+  identity: { id: 7, name: 'Workspace identity' },
+}))
+
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }))
+vi.mock('@/lib/vueCompatServices', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/vueCompatServices')>(),
+  useAppStore: () => ({ showError: mocks.error, showWarning: mocks.warning, showSuccess: mocks.success, showInfo: vi.fn() }),
+  useAuthStore: () => ({ get isSimpleMode() { return mocks.simpleMode.value } }),
+}))
+vi.mock('@/api/admin', () => ({ adminAPI: {
+  accounts: {
+    create: mocks.create, syncUpstreamModels: mocks.sync, importCodexSession: mocks.importSession,
+    generateAuthUrl: mocks.generateAuthUrl,
+    createOpenAICodexPAT: mocks.importPAT, checkMixedChannelRisk: mocks.mixedRisk,
+    refreshOpenAIToken: mocks.refresh, startOpenAIDeviceCode: mocks.startDevice, pollOpenAIDeviceCode: mocks.pollDevice,
+  },
+  settings: { getWebSearchEmulationConfig: vi.fn().mockResolvedValue({ enabled: false, providers: [] }), getSettings: vi.fn().mockResolvedValue({}) },
+  tlsFingerprintProfiles: { list: vi.fn().mockResolvedValue([]) },
+  grok: { getCapabilities: vi.fn().mockResolvedValue({ password_auth_enabled: false }), createFromSSO: mocks.grokSSO, refreshGrokToken: mocks.grokRefresh },
+} }))
+vi.mock('@/api/admin/codexCliRuntime', () => ({ getCodexCLIRuntime: mocks.runtime }))
+vi.mock('@/api/admin/accounts', () => ({
+  default: { syncUpstreamModelsPreview: mocks.preview },
+  getAntigravityDefaultModelMapping: vi.fn().mockResolvedValue([]),
+  accountsAPI: { syncUpstreamModelsPreview: mocks.preview },
+}))
+vi.mock('@/components/common/Select', () => ({ Select: ({ value, options, onChange, 'data-testid': testId }: {
+  value: string; options: { value: string; label: string }[]; onChange: (value: string) => void; 'data-testid'?: string
+}) => <select data-testid={testId} value={value} onChange={(event) => onChange(event.target.value)}>
+  {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+</select> }))
+vi.mock('@/components/common/DateTimePicker', () => ({ DateTimePicker: ({ value, onChange }: { value: string; onChange: (value: string) => void }) =>
+  <input type="datetime-local" value={value ?? ''} onChange={(event) => onChange(event.target.value)} /> }))
+vi.mock('@/components/common/ProxySelector', () => ({ default: () => null }))
+vi.mock('../HeaderOverrideEditor', () => ({ default: ({ onUpdateRows }: { onUpdateRows: (rows: { name: string; value: string }[]) => void }) =>
+  <button type="button" data-testid="header-override-editor" onClick={() => onUpdateRows([{ name: 'X-Test', value: 'synthetic' }])}>headers</button> }))
+vi.mock('../OutboundIdentityEditor', () => ({ default: ({ onUpdateModelValue }: { onUpdateModelValue: (value: unknown) => void }) =>
+  <button type="button" data-testid="identity-editor" onClick={() => onUpdateModelValue(mocks.identity)}>identity</button> }))
+vi.mock('@/components/common/overlay', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/components/common/overlay')>(),
+  Dialog: ({ open, title, footer, children }: { open: boolean; title: string; footer: React.ReactNode; children: React.ReactNode }) =>
+    open ? <div role="dialog" aria-label={title}>{children}{footer}</div> : null,
+  ConfirmDialog: () => null,
+}))
+vi.mock('@/components/common/GroupSelector', () => ({ GroupSelector: ({ onChange }: { onChange: (value: number[]) => void }) =>
+  <button type="button" data-testid="select-pricing-groups" onClick={() => onChange([1, 2])}>groups</button> }))
+vi.mock('../ModelWhitelistSelector', () => ({ default: ({ modelMappings, syncCredentials, onUpdateModelValue, onUpstreamSynced }: {
+  modelMappings: { from: string; to: string }[]; syncCredentials?: Record<string, unknown>
+  onUpdateModelValue: (value: string[]) => void; onUpstreamSynced: () => void
+}) => <button type="button" data-testid="model-whitelist-selector" data-sync={JSON.stringify(syncCredentials)}
+  onClick={() => { onUpdateModelValue(['public-glm']); onUpstreamSynced() }}>models {modelMappings.map(m => m.to).join(',')}</button> }))
+
+const defaultConfig = 'sandbox_mode = "danger-full-access"\napproval_policy = "never"\ncli_auth_credentials_store = "file"\n'
+const zenRules = [
+  { pattern: 'grok-*', protocol: 'responses' }, { pattern: 'gpt-*', protocol: 'responses' },
+  { pattern: 'muse-spark-*', protocol: 'responses' }, { pattern: 'claude-*', protocol: 'anthropic' },
+  { pattern: 'qwen3.8-max', protocol: 'chat_completions' }, { pattern: 'qwen*', protocol: 'anthropic' },
+]
+
+function mountModal(groups: AdminGroup[] = []) {
+  return render(<CreateAccountModal show proxies={[]} groups={groups} onClose={mocks.close} onCreated={mocks.created} />)
+}
+function byTestId(id: string) { return screen.getByTestId(id) }
+function byTour(id: string) { return document.querySelector<HTMLElement>(`[data-tour="${id}"]`)! }
+async function clickElement(element: Element) { await act(async () => { fireEvent.click(element) }) }
+async function changeElement(element: Element, value: string | { target: { value: string } }) { await act(async () => { fireEvent.change(element, { target: { value: typeof value === 'string' ? value : value.target.value } }) }) }
+async function inputElement(element: Element, value: string | { target: { value: string } }) { await act(async () => { fireEvent.input(element, { target: { value: typeof value === 'string' ? value : value.target.value } }) }) }
+async function clickText(text: string, scope: HTMLElement = document.body) {
+  const element = Array.from(scope.querySelectorAll('button')).find((button) => button.textContent?.includes(text))
+  expect(element, `button containing ${text}; available: ${Array.from(scope.querySelectorAll('button')).map(button => button.textContent).join('|')}`).toBeDefined()
+  await clickElement(element!)
+  return element!
+}
+async function choosePlatform(name: string) { await clickText(name) }
+async function chooseType(name: string) { await clickText(name, byTour('account-form-type')) }
+async function chooseMode(name: string) { const mode = document.querySelector<HTMLElement>('[data-tour="account-form-mode"]'); await clickText(name, mode ?? document.body) }
+async function chooseSelect(testId: string, label: string) {
+  const select = byTestId(testId) as HTMLSelectElement
+  const option = Array.from(select.options).find((item) => item.textContent === label)
+  expect(option, `option ${label}`).toBeDefined()
+  await changeElement(select, option!.value)
+}
+async function fillApiKey(value = 'test-api-key') { await changeElement(document.querySelector('form#create-account-form input[type="password"]')!, value) }
+async function fillName(value = 'account') { await changeElement(screen.getByPlaceholderText('admin.accounts.enterAccountName'), value) }
+async function submit() { await act(async () => { fireEvent.submit(document.querySelector('form#create-account-form')!) }) }
+function payload(index = 0) { return mocks.create.mock.calls[index]?.[0] as CreateAccountRequest }
+async function openOpenAI() { mountModal(); await choosePlatform('OpenAI') }
+async function openCodexImport(toggleClicks = 0) {
+  await openOpenAI()
+  for (let i = 0; i < toggleClicks; i++) await clickElement(byTestId('openai-long-context-billing-toggle'))
+  await fillName('Codex import')
+  await submit()
+}
+async function openAPIKey(platform: 'OpenAI' | 'Grok' | 'Gemini' = 'OpenAI') {
+  const view = mountModal(); await choosePlatform(platform)
+  expect(byTour('account-form-type').textContent).toContain(platform === 'Gemini' ? 'admin.accounts.gemini.accountType.apiKeyTitle' : 'API Key')
+  await chooseType(platform === 'Gemini' ? 'admin.accounts.gemini.accountType.apiKeyTitle' : 'API Key')
+  await fillName(); await fillApiKey()
+  return view
+}
+async function importSession(content = '{"access_token":"synthetic-session"}') {
+  await clickElement(screen.getByDisplayValue('codex_session'))
+  await changeElement(screen.getByPlaceholderText('admin.accounts.oauth.openai.codexSessionPlaceholder'), { target: { value: content } })
+  await clickElement(screen.getByText('admin.accounts.oauth.openai.codexSessionImportAndCreate'))
+  await waitFor(() => expect(mocks.importSession).toHaveBeenCalled())
+}
+async function importPAT() {
+  await clickElement(screen.getByDisplayValue('codex_pat'))
+  await changeElement(screen.getByPlaceholderText('admin.accounts.oauth.openai.codexPatPlaceholder'), { target: { value: 'pat-token' } })
+  await clickElement(screen.getByText('admin.accounts.oauth.openai.codexPatImportAndCreate'))
+  await waitFor(() => expect(mocks.importPAT).toHaveBeenCalled())
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mocks.simpleMode.value = true
+  mocks.create.mockResolvedValue({ id: 42, platform: 'openai', type: 'apikey' })
+  mocks.sync.mockResolvedValue({ models: [], metadata: {} })
+  mocks.mixedRisk.mockResolvedValue({ has_risk: false })
+  mocks.runtime.mockResolvedValue({ execution_available: true, bridge_enabled: true, default_config_toml: defaultConfig })
+  mocks.importSession.mockResolvedValue({ created: 1, updated: 0, skipped: 0, failed: 0, errors: [], warnings: [] })
+  mocks.importPAT.mockResolvedValue({})
+  mocks.refresh.mockReset(); mocks.startDevice.mockReset(); mocks.pollDevice.mockReset()
+  mocks.grokRefresh.mockReset().mockResolvedValue({ access_token: 'grok-access', refresh_token: 'grok-refresh', email: 'grok@example.test' })
+  mocks.grokSSO.mockReset().mockResolvedValue({ created: [{ id: 42 }], failed: [] })
+  mocks.generateAuthUrl.mockReset().mockResolvedValue({ auth_url: 'https://example.test/auth?state=state', session_id: 'session', state: 'state' })
+})
+afterEach(() => resetPlatformCatalog())
+
+describe('OpenAI API-key creation and exact optional payloads', async () => {
+  it('creates an API-key account when the wall clock moves backwards', async () => {
+    const now = Date.now()
+    vi.spyOn(Date, 'now').mockReturnValue(now - 1000)
+    await openAPIKey(); await submit()
+    await waitFor(() => expect(payload()).toMatchObject({ platform: 'openai', type: 'apikey' }))
+  })
+
+  it('persists passthrough model filtering with concrete selected models', async () => {
+    await openAPIKey()
+    await clickElement(byTestId('create-openai-passthrough-toggle'))
+    await clickElement(byTestId('create-openai-passthrough-model-filter'))
+    await clickElement(byTestId('model-whitelist-selector'))
+    await submit()
+    await waitFor(() => expect(payload().credentials.model_mapping).toEqual({ 'public-glm': 'public-glm' }))
+    expect(payload().extra).toMatchObject({ openai_passthrough: true, openai_passthrough_model_filter: true })
+  })
+
+  it('sets month/year expiry presets without submitting, then persists a manual override', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-01-31T12:34:00'))
+    mountModal(); await choosePlatform('OpenAI'); await chooseType('API Key'); await fillName(); await fillApiKey()
+    const month = await clickText('payment.oneMonth')
+    expect(month).toHaveAttribute('type', 'button')
+    expect(document.querySelector('input[type="datetime-local"]')).toHaveValue('2026-02-28T12:34')
+    expect(mocks.create).not.toHaveBeenCalled()
+    await clickText('payment.oneYear')
+    expect(document.querySelector('input[type="datetime-local"]')).toHaveValue('2027-01-31T12:34')
+    await changeElement(document.querySelector('input[type="datetime-local"]')!, { target: { value: '2030-04-15T09:20' } })
+    await submit()
+    await waitFor(() => expect(payload().expires_at).toBe(new Date('2030-04-15T09:20:00').getTime() / 1000))
+  })
+
+  it.each([
+    { longContext: true, toggle: false, hidden: false },
+    { longContext: false, toggle: true, hidden: false },
+  ])('shows/hides the redundant billing toggle according to every selected group: %j', async ({ longContext, toggle, hidden }) => {
+    mocks.simpleMode.value = false
+    mountModal([{ id: 1, long_context_pricing_enabled: longContext }, { id: 2, long_context_pricing_enabled: toggle }] as AdminGroup[])
+    await choosePlatform('OpenAI'); await clickElement(byTestId('select-pricing-groups'))
+    expect(!!document.querySelector('[data-testid="openai-long-context-billing-toggle"]')).toBe(!hidden)
+    expect(byTestId('create-openai-ws-mode')).toBeVisible()
+  })
+
+  it.each([
+    { key: 'openai_long_context_billing_enabled', value: false },
+    { key: 'upstream_request_id_header', value: undefined },
+    { key: 'images_url_to_b64_json', value: undefined },
+    { key: 'openai_image_size_tiers', value: undefined },
+    { key: 'codex_fingerprint_mode', value: undefined },
+  ])('omits or explicitly defaults $key in the first write', async ({ key, value }) => {
+    await openAPIKey(); await submit()
+    await waitFor(() => expect(mocks.create).toHaveBeenCalled())
+    expect(payload().extra?.[key]).toBe(value)
+  })
+
+  it('trims the upstream request ID header', async () => {
+    await openAPIKey()
+    await changeElement(screen.getByPlaceholderText('admin.accounts.upstreamRequestIdHeaderPlaceholder'), { target: { value: '  X-Oneapi-Request-Id  ' } })
+    await submit(); await waitFor(() => expect(payload().extra?.upstream_request_id_header).toBe('X-Oneapi-Request-Id'))
+  })
+
+  it('opts into URL image conversion', async () => {
+    await openAPIKey(); await clickElement(byTestId('openai-images-url-to-b64-json-toggle')); await submit()
+    await waitFor(() => expect(payload().extra?.images_url_to_b64_json).toBe(true))
+  })
+
+  it('sends only selected image size tiers', async () => {
+    await openAPIKey(); await clickElement(byTestId('openai-image-size-tier-1K')); await clickElement(byTestId('openai-image-size-tier-2K')); await submit()
+    await waitFor(() => expect(payload().extra?.openai_image_size_tiers).toEqual(['4K']))
+  })
+
+  it('persists explicit image routing opt-out and hides size controls', async () => {
+    await openAPIKey()
+    expect(byTestId('openai-image-generation-toggle')).toHaveAttribute('aria-checked', 'true')
+    await clickElement(byTestId('openai-image-generation-toggle'))
+    expect(screen.queryByTestId('openai-image-size-tier-1K')).toBeNull()
+    await submit(); await waitFor(() => expect(payload().extra?.openai_image_generation_enabled).toBe(false))
+  })
+
+  it('sends true when long-context billing is enabled', async () => {
+    await openAPIKey(); await clickElement(byTestId('openai-long-context-billing-toggle')); await submit()
+    await waitFor(() => expect(payload().extra?.openai_long_context_billing_enabled).toBe(true))
+  })
+
+  it('shows namespace flattening only on OAuth, not API Key', async () => {
+    mountModal(); await choosePlatform('OpenAI')
+    expect(byTestId('create-openai-flatten-namespaces-toggle')).toBeVisible()
+    await chooseType('API Key'); expect(screen.queryByTestId('create-openai-flatten-namespaces-toggle')).toBeNull()
+  })
+})
+
+describe('upstream metadata and identity declarations', async () => {
+  it('passes current concrete mappings to preview and syncs after preview-based creation', async () => {
+    await openAPIKey(); await clickElement(byTestId('model-whitelist-selector'))
+    expect(byTestId('model-whitelist-selector')).toHaveAttribute('data-sync', expect.stringContaining('"model_mapping":{"public-glm":"public-glm"}'))
+    await submit(); await waitFor(() => expect(mocks.sync).toHaveBeenCalledWith(42))
+  })
+
+  it('syncs after creating an explicitly mapped account', async () => {
+    await openAPIKey()
+    await clickElement(byTestId('model-whitelist-selector'))
+    await clickElement(screen.getByText('admin.accounts.modelMapping'))
+    await clickElement(screen.getByText('admin.accounts.addMapping'))
+    const inputs = screen.getAllByPlaceholderText('admin.accounts.requestModel')
+    await changeElement(inputs[inputs.length - 1]!, { target: { value: 'public-glm' } })
+    const targets = screen.getAllByPlaceholderText('admin.accounts.actualModel')
+    await changeElement(targets[targets.length - 1]!, { target: { value: 'glm-5.3' } })
+    await submit()
+    await waitFor(() => expect(payload().credentials.model_mapping).toEqual({ 'public-glm': 'glm-5.3' }))
+    expect(mocks.sync).toHaveBeenCalledWith(42)
+  })
+
+  it('warns without claiming success when post-create metadata is incomplete', async () => {
+    mocks.sync.mockResolvedValue({ models: ['x-preview-f-free'], warnings: [{ code: 'upstream_model_metadata_incomplete' }] })
+    await openAPIKey(); await clickElement(byTestId('model-whitelist-selector')); await submit()
+    await waitFor(() => expect(mocks.warning).toHaveBeenCalledWith('admin.accounts.syncUpstreamModelsMetadataIncomplete'))
+  })
+
+  it('applies an explicit outbound identity and user agent to the first write', async () => {
+    await openAPIKey()
+    await changeElement(byTestId('create-openai-account-user-agent'), { target: { value: '  official-agent/1.0  ' } })
+    await clickElement(byTestId('identity-editor')); await submit()
+    await waitFor(() => expect(payload().credentials.user_agent).toBe('official-agent/1.0'))
+    expect(payload().credentials.outbound_identity).toEqual(mocks.identity)
+  })
+
+  it('does not persist the draft identity or user agent after cancellation and reopening', async () => {
+    const view = await openAPIKey()
+    await changeElement(byTestId('create-openai-account-user-agent'), { target: { value: 'draft-agent' } })
+    fireEvent.click(byTestId('identity-editor'))
+    expect(localStorage.length).toBe(0)
+    expect(sessionStorage.length).toBe(0)
+    await clickElement(screen.getByText('common.cancel'))
+    view.rerender(<CreateAccountModal show={false} proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />)
+    await act(async () => {})
+    view.rerender(<CreateAccountModal show proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />)
+    await act(async () => {})
+    await choosePlatform('OpenAI')
+    expect(byTestId('create-openai-account-user-agent')).toHaveValue('')
+    expect(screen.getByPlaceholderText('admin.accounts.enterAccountName')).toHaveValue('')
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+})
+
+describe('OpenAI OAuth, session, PAT and CLI creation', async () => {
+  it('exposes manual, session, Agent Identity and PAT methods', async () => {
+    await openCodexImport()
+    for (const key of ['admin.accounts.oauth.openai.codexSessionAuth', 'admin.accounts.oauth.openai.agentIdentityAuth', 'admin.accounts.oauth.openai.codexPatAuth']) {
+      expect(screen.getByText(key)).toBeVisible()
+    }
+    expect(screen.getByDisplayValue('manual')).toBeVisible()
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { authMode: 'agentIdentity', agentIdentity: { agentRuntimeId: 'runtime' } },
+    { agent_identity: { agent_runtime_id: 'runtime' } },
+  ])('accepts backend-compatible Agent Identity content %j', async (content) => {
+    await openCodexImport()
+    await clickElement(screen.getByDisplayValue('agent_identity'))
+    await changeElement(screen.getByPlaceholderText('admin.accounts.oauth.openai.agentIdentityPlaceholder'), { target: { value: JSON.stringify(content) } })
+    await clickElement(screen.getByText('admin.accounts.oauth.openai.codexSessionImportAndCreate'))
+    await waitFor(() => expect(mocks.importSession).toHaveBeenCalled())
+  })
+
+  it.each([0, 1, 2])('preserves billing ownership/touched state for session imports (%s toggles)', async (toggles) => {
+    await openCodexImport(toggles); await importSession()
+    expect(mocks.importSession.mock.calls[0][0].extra?.openai_long_context_billing_enabled).toBe(toggles === 0 ? undefined : toggles === 1)
+  })
+
+  it.each([0, 1, 2])('preserves billing ownership/touched state for PAT imports (%s toggles)', async (toggles) => {
+    await openCodexImport(toggles); await importPAT()
+    expect(mocks.importPAT.mock.calls[0][0].extra?.openai_long_context_billing_enabled).toBe(toggles === 0 ? undefined : toggles === 1)
+  })
+
+  it.each(['off', 'unknown', 'failed'])('hides official CLI settings without leaking diagnostics when bridge is %s', async (state) => {
+    if (state === 'off') mocks.runtime.mockResolvedValue({ execution_available: true, bridge_enabled: false })
+    if (state === 'unknown') mocks.runtime.mockResolvedValue({ execution_available: true })
+    if (state === 'failed') mocks.runtime.mockRejectedValue(new Error('private-runtime-diagnostic'))
+    mountModal(); await choosePlatform('OpenAI')
+    await act(async () => {})
+    expect(screen.queryByTestId('codex-cli-create-settings')).toBeNull()
+    expect(document.body).not.toHaveTextContent('private-runtime-diagnostic')
+  })
+
+  it('initializes the official CLI config and saves it with a new OAuth session import', async () => {
+    await openCodexImport()
+    expect(byTestId('codex-cli-create-config')).toHaveValue(defaultConfig)
+    await clickElement(byTestId('codex-cli-create-mode')); await importSession()
+    expect(mocks.importSession.mock.calls[0][0].credential_extras.codex_cli).toEqual({ enabled: true, config_toml: defaultConfig })
+  })
+
+  it('retains an edited CLI config across both OAuth steps', async () => {
+    mountModal(); await choosePlatform('OpenAI')
+    await clickElement(byTestId('codex-cli-create-mode'))
+    await inputElement(byTestId('codex-cli-create-config'), { target: { value: 'sandbox_mode = "read-only"' } })
+    await fillName('CLI OAuth'); await submit()
+    expect(byTestId('codex-cli-create-config')).toHaveValue('sandbox_mode = "read-only"')
+    await importSession()
+    expect(mocks.importSession.mock.calls[0][0].credential_extras.codex_cli).toEqual({ enabled: true, config_toml: 'sandbox_mode = "read-only"' })
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('does not copy an enabled CLI draft into PAT imports', async () => {
+    await openCodexImport(); await clickElement(byTestId('codex-cli-create-mode')); await importPAT()
+    expect(screen.queryByTestId('codex-cli-create-settings')).toBeNull()
+    expect(mocks.importPAT.mock.calls[0][0].credential_extras?.codex_cli).toBeUndefined()
+  })
+
+  it('does not copy an enabled CLI draft into Agent Identity imports', async () => {
+    await openCodexImport(); await clickElement(byTestId('codex-cli-create-mode'))
+    await clickElement(screen.getByDisplayValue('agent_identity'))
+    expect(screen.queryByTestId('codex-cli-create-settings')).toBeNull()
+    await importSession(JSON.stringify({ auth_mode: 'agentIdentity', agent_identity: { agent_runtime_id: 'runtime' } }))
+    expect(mocks.importSession.mock.calls[0][0].credential_extras?.codex_cli).toBeUndefined()
+  })
+
+  it('saves an API-key CLI switch and server default in the first write', async () => {
+    await openAPIKey(); expect(byTestId('codex-cli-create-config')).toHaveValue(defaultConfig)
+    await clickElement(byTestId('codex-cli-create-mode')); await submit()
+    await waitFor(() => expect(payload().credentials.codex_cli).toEqual({ enabled: true, config_toml: defaultConfig }))
+  })
+
+  it.each(['off', 'pending', 'failed'])('omits hidden API-key CLI configuration while status is %s', async (state) => {
+    if (state === 'off') mocks.runtime.mockResolvedValue({ execution_available: true, bridge_enabled: false })
+    if (state === 'pending') mocks.runtime.mockReturnValue(new Promise(() => {}))
+    if (state === 'failed') mocks.runtime.mockRejectedValue(new Error('private-runtime-error'))
+    await openAPIKey(); await submit(); await waitFor(() => expect(mocks.create).toHaveBeenCalled())
+    expect(screen.queryByTestId('codex-cli-create-settings')).toBeNull()
+    expect(payload().credentials.codex_cli).toBeUndefined()
+  })
+
+  it.each(['device', 'off'])('persists the explicit %s fingerprint default for new imports', async (mode) => {
+    await openCodexImport()
+    if (mode === 'off') {
+      await chooseSelect('create-codex-fingerprint-mode-select', 'admin.accounts.openai.codexFingerprintOff')
+    } else expect(byTestId('create-codex-fingerprint-mode-select')).toHaveTextContent('admin.accounts.openai.codexFingerprintDevice')
+    await importSession()
+    expect(mocks.importSession.mock.calls[0][0].extra.codex_fingerprint_mode).toBe(mode)
+  })
+
+  it.each(['refresh', 'mobile-refresh'])('saves CLI settings in the first %s OAuth writes', async (method) => {
+    mocks.refresh.mockResolvedValueOnce({ access_token: 'access-one', refresh_token: 'refresh-one', chatgpt_account_id: 'workspace-one' })
+      .mockResolvedValueOnce({ access_token: 'access-two', refresh_token: 'refresh-two', chatgpt_account_id: 'workspace-two' })
+    await openCodexImport(); await clickElement(byTestId('codex-cli-create-mode'))
+    await inputElement(byTestId('codex-cli-create-config'), { target: { value: 'sandbox_mode = "read-only"' } })
+    await clickElement(screen.getByDisplayValue(method === 'refresh' ? 'refresh_token' : 'mobile_refresh_token'))
+    await inputElement(screen.getByPlaceholderText('admin.accounts.oauth.openai.refreshTokenPlaceholder'), { target: { value: 'refresh-one\nrefresh-two' } })
+    expect(screen.getByDisplayValue(method === 'refresh' ? 'refresh_token' : 'mobile_refresh_token')).toBeChecked()
+    expect(screen.getByPlaceholderText('admin.accounts.oauth.openai.refreshTokenPlaceholder')).toHaveValue('refresh-one\nrefresh-two')
+    expect(screen.getByText('admin.accounts.oauth.openai.validateAndCreate')).toBeEnabled()
+    await clickElement(screen.getByText('admin.accounts.oauth.openai.validateAndCreate'))
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(2))
+    expect(payload(0).credentials).toMatchObject({ access_token: 'access-one', chatgpt_account_id: 'workspace-one', codex_cli: { enabled: true, config_toml: 'sandbox_mode = "read-only"' } })
+    expect(payload(1).credentials).toMatchObject({ access_token: 'access-two', chatgpt_account_id: 'workspace-two', codex_cli: { enabled: true, config_toml: 'sandbox_mode = "read-only"' } })
+  })
+
+  it('saves CLI settings in the first device OAuth write', async () => {
+    mocks.startDevice.mockResolvedValue({ session_id: 'device-session', user_code: 'code', verification_url: 'https://example.test/device', interval_seconds: 1 })
+    mocks.pollDevice.mockResolvedValue({ access_token: 'device-access', refresh_token: 'device-refresh', chatgpt_account_id: 'device-workspace' })
+    await openCodexImport(); await clickElement(byTestId('codex-cli-create-mode'))
+    await inputElement(byTestId('codex-cli-create-config'), { target: { value: 'sandbox_mode = "read-only"' } })
+    await clickElement(screen.getByDisplayValue('device_code'))
+    await clickElement(screen.getByText('admin.accounts.oauth.openai.startDeviceCode'))
+    await waitFor(() => expect(mocks.create).toHaveBeenCalled(), { timeout: 3000 })
+    expect(payload().credentials.codex_cli).toEqual({ enabled: true, config_toml: 'sandbox_mode = "read-only"' })
+  })
+
+  it.each(['agent_identity', 'codex_pat'])('hides the task reservation for %s input', async (method) => {
+    await openCodexImport()
+    await clickElement(screen.getByDisplayValue(method === 'agent_identity' ? 'agent_identity' : 'codex_pat'))
+    expect(screen.queryByTestId('codex-cli-task-only')).toBeNull()
+  })
+
+  it('hides the task reservation for API Key and gates OAuth reservation on the account bridge', async () => {
+    mountModal(); await choosePlatform('OpenAI'); await chooseType('API Key')
+    expect(screen.queryByTestId('codex-cli-task-only')).toBeNull()
+    await chooseType('OAuth'); await fillName(); await submit()
+    expect(byTestId('codex-cli-task-only')).toBeDisabled()
+    await clickElement(byTestId('codex-cli-create-mode'))
+    expect(byTestId('codex-cli-task-only')).toBeEnabled()
+  })
+})
+
+describe('Gemini upstream cache, tiers and Vertex API key auth', async () => {
+  it('offers explicit cache only for a custom URL and persists its TTL', async () => {
+    await openAPIKey('Gemini')
+    expect(screen.queryByTestId('explicit-cache-upstream-section')).toBeNull()
+    await changeElement(screen.getByPlaceholderText('https://generativelanguage.googleapis.com'), { target: { value: 'https://upstream.example.com' } })
+    await clickElement(byTestId('explicit-cache-upstream-toggle'))
+    await changeElement(byTestId('explicit-cache-upstream-max-ttl'), { target: { value: '1800' } })
+    await submit(); await waitFor(() => expect(payload().credentials).toMatchObject({ base_url: 'https://upstream.example.com', explicit_cache_upstream: true, explicit_cache_upstream_max_ttl_seconds: 1800 }))
+  })
+
+  it('offers AI Studio tier only for the official URL and omits a stale tier on custom URLs', async () => {
+    await openAPIKey('Gemini'); expect(byTestId('gemini-apikey-note')).toBeVisible()
+    await chooseSelect('gemini-apikey-tier', 'admin.accounts.gemini.tier.aiStudio.paid')
+    await changeElement(screen.getByPlaceholderText('https://generativelanguage.googleapis.com'), { target: { value: 'https://upstream.example.com' } })
+    expect(screen.queryByTestId('gemini-apikey-tier')).toBeNull()
+    expect(screen.queryByTestId('gemini-apikey-note')).toBeNull()
+    await submit(); await waitFor(() => expect(payload().credentials).not.toHaveProperty('tier_id'))
+  })
+
+  it('shows the OAuth tier fallback only on OAuth', async () => {
+    mountModal(); await choosePlatform('Gemini'); await chooseType('admin.accounts.gemini.accountType.oauthTitle')
+    expect(byTestId('gemini-oauth-tier')).toBeVisible(); expect(screen.queryByTestId('gemini-apikey-note')).toBeNull()
+  })
+
+  it('retains the selected AI Studio tier for the official URL', async () => {
+    await openAPIKey('Gemini'); await chooseSelect('gemini-apikey-tier', 'admin.accounts.gemini.tier.aiStudio.paid')
+    await submit(); await waitFor(() => expect(payload().credentials).toMatchObject({ base_url: 'https://generativelanguage.googleapis.com', tier_id: 'aistudio_paid' }))
+  })
+
+  it.each([false, true])('creates Gemini Vertex API-key credentials (project present: %s)', async (withProject) => {
+    mountModal(); await choosePlatform('Gemini'); await chooseType('admin.accounts.vertexLabel'); await clickElement(byTestId('vertex-auth-mode-apikey')); await fillName()
+    await changeElement(byTestId('vertex-api-key-input'), { target: { value: ' vertex-key ' } })
+    if (withProject) await changeElement(byTestId('vertex-api-key-project-id-input'), { target: { value: ' my-project ' } })
+    await submit(); await waitFor(() => expect(payload()).toMatchObject({ platform: 'gemini', type: 'service_account' }))
+    expect(payload().credentials).toEqual({ auth_mode: 'apikey', api_key: 'vertex-key', location: 'global', tier_id: 'vertex', ...(withProject ? { project_id: 'my-project' } : {}) })
+  })
+
+  it('keeps Anthropic Vertex on Service Account JSON only', async () => {
+    mountModal(); await clickText('admin.accounts.vertexLabel', byTour('account-form-type'))
+    expect(screen.queryByTestId('vertex-auth-mode-apikey')).toBeNull(); expect(screen.queryByTestId('vertex-api-key-input')).toBeNull()
+  })
+})
+
+describe('Ollama Cloud protocol and credit boundaries', async () => {
+  async function openOllama() { mountModal(); await choosePlatform('Ollama'); await fillName(); await fillApiKey('sk-ollama') }
+
+  it('defaults to adaptive native endpoints with Anthropic lacking /v1', async () => {
+    mountModal(); await choosePlatform('Ollama')
+    expect(byTestId('cn-adaptive-base-url-chat_completions')).toHaveValue('https://ollama.com/v1')
+    expect(byTestId('cn-adaptive-base-url-anthropic')).toHaveValue('https://ollama.com')
+    expect(byTestId('cn-adaptive-base-url-responses')).toHaveValue('https://ollama.com/v1')
+  })
+
+  it('creates adaptive legacy credentials with a priced model whitelist and no credit', async () => {
+    await openOllama(); await submit(); await waitFor(() => expect(payload().credentials).toMatchObject({ account_mode: 'ollama_legacy', api_protocol: 'adaptive', base_url: 'https://ollama.com/v1', api_base_urls: { chat_completions: 'https://ollama.com/v1', anthropic: 'https://ollama.com', responses: 'https://ollama.com/v1' } }))
+    expect(payload().credentials).not.toHaveProperty('monthly_credit_usd')
+    expect(Object.keys(payload().credentials.model_mapping as object).length).toBeGreaterThan(0)
+  })
+
+  it('locks Anthropic base URL without a duplicate /v1', async () => {
+    await openOllama(); await clickText('admin.accounts.cnProviders.apiProtocol.anthropic')
+    expect(document.querySelector('form#create-account-form input[type="text"][value^="https://ollama.com"]')).toHaveValue('https://ollama.com')
+  })
+
+  it.each([60, 300])('creates credits mode with %s USD', async (amount) => {
+    await openOllama(); await clickText('admin.accounts.ollamaCloud.accountMode.credits')
+    if (amount === 300) await clickElement(byTestId('ollama-credit-preset-300'))
+    await submit(); await waitFor(() => expect(payload().credentials).toMatchObject({ account_mode: 'ollama_credits', monthly_credit_usd: amount }))
+  })
+
+  it.each(['0', '-1', ''])('rejects credits mode without a positive amount (%s)', async (amount) => {
+    await openOllama(); await clickText('admin.accounts.ollamaCloud.accountMode.credits')
+    await changeElement(byTestId('ollama-monthly-credit-usd'), { target: { value: amount } }); await submit()
+    await waitFor(() => expect(mocks.error).toHaveBeenCalledWith('admin.accounts.ollamaCloud.accountMode.monthlyCreditUsdInvalid'))
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(screen.getByPlaceholderText('admin.accounts.enterAccountName')).toHaveValue('account')
+  })
+
+  it('creates a locked protocol without adaptive URLs or credit', async () => {
+    await openOllama(); await clickText('admin.accounts.cnProviders.apiProtocol.chatCompletions'); await submit()
+    await waitFor(() => expect(payload().credentials).toMatchObject({ account_mode: 'ollama_legacy', api_protocol: 'chat_completions', base_url: 'https://ollama.com/v1' }))
+    expect(payload().credentials).not.toHaveProperty('api_base_urls'); expect(payload().credentials).not.toHaveProperty('monthly_credit_usd')
+  })
+})
+
+describe('OpenAI default service-tier downgrade override', async () => {
+  it('defaults off on official URL and omits it', async () => {
+    await openAPIKey()
+    expect(byTestId('openai-ignore-default-service-tier-downgrade-toggle')).toBeDisabled()
+    expect(byTestId('openai-ignore-default-service-tier-downgrade-toggle')).toHaveAttribute('aria-checked', 'false')
+    await submit(); await waitFor(() => expect(mocks.create).toHaveBeenCalled())
+    expect(payload().extra).not.toHaveProperty('openai_ignore_default_service_tier_downgrade')
+  })
+
+  it('shows the custom URL hint and persists an explicit opt-in', async () => {
+    await openAPIKey(); await changeElement(screen.getByPlaceholderText('https://api.openai.com'), { target: { value: 'http://127.0.0.1:8080/v1' } })
+    expect(byTestId('openai-ignore-default-service-tier-downgrade-custom-base-url-hint')).toBeVisible()
+    await clickElement(byTestId('openai-ignore-default-service-tier-downgrade-toggle')); await submit()
+    await waitFor(() => expect(payload().extra?.openai_ignore_default_service_tier_downgrade).toBe(true))
+  })
+
+  it.each(['platform', 'type'])('resets on %s switch and omits the stale value', async (switchKind) => {
+    await openAPIKey(); await changeElement(screen.getByPlaceholderText('https://api.openai.com'), { target: { value: 'https://relay.example/v1' } })
+    await clickElement(byTestId('openai-ignore-default-service-tier-downgrade-toggle'))
+    if (switchKind === 'platform') await choosePlatform('Kimi'); else await chooseType('OAuth')
+    expect(screen.queryByTestId('openai-ignore-default-service-tier-downgrade-toggle')).toBeNull()
+    if (switchKind === 'platform') { await choosePlatform('OpenAI'); await chooseType('API Key') } else await chooseType('API Key')
+    expect(byTestId('openai-ignore-default-service-tier-downgrade-toggle')).toHaveAttribute('aria-checked', 'false')
+    await submit(); await waitFor(() => expect(mocks.create).toHaveBeenCalled())
+    expect(payload().extra).not.toHaveProperty('openai_ignore_default_service_tier_downgrade')
+  })
+})
+
+describe('platform catalog and provider-specific creation', async () => {
+  const customCatalog = {
+    platforms: [...BUILTIN_PLATFORM_CATALOG.platforms,
+      { id: 'acme_router', display_name: 'Acme Router', gateway: 'openai', cn_provider: false, multi_protocol: { default_mode: 'standard', routing: 'by_model', modes: [
+        { mode: 'standard', base_urls: { chat_completions: 'https://api.acme-router.example/provider/v1', anthropic: 'https://api.acme-router.example/provider' }, protocol_rules: [{ pattern: 'claude-*', protocol: 'anthropic' }] },
+        { mode: 'team', base_urls: { chat_completions: 'https://team.acme-router.example/provider/v1', anthropic: 'https://team.acme-router.example/provider' }, protocol_rules: [{ pattern: 'sonnet-*', protocol: 'anthropic' }] },
+      ] } },
+      { id: 'acme_chat', display_name: 'Acme Chat', gateway: 'openai', cn_provider: false, multi_protocol: { default_mode: 'pass', routing: 'by_inbound', modes: [{ mode: 'pass', base_urls: { chat_completions: 'https://api.acme-chat.example/v1' } }] } },
+    ], composite_precedence: [...BUILTIN_PLATFORM_CATALOG.composite_precedence, 'acme_router', 'acme_chat'],
+  }
+
+  it('groups CN providers above aggregators', async () => {
+    mountModal()
+    expect(within(byTestId('platform-row-cn')).getAllByRole('button').map(b => b.textContent?.trim())).toEqual(['Kimi', 'Zhipu GLM', 'DeepSeek', 'MiniMax', 'StepFun'])
+    expect(within(byTestId('platform-row-aggregators')).getAllByRole('button').map(b => b.textContent?.trim())).toEqual(['OpenCode', 'Command Code', 'Cline', 'Ollama'])
+  })
+
+  it('creates a by-model provider from profile defaults without unsupported endpoints or model restrictions', async () => {
+    setPlatformCatalog(customCatalog); mountModal(); await clickElement(byTestId('platform-button-acme_router')); await fillName(); await fillApiKey('sk-cc'); await submit()
+    await waitFor(() => expect(payload()).toMatchObject({ platform: 'acme_router', type: 'apikey', credentials: { api_key: 'sk-cc', account_mode: 'standard', api_protocol: 'adaptive', base_url: 'https://api.acme-router.example/provider/v1', api_base_urls: { chat_completions: 'https://api.acme-router.example/provider/v1', anthropic: 'https://api.acme-router.example/provider' }, protocol_rules: [{ pattern: 'claude-*', protocol: 'anthropic' }] } }))
+    expect(payload().credentials.api_base_urls).not.toHaveProperty('responses'); expect(payload().credentials).not.toHaveProperty('model_mapping')
+  })
+
+  it('switches provider endpoints and default rules with mode', async () => {
+    setPlatformCatalog(customCatalog); mountModal(); await clickElement(byTestId('platform-button-acme_router'))
+    await clickElement(within(byTestId('generic-account-mode')).getAllByRole('button')[1]!); await fillName(); await fillApiKey('sk-cc'); await submit()
+    await waitFor(() => expect(payload().credentials).toMatchObject({ account_mode: 'team', base_url: 'https://team.acme-router.example/provider/v1', api_base_urls: { chat_completions: 'https://team.acme-router.example/provider/v1', anthropic: 'https://team.acme-router.example/provider' }, protocol_rules: [{ pattern: 'sonnet-*', protocol: 'anthropic' }] }))
+  })
+
+  it('creates a single-mode by-inbound provider without mode selector or rules', async () => {
+    setPlatformCatalog(customCatalog); mountModal(); await clickElement(byTestId('platform-button-acme_chat'))
+    expect(screen.queryByTestId('generic-account-mode')).toBeNull(); await fillName(); await fillApiKey('sk-acme-chat'); await submit()
+    await waitFor(() => expect(payload().credentials).toMatchObject({ account_mode: 'pass', api_protocol: 'adaptive', base_url: 'https://api.acme-chat.example/v1', api_base_urls: { chat_completions: 'https://api.acme-chat.example/v1' } }))
+    expect(payload().credentials).not.toHaveProperty('protocol_rules')
+  })
+
+  it('restores Kimi defaults after a server-only provider', async () => {
+    setPlatformCatalog(customCatalog); mountModal(); await clickElement(byTestId('platform-button-acme_router')); await choosePlatform('Kimi'); await fillName(); await fillApiKey('sk-kimi'); await submit()
+    await waitFor(() => expect(payload().credentials).toMatchObject({ account_mode: 'payg', base_url: 'https://api.moonshot.cn/v1' }))
+    expect(payload().credentials).not.toHaveProperty('protocol_rules')
+  })
+
+  it('creates Cline with only Chat Completions and no account type', async () => {
+    mountModal(); await choosePlatform('Cline'); expect(screen.queryByTestId('generic-account-mode')).toBeNull(); await fillName(); await fillApiKey('sk-cline'); await submit()
+    await waitFor(() => expect(payload()).toMatchObject({ platform: 'cline', credentials: { account_mode: 'payg', api_protocol: 'adaptive', base_url: 'https://api.cline.bot/api/v1', api_base_urls: { chat_completions: 'https://api.cline.bot/api/v1' } } }))
+    expect(payload().credentials).not.toHaveProperty('protocol_rules')
+    expect(payload().credentials.api_base_urls).not.toHaveProperty('responses'); expect(payload().credentials.api_base_urls).not.toHaveProperty('anthropic')
+  })
+
+  it.each([
+    ['Kimi', 'payg', { account_mode: 'payg', api_protocol: 'adaptive', base_url: 'https://api.moonshot.cn/v1', api_base_urls: { chat_completions: 'https://api.moonshot.cn/v1', anthropic: 'https://api.moonshot.cn/anthropic', responses: 'https://api.moonshot.cn/v1' } }],
+    ['Kimi', 'coding', { account_mode: 'coding', api_protocol: 'adaptive', base_url: 'https://api.kimi.com/coding/v1', api_base_urls: { chat_completions: 'https://api.kimi.com/coding/v1', anthropic: 'https://api.kimi.com/coding', responses: 'https://api.kimi.com/coding/v1' } }],
+    ['MiniMax', 'payg', { account_mode: 'payg', api_protocol: 'adaptive', base_url: 'https://api.minimaxi.com/v1', api_base_urls: { chat_completions: 'https://api.minimaxi.com/v1', anthropic: 'https://api.minimaxi.com/anthropic', responses: 'https://api.minimaxi.com/v1' } }],
+  ] as const)('creates adaptive %s %s endpoints', async (platform, mode, expected) => {
+    mountModal(); await choosePlatform(platform); if (mode === 'coding') await chooseMode('admin.accounts.cnProviders.accountMode.coding'); await fillName(); await fillApiKey('sk-provider'); await submit()
+    await waitFor(() => expect(payload().credentials).toMatchObject(expected))
+  })
+
+  it('saves international Step Plan as Chat Completions after region preset and mode change', async () => {
+    mountModal(); await choosePlatform('StepFun')
+    await changeElement(screen.getByRole('combobox'), 'global')
+    await chooseMode('admin.accounts.cnProviders.accountMode.coding'); await fillName(); await fillApiKey('step-key'); await submit()
+    await waitFor(() => expect(payload()).toMatchObject({ platform: 'stepfun', type: 'apikey', credentials: { region: 'global', api_key: 'step-key', account_mode: 'coding', api_protocol: 'chat_completions', base_url: 'https://api.stepfun.ai/step_plan/v1' } }))
+    expect(payload().credentials.api_base_urls).toBeUndefined()
+  })
+
+  it('uses the edited adaptive Chat endpoint in preview credentials', async () => {
+    mountModal(); await choosePlatform('Kimi'); await changeElement(byTestId('cn-adaptive-base-url-chat_completions'), { target: { value: 'https://relay.example.com/v1' } }); await fillApiKey('sk-relay')
+    expect(byTestId('model-whitelist-selector')).toHaveAttribute('data-sync', expect.stringContaining('"base_url":"https://relay.example.com/v1"'))
+  })
+
+  it('submits OpenCode Zen default rules and endpoints', async () => {
+    mountModal(); await choosePlatform('OpenCode'); await fillName(); await fillApiKey('sk-opencode-zen'); await submit()
+    await waitFor(() => expect(payload().credentials).toMatchObject({ account_mode: 'zen', api_protocol: 'adaptive', base_url: 'https://opencode.ai/zen/v1', api_base_urls: { chat_completions: 'https://opencode.ai/zen/v1', anthropic: 'https://opencode.ai/zen', responses: 'https://opencode.ai/zen/v1' }, protocol_rules: zenRules }))
+  })
+
+  it('submits OpenCode GO rules and endpoints after mode switch', async () => {
+    mountModal(); await choosePlatform('OpenCode'); await chooseMode('admin.accounts.opencodeGo.accountMode.go'); await fillName(); await fillApiKey('sk-opencode-go'); await submit()
+    await waitFor(() => expect(payload().credentials).toMatchObject({ account_mode: 'go', api_protocol: 'adaptive', base_url: 'https://opencode.ai/zen/go/v1', api_base_urls: { chat_completions: 'https://opencode.ai/zen/go/v1', anthropic: 'https://opencode.ai/zen/go', responses: 'https://opencode.ai/zen/go/v1' }, protocol_rules: [
+      { pattern: 'grok-*', protocol: 'responses' }, { pattern: 'gpt-*', protocol: 'responses' }, { pattern: 'muse-spark-*', protocol: 'responses' }, { pattern: 'minimax-*', protocol: 'anthropic' }, { pattern: 'qwen*', protocol: 'anthropic' },
+    ] }))
+  })
+})
+
+describe('Anthropic setup-token branch', () => {
+  it('generates the setup-token URL rather than the OAuth URL', async () => {
+    mountModal(); await clickElement(screen.getByDisplayValue('setup-token')); await fillName('setup token'); await submit()
+    await clickElement(screen.getByText('admin.accounts.oauth.generateAuthUrl'))
+    await waitFor(() => expect(mocks.generateAuthUrl).toHaveBeenCalledWith('/admin/accounts/generate-setup-token-url', {}))
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+})
+
+describe('Grok account creation', () => {
+  it('offers API Key beside OAuth with the official xAI default and exact payload', async () => {
+    mountModal(); await choosePlatform('Grok')
+    expect(byTour('account-form-type')).toHaveTextContent('OAuth')
+    await clickElement(byTestId('grok-account-type-api-key'))
+    expect(screen.getByPlaceholderText('https://api.x.ai/v1')).toHaveValue('https://api.x.ai/v1')
+    expect(screen.getByPlaceholderText('xai-...')).toHaveAttribute('type', 'password')
+    await fillName('Grok key'); await fillApiKey('xai-synthetic'); await submit()
+    await waitFor(() => expect(payload()).toMatchObject({ platform: 'grok', type: 'apikey', credentials: { api_key: 'xai-synthetic', base_url: 'https://api.x.ai/v1' } }))
+  })
+
+  it('exposes custom upstream URL and header override only for OAuth', async () => {
+    mountModal(); await choosePlatform('Grok')
+    expect(byTestId('grok-custom-base-url-toggle')).toBeVisible()
+    expect(screen.getByText('admin.accounts.headerOverride.title')).toBeVisible()
+    await clickElement(byTestId('grok-account-type-api-key'))
+    expect(screen.queryByTestId('grok-custom-base-url-toggle')).toBeNull()
+    expect(screen.queryByTestId('grok-custom-base-url-input')).toBeNull()
+  })
+
+  it.each(['refresh', 'sso'])('validates and applies Grok upstream config on the %s create path', async (method) => {
+    mountModal(); await choosePlatform('Grok'); await fillName('Grok OAuth')
+    await clickElement(byTestId('grok-custom-base-url-toggle'))
+    await changeElement(byTestId('grok-custom-base-url-input'), 'https://grok-relay.example/v1')
+    const headerSection = screen.getByText('admin.accounts.headerOverride.title').closest('div.border-t') as HTMLElement
+    await clickElement(within(headerSection).getByRole('switch'))
+    await clickElement(byTestId('header-override-editor'))
+    await submit()
+    await clickElement(screen.getByDisplayValue(method === 'refresh' ? 'refresh_token' : 'sso_cookie'))
+    const placeholder = method === 'refresh' ? 'admin.accounts.oauth.grok.refreshTokenPlaceholder' : 'admin.accounts.oauth.grok.ssoCookiePlaceholder'
+    await inputElement(screen.getByPlaceholderText(placeholder), method === 'refresh' ? 'synthetic-refresh' : 'synthetic-sso')
+    await clickElement(screen.getByText(method === 'refresh' ? 'admin.accounts.oauth.grok.validateAndCreate' : 'admin.accounts.oauth.grok.convertSSOAndCreate'))
+    if (method === 'refresh') {
+      await waitFor(() => expect(payload().credentials).toMatchObject({ base_url: 'https://grok-relay.example/v1', header_override_enabled: true, header_overrides: { 'x-test': 'synthetic' } }))
+      expect(JSON.stringify(payload())).not.toContain('synthetic-refresh')
+    } else {
+      await waitFor(() => expect(mocks.grokSSO).toHaveBeenCalled())
+      expect(mocks.grokSSO.mock.calls[0][0].credentials).toMatchObject({ base_url: 'https://grok-relay.example/v1', header_override_enabled: true, header_overrides: { 'x-test': 'synthetic' } })
+      expect(mocks.grokSSO.mock.calls[0][0].credentials).not.toHaveProperty('sso_tokens')
+      expect(mocks.grokSSO.mock.calls[0][0].credentials).not.toHaveProperty('password')
+    }
+  })
+
+  it.each(['refresh', 'sso'])('rejects invalid Grok upstream config before %s side effects', async (method) => {
+    mountModal(); await choosePlatform('Grok'); await fillName('Grok invalid')
+    await clickElement(byTestId('grok-custom-base-url-toggle'))
+    await changeElement(byTestId('grok-custom-base-url-input'), 'file:///etc/passwd')
+    await submit()
+    await clickElement(screen.getByDisplayValue(method === 'refresh' ? 'refresh_token' : 'sso_cookie'))
+    const placeholder = method === 'refresh' ? 'admin.accounts.oauth.grok.refreshTokenPlaceholder' : 'admin.accounts.oauth.grok.ssoCookiePlaceholder'
+    await inputElement(screen.getByPlaceholderText(placeholder), 'synthetic-secret')
+    await clickElement(screen.getByText(method === 'refresh' ? 'admin.accounts.oauth.grok.validateAndCreate' : 'admin.accounts.oauth.grok.convertSSOAndCreate'))
+    await waitFor(() => expect(mocks.error).toHaveBeenCalledWith('admin.accounts.grokCustomBaseUrl.invalid'))
+    expect(mocks.grokRefresh).not.toHaveBeenCalled(); expect(mocks.grokSSO).not.toHaveBeenCalled(); expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('hides the password authorization option', async () => {
+    mountModal(); await choosePlatform('Grok'); await fillName('Grok OAuth'); await submit()
+    expect(screen.queryByText('admin.accounts.oauth.grok.emailPasswordAuth')).toBeNull()
+  })
+})
+
+describe('validation, failure retention and duplicate prevention', async () => {
+  it.each(['name', 'key'])('blocks API-key creation when %s is missing', async (missing) => {
+    mountModal(); await choosePlatform('OpenAI'); await chooseType('API Key')
+    if (missing === 'name') await fillApiKey(); else await fillName()
+    await submit(); await waitFor(() => expect(mocks.error).toHaveBeenCalledWith(missing === 'name' ? 'admin.accounts.pleaseEnterAccountName' : 'admin.accounts.pleaseEnterApiKey'))
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('requires an OAuth account name before advancing', async () => {
+    mountModal(); await choosePlatform('OpenAI'); await submit()
+    await waitFor(() => expect(mocks.error).toHaveBeenCalledWith('admin.accounts.pleaseEnterAccountName'))
+    expect(screen.getByPlaceholderText('admin.accounts.enterAccountName')).toBeVisible()
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('retains the failed draft and permits a successful retry', async () => {
+    mocks.create.mockRejectedValueOnce({ response: { data: { message: 'upstream rejected synthetic key' } } })
+    await openAPIKey(); await submit()
+    await waitFor(() => expect(mocks.error).toHaveBeenCalledWith('upstream rejected synthetic key'))
+    expect(screen.getByPlaceholderText('admin.accounts.enterAccountName')).toHaveValue('account')
+    expect(document.querySelector('form#create-account-form input[type="password"]')).toHaveValue('test-api-key')
+    await submit(); await waitFor(() => expect(mocks.created).toHaveBeenCalledOnce())
+    expect(mocks.create).toHaveBeenCalledTimes(2)
+  })
+
+  it('prevents duplicate creation while the first submission is pending', async () => {
+    let resolve!: (value: { id: number }) => void
+    mocks.create.mockReturnValue(new Promise<void>((yes) => { resolve = yes }))
+    await openAPIKey(); await submit(); await submit()
+    expect(mocks.create).toHaveBeenCalledOnce()
+    await act(async () => resolve({ id: 42 }))
+  })
+})

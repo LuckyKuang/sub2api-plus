@@ -1838,6 +1838,9 @@
       "status": "pending",
       "notes": [
         "Initial pending mapping generated from the frozen Vue inventory."
+      ],
+      "tests": [
+        "frontend-react/src/components/account/__tests__/CreateAccountModal.spec.tsx"
       ]
     },
     {
@@ -2208,20 +2211,20 @@
     },
     {
       "vue": "frontend/src/components/account/__tests__/CreateAccountModal.grok.spec.ts",
-      "react": "frontend-react/src/components/account/__tests__/CreateAccountModal.grok.test.tsx",
+      "react": "frontend-react/src/components/account/__tests__/CreateAccountModal.spec.tsx",
       "ownerTask": "7.9",
       "status": "pending",
       "notes": [
-        "Initial pending mapping generated from the frozen Vue inventory."
+        "React behavior suite added; full feature and screenshot review remains pending."
       ]
     },
     {
       "vue": "frontend/src/components/account/__tests__/CreateAccountModal.spec.ts",
-      "react": "frontend-react/src/components/account/__tests__/CreateAccountModal.test.tsx",
+      "react": "frontend-react/src/components/account/__tests__/CreateAccountModal.spec.tsx",
       "ownerTask": "7.9",
       "status": "pending",
       "notes": [
-        "Initial pending mapping generated from the frozen Vue inventory."
+        "React behavior suite added; full feature and screenshot review remains pending."
       ]
     },
     {

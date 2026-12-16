@@ -310,6 +310,12 @@ export default function CreateAccountModal(props: Props) {
 
     // Refs
     const oauthFlowRef = ref<OAuthFlowExposed | null>(null)
+    const oauthInputMethod = ref<AuthInputMethod>('manual')
+    const currentOAuthInputMethod = (): AuthInputMethod => {
+      const exposed = oauthFlowRef.value?.inputMethod as unknown as { value?: AuthInputMethod } | AuthInputMethod | undefined
+      const childMethod = exposed && typeof exposed === 'object' && 'value' in exposed ? exposed.value : exposed
+      return oauthInputMethod.value === 'manual' ? (childMethod ?? oauthInputMethod.value) : oauthInputMethod.value
+    }
     const openaiDeviceCode = ref<{
       session_id: string
       user_code: string
@@ -1116,10 +1122,10 @@ export default function CreateAccountModal(props: Props) {
       return accountCategory.value === 'oauth-based'
     })
 
-    const isGrokSSOInputMethod = computed(() => form.platform === 'grok' && oauthFlowRef.value?.inputMethod === 'sso_cookie')
+    const isGrokSSOInputMethod = computed(() => form.platform === 'grok' && currentOAuthInputMethod() === 'sso_cookie')
 
     const isManualInputMethod = computed(() => {
-      return oauthFlowRef.value?.inputMethod === 'manual'
+      return currentOAuthInputMethod() === 'manual'
     })
 
     const expiresAtInput = computed({
@@ -1212,6 +1218,7 @@ export default function CreateAccountModal(props: Props) {
       () => form.platform,
       (newPlatform) => {
         oauthFlowGeneration += 1
+        oauthInputMethod.value = 'manual'
         openaiDeviceCodeGeneration += 1
         openaiDeviceCode.value = null
         openaiDeviceCodePolling.value = false
@@ -1672,7 +1679,7 @@ export default function CreateAccountModal(props: Props) {
     }
 
     const submitCreateAccount = async (payload: CreateAccountRequest, run = oauthFlowGeneration) => {
-      if (run !== oauthFlowGeneration) return
+      if (run !== oauthFlowGeneration || submitting.value) return
       const owner = Symbol('account-create')
       createSubmissionOwner = owner
       const isCurrent = () => run === oauthFlowGeneration && createSubmissionOwner === owner
@@ -1729,6 +1736,7 @@ export default function CreateAccountModal(props: Props) {
     // Methods
     const resetForm = () => {
       oauthFlowGeneration += 1
+      oauthInputMethod.value = 'manual'
       createSubmissionOwner = undefined
       submitting.value = false
       step.value = 1
@@ -1869,6 +1877,7 @@ export default function CreateAccountModal(props: Props) {
 
     const handleClose = () => {
       oauthFlowGeneration += 1
+      oauthInputMethod.value = 'manual'
       createSubmissionOwner = undefined
       submitting.value = false
       openaiOAuth.resetState()
@@ -2053,12 +2062,7 @@ export default function CreateAccountModal(props: Props) {
         return
       }
       clearMixedChannelDialog()
-      submitting.value = true
-      try {
-        await action()
-      } finally {
-        submitting.value = false
-      }
+      await action()
     }
 
     const handleMixedChannelCancel = () => {
@@ -2126,6 +2130,7 @@ export default function CreateAccountModal(props: Props) {
     }
 
     const handleSubmit = async () => {
+      if (submitting.value) return
       // For OAuth-based type, handle OAuth flow (goes to step 2)
       if (isOAuthFlow.value) {
         if (!isGrokSSOInputMethod.value && !form.name.trim()) {
@@ -2288,6 +2293,10 @@ export default function CreateAccountModal(props: Props) {
       }
 
       // For apikey type, create directly
+      if (!form.name.trim()) {
+        appStore.showError(t('admin.accounts.pleaseEnterAccountName'))
+        return
+      }
       if (!apiKeyValue.value.trim()) {
         appStore.showError(t('admin.accounts.pleaseEnterApiKey'))
         return
@@ -2415,6 +2424,9 @@ export default function CreateAccountModal(props: Props) {
       }
 
       form.credentials = credentials
+      if (form.platform === 'openai') {
+        applyOpenAIAccountUserAgent(credentials)
+      }
       const extra = buildAnthropicExtra(buildOpenAIExtra())
 
       await doCreateAccount({
@@ -2427,6 +2439,7 @@ export default function CreateAccountModal(props: Props) {
 
     const goBackToBasicInfo = () => {
       oauthFlowGeneration += 1
+      oauthInputMethod.value = 'manual'
       createSubmissionOwner = undefined
       submitting.value = false
       openaiDeviceCodeGeneration += 1
@@ -3055,7 +3068,7 @@ export default function CreateAccountModal(props: Props) {
         oauthClient.error.value = t('admin.accounts.oauth.openai.codexSessionEmpty')
         return
       }
-      if (oauthFlowRef.value?.inputMethod === 'agent_identity' && !isAgentIdentityImportContent(trimmed)) {
+      if (currentOAuthInputMethod() === 'agent_identity' && !isAgentIdentityImportContent(trimmed)) {
         oauthClient.error.value = t('admin.accounts.oauth.openai.agentIdentityInvalid')
         return
       }
@@ -3796,9 +3809,9 @@ export default function CreateAccountModal(props: Props) {
       }
     }
 
-    return { t, handleClose, goBackToBasicInfo, handleExchangeCode, handleSubmit, form, selectTypeSafePlatform, selectCNPlatform, selectOpenCodeGoPlatform, selectGenericMultiProtocolPlatform, selectOllamaCloudPlatform, handleZhipuLinkCreated, geminiHelpLinks, handleSelectGeminiOAuthType, handleVertexServiceAccountFile, handleVertexServiceAccountDrop, getAntigravityModelMappingKey, removeAntigravityModelMapping, addAntigravityModelMapping, addAntigravityPresetMapping, onCnPresetSelect, currentOpenCodeOrCNMode, getModelMappingKey, removeModelMapping, addModelMapping, addPresetMapping, MAX_POOL_MODE_RETRY_COUNT, DEFAULT_POOL_MODE_RETRY_COUNT, DEFAULT_POOL_MODE_RETRY_STATUS_CODES, toggleErrorCode, addCustomErrorCode, removeErrorCode, bedrockRegionOptions, quotaNotifyGlobalEnabled, quotaNotifyState, addTempUnschedRule, getTempUnschedRuleKey, moveTempUnschedRule, removeTempUnschedRule, browserTimeZone, toggleOpenAILongContextBilling, getOpenAICompactModelMappingKey, removeOpenAICompactModelMapping, addOpenAICompactModelMapping, toggleOpenAIEndpointCapability, handleGenerateUrl, handleStartOpenAIDeviceCode, handleCookieAuth, handleValidateRefreshToken, handleOpenAIValidateMobileRT, handleValidateSessionToken, handleOpenAIImportCodexSession, handleOpenAIImportCodexPAT, handleGrokImportSSO, handleGrokAuthorizePassword, geminiQuotaDocs, handleMixedChannelConfirm, handleMixedChannelCancel, submitting, isOAuthFlow, step, canExchangeCode, currentOAuthLoading, isManualInputMethod, oauthStepTitle, openaiAccountUserAgent, outboundIdentitySelection, isGrokSSOInputMethod, extraMultiProtocolPlatforms, accountCategory, openCodeAccountMode, cnAccentActiveClass, cnAccentIconClass, isOpenCodeGoPlatform, ollamaAccountMode, ollamaMonthlyCreditUsdInput, genericAccountModes, accountMode, isGenericMultiProtocolPlatform, isCNPlatform, cnProtocolOptions, apiProtocol, isMultiProtocolPlatform, zhipuOrganization, zhipuProject, modelRestrictionMode, allowedModels, modelMappings, stepFunOAuthSession, showGeminiHelpDialog, apiKeyBaseUrl, geminiOAuthType, showAdvancedOAuth, geminiAIStudioOAuthEnabled, geminiTierGoogleOne, geminiTierGcp, geminiTierAIStudio, antigravityAccountType, antigravityProjectId, upstreamBaseUrl, upstreamApiKey, vertexAuthMode, vertexApiKey, vertexProjectId, vertexLocation, vertexUsesApiKey, vertexServiceAccountFileInput, vertexServiceAccountDragActive, vertexClientEmail, antigravityModelMappings, antigravityPresetMappings, addMethod, apiKeyBaseUrlPlaceholder, baseUrlHint, cnPresetPlatform, cnPresetMode, cnAdaptiveProtocolOptions, adaptiveBaseUrls, openCodeGoProtocolRules, routesByModel, apiKeyValuePlaceholder, apiKeyValue, apiKeyHint, stepFunUsageQuery, isOpenAIModelRestrictionDisabled, syncPreviewCredentials, upstreamModelsPreviewed, presetMappings, poolModeEnabled, poolModeRetryCount, poolModeRetryStatusCodesInput, explicitCacheUpstreamEnabled, explicitCacheUpstreamMaxTTL, customErrorCodesEnabled, selectedErrorCodes, customErrorCodeInput, headerOverrideEnabled, headerOverrideRows, headerOverrideAllowVariables, bedrockAuthMode, bedrockAccessKeyId, bedrockSecretAccessKey, bedrockSessionToken, bedrockApiKeyValue, bedrockRegion, bedrockForceGlobal, bedrockPresets, editQuotaLimit, editQuotaDailyLimit, editQuotaWeeklyLimit, editDailyResetMode, editDailyResetHour, editWeeklyResetMode, editWeeklyResetDay, editWeeklyResetHour, editResetTimezone, grokOAuthCustomBaseUrlEnabled, grokOAuthBaseUrl, tempUnschedEnabled, tempUnschedPresets, tempUnschedRules, tempUnschedScopeOptions, interceptWarmupRequests, windowCostEnabled, windowCostLimit, windowCostStickyReserve, sessionLimitEnabled, maxSessions, sessionIdleTimeout, rpmLimitEnabled, baseRpm, rpmStrategy, rpmStickyBuffer, umqModeOptions, userMsgQueueMode, sessionIdMaskingEnabled, cacheTTLOverrideEnabled, cacheTTLOverrideTarget, customBaseUrlEnabled, customBaseUrl, tlsFingerprintEnabled, tlsFingerprintLoadFailed, tlsFingerprintProfileOptions, tlsFingerprintProfileId, tlsFingerprintEligible, upstreamRequestIdHeader, expiresAtInput, openaiPassthroughEnabled, openaiPassthroughModelFilterEnabled, codexCLICreateSettings, codexCLIConfigTOML, codexCLIDraftTouched, oauthFlowRef, openaiOAuthSessionSharingEnabled, openaiFlattenNamespacesEnabled, codexCLIBridgeEnabled, codexCLITaskOnlyEnabled, openAIWSModeHintKey, openAIWSModeOptions, openaiResponsesWebSocketV2Mode, anthropicPassthroughEnabled, anthropicAPIKeyAuthScheme, webSearchEmulationMode, webSearchGlobalEnabled, openAILongContextBillingEnabled, hideAccountLongContextBilling, ignoreDefaultTierDowngrade, openAIIgnoreDefaultServiceTierDowngradeEnabled, codexCLIOnlyEnabled, codexFingerprintModeOptions, codexFingerprintMode, codexTimezoneOptions, codexEnvironmentTimezone, codexEgressCountryOptions, codexEgressCountry, openAICompactModeOptions, openAICompactMode, openAICompactModelMappings, openAIResponsesModeOptions, openAITextGenerationCapabilityEnabled, openAIResponsesMode, openAIImagesUrlToB64JsonEnabled, openAIEndpointCapabilityOptions, openAIEndpointCapabilities, openAIImageGenerationEnabled, openAIImageSizeTiers, autoPauseOnExpired, mixedScheduling, allowOverages, currentAuthUrl, currentSessionId, currentOAuthError, openaiDeviceCode, openaiDeviceCodePolling, showMixedChannelWarning, mixedChannelWarningMessageText }
+    return { t, handleClose, goBackToBasicInfo, handleExchangeCode, handleSubmit, form, selectTypeSafePlatform, selectCNPlatform, selectOpenCodeGoPlatform, selectGenericMultiProtocolPlatform, selectOllamaCloudPlatform, handleZhipuLinkCreated, geminiHelpLinks, handleSelectGeminiOAuthType, handleVertexServiceAccountFile, handleVertexServiceAccountDrop, getAntigravityModelMappingKey, removeAntigravityModelMapping, addAntigravityModelMapping, addAntigravityPresetMapping, onCnPresetSelect, currentOpenCodeOrCNMode, getModelMappingKey, removeModelMapping, addModelMapping, addPresetMapping, MAX_POOL_MODE_RETRY_COUNT, DEFAULT_POOL_MODE_RETRY_COUNT, DEFAULT_POOL_MODE_RETRY_STATUS_CODES, toggleErrorCode, addCustomErrorCode, removeErrorCode, bedrockRegionOptions, quotaNotifyGlobalEnabled, quotaNotifyState, addTempUnschedRule, getTempUnschedRuleKey, moveTempUnschedRule, removeTempUnschedRule, browserTimeZone, toggleOpenAILongContextBilling, getOpenAICompactModelMappingKey, removeOpenAICompactModelMapping, addOpenAICompactModelMapping, toggleOpenAIEndpointCapability, handleGenerateUrl, handleStartOpenAIDeviceCode, handleCookieAuth, handleValidateRefreshToken, handleOpenAIValidateMobileRT, handleValidateSessionToken, handleOpenAIImportCodexSession, handleOpenAIImportCodexPAT, handleGrokImportSSO, handleGrokAuthorizePassword, geminiQuotaDocs, handleMixedChannelConfirm, handleMixedChannelCancel, submitting, isOAuthFlow, step, canExchangeCode, currentOAuthLoading, isManualInputMethod, oauthStepTitle, openaiAccountUserAgent, outboundIdentitySelection, isGrokSSOInputMethod, extraMultiProtocolPlatforms, accountCategory, openCodeAccountMode, cnAccentActiveClass, cnAccentIconClass, isOpenCodeGoPlatform, ollamaAccountMode, ollamaMonthlyCreditUsdInput, genericAccountModes, accountMode, isGenericMultiProtocolPlatform, isCNPlatform, cnProtocolOptions, apiProtocol, isMultiProtocolPlatform, zhipuOrganization, zhipuProject, modelRestrictionMode, allowedModels, modelMappings, stepFunOAuthSession, showGeminiHelpDialog, apiKeyBaseUrl, geminiOAuthType, showAdvancedOAuth, geminiAIStudioOAuthEnabled, geminiTierGoogleOne, geminiTierGcp, geminiTierAIStudio, antigravityAccountType, antigravityProjectId, upstreamBaseUrl, upstreamApiKey, vertexAuthMode, vertexApiKey, vertexProjectId, vertexLocation, vertexUsesApiKey, vertexServiceAccountFileInput, vertexServiceAccountDragActive, vertexClientEmail, antigravityModelMappings, antigravityPresetMappings, addMethod, apiKeyBaseUrlPlaceholder, baseUrlHint, cnPresetPlatform, cnPresetMode, cnAdaptiveProtocolOptions, adaptiveBaseUrls, openCodeGoProtocolRules, routesByModel, apiKeyValuePlaceholder, apiKeyValue, apiKeyHint, stepFunUsageQuery, isOpenAIModelRestrictionDisabled, syncPreviewCredentials, upstreamModelsPreviewed, presetMappings, poolModeEnabled, poolModeRetryCount, poolModeRetryStatusCodesInput, explicitCacheUpstreamEnabled, explicitCacheUpstreamMaxTTL, customErrorCodesEnabled, selectedErrorCodes, customErrorCodeInput, headerOverrideEnabled, headerOverrideRows, headerOverrideAllowVariables, bedrockAuthMode, bedrockAccessKeyId, bedrockSecretAccessKey, bedrockSessionToken, bedrockApiKeyValue, bedrockRegion, bedrockForceGlobal, bedrockPresets, editQuotaLimit, editQuotaDailyLimit, editQuotaWeeklyLimit, editDailyResetMode, editDailyResetHour, editWeeklyResetMode, editWeeklyResetDay, editWeeklyResetHour, editResetTimezone, grokOAuthCustomBaseUrlEnabled, grokOAuthBaseUrl, tempUnschedEnabled, tempUnschedPresets, tempUnschedRules, tempUnschedScopeOptions, interceptWarmupRequests, windowCostEnabled, windowCostLimit, windowCostStickyReserve, sessionLimitEnabled, maxSessions, sessionIdleTimeout, rpmLimitEnabled, baseRpm, rpmStrategy, rpmStickyBuffer, umqModeOptions, userMsgQueueMode, sessionIdMaskingEnabled, cacheTTLOverrideEnabled, cacheTTLOverrideTarget, customBaseUrlEnabled, customBaseUrl, tlsFingerprintEnabled, tlsFingerprintLoadFailed, tlsFingerprintProfileOptions, tlsFingerprintProfileId, tlsFingerprintEligible, upstreamRequestIdHeader, expiresAtInput, openaiPassthroughEnabled, openaiPassthroughModelFilterEnabled, codexCLICreateSettings, codexCLIConfigTOML, codexCLIDraftTouched, oauthFlowRef, currentOAuthInputMethod, oauthInputMethod, openaiOAuthSessionSharingEnabled, openaiFlattenNamespacesEnabled, codexCLIBridgeEnabled, codexCLITaskOnlyEnabled, openAIWSModeHintKey, openAIWSModeOptions, openaiResponsesWebSocketV2Mode, anthropicPassthroughEnabled, anthropicAPIKeyAuthScheme, webSearchEmulationMode, webSearchGlobalEnabled, openAILongContextBillingEnabled, hideAccountLongContextBilling, ignoreDefaultTierDowngrade, openAIIgnoreDefaultServiceTierDowngradeEnabled, codexCLIOnlyEnabled, codexFingerprintModeOptions, codexFingerprintMode, codexTimezoneOptions, codexEnvironmentTimezone, codexEgressCountryOptions, codexEgressCountry, openAICompactModeOptions, openAICompactMode, openAICompactModelMappings, openAIResponsesModeOptions, openAITextGenerationCapabilityEnabled, openAIResponsesMode, openAIImagesUrlToB64JsonEnabled, openAIEndpointCapabilityOptions, openAIEndpointCapabilities, openAIImageGenerationEnabled, openAIImageSizeTiers, autoPauseOnExpired, mixedScheduling, allowOverages, currentAuthUrl, currentSessionId, currentOAuthError, openaiDeviceCode, openaiDeviceCodePolling, showMixedChannelWarning, mixedChannelWarningMessageText }
   }, props)
-  const { t, handleClose, goBackToBasicInfo, handleExchangeCode, handleSubmit, form, selectTypeSafePlatform, selectCNPlatform, selectOpenCodeGoPlatform, selectGenericMultiProtocolPlatform, selectOllamaCloudPlatform, handleZhipuLinkCreated, geminiHelpLinks, handleSelectGeminiOAuthType, handleVertexServiceAccountFile, handleVertexServiceAccountDrop, getAntigravityModelMappingKey, removeAntigravityModelMapping, addAntigravityModelMapping, addAntigravityPresetMapping, onCnPresetSelect, currentOpenCodeOrCNMode, getModelMappingKey, removeModelMapping, addModelMapping, addPresetMapping, MAX_POOL_MODE_RETRY_COUNT, DEFAULT_POOL_MODE_RETRY_COUNT, DEFAULT_POOL_MODE_RETRY_STATUS_CODES, toggleErrorCode, addCustomErrorCode, removeErrorCode, bedrockRegionOptions, quotaNotifyGlobalEnabled, quotaNotifyState, addTempUnschedRule, getTempUnschedRuleKey, moveTempUnschedRule, removeTempUnschedRule, browserTimeZone, toggleOpenAILongContextBilling, getOpenAICompactModelMappingKey, removeOpenAICompactModelMapping, addOpenAICompactModelMapping, toggleOpenAIEndpointCapability, handleGenerateUrl, handleStartOpenAIDeviceCode, handleCookieAuth, handleValidateRefreshToken, handleOpenAIValidateMobileRT, handleValidateSessionToken, handleOpenAIImportCodexSession, handleOpenAIImportCodexPAT, handleGrokImportSSO, handleGrokAuthorizePassword, geminiQuotaDocs, handleMixedChannelConfirm, handleMixedChannelCancel, submitting, isOAuthFlow, step, canExchangeCode, currentOAuthLoading, isManualInputMethod, oauthStepTitle, openaiAccountUserAgent, outboundIdentitySelection, isGrokSSOInputMethod, extraMultiProtocolPlatforms, accountCategory, openCodeAccountMode, cnAccentActiveClass, cnAccentIconClass, isOpenCodeGoPlatform, ollamaAccountMode, ollamaMonthlyCreditUsdInput, genericAccountModes, accountMode, isGenericMultiProtocolPlatform, isCNPlatform, cnProtocolOptions, apiProtocol, isMultiProtocolPlatform, zhipuOrganization, zhipuProject, modelRestrictionMode, allowedModels, modelMappings, stepFunOAuthSession, showGeminiHelpDialog, apiKeyBaseUrl, geminiOAuthType, showAdvancedOAuth, geminiAIStudioOAuthEnabled, geminiTierGoogleOne, geminiTierGcp, geminiTierAIStudio, antigravityAccountType, antigravityProjectId, upstreamBaseUrl, upstreamApiKey, vertexAuthMode, vertexApiKey, vertexProjectId, vertexLocation, vertexUsesApiKey, vertexServiceAccountFileInput, vertexServiceAccountDragActive, vertexClientEmail, antigravityModelMappings, antigravityPresetMappings, addMethod, apiKeyBaseUrlPlaceholder, baseUrlHint, cnPresetPlatform, cnPresetMode, cnAdaptiveProtocolOptions, adaptiveBaseUrls, openCodeGoProtocolRules, routesByModel, apiKeyValuePlaceholder, apiKeyValue, apiKeyHint, stepFunUsageQuery, isOpenAIModelRestrictionDisabled, syncPreviewCredentials, upstreamModelsPreviewed, presetMappings, poolModeEnabled, poolModeRetryCount, poolModeRetryStatusCodesInput, explicitCacheUpstreamEnabled, explicitCacheUpstreamMaxTTL, customErrorCodesEnabled, selectedErrorCodes, customErrorCodeInput, headerOverrideEnabled, headerOverrideRows, headerOverrideAllowVariables, bedrockAuthMode, bedrockAccessKeyId, bedrockSecretAccessKey, bedrockSessionToken, bedrockApiKeyValue, bedrockRegion, bedrockForceGlobal, bedrockPresets, editQuotaLimit, editQuotaDailyLimit, editQuotaWeeklyLimit, editDailyResetMode, editDailyResetHour, editWeeklyResetMode, editWeeklyResetDay, editWeeklyResetHour, editResetTimezone, grokOAuthCustomBaseUrlEnabled, grokOAuthBaseUrl, tempUnschedEnabled, tempUnschedPresets, tempUnschedRules, tempUnschedScopeOptions, interceptWarmupRequests, windowCostEnabled, windowCostLimit, windowCostStickyReserve, sessionLimitEnabled, maxSessions, sessionIdleTimeout, rpmLimitEnabled, baseRpm, rpmStrategy, rpmStickyBuffer, umqModeOptions, userMsgQueueMode, sessionIdMaskingEnabled, cacheTTLOverrideEnabled, cacheTTLOverrideTarget, customBaseUrlEnabled, customBaseUrl, tlsFingerprintEnabled, tlsFingerprintLoadFailed, tlsFingerprintProfileOptions, tlsFingerprintProfileId, tlsFingerprintEligible, upstreamRequestIdHeader, expiresAtInput, openaiPassthroughEnabled, openaiPassthroughModelFilterEnabled, codexCLICreateSettings, codexCLIConfigTOML, codexCLIDraftTouched, oauthFlowRef, openaiOAuthSessionSharingEnabled, openaiFlattenNamespacesEnabled, codexCLIBridgeEnabled, codexCLITaskOnlyEnabled, openAIWSModeHintKey, openAIWSModeOptions, openaiResponsesWebSocketV2Mode, anthropicPassthroughEnabled, anthropicAPIKeyAuthScheme, webSearchEmulationMode, webSearchGlobalEnabled, openAILongContextBillingEnabled, hideAccountLongContextBilling, ignoreDefaultTierDowngrade, openAIIgnoreDefaultServiceTierDowngradeEnabled, codexCLIOnlyEnabled, codexFingerprintModeOptions, codexFingerprintMode, codexTimezoneOptions, codexEnvironmentTimezone, codexEgressCountryOptions, codexEgressCountry, openAICompactModeOptions, openAICompactMode, openAICompactModelMappings, openAIResponsesModeOptions, openAITextGenerationCapabilityEnabled, openAIResponsesMode, openAIImagesUrlToB64JsonEnabled, openAIEndpointCapabilityOptions, openAIEndpointCapabilities, openAIImageGenerationEnabled, openAIImageSizeTiers, autoPauseOnExpired, mixedScheduling, allowOverages, currentAuthUrl, currentSessionId, currentOAuthError, openaiDeviceCode, openaiDeviceCodePolling, showMixedChannelWarning, mixedChannelWarningMessageText } = $s
+  const { t, handleClose, goBackToBasicInfo, handleExchangeCode, handleSubmit, form, selectTypeSafePlatform, selectCNPlatform, selectOpenCodeGoPlatform, selectGenericMultiProtocolPlatform, selectOllamaCloudPlatform, handleZhipuLinkCreated, geminiHelpLinks, handleSelectGeminiOAuthType, handleVertexServiceAccountFile, handleVertexServiceAccountDrop, getAntigravityModelMappingKey, removeAntigravityModelMapping, addAntigravityModelMapping, addAntigravityPresetMapping, onCnPresetSelect, currentOpenCodeOrCNMode, getModelMappingKey, removeModelMapping, addModelMapping, addPresetMapping, MAX_POOL_MODE_RETRY_COUNT, DEFAULT_POOL_MODE_RETRY_COUNT, DEFAULT_POOL_MODE_RETRY_STATUS_CODES, toggleErrorCode, addCustomErrorCode, removeErrorCode, bedrockRegionOptions, quotaNotifyGlobalEnabled, quotaNotifyState, addTempUnschedRule, getTempUnschedRuleKey, moveTempUnschedRule, removeTempUnschedRule, browserTimeZone, toggleOpenAILongContextBilling, getOpenAICompactModelMappingKey, removeOpenAICompactModelMapping, addOpenAICompactModelMapping, toggleOpenAIEndpointCapability, handleGenerateUrl, handleStartOpenAIDeviceCode, handleCookieAuth, handleValidateRefreshToken, handleOpenAIValidateMobileRT, handleValidateSessionToken, handleOpenAIImportCodexSession, handleOpenAIImportCodexPAT, handleGrokImportSSO, handleGrokAuthorizePassword, geminiQuotaDocs, handleMixedChannelConfirm, handleMixedChannelCancel, submitting, isOAuthFlow, step, canExchangeCode, currentOAuthLoading, isManualInputMethod, oauthStepTitle, openaiAccountUserAgent, outboundIdentitySelection, isGrokSSOInputMethod, extraMultiProtocolPlatforms, accountCategory, openCodeAccountMode, cnAccentActiveClass, cnAccentIconClass, isOpenCodeGoPlatform, ollamaAccountMode, ollamaMonthlyCreditUsdInput, genericAccountModes, accountMode, isGenericMultiProtocolPlatform, isCNPlatform, cnProtocolOptions, apiProtocol, isMultiProtocolPlatform, zhipuOrganization, zhipuProject, modelRestrictionMode, allowedModels, modelMappings, stepFunOAuthSession, showGeminiHelpDialog, apiKeyBaseUrl, geminiOAuthType, showAdvancedOAuth, geminiAIStudioOAuthEnabled, geminiTierGoogleOne, geminiTierGcp, geminiTierAIStudio, antigravityAccountType, antigravityProjectId, upstreamBaseUrl, upstreamApiKey, vertexAuthMode, vertexApiKey, vertexProjectId, vertexLocation, vertexUsesApiKey, vertexServiceAccountFileInput, vertexServiceAccountDragActive, vertexClientEmail, antigravityModelMappings, antigravityPresetMappings, addMethod, apiKeyBaseUrlPlaceholder, baseUrlHint, cnPresetPlatform, cnPresetMode, cnAdaptiveProtocolOptions, adaptiveBaseUrls, openCodeGoProtocolRules, routesByModel, apiKeyValuePlaceholder, apiKeyValue, apiKeyHint, stepFunUsageQuery, isOpenAIModelRestrictionDisabled, syncPreviewCredentials, upstreamModelsPreviewed, presetMappings, poolModeEnabled, poolModeRetryCount, poolModeRetryStatusCodesInput, explicitCacheUpstreamEnabled, explicitCacheUpstreamMaxTTL, customErrorCodesEnabled, selectedErrorCodes, customErrorCodeInput, headerOverrideEnabled, headerOverrideRows, headerOverrideAllowVariables, bedrockAuthMode, bedrockAccessKeyId, bedrockSecretAccessKey, bedrockSessionToken, bedrockApiKeyValue, bedrockRegion, bedrockForceGlobal, bedrockPresets, editQuotaLimit, editQuotaDailyLimit, editQuotaWeeklyLimit, editDailyResetMode, editDailyResetHour, editWeeklyResetMode, editWeeklyResetDay, editWeeklyResetHour, editResetTimezone, grokOAuthCustomBaseUrlEnabled, grokOAuthBaseUrl, tempUnschedEnabled, tempUnschedPresets, tempUnschedRules, tempUnschedScopeOptions, interceptWarmupRequests, windowCostEnabled, windowCostLimit, windowCostStickyReserve, sessionLimitEnabled, maxSessions, sessionIdleTimeout, rpmLimitEnabled, baseRpm, rpmStrategy, rpmStickyBuffer, umqModeOptions, userMsgQueueMode, sessionIdMaskingEnabled, cacheTTLOverrideEnabled, cacheTTLOverrideTarget, customBaseUrlEnabled, customBaseUrl, tlsFingerprintEnabled, tlsFingerprintLoadFailed, tlsFingerprintProfileOptions, tlsFingerprintProfileId, tlsFingerprintEligible, upstreamRequestIdHeader, expiresAtInput, openaiPassthroughEnabled, openaiPassthroughModelFilterEnabled, codexCLICreateSettings, codexCLIConfigTOML, codexCLIDraftTouched, oauthFlowRef, currentOAuthInputMethod, oauthInputMethod, openaiOAuthSessionSharingEnabled, openaiFlattenNamespacesEnabled, codexCLIBridgeEnabled, codexCLITaskOnlyEnabled, openAIWSModeHintKey, openAIWSModeOptions, openaiResponsesWebSocketV2Mode, anthropicPassthroughEnabled, anthropicAPIKeyAuthScheme, webSearchEmulationMode, webSearchGlobalEnabled, openAILongContextBillingEnabled, hideAccountLongContextBilling, ignoreDefaultTierDowngrade, openAIIgnoreDefaultServiceTierDowngradeEnabled, codexCLIOnlyEnabled, codexFingerprintModeOptions, codexFingerprintMode, codexTimezoneOptions, codexEnvironmentTimezone, codexEgressCountryOptions, codexEgressCountry, openAICompactModeOptions, openAICompactMode, openAICompactModelMappings, openAIResponsesModeOptions, openAITextGenerationCapabilityEnabled, openAIResponsesMode, openAIImagesUrlToB64JsonEnabled, openAIEndpointCapabilityOptions, openAIEndpointCapabilities, openAIImageGenerationEnabled, openAIImageSizeTiers, autoPauseOnExpired, mixedScheduling, allowOverages, currentAuthUrl, currentSessionId, currentOAuthError, openaiDeviceCode, openaiDeviceCodePolling, showMixedChannelWarning, mixedChannelWarningMessageText } = $s
   return (
     <>
       <BaseDialog open={props.show}
@@ -6060,10 +6073,11 @@ export default function CreateAccountModal(props: Props) {
                       onChange={($event: any) => { openaiAccountUserAgent.value = $event.target.value }} />
                     <p className="input-hint">{t('admin.accounts.openai.accountUserAgentDesc')}</p>
                   </div> : null}
-                {form.platform === 'openai' && (accountCategory.value === 'apikey' || (accountCategory.value === 'oauth-based' && !['agent_identity', 'codex_pat'].includes(oauthFlowRef.value?.inputMethod || ''))) ? <CodexCLICreateSettings active={props.show}
+                {form.platform === 'openai' && (accountCategory.value === 'apikey' || (accountCategory.value === 'oauth-based' && !['agent_identity', 'codex_pat'].includes(currentOAuthInputMethod()))) ? <CodexCLICreateSettings active={props.show}
+                    enabled={codexCLIBridgeEnabled.value}
                     disabled={submitting.value || currentOAuthLoading.value}
                     onInitializeConfigToml={($event: any) => codexCLIConfigTOML.value = $event}
-                    onUpdateEnabled={($event: any) => codexCLIDraftTouched.value = true}
+                    onUpdateEnabled={($event: any) => { codexCLIDraftTouched.value = true; codexCLIBridgeEnabled.value = $event }}
                     configToml={codexCLIConfigTOML.value}
                     onUpdateConfigToml={(v: any) => { codexCLIDraftTouched.value = true; codexCLIConfigTOML.value = v }}
                     ref={__refSetter(codexCLICreateSettings)} /> : null}
@@ -6089,7 +6103,7 @@ export default function CreateAccountModal(props: Props) {
                         onChange={(v: any) => { openaiFlattenNamespacesEnabled.value = v }} />
                     </div>
                   </div> : null}
-                {form.platform === 'openai' && accountCategory.value === 'oauth-based' && !['agent_identity', 'codex_pat'].includes(oauthFlowRef.value?.inputMethod || '') ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {form.platform === 'openai' && accountCategory.value === 'oauth-based' && !['agent_identity', 'codex_pat'].includes(currentOAuthInputMethod()) ? <div className="border-t border-[var(--surface-edge)] pt-4">
                     <div className="flex items-center justify-between gap-4">
                       <div>
                         <label className="input-label mb-0">{t('admin.accounts.openai.codexCliTaskOnly')}</label>
@@ -6160,7 +6174,7 @@ export default function CreateAccountModal(props: Props) {
                         <p className="mt-1 text-xs surface-muted">{t('admin.accounts.openai.longContextBillingDesc')}</p>
                       </div>
                       <Toggle modelValue={!!openAILongContextBillingEnabled.value}
-                        onUpdateModelValue={toggleOpenAILongContextBilling}
+                        onChange={toggleOpenAILongContextBilling}
                         data-testid="openai-long-context-billing-toggle" />
                     </div>
                   </div> : null}
@@ -6399,6 +6413,7 @@ export default function CreateAccountModal(props: Props) {
                     onImportCodexPat={handleOpenAIImportCodexPAT}
                     onImportSso={handleGrokImportSSO}
                     onAuthorizePassword={handleGrokAuthorizePassword}
+                    onInputMethodChange={(method: AuthInputMethod) => { oauthInputMethod.value = method }}
                     ref={__refSetter(oauthFlowRef)} />
                 </div> : null}
             </BaseDialog>

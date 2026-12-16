@@ -59,7 +59,7 @@ export default function CnBaseUrlPresets(props: Props) {
     <>
       {props.platform === 'stepfun' ? <div className="space-y-2">
                 <label className="input-label">{t('admin.accounts.oauth.domestic.region')}</label>
-                <Select modelValue={stepRegion.value} options={stepRegionOptions.value} searchable={false} onUpdateModelValue={selectStepRegion} />
+                <Select modelValue={stepRegion.value} options={stepRegionOptions.value} searchable={false} onChange={selectStepRegion} />
               </div> : <div className="flex flex-wrap gap-2">
                 {vFor(presets.value, (preset) => (<button className={cls([
               'rounded-lg px-3 py-1 text-xs transition-colors',

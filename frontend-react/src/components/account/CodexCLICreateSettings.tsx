@@ -72,7 +72,7 @@ export default function CodexCLICreateSettings(props: Props) {
                     disabled={props.disabled || checking.value || (!props.enabled && !runtime.value?.execution_available)}
                     aria-label={t('codexCli.account.title')}
                     data-testid="codex-cli-create-mode"
-                    onUpdateModelValue={($event: any) => $emit('update:enabled', $event)} />
+                    onChange={(value: boolean) => $emit('update:enabled', value)} />
                 </div>
                 {checking.value ? <p className="input-hint" role="status">{t('common.loading')}</p> : !runtime.value?.execution_available ? <p className="input-hint" role="status">{t('codexCli.account.runtimeUnavailable')}</p> : null}
                 <div>
