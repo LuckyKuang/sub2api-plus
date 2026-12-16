@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/LuckyKuang/sub2api-plus/internal/config"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/ingress"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
@@ -86,6 +87,15 @@ func (r *clientDisconnectRiskRepoStub) ListEvents(context.Context, ClientDisconn
 	return nil, 0, nil
 }
 
+type clientDisconnectRiskSettingRepoStub struct {
+	settingGetAllRepoStub
+	getAll func(context.Context) (map[string]string, error)
+}
+
+func (s *clientDisconnectRiskSettingRepoStub) GetAll(ctx context.Context) (map[string]string, error) {
+	return s.getAll(ctx)
+}
+
 func TestClientDisconnectSessionScope(t *testing.T) {
 	scope := ClientDisconnectSessionScope("session-a", 11)
 	require.Equal(t, scope, ClientDisconnectSessionScope(" session-a ", 99), "a valid session owns the scope independently of the API key")
@@ -93,6 +103,90 @@ func TestClientDisconnectSessionScope(t *testing.T) {
 	require.Equal(t, "sessionless:key:11", ClientDisconnectSessionScope("", 11))
 	require.Equal(t, "sessionless:key:11", ClientDisconnectSessionScope("bad\nsession", 11))
 	require.Len(t, scope, len("session:")+64)
+}
+
+// Requirement: finalizing a client disconnect must not let the canceled request
+// context cancel the independent, bounded settings read used for enforcement.
+func TestClientDisconnectRiskSettingsFor_CanceledRequestContextStillReadsSettings(t *testing.T) {
+	var readErr error
+	var hasDeadline bool
+	settingRepo := &clientDisconnectRiskSettingRepoStub{
+		getAll: func(ctx context.Context) (map[string]string, error) {
+			readErr = ctx.Err()
+			_, hasDeadline = ctx.Deadline()
+			if readErr != nil {
+				return nil, readErr
+			}
+			return map[string]string{
+				SettingKeyClientDisconnectConsecutiveBanEnabled:    "true",
+				SettingKeyClientDisconnectConsecutiveBanThreshold:  "25",
+				SettingKeyClientDisconnectConsecutiveBanGeneration: "7",
+			}, nil
+		},
+	}
+	service := NewClientDisconnectRiskService(
+		&clientDisconnectRiskRepoStub{},
+		NewSettingService(settingRepo, &config.Config{}),
+		nil,
+	)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	got := service.settingsFor(ctx)
+
+	require.True(t, got.enabled)
+	require.Equal(t, 25, got.threshold)
+	require.Equal(t, int64(7), got.generation)
+	require.NoError(t, readErr, "the settings repository must not receive the canceled request context")
+	require.True(t, hasDeadline, "the independent settings read must remain bounded")
+}
+
+func TestClientDisconnectRiskSettingsFor_ReadFailureKeepsSafeDefaults(t *testing.T) {
+	settingRepo := &clientDisconnectRiskSettingRepoStub{
+		getAll: func(context.Context) (map[string]string, error) {
+			return nil, errors.New("settings unavailable")
+		},
+	}
+	service := NewClientDisconnectRiskService(
+		&clientDisconnectRiskRepoStub{},
+		NewSettingService(settingRepo, &config.Config{}),
+		nil,
+	)
+
+	got := service.settingsFor(context.Background())
+
+	require.False(t, got.enabled)
+	require.Equal(t, 10, got.threshold)
+	require.Equal(t, int64(1), got.generation)
+}
+
+func TestClientDisconnectRiskLifecycle_CanceledFinalizeAfterCacheInvalidationKeepsEnforcement(t *testing.T) {
+	settingRepo := &clientDisconnectRiskSettingRepoStub{
+		getAll: func(ctx context.Context) (map[string]string, error) {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			return map[string]string{
+				SettingKeyClientDisconnectConsecutiveBanEnabled:    "true",
+				SettingKeyClientDisconnectConsecutiveBanThreshold:  "25",
+				SettingKeyClientDisconnectConsecutiveBanGeneration: "7",
+			}, nil
+		},
+	}
+	repo := &clientDisconnectRiskRepoStub{}
+	service := NewClientDisconnectRiskService(repo, NewSettingService(settingRepo, &config.Config{}), nil)
+	lifecycle := service.NewLifecycle(7, 11, RoleUser, "request-canceled-finalize", "session-test", "openai_responses")
+	lifecycle.Accepted(context.Background())
+
+	// Runtime setting updates invalidate the cache and may race an in-flight request.
+	service.settings.Store(nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	lifecycle.Disconnected(ctx)
+
+	require.Len(t, repo.finalizes, 1)
+	require.True(t, repo.finalizes[0].Enforce, "a canceled client request must not disable consecutive-disconnect enforcement")
+	require.Equal(t, 25, repo.finalizes[0].Threshold)
 }
 
 func TestClientDisconnectRiskLifecycle_DeduplicatesFinalOutcome(t *testing.T) {

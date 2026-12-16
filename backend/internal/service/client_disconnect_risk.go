@@ -146,7 +146,9 @@ func (s *ClientDisconnectRiskService) settingsFor(ctx context.Context) clientDis
 
 	result := clientDisconnectRiskSettings{enabled: false, threshold: 10, generation: 1, expiresAt: now.Add(2 * time.Second)}
 	if s.settingService != nil {
-		settings, err := s.settingService.GetAllSettings(ctx)
+		settingsCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+		defer cancel()
+		settings, err := s.settingService.GetAllSettings(settingsCtx)
 		if err != nil {
 			slog.Warn("client_disconnect_risk.settings_read_failed", "error", err)
 			if cached := s.settings.Load(); cached != nil {
