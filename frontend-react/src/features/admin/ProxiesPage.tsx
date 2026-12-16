@@ -523,7 +523,7 @@ export default function ProxiesView() {
     }
 
     const handleUpdateProxy = async () => {
-      if (!editingProxy.value) return
+      if (!editingProxy.value || submitting.value) return
       if (!editForm.name.trim()) {
         appStore.showError(t('admin.proxies.nameRequired'))
         return

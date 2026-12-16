@@ -67,12 +67,15 @@ export default function IPAccessControlPage() {
   const [pageSize, setPageSize] = useState(20)
   const [ruleQuery, setRuleQuery] = useState('')
   const [ruleStatus, setRuleStatus] = useState<'' | IPAccessRuleStatus>('active')
+  const rulesRequestSequence = useRef(0)
 
   const [createVisible, setCreateVisible] = useState(false)
   const [creating, setCreating] = useState(false)
   const [createForm, setCreateForm] = useState<{ ip_or_cidr: string; rule_kind: RuleKindCreate; reason: string; expires_at: string }>({ ip_or_cidr: '', rule_kind: 'manual_block', reason: '', expires_at: '' })
   const [releaseTarget, setReleaseTarget] = useState<IPAccessRule | null>(null)
+  const [releaseSubmitting, setReleaseSubmitting] = useState(false)
   const [resetCounterTarget, setResetCounterTarget] = useState<string | null>(null)
+  const [resetCounterSubmitting, setResetCounterSubmitting] = useState(false)
   const [manualBlockTarget, setManualBlockTarget] = useState<IPLoginFailureState | null>(null)
   const [manualBlockSubmitting, setManualBlockSubmitting] = useState(false)
   const rulesSection = useRef<HTMLElement | null>(null)
@@ -141,6 +144,7 @@ export default function IPAccessControlPage() {
   }, [failurePage, failurePageSize, failureQuery, t])
 
   const loadRules = useCallback(async (pageOverride?: number, sizeOverride?: number, queryOverride?: string, statusOverride?: '' | IPAccessRuleStatus) => {
+    const requestSequence = ++rulesRequestSequence.current
     const requestedPage = pageOverride ?? page
     const requestedSize = sizeOverride ?? pageSize
     const requestedQuery = queryOverride ?? ruleQuery
@@ -148,16 +152,21 @@ export default function IPAccessControlPage() {
     setRulesLoading(true)
     try {
       let result = await ipAPI.listRules({ page: requestedPage, page_size: requestedSize, query: requestedQuery || undefined, status: requestedStatus || undefined })
+      if (requestSequence !== rulesRequestSequence.current) return
       const lastPage = Math.max(1, Math.ceil(result.total / requestedSize))
       if (requestedPage > lastPage) {
         setPage(lastPage)
         result = await ipAPI.listRules({ page: lastPage, page_size: requestedSize, query: requestedQuery || undefined, status: requestedStatus || undefined })
+        if (requestSequence !== rulesRequestSequence.current) return
       }
       setRules(result.items)
       setTotal(result.total)
     } catch (error) {
+      if (requestSequence !== rulesRequestSequence.current) return
       showError(extractApiErrorMessage(error, t('common.error')))
-    } finally { setRulesLoading(false) }
+    } finally {
+      if (requestSequence === rulesRequestSequence.current) setRulesLoading(false)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, pageSize, ruleQuery, ruleStatus, t])
 
@@ -258,7 +267,8 @@ export default function IPAccessControlPage() {
   }
   const releaseAndReset = async () => {
     const rule = releaseTarget
-    if (!rule) return
+    if (!rule || releaseSubmitting) return
+    setReleaseSubmitting(true)
     try {
       await stepUp.run(() => ipAPI.releaseRuleAndReset(rule.id))
       setReleaseTarget(null)
@@ -267,11 +277,12 @@ export default function IPAccessControlPage() {
     } catch (error) {
       if (isStepUpCancelled(error)) setReleaseTarget(null)
       reportSensitiveError(error)
-    }
+    } finally { setReleaseSubmitting(false) }
   }
   const resetCounter = async () => {
     const ip = resetCounterTarget
-    if (!ip) return
+    if (!ip || resetCounterSubmitting) return
+    setResetCounterSubmitting(true)
     try {
       await stepUp.run(() => ipAPI.resetFailureState(ip))
       setResetCounterTarget(null)
@@ -280,7 +291,7 @@ export default function IPAccessControlPage() {
     } catch (error) {
       if (isStepUpCancelled(error)) setResetCounterTarget(null)
       reportSensitiveError(error)
-    }
+    } finally { setResetCounterSubmitting(false) }
   }
   const confirmManualBlock = (state: IPLoginFailureState) => {
     if (!canManuallyBlockFailureState(state)) return
@@ -536,10 +547,10 @@ export default function IPAccessControlPage() {
     <ConfirmDialog open={releaseTarget !== null} title={t(releaseIsAllow ? 'admin.ipAccessControl.rules.removeAllowTitle' : 'admin.ipAccessControl.rules.releaseTitle')}
       message={t(releaseIsAllow ? 'admin.ipAccessControl.rules.removeAllowMessage' : 'admin.ipAccessControl.rules.releaseMessage')}
       confirmText={t(releaseIsAllow ? 'admin.ipAccessControl.rules.removeAllow' : 'admin.ipAccessControl.rules.releaseReset')} cancelText={t('common.cancel')} danger
-      onClose={() => setReleaseTarget(null)} onConfirm={() => void releaseAndReset()} />
+      loading={releaseSubmitting} onClose={() => { if (!releaseSubmitting) setReleaseTarget(null) }} onConfirm={() => void releaseAndReset()} />
     <ConfirmDialog open={resetCounterTarget !== null} title={t('admin.ipAccessControl.failureStates.resetTitle')}
       message={t('admin.ipAccessControl.failureStates.resetMessage', { ip: resetCounterTarget })} confirmText={t('admin.ipAccessControl.failureStates.resetCounter')} cancelText={t('common.cancel')} danger
-      onClose={() => setResetCounterTarget(null)} onConfirm={() => void resetCounter()} />
+      loading={resetCounterSubmitting} onClose={() => { if (!resetCounterSubmitting) setResetCounterTarget(null) }} onConfirm={() => void resetCounter()} />
     <ConfirmDialog open={manualBlockTarget !== null} title={t('admin.ipAccessControl.failureStates.manualBlockTitle')}
       message={t('admin.ipAccessControl.failureStates.manualBlockMessage', { ip: manualBlockTarget?.normalized_ip || '' })}
       confirmText={manualBlockSubmitting ? t('admin.ipAccessControl.failureStates.blocking') : t('admin.ipAccessControl.failureStates.manualBlock')} cancelText={t('common.cancel')}

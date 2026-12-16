@@ -57,6 +57,13 @@ implementations and their exclusive stylesheet. The migration manifest now
 maps the Vue views to the routed `GroupsView`, `UsersView` and `ChannelsView`.
 The existing `*Page` test names continue to exercise those View components.
 
+P1 added React behavior suites for Proxies and IP Access Control (93 expanded
+cases), including credential masking, IPv6 batch parsing, probe ownership,
+rule validation, failed-write rollback, duplicate submission and stale-response
+isolation. The suites pass in the WSL2 Docker validation container. The migration
+manifest points at the new test files; full feature and screenshot review remains
+pending.
+
 ## Tasks
 
 | Task | Status | Description | Evidence / handoff |
