@@ -132,6 +132,23 @@ isolation. React navigation has six representative cases for ten Vue cases; its
 dynamic-import prefetch has no cancellable idle task, which remains an accepted
 implementation difference.
 
+P3 re-measured both trees in WSL2 Docker. React passes 309 files / 3,497 cases
+at 55.95% statements, 48.09% branches, 47.29% functions and 59.43% lines; its
+bootstrap floor is now 55/48/47/59. Vue passes 502 files / 5,194 cases at
+70.57% / 61.14% / 60.14% / 72.36%. Title-based parity improves to 2,117 matched,
+3,077 unmapped Vue cases and 1,380 React-only cases, but still exits 1. Reviewed
+behavior coverage is recorded above; strict parity and the 80% target remain
+open.
+
+React typecheck and production build pass; Vue lint, typecheck and production
+build also pass. E2E passes 6/6 and layout passes 42/42 after aligning Playwright
+cold-start budgets with WSL2 dependency-scan times; no behavior or geometry
+assertions were relaxed. The E2E run exposed and
+fixed four constant assignments to Vue refs in MonitorSettingsPanel. Full React
+lint still reports 271 errors and 11 warnings in existing legacy/compat code;
+changed-file scoped lint passes. Strict parity, the 80% coverage target and the
+repository-wide lint gate remain open.
+
 ## Tasks
 
 | Task | Status | Description | Evidence / handoff |

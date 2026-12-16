@@ -52,7 +52,7 @@ pnpm --dir frontend-react run test:layout
 
 Full validation runs V8 coverage for both trees. Focused source changes keep
 using `vitest related` without coverage. The configured thresholds are executable
-bootstrap floors (Vue 70/61/60/72, React 44/36/36/47 for
+bootstrap floors (Vue 70/61/60/72, React 55/48/47/59 for
 statements/branches/functions/lines); the migration target remains 80% for all
 four metrics.
 

@@ -39,6 +39,30 @@
 - A19–A20 核对构建入口、依赖图、产物模块和实际响应；候选期扫描 React 包，迁回后扫描最终 frontend。独立迁移工具的解析器不得进入应用依赖闭包。
 - A21–A23 在无本地 OpenSpec 的克隆中验证。10.18 仅在有权限的隔离 staging 演练。回滚记录旧镜像摘要或提交、操作人、触发阈值、切回步骤及旧版重新登录、支付恢复和缓存验证。任一安全泄漏、重复扣款或认证不可用立即停止切换，按授权回滚。
 
+## 2026-12-16 P0–P3 repair evidence
+
+All listed application checks ran in the WSL2 Ubuntu Docker validation image.
+Focused batch evidence is recorded in the [ledger](ledger.md).
+
+| Check | Command | Result | Status |
+| --- | --- | --- | --- |
+| React unit coverage | `pnpm --dir frontend-react run test:coverage --maxWorkers=3` | 309 files / 3,497 cases passed; 55.95% statements, 48.09% branches, 47.29% functions, 59.43% lines | passed; 80% target open |
+| Vue unit coverage | `pnpm --dir frontend run test:coverage --maxWorkers=2` | 502 files / 5,194 cases passed; 70.57% / 61.14% / 60.14% / 72.36% | passed; 80% target open |
+| React integration | `pnpm --dir frontend-react exec vitest run src/__tests__/integration --maxWorkers=1` | 8 files / 311 cases passed | passed |
+| React typecheck/build | `pnpm --dir frontend-react run typecheck` and `pnpm --dir frontend-react run build` | both passed | passed |
+| Vue lint/typecheck/build | `pnpm --dir frontend run lint:check`, `typecheck`, `build` | all passed | passed |
+| React E2E | `pnpm --dir frontend-react run test:e2e` | 6/6 passed with a 90-second WSL2 cold-start budget | passed |
+| React layout | `pnpm --dir frontend-react run test:layout` | 42/42 passed with a 15-second expect budget | passed |
+| Title parity | `node frontend-react/scripts/unitParity.mjs ...` | 2,117 matched, 3,077 unmapped Vue cases, 1,380 React-only cases; exit 1 | open |
+| Full React lint | `pnpm --dir frontend-react run lint:check` | 271 errors and 11 warnings in existing legacy/compat files | failed |
+| Migration tool tests | `python3 -m unittest discover -s tools/frontend-migrate/tests -t tools/frontend-migrate -v` | directory does not exist | blocked |
+| Backend/full repository matrix | maintained full launcher | not rerun after frontend-only changes | not run |
+
+Strict parity, the 80% coverage target, repository-wide React lint and the
+missing migration-tool suite remain release blockers. Passing unit, integration,
+E2E and layout checks do not close the unrun backend or live-provider acceptance
+items.
+
 ## 验收结论规则
 
 - 任一“阻塞发布”项失败：不得切换生产构建。

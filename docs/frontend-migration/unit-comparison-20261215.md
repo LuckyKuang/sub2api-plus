@@ -1,5 +1,24 @@
 # Vue 与 React 单测差集 · 2026-12-15
 
+## 2026-12-16 P0–P3 re-measurement
+
+The React candidate now passes **309 files / 3,497 cases** in WSL2 Docker. V8
+coverage is **55.95% statements, 48.09% branches, 47.29% functions and 59.43%
+lines**; the executable bootstrap floor was raised to 55/48/47/59. Vue remains
+at 502 files / 5,194 cases and 70.57% / 61.14% / 60.14% / 72.36%.
+
+The title-based parity script reports **2,117 matched and passed, 3,077
+unmapped Vue cases and 1,380 React-only cases**. It still exits 1. The improvement
+is concentrated in the integration directory (278/308 title matches); ported
+account creation/editing, Settings and admin suites intentionally use
+requirement-oriented titles and additional boundary cases, so title mismatch is
+not evidence that those behaviors are absent. The ledger records the reviewed
+scenario coverage. Genuine remaining gaps outside the repaired batches include
+AccountUsageCell, BulkEditAccountModal, KeyTestModal and other unported areas.
+Strict parity acceptance therefore remains open.
+
+The December 15 snapshot below is historical.
+
 **尚未达到迁移验收条件。** r22 通过 271 个 React 测试文件、2,357 项用例。Vue 基线展开后有 502 个 Vitest 文件、5,194 项用例。按主目标和完整标题匹配，1,852 项匹配且通过，3,342 项仍未匹配，另有 505 项 React 用例未配对。相对[前次记录](unit-comparison-20261214.md)的 r11，React 增加 372 项，匹配增加 259 项。
 
 ## 统计方法
