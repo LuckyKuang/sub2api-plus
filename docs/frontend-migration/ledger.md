@@ -44,6 +44,19 @@ still reports 272 errors in existing ported files and is not counted as passed.
 Production build and release tooling still target Vue; switching them is a
 separate release blocker and was outside this UI-only audit.
 
+## 2026-12-16 coverage repair
+
+P0 aligned both frontend trees on Vitest 4.1.12 with the matching V8 coverage
+provider, made the bootstrap thresholds enforceable in full validation, and
+fixed the React auth/settings isolation failures. React now passes 281 files /
+2,351 cases at 44.47% statements, 36.80% branches, 36.76% functions and 47.51%
+lines; Vue passes 502 files / 5,194 cases at 70.57% / 61.13% / 60.14% / 72.36%.
+
+P1 removed the unreferenced `GroupsPage`, `UsersPage` and `ChannelsPage`
+implementations and their exclusive stylesheet. The migration manifest now
+maps the Vue views to the routed `GroupsView`, `UsersView` and `ChannelsView`.
+The existing `*Page` test names continue to exercise those View components.
+
 ## Tasks
 
 | Task | Status | Description | Evidence / handoff |

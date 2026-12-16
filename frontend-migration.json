@@ -9494,7 +9494,7 @@
     },
     {
       "vue": "frontend/src/views/admin/ChannelsView.vue",
-      "react": "frontend-react/src/features/admin/ChannelsPage.tsx",
+      "react": "frontend-react/src/features/admin/ChannelsView.tsx",
       "ownerTask": "7.18",
       "status": "pending",
       "notes": [
@@ -9512,7 +9512,7 @@
     },
     {
       "vue": "frontend/src/views/admin/GroupsView.vue",
-      "react": "frontend-react/src/features/admin/GroupsPage.tsx",
+      "react": "frontend-react/src/features/admin/GroupsView.tsx",
       "ownerTask": "7.15",
       "status": "pending",
       "notes": [
@@ -9638,7 +9638,7 @@
     },
     {
       "vue": "frontend/src/views/admin/UsersView.vue",
-      "react": "frontend-react/src/features/admin/UsersPage.tsx",
+      "react": "frontend-react/src/features/admin/UsersView.tsx",
       "ownerTask": "7.12",
       "status": "pending",
       "notes": [
