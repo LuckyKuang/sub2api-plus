@@ -104,6 +104,11 @@ CLI settings, identity declarations, validation, failure retention, duplicate
 prevention and sensitive-field handling. Focused tests, typecheck and scoped
 ESLint pass in WSL2 Docker; two pre-existing compatibility-hook warnings remain.
 
+P2 migrated all 193 Vue account-editing scenarios into React cases covering
+unchanged-field omission, provider configuration, rollback/retry, late-response
+isolation, identity invariants, Codex CLI, Grok media eligibility and upstream
+diagnostics. Focused tests, typecheck and scoped ESLint pass in WSL2 Docker.
+
 ## Tasks
 
 | Task | Status | Description | Evidence / handoff |

@@ -1850,6 +1850,12 @@
       "status": "pending",
       "notes": [
         "Initial pending mapping generated from the frozen Vue inventory."
+      ],
+      "tests": [
+        "frontend-react/src/components/account/__tests__/EditAccountModal.spec.tsx",
+        "frontend-react/src/components/account/__tests__/EditAccountModal.codexCli.spec.tsx",
+        "frontend-react/src/components/account/__tests__/EditAccountModal.grokMediaEligibility.spec.tsx",
+        "frontend-react/src/components/account/__tests__/EditAccountModal.grokUpstream.spec.tsx"
       ]
     },
     {
@@ -2229,38 +2235,38 @@
     },
     {
       "vue": "frontend/src/components/account/__tests__/EditAccountModal.codexCli.spec.ts",
-      "react": "frontend-react/src/components/account/__tests__/EditAccountModal.codexCli.test.tsx",
+      "react": "frontend-react/src/components/account/__tests__/EditAccountModal.codexCli.spec.tsx",
       "ownerTask": "7.9",
       "status": "pending",
       "notes": [
-        "Initial pending mapping generated from the frozen Vue inventory."
+        "React behavior suite added; full feature and screenshot review remains pending."
       ]
     },
     {
       "vue": "frontend/src/components/account/__tests__/EditAccountModal.grokMediaEligibility.spec.ts",
-      "react": "frontend-react/src/components/account/__tests__/EditAccountModal.grokMediaEligibility.test.tsx",
+      "react": "frontend-react/src/components/account/__tests__/EditAccountModal.grokMediaEligibility.spec.tsx",
       "ownerTask": "7.9",
       "status": "pending",
       "notes": [
-        "Initial pending mapping generated from the frozen Vue inventory."
+        "React behavior suite added; full feature and screenshot review remains pending."
       ]
     },
     {
       "vue": "frontend/src/components/account/__tests__/EditAccountModal.grokUpstream.spec.ts",
-      "react": "frontend-react/src/components/account/__tests__/EditAccountModal.grokUpstream.test.tsx",
+      "react": "frontend-react/src/components/account/__tests__/EditAccountModal.grokUpstream.spec.tsx",
       "ownerTask": "7.9",
       "status": "pending",
       "notes": [
-        "Initial pending mapping generated from the frozen Vue inventory."
+        "React behavior suite added; full feature and screenshot review remains pending."
       ]
     },
     {
       "vue": "frontend/src/components/account/__tests__/EditAccountModal.spec.ts",
-      "react": "frontend-react/src/components/account/__tests__/EditAccountModal.test.tsx",
+      "react": "frontend-react/src/components/account/__tests__/EditAccountModal.spec.tsx",
       "ownerTask": "7.9",
       "status": "pending",
       "notes": [
-        "Initial pending mapping generated from the frozen Vue inventory."
+        "React behavior suite added; full feature and screenshot review remains pending."
       ]
     },
     {

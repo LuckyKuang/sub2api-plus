@@ -1,0 +1,637 @@
+import { describe, expect, it, vi } from 'vitest'
+import { BUILTIN_PLATFORM_CATALOG, resetPlatformCatalog, setPlatformCatalog } from '@/constants/platformCatalog'
+import { account, change, click, modal, mocks, queryTestId, queryText, rerenderModal, submit, testId, text, toggleCheckbox } from './EditAccountModal.testUtils'
+
+// These cases assert persisted values and forbidden side effects, not child
+// control styling. Each expected value comes from the provider save contract.
+describe('EditAccountModal provider configuration', () => {
+  it.each(['oauth', 'apikey'] as const)('edits and clears StepFun %s mappings while preserving credentials', async type => {
+    const value = account({ platform: 'stepfun', type, credentials: { api_key: 'step-key', oauth_region: 'global', region: 'global', account_mode: 'coding', api_protocol: 'chat_completions', base_url: 'https://api.stepfun.ai/step_plan/v1', model_mapping: { 'step-3.7': 'step-3.7' } } })
+    modal(value)
+    const selector = testId('model-whitelist-selector')
+    expect(JSON.parse(selector.dataset.values!)).toEqual(['step-3.7'])
+    await click(selector.querySelector<HTMLButtonElement>('[data-testid="rewrite-to-snapshot"]')!)
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials).toMatchObject({ oauth_region: 'global', model_mapping: { 'gpt-5.2-2025-12-11': 'gpt-5.2-2025-12-11' } })
+    await click(testId('clear-whitelist'))
+    await submit()
+    expect(mocks.update.mock.calls.at(-1)![1].credentials.model_mapping).toBeUndefined()
+  })
+
+  it('preserves StepFun international endpoint and carries it into Step Plan', async () => {
+    const value = account({ platform: 'stepfun', credentials: { api_key: 'step-key', region: 'global', account_mode: 'payg', api_protocol: 'chat_completions', base_url: 'https://api.stepfun.ai/v1' } })
+    modal(value)
+    expect(queryText('admin.accounts.cnProviders.apiProtocol.adaptive')).toBeNull()
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials).toMatchObject(value.credentials)
+    await click(text('admin.accounts.cnProviders.accountMode.coding'))
+    await submit()
+    expect(mocks.update.mock.calls[1][1].credentials).toMatchObject({ region: 'global', account_mode: 'coding', api_protocol: 'chat_completions', base_url: 'https://api.stepfun.ai/step_plan/v1' })
+  })
+
+  it.each(['oauth', 'apikey'] as const)('preserves non-identity OpenAI mappings and rehydrates on reopen for %s', async type => {
+    const value = account({ type, credentials: { api_key: 'sk-test', base_url: 'https://api.openai.com', model_mapping: { 'gpt-5.2': 'gpt-5.2', 'gpt-latest': 'deepseek-chat' } } })
+    const view = modal(value)
+    expect(JSON.parse(testId('model-whitelist-selector').dataset.mappings!)).toEqual([{ from: 'gpt-latest', to: 'deepseek-chat' }])
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials.model_mapping).toEqual(value.credentials.model_mapping)
+    await rerenderModal(view, value, false)
+    await rerenderModal(view, { ...value })
+    expect(JSON.parse(testId('model-whitelist-selector').dataset.mappings!)).toEqual([{ from: 'gpt-latest', to: 'deepseek-chat' }])
+  })
+
+  it.each(['zen', undefined])('preserves OpenCode %s mode and adaptive endpoints', async mode => {
+    const endpoints = { chat_completions: 'https://opencode.ai/zen/v1', anthropic: 'https://opencode.ai/zen', responses: 'https://opencode.ai/zen/v1' }
+    modal(account({ platform: 'opencode_go', credentials: { api_key: 'sk', account_mode: mode, api_protocol: 'adaptive', base_url: endpoints.chat_completions, api_base_urls: endpoints, protocol_rules: [{ pattern: 'gpt-*', protocol: 'responses' }] } }))
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials).toMatchObject({ account_mode: mode ?? 'go', api_protocol: 'adaptive', base_url: endpoints.chat_completions, api_base_urls: endpoints, protocol_rules: [{ pattern: 'gpt-*', protocol: 'responses' }] })
+  })
+
+  it.each([
+    ['ollama_cloud', 'ollama_credits', 300, true],
+    ['ollama_cloud', 'ollama_legacy', undefined, false],
+  ] as const)('handles Ollama %s %s monthly credit', async (platform, account_mode, input, visible) => {
+    modal(account({ platform, credentials: { api_key: 'sk', account_mode, api_protocol: 'chat_completions', base_url: 'https://ollama.com/v1', monthly_credit_usd: 60 } }))
+    const field = queryTestId('edit-ollama-monthly-credit-usd')
+    expect(Boolean(field)).toBe(visible)
+    if (field) change(field, String(input))
+    await submit()
+    const credentials = mocks.update.mock.calls[0][1].credentials
+    expect(credentials.account_mode).toBe(account_mode)
+    expect(credentials.monthly_credit_usd).toBe(input)
+  })
+
+  it('loads Ollama legacy whitelist and defaults adaptive endpoints', async () => {
+    modal(account({ platform: 'ollama_cloud', credentials: { api_key: 'sk', account_mode: 'ollama_legacy' }, extra: { allowed_models: ['qwen3.5:397b', 'gpt-oss:120b'] } }))
+    expect(testId('model-whitelist-selector').dataset.values).toBe('["qwen3.5:397b","gpt-oss:120b"]')
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials).toMatchObject({ account_mode: 'ollama_legacy', api_protocol: 'adaptive', base_url: 'https://ollama.com/v1', model_mapping: { 'qwen3.5:397b': 'qwen3.5:397b', 'gpt-oss:120b': 'gpt-oss:120b' }, api_base_urls: { chat_completions: 'https://ollama.com/v1', responses: 'https://ollama.com/v1', anthropic: 'https://ollama.com' } })
+    expect(mocks.update.mock.calls[0][1].extra.allowed_models).toBeUndefined()
+  })
+
+  it('keeps a custom Ollama endpoint and clears scheduling override in credits mode', async () => {
+    modal(account({ platform: 'ollama_cloud', credentials: { api_key: 'sk', account_mode: 'ollama_legacy', api_protocol: 'chat_completions', base_url: 'https://relay.internal/v1', account_scheduling_threshold: 85 } }))
+    await click(text('admin.accounts.ollamaCloud.accountMode.credits'))
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials).toMatchObject({ account_mode: 'ollama_credits', api_protocol: 'chat_completions', base_url: 'https://relay.internal/v1', monthly_credit_usd: 60, account_scheduling_threshold: null })
+  })
+
+  it.each([
+    ['kimi', 'https://api.moonshot.cn/v1', { chat_completions: 'https://api.moonshot.cn/v1', anthropic: 'https://api.moonshot.cn/anthropic', responses: 'https://api.moonshot.cn/v1' }],
+    ['zhipu', 'https://open.bigmodel.cn/api/coding/paas/v4', { chat_completions: 'https://open.bigmodel.cn/api/coding/paas/v4', anthropic: 'https://open.bigmodel.cn/api/anthropic' }],
+  ] as const)('preserves adaptive %s endpoints', async (platform, base_url, api_base_urls) => {
+    modal(account({ platform, credentials: { api_key: 'sk', account_mode: platform === 'zhipu' ? 'coding' : 'payg', api_protocol: 'adaptive', base_url, api_base_urls } }))
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials).toMatchObject({ api_protocol: 'adaptive', base_url, api_base_urls })
+  })
+
+  it.each(['chat_completions', undefined])('preserves a custom fixed CN relay for protocol %s', async protocol => {
+    modal(account({ platform: 'zhipu', credentials: { api_key: 'sk', account_mode: 'payg', api_protocol: protocol, base_url: 'https://relay.example/v1' } }))
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials).toMatchObject({ account_mode: 'payg', api_protocol: 'chat_completions', base_url: 'https://relay.example/v1' })
+    expect(mocks.update.mock.calls[0][1].credentials).not.toHaveProperty('api_base_urls')
+  })
+
+  it('uses legacy base_url for a blank adaptive slot', async () => {
+    modal(account({ platform: 'zhipu', credentials: { api_key: 'sk', account_mode: 'payg', api_protocol: 'adaptive', base_url: 'https://relay.example/v1', api_base_urls: { chat_completions: '   ' } } }))
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials.api_base_urls).toEqual({ chat_completions: 'https://relay.example/v1', anthropic: 'https://open.bigmodel.cn/api/anthropic' })
+  })
+
+  it.each([
+    ['zhipu', 'chat_completions', 'https://relay.example/v1', 'https://relay.example/v1'],
+    ['zhipu', 'anthropic', 'https://relay.example/anthropic', 'https://open.bigmodel.cn/api/paas/v4'],
+    ['deepseek', 'responses', 'https://relay.example/responses', 'https://api.deepseek.com'],
+  ] as const)('carries fixed %s %s relay into its Adaptive slot', async (platform, protocol, relay, base) => {
+    modal(account({ platform, credentials: { api_key: 'sk', account_mode: 'payg', api_protocol: protocol, base_url: relay } }))
+    await click(text('admin.accounts.cnProviders.apiProtocol.adaptive'))
+    await submit()
+    const credentials = mocks.update.mock.calls[0][1].credentials
+    expect(credentials.api_protocol).toBe('adaptive')
+    expect(credentials.base_url).toBe(base)
+    expect(credentials.api_base_urls[protocol]).toBe(relay)
+  })
+
+  it.each([
+    [{ base_url: 'https://generativelanguage.googleapis.com' }, false],
+    [{ base_url: 'https://upstream.example.com', explicit_cache_upstream: true, explicit_cache_upstream_max_ttl_seconds: 1800 }, true],
+  ] as const)('renders Gemini explicit-cache controls only for custom upstreams', async (credentials, visible) => {
+    modal(account({ platform: 'gemini', credentials: { api_key: 'sk', ...credentials } }))
+    expect(Boolean(queryTestId('explicit-cache-upstream-section'))).toBe(visible)
+  })
+
+  it('saves Gemini explicit-cache TTL and removes both fields when disabled', async () => {
+    modal(account({ platform: 'gemini', credentials: { api_key: 'sk', base_url: 'https://upstream.example.com', explicit_cache_upstream: true, explicit_cache_upstream_max_ttl_seconds: 1800 } }))
+    change(testId('explicit-cache-upstream-max-ttl'), '3600')
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials).toMatchObject({ explicit_cache_upstream: true, explicit_cache_upstream_max_ttl_seconds: 3600 })
+    await click(testId('explicit-cache-upstream-toggle'))
+    await submit()
+    expect(mocks.update.mock.calls[1][1].credentials).not.toHaveProperty('explicit_cache_upstream')
+    expect(mocks.update.mock.calls[1][1].credentials).not.toHaveProperty('explicit_cache_upstream_max_ttl_seconds')
+  })
+
+  it.each([
+    ['gemini', 'service_account', false], ['openai', 'oauth', true], ['openai', 'setup-token', true], ['openai', 'apikey', true],
+    ['anthropic', 'oauth', true], ['anthropic', 'setup-token', true], ['anthropic', 'apikey', false], ['gemini', 'oauth', false],
+  ] as const)('TLS visibility for %s %s is %s', (platform, type, visible) => {
+    modal(account({ platform, type, credentials: { access_token: 'token' } }))
+    expect(Boolean(queryTestId('edit-tls-fingerprint'))).toBe(visible)
+  })
+
+  it('reflects an explicit TLS opt-out', () => {
+    modal(account({ type: 'oauth', credentials: { access_token: 'token' }, extra: { enable_tls_fingerprint: false } }))
+    expect(testId('edit-tls-fingerprint-toggle')).toHaveAttribute('aria-checked', 'false')
+  })
+})
+
+describe('EditAccountModal credential preservation and validation', () => {
+  it.each(['redacted', 'legacy', 'missing'] as const)('handles %s API-key existence', async state => {
+    const credentials: any = { base_url: 'https://api.openai.com' }
+    if (state === 'legacy') credentials.api_key = 'sk-test'
+    const value = account({ credentials, credentials_status: state === 'redacted' ? { has_api_key: true } : undefined })
+    modal(value)
+    await submit()
+    if (state === 'missing') {
+      expect(mocks.update).not.toHaveBeenCalled()
+      expect(mocks.error).toHaveBeenCalledWith('admin.accounts.apiKeyIsRequired')
+    } else {
+      expect(mocks.update).toHaveBeenCalledTimes(1)
+      if (state === 'redacted') expect(mocks.update.mock.calls[0][1].credentials).not.toHaveProperty('api_key')
+      else expect(mocks.update.mock.calls[0][1].credentials.api_key).toBe('sk-test')
+    }
+  })
+
+  it.each(['redacted', 'legacy', 'missing'] as const)('handles %s Vertex SA existence', async state => {
+    const credentials: any = { project_id: 'demo', client_email: 'sa@example.com', location: 'us-central1' }
+    if (state === 'legacy') credentials.service_account_json = '{"type":"service_account"}'
+    modal(account({ platform: 'gemini', type: 'service_account', credentials, credentials_status: state === 'redacted' ? { has_service_account_json: true } : undefined, extra: { quota_limit: 200, quota_daily_limit: 20, quota_used: 35.5 } }))
+    expect(testId('quota-limit-card')).toBeInTheDocument()
+    await submit()
+    if (state === 'missing') expect(mocks.update).not.toHaveBeenCalled()
+    else {
+      expect(mocks.update).toHaveBeenCalledTimes(1)
+      expect(mocks.update.mock.calls[0][1].extra).toMatchObject({ quota_limit: 200, quota_daily_limit: 20 })
+      expect(mocks.update.mock.calls[0][1].extra.quota_weekly_limit).toBeUndefined()
+    }
+  })
+
+  it('keeps a redacted Vertex API key and removes cleared project', async () => {
+    modal(account({ platform: 'gemini', type: 'service_account', credentials: { auth_mode: 'apikey', project_id: 'demo', location: 'us-central1' }, credentials_status: { has_api_key: true } }))
+    change(testId('edit-vertex-api-key-project-id-input'), '')
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials).toMatchObject({ auth_mode: 'apikey', location: 'us-central1', tier_id: 'vertex' })
+    expect(mocks.update.mock.calls[0][1].credentials).not.toHaveProperty('api_key')
+    expect(mocks.update.mock.calls[0][1].credentials).not.toHaveProperty('project_id')
+  })
+
+  it('rotates and trims a Vertex API key', async () => {
+    modal(account({ platform: 'gemini', type: 'service_account', credentials: { auth_mode: 'apikey', location: 'global' }, credentials_status: { has_api_key: true } }))
+    change(testId('edit-vertex-api-key-input'), ' rotated-key ')
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials.api_key).toBe('rotated-key')
+  })
+
+  it('blocks Vertex API key save without an existing or replacement key', async () => {
+    modal(account({ platform: 'gemini', type: 'service_account', credentials: { auth_mode: 'apikey', location: 'global' } }))
+    await submit()
+    expect(mocks.update).not.toHaveBeenCalled()
+    expect(mocks.error).toHaveBeenCalledWith('admin.accounts.vertexApiKeyRequired')
+  })
+
+  it.each(['configured-project', ''])('saves Antigravity project fallback %s', async project => {
+    modal(account({ platform: 'antigravity', type: 'oauth', credentials: { antigravity_project_id: 'configured-project', model_mapping: { flash: 'flash' } } }))
+    change(testId('antigravity-project-id-input'), project)
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials.antigravity_project_id).toBe(project || undefined)
+  })
+
+  it('submits a rotated API key and does not mutate props on failure', async () => {
+    const value = account()
+    mocks.update.mockRejectedValueOnce(new Error('update failed'))
+    modal(value)
+    change(document.querySelector('input[type="password"]')!, ' replacement ')
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials.api_key).toBe('replacement')
+    expect(value.credentials.api_key).toBe('sk-test')
+    expect(mocks.success).not.toHaveBeenCalled()
+  })
+})
+
+describe('EditAccountModal OpenAI invariants', () => {
+  it.each([
+    [{ openai_passthrough: false, openai_oauth_passthrough: true }, false],
+    [{ openai_passthrough: true, openai_oauth_passthrough: false }, true],
+    [{ openai_oauth_passthrough: true }, true],
+    [{ openai_passthrough: 'invalid', openai_oauth_passthrough: true }, true],
+    [{ openai_passthrough: false }, false],
+    [{ openai_oauth_passthrough: 'true' }, false],
+    [{}, false],
+  ] as const)('applies passthrough precedence for %j', async (extra, enabled) => {
+    modal(account({ extra }))
+    await submit()
+    const saved = mocks.update.mock.calls[0][1].extra
+    expect(saved.openai_passthrough === true).toBe(enabled)
+    expect(saved).not.toHaveProperty('openai_oauth_passthrough')
+  })
+
+  it.each(['apikey', 'oauth'] as const)('opts passthrough %s into filtering without changing groups', async type => {
+    modal(account({ type, group_ids: [17], extra: { openai_passthrough: true } }))
+    expect(queryTestId('model-whitelist-selector')).toBeNull()
+    await click(testId('edit-openai-passthrough-model-filter'))
+    await click(testId('model-whitelist-selector').querySelector<HTMLButtonElement>('[data-testid="rewrite-to-snapshot"]')!)
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra).toMatchObject({ openai_passthrough: true, openai_passthrough_model_filter: true })
+    expect(mocks.update.mock.calls[0][1].credentials.model_mapping).toEqual({ 'gpt-5.2-2025-12-11': 'gpt-5.2-2025-12-11' })
+    expect(mocks.update.mock.calls[0][1].group_ids).toEqual([17])
+  })
+
+  it('removes a saved model filter when passthrough is disabled but preserves mapping', async () => {
+    const mapping = { 'gpt-5.2': 'gpt-5.2' }
+    modal(account({ credentials: { api_key: 'sk', model_mapping: mapping }, extra: { openai_passthrough: true, openai_passthrough_model_filter: true } }))
+    expect(testId('edit-openai-passthrough-model-filter')).toBeChecked()
+    await click(testId('edit-openai-passthrough-toggle'))
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra).not.toHaveProperty('openai_passthrough_model_filter')
+    expect(mocks.update.mock.calls[0][1].credentials.model_mapping).toEqual(mapping)
+  })
+
+  it('preserves mappings while editing the whitelist', async () => {
+    modal(account({ credentials: { api_key: 'sk', model_mapping: { 'gpt-5.2': 'gpt-5.2', 'gpt-latest': 'gpt-5.2' } } }))
+    await click(testId('model-whitelist-selector').querySelector<HTMLButtonElement>('[data-testid="rewrite-to-snapshot"]')!)
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials.model_mapping).toEqual({ 'gpt-5.2-2025-12-11': 'gpt-5.2-2025-12-11', 'gpt-latest': 'gpt-5.2' })
+  })
+
+  it('submits compact mode and compact-only mapping', async () => {
+    modal(account({ credentials: { api_key: 'sk', compact_model_mapping: { 'gpt-5.4': 'gpt-5.4-openai-compact' } }, extra: { openai_compact_mode: 'force_on' } }))
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra.openai_compact_mode).toBe('force_on')
+    expect(mocks.update.mock.calls[0][1].credentials.compact_model_mapping).toEqual({ 'gpt-5.4': 'gpt-5.4-openai-compact' })
+  })
+
+  it.each([true, false, 'false', undefined])('normalizes long-context billing %s to a boolean', async value => {
+    modal(account({ extra: { openai_long_context_billing_enabled: value } }))
+    expect(testId('openai-long-context-billing-toggle')).toHaveAttribute('aria-checked', String(value === true))
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra.openai_long_context_billing_enabled).toBe(value === true)
+  })
+
+  it.each([true, false])('toggles namespace flatten from %s', async initial => {
+    modal(account({ type: 'oauth', extra: { openai_responses_flatten_namespaces: initial } }))
+    await click(testId('edit-openai-flatten-namespaces-toggle'))
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra.openai_responses_flatten_namespaces).toBe(initial ? undefined : true)
+  })
+
+  it('hides namespace flatten for API-key accounts', () => {
+    modal(account())
+    expect(queryTestId('edit-openai-flatten-namespaces-toggle')).toBeNull()
+  })
+
+  it.each([{}, { codex_fingerprint_mode: 'invalid' }])('normalizes missing/invalid fingerprint to device', async extra => {
+    modal(account({ type: 'oauth', extra }))
+    expect(testId('edit-codex-fingerprint-mode-select')).toHaveValue('device')
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra.codex_fingerprint_mode).toBe('device')
+  })
+
+  it.each(['off', 'session'])('persists explicit fingerprint %s', async mode => {
+    modal(account({ type: 'oauth' }))
+    change(testId('edit-codex-fingerprint-mode-select'), mode)
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra.codex_fingerprint_mode).toBe(mode)
+  })
+
+  it.each([undefined, 'X-Oneapi-Request-Id'])('writes upstream request id only when configured: %s', async value => {
+    modal(account({ extra: value ? { upstream_request_id_header: value } : {} }))
+    const input = queryTestId('upstream-request-id-header') as HTMLInputElement | null
+    if (input) change(input, ' X-Oneapi-Request-Id ')
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra.upstream_request_id_header).toBe('X-Oneapi-Request-Id')
+  })
+
+  it('removes upstream request id when cleared', async () => {
+    modal(account({ extra: { upstream_request_id_header: 'X-Request-ID' } }))
+    change(testId('upstream-request-id-header'), '')
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra).not.toHaveProperty('upstream_request_id_header')
+  })
+
+  it.each([false, true])('toggles images_url_to_b64_json from %s', async initial => {
+    modal(account({ extra: { images_url_to_b64_json: initial } }))
+    await click(testId('openai-images-url-to-b64-json-toggle'))
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra.images_url_to_b64_json).toBe(initial ? undefined : true)
+  })
+
+  it('re-enables image routing without resetting saved size tiers', async () => {
+    modal(account({ extra: { openai_image_generation_enabled: false, openai_image_size_tiers: ['4K'] } }))
+    expect(testId('openai-image-generation-toggle')).toHaveAttribute('aria-checked', 'false')
+    await click(testId('openai-image-generation-toggle'))
+    expect(testId('openai-image-size-tier-4K')).toBeChecked()
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra).not.toHaveProperty('openai_image_generation_enabled')
+    expect(mocks.update.mock.calls[0][1].extra.openai_image_size_tiers).toEqual(['4K'])
+  })
+
+  it('saves restricted image tiers', async () => {
+    modal(account())
+    await click(testId('openai-image-size-tier-1K'))
+    await click(testId('openai-image-size-tier-2K'))
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra.openai_image_size_tiers).toEqual(['4K'])
+  })
+
+  it('removes image size tiers when every tier is selected again', async () => {
+    modal(account({ extra: { openai_image_size_tiers: ['1K', '2K'] } }))
+    await click(testId('openai-image-size-tier-4K'))
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra).not.toHaveProperty('openai_image_size_tiers')
+  })
+
+  it.each(['force_chat_completions', 'force_responses', 'auto'] as const)('submits Responses override %s', async mode => {
+    modal(account({ extra: { openai_responses_mode: mode, openai_responses_supported: false } }))
+    change(testId('openai-responses-mode-select'), mode)
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra.openai_responses_mode).toBe(mode === 'auto' ? undefined : mode)
+    expect(mocks.update.mock.calls[0][1].extra.openai_responses_supported).toBe(false)
+  })
+
+  it('disables Responses protocol for embeddings-only accounts', async () => {
+    modal(account({ credentials: { api_key: 'sk', openai_capabilities: ['embeddings'] }, extra: { openai_responses_mode: 'force_responses', openai_responses_supported: true } }))
+    expect(testId('openai-responses-mode-select')).toBeDisabled()
+    expect(testId('openai-responses-mode-not-applicable')).toBeInTheDocument()
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra).not.toHaveProperty('openai_responses_mode')
+  })
+
+  it('preserves Seedance on an untouched save', async () => {
+    modal(account({ credentials: { api_key: 'sk', openai_capabilities: ['chat_completions', 'seedance'] } }))
+    expect(testId('openai-endpoint-capability-seedance')).toBeChecked()
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials.openai_capabilities).toEqual(['chat_completions', 'seedance'])
+  })
+
+  it('prevents removing the final endpoint capability', async () => {
+    modal(account())
+    await click(testId('openai-endpoint-capability-embeddings'))
+    await click(testId('openai-endpoint-capability-chat_completions'))
+    expect(testId('openai-endpoint-capability-chat_completions')).toBeChecked()
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials.openai_capabilities).toEqual(['chat_completions'])
+  })
+
+  it.each([
+    ['enabled', { codex_image_generation_bridge: false, codex_image_generation_bridge_enabled: true }, true, undefined],
+    ['disabled', {}, false, undefined],
+    ['block', { codex_image_generation_bridge: true }, undefined, 'strip'],
+    ['inherit', { codex_image_generation_explicit_tool_policy: 'strip' }, undefined, undefined],
+  ] as const)('persists Codex image tool %s without stale keys', async (mode, extra, bridge, policy) => {
+    modal(account({ extra }))
+    await click(testId(`codex-image-tool-${mode}`))
+    await submit()
+    const saved = mocks.update.mock.calls[0][1].extra
+    expect(saved.codex_image_generation_bridge).toBe(bridge)
+    expect(saved.codex_image_generation_explicit_tool_policy).toBe(policy)
+    expect(saved).not.toHaveProperty('codex_image_generation_bridge_enabled')
+  })
+
+  it('saves setup-token OAuth WebSocket mode', async () => {
+    modal(account({ type: 'setup-token' }))
+    change(testId('edit-openai-ws-mode-select'), 'http_bridge')
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra).toMatchObject({ openai_oauth_responses_websockets_v2_mode: 'http_bridge', openai_oauth_responses_websockets_v2_enabled: true })
+  })
+
+  it('only submits model credentials for a Spark shadow account', async () => {
+    const credentials = { model_mapping: { spark: 'spark' }, compact_model_mapping: { spark: 'spark-compact' } }
+    modal(account({ type: 'oauth', parent_account_id: 7, oauth_credential_owner: 'c'.repeat(64), credentials, extra: { openai_long_context_billing_enabled: true } }))
+    expect(queryTestId('openai-long-context-billing-toggle')).toBeNull()
+    expect(queryTestId('edit-codex-fingerprint-mode-select')).toBeNull()
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials).toEqual(credentials)
+    expect(mocks.update.mock.calls[0][1].extra).not.toHaveProperty('openai_long_context_billing_enabled')
+    expect(mocks.update.mock.calls[0][1].extra).not.toHaveProperty('codex_fingerprint_mode')
+  })
+
+  it.each([true, false])('toggles service-tier downgrade exemption from %s', async initial => {
+    modal(account({ credentials: { api_key: 'sk', base_url: 'https://relay.example/v1' }, extra: { openai_ignore_default_service_tier_downgrade: initial } }))
+    await vi.waitFor(() => expect(document.querySelector('input[placeholder="https://api.openai.com"]')).toHaveValue('https://relay.example/v1'))
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await click(testId('openai-ignore-default-service-tier-downgrade-toggle'))
+    expect(testId('openai-ignore-default-service-tier-downgrade-toggle')).toHaveAttribute('aria-checked', String(!initial))
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra.openai_ignore_default_service_tier_downgrade).toBe(initial ? undefined : true)
+  })
+
+  it('clears service-tier exemption when returning to the official URL and resyncs on account switch', async () => {
+    const enabled = account({ id: 101, credentials: { api_key: 'sk', base_url: 'https://relay.example/v1' }, extra: { openai_ignore_default_service_tier_downgrade: true } })
+    const view = modal(enabled)
+    await vi.waitFor(() => expect(document.querySelector('input[placeholder="https://api.openai.com"]')).toHaveValue('https://relay.example/v1'))
+    const baseInput = document.querySelector('input[placeholder="https://api.openai.com"]')!
+    change(baseInput, 'https://api.openai.com/v1')
+    expect(baseInput).toHaveValue('https://api.openai.com/v1')
+    expect(testId('openai-ignore-default-service-tier-downgrade-toggle')).toBeDisabled()
+    expect(testId('openai-ignore-default-service-tier-downgrade-toggle')).toHaveAttribute('aria-checked', 'false')
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra).not.toHaveProperty('openai_ignore_default_service_tier_downgrade')
+    await rerenderModal(view, account({ id: 102, credentials: { api_key: 'sk', base_url: 'https://api.openai.com' } }))
+    expect(testId('openai-ignore-default-service-tier-downgrade-toggle')).toHaveAttribute('aria-checked', 'false')
+  })
+
+  it('hides the service-tier exemption on OAuth', () => {
+    modal(account({ type: 'oauth' }))
+    expect(queryTestId('openai-ignore-default-service-tier-downgrade-toggle')).toBeNull()
+  })
+})
+
+describe('EditAccountModal auto-reset credit boundaries', () => {
+  const oauth = (extra: any = {}) => account({ type: 'oauth', credentials: { access_token: 'token' }, extra })
+
+  it.each([account(), account({ type: 'setup-token' }), account({ type: 'oauth', parent_account_id: 1 })])('hides auto-reset outside OAuth parent accounts', value => {
+    modal(value)
+    expect(queryTestId('auto-reset-credit-settings')).toBeNull()
+  })
+
+  it('defaults to 100/100 and both conditions selected', () => {
+    modal(oauth())
+    expect(testId('auto-reset-credit-5h-threshold')).toHaveValue(100)
+    expect(testId('auto-reset-credit-7d-threshold')).toHaveValue(100)
+    expect(testId('auto-reset-credit-5h-condition')).toBeChecked()
+    expect(testId('auto-reset-credit-7d-condition')).toBeChecked()
+    expect(testId('auto-reset-credit-5h-threshold')).toBeDisabled()
+  })
+
+  it('saves independent thresholds and strips runtime state', async () => {
+    modal(oauth({ codex_auto_reset_credit_state: { status: 'success' } }))
+    await click(testId('auto-reset-credit-enabled'))
+    change(testId('auto-reset-credit-5h-threshold'), '75.5')
+    change(testId('auto-reset-credit-7d-threshold'), '92')
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra).toMatchObject({ auto_reset_credit_enabled: true, auto_reset_credit_5h_disabled: false, auto_reset_credit_7d_disabled: false, auto_reset_credit_5h_threshold: 0.755, auto_reset_credit_7d_threshold: 0.92 })
+    expect(mocks.update.mock.calls[0][1].extra).not.toHaveProperty('codex_auto_reset_credit_state')
+  })
+
+  it.each(['none', 'invalid'])('rejects %s conditions/thresholds without a write', async state => {
+    modal(oauth())
+    await click(testId('auto-reset-credit-enabled'))
+    if (state === 'none') { await click(testId('auto-reset-credit-5h-condition')); await click(testId('auto-reset-credit-7d-condition')) }
+    else change(testId('auto-reset-credit-5h-threshold'), '0')
+    await submit()
+    expect(mocks.update).not.toHaveBeenCalled()
+  })
+
+  it.each([true, false])('ignores disabled invalid threshold when history exists: %s', async history => {
+    modal(oauth(history ? { auto_reset_credit_5h_threshold: 0.85, auto_reset_credit_7d_threshold: 0.95 } : {}))
+    await click(testId('auto-reset-credit-enabled'))
+    change(testId('auto-reset-credit-5h-threshold'), '0')
+    await click(testId('auto-reset-credit-5h-condition'))
+    await submit()
+    const extra = mocks.update.mock.calls[0][1].extra
+    expect(extra.auto_reset_credit_5h_disabled).toBe(true)
+    expect(extra.auto_reset_credit_5h_threshold).toBe(history ? 0.85 : undefined)
+  })
+
+  it('allows all conditions off when the master switch is off and resyncs on account switch', async () => {
+    const view = modal(oauth())
+    await click(testId('auto-reset-credit-enabled'))
+    await click(testId('auto-reset-credit-5h-condition'))
+    await click(testId('auto-reset-credit-7d-condition'))
+    await click(testId('auto-reset-credit-enabled'))
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra).toMatchObject({ auto_reset_credit_enabled: false, auto_reset_credit_5h_disabled: true, auto_reset_credit_7d_disabled: true })
+    await rerenderModal(view, account({ type: 'oauth', id: 88 }))
+    await vi.waitFor(() => {
+      expect(testId('auto-reset-credit-5h-condition')).toBeChecked()
+      expect(testId('auto-reset-credit-7d-condition')).toBeChecked()
+    })
+  })
+
+  it.each([account(), account({ type: 'oauth', parent_account_id: 1, oauth_credential_owner: 'c'.repeat(64) })])('strips dirty auto-reset fields outside eligible accounts', async value => {
+    modal({ ...value, extra: { auto_reset_credit_enabled: true, auto_reset_credit_5h_disabled: true, auto_reset_credit_7d_disabled: true, auto_reset_credit_5h_threshold: 0.8, auto_reset_credit_7d_threshold: 0.9, codex_auto_reset_credit_state: {} } })
+    await submit()
+    const extra = mocks.update.mock.calls[0][1].extra
+    for (const key of ['auto_reset_credit_enabled', 'auto_reset_credit_5h_disabled', 'auto_reset_credit_7d_disabled', 'auto_reset_credit_5h_threshold', 'auto_reset_credit_7d_threshold', 'codex_auto_reset_credit_state']) expect(extra).not.toHaveProperty(key)
+  })
+})
+
+describe('EditAccountModal remaining provider boundaries', () => {
+  it.each([['payment.oneMonth', '2028-03-29T12:34'], ['payment.oneYear', '2029-02-28T12:34']])('sets %s from now rather than the saved expiry', async (label, expected) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2028-02-29T12:34:00'))
+    modal(account({ expires_at: new Date('2030-06-15T09:00:00').getTime() / 1000 }))
+    await click(text(label))
+    expect(testId('expiry')).toHaveValue(expected)
+    expect(mocks.update).not.toHaveBeenCalled()
+    await submit()
+    expect(mocks.update.mock.calls[0][1].expires_at).toBe(new Date(expected).getTime() / 1000)
+    vi.useRealTimers()
+  })
+
+  it('clears a selected expiry preset before saving', async () => {
+    modal(account())
+    await click(text('payment.oneYear'))
+    expect(testId('expiry')).not.toHaveValue('')
+    change(testId('expiry'), '')
+    await submit()
+    expect(mocks.update.mock.calls[0][1].expires_at).toBe(0)
+  })
+
+  it('removes an assigned inactive group and supports undoing before save', async () => {
+    const active = { id: 1, name: 'Active group', platform: 'openai', status: 'active' }
+    const inactive = { id: 2, name: 'Paused group', platform: 'openai', status: 'inactive' }
+    const value = account({ group_ids: [1, 2], groups: [{ ...active, name: 'Outdated' }, inactive, inactive, { ...inactive, id: 3, name: 'Unassigned' }] as any })
+    modal(value, [active, inactive] as any)
+    const selector = document.querySelector<HTMLElement>('[data-tour="account-form-groups"]')!
+    expect(selector).toHaveTextContent('Active group')
+    expect(selector).not.toHaveTextContent('Outdated')
+    expect(selector).not.toHaveTextContent('Unassigned')
+    const paused = selector.querySelector<HTMLInputElement>('input[value="2"]')!
+    await toggleCheckbox(paused)
+    expect(paused).not.toBeChecked()
+    await toggleCheckbox(paused)
+    expect(paused).toBeChecked()
+    await toggleCheckbox(paused)
+    await submit()
+    expect(mocks.update.mock.calls[0][1].group_ids).toEqual([1])
+    expect(value.group_ids).toEqual([1, 2])
+  })
+
+  it('preserves generic provider endpoints and rules', async () => {
+    setPlatformCatalog({ platforms: [...BUILTIN_PLATFORM_CATALOG.platforms, { id: 'acme_router', display_name: 'Acme', gateway: 'openai', cn_provider: false, multi_protocol: { default_mode: 'standard', routing: 'by_model', modes: [{ mode: 'standard', base_urls: { chat_completions: 'https://api.acme.example/v1', anthropic: 'https://api.acme.example' }, protocol_rules: [{ pattern: 'claude-*', protocol: 'anthropic' }] }] } }], composite_precedence: [...BUILTIN_PLATFORM_CATALOG.composite_precedence, 'acme_router'] })
+    try {
+      const endpoints = { chat_completions: 'https://relay.example/v1', anthropic: 'https://relay.example' }
+      modal(account({ platform: 'acme_router', credentials: { api_key: 'sk', account_mode: 'standard', api_protocol: 'adaptive', base_url: endpoints.chat_completions, api_base_urls: endpoints, protocol_rules: [{ pattern: 'custom-*', protocol: 'anthropic' }] } }))
+      await submit()
+      expect(mocks.update.mock.calls[0][1].credentials).toMatchObject({ account_mode: 'standard', api_protocol: 'adaptive', api_base_urls: endpoints, protocol_rules: [{ pattern: 'custom-*', protocol: 'anthropic' }] })
+      expect(mocks.update.mock.calls[0][1].credentials.api_base_urls).not.toHaveProperty('responses')
+    } finally { resetPlatformCatalog() }
+  })
+
+  it('offers generic provider modes and keeps custom endpoints when switching', async () => {
+    setPlatformCatalog({ platforms: [...BUILTIN_PLATFORM_CATALOG.platforms, { id: 'acme_router', display_name: 'Acme', gateway: 'openai', cn_provider: false, multi_protocol: { default_mode: 'standard', routing: 'by_model', modes: [{ mode: 'standard', base_urls: { chat_completions: 'https://api.acme.example/v1' } }, { mode: 'team', base_urls: { chat_completions: 'https://team.acme.example/v1', anthropic: 'https://team.acme.example' } }] } }], composite_precedence: [...BUILTIN_PLATFORM_CATALOG.composite_precedence, 'acme_router'] })
+    try {
+      const endpoints = { chat_completions: 'https://relay.example/v1', anthropic: 'https://relay.example' }
+      modal(account({ platform: 'acme_router', credentials: { api_key: 'sk', account_mode: 'standard', api_protocol: 'adaptive', base_url: endpoints.chat_completions, api_base_urls: endpoints, protocol_rules: [{ pattern: 'custom-*', protocol: 'anthropic' }] } }))
+      const buttons = testId('edit-generic-account-mode').querySelectorAll('button')
+      expect(Array.from(buttons).map(b => b.textContent)).toEqual(['standard', 'team'])
+      await vi.waitFor(() => expect(buttons[0].className).toContain('border-primary-500'))
+      await click(buttons[1])
+      await submit()
+      expect(mocks.update.mock.calls[0][1].credentials).toMatchObject({ account_mode: 'team', api_base_urls: endpoints, protocol_rules: [{ pattern: 'custom-*', protocol: 'anthropic' }] })
+    } finally { resetPlatformCatalog() }
+  })
+
+  it('defaults legacy temp-unschedulable rules to backend scopes and preserves them', async () => {
+    modal(account({ credentials: { api_key: 'sk', temp_unschedulable_enabled: true, temp_unschedulable_rules: [{ error_code: 401, keywords: ['unauthorized'], duration_minutes: 10 }, { error_code: 503, keywords: ['unavailable'], duration_minutes: 30 }] } }))
+    const radios = Array.from(document.querySelectorAll<HTMLElement>('[data-testid^="temp-unsched-scope-"]'))
+    expect(radios.filter(r => r.getAttribute('aria-checked') === 'true').map(r => r.dataset.testid)).toEqual(expect.arrayContaining(['temp-unsched-scope-account', 'temp-unsched-scope-model']))
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials.temp_unschedulable_rules.map((r: any) => r.scope)).toEqual(['account', 'model'])
+  })
+
+  it('respects explicit temp-unschedulable scopes and saves the selected card', async () => {
+    modal(account({ credentials: { api_key: 'sk', temp_unschedulable_enabled: true, temp_unschedulable_rules: [{ error_code: 401, keywords: ['unauthorized'], duration_minutes: 10, scope: 'model' }, { error_code: 503, keywords: ['unavailable'], duration_minutes: 30, scope: ' Account ' }] } }))
+    const radios = document.querySelectorAll<HTMLElement>('[data-testid^="temp-unsched-scope-"]')
+    await vi.waitFor(() => {
+      expect(radios[0]).toHaveAttribute('aria-checked', 'true')
+      expect(radios[1]).toHaveAttribute('aria-checked', 'false')
+      expect(radios[3]).toHaveAttribute('aria-checked', 'true')
+    })
+    await click(radios[2])
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials.temp_unschedulable_rules.map((r: any) => r.scope)).toEqual(['model', 'model'])
+  })
+
+  it('defaults a newly added temp-unschedulable rule to model scope', async () => {
+    modal(account({ credentials: { api_key: 'sk', temp_unschedulable_enabled: true, temp_unschedulable_rules: [] } }))
+    await click(text('admin.accounts.tempUnschedulable.addRule'))
+    expect(testId('temp-unsched-scope-model')).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('saves OpenAI quota auto-pause thresholds as fractions', async () => {
+    modal(account({ extra: { auto_pause_5h_threshold: 0.9, auto_pause_7d_threshold: 0.8 } }))
+    change(testId('auto-pause-5h-threshold'), '95')
+    change(testId('auto-pause-7d-threshold'), '96')
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra).toMatchObject({ auto_pause_5h_threshold: 0.95, auto_pause_7d_threshold: 0.96 })
+  })
+
+  it('persists the per-account auto-pause disable flag', async () => {
+    modal(account())
+    await click(testId('auto-pause-5h-disabled'))
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra.auto_pause_5h_disabled).toBe(true)
+    expect(mocks.update.mock.calls[0][1].extra.auto_pause_7d_disabled).toBeUndefined()
+  })
+
+  it('saves only the selected 7d auto-reset condition', async () => {
+    modal(account({ type: 'oauth', extra: {} }))
+    await click(testId('auto-reset-credit-enabled'))
+    await click(testId('auto-reset-credit-5h-condition'))
+    expect(testId('auto-reset-credit-5h-threshold')).toBeDisabled()
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra).toMatchObject({ auto_reset_credit_enabled: true, auto_reset_credit_5h_disabled: true, auto_reset_credit_7d_disabled: false, auto_reset_credit_7d_threshold: 1 })
+  })
+})

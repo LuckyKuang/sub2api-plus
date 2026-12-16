@@ -796,9 +796,6 @@ export default function EditAccountModal(props: Props) {
     const openAILongContextBillingEnabled = ref(false)
     const isValidAutoResetThreshold = (value: number) => Number.isFinite(value) && value >= 0.1 && value <= 100
     const openAIIgnoreDefaultServiceTierDowngradeEnabled = ref(false)
-    watch(editBaseUrl, () => {
-      openAIIgnoreDefaultServiceTierDowngradeEnabled.value = false
-    }, { flush: 'sync' })
     const ignoreDefaultTierDowngrade = computed<boolean>(() =>
       isCustomOpenAIBaseUrl(editBaseUrl.value) && openAIIgnoreDefaultServiceTierDowngradeEnabled.value
     )
@@ -2255,7 +2252,7 @@ export default function EditAccountModal(props: Props) {
       emit('close')
     }
 
-    const persistGrokMediaEligibility = async (accountID: number, updatedAccount: Account): Promise<Account> => {
+    const persistGrokMediaEligibility = async (accountID: number, updatedAccount: Account): Promise<Account | null> => {
       if (
         !isGrokOAuthAccount.value ||
         grokMediaEligibilityMode.value === grokMediaEligibilityInitialMode.value ||
@@ -2288,6 +2285,7 @@ export default function EditAccountModal(props: Props) {
         } catch {
           // The original save result remains useful even when the refresh fails.
         }
+        return null
       }
       return updatedAccount
     }
@@ -2354,7 +2352,7 @@ export default function EditAccountModal(props: Props) {
         }
         if (!isCurrent()) return
         updatedAccount = await persistGrokMediaEligibility(accountID, updatedAccount)
-        if (!isCurrent()) return
+        if (!updatedAccount || !isCurrent()) return
         appStore.showSuccess(t('admin.accounts.accountUpdated'))
         emit('updated', updatedAccount)
         handleClose()
@@ -3357,7 +3355,7 @@ export default function EditAccountModal(props: Props) {
                             ? 'https://api.x.ai/v1'
                             : 'https://api.anthropic.com'}
                             value={editBaseUrl.value ?? ''}
-                            onChange={($event: any) => { editBaseUrl.value = $event.target.value }} />
+                            onChange={($event: any) => { editBaseUrl.value = $event.target.value; if (props.account.platform === 'openai' && props.account.type === 'apikey') openAIIgnoreDefaultServiceTierDowngradeEnabled.value = false }} />
                           {baseUrlHint.value ? <p className="input-hint">{baseUrlHint.value}</p> : null}
                           {props.account.platform === 'grok' ? <GrokBaseUrlPresets className="mt-2" onSelect={($event: any) => editBaseUrl.value = $event} /> : null}
                           {isCNApiKeyAccount.value && isCNProviderPlatform(props.account.platform) ? <CnBaseUrlPresets className="mt-2"
