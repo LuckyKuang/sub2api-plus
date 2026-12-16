@@ -9494,6 +9494,9 @@
       "status": "pending",
       "notes": [
         "Current candidate entry point. Full feature and visual acceptance is pending."
+      ],
+      "tests": [
+        "frontend-react/src/features/admin/__tests__/AuditLogPage.spec.tsx"
       ]
     },
     {
@@ -9560,6 +9563,9 @@
       "status": "pending",
       "notes": [
         "Current candidate entry point. Full feature and visual acceptance is pending."
+      ],
+      "tests": [
+        "frontend-react/src/features/admin/__tests__/PromoCodesPage.spec.tsx"
       ]
     },
     {

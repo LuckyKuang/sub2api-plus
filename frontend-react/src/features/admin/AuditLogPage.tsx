@@ -80,6 +80,18 @@ export default function AuditLogPage() {
 
   // Synchronous mirrors so handlers can read the latest values right after updating them.
   const queryRef = useRef({ filters: EMPTY_FILTERS, timeRange: '', customStartTime: '', customEndTime: '', page: 1, pageSize: 20 })
+  const mountedRef = useRef(false)
+  const listRequestRef = useRef(0)
+  const detailRequestRef = useRef(0)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      listRequestRef.current += 1
+      detailRequestRef.current += 1
+    }
+  }, [])
 
   const updateFilters = useCallback((patch: Partial<AuditFilters>) => {
     const next = { ...queryRef.current.filters, ...patch }
@@ -147,6 +159,7 @@ export default function AuditLogPage() {
   }, [])
 
   const fetchLogs = useCallback(async () => {
+    const request = ++listRequestRef.current
     const state = queryRef.current
     setLoading(true)
     try {
@@ -163,12 +176,14 @@ export default function AuditLogPage() {
         success: f.success || undefined,
         ...buildTimeRangeQuery(),
       })
+      if (!mountedRef.current || request !== listRequestRef.current) return
       setLogs(res.items)
       setTotal(res.total)
     } catch (err: unknown) {
+      if (!mountedRef.current || request !== listRequestRef.current) return
       showError((err as { message?: string })?.message || tRef.current('admin.audit.loadFailed'))
     } finally {
-      setLoading(false)
+      if (mountedRef.current && request === listRequestRef.current) setLoading(false)
     }
   }, [buildTimeRangeQuery, showError])
 
@@ -193,6 +208,12 @@ export default function AuditLogPage() {
 
   const handleCustomTimeRangeConfirm = useCallback(() => {
     if (!customStartTimeInput || !customEndTimeInput) return
+    const start = new Date(customStartTimeInput).getTime()
+    const end = new Date(customEndTimeInput).getTime()
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) {
+      showError(tRef.current('dates.outOfRange'))
+      return
+    }
     queryRef.current.customStartTime = customStartTimeInput
     queryRef.current.customEndTime = customEndTimeInput
     setCustomStartTime(customStartTimeInput)
@@ -200,7 +221,7 @@ export default function AuditLogPage() {
     updateTimeRange('custom')
     setShowCustomTimeRangeDialog(false)
     search()
-  }, [customStartTimeInput, customEndTimeInput, search, updateTimeRange])
+  }, [customStartTimeInput, customEndTimeInput, search, showError, updateTimeRange])
 
   const handleCustomTimeRangeCancel = useCallback(() => {
     setShowCustomTimeRangeDialog(false)
@@ -243,17 +264,26 @@ export default function AuditLogPage() {
   const [detailLoading, setDetailLoading] = useState(false)
   const [detail, setDetail] = useState<AuditLog | null>(null)
 
+  const closeDetail = useCallback(() => {
+    detailRequestRef.current += 1
+    setDetailVisible(false)
+  }, [])
+
   const openDetail = useCallback(async (id: number) => {
+    const request = ++detailRequestRef.current
     setDetailVisible(true)
     setDetailLoading(true)
     setDetail(null)
     try {
-      setDetail(await adminAPI.audit.get(id))
+      const item = await adminAPI.audit.get(id)
+      if (!mountedRef.current || request !== detailRequestRef.current) return
+      setDetail(item)
     } catch (err: unknown) {
+      if (!mountedRef.current || request !== detailRequestRef.current) return
       showError((err as { message?: string })?.message || tRef.current('admin.audit.loadFailed'))
       setDetailVisible(false)
     } finally {
-      setDetailLoading(false)
+      if (mountedRef.current && request === detailRequestRef.current) setDetailLoading(false)
     }
   }, [showError])
 
@@ -271,23 +301,26 @@ export default function AuditLogPage() {
   const [clearTotpCode, setClearTotpCode] = useState('')
   const [clearing, setClearing] = useState(false)
   const checkingTotpStatus = useRef(false)
+  const clearingRef = useRef(false)
 
   const openClearDialog = useCallback(async () => {
     if (checkingTotpStatus.current) return
     checkingTotpStatus.current = true
     try {
       const status = await totpAPI.getStatus()
+      if (!mountedRef.current) return
       if (!status.enabled) {
         showError(tRef.current('stepUp.notEnabled'))
         return
       }
     } catch (err: unknown) {
+      if (!mountedRef.current) return
       showError((err as { message?: string })?.message || tRef.current('admin.audit.loadFailed'))
       return
     } finally {
       checkingTotpStatus.current = false
     }
-    setClearConfirmVisible(true)
+    if (mountedRef.current) setClearConfirmVisible(true)
   }, [showError])
 
   const onClearConfirmed = useCallback(() => {
@@ -297,23 +330,27 @@ export default function AuditLogPage() {
   }, [])
 
   const cancelClearTotp = useCallback(() => {
-    if (clearing) return
+    if (clearingRef.current) return
     setClearTotpVisible(false)
-  }, [clearing])
+  }, [])
 
   const submitClear = useCallback(async () => {
-    if (clearTotpCode.length !== 6) return
+    if (!/^\d{6}$/.test(clearTotpCode) || clearingRef.current) return
+    clearingRef.current = true
     setClearing(true)
     try {
       const res = await adminAPI.audit.clear(clearTotpCode)
+      if (!mountedRef.current) return
       setClearTotpVisible(false)
       showSuccess(tRef.current('admin.audit.clearConfirm.success', { count: res.deleted }))
       search()
     } catch (err: unknown) {
+      if (!mountedRef.current) return
       showError((err as { message?: string })?.message || tRef.current('admin.audit.clearConfirm.failed'))
       setClearTotpCode('')
     } finally {
-      setClearing(false)
+      clearingRef.current = false
+      if (mountedRef.current) setClearing(false)
     }
   }, [clearTotpCode, search, showError, showSuccess])
 
@@ -519,7 +556,7 @@ export default function AuditLogPage() {
         title={t('admin.audit.detail.title')}
         width="wide"
         closeOnClickOutside
-        onClose={() => setDetailVisible(false)}
+        onClose={closeDetail}
       >
         {detailLoading ? (
           <div className="flex items-center justify-center py-16">
@@ -648,13 +685,14 @@ export default function AuditLogPage() {
         title={t('admin.audit.clearConfirm.totpTitle')}
         width="narrow"
         zIndex={60}
+        showCloseButton={!clearing}
         onClose={cancelClearTotp}
         footer={<>
           <button className="btn btn-secondary" type="button" disabled={clearing} onClick={cancelClearTotp}>{t('common.cancel')}</button>
           <button
             className="btn btn-danger"
             type="button"
-            disabled={clearing || clearTotpCode.length !== 6}
+            disabled={clearing || !/^\d{6}$/.test(clearTotpCode)}
             onClick={() => void submitClear()}
           >{clearing ? t('common.loading') : t('admin.audit.clearAll')}</button>
         </>}

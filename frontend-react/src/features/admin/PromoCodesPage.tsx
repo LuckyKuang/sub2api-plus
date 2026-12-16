@@ -31,6 +31,7 @@ export default function PromoCodesPage() {
   const [loading, setLoading] = useState(false)
   const [creating, setCreating] = useState(false)
   const [updating, setUpdating] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [copiedCode, setCopiedCode] = useState<string | null>(null)
   const [filters, setFilters] = useState({ status: '' })
@@ -59,6 +60,10 @@ export default function PromoCodesPage() {
   query.current.search = searchQuery
   query.current.filters = filters
   const abortRef = useRef<AbortController | null>(null)
+  const creatingRef = useRef(false)
+  const updatingRef = useRef(false)
+  const deletingRef = useRef(false)
+  const usageGeneration = useRef(0)
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -97,6 +102,7 @@ export default function PromoCodesPage() {
       if (searchTimer.current) clearTimeout(searchTimer.current)
       if (copyTimer.current) clearTimeout(copyTimer.current)
       abortRef.current?.abort()
+      usageGeneration.current += 1
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -115,7 +121,9 @@ export default function PromoCodesPage() {
   const handleStatusFilter = (value: string) => {
     const next = { ...query.current.filters, status: value }
     query.current.filters = next
+    query.current.page = 1
     setFilters(next)
+    setPagination(current => ({ ...current, page: 1 }))
     void loadCodes()
   }
 
@@ -174,6 +182,8 @@ export default function PromoCodesPage() {
 
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault()
+    if (creatingRef.current) return
+    creatingRef.current = true
     setCreating(true)
     try {
       await promoAPI.create({
@@ -190,6 +200,7 @@ export default function PromoCodesPage() {
     } catch (error: unknown) {
       showError(errorDetail(error, t('admin.promo.failedToCreate')))
     } finally {
+      creatingRef.current = false
       setCreating(false)
     }
   }
@@ -213,7 +224,8 @@ export default function PromoCodesPage() {
 
   const handleUpdate = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!editingCode) return
+    if (!editingCode || updatingRef.current) return
+    updatingRef.current = true
     setUpdating(true)
     try {
       await promoAPI.update(editingCode.id, {
@@ -230,6 +242,7 @@ export default function PromoCodesPage() {
     } catch (error: unknown) {
       showError(errorDetail(error, t('admin.promo.failedToUpdate')))
     } finally {
+      updatingRef.current = false
       setUpdating(false)
     }
   }
@@ -256,7 +269,9 @@ export default function PromoCodesPage() {
     setShowDeleteDialog(true)
   }
   const confirmDelete = async () => {
-    if (!deletingCode) return
+    if (!deletingCode || deletingRef.current) return
+    deletingRef.current = true
+    setDeleting(true)
     try {
       await promoAPI.delete(deletingCode.id)
       showSuccess(t('admin.promo.codeDeleted'))
@@ -265,21 +280,33 @@ export default function PromoCodesPage() {
       void loadCodes()
     } catch (error: unknown) {
       showError(errorDetail(error, t('admin.promo.failedToDelete')))
+    } finally {
+      deletingRef.current = false
+      setDeleting(false)
     }
   }
 
   const loadUsages = async (codeId: number, page: number, pageSize: number) => {
+    const generation = ++usageGeneration.current
     setUsagesLoading(true)
     setUsages([])
     try {
       const response = await promoAPI.getUsages(codeId, page, pageSize)
+      if (usageGeneration.current !== generation) return
       setUsages(response.items)
       setUsagesTotal(response.total)
     } catch (error: unknown) {
+      if (usageGeneration.current !== generation) return
       showError(errorDetail(error, t('admin.promo.failedToLoadUsages')))
     } finally {
-      setUsagesLoading(false)
+      if (usageGeneration.current === generation) setUsagesLoading(false)
     }
+  }
+
+  const closeUsagesDialog = () => {
+    usageGeneration.current += 1
+    setUsagesLoading(false)
+    setShowUsagesDialog(false)
   }
 
   const handleViewUsages = async (code: PromoCode) => {
@@ -565,9 +592,9 @@ export default function PromoCodesPage() {
       open={showUsagesDialog}
       title={t('admin.promo.usageRecords')}
       width="wide"
-      onClose={() => setShowUsagesDialog(false)}
+      onClose={closeUsagesDialog}
       footer={<div className="flex justify-end">
-        <button type="button" onClick={() => setShowUsagesDialog(false)} className="btn btn-secondary">
+        <button type="button" onClick={closeUsagesDialog} className="btn btn-secondary">
           {t('common.close')}
         </button>
       </div>}
@@ -620,6 +647,7 @@ export default function PromoCodesPage() {
       confirmText={t('common.delete')}
       cancelText={t('common.cancel')}
       danger
+      loading={deleting}
       onConfirm={() => void confirmDelete()}
       onClose={() => setShowDeleteDialog(false)}
     />

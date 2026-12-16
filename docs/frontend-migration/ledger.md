@@ -79,6 +79,12 @@ is still active. The combined Dashboard/OAuth/auth regression run passes 88/88,
 with typecheck and changed-file ESLint passing in WSL2 Docker. Full feature and
 screenshot review remains pending.
 
+P1 added requirement-derived Promo Codes and Audit Log suites. They exercise
+list/filter/pagination payloads, create/edit/delete and usage flows, custom time
+ranges, detail rendering, TOTP-gated cleanup, failure recovery, duplicate
+submission and stale-response isolation. The migration manifest points at the new
+suites; full feature and screenshot review remains pending.
+
 ## Tasks
 
 | Task | Status | Description | Evidence / handoff |
