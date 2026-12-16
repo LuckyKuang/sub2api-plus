@@ -330,8 +330,8 @@ export default function MonitorSettingsPanel(props: any) {
                           min="0"
                           max="100"
                           step="0.1"
-                          value={warningErrorPercent ?? ''}
-                          onChange={($event: any) => { warningErrorPercent = toNumber($event.target.value) }} />
+                          value={warningErrorPercent.value ?? ''}
+                          onChange={($event: any) => { warningErrorPercent.value = toNumber($event.target.value) }} />
                       </label>
                       <label className="block">
                         <span className="input-label">{t('channelMonitorV2.settings.fields.criticalError')}</span>
@@ -340,8 +340,8 @@ export default function MonitorSettingsPanel(props: any) {
                           min="0"
                           max="100"
                           step="0.1"
-                          value={criticalErrorPercent ?? ''}
-                          onChange={($event: any) => { criticalErrorPercent = toNumber($event.target.value) }} />
+                          value={criticalErrorPercent.value ?? ''}
+                          onChange={($event: any) => { criticalErrorPercent.value = toNumber($event.target.value) }} />
                       </label>
                       <label className="block">
                         <span className="input-label">{t('channelMonitorV2.settings.fields.targetTtft')}</span>
@@ -377,8 +377,8 @@ export default function MonitorSettingsPanel(props: any) {
                           min="0"
                           max="100"
                           step="0.1"
-                          value={warningCachePercent ?? ''}
-                          onChange={($event: any) => { warningCachePercent = toNumber($event.target.value) }} />
+                          value={warningCachePercent.value ?? ''}
+                          onChange={($event: any) => { warningCachePercent.value = toNumber($event.target.value) }} />
                       </label>
                       <label className="block">
                         <span className="input-label">{t('channelMonitorV2.settings.fields.criticalCache')}</span>
@@ -387,8 +387,8 @@ export default function MonitorSettingsPanel(props: any) {
                           min="0"
                           max="100"
                           step="0.1"
-                          value={criticalCachePercent ?? ''}
-                          onChange={($event: any) => { criticalCachePercent = toNumber($event.target.value) }} />
+                          value={criticalCachePercent.value ?? ''}
+                          onChange={($event: any) => { criticalCachePercent.value = toNumber($event.target.value) }} />
                       </label>
                     </div>
                   </details>
