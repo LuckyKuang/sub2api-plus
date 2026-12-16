@@ -446,11 +446,11 @@
     },
     {
       "vue": "frontend/src/__tests__/integration/seven-provider-proxy-lifecycle.spec.ts",
-      "react": "frontend-react/src/__tests__/integration/seven-provider-proxy-lifecycle.test.tsx",
+      "react": "frontend-react/src/__tests__/integration/seven-provider-proxy-lifecycle.spec.tsx",
       "ownerTask": "3.15",
       "status": "pending",
       "notes": [
-        "Initial pending mapping generated from the frozen Vue inventory."
+        "React behavior suite added; full feature and screenshot review remains pending."
       ]
     },
     {

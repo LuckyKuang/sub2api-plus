@@ -123,14 +123,14 @@ unchanged-field omission, provider configuration, rollback/retry, late-response
 isolation, identity invariants, Codex CLI, Grok media eligibility and upstream
 diagnostics. Focused tests, typecheck and scoped ESLint pass in WSL2 Docker.
 
-P2 migrated seven integration suites (294 expanded React cases), including all
-130 native-reauth, 115 reauth-owner/generation, 20 OAuth-proxy and 7 proxy-import
-source scenarios. The combined run, typecheck and scoped ESLint pass in WSL2
-Docker. Fixes cover native OAuth ref rendering, ZCode ref state, OAuth/reauth
-callback completion reactivity and test isolation. React navigation has six
-representative cases for ten Vue cases; its dynamic-import prefetch has no
-cancellable idle task, which remains an accepted implementation difference.
-Seven-provider lifecycle migration is still pending.
+P2 migrated all eight integration suites (311 expanded React cases), including
+all 130 native-reauth, 115 reauth-owner/generation, 20 OAuth-proxy, 17
+seven-provider lifecycle and 7 proxy-import source scenarios. The combined run,
+typecheck and scoped ESLint pass in WSL2 Docker. Fixes cover native OAuth ref
+rendering, ZCode ref state, OAuth/reauth callback completion reactivity and test
+isolation. React navigation has six representative cases for ten Vue cases; its
+dynamic-import prefetch has no cancellable idle task, which remains an accepted
+implementation difference.
 
 ## Tasks
 
