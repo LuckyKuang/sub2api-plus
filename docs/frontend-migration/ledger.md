@@ -70,6 +70,15 @@ export, cleanup, token/image/cost, service-tier, identity, outbound-evidence and
 latency contracts exercised by those suites. Both files pass in WSL2 Docker;
 full feature and screenshot review remains pending.
 
+P1 added direct Dashboard and OAuth behavior suites (68 new expanded cases).
+They cover initial dashboard cache/refresh semantics, failure retry and teardown,
+OAuth callback errors and manual copying, registration validation, invitation,
+duplicate submission, 2FA, account adoption and late-response isolation. OAuth
+session persistence now happens only after the owning user is loaded and the page
+is still active. The combined Dashboard/OAuth/auth regression run passes 88/88,
+with typecheck and changed-file ESLint passing in WSL2 Docker. Full feature and
+screenshot review remains pending.
+
 ## Tasks
 
 | Task | Status | Description | Evidence / handoff |

@@ -3747,6 +3747,10 @@
       "status": "in-progress",
       "notes": [
         "Working React target. Scenario and screenshot review is still in progress."
+      ],
+      "tests": [
+        "frontend-react/src/components/auth/__tests__/PendingOAuthCreateAccountForm.spec.tsx",
+        "frontend-react/src/features/auth/__tests__/PendingOAuthPage.spec.tsx"
       ]
     },
     {
@@ -9508,6 +9512,9 @@
       "status": "in-progress",
       "notes": [
         "Current candidate entry point. Full feature and visual acceptance is pending."
+      ],
+      "tests": [
+        "frontend-react/src/features/admin/__tests__/DashboardPage.spec.tsx"
       ]
     },
     {
@@ -9797,11 +9804,11 @@
     },
     {
       "vue": "frontend/src/views/admin/__tests__/DashboardView.spec.ts",
-      "react": "frontend-react/src/views/admin/__tests__/DashboardView.spec.ts",
-      "ownerTask": "5.1",
-      "status": "pending",
+      "react": "frontend-react/src/features/admin/__tests__/DashboardPage.spec.tsx",
+      "ownerTask": "7.3",
+      "status": "in-progress",
       "notes": [
-        "Initial pending mapping generated from the frozen Vue inventory."
+        "Working React target. Scenario and screenshot review is still in progress."
       ]
     },
     {
@@ -10898,6 +10905,9 @@
       "status": "in-progress",
       "notes": [
         "Current candidate entry point. Full feature and visual acceptance is pending."
+      ],
+      "tests": [
+        "frontend-react/src/features/auth/__tests__/OAuthCallbackPage.spec.tsx"
       ]
     },
     {
@@ -11034,11 +11044,11 @@
     },
     {
       "vue": "frontend/src/views/auth/__tests__/OAuthCallbackView.spec.ts",
-      "react": "frontend-react/src/views/auth/__tests__/OAuthCallbackView.spec.ts",
-      "ownerTask": "5.1",
-      "status": "pending",
+      "react": "frontend-react/src/features/auth/__tests__/OAuthCallbackPage.spec.tsx",
+      "ownerTask": "5.11",
+      "status": "in-progress",
       "notes": [
-        "Initial pending mapping generated from the frozen Vue inventory."
+        "Working React target. Scenario and screenshot review is still in progress."
       ]
     },
     {

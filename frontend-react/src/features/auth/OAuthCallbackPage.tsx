@@ -21,9 +21,10 @@ export default function OAuthCallbackPage() {
   const [showRegistration, setShowRegistration] = useState(false)
   const [provider, setProvider] = useState<'github' | 'google'>('github'); const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [confirm, setConfirm] = useState('')
   const [invitation, setInvitation] = useState(''); const [invitationRequired, setInvitationRequired] = useState(false); const [redirect, setRedirect] = useState('/dashboard'); const [error, setError] = useState('')
-  const active = useRef(true); const started = useRef(false)
+  const active = useRef(true); const started = useRef(false); const submitting = useRef(false)
   useEffect(() => { active.current = true; return () => { active.current = false } }, [])
   const finalize = useCallback(async (tokens: OAuthTokenResponse & { redirect?: string }, target: string) => {
+    if (!active.current) return
     await establishSession(tokens); if (!active.current) return
     sessionStorage.removeItem(EMAIL_PENDING); clearAllAffiliateReferralCodes(); showToast('success', t('auth.loginSuccess')); await navigate(sanitizeRedirectPath(target), { replace: true })
   }, [navigate, showToast, t])
@@ -32,8 +33,8 @@ export default function OAuthCallbackPage() {
     started.current = true
     void (async () => {
       const fragment = readFragment(); const tokens = fragmentTokens(fragment); const fragmentError = fragment.get('error')
-      const message = fragmentError ? fragment.get('error_description') || fragment.get('error_message') || fragmentError : params.get('error') || params.get('error_description')
-      if (message) { setInvalid(true); useAppStore.getState().showError(message); setProcessing(false); return }
+      const message = fragmentError ? fragment.get('error_description') || fragment.get('error_message') || fragmentError : params.get('error_description') || params.get('error')
+      if (message) { setInvalid(true); useAppStore.getState().showToast('error', message); setProcessing(false); return }
       if (!tokens) {
         if (pathname !== '/auth/oauth/callback') return
         const pending = sessionStorage.getItem(EMAIL_PENDING)
@@ -63,16 +64,16 @@ export default function OAuthCallbackPage() {
     })()
   }, [params, pathname, t, finalize, showToast])
   const submit = async (event: React.FormEvent) => {
-    event.preventDefault(); setError('')
+    event.preventDefault(); if (submitting.current) return; setError('')
     if (!email.trim()) { setError(t('auth.emailRequired')); return }
     if (password.length < 6) { setError(t('auth.passwordMinLength')); return }
     if (password !== confirm) { setError(t('auth.passwordsDoNotMatch')); return }
     if (invitationRequired && !invitation.trim()) { setError(t('auth.invitationCodeRequired')); return }
-    setBusy(true)
+    submitting.current = true; setBusy(true)
     try {
-      const { data } = await apiClient.post<OAuthTokenResponse>(`/auth/oauth/${provider}/complete-registration`, { password, invitation_code: invitationRequired ? invitation.trim() : undefined, ...oauthAffiliatePayload(loadOAuthAffiliateCode()) })
+      const { data } = await apiClient.post<OAuthTokenResponse>(`/auth/oauth/${provider}/complete-registration`, { password, ...(invitationRequired ? { invitation_code: invitation.trim() } : {}), ...oauthAffiliatePayload(loadOAuthAffiliateCode()) })
       await finalize(data as Completion & OAuthTokenResponse, redirect)
-    } catch (err) { if (active.current) setError(requestMessage(err, t('auth.oidc.completeRegistrationFailed'))) } finally { if (active.current) setBusy(false) }
+    } catch (err) { if (active.current) setError(requestMessage(err, t('auth.oidc.completeRegistrationFailed'))) } finally { submitting.current = false; if (active.current) setBusy(false) }
   }
   const showForm = showRegistration && !processing && !invalid
   if (!showForm) {

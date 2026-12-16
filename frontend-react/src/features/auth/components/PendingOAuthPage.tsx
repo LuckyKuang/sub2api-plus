@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button, Checkbox, Input } from '@/components/common'
 import { apiClient } from '@/api/client'
-import { exchangePendingOAuthCompletion, login2FA, prepareOAuthBindAccessTokenCookie, getPublicSettings, getOAuthCompletionKind, isOAuthLoginCompletion, persistOAuthTokenContext, resolveWeChatOAuthStartStrict, hasExplicitWeChatOAuthCapabilities, createPendingLinuxDoOAuthAccount, createPendingOIDCOAuthAccount, createPendingWeChatOAuthAccount, createPendingDingTalkOAuthAccount, type PendingOAuthExchangeResponse } from '@/api/auth'
+import { exchangePendingOAuthCompletion, login2FA, prepareOAuthBindAccessTokenCookie, getPublicSettings, getOAuthCompletionKind, isOAuthLoginCompletion, resolveWeChatOAuthStartStrict, hasExplicitWeChatOAuthCapabilities, createPendingLinuxDoOAuthAccount, createPendingOIDCOAuthAccount, createPendingWeChatOAuthAccount, createPendingDingTalkOAuthAccount, type PendingOAuthExchangeResponse } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import type { PublicSettings } from '@/types'
@@ -27,13 +27,13 @@ export function PendingOAuthPage({ provider }: PendingOAuthPageProps) {
   const [password, setPassword] = useState('')
   const [invitationCode, setInvitationCode] = useState('')
   const [needsInvitation, setNeedsInvitation] = useState(false); const [needsAdoption, setNeedsAdoption] = useState(false)
-  const [adoptName, setAdoptName] = useState(true); const [adoptAvatar, setAdoptAvatar] = useState(true)
+  const [adoptName, setAdoptName] = useState(false); const [adoptAvatar, setAdoptAvatar] = useState(false)
   const [suggestedName, setSuggestedName] = useState(''); const [suggestedAvatar, setSuggestedAvatar] = useState('')
   const [totpToken, setTotpToken] = useState(''); const [totpCode, setTotpCode] = useState(''); const [totpError, setTotpError] = useState('')
   const [busy, setBusy] = useState(false); const [settings, setSettings] = useState<PublicSettings | null>(null)
   const [redirect, setRedirect] = useState(sanitizeRedirectPath(params.get('redirect')))
   const [existingEmail, setExistingEmail] = useState(params.get('email') || '')
-  const active = useRef(true); const requestId = useRef(0); const legacy = useRef('')
+  const active = useRef(true); const requestId = useRef(0); const legacy = useRef(''); const submitting = useRef(false)
   const setMode = (value: Action) => { setAction(value); setError(''); setPassword('') }
   const persist = (value = redirect) => {
     useAuthStore.getState().setPendingAuthSession({ token: legacy.current, token_field: legacy.current ? 'pending_oauth_token' : 'pending_oauth_token', provider, redirect: sanitizeRedirectPath(value) })
@@ -54,8 +54,7 @@ export function PendingOAuthPage({ provider }: PendingOAuthPageProps) {
   const finish = async (tokens: Parameters<typeof establishSession>[0], target: string, bind = false) => {
     if (!active.current) return
     if (bind) { clearPending(); clearAllAffiliateReferralCodes(); app.showToast('success', t('profile.authBindings.bindSuccess')); await navigate(sanitizeRedirectPath(target, '/profile'), { replace: true }); return }
-    persistOAuthTokenContext(tokens)
-    await establishSession(tokens)
+    await establishSession(tokens, () => active.current)
     if (!active.current) return
     clearPending(); clearAllAffiliateReferralCodes(); app.showToast('success', t('auth.loginSuccess')); await navigate(sanitizeRedirectPath(target), { replace: true })
   }
@@ -63,8 +62,8 @@ export function PendingOAuthPage({ provider }: PendingOAuthPageProps) {
     if (!active.current) return
     applyProfile(result); const nextRedirect = sanitizeRedirectPath(result.redirect || redirect); setRedirect(nextRedirect)
     if (provider === 'dingtalk' && (result.step === 'email_completion' || result.requires_email_completion)) {
-      if (params.get('bind') === '1') { setEmail(params.get('email') || ''); setMode('bind_login') } else { setProcessing(false); await navigate(`/auth/dingtalk/email-completion?redirect=${encodeURIComponent(nextRedirect)}`); return }
-      persist(nextRedirect); return
+      if (params.get('bind') === '1') { setEmail(params.get('email') || ''); setMode('bind_login'); setProcessing(false); persist(nextRedirect); return }
+      persist(nextRedirect); setProcessing(false); await navigate(`/auth/dingtalk/email-completion?redirect=${encodeURIComponent(nextRedirect)}`); return
     }
     if (result.error === 'invitation_required') { setAction('none'); setNeedsInvitation(true); setNeedsAdoption(false); setProcessing(false); persist(nextRedirect); return }
     if (result.requires_2fa && result.temp_token) {
@@ -125,7 +124,9 @@ export function PendingOAuthPage({ provider }: PendingOAuthPageProps) {
   }, [load, invalidate])
 
   const createAccount = async (input: PendingAccountInput) => {
+    if (submitting.current) return
     const current = requestId.current
+    submitting.current = true
     setError('')
     setBusy(true)
     setEmail(input.email)
@@ -139,7 +140,6 @@ export function PendingOAuthPage({ provider }: PendingOAuthPageProps) {
       }
       const { data } = await apiClient.post<Completion>('/auth/oauth/pending/create-account', payload)
       if (!active.current || current !== requestId.current) return
-      if (data.step === 'choose_account_action_required') { setMode('bind_login'); return }
       await apply(data)
     } catch (err) {
       if (!active.current || current !== requestId.current) return
@@ -147,33 +147,43 @@ export function PendingOAuthPage({ provider }: PendingOAuthPageProps) {
       const states = [data?.reason, data?.error, data?.code, data?.step, data?.intent].map(value => value?.trim().toLowerCase())
       if (states.includes('email_exists') || states.includes('bind_login_required') || states.includes('bind_login') || states.includes('adopt_existing_user_by_email') || states.includes('existing_account_required') || states.includes('existing_account_binding_required')) setMode('bind_login')
       else setError(requestMessage(err, t('auth.loginFailed')))
-    } finally { if (active.current && current === requestId.current) setBusy(false) }
+    } finally { submitting.current = false; if (active.current && current === requestId.current) setBusy(false) }
   }
   const bindLogin = async (event: React.FormEvent) => {
-    event.preventDefault(); setError(''); if (!email.trim() || !password) return
+    event.preventDefault(); setError(''); if (submitting.current || !email.trim() || !password) return
+    const current = requestId.current
+    submitting.current = true
     setBusy(true)
-    try { const { data } = await apiClient.post<Completion>('/auth/oauth/pending/bind-login', { email: email.trim(), password, adopt_display_name: adoptName, adopt_avatar: adoptAvatar }); if (active.current) await apply(data) }
-    catch (err) { if (active.current) setError(requestMessage(err, t('auth.loginFailed'))) } finally { if (active.current) setBusy(false) }
+    try { const { data } = await apiClient.post<Completion>('/auth/oauth/pending/bind-login', { email: email.trim(), password, adopt_display_name: adoptName, adopt_avatar: adoptAvatar }); if (active.current && current === requestId.current) await apply(data) }
+    catch (err) { if (active.current && current === requestId.current) setError(requestMessage(err, t('auth.loginFailed'))) } finally { submitting.current = false; if (active.current && current === requestId.current) setBusy(false) }
   }
   const submitInvitation = async (event: React.FormEvent) => {
-    event.preventDefault(); setError(''); if (!invitationCode.trim()) return
+    event.preventDefault(); setError(''); if (submitting.current || !invitationCode.trim()) return
+    const current = requestId.current
+    submitting.current = true
     setBusy(true)
     try {
       const result = legacy.current ? (await apiClient.post<Completion>(`/auth/oauth/${provider}/complete-registration`, { pending_oauth_token: legacy.current, invitation_code: invitationCode.trim(), ...oauthAffiliatePayload(loadOAuthAffiliateCode()), adopt_display_name: adoptName, adopt_avatar: adoptAvatar })).data
         : await (provider === 'linuxdo' ? createPendingLinuxDoOAuthAccount : provider === 'oidc' ? createPendingOIDCOAuthAccount : provider === 'wechat' ? createPendingWeChatOAuthAccount : createPendingDingTalkOAuthAccount)(invitationCode.trim(), decision(), loadOAuthAffiliateCode() || undefined)
-      if (active.current) await apply(result as Completion)
-    } catch (err) { if (active.current) setError(requestMessage(err, t('auth.loginFailed'))) } finally { if (active.current) setBusy(false) }
+      if (active.current && current === requestId.current) await apply(result as Completion)
+    } catch (err) { if (active.current && current === requestId.current) setError(requestMessage(err, t('auth.loginFailed'))) } finally { submitting.current = false; if (active.current && current === requestId.current) setBusy(false) }
   }
   const continueLogin = async () => {
+    if (submitting.current) return
+    const current = requestId.current
+    submitting.current = true
     setBusy(true)
-    try { const result = await exchangePendingOAuthCompletion(decision()) as Completion; if (active.current) await apply(result) }
-    catch (err) { if (active.current) { setError(requestMessage(err, t('auth.loginFailed'))); setNeedsAdoption(false) } } finally { if (active.current) setBusy(false) }
+    try { const result = await exchangePendingOAuthCompletion(decision()) as Completion; if (active.current && current === requestId.current) await apply(result) }
+    catch (err) { if (active.current && current === requestId.current) { setError(requestMessage(err, t('auth.loginFailed'))); setNeedsAdoption(false) } } finally { submitting.current = false; if (active.current && current === requestId.current) setBusy(false) }
   }
   const submitTotp = async (event: React.FormEvent) => {
     event.preventDefault(); setTotpError(''); if (totpCode.length !== 6) { setTotpError(t('auth.invalidCode')); return }
+    if (submitting.current) return
+    const current = requestId.current
+    submitting.current = true
     setBusy(true)
-    try { const result = await login2FA({ temp_token: totpToken, totp_code: totpCode }); if (active.current) await finish(result, redirect) }
-    catch (err) { if (active.current) setTotpError(requestMessage(err, t('auth.loginFailed'))) } finally { if (active.current) setBusy(false) }
+    try { const result = await login2FA({ temp_token: totpToken, totp_code: totpCode }); if (active.current && current === requestId.current) await finish(result, redirect) }
+    catch (err) { if (active.current && current === requestId.current) setTotpError(requestMessage(err, t('auth.loginFailed'))) } finally { submitting.current = false; if (active.current && current === requestId.current) setBusy(false) }
   }
   const bindCurrent = async () => {
     try { await prepareOAuthBindAccessTokenCookie(); if (!active.current) return; window.location.assign(`${(import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '')}/auth/oauth/wechat/bind/start?${new URLSearchParams({ mode: resolveRequestedMode(), redirect, intent: 'bind_current_user' })}`) }

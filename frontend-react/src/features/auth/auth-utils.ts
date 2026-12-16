@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { getCurrentUser, persistOAuthTokenContext, type OAuthTokenResponse } from '@/api/auth'
+import { getCurrentUser, type OAuthTokenResponse } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -46,10 +46,10 @@ export function syncAuthenticatedFlags(): void {
   useAuthStore.setState({ isAuthenticated: Boolean(token && user), isAdmin: user?.role === 'admin' })
 }
 
-/** The React store has no setToken; persist context before loading the owning user. */
-export async function establishSession(tokens: OAuthTokenResponse): Promise<void> {
-  persistOAuthTokenContext(tokens)
+/** The React store has no setToken; load the owning user before committing the session. */
+export async function establishSession(tokens: OAuthTokenResponse, isActive: () => boolean = () => true): Promise<void> {
   const { data: user } = await getCurrentUser()
+  if (!isActive()) return
   useAuthStore.getState().setAuthFromResponse({ ...tokens, token_type: tokens.token_type || 'Bearer', user })
   syncAuthenticatedFlags()
 }

@@ -175,6 +175,7 @@ export default function DashboardPage() {
     await Promise.all([loadDashboardSnapshot(false), loadUsageStats(false), loadUsersTrend(), loadUserSpendingRanking()])
   }, [loadDashboardSnapshot, loadUsageStats, loadUsersTrend, loadUserSpendingRanking])
 
+  const initialRefresh = useRef(true)
   const overviewRefresh = useAutoRefresh({
     storageKey: useColumnPreferenceKey('admin-overview-refresh'),
     intervals: [30, 60, 120],
@@ -182,7 +183,10 @@ export default function DashboardPage() {
     defaultEnabled: true,
     shouldPause: () => live.current.chartsLoading,
     onRefresh: async () => {
-      const results = await Promise.allSettled([loadDashboardSnapshot(true, true, true), loadUsageStats(true), loadUsersTrend(true), loadUserSpendingRanking(true)])
+      const initial = initialRefresh.current
+      initialRefresh.current = false
+      const results = await Promise.allSettled([loadDashboardSnapshot(true, true, true), loadUsageStats(!initial), loadUsersTrend(true), loadUserSpendingRanking(true)])
+      if (initial && results[0].status === 'rejected') useAppStore.getState().showError(t('admin.dashboard.failedToLoad'))
       const failure = results.find(result => result.status === 'rejected')
       if (failure?.status === 'rejected') throw failure.reason
     },
