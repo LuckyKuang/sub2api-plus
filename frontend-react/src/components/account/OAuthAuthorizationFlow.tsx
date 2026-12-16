@@ -43,6 +43,7 @@ interface Props {
   platform?: AccountPlatform // Platform type for different UI/text
   /** Called whenever the selected authorization input method changes. */
   onInputMethodChange?: (method: AuthInputMethod) => void
+  onAuthCodeChange?: (value: string) => void
   showProjectId?: boolean // New prop to control project ID visibility
 
   className?: string
@@ -118,6 +119,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
       platform?: AccountPlatform // Platform type for different UI/text
       /** Called whenever the selected authorization input method changes. */
   onInputMethodChange?: (method: AuthInputMethod) => void
+  onAuthCodeChange?: (value: string) => void
   showProjectId?: boolean // New prop to control project ID visibility
     }
 
@@ -282,6 +284,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
     // Auto-extract code from callback URL (OpenAI/Gemini/Antigravity/Grok)
     // e.g., http://localhost:8085/callback?code=xxx...&state=...
     watch(authCodeInput, (newVal) => {
+      props.onAuthCodeChange?.(newVal)
       if (props.platform !== 'openai' && props.platform !== 'gemini' && props.platform !== 'antigravity' && props.platform !== 'grok') return
 
       const trimmed = newVal.trim()

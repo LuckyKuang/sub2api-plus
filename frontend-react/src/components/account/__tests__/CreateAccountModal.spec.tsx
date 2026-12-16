@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AdminGroup, CreateAccountRequest } from '@/types'
 import {
@@ -129,6 +129,7 @@ async function importPAT() {
 }
 
 beforeEach(() => {
+  cleanup()
   vi.clearAllMocks()
   mocks.simpleMode.value = true
   mocks.create.mockResolvedValue({ id: 42, platform: 'openai', type: 'apikey' })
@@ -142,7 +143,7 @@ beforeEach(() => {
   mocks.grokSSO.mockReset().mockResolvedValue({ created: [{ id: 42 }], failed: [] })
   mocks.generateAuthUrl.mockReset().mockResolvedValue({ auth_url: 'https://example.test/auth?state=state', session_id: 'session', state: 'state' })
 })
-afterEach(() => resetPlatformCatalog())
+afterEach(() => { cleanup(); resetPlatformCatalog() })
 
 describe('OpenAI API-key creation and exact optional payloads', async () => {
   it('creates an API-key account when the wall clock moves backwards', async () => {
@@ -596,14 +597,23 @@ describe('platform catalog and provider-specific creation', async () => {
     ['Kimi', 'coding', { account_mode: 'coding', api_protocol: 'adaptive', base_url: 'https://api.kimi.com/coding/v1', api_base_urls: { chat_completions: 'https://api.kimi.com/coding/v1', anthropic: 'https://api.kimi.com/coding', responses: 'https://api.kimi.com/coding/v1' } }],
     ['MiniMax', 'payg', { account_mode: 'payg', api_protocol: 'adaptive', base_url: 'https://api.minimaxi.com/v1', api_base_urls: { chat_completions: 'https://api.minimaxi.com/v1', anthropic: 'https://api.minimaxi.com/anthropic', responses: 'https://api.minimaxi.com/v1' } }],
   ] as const)('creates adaptive %s %s endpoints', async (platform, mode, expected) => {
-    mountModal(); await choosePlatform(platform); if (mode === 'coding') await chooseMode('admin.accounts.cnProviders.accountMode.coding'); await fillName(); await fillApiKey('sk-provider'); await submit()
+    const view = mountModal(); await choosePlatform(platform); if (mode === 'coding') await chooseMode('admin.accounts.cnProviders.accountMode.coding'); await fillName(); await fillApiKey('sk-provider'); await submit()
     await waitFor(() => expect(payload().credentials).toMatchObject(expected))
+    view.unmount()
   })
 
   it('saves international Step Plan as Chat Completions after region preset and mode change', async () => {
-    mountModal(); await choosePlatform('StepFun')
-    await changeElement(screen.getByRole('combobox'), 'global')
-    await chooseMode('admin.accounts.cnProviders.accountMode.coding'); await fillName(); await fillApiKey('step-key'); await submit()
+    const view = mountModal()
+    const root = view.container
+    const dialog = within(root)
+    await clickText('StepFun', root)
+    const regionSelect = Array.from(root.querySelectorAll('select')).find(select => select.parentElement?.parentElement?.textContent?.includes('admin.accounts.baseUrl'))!
+    await changeElement(regionSelect, 'global')
+    const mode = root.querySelector<HTMLElement>('[data-tour="account-form-mode"]')!
+    await clickText('admin.accounts.cnProviders.accountMode.coding', mode)
+    await changeElement(dialog.getByPlaceholderText('admin.accounts.enterAccountName'), 'account')
+    await changeElement(root.querySelector('form#create-account-form input[type="password"]')!, 'step-key')
+    await act(async () => { fireEvent.submit(root.querySelector('form#create-account-form')!) })
     await waitFor(() => expect(payload()).toMatchObject({ platform: 'stepfun', type: 'apikey', credentials: { region: 'global', api_key: 'step-key', account_mode: 'coding', api_protocol: 'chat_completions', base_url: 'https://api.stepfun.ai/step_plan/v1' } }))
     expect(payload().credentials.api_base_urls).toBeUndefined()
   })
