@@ -30,20 +30,31 @@ are retained.
 
 ## Candidate commands
 
-The `frontend-react/` package provides the same focused scripts as the Vue tree
-plus `test:e2e`. Run these only inside the validation container after a frozen
-install:
+The `frontend-react/` package provides the same unit, coverage, browser and
+layout scripts as the Vue tree. Run these only inside the validation container
+after a frozen install:
 
 ```bash
+pnpm --dir frontend install --frozen-lockfile --config.confirmModulesPurge=false
 pnpm --dir frontend-react install --frozen-lockfile --config.confirmModulesPurge=false
+pnpm --dir frontend run lint:check
+pnpm --dir frontend run typecheck
+pnpm --dir frontend run test:coverage
+pnpm --dir frontend run build
 pnpm --dir frontend-react run lint:check
 pnpm --dir frontend-react run typecheck
-pnpm --dir frontend-react run test:run
+pnpm --dir frontend-react run test:coverage
 pnpm --dir frontend-react run check:i18n
 pnpm --dir frontend-react run build
 pnpm --dir frontend-react run test:e2e
 pnpm --dir frontend-react run test:layout
 ```
+
+Full validation runs V8 coverage for both trees. Focused source changes keep
+using `vitest related` without coverage. The configured thresholds are executable
+bootstrap floors (Vue 70/61/60/72, React 44/36/36/47 for
+statements/branches/functions/lines); the migration target remains 80% for all
+four metrics.
 
 Local Playwright home and routing checks provide a public configuration fixture
 when there is no external server. Separate cases exercise a failed configuration

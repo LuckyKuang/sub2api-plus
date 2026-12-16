@@ -12,7 +12,7 @@ from typing import Sequence
 
 
 FRONTEND_TREES = ("frontend", "frontend-react")
-FRONTEND_SCRIPTS = ("lint:check", "typecheck", "test:run", "check:i18n", "build")
+FRONTEND_SCRIPTS = ("lint:check", "typecheck", "test:run", "test:coverage", "check:i18n", "build")
 REACT_FRONTEND_SCRIPTS = (*FRONTEND_SCRIPTS, "test:e2e", "test:layout")
 
 
@@ -38,6 +38,8 @@ def frontend_contract_errors(root: Path) -> list[str]:
     errors: list[str] = []
     packages: dict[str, dict] = {}
     playwright_pins: dict[str, str | None] = {}
+    vitest_pins: dict[str, str | None] = {}
+    coverage_pins: dict[str, str | None] = {}
     for tree in FRONTEND_TREES:
         package_path = root / tree / "package.json"
         lock_path = root / tree / "pnpm-lock.yaml"
@@ -75,12 +77,29 @@ def frontend_contract_errors(root: Path) -> list[str]:
             errors.append(f"{tree}/package.json has an invalid @playwright/test pin")
             playwright_pin = None
         playwright_pins[tree] = playwright_pin
+        vitest_pin = dev_dependencies.get("vitest")
+        coverage_pin = dev_dependencies.get("@vitest/coverage-v8")
+        if not isinstance(vitest_pin, str) or not vitest_pin.strip():
+            errors.append(f"{tree}/package.json must declare a non-empty vitest pin")
+            vitest_pin = None
+        if not isinstance(coverage_pin, str) or not coverage_pin.strip():
+            errors.append(f"{tree}/package.json must declare a non-empty @vitest/coverage-v8 pin")
+            coverage_pin = None
+        vitest_pins[tree] = vitest_pin
+        coverage_pins[tree] = coverage_pin
     if len(packages) == 2:
         managers = {package.get("packageManager") for package in packages.values()}
         if len(managers) != 1 or not isinstance(next(iter(managers)), str):
             errors.append("frontend trees must use the same pinned pnpm packageManager")
         if playwright_pins["frontend"] != playwright_pins["frontend-react"]:
             errors.append("frontend trees must pin the same @playwright/test version")
+        if vitest_pins["frontend"] != vitest_pins["frontend-react"]:
+            errors.append("frontend trees must pin the same vitest version")
+        if coverage_pins["frontend"] != coverage_pins["frontend-react"]:
+            errors.append("frontend trees must pin the same @vitest/coverage-v8 version")
+        for tree in FRONTEND_TREES:
+            if vitest_pins[tree] != coverage_pins[tree]:
+                errors.append(f"{tree} vitest and @vitest/coverage-v8 pins must match")
     return errors
 
 
@@ -186,7 +205,7 @@ def full_steps(
                 "--dir",
                 "frontend",
                 "run",
-                "test:run",
+                "test:coverage",
                 f"--maxWorkers={frontend_workers}",
             ],
             root,
@@ -231,7 +250,7 @@ def full_steps(
         ),
         ValidationStep(
             "Frontend React tests",
-            ["pnpm", "--dir", "frontend-react", "run", "test:run", f"--maxWorkers={frontend_workers}"],
+            ["pnpm", "--dir", "frontend-react", "run", "test:coverage", f"--maxWorkers={frontend_workers}"],
             root,
             "frontend",
         ),

@@ -44,7 +44,7 @@ The [validation operations](VALIDATION_OPERATIONS.md) guide owns their lifecycle
 | --- | --- | --- |
 | `deployment-config` | Installer syntax and real archive/resource installation regressions, pinned in-container Compose parsing, real Redis authentication/readiness regressions, Docker security/gateway/resources, Caddy policy | Union of local and CI deployment checks; runtime regressions run in repository policy |
 | `test` | Full unit suites on Linux amd64 and arm64; Docker-backed integration on amd64 | Same Go commands, additional architecture coverage |
-| `frontend` | Vue frozen install, lint, typecheck, full Vitest, required seven-provider Vue/API cases, production build/locales; independent React candidate frozen install, lint, typecheck, Vitest, locales, production build, Playwright E2E and layout tests | Complete local coverage for both dual-tree packages; critical-only tests cannot substitute |
+| `frontend` | Vue frozen install, lint, typecheck, full Vitest with V8 coverage, required seven-provider Vue/API cases, production build/locales; independent React candidate frozen install, lint, typecheck, Vitest with V8 coverage, locales, production build, Playwright E2E and layout tests | Complete local coverage for both dual-tree packages; critical-only tests cannot substitute |
 | `golangci-lint` | Complete backend lint | Same command |
 | `repository-policy` | CLI/release/CI regressions, dual-tree package/script/lock contract, frontend-migrate tests, test-tag rules, identity, README, metadata and migrations | Shared full definition including local-only checks |
 | `goreleaser-config` | Pinned configuration check with embedded Plus version | Additional CI check |
@@ -80,10 +80,14 @@ declarations. Node uses an exact Node 24 LTS pin in
 [`Dockerfile.validation`](../deploy/Dockerfile.validation) default, and must meet
 the frontend's declared minimum engine version. The image identity includes
 these pins and the Dockerfile. Each package must declare the same pnpm pin and
-Playwright pin; the React candidate must retain non-empty `lint:check`,
-`typecheck`, `test:run`, `check:i18n`, `build`, `test:e2e` and `test:layout`
-scripts plus its own `pnpm-lock.yaml`. Repository policy rejects missing or
-mismatched declarations before promotion. Vue/Go dependency generation retains its own
+Playwright pin; both trees must also declare matching `vitest` and
+`@vitest/coverage-v8` pins. The React candidate must retain non-empty
+`lint:check`, `typecheck`, `test:run`, `test:coverage`, `check:i18n`, `build`,
+`test:e2e` and `test:layout` scripts plus its own `pnpm-lock.yaml`. Repository
+policy rejects missing or mismatched declarations before promotion. Focused
+source checks use `vitest related` without coverage; full and escalated focused
+checks run `test:coverage` and enforce the configured bootstrap floors. Vue/Go
+dependency generation retains its own
 identity; a separate candidate generation hashes `frontend-react/package.json`
 and `frontend-react/pnpm-lock.yaml` under candidate-specific paths, so a
 candidate lock change does not rotate Vue's generation. Remote dependency-cache

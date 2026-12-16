@@ -103,7 +103,7 @@ class FullCoverageTests(unittest.TestCase):
             ("pnpm", "--dir", "frontend", "install", "--frozen-lockfile", "--config.confirmModulesPurge=false"),
             ("pnpm", "--dir", "frontend", "run", "lint:check"),
             ("pnpm", "--dir", "frontend", "run", "typecheck"),
-            ("pnpm", "--dir", "frontend", "run", "test:run", "--maxWorkers=2"),
+            ("pnpm", "--dir", "frontend", "run", "test:coverage", "--maxWorkers=2"),
             ("python3", "tools/check_seven_provider_frontend.py"),
             ("pnpm", "--dir", "frontend", "run", "build"),
         ])
@@ -115,7 +115,7 @@ class FullCoverageTests(unittest.TestCase):
             ("pnpm", "--dir", "frontend", "install", "--frozen-lockfile", "--config.confirmModulesPurge=false"),
             ("pnpm", "--dir", "frontend", "run", "lint:check"),
             ("pnpm", "--dir", "frontend", "run", "typecheck"),
-            ("pnpm", "--dir", "frontend", "run", "test:run", "--maxWorkers=2"),
+            ("pnpm", "--dir", "frontend", "run", "test:coverage", "--maxWorkers=2"),
             ("python3", "tools/check_seven_provider_frontend.py"),
             ("pnpm", "--dir", "frontend", "run", "build"),
         ])
@@ -123,7 +123,7 @@ class FullCoverageTests(unittest.TestCase):
             ("pnpm", "--dir", "frontend-react", "install", "--frozen-lockfile", "--config.confirmModulesPurge=false"),
             ("pnpm", "--dir", "frontend-react", "run", "lint:check"),
             ("pnpm", "--dir", "frontend-react", "run", "typecheck"),
-            ("pnpm", "--dir", "frontend-react", "run", "test:run", "--maxWorkers=2"),
+            ("pnpm", "--dir", "frontend-react", "run", "test:coverage", "--maxWorkers=2"),
             ("pnpm", "--dir", "frontend-react", "run", "check:i18n"),
             ("pnpm", "--dir", "frontend-react", "run", "build"),
             ("pnpm", "--dir", "frontend-react", "run", "test:e2e"),
@@ -140,7 +140,7 @@ class FullCoverageTests(unittest.TestCase):
         # shared tool must fail without launching pnpm or reading another tree.
         package = {"packageManager": "pnpm@9.15.9", "scripts": {
             name: "fixture" for name in validation_checks.REACT_FRONTEND_SCRIPTS
-        }, "devDependencies": {"@playwright/test": "1.64.1"}}
+        }, "devDependencies": {"@playwright/test": "1.64.1", "vitest": "^4.1.12", "@vitest/coverage-v8": "^4.1.12"}}
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for tree in validation_checks.FRONTEND_TREES:
@@ -163,6 +163,11 @@ class FullCoverageTests(unittest.TestCase):
             changed = {**package, "packageManager": "pnpm@9.15.8"}
             (root / "frontend-react/package.json").write_text(json.dumps(changed))
             self.assertTrue(any("same pinned pnpm" in error for error in
+                                validation_checks.frontend_contract_errors(root)))
+            changed = json.loads(json.dumps(package))
+            changed["devDependencies"]["@vitest/coverage-v8"] = "^4.1.11"
+            (root / "frontend-react/package.json").write_text(json.dumps(changed))
+            self.assertTrue(any("pins must match" in error for error in
                                 validation_checks.frontend_contract_errors(root)))
 
     def test_local_full_commands_all_have_ci_ownership(self) -> None:
@@ -332,7 +337,7 @@ class ContainerAndProfileTests(unittest.TestCase):
         commands = [tuple(step.command) for step in validation_checks.ci_steps(
             ROOT, "frontend", python="python3", base=BASE, profile="focused", scope=scope,
         )]
-        self.assertIn(("pnpm", "--dir", "frontend", "run", "test:run", "--maxWorkers=2"), commands)
+        self.assertIn(("pnpm", "--dir", "frontend", "run", "test:coverage", "--maxWorkers=2"), commands)
 
     def test_focused_candidate_runs_only_candidate_frontend_gates(self) -> None:
         scope = {"paths": ["frontend-react/src/view.tsx"], "go_packages": [],
@@ -351,7 +356,7 @@ class ContainerAndProfileTests(unittest.TestCase):
         commands = [tuple(step.command) for step in validation_checks.ci_steps(
             ROOT, "frontend", python="python3", base=BASE, profile="focused", scope=scope,
         )]
-        self.assertIn(("pnpm", "--dir", "frontend-react", "run", "test:run", "--maxWorkers=2"), commands)
+        self.assertIn(("pnpm", "--dir", "frontend-react", "run", "test:coverage", "--maxWorkers=2"), commands)
         for script in ("test:e2e", "test:layout"):
             self.assertIn(("pnpm", "--dir", "frontend-react", "run", script), commands)
 

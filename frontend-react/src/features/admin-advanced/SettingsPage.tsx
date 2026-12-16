@@ -2480,6 +2480,7 @@ export default function SettingsView(props: any) {
     );
 
     async function saveSettings() {
+      if (saving.value) return;
       saving.value = true;
       try {
         const ingressRules = form.gateway_ingress_timeouts;

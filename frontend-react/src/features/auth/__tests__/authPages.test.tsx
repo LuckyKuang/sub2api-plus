@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { PublicSettings, User } from '@/types'
@@ -26,10 +26,18 @@ const user: User = { id: 1, email: 'user@example.com', username: 'user', role: '
 
 beforeEach(() => {
   vi.clearAllMocks()
+  for (const mock of Object.values(authMocks)) mock.mockReset()
   useAppStore.getState().clearAllToasts()
+  useAuthStore.getState().clearAuth()
+  useAuthStore.setState({ pendingAuthSession: null, runMode: 'standard', isSimpleMode: false })
   settings = { registration_enabled: true, email_verify_enabled: false, force_email_on_third_party_signup: false, registration_email_suffix_whitelist: [], promo_code_enabled: false, password_reset_enabled: true, invitation_code_enabled: false, turnstile_enabled: false, turnstile_site_key: '', site_name: 'Test', site_logo: '', site_subtitle: '', api_base_url: '', contact_info: '', doc_url: '', home_content: '', compact_home_enabled: false, hide_ccs_import_button: false, payment_enabled: false, risk_control_enabled: false, global_ip_access_control_enabled: false, table_default_page_size: 20, table_page_size_options: [20], custom_menu_items: [], custom_endpoints: [], linuxdo_oauth_enabled: false, wechat_oauth_enabled: false, oidc_oauth_enabled: false, oidc_oauth_provider_name: 'OIDC', github_oauth_enabled: false, google_oauth_enabled: false, backend_mode_enabled: false, version: '', balance_low_notify_enabled: false, account_quota_notify_enabled: false, balance_low_notify_threshold: 1, model_quality_inspection_enabled: false, channel_monitor_enabled: false, channel_monitor_default_interval_seconds: 60, available_channels_enabled: false, subscription_enabled: true, payment_balance_disabled: false, model_plaza_enabled: false, model_plaza_require_auth: false, plugin_management_enabled: false, service_quota_enabled: false, affiliate_enabled: false }
-  useAuthStore.setState({ user: null, token: null, isAuthenticated: false, pendingAuthSession: null })
+  useAuthStore.setState({ user: null, token: null, refreshToken: null, tokenExpiresAt: null, isAuthenticated: false, isAdmin: false, pendingAuthSession: null })
   authMocks.getCurrentUser.mockResolvedValue({ data: user })
+})
+
+afterEach(() => {
+  useAppStore.getState().clearAllToasts()
+  useAuthStore.getState().clearAuth()
 })
 
 // Real notifications must report the first validation or request failure once,
@@ -40,7 +48,7 @@ async function expectErrorToast(message: string) {
   expect(document.querySelector('form [role="alert"]')).toBeNull()
 }
 
-describe('LoginPage requirement scenarios', () => {
+describe('LoginPage requirement scenarios', { timeout: 30_000 }, () => {
   it('success authenticates, persists tokens, clears affiliate state, and replaces the safe redirect', async () => {
     sessionStorage.setItem('oauth_aff_code', 'aff')
     authMocks.login.mockResolvedValue({ access_token: 'access', refresh_token: 'refresh', expires_in: 60, token_type: 'Bearer', user })
@@ -94,7 +102,7 @@ describe('LoginPage requirement scenarios', () => {
   })
 })
 
-describe('ResetPasswordPage requirement scenarios', () => {
+describe('ResetPasswordPage requirement scenarios', { timeout: 30_000 }, () => {
   it('invalid link cannot submit a reset request', async () => {
     // Vue also emits one explicit failure notice on entry, without a request.
     const toast = toastSpy()
@@ -109,7 +117,7 @@ describe('ResetPasswordPage requirement scenarios', () => {
   })
 })
 
-describe('OAuth/payment callback isolation scenarios', () => {
+describe('OAuth/payment callback isolation scenarios', { timeout: 30_000 }, () => {
   it('payment callback rejects unsafe redirects and normalizes legacy payment path', async () => {
     await renderWithLocale(<WechatPaymentCallbackPage />, '/auth/wechat/payment/callback?wechat_resume_token=resume&redirect=/payment?plan=1')
     await waitFor(() => expect(document.body.textContent).toContain('Resuming WeChat payment'))
@@ -125,7 +133,7 @@ describe('OAuth/payment callback isolation scenarios', () => {
   })
 })
 
-describe('authentication boundary and side-effect scenarios', () => {
+describe('authentication boundary and side-effect scenarios', { timeout: 30_000 }, () => {
   it('passkey cancellation reports cancellation without creating a session', async () => {
     settings.passkey_enabled = true
     Object.defineProperty(window, 'PublicKeyCredential', { configurable: true, value: class {} })
@@ -176,7 +184,7 @@ describe('authentication boundary and side-effect scenarios', () => {
 // Recovery and pending forms: a complete link shows the fixed address, while
 // an invalid draft stays editable after validation and does not start another
 // exchange. Neither rendering nor rejecting the draft may submit a reset.
-describe('recovery form parity', () => {
+describe('recovery form parity', { timeout: 30_000 }, () => {
   it('keeps the reset destination visible and read-only', async () => {
     await renderWithLocale(<ResetPasswordPage />, '/reset-password?email=sample%40example.test&token=fixture')
     expect(screen.getByDisplayValue('sample@example.test')).toBeDisabled()
@@ -212,7 +220,7 @@ describe('recovery form parity', () => {
 
 // Empty submits highlight every invalid field without requests. Refusal is
 // reversible. Checkbox withdrawal must also disable all third-party starts.
-describe('credential form feedback and agreement gates', () => {
+describe('credential form feedback and agreement gates', { timeout: 30_000 }, () => {
   it.each([['login', LoginPage], ['register', RegisterPage]] as const)('marks required fields on %s and reports only the first failure', async (_, Page) => {
     const u = userEvent.setup()
     const view = await renderWithLocale(<ToastProvider><Page /></ToastProvider>)
@@ -277,7 +285,7 @@ describe('credential form feedback and agreement gates', () => {
 
 // Parallel code checks must settle independently. Ignore stale failures and
 // prevent registration while a new code is pending or rejected.
-describe('registration code validation', () => {
+describe('registration code validation', { timeout: 30_000 }, () => {
   it('keeps both successes when an earlier promo failure arrives last', async () => {
     settings.promo_code_enabled = true
     settings.invitation_code_enabled = true

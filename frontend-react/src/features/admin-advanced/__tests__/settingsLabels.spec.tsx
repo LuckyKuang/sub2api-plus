@@ -38,4 +38,4 @@ it('shows localized setting labels and preserves drafts across language changes'
   await act(() => setLocale('en'))
   expect(screen.getByLabelText('Site Name')).toHaveValue('New site')
   expect(update).not.toHaveBeenCalled()
-}, 15000)
+}, 30_000)

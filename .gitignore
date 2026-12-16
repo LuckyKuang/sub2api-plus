@@ -42,6 +42,9 @@ frontend-react/audit.json
 *.tsbuildinfo
 vite.config.d.ts
 vite.config.js.timestamp-*
+vitest.config.d.ts
+vitest.config.js
+vitest.config.js.timestamp-*
 
 # 日志
 npm-debug.log*
@@ -226,9 +229,9 @@ docs/research/*
 !docs/screenshots/
 docs/screenshots/*
 !docs/screenshots/mobile-account-actions-menu.png
-.serena/
 .codex/
 frontend/coverage/
+frontend-react/coverage/
 aicodex
 output/
 .codegraph/

@@ -1,5 +1,5 @@
 import { useAppStore } from '@/stores/app'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import SettingsPage from '../SettingsPage'
@@ -35,10 +35,10 @@ vi.mock('../stepUp', async importOriginal => ({ ...(await importOriginal<typeof 
 vi.mock('@/lib/vueStepUp', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/vueStepUp')>()), useStepUp: () => ({ run: (action: () => unknown) => action(), dialog: null }) }))
 vi.mock('@/components/auth/TotpStepUpDialog', () => ({ default: () => null }))
 
-describe('admin SettingsView payment visible method controls', () => {
+describe('admin SettingsView payment visible method controls', { timeout: 30_000 }, () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    useAppStore.setState({ toasts: [] })
+    useAppStore.getState().clearAllToasts()
     api.get.mockResolvedValue({ site_name: 'Sub2API', future_field: { retained: true }, smtp_host: 'mail.example.test', gateway_ingress_timeouts: [] })
     api.update.mockImplementation(async payload => payload)
     const identity = { settings: { profiles: {}, defaults: {} }, effective: [], account_policies: [], declarations: [], presets: [] }
@@ -50,6 +50,7 @@ describe('admin SettingsView payment visible method controls', () => {
     api.getSchedule.mockResolvedValue({ enabled: false, cron_expr: '0 2 * * *', retain_days: 14, retain_count: 10 })
     api.list.mockResolvedValue({ items: [] })
   })
+  afterEach(() => useAppStore.getState().clearAllToasts())
   // Round-trip unknown fields and other tabs. Unchanged gateway rules must be omitted to avoid replacing a concurrent edit.
   // A broken template list cannot initialize a template, but the global draft
   // must remain usable when navigating back. Switching tabs must never save.
@@ -114,14 +115,25 @@ describe('admin SettingsView payment visible method controls', () => {
     await waitFor(() => expect(screen.getByTestId('save-backup-schedule')).toBeEnabled())
     expect(screen.getByLabelText('admin.backup.schedule.retainDays')).toHaveValue(0)
     expect(api.updateS3).not.toHaveBeenCalled()
+    expect(api.update).not.toHaveBeenCalled()
+  })
+  it('saves the retained storage draft without invoking global settings', async () => {
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    const tab = await screen.findByRole('tab', { name: 'admin.settings.tabs.backup' })
+    fireEvent.click(tab)
+    const bucket = await screen.findByLabelText('admin.backup.s3.bucket')
+    fireEvent.change(bucket, { target: { value: 'draft' } })
+    fireEvent.click(screen.getByRole('tab', { name: 'admin.settings.tabs.general' }))
+    fireEvent.click(tab)
+    expect(screen.getByLabelText('admin.backup.s3.bucket')).toHaveValue('draft')
     fireEvent.click(screen.getByTestId('save-backup-s3'))
     await waitFor(() => expect(api.updateS3).toHaveBeenCalledExactlyOnceWith({
       endpoint: '', region: 'auto', bucket: 'draft', access_key_id: '', secret_access_key: '',
       prefix: 'backups/', append_date_path: true, force_path_style: false,
     }))
     expect(api.update).not.toHaveBeenCalled()
-    expect(api.updateSchedule).toHaveBeenCalledOnce()
-  }, 15000)
+    expect(api.updateSchedule).not.toHaveBeenCalled()
+  })
   // Failure: a failed save keeps the draft and surfaces an error rather than resetting fields.
   it('retains the draft after a failed save', async () => {
     api.update.mockRejectedValue(new Error('save failed'))
@@ -302,6 +314,24 @@ describe('admin SettingsView payment visible method controls', () => {
     expect(api.update).toHaveBeenCalledTimes(1)
     expect(api.updateIdentity).toHaveBeenCalledTimes(2)
     expect(api.updateIdentity.mock.calls[1][0].profiles.claude.version).toBe('3.9.1')
+  })
+  it('does not start a second save while identity persistence is pending', async () => {
+    let resolveIdentity!: (value: unknown) => void
+    const pendingIdentity = new Promise(resolve => { resolveIdentity = resolve })
+    api.updateIdentity.mockReturnValueOnce(pendingIdentity)
+    const { container } = renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('identity')
+    const fields = await screen.findAllByLabelText('admin.settings.outboundIdentity.version')
+    fireEvent.change(fields[0], { target: { value: '3.9.1' } })
+    await tab('general')
+    const form = container.querySelector('form')!
+    fireEvent.submit(form)
+    await waitFor(() => expect(api.updateIdentity).toHaveBeenCalledTimes(1))
+    fireEvent.submit(form)
+    expect(api.updateIdentity).toHaveBeenCalledTimes(1)
+    await act(async () => resolveIdentity({ settings: { profiles: { claude: { version: '3.9.1' } }, defaults: {} }, effective: [], account_policies: [], declarations: [], presets: [] }))
+    await waitFor(() => expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'success', message: 'admin.settings.settingsSaved' }))
+    expect(api.update).toHaveBeenCalledTimes(1)
   })
   it('does not rewrite unchanged identity settings after visiting the identity tab', async () => {
     renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)

@@ -88,7 +88,7 @@ suites do not produce local success.
 
 - Go module tidiness, unit tests, integration tests, and golangci-lint.
 - Compress CLI, push CLI, release CLI, and admin CLI self-tests.
-- Frozen pnpm install, lint, typecheck, Vitest, production build, and production
+- Frozen pnpm install, lint, typecheck, full Vitest with V8 coverage, production build, and production
   audit exception policy.
 - Release policy, release metadata, README synchronization, Codex outbound
   identity, and migration checks against the validated default-branch base.
@@ -111,8 +111,9 @@ serialization or cap total VM RSS.
 The launcher's fixed Node budget also keeps production `vue-tsc` builds
 independent of host heap defaults; see the
 [shared memory budgets](../../../docs/CI_VALIDATION.md#containers-and-platform-coverage).
-The frontend lane keeps install before lint, typecheck, full Vitest, build, and
-audit. Default parallel execution limits Vitest to two workers within the
+The frontend lane keeps install before lint, typecheck, full Vitest with V8
+coverage, build, and audit. Default parallel execution limits Vitest to two
+workers within the
 four-CPU container; `--serial` uses four. Every command and lane reports elapsed
 monotonic time. A failure stops new steps and joins already-running commands;
 neither scheduling mode can publish a partial proof.
