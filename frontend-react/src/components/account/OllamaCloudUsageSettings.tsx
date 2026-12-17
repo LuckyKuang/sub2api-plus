@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
 // Ported 1:1 from frontend/src/components/account/OllamaCloudUsageSettings.vue
 import { useSetup, ref, computed, watch, onMounted, useI18n, cls } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -17,7 +17,7 @@ interface Props { account: Account
 }
 
 export default function OllamaCloudUsageSettings(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -220,7 +220,7 @@ export default function OllamaCloudUsageSettings(props: Props) {
                         <Toggle modelValue={state.value.auto_refresh_enabled}
                           disabled={saving.value}
                           data-testid="ollama-cloud-auto-refresh"
-                          onUpdateModelValue={setAutoRefresh} />
+                          onChange={setAutoRefresh} />
                       </div> : null}</Fragment>}
                 <ConfirmDialog open={showDeleteConfirm.value}
                   title={t('admin.accounts.ollamaCloud.deleteSession')}

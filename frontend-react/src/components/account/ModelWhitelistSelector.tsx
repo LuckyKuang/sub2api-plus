@@ -1,8 +1,7 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/account/ModelWhitelistSelector.vue
-import { useSetup, ref, computed, watch, onBeforeUnmount, useI18n, cls, vFor, withDefaults } from '@/lib/vueCompat'
-import { Fragment, useImperativeHandle } from 'react'
+import { useSetup, ref, computed, watch, useI18n, cls, vFor, withDefaults } from '@/lib/vueCompat'
+import { Fragment, useEffect, useImperativeHandle, useRef } from 'react'
 import { useAppStore } from '@/lib/vueCompatServices'
 import { accountsAPI } from '@/api/admin/accounts'
 import type { SyncUpstreamPreviewParams } from '@/api/admin/accounts'
@@ -39,7 +38,12 @@ interface Props {
 
 export default function ModelWhitelistSelector(rawProps: Props) {
   const props = withDefaults(rawProps, { showSyncButton: true, upstreamModels: () => [] })
-  const $s = useSetup((props: Props) => {
+  const lifecycle = useRef({ generation: 0, active: true })
+  useEffect(() => {
+    lifecycle.current.active = true
+    return () => { lifecycle.current.active = false; lifecycle.current.generation++ }
+  }, [])
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()
@@ -55,11 +59,9 @@ export default function ModelWhitelistSelector(rawProps: Props) {
     const isComposing = ref(false)
     const isSyncingUpstream = ref(false)
     const discoveredModels = ref<string[]>([])
-    let syncGeneration = 0
-    onBeforeUnmount(() => { syncGeneration++ })
     watch(() => [props.accountId, props.platform, props.platforms?.join(','), props.oauthSessionId,
       props.syncCredentials?.platform, props.syncCredentials?.type, props.syncCredentials?.base_url, props.syncCredentials?.api_key], () => {
-      syncGeneration++
+      lifecycle.current.generation++
       discoveredModels.value = []
       isSyncingUpstream.value = false
     })
@@ -179,7 +181,7 @@ export default function ModelWhitelistSelector(rawProps: Props) {
     const syncUpstreamModels = async () => {
       if (isSyncingUpstream.value || !canSyncUpstream.value) return
 
-      const generation = syncGeneration
+      const generation = lifecycle.current.generation
       isSyncingUpstream.value = true
       try {
         let result
@@ -192,7 +194,7 @@ export default function ModelWhitelistSelector(rawProps: Props) {
         } else {
           return
         }
-        if (generation !== syncGeneration) return
+        if (generation !== lifecycle.current.generation || !lifecycle.current.active) return
         if ('discovery_source' in result && result.discovery_source === 'configured_fallback') {
           appStore.showWarning(t('admin.accounts.grokModelDiagnostics.configuredFallback'))
           return
@@ -240,11 +242,11 @@ export default function ModelWhitelistSelector(rawProps: Props) {
           appStore.showWarning(t('admin.accounts.syncUpstreamModelsMetadataPartial'))
         }
       } catch (error) {
-        if (generation !== syncGeneration) return
+        if (generation !== lifecycle.current.generation || !lifecycle.current.active) return
         const message = extractApiErrorMessage(error, t('admin.accounts.syncUpstreamModelsFailed'))
         appStore.showError(t('admin.accounts.syncUpstreamModelsError', { message }))
       } finally {
-        if (generation === syncGeneration) {
+        if (generation === lifecycle.current.generation && lifecycle.current.active) {
           isSyncingUpstream.value = false
           if (props.accountId) emit('upstream-sync-finished')
         }
@@ -260,7 +262,7 @@ export default function ModelWhitelistSelector(rawProps: Props) {
     return { t, toggleDropdown, removeModel, toggleModel, copyModelId, fillRelated, syncUpstreamModels, clearAll, handleEnter, addCustom, searchQuery, filteredModels, showDropdown, isSyncingUpstream, canSyncUpstream, isComposing, customModel, $expose }
   }, props)
   const { t, toggleDropdown, removeModel, toggleModel, copyModelId, fillRelated, syncUpstreamModels, clearAll, handleEnter, addCustom, searchQuery, filteredModels, showDropdown, isSyncingUpstream, canSyncUpstream, isComposing, customModel } = $s
-  useImperativeHandle((props as any).ref, () => $s.$expose, [])
+  useImperativeHandle((props as any).ref, () => $s.$expose, [$s.$expose])
   return (
     <>
       <div className={cls(props.className)}>

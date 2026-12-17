@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/admin/monitor/MonitorFormDialog.vue
 import { useSetup, ref, reactive, computed, watch, useI18n, cls, vFor, toNumber } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -107,7 +106,7 @@ interface Props {
 }
 
 export default function MonitorFormDialog(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -215,7 +214,7 @@ export default function MonitorFormDialog(props: Props) {
           form.stream_probe = tpl.stream_probe ?? false
           form.body_override_mode = tpl.body_override_mode
           form.body_override = tpl.body_override ? { ...tpl.body_override } : null
-          suppressFormWatchers = false
+          queueMicrotask(() => { suppressFormWatchers = false })
         }
       },
     })
@@ -518,7 +517,7 @@ export default function MonitorFormDialog(props: Props) {
       form.stream_probe = false
       form.body_override_mode = 'off'
       form.body_override = null
-      suppressFormWatchers = false
+      queueMicrotask(() => { suppressFormWatchers = false })
     }
 
     function loadFromMonitor(m: ChannelMonitor) {
@@ -541,7 +540,7 @@ export default function MonitorFormDialog(props: Props) {
       form.stream_probe = m.stream_probe ?? false
       form.body_override_mode = m.body_override_mode || 'off'
       form.body_override = m.body_override ? { ...m.body_override } : null
-      suppressFormWatchers = false
+      queueMicrotask(() => { suppressFormWatchers = false })
     }
 
     // Re-sync form whenever the dialog is opened or the target monitor changes.
