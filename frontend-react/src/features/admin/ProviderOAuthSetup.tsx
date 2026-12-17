@@ -75,8 +75,7 @@ function LegacyOAuthSetup({ platform, type, proxyId, account, onCredentials, onC
     if (!mounted.current) throw new Error('Authorization closed')
     return run
   }
-  const deliver = async (result: OAuthResult) => {
-    const run = current()
+  const deliver = async (result: OAuthResult, run = current()) => {
     if (!account) { if (run === generation.current) onCredentials(result); return }
     const latest = await accountsAPI.getById(account.id)
     assertCredentialOwner(credentialOwner(account), latest, result.type)
@@ -111,22 +110,22 @@ function LegacyOAuthSetup({ platform, type, proxyId, account, onCredentials, onC
     if (platform === 'openai') {
       if (!state.trim()) throw new Error('OAuth state is required')
       const token = await accountsAPI.exchangeCode('/admin/openai/exchange-code', { session_id: session.session_id, code: code.trim(), state: state.trim(), ...proxy })
-      await deliver({ type: 'oauth', credentials: defined({ access_token: token.access_token, refresh_token: token.refresh_token, id_token: token.id_token, email: token.email, chatgpt_account_id: token.chatgpt_account_id, chatgpt_user_id: token.chatgpt_user_id, organization_id: token.organization_id, plan_type: token.plan_type, subscription_expires_at: token.subscription_expires_at, client_id: token.client_id, expires_at: token.expires_at }), extra: defined({ email: token.email, name: token.name, privacy_mode: token.privacy_mode }) })
+      await deliver({ type: 'oauth', credentials: defined({ access_token: token.access_token, refresh_token: token.refresh_token, id_token: token.id_token, email: token.email, chatgpt_account_id: token.chatgpt_account_id, chatgpt_user_id: token.chatgpt_user_id, organization_id: token.organization_id, plan_type: token.plan_type, subscription_expires_at: token.subscription_expires_at, client_id: token.client_id, expires_at: token.expires_at }), extra: defined({ email: token.email, name: token.name, privacy_mode: token.privacy_mode }) }, active)
     } else if (platform === 'gemini') {
       if (!state.trim()) throw new Error('OAuth state is required')
       const token = await geminiAPI.exchangeCode({ session_id: session.session_id, code: code.trim(), state: state.trim(), oauth_type: oauthType as 'code_assist' | 'google_one' | 'ai_studio', ...(tierId.trim() ? { tier_id: tierId.trim() } : {}), ...proxy })
-      await deliver({ type: 'oauth', credentials: defined({ access_token: token.access_token, refresh_token: token.refresh_token, token_type: token.token_type, scope: token.scope, expires_at: token.expires_at, project_id: token.project_id, oauth_type: token.oauth_type, tier_id: token.tier_id }), extra: token.extra })
+      await deliver({ type: 'oauth', credentials: defined({ access_token: token.access_token, refresh_token: token.refresh_token, token_type: token.token_type, scope: token.scope, expires_at: token.expires_at, project_id: token.project_id, oauth_type: token.oauth_type, tier_id: token.tier_id }), extra: token.extra }, active)
     } else if (platform === 'antigravity') {
       if (!state.trim()) throw new Error('OAuth state is required')
       const token = await antigravityAPI.exchangeCode({ session_id: session.session_id, code: code.trim(), state: state.trim(), ...proxy })
-      await deliver({ type: 'oauth', credentials: defined({ access_token: token.access_token, refresh_token: token.refresh_token, token_type: token.token_type, expires_at: token.expires_at, project_id: token.project_id, email: token.email, plan_type: token.plan_type, ...(projectId.trim() ? { antigravity_project_id: projectId.trim() } : {}) }) })
+      await deliver({ type: 'oauth', credentials: defined({ access_token: token.access_token, refresh_token: token.refresh_token, token_type: token.token_type, expires_at: token.expires_at, project_id: token.project_id, email: token.email, plan_type: token.plan_type, ...(projectId.trim() ? { antigravity_project_id: projectId.trim() } : {}) }) }, active)
     } else if (platform === 'grok') {
       if (!state.trim()) throw new Error('OAuth state is required')
       const token = await grokAPI.exchangeCode({ session_id: session.session_id, code: code.trim(), state: state.trim(), ...proxy })
-      await deliver({ type: 'oauth', credentials: grokCredentials(token), extra: defined({ email: token.email, subscription_tier: token.subscription_tier, entitlement_status: token.entitlement_status }) })
+      await deliver({ type: 'oauth', credentials: grokCredentials(token), extra: defined({ email: token.email, subscription_tier: token.subscription_tier, entitlement_status: token.entitlement_status }) }, active)
     } else {
       const token = await accountsAPI.exchangeCode(type === 'oauth' ? '/admin/accounts/exchange-code' : '/admin/accounts/exchange-setup-token-code', { session_id: session.session_id, code: code.trim(), ...proxy })
-      await deliver({ type, credentials: token, extra: defined({ org_uuid: token.org_uuid, account_uuid: token.account_uuid, email_address: token.email_address }) })
+      await deliver({ type, credentials: token, extra: defined({ org_uuid: token.org_uuid, account_uuid: token.account_uuid, email_address: token.email_address }) }, active)
     }
     if (active === generation.current) reset()
   })
@@ -145,35 +144,38 @@ function LegacyOAuthSetup({ platform, type, proxyId, account, onCredentials, onC
         await new Promise(resolve => setTimeout(resolve, Math.max(1, started.interval_seconds || 5) * 1000))
         continue
       }
-      await deliver({ type: 'oauth', credentials: openAICredentials(token), extra: defined({ email: token.email, name: token.name, privacy_mode: token.privacy_mode }) })
+      await deliver({ type: 'oauth', credentials: openAICredentials(token), extra: defined({ email: token.email, name: token.name, privacy_mode: token.privacy_mode }) }, active)
       if (active === generation.current) reset()
       return
     }
   })
   const cookieAuth = () => run(async () => {
+    const active = current()
     const token = await accountsAPI.exchangeCode(type === 'oauth' ? '/admin/accounts/cookie-auth' : '/admin/accounts/setup-token-cookie-auth', { session_id: '', code: cookie.trim(), ...(proxyId ? { proxy_id: proxyId } : {}) })
-    await deliver({ type, credentials: token, extra: defined({ org_uuid: token.org_uuid, account_uuid: token.account_uuid, email_address: token.email_address }) })
-    reset()
+    await deliver({ type, credentials: token, extra: defined({ org_uuid: token.org_uuid, account_uuid: token.account_uuid, email_address: token.email_address }) }, active)
+    if (active === generation.current) reset()
   })
   const validateRefresh = () => run(async () => {
+    const active = current()
     if (!refreshToken.trim()) throw new Error('Refresh token is required')
     const proxy = proxyId ?? undefined
     if (platform === 'openai') {
       const token = await accountsAPI.refreshOpenAIToken(refreshToken.trim(), proxy, '/admin/openai/refresh-token', clientId.trim() || undefined)
-      await deliver({ type: 'oauth', credentials: openAICredentials(token), extra: defined({ email: token.email, name: token.name, privacy_mode: token.privacy_mode }) })
+      await deliver({ type: 'oauth', credentials: openAICredentials(token), extra: defined({ email: token.email, name: token.name, privacy_mode: token.privacy_mode }) }, active)
     } else if (platform === 'antigravity') {
       const token = await antigravityAPI.refreshAntigravityToken(refreshToken.trim(), proxy)
-      await deliver({ type: 'oauth', credentials: defined({ access_token: token.access_token, refresh_token: token.refresh_token ?? refreshToken.trim(), token_type: token.token_type, expires_at: token.expires_at, project_id: token.project_id, email: token.email, plan_type: token.plan_type, ...(projectId.trim() ? { antigravity_project_id: projectId.trim() } : {}) }) })
+      await deliver({ type: 'oauth', credentials: defined({ access_token: token.access_token, refresh_token: token.refresh_token ?? refreshToken.trim(), token_type: token.token_type, expires_at: token.expires_at, project_id: token.project_id, email: token.email, plan_type: token.plan_type, ...(projectId.trim() ? { antigravity_project_id: projectId.trim() } : {}) }) }, active)
     } else {
       const token = await grokAPI.refreshGrokToken(refreshToken.trim(), proxy)
-      await deliver({ type: 'oauth', credentials: grokCredentials(token), extra: defined({ email: token.email, subscription_tier: token.subscription_tier, entitlement_status: token.entitlement_status }) })
+      await deliver({ type: 'oauth', credentials: grokCredentials(token), extra: defined({ email: token.email, subscription_tier: token.subscription_tier, entitlement_status: token.entitlement_status }) }, active)
     }
-    reset()
+    if (active === generation.current) reset()
   })
   const grokSpecial = (kind: 'sso' | 'password') => run(async () => {
+    const active = current()
     const token = kind === 'sso' ? await grokAPI.validateSSOToken(sso.trim(), proxyId) : await grokAPI.authorizePassword(password.trim(), proxyId)
-    await deliver({ type: 'oauth', credentials: grokCredentials(token), extra: defined({ email: token.email, subscription_tier: token.subscription_tier, entitlement_status: token.entitlement_status }) })
-    setSso(''); setPassword(''); reset()
+    await deliver({ type: 'oauth', credentials: grokCredentials(token), extra: defined({ email: token.email, subscription_tier: token.subscription_tier, entitlement_status: token.entitlement_status }) }, active)
+    if (active === generation.current) { setSso(''); setPassword(''); reset() }
   })
   const methods = [{ value: 'manual', label: t('adminConsole.manualCallback', { defaultValue: 'Manual callback' }) }, ...(platform === 'openai' ? [{ value: 'device_code', label: t('admin.accounts.oauth.openai.deviceCodeAuth', { defaultValue: 'Device code' }) }] : []), ...(platform === 'anthropic' ? [{ value: 'cookie', label: t('adminConsole.sessionKey', { defaultValue: 'Session key' }) }] : []), ...(['openai', 'antigravity', 'grok'].includes(platform) ? [{ value: 'refresh_token', label: t('adminConsole.refreshToken', { defaultValue: 'Refresh token' }) }] : []), ...(platform === 'grok' ? [{ value: 'sso_cookie', label: t('adminConsole.ssoCookie', { defaultValue: 'SSO cookie' }) }, ...(grokPasswordEnabled ? [{ value: 'password', label: t('adminConsole.emailAndPassword', { defaultValue: 'Email and password' }) }] : [])] : [])]
   return <section className="space-y-4 rounded-lg border border-[var(--surface-edge)] p-4">

@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import UsersView from '../UsersView'
 
-const usersAPI = vi.hoisted(() => ({ list: vi.fn(), getPlatformQuotas: vi.fn() }))
+const usersAPI = vi.hoisted(() => ({ list: vi.fn(), getPlatformQuotas: vi.fn(), toggleStatus: vi.fn(), delete: vi.fn() }))
 const groupsAPI = vi.hoisted(() => ({ getAll: vi.fn(), getAllIncludingInactive: vi.fn() }))
 const dashboardAPI = vi.hoisted(() => ({ getBatchUsersUsage: vi.fn() }))
 const toast = vi.hoisted(() => vi.fn())
@@ -32,6 +32,8 @@ beforeEach(() => {
   groupsAPI.getAllIncludingInactive.mockResolvedValue([])
   usersAPI.getPlatformQuotas.mockResolvedValue({ platform_quotas: [] })
   dashboardAPI.getBatchUsersUsage.mockResolvedValue({ stats: { '1': { today_actual_cost: 1.25, total_actual_cost: 3.5, by_platform: [{ platform: 'openai', today_actual_cost: 1.25, total_actual_cost: 3.5 }] } } })
+  usersAPI.toggleStatus.mockResolvedValue(undefined)
+  usersAPI.delete.mockResolvedValue(undefined)
 })
 
 describe('admin user preference requirements', () => {
@@ -130,3 +132,119 @@ describe('user page selection', () => {
     expect(usersAPI.list).toHaveBeenCalledTimes(1)
   })
 })
+
+// Vue UsersView.vue owns the mutation contract: a status change or delete must
+// refetch only after success, while bulk deletion continues past individual
+// failures and reports both the deleted and failed counts.
+describe('admin user mutations', () => {
+  it.each([
+    ['active', 'disabled', 'admin.users.userDisabled'],
+    ['disabled', 'active', 'admin.users.userEnabled'],
+  ] as const)('changes %s users to %s and refreshes after success', async (status, next, message) => {
+    usersAPI.list.mockResolvedValueOnce({ items: [{ ...row, status }], total: 1, pages: 1 })
+    const user = userEvent.setup()
+    render(<UsersView />, { wrapper })
+    await screen.findByText('user@example.com')
+    await user.click(screen.getByRole('button', { name: status === 'active' ? 'admin.users.disable' : 'admin.users.enable' }))
+    await waitFor(() => expect(usersAPI.toggleStatus).toHaveBeenCalledExactlyOnceWith(1, next))
+    await waitFor(() => expect(usersAPI.list).toHaveBeenCalledTimes(2))
+    expect(toast).toHaveBeenCalledWith(message)
+  })
+
+  it('keeps the visible user unchanged when a status write fails', async () => {
+    usersAPI.toggleStatus.mockRejectedValueOnce({ response: { data: { detail: 'status forbidden' } } })
+    const user = userEvent.setup()
+    render(<UsersView />, { wrapper })
+    await screen.findByText('user@example.com')
+    await user.click(screen.getByRole('button', { name: 'admin.users.disable' }))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('status forbidden'))
+    expect(screen.getByText('common.active')).toBeInTheDocument()
+    expect(usersAPI.list).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not offer disable or delete for an administrator', async () => {
+    usersAPI.list.mockResolvedValueOnce({ items: [{ ...row, role: 'admin' }], total: 1, pages: 1 })
+    const user = userEvent.setup()
+    render(<UsersView />, { wrapper })
+    await screen.findByText('user@example.com')
+    expect(screen.queryByRole('button', { name: 'admin.users.disable' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'common.more' }))
+    expect(screen.queryByRole('menuitem', { name: 'common.delete' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'common.delete' })).not.toBeInTheDocument()
+    expect(usersAPI.toggleStatus).not.toHaveBeenCalled()
+    expect(usersAPI.delete).not.toHaveBeenCalled()
+  })
+
+  it('cancels deletion without writing, then deletes the confirmed user and refreshes', async () => {
+    const user = userEvent.setup()
+    render(<UsersView />, { wrapper })
+    await screen.findByText('user@example.com')
+    await user.click(screen.getByRole('button', { name: 'common.more' }))
+    await user.click(screen.getByRole('button', { name: 'common.delete' }))
+    let confirmation = screen.getByRole('dialog', { name: 'admin.users.deleteUser' })
+    await user.click(within(confirmation).getByRole('button', { name: 'Cancel' }))
+    expect(usersAPI.delete).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'common.more' }))
+    await user.click(screen.getByRole('button', { name: 'common.delete' }))
+    confirmation = screen.getByRole('dialog', { name: 'admin.users.deleteUser' })
+    expect(confirmation).toHaveTextContent('admin.users.deleteConfirm')
+    await user.click(within(confirmation).getByRole('button', { name: 'Confirm' }))
+    await waitFor(() => expect(usersAPI.delete).toHaveBeenCalledExactlyOnceWith(1))
+    await waitFor(() => expect(usersAPI.list).toHaveBeenCalledTimes(2))
+    expect(screen.queryByRole('dialog', { name: 'admin.users.deleteUser' })).not.toBeInTheDocument()
+  })
+
+  it('keeps a user and its confirmation after a failed delete', async () => {
+    usersAPI.delete.mockRejectedValueOnce({ response: { data: { detail: 'delete refused' } } })
+    const user = userEvent.setup()
+    render(<UsersView />, { wrapper })
+    await screen.findByText('user@example.com')
+    await user.click(screen.getByRole('button', { name: 'common.more' }))
+    await user.click(screen.getByRole('button', { name: 'common.delete' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'admin.users.deleteUser' })).getByRole('button', { name: 'Confirm' }))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('delete refused'))
+    expect(screen.getByRole('dialog', { name: 'admin.users.deleteUser' })).toBeInTheDocument()
+    expect(screen.getByText('user@example.com')).toBeInTheDocument()
+    expect(usersAPI.list).toHaveBeenCalledTimes(1)
+  })
+
+  it('continues bulk deletion after one failure and reports the partial result', async () => {
+    const second = { ...row, id: 2, email: 'second@example.com' }
+    usersAPI.list.mockResolvedValueOnce({ items: [row, second], total: 2, pages: 1 })
+    usersAPI.delete.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('second failed'))
+    const user = userEvent.setup()
+    render(<UsersView />, { wrapper })
+    await screen.findByText('second@example.com')
+    await user.click(screen.getAllByRole('checkbox')[0])
+    await user.click(document.querySelector<HTMLElement>('[data-test="bulk-delete-users"]')!)
+    const confirmation = screen.getByRole('dialog', { name: 'admin.users.bulkDelete.title' })
+    expect(confirmation).toHaveTextContent('admin.users.bulkDelete.confirm')
+    await user.click(within(confirmation).getByRole('button', { name: 'common.delete' }))
+    await waitFor(() => expect(usersAPI.delete).toHaveBeenNthCalledWith(1, 1))
+    await waitFor(() => expect(usersAPI.delete).toHaveBeenNthCalledWith(2, 2))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('admin.users.bulkDelete.success'))
+    expect(toast).toHaveBeenCalledWith('admin.users.bulkDelete.failed')
+    expect(usersAPI.list).toHaveBeenLastCalledWith(1, 20, expect.anything(), expect.anything())
+  })
+
+  it('does not render an obsolete search response over the latest query', async () => {
+    const old = deferredForUsers()
+    usersAPI.list.mockReturnValueOnce(old.promise).mockResolvedValueOnce({ items: [{ ...row, email: 'latest@example.com' }], total: 1, pages: 1 })
+    render(<UsersView />, { wrapper })
+    const search = screen.getByRole('textbox', { name: 'admin.users.searchUsers' })
+    fireEvent.input(search, { target: { value: 'old' } })
+    await waitFor(() => expect(usersAPI.list).toHaveBeenCalledWith(1, 20, expect.objectContaining({ search: 'old' }), expect.anything()))
+    fireEvent.input(search, { target: { value: 'latest' } })
+    await waitFor(() => expect(usersAPI.list).toHaveBeenCalledWith(1, 20, expect.objectContaining({ search: 'latest' }), expect.anything()))
+    expect(await screen.findByText('latest@example.com')).toBeInTheDocument()
+    await act(async () => { old.resolve({ items: [row], total: 1, pages: 1 }); await Promise.resolve() })
+    expect(screen.getByText('latest@example.com')).toBeInTheDocument()
+    expect(screen.queryByText('user@example.com')).not.toBeInTheDocument()
+  })
+})
+
+function deferredForUsers() {
+  let resolve!: (value: object) => void
+  const promise = new Promise(res => { resolve = res })
+  return { promise, resolve }
+}

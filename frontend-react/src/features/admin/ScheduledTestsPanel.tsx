@@ -43,7 +43,6 @@ export default function ScheduledTestsPanel(props: Props) {
     let resultsRequestId = 0
     let plansRequestId = 0
     watch(expandedPlanId, () => {
-      resultsRequestId++
       results.value = []
       loadingResults.value = false
     }, { flush: 'sync' })
@@ -86,6 +85,7 @@ export default function ScheduledTestsPanel(props: Props) {
         if (visible && accountId) {
           plans.value = []
           if (!wasVisible || previousAccountId !== accountId) {
+            resultsRequestId++
             expandedPlanId.value = null
             results.value = []
             expandedResultIds.clear()
@@ -94,6 +94,7 @@ export default function ScheduledTestsPanel(props: Props) {
           }
           await loadPlans()
         } else {
+          resultsRequestId++
           plans.value = []
           loading.value = false
           results.value = []
@@ -207,6 +208,7 @@ export default function ScheduledTestsPanel(props: Props) {
         appStore.showSuccess(t('admin.scheduledTests.deleteSuccess'))
         plans.value = plans.value.filter((p) => p.id !== deletingPlan.value!.id)
         if (expandedPlanId.value === deletingPlan.value.id) {
+          resultsRequestId++
           expandedPlanId.value = null
           results.value = []
         }
@@ -219,6 +221,7 @@ export default function ScheduledTestsPanel(props: Props) {
     }
 
     const toggleExpand = async (planId: number) => {
+      resultsRequestId++
       if (expandedPlanId.value === planId) {
         expandedPlanId.value = null
         results.value = []

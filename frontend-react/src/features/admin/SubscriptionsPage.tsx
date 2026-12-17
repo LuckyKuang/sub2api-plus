@@ -98,6 +98,7 @@ export default function SubscriptionsPage() {
   const [showFilterUserDropdown, setShowFilterUserDropdown] = useState(false)
   const [selectedFilterUser, setSelectedFilterUser] = useState<{ id: number; email: string } | null>(null)
   const filterUserTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const filterUserRequestSequence = useRef(0)
   const filterSearchRef = useRef<HTMLDivElement>(null)
 
   const applyFilters = useCallback((patch: Partial<typeof filters> = {}) => {
@@ -108,11 +109,12 @@ export default function SubscriptionsPage() {
   }, [])
 
   const searchFilterUsers = useCallback(async (keyword: string) => {
-    if (!keyword) { setFilterUserResults([]); return }
+    const request = ++filterUserRequestSequence.current
+    if (!keyword) { setFilterUserResults([]); setFilterUserLoading(false); return }
     setFilterUserLoading(true)
-    try { setFilterUserResults(await usageAPI.searchUsers(keyword)) }
-    catch { setFilterUserResults([]) }
-    finally { setFilterUserLoading(false) }
+    try { const result = await usageAPI.searchUsers(keyword); if (request === filterUserRequestSequence.current) setFilterUserResults(result) }
+    catch { if (request === filterUserRequestSequence.current) setFilterUserResults([]) }
+    finally { if (request === filterUserRequestSequence.current) setFilterUserLoading(false) }
   }, [])
   const onFilterUserInput = (value: string) => {
     setFilterUserKeyword(value)
@@ -122,13 +124,15 @@ export default function SubscriptionsPage() {
     }
     if (filterUserTimeout.current) clearTimeout(filterUserTimeout.current)
     const keyword = value.trim()
-    if (!keyword) { setFilterUserResults([]); return }
+    if (!keyword) { filterUserRequestSequence.current += 1; setFilterUserResults([]); setFilterUserLoading(false); return }
     filterUserTimeout.current = setTimeout(() => { void searchFilterUsers(keyword) }, 300)
   }
   const selectFilterUser = (user: { id: number; email: string }) => {
+    filterUserRequestSequence.current += 1
     setSelectedFilterUser(user); setFilterUserKeyword(user.email); setShowFilterUserDropdown(false); applyFilters({ userId: user.id })
   }
   const clearFilterUser = () => {
+    filterUserRequestSequence.current += 1
     setSelectedFilterUser(null); setFilterUserKeyword(''); setFilterUserResults([]); setShowFilterUserDropdown(false); applyFilters({ userId: null })
   }
 
@@ -533,7 +537,7 @@ export default function SubscriptionsPage() {
     const signature = `${bulkAction}:${bulkDays}:${JSON.stringify(bulkWindows)}`
     const idempotencyKey = subscriptionOperationKey(operationKeys.current, scope, signature, () => crypto.randomUUID())
     try {
-      const result: SubscriptionBulkActionResult = await subscriptionsAPI.bulkAction({ subscription_ids: bulkSubscriptions.map(row => row.id), action: bulkAction, days: bulkAction === 'extend' ? Number(bulkDays) : undefined, ...bulkWindows }, idempotencyKey)
+      const result: SubscriptionBulkActionResult = await subscriptionsAPI.bulkAction({ subscription_ids: bulkSubscriptions.map(row => row.id), action: bulkAction, days: bulkAction === 'extend' ? Number(bulkDays) : undefined, five_hour: bulkWindows.fiveHour, daily: bulkWindows.daily, weekly: bulkWindows.weekly, monthly: bulkWindows.monthly }, idempotencyKey)
       operationKeys.current.delete(`${scope}:${signature}`)
       const successIds = result.results.filter(item => item.success).map(item => item.subscription_id)
       setSelectedIds(current => current.filter(id => !successIds.includes(id)))

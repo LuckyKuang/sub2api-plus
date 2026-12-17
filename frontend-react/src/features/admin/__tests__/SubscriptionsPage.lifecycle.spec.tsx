@@ -1,0 +1,223 @@
+import type { ReactNode } from 'react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import SubscriptionsPage from '../SubscriptionsPage'
+
+const subscriptionsAPI = vi.hoisted(() => ({ list: vi.fn(), getById: vi.fn(), getProgress: vi.fn(), assign: vi.fn(), bulkAssign: vi.fn(), extend: vi.fn(), resetQuota: vi.fn(), revoke: vi.fn(), restore: vi.fn(), bulkAction: vi.fn() }))
+const groupsAPI = vi.hoisted(() => ({ getAllIncludingInactive: vi.fn() }))
+const usersAPI = vi.hoisted(() => ({ list: vi.fn() }))
+const usageAPI = vi.hoisted(() => ({ searchUsers: vi.fn() }))
+const toast = vi.hoisted(() => vi.fn())
+vi.mock('@/api/admin/subscriptions', () => ({ default: subscriptionsAPI }))
+vi.mock('@/api/admin/groups', () => ({ default: groupsAPI }))
+vi.mock('@/api/admin/users', () => ({ default: usersAPI }))
+vi.mock('@/api/admin/usage', () => ({ default: usageAPI }))
+vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
+vi.mock('@/stores/auth', () => ({ useAuthStore: { getState: () => ({ user: { id: 99 } }) } }))
+vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: { showToast: ReturnType<typeof vi.fn> }) => unknown) => selector({ showToast: toast }), { getState: () => ({ showToast: toast }) }) }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))
+vi.mock('@/components/common/DateTimePicker', () => ({ DateTimePicker: ({ value, onChange, 'aria-label': label }: { value: string; onChange: (value: string) => void; 'aria-label': string }) => <input aria-label={label} value={value} onChange={event => onChange(event.target.value)} /> }))
+
+function wrapper({ children }: { children: ReactNode }) {
+  return <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>{children}</QueryClientProvider>
+}
+const group = { id: 3, name: 'Standard', platform: 'anthropic', subscription_type: 'subscription', status: 'active', rate_multiplier: 1, daily_limit_usd: 10, weekly_limit_usd: null, monthly_limit_usd: null, five_hour_limit_usd: null }
+const row = { id: 1, user_id: 7, user: { id: 7, email: 'user@example.com', username: 'tester' }, group, status: 'active', daily_usage_usd: 2, weekly_usage_usd: 0, monthly_usage_usd: 0, five_hour_usage_usd: 0, expires_at: '2099-01-01T00:00:00Z', created_at: '2026-01-01' }
+const secondRow = { ...row, id: 2, user_id: 8, user: { id: 8, email: 'second@example.com', username: 'second' } }
+
+async function openAssign() {
+  const user = userEvent.setup()
+  render(<SubscriptionsPage />, { wrapper })
+  await screen.findByText('user@example.com')
+  await user.click(screen.getByRole('button', { name: 'admin.subscriptions.assignSubscription' }))
+  return user
+}
+async function chooseGroup(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(within(screen.getByRole('dialog')).getByRole('combobox', { name: 'admin.subscriptions.selectGroup' }))
+  await user.click(await screen.findByRole('option', { name: /Standard/ }))
+}
+async function searchAndSelectAssignUser(user: ReturnType<typeof userEvent.setup>) {
+  const input = screen.getByPlaceholderText('admin.usage.searchUserPlaceholder')
+  fireEvent.focus(input)
+  fireEvent.change(input, { target: { value: 'user' } })
+  await user.click(await screen.findByRole('button', { name: /user@example.com/ }))
+}
+function record(name: string) { return screen.getByText(name).closest('tr') as HTMLElement }
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  localStorage.clear()
+  subscriptionsAPI.list.mockResolvedValue({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 })
+  subscriptionsAPI.getById.mockResolvedValue(row)
+  subscriptionsAPI.getProgress.mockResolvedValue({ five_hour: null, daily: null, weekly: null, monthly: null })
+  subscriptionsAPI.assign.mockResolvedValue(row)
+  subscriptionsAPI.bulkAssign.mockResolvedValue({ success_count: 1, failed_count: 1, created_count: 1, reused_count: 0, subscriptions: [row], errors: ['second@example.com already has this subscription'] })
+  subscriptionsAPI.extend.mockResolvedValue(row)
+  subscriptionsAPI.resetQuota.mockResolvedValue(row)
+  subscriptionsAPI.revoke.mockResolvedValue({ message: 'ok' })
+  subscriptionsAPI.restore.mockResolvedValue(row)
+  subscriptionsAPI.bulkAction.mockResolvedValue({ success_count: 1, failed_count: 1, results: [{ subscription_id: 1, success: true }, { subscription_id: 2, success: false, error: 'conflict' }] })
+  groupsAPI.getAllIncludingInactive.mockResolvedValue([group])
+  usersAPI.list.mockResolvedValue({ items: [row.user, secondRow.user], total: 2, page: 1, page_size: 30, pages: 1 })
+  usageAPI.searchUsers.mockResolvedValue([row.user, secondRow.user])
+})
+
+describe('subscription mutation requirements', () => {
+  // Vue contract: user, group and integer validity are required before any assignment write.
+  it.each(['0', '36501', '1.5'])('rejects assignment validity %s without writing', async value => {
+    const user = await openAssign()
+    await searchAndSelectAssignUser(user)
+    await chooseGroup(user)
+    fireEvent.change(within(screen.getByRole('dialog')).getByRole('spinbutton'), { target: { value } })
+    fireEvent.submit(document.querySelector<HTMLFormElement>('#assign-subscription-form')!)
+    expect(toast).toHaveBeenCalledWith('error', 'admin.subscriptions.validityDaysRequired')
+    expect(subscriptionsAPI.assign).not.toHaveBeenCalled()
+    expect(subscriptionsAPI.bulkAssign).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it.each([1, 36500])('assigns at the validity boundary %i and refreshes the list', async days => {
+    const user = await openAssign()
+    await searchAndSelectAssignUser(user)
+    await chooseGroup(user)
+    fireEvent.change(within(screen.getByRole('dialog')).getByRole('spinbutton'), { target: { value: String(days) } })
+    fireEvent.submit(document.querySelector<HTMLFormElement>('#assign-subscription-form')!)
+    await waitFor(() => expect(subscriptionsAPI.assign).toHaveBeenCalledExactlyOnceWith({ user_id: 7, group_id: 3, validity_days: days }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(subscriptionsAPI.list).toHaveBeenCalledTimes(2)
+  })
+
+  // Partial success removes only completed users, reports failures, and permits a failed-only retry.
+  it('keeps failed batch assignees selected and retries only those users', async () => {
+    const user = await openAssign()
+    await user.click(screen.getByRole('checkbox', { name: 'admin.subscriptions.batchAssign.enable' }))
+    const input = screen.getByPlaceholderText('admin.usage.searchUserPlaceholder')
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: 'user' } })
+    await user.click(await screen.findByRole('button', { name: /user@example.com/ }))
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: 'second' } })
+    usersAPI.list.mockResolvedValueOnce({ items: [secondRow.user], total: 1, page: 1, page_size: 30, pages: 1 })
+    await user.click(await screen.findByRole('button', { name: /second@example.com/ }))
+    await chooseGroup(user)
+    fireEvent.submit(document.querySelector<HTMLFormElement>('#assign-subscription-form')!)
+    expect(await screen.findByRole('status')).toHaveTextContent('second@example.com already has this subscription')
+    expect(screen.getByRole('status')).toHaveTextContent('admin.subscriptions.batchAssign.retryHint')
+    expect(within(document.querySelector<HTMLElement>('[data-test="assign-users"]')!).getByText(/second@example.com/)).toBeInTheDocument()
+    expect(within(document.querySelector<HTMLElement>('[data-test="assign-users"]')!).queryByText(/user@example.com/)).toBeNull()
+    expect(subscriptionsAPI.list).toHaveBeenCalledTimes(2)
+    fireEvent.submit(document.querySelector<HTMLFormElement>('#assign-subscription-form')!)
+    await waitFor(() => expect(subscriptionsAPI.bulkAssign).toHaveBeenLastCalledWith({ user_ids: [8], group_id: 3, validity_days: 30 }))
+  })
+
+  // Vue contract: a negative adjustment is valid only while the resulting expiry remains in the future.
+  it('accepts a negative day adjustment that preserves a future expiry', async () => {
+    const user = userEvent.setup()
+    render(<SubscriptionsPage />, { wrapper })
+    await screen.findByText('user@example.com')
+    await user.click(document.querySelector<HTMLButtonElement>('[data-test="adjust-subscription"]')!)
+    fireEvent.change(await document.querySelector<HTMLInputElement>('[data-test="extend-days"]')!, { target: { value: '-1' } })
+    fireEvent.submit(document.querySelector<HTMLFormElement>('#extend-subscription-form')!)
+    await waitFor(() => expect(subscriptionsAPI.extend).toHaveBeenCalledExactlyOnceWith(1, { days: -1 }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it.each(['0', '36501', '1.5'])('rejects invalid adjustment %s and preserves the draft', async value => {
+    const user = userEvent.setup()
+    render(<SubscriptionsPage />, { wrapper })
+    await screen.findByText('user@example.com')
+    await user.click(document.querySelector<HTMLButtonElement>('[data-test="adjust-subscription"]')!)
+    const days = await document.querySelector<HTMLInputElement>('[data-test="extend-days"]')!
+    fireEvent.change(days, { target: { value } })
+    fireEvent.submit(document.querySelector<HTMLFormElement>('#extend-subscription-form')!)
+    expect(toast).toHaveBeenCalledWith('error', 'admin.subscriptions.adjustOutOfRange')
+    expect(subscriptionsAPI.extend).not.toHaveBeenCalled()
+    expect(document.querySelector<HTMLInputElement>('[data-test="extend-days"]')!).toHaveValue(Number(value))
+  })
+
+  // A failed detail read falls back to all windows; past progress must not be echoed as a new reset.
+  it('uses all quota windows after a detail failure and ignores stale reset progress', async () => {
+    subscriptionsAPI.list.mockResolvedValue({ items: [{ ...row, group: undefined }], total: 1, page: 1, page_size: 20, pages: 1 })
+    subscriptionsAPI.getById.mockRejectedValue(new Error('detail unavailable'))
+    subscriptionsAPI.getProgress.mockResolvedValue({ daily: { resets_at: '2000-01-01T00:00:00Z' } })
+    const user = userEvent.setup()
+    render(<SubscriptionsPage />, { wrapper })
+    await screen.findByText('user@example.com')
+    await user.click(screen.getByRole('button', { name: 'admin.subscriptions.resetQuota' }))
+    const dialog = await screen.findByRole('dialog', { name: 'admin.subscriptions.resetQuotaTitle' })
+    await waitFor(() => expect(within(dialog).getByRole('checkbox', { name: 'admin.subscriptions.daily' })).toBeChecked())
+    for (const name of ['fiveHour', 'daily', 'weekly', 'monthly']) expect(within(dialog).getByRole('checkbox', { name: `admin.subscriptions.${name}` })).toBeChecked()
+    await user.click(within(dialog).getByRole('checkbox', { name: 'admin.subscriptions.daily' }))
+    await user.click(within(dialog).getByRole('button', { name: 'admin.subscriptions.resetQuota' }))
+    await waitFor(() => expect(subscriptionsAPI.resetQuota).toHaveBeenCalledExactlyOnceWith(1, { five_hour: true, daily: false, weekly: true, monthly: true }))
+  })
+
+  it('cancels revocation without writing and restores a revoked subscription', async () => {
+    subscriptionsAPI.list.mockResolvedValue({ items: [row, { ...secondRow, status: 'revoked' }], total: 2, page: 1, page_size: 20, pages: 1 })
+    const user = userEvent.setup()
+    render(<SubscriptionsPage />, { wrapper })
+    await screen.findByText('second@example.com')
+    await user.click(within(record('user@example.com')).getByRole('button', { name: 'admin.subscriptions.revoke' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'admin.subscriptions.revokeSubscription' })).getByRole('button', { name: 'common.cancel' }))
+    expect(subscriptionsAPI.revoke).not.toHaveBeenCalled()
+    await user.click(within(record('second@example.com')).getByRole('button', { name: 'admin.subscriptions.restore' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'admin.subscriptions.restoreSubscription' })).getByRole('button', { name: 'admin.subscriptions.restore' }))
+    await waitFor(() => expect(subscriptionsAPI.restore).toHaveBeenCalledExactlyOnceWith(2))
+    expect(subscriptionsAPI.list).toHaveBeenCalledTimes(2)
+  })
+
+  // A retry of the same failed bulk request must retain its idempotency key; only successful IDs are cleared.
+  it('retries a failed bulk action with the same idempotency key and retains failed selection', async () => {
+    subscriptionsAPI.list.mockResolvedValue({ items: [row, secondRow], total: 2, page: 1, page_size: 20, pages: 1 })
+    subscriptionsAPI.bulkAction.mockRejectedValueOnce(new Error('temporary failure')).mockResolvedValueOnce({ success_count: 1, failed_count: 1, results: [{ subscription_id: 1, success: true }, { subscription_id: 2, success: false, error: 'conflict' }] })
+    const user = userEvent.setup()
+    render(<SubscriptionsPage />, { wrapper })
+    await screen.findByText('second@example.com')
+    for (const checkbox of screen.getAllByRole('checkbox', { name: 'admin.subscriptions.bulk.selectSubscription' })) await user.click(checkbox)
+    await user.click(document.querySelector<HTMLButtonElement>('[data-test="bulk-revoke"]')!)
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'common.confirm' }))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('error', 'temporary failure'))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'common.confirm' }))
+    await waitFor(() => expect(subscriptionsAPI.bulkAction).toHaveBeenCalledTimes(2))
+    const first = subscriptionsAPI.bulkAction.mock.calls[0]!
+    const retry = subscriptionsAPI.bulkAction.mock.calls[1]!
+    expect(first[0]).toEqual({ subscription_ids: [1, 2], action: 'revoke', five_hour: true, daily: true, weekly: true, monthly: true })
+    expect(retry[0]).toEqual(first[0])
+    expect(retry[1]).toBe(first[1])
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(document.querySelector<HTMLElement>('[data-test="subscription-bulk-actions"]')!).toHaveTextContent('admin.subscriptions.bulk.selected')
+    expect(within(record('second@example.com')).getByRole('checkbox')).toBeChecked()
+    expect(within(record('user@example.com')).getByRole('checkbox')).not.toBeChecked()
+  })
+
+  it('does not render an older user-search response after a newer search resolves', async () => {
+    let resolveOld!: (value: typeof row.user[]) => void
+    let resolveNew!: (value: typeof row.user[]) => void
+    usageAPI.searchUsers.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve })).mockReturnValueOnce(new Promise(resolve => { resolveNew = resolve }))
+    render(<SubscriptionsPage />, { wrapper })
+    await screen.findByText('user@example.com')
+    const search = screen.getByRole('textbox', { name: 'admin.users.searchUsers' })
+    fireEvent.focus(search)
+    fireEvent.change(search, { target: { value: 'old' } })
+    await waitFor(() => expect(usageAPI.searchUsers).toHaveBeenCalledWith('old'))
+    fireEvent.change(search, { target: { value: 'new' } })
+    await waitFor(() => expect(usageAPI.searchUsers).toHaveBeenCalledWith('new'))
+    await act(async () => { resolveNew([secondRow.user]); await Promise.resolve() })
+    expect(await screen.findByRole('button', { name: /second@example.com/ })).toBeInTheDocument()
+    await act(async () => { resolveOld([row.user]); await Promise.resolve() })
+    expect(screen.queryByRole('button', { name: /user@example.com/ })).toBeNull()
+    expect(screen.getByRole('button', { name: /second@example.com/ })).toBeInTheDocument()
+  })
+
+  it('cancels a pending debounced user search on unmount', async () => {
+    vi.useFakeTimers()
+    const view = render(<SubscriptionsPage />, { wrapper })
+    await act(async () => { await Promise.resolve() })
+    fireEvent.change(screen.getByRole('textbox', { name: 'admin.users.searchUsers' }), { target: { value: 'pending' } })
+    view.unmount()
+    await act(async () => { vi.advanceTimersByTime(300) })
+    expect(usageAPI.searchUsers).not.toHaveBeenCalled()
+  })
+})

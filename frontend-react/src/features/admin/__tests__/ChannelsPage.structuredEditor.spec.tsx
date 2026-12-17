@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
@@ -162,4 +162,122 @@ describe('structured channel editor', () => {
     await waitFor(() => expect(toast).toHaveBeenCalledWith('admin.channels.form.perRequestPriceRequired'))
     expect(channelsAPI.create).not.toHaveBeenCalled()
   })
+
+  it.each([
+    ['no associated groups', true, 'admin.channels.noGroupsSelected'],
+  ] as const)('rejects %s before any channel write', async (_label, choosePlatform, message) => {
+    const user = userEvent.setup()
+    render(<ChannelsView />, { wrapper })
+    await screen.findByText('Existing')
+    await user.click(screen.getByRole('button', { name: 'admin.channels.createChannel' }))
+    if (choosePlatform) {
+      await user.click(await screen.findByLabelText(/admin.groups.platforms.openai/))
+      await user.type(screen.getByRole('textbox', { name: 'admin.channels.form.name' }), 'Missing groups')
+    }
+    await user.click(screen.getByRole('button', { name: 'common.create' }))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining(message)))
+    expect(channelsAPI.create).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: 'admin.channels.createChannel' })).toBeInTheDocument()
+  })
+
+  it('uses native required-field validation for a blank name without writing', async () => {
+    const user = userEvent.setup()
+    render(<ChannelsView />, { wrapper })
+    await screen.findByText('Existing')
+    await user.click(screen.getByRole('button', { name: 'admin.channels.createChannel' }))
+    const name = screen.getByRole('textbox', { name: 'admin.channels.form.name' })
+    expect(name).toBeRequired()
+    expect(name).toBeInvalid()
+    await user.click(screen.getByRole('button', { name: 'common.create' }))
+    expect(channelsAPI.create).not.toHaveBeenCalled()
+    expect(name).toBeInvalid()
+  })
+
+  it('rejects duplicate mapping source patterns before writing', async () => {
+    channelsAPI.getById.mockResolvedValue({ ...channel, model_mapping: { openai: { 'gpt-*': 'upstream-wildcard', 'gpt-5': 'upstream-exact' } } })
+    const user = userEvent.setup()
+    render(<ChannelsView />, { wrapper })
+    await screen.findByText('Existing')
+    await user.click(screen.getByRole('button', { name: 'common.edit' }))
+    const name = await screen.findByRole('textbox', { name: 'admin.channels.form.name' })
+    await waitFor(() => expect(name).toHaveValue('Existing'))
+    await user.click(screen.getByRole('button', { name: 'common.update' }))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining('admin.channels.mappingConflict')))
+    expect(channelsAPI.update).not.toHaveBeenCalled()
+    expect(channelsAPI.create).not.toHaveBeenCalled()
+  })
+
+  it('keeps the editor and input after a failed create and ignores a duplicate pending submit', async () => {
+    const pending = deferredChannel()
+    channelsAPI.create.mockReturnValueOnce(pending.promise)
+    const user = userEvent.setup()
+    render(<ChannelsView />, { wrapper })
+    await screen.findByText('Existing')
+    await user.click(screen.getByRole('button', { name: 'admin.channels.createChannel' }))
+    await user.type(screen.getByRole('textbox', { name: 'admin.channels.form.name' }), 'Retry channel')
+    await chooseOpenAIGroup(user)
+    const create = screen.getByRole('button', { name: 'common.create' })
+    const form = document.getElementById('channel-form')!
+    fireEvent.submit(form)
+    expect(create).toBeDisabled()
+    fireEvent.submit(form)
+    expect(channelsAPI.create).toHaveBeenCalledTimes(1)
+    await act(async () => { pending.reject(new Error('create unavailable')); await Promise.resolve() })
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('create unavailable'))
+    const dialog = screen.getByRole('dialog', { name: 'admin.channels.createChannel' })
+    expect(within(dialog).getByLabelText('admin.channels.form.name')).toHaveValue('Retry channel')
+    expect(dialog).toBeInTheDocument()
+  })
+
+  it('persists billing basis and model restriction without discarding zero prices', async () => {
+    channelsAPI.getById.mockResolvedValue({ ...channel, restrict_models: true, billing_model_source: 'requested', model_pricing: [{ platform: 'openai', models: ['gpt-5'], billing_mode: 'token', input_price: 0, output_price: 0.000002 }] })
+    const user = userEvent.setup()
+    render(<ChannelsView />, { wrapper })
+    await screen.findByText('Existing')
+    await user.click(screen.getByRole('button', { name: 'common.edit' }))
+    const name = await screen.findByRole('textbox', { name: 'admin.channels.form.name' })
+    await waitFor(() => expect(name).toHaveValue('Existing'))
+    expect(screen.getByRole('checkbox', { name: /admin.channels.form.restrictModels/ })).toBeChecked()
+    expect(within(screen.getByRole('dialog')).getAllByRole('combobox').at(-1)).toHaveTextContent('admin.channels.form.billingModelSourceRequested')
+    await user.click(screen.getByRole('button', { name: 'common.update' }))
+    await waitFor(() => expect(channelsAPI.update).toHaveBeenCalledWith(1, expect.objectContaining({ restrict_models: true, billing_model_source: 'requested' })))
+    expect(channelsAPI.update.mock.calls[0][1].model_pricing[0]).toMatchObject({ input_price: 0, output_price: 0.000002 })
+  })
+
+  it('cancels deletion without writing, then removes only the confirmed channel', async () => {
+    const user = userEvent.setup()
+    render(<ChannelsView />, { wrapper })
+    await screen.findByText('Existing')
+    await user.click(screen.getByRole('button', { name: 'common.delete' }))
+    let confirmation = screen.getByRole('dialog', { name: 'admin.channels.deleteChannel' })
+    expect(confirmation).toHaveTextContent('Existing')
+    await user.click(within(confirmation).getByRole('button', { name: 'common.cancel' }))
+    expect(channelsAPI.remove).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'common.delete' }))
+    confirmation = screen.getByRole('dialog', { name: 'admin.channels.deleteChannel' })
+    await user.click(within(confirmation).getByRole('button', { name: 'common.delete' }))
+    await waitFor(() => expect(channelsAPI.remove).toHaveBeenCalledExactlyOnceWith(1))
+    await waitFor(() => expect(channelsAPI.list).toHaveBeenCalledTimes(2))
+    expect(screen.queryByRole('dialog', { name: 'admin.channels.deleteChannel' })).not.toBeInTheDocument()
+  })
+
+  it('retains the channel and confirmation when deletion fails', async () => {
+    channelsAPI.remove.mockRejectedValueOnce(new Error('delete unavailable'))
+    const user = userEvent.setup()
+    render(<ChannelsView />, { wrapper })
+    await screen.findByText('Existing')
+    await user.click(screen.getByRole('button', { name: 'common.delete' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'admin.channels.deleteChannel' })).getByRole('button', { name: 'common.delete' }))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('delete unavailable'))
+    expect(screen.getByText('Existing')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'admin.channels.deleteChannel' })).toBeInTheDocument()
+    expect(channelsAPI.list).toHaveBeenCalledTimes(1)
+  })
 })
+
+function deferredChannel() {
+  let resolve!: (value: unknown) => void
+  let reject!: (reason: unknown) => void
+  const promise = new Promise((res, rej) => { resolve = res; reject = rej })
+  return { promise, resolve, reject }
+}
