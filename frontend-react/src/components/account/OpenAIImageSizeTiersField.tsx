@@ -1,7 +1,6 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
 // Ported 1:1 from frontend/src/components/account/OpenAIImageSizeTiersField.vue
 import { useSetup, computed, useI18n, cls, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import { OPENAI_IMAGE_SIZE_TIERS, normalizeOpenAIImageSizeTiers, type OpenAIImageSizeTier } from './openaiImageSizeTiers'
 
 interface Props {
@@ -17,7 +16,7 @@ interface Props {
 }
 
 export default function OpenAIImageSizeTiersField(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const model = computed<OpenAIImageSizeTier[]>({ get: () => props.modelValue ?? [...OPENAI_IMAGE_SIZE_TIERS], set: value => { props.onUpdateModelValue?.(value) } })

@@ -1,8 +1,7 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/features/prompt-audit/components/EventWorkspace.vue
 import { useSetup, ref, reactive, computed, watch, useI18n, cls, sty, vFor } from '@/lib/vueCompat'
-import { Fragment, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { PromptAuditEvent, PromptEventFilters } from '../types'
 import { cloneData, emptyEventFilters, SCANNER_CATALOG } from '../viewModel'
 import { Select } from '@/components/common/Select'
@@ -22,7 +21,7 @@ interface Props {
 
 export default function EventWorkspace(props: Props) {
   const filterFormId = `prompt-event-filters-${useId()}`
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -150,27 +149,25 @@ export default function EventWorkspace(props: Props) {
               </div>
               <form className="event-filters workspace-fixed flex flex-col gap-2.5"
                 id={filterFormId}
-                onSubmit={($event: any) => { $event.preventDefault(); applyFilters($event) }}>
+                onSubmit={($event: any) => { $event.preventDefault(); applyFilters() }}>
                 <div className="event-filters-primary filter-bar" data-testid="event-primary-filters">
                   <label className="filter-field text-xs surface-muted">
                     <span>{t('admin.promptAudit.events.decision')}</span>
                     <Select className="mt-1 w-full"
-                      aria-label={t('admin.promptAudit.events.decision')}
-                      onChange={filtersChanged}
-                      searchable={false}
                       options={[{ value: '', label: t('common.all') }, { value: 'pass', label: t('admin.promptAudit.decisions.pass') }, { value: 'flag', label: t('admin.promptAudit.decisions.flag') }, { value: 'critical', label: t('admin.promptAudit.decisions.critical') }]}
-                      value={localFilters.decision}
-                      onChange={(v: any) => { localFilters.decision = v }} />
+                      searchable={false}
+                      aria-label={t('admin.promptAudit.events.decision')}
+                                            value={localFilters.decision}
+                      onChange={(v: any) => { localFilters.decision = v; filtersChanged() }} />
                   </label>
                   <label className="filter-field text-xs surface-muted">
                     <span>{t('admin.promptAudit.events.risk')}</span>
                     <Select className="mt-1 w-full"
-                      aria-label={t('admin.promptAudit.events.risk')}
-                      onChange={filtersChanged}
-                      searchable={false}
                       options={[{ value: '', label: t('common.all') }, { value: 'low', label: t('admin.promptAudit.riskLevels.low') }, { value: 'medium', label: t('admin.promptAudit.riskLevels.medium') }, { value: 'high', label: t('admin.promptAudit.riskLevels.high') }, { value: 'critical', label: t('admin.promptAudit.riskLevels.critical') }]}
-                      value={localFilters.risk_level}
-                      onChange={(v: any) => { localFilters.risk_level = v }} />
+                      searchable={false}
+                      aria-label={t('admin.promptAudit.events.risk')}
+                                            value={localFilters.risk_level}
+                      onChange={(v: any) => { localFilters.risk_level = v; filtersChanged() }} />
                   </label>
                   <FilterInput label={t('admin.promptAudit.events.clientIp')}
                     onChange={filtersChanged}
@@ -184,7 +181,7 @@ export default function EventWorkspace(props: Props) {
                     type="button"
                     aria-expanded={showAdvanced.value}
                     data-testid="event-advanced-toggle"
-                    onClick={($event: any) => showAdvanced.value = !showAdvanced.value}>
+                    onClick={() => showAdvanced.value = !showAdvanced.value}>
                     <span>{showAdvanced.value ? t('admin.usage.fewerFilters') : t('admin.usage.moreFilters')}</span>
                     {!showAdvanced.value && activeAdvancedCount.value > 0 ? <span className="inline-flex min-w-4 items-center justify-center rounded-md bg-primary-600 px-1 text-[11px] font-semibold leading-4 text-white tabular-nums"
                         data-testid="event-advanced-count">{activeAdvancedCount.value}</span> : null}
@@ -195,11 +192,11 @@ export default function EventWorkspace(props: Props) {
                     <button className="btn btn-secondary btn-sm"
                       type="button"
                       disabled={props.selectedIds.length === 0}
-                      onClick={($event: any) => $emit('batch-delete')}>{t('admin.promptAudit.events.deleteSelected', { count: props.selectedIds.length })}</button>
+                      onClick={() => $emit('batch-delete')}>{t('admin.promptAudit.events.deleteSelected', { count: props.selectedIds.length })}</button>
                     <button className="btn btn-danger btn-sm"
                       type="button"
                       data-test="filter-delete"
-                      onClick={($event: any) => $emit('preview-delete')}>{t('admin.promptAudit.events.deleteByFilter')}</button>
+                      onClick={() => $emit('preview-delete')}>{t('admin.promptAudit.events.deleteByFilter')}</button>
                   </div>
                 </div>
                 <div className="event-filters-advanced filter-bar border-t border-[var(--surface-edge)] pt-2.5"
@@ -237,18 +234,16 @@ export default function EventWorkspace(props: Props) {
                     <DateTimePicker className="input mt-1 w-full"
                       type="datetime-local"
                       aria-label={t('admin.promptAudit.events.startAt')}
-                      onChange={filtersChanged}
-                      value={localFilters.start_at}
-                      onChange={(v: any) => { localFilters.start_at = v }} />
+                                            value={localFilters.start_at}
+                      onChange={(v: any) => { localFilters.start_at = v; filtersChanged() }} />
                   </label>
                   <label className="filter-field filter-field--date event-date-field text-xs surface-muted">
                     <span>{t('admin.promptAudit.events.endAt')}</span>
                     <DateTimePicker className="input mt-1 w-full"
                       type="datetime-local"
                       aria-label={t('admin.promptAudit.events.endAt')}
-                      onChange={filtersChanged}
-                      value={localFilters.end_at}
-                      onChange={(v: any) => { localFilters.end_at = v }} />
+                                            value={localFilters.end_at}
+                      onChange={(v: any) => { localFilters.end_at = v; filtersChanged() }} />
                   </label>
                 </div>
               </form>
@@ -268,15 +263,15 @@ export default function EventWorkspace(props: Props) {
                     {eventTableHead(true)}
                   <tbody className="divide-y divide-[var(--surface-edge)]">
                     {props.loading ? <tr>
-                        <td className="px-4 py-12 text-center surface-muted" colSpan="10" aria-busy="true">{t('common.loading')}</td>
+                        <td className="px-4 py-12 text-center surface-muted" colSpan={10} aria-busy="true">{t('common.loading')}</td>
                       </tr> : props.events.length === 0 ? <tr>
-                        <td className="px-4 py-12 text-center surface-muted" colSpan="10">{t('admin.promptAudit.events.empty')}</td>
+                        <td className="px-4 py-12 text-center surface-muted" colSpan={10}>{t('admin.promptAudit.events.empty')}</td>
                       </tr> : vFor(props.events, (event) => (<tr className="align-top hover:surface-hover" data-test={`event-${event.id}`} key={event.id}>
                           <td className="px-3 py-3">
                             <input type="checkbox"
                               checked={props.selectedIds.includes(event.id)}
                               aria-label={t('admin.promptAudit.events.selectEvent', { id: event.id })}
-                              onChange={($event: any) => toggleOne(event.id)} />
+                              onChange={() => toggleOne(event.id)} />
                           </td>
                           <td className="whitespace-nowrap px-3 py-3 text-xs surface-muted">{formatDate(event.created_at)}</td>
                           <td className="px-3 py-3">
@@ -284,7 +279,7 @@ export default function EventWorkspace(props: Props) {
                                 type="button"
                                 title={t('admin.promptAudit.events.filterByIp', { ip: event.snapshot.client_ip })}
                                 aria-label={t('admin.promptAudit.events.filterByIp', { ip: event.snapshot.client_ip })}
-                                onClick={($event: any) => filterByIP(event.snapshot.client_ip)}>{event.snapshot.client_ip}</button> : <span>—</span>}
+                                onClick={() => filterByIP(event.snapshot.client_ip)}>{event.snapshot.client_ip}</button> : <span>—</span>}
                           </td>
                           <td className="px-3 py-3">
                             <CopyLine label={t('admin.promptAudit.events.user')} value={event.snapshot.username} />
@@ -315,8 +310,8 @@ export default function EventWorkspace(props: Props) {
                             <p className="line-clamp-2 break-words surface-muted">{event.snapshot.redacted_preview || '—'}</p>
                           </td>
                           <td className="whitespace-nowrap px-3 py-3 text-right">
-                            <button className="btn btn-ghost btn-sm" type="button" onClick={($event: any) => $emit('view', event.id)}>{t('common.view')}</button>
-                            <button className="btn btn-ghost btn-sm text-red-600" type="button" onClick={($event: any) => $emit('delete', event.id)}>{t('common.delete')}</button>
+                            <button className="btn btn-ghost btn-sm" type="button" onClick={() => $emit('view', event.id)}>{t('common.view')}</button>
+                            <button className="btn btn-ghost btn-sm text-red-600" type="button" onClick={() => $emit('delete', event.id)}>{t('common.delete')}</button>
                           </td>
                         </tr>))}
                   </tbody>
@@ -328,15 +323,15 @@ export default function EventWorkspace(props: Props) {
                   {eventTableHead(false)}
                   <tbody className="divide-y divide-[var(--surface-edge)]">
                     {props.loading ? <tr>
-                        <td className="px-4 py-12 text-center surface-muted" colSpan="10" aria-busy="true">{t('common.loading')}</td>
+                        <td className="px-4 py-12 text-center surface-muted" colSpan={10} aria-busy="true">{t('common.loading')}</td>
                       </tr> : props.events.length === 0 ? <tr>
-                        <td className="px-4 py-12 text-center surface-muted" colSpan="10">{t('admin.promptAudit.events.empty')}</td>
+                        <td className="px-4 py-12 text-center surface-muted" colSpan={10}>{t('admin.promptAudit.events.empty')}</td>
                       </tr> : vFor(props.events, (event) => (<tr className="align-top hover:surface-hover" data-test={`event-${event.id}`} key={event.id}>
                           <td className="px-3 py-3">
                             <input type="checkbox"
                               checked={props.selectedIds.includes(event.id)}
                               aria-label={t('admin.promptAudit.events.selectEvent', { id: event.id })}
-                              onChange={($event: any) => toggleOne(event.id)} />
+                              onChange={() => toggleOne(event.id)} />
                           </td>
                           <td className="whitespace-nowrap px-3 py-3 text-xs surface-muted">{formatDate(event.created_at)}</td>
                           <td className="px-3 py-3">
@@ -344,7 +339,7 @@ export default function EventWorkspace(props: Props) {
                                 type="button"
                                 title={t('admin.promptAudit.events.filterByIp', { ip: event.snapshot.client_ip })}
                                 aria-label={t('admin.promptAudit.events.filterByIp', { ip: event.snapshot.client_ip })}
-                                onClick={($event: any) => filterByIP(event.snapshot.client_ip)}>{event.snapshot.client_ip}</button> : <span>—</span>}
+                                onClick={() => filterByIP(event.snapshot.client_ip)}>{event.snapshot.client_ip}</button> : <span>—</span>}
                           </td>
                           <td className="px-3 py-3">
                             <CopyLine label={t('admin.promptAudit.events.user')} value={event.snapshot.username} />
@@ -375,8 +370,8 @@ export default function EventWorkspace(props: Props) {
                             <p className="line-clamp-2 break-words surface-muted">{event.snapshot.redacted_preview || '—'}</p>
                           </td>
                           <td className="whitespace-nowrap px-3 py-3 text-right">
-                            <button className="btn btn-ghost btn-sm" type="button" onClick={($event: any) => $emit('view', event.id)}>{t('common.view')}</button>
-                            <button className="btn btn-ghost btn-sm text-red-600" type="button" onClick={($event: any) => $emit('delete', event.id)}>{t('common.delete')}</button>
+                            <button className="btn btn-ghost btn-sm" type="button" onClick={() => $emit('view', event.id)}>{t('common.view')}</button>
+                            <button className="btn btn-ghost btn-sm text-red-600" type="button" onClick={() => $emit('delete', event.id)}>{t('common.delete')}</button>
                           </td>
                         </tr>))}
                   </tbody>
@@ -386,8 +381,8 @@ export default function EventWorkspace(props: Props) {
                 total={props.total}
                 page={props.page}
                 pageSize={props.pageSize}
-                onPageChange={($event: any) => $emit('page', $event)}
-                onPageSizeChange={($event: any) => $emit('page-size', $event)} />
+                onPageChange={($event: number) => $emit('page', $event)}
+                onPageSizeChange={($event: number) => $emit('page-size', $event)} />
             </section>
     </>
   )

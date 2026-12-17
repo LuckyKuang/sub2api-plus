@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/views/admin/ops/components/OpsDashboardHeader.vue
 import { useSetup, ref, computed, watch, onMounted, useI18n, cls, sty, vFor, withDefaults } from '@/lib/vueCompat'
@@ -19,21 +18,6 @@ import { Dialog as BaseDialog } from '@/components/common/overlay'
 import { DateTimePicker } from '@/components/common/DateTimePicker'
 
 type RealtimeWindow = '1min' | '5min' | '30min' | '1h'
-
-interface Emits {
-  (e: 'update:platform', value: string): void
-  (e: 'update:group', value: number | null): void
-  (e: 'update:timeRange', value: string): void
-  (e: 'update:queryMode', value: string): void
-  (e: 'update:customTimeRange', startTime: string, endTime: string): void
-  (e: 'refresh'): void
-  (e: 'openRequestDetails', preset?: OpsRequestDetailsPreset): void
-  (e: 'openErrorDetails', kind: 'request' | 'upstream'): void
-  (e: 'openSettings'): void
-  (e: 'openAlertRules'): void
-  (e: 'enterFullscreen'): void
-  (e: 'exitFullscreen'): void
-}
 
 type ThresholdLevel = 'normal' | 'warning' | 'critical'
 
@@ -71,26 +55,8 @@ interface Props {
 
 export default function OpsDashboardHeader(rawProps: Props) {
   const props = withDefaults(rawProps, { showOverview: true })
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
-
-    interface Props {
-      overview?: OpsDashboardOverview | null
-      platform: string
-      groupId: number | null
-      timeRange: string
-      queryMode: string
-      loading: boolean
-      lastUpdated: Date | null
-      thresholds?: OpsMetricThresholds | null // 阈值配置
-      autoRefreshEnabled?: boolean
-      autoRefreshCountdown?: number
-      fullscreen?: boolean
-      workspace?: boolean
-      showOverview?: boolean
-      customStartTime?: string | null
-      customEndTime?: string | null
-    }
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
 
@@ -172,12 +138,6 @@ export default function OpsDashboardHeader(rawProps: Props) {
       }
     ])
 
-    const queryModeOptions = computed(() => [
-      { value: 'auto', label: t('admin.ops.queryMode.auto') },
-      { value: 'raw', label: t('admin.ops.queryMode.raw') },
-      { value: 'preagg', label: t('admin.ops.queryMode.preagg') }
-    ])
-
     const groupOptions = computed(() => {
       const filtered = props.platform ? groups.value.filter((g) => g.platform === props.platform) : groups.value
       return [{ value: null, label: t('common.all') }, ...filtered.map((g) => ({ value: g.id, label: g.name }))]
@@ -246,10 +206,6 @@ export default function OpsDashboardHeader(rawProps: Props) {
       showCustomTimeRangeDialog.value = false
       // 如果当前不是 custom，不需要做任何事
       // 如果当前是 custom，保持不变
-    }
-
-    function handleQueryModeChange(val: string | number | boolean | null) {
-      emit('update:queryMode', String(val || 'auto'))
     }
 
     function openDetails(preset?: OpsRequestDetailsPreset) {
@@ -898,9 +854,9 @@ export default function OpsDashboardHeader(rawProps: Props) {
       emit('refresh')
     }
 
-    return { t, handlePlatformChange, handleGroupChange, handleTimeRangeChange, handleQueryModeChange, handleToolbarRefresh, emit, goroutinesWarnThreshold, goroutinesCriticalThreshold, openJobsDetails, openDetails, getSLAThresholdLevel, getThresholdColorClass, getTTFTThresholdLevel, openErrorDetails, getRequestErrorRateThresholdLevel, getUpstreamErrorRateThresholdLevel, formatTimeShort, handleCustomTimeRangeCancel, handleCustomTimeRangeConfirm, platformOptions, groupOptions, timeRangeOptions, queryModeOptions, diagnosisReport, circleSize, radius, strokeWidth, healthScoreColor, circumference, dashOffset, healthScoreClass, isSystemIdle, overview, availableRealtimeWindows, realtimeWindow, displayRealTimeQps, displayRealTimeTps, realtimeQpsPeakLabel, realtimeTpsPeakLabel, realtimeQpsAvgLabel, realtimeTpsAvgLabel, cpuPercentClass, cpuPercentValue, memPercentClass, memPercentValue, systemMetrics, dbMiddleClass, dbMiddleLabel, dbConnOpenValue, dbMaxOpenConnsValue, dbConnActiveValue, dbConnIdleValue, dbConnWaitingValue, redisMiddleClass, redisMiddleLabel, redisConnTotalValue, redisPoolSizeValue, redisConnActiveValue, redisConnIdleValue, goroutineStatusClass, goroutineStatusLabel, goroutineCountValue, jobsStatusClass, jobsStatusLabel, jobHeartbeats, jobsWarnCount, totalRequestsLabel, totalTokensLabel, qpsAvgLabel, tpsAvgLabel, slaPercent, durationP99Ms, durationP95Ms, durationP90Ms, durationP50Ms, durationAvgMs, durationMaxMs, ttftP99Ms, ttftP95Ms, ttftP90Ms, ttftP50Ms, ttftAvgMs, ttftMaxMs, errorRatePercent, upstreamErrorRatePercent, showJobsDetails, showCustomTimeRangeDialog, customStartTimeInput, customEndTimeInput }
+    return { t, handlePlatformChange, handleGroupChange, handleTimeRangeChange, handleToolbarRefresh, emit, goroutinesWarnThreshold, goroutinesCriticalThreshold, openJobsDetails, openDetails, getSLAThresholdLevel, getThresholdColorClass, getTTFTThresholdLevel, openErrorDetails, getRequestErrorRateThresholdLevel, getUpstreamErrorRateThresholdLevel, formatTimeShort, handleCustomTimeRangeCancel, handleCustomTimeRangeConfirm, platformOptions, groupOptions, timeRangeOptions, diagnosisReport, circleSize, radius, strokeWidth, healthScoreColor, circumference, dashOffset, healthScoreClass, isSystemIdle, overview, availableRealtimeWindows, realtimeWindow, displayRealTimeQps, displayRealTimeTps, realtimeQpsPeakLabel, realtimeTpsPeakLabel, realtimeQpsAvgLabel, realtimeTpsAvgLabel, cpuPercentClass, cpuPercentValue, memPercentClass, memPercentValue, systemMetrics, dbMiddleClass, dbMiddleLabel, dbConnOpenValue, dbMaxOpenConnsValue, dbConnActiveValue, dbConnIdleValue, dbConnWaitingValue, redisMiddleClass, redisMiddleLabel, redisConnTotalValue, redisPoolSizeValue, redisConnActiveValue, redisConnIdleValue, goroutineStatusClass, goroutineStatusLabel, goroutineCountValue, jobsStatusClass, jobsStatusLabel, jobHeartbeats, jobsWarnCount, totalRequestsLabel, totalTokensLabel, qpsAvgLabel, tpsAvgLabel, slaPercent, durationP99Ms, durationP95Ms, durationP90Ms, durationP50Ms, durationAvgMs, durationMaxMs, ttftP99Ms, ttftP95Ms, ttftP90Ms, ttftP50Ms, ttftAvgMs, ttftMaxMs, errorRatePercent, upstreamErrorRatePercent, showJobsDetails, showCustomTimeRangeDialog, customStartTimeInput, customEndTimeInput }
   }, props)
-  const { t, handlePlatformChange, handleGroupChange, handleTimeRangeChange, handleQueryModeChange, handleToolbarRefresh, emit, goroutinesWarnThreshold, goroutinesCriticalThreshold, openJobsDetails, openDetails, getSLAThresholdLevel, getThresholdColorClass, getTTFTThresholdLevel, openErrorDetails, getRequestErrorRateThresholdLevel, getUpstreamErrorRateThresholdLevel, formatTimeShort, handleCustomTimeRangeCancel, handleCustomTimeRangeConfirm, platformOptions, groupOptions, timeRangeOptions, queryModeOptions, diagnosisReport, circleSize, radius, strokeWidth, healthScoreColor, circumference, dashOffset, healthScoreClass, isSystemIdle, overview, availableRealtimeWindows, realtimeWindow, displayRealTimeQps, displayRealTimeTps, realtimeQpsPeakLabel, realtimeTpsPeakLabel, realtimeQpsAvgLabel, realtimeTpsAvgLabel, cpuPercentClass, cpuPercentValue, memPercentClass, memPercentValue, systemMetrics, dbMiddleClass, dbMiddleLabel, dbConnOpenValue, dbMaxOpenConnsValue, dbConnActiveValue, dbConnIdleValue, dbConnWaitingValue, redisMiddleClass, redisMiddleLabel, redisConnTotalValue, redisPoolSizeValue, redisConnActiveValue, redisConnIdleValue, goroutineStatusClass, goroutineStatusLabel, goroutineCountValue, jobsStatusClass, jobsStatusLabel, jobHeartbeats, jobsWarnCount, totalRequestsLabel, totalTokensLabel, qpsAvgLabel, tpsAvgLabel, slaPercent, durationP99Ms, durationP95Ms, durationP90Ms, durationP50Ms, durationAvgMs, durationMaxMs, ttftP99Ms, ttftP95Ms, ttftP90Ms, ttftP50Ms, ttftAvgMs, ttftMaxMs, errorRatePercent, upstreamErrorRatePercent, showJobsDetails, showCustomTimeRangeDialog, customStartTimeInput, customEndTimeInput } = $s
+  const { t, handlePlatformChange, handleGroupChange, handleTimeRangeChange, handleToolbarRefresh, emit, goroutinesWarnThreshold, goroutinesCriticalThreshold, openJobsDetails, openDetails, getSLAThresholdLevel, getThresholdColorClass, getTTFTThresholdLevel, openErrorDetails, getRequestErrorRateThresholdLevel, getUpstreamErrorRateThresholdLevel, formatTimeShort, handleCustomTimeRangeCancel, handleCustomTimeRangeConfirm, platformOptions, groupOptions, timeRangeOptions, diagnosisReport, circleSize, radius, strokeWidth, healthScoreColor, circumference, dashOffset, healthScoreClass, isSystemIdle, overview, availableRealtimeWindows, realtimeWindow, displayRealTimeQps, displayRealTimeTps, realtimeQpsPeakLabel, realtimeTpsPeakLabel, realtimeQpsAvgLabel, realtimeTpsAvgLabel, cpuPercentClass, cpuPercentValue, memPercentClass, memPercentValue, systemMetrics, dbMiddleClass, dbMiddleLabel, dbConnOpenValue, dbMaxOpenConnsValue, dbConnActiveValue, dbConnIdleValue, dbConnWaitingValue, redisMiddleClass, redisMiddleLabel, redisConnTotalValue, redisPoolSizeValue, redisConnActiveValue, redisConnIdleValue, goroutineStatusClass, goroutineStatusLabel, goroutineCountValue, jobsStatusClass, jobsStatusLabel, jobHeartbeats, jobsWarnCount, totalRequestsLabel, totalTokensLabel, qpsAvgLabel, tpsAvgLabel, slaPercent, durationP99Ms, durationP95Ms, durationP90Ms, durationP50Ms, durationAvgMs, durationMaxMs, ttftP99Ms, ttftP95Ms, ttftP90Ms, ttftP50Ms, ttftAvgMs, ttftMaxMs, errorRatePercent, upstreamErrorRatePercent, showJobsDetails, showCustomTimeRangeDialog, customStartTimeInput, customEndTimeInput } = $s
   return (
     <>
       <div className={cls(props.workspace ? 'workspace-body' : ['card flex flex-col gap-4', props.fullscreen ? 'p-8' : 'p-6'], props.className)}>
@@ -965,7 +921,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                     {!props.fullscreen ? <button className="flex h-8 items-center gap-1.5 rounded-lg bg-blue-100/[0.15] px-3 text-xs font-bold text-blue-700 transition-colors hover:bg-blue-200/25 dark:bg-blue-900/30 dark:text-blue-400 dark:hover:bg-blue-900/50"
                         type="button"
                         title={t('admin.ops.alertRules.title')}
-                        onClick={($event: any) => emit('openAlertRules')}>
+                        onClick={() => emit('openAlertRules')}>
                         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round"
                             strokeLinejoin="round"
@@ -977,7 +933,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                     {!props.fullscreen ? <button className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors hover:surface-hover surface-control surface-muted"
                         type="button"
                         title={t('admin.ops.settings.title')}
-                        onClick={($event: any) => emit('openSettings')}>
+                        onClick={() => emit('openSettings')}>
                         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round"
                             strokeLinejoin="round"
@@ -990,7 +946,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                     {!props.fullscreen ? <button className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:surface-hover surface-control surface-muted"
                         type="button"
                         title={t('admin.ops.fullscreen.enter')}
-                        onClick={($event: any) => emit('enterFullscreen')}>
+                        onClick={() => emit('enterFullscreen')}>
                         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round"
                             strokeLinejoin="round"
@@ -1100,7 +1056,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                                   ? 'bg-blue-500 text-white'
                                   : 'surface-field text-gray-600 hover:bg-gray-300 dark:text-gray-400 dark:hover:surface-hover')}
                                         type="button"
-                                        onClick={($event: any) => realtimeWindow.value = window}
+                                        onClick={() => { realtimeWindow.value = window }}
                                         key={window}>{window}</button>))}
                                   </div>
                                 </div>
@@ -1288,7 +1244,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                               </div>
                               {!props.fullscreen ? <button className="text-[10px] font-bold text-blue-500 hover:underline surface-control"
                                   type="button"
-                                  onClick={($event: any) => openDetails({ title: t('admin.ops.requestDetails.title') })}>{t('admin.ops.requestDetails.details')}</button> : null}
+                                  onClick={() => openDetails({ title: t('admin.ops.requestDetails.title') })}>{t('admin.ops.requestDetails.details')}</button> : null}
                             </div>
                             <div className="mt-2 space-y-2 text-xs">
                               <div className="flex justify-between">
@@ -1318,7 +1274,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                               </div>
                               {!props.fullscreen ? <button className="text-[10px] font-bold text-blue-500 hover:underline surface-control"
                                   type="button"
-                                  onClick={($event: any) => openDetails({ title: t('admin.ops.requestDetails.title'), kind: 'error' })}>{t('admin.ops.requestDetails.details')}</button> : null}
+                                  onClick={() => openDetails({ title: t('admin.ops.requestDetails.title'), kind: 'error' })}>{t('admin.ops.requestDetails.details')}</button> : null}
                             </div>
                             <div className={cls("mt-2 text-3xl font-black", getThresholdColorClass(getSLAThresholdLevel(slaPercent.value)))}>{slaPercent.value == null ? '-' : `${slaPercent.value.toFixed(3)}%`}</div>
                             <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-700">
@@ -1342,7 +1298,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                               </div>
                               {!props.fullscreen ? <button className="text-[10px] font-bold text-blue-500 hover:underline surface-control"
                                   type="button"
-                                  onClick={($event: any) => openDetails({ title: t('admin.ops.latencyDuration'), sort: 'duration_desc' })}>{t('admin.ops.requestDetails.details')}</button> : null}
+                                  onClick={() => openDetails({ title: t('admin.ops.latencyDuration'), sort: 'duration_desc' })}>{t('admin.ops.requestDetails.details')}</button> : null}
                             </div>
                             <div className="mt-2 flex items-baseline gap-2">
                               <div className="text-3xl font-black text-gray-900 dark:text-white">{durationP99Ms.value ?? '-'}</div>
@@ -1384,7 +1340,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                               </div>
                               {!props.fullscreen ? <button className="text-[10px] font-bold text-blue-500 hover:underline surface-control"
                                   type="button"
-                                  onClick={($event: any) => openDetails({ title: t('admin.ops.ttftLabel'), kind: 'success', sort: 'ttft_desc' })}>{t('admin.ops.requestDetails.details')}</button> : null}
+                                  onClick={() => openDetails({ title: t('admin.ops.ttftLabel'), kind: 'success', sort: 'ttft_desc' })}>{t('admin.ops.requestDetails.details')}</button> : null}
                             </div>
                             <div className="mt-2 flex items-baseline gap-2">
                               <div className={cls("text-3xl font-black", getThresholdColorClass(getTTFTThresholdLevel(ttftP99Ms.value)))}>{ttftP99Ms.value ?? '-'}</div>
@@ -1426,7 +1382,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                               </div>
                               {!props.fullscreen ? <button className="text-[10px] font-bold text-blue-500 hover:underline surface-control"
                                   type="button"
-                                  onClick={($event: any) => openErrorDetails('request')}>{t('admin.ops.requestDetails.details')}</button> : null}
+                                  onClick={() => openErrorDetails('request')}>{t('admin.ops.requestDetails.details')}</button> : null}
                             </div>
                             <div className={cls("mt-2 text-3xl font-black", getThresholdColorClass(getRequestErrorRateThresholdLevel(errorRatePercent.value)))}>{errorRatePercent.value == null ? '-' : `${errorRatePercent.value.toFixed(2)}%`}</div>
                             <div className="mt-3 space-y-1 text-xs">
@@ -1448,7 +1404,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                               </div>
                               {!props.fullscreen ? <button className="text-[10px] font-bold text-blue-500 hover:underline surface-control"
                                   type="button"
-                                  onClick={($event: any) => openErrorDetails('upstream')}>{t('admin.ops.requestDetails.details')}</button> : null}
+                                  onClick={() => openErrorDetails('upstream')}>{t('admin.ops.requestDetails.details')}</button> : null}
                             </div>
                             <div className={cls("mt-2 text-3xl font-black", getThresholdColorClass(getUpstreamErrorRateThresholdLevel(upstreamErrorRatePercent.value)))}>
                               {upstreamErrorRatePercent.value == null ? '-' : `${upstreamErrorRatePercent.value.toFixed(2)}%`}
@@ -1478,13 +1434,16 @@ export default function OpsDashboardHeader(rawProps: Props) {
                               <span className="text-xs font-bold surface-muted">tok/s (P50)</span>
                             </div>
                             <div className="mt-3 grid grid-cols-1 gap-x-3 gap-y-1 text-xs 2xl:grid-cols-2">
-                              {vFor(['p5', 'p10', 'avg'] as const, (metric) => (<div className="flex items-baseline gap-1 whitespace-nowrap" key={metric}>
+                              {vFor((['p5', 'p10', 'avg'] as const).slice(), (metric) => {
+                                const value = overview.value?.output_tps?.[metric]
+                                return <div className="flex items-baseline gap-1 whitespace-nowrap" key={metric}>
                                   <span className="surface-muted">{metric === 'avg' ? 'Avg' : metric.toUpperCase()}:</span>
                                   <span className="font-bold text-gray-900 dark:text-white" data-testid={`output-tps-${metric}`}>
-                                    {overview.value.output_tps?.[metric] == null ? '—' : formatTpsNumber(overview.value.output_tps[metric]!)}
+                                    {value == null ? '—' : formatTpsNumber(value)}
                                   </span>
                                   <span className="surface-muted">tok/s</span>
-                                </div>))}
+                                </div>
+                              })}
                             </div>
                             <div className="mt-2 text-xs surface-muted" data-testid="output-tps-samples">
                               {t('admin.ops.outputTpsSamples', { count: overview.value.output_tps == null ? '—' : formatNumber(overview.value.output_tps.sample_count) })}
@@ -1500,7 +1459,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
               <BaseDialog open={showJobsDetails.value}
                 title={t('admin.ops.jobs')}
                 width="wide"
-                onClose={($event: any) => showJobsDetails.value = false}>
+                onClose={() => { showJobsDetails.value = false }}>
                 {!jobHeartbeats.value.length ? <div className="text-sm surface-muted">{t('admin.ops.noData')}</div> : <div className="space-y-3">
                     {vFor(jobHeartbeats.value, (hb) => (<div className="surface-subcard p-4 tabular-nums" key={hb.job_name}>
                         <div className="flex items-center justify-between gap-3">

@@ -90,7 +90,7 @@ describe('AttributeDialog requirements', () => {
     const u = userEvent.setup()
     const { onChange } = await renderDialog()
     await u.click(screen.getByRole('button', { name: 'Delete' }))
-    let confirmation = await screen.findByRole('dialog', { name: 'Delete Attribute' })
+    const confirmation = await screen.findByRole('dialog', { name: 'Delete Attribute' })
     expect(mocks.remove).not.toHaveBeenCalled()
     await u.click(within(confirmation).getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(mocks.remove).toHaveBeenCalledWith(1))

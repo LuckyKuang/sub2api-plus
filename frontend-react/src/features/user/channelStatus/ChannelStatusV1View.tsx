@@ -1,8 +1,6 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/views/user/ChannelStatusV1View.vue
 import { useSetup, ref, reactive, computed, watch, onMounted, onBeforeUnmount, useI18n } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import { useAppStore } from '@/lib/vueCompatServices'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import {
@@ -13,13 +11,13 @@ import {
 } from '@/api/channelMonitor'
 import { DEFAULT_INTERVAL_SECONDS, STATUS_OPERATIONAL } from '@/constants/channelMonitor'
 import { useAutoRefresh } from '@/lib/vueAutoRefresh'
-import MonitorHero from '@/components/user/monitor/MonitorHero'
+import MonitorHero, { type MonitorWindow, type OverallStatus } from '@/components/user/monitor/MonitorHero'
 import MonitorCardGrid from '@/components/user/monitor/MonitorCardGrid'
 import MonitorDetailDialog from '@/components/user/MonitorDetailDialog'
 import './channelStatusV1.css'
 
 export default function ChannelStatusV1View() {
-  const $s = useSetup(() => {
+  const $s = useSetup(function useSetupState() {
 
 
     const { t } = useI18n()
@@ -156,11 +154,11 @@ export default function ChannelStatusV1View() {
                 loading={loading.value}
                 autoRefresh={autoRefresh}
                 onUpdateWindow={handleWindowChange}
-                onRefresh={($event: any) => refresh()} />
-              <div className="workspace-scroll legacy-status-cards" tabIndex="0">
+                onRefresh={() => refresh()} />
+              <div className="workspace-scroll legacy-status-cards" tabIndex={0}>
                 <MonitorCardGrid items={items.value}
                   window={currentWindow.value}
-                  countdownSeconds={countdown}
+                  countdownSeconds={countdown.value}
                   loading={loading.value}
                   detailCache={detailCache}
                   onCardClick={openDetail} />

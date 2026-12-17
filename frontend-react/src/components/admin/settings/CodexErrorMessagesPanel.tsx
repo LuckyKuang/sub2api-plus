@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/admin/settings/CodexErrorMessagesPanel.vue
 import { useSetup, ref, computed, onMounted, useI18n, cls, vFor, chkChecked, chkNext } from '@/lib/vueCompat'
@@ -14,7 +13,7 @@ import { Toggle } from '@/components/common/Toggle'
 import { Select } from '@/components/common/Select'
 
 export default function CodexErrorMessagesPanel(props: any) {
-  const $s = useSetup((props: any) => {
+  const $s = useSetup(function useSetupState() {
 
 
     const { t } = useI18n()
@@ -341,11 +340,11 @@ export default function CodexErrorMessagesPanel(props: any) {
                             </td>
                             <td className="px-2 py-2"><span className="badge">{sourceLabel(item)}</span></td>
                             <td className="px-2 py-2 text-right">
-                              <button className="table-action" type="button" onClick={($event: any) => startEditing(item)}>{t('admin.settings.gatewayForwarding.codexErrorMessages.edit')}</button>
-                              {draftOverrides.value[item.key] ? <button className="table-action ml-2" type="button" onClick={($event: any) => restoreOne(item.key)}>{t('admin.settings.gatewayForwarding.codexErrorMessages.restore')}</button> : null}
+                              <button className="table-action" type="button" onClick={() => startEditing(item)}>{t('admin.settings.gatewayForwarding.codexErrorMessages.edit')}</button>
+                              {draftOverrides.value[item.key] ? <button className="table-action ml-2" type="button" onClick={() => restoreOne(item.key)}>{t('admin.settings.gatewayForwarding.codexErrorMessages.restore')}</button> : null}
                             </td>
                           </tr>{editingKey.value === item.key ? <tr className="record-row-leaf border-t border-[var(--border-color)]">
-                              <td className="px-2 py-3" colSpan="6">
+                              <td className="px-2 py-3" colSpan={6}>
                                 <div className="grid gap-3 lg:grid-cols-2">
                                   <div>
                                     <div className="mb-1 text-[11px] font-medium surface-muted">{t('admin.settings.gatewayForwarding.codexErrorMessages.defaultText')}</div>
@@ -356,7 +355,7 @@ export default function CodexErrorMessagesPanel(props: any) {
                                     <textarea className="input min-h-20 w-full"
                                       placeholder={t('admin.settings.gatewayForwarding.codexErrorMessages.customPlaceholder')}
                                       data-testid="codex-error-messages-editor"
-                                      onInput={($event: any) => editorError.value = ''}
+                                      onInput={() => editorError.value = ''}
                                       value={editorText.value ?? ''}
                                       onChange={($event: any) => { editorText.value = $event.target.value }}></textarea>
                                     <p className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] surface-muted">
@@ -370,12 +369,12 @@ export default function CodexErrorMessagesPanel(props: any) {
                                 </div>
                                 <div className="mt-3 flex flex-wrap justify-end gap-2">
                                   <button className="btn btn-secondary" type="button" onClick={cancelEditing}>{t('admin.settings.gatewayForwarding.codexErrorMessages.cancel')}</button>
-                                  <button className="btn btn-primary" type="button" onClick={($event: any) => applyEditing(item)}>{t('admin.settings.gatewayForwarding.codexErrorMessages.apply')}</button>
+                                  <button className="btn btn-primary" type="button" onClick={() => applyEditing(item)}>{t('admin.settings.gatewayForwarding.codexErrorMessages.apply')}</button>
                                 </div>
                               </td>
                             </tr> : null}</Fragment>))}
                         {filteredItems.value.length === 0 ? <tr>
-                            <td className="px-2 py-6 text-center surface-muted" colSpan="6">{t('admin.settings.gatewayForwarding.codexErrorMessages.empty')}</td>
+                            <td className="px-2 py-6 text-center surface-muted" colSpan={6}>{t('admin.settings.gatewayForwarding.codexErrorMessages.empty')}</td>
                           </tr> : null}
                       </tbody>
                     </table>

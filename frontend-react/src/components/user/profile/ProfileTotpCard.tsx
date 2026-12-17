@@ -1,16 +1,13 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/user/profile/ProfileTotpCard.vue
 import { useSetup, ref, onMounted, useI18n, cls } from '@/lib/vueCompat'
-import { Fragment } from 'react'
-import { supportReadonly as vSupportReadonly } from '@/lib/vueSupportDirectives'
 import { totpAPI } from '@/api'
 import type { TotpStatus } from '@/types'
 import TotpSetupModal from './TotpSetupModal'
 import TotpDisableDialog from './TotpDisableDialog'
 
 export default function ProfileTotpCard(props: any) {
-  const $s = useSetup((props: any) => {
+  const $s = useSetup(function useSetupState() {
 
 
     const { t } = useI18n()
@@ -100,7 +97,7 @@ export default function ProfileTotpCard(props: any) {
                     </div>
                     <button className="btn btn-outline-danger w-full sm:w-auto sm:shrink-0"
                       type="button"
-                      onClick={($event: any) => showDisableDialog.value = true}>{t('profile.totp.disable')}</button>
+                      onClick={() => showDisableDialog.value = true}>{t('profile.totp.disable')}</button>
                   </div> : <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                     <div className="flex min-w-0 items-center gap-4">
                       <div className="flex-shrink-0 rounded-full surface-inset p-3">
@@ -117,11 +114,11 @@ export default function ProfileTotpCard(props: any) {
                     </div>
                     <button className="btn btn-primary w-full sm:w-auto sm:shrink-0"
                       type="button"
-                      onClick={($event: any) => showSetupModal.value = true}>{t('profile.totp.enable')}</button>
+                      onClick={() => showSetupModal.value = true}>{t('profile.totp.enable')}</button>
                   </div>}
               </div>
-              {showSetupModal.value ? <TotpSetupModal onClose={($event: any) => showSetupModal.value = false} onSuccess={handleSetupSuccess} /> : null}
-              {showDisableDialog.value ? <TotpDisableDialog onClose={($event: any) => showDisableDialog.value = false} onSuccess={handleDisableSuccess} /> : null}
+              {showSetupModal.value ? <TotpSetupModal onClose={() => showSetupModal.value = false} onSuccess={handleSetupSuccess} /> : null}
+              {showDisableDialog.value ? <TotpDisableDialog onClose={() => showDisableDialog.value = false} onSuccess={handleDisableSuccess} /> : null}
             </div>
     </>
   )

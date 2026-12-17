@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/views/user/ChannelStatusV3View.vue
 import { useSetup, ref, computed, watch, onMounted, onBeforeUnmount, nextTick, useI18n, cls, vFor } from '@/lib/vueCompat'
@@ -20,7 +19,7 @@ function __refSetter(refObj: any) {
 }
 
 export default function ChannelStatusV3View() {
-  const $s = useSetup(() => {
+  const $s = useSetup(function useSetupState() {
 
 
     const { t, locale } = useI18n()
@@ -31,7 +30,7 @@ export default function ChannelStatusV3View() {
     const range = ref<StatusRange>('24h')
     const platform = ref('')
     const detailPlatform = ref('')
-    const eventsTab = ref<HTMLButtonElement>()
+    const eventsTab = ref<HTMLButtonElement | null>(null)
     const ranges: StatusRange[] = ['24h', '7d', '30d']
     const legend: ServiceStatus[] = ['normal', 'degraded', 'partial', 'outage', 'unknown']
     const platforms = computed(() => (snapshot.value?.platforms || []).filter(item => !platform.value || item.platform === platform.value))
@@ -171,7 +170,7 @@ export default function ChannelStatusV3View() {
                         <span>{t('channelMonitorV3.counts', summary.value)}</span>
                         <button className="status-ink inline-flex items-center gap-1 font-medium hover:underline"
                           data-testid="view-events"
-                          onClick={($event: any) => showEvents()}>{t('channelMonitorV3.viewEvents')}<Icon name="chevronRight" size="xs" /></button>
+                          onClick={() => showEvents()}>{t('channelMonitorV3.viewEvents')}<Icon name="chevronRight" size="xs" /></button>
                       </div>
                     </div>
                   </section><div className="card workspace-fixed status-toolbar flex flex-wrap items-center justify-between gap-2.5">
@@ -181,13 +180,13 @@ export default function ChannelStatusV3View() {
                         role="tab"
                         aria-selected={tab.value === 'platforms'}
                         aria-controls="v3-platform-panel"
-                        onClick={($event: any) => tab.value = 'platforms'}>{t('channelMonitorV3.platforms')}</button>
+                        onClick={() => tab.value = 'platforms'}>{t('channelMonitorV3.platforms')}</button>
                       <button className={cls("tab", tab.value === 'events' ? 'tab-active' : '')}
                         id="v3-events-tab"
                         role="tab"
                         aria-selected={tab.value === 'events'}
                         aria-controls="v3-events-panel"
-                        onClick={($event: any) => tab.value = 'events'}
+                        onClick={() => tab.value = 'events'}
                         ref={__refSetter(eventsTab)}>
                         {t('channelMonitorV3.events')}
                         {" "}
@@ -201,20 +200,20 @@ export default function ChannelStatusV3View() {
                           searchable={false}
                           options={[{ value: '', label: t('channelMonitorV3.allPlatforms') }, ...snapshot.value.platforms.map(item => ({ value: item.platform, label: platformLabel(item.platform) }))]}
                           value={platform.value}
-                          onChange={(v: any) => { platform.value = v }} />
+                          onChange={v => { platform.value = String(v) }} />
                       </div>
                       <div className="segmented-control" role="group" aria-label={t('channelMonitorV3.range')}>
                         {vFor(ranges, (value) => (<button className="segmented-option"
                             type="button"
                             aria-pressed={range.value === value}
-                            onClick={($event: any) => range.value = value}
+                            onClick={() => range.value = value}
                             key={value}>{t(`channelMonitorV3.ranges.${value}`)}</button>))}
                       </div>
                     </div>
                   </div>{tab.value === 'platforms' ? <section className="status-platform-panel" id="v3-platform-panel" role="tabpanel" aria-labelledby="v3-platform-tab">
-                      <div className="status-card-grid grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" tabIndex="0">
+                      <div className="status-card-grid grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" tabIndex={0}>
                         {vFor(platforms.value, (item) => (<button className="platform-card glass-surface p-3.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-primary-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 dark:hover:border-primary-500/40"
-                            onClick={($event: any) => openDetail(item.platform)}
+                            onClick={() => openDetail(item.platform)}
                             key={item.platform}>
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2">
@@ -257,7 +256,7 @@ export default function ChannelStatusV3View() {
                         <span>{t('channelMonitorV3.events')}</span>
                         <span>{t('channelMonitorV3.recent30Days')}</span>
                       </div>
-                      <div className="status-event-list workspace-scroll" tabIndex="0">
+                      <div className="status-event-list workspace-scroll" tabIndex={0}>
                         {vFor(incidents.value, (event) => (<details className="glass-surface" open={!event.resolved_at} key={event.id}>
                             <summary className="cursor-pointer p-3.5">
                               <span className="font-medium text-gray-900 dark:text-white">
@@ -294,8 +293,8 @@ export default function ChannelStatusV3View() {
       <BaseDialog open={!!detail.value}
               title={detail.value ? platformLabel(detail.value.platform) : ''}
               width="wide"
-              onClose={($event: any) => detailPlatform.value = ''}
-              footer={<Fragment><button className="btn btn-secondary" onClick={($event: any) => showEvents(detailPlatform.value)}>{t('channelMonitorV3.viewEvents')}</button></Fragment>}>
+              onClose={() => detailPlatform.value = ''}
+              footer={<Fragment><button className="btn btn-secondary" onClick={() => showEvents(detailPlatform.value)}>{t('channelMonitorV3.viewEvents')}</button></Fragment>}>
               {detail.value ? <Fragment><div className="mb-3 flex flex-wrap items-center gap-2.5 text-xs surface-muted">
                     <span className={cls("status-badge", `status-${detail.value.status}`)}>{statusLabel(detail.value.status)}</span>
                     {t('channelMonitorV3.lastRequest')}

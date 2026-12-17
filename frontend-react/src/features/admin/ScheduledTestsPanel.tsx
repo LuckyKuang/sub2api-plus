@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
 // Ported 1:1 from frontend/src/components/admin/account/ScheduledTestsPanel.vue
 import { useSetup, ref, reactive, watch, onBeforeUnmount, useI18n, cls, vFor } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -25,7 +25,7 @@ interface Props {
 }
 
 export default function ScheduledTestsPanel(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()
@@ -256,12 +256,12 @@ export default function ScheduledTestsPanel(props: Props) {
   const { t, emit, newPlan, resetNewPlan, handleCreate, toggleExpand, handleToggleEnabled, startEdit, confirmDeletePlan, editForm, cancelEdit, handleEdit, toggleResultDetail, expandedResultIds, handleDelete, showAddForm, creating, loading, plans, expandedPlanId, updating, editingPlanId, loadingResults, results, showDeleteConfirm } = $s
   return (
     <>
-      <BaseDialog open={props.show} title={t('admin.scheduledTests.title')} width="wide" onClose={($event: any) => emit('close')}>
+      <BaseDialog open={props.show} title={t('admin.scheduledTests.title')} width="wide" onClose={() => emit('close')}>
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <p className="text-sm surface-muted">{t('admin.scheduledTests.title')}</p>
                   <button className="btn btn-primary flex items-center gap-1.5 text-sm"
-                    onClick={($event: any) => showAddForm.value = !showAddForm.value}><Icon name="plus" size="sm" strokeWidth={2} />{" "}{t('admin.scheduledTests.addPlan')}</button>
+                    onClick={() => showAddForm.value = !showAddForm.value}><Icon name="plus" size="sm" strokeWidth={2} />{" "}{t('admin.scheduledTests.addPlan')}</button>
                 </div>
                 {showAddForm.value ? <div className="rounded-lg border border-primary-200 bg-primary-50/50 p-4 dark:border-primary-800 dark:bg-primary-900/20">
                     <div className="mb-3 text-sm font-medium surface-muted">{t('admin.scheduledTests.addPlan')}</div>
@@ -331,7 +331,7 @@ export default function ScheduledTestsPanel(props: Props) {
                     </div>
                     <div className="mt-3 flex justify-end gap-2">
                       <button className="rounded-lg px-3 py-1.5 text-sm font-medium transition-colors hover:surface-hover dark:hover:bg-dark-500 surface-control surface-muted"
-                        onClick={($event: any) => { showAddForm.value = false; resetNewPlan() }}>{t('common.cancel')}</button>
+                        onClick={() => { showAddForm.value = false; resetNewPlan() }}>{t('common.cancel')}</button>
                       <button className="flex items-center gap-1.5 rounded-lg bg-primary-500 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
                         onClick={handleCreate}
                         disabled={!newPlan.model_id || !newPlan.cron_expression || creating.value}>
@@ -348,14 +348,14 @@ export default function ScheduledTestsPanel(props: Props) {
                     <p className="text-sm surface-muted">{t('admin.scheduledTests.noPlans')}</p>
                   </div> : <div className="space-y-3">
                     {vFor(plans.value, (plan) => (<div className="rounded-lg border border-[var(--surface-edge)] surface-inset transition-all" key={plan.id}>
-                        <div className="flex cursor-pointer items-center justify-between px-4 py-3" onClick={($event: any) => toggleExpand(plan.id)}>
+                        <div className="flex cursor-pointer items-center justify-between px-4 py-3" onClick={() => toggleExpand(plan.id)}>
                           <div className="flex flex-1 items-center gap-4">
                             <div className="min-w-0">
                               <div className="text-sm font-medium text-gray-900 dark:text-gray-100">{plan.model_id}</div>
                               <div className="mt-0.5 font-mono text-xs surface-muted">{plan.cron_expression}</div>
                             </div>
                             <div className="flex items-center gap-1.5" onClick={($event: any) => { $event.stopPropagation() }}>
-                              <Toggle modelValue={plan.enabled} onUpdateModelValue={(val: boolean) => handleToggleEnabled(plan, val)} />
+                              <Toggle modelValue={plan.enabled} onChange={(val: boolean) => handleToggleEnabled(plan, val)} />
                               <span className="text-xs surface-muted">{plan.enabled ? t('admin.scheduledTests.enabled') : ''}</span>
                             </div>
                             {plan.auto_recover ? <span className="inline-flex items-center rounded-md bg-emerald-100/[0.15] px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">{t('admin.scheduledTests.autoRecover')}</span> : null}
@@ -371,10 +371,10 @@ export default function ScheduledTestsPanel(props: Props) {
                               </div> : null}
                             <div className="flex items-center gap-1" onClick={($event: any) => { $event.stopPropagation() }}>
                               <button className="rounded-lg p-1.5 transition-colors hover:bg-blue-50/25 hover:text-blue-500 dark:hover:bg-blue-900/20 surface-control surface-muted"
-                                onClick={($event: any) => startEdit(plan)}
+                                onClick={() => startEdit(plan)}
                                 title={t('admin.scheduledTests.editPlan')}><Icon name="edit" size="sm" strokeWidth={2} /></button>
                               <button className="rounded-lg p-1.5 transition-colors hover:bg-red-50/25 hover:text-red-500 dark:hover:bg-red-900/20 surface-control surface-muted"
-                                onClick={($event: any) => confirmDeletePlan(plan)}
+                                onClick={() => confirmDeletePlan(plan)}
                                 title={t('admin.scheduledTests.deletePlan')}><Icon name="trash" size="sm" strokeWidth={2} /></button>
                             </div>
                             <Icon className={cls([
@@ -492,7 +492,7 @@ export default function ScheduledTestsPanel(props: Props) {
                                     </div>
                                     {result.error_message ? <div className="mt-2">
                                         <div className="cursor-pointer text-xs font-medium text-red-600 dark:text-red-400"
-                                          onClick={($event: any) => toggleResultDetail(result.id)}>
+                                          onClick={() => toggleResultDetail(result.id)}>
                                           {t('admin.scheduledTests.errorMessage')}
                                           {" "}
                                           <Icon className={cls([
@@ -504,7 +504,7 @@ export default function ScheduledTestsPanel(props: Props) {
                                         </div>
                                         {expandedResultIds.has(result.id) ? <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap rounded bg-red-50/[0.15] p-2 text-xs text-red-700 dark:bg-red-900/20 dark:text-red-300">{result.error_message}</pre> : null}
                                       </div> : result.response_text ? <div className="mt-2">
-                                        <div className="cursor-pointer text-xs font-medium surface-muted" onClick={($event: any) => toggleResultDetail(result.id)}>
+                                        <div className="cursor-pointer text-xs font-medium surface-muted" onClick={() => toggleResultDetail(result.id)}>
                                           {t('admin.scheduledTests.responseText')}
                                           {" "}
                                           <Icon className={cls([
@@ -529,7 +529,7 @@ export default function ScheduledTestsPanel(props: Props) {
                 cancelText={t('common.cancel')}
                 danger={true}
                 onConfirm={handleDelete}
-                onClose={($event: any) => showDeleteConfirm.value = false} />
+                onClose={() => showDeleteConfirm.value = false} />
             </BaseDialog>
     </>
   )

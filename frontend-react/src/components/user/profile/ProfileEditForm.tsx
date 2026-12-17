@@ -1,9 +1,6 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/user/profile/ProfileEditForm.vue
 import { useSetup, ref, watch, useI18n, cls, withDefaults } from '@/lib/vueCompat'
-import { Fragment } from 'react'
-import { supportReadonly as vSupportReadonly } from '@/lib/vueSupportDirectives'
 import { useUserView as useAuthStore } from '@/lib/vueCompatServices'
 import { useAppStore } from '@/lib/vueCompatServices'
 import { userAPI } from '@/api'
@@ -22,7 +19,7 @@ export default function ProfileEditForm(rawProps: Props) {
   const props = withDefaults(rawProps, {
   embedded: false,
 })
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()
@@ -71,7 +68,7 @@ export default function ProfileEditForm(rawProps: Props) {
                   <h2 className="text-lg font-medium text-gray-900 dark:text-white">{t('profile.editProfile')}</h2>
                 </div> : null}
               <div className={cls(props.embedded ? '' : 'px-6 py-6')}>
-                <form className="space-y-4" onSubmit={($event: any) => { $event.preventDefault(); handleUpdateProfile($event) }}>
+                <form className="space-y-4" onSubmit={event => { event.preventDefault(); handleUpdateProfile() }}>
                   {props.embedded ? <div>
                       <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('profile.editProfile')}</p>
                     </div> : null}

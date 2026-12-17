@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
 // Ported 1:1 from frontend/src/components/admin/ErrorPassthroughRulesModal.vue
 import { useSetup, ref, reactive, computed, watch, useI18n, cls, vFor, toNumber, chkChecked, chkNext, looseEq } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -20,7 +20,7 @@ interface Props {
 }
 
 export default function ErrorPassthroughRulesModal(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -59,8 +59,8 @@ export default function ErrorPassthroughRulesModal(props: Props) {
     })
 
     const matchModeOptions = computed(() => [
-      { value: 'any', label: t('admin.errorPassthrough.matchMode.any'), description: t('admin.errorPassthrough.matchMode.anyHint') },
-      { value: 'all', label: t('admin.errorPassthrough.matchMode.all'), description: t('admin.errorPassthrough.matchMode.allHint') }
+      { value: 'any' as const, label: t('admin.errorPassthrough.matchMode.any'), description: t('admin.errorPassthrough.matchMode.anyHint') },
+      { value: 'all' as const, label: t('admin.errorPassthrough.matchMode.all'), description: t('admin.errorPassthrough.matchMode.allHint') }
     ])
 
     const platformOptions = CONCRETE_PLATFORM_OPTIONS
@@ -230,14 +230,14 @@ export default function ErrorPassthroughRulesModal(props: Props) {
       <BaseDialog open={props.show}
               title={t('admin.errorPassthrough.title')}
               width="extra-wide"
-              onClose={($event: any) => $emit('close')}
+              onClose={() => $emit('close')}
               footer={<Fragment><div className="flex justify-end">
-                  <button className="btn btn-secondary" onClick={($event: any) => $emit('close')}>{t('common.close')}</button>
+                  <button className="btn btn-secondary" onClick={() => $emit('close')}>{t('common.close')}</button>
                 </div></Fragment>}>
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <p className="text-sm surface-muted">{t('admin.errorPassthrough.description')}</p>
-                  <button className="btn btn-primary btn-sm" onClick={($event: any) => showCreateModal.value = true}>
+                  <button className="btn btn-primary btn-sm" onClick={() => showCreateModal.value = true}>
                     <Icon className="mr-1" name="plus" size="sm" />
                     {" "}
                     {t('admin.errorPassthrough.createRule')}
@@ -318,10 +318,10 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                             <td className="px-3 py-2">
                               <div className="flex items-center gap-1">
                                 <button className="p-1 hover:text-primary-600 dark:hover:text-primary-400 surface-control surface-muted"
-                                  onClick={($event: any) => handleEdit(rule)}
+                                  onClick={() => handleEdit(rule)}
                                   title={t('common.edit')}><Icon name="edit" size="sm" /></button>
                                 <button className="p-1 hover:text-red-600 dark:hover:text-red-400 surface-control surface-muted"
-                                  onClick={($event: any) => handleDelete(rule)}
+                                  onClick={() => handleDelete(rule)}
                                   title={t('common.delete')}><Icon name="trash" size="sm" /></button>
                               </div>
                             </td>
@@ -341,7 +341,7 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                       {showEditModal.value ? t('common.update') : t('common.create')}
                     </button>
                   </div></Fragment>}>
-                <form className="space-y-4" onSubmit={($event: any) => { $event.preventDefault(); handleSubmit($event) }}>
+                <form className="space-y-4" onSubmit={($event: any) => { $event.preventDefault(); handleSubmit() }}>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="input-label">{t('admin.errorPassthrough.form.name')}</label>
@@ -385,7 +385,7 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                       <div>
                         <label className="input-label text-xs">{t('admin.errorPassthrough.form.keywords')}</label>
                         <textarea className="input font-mono text-xs"
-                          rows="2"
+                          rows={2}
                           placeholder={t('admin.errorPassthrough.form.keywordsPlaceholder')}
                           value={keywordsInput.value ?? ''}
                           onChange={($event: any) => { keywordsInput.value = $event.target.value }}></textarea>
@@ -488,7 +488,7 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                 cancelText={t('common.cancel')}
                 danger={true}
                 onConfirm={confirmDelete}
-                onClose={($event: any) => showDeleteDialog.value = false} />
+                onClose={() => showDeleteDialog.value = false} />
             </BaseDialog>
     </>
   )

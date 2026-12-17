@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/channels/CatalogModelList.vue
 import { useSetup, ref, onUnmounted, useI18n, cls, vFor } from '@/lib/vueCompat'
@@ -17,7 +16,7 @@ interface Props { models: CatalogModel[]; rateUnavailable: boolean
 }
 
 export default function CatalogModelList(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
     const { t } = useI18n()
     const { copyToClipboard } = useClipboard()
@@ -81,7 +80,7 @@ export default function CatalogModelList(props: Props) {
                         type="button"
                         aria-haspopup="dialog"
                         aria-label={t('availableChannels.catalog.detailsFor', { model: model.name })}
-                        onClick={($event: any) => $emit('details', model)}></button>
+                        onClick={() => $emit('details', model)}></button>
                       <article className="catalog-row-grid">
                         <div className="catalog-model-cell">
                           <span className={cls("catalog-platform-badge", platformTextClass(model.platform))} aria-hidden="true"><PlatformIcon platform={model.platform} size="sm" /></span>
@@ -91,7 +90,7 @@ export default function CatalogModelList(props: Props) {
                               <button className={cls("catalog-copy-model focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500", { 'is-copied': copiedKey.value === model.key })}
                                 type="button"
                                 aria-label={t('availableChannels.catalog.copyModel', { model: model.name })}
-                                onClick={($event: any) => onCopyModel(model)}><Icon name={copiedKey.value === model.key ? 'check' : 'copy'} size="xs" /></button>
+                                onClick={() => onCopyModel(model)}><Icon name={copiedKey.value === model.key ? 'check' : 'copy'} size="xs" /></button>
                             </div>
                             <div className="catalog-model-sub">
                               <span className={cls("catalog-platform-label", platformTextClass(model.platform))}>{model.platform}</span>

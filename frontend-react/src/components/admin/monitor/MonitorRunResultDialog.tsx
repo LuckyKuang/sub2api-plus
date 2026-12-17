@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/admin/monitor/MonitorRunResultDialog.vue
 import { useSetup, useI18n, cls, vFor } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -18,7 +17,7 @@ interface Props {
 }
 
 export default function MonitorRunResultDialog(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState() {
 
     const { t } = useI18n()
     const { statusLabel, statusBadgeClass, formatLatency, formatMonitorModel } = useChannelMonitorFormat()
@@ -32,9 +31,9 @@ export default function MonitorRunResultDialog(props: Props) {
       <BaseDialog open={props.show}
               title={t('admin.channelMonitor.runResultTitle')}
               width="normal"
-              onClose={($event: any) => $emit('close')}
+              onClose={() => $emit('close')}
               footer={<Fragment><div className="flex justify-end">
-                  <button className="btn btn-primary" onClick={($event: any) => $emit('close')}>{t('common.close')}</button>
+                  <button className="btn btn-primary" onClick={() => $emit('close')}>{t('common.close')}</button>
                 </div></Fragment>}>
               <div className="space-y-2">
                 {vFor(props.results, (r) => (<div className="surface-subcard flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm" key={r.model}>

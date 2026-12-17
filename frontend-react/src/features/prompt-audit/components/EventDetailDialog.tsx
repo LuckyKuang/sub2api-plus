@@ -1,8 +1,6 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/features/prompt-audit/components/EventDetailDialog.vue
 import { useSetup, ref, watch, useI18n, sty, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import type { PromptAuditEvent, PromptIssueSummary } from '../types'
 import { SCANNER_CATALOG } from '../viewModel'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
@@ -14,7 +12,7 @@ interface Props { show: boolean; event: PromptAuditEvent | null; loading: boolea
 }
 
 export default function EventDetailDialog(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
     const { t } = useI18n()
     const tabs = ['summary', 'risks', 'technical'] as const
     const activeTab = ref<(typeof tabs)[number]>('summary')
@@ -122,20 +120,19 @@ export default function EventDetailDialog(props: Props) {
       <BaseDialog open={props.show}
               title={t('admin.promptAudit.events.detailTitle')}
               width="extra-wide"
-              onClose={($event: any) => $emit('close')}>
+              onClose={() => $emit('close')}>
               {props.loading ? <div className="py-12 text-center text-sm surface-muted" aria-busy="true">{t('common.loading')}</div> : props.event ? <div className="flex flex-col">
                   <div className="pb-3">
                     <div className="card-tabs" role="tablist">
-                      {vFor(tabs, (tab) => (<button className="card-tab"
+                      {vFor(tabs.slice(), (tab) => (<button className="card-tab"
                           id={tabId(tab)}
                           type="button"
                           role="tab"
                           aria-selected={activeTab.value === tab}
                           aria-controls={panelId(tab)}
                           tabIndex={activeTab.value === tab ? 0 : -1}
-                          onClick={($event: any) => activeTab.value = tab}
-                          onKeyDown={($event: any) => { if ($event.key !== "ArrowLeft") return; $event.preventDefault(); moveTab(-1) }}
-                          onKeyDown={($event: any) => { if ($event.key !== "ArrowRight") return; $event.preventDefault(); moveTab(1) }}
+                          onClick={() => activeTab.value = tab}
+                          onKeyDown={($event: any) => { if ($event.key !== "ArrowLeft" && $event.key !== "ArrowRight") return; $event.preventDefault(); moveTab($event.key === "ArrowLeft" ? -1 : 1) }}
                           key={tab}>{t(`admin.promptAudit.events.tabs.${tab}`)}</button>))}
                     </div>
                   </div>

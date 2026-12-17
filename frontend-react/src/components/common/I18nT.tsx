@@ -25,7 +25,7 @@ export function I18nT({ keypath, tag: Tag = 'span', plural, className, children:
     text = text.replace(String(plural), tokens.count)
   }
   const parts: ReactNode[] = []
-  const pattern = /\u0000([a-zA-Z0-9_]+)\u0000/g
+  const pattern = new RegExp(`${String.fromCharCode(0)}([a-zA-Z0-9_]+)${String.fromCharCode(0)}`, 'g')
   let last = 0
   let match: RegExpExecArray | null
   while ((match = pattern.exec(text))) {

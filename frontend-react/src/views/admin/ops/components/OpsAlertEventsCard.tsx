@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/views/admin/ops/components/OpsAlertEventsCard.vue
 import { useSetup, ref, computed, watch, onMounted, onBeforeUnmount, useI18n, cls, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
+import type { UIEvent } from 'react'
 import { useMediaQuery } from '@/lib/vueCompatServices'
 import { useAppStore } from '@/lib/vueCompatServices'
 import { opsAPI, type AlertEventsQuery } from '@/api/admin/ops'
@@ -19,7 +18,7 @@ interface Props { workspace?: boolean
 }
 
 export default function OpsAlertEventsCard(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(_props: Props) {
 
 
     const { t } = useI18n()
@@ -153,9 +152,8 @@ export default function OpsAlertEventsCard(props: Props) {
       }
     }
 
-    function onScroll(e: Event) {
-      const el = e.target as HTMLElement | null
-      if (!el) return
+    function onScroll(e: UIEvent<HTMLDivElement>) {
+      const el = e.currentTarget
       const nearBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 120
       if (nearBottom) loadMore()
     }
@@ -433,7 +431,7 @@ export default function OpsAlertEventsCard(props: Props) {
                   <div className={cls("record-table-scroll max-h-[600px] overflow-y-auto", { 'workspace-table-viewport': props.workspace })}
                     onScroll={onScroll}>
                     {!isDesktopViewport ? <div className="divide-y divide-[var(--surface-edge)]">
-                        {vFor(events.value, (row) => (<div className="cursor-pointer space-y-2 p-4 hover:surface-hover" onClick={($event: any) => openDetail(row)} key={row.id}>
+                        {vFor(events.value, (row) => (<div className="cursor-pointer space-y-2 p-4 hover:surface-hover" onClick={() => openDetail(row)} key={row.id}>
                             <div className="flex flex-wrap items-center gap-2">
                               <span className={cls("rounded-md px-2 py-1 text-[10px] font-bold", severityBadgeClass(String(row.severity || '')))}>{row.severity || '-'}</span>
                               <span className={cls("inline-flex items-center rounded-md px-2 py-1 text-[10px] font-bold ring-1 ring-inset", statusBadgeClass(row.status))}>{formatStatusLabel(row.status)}</span>
@@ -465,7 +463,7 @@ export default function OpsAlertEventsCard(props: Props) {
                         </thead>
                         <tbody className="divide-y divide-[var(--surface-edge)]">
                           {vFor(events.value, (row) => (<tr className="cursor-pointer hover:surface-hover"
-                              onClick={($event: any) => openDetail(row)}
+                              onClick={() => openDetail(row)}
                               title={row.title || ''}
                               key={row.id}>
                               <td className="whitespace-nowrap px-4 py-3 text-xs surface-muted">{formatDateTime(row.fired_at || row.created_at)}</td>

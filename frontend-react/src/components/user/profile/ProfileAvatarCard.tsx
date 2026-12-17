@@ -1,9 +1,7 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from ../../../../../../parity/tmp/ProfileAvatarCard2.vue
 import { useSetup, ref, computed, watch, useI18n, cls, withDefaults } from '@/lib/vueCompat'
-import { Fragment } from 'react'
-import { supportReadonly as vSupportReadonly } from '@/lib/vueSupportDirectives'
+import type { ChangeEvent } from 'react'
 import { userAPI } from '@/api'
 import { useAppStore } from '@/lib/vueCompatServices'
 import { useUserView as useAuthStore } from '@/lib/vueCompatServices'
@@ -23,7 +21,7 @@ export default function ProfileAvatarCard2(rawProps: Props) {
   const props = withDefaults(rawProps, {
   embedded: false,
 })
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()
@@ -136,7 +134,7 @@ export default function ProfileAvatarCard2(rawProps: Props) {
       return compressAvatarFile(file)
     }
 
-    async function handleAvatarFileChange(event: Event) {
+    async function handleAvatarFileChange(event: ChangeEvent<HTMLInputElement>) {
       const input = event.target as HTMLInputElement | null
       const file = input?.files?.[0]
       if (input) {

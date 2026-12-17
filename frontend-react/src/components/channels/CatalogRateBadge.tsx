@@ -1,8 +1,6 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/channels/CatalogRateBadge.vue
 import { useSetup, computed, useI18n, cls } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import type { CatalogGroup, CatalogOffer } from '@/api/channels'
 import { effectiveRate, rateSource } from './catalog'
 
@@ -13,7 +11,7 @@ interface Props { group: CatalogGroup; offer: CatalogOffer
 }
 
 export default function CatalogRateBadge(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()

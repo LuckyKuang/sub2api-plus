@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/views/admin/settings/EmailTemplateEditor.vue
 import { useSetup, ref, computed, watch, onMounted, useI18n, cls, vFor } from '@/lib/vueCompat'
@@ -19,7 +18,7 @@ interface EventDisplayMeta {
 }
 
 export default function EmailTemplateEditor(props: any) {
-  const $s = useSetup((props: any) => {
+  const $s = useSetup(function useSetupState() {
 
 
     const { t, locale } = useI18n();
@@ -582,7 +581,7 @@ export default function EmailTemplateEditor(props: any) {
                             <label className="input-label" htmlFor="email-template-html">{t("admin.settings.emailTemplates.html")}</label>
                             <textarea className="input min-h-[28rem] resize-y font-mono text-sm leading-6"
                               id="email-template-html"
-                              rows="18"
+                              rows={18}
                               disabled={loadingTemplate.value}
                               placeholder={t('admin.settings.emailTemplates.htmlPlaceholder')}
                               value={html.value ?? ''}
@@ -594,7 +593,7 @@ export default function EmailTemplateEditor(props: any) {
                             <div className="mt-3 flex flex-wrap gap-2">
                               {vFor(placeholderList.value, (placeholder) => (<button className="rounded-md border border-[var(--surface-edge)] px-3 py-1 font-mono text-xs transition-colors hover:border-primary-300 hover:text-primary-600 dark:hover:border-primary-500 dark:hover:text-primary-300 surface-control surface-muted"
                                   type="button"
-                                  onClick={($event: any) => copyPlaceholder(placeholder)}
+                                  onClick={() => copyPlaceholder(placeholder)}
                                   key={placeholder}>{placeholder}</button>))}
                             </div>
                           </div>

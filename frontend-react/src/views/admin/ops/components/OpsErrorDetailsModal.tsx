@@ -1,8 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/views/admin/ops/components/OpsErrorDetailsModal.vue
 import { useSetup, ref, computed, watch, useI18n } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import { opsAPI, type OpsErrorLog } from '@/api/admin/ops'
 import { buildOpsErrorTimeParams } from '../utils/opsErrorParams'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
@@ -25,19 +23,8 @@ interface Props {
 }
 
 export default function OpsErrorDetailsModal(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
-
-    interface Props {
-      show: boolean
-      timeRange: string
-      customStartTime?: string | null
-      customEndTime?: string | null
-      platform?: string
-      groupId?: number | null
-      errorType: 'request' | 'upstream'
-      resumeState?: boolean
-    }
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
 

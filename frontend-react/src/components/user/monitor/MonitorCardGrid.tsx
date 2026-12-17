@@ -1,8 +1,6 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/user/monitor/MonitorCardGrid.vue
 import { useSetup, useI18n, cls, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import type { UserMonitorView, UserMonitorDetail } from '@/api/channelMonitor'
 import VueEmptyState from '@/components/common/VueEmptyState'
 import MonitorCard from './MonitorCard'
@@ -20,7 +18,7 @@ interface Props {
 }
 
 export default function MonitorCardGrid(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -45,7 +43,7 @@ export default function MonitorCardGrid(props: Props) {
     <>
       <div className={cls(props.className)}>
               {props.loading && props.items.length === 0 ? <div className="grid gap-5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-                  {vFor(6, (i) => (<div className="glass-surface p-5 min-h-[280px] animate-pulse" key={i}>
+                  {vFor(6, (i) => (<div className="glass-surface p-5 min-h-[280px] animate-pulse" key={String(i)}>
                       <div className="flex items-start gap-3">
                         <div className="w-9 h-9 rounded-lg surface-inset"></div>
                         <div className="flex-1 space-y-2">
@@ -65,8 +63,8 @@ export default function MonitorCardGrid(props: Props) {
                       window={props.window}
                       availabilityValue={resolveAvailability(item)}
                       countdownSeconds={props.countdownSeconds}
-                      onClick={($event: any) => emit('cardClick', item)}
-                      key={item.id} />))}
+                      onClick={() => emit('cardClick', item)}
+                      key={String(item.id)} />))}
                 </div>}
             </div>
     </>

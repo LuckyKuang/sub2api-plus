@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/views/user/UsageView.vue
 import { useSetup, ref, reactive, computed, onMounted, onUnmounted, useI18n, cls, sty, vFor } from '@/lib/vueCompat'
@@ -22,14 +21,14 @@ import type {
   UsageQueryParams,
   UserErrorRequest,
 } from '@/types'
-import type { Column } from '@/components/common/types'
+import type { DataColumn } from '@/components/common/DataTable'
 import { useColumnPreferenceKey } from '@/lib/vueCompatServices'
 import { useAnchoredDropdown } from '@/lib/vueCompatServices'
 import { useUsageSnapshot } from '@/lib/vueUsageSnapshot'
 import { COMMON_ERROR_STATUS_CODES } from '@/utils/errorBadges'
 import { IpGeoBatchToolbar } from '@/components/common/IpGeoBatchToolbar'
 import { DateRangePicker } from '@/components/common/DateRangePicker'
-import { Select } from '@/components/common/Select'
+import { Select, type SelectOption } from '@/components/common/Select'
 import { Icon } from '@/components/common/Icon'
 import { UsageTable } from '@/components/admin/usage/UsageTable'
 import { Pagination } from '@/components/common/Pagination'
@@ -42,8 +41,8 @@ function __refSetter(refObj: any) {
   return fn
 }
 
-export default function UsageView(props: any) {
-  const $s = useSetup((props: any) => {
+export default function UsageView({ className }: { className?: string } = {}) {
+  const $s = useSetup(function useSetupState() {
 
 
     const { t } = useI18n()
@@ -330,7 +329,7 @@ export default function UsageView(props: any) {
       if (value == null) return ''
       const str = String(value)
       const escaped = str.replace(/"/g, '""')
-      if (/^[=+\-@\t\r]/.test(str)) return `"\'${escaped}"`
+      if (/^[=+\-@\t\r]/.test(str)) return `"'${escaped}"`
       if (/[,"\n\r]/.test(str)) return `"${escaped}"`
       return str
     }
@@ -397,7 +396,7 @@ export default function UsageView(props: any) {
           'Rate Multiplier',
           'Billed Cost',
           'Original Cost',
-    		'First Byte (ms)',
+        'First Byte (ms)',
           'First Token (ms)',
           'First Output (ms)',
           'First Output Kind',
@@ -452,7 +451,7 @@ export default function UsageView(props: any) {
     const DEFAULT_HIDDEN_COLUMNS = ['user_agent']
     const HIDDEN_COLUMNS_KEY = useColumnPreferenceKey('user-usage-restored-v2-hidden-columns')
 
-    const allColumns = computed<Column[]>(() => [
+    const allColumns = computed<Array<DataColumn<UsageLog> & { label: string }>>(() => [
       { key: 'api_key', label: t('usage.apiKeyFilter'), sortable: false },
       { key: 'model', label: t('usage.model'), sortable: true },
       { key: 'endpoint', label: t('usage.endpoint'), sortable: false },
@@ -495,7 +494,7 @@ export default function UsageView(props: any) {
     const ERR_HIDDEN_COLUMNS_KEY = useColumnPreferenceKey('user-usage-error-hidden-columns')
 
     // key 须与 UserErrorRequestsTable 的 allColumns 一致
-    const errAllColumns = computed<Column[]>(() => [
+    const errAllColumns = computed<DataColumn<UserErrorRequest>[]>(() => [
       { key: 'key_name', label: t('usage.errors.keyName') },
       { key: 'model', label: t('usage.errors.model') },
       { key: 'endpoint', label: t('usage.errors.endpoint') },
@@ -544,7 +543,7 @@ export default function UsageView(props: any) {
 
     // 列设置下拉按当前 tab 分发
     const currentToggleableColumns = computed(() =>
-      activeTab.value === 'errors' ? errToggleableColumns.value : toggleableColumns.value
+      (activeTab.value === 'errors' ? errToggleableColumns.value : toggleableColumns.value) as Array<{ key: string; label: string }>
     )
     const isCurrentColumnVisible = (key: string) =>
       activeTab.value === 'errors' ? isErrColumnVisible(key) : isColumnVisible(key)
@@ -673,11 +672,11 @@ export default function UsageView(props: any) {
 
 
     return { t, selectRecordTab, switchToErrors, handleIpGeoBatchFailed, isColumnVisible, onDateRangeChange, applyErrorFilters, applyFilters, refreshData, resetFilters, toggleCurrentColumn, isCurrentColumnVisible, restoreRecommendedColumns, exportToCSV, handleSort, pagination, handlePageChange, handlePageSizeChange, onErrorSort, onErrorPage, onErrorPageSize, activeTab, errorViewEnabled, errorRows, usageLogs, startDate, endDate, errorKeyOptions, errorFilter, errorModelOptions, errorCategoryOptions, errorStatusOptions, apiKeyOptions, filters, modelOptions, groupOptions, requestTypeOptions, showAdvancedFilters, activeAdvancedCount, errorLoading, loading, columnDropdownRef, showColumnDropdown, columnDropdownStyle, currentToggleableColumns, exporting, compactionOptions, billingTypeOptions, subscriptionFeatureEnabled, billingModeOptions, visibleColumns, errorTotal, errorPage, errorPageSize, errVisibleColumnKeys }
-  }, props)
+  })
   const { t, selectRecordTab, switchToErrors, handleIpGeoBatchFailed, isColumnVisible, onDateRangeChange, applyErrorFilters, applyFilters, refreshData, resetFilters, toggleCurrentColumn, isCurrentColumnVisible, restoreRecommendedColumns, exportToCSV, handleSort, pagination, handlePageChange, handlePageSizeChange, onErrorSort, onErrorPage, onErrorPageSize, activeTab, errorViewEnabled, errorRows, usageLogs, startDate, endDate, errorKeyOptions, errorFilter, errorModelOptions, errorCategoryOptions, errorStatusOptions, apiKeyOptions, filters, modelOptions, groupOptions, requestTypeOptions, showAdvancedFilters, activeAdvancedCount, errorLoading, loading, columnDropdownRef, showColumnDropdown, columnDropdownStyle, currentToggleableColumns, exporting, compactionOptions, billingTypeOptions, subscriptionFeatureEnabled, billingModeOptions, visibleColumns, errorTotal, errorPage, errorPageSize, errVisibleColumnKeys } = $s
   return (
     <>
-      <div className={cls("workspace-page usage-workspace", props.className)}>
+      <div className={cls("workspace-page usage-workspace", className)}>
               <section className="workspace-body usage-records-workspace" data-testid="usage-records-panel">
                 <div className="card workspace-fixed overflow-hidden">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--surface-edge)] pr-3 sm:pr-4">
@@ -686,7 +685,7 @@ export default function UsageView(props: any) {
                         type="button"
                         role="tab"
                         aria-selected={activeTab.value === 'usage'}
-                        onClick={($event: any) => selectRecordTab('usage')}>{t('usage.tabs.usage')}</button>
+                        onClick={() => selectRecordTab('usage')}>{t('usage.tabs.usage')}</button>
                       {errorViewEnabled.value ? <button className="card-tab" type="button" role="tab" aria-selected={activeTab.value === 'errors'} onClick={switchToErrors}>{t('usage.tabs.errors')}</button> : null}
                     </div>
                     <div className="usage-date flex min-w-0 flex-wrap items-center justify-end gap-2 py-2 pl-3 sm:pl-0 max-lg:w-full"
@@ -766,7 +765,7 @@ export default function UsageView(props: any) {
                             type="button"
                             data-testid="usage-advanced-toggle"
                             aria-expanded={showAdvancedFilters.value}
-                            onClick={($event: any) => showAdvancedFilters.value = !showAdvancedFilters.value}>
+                            onClick={() => showAdvancedFilters.value = !showAdvancedFilters.value}>
                             <span>{showAdvancedFilters.value ? t('admin.usage.fewerFilters') : t('admin.usage.moreFilters')}</span>
                             {activeAdvancedCount.value > 0 && !showAdvancedFilters.value ? <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-md bg-primary-500/15 px-1 text-[11px] font-semibold tabular-nums text-primary-600 dark:text-primary-400"
                                 data-testid="usage-advanced-count">{activeAdvancedCount.value}</span> : null}
@@ -783,7 +782,7 @@ export default function UsageView(props: any) {
                           <button className="btn btn-secondary h-[var(--control-height)] px-2 md:px-3"
                             type="button"
                             data-testid="usage-column-settings"
-                            onClick={($event: any) => showColumnDropdown.value = !showColumnDropdown.value}
+                            onClick={() => showColumnDropdown.value = !showColumnDropdown.value}
                             onKeyDown={($event: any) => { if ($event.key !== "Escape") return; $event.stopPropagation(); $event.preventDefault(); showColumnDropdown.value = false }}
                             title={t('admin.users.columnSettings')}>
                             <Icon name="grid" size="sm" />
@@ -797,7 +796,7 @@ export default function UsageView(props: any) {
                                   {vFor(currentToggleableColumns.value, (col) => (<button className="flex w-full items-center justify-between rounded-[var(--surface-radius-item)] px-3 py-2 text-left text-sm hover:surface-hover surface-control surface-muted"
                                       type="button"
                                       data-testid={`usage-column-toggle-${col.key}`}
-                                      onClick={($event: any) => toggleCurrentColumn(col.key)}
+                                      onClick={() => toggleCurrentColumn(col.key)}
                                       key={col.key}>
                                       <span>{col.label}</span>
                                       {isCurrentColumnVisible(col.key) ? <Icon className="text-primary-500" name="check" size="sm" /> : null}

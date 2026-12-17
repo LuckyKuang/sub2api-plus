@@ -1,8 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/user/PlatformUsageBreakdown.vue
 import { useSetup, ref, computed, useI18n, cls, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import type { PlatformUsage } from '@/api/admin/dashboard'
 import { Icon } from '@/components/common/Icon'
 
@@ -24,7 +22,7 @@ interface Props {
 }
 
 export default function PlatformUsageBreakdown(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()
@@ -90,7 +88,7 @@ export default function PlatformUsageBreakdown(props: Props) {
                     aria-expanded={showBreakdown.value}
                     onClick={($event: any) => { $event.stopPropagation(); showBreakdown.value = !showBreakdown.value }}
                     onKeyDown={($event: any) => { if ($event.key !== "Escape") return; showBreakdown.value = false }}
-                    onBlur={($event: any) => showBreakdown.value = false}><Icon name="infoCircle" size="xs" /></button> : null}
+                    onBlur={() => showBreakdown.value = false}><Icon name="infoCircle" size="xs" /></button> : null}
               </div>
               <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                 <span className="surface-muted">{t('admin.users.total')}:</span>

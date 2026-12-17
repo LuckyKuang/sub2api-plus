@@ -1,8 +1,6 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/payment/ProviderCard.vue
 import { useSetup, computed, useI18n, cls, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import type { ProviderInstance } from '@/types/payment'
 import type { TypeOption } from './providerConfig'
 import { PAYMENT_MODE_QRCODE, PAYMENT_MODE_POPUP, PAYMENT_MODE_REDIRECT } from './providerConfig'
@@ -20,7 +18,7 @@ interface Props {
 }
 
 export default function ProviderCard(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const PROVIDER_KEY_LABELS: Record<string, string> = {
@@ -83,21 +81,21 @@ export default function ProviderCard(props: Props) {
                       : 'surface-inset text-gray-400 dark:text-gray-500',
                   ])}
                           type="button"
-                          onClick={($event: any) => emit('toggleType', pt.value)}
+                          onClick={() => emit('toggleType', pt.value)}
                           key={pt.value}>{pt.label}</button>))}
                     </div> : null}
                 </div>
                 <div className="flex min-w-0 flex-wrap items-center gap-4">
-                  <ToggleSwitch label={t('common.enabled')} checked={props.provider.enabled} onToggle={($event: any) => emit('toggleField', 'enabled')} />
+                  <ToggleSwitch label={t('common.enabled')} checked={props.provider.enabled} onToggle={() => emit('toggleField', 'enabled')} />
                   <ToggleSwitch label={t('admin.settings.payment.refundEnabled')}
                     checked={props.provider.refund_enabled}
-                    onToggle={($event: any) => emit('toggleField', 'refund_enabled')} />
+                    onToggle={() => emit('toggleField', 'refund_enabled')} />
                   {props.provider.refund_enabled ? <ToggleSwitch label={t('admin.settings.payment.allowUserRefund')}
                       checked={props.provider.allow_user_refund}
-                      onToggle={($event: any) => emit('toggleField', 'allow_user_refund')} /> : null}
+                      onToggle={() => emit('toggleField', 'allow_user_refund')} /> : null}
                   <div className="table-actions border-l border-[var(--surface-edge)] pl-3">
-                    <button className="table-action" type="button" onClick={($event: any) => emit('edit')}><Icon name="edit" size="sm" /><span className="text-xs">{t('common.edit')}</span></button>
-                    <button className="table-action table-action-danger" type="button" onClick={($event: any) => emit('delete')}><Icon name="trash" size="sm" /><span className="text-xs">{t('common.delete')}</span></button>
+                    <button className="table-action" type="button" onClick={() => emit('edit')}><Icon name="edit" size="sm" /><span className="text-xs">{t('common.edit')}</span></button>
+                    <button className="table-action table-action-danger" type="button" onClick={() => emit('delete')}><Icon name="trash" size="sm" /><span className="text-xs">{t('common.delete')}</span></button>
                   </div>
                 </div>
               </div>

@@ -1,8 +1,6 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/channels/CatalogPriceDetails.vue
 import { useSetup, ref, watch, onUnmounted, nextTick, useI18n, cls, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import { useClipboard } from '@/lib/vueCompatServices'
 import { platformTextClass } from '@/utils/platformColors'
 import { catalogMoney, quotePrice, type CatalogModel } from './catalog'
@@ -20,7 +18,7 @@ interface Props { model: CatalogModel | null; rateUnavailable: boolean
 }
 
 export default function CatalogPriceDetails(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
     const { t } = useI18n()
     const { copyToClipboard } = useClipboard()
@@ -32,7 +30,7 @@ export default function CatalogPriceDetails(props: Props) {
 
     const quoteKey = (quote: CatalogModel['quotes'][number]) => `${quote.group.id}:${quote.offer.offer_key}`
 
-    function setDisclosureRef(key: string, el: Element | ComponentPublicInstance | null) {
+    function setDisclosureRef(key: string, el: Element | null) {
       if (el instanceof HTMLElement) disclosureRefs.set(key, el)
       else disclosureRefs.delete(key)
     }
@@ -110,7 +108,7 @@ export default function CatalogPriceDetails(props: Props) {
               title={props.model?.name || t('availableChannels.catalog.details')}
               width="wide"
               closeOnClickOutside
-              onClose={($event: any) => $emit('close')}>
+              onClose={() => $emit('close')}>
               {props.model ? <div className="catalog-details-body min-w-0" key={props.model.key}>
                   <div className="catalog-dialog-topbar">
                     <div className="catalog-dialog-meta">
@@ -123,7 +121,7 @@ export default function CatalogPriceDetails(props: Props) {
                     <button className={cls("catalog-copy-model btn btn-secondary shrink-0 text-xs", { 'is-copied': copied.value })}
                       type="button"
                       aria-label={t('availableChannels.catalog.copyModel', { model: props.model.name })}
-                      onClick={($event: any) => onCopyModel(props.model.name)}>
+                      onClick={() => onCopyModel(props.model!.name)}>
                       <Icon name={copied.value ? 'check' : 'copy'} size="sm" />
                       <span>{t('common.copy')}{" ID"}</span>
                     </button>
@@ -146,7 +144,7 @@ export default function CatalogPriceDetails(props: Props) {
                       </button>
                     </div> : null}
                   <div className="record-table-scroll record-table-dialog-scroll max-w-full overflow-x-auto rounded-lg border border-[var(--surface-edge)]"
-                    tabIndex="0"
+                    tabIndex={0}
                     aria-label={t('availableChannels.catalog.quoteComparison')}>
                     <table className="record-table catalog-comparison w-full text-left text-xs surface-muted">
                       <thead className="surface-muted">
@@ -160,7 +158,7 @@ export default function CatalogPriceDetails(props: Props) {
                       </thead>
                       <tbody className="divide-y divide-[var(--surface-edge)]">
                         {vFor(props.model.quotes, (quote) => (<tr className={cls("catalog-comparison-row", { 'is-selected': openQuotes.value.has(quoteKey(quote)) })}
-                            onClick={($event: any) => onComparisonRowClick(quote)}
+                            onClick={() => onComparisonRowClick(quote)}
                             key={quote.offer.offer_key}>
                             <th className="min-w-28 break-words px-3 py-2 font-medium">
                               <button className="catalog-row-toggle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"

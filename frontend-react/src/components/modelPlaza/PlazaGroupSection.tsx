@@ -1,9 +1,7 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/modelPlaza/PlazaGroupSection.vue
 import { useSetup, computed, useI18n, cls } from '@/lib/vueCompat'
-import { Fragment } from 'react'
-import type { ModelPlazaGroup, PlazaModel } from '@/api/modelPlaza'
+import type { ModelPlazaGroup } from '@/api/modelPlaza'
 import type { GroupPlatform, SubscriptionType } from '@/types'
 import { platformBorderStrongClass } from '@/utils/platformColors'
 import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
@@ -21,7 +19,7 @@ interface Props {
 }
 
 export default function PlazaGroupSection(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
     const { t } = useI18n()
     const appStore = useAppStore()

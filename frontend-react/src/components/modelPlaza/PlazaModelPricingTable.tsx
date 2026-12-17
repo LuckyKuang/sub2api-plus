@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/modelPlaza/PlazaModelPricingTable.vue
 import { useSetup, computed, useI18n, cls, sty, vFor } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -49,7 +48,7 @@ interface Props {
 }
 
 export default function PlazaModelPricingTable(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -183,16 +182,16 @@ export default function PlazaModelPricingTable(props: Props) {
                 <thead>
                   <tr className="text-xs font-semibold uppercase tracking-wider surface-muted">
                     <th className="border-r border-[var(--surface-edge)] py-2.5 pl-5 pr-4 text-left align-middle"
-                      rowSpan="2"
+                      rowSpan={2}
                       data-header-edge-bottom>{t('modelPlaza.table.model')}</th>
-                    <th className="pt-2 text-center" colSpan="3">
+                    <th className="pt-2 text-center" colSpan={3}>
                       <div className="pz-title pb-2 font-semibold">
                         {t('modelPlaza.table.paidPrice')}
                         {" "}
                         <span className="pz-unit ml-1 normal-case font-normal">{t('modelPlaza.table.unitPerMillion')}</span>
                       </div>
                     </th>
-                    <th className="border-l border-[var(--surface-edge)] pt-2 text-center" colSpan="3">
+                    <th className="border-l border-[var(--surface-edge)] pt-2 text-center" colSpan={3}>
                       <div className="pb-2 surface-muted">
                         {t('modelPlaza.table.officialPrice')}
                         {" "}
@@ -200,7 +199,7 @@ export default function PlazaModelPricingTable(props: Props) {
                       </div>
                     </th>
                     <th className="border-l border-[var(--surface-edge)] py-2.5 pl-3 pr-5 text-right align-middle"
-                      rowSpan="2"
+                      rowSpan={2}
                       data-header-edge-bottom>{t('modelPlaza.table.rate')}</th>
                   </tr>
                   <tr className="border-b border-[var(--surface-edge)] text-left text-[11px] font-medium uppercase leading-4 tracking-wide surface-muted">
@@ -219,12 +218,12 @@ export default function PlazaModelPricingTable(props: Props) {
                             <span className="inline-flex min-w-0 items-center gap-1">
                               <button className="min-w-0 break-all text-left font-medium text-gray-900 hover:underline focus-visible:underline dark:text-white"
                                 type="button"
-                                onClick={($event: any) => emit('open', m)}>{m.name}</button>
+                                onClick={() => emit('open', m)}>{m.name}</button>
                               <button className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-dark-300 dark:hover:bg-dark-700 dark:hover:text-primary-400"
                                 type="button"
                                 title={t('modelPlaza.table.copyModelId', { model: m.name })}
                                 aria-label={t('modelPlaza.table.copyModelId', { model: m.name })}
-                                onClick={($event: any) => copyToClipboard(m.name)}><Icon name="copy" size="sm" aria-hidden="true" /></button>
+                                onClick={() => copyToClipboard(m.name)}><Icon name="copy" size="sm" aria-hidden="true" /></button>
                             </span>
                             {period ? <span className="inline-flex items-center whitespace-nowrap rounded-md surface-inset px-1 py-0.5 font-mono text-[10px] font-medium surface-muted"
                                 title={timePricingRowHint(m)}>
@@ -271,7 +270,7 @@ export default function PlazaModelPricingTable(props: Props) {
                                     {paidPerMillion(m.pricing?.cache_read_price, period)}
                                   </div>
                                 </div> : <span className="surface-muted">-</span>}
-                            </td></Fragment> : <td className="px-3 py-2.5 align-middle" data-record-edges={recordEdges(rowIndex, group.rows.length)} colSpan="3">
+                            </td></Fragment> : <td className="px-3 py-2.5 align-middle" data-record-edges={recordEdges(rowIndex, group.rows.length)} colSpan={3}>
                               {requestIntervals(m).length ? <div className="flex flex-wrap items-center gap-1.5">
                                   {vFor(requestIntervals(m), (iv, idx) => (<span className="inline-flex items-center gap-1 rounded-md surface-inset px-2 py-0.5 font-mono text-xs text-gray-800 dark:text-gray-200"
                                       key={idx}>

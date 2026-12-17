@@ -1,12 +1,10 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/views/admin/settings/PlatformPricingFallbackSettings.vue
 import { useSetup, computed, useI18n, cls, vFor, withDefaults } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import { listPlatforms } from '@/constants/platformCatalog'
 import { getModelsByPlatform } from '@/composables/useModelWhitelist'
 import type { PricingFallbackModels } from '@/api/admin/settings'
-import { Select } from '@/components/common/Select'
+import { Select, type SelectOption } from '@/components/common/Select'
 
 interface Props {
   modelValue: PricingFallbackModels
@@ -19,7 +17,7 @@ interface Props {
 
 export default function PlatformPricingFallbackSettings(rawProps: Props) {
   const props = withDefaults(rawProps, { disabled: false })
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -63,7 +61,7 @@ export default function PlatformPricingFallbackSettings(rawProps: Props) {
                     type="button"
                     disabled={props.disabled}
                     data-testid="pricing-fallback-restore"
-                    onClick={($event: any) => emit('update:modelValue', {})}>{t('admin.settings.pricingFallback.restore')}</button>
+                    onClick={() => emit('update:modelValue', {})}>{t('admin.settings.pricingFallback.restore')}</button>
                 </div>
                 <p className="mt-3 text-sm surface-muted" data-testid="pricing-fallback-precedence">{t('admin.settings.pricingFallback.precedence')}</p>
               </div>

@@ -179,7 +179,7 @@ export default function OllamaCloudUsageSettings(props: Props) {
                       <label className="input-label" htmlFor="ollama-cloud-session">{t('admin.accounts.ollamaCloud.sessionLabel')}</label>
                       <textarea className="input font-mono text-xs"
                         id="ollama-cloud-session"
-                        rows="3"
+                        rows={3}
                         autoComplete="new-password"
                         data-1p-ignore
                         data-lpignore="true"
@@ -198,7 +198,7 @@ export default function OllamaCloudUsageSettings(props: Props) {
                           type="button"
                           disabled={saving.value}
                           data-testid="ollama-cloud-session-delete"
-                          onClick={($event: any) => showDeleteConfirm.value = true}>
+                          onClick={() => showDeleteConfirm.value = true}>
                           <Icon className="mr-1.5" name="trash" size="xs" />
                           {" "}
                           {t('admin.accounts.ollamaCloud.deleteSession')}
@@ -229,7 +229,7 @@ export default function OllamaCloudUsageSettings(props: Props) {
                   cancelText={t('common.cancel')}
                   danger={true}
                   onConfirm={deleteSession}
-                  onClose={($event: any) => showDeleteConfirm.value = false} />
+                  onClose={() => { showDeleteConfirm.value = false }} />
               </section> : null}
     </>
   )

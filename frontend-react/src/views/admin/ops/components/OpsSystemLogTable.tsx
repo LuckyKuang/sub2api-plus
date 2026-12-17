@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/views/admin/ops/components/OpsSystemLogTable.vue
 import { useSetup, ref, reactive, computed, watch, onMounted, useI18n, cls, sty, vFor, toNumber, chkChecked, chkNext, withDefaults } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -26,7 +25,7 @@ export default function OpsSystemLogTable(rawProps: Props) {
   platformFilter: '',
   refreshToken: 0
 })
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const appStore = useAppStore()
@@ -471,7 +470,7 @@ export default function OpsSystemLogTable(rawProps: Props) {
                   type="button"
                   data-testid="ops-system-logs-advanced-toggle"
                   aria-expanded={showAdvancedFilters.value}
-                  onClick={($event: any) => showAdvancedFilters.value = !showAdvancedFilters.value}>
+                  onClick={() => { showAdvancedFilters.value = !showAdvancedFilters.value }}>
                   <span>{t('admin.ops.systemLogs.advancedFilters')}</span>
                   {activeAdvancedFilterCount.value > 0 ? <span className="rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-blue-600 dark:text-blue-300"
                       data-testid="ops-system-logs-advanced-count">{activeAdvancedFilterCount.value}</span> : null}
@@ -484,7 +483,7 @@ export default function OpsSystemLogTable(rawProps: Props) {
                   <button className="btn btn-secondary btn-sm"
                     type="button"
                     data-testid="ops-system-logs-runtime-config-btn"
-                    onClick={($event: any) => showRuntimeConfigDialog.value = true}>{t('admin.ops.systemLogs.runtimeConfigBtn')}</button>
+                    onClick={() => { showRuntimeConfigDialog.value = true }}>{t('admin.ops.systemLogs.runtimeConfigBtn')}</button>
                 </div>
               </div>
               <div className="surface-subcard mb-4 p-3"
@@ -607,12 +606,12 @@ export default function OpsSystemLogTable(rawProps: Props) {
                   page={page.value}
                   pageSize={pageSize.value}
                   onPageChange={onPageChange}
-                  onUpdatePageSize={onPageSizeChange} />
+                  onPageSizeChange={onPageSizeChange} />
               </div>
               <BaseDialog open={showRuntimeConfigDialog.value}
                 title={t('admin.ops.systemLogs.runtimeConfig')}
                 width="wide"
-                onClose={($event: any) => showRuntimeConfigDialog.value = false}
+                onClose={() => { showRuntimeConfigDialog.value = false }}
                 footer={<Fragment><div className="flex flex-wrap items-center justify-end gap-2">
                     <button className="btn btn-secondary btn-sm" type="button" disabled={runtimeSaving.value} onClick={resetRuntimeConfig}>{t('admin.ops.systemLogs.resetDefaults')}</button>
                     <button className="btn btn-primary btn-sm" type="button" disabled={runtimeSaving.value} onClick={saveRuntimeConfig}>{runtimeSaving.value ? t('common.saving') : t('admin.ops.systemLogs.saveAndApply')}</button>
@@ -670,21 +669,21 @@ export default function OpsSystemLogTable(rawProps: Props) {
                     <label className="inline-flex items-center gap-2 text-xs surface-muted">
                       <input type="checkbox"
                         checked={chkChecked(runtimeConfig.caller, undefined, undefined)}
-                        onChange={($event: any) => { runtimeConfig.caller = chkNext(runtimeConfig.caller, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        onChange={($event: any) => { runtimeConfig.caller = chkNext(runtimeConfig.caller, undefined, $event.target.checked, undefined) as any }} />
                       {" "}
                       {t('admin.ops.systemLogs.caller')}
                     </label>
                     <label className="inline-flex items-center gap-2 text-xs surface-muted">
                       <input type="checkbox"
                         checked={chkChecked(runtimeConfig.enable_sampling, undefined, undefined)}
-                        onChange={($event: any) => { runtimeConfig.enable_sampling = chkNext(runtimeConfig.enable_sampling, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        onChange={($event: any) => { runtimeConfig.enable_sampling = chkNext(runtimeConfig.enable_sampling, undefined, $event.target.checked, undefined) as any }} />
                       {" "}
                       {t('admin.ops.systemLogs.sampling')}
                     </label>
                     <label className="inline-flex items-center gap-2 text-xs surface-muted">
                       <input type="checkbox"
                         checked={chkChecked(runtimeConfig.persist_access_logs, undefined, undefined)}
-                        onChange={($event: any) => { runtimeConfig.persist_access_logs = chkNext(runtimeConfig.persist_access_logs, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        onChange={($event: any) => { runtimeConfig.persist_access_logs = chkNext(runtimeConfig.persist_access_logs, undefined, $event.target.checked, undefined) as any }} />
                       {" "}
                       {t('admin.ops.systemLogs.persistAccessLogs')}
                     </label>

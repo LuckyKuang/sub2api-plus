@@ -170,7 +170,7 @@ export default function UsagePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   })
 
-  const visibleColumns = useMemo(() => allColumns.filter(column => ALWAYS_VISIBLE.includes(column.key) || !hiddenColumns.has(column.key)), [allColumns, hiddenColumns, ALWAYS_VISIBLE])
+  const visibleColumns = useMemo(() => allColumns.filter(column => ALWAYS_VISIBLE.includes(column.key) || !hiddenColumns.has(column.key)), [allColumns, hiddenColumns])
   const modelNameOptions = useMemo(() => Array.from(new Set(requestedModelStats.map(item => item.model).filter(Boolean))).sort(), [requestedModelStats])
 
   const buildListParams = useCallback((page: number, pageSize: number, exactTotal: boolean): AdminUsageQueryParams => {

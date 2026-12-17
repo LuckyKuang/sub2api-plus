@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
 // Ported 1:1 from frontend/src/components/account/CodexCLIEditor.vue
 import { useSetup, ref, reactive, computed, watch, onBeforeUnmount, useI18n, vFor, withDefaults } from '@/lib/vueCompat'
 import { Fragment, useImperativeHandle } from 'react'
@@ -34,7 +34,7 @@ export default function CodexCLIEditor(rawProps: Props) {
   active: true,
   disabled: false,
 })
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()
@@ -190,7 +190,7 @@ export default function CodexCLIEditor(rawProps: Props) {
     return { t, load, secretNames, secretValues, secretActions, saving, loading, view, enabled, runtime, loadFailed, configTOML, workspaceID, secretActionOptions, errorKey, eligible, $expose }
   }, props)
   const { t, load, secretNames, secretValues, secretActions, saving, loading, view, enabled, runtime, loadFailed, configTOML, workspaceID, secretActionOptions, errorKey, eligible } = $s
-  useImperativeHandle((props as any).ref, () => $s.$expose, [])
+  useImperativeHandle((props as any).ref, () => $s.$expose, [$s.$expose])
   return (
     <>
       {eligible.value && props.active && runtime.value?.bridge_enabled ? <section className="space-y-4 border-t border-[var(--surface-edge)] pt-4" data-testid="codex-cli-editor">
@@ -213,7 +213,7 @@ export default function CodexCLIEditor(rawProps: Props) {
                       <textarea className="input font-mono text-xs"
                         id={`codex-cli-config-${props.account.id}`}
                         disabled={props.disabled || saving.value}
-                        rows="7"
+                        rows={7}
                         spellCheck="false"
                         data-testid="codex-cli-config"
                         value={configTOML.value ?? ''}
@@ -237,7 +237,7 @@ export default function CodexCLIEditor(rawProps: Props) {
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <label className="input-label mb-0" htmlFor={`codex-cli-${secret}-action-${props.account.id}`}>{secret}</label>
                               <span className="text-xs surface-muted" data-testid={`codex-cli-${secret}-status`}>
-                                {view.value.auth_status[`has_${secret}`] ? t('codexCli.account.configured') : t('codexCli.account.notConfigured')}
+                                {view.value?.auth_status[`has_${secret}`] ? t('codexCli.account.configured') : t('codexCli.account.notConfigured')}
                               </span>
                             </div>
                             <Select id={`codex-cli-${secret}-action-${props.account.id}`}
@@ -246,9 +246,8 @@ export default function CodexCLIEditor(rawProps: Props) {
                               searchable={false}
                               aria-label={t('codexCli.account.secretAction', { name: secret })}
                               data-testid={`codex-cli-${secret}-action`}
-                              onUpdateModelValue={($event: any) => secretValues[secret] = ''}
                               value={secretActions[secret]}
-                              onChange={(v: any) => { secretActions[secret] = v }} />
+                              onChange={(v) => { secretValues[secret] = ''; if (v === 'keep' || v === 'replace' || v === 'clear') secretActions[secret] = v }} />
                             {secretActions[secret] === 'replace' ? <input className="input font-mono text-xs"
                                 id={`codex-cli-${secret}-${props.account.id}`}
                                 disabled={props.disabled || saving.value}

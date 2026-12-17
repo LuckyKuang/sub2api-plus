@@ -172,7 +172,7 @@ export default function HeaderOverrideEditor(rawProps: Props) {
                         type="button"
                         aria-label={t('admin.accounts.headerOverride.removeRow')}
                         title={t('admin.accounts.headerOverride.removeRow')}
-                        onClick={($event: any) => removeRow(index)}>
+                        onClick={() => removeRow(index)}>
                         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round"
                             strokeLinejoin="round"
@@ -225,7 +225,7 @@ export default function HeaderOverrideEditor(rawProps: Props) {
                       type="button"
                       data-testid={`header-override-variable-${variable}`}
                       onMouseDown={($event: any) => { $event.preventDefault() }}
-                      onClick={($event: any) => insertVariable(variable)}
+                      onClick={() => insertVariable(variable)}
                       key={variable}>
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">

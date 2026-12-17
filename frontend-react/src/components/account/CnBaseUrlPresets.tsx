@@ -1,7 +1,6 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
 // Ported 1:1 from frontend/src/components/account/CnBaseUrlPresets.vue
 import { useSetup, computed, useI18n, cls, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import { CN_BASE_URL_PRESETS, type CnBaseUrlPreset } from './credentialsBuilder'
 import { Select } from '@/components/common/Select'
 
@@ -20,7 +19,7 @@ interface Props {
 }
 
 export default function CnBaseUrlPresets(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     // 国产供应商快捷端点：点击把预设地址（及对应账号类型/协议）回填到调用方。
@@ -59,7 +58,7 @@ export default function CnBaseUrlPresets(props: Props) {
     <>
       {props.platform === 'stepfun' ? <div className="space-y-2">
                 <label className="input-label">{t('admin.accounts.oauth.domestic.region')}</label>
-                <Select modelValue={stepRegion.value} options={stepRegionOptions.value} searchable={false} onChange={selectStepRegion} />
+                <Select value={stepRegion.value} options={stepRegionOptions.value} searchable={false} onChange={selectStepRegion} />
               </div> : <div className="flex flex-wrap gap-2">
                 {vFor(presets.value, (preset) => (<button className={cls([
               'rounded-lg px-3 py-1 text-xs transition-colors',
@@ -69,7 +68,7 @@ export default function CnBaseUrlPresets(props: Props) {
             ])}
                     type="button"
                     data-testid="cn-base-url-preset"
-                    onClick={($event: any) => emit('select', preset)}
+                    onClick={() => emit('select', preset)}
                     key={preset.mode + ':' + preset.protocol + ':' + preset.url}>{preset.label}{" ("}{displayUrl(preset.url)}{") "}</button>))}
               </div>}
     </>

@@ -1,18 +1,13 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
 // Ported 1:1 from frontend/src/components/admin/account/ImportDataModal.vue
 import { useSetup, ref, computed, watch, useI18n, cls, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
+import { Fragment, type ChangeEvent } from 'react'
 const __refCache = new WeakMap<object, (el: any) => void>()
 function __refSetter(refObj: any) { let fn = __refCache.get(refObj); if (!fn) { fn = (el: any) => { refObj.value = el }; __refCache.set(refObj, fn) } return fn }
 import { adminAPI } from '@/api/admin'
 import { useAppStore } from '@/lib/vueCompatServices'
 import type { AdminDataImportResult, AdminDataPayload } from '@/types'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
-
-interface Emits {
-  (e: 'close'): void
-  (e: 'imported'): void
-}
 
 interface Props {
   show: boolean
@@ -23,12 +18,8 @@ interface Props {
 }
 
 export default function AccountImportDataModal(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
-
-    interface Props {
-      show: boolean
-    }
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
 
@@ -72,7 +63,7 @@ export default function AccountImportDataModal(props: Props) {
       fileInput.value?.click()
     }
 
-    const handleFileChange = (event: Event) => {
+    const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
       const target = event.target as HTMLInputElement
       setSelectedFiles(target.files)
       target.value = ''
@@ -260,7 +251,7 @@ export default function AccountImportDataModal(props: Props) {
                 </div></Fragment>}>
               <form className="space-y-4"
                 id="import-data-form"
-                onSubmit={($event: any) => { $event.preventDefault(); handleImport($event) }}>
+                onSubmit={($event: any) => { $event.preventDefault(); handleImport() }}>
                 <div className="text-sm surface-muted">{t('admin.accounts.dataImportHint')}</div>
                 <div className="rounded-lg border border-amber-200 bg-amber-50/[0.15] p-3 text-xs text-amber-600 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-400">{t('admin.accounts.dataImportWarning')}</div>
                 <div>
@@ -268,9 +259,9 @@ export default function AccountImportDataModal(props: Props) {
                   <div className={cls("flex items-center justify-between gap-3 rounded-lg border border-dashed px-4 py-3 transition-colors", dragActive.value
                   ? 'border-primary-400 bg-primary-50/70 dark:border-primary-500 dark:bg-primary-900/20'
                   : 'border-[var(--surface-edge)] surface-inset')}
-                    onDragEnter={($event: any) => { $event.preventDefault(); handleDragEnter($event) }}
+                    onDragEnter={($event: any) => { $event.preventDefault(); handleDragEnter() }}
                     onDragOver={($event: any) => { $event.preventDefault() }}
-                    onDragLeave={($event: any) => { $event.preventDefault(); handleDragLeave($event) }}
+                    onDragLeave={($event: any) => { $event.preventDefault(); handleDragLeave() }}
                     onDrop={($event: any) => { $event.preventDefault(); handleDrop($event) }}>
                     <div className="min-w-0">
                       <div className="truncate text-sm surface-muted" title={fileListTitle.value}>{selectedFilesLabel.value || t('admin.accounts.dataImportSelectFile')}</div>

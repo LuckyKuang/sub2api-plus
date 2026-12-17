@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/user/profile/TotpSetupModal.vue
 import { useSetup, ref, computed, watch, onMounted, onUnmounted, nextTick, useI18n, cls, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
+import { Fragment, type ClipboardEvent as ReactClipboardEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useAppStore } from '@/lib/vueCompatServices'
 import { totpAPI } from '@/api'
 import { extractApiErrorMessage } from '@/utils/apiError'
@@ -19,7 +18,7 @@ function __inputRefSetter(refObj: any, index: number) {
 }
 
 export default function TotpSetupModal(props: any) {
-  const $s = useSetup((props: any) => {
+  const $s = useSetup(function useSetupState(props: any) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -87,11 +86,7 @@ export default function TotpSetupModal(props: any) {
       { immediate: true }
     )
 
-    const setInputRef = (el: any, index: number) => {
-      inputRefs.value[index] = el as HTMLInputElement | null
-    }
-
-    const handleCodeInput = (event: Event, index: number) => {
+    const handleCodeInput = (event: FormEvent<HTMLInputElement>, index: number) => {
       const input = event.target as HTMLInputElement
       const value = input.value.replace(/[^0-9]/g, '')
       code.value[index] = value
@@ -103,7 +98,7 @@ export default function TotpSetupModal(props: any) {
       }
     }
 
-    const handleKeydown = (event: KeyboardEvent, index: number) => {
+    const handleKeydown = (event: ReactKeyboardEvent<HTMLInputElement>, index: number) => {
       if (event.key === 'Backspace') {
         const input = event.target as HTMLInputElement
         // If current cell is empty and not the first, move to previous cell
@@ -116,7 +111,7 @@ export default function TotpSetupModal(props: any) {
       }
     }
 
-    const handlePaste = (event: ClipboardEvent) => {
+    const handlePaste = (event: ReactClipboardEvent<HTMLInputElement>) => {
       event.preventDefault()
       const pastedData = event.clipboardData?.getData('text') || ''
       const digits = pastedData.replace(/[^0-9]/g, '').slice(0, 6).split('')
@@ -246,16 +241,16 @@ export default function TotpSetupModal(props: any) {
       }
     })
 
-    return { t, handleSendCode, handleVerifyAndSetup, copySecret, handleVerify, setInputRef, inputRefs, handleCodeInput, handleKeydown, handlePaste, stepDescription, methodLoading, verifyForm, sendingCode, codeCooldown, verificationMethod, canProceedFromVerify, setupLoading, step, qrCodeDataUrl, setupData, code, verifying }
+    return { t, handleSendCode, handleVerifyAndSetup, copySecret, handleVerify, inputRefs, handleCodeInput, handleKeydown, handlePaste, stepDescription, methodLoading, verifyForm, sendingCode, codeCooldown, verificationMethod, canProceedFromVerify, setupLoading, step, qrCodeDataUrl, setupData, code, verifying }
   }, props)
-  const { t, handleSendCode, handleVerifyAndSetup, copySecret, handleVerify, setInputRef, inputRefs, handleCodeInput, handleKeydown, handlePaste, stepDescription, methodLoading, verifyForm, sendingCode, codeCooldown, verificationMethod, canProceedFromVerify, setupLoading, step, qrCodeDataUrl, setupData, code, verifying } = $s
+  const { t, handleSendCode, handleVerifyAndSetup, copySecret, handleVerify, inputRefs, handleCodeInput, handleKeydown, handlePaste, stepDescription, methodLoading, verifyForm, sendingCode, codeCooldown, verificationMethod, canProceedFromVerify, setupLoading, step, qrCodeDataUrl, setupData, code, verifying } = $s
   const $emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
   return (
     <>
       <div className={cls("fixed inset-0 z-50 overflow-y-auto", props.className)}
               onClick={($event: any) => { if ($event.target !== $event.currentTarget) return; $emit('close') }}>
               <div className="flex min-h-full items-center justify-center p-4">
-                <div className="fixed inset-0 transition-opacity surface-overlay" onClick={($event: any) => $emit('close')}></div>
+                <div className="fixed inset-0 transition-opacity surface-overlay" onClick={() => $emit('close')}></div>
                 <div className="relative w-full max-w-md transform border border-[var(--surface-edge)] p-6 shadow-xl transition-all surface-panel">
                   <div className="mb-6 text-center">
                     <h3 className="text-xl font-semibold text-gray-900 dark:text-white">{t('profile.totp.setupTitle')}</h3>
@@ -268,7 +263,7 @@ export default function TotpSetupModal(props: any) {
                                 <div className="flex gap-2">
                                   <input className="input flex-1"
                                     type="text"
-                                    maxLength="6"
+                                    maxLength={6}
                                     inputMode="numeric"
                                     placeholder={t('profile.totp.enterEmailCode')}
                                     value={verifyForm.value.emailCode ?? ''}
@@ -292,7 +287,7 @@ export default function TotpSetupModal(props: any) {
                                   onChange={($event: any) => { verifyForm.value.password = $event.target.value }} />
                               </div>
                             </div>}<div className="flex justify-end gap-3 pt-4">
-                            <button className="btn btn-secondary" type="button" onClick={($event: any) => $emit('close')}>{t('common.cancel')}</button>
+                            <button className="btn btn-secondary" type="button" onClick={() => $emit('close')}>{t('common.cancel')}</button>
                             <button className="btn btn-primary"
                               type="button"
                               disabled={!canProceedFromVerify.value || setupLoading.value}
@@ -318,19 +313,19 @@ export default function TotpSetupModal(props: any) {
                             </div>
                           </div></Fragment> : null}
                       <div className="flex justify-end gap-3 pt-4">
-                        <button className="btn btn-secondary" type="button" onClick={($event: any) => $emit('close')}>{t('common.cancel')}</button>
-                        <button className="btn btn-primary" type="button" disabled={!setupData.value} onClick={($event: any) => step.value = 2}>{t('common.next')}</button>
+                        <button className="btn btn-secondary" type="button" onClick={() => $emit('close')}>{t('common.cancel')}</button>
+                        <button className="btn btn-primary" type="button" disabled={!setupData.value} onClick={() => step.value = 2}>{t('common.next')}</button>
                       </div>
                     </div> : null}
                   {step.value === 2 ? <div className="space-y-6">
-                      <form onSubmit={($event: any) => { $event.preventDefault(); handleVerify($event) }}>
+                      <form onSubmit={event => { event.preventDefault(); handleVerify() }}>
                         <div className="mb-6">
                           <label className="input-label text-center block mb-3">{t('profile.totp.enterCode')}</label>
                           <div className="flex justify-center gap-1.5 sm:gap-2">
                             {vFor(6, (_, index) => (<input className="h-12 min-w-0 max-w-10 flex-1 rounded-lg border border-[var(--surface-edge)] surface-inset text-center text-lg font-semibold focus:border-primary-500 focus:ring-primary-500"
                                 value={code.value[index]}
                                 type="text"
-                                maxLength="1"
+                                maxLength={1}
                                 inputMode="numeric"
                                 pattern="[0-9]"
                                 onInput={($event: any) => handleCodeInput($event, index)}
@@ -341,7 +336,7 @@ export default function TotpSetupModal(props: any) {
                           </div>
                         </div>
                         <div className="flex justify-end gap-3">
-                          <button className="btn btn-secondary" type="button" onClick={($event: any) => step.value = 1}>{t('common.back')}</button>
+                          <button className="btn btn-secondary" type="button" onClick={() => step.value = 1}>{t('common.back')}</button>
                           <button className="btn btn-primary" type="submit" disabled={verifying.value || code.value.join('').length !== 6}>{verifying.value ? t('common.verifying') : t('profile.totp.verify')}</button>
                         </div>
                       </form>

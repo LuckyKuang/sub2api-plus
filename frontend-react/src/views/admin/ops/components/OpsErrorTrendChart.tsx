@@ -1,9 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/views/admin/ops/components/OpsErrorTrendChart.vue
 import { useSetup, computed, useI18n, cls } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import { chartTooltipStyle } from '@/utils/chartTooltip'
 import { useDocumentDarkMode } from '@/lib/vueCompatServices'
 import {
@@ -35,16 +33,10 @@ interface Props {
 }
 
 export default function OpsErrorTrendChart(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     ChartJS.register(Title, Tooltip, Legend, LineElement, LinearScale, PointElement, CategoryScale, Filler)
-
-    interface Props {
-      points: OpsErrorTrendPoint[]
-      loading: boolean
-      timeRange: string
-    }
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
     const { t } = useI18n()
@@ -181,11 +173,11 @@ export default function OpsErrorTrendChart(props: Props) {
                   <button className="inline-flex items-center rounded-lg border border-[var(--surface-edge)] px-2 py-1 text-[11px] font-semibold hover:surface-hover disabled:opacity-50 surface-control surface-muted"
                     type="button"
                     disabled={!hasRequestErrors.value}
-                    onClick={($event: any) => emit('openRequestErrors')}>{t('admin.ops.errorDetails.requestErrors')}</button>
+                    onClick={() => emit('openRequestErrors')}>{t('admin.ops.errorDetails.requestErrors')}</button>
                   <button className="inline-flex items-center rounded-lg border border-[var(--surface-edge)] px-2 py-1 text-[11px] font-semibold hover:surface-hover disabled:opacity-50 surface-control surface-muted"
                     type="button"
                     disabled={!hasUpstreamErrors.value}
-                    onClick={($event: any) => emit('openUpstreamErrors')}>{t('admin.ops.errorDetails.upstreamErrors')}</button>
+                    onClick={() => emit('openUpstreamErrors')}>{t('admin.ops.errorDetails.upstreamErrors')}</button>
                 </div>
               </div>
               <div className="ops-chart-plot md:flex-1 md:min-h-0" data-testid="ops-error-trend-plot">

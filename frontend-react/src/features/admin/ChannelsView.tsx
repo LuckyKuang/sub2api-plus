@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/views/admin/ChannelsView.vue
 import { useSetup, ref, reactive, computed, onMounted, onUnmounted, useI18n, cls, sty, vFor, chkChecked, chkNext } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -11,7 +10,6 @@ import type { Channel, ChannelModelPricing, CreateChannelRequest, UpdateChannelR
 import type { PricingFormEntry } from '@/components/admin/channel/types'
 import { apiIntervalsToForm, apiTimePricingToForm, buildSyncedPricingEntries, createDefaultTimePricingForm, filterAlreadyCoveredModels, findModelConflict, formIntervalsToAPI, formReasoningEffortMultipliersToAPI, formTimePricingToAPI, isValidPositiveMultiplier, mTokToPerToken, perTokenToMTok, referenceToPricingRule, validateIntervals, validateReasoningEffortMultipliers, validateTimePricing } from '@/components/admin/channel/types'
 import type { AdminGroup, GroupPlatform } from '@/types'
-import type { Column } from '@/components/common/types'
 import { platformTextClass, platformBadgeLightClass, platformLabel as catalogPlatformLabel } from '@/utils/platformColors'
 import { listPlatformIds, supportsPricingModelSync } from '@/constants/platformCatalog'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
@@ -19,7 +17,7 @@ import { createKeyedDebouncedSearch } from '@/composables/useKeyedDebouncedSearc
 import { TablePageLayout } from '@/components/layout/TablePageLayout'
 import { Icon } from '@/components/common/Icon'
 import { Select } from '@/components/common/Select'
-import { DataTable } from '@/components/common/DataTable'
+import { DataTable, type DataColumn as Column } from '@/components/common/DataTable'
 import { Toggle } from '@/components/common/Toggle'
 import VueEmptyState from '@/components/common/VueEmptyState'
 import { Pagination } from '@/components/common/Pagination'
@@ -53,7 +51,7 @@ interface PlatformSection {
 interface SimpleAccount { id: number; name: string; platform: string }
 
 export default function ChannelsView() {
-  const $s = useSetup(() => {
+  const $s = useSetup(function useSetupState() {
 
 
     const { t } = useI18n()
@@ -87,7 +85,7 @@ export default function ChannelsView() {
     // ── Platform Section type ──
 
     // ── Table columns ──
-    const columns = computed<Column[]>(() => [
+    const columns = computed<Column<Channel>[]>(() => [
       { key: 'name', label: t('admin.channels.columns.name', 'Name'), sortable: true },
       { key: 'description', label: t('admin.channels.columns.description', 'Description'), sortable: false },
       { key: 'status', label: t('admin.channels.columns.status', 'Status'), sortable: true },
@@ -240,15 +238,14 @@ export default function ChannelsView() {
 
     function getGroupInOtherChannelLabel(groupId: number): string {
       const name = getGroupChannelName(groupId)
-      return t('admin.channels.form.inOtherChannel', { name }, `In "${name}"`)
+      return t('admin.channels.form.inOtherChannel', { name, defaultValue: `In "${name}"` })
     }
 
     const deleteConfirmMessage = computed(() => {
       const name = deletingChannel.value?.name || ''
       return t(
         'admin.channels.deleteConfirm',
-        { name },
-        `Are you sure you want to delete channel "${name}"? This action cannot be undone.`
+        { name, defaultValue: `Are you sure you want to delete channel "${name}"? This action cannot be undone.` },
       )
     })
 
@@ -1188,9 +1185,9 @@ export default function ChannelsView() {
                   defaultSortKey="created_at"
                   defaultSortOrder="desc"
                   onSortChange={handleSort}
-                  slots={{ "cell-name": ({ value }: any) => (<Fragment><span className="font-medium text-gray-900 dark:text-white">{value}</span></Fragment>), "cell-description": ({ value }: any) => (<Fragment><span className="text-sm surface-muted">{value || '-'}</span></Fragment>), "cell-status": ({ row }: any) => (<Fragment><Toggle aria-label={`${t('admin.channels.form.status')} ${row.name}`} modelValue={row.status === 'active'} onChange={($event: any) => toggleChannelStatus(row)} /></Fragment>), "cell-group_count": ({ row }: any) => (<Fragment><span className="inline-flex items-center rounded surface-inset px-2 py-0.5 text-xs font-medium text-gray-800 dark:text-gray-300">{(row.group_ids || []).length}{" "}{t('admin.channels.groupsUnit', 'groups')}</span></Fragment>), "cell-pricing_count": ({ row }: any) => (<Fragment><span className="inline-flex items-center rounded surface-inset px-2 py-0.5 text-xs font-medium text-gray-800 dark:text-gray-300">{(row.model_pricing || []).length}{" "}{t('admin.channels.pricingUnit', 'pricing rules')}</span></Fragment>), "cell-created_at": ({ value }: any) => (<Fragment><span className="text-sm surface-muted">{formatDate(value)}</span></Fragment>), "cell-actions": ({ row }: any) => (<Fragment><div className="table-actions">
-                      <button className="table-action" onClick={($event: any) => openEditDialog(row)}><Icon name="edit" size="sm" /><span className="text-xs">{t('common.edit', 'Edit')}</span></button>
-                      <button className="table-action table-action-danger" onClick={($event: any) => handleDelete(row)}>
+                  slots={{ "cell-name": ({ value }: any) => (<Fragment><span className="font-medium text-gray-900 dark:text-white">{value}</span></Fragment>), "cell-description": ({ value }: any) => (<Fragment><span className="text-sm surface-muted">{value || '-'}</span></Fragment>), "cell-status": ({ row }: any) => (<Fragment><Toggle aria-label={`${t('admin.channels.form.status')} ${row.name}`} modelValue={row.status === 'active'} onChange={() => toggleChannelStatus(row)} /></Fragment>), "cell-group_count": ({ row }: any) => (<Fragment><span className="inline-flex items-center rounded surface-inset px-2 py-0.5 text-xs font-medium text-gray-800 dark:text-gray-300">{(row.group_ids || []).length}{" "}{t('admin.channels.groupsUnit', 'groups')}</span></Fragment>), "cell-pricing_count": ({ row }: any) => (<Fragment><span className="inline-flex items-center rounded surface-inset px-2 py-0.5 text-xs font-medium text-gray-800 dark:text-gray-300">{(row.model_pricing || []).length}{" "}{t('admin.channels.pricingUnit', 'pricing rules')}</span></Fragment>), "cell-created_at": ({ value }: any) => (<Fragment><span className="text-sm surface-muted">{formatDate(value)}</span></Fragment>), "cell-actions": ({ row }: any) => (<Fragment><div className="table-actions">
+                      <button className="table-action" onClick={() => openEditDialog(row)}><Icon name="edit" size="sm" /><span className="text-xs">{t('common.edit', 'Edit')}</span></button>
+                      <button className="table-action table-action-danger" onClick={() => handleDelete(row)}>
                         <Icon name="trash" size="sm" />
                         <span className="text-xs">{t('common.delete', 'Delete')}</span>
                       </button>
@@ -1222,21 +1219,21 @@ export default function ChannelsView() {
                   <button className="card-tab"
                     type="button"
                     role="tab"
-                    onClick={($event: any) => activeTab.value = 'basic'}
+                    onClick={() => activeTab.value = 'basic'}
                     aria-selected={activeTab.value === 'basic'}>{t('admin.channels.form.basicSettings')}</button>
                   {vFor(form.platforms.filter(s => s.enabled && (!compositeOnly.value || s.platform === 'composite')), (section) => (<button className="card-tab group"
                       type="button"
                       role="tab"
-                      onClick={($event: any) => activeTab.value = section.platform}
+                      onClick={() => activeTab.value = section.platform}
                       aria-selected={activeTab.value === section.platform}
                       key={section.platform}>
-                      <PlatformIcon className={cls(platformTextClass(section.platform))} platform={section.platform} size="xs" />
+                      <span className={cls(platformTextClass(section.platform))}><PlatformIcon platform={section.platform} size="xs" /></span>
                       <span className={cls(platformTextClass(section.platform))}>{t('admin.groups.platforms.' + section.platform, catalogPlatformLabel(section.platform))}</span>
                     </button>))}
                 </div>
                 <form className="flex-1 overflow-y-auto pt-4"
                   id="channel-form"
-                  onSubmit={($event: any) => { $event.preventDefault(); handleSubmit($event) }}>
+                  onSubmit={($event: any) => { $event.preventDefault(); handleSubmit() }}>
                   <div className="space-y-5" style={sty({ display: (activeTab.value === 'basic') ? undefined : 'none' })}>
                     <div>
                       <label className="input-label">{t('admin.channels.form.name', 'Name')}{" "}<span className="text-red-500">*</span></label>
@@ -1251,7 +1248,7 @@ export default function ChannelsView() {
                     <div>
                       <label className="input-label">{t('admin.channels.form.description', 'Description')}</label>
                       <textarea className="input"
-                        rows="2"
+                        rows={2}
                         placeholder={t('admin.channels.form.descriptionPlaceholder', 'Optional description')}
                         value={form.description ?? ''}
                         onChange={($event: any) => { form.description = $event.target.value }}></textarea>
@@ -1291,8 +1288,8 @@ export default function ChannelsView() {
                             <input className="h-3.5 w-3.5 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                               type="checkbox"
                               checked={activePlatforms.value.includes(p)}
-                              onChange={($event: any) => togglePlatform(p)} />
-                            <PlatformIcon className={cls(platformTextClass(p))} platform={p} size="xs" />
+                              onChange={() => togglePlatform(p)} />
+                            <span className={cls(platformTextClass(p))}><PlatformIcon platform={p} size="xs" /></span>
                             <span className={cls(platformTextClass(p))}>{t('admin.groups.platforms.' + p, catalogPlatformLabel(p))}</span>
                           </label>))}
                       </div>
@@ -1336,7 +1333,7 @@ export default function ChannelsView() {
                                       type="checkbox"
                                       checked={section.group_ids.includes(group.id)}
                                       disabled={isGroupInOtherChannel(group.id, section.platform)}
-                                      onChange={($event: any) => toggleGroupInSection(sIdx, group.id)} />
+                                      onChange={() => toggleGroupInSection(sIdx, group.id)} />
                                     <span className={cls(['font-medium', platformTextClass(group.platform)])}>{group.name}</span>
                                     <span className={cls(['rounded-md px-1 py-0 text-[10px]', platformBadgeLightClass(group.platform)])}>{group.rate_multiplier}x</span>
                                     <span className="text-[10px] surface-muted">{group.account_count || 0}</span>
@@ -1377,7 +1374,7 @@ export default function ChannelsView() {
                               <button className="text-xs text-primary-600 hover:text-primary-700 surface-control"
                                 type="button"
                                 aria-label={`${t('common.add')} ${t('admin.channels.form.modelMapping')}`}
-                                onClick={($event: any) => addMappingEntry(sIdx)}>{" + "}{t('common.add', 'Add')}</button>
+                                onClick={() => addMappingEntry(sIdx)}>{" + "}{t('common.add', 'Add')}</button>
                             </div>
                             {Object.keys(section.model_mapping).length === 0 ? <div className="rounded border border-dashed border-[var(--surface-edge)] p-2 text-center text-xs surface-muted">{t('admin.channels.form.noMappingRules', 'No mapping rules. Click "Add" to create one.')}</div> : <div className="space-y-1">
                                 {vFor(section.model_mapping, (_, srcModel) => (<div className="flex items-center gap-2" key={srcModel}>
@@ -1386,17 +1383,17 @@ export default function ChannelsView() {
                                       type="text"
                                       placeholder={t('admin.channels.form.mappingSource', 'Source model')}
                                       aria-label={t('admin.channels.form.mappingSource')}
-                                      onBlur={($event: any) => renameMappingKey(sIdx, srcModel, ($event.target as HTMLInputElement).value)} />
+                                      onBlur={($event: any) => renameMappingKey(sIdx, String(srcModel), ($event.target as HTMLInputElement).value)} />
                                     <span className="text-xs surface-muted">→</span>
                                     <input className={cls("input flex-1 text-xs", platformTextClass(section.platform))}
-                                      value={section.model_mapping[srcModel]}
+                                      value={section.model_mapping[String(srcModel)]}
                                       type="text"
                                       placeholder={t('admin.channels.form.mappingTarget', 'Target model')}
                                       aria-label={t('admin.channels.form.mappingTarget')}
-                                      onInput={($event: any) => section.model_mapping[srcModel] = ($event.target as HTMLInputElement).value} />
+                                      onInput={($event: any) => section.model_mapping[String(srcModel)] = ($event.target as HTMLInputElement).value} />
                                     <button className="rounded p-0.5 hover:text-red-500 surface-control surface-muted"
                                       type="button"
-                                      onClick={($event: any) => removeMappingEntry(sIdx, srcModel)}><Icon name="trash" size="sm" /></button>
+                                      onClick={() => removeMappingEntry(sIdx, String(srcModel))}><Icon name="trash" size="sm" /></button>
                                   </div>))}
                               </div>}
                           </div><div>
@@ -1405,14 +1402,14 @@ export default function ChannelsView() {
                               <div className="flex items-center gap-2">
                                 {supportsPricingModelSync(section.platform) ? <button className="text-xs hover:text-primary-600 disabled:opacity-50 surface-control surface-muted"
                                     type="button"
-                                    onClick={($event: any) => syncLatestModels(sIdx)}
+                                    onClick={() => syncLatestModels(sIdx)}
                                     disabled={!!syncingPlatform.value}>
                                     {syncingPlatform.value === section.platform ? t('admin.channels.form.syncingModels') : t('admin.channels.form.syncLatestModels')}
                                   </button> : null}
                                 <button className="text-xs text-primary-600 hover:text-primary-700 surface-control"
                                   type="button"
                                   aria-label={`${t('common.add')} ${t('admin.channels.form.modelPricing')}`}
-                                  onClick={($event: any) => addPricingEntry(sIdx)}>{" + "}{t('common.add', 'Add')}</button>
+                                  onClick={() => addPricingEntry(sIdx)}>{" + "}{t('common.add', 'Add')}</button>
                               </div>
                             </div>
                             {section.model_pricing.length === 0 ? <div className="rounded border border-dashed border-[var(--surface-edge)] p-2 text-center text-xs surface-muted">
@@ -1423,7 +1420,7 @@ export default function ChannelsView() {
                                     enableTimePricing
                                     enableTierMultipliers
                                     onUpdate={($event: any) => updatePricingEntry(sIdx, idx, $event)}
-                                    onRemove={($event: any) => removePricingEntry(sIdx, idx)}
+                                    onRemove={() => removePricingEntry(sIdx, idx)}
                                     onSplit={($event: any) => splitPricingEntry(sIdx, idx, $event)}
                                     key={idx} />))}
                               </div>}
@@ -1433,7 +1430,7 @@ export default function ChannelsView() {
                               <button className="rounded-lg border border-primary-300 px-3 py-1 text-xs font-medium text-primary-600 hover:bg-primary-50/25 dark:border-primary-600 dark:text-primary-400 dark:hover:bg-primary-900/20 surface-control"
                                 type="button"
                                 aria-label={`${t('common.add')} ${t('admin.channels.form.accountStatsPricingRules')}`}
-                                onClick={($event: any) => addAccountStatsRule(sIdx)}>{" + "}{t('admin.channels.form.addRule')}</button>
+                                onClick={() => addAccountStatsRule(sIdx)}>{" + "}{t('admin.channels.form.addRule')}</button>
                             </div>
                             {section.account_stats_pricing_rules.length === 0 ? <p className="text-xs italic surface-muted">{t('admin.channels.form.noRulesConfigured')}</p> : null}
                             {vFor(section.account_stats_pricing_rules, (rule, ruleIndex) => (<div className="space-y-3 rounded-lg border border-[var(--surface-edge)] p-4" key={ruleIndex}>
@@ -1444,7 +1441,7 @@ export default function ChannelsView() {
                                     onChange={($event: any) => { rule.name = $event.target.value }} />
                                   <button className="text-xs text-red-500 hover:text-red-700 surface-control"
                                     type="button"
-                                    onClick={($event: any) => removeAccountStatsRule(sIdx, ruleIndex)}>{t('common.delete')}</button>
+                                    onClick={() => removeAccountStatsRule(sIdx, ruleIndex)}>{t('common.delete')}</button>
                                 </div>
                                 <div>
                                   <label className="text-xs surface-muted">{t('admin.channels.form.ruleGroups')}</label>
@@ -1456,7 +1453,7 @@ export default function ChannelsView() {
                                         <input className="h-3 w-3 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                                           type="checkbox"
                                           checked={rule.group_ids.includes(gid)}
-                                          onChange={($event: any) => rule.group_ids.includes(gid) ? rule.group_ids.splice(rule.group_ids.indexOf(gid), 1) : rule.group_ids.push(gid)} />
+                                          onChange={() => rule.group_ids.includes(gid) ? rule.group_ids.splice(rule.group_ids.indexOf(gid), 1) : rule.group_ids.push(gid)} />
                                         <span className={cls(['font-medium', platformTextClass(section.platform)])}>{getGroupNameById(gid)}</span>
                                       </label>))}
                                   </div>
@@ -1470,7 +1467,7 @@ export default function ChannelsView() {
                                         <span className={cls(['font-medium', platformTextClass(section.platform)])}>{getRuleAccountLabel(accountId)}</span>
                                         <button className="hover:text-red-500 surface-control surface-muted"
                                           type="button"
-                                          onClick={($event: any) => removeRuleAccount(rule, accountId)}><Icon name="x" size="xs" /></button>
+                                          onClick={() => removeRuleAccount(rule, accountId)}><Icon name="x" size="xs" /></button>
                                       </span>))}
                                   </div>
                                   <div className="relative mt-1 rule-account-search-container">
@@ -1479,13 +1476,13 @@ export default function ChannelsView() {
                                       placeholder={t('admin.channels.form.searchAccountPlaceholder')}
                                       aria-label={t('admin.channels.form.searchAccountPlaceholder')}
                                       onInput={($event: any) => onRuleAccountSearchInput(section.platform, ruleIndex, $event.target.value)}
-                                      onFocus={($event: any) => onRuleAccountSearchFocus(section.platform, ruleIndex)}
+                                      onFocus={() => onRuleAccountSearchFocus(section.platform, ruleIndex)}
                                       value={ruleAccountSearchKeyword.value[`${section.platform}-${ruleIndex}`] ?? ''}
                                       onChange={($event: any) => { ruleAccountSearchKeyword.value[`${section.platform}-${ruleIndex}`] = $event.target.value }} />
                                     {showRuleAccountDropdown.value[`${section.platform}-${ruleIndex}`] && (ruleAccountSearchResults.value[`${section.platform}-${ruleIndex}`]?.length ?? 0) > 0 ? <div className="absolute z-50 mt-1 max-h-48 w-full overflow-auto rounded-lg border shadow-lg border-[var(--surface-edge)] surface-panel">
                                         {vFor(ruleAccountSearchResults.value[`${section.platform}-${ruleIndex}`], (account) => (<button className={cls("w-full px-3 py-2 text-left text-sm hover:surface-hover surface-control", { 'opacity-50': rule.account_ids.includes(account.id) })}
                                             type="button"
-                                            onClick={($event: any) => selectRuleAccount(rule, account, section.platform, ruleIndex)}
+                                            onClick={() => selectRuleAccount(rule, account, section.platform, ruleIndex)}
                                             disabled={rule.account_ids.includes(account.id)}
                                             key={account.id}>
                                             <span className={cls(platformTextClass(account.platform))}>{account.name}</span>
@@ -1501,13 +1498,13 @@ export default function ChannelsView() {
                                     <button className="text-xs text-primary-600 hover:text-primary-700 surface-control"
                                       type="button"
                                       aria-label={`${t('common.add')} ${t('admin.channels.form.ruleModelPricing')}`}
-                                      onClick={($event: any) => addRulePricingEntry(sIdx, ruleIndex)}>{" + "}{t('common.add')}</button>
+                                      onClick={() => addRulePricingEntry(sIdx, ruleIndex)}>{" + "}{t('common.add')}</button>
                                   </div>
                                   {rule.pricing.length === 0 ? <div className="rounded border border-dashed border-[var(--surface-edge)] p-2 text-center text-xs surface-muted">{t('admin.channels.form.noPricingRules')}</div> : <div className="space-y-2">
                                       {vFor(rule.pricing, (entry, pIdx) => (<PricingEntryCard entry={entry}
                                           platform={section.platform}
                                           onUpdate={($event: any) => rule.pricing.splice(pIdx, 1, $event)}
-                                          onRemove={($event: any) => removeRulePricingEntry(sIdx, ruleIndex, pIdx)}
+                                          onRemove={() => removeRulePricingEntry(sIdx, ruleIndex, pIdx)}
                                           onSplit={($event: any) => splitRulePricingEntry(section.platform, rule, pIdx, $event)}
                                           key={pIdx} />))}
                                     </div>}
@@ -1525,7 +1522,7 @@ export default function ChannelsView() {
               cancelText={t('common.cancel', 'Cancel')}
               danger={true}
               onConfirm={confirmDelete}
-              onClose={($event: any) => showDeleteDialog.value = false} />
+              onClose={() => showDeleteDialog.value = false} />
     </>
   )
 }

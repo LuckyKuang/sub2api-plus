@@ -1,8 +1,6 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/common/ModelIcon.vue
 import { useSetup, computed, sty, vFor, withDefaults } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import './modelIcon.css'
 
 interface IconData {
@@ -23,7 +21,7 @@ export default function ModelIcon(rawProps: Props) {
   const props = withDefaults(rawProps, {
   size: '18px'
 })
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     // SVG paths extracted from @lobehub/icons Mono.js files
@@ -258,16 +256,17 @@ export default function ModelIcon(rawProps: Props) {
     return { iconInfo, fallbackText }
   }, props)
   const { iconInfo, fallbackText } = $s
+  const info = iconInfo.value
   return (
     <>
-      {iconInfo.value ? <svg className="model-icon"
+      {info ? <svg className="model-icon"
                 width={props.size}
                 height={props.size}
                 viewBox="0 0 24 24"
                 xmlns="http://www.w3.org/2000/svg"
                 fill="currentColor"
                 fillRule="evenodd">
-                {vFor(iconInfo.value.paths, (p, idx) => (<path d={p} fill={iconInfo.value.color} key={idx}></path>))}
+                {vFor(info.paths, (p, idx) => (<path d={p} fill={info.color} key={idx}></path>))}
               </svg> : <span className="model-icon-fallback"
                 style={sty({ width: props.size, height: props.size, fontSize: `calc(${props.size} * 0.5)` })}>{fallbackText.value}</span>}
     </>

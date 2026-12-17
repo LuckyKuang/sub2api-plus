@@ -1,7 +1,6 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
 // Ported 1:1 from frontend/src/components/account/OpenCodeGoProtocolRulesEditor.vue
 import { useSetup, computed, useI18n, cls, vFor, withDefaults } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import { createStableObjectKeyResolver } from '@/utils/stableObjectKey'
 import {
   cloneOpenCodeGoProtocolRules,
@@ -29,7 +28,7 @@ export default function OpenCodeGoProtocolRulesEditor(rawProps: Props) {
   platform: 'opencode_go',
   plan: 'go'
 })
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     // 按模型分流的供应商（OpenCode 与后端新登记的聚合平台）的分流规则编辑器；
@@ -56,7 +55,7 @@ export default function OpenCodeGoProtocolRulesEditor(rawProps: Props) {
 
     // 仅列出该接入模式提供原生端点的协议；已有规则使用的协议保留，避免编辑时丢值。
     const protocolOptions = computed(() => {
-      const supported = new Set<CnNativeApiProtocol>(providerNativeProtocols(props.platform, props.plan))
+      const supported = new Set<CnNativeApiProtocol>(providerNativeProtocols(props.platform ?? 'opencode_go', props.plan ?? 'go'))
       for (const row of props.rows) {
         supported.add(row.protocol)
         for (const protocol of row.extraProtocols ?? []) supported.add(protocol)
@@ -65,7 +64,7 @@ export default function OpenCodeGoProtocolRulesEditor(rawProps: Props) {
       return options.length > 0 ? options : PROTOCOL_ORDER
     })
 
-    const hasModelCatalog = computed(() => providerHasModelCatalog(props.platform))
+    const hasModelCatalog = computed(() => providerHasModelCatalog(props.platform ?? 'opencode_go'))
 
     // 规则的协议集合：首选协议 + 也支持的协议；入站协议在集合中时同协议直通。
     const hasExtraProtocol = (row: OpenCodeGoProtocolRule, protocol: CnNativeApiProtocol) =>
@@ -99,7 +98,7 @@ export default function OpenCodeGoProtocolRulesEditor(rawProps: Props) {
     }
 
     const restoreDefaults = () => {
-      emit('update:rows', cloneOpenCodeGoProtocolRules(defaultProviderProtocolRules(props.platform, props.plan)))
+      emit('update:rows', cloneOpenCodeGoProtocolRules(defaultProviderProtocolRules(props.platform ?? 'opencode_go', props.plan ?? 'go')))
     }
 
     return { t, restoreDefaults, getRowKey, setPrimaryProtocol, removeRow, hasExtraProtocol, toggleExtraProtocol, addRow, protocolOptions, hasModelCatalog }
@@ -125,15 +124,15 @@ export default function OpenCodeGoProtocolRulesEditor(rawProps: Props) {
                           value={row.pattern ?? ''}
                           onChange={($event: any) => { row.pattern = $event.target.value }} />
                         <Select className="w-44 shrink-0"
-                          modelValue={row.protocol}
+                          value={row.protocol}
                           data-testid={`opencode-go-protocol-select-${index}`}
-                          onUpdateModelValue={($event: any) => setPrimaryProtocol(row, $event as CnNativeApiProtocol)}
+                          onChange={v => setPrimaryProtocol(row, v as CnNativeApiProtocol)}
                           searchable={false}
                           options={protocolOptions.value.map(option => ({ value: option.value, label: t(`admin.accounts.cnProviders.apiProtocol.${option.labelKey}`) }))} />
                         <button className="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50/25 hover:text-red-600 dark:hover:bg-red-900/20 surface-control"
                           type="button"
                           aria-label={t('admin.accounts.opencodeGo.protocolRules.remove')}
-                          onClick={($event: any) => removeRow(index)}><Icon name="trash" size="sm" /></button>
+                          onClick={() => removeRow(index)}><Icon name="trash" size="sm" /></button>
                       </div>
                       {protocolOptions.value.length > 1 ? <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs surface-muted"
                           title={t('admin.accounts.opencodeGo.protocolRules.alsoSupportsHint')}>
@@ -144,7 +143,7 @@ export default function OpenCodeGoProtocolRulesEditor(rawProps: Props) {
                               type="button"
                               aria-pressed={hasExtraProtocol(row, option.value)}
                               data-testid={`opencode-go-protocol-extra-${index}-${option.value}`}
-                              onClick={($event: any) => toggleExtraProtocol(row, option.value)}
+                              onClick={() => toggleExtraProtocol(row, option.value)}
                               key={option.value}>{t(`admin.accounts.cnProviders.apiProtocol.${option.labelKey}`)}</button>))}
                         </div> : null}
                     </div>))}

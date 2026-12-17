@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/common/MonitorQuotaView.vue
 import { useSetup, computed, useI18n, cls, vFor } from '@/lib/vueCompat'
@@ -25,7 +24,7 @@ interface Props {
 }
 
 export default function MonitorQuotaView(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     /**

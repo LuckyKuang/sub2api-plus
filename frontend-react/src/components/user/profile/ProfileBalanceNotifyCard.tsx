@@ -1,9 +1,7 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/user/profile/ProfileBalanceNotifyCard.vue
 import { useSetup, ref, computed, watch, onMounted, onUnmounted, useI18n, cls, vFor, toNumber } from '@/lib/vueCompat'
 import { Fragment } from 'react'
-import { supportReadonly as vSupportReadonly } from '@/lib/vueSupportDirectives'
 import { useUserView as useAuthStore } from '@/lib/vueCompatServices'
 import { useAppStore } from '@/lib/vueCompatServices'
 import { userAPI } from '@/api'
@@ -34,7 +32,7 @@ interface Props {
 }
 
 export default function ProfileBalanceNotifyCard(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const maxTotalEmails = 3
@@ -244,9 +242,8 @@ export default function ProfileBalanceNotifyCard(props: Props) {
                 <div className="flex items-center justify-between">
                   <label className="input-label mb-0">{t('profile.balanceNotify.enabled')}</label>
                   <Toggle aria-label={t('profile.balanceNotify.enabled')}
-                    onUpdateModelValue={handleToggle}
                     modelValue={notifyEnabled.value}
-                    onChange={(v: any) => { notifyEnabled.value = v }} />
+                    onChange={value => { notifyEnabled.value = value; void handleToggle() }} />
                 </div>
                 {notifyEnabled.value ? <Fragment><div>
                       <label className="input-label">
@@ -272,24 +269,24 @@ export default function ProfileBalanceNotifyCard(props: Props) {
                           {vFor(emailEntries.value, (entry, idx) => (<div className="surface-subcard flex flex-col items-stretch justify-between gap-2 px-3.5 py-2.5 sm:flex-row sm:items-center"
                               key={idx}>
                               <div className="flex items-center gap-2 min-w-0 flex-1">
-                                <Toggle modelValue={!entry.disabled} aria-label={entry.email} onUpdateModelValue={($event: any) => handleEmailToggle(entry)} />
+                                <Toggle modelValue={!entry.disabled} aria-label={entry.email} onChange={() => handleEmailToggle(entry)} />
                                 <span className="text-sm truncate surface-muted">{entry.email}</span>
                               </div>
                               <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
                                 {!entry.verified ? <Fragment>{verifyingEmail.value === entry.email ? <Fragment><input className="w-20 rounded-lg border border-[var(--surface-edge)] surface-inset px-2 py-1 text-xs"
                                           type="text"
-                                          maxLength="6"
+                                          maxLength={6}
                                           placeholder={t('profile.balanceNotify.codePlaceholder')}
                                           value={verifyCode.value ?? ''}
                                           onChange={($event: any) => { verifyCode.value = $event.target.value }} /><button className="btn btn-ghost btn-xs text-primary-600 hover:text-primary-700"
-                                          onClick={($event: any) => verifySavedEmail(entry.email)}
+                                          onClick={() => verifySavedEmail(entry.email)}
                                           disabled={!verifyCode.value || verifyCode.value.length !== 6 || verifyingSaved.value}>{t('profile.balanceNotify.verify')}</button>{verifyCountdown.value > 0 ? <span className="text-xs surface-muted">{verifyCountdown.value}s</span> : <button className="btn btn-ghost btn-xs surface-muted"
-                                            onClick={($event: any) => sendCodeForSaved(entry.email)}
-                                            disabled={sendingSavedCode.value}>{t('profile.balanceNotify.resend')}</button>}<button className="btn btn-ghost btn-xs surface-muted" onClick={($event: any) => verifyingEmail.value = ''}>{t('common.cancel')}</button></Fragment> : <Fragment><button className="btn btn-ghost btn-xs text-primary-600 hover:text-primary-700"
-                                          onClick={($event: any) => sendCodeForSaved(entry.email)}
+                                            onClick={() => sendCodeForSaved(entry.email)}
+                                            disabled={sendingSavedCode.value}>{t('profile.balanceNotify.resend')}</button>}<button className="btn btn-ghost btn-xs surface-muted" onClick={() => verifyingEmail.value = ''}>{t('common.cancel')}</button></Fragment> : <Fragment><button className="btn btn-ghost btn-xs text-primary-600 hover:text-primary-700"
+                                          onClick={() => sendCodeForSaved(entry.email)}
                                           disabled={sendingSavedCode.value}>{t('profile.balanceNotify.verify')}</button><span className="text-xs text-yellow-500">{t('profile.balanceNotify.unverified')}</span></Fragment>}</Fragment> : <span className="text-xs text-green-500">{t('profile.balanceNotify.verified')}</span>}
                                 <button className="btn btn-ghost btn-xs text-red-500 hover:text-red-700"
-                                  onClick={($event: any) => handleRemoveEmail(entry.email)}>{t('profile.balanceNotify.removeEmail')}</button>
+                                  onClick={() => handleRemoveEmail(entry.email)}>{t('profile.balanceNotify.removeEmail')}</button>
                               </div>
                             </div>))}
                         </div> : null}
@@ -300,21 +297,21 @@ export default function ProfileBalanceNotifyCard(props: Props) {
                               <span className="min-w-0 flex-1 break-all text-sm surface-muted">{pe.email}</span>
                               {!pe.codeSent ? <div className="flex flex-wrap items-center gap-1">
                                   <button className="btn btn-ghost btn-xs text-primary-600 hover:text-primary-700"
-                                    onClick={($event: any) => sendCodeFor(idx)}
+                                    onClick={() => sendCodeFor(idx)}
                                     disabled={pe.sending}>{t('profile.balanceNotify.sendCode')}</button>
                                   <button className="btn btn-ghost btn-xs text-red-500 hover:text-red-700"
-                                    onClick={($event: any) => pendingEmails.value.splice(idx, 1)}>{t('profile.balanceNotify.removeEmail')}</button>
+                                    onClick={() => pendingEmails.value.splice(idx, 1)}>{t('profile.balanceNotify.removeEmail')}</button>
                                 </div> : <div className="flex flex-wrap items-center gap-1">
                                   <input className="w-20 rounded-lg border border-[var(--surface-edge)] surface-inset px-2 py-1 text-xs"
                                     type="text"
-                                    maxLength="6"
+                                    maxLength={6}
                                     placeholder={t('profile.balanceNotify.codePlaceholder')}
                                     value={pe.code ?? ''}
                                     onChange={($event: any) => { pe.code = $event.target.value }} />
                                   <button className="btn btn-ghost btn-xs text-primary-600 hover:text-primary-700"
-                                    onClick={($event: any) => verifyPending(idx)}
+                                    onClick={() => verifyPending(idx)}
                                     disabled={!pe.code || pe.code.length !== 6 || pe.verifying}>{t('profile.balanceNotify.verify')}</button>
-                                  {pe.countdown > 0 ? <span className="text-xs surface-muted">{pe.countdown}s</span> : <button className="btn btn-ghost btn-xs surface-muted" onClick={($event: any) => sendCodeFor(idx)} disabled={pe.sending}>{t('profile.balanceNotify.resend')}</button>}
+                                  {pe.countdown > 0 ? <span className="text-xs surface-muted">{pe.countdown}s</span> : <button className="btn btn-ghost btn-xs surface-muted" onClick={() => sendCodeFor(idx)} disabled={pe.sending}>{t('profile.balanceNotify.resend')}</button>}
                                 </div>}
                             </div>))}
                         </div> : null}
@@ -322,7 +319,7 @@ export default function ProfileBalanceNotifyCard(props: Props) {
                           <input className="input flex-1"
                             type="email"
                             placeholder={t('profile.balanceNotify.emailPlaceholder')}
-                            onKeyUp={($event: any) => { if ($event.key !== "Enter") return; addPendingEmail($event) }}
+                            onKeyUp={($event: any) => { if ($event.key !== "Enter") return; addPendingEmail() }}
                             value={newEmail.value ?? ''}
                             onChange={($event: any) => { newEmail.value = $event.target.value }} />
                           <button className="btn btn-secondary whitespace-nowrap" onClick={addPendingEmail} disabled={!newEmail.value}>{t('common.add')}</button>

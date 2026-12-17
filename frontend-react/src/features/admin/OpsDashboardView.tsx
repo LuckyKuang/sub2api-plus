@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/views/admin/ops/OpsDashboard.vue
 import { useSetup, ref, computed, watch, onMounted, onUnmounted, useI18n, cls, sty } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -33,7 +32,7 @@ import { Dialog as BaseDialog } from '@/components/common/overlay'
 import OpsAlertRulesCard from '@/views/admin/ops/components/OpsAlertRulesCard'
 import OpsErrorDetailsModal from '@/views/admin/ops/components/OpsErrorDetailsModal'
 import OpsErrorDetailModal from '@/views/admin/ops/components/OpsErrorDetailModal'
-import OpsRequestDetailsModal from '@/views/admin/ops/components/OpsRequestDetailsModal'
+import OpsRequestDetailsModal, { type OpsRequestDetailsPreset } from '@/views/admin/ops/components/OpsRequestDetailsModal'
 import '@/views/admin/ops/opsCharts.css'
 
 type TimeRange = '5m' | '30m' | '1h' | '6h' | '24h' | 'custom'
@@ -43,7 +42,7 @@ type QueryMode = 'auto' | 'raw' | 'preagg'
 type DetailReturnTarget = 'errorList' | 'requestList' | null
 
 export default function OpsDashboard() {
-  const $s = useSetup(() => {
+  const $s = useSetup(function useSetupState() {
 
 
     // Fullscreen replaces AppLayout, so the view must keep owning its palette.
@@ -296,7 +295,7 @@ export default function OpsDashboard() {
         autoRefreshCountdown.value -= 1
       },
       1000,
-      { immediate: false }
+      false
     )
 
     // Load ops dashboard presentation settings from backend.
@@ -308,6 +307,8 @@ export default function OpsDashboard() {
         autoRefreshEnabled.value = settings.auto_refresh_enabled
         autoRefreshIntervalMs.value = settings.auto_refresh_interval_seconds * 1000
         autoRefreshCountdown.value = settings.auto_refresh_interval_seconds
+        if (autoRefreshEnabled.value) resumeCountdown()
+        else pauseCountdown()
       } catch (err) {
         console.error('[OpsDashboard] Failed to load dashboard advanced settings', err)
         showAlertEvents.value = true
@@ -315,6 +316,7 @@ export default function OpsDashboard() {
         autoRefreshEnabled.value = false
         autoRefreshIntervalMs.value = 30000
         autoRefreshCountdown.value = 0
+        pauseCountdown()
       }
     }
 
@@ -773,8 +775,8 @@ export default function OpsDashboard() {
                     onRefresh={fetchData}
                     onOpenRequestDetails={handleOpenRequestDetails}
                     onOpenErrorDetails={openErrorDetails}
-                    onOpenSettings={($event: any) => showSettingsDialog.value = true}
-                    onOpenAlertRules={($event: any) => showAlertRulesCard.value = true}
+                    onOpenSettings={() => showSettingsDialog.value = true}
+                    onOpenAlertRules={() => showAlertRulesCard.value = true}
                     onEnterFullscreen={enterFullscreen}
                     onExitFullscreen={exitFullscreen}
                     navigation={<Fragment><WorkspaceTabs embedded
@@ -822,20 +824,20 @@ export default function OpsDashboard() {
                           <OpsLatencyChart latencyData={latencyHistogram.value} loading={loadingLatency.value} />
                           <OpsErrorDistributionChart data={errorDistribution.value}
                             loading={loadingErrorDistribution.value}
-                            onOpenDetails={($event: any) => openErrorDetails('request')} />
+                            onOpenDetails={() => openErrorDetails('request')} />
                           <OpsErrorTrendChart points={errorTrend.value?.points ?? []}
                             loading={loadingErrorTrend.value}
                             timeRange={timeRange.value}
-                            onOpenRequestErrors={($event: any) => openErrorDetails('request')}
-                            onOpenUpstreamErrors={($event: any) => openErrorDetails('upstream')} />
+                            onOpenRequestErrors={() => openErrorDetails('request')}
+                            onOpenUpstreamErrors={() => openErrorDetails('upstream')} />
                         </div> : null}{opsEnabled.value && showOpenAITokenStats.value && !(loading.value && !hasLoadedOnce.value) ? <div className="grid grid-cols-1 gap-6">
                           <OpsOpenAITokenStatsCard platformFilter={platform.value} groupIdFilter={groupId.value} refreshToken={dashboardRefreshToken.value} />
                         </div> : null}
                   </OpsDashboardHeader> : null}
-                {!isFullscreen.value ? <Fragment><OpsSettingsDialog show={showSettingsDialog.value} onClose={($event: any) => showSettingsDialog.value = false} onSaved={onSettingsSaved} /><BaseDialog open={showAlertRulesCard.value}
+                {!isFullscreen.value ? <Fragment><OpsSettingsDialog show={showSettingsDialog.value} onClose={() => showSettingsDialog.value = false} onSaved={onSettingsSaved} /><BaseDialog open={showAlertRulesCard.value}
                       title={t('admin.ops.alertRules.title')}
                       width="extra-wide"
-                      onClose={($event: any) => showAlertRulesCard.value = false}><OpsAlertRulesCard /></BaseDialog><OpsErrorDetailsModal show={showErrorDetails.value}
+                      onClose={() => showAlertRulesCard.value = false}><OpsAlertRulesCard /></BaseDialog><OpsErrorDetailsModal show={showErrorDetails.value}
                       timeRange={timeRange.value}
                       customStartTime={customStartTime.value}
                       customEndTime={customEndTime.value}

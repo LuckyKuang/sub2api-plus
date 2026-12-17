@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/admin/user/UserEditModal.vue
 import { useSetup, ref, reactive, computed, watch, useI18n, cls, toNumber } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -21,7 +20,7 @@ interface Props { show: boolean, user: AdminUser | null
 }
 
 export default function UserEditModal(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -107,14 +106,14 @@ export default function UserEditModal(props: Props) {
       <BaseDialog open={props.show}
               title={t('admin.users.editUser')}
               width="normal"
-              onClose={($event: any) => $emit('close')}
+              onClose={() => $emit('close')}
               footer={<Fragment><div className="flex justify-end gap-3">
-                  <button className="btn btn-secondary" onClick={($event: any) => $emit('close')} type="button">{t('common.cancel')}</button>
+                  <button className="btn btn-secondary" onClick={() => $emit('close')} type="button">{t('common.cancel')}</button>
                   <button className="btn btn-primary" type="submit" form="edit-user-form" disabled={submitting.value}>{submitting.value ? t('admin.users.updating') : t('common.update')}</button>
                 </div></Fragment>}>
               {props.user ? <form className="space-y-5"
                   id="edit-user-form"
-                  onSubmit={($event: any) => { $event.preventDefault(); handleUpdateUser($event) }}>
+                  onSubmit={($event: any) => { $event.preventDefault(); handleUpdateUser() }}>
                   <div>
                     <label className="input-label">{t('admin.users.email')}</label>
                     <input className="input" type="email" value={form.email ?? ''} onChange={($event: any) => { form.email = $event.target.value }} />
@@ -154,7 +153,7 @@ export default function UserEditModal(props: Props) {
                   </div>
                   <div>
                     <label className="input-label">{t('admin.users.notes')}</label>
-                    <textarea className="input" rows="3" value={form.notes ?? ''} onChange={($event: any) => { form.notes = $event.target.value }}></textarea>
+                    <textarea className="input" rows={3} value={form.notes ?? ''} onChange={($event: any) => { form.notes = $event.target.value }}></textarea>
                   </div>
                   <div>
                     <label className="input-label">{t('admin.users.columns.concurrency')}</label>

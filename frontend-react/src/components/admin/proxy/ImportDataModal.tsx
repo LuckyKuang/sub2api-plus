@@ -1,17 +1,11 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/admin/proxy/ImportDataModal.vue
 import { useSetup, ref, computed, watch, useI18n, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
+import { Fragment, type ChangeEvent } from 'react'
 import { adminAPI } from '@/api/admin'
 import { useAppStore } from '@/lib/vueCompatServices'
 import type { AdminDataImportResult } from '@/types'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
-
-interface Emits {
-  (e: 'close'): void
-  (e: 'imported'): void
-}
 
 interface Props {
   show: boolean
@@ -29,12 +23,8 @@ function __refSetter(refObj: any) {
 }
 
 export default function ImportDataModal(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
-
-    interface Props {
-      show: boolean
-    }
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
 
@@ -69,7 +59,7 @@ export default function ImportDataModal(props: Props) {
       fileInput.value?.click()
     }
 
-    const handleFileChange = (event: Event) => {
+    const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
       const target = event.target as HTMLInputElement
       file.value = target.files?.[0] || null
     }
@@ -157,7 +147,7 @@ export default function ImportDataModal(props: Props) {
                 </div></Fragment>}>
               <form className="space-y-4"
                 id="import-proxy-data-form"
-                onSubmit={($event: any) => { $event.preventDefault(); handleImport($event) }}>
+                onSubmit={($event: any) => { $event.preventDefault(); handleImport() }}>
                 <div className="text-sm surface-muted">{t('admin.proxies.dataImportHint')}</div>
                 <div className="rounded-lg border border-amber-200 bg-amber-50/[0.15] p-3 text-xs text-amber-600 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-400">{t('admin.proxies.dataImportWarning')}</div>
                 <div>

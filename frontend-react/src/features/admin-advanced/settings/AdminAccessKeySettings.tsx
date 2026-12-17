@@ -39,7 +39,7 @@ export function AdminAccessKeySettings() {
   const replace = (item: AdminKey) => client.setQueryData<{ items: AdminKey[]; permissions: Array<{ id: string; label: string; scope: string }> }>(['admin-access-keys'], previous => previous ? { ...previous, items: [item, ...previous.items.filter(key => key.id !== item.id)] } : previous)
   const save = useMutation({ mutationFn: () => stepUp.run(async () => {
     if (!draft) throw new Error('missing draft')
-    const input = structuredClone(draft) as Draft & { confirm_full_access: boolean }
+    const input: Omit<Draft, 'expires_at'> & { expires_at?: string | null; confirm_full_access: boolean } = { ...structuredClone(draft), confirm_full_access: false }
     input.name = input.name.trim(); input.allowed_ips = ips.split(/[\n,]/).map(value => value.trim()).filter(Boolean)
     input.confirm_full_access = !!input.policy.full_access && fullAccessConfirmed
     if (expiration !== initialExpiration) input.expires_at = expiration ? new Date(expiration).toISOString() : null

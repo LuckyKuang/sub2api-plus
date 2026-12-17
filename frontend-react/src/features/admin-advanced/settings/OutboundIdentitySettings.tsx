@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/views/admin/settings/OutboundIdentitySettings.vue
 import { useSetup, ref, reactive, computed, onMounted, useI18n, cls, vFor } from '@/lib/vueCompat'
@@ -40,7 +39,7 @@ export function identityPayload(
 }
 
 export default function OutboundIdentitySettings(props: any) {
-  const $s = useSetup((props: any) => {
+  const $s = useSetup(function useSetupState() {
 
 
     const { t } = useI18n()
@@ -49,7 +48,7 @@ export default function OutboundIdentitySettings(props: any) {
       presets: preset === 'minimax' ? ['minimax', 'minimax_apikey'] as IdentityPreset[] : [preset]
     }))
     const domesticPresets: IdentityPreset[] = ['deepseek', 'kimi', 'zcode', 'stepfun']
-    const view = ref<OutboundIdentityView>()
+    const view = ref<OutboundIdentityView | undefined>(undefined)
     const error = ref('')
     const loading = ref(false)
     const profiles = reactive(Object.fromEntries(identityPresets.map(preset => [preset, { preset, user_agent: '', version: '' }])) as Record<IdentityPreset, IdentitySelection>)
@@ -137,7 +136,7 @@ export default function OutboundIdentitySettings(props: any) {
     return { t, identityGroups, domesticPresets, effective, sourceLabel, wireProfiles, controlIdentity, isVersionless, builtin, profiles, setLanguage, setTimezone, presetDeclarations, runtimeHeaders, runtime, setRuntime, mappingLabel, defaults, error, loading, mappings, view, $expose }
   }, props)
   const { t, identityGroups, domesticPresets, effective, sourceLabel, wireProfiles, controlIdentity, isVersionless, builtin, profiles, setLanguage, setTimezone, presetDeclarations, runtimeHeaders, runtime, setRuntime, mappingLabel, defaults, error, loading, mappings, view } = $s
-  useImperativeHandle((props as any).ref, () => $s.$expose, [])
+  useImperativeHandle((props as any).ref, () => $s.$expose, [$s.$expose])
   return (
     <>
       <div className={cls("space-y-6", props.className)} data-testid="outbound-identity-settings">

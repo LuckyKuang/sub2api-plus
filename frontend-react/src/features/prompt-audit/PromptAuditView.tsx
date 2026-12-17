@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/features/prompt-audit/PromptAuditView.vue
 import { useSetup, ref, reactive, computed, onMounted, useI18n, cls, sty, vFor } from '@/lib/vueCompat'
@@ -32,7 +31,7 @@ import { Toggle } from '@/components/common/Toggle'
 type PromptAuditPageTab = 'config' | 'events'
 
 export default function PromptAuditView() {
-  const $s = useSetup(() => {
+  const $s = useSetup(function useSetupState() {
 
 
     const { t, locale } = useI18n()
@@ -288,7 +287,7 @@ export default function PromptAuditView() {
                         role="tab"
                         aria-selected={activeTab.value === tab.id}
                         data-test={`tab-${tab.id}`}
-                        onClick={($event: any) => activeTab.value = tab.id}
+                        onClick={() => activeTab.value = tab.id}
                         key={tab.id}>{tab.label}</button>))}
                   </div>
                 </div>
@@ -315,7 +314,7 @@ export default function PromptAuditView() {
                           data-test="pass-events-disabled-notice"
                           role="status">
                           <span>{t('admin.promptAudit.events.passEventsDisabled')}</span>
-                          <button className="btn btn-secondary btn-sm" type="button" onClick={($event: any) => activeTab.value = 'config'}>{t('admin.promptAudit.events.openConfiguration')}</button>
+                          <button className="btn btn-secondary btn-sm" type="button" onClick={() => activeTab.value = 'config'}>{t('admin.promptAudit.events.openConfiguration')}</button>
                         </div> : null}
                       <EventWorkspace events={events.items}
                         total={events.total}
@@ -373,7 +372,7 @@ export default function PromptAuditView() {
               confirmText={t('admin.promptAudit.blockingConfirm.confirm')}
               danger
               onConfirm={confirmBlocking}
-              onClose={($event: any) => showBlockingConfirmation.value = false} />
+              onClose={() => { showBlockingConfirmation.value = false }} />
       <ConfirmDialog open={deleteRequest.mode !== ''}
               title={t('admin.promptAudit.events.deleteConfirmTitle')}
               message={t('admin.promptAudit.events.deleteConfirmMessage', { count: deleteRequest.ids.length })}

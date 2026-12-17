@@ -5,7 +5,7 @@ import { Checkbox, cx } from './primitives'
 import { useTranslation } from 'react-i18next'
 
 export type SelectValue = string | number | boolean | null
-export interface SelectOption { value: SelectValue; label: string; disabled?: boolean; kind?: 'group'; description?: string; _creatable?: boolean; [key: string]: unknown }
+export interface SelectOption { value: SelectValue; label: string; disabled?: boolean; kind?: 'group'; description?: string | null; _creatable?: boolean; [key: string]: unknown }
 
 export interface SearchableSelectProps {
   value?: SelectValue
@@ -28,6 +28,7 @@ export interface SearchableSelectProps {
   ariaDescribedby?: string
   className?: string
   triggerClass?: string
+  title?: string
   valueKey?: string
   labelKey?: string
   renderSelected?: (option: SelectOption | null) => ReactNode
@@ -37,7 +38,7 @@ export interface SearchableSelectProps {
   'data-tour'?: string
 }
 
-export function SearchableSelect({ value, options = [], onChange, onSearch, placeholder, searchPlaceholder, emptyText, disabled = false, error = false, searchable = 'auto', clearable = false, creatable = false, creatablePrefix = 'Search', remote = false, loading = false, id, ariaLabel, ariaDescribedby, className, triggerClass, valueKey = 'value', labelKey = 'label', renderSelected, renderOption, 'data-testid': dataTestId, 'data-test': dataTest, 'data-tour': dataTour }: SearchableSelectProps) {
+export function SearchableSelect({ value, options = [], onChange, onSearch, placeholder, searchPlaceholder, emptyText, disabled = false, error = false, searchable = 'auto', clearable = false, creatable = false, creatablePrefix = 'Search', remote = false, loading = false, id, ariaLabel, ariaDescribedby, className, triggerClass, title, valueKey = 'value', labelKey = 'label', renderSelected, renderOption, 'data-testid': dataTestId, 'data-test': dataTest, 'data-tour': dataTour }: SearchableSelectProps) {
   const generatedId = useId()
   const { t } = useTranslation()
   const placeholderText = placeholder ?? t('common.selectOption', { defaultValue: 'Select an option' })
@@ -151,7 +152,7 @@ export function SearchableSelect({ value, options = [], onChange, onSearch, plac
     <div ref={triggerRef} id={listId} data-test={dataTest} role="combobox" tabIndex={disabled ? -1 : 0} aria-disabled={disabled || undefined}
       aria-expanded={open} aria-haspopup="listbox" aria-controls={open ? `${listId}-listbox` : undefined}
       aria-activedescendant={open && focused >= 0 ? `${listId}-option-${focused}` : undefined}
-      aria-label={ariaLabel ?? placeholderText} aria-describedby={ariaDescribedby} aria-invalid={error || undefined}
+      aria-label={ariaLabel ?? placeholderText} aria-describedby={ariaDescribedby} aria-invalid={error || undefined} title={title}
       onKeyDown={onKeyDown} onClick={() => { if (!disabled) setOpen(current => !current) }}
       className={cx('select-trigger flex w-full items-center justify-between gap-2', triggerClass, open && 'select-trigger-open', error && 'select-trigger-error', disabled && 'select-trigger-disabled')}>
       <span className="select-value flex-1 truncate text-left">{renderSelected ? renderSelected(selected) : selected ? getLabel(selected) : creatable && hasValue ? String(value) : placeholderText}</span>

@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/features/prompt-audit/components/EndpointPool.vue
 import { useSetup, ref, useI18n, cls, vFor, toNumber, chkChecked, chkNext } from '@/lib/vueCompat'
@@ -26,14 +25,14 @@ interface Props {
 }
 
 export default function EndpointPool(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
     const { t } = useI18n()
     const editing = ref<PromptAuditEndpointDraft | null>(null)
     const editingIndex = ref(-1)
-    const editorForm = { value: null as HTMLFormElement | null }
+    const editorForm = ref<HTMLFormElement | null>(null)
 
     function openCreate() {
       editingIndex.value = -1
@@ -49,9 +48,10 @@ export default function EndpointPool(props: Props) {
     }
     function saveEditor() {
       if (!editorForm.value?.reportValidity()) return
-      if (!editing.value?.id.trim() || !editing.value.name.trim() || !editing.value.base_url.trim()) return
+      const current = editing.value
+      if (!current?.id.trim() || !current.name.trim() || !current.base_url.trim()) return
       const next = props.endpoints.map((item) => cloneData(item))
-      const value = cloneData(editing.value)
+      const value = cloneData(current)
       if (value.token.trim()) value.clear_token = false
       if (editingIndex.value < 0) next.push(value)
       else next.splice(editingIndex.value, 1, value)
@@ -145,13 +145,13 @@ export default function EndpointPool(props: Props) {
                           <button className="btn btn-secondary btn-sm"
                             type="button"
                             disabled={props.probingIds.includes(endpoint.id)}
-                            onClick={($event: any) => $emit('probe', endpoint)}>
+                            onClick={() => $emit('probe', endpoint)}>
                             {props.probingIds.includes(endpoint.id) ? t('admin.promptAudit.pool.probing') : t('admin.promptAudit.pool.probe')}
                           </button>
-                          <button className="btn btn-ghost btn-sm" type="button" onClick={($event: any) => openEdit(endpoint)}>{t('common.edit')}</button>
+                          <button className="btn btn-ghost btn-sm" type="button" onClick={() => openEdit(endpoint)}>{t('common.edit')}</button>
                           <button className="btn btn-ghost btn-sm text-red-600 hover:bg-red-50/25 dark:text-red-300 dark:hover:bg-red-950/30"
                             type="button"
-                            onClick={($event: any) => removeEndpoint(endpoint)}>{t('common.delete')}</button>
+                            onClick={() => removeEndpoint(endpoint)}>{t('common.delete')}</button>
                         </div>
                       </article>))}
                   </div>
@@ -165,15 +165,15 @@ export default function EndpointPool(props: Props) {
                     <button className="btn btn-primary" type="button" data-test="save-endpoint" onClick={saveEditor}>{t('common.save')}</button>
                   </div></Fragment>}>
                 {editing.value ? <form className="grid gap-4 sm:grid-cols-2"
-                    onSubmit={($event: any) => { $event.preventDefault(); saveEditor($event) }}
-                    ref={editorForm}>
+                    onSubmit={($event: any) => { $event.preventDefault(); saveEditor() }}
+                    ref={el => { editorForm.value = el }}>
                     <label className="space-y-1 text-sm surface-muted">
                       <span>{t('admin.promptAudit.pool.name')}</span>
                       <input className="input w-full"
                         required
                         aria-label={t('admin.promptAudit.pool.name')}
-                        value={editing.value.name ?? ''}
-                        onChange={($event: any) => { editing.value.name = $event.target.value }} />
+                        value={editing.value!.name ?? ''}
+                        onChange={($event: any) => { editing.value!.name = $event.target.value }} />
                     </label>
                     <label className="space-y-1 text-sm surface-muted">
                       <span>{t('admin.promptAudit.pool.id')}</span>
@@ -181,8 +181,8 @@ export default function EndpointPool(props: Props) {
                         required
                         disabled={editingIndex.value >= 0}
                         aria-label={t('admin.promptAudit.pool.id')}
-                        value={editing.value.id ?? ''}
-                        onChange={($event: any) => { editing.value.id = $event.target.value }} />
+                        value={editing.value!.id ?? ''}
+                        onChange={($event: any) => { editing.value!.id = $event.target.value }} />
                     </label>
                     <label className="space-y-1 text-sm sm:col-span-2 surface-muted">
                       <span>{t('admin.promptAudit.pool.baseUrl')}</span>
@@ -190,25 +190,25 @@ export default function EndpointPool(props: Props) {
                         required
                         inputMode="url"
                         aria-label={t('admin.promptAudit.pool.baseUrl')}
-                        value={editing.value.base_url ?? ''}
-                        onChange={($event: any) => { editing.value.base_url = $event.target.value }} />
+                        value={editing.value!.base_url ?? ''}
+                        onChange={($event: any) => { editing.value!.base_url = $event.target.value }} />
                     </label>
                     <label className="space-y-1 text-sm sm:col-span-2 surface-muted">
                       <span>{t('admin.promptAudit.pool.apiKey')}</span>
                       <input className="input w-full"
                         type="password"
                         autoComplete="new-password"
-                        placeholder={editing.value.has_token ? (editing.value.token_status === 'invalid' ? t('admin.promptAudit.pool.reenterSecret') : t('admin.promptAudit.pool.keepSecret')) : ''}
+                        placeholder={editing.value!.has_token ? (editing.value!.token_status === 'invalid' ? t('admin.promptAudit.pool.reenterSecret') : t('admin.promptAudit.pool.keepSecret')) : ''}
                         aria-label={t('admin.promptAudit.pool.apiKey')}
-                        value={editing.value.token ?? ''}
-                        onChange={($event: any) => { editing.value.token = $event.target.value }} />
+                        value={editing.value!.token ?? ''}
+                        onChange={($event: any) => { editing.value!.token = $event.target.value }} />
                       <span className="block text-xs surface-muted">{t('admin.promptAudit.pool.secretHint')}</span>
                     </label>
-                    {editing.value.has_token ? <label className="flex items-center gap-2 text-sm text-red-600 dark:text-red-300 sm:col-span-2">
+                    {editing.value!.has_token ? <label className="flex items-center gap-2 text-sm text-red-600 dark:text-red-300 sm:col-span-2">
                         <input type="checkbox"
                           aria-label={t('admin.promptAudit.pool.clearSecret')}
-                          checked={chkChecked(editing.value.clear_token, undefined, undefined)}
-                          onChange={($event: any) => { editing.value.clear_token = chkNext(editing.value.clear_token, undefined, $event.target.checked, undefined, undefined) as any }} />
+                          checked={chkChecked(editing.value!.clear_token, undefined, undefined)}
+                          onChange={($event: any) => { editing.value!.clear_token = chkNext(editing.value!.clear_token, undefined, $event.target.checked, undefined) as any }} />
                         {" "}
                         {t('admin.promptAudit.pool.clearSecret')}
                       </label> : null}
@@ -216,8 +216,8 @@ export default function EndpointPool(props: Props) {
                       <span>{t('admin.promptAudit.pool.model')}</span>
                       <input className="input w-full"
                         aria-label={t('admin.promptAudit.pool.model')}
-                        value={editing.value.model ?? ''}
-                        onChange={($event: any) => { editing.value.model = $event.target.value }} />
+                        value={editing.value!.model ?? ''}
+                        onChange={($event: any) => { editing.value!.model = $event.target.value }} />
                     </label>
                     <label className="space-y-1 text-sm surface-muted">
                       <span>{t('admin.promptAudit.pool.timeout')}</span>
@@ -228,8 +228,8 @@ export default function EndpointPool(props: Props) {
                         step="1"
                         required
                         aria-label={t('admin.promptAudit.pool.timeout')}
-                        value={editing.value.timeout_ms ?? ''}
-                        onChange={($event: any) => { editing.value.timeout_ms = toNumber($event.target.value) }} />
+                        value={editing.value!.timeout_ms ?? ''}
+                        onChange={($event: any) => { editing.value!.timeout_ms = toNumber($event.target.value) }} />
                       <span className="block text-xs surface-muted">
                         {t('admin.promptAudit.pool.timeoutRange', { min: formatNumber(MIN_GUARD_TIMEOUT_MS), max: formatNumber(MAX_GUARD_TIMEOUT_MS) })}
                       </span>
@@ -243,8 +243,8 @@ export default function EndpointPool(props: Props) {
                         step="1"
                         required
                         aria-label={t('admin.promptAudit.pool.inputLimit')}
-                        value={editing.value.input_limit ?? ''}
-                        onChange={($event: any) => { editing.value.input_limit = toNumber($event.target.value) }} />
+                        value={editing.value!.input_limit ?? ''}
+                        onChange={($event: any) => { editing.value!.input_limit = toNumber($event.target.value) }} />
                       <span className="block text-xs surface-muted">
                         {t('admin.promptAudit.pool.inputLimitRange', { min: formatNumber(MIN_GUARD_INPUT_LIMIT), max: formatNumber(MAX_GUARD_INPUT_LIMIT) })}
                       </span>

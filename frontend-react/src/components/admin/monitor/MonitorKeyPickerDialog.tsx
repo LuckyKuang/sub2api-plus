@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/admin/monitor/MonitorKeyPickerDialog.vue
 import { useSetup, ref, computed, watch, useI18n, vFor, withDefaults } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -23,9 +22,9 @@ interface Props {
 
 export default function MonitorKeyPickerDialog(rawProps: Props) {
   const props = withDefaults(rawProps, {
-  userGroupRates: () => ({}),
+  userGroupRates: (): Record<number, number> => ({}),
 })
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
     const { t } = useI18n()
 
@@ -57,9 +56,9 @@ export default function MonitorKeyPickerDialog(rawProps: Props) {
       <BaseDialog open={props.show}
               title={t('admin.channelMonitor.form.selectKeyTitle')}
               width="wide"
-              onClose={($event: any) => $emit('close')}
+              onClose={() => $emit('close')}
               footer={<Fragment><div className="flex justify-end">
-                  <button className="btn btn-secondary" onClick={($event: any) => $emit('close')}>{t('common.cancel')}</button>
+                  <button className="btn btn-secondary" onClick={() => $emit('close')}>{t('common.cancel')}</button>
                 </div></Fragment>}>
               <div className="space-y-3">
                 <p className="text-xs surface-muted">{t('admin.channelMonitor.form.selectKeyHint')}</p>
@@ -85,7 +84,7 @@ export default function MonitorKeyPickerDialog(rawProps: Props) {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[var(--surface-edge)]">
-                        {vFor(filteredKeys.value, (k) => (<tr className="cursor-pointer hover:surface-hover" onClick={($event: any) => $emit('pick', k)} key={k.id}>
+                        {vFor(filteredKeys.value, (k) => (<tr className="cursor-pointer hover:surface-hover" onClick={() => $emit('pick', k)} key={k.id}>
                             <td className="px-3 py-2 font-medium text-gray-900 dark:text-white">{k.name}</td>
                             <td className="px-3 py-2 font-mono text-xs surface-muted">{maskApiKey(k.key)}</td>
                             <td className="px-3 py-2">
@@ -93,7 +92,7 @@ export default function MonitorKeyPickerDialog(rawProps: Props) {
                                   platform={k.group.platform}
                                   subscriptionType={k.group.subscription_type}
                                   rateMultiplier={k.group.rate_multiplier}
-                                  userRateMultiplier={props.userGroupRates[k.group.id]} /> : <span className="text-xs surface-muted">—</span>}
+                                  userRateMultiplier={props.userGroupRates?.[k.group.id]} /> : <span className="text-xs surface-muted">—</span>}
                             </td>
                           </tr>))}
                       </tbody>

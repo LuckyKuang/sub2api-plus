@@ -1,8 +1,7 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from ../../../../../../parity/tmp/BatchImageGuideView.vue
 import { useSetup, ref, reactive, computed, watch, onMounted, onBeforeUnmount, useI18n, cls, sty, vFor, withDefaults } from '@/lib/vueCompat'
-import { Fragment } from 'react'
+import { Fragment, type ChangeEvent } from 'react'
 import { Portal } from '@/components/common/overlay'
 import { useClipboard } from '@/lib/vueCompatServices'
 import { getPersistedPageSize, setPersistedPageSize } from '@/composables/usePersistedPageSize'
@@ -27,10 +26,10 @@ import {
   type BatchImageSubmitItem,
 } from '@/api/batchImage'
 import type { ApiKey } from '@/types'
-import type { Column } from '@/components/common/types'
+import type { DataColumn } from '@/components/common/DataTable'
 import { TablePageLayout } from '@/components/layout/TablePageLayout'
 import { SearchInput } from '@/components/common/SearchInput'
-import { Select } from '@/components/common/Select'
+import { Select, type SelectOption } from '@/components/common/Select'
 import { Icon } from '@/components/common/Icon'
 import { I18nT } from '@/components/common/I18nT'
 import { DataTable } from '@/components/common/DataTable'
@@ -88,16 +87,16 @@ type BatchImageTextKey =
   | 'cancelled'
   | 'cancelFailed'
   | 'batchDownloadStarted'
-	  | 'downloadFailed'
-	  | 'retrySubmitted'
-	  | 'retryFailed'
-	  | 'retryMissingPrompts'
+    | 'downloadFailed'
+    | 'retrySubmitted'
+    | 'retryFailed'
+    | 'retryMissingPrompts'
   | 'deleteConfirm'
   | 'deleteSelectedConfirm'
   | 'deleted'
   | 'deleteFailed'
-	  | 'loadItemsFailed'
-	  | 'loadPreviewFailed'
+    | 'loadItemsFailed'
+    | 'loadPreviewFailed'
   | 'copiedInstruction'
   | 'loadingModels'
   | 'noModels'
@@ -141,7 +140,7 @@ interface Props { embedded?: boolean; canSubmit?: boolean
 
 export default function BatchImageGuideView(rawProps: Props) {
   const props = withDefaults(rawProps, { canSubmit: false })
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const TERMINAL_STATUSES = new Set(['completed', 'failed', 'cancelled', 'output_deleted'])
@@ -156,24 +155,22 @@ export default function BatchImageGuideView(rawProps: Props) {
     const BATCH_IMAGE_MAX_OUTPUTS_PER_JOB = 200
     const outputCountOptions = Array.from({ length: BATCH_IMAGE_MAX_OUTPUTS_PER_ITEM }, (_, index) => index + 1)
 
-    const shellProps = computed(() => props.embedded ? { class: 'image-task-embedded' } : { appearance: 'user', workspace: true })
-
     // One table row per job at every desktop width, matching the ordinary panel.
 
     const appStore = useAppStore()
     const { copyToClipboard } = useClipboard()
     const { t, locale } = useI18n()
 
-    const columns = computed<Column[]>(() => [
-      { key: 'select', label: '', sortable: false, class: 'w-12 text-center' },
-      { key: 'id', label: t('batchImage.columns.taskName'), sortable: false, class: 'w-[240px] max-w-[240px]' },
-      { key: 'model', label: t('batchImage.columns.model'), sortable: false, class: 'w-[180px] max-w-[180px] text-center' },
-      { key: 'api_key_name', label: t('batchImage.columns.apiKey'), sortable: false, class: 'w-40 max-w-40 text-center' },
-      { key: 'status', label: t('common.status'), sortable: false, class: 'w-28 text-center' },
-      { key: 'counts', label: t('batchImage.columns.result'), sortable: false, class: 'w-32 text-center' },
-      { key: 'cost', label: t('batchImage.columns.cost'), sortable: false, class: 'w-36 text-center' },
-      { key: 'downloaded', label: t('batchImage.columns.downloadStatus'), sortable: false, class: 'w-40 text-center' },
-      { key: 'actions', label: t('common.actions'), sortable: false, class: 'w-40 text-center' },
+    const columns = computed<DataColumn<BatchImageJobRow>[]>(() => [
+      { key: 'select', label: '', sortable: false, className: 'w-12 text-center' },
+      { key: 'id', label: t('batchImage.columns.taskName'), sortable: false, className: 'w-[240px] max-w-[240px]' },
+      { key: 'model', label: t('batchImage.columns.model'), sortable: false, className: 'w-[180px] max-w-[180px] text-center' },
+      { key: 'api_key_name', label: t('batchImage.columns.apiKey'), sortable: false, className: 'w-40 max-w-40 text-center' },
+      { key: 'status', label: t('common.status'), sortable: false, className: 'w-28 text-center' },
+      { key: 'counts', label: t('batchImage.columns.result'), sortable: false, className: 'w-32 text-center' },
+      { key: 'cost', label: t('batchImage.columns.cost'), sortable: false, className: 'w-36 text-center' },
+      { key: 'downloaded', label: t('batchImage.columns.downloadStatus'), sortable: false, className: 'w-40 text-center' },
+      { key: 'actions', label: t('common.actions'), sortable: false, className: 'w-40 text-center' },
     ])
 
     const statusFilterOptions = computed<SelectOption[]>(() => [
@@ -354,8 +351,6 @@ export default function BatchImageGuideView(rawProps: Props) {
     })
 
     const endpointBase = computed(() => {
-      const configured = appStore.apiBaseUrl?.trim()
-      if (configured) return configured.replace(/\/+$/, '')
       if (typeof window !== 'undefined') return window.location.origin.replace(/\/+$/, '')
       return '<你的 Sub2API Plus API 端点>'
     })
@@ -510,7 +505,7 @@ API 调用规范：
       referenceImageDrafts.value = referenceImageDrafts.value.filter((_, currentIndex) => currentIndex !== index)
     }
 
-    async function handleReferenceImageFiles(event: Event) {
+    async function handleReferenceImageFiles(event: ChangeEvent<HTMLInputElement>) {
       const input = event.target as HTMLInputElement
       const files = Array.from(input.files || [])
       input.value = ''
@@ -769,7 +764,7 @@ API 调用规范：
       }, 180)
     }
 
-    function schedulePromptPopoverOpen(event: MouseEvent | PointerEvent, text: string) {
+    function schedulePromptPopoverOpen(event: { currentTarget: EventTarget | null }, text: string) {
       const target = event.currentTarget as HTMLElement | null
       if (!target) return
       const value = String(text || '').trim()
@@ -957,29 +952,29 @@ API 调用规范：
       if (!validateForm()) return
       const key = requireApiKey()
       if (!key) return
-    	  submitting.value = true
-    	  try {
-    	    const job = await submitBatchImageJob(
-    	      key.key,
-    	      {
-    	        model: form.model,
+        submitting.value = true
+        try {
+          const job = await submitBatchImageJob(
+            key.key,
+            {
+              model: form.model,
             task_name: form.taskName.trim() || defaultTaskName(),
             image_size: '1K',
             response_mime_type: form.responseMimeType,
             items: parsedItems.value,
-    	      },
-    	      `sub2api-ui-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
-    	    )
-    	    currentJob.value = job
-    	    selectedBatchId.value = job.id
-    	    selectedBatchApiKeyId.value = key.id
-    	    items.value = []
-    	    upsertJob(job)
-    	    showCreateModal.value = false
-    	    resetCreateDraft()
-    	    appStore.showSuccess(batchImageText('submitted'))
-    	    void loadItems()
-    	    startPolling()
+            },
+            `sub2api-ui-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+          )
+          currentJob.value = job
+          selectedBatchId.value = job.id
+          selectedBatchApiKeyId.value = key.id
+          items.value = []
+          upsertJob(job)
+          showCreateModal.value = false
+          resetCreateDraft()
+          appStore.showSuccess(batchImageText('submitted'))
+          void loadItems()
+          startPolling()
       } catch (error: any) {
         appStore.showError(batchImageErrorMessage(error, batchImageText('submitFailed')))
       } finally {
@@ -1932,21 +1927,18 @@ API 调用规范：
                         </div>
                         <div className="filter-field">
                           <Select options={apiKeyFilterOptions.value}
-                            onChange={applyFilters}
-                            value={filters.apiKeyId}
-                            onChange={(v: any) => { filters.apiKeyId = v }} />
+                                                        value={filters.apiKeyId}
+                            onChange={v => { filters.apiKeyId = String(v); applyFilters() }} />
                         </div>
                         <div className="filter-field">
                           <Select options={statusFilterOptions.value}
-                            onChange={applyFilters}
-                            value={filters.status}
-                            onChange={(v: any) => { filters.status = v }} />
+                                                        value={filters.status}
+                            onChange={v => { filters.status = String(v); applyFilters() }} />
                         </div>
                         <div className="filter-field">
                           <Select options={downloadFilterOptions.value}
-                            onChange={applyFilters}
-                            value={filters.downloaded}
-                            onChange={(v: any) => { filters.downloaded = v }} />
+                                                        value={filters.downloaded}
+                            onChange={v => { filters.downloaded = String(v); applyFilters() }} />
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center justify-start gap-2 sm:justify-end 2xl:flex-shrink-0">
@@ -1958,7 +1950,7 @@ API 调用规范：
                           onClick={refreshPage}>
                           <Icon className={cls(loadingKeys.value || loadingJobs.value ? 'animate-spin' : '')} name="refresh" size="md" />
                         </button>
-                        <button className="btn btn-secondary" type="button" onClick={($event: any) => showGuideModal.value = true}><Icon className="mr-2" name="book" size="md" />{" "}{t('batchImage.actions.usageGuide')}</button>
+                        <button className="btn btn-secondary" type="button" onClick={() => showGuideModal.value = true}><Icon className="mr-2" name="book" size="md" />{" "}{t('batchImage.actions.usageGuide')}</button>
                         <button className="btn btn-primary" type="button" disabled={!props.canSubmit} onClick={openCreateModal}><Icon className="mr-2" name="plus" size="md" />{" "}{t('batchImage.actions.createJob')}</button>
                       </div>
                     </div>
@@ -1997,7 +1989,6 @@ API 调用规范：
                     columns={columns.value}
                     data={visibleBatchJobs.value}
                     loading={loadingKeys.value || loadingJobs.value}
-                    expandableActions={false}
                     rowKey="id"
                     slots={{ "header-select": () => (<Fragment><input className="h-4 w-4 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                         type="checkbox"
@@ -2010,16 +2001,16 @@ API 调用规范：
                         onClick={($event: any) => { $event.stopPropagation() }} /></Fragment>), "cell-id": ({ row }: any) => (<Fragment><div className={cls("flex w-full min-w-0 max-w-[220px] items-start gap-1", row.is_child ? 'pl-6' : '')}>
                         {row.child_count > 0 && !row.is_child ? <button className="mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md transition-colors hover:surface-hover hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 dark:hover:text-white surface-muted"
                             type="button"
-                            title={expandedParentIds.value.has(row.id) ? t('batchImage.list.collapseChildren') : t('batchImage.list.expandChildren', { n: row.child_count }, row.child_count)}
+                            title={expandedParentIds.value.has(row.id) ? t('batchImage.list.collapseChildren') : t('batchImage.list.expandChildren', { n: row.child_count })}
                             onClick={($event: any) => { $event.stopPropagation(); toggleChildRows(row.id) }}>
                             <Icon name={expandedParentIds.value.has(row.id) ? 'chevronDown' : 'chevronRight'} size="xs" />
                           </button> : <span className="w-6 flex-shrink-0"></span>}
                         <button className="min-w-0 flex-1 rounded-lg py-1 text-left transition-colors hover:surface-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30"
                           type="button"
-                          onClick={($event: any) => selectJob(row.id)}>
+                          onClick={() => selectJob(row.id)}>
                           <span className={cls("flex min-w-0 items-center gap-2 text-sm font-medium", row.task_name ? 'text-gray-900 dark:text-white' : 'surface-muted')}>
                             <span className="min-w-0 truncate">{row.task_name || defaultTaskName(row.created_at)}</span>
-                            {row.child_count > 0 && !row.is_child ? <span className="flex-shrink-0 rounded-md surface-inset px-2 py-0.5 text-xs font-normal surface-muted">{t('batchImage.list.childCount', { n: row.child_count }, row.child_count)}</span> : null}
+                            {row.child_count > 0 && !row.is_child ? <span className="flex-shrink-0 rounded-md surface-inset px-2 py-0.5 text-xs font-normal surface-muted">{t('batchImage.list.childCount', { n: row.child_count })}</span> : null}
                             {row.is_child ? <span className="flex-shrink-0 rounded-md bg-amber-50/[0.15] px-2 py-0.5 text-xs font-normal text-amber-700 dark:bg-amber-900/20 dark:text-amber-300">{t('batchImage.list.childBadge')}</span> : null}
                           </span>
                           <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs surface-muted"><span>{formatDate(row.created_at)}</span></span>
@@ -2035,12 +2026,12 @@ API 调用规范：
                         <button className="table-action"
                           type="button"
                           title={t('batchImage.actions.viewDetail')}
-                          onClick={($event: any) => selectJob(row.id)}><Icon name="eye" size="sm" /><span className="text-xs">{t('common.view')}</span></button>
+                          onClick={() => selectJob(row.id)}><Icon name="eye" size="sm" /><span className="text-xs">{t('common.view')}</span></button>
                         <button className="table-action"
                           type="button"
                           disabled={!canDownload(row) || downloading.value}
                           title={t('batchImage.actions.downloadZip')}
-                          onClick={($event: any) => downloadJob(row)}>
+                          onClick={() => downloadJob(row)}>
                           <Icon className={cls(isDownloadingJob(row.id) ? 'animate-spin' : '')}
                             name={isDownloadingJob(row.id) ? 'refresh' : 'download'}
                             size="sm" />
@@ -2078,14 +2069,14 @@ API 调用规范：
                     {vFor(batchJobs.value, (job) => (<Fragment key={job.id}>{job.id === openMoreJobId.value ? <Fragment>{canRetry(job) ? <button className="flex w-full items-center gap-2 rounded-[var(--surface-radius-item)] px-3 py-2 text-left transition-colors hover:bg-amber-50/25 hover:text-amber-700 disabled:opacity-60 dark:hover:bg-amber-900/20 dark:hover:text-amber-300 surface-muted"
                               type="button"
                               disabled={retryingBatchId.value === job.id}
-                              onClick={($event: any) => retryFailedJob(job)}>
+                              onClick={() => retryFailedJob(job)}>
                               <Icon className={cls(retryingBatchId.value === job.id ? 'animate-spin' : '')} name="refresh" size="sm" />
                               {" "}
                               {t('batchImage.actions.retryFailedItems')}
                             </button> : null}{canDeleteRecord(job) ? <button className="flex w-full items-center gap-2 rounded-[var(--surface-radius-item)] px-3 py-2 text-left text-red-600 transition-colors hover:bg-red-50/25 disabled:opacity-60 dark:text-red-400 dark:hover:bg-red-900/20"
                               type="button"
                               disabled={deletingBatchId.value === job.id}
-                              onClick={($event: any) => deleteJob(job)}>
+                              onClick={() => deleteJob(job)}>
                               <Icon className={cls(deletingBatchId.value === job.id ? 'animate-spin' : '')}
                                 name={deletingBatchId.value === job.id ? 'refresh' : 'trash'}
                                 size="sm" />
@@ -2206,13 +2197,12 @@ API 调用规范：
                                 </td>
                                 <td className={cls("px-3 py-2.5 text-left", isRecoveredOriginalFailure(item) ? 'surface-muted' : 'surface-muted')}>
                                   <div className="batch-prompt-trigger cursor-default truncate rounded px-1 text-sm leading-6 focus:outline-none"
-                                    tabIndex="0"
-                                    onPointerenter={($event: any) => schedulePromptPopoverOpen($event, item.prompt_preview || '-')}
-                                    onPointerleave={schedulePromptPopoverClose}
-                                    onMouseEnter={($event: any) => schedulePromptPopoverOpen($event, item.prompt_preview || '-')}
+                                    tabIndex={0}
+                                    onPointerEnter={($event: any) => schedulePromptPopoverOpen($event, item.prompt_preview || '-')}
+                                    onPointerLeave={schedulePromptPopoverClose}
+                                    onMouseEnter={event => schedulePromptPopoverOpen(event, item.prompt_preview || '-')}
                                     onMouseLeave={schedulePromptPopoverClose}
                                     onClick={($event: any) => showPromptPopover($event, item.prompt_preview || '-')}
-                                    onFocus={($event: any) => showPromptPopover($event, item.prompt_preview || '-')}
                                     onFocus={($event: any) => showPromptPopover($event, item.prompt_preview || '-')}
                                     onBlur={schedulePromptPopoverClose}>{item.prompt_preview || '-'}</div>
                                 </td>
@@ -2225,16 +2215,16 @@ API 调用规范：
                                     {itemPreviewUrls[itemPreviewKey(item)] && !previewErrorIds.value.has(itemPreviewKey(item)) ? <button className="block h-full w-full overflow-hidden"
                                         type="button"
                                         title={t('batchImage.detail.previewZoom', { id: item.custom_id })}
-                                        onClick={($event: any) => openImagePreview(item)}>
+                                        onClick={() => openImagePreview(item)}>
                                         <img className="h-full w-full object-cover"
                                           src={itemPreviewUrls[itemPreviewKey(item)]}
                                           alt=""
-                                          onError={($event: any) => handlePreviewError(itemPreviewKey(item))} />
+                                          onError={() => handlePreviewError(itemPreviewKey(item))} />
                                       </button> : canLoadItemPreview(item) ? <button className="flex h-full w-full items-center justify-center transition-colors hover:surface-hover hover:text-primary-600 disabled:cursor-wait disabled:opacity-70 surface-muted"
                                         type="button"
                                         disabled={previewLoadingIds.value.has(itemPreviewKey(item))}
                                         title={previewErrorIds.value.has(itemPreviewKey(item)) ? t('batchImage.detail.previewReload') : t('batchImage.detail.previewLoad')}
-                                        onClick={($event: any) => loadItemPreview(item)}>
+                                        onClick={() => loadItemPreview(item)}>
                                         <Icon className={cls(previewLoadingIds.value.has(itemPreviewKey(item)) ? 'animate-spin' : '')}
                                           name={previewLoadingIds.value.has(itemPreviewKey(item)) ? 'refresh' : 'eye'}
                                           size="sm" />
@@ -2286,13 +2276,13 @@ API 调用规范：
                       {submitting.value ? t('common.submitting') : t('batchImage.actions.submitJob')}
                     </button>
                   </div></Fragment>}>
-                <form className="space-y-5" onSubmit={($event: any) => { $event.preventDefault(); submitJob($event) }}>
+                <form className="space-y-5" onSubmit={event => { event.preventDefault(); submitJob() }}>
                   <div className="grid gap-4 md:grid-cols-2">
                     <div className="md:col-span-2">
                       <label className="input-label">{t('batchImage.create.taskName')}</label>
                       <input className="input"
                         type="text"
-                        maxLength="255"
+                        maxLength={255}
                         placeholder={t('batchImage.create.taskNamePlaceholder')}
                         value={form.taskName ?? ''}
                         onChange={($event: any) => { form.taskName = $event.target.value }} />
@@ -2303,7 +2293,7 @@ API 调用规范：
                         searchable={false}
                         options={[{ value: 0, label: loadingKeys.value ? t('batchImage.create.loadingKeys') : t('batchImage.create.selectKeyPlaceholder') }, ...geminiApiKeys.value.map(key => ({ value: key.id, label: key.name + ' · ' + key.group?.name || 'Gemini' }))]}
                         value={form.apiKeyId}
-                        onChange={(v: any) => { form.apiKeyId = v }} />
+                        onChange={v => { form.apiKeyId = Number(v) }} />
                       {!loadingKeys.value && geminiApiKeys.value.length === 0 ? <p className="input-hint text-amber-600 dark:text-amber-400">{t('batchImage.create.noKeysHint')}</p> : null}
                     </div>
                     <div>
@@ -2312,7 +2302,7 @@ API 调用规范：
                         searchable={false}
                         options={[...(loadingModels.value ? [{ value: '', label: batchImageText('loadingModels') }] : []), ...(!(loadingModels.value) && (availableBatchImageModels.value.length === 0) ? [{ value: '', label: batchImageText('noModels') }] : []), ...availableBatchImageModels.value.map(model => ({ value: model.value, label: model.label }))]}
                         value={form.model}
-                        onChange={(v: any) => { form.model = v }} />
+                        onChange={v => { form.model = String(v) }} />
                       {modelLoadError.value ? <p className="input-hint text-amber-600 dark:text-amber-400">{modelLoadError.value}</p> : selectedApiKey.value && !loadingModels.value && availableBatchImageModels.value.length === 0 ? <p className="input-hint text-amber-600 dark:text-amber-400">{batchImageText('noModelsHint')}</p> : null}
                     </div>
                     <div>
@@ -2325,7 +2315,7 @@ API 调用规范：
                       <Select searchable={false}
                         options={[{ value: 'image/png', label: 'PNG' }, { value: 'image/jpeg', label: 'JPEG' }, { value: 'image/webp', label: 'WebP' }]}
                         value={form.responseMimeType}
-                        onChange={(v: any) => { form.responseMimeType = v }} />
+                        onChange={v => { form.responseMimeType = String(v) }} />
                     </div>
                     <div>
                       <label className="input-label">{t('batchImage.create.estimatedOutput')}</label>
@@ -2341,14 +2331,14 @@ API 调用规范：
                     </div>
                     <div className="surface-subcard p-3">
                       <textarea className="h-[76px] w-full resize-y rounded-lg border border-[var(--surface-edge)] surface-inset px-3 py-2 text-sm leading-5 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:text-gray-100 dark:focus:ring-primary-900/40"
-                        rows="3"
+                        rows={3}
                         placeholder={t('batchImage.create.promptPlaceholder')}
                         value={promptDraft.value ?? ''}
                         onChange={($event: any) => { promptDraft.value = $event.target.value }}></textarea>
                       <div className="mt-2 grid gap-2 md:grid-cols-[minmax(0,1fr)_132px_132px_112px] md:items-center">
                         <input className="input h-9 text-sm"
                           type="text"
-                          maxLength="255"
+                          maxLength={255}
                           placeholder={t('batchImage.create.customIdPlaceholder')}
                           value={customIdDraft.value ?? ''}
                           onChange={($event: any) => { customIdDraft.value = $event.target.value }} />
@@ -2356,9 +2346,9 @@ API 调用规范：
                           title={t('batchImage.create.outputCountPerPrompt')}
                           aria-label={t('batchImage.create.outputCountPerPrompt')}
                           searchable={false}
-                          options={outputCountOptions.map(count => ({ value: count, label: t('batchImage.create.outputCountOption', { n: count }, count) }))}
+                          options={outputCountOptions.map(count => ({ value: count, label: t('batchImage.create.outputCountOption', { n: count }) }))}
                           value={outputCountDraft.value}
-                          onChange={(v: any) => { outputCountDraft.value = v }} />
+                          onChange={v => { outputCountDraft.value = Number(v) }} />
                         <label className={cls("btn btn-secondary h-9 cursor-pointer justify-center text-sm", referenceImageDrafts.value.length >= selectedModelReferenceLimit.value ? 'pointer-events-none opacity-60' : '')}>
                           <Icon className="mr-1.5" name="upload" size="sm" />
                           {" "}
@@ -2383,7 +2373,7 @@ API 调用规范：
                               <button className="hover:text-red-600 surface-muted"
                                 type="button"
                                 title={t('batchImage.create.removeReferenceImage')}
-                                onClick={($event: any) => removeReferenceImageDraft(refIndex)}><Icon name="x" size="xs" /></button>
+                                onClick={() => removeReferenceImageDraft(refIndex)}><Icon name="x" size="xs" /></button>
                             </span>))}
                         </div> : null}
                       <p className="mt-2 text-xs surface-muted">
@@ -2396,12 +2386,12 @@ API 调用规范：
                             <p className="min-w-0 flex-1 truncate text-sm text-gray-800 dark:text-gray-100">{row.prompt}</p>
                             {row.output_count > 1 ? <span className="flex-shrink-0 text-xs surface-muted">{" x"}{row.output_count}</span> : null}
                             {row.reference_images.length ? <span className="flex-shrink-0 text-xs surface-muted">
-                                {t('batchImage.create.referenceCount', { n: row.reference_images.length }, row.reference_images.length)}
+                                {t('batchImage.create.referenceCount', { n: row.reference_images.length })}
                               </span> : null}
                             <button className="btn-ghost btn-icon flex-shrink-0 text-red-600 hover:bg-red-50/25 dark:text-red-400 dark:hover:bg-red-900/20"
                               type="button"
                               title={t('common.delete')}
-                              onClick={($event: any) => removePromptRow(index)}><Icon name="trash" size="sm" /></button>
+                              onClick={() => removePromptRow(index)}><Icon name="trash" size="sm" /></button>
                           </div>))}
                       </div> : <div className="rounded-lg border border-dashed border-[var(--surface-edge)] px-3 py-6 text-center text-sm surface-muted">{t('batchImage.create.noPrompts')}</div>}
                   </div>
@@ -2412,9 +2402,9 @@ API 调用规范：
               <BaseDialog open={showGuideModal.value}
                 title={t('batchImage.guide.title')}
                 width="wide"
-                onClose={($event: any) => showGuideModal.value = false}
+                onClose={() => showGuideModal.value = false}
                 footer={<Fragment><div className="flex flex-wrap justify-end gap-3">
-                    <button className="btn btn-secondary" type="button" onClick={($event: any) => showGuideModal.value = false}>{t('common.close')}</button>
+                    <button className="btn btn-secondary" type="button" onClick={() => showGuideModal.value = false}>{t('common.close')}</button>
                     <button className="btn btn-primary" type="button" onClick={copyInstruction}>
                       <Icon className="mr-2" name="copy" size="sm" />
                       {" "}

@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/admin/user/BulkEditUserModal.vue
 import { useSetup, ref, computed, watch, useI18n, toNumber } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -20,7 +19,7 @@ interface Props {
 }
 
 export default function BulkEditUserModal(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -135,9 +134,9 @@ export default function BulkEditUserModal(props: Props) {
       <BaseDialog open={props.show}
               title={t('admin.users.bulkLimits.title')}
               width="normal"
-              onClose={($event: any) => emit('close')}
+              onClose={() => emit('close')}
               footer={<Fragment><div className="flex justify-end gap-3">
-                  <button className="btn btn-secondary" type="button" onClick={($event: any) => emit('close')}>{t('common.cancel')}</button>
+                  <button className="btn btn-secondary" type="button" onClick={() => emit('close')}>{t('common.cancel')}</button>
                   <button className="btn btn-primary"
                     type="submit"
                     form="bulk-edit-user-limits-form"
@@ -148,7 +147,7 @@ export default function BulkEditUserModal(props: Props) {
                 </div></Fragment>}>
               <form className="space-y-5"
                 id="bulk-edit-user-limits-form"
-                onSubmit={($event: any) => { $event.preventDefault(); handleSubmit($event) }}>
+                onSubmit={($event: any) => { $event.preventDefault(); handleSubmit() }}>
                 <p className="text-sm font-medium surface-muted">{t('admin.users.bulkLimits.selectedCount', { count: props.selectedIds.length })}</p>
                 <div className="divide-y divide-[var(--surface-edge)] border-y border-[var(--surface-edge)]">
                   <div className="space-y-3 py-4">

@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/admin/group/GroupRateMultipliersModal.vue
 import { useSetup, ref, computed, watch, onUnmounted, useI18n, cls, vFor, toNumber } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -25,7 +24,7 @@ interface Props {
 }
 
 export default function GroupRateMultipliersModal(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -302,13 +301,13 @@ export default function GroupRateMultipliersModal(props: Props) {
                           autoComplete="off"
                           placeholder={t('admin.groups.searchUserPlaceholder')}
                           onInput={handleSearchUsers}
-                          onFocus={($event: any) => showDropdown.value = true}
+                          onFocus={() => showDropdown.value = true}
                           value={searchQuery.value ?? ''}
                           onChange={($event: any) => { searchQuery.value = $event.target.value }} />
                         {showDropdown.value && searchResults.value.length > 0 ? <div className="absolute left-0 right-0 top-full z-10 mt-1 max-h-48 overflow-y-auto rounded-lg border border-[var(--surface-edge)] shadow-lg surface-panel">
                             {vFor(searchResults.value, (user) => (<button className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:surface-hover surface-control"
                                 type="button"
-                                onClick={($event: any) => selectUser(user)}
+                                onClick={() => selectUser(user)}
                                 key={user.id}>
                                 <span className="surface-muted">#{user.id}</span>
                                 <span className="text-gray-900 dark:text-white">{user.username || user.email}</span>
@@ -408,7 +407,7 @@ export default function GroupRateMultipliersModal(props: Props) {
                                       <td className="px-2 py-2">
                                         <button className="rounded p-1 transition-colors hover:bg-red-50/25 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400 surface-control surface-muted"
                                           type="button"
-                                          onClick={($event: any) => removeLocal(entry.user_id)}><Icon name="trash" size="sm" /></button>
+                                          onClick={() => removeLocal(entry.user_id)}><Icon name="trash" size="sm" /></button>
                                       </td>
                                     </tr>))}
                                 </tbody>

@@ -1,11 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/views/admin/ops/components/OpsErrorLogTable.vue
 import { useSetup, ref, computed, useI18n, cls, sty } from '@/lib/vueCompat'
 import { Fragment } from 'react'
 import { useAppStore } from '@/lib/vueCompatServices'
 import type { OpsErrorLog } from '@/api/admin/ops'
-import type { Column } from '@/components/common/types'
+import type { DataColumn } from '@/components/common/DataTable'
 import { getSeverityClass, formatDateTime } from '../utils/opsFormatters'
 import { mapErrorCategory } from '@/utils/errorCategory'
 import { mapErrorSortKey, statusCodeBadgeClass } from '@/utils/errorBadges'
@@ -15,15 +14,6 @@ import { Icon } from '@/components/common/Icon'
 import IpGeoCell from '@/components/common/IpGeoCell'
 import VueEmptyState from '@/components/common/VueEmptyState'
 import { Pagination } from '@/components/common/Pagination'
-
-interface Emits {
-  (e: 'openErrorDetail', id: number): void
-  (e: 'update:page', value: number): void
-  (e: 'update:pageSize', value: number): void
-  (e: 'ipGeoBatchFailed'): void
-  (e: 'sort', sortBy: string, sortOrder: 'asc' | 'desc'): void
-  (e: 'userClick', userId: number, email?: string): void
-}
 
 interface Props {
   rows: OpsErrorLog[]
@@ -49,7 +39,7 @@ interface Props {
 }
 
 export default function OpsErrorLogTable(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()
@@ -71,7 +61,7 @@ export default function OpsErrorLogTable(props: Props) {
 
     // 列序对齐管理端用量明细:身份(用户→Key→账号)→ 请求形态(平台→模型→端点→分组→类型)
     // → 结果(状态→消息)→ 时间→UA→IP→操作
-    const allColumns = computed<Column[]>(() => [
+    const allColumns = computed<DataColumn<OpsErrorLog>[]>(() => [
       { key: 'user', label: t('admin.ops.errorLog.user') },
       { key: 'api_key', label: t('admin.ops.errorLog.apiKey') },
       { key: 'account', label: t('admin.ops.errorLog.account') },
@@ -90,7 +80,7 @@ export default function OpsErrorLogTable(props: Props) {
     ])
 
     // 传入 visibleColumnKeys 时按其过滤(列设置);未传则全量(Ops 弹窗等使用方)
-    const columns = computed<Column[]>(() => {
+    const columns = computed<DataColumn<OpsErrorLog>[]>(() => {
       const visibleColumns = props.visibleColumnKeys
         ? allColumns.value.filter((c) => props.visibleColumnKeys!.includes(c.key))
         : allColumns.value
@@ -167,25 +157,6 @@ export default function OpsErrorLogTable(props: Props) {
       return { label: fallback, className: 'border border-[var(--surface-edge)] text-gray-800 dark:text-gray-200' }
     }
 
-    interface Props {
-      rows: OpsErrorLog[]
-      total: number
-      loading: boolean
-      page: number
-      pageSize: number
-      /** 用户邮箱可点击(emit userClick),仅在有弹窗承接的使用方开启 */
-      userClickable?: boolean
-      /** 列设置:仅显示这些 key 的列;不传则全量 */
-      visibleColumnKeys?: string[]
-      /** 运维弹窗优先展示时间和响应内容 */
-      summaryFirst?: boolean
-      /** Keep filters and pagination outside the bounded table viewport. */
-      workspace?: boolean
-      compact?: boolean
-      hideIpGeoToolbar?: boolean
-      activeRowKey?: number
-    }
-
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
 
     function onSort(key: string, order: 'asc' | 'desc') {
@@ -224,9 +195,9 @@ export default function OpsErrorLogTable(props: Props) {
       <div className={cls("flex h-full min-h-0 flex-col", { 'error-compact': props.compact, 'workspace-body gap-4': props.workspace }, props.className)}
               style={sty({ '--error-table-width': compactTableWidth.value + 'px' })}>
               <div className={cls("card flex min-h-0 flex-1 flex-col overflow-hidden", { 'workspace-table-card workspace-shell': props.workspace })}>
-                {!props.hideIpGeoToolbar ? <IpGeoBatchToolbar className={cls({ 'workspace-fixed': props.workspace })}
+                {!props.hideIpGeoToolbar ? <IpGeoBatchToolbar
                     ips={props.rows.map((r) => r.client_ip)}
-                    onFailed={($event: any) => emit('ipGeoBatchFailed')} /> : null}
+                    onFailed={() => emit('ipGeoBatchFailed')} /> : null}
                 <DataTable className={cls({ 'workspace-table-viewport': props.workspace })}
                   columns={columns.value}
                   data={props.rows}
@@ -278,7 +249,7 @@ export default function OpsErrorLogTable(props: Props) {
                         <button className={cls("shrink-0 rounded p-0.5 transition-colors hover:surface-hover hover:text-gray-600 dark:hover:text-gray-300 surface-control surface-muted", copiedUserAgent.value === row.user_agent ? 'text-green-500 hover:text-green-500' : '')}
                           type="button"
                           title={copiedUserAgent.value === row.user_agent ? t('keys.copied') : t('keys.copyToClipboard')}
-                          onClick={($event: any) => copyUserAgent(row.user_agent)}>
+                          onClick={() => copyUserAgent(row.user_agent)}>
                           <Icon className="h-3.5 w-3.5" name={copiedUserAgent.value === row.user_agent ? 'check' : 'copy'} size="sm" />
                         </button>
                       </div> : <span className="text-sm surface-muted">-</span>}</Fragment>), "cell-client_ip": ({ row }: any) => (<Fragment><div onClick={($event: any) => { $event.stopPropagation() }}>

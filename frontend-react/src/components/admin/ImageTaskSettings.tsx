@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/admin/ImageTaskSettings.vue
 import { useSetup, ref, reactive, computed, onMounted, useI18n, cls, toNumber, chkChecked, chkNext } from '@/lib/vueCompat'
@@ -26,7 +25,7 @@ interface StorageForm {
 }
 
 export default function ImageTaskSettings(props: any) {
-  const $s = useSetup((props: any) => {
+  const $s = useSetup(function useSetupState() {
 
 
     const { t } = useI18n()

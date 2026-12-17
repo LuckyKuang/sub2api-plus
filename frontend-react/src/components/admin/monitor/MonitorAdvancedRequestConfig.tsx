@@ -1,8 +1,6 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/admin/monitor/MonitorAdvancedRequestConfig.vue
 import { useSetup, ref, computed, watch, useI18n, cls, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import type { APIMode, BodyOverrideMode, Provider } from '@/api/admin/channelMonitor'
 import {
   supportsStreamProbe,
@@ -31,7 +29,7 @@ interface Props {
 }
 
 export default function MonitorAdvancedRequestConfig(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -261,7 +259,7 @@ export default function MonitorAdvancedRequestConfig(props: Props) {
                       <button className="flex-none rounded p-1 hover:bg-red-50/25 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-400 surface-control surface-muted"
                         type="button"
                         title={t('common.delete')}
-                        onClick={($event: any) => removeRow(i)}>
+                        onClick={() => removeRow(i)}>
                         <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path>
                         </svg>
@@ -284,7 +282,7 @@ export default function MonitorAdvancedRequestConfig(props: Props) {
                 <div className="grid grid-cols-3 gap-3">
                   {vFor(bodyModeOptions.value, (opt) => (<button className={cls("rounded-lg border-2 px-3 py-2 text-sm font-medium transition-colors surface-control", bodyModeButtonClass(opt.value))}
                       type="button"
-                      onClick={($event: any) => updateBodyMode(opt.value)}
+                      onClick={() => updateBodyMode(opt.value)}
                       key={opt.value}>{opt.label}</button>))}
                 </div>
                 <p className="mt-1 text-xs surface-muted">{bodyModeHint.value}</p>
@@ -298,7 +296,7 @@ export default function MonitorAdvancedRequestConfig(props: Props) {
                       onClick={formatBody}>{t('admin.channelMonitor.advanced.bodyJsonFormat')}</button>
                   </div>
                   <textarea className="input font-mono text-xs"
-                    rows="10"
+                    rows={10}
                     placeholder={bodyPlaceholder.value}
                     spellCheck="false"
                     onBlur={commitBody}

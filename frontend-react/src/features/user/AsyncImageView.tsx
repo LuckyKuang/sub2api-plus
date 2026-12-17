@@ -1,8 +1,7 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from ../../../../../../parity/tmp/AsyncImageView.vue
 import { useSetup, ref, reactive, computed, onMounted, onBeforeUnmount, useI18n, cls, vFor, toNumber, withDefaults } from '@/lib/vueCompat'
-import { Fragment } from 'react'
+import { Fragment, type ChangeEvent } from 'react'
 import { keysAPI } from '@/api'
 import { AsyncImageDownloadValidationError, listAsyncImageModels, preferredAsyncImageModel, saveAsyncImageBlob, submitAsyncImageEdit, submitAsyncImageGeneration } from '@/api/asyncImage'
 import { deleteUserImageTask, downloadUserImageTaskZip, getUserImageTask, getUserImageTaskFilters, listUserImageTasks, type ConsoleImageTask, type ImageTaskHistoryFilters } from '@/api/imageTasks'
@@ -10,13 +9,13 @@ import { keyAllowsAsyncImage } from '@/lib/vueAsyncImageAccess'
 import { adminSupportContext } from '@/utils/adminSupportContext'
 import { useAppStore } from '@/lib/vueCompatServices'
 import { DEFAULT_GEMINI_ASPECT_RATIO, GEMINI_ASPECT_RATIOS, GEMINI_IMAGE_SIZES, imageModelFamily, isGPTImage2, isGPTImage2ExperimentalSize, validateGPTImage2CustomSize } from '@/utils/asyncImageSize'
-import type { Column } from '@/components/common/types'
+import type { DataColumn } from '@/components/common/DataTable'
+import { Select, type SelectOption } from '@/components/common/Select'
+import { DateTimePicker } from '@/components/common/DateTimePicker'
 import type { ApiKey } from '@/types'
 import { TablePageLayout } from '@/components/layout/TablePageLayout'
-import { Select } from '@/components/common/Select'
-import { DateTimePicker } from '@/components/common/DateTimePicker'
-import { Icon } from '@/components/common/Icon'
 import { DataTable } from '@/components/common/DataTable'
+import { Icon } from '@/components/common/Icon'
 import { ImageTaskThumbnail } from '@/features/user/imageTasks/ImageTaskThumbnail'
 import { Pagination } from '@/components/common/Pagination'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
@@ -38,7 +37,7 @@ interface Props { embedded?: boolean; canSubmit?: boolean
 
 export default function AsyncImageView(rawProps: Props) {
   const props = withDefaults(rawProps, { canSubmit: false })
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const POLL_INTERVAL_MS = 3000
@@ -49,10 +48,6 @@ export default function AsyncImageView(rawProps: Props) {
     const MAX_EDIT_UPLOAD_TOTAL_BYTES = 40 * 1024 * 1024
     const supportedEditImageTypes = new Set(['image/png', 'image/jpeg', 'image/webp'])
     const supportedMaskImageTypes = new Set(['image/png', 'image/webp'])
-
-    // One table row per task at every desktop width: the user console's per-record
-    // card fallback stacked a task into several rows inside the mode shell.
-    const shellProps = computed(() => props.embedded ? { class: 'image-task-embedded' } : { appearance: 'user', workspace: true })
 
     const { t } = useI18n()
     const appStore = useAppStore()
@@ -140,15 +135,15 @@ export default function AsyncImageView(rawProps: Props) {
         { value: 'custom', label: t('asyncImage.create.sizeCustom') },
       ]
     })
-    const columns = computed<Column[]>(() => [
-      { key: 'prompt_preview', label: t('asyncImage.columns.prompt'), sortable: false, class: 'min-w-[240px] max-w-[320px]' },
-      { key: 'model', label: t('asyncImage.columns.model'), sortable: false, class: 'w-40' },
-      { key: 'request_type', label: t('asyncImage.columns.type'), sortable: false, class: 'w-24 text-center' },
-      { key: 'status', label: t('asyncImage.columns.status'), sortable: false, class: 'w-28 text-center' },
-      { key: 'result', label: t('asyncImage.columns.result'), sortable: false, class: 'w-[120px] text-center' },
-      { key: 'duration', label: t('asyncImage.columns.duration'), sortable: false, class: 'w-28 text-right' },
-      { key: 'created_at', label: t('asyncImage.columns.createdAt'), sortable: false, class: 'w-44' },
-      { key: 'actions', label: t('asyncImage.columns.actions'), sortable: false, class: 'w-24 text-center' },
+    const columns = computed<DataColumn<ConsoleImageTask>[]>(() => [
+      { key: 'prompt_preview', label: t('asyncImage.columns.prompt'), sortable: false, className: 'min-w-[240px] max-w-[320px]' },
+      { key: 'model', label: t('asyncImage.columns.model'), sortable: false, className: 'w-40' },
+      { key: 'request_type', label: t('asyncImage.columns.type'), sortable: false, className: 'w-24 text-center' },
+      { key: 'status', label: t('asyncImage.columns.status'), sortable: false, className: 'w-28 text-center' },
+      { key: 'result', label: t('asyncImage.columns.result'), sortable: false, className: 'w-[120px] text-center' },
+      { key: 'duration', label: t('asyncImage.columns.duration'), sortable: false, className: 'w-28 text-right' },
+      { key: 'created_at', label: t('asyncImage.columns.createdAt'), sortable: false, className: 'w-44' },
+      { key: 'actions', label: t('asyncImage.columns.actions'), sortable: false, className: 'w-24 text-center' },
     ])
 
     function formatDate(timestamp: number) {
@@ -256,7 +251,7 @@ export default function AsyncImageView(rawProps: Props) {
       try {
         const loadedKeys = [] as ApiKey[]
         let page = 1
-        while (true) {
+        for (;;) {
           const response = await keysAPI.list(page, 100, { sort_by: 'created_at', sort_order: 'desc' })
           if (disposed) return
           loadedKeys.push(...(response.items || []))
@@ -326,7 +321,7 @@ export default function AsyncImageView(rawProps: Props) {
       return ''
     }
 
-    function handleReferenceImageFiles(event: Event) {
+    function handleReferenceImageFiles(event: ChangeEvent<HTMLInputElement>) {
       const input = event.target as HTMLInputElement
       const files = Array.from(input.files || [])
       input.value = ''
@@ -347,7 +342,7 @@ export default function AsyncImageView(rawProps: Props) {
       editImages.value.push(...files.map(file => ({ file, url: URL.createObjectURL(file) })))
     }
 
-    function handleMaskImageFile(event: Event) {
+    function handleMaskImageFile(event: ChangeEvent<HTMLInputElement>) {
       const input = event.target as HTMLInputElement
       const file = input.files?.[0]
       input.value = ''
@@ -636,17 +631,15 @@ export default function AsyncImageView(rawProps: Props) {
                             searchable={false}
                             data-testid="async-image-platform-filter"
                             aria-label={t('asyncImage.filters.allPlatforms')}
-                            onChange={applyFilters}
-                            value={filters.platform}
-                            onChange={(v: any) => { filters.platform = v }} />
+                                                        value={filters.platform}
+                            onChange={(v: any) => { filters.platform = v; applyFilters() }} />
                         </div>
                         <div className="filter-field">
                           <Select options={modelFilterOptions.value}
                             aria-label={t('asyncImage.filters.modelPlaceholder')}
                             data-testid="async-image-model-filter"
-                            onChange={applyFilters}
-                            value={filters.model}
-                            onChange={(v: any) => { filters.model = v }} />
+                                                        value={filters.model}
+                            onChange={(v: any) => { filters.model = v; applyFilters() }} />
                         </div>
                         <div className="filter-field">
                           <Select options={statusFilterOptions.value}
@@ -654,27 +647,24 @@ export default function AsyncImageView(rawProps: Props) {
                             searchable={false}
                             data-testid="async-image-status-filter"
                             aria-label={t('asyncImage.filters.allStatuses')}
-                            onChange={applyFilters}
-                            value={filters.status}
-                            onChange={(v: any) => { filters.status = v }} />
+                                                        value={filters.status}
+                            onChange={(v: any) => { filters.status = v; applyFilters() }} />
                         </div>
                         <div className="filter-field filter-field--date">
                           <DateTimePicker max={filters.until || undefined}
                             aria-label={t('asyncImage.filters.since')}
                             placeholder={t('asyncImage.filters.since')}
                             data-testid="async-image-since-filter"
-                            onChange={applyFilters}
-                            value={filters.since}
-                            onChange={(v: any) => { filters.since = v }} />
+                                                        value={filters.since}
+                            onChange={(v: any) => { filters.since = v; applyFilters() }} />
                         </div>
                         <div className="filter-field filter-field--date">
                           <DateTimePicker min={filters.since || undefined}
                             aria-label={t('asyncImage.filters.until')}
                             placeholder={t('asyncImage.filters.until')}
                             data-testid="async-image-until-filter"
-                            onChange={applyFilters}
-                            value={filters.until}
-                            onChange={(v: any) => { filters.until = v }} />
+                                                        value={filters.until}
+                            onChange={(v: any) => { filters.until = v; applyFilters() }} />
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-2 xl:flex-shrink-0">
@@ -707,13 +697,13 @@ export default function AsyncImageView(rawProps: Props) {
                           type="button"
                           title={t('asyncImage.actions.view')}
                           data-testid={`view-task-${row.task_id}`}
-                          onClick={($event: any) => openTask(row)}><Icon name="eye" size="sm" /></button>
+                          onClick={() => openTask(row)}><Icon name="eye" size="sm" /></button>
                         {canDeleteTask(row) ? <button className="icon-button icon-button-danger"
                             type="button"
                             disabled={deletingTaskId.value === row.task_id}
                             title={t('asyncImage.actions.delete')}
                             data-testid={`delete-task-${row.task_id}`}
-                            onClick={($event: any) => deleteTarget.value = row}>
+                            onClick={() => deleteTarget.value = row}>
                             <Icon className={cls(deletingTaskId.value === row.task_id ? 'animate-spin' : '')}
                               name={deletingTaskId.value === row.task_id ? 'refresh' : 'trash'}
                               size="sm" />
@@ -731,7 +721,7 @@ export default function AsyncImageView(rawProps: Props) {
                       disabled={loadingTasks.value}
                       onPageChange={handlePageChange} /> : null}</Fragment>} />
               <BaseDialog open={showCreateDialog.value} title={t('asyncImage.create.title')} width="wide" onClose={closeCreateDialog}>
-                <form className="space-y-5" onSubmit={($event: any) => { $event.preventDefault(); submitTask($event) }}>
+                <form className="space-y-5" onSubmit={event => { event.preventDefault(); submitTask() }}>
                   {eligibleKeys.value.length === 0 ? <div className="rounded border border-amber-200 bg-amber-50/[0.15] px-3 py-2 text-sm text-amber-800 dark:border-amber-800/60 dark:bg-amber-900/20 dark:text-amber-200">{t('asyncImage.create.noKeys')}</div> : <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div className="sm:col-span-2">
                         <span className="input-label">{t('asyncImage.create.mode')}</span>
@@ -739,32 +729,30 @@ export default function AsyncImageView(rawProps: Props) {
                           <button className={cls("segmented-option", { 'is-active': form.mode === 'generation' })}
                             type="button"
                             disabled={submitting.value}
-                            onClick={($event: any) => form.mode = 'generation'}>{t('asyncImage.create.generation')}</button>
+                            onClick={() => form.mode = 'generation'}>{t('asyncImage.create.generation')}</button>
                           <button className={cls("segmented-option", { 'is-active': form.mode === 'edit' })}
                             type="button"
                             disabled={submitting.value}
-                            onClick={($event: any) => form.mode = 'edit'}>{t('asyncImage.create.edit')}</button>
+                            onClick={() => form.mode = 'edit'}>{t('asyncImage.create.edit')}</button>
                         </div>
                       </div>
                       <label className="block">
                         <span className="input-label">{t('asyncImage.create.apiKey')}</span>
                         <Select className="w-full"
                           disabled={submitting.value}
-                          onChange={loadFormModels}
                           searchable={false}
                           options={eligibleKeys.value.map(key => ({ value: key.id, label: key.name }))}
                           value={form.apiKeyId}
-                          onChange={(v: any) => { form.apiKeyId = v }} />
+                          onChange={(v: any) => { form.apiKeyId = v; void loadFormModels() }} />
                       </label>
                       <label className="block">
                         <span className="input-label">{t('asyncImage.create.model')}</span>
                         <Select className="w-full"
                           disabled={loadingModels.value || availableModels.value.length === 0 || submitting.value}
-                          onChange={onModelChanged}
                           searchable={false}
                           options={[...(loadingModels.value ? [{ value: '', label: t('asyncImage.create.modelsLoading'), disabled: true }] : []), ...(!(loadingModels.value) && (availableModels.value.length === 0) ? [{ value: '', label: t('asyncImage.create.noModels'), disabled: true }] : []), ...availableModels.value.map(model => ({ value: model, label: model }))]}
                           value={form.model}
-                          onChange={(v: any) => { form.model = v }} />
+                          onChange={(v: any) => { form.model = v; onModelChanged() }} />
                       </label>
                       <label className="block sm:col-span-2">
                         <span className="input-label">{t('asyncImage.create.prompt')}</span>
@@ -800,7 +788,7 @@ export default function AsyncImageView(rawProps: Props) {
                                       type="button"
                                       title={t('asyncImage.create.removeReferenceImage')}
                                       disabled={submitting.value}
-                                      onClick={($event: any) => removeReferenceImage(index)}><Icon name="x" size="xs" /></button>
+                                      onClick={() => removeReferenceImage(index)}><Icon name="x" size="xs" /></button>
                                     <p className="truncate px-2 py-1.5 text-xs surface-muted" title={image.file.name}>{image.file.name}</p>
                                   </div>))}
                               </div> : <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">{t('asyncImage.create.referenceImageRequired')}</p>}
@@ -904,7 +892,7 @@ export default function AsyncImageView(rawProps: Props) {
               <BaseDialog open={!!selectedTask.value}
                 title={t('asyncImage.detail.title')}
                 width="extra-wide"
-                onClose={($event: any) => selectedTask.value = null}>
+                onClose={() => selectedTask.value = null}>
                 {selectedTask.value ? <div className="space-y-5">
                     <div className="surface-subcard grid grid-cols-1 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-6">
                       <div>
@@ -961,7 +949,7 @@ export default function AsyncImageView(rawProps: Props) {
                         <div className={cls("grid items-start justify-items-center gap-4", selectedTask.value.thumbnail_urls.length > 1 ? 'sm:grid-cols-2' : '')}>
                           {vFor(taskThumbnails(selectedTask.value), (url, index) => (<ImageTaskThumbnail className="max-h-[65dvh] max-w-full rounded text-sm"
                               src={url}
-                              placeholder={thumbnailPlaceholder(selectedTask.value)}
+                              placeholder={thumbnailPlaceholder(selectedTask.value!)}
                               key={index} />))}
                         </div>
                       </div> : <p className="text-sm surface-muted">{t('common.loading')}</p>}
@@ -975,7 +963,7 @@ export default function AsyncImageView(rawProps: Props) {
                 loading={!!deletingTaskId.value}
                 danger
                 onConfirm={confirmDeleteTask}
-                onClose={($event: any) => deleteTarget.value = null} />
+                onClose={() => deleteTarget.value = null} />
             </div>
     </>
   )

@@ -1,8 +1,6 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/admin/settings/RechargeBonusTierEditor.vue
 import { useSetup, computed, useI18n, cls, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import {
   MAX_RECHARGE_BONUS_PERCENT,
   MAX_RECHARGE_BONUS_TIERS,
@@ -32,7 +30,7 @@ interface Props {
 }
 
 export default function RechargeBonusTierEditor(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()
@@ -154,7 +152,7 @@ export default function RechargeBonusTierEditor(props: Props) {
                         type="button"
                         aria-pressed={currentMode.value === option.value}
                         data-testid={`recharge-bonus-mode-${option.value}`}
-                        onClick={($event: any) => setMode(option.value)}
+                        onClick={() => setMode(option.value)}
                         key={option.value}>{option.label}</button>))}
                   </div>
                   <span className="text-xs surface-muted">
@@ -201,7 +199,7 @@ export default function RechargeBonusTierEditor(props: Props) {
                             type="button"
                             title={t('admin.settings.payment.rechargeBonus.removeTier')}
                             data-testid="recharge-bonus-tier-remove"
-                            onClick={($event: any) => removeTier(index)}><Icon name="x" size="sm" /></button>
+                            onClick={() => removeTier(index)}><Icon name="x" size="sm" /></button>
                           {rowError(index) ? <p className="col-span-3 -mt-1 text-xs text-red-600 dark:text-red-400" data-testid="recharge-bonus-tier-error">{t(`admin.settings.payment.rechargeBonus.${rowError(index)}`)}</p> : rowIncomplete(index) ? <p className="col-span-3 -mt-1 text-xs surface-muted" data-testid="recharge-bonus-tier-incomplete">{t('admin.settings.payment.rechargeBonus.incompleteRow')}</p> : null}
                         </div>))}
                     </div>
@@ -214,7 +212,7 @@ export default function RechargeBonusTierEditor(props: Props) {
                   <label className="input-label">{t('admin.settings.payment.rechargeBonus.noticeLabel')}</label>
                   <textarea className="input"
                     value={props.notice ?? ''}
-                    rows="3"
+                    rows={3}
                     placeholder={t('admin.settings.payment.rechargeBonus.noticePlaceholder')}
                     data-testid="recharge-bonus-notice-input"
                     onInput={($event: any) => emit('update:notice', ($event.target as HTMLTextAreaElement).value)}></textarea>

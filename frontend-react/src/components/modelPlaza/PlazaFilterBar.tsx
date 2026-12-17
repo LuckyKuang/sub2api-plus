@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/modelPlaza/PlazaFilterBar.vue
 import { useSetup, ref, computed, useI18n, cls, sty, vFor } from '@/lib/vueCompat'
-import { Fragment, useId } from 'react'
+import { useId } from 'react'
 import { platformLabel } from '@/utils/platformColors'
 import { Icon } from '@/components/common/Icon'
 import { Select } from '@/components/common/Select'
@@ -32,7 +31,7 @@ function __refSetter(refObj: any) {
 
 export default function PlazaFilterBar(props: Props) {
   const __uid = useId()
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -126,14 +125,14 @@ export default function PlazaFilterBar(props: Props) {
                       type="button"
                       aria-expanded={expanded.value}
                       aria-controls={advancedFiltersId}
-                      onClick={($event: any) => expanded.value = !expanded.value}><Icon name="filter" size="sm" aria-hidden="true" />{" "}{t('common.filter')}</button>
+                      onClick={() => { expanded.value = !expanded.value }}><Icon name="filter" size="sm" aria-hidden="true" />{" "}{t('common.filter')}</button>
                     {props.showViewSwitch ? <div className="segmented-control h-[var(--control-height)]" role="group" aria-label={t('modelPlaza.filters.view')}>
-                        {vFor(modes, (mode) => (<button className="segmented-option"
+                        {vFor(modes.slice(), (mode) => (<button className="segmented-option"
                             type="button"
                             aria-pressed={props.view === mode.value}
                             aria-label={t(mode.label)}
                             title={t(mode.label)}
-                            onClick={($event: any) => $emit('update:view', mode.value)}
+                            onClick={() => $emit('update:view', mode.value)}
                             key={mode.value}>
                             <Icon name={mode.icon} size="sm" aria-hidden="true" />
                             <span className="hidden sm:inline">{t(mode.label)}</span>
@@ -166,11 +165,11 @@ export default function PlazaFilterBar(props: Props) {
                   {props.platform !== 'all' ? <button className="btn btn-secondary btn-xs"
                       type="button"
                       aria-label={t('modelPlaza.filters.remove', { filter: platformLabel(props.platform) })}
-                      onClick={($event: any) => $emit('update:platform', 'all')}>{platformLabel(props.platform)}{" "}<Icon name="x" size="xs" aria-hidden="true" /></button> : null}
+                      onClick={() => $emit('update:platform', 'all')}>{platformLabel(props.platform)}{" "}<Icon name="x" size="xs" aria-hidden="true" /></button> : null}
                   {props.rate !== 'all' ? <button className="btn btn-secondary btn-xs"
                       type="button"
                       aria-label={t('modelPlaza.filters.remove', { filter: props.rate + '×' })}
-                      onClick={($event: any) => $emit('update:rate', 'all')}>{props.rate}{"× "}<Icon name="x" size="xs" aria-hidden="true" /></button> : null}
+                      onClick={() => $emit('update:rate', 'all')}>{props.rate}{"× "}<Icon name="x" size="xs" aria-hidden="true" /></button> : null}
                 </div> : null}
             </div>
     </>

@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/admin/user/UserPlatformQuotaModal.vue
 import { useSetup, ref, reactive, computed, watch, useI18n, vFor, toNumber } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -26,7 +25,7 @@ interface Props { show: boolean; user: AdminUser | null
 }
 
 export default function UserPlatformQuotaModal(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -215,9 +214,9 @@ export default function UserPlatformQuotaModal(props: Props) {
       <BaseDialog open={props.show}
               title={t('admin.users.platformQuota.title')}
               width="wide"
-              onClose={($event: any) => $emit('close')}
+              onClose={() => $emit('close')}
               footer={<Fragment><div className="flex justify-end gap-3">
-                  <button className="btn btn-secondary" type="button" onClick={($event: any) => $emit('close')}>{t('admin.users.platformQuota.cancel')}</button>
+                  <button className="btn btn-secondary" type="button" onClick={() => $emit('close')}>{t('admin.users.platformQuota.cancel')}</button>
                   <button className="btn btn-primary" type="button" disabled={submitting.value || loading.value} onClick={onSave}>
                     {submitting.value ? t('admin.users.platformQuota.saving') : t('admin.users.platformQuota.save')}
                   </button>
@@ -252,7 +251,7 @@ export default function UserPlatformQuotaModal(props: Props) {
                                     type="button"
                                     disabled={!!resetting[`${row.platform}.daily`] || !savedConfigured.value.has(row.platform)}
                                     title={t(savedConfigured.value.has(row.platform) ? 'admin.users.platformQuota.reset.button' : 'admin.users.platformQuota.reset.unavailable')}
-                                    onClick={($event: any) => onReset(row.platform, 'daily')}>↻</button>
+                                    onClick={() => onReset(row.platform, 'daily')}>↻</button>
                                 </div>
                               </td>
                               <td className="px-3 py-2">
@@ -268,7 +267,7 @@ export default function UserPlatformQuotaModal(props: Props) {
                                     type="button"
                                     disabled={!!resetting[`${row.platform}.weekly`] || !savedConfigured.value.has(row.platform)}
                                     title={t(savedConfigured.value.has(row.platform) ? 'admin.users.platformQuota.reset.button' : 'admin.users.platformQuota.reset.unavailable')}
-                                    onClick={($event: any) => onReset(row.platform, 'weekly')}>↻</button>
+                                    onClick={() => onReset(row.platform, 'weekly')}>↻</button>
                                 </div>
                               </td>
                               <td className="px-3 py-2">
@@ -284,7 +283,7 @@ export default function UserPlatformQuotaModal(props: Props) {
                                     type="button"
                                     disabled={!!resetting[`${row.platform}.monthly`] || !savedConfigured.value.has(row.platform)}
                                     title={t(savedConfigured.value.has(row.platform) ? 'admin.users.platformQuota.reset.button' : 'admin.users.platformQuota.reset.unavailable')}
-                                    onClick={($event: any) => onReset(row.platform, 'monthly')}>↻</button>
+                                    onClick={() => onReset(row.platform, 'monthly')}>↻</button>
                                 </div>
                               </td>
                               <td className="px-3 py-2 text-xs surface-muted">

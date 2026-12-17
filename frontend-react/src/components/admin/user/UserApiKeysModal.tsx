@@ -1,8 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/admin/user/UserApiKeysModal.vue
 import { useSetup, ref, computed, watch, onMounted, onUnmounted, useI18n, cls, sty, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import { Portal } from '@/components/common/overlay'
 import { useAppStore } from '@/lib/vueCompatServices'
 import { adminAPI } from '@/api/admin'
@@ -23,7 +21,7 @@ const __refCache = new WeakMap<object, (el: any) => void>()
 function __refSetter(refObj: any) { let fn = __refCache.get(refObj); if (!fn) { fn = (el: any) => { if (refObj && typeof refObj === 'object' && '_v' in refObj) refObj._v = el; else refObj.value = el }; __refCache.set(refObj, fn) } return fn }
 
 export default function UserApiKeysModal(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -214,7 +212,7 @@ export default function UserApiKeysModal(props: Props) {
                             <div className="flex items-center gap-1">
                               <span>{t('admin.users.group')}:</span>
                               <button className="-mx-1 -my-0.5 flex cursor-pointer items-center gap-1 rounded-md px-1 py-0.5 transition-colors hover:surface-hover surface-control"
-                                onClick={($event: any) => openGroupSelector(key)}
+                                onClick={() => openGroupSelector(key)}
                                 disabled={updatingKeyIds.value.has(key.id)}
                                 ref={getGroupButtonRef(key.id)}>
                                 {key.group_id && key.group ? <GroupBadge name={key.group.name}
@@ -251,7 +249,7 @@ export default function UserApiKeysModal(props: Props) {
                     ? 'bg-primary-50/[0.15] dark:bg-primary-900/20'
                     : 'hover:surface-hover dark:hover:surface-hover'
                 ])}
-                      onClick={($event: any) => changeGroup(selectedKeyForGroup.value!, null)}>
+                      onClick={() => changeGroup(selectedKeyForGroup.value!, null)}>
                       <span className="italic surface-muted">{t('admin.users.none')}</span>
                       {!selectedKeyForGroup.value?.group_id ? <svg className="ml-auto h-4 w-4 shrink-0 text-primary-600 dark:text-primary-400"
                           fill="none"
@@ -265,7 +263,7 @@ export default function UserApiKeysModal(props: Props) {
                     ? 'bg-primary-50/[0.15] dark:bg-primary-900/20'
                     : 'hover:surface-hover dark:hover:surface-hover'
                 ])}
-                        onClick={($event: any) => changeGroup(selectedKeyForGroup.value!, group.id)}
+                        onClick={() => changeGroup(selectedKeyForGroup.value!, group.id)}
                         key={group.id}>
                         <GroupOptionItem name={group.name}
                           platform={group.platform}

@@ -1,8 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/user/UserPlatformQuotaCell.vue
 import { useSetup, computed, useI18n, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import type { PlatformQuotaItem } from '@/api/admin/users'
 import { listPlatformIds } from '@/constants/platformCatalog'
 
@@ -13,7 +11,7 @@ interface Props { quotas?: PlatformQuotaItem[]
 }
 
 export default function UserPlatformQuotaCell(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()

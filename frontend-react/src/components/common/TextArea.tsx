@@ -1,8 +1,7 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/common/TextArea.vue
 import { useSetup, ref, computed, cls, withDefaults } from '@/lib/vueCompat'
-import { Fragment, useImperativeHandle } from 'react'
+import { useImperativeHandle, type FormEvent } from 'react'
 
 interface Props {
   modelValue: string | null | undefined
@@ -38,28 +37,15 @@ export default function TextArea(rawProps: Props) {
   readonly: false,
   rows: 3
 })
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
-
-    interface Props {
-      modelValue: string | null | undefined
-      label?: string
-      placeholder?: string
-      disabled?: boolean
-      required?: boolean
-      readonly?: boolean
-      error?: string
-      hint?: string
-      id?: string
-      rows?: number | string
-    }
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
 
     const textAreaRef = ref<HTMLTextAreaElement | null>(null)
     const placeholderText = computed(() => props.placeholder || '')
 
-    const onInput = (event: Event) => {
+    const onInput = (event: FormEvent<HTMLTextAreaElement>) => {
       const value = (event.target as HTMLTextAreaElement).value
       emit('update:modelValue', value)
     }
@@ -71,7 +57,7 @@ export default function TextArea(rawProps: Props) {
     return { onInput, textAreaRef, placeholderText, $expose }
   }, props)
   const { onInput, textAreaRef, placeholderText } = $s
-  useImperativeHandle((props as any).ref, () => $s.$expose, [])
+  useImperativeHandle((props as any).ref, () => $s.$expose, [$s.$expose])
   const $emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
   return (
     <>
@@ -84,12 +70,12 @@ export default function TextArea(rawProps: Props) {
                 props.disabled ? 'cursor-not-allowed surface-inset opacity-60' : ''
               ])}
                   id={props.id}
-                  value={props.modelValue}
+                  value={props.modelValue ?? ''}
                   disabled={props.disabled}
                   required={props.required}
                   placeholder={placeholderText.value}
                   readOnly={props.readonly}
-                  rows={props.rows}
+                  rows={Number(props.rows)}
                   onInput={onInput}
                   onChange={($event: any) => $emit('change', ($event.target as HTMLTextAreaElement).value)}
                   onBlur={($event: any) => $emit('blur', $event)}

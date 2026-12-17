@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
 // Ported 1:1 from frontend/src/components/admin/account/ReAuthAccountModal.vue
 import { useSetup, ref, computed, watch, useI18n, cls, looseEq, onScopeDispose } from '@/lib/vueCompat'
 import { Fragment, useState } from 'react'
@@ -32,8 +32,6 @@ interface OAuthFlowExposed {
   reset: () => void
 }
 
-type ReauthOwner = ReturnType<typeof captureOwner>
-
 interface Props {
   show: boolean
   account: Account | null
@@ -45,16 +43,11 @@ interface Props {
 
 export default function ReAuthAccountModal(props: Props) {
   const [, setOauthFlowRevision] = useState(0)
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     // Type for exposed OAuthAuthorizationFlow component
     // Note: defineExpose automatically unwraps refs, so we use the unwrapped types
-
-    interface Props {
-      show: boolean
-      account: Account | null
-    }
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
 
@@ -81,6 +74,7 @@ export default function ReAuthAccountModal(props: Props) {
     const reauthGeneration = ref(0)
     const hasLegacyOAuthFlow = computed(() => ['openai', 'grok', 'anthropic', 'gemini', 'antigravity'].includes(props.account?.platform || ''))
     const captureOwner = () => ({ generation: reauthGeneration.value, account: props.account, expectedOwner: props.account?.oauth_credential_owner || '' })
+    type ReauthOwner = ReturnType<typeof captureOwner>
 
     const ownsFlow = (owner: ReauthOwner) => props.show && owner.account !== null && owner.generation === reauthGeneration.value
 

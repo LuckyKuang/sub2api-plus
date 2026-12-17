@@ -1,8 +1,6 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/views/user/ProfileView.vue
 import { useSetup, ref, computed, onMounted, useI18n, cls } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import { isWeChatWebOAuthEnabled } from '@/api/auth'
 import { useAppStore } from '@/lib/vueCompatServices'
 import { useUserView as useAuthStore } from '@/lib/vueCompatServices'
@@ -15,9 +13,9 @@ import ProfilePasskeyCard from '@/components/user/profile/ProfilePasskeyCard'
 import { useSupportReadonlyDom } from '@/lib/vueSupportReadonlyDom'
 import './profilePage.css'
 
-export default function ProfilePage(props: any) {
+export default function ProfilePage({ className }: { className?: string } = {}) {
   useSupportReadonlyDom()
-  const $s = useSetup((props: any) => {
+  const $s = useSetup(function useSetupState() {
 
 
     const { t } = useI18n()
@@ -71,11 +69,11 @@ export default function ProfilePage(props: any) {
     })
 
     return { t, user, linuxdoOAuthEnabled, dingtalkOAuthEnabled, oidcOAuthEnabled, oidcOAuthProviderName, wechatOAuthEnabled, wechatOAuthOpenEnabled, wechatOAuthMPEnabled, contactInfo, systemDefaultThreshold, balanceLowNotifyEnabled, passkeyEnabled }
-  }, props)
+  })
   const { t, user, linuxdoOAuthEnabled, dingtalkOAuthEnabled, oidcOAuthEnabled, oidcOAuthProviderName, wechatOAuthEnabled, wechatOAuthOpenEnabled, wechatOAuthMPEnabled, contactInfo, systemDefaultThreshold, balanceLowNotifyEnabled, passkeyEnabled } = $s
   return (
     <>
-      <div className={cls("space-y-6", props.className)} data-testid="profile-shell">
+      <div className={cls("space-y-6", className)} data-testid="profile-shell">
               <ProfileInfoCard user={user.value}
                 linuxdoEnabled={linuxdoOAuthEnabled.value}
                 dingtalkEnabled={dingtalkOAuthEnabled.value}

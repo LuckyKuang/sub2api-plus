@@ -1,7 +1,7 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks */ // @ts-nocheck
-import './MonitorPlatformManager.css'// Ported 1:1 from frontend/src/features/channel-monitor-v2/MonitorPlatformManager.vue
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks */
+import './MonitorPlatformManager.css'
+import type { MouseEvent } from 'react'// Ported 1:1 from frontend/src/features/channel-monitor-v2/MonitorPlatformManager.vue
 import { useSetup, ref, computed, watch, onBeforeUnmount, useI18n, cls, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import { getModelCatalog, type MonitorModelCatalogItem, type MonitorPlatformConfig } from '@/api/channelMonitorV2'
 import { CONCRETE_PLATFORM_OPTIONS } from '@/constants/platforms'
 import { platformLabel as getPlatformLabel } from '@/utils/platformColors'
@@ -20,7 +20,7 @@ interface Props { modelValue: MonitorPlatformConfig[]; groupIds: number[]; disab
 }
 
 export default function MonitorPlatformManager(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -76,7 +76,7 @@ export default function MonitorPlatformManager(props: Props) {
       selection.value = []
     }
     function updateActive(value: MonitorPlatformConfig) { commit(props.modelValue.map(platform => platform.platform === value.platform ? value : platform)) }
-    function setMode(mode: 'all' | 'selected') { if (active.value && displayMode(active.value) !== mode) updateActive({ ...active.value, model_display_mode: mode }) }
+    function setMode(mode: 'all' | 'selected') { if (active.value && displayMode(active.value!) !== mode) updateActive({ ...active.value, model_display_mode: mode }) }
     function addPlatform() {
       if (!availablePlatforms.value.some(option => option.value === newPlatform.value)) return
       const id = newPlatform.value
@@ -88,7 +88,7 @@ export default function MonitorPlatformManager(props: Props) {
     function undo() { if (undoSnapshot.value && !props.disabled) { emit('update:modelValue', clonePlatforms(undoSnapshot.value)); undoSnapshot.value = null; selection.value = [] } }
     function toggleModel(model: string) { selection.value = selection.value.includes(model) ? selection.value.filter(value => value !== model) : [...selection.value, model] }
     function selectVisible(checked: boolean) { selection.value = checked ? normalizeModelIds([...selection.value, ...visibleModels.value]) : selection.value.filter(model => !visibleModels.value.includes(model)) }
-    function openPicker(event: MouseEvent) { pickerAnchor.value = event.currentTarget as HTMLElement; pickerExclude.value = tab.value === 'excluded'; pickerOpen.value = true }
+    function openPicker(event: MouseEvent<HTMLButtonElement>) { pickerAnchor.value = event.currentTarget; pickerExclude.value = tab.value === 'excluded'; pickerOpen.value = true }
     function applyPicker(models: string[]) { act(pickerExclude.value ? 'exclude' : 'name', models); tab.value = pickerExclude.value ? 'excluded' : 'named' }
     async function loadCatalog() {
       const revision = ++catalogRevision
@@ -144,7 +144,7 @@ export default function MonitorPlatformManager(props: Props) {
                         aria-expanded={addingPlatform.value}
                         aria-label={t('channelMonitorV2.settings.addPlatform')}
                         data-testid="open-add-platform"
-                        onClick={($event: any) => addingPlatform.value = !addingPlatform.value}><Icon name="plus" size="sm" /></button> : null}
+                        onClick={() => addingPlatform.value = !addingPlatform.value}><Icon name="plus" size="sm" /></button> : null}
                   </div>
                   {addingPlatform.value && availablePlatforms.value.length ? <div className="surface-subcard mb-3 space-y-2 p-2">
                       <Select searchable={true}
@@ -153,7 +153,7 @@ export default function MonitorPlatformManager(props: Props) {
                         aria-label={t('channelMonitorV2.settings.selectPlatform')}
                         placeholder={t('channelMonitorV2.settings.selectPlatform')}
                         value={newPlatform.value}
-                        onChange={(v: any) => { newPlatform.value = v }} />
+                        onChange={v => { if (typeof v === 'string') newPlatform.value = v }} />
                       <button className="btn btn-secondary btn-sm w-full"
                         type="button"
                         disabled={props.disabled || !newPlatform.value}
@@ -171,7 +171,7 @@ export default function MonitorPlatformManager(props: Props) {
                         type="button"
                         aria-pressed={activeId.value === platform.platform}
                         data-platform={platform.platform}
-                        onClick={($event: any) => activeId.value = platform.platform}
+                        onClick={() => activeId.value = platform.platform}
                         key={platform.platform}>
                         <span className="manager-avatar">{platformLabel(platform.platform).slice(0, 2).toUpperCase()}</span>
                         <span className="min-w-0 flex-1 text-left">
@@ -188,23 +188,23 @@ export default function MonitorPlatformManager(props: Props) {
                     {!filteredPlatforms.value.length ? <p className="p-3 text-xs surface-muted">{t('channelMonitorV2.settings.noPlatforms')}</p> : null}
                   </div>
                 </aside>
-                {active.value ? <section className="manager-main" aria-label={platformLabel(active.value.platform)}>
+                {active.value ? <section className="manager-main" aria-label={platformLabel(active.value!.platform)}>
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <h4 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
-                          {platformLabel(active.value.platform)}
+                          {platformLabel(active.value!.platform)}
                           {" "}
                           <span className="badge badge-gray text-xs font-normal">{active.value.platform}</span>
                         </h4>
                         <p className="mt-1 text-xs surface-muted">
-                          {t(displayMode(active.value) === 'all' ? 'channelMonitorV2.settings.allModelsSummary' : 'channelMonitorV2.settings.selectedModelsSummary', { count: active.value.models.length })}
+                          {t(displayMode(active.value!) === 'all' ? 'channelMonitorV2.settings.allModelsSummary' : 'channelMonitorV2.settings.selectedModelsSummary', { count: active.value!.models.length })}
                         </p>
                       </div>
                       <div className="flex items-center gap-3">
                         <Toggle modelValue={active.value.enabled}
                           disabled={props.disabled}
-                          aria-label={t('channelMonitorV2.settings.enablePlatform', { platform: platformLabel(active.value.platform) })}
-                          onUpdateModelValue={($event: any) => updateActive({ ...active.value, enabled: $event })} />
+                          aria-label={t('channelMonitorV2.settings.enablePlatform', { platform: platformLabel(active.value!.platform) })}
+                          onChange={enabled => updateActive({ ...active.value!, enabled })} />
                         <button className="btn btn-ghost btn-sm text-red-600 dark:text-red-400"
                           type="button"
                           disabled={props.disabled}
@@ -213,24 +213,24 @@ export default function MonitorPlatformManager(props: Props) {
                       </div>
                     </div>
                     <div className="tabs mt-5 w-fit max-w-full" role="group" aria-label={t('channelMonitorV2.settings.displayMode')}>
-                      {vFor(['all', 'selected'] as const, (mode) => (<button className={cls("tab", displayMode(active.value) === mode && 'tab-active')}
+                      {vFor((['all', 'selected'] as const).slice(), (mode) => (<button className={cls("tab", displayMode(active.value!) === mode && 'tab-active')}
                           type="button"
-                          aria-pressed={displayMode(active.value) === mode}
+                          aria-pressed={displayMode(active.value!) === mode}
                           disabled={props.disabled}
                           data-mode={mode}
-                          onClick={($event: any) => setMode(mode)}
+                          onClick={() => setMode(mode)}
                           key={mode}>
                           {t(mode === 'all' ? 'channelMonitorV2.settings.badgeAllModels' : 'channelMonitorV2.settings.selectedAndOther')}
                         </button>))}
                     </div>
                     <p className="mt-3 text-xs leading-relaxed surface-muted">
-                      {t(displayMode(active.value) === 'all' ? 'channelMonitorV2.settings.allRule' : 'channelMonitorV2.settings.selectedRule')}
+                      {t(displayMode(active.value!) === 'all' ? 'channelMonitorV2.settings.allRule' : 'channelMonitorV2.settings.selectedRule')}
                     </p>
                     <div className="manager-category-tabs mt-5" role="group" aria-label={t('channelMonitorV2.settings.modelCategories')}>
                       {vFor(categories, (category) => (<button type="button"
                           aria-pressed={tab.value === category}
                           data-category={category}
-                          onClick={($event: any) => tab.value = category}
+                          onClick={() => tab.value = category}
                           key={category}>
                           {categoryLabel(category)}
                           {" "}
@@ -253,7 +253,7 @@ export default function MonitorPlatformManager(props: Props) {
                         onChange={($event: any) => { query.value = $event.target.value }} />
                       <button className="btn btn-primary shrink-0"
                         type="button"
-                        disabled={props.disabled || (displayMode(active.value) === 'all' && tab.value !== 'excluded')}
+                        disabled={props.disabled || (displayMode(active.value!) === 'all' && tab.value !== 'excluded')}
                         data-testid="open-model-picker"
                         onClick={openPicker}>
                         <Icon name="plus" size="sm" />
@@ -262,26 +262,26 @@ export default function MonitorPlatformManager(props: Props) {
                     </div>
                     {selection.value.length ? <div className="manager-batch mt-3" role="group" aria-label={t('channelMonitorV2.settings.batchActions')}>
                         <span className="text-xs">{t('channelMonitorV2.settings.selectedCount', { count: selection.value.length })}</span>
-                        {tab.value === 'named' && displayMode(active.value) === 'selected' ? <button className="btn btn-secondary btn-sm"
+                        {tab.value === 'named' && displayMode(active.value!) === 'selected' ? <button className="btn btn-secondary btn-sm"
                             type="button"
                             disabled={props.disabled}
                             data-batch="other"
-                            onClick={($event: any) => act('other', selection.value)}>{t('channelMonitorV2.settings.moveToOther')}</button> : null}
+                            onClick={() => act('other', selection.value)}>{t('channelMonitorV2.settings.moveToOther')}</button> : null}
                         {tab.value === 'other' ? <button className="btn btn-secondary btn-sm"
                             type="button"
                             disabled={props.disabled}
                             data-batch="name"
-                            onClick={($event: any) => act('name', selection.value)}>{t('channelMonitorV2.settings.showIndividually')}</button> : null}
+                            onClick={() => act('name', selection.value)}>{t('channelMonitorV2.settings.showIndividually')}</button> : null}
                         {tab.value !== 'excluded' ? <button className="btn btn-secondary btn-sm text-red-600"
                             type="button"
                             disabled={props.disabled}
                             data-batch="exclude"
-                            onClick={($event: any) => act('exclude', selection.value)}>{t('channelMonitorV2.settings.excludeModels')}</button> : <button className="btn btn-secondary btn-sm"
+                            onClick={() => act('exclude', selection.value)}>{t('channelMonitorV2.settings.excludeModels')}</button> : <button className="btn btn-secondary btn-sm"
                             type="button"
                             disabled={props.disabled}
                             data-batch="restore"
-                            onClick={($event: any) => act('restore', selection.value)}>{t('channelMonitorV2.settings.restoreModels')}</button>}
-                        <button className="btn btn-ghost btn-sm" type="button" onClick={($event: any) => selection.value = []}>{t('channelMonitorV2.settings.clearSelection')}</button>
+                            onClick={() => act('restore', selection.value)}>{t('channelMonitorV2.settings.restoreModels')}</button>}
+                        <button className="btn btn-ghost btn-sm" type="button" onClick={() => { selection.value = [] }}>{t('channelMonitorV2.settings.clearSelection')}</button>
                       </div> : null}
                     <div className="my-3 flex flex-wrap items-center justify-between gap-2 text-xs surface-muted">
                       <label className="flex cursor-pointer items-center gap-2">
@@ -305,7 +305,7 @@ export default function MonitorPlatformManager(props: Props) {
                               checked={selection.value.includes(model)}
                               disabled={props.disabled}
                               aria-label={t('channelMonitorV2.settings.selectModel', { model })}
-                              onChange={($event: any) => toggleModel(model)} />
+                              onChange={() => toggleModel(model)} />
                             <span className="min-w-0 flex-1 break-all text-sm font-medium">{model}</span>
                             <div className="flex shrink-0 gap-1">
                               {tab.value === 'other' ? <button className="manager-icon"
@@ -314,26 +314,26 @@ export default function MonitorPlatformManager(props: Props) {
                                   aria-label={t('channelMonitorV2.settings.showModel', { model })}
                                   title={t('channelMonitorV2.settings.modelActionTooltips.name')}
                                   data-action="name"
-                                  onClick={($event: any) => act('name', [model])}><Icon name="plus" size="sm" /></button> : null}
-                              {tab.value === 'named' && displayMode(active.value) === 'selected' ? <button className="manager-icon"
+                                  onClick={() => act('name', [model])}><Icon name="plus" size="sm" /></button> : null}
+                              {tab.value === 'named' && displayMode(active.value!) === 'selected' ? <button className="manager-icon"
                                   type="button"
                                   disabled={props.disabled}
                                   aria-label={t('channelMonitorV2.settings.moveModel', { model })}
                                   title={t('channelMonitorV2.settings.modelActionTooltips.other')}
                                   data-action="other"
-                                  onClick={($event: any) => act('other', [model])}><Icon name="arrowRight" size="sm" /></button> : null}
+                                  onClick={() => act('other', [model])}><Icon name="arrowRight" size="sm" /></button> : null}
                               {tab.value !== 'excluded' ? <button className="manager-icon text-red-600 dark:text-red-400"
                                   type="button"
                                   disabled={props.disabled}
                                   aria-label={t('channelMonitorV2.settings.excludeModel', { model })}
                                   title={t('channelMonitorV2.settings.modelActionTooltips.exclude')}
                                   data-action="exclude"
-                                  onClick={($event: any) => act('exclude', [model])}><Icon name="eyeOff" size="sm" /></button> : <button className="btn btn-ghost btn-sm"
+                                  onClick={() => act('exclude', [model])}><Icon name="eyeOff" size="sm" /></button> : <button className="btn btn-ghost btn-sm"
                                   type="button"
                                   disabled={props.disabled}
                                   title={t('channelMonitorV2.settings.modelActionTooltips.restore')}
                                   data-action="restore"
-                                  onClick={($event: any) => act('restore', [model])}>{t('channelMonitorV2.settings.restoreModels')}</button>}
+                                  onClick={() => act('restore', [model])}>{t('channelMonitorV2.settings.restoreModels')}</button>}
                             </div>
                           </div>))}
                         {!visibleModels.value.length ? <p className="manager-empty text-sm surface-muted">
@@ -353,7 +353,7 @@ export default function MonitorPlatformManager(props: Props) {
                 title={t(pickerExclude.value ? 'channelMonitorV2.settings.addExclusion' : 'channelMonitorV2.settings.addModels')}
                 candidates={candidates.value}
                 unavailable={pickerUnavailable.value}
-                onClose={($event: any) => pickerOpen.value = false}
+                onClose={() => { pickerOpen.value = false }}
                 onApply={applyPicker} />
             </section>
     </>

@@ -1,8 +1,7 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/keys/UseKeyModal.vue
 import { useSetup, ref, computed, watch, useI18n, cls, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
+import { Fragment, type ComponentType } from 'react'
 import { saveAs } from 'file-saver'
 import { useClipboard } from '@/lib/vueCompatServices'
 import { buildCodexModelCatalogUrl, fetchCodexModelsManifest } from '@/api/codex'
@@ -19,14 +18,10 @@ import NativeAccessFields from '@/components/keys/NativeAccessFields'
 import { Icon } from '@/components/common/Icon'
 import { Select } from '@/components/common/Select'
 
-interface Emits {
-  (e: 'close'): void
-}
-
 interface TabConfig {
   id: string
   label: string
-  icon: Component
+  icon: ComponentType
 }
 
 interface FileConfig {
@@ -59,22 +54,8 @@ interface Props {
 }
 
 export default function UseKeyModal(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
-
-    interface Props {
-      aggregateKeyId?: number
-      groupId?: number | null
-      conversionEnabled?: boolean
-      defaultClient?: string
-      defaultEndpoint?: string
-      show: boolean
-      apiKey: string
-      baseUrl: string
-      platform: GroupPlatform | null
-      claudeCodeOnly?: boolean
-      allowMessagesDispatch?: boolean
-    }
 
     const nativeClient = ref('')
     const nativeEndpoint = ref('')
@@ -569,7 +550,7 @@ Invoke-RestMethod -Method Post -Uri "${endpoint}" -Headers $headers -ContentType
           content: `curl -X POST "${endpoint}" ^
   -H "Authorization: Bearer ${apiKey}" ^
   -H "Content-Type: application/json" ^
-  --data "{\"model\":\"jev-latest\",\"state\":\"Text to evaluate\",\"questions\":{\"safety\":{\"type\":\"noul\",\"instructions\":\"Evaluate whether the text is unsafe\"}}}"`
+  --data "{"model":"jev-latest","state":"Text to evaluate","questions":{"safety":{"type":"noul","instructions":"Evaluate whether the text is unsafe"}}}"`
         }
       }
       return {
@@ -1821,9 +1802,9 @@ goals = true`
       <BaseDialog open={props.show}
               title={t('keys.useKeyModal.title')}
               width="wide"
-              onClose={($event: any) => emit('close')}
+              onClose={() => emit('close')}
               footer={<Fragment><div className="flex justify-end">
-                  <button className="btn btn-secondary" onClick={($event: any) => emit('close')}>{t('common.close')}</button>
+                  <button className="btn btn-secondary" onClick={() => emit('close')}>{t('common.close')}</button>
                 </div></Fragment>}>
               <div className="space-y-4">
                 {props.aggregateKeyId ? <p className="text-sm surface-muted">{t('keys.aggregateUsageHint')}</p> : null}
@@ -1845,6 +1826,7 @@ goals = true`
                     conversionEnabled={props.conversionEnabled || false}
                     aggregateKeyId={props.aggregateKeyId}
                     groupId={props.groupId || null}
+                    client={props.defaultClient || ''}
                     baseUrl={props.baseUrl}
                     apiKey={props.apiKey}
                     endpoint={nativeEndpoint.value}
@@ -1854,7 +1836,7 @@ goals = true`
                               type="button"
                               role="tab"
                               aria-selected={activeClientTab.value === tab.id}
-                              onClick={($event: any) => activeClientTab.value = tab.id}
+                              onClick={() => activeClientTab.value = tab.id}
                               key={tab.id}>
                               <span className="flex items-center gap-2"><tab.icon />{" "}{tab.label}</span>
                             </button>))}
@@ -1879,7 +1861,7 @@ goals = true`
                             role="radio"
                             data-testid="codex-auth-mode-legacy"
                             aria-checked={codexAuthMode.value === 'legacy'}
-                            onClick={($event: any) => codexAuthMode.value = 'legacy'}>{t('keys.useKeyModal.openai.authModeLegacy')}</button>
+                            onClick={() => codexAuthMode.value = 'legacy'}>{t('keys.useKeyModal.openai.authModeLegacy')}</button>
                           <button className={cls([
                       'rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                       codexAuthMode.value === 'api-key'
@@ -1890,7 +1872,7 @@ goals = true`
                             role="radio"
                             data-testid="codex-auth-mode-api-key"
                             aria-checked={codexAuthMode.value === 'api-key'}
-                            onClick={($event: any) => codexAuthMode.value = 'api-key'}>{t('keys.useKeyModal.openai.authModeApiKey')}</button>
+                            onClick={() => codexAuthMode.value = 'api-key'}>{t('keys.useKeyModal.openai.authModeApiKey')}</button>
                         </div>
                         {codexAuthMode.value === 'api-key' ? <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-400 bg-amber-50/[0.15] px-3 py-2 text-xs leading-5 text-amber-800 dark:border-amber-500 dark:bg-amber-950/30 dark:text-amber-200"
                             data-testid="codex-api-key-restart-notice">
@@ -1903,7 +1885,7 @@ goals = true`
                               type="button"
                               role="tab"
                               aria-selected={activeTab.value === tab.id}
-                              onClick={($event: any) => activeTab.value = tab.id}
+                              onClick={() => activeTab.value = tab.id}
                               key={tab.id}>
                               <span className="flex items-center gap-2"><tab.icon />{" "}{tab.label}</span>
                             </button>))}
@@ -1918,7 +1900,7 @@ goals = true`
                           ? 'bg-green-500/20 text-green-800 dark:text-green-400'
                           : 'surface-field text-gray-700 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-600 dark:hover:text-white')}
                                 type="button"
-                                onClick={($event: any) => copyContent(file.content, index)}>
+                                onClick={() => copyContent(file.content, index)}>
                                 {copiedIndex.value === index ? <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7"></path></svg> : <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.5">
                                     <path strokeLinecap="round"
                                       strokeLinejoin="round"

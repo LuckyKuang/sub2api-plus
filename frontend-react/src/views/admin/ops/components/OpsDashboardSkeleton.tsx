@@ -1,8 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/views/admin/ops/components/OpsDashboardSkeleton.vue
-import { useSetup, cls, vFor, withDefaults } from '@/lib/vueCompat'
-import { Fragment } from 'react'
+import { cls, vFor, withDefaults } from '@/lib/vueCompat'
 
 interface Props {
   fullscreen?: boolean
@@ -16,15 +14,6 @@ export default function OpsDashboardSkeleton(rawProps: Props) {
   const props = withDefaults(rawProps, {
   fullscreen: false
 })
-  const $s = useSetup((props: Props) => {
-
-    interface Props {
-      fullscreen?: boolean
-    }
-
-
-    return {  }
-  }, props)
   return (
     <>
       <div className={cls("space-y-6", props.className)}>
@@ -55,18 +44,18 @@ export default function OpsDashboardSkeleton(rawProps: Props) {
                         <div className="space-y-3">
                           <div className="h-4 w-32 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
                           <div className="grid grid-cols-2 gap-3">
-                            {vFor(4, (i) => (<div className="h-12 animate-pulse rounded-lg bg-gray-100 dark:bg-dark-700/70" key={i}></div>))}
+                            {vFor(4, (i: number) => (<div className="h-12 animate-pulse rounded-lg bg-gray-100 dark:bg-dark-700/70" key={i}></div>))}
                           </div>
                         </div>
                       </div>
                     </div>
                     <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                      {vFor(6, (i) => (<div className="h-16 animate-pulse rounded-lg bg-gray-100 dark:bg-dark-700/70" key={i}></div>))}
+                      {vFor(6, (i: number) => (<div className="h-16 animate-pulse rounded-lg bg-gray-100 dark:bg-dark-700/70" key={i}></div>))}
                     </div>
                   </div>
                   <div className="lg:col-span-7">
                     <div className="grid h-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                      {vFor(7, (i) => (<div className="h-24 animate-pulse rounded-lg bg-gray-100 dark:bg-dark-700/70" key={i}></div>))}
+                      {vFor(7, (i: number) => (<div className="h-24 animate-pulse rounded-lg bg-gray-100 dark:bg-dark-700/70" key={i}></div>))}
                     </div>
                   </div>
                 </div>
@@ -86,7 +75,7 @@ export default function OpsDashboardSkeleton(rawProps: Props) {
                 </div>
               </div>
               <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-                {vFor(3, (i) => (<div className={cls(['card', props.fullscreen ? 'p-8' : 'p-6'])} key={i}>
+                {vFor(3, (i: number) => (<div className={cls(['card', props.fullscreen ? 'p-8' : 'p-6'])} key={i}>
                     <div className="h-4 w-44 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
                     <div className="mt-6 h-56 animate-pulse rounded-lg bg-gray-100 dark:bg-dark-700/70"></div>
                   </div>))}
@@ -101,7 +90,7 @@ export default function OpsDashboardSkeleton(rawProps: Props) {
                     </div> : null}
                 </div>
                 <div className="mt-6 space-y-3">
-                  {vFor(6, (i) => (<div className="surface-subcard flex items-center justify-between gap-4 p-4" key={i}>
+                  {vFor(6, (i: number) => (<div className="surface-subcard flex items-center justify-between gap-4 p-4" key={i}>
                       <div className="flex-1 space-y-2">
                         <div className="h-3 w-56 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
                         <div className="h-3 w-80 max-w-full animate-pulse rounded bg-gray-100 dark:bg-dark-700/70"></div>

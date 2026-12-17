@@ -1,9 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/views/admin/ops/components/OpsOpenAITokenStatsCard.vue
 import { useSetup, ref, computed, watch, useI18n, cls, vFor, withDefaults } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import { useMediaQuery } from '@/lib/vueCompatServices'
 import opsAPI, { type OpsOpenAITokenStatsResponse, type OpsOpenAITokenStatsTimeRange } from '@/api/admin/ops'
 import { formatNumber } from '@/utils/format'
@@ -29,14 +27,8 @@ export default function OpsOpenAITokenStatsCard(rawProps: Props) {
   platformFilter: '',
   groupIdFilter: null
 })
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
-
-    interface Props {
-      platformFilter?: string
-      groupIdFilter?: number | null
-      refreshToken: number
-    }
 
     const { t } = useI18n()
 
@@ -255,8 +247,8 @@ export default function OpsOpenAITokenStatsCard(rawProps: Props) {
                       page={page.value}
                       pageSize={pageSize.value}
                       disabled={loading.value}
-                      onPageChange={value => (page.value = value)}
-                      onUpdatePageSize={value => (pageSize.value = value)} />}
+                      onPageChange={(value: number) => { page.value = value }}
+                      onPageSizeChange={(value: number) => { pageSize.value = value }} />}
                 </div>}
             </section>
     </>

@@ -1,8 +1,6 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/user/monitor/MonitorMetricPair.vue
-import { useSetup, cls } from '@/lib/vueCompat'
-import { Fragment } from 'react'
+import { cls } from '@/lib/vueCompat'
 import { Icon } from '@/components/common/Icon'
 
 interface Props {
@@ -21,12 +19,6 @@ interface Props {
 }
 
 export default function MonitorMetricPair(props: Props) {
-  const $s = useSetup((props: Props) => {
-
-
-
-    return {  }
-  }, props)
   return (
     <>
       <div className={cls("mt-5 grid grid-cols-2 gap-2", props.className)}>

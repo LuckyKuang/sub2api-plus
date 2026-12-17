@@ -1,7 +1,6 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/features/prompt-audit/components/FilterDeleteDialog.vue
-import { useSetup, ref, reactive, computed, watch, useI18n, vFor, toNumber, looseEq } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, computed, watch, useI18n, vFor, looseEq } from '@/lib/vueCompat'
 import { Fragment } from 'react'
 import type { PromptDeletePreview, PromptEventFilters } from '../types'
 import {
@@ -29,7 +28,7 @@ interface Props {
 }
 
 export default function FilterDeleteDialog(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -91,10 +90,10 @@ export default function FilterDeleteDialog(props: Props) {
       <BaseDialog open={props.show}
               title={t('admin.promptAudit.events.filterDeleteDialogTitle')}
               width="wide"
-              onClose={($event: any) => $emit('close')}
+              onClose={() => $emit('close')}
               footer={<Fragment><div className="flex flex-wrap items-center justify-end gap-3">
                   {confirmDisabledReason.value ? <p className="mr-auto text-xs surface-muted" data-test="confirm-disabled-reason">{t(confirmDisabledReason.value)}</p> : null}
-                  <button className="btn btn-secondary" type="button" onClick={($event: any) => $emit('close')}>{t('common.cancel')}</button>
+                  <button className="btn btn-secondary" type="button" onClick={() => $emit('close')}>{t('common.cancel')}</button>
                   <button className="btn btn-secondary"
                     type="button"
                     disabled={!canPreview.value || props.previewing || props.deleting}
@@ -116,7 +115,7 @@ export default function FilterDeleteDialog(props: Props) {
                 <fieldset>
                   <legend className="text-xs font-medium surface-muted">{t('admin.promptAudit.events.filterTimeRange')}</legend>
                   <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label={t('admin.promptAudit.events.filterTimeRange')}>
-                    {vFor(DELETE_RANGE_PRESETS, (option) => (<label className="cursor-pointer" key={option.id}>
+                    {vFor([...DELETE_RANGE_PRESETS], (option) => (<label className="cursor-pointer" key={option.id}>
                         <input className="peer sr-only"
                           type="radio"
                           name="prompt-delete-range"
@@ -134,18 +133,16 @@ export default function FilterDeleteDialog(props: Props) {
                         <DateTimePicker className="input mt-1 w-full"
                           type="datetime-local"
                           aria-label={t('admin.promptAudit.events.startAt')}
-                          onChange={criteriaChanged}
-                          value={local.start_at}
-                          onChange={(v: any) => { local.start_at = v }} />
+                                                    value={local.start_at}
+                          onChange={(v: any) => { local.start_at = v; criteriaChanged() }} />
                       </label>
                       <label className="text-xs surface-muted">
                         <span>{t('admin.promptAudit.events.endAt')}</span>
                         <DateTimePicker className="input mt-1 w-full"
                           type="datetime-local"
                           aria-label={t('admin.promptAudit.events.endAt')}
-                          onChange={criteriaChanged}
-                          value={local.end_at}
-                          onChange={(v: any) => { local.end_at = v }} />
+                                                    value={local.end_at}
+                          onChange={(v: any) => { local.end_at = v; criteriaChanged() }} />
                       </label>
                       {!canPreview.value ? <p className="text-xs text-red-600 dark:text-red-400 sm:col-span-2">{t('admin.promptAudit.events.customRangeInvalid')}</p> : null}
                     </div> : null}
@@ -154,24 +151,22 @@ export default function FilterDeleteDialog(props: Props) {
                   <label className="text-xs surface-muted">
                     <span>{t('admin.promptAudit.events.decision')}</span>
                     <Select className="mt-1 w-full"
+                      options={[{ value: '', label: t('common.all') }, { value: 'pass', label: t('admin.promptAudit.decisions.pass') }, { value: 'flag', label: t('admin.promptAudit.decisions.flag') }, { value: 'critical', label: t('admin.promptAudit.decisions.critical') }]}
+                      searchable={false}
                       aria-label={t('admin.promptAudit.events.decision')}
                       data-test="delete-decision"
-                      onChange={criteriaChanged}
-                      searchable={false}
-                      options={[{ value: '', label: t('common.all') }, { value: 'pass', label: t('admin.promptAudit.decisions.pass') }, { value: 'flag', label: t('admin.promptAudit.decisions.flag') }, { value: 'critical', label: t('admin.promptAudit.decisions.critical') }]}
-                      value={local.decision}
-                      onChange={(v: any) => { local.decision = v }} />
+                                            value={local.decision}
+                      onChange={(v: any) => { local.decision = v; criteriaChanged() }} />
                   </label>
                   <label className="text-xs surface-muted">
                     <span>{t('admin.promptAudit.events.risk')}</span>
                     <Select className="mt-1 w-full"
+                      options={[{ value: '', label: t('common.all') }, { value: 'low', label: t('admin.promptAudit.riskLevels.low') }, { value: 'medium', label: t('admin.promptAudit.riskLevels.medium') }, { value: 'high', label: t('admin.promptAudit.riskLevels.high') }, { value: 'critical', label: t('admin.promptAudit.riskLevels.critical') }]}
+                      searchable={false}
                       aria-label={t('admin.promptAudit.events.risk')}
                       data-test="delete-risk"
-                      onChange={criteriaChanged}
-                      searchable={false}
-                      options={[{ value: '', label: t('common.all') }, { value: 'low', label: t('admin.promptAudit.riskLevels.low') }, { value: 'medium', label: t('admin.promptAudit.riskLevels.medium') }, { value: 'high', label: t('admin.promptAudit.riskLevels.high') }, { value: 'critical', label: t('admin.promptAudit.riskLevels.critical') }]}
-                      value={local.risk_level}
-                      onChange={(v: any) => { local.risk_level = v }} />
+                                            value={local.risk_level}
+                      onChange={(v: any) => { local.risk_level = v; criteriaChanged() }} />
                   </label>
                 </div>
                 <details className="rounded-lg border border-[var(--surface-edge)] px-4 py-3" data-test="more-conditions">
@@ -202,7 +197,7 @@ export default function FilterDeleteDialog(props: Props) {
                         aria-label={t('admin.promptAudit.events.groupId')}
                         onInput={criteriaChanged}
                         value={local.group_id ?? ''}
-                        onChange={($event: any) => { local.group_id = toNumber($event.target.value) }} />
+                        onChange={($event: any) => { local.group_id = $event.target.value }} />
                     </label>
                     <label className="text-xs surface-muted">
                       <span>{t('admin.promptAudit.events.userId')}</span>
@@ -211,7 +206,7 @@ export default function FilterDeleteDialog(props: Props) {
                         aria-label={t('admin.promptAudit.events.userId')}
                         onInput={criteriaChanged}
                         value={local.user_id ?? ''}
-                        onChange={($event: any) => { local.user_id = toNumber($event.target.value) }} />
+                        onChange={($event: any) => { local.user_id = $event.target.value }} />
                     </label>
                   </div>
                 </details>

@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
 // Ported 1:1 from frontend/src/components/admin/user/UserBalanceHistoryModal.vue
 import { useSetup, ref, computed, watch, useI18n, cls, vFor } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -17,7 +17,7 @@ interface Props { show: boolean; user: AdminUser | null; hideActions?: boolean
 }
 
 export default function UserBalanceHistoryModal(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -175,7 +175,7 @@ export default function UserBalanceHistoryModal(props: Props) {
               width="wide"
               closeOnClickOutside={true}
               zIndex={40}
-              onClose={($event: any) => $emit('close')}>
+              onClose={() => $emit('close')}>
               {props.user ? <div className="space-y-4">
                   <div className="rounded-lg surface-inset p-4">
                     <div className="flex items-center gap-3">
@@ -212,13 +212,13 @@ export default function UserBalanceHistoryModal(props: Props) {
                       value={typeFilter.value}
                       onChange={(v: any) => { typeFilter.value = v; loadHistory(1) }} />
                     {!props.hideActions ? <button className="flex items-center gap-2 rounded-lg border border-[var(--surface-edge)] px-3 py-2 text-sm transition-colors hover:surface-hover surface-control surface-muted"
-                        onClick={($event: any) => emit('deposit')}>
+                        onClick={() => emit('deposit')}>
                         <Icon className="text-emerald-500" name="plus" size="sm" strokeWidth={2} />
                         {" "}
                         {t('admin.users.deposit')}
                       </button> : null}
                     {!props.hideActions ? <button className="flex items-center gap-2 rounded-lg border border-[var(--surface-edge)] px-3 py-2 text-sm transition-colors hover:surface-hover surface-control surface-muted"
-                        onClick={($event: any) => emit('withdraw')}>
+                        onClick={() => emit('withdraw')}>
                         <svg className="h-4 w-4 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20 12H4"></path></svg>
                         {" "}
                         {t('admin.users.withdraw')}

@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/keys/NativeAccessFields.vue
 import { useSetup, ref, computed, watch, onUnmounted, useI18n, cls, vFor, withDefaults } from '@/lib/vueCompat'
@@ -17,7 +16,7 @@ interface Props { conversionEnabled?: boolean; groupId: number | null; aggregate
 
 export default function NativeAccessFields(rawProps: Props) {
   const props = withDefaults(rawProps, { conversionEnabled: false, baseUrl: '', apiKey: '', editable: true })
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -89,7 +88,7 @@ export default function NativeAccessFields(rawProps: Props) {
     return { t, toggleConversion, setClient, emit, copyToClipboard, configured, clientOptions, endpointOptions, loading, error, showValidation, validSelection, sdkBase, requestUrl, example, compatibleModels, models, root, $expose }
   }, props)
   const { t, toggleConversion, setClient, emit, copyToClipboard, configured, clientOptions, endpointOptions, loading, error, showValidation, validSelection, sdkBase, requestUrl, example, compatibleModels, models, root } = $s
-  useImperativeHandle((props as any).ref, () => $s.$expose, [])
+  useImperativeHandle((props as any).ref, () => $s.$expose, [$s.$expose])
   return (
     <>
       <section className={cls("surface-subcard space-y-3 p-4", props.className)} data-testid="native-access">
@@ -129,15 +128,15 @@ export default function NativeAccessFields(rawProps: Props) {
                           <dd className="select-all break-all font-mono">{requestUrl.value}</dd>
                         </div>
                       </dl><div className="flex flex-wrap gap-2">
-                        <button className="btn btn-secondary btn-sm" type="button" onClick={($event: any) => copyToClipboard(sdkBase.value)}>{t('nativeAccess.copyBase')}</button>
-                        {props.apiKey ? <button className="btn btn-secondary btn-sm" type="button" onClick={($event: any) => copyToClipboard(props.apiKey)}>{t('nativeAccess.copyKey')}</button> : null}
-                        <button className="btn btn-secondary btn-sm" type="button" onClick={($event: any) => copyToClipboard(example.value)}>{t('nativeAccess.copyExample')}</button>
+                        <button className="btn btn-secondary btn-sm" type="button" onClick={() => copyToClipboard(sdkBase.value)}>{t('nativeAccess.copyBase')}</button>
+                        {props.apiKey ? <button className="btn btn-secondary btn-sm" type="button" onClick={() => copyToClipboard(props.apiKey ?? '')}>{t('nativeAccess.copyKey')}</button> : null}
+                        <button className="btn btn-secondary btn-sm" type="button" onClick={() => copyToClipboard(example.value)}>{t('nativeAccess.copyExample')}</button>
                       </div><p className="text-xs surface-muted">{t('nativeAccess.models')}</p><ul className="max-h-40 space-y-1 overflow-auto text-xs">
                         {vFor(compatibleModels.value, (model) => (<li key={`${model.platform}:${model.name}`}><span className="font-mono">{model.name}</span>{" · "}{model.platform}</li>))}
                       </ul>{!loading.value && !compatibleModels.value.length ? <p className="text-xs surface-muted">{t('nativeAccess.noModels')}</p> : null}<pre className="max-h-64 overflow-auto rounded-lg surface-inset p-3 text-xs"><code>{example.value}</code></pre></Fragment> : null}</Fragment> : null}
               {loading.value ? <p className="text-xs surface-muted">{t('common.loading')}</p> : null}
               {!configured.value && error.value ? <p className="text-sm text-red-600" role="alert">{error.value}</p> : null}
-              {!configured.value && props.apiKey ? <button className="btn btn-secondary btn-sm" type="button" onClick={($event: any) => copyToClipboard(props.apiKey)}>{t('nativeAccess.copyKey')}</button> : null}
+              {!configured.value && props.apiKey ? <button className="btn btn-secondary btn-sm" type="button" onClick={() => copyToClipboard(props.apiKey ?? '')}>{t('nativeAccess.copyKey')}</button> : null}
               {models.value.length ? <details className="text-xs" open={!configured.value}>
                   <summary className="cursor-pointer">{t('nativeAccess.allModels')}</summary>
                   <div className="mt-2 space-y-2">

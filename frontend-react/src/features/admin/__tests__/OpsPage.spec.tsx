@@ -134,7 +134,6 @@ describe('OpsPage data lifecycle', () => {
   })
 
   it('exposes alert and log panels and switches between them', async () => {
-    const u = userEvent.setup()
     await renderUser(<OpsPage />)
     await waitFor(() => expect(state().loading).toBe(false))
     const alerts = document.getElementById('ops-panel-alerts')!

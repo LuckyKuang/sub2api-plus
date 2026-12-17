@@ -1,15 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
 // Ported 1:1 from frontend/src/components/user/UserAttributeForm.vue
 import { useSetup, ref, watch, onMounted, vFor, toNumber } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import { adminAPI } from '@/api/admin'
 import type { UserAttributeDefinition, UserAttributeValuesMap } from '@/types'
 import { DateTimePicker } from '@/components/common/DateTimePicker'
 import { Select } from '@/components/common/Select'
-
-interface Emits {
-  (e: 'update:modelValue', value: UserAttributeValuesMap): void
-}
 
 interface Props {
   userId?: number
@@ -24,16 +19,11 @@ export default function UserAttributeForm(props: Props) {
   const $s = useSetup(function useSetupState(props: Props) {
 
 
-    interface Props {
-      userId?: number
-      modelValue: UserAttributeValuesMap
-    }
-
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
 
     const loading = ref(false)
     const attributes = ref<UserAttributeDefinition[]>([])
-    const localValues = ref<UserAttributeValuesMap>({})
+    const localValues = ref<Record<number, string | number>>({})
 
     const loadAttributes = async () => {
       loading.value = true
@@ -68,7 +58,7 @@ export default function UserAttributeForm(props: Props) {
 
     const isOptionSelected = (attrId: number, optionValue: string): boolean => {
       const value = localValues.value[attrId]
-      if (!value) return false
+      if (typeof value !== 'string' || !value) return false
       try {
         const arr = JSON.parse(value)
         return Array.isArray(arr) && arr.includes(optionValue)
@@ -80,7 +70,7 @@ export default function UserAttributeForm(props: Props) {
     const toggleMultiSelectOption = (attrId: number, optionValue: string) => {
       let arr: string[] = []
       const value = localValues.value[attrId]
-      if (value) {
+      if (typeof value === 'string' && value) {
         try {
           arr = JSON.parse(value)
           if (!Array.isArray(arr)) arr = []
@@ -145,12 +135,11 @@ export default function UserAttributeForm(props: Props) {
                         aria-label={attr.name}
                         type="date"
                         required={attr.required}
-                        onInput={emitChange}
-                        value={localValues.value[attr.id]}
+                        value={String(localValues.value[attr.id] ?? '')}
                         onChange={(v: any) => { localValues.value[attr.id] = v; emitChange() }} /> : attr.type === 'textarea' ? <textarea className="input"
                         required={attr.required}
                         placeholder={attr.placeholder}
-                        rows="3"
+                        rows={3}
                         onInput={emitChange}
                         value={localValues.value[attr.id] ?? ''}
                         onChange={($event: any) => { localValues.value[attr.id] = $event.target.value }}></textarea> : attr.type === 'select' ? <Select options={attr.options || []}
@@ -161,7 +150,7 @@ export default function UserAttributeForm(props: Props) {
                               type="checkbox"
                               value={opt.value}
                               checked={isOptionSelected(attr.id, opt.value)}
-                              onChange={($event: any) => toggleMultiSelectOption(attr.id, opt.value)} />
+                              onChange={() => toggleMultiSelectOption(attr.id, opt.value)} />
                             <span className="text-sm surface-muted">{opt.label}</span>
                           </label>))}
                       </div> : null}

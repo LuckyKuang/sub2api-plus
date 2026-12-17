@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/views/user/KeysView.vue
 import { useSetup, ref, reactive, computed, watch, onMounted, onUnmounted, useI18n, cls, sty, vFor, toNumber } from '@/lib/vueCompat'
@@ -13,7 +12,7 @@ import { keysAPI, authAPI, usageAPI, userGroupsAPI } from '@/api'
 import { useGroupRateQuotes } from '@/lib/vueQuoteComposables'
 import { useQuoteRefresh } from '@/lib/vueQuoteComposables'
 import type { ApiKey, Group, PublicSettings, SubscriptionType, GroupPlatform, UpdateApiKeyRequest } from '@/types'
-import type { Column } from '@/components/common/types'
+import type { DataColumn } from '@/components/common/DataTable'
 import type { BatchApiKeyUsageStats } from '@/api/usage'
 import { formatDateTime } from '@/utils/format'
 import { maskApiKey } from '@/utils/maskApiKey'
@@ -27,17 +26,16 @@ import {
 } from '@/utils/ccswitchImport'
 import { TablePageLayout } from '@/components/layout/TablePageLayout'
 import { SearchInput } from '@/components/common/SearchInput'
-import { Select } from '@/components/common/Select'
+import { Select, CheckboxDropdown, type SelectOption, type CheckboxOption } from '@/components/common/Select'
 import { Icon } from '@/components/common/Icon'
 import EndpointPopover from '@/components/keys/EndpointPopover'
 import { DataTable } from '@/components/common/DataTable'
 import { GroupBadge } from '@/components/common/GroupBadge'
-import { ActionMenu } from '@/components/common/ActionMenu'
+import { ActionMenu, type ActionMenuItem } from '@/components/common/ActionMenu'
 import EmptyState from '@/components/common/VueEmptyState'
 import { Pagination } from '@/components/common/Pagination'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
 import { PlatformIcon } from '@/components/common/PlatformIcon'
-import { CheckboxDropdown } from '@/components/common/Select'
 import GroupOptionItem from '@/components/common/GroupOptionItem'
 import GroupRateSummary from '@/components/keys/GroupRateSummary'
 import NativeAccessFields from '@/components/keys/NativeAccessFields'
@@ -49,7 +47,7 @@ import UseKeyModal from '@/components/keys/UseKeyModal'
 import KeyTestModal from '@/components/keys/KeyTestModal'
 import './keysPage.css'
 
-interface GroupOption {
+interface GroupOption extends SelectOption {
   value: number
   label: string
   description: string | null
@@ -63,6 +61,10 @@ interface GroupOption {
   platform: GroupPlatform
 }
 
+type AggregateGroupOption = CheckboxOption<number> & { group?: Group }
+
+type CcsClientOption = { clientType: CcSwitchClientType; icon: 'terminal' | 'sparkles'; label: string }
+
 const __refCache = new WeakMap<object, (el: any) => void>()
 function __refSetter(refObj: any) {
   let fn = __refCache.get(refObj)
@@ -74,7 +76,7 @@ function __refSetter(refObj: any) {
 }
 
 export default function KeysView() {
-  const $s = useSetup(() => {
+  const $s = useSetup(function useSetupState() {
 
 
     const { t } = useI18n()
@@ -93,7 +95,7 @@ export default function KeysView() {
     const quoteFor = (id: number | null) => quotedGroups.value.find(group => group.id === id)
     useQuoteRefresh(refreshQuotes)
 
-    const allColumns = computed<Column[]>(() => [
+    const allColumns = computed<DataColumn<ApiKey>[]>(() => [
       { key: 'name', label: t('common.name'), sortable: true },
       { key: 'id', label: t('keys.id'), sortable: true },
       { key: 'key', label: t('keys.apiKey'), sortable: false },
@@ -183,7 +185,7 @@ export default function KeysView() {
 
     const isColumnVisible = (key: string) => !hiddenColumns.has(key)
 
-    const columns = computed<Column[]>(() =>
+    const columns = computed<DataColumn<ApiKey>[]>(() =>
       allColumns.value.filter((col) => ALWAYS_VISIBLE_COLUMNS.has(col.key) || !hiddenColumns.has(col.key))
     )
 
@@ -238,15 +240,15 @@ export default function KeysView() {
     const showColumnDropdown = ref(false)
     const pendingCcsRow = ref<ApiKey | null>(null)
     const selectingCodexTransport = computed(() => pendingCcsRow.value?.group?.platform === 'openai')
-    const ccsClientOptions = computed(() => selectingCodexTransport.value
+    const ccsClientOptions = computed<CcsClientOption[]>(() => selectingCodexTransport.value
       ? [
           { clientType: 'codex-http', icon: 'terminal', label: 'codexHttp' },
           { clientType: 'codex-websocket', icon: 'terminal', label: 'codexWebSocket' }
-        ] as const
+        ]
       : [
           { clientType: 'claude', icon: 'terminal', label: 'claudeCode' },
           { clientType: 'gemini', icon: 'sparkles', label: 'geminiCli' }
-        ] as const)
+        ])
     const selectedKey = ref<ApiKey | null>(null)
     const selectedTestKey = ref<ApiKey | null>(null)
     const editingAggregateGroupIDs = ref<number[]>([])
@@ -267,7 +269,7 @@ export default function KeysView() {
       return apiKeys.value.find((k) => k.id === groupSelectorKeyId.value) || null
     })
 
-    const setGroupButtonRef = (keyId: number, el: Element | ComponentPublicInstance | null) => {
+    const setGroupButtonRef = (keyId: number, el: Element | null) => {
       if (el instanceof HTMLElement) {
         groupButtonRefs.value.set(keyId, el)
       } else {
@@ -275,7 +277,7 @@ export default function KeysView() {
       }
     }
 
-    const nativeAccessFields = ref<InstanceType<typeof NativeAccessFields> | null>(null)
+    const nativeAccessFields = ref<{ validate: () => boolean } | null>(null)
     const formData = ref({
       group_binding_mode: 'single' as 'single' | 'all' | 'custom',
       aggregate_group_ids: [] as number[],
@@ -364,7 +366,7 @@ export default function KeysView() {
     }
 
     // Convert groups to Select options format with rate multiplier and subscription type
-    const groupOptions = computed(() =>
+    const groupOptions = computed<GroupOption[]>(() =>
       groups.value.map((group) => ({
         value: group.id,
         label: group.name,
@@ -385,7 +387,7 @@ export default function KeysView() {
       { value: 'custom', label: t('keys.aggregateCustom') }
     ])
     const aggregateGroupOptions = computed(() => {
-      const options: { value: number; label: string; group?: Group }[] = groups.value
+      const options: AggregateGroupOption[] = groups.value
         .filter(group => group.platform !== 'composite' && group.subscription_type === 'standard')
         .map(group => ({ value: group.id, label: `${group.name} · ×${userGroupRates.value[group.id] ?? group.rate_multiplier}`, group }))
       for (const id of formData.value.aggregate_group_ids) {
@@ -418,7 +420,7 @@ export default function KeysView() {
     }
 
     // Also handles groups arriving after the create dialog has already opened.
-    watch([showCreateModal, createProviderOptions], ([isOpen, providers], [wasOpen]) => {
+    watch([showCreateModal, createProviderOptions], ([isOpen, providers]: [boolean, Array<{ value: KeyGroupProvider; count: number }>], [wasOpen]) => {
       if (!isOpen) return
       if (!wasOpen || !providers.some((provider) => provider.value === createProvider.value && provider.count > 0)) {
         selectCreateProvider(providers.find((provider) => provider.count > 0)?.value ?? 'anthropic')
@@ -607,7 +609,7 @@ export default function KeysView() {
       }
       if (requestID !== keyEditRequestID) return
       editingAggregateGroupIDs.value = [...storedAggregateGroupIDs]
-      const hasIPRestriction = (key.ip_whitelist?.length > 0) || (key.ip_blacklist?.length > 0)
+      const hasIPRestriction = (key.ip_whitelist?.length ?? 0) > 0 || (key.ip_blacklist?.length ?? 0) > 0
       const hasExpiration = !!key.expires_at
       formData.value = {
         group_binding_mode: key.group_binding_mode || 'single',
@@ -1073,7 +1075,7 @@ export default function KeysView() {
                       <button className="btn btn-secondary" onClick={loadApiKeys} disabled={loading.value} title={t('common.refresh')}><Icon className={cls(loading.value ? 'animate-spin' : '')} name="refresh" size="md" /></button>
                       <div className="relative" ref={__refSetter(columnDropdownRef)}>
                         <button className="btn btn-secondary px-2 md:px-3"
-                          onClick={($event: any) => showColumnDropdown.value = !showColumnDropdown.value}
+                          onClick={() => showColumnDropdown.value = !showColumnDropdown.value}
                           title={t('keys.columnSettings')}>
                           <svg className="h-4 w-4 md:mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.5">
                             <path strokeLinecap="round"
@@ -1084,7 +1086,7 @@ export default function KeysView() {
                         </button>
                         {showColumnDropdown.value ? <div className="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 space-y-0.5 overflow-y-auto rounded-xl border border-[var(--surface-edge)] p-1 shadow-lg surface-panel">
                             {vFor(toggleableColumns.value, (col) => (<button className="flex w-full items-center justify-between rounded-[var(--surface-radius-item)] px-3 py-2 text-left text-sm transition-colors hover:surface-hover surface-muted"
-                                onClick={($event: any) => toggleColumn(col.key)}
+                                onClick={() => toggleColumn(col.key)}
                                 key={col.key}>
                                 <span>{col.label}</span>
                                 {isColumnVisible(col.key) ? <Icon className="text-primary-500" name="check" size="sm" strokeWidth={2} /> : null}
@@ -1092,7 +1094,7 @@ export default function KeysView() {
                           </div> : null}
                       </div>
                       <button className="btn btn-primary" data-testid="create-aggregate-key" onClick={startAggregateCreate}>{t('keys.createAggregate')}</button>
-                      <button className="btn btn-primary" onClick={($event: any) => showCreateModal.value = true} data-tour="keys-create-btn"><Icon className="mr-2" name="plus" size="md" />{" "}{t('keys.createKey')}</button>
+                      <button className="btn btn-primary" onClick={() => showCreateModal.value = true} data-tour="keys-create-btn"><Icon className="mr-2" name="plus" size="md" />{" "}{t('keys.createKey')}</button>
                     </div>
                   </div>
                   {publicSettings.value?.api_base_url || (publicSettings.value?.custom_endpoints?.length ?? 0) > 0 ? <div className="border-t border-[var(--surface-edge)] pt-2.5" data-testid="keys-endpoint-bar">
@@ -1104,8 +1106,8 @@ export default function KeysView() {
                         <button className="btn btn-primary btn-sm"
                           disabled={loading.value}
                           data-test="bulk-edit-keys"
-                          onClick={($event: any) => showBulkEditModal.value = true}>{t('keys.bulkEdit.title')}</button>
-                        <button className="btn btn-secondary btn-sm" onClick={($event: any) => selectedIds.value = []}>{t('keys.bulkEdit.clearSelection')}</button>
+                          onClick={() => showBulkEditModal.value = true}>{t('keys.bulkEdit.title')}</button>
+                        <button className="btn btn-secondary btn-sm" onClick={() => selectedIds.value = []}>{t('keys.bulkEdit.clearSelection')}</button>
                       </div>
                     </div> : null}
                 </div></Fragment>}
@@ -1127,16 +1129,16 @@ export default function KeysView() {
                       <button className={cls("rounded-lg p-1 transition-colors hover:surface-hover", copiedKeyId.value === row.id
                           ? 'text-green-500'
                           : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300')}
-                        onClick={($event: any) => copyToClipboard(value, row.id)}
+                        onClick={() => copyToClipboard(value, row.id)}
                         title={copiedKeyId.value === row.id ? t('keys.copied') : t('keys.copyToClipboard')}>
                         {copiedKeyId.value === row.id ? <Icon name="check" size="sm" strokeWidth={2} /> : <Icon name="clipboard" size="sm" />}
                       </button>
                     </div></Fragment>), "cell-name": ({ value, row }: any) => (<Fragment><div className="flex items-center gap-1.5">
                       <span className="font-medium text-gray-900 dark:text-white">{value}</span>
-                      {row.ip_whitelist?.length > 0 || row.ip_blacklist?.length > 0 ? <Icon className="text-blue-500" name="shield" size="sm" title={t('keys.ipRestrictionEnabled')} /> : null}
+                      {row.ip_whitelist?.length || row.ip_blacklist?.length ? <span title={t('keys.ipRestrictionEnabled')}><Icon className="text-blue-500" name="shield" size="sm" /></span> : null}
                     </div></Fragment>), "cell-group": ({ row }: any) => (<Fragment><div className="group/dropdown relative">
                       <button className="-mx-2 -my-1 flex cursor-pointer flex-wrap items-center gap-2 rounded-lg px-2 py-1 transition-all duration-200 hover:surface-hover surface-control sm:flex-nowrap"
-                        onClick={($event: any) => openGroupSelector(row)}
+                        onClick={() => openGroupSelector(row)}
                         title={t('keys.clickToChangeGroup')}
                         disabled={changingGroupIds.value.has(row.id)}
                         ref={(el) => setGroupButtonRef(row.id, el)}>
@@ -1272,13 +1274,13 @@ export default function KeysView() {
                     value === 'expired' ? 'badge-danger' :
                     'badge-gray'
                   ])}>{t('keys.status.' + value)}</span></Fragment>), "cell-last_used_at": ({ value }: any) => (<Fragment>{value ? <span className="text-sm surface-muted">{formatDateTime(value)}</span> : <span className="text-sm surface-muted">-</span>}</Fragment>), "cell-last_used_ip": ({ value }: any) => (<Fragment>{value ? <span className="text-sm surface-muted">{value}</span> : <span className="text-sm surface-muted">-</span>}</Fragment>), "cell-created_at": ({ value }: any) => (<Fragment><span className="text-sm surface-muted">{formatDateTime(value)}</span></Fragment>), "cell-actions": ({ row }: any) => (<Fragment><div className="table-actions">
-                      <button className="table-action" onClick={($event: any) => openTestModal(row)} data-testid="test-key-action"><Icon name="beaker" size="sm" /><span className="text-xs">{t('keys.testKey')}</span></button>
-                      <button className="table-action" onClick={($event: any) => openUseKeyModal(row)}><Icon name="terminal" size="sm" /><span className="text-xs">{t('keys.useKey')}</span></button>
-                      <ActionMenu items={keyRowActions(row)} onSelect={($event: any) => handleKeyRowAction(row, $event)} />
+                      <button className="table-action" onClick={() => openTestModal(row)} data-testid="test-key-action"><Icon name="beaker" size="sm" /><span className="text-xs">{t('keys.testKey')}</span></button>
+                      <button className="table-action" onClick={() => openUseKeyModal(row)}><Icon name="terminal" size="sm" /><span className="text-xs">{t('keys.useKey')}</span></button>
+                      <ActionMenu items={keyRowActions(row)} onSelect={action => handleKeyRowAction(row, action)} />
                     </div></Fragment>), "empty": () => (<Fragment><EmptyState title={t('keys.noKeysYet')}
                       description={t('keys.createFirstKey')}
                       actionText={t('keys.createKey')}
-                      onAction={($event: any) => showCreateModal.value = true} /></Fragment>) }} /></Fragment>}
+                      onAction={() => showCreateModal.value = true} /></Fragment>) }} /></Fragment>}
               pagination={<Fragment><Pagination page={pagination.value.page}
                   total={pagination.value.total}
                   pageSize={pagination.value.page_size}
@@ -1304,7 +1306,7 @@ export default function KeysView() {
                         : t('common.create')}
                   </button>
                 </div></Fragment>}>
-              <form className="space-y-5" id="key-form" onSubmit={($event: any) => { $event.preventDefault(); handleSubmit($event) }}>
+              <form className="space-y-5" id="key-form" onSubmit={event => { event.preventDefault(); handleSubmit() }}>
                 <div>
                   <label className="input-label">{t('keys.nameLabel')}</label>
                   <input className="input"
@@ -1325,7 +1327,7 @@ export default function KeysView() {
                             value={provider.value}
                             checked={createProvider.value === provider.value}
                             disabled={provider.count === 0}
-                            onChange={($event: any) => selectCreateProvider(provider.value)} />
+                            onChange={() => selectCreateProvider(provider.value)} />
                           <span className={cls("flex h-full flex-col items-center gap-2 rounded-lg border border-[var(--surface-edge)] surface-inset px-2 py-3 text-center transition-colors peer-checked:border-primary-500 peer-checked:bg-primary-50/60 peer-checked:ring-1 peer-checked:ring-primary-500 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary-500 peer-disabled:opacity-40 dark:peer-checked:bg-primary-500/10", provider.count > 0 && 'hover:border-primary-300 dark:hover:border-primary-700')}>
                             <span className="flex h-8 items-center justify-center gap-1.5" aria-hidden="true">
                               {vFor(KEY_GROUP_PROVIDER_ICONS[provider.value], (platform) => (<span className={cls("flex h-8 w-8 items-center justify-center rounded-lg", platformBadgeLightClass(platform))} key={platform}><PlatformIcon platform={platform} size="lg" /></span>))}
@@ -1347,7 +1349,7 @@ export default function KeysView() {
                         options={aggregateModeOptions.value}
                         searchable={false}
                         value={formData.value.group_binding_mode}
-                        onChange={(v: any) => { formData.value.group_binding_mode = v }} />
+                        onChange={v => { formData.value.group_binding_mode = v as typeof formData.value.group_binding_mode }} />
                     </div>
                     <p className="text-sm surface-muted">{t('keys.aggregateHint')}</p>
                     {formData.value.group_binding_mode === 'custom' ? <CheckboxDropdown options={aggregateGroupOptions.value}
@@ -1355,25 +1357,25 @@ export default function KeysView() {
                         searchable
                         searchPlaceholder={t('keys.searchGroup')}
                         value={formData.value.aggregate_group_ids}
-                        onChange={(v: any) => { formData.value.aggregate_group_ids = v }}
-                        renderSelected={(__a0: any, __a1: any) => ((({ options }: any) => (<Fragment><span className="flex min-w-0 flex-wrap gap-1.5">
-                            {vFor(options, (option) => (<Fragment key={option.value}>{option.group ? <GroupBadge className="min-w-0 max-w-full"
+                        onChange={v => { formData.value.aggregate_group_ids = v }}
+                        renderSelected={options => (<span className="flex min-w-0 flex-wrap gap-1.5">
+                            {options.map(rawOption => { const option = rawOption as AggregateGroupOption; return option.group ? <GroupBadge className="min-w-0 max-w-full"
                                   data-testid="aggregate-selected-group"
                                   name={option.group.name}
                                   platform={option.group.platform}
                                   subscriptionType={option.group.subscription_type}
                                   rateMultiplier={option.group.rate_multiplier}
                                   userRateMultiplier={userGroupRates.value[option.value]}
-                                  truncate={false} /> : <span className="surface-muted">{option.label}</span>}</Fragment>))}
-                          </span></Fragment>))({ options: __a0 }))}
-                        renderOption={(__a0: any, __a1: any) => ((({ option }: any) => (<Fragment>{option.group ? <GroupBadge className="min-w-0 max-w-full"
+                                  truncate={false} /> : <span className="surface-muted">{option.label}</span> })}
+                          </span>)}
+                        renderOption={(rawOption, _selected) => { const option = rawOption as AggregateGroupOption; return option.group ? <GroupBadge className="min-w-0 max-w-full"
                               data-testid="aggregate-group-option"
                               name={option.group.name}
                               platform={option.group.platform}
                               subscriptionType={option.group.subscription_type}
                               rateMultiplier={option.group.rate_multiplier}
                               userRateMultiplier={userGroupRates.value[option.value]}
-                              truncate={false} /> : <span className="surface-muted">{option.label}</span>}</Fragment>))({ option: __a0, selected: __a1 }))} /> : null}
+                              truncate={false} /> : <span className="surface-muted">{option.label}</span> }} /> : null}
                     {formData.value.group_binding_mode === 'custom' && aggregateGroupOptions.value.length === 0 ? <p className="text-sm surface-muted">{t('common.noGroupsAvailable')}</p> : null}
                   </div> : <div>
                     <label className="input-label" htmlFor="key-form-group">{t('keys.groupLabel')}</label>
@@ -1386,30 +1388,30 @@ export default function KeysView() {
                       searchPlaceholder={t('keys.searchGroup')}
                       data-tour="key-form-group"
                       value={formData.value.group_id}
-                      onChange={(v: any) => { formData.value.group_id = v }}
+                      onChange={v => { formData.value.group_id = v as number | null }}
                       key={showEditModal.value ? 'edit' : createProvider.value}
-                      renderSelected={(__a0: any, __a1: any) => ((({ option }: any) => (<Fragment>{option ? <GroupBadge name={(option as unknown as GroupOption).label}
+                      renderSelected={option => option ? <GroupBadge name={(option as GroupOption).label}
                             showRate={false}
-                            platform={(option as unknown as GroupOption).platform}
-                            subscriptionType={(option as unknown as GroupOption).subscriptionType}
-                            rateMultiplier={(option as unknown as GroupOption).rate}
-                            userRateMultiplier={(option as unknown as GroupOption).userRate}
-                            peakRateEnabled={(option as unknown as GroupOption).peakRateEnabled}
-                            peakStart={(option as unknown as GroupOption).peakStart}
-                            peakEnd={(option as unknown as GroupOption).peakEnd}
-                            peakRateMultiplier={(option as unknown as GroupOption).peakRateMultiplier} /> : <span className="surface-muted">{t('keys.selectGroup')}</span>}</Fragment>))({ option: __a0 }))}
-                      renderOption={(__a0: any, __a1: any) => ((({ option, selected }: any) => (<Fragment><GroupOptionItem name={(option as unknown as GroupOption).label}
-                          platform={(option as unknown as GroupOption).platform}
-                          subscriptionType={(option as unknown as GroupOption).subscriptionType}
-                          rateMultiplier={(option as unknown as GroupOption).rate}
-                          userRateMultiplier={(option as unknown as GroupOption).userRate}
-                          peakRateEnabled={(option as unknown as GroupOption).peakRateEnabled}
-                          peakStart={(option as unknown as GroupOption).peakStart}
-                          peakEnd={(option as unknown as GroupOption).peakEnd}
-                          peakRateMultiplier={(option as unknown as GroupOption).peakRateMultiplier}
-                          description={(option as unknown as GroupOption).description}
+                            platform={(option as GroupOption).platform}
+                            subscriptionType={(option as GroupOption).subscriptionType}
+                            rateMultiplier={(option as GroupOption).rate}
+                            userRateMultiplier={(option as GroupOption).userRate}
+                            peakRateEnabled={(option as GroupOption).peakRateEnabled}
+                            peakStart={(option as GroupOption).peakStart}
+                            peakEnd={(option as GroupOption).peakEnd}
+                            peakRateMultiplier={(option as GroupOption).peakRateMultiplier} /> : <span className="surface-muted">{t('keys.selectGroup')}</span>}
+                      renderOption={(option, selected) => <GroupOptionItem name={(option as GroupOption).label}
+                          platform={(option as GroupOption).platform}
+                          subscriptionType={(option as GroupOption).subscriptionType}
+                          rateMultiplier={(option as GroupOption).rate}
+                          userRateMultiplier={(option as GroupOption).userRate}
+                          peakRateEnabled={(option as GroupOption).peakRateEnabled}
+                          peakStart={(option as GroupOption).peakStart}
+                          peakEnd={(option as GroupOption).peakEnd}
+                          peakRateMultiplier={(option as GroupOption).peakRateMultiplier}
+                          description={(option as GroupOption).description}
                           selected={selected}
-                          rates={<Fragment><GroupRateSummary group={quoteFor((option as unknown as GroupOption).value)} loading={quotesLoading.value} failed={quotesFailed.value} compact /></Fragment>} /></Fragment>))({ option: __a0, selected: __a1 }))} />
+                          rates={<GroupRateSummary group={quoteFor((option as GroupOption).value)} loading={quotesLoading.value} failed={quotesFailed.value} compact />} />} />
                     {formData.value.group_id ? <GroupRateSummary className="mt-3 surface-subcard p-3"
                         group={quoteFor(formData.value.group_id)}
                         loading={quotesLoading.value}
@@ -1419,7 +1421,8 @@ export default function KeysView() {
                 {formData.value.group_binding_mode === 'single' && groups.value.find(group => group.id === formData.value.group_id)?.platform === 'composite' ? <NativeAccessFields groupId={formData.value.group_id}
                     baseUrl={publicSettings.value?.api_base_url}
                     endpoint={formData.value.default_endpoint}
-                    onUpdateEndpoint={(v: any) => { formData.value.default_endpoint = v }}
+                    onChange={v => { formData.value.default_endpoint = String(v) }}
+                    client={formData.value.default_client}
                     ref={__refSetter(nativeAccessFields)} /> : null}
                 {!showEditModal.value ? <div className="space-y-3">
                     <div className="flex items-center justify-between">
@@ -1440,7 +1443,7 @@ export default function KeysView() {
                     <Select options={statusOptions.value}
                       placeholder={t('keys.selectStatus')}
                       value={formData.value.status}
-                      onChange={(v: any) => { formData.value.status = v }} />
+                      onChange={v => { formData.value.status = v as typeof formData.value.status }} />
                   </div> : null}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -1451,7 +1454,7 @@ export default function KeysView() {
                       <div>
                         <label className="input-label">{t('keys.ipWhitelist')}</label>
                         <textarea className="input font-mono text-sm"
-                          rows="3"
+                          rows={3}
                           placeholder={t('keys.ipWhitelistPlaceholder')}
                           value={formData.value.ip_whitelist ?? ''}
                           onChange={($event: any) => { formData.value.ip_whitelist = $event.target.value }}></textarea>
@@ -1460,7 +1463,7 @@ export default function KeysView() {
                       <div>
                         <label className="input-label">{t('keys.ipBlacklist')}</label>
                         <textarea className="input font-mono text-sm"
-                          rows="3"
+                          rows={3}
                           placeholder={t('keys.ipBlacklistPlaceholder')}
                           value={formData.value.ip_blacklist ?? ''}
                           onChange={($event: any) => { formData.value.ip_blacklist = $event.target.value }}></textarea>
@@ -1631,7 +1634,7 @@ export default function KeysView() {
                           : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:surface-hover'
                       ])}
                             type="button"
-                            onClick={($event: any) => setExpirationDays(parseInt(days))}
+                            onClick={() => setExpirationDays(parseInt(days))}
                             key={days}>{showEditModal.value ? t('keys.extendDays', { days }) : t('keys.expiresInDays', { days })}</button>))}
                         <button className={cls([
                         'rounded-lg px-3 py-1.5 text-sm transition-colors',
@@ -1640,7 +1643,7 @@ export default function KeysView() {
                           : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:surface-hover'
                       ])}
                           type="button"
-                          onClick={($event: any) => formData.value.expiration_preset = 'custom'}>{t('keys.customDate')}</button>
+                          onClick={() => formData.value.expiration_preset = 'custom'}>{t('keys.customDate')}</button>
                       </div>
                       <div>
                         <label className="input-label">{t('keys.expirationDate')}</label>
@@ -1666,7 +1669,7 @@ export default function KeysView() {
               quotesLoading={quotesLoading.value}
               quotesFailed={quotesFailed.value}
               onRetryQuotes={refreshQuotes}
-              onClose={($event: any) => showBulkEditModal.value = false}
+              onClose={() => showBulkEditModal.value = false}
               onUpdated={handleBulkUpdated} />
       <ConfirmDialog open={showDeleteDialog.value}
               title={t('keys.deleteKey')}
@@ -1675,7 +1678,7 @@ export default function KeysView() {
               cancelText={t('common.cancel')}
               danger={true}
               onConfirm={handleDelete}
-              onClose={($event: any) => showDeleteDialog.value = false} />
+              onClose={() => showDeleteDialog.value = false} />
       <ConfirmDialog open={showResetQuotaDialog.value}
               title={t('keys.resetQuotaTitle')}
               message={t('keys.resetQuotaConfirmMessage', { name: selectedKey.value?.name, used: selectedKey.value?.quota_used?.toFixed(4) })}
@@ -1683,7 +1686,7 @@ export default function KeysView() {
               cancelText={t('common.cancel')}
               danger={true}
               onConfirm={resetQuotaUsed}
-              onClose={($event: any) => showResetQuotaDialog.value = false} />
+              onClose={() => showResetQuotaDialog.value = false} />
       <ConfirmDialog open={showResetRateLimitDialog.value}
               title={t('keys.resetRateLimitTitle')}
               message={t('keys.resetRateLimitConfirmMessage', { name: selectedKey.value?.name })}
@@ -1691,7 +1694,7 @@ export default function KeysView() {
               cancelText={t('common.cancel')}
               danger={true}
               onConfirm={resetRateLimitUsage}
-              onClose={($event: any) => showResetRateLimitDialog.value = false} />
+              onClose={() => showResetRateLimitDialog.value = false} />
       <UseKeyModal show={showUseKeyModal.value}
               aggregateKeyId={selectedKey.value?.group_binding_mode === 'all' || selectedKey.value?.group_binding_mode === 'custom' ? selectedKey.value.id : undefined}
               apiKey={selectedKey.value?.key || ''}
@@ -1720,7 +1723,7 @@ export default function KeysView() {
                 <div className="grid grid-cols-2 gap-3">
                   {vFor(ccsClientOptions.value, (option) => (<button className="surface-subcard flex flex-col items-center gap-2 p-4 transition-all hover:border-primary-500 hover:bg-primary-50/25 dark:hover:bg-primary-900/20"
                       type="button"
-                      onClick={($event: any) => handleCcsClientSelect(option.clientType)}
+                      onClick={() => handleCcsClientSelect(option.clientType)}
                       key={option.clientType}>
                       <Icon className="surface-muted" name={option.icon} size="xl" />
                       <span className="font-medium text-gray-900 dark:text-white">{t(`keys.ccsClientSelect.${option.label}`)}</span>
@@ -1763,7 +1766,7 @@ export default function KeysView() {
                       ? 'bg-primary-50/[0.15] dark:bg-primary-900/20'
                       : 'hover:surface-hover dark:hover:surface-hover'
                   ])}
-                        onClick={($event: any) => changeGroup(selectedKeyForGroup.value!, option.value)}
+                        onClick={() => changeGroup(selectedKeyForGroup.value!, option.value)}
                         title={option.description || undefined}
                         key={option.value ?? 'null'}>
                         <GroupOptionItem name={option.label}
@@ -1783,7 +1786,7 @@ export default function KeysView() {
                     {filteredGroupOptions.value.length === 0 ? <div className="py-4 text-center text-sm surface-muted">{t('keys.noGroupFound')}</div> : null}
                     {quotesFailed.value ? <button className="btn btn-secondary btn-sm m-2"
                         type="button"
-                        onClick={($event: any) => { $event.stopPropagation(); refreshQuotes($event) }}>{t('billingRates.retry')}</button> : null}
+                        onClick={event => { event.stopPropagation(); refreshQuotes() }}>{t('billingRates.retry')}</button> : null}
                   </div>
                 </div> : null}</Portal>
     </>

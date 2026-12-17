@@ -1,8 +1,7 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/admin/settings/AdminAccessKeysSettings.vue
 import { useSetup, ref, computed, watch, onMounted, useI18n, cls, vFor, chkChecked, chkNext } from '@/lib/vueCompat'
-import { Fragment } from 'react'
+import { Fragment, type ChangeEvent } from 'react'
 import * as api from '@/api/admin/adminAccessKeys'
 import type { AccessRule, AdminKey, AdminKeyInput, Permission } from '@/api/admin/adminAccessKeys'
 import { getAllIncludingInactive } from '@/api/admin/groups'
@@ -14,7 +13,7 @@ import { Dialog as BaseDialog } from '@/components/common/overlay'
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog'
 
 export default function AdminAccessKeysSettings(props: any) {
-  const $s = useSetup((props: any) => {
+  const $s = useSetup(function useSetupState() {
 
 
     const { t, locale } = useI18n()
@@ -96,7 +95,7 @@ export default function AdminAccessKeysSettings(props: any) {
       initialExpiration.value = expiration.value
       ips.value = item?.allowed_ips.join('\n') || ''
     }
-    function changeFullAccess(event: Event) {
+    function changeFullAccess(event: ChangeEvent<HTMLInputElement>) {
       if (!draft.value || busy.value) return
       if ((event.target as HTMLInputElement).checked) {
         fullAccessPhrase.value = ''
@@ -180,14 +179,14 @@ export default function AdminAccessKeysSettings(props: any) {
                   <button className="btn btn-secondary btn-sm"
                     type="button"
                     data-test="dismiss-secret"
-                    onClick={($event: any) => secret.value = ''}>{t('adminAccessKeys.dismissSecret')}</button>
+                    onClick={() => secret.value = ''}>{t('adminAccessKeys.dismissSecret')}</button>
                 </div> : null}
               <div className="flex gap-2">
                 <button className="btn btn-primary"
                   type="button"
                   data-test="create"
                   disabled={busy.value || loading.value || !loaded.value}
-                  onClick={($event: any) => edit()}>{t('adminAccessKeys.create')}</button>
+                  onClick={() => edit()}>{t('adminAccessKeys.create')}</button>
                 <button className="btn btn-secondary" type="button" disabled={busy.value || loading.value} onClick={load}>{t('adminAccessKeys.refresh')}</button>
               </div>
               {loading.value ? <p>{t('adminAccessKeys.loading')}</p> : null}
@@ -211,18 +210,18 @@ export default function AdminAccessKeysSettings(props: any) {
                     {vFor(item.policy.rules, (rule, index) => (<p key={index}>{t('adminAccessKeys.ruleLine', { index: index + 1, summary: ruleSummary(rule) })}</p>))}
                   </div>
                   {!item.revoked_at ? <div className="flex flex-wrap gap-2">
-                      <button className="btn btn-secondary btn-sm" type="button" disabled={busy.value} onClick={($event: any) => edit(item)}>{t('adminAccessKeys.editPermissions')}</button>
-                      <button className="btn btn-secondary btn-sm" type="button" disabled={busy.value} onClick={($event: any) => toggle(item)}>{item.enabled ? t('adminAccessKeys.disable') : t('adminAccessKeys.enable')}</button>
-                      <button className="btn btn-secondary btn-sm" type="button" disabled={busy.value} onClick={($event: any) => rotateKey(item)}>{t('adminAccessKeys.rotate')}</button>
+                      <button className="btn btn-secondary btn-sm" type="button" disabled={busy.value} onClick={() => edit(item)}>{t('adminAccessKeys.editPermissions')}</button>
+                      <button className="btn btn-secondary btn-sm" type="button" disabled={busy.value} onClick={() => toggle(item)}>{item.enabled ? t('adminAccessKeys.disable') : t('adminAccessKeys.enable')}</button>
+                      <button className="btn btn-secondary btn-sm" type="button" disabled={busy.value} onClick={() => rotateKey(item)}>{t('adminAccessKeys.rotate')}</button>
                       <button className="btn btn-secondary btn-sm text-red-600"
                         type="button"
                         disabled={busy.value}
-                        onClick={($event: any) => revokeKey(item)}>{t('adminAccessKeys.revoke')}</button>
+                        onClick={() => revokeKey(item)}>{t('adminAccessKeys.revoke')}</button>
                     </div> : <div>
                       <button className="btn btn-secondary btn-sm text-red-600"
                         type="button"
                         disabled={busy.value}
-                        onClick={($event: any) => deleteRecord(item)}>{t('adminAccessKeys.deleteRecord')}</button>
+                        onClick={() => deleteRecord(item)}>{t('adminAccessKeys.deleteRecord')}</button>
                     </div>}
                 </div>))}
               {draft.value ? <div className="space-y-4 rounded-lg border border-[var(--surface-edge)] p-4">
@@ -231,16 +230,16 @@ export default function AdminAccessKeysSettings(props: any) {
                     {t('adminAccessKeys.name')}
                     <input className="input mt-1"
                       data-test="name"
-                      maxLength="100"
+                      maxLength={100}
                       value={draft.value.name ?? ''}
-                      onChange={($event: any) => { draft.value.name = $event.target.value }} />
+                      onChange={($event: any) => { draft.value!.name = $event.target.value }} />
                   </label>
                   <label className="block">
                     {t('adminAccessKeys.description')}
                     <textarea className="input mt-1"
-                      maxLength="1000"
+                      maxLength={1000}
                       value={draft.value.description ?? ''}
-                      onChange={($event: any) => { draft.value.description = $event.target.value }}></textarea>
+                      onChange={($event: any) => { draft.value!.description = $event.target.value }}></textarea>
                   </label>
                   <label className="block">
                     {t('adminAccessKeys.expiration')}
@@ -259,7 +258,7 @@ export default function AdminAccessKeysSettings(props: any) {
                   <label className="flex gap-2">
                     <input type="checkbox"
                       checked={chkChecked(draft.value.enabled, undefined, undefined)}
-                      onChange={($event: any) => { draft.value.enabled = chkNext(draft.value.enabled, undefined, $event.target.checked, undefined, undefined) as any }} />
+                      onChange={($event: any) => { draft.value!.enabled = chkNext(draft.value!.enabled, undefined, $event.target.checked, undefined, undefined) as any }} />
                     {t('adminAccessKeys.enabled')}
                   </label>
                   <div className="space-y-2 rounded-lg border border-red-300 p-3">
@@ -346,12 +345,12 @@ export default function AdminAccessKeysSettings(props: any) {
                                 </label>))}
                             </div>
                           </div> : null}
-                        <button className="btn btn-secondary btn-sm" type="button" onClick={($event: any) => draft.value.policy.rules.splice(index, 1)}>{t('adminAccessKeys.removeRule')}</button>
+                        <button className="btn btn-secondary btn-sm" type="button" onClick={() => draft.value!.policy.rules.splice(index, 1)}>{t('adminAccessKeys.removeRule')}</button>
                       </fieldset>))}
                     <button className="btn btn-secondary btn-sm"
                       type="button"
                       data-test="add-rule"
-                      onClick={($event: any) => draft.value.policy.rules.push(emptyRule())}>{t('adminAccessKeys.addRule')}</button>
+                      onClick={() => draft.value!.policy.rules.push(emptyRule())}>{t('adminAccessKeys.addRule')}</button>
                     <fieldset className="space-y-3 rounded-lg border border-amber-300 p-3">
                       <legend>{t('adminAccessKeys.globalPermissions')}</legend>
                       {vFor(globalCategories.value, (category) => (<fieldset className="space-y-2 rounded border border-[var(--surface-edge)] p-3" key={category.name}>
@@ -359,8 +358,8 @@ export default function AdminAccessKeysSettings(props: any) {
                           {vFor(category.permissions, (permission) => (<label className="flex gap-2" key={permission.id}>
                               <input type="checkbox"
                                 value={permission.id}
-                                checked={chkChecked(draft.value.policy.global_permissions, permission.id, undefined)}
-                                onChange={($event: any) => { draft.value.policy.global_permissions = chkNext(draft.value.policy.global_permissions, permission.id, $event.target.checked, undefined, undefined) as any }} />
+                                checked={chkChecked(draft.value!.policy.global_permissions, permission.id, undefined)}
+                                onChange={($event: any) => { draft.value!.policy.global_permissions = chkNext(draft.value!.policy.global_permissions, permission.id, $event.target.checked, undefined, undefined) as any }} />
                               {permissionLabel(permission)}
                               {" "}
                               <span className="text-xs text-gray-500">{permission.id}</span>
@@ -374,7 +373,7 @@ export default function AdminAccessKeysSettings(props: any) {
                       data-test="save"
                       disabled={busy.value || fullAccessPrompt.value}
                       onClick={save}>{busy.value ? t('adminAccessKeys.processing') : t('adminAccessKeys.save')}</button>
-                    <button className="btn btn-secondary" type="button" disabled={busy.value} onClick={($event: any) => draft.value = null}>{t('adminAccessKeys.cancel')}</button>
+                    <button className="btn btn-secondary" type="button" disabled={busy.value} onClick={() => draft.value = null}>{t('adminAccessKeys.cancel')}</button>
                   </div>
                 </div> : null}
               <BaseDialog open={fullAccessPrompt.value}

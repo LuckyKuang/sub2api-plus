@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
 // Ported 1:1 from frontend/src/components/account/SyncFromCrsModal.vue
 import { useSetup, ref, reactive, computed, watch, useI18n, cls, vFor, chkChecked, chkNext } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -6,11 +6,6 @@ import { useAppStore } from '@/lib/vueCompatServices'
 import { adminAPI } from '@/api/admin'
 import type { PreviewFromCRSResult } from '@/api/admin/accounts'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
-
-interface Emits {
-  (e: 'close'): void
-  (e: 'synced'): void
-}
 
 type Step = 'input' | 'preview' | 'result'
 
@@ -23,12 +18,8 @@ interface Props {
 }
 
 export default function SyncFromCrsModal(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
-
-    interface Props {
-      show: boolean
-    }
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
 
@@ -179,7 +170,7 @@ export default function SyncFromCrsModal(props: Props) {
                 </div></Fragment>}>
               {currentStep.value === 'input' ? <form className="space-y-4"
                   id="sync-from-crs-form"
-                  onSubmit={($event: any) => { $event.preventDefault(); handlePreview($event) }}>
+                  onSubmit={($event: any) => { $event.preventDefault(); handlePreview() }}>
                   <div className="text-sm surface-muted">{t('admin.accounts.syncFromCrsDesc')}</div>
                   <div className="rounded-lg surface-inset p-3 text-xs surface-muted">{t('admin.accounts.crsUpdateBehaviorNote')}</div>
                   <div className="rounded-lg border border-amber-200 bg-amber-50/[0.15] p-3 text-xs text-amber-600 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-400">{t('admin.accounts.crsVersionRequirement')}</div>
@@ -258,7 +249,7 @@ export default function SyncFromCrsModal(props: Props) {
                             <input className="rounded border-[var(--surface-edge)]"
                               type="checkbox"
                               checked={selectedIds.value.has(acc.crs_account_id)}
-                              onChange={($event: any) => toggleSelect(acc.crs_account_id)} />
+                              onChange={() => toggleSelect(acc.crs_account_id)} />
                             <span className="inline-block rounded bg-green-100/[0.15] px-1.5 py-0.5 text-[10px] font-medium text-green-700 dark:bg-green-900/30 dark:text-green-400">{acc.platform}{" / "}{acc.type}</span>
                             <span className="truncate text-sm surface-muted">{acc.name}</span>
                           </label>))}

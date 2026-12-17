@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/payment/PaymentProviderDialog.vue
 import { useSetup, ref, reactive, computed, useI18n, cls, sty, vFor } from '@/lib/vueCompat'
@@ -53,7 +52,7 @@ interface Props {
 }
 
 export default function PaymentProviderDialog(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     /** Default payment_mode per provider key — "" means "no preference, use
@@ -541,18 +540,18 @@ export default function PaymentProviderDialog(props: Props) {
     return { t, emit, handleSave, form, onKeyChange, toggleType, isTypeSelected, addEasyPayCustomMethod, easyPayCustomMethods, removeEasyPayCustomMethod, config, visibleFields, defaultBaseUrl, getLimitVal, setLimitVal, limitPlaceholder, paymentModeOptions, supportsPaymentMode, availableTypes, paymentGuide, resolvedFields, notifyBaseUrl, callbackPaths, returnBaseUrl, providerWebhookHint, providerWebhookUrl, limitsExpanded, limitableTypes, $expose }
   }, props)
   const { t, emit, handleSave, form, onKeyChange, toggleType, isTypeSelected, addEasyPayCustomMethod, easyPayCustomMethods, removeEasyPayCustomMethod, config, visibleFields, defaultBaseUrl, getLimitVal, setLimitVal, limitPlaceholder, paymentModeOptions, supportsPaymentMode, availableTypes, paymentGuide, resolvedFields, notifyBaseUrl, callbackPaths, returnBaseUrl, providerWebhookHint, providerWebhookUrl, limitsExpanded, limitableTypes } = $s
-  useImperativeHandle((props as any).ref, () => $s.$expose, [])
+  useImperativeHandle((props as any).ref, () => $s.$expose, [$s.$expose])
   return (
     <>
       <BaseDialog open={props.show}
               title={props.editing ? t('admin.settings.payment.editProvider') : t('admin.settings.payment.createProvider')}
               width="wide"
-              onClose={($event: any) => emit('close')}
+              onClose={() => emit('close')}
               footer={<Fragment><div className="flex justify-end gap-3">
-                  <button className="btn btn-secondary" type="button" onClick={($event: any) => emit('close')}>{t('common.cancel')}</button>
+                  <button className="btn btn-secondary" type="button" onClick={() => emit('close')}>{t('common.cancel')}</button>
                   <button className="btn btn-primary" type="submit" form="provider-form" disabled={props.saving}>{props.saving ? t('common.saving') : t('common.save')}</button>
                 </div></Fragment>}>
-              <form className="space-y-4" id="provider-form" onSubmit={($event: any) => { $event.preventDefault(); handleSave($event) }}>
+              <form className="space-y-4" id="provider-form" onSubmit={($event: any) => { $event.preventDefault(); handleSave() }}>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="input-label">{t('admin.settings.payment.providerName')}{" "}<span className="text-red-500">*</span></label>
@@ -564,21 +563,20 @@ export default function PaymentProviderDialog(props: Props) {
                   </div>
                   <div>
                     <label className="input-label">{t('admin.settings.payment.providerKey')}{" "}<span className="text-red-500">*</span></label>
-                    <Select options={(!!props.editing ? props.allKeyOptions : props.enabledKeyOptions) as SelectOption[]}
+                    <Select options={(props.editing ? props.allKeyOptions : props.enabledKeyOptions) as SelectOption[]}
                       disabled={!!props.editing}
-                      onChange={onKeyChange}
                       value={form.provider_key}
-                      onChange={(v: any) => { form.provider_key = v }} />
+                      onChange={(v: any) => { form.provider_key = v; onKeyChange() }} />
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-                  <ToggleSwitch label={t('common.enabled')} checked={form.enabled} onToggle={($event: any) => form.enabled = !form.enabled} />
+                  <ToggleSwitch label={t('common.enabled')} checked={form.enabled} onToggle={() => form.enabled = !form.enabled} />
                   <ToggleSwitch label={t('admin.settings.payment.refundEnabled')}
                     checked={form.refund_enabled}
-                    onToggle={($event: any) => { form.refund_enabled = !form.refund_enabled; if (!form.refund_enabled) form.allow_user_refund = false }} />
+                    onToggle={() => { form.refund_enabled = !form.refund_enabled; if (!form.refund_enabled) form.allow_user_refund = false }} />
                   {form.refund_enabled ? <ToggleSwitch label={t('admin.settings.payment.allowUserRefund')}
                       checked={form.allow_user_refund}
-                      onToggle={($event: any) => form.allow_user_refund = !form.allow_user_refund} /> : null}
+                      onToggle={() => form.allow_user_refund = !form.allow_user_refund} /> : null}
                   {supportsPaymentMode.value ? <div className="flex items-center gap-2">
                       <span className="text-xs font-medium surface-muted">{t('admin.settings.payment.paymentMode')}</span>
                       <div className="flex gap-1.5">
@@ -589,7 +587,7 @@ export default function PaymentProviderDialog(props: Props) {
                         : 'border-[var(--surface-edge)] surface-inset text-gray-600 hover:border-gray-400 hover:surface-hover dark:text-gray-300 dark:hover:border-dark-500',
                     ])}
                             type="button"
-                            onClick={($event: any) => form.payment_mode = mode.value}
+                            onClick={() => form.payment_mode = mode.value}
                             key={mode.value}>{mode.label}</button>))}
                       </div>
                     </div> : null}
@@ -603,7 +601,7 @@ export default function PaymentProviderDialog(props: Props) {
                         : 'border-[var(--surface-edge)] surface-inset text-gray-600 hover:border-gray-400 hover:surface-hover dark:text-gray-300 dark:hover:border-dark-500',
                     ])}
                             type="button"
-                            onClick={($event: any) => toggleType(pt.value)}
+                            onClick={() => toggleType(pt.value)}
                             key={pt.value}>{pt.label}</button>))}
                       </div>
                     </div> : null}
@@ -644,16 +642,16 @@ export default function PaymentProviderDialog(props: Props) {
                             </div>
                             <button className="rounded-lg border border-red-200 px-2.5 py-2 text-xs font-medium text-red-600 transition-colors hover:bg-red-50/25 dark:border-red-800/60 dark:text-red-300 dark:hover:bg-red-900/20 surface-control"
                               type="button"
-                              onClick={($event: any) => removeEasyPayCustomMethod(index)}>{t('common.delete')}</button>
+                              onClick={() => removeEasyPayCustomMethod(index)}>{t('common.delete')}</button>
                           </div>))}
                       </div> : null}
                   </div> : null}
                 <div className="border-t border-[var(--surface-edge)] pt-4">
                   <div className="mb-3 flex items-center gap-2">
                     <h4 className="text-sm font-semibold text-gray-900 dark:text-white">{t('admin.settings.payment.providerConfig')}</h4>
-                    {paymentGuide.value ? <HelpTooltip trigger="click"
+                    {paymentGuide.value ? <HelpTooltip
                         widthClass="w-80"
-                        trigger={<Fragment><button className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-[var(--surface-edge)] text-[11px] font-semibold transition-colors hover:border-primary-500 hover:text-primary-600 dark:hover:border-primary-400 dark:hover:text-primary-400 surface-control surface-muted"
+                        triggerContent={<Fragment><button className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-[var(--surface-edge)] text-[11px] font-semibold transition-colors hover:border-primary-500 hover:text-primary-600 dark:hover:border-primary-400 dark:hover:text-primary-400 surface-control surface-muted"
                             type="button"
                             aria-label={t('admin.settings.payment.paymentGuideTrigger')}>{" ? "}</button></Fragment>}>
                         <div className="space-y-3">
@@ -686,7 +684,7 @@ export default function PaymentProviderDialog(props: Props) {
                           {field.optional ? <span className="text-xs surface-muted">({t('common.optional')})</span> : <span className="text-red-500">{" *"}</span>}
                         </label>
                         {field.sensitive && field.key.toLowerCase().includes('key') && field.key !== 'pkey' ? <textarea className="input font-mono text-xs"
-                            rows="3"
+                            rows={3}
                             autoComplete="new-password"
                             data-1p-ignore
                             data-lpignore="true"
@@ -707,7 +705,7 @@ export default function PaymentProviderDialog(props: Props) {
                               onChange={($event: any) => { config[field.key] = $event.target.value }} />
                             <button className="absolute inset-y-0 right-0 flex items-center pr-3 hover:text-gray-600 dark:hover:text-gray-300 surface-control surface-muted"
                               type="button"
-                              onClick={($event: any) => visibleFields[field.key] = !visibleFields[field.key]}>
+                              onClick={() => { visibleFields[field.key] = !visibleFields[field.key] }}>
                               {visibleFields[field.key] ? <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                   <path strokeLinecap="round"
                                     strokeLinejoin="round"
@@ -724,7 +722,7 @@ export default function PaymentProviderDialog(props: Props) {
                           </div> : field.options?.length ? <Select options={field.options}
                             searchable={field.options.length > 5}
                             value={config[field.key]}
-                            onChange={(v: any) => { config[field.key] = v }} /> : <input className="input"
+                            onChange={v => { config[field.key] = String(v ?? '') }} /> : <input className="input"
                             type="text"
                             placeholder={field.defaultValue || ''}
                             value={config[field.key] ?? ''}
@@ -767,7 +765,7 @@ export default function PaymentProviderDialog(props: Props) {
                 {limitableTypes.value.length ? <div className="border-t border-[var(--surface-edge)] pt-4">
                     <button className="flex w-full items-center justify-between surface-control"
                       type="button"
-                      onClick={($event: any) => limitsExpanded.value = !limitsExpanded.value}>
+                      onClick={() => { limitsExpanded.value = !limitsExpanded.value }}>
                       <h4 className="text-sm font-semibold text-gray-900 dark:text-white">{t('admin.settings.payment.limitsTitle')}</h4>
                       <svg className={cls(['h-4 w-4 text-gray-400 transition-transform', limitsExpanded.value && 'rotate-180'])}
                         fill="none"

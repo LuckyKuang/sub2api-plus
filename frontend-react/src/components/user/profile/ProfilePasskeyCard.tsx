@@ -1,9 +1,7 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/user/profile/ProfilePasskeyCard.vue
 import { useSetup, ref, watch, useI18n, cls, vFor } from '@/lib/vueCompat'
 import { Fragment } from 'react'
-import { supportReadonly as vSupportReadonly } from '@/lib/vueSupportDirectives'
 import { passkeyAPI, type PasskeyCredentialSummary } from '@/api'
 import { Icon } from '@/components/common/Icon'
 import { useAppStore } from '@/lib/vueCompatServices'
@@ -15,7 +13,7 @@ interface Props { enabled: boolean
 }
 
 export default function ProfilePasskeyCard(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()
@@ -152,20 +150,20 @@ export default function ProfilePasskeyCard(props: Props) {
                 {props.enabled && supported && !showAddForm.value ? <button className="btn btn-primary w-full shrink-0 sm:w-auto"
                     type="button"
                     disabled={busy.value}
-                    onClick={($event: any) => showAddForm.value = true}>{t('profile.passkey.add')}</button> : null}
+                    onClick={() => showAddForm.value = true}>{t('profile.passkey.add')}</button> : null}
               </div>
               <div className="px-6 py-6">
                 {!props.enabled ? <div className="mb-5 text-sm surface-muted">{t('profile.passkey.featureDisabled')}</div> : null}
                 {props.enabled && !supported ? <div className="mb-5 text-sm text-amber-600 dark:text-amber-400">{t('profile.passkey.unsupported')}</div> : null}
                 <div>
                   {props.enabled && supported && showAddForm.value ? <form className="surface-subcard mb-5 flex flex-col gap-3 p-4"
-                      onSubmit={($event: any) => { $event.preventDefault(); addPasskey($event) }}>
+                      onSubmit={event => { event.preventDefault(); addPasskey() }}>
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div>
                           <label className="input-label" htmlFor="passkey-name">{t('profile.passkey.name')}</label>
                           <input className="input"
                             id="passkey-name"
-                            maxLength="100"
+                            maxLength={100}
                             placeholder={t('profile.passkey.namePlaceholder')}
                             autoFocus
                             value={newName.value ?? ''}
@@ -206,11 +204,11 @@ export default function ProfilePasskeyCard(props: Props) {
                             <button className="btn btn-secondary btn-sm"
                               type="button"
                               disabled={busy.value}
-                              onClick={($event: any) => renamePasskey(credential)}>{t('common.edit')}</button>
+                              onClick={() => renamePasskey(credential)}>{t('common.edit')}</button>
                             <button className="btn btn-ghost btn-sm text-red-600 hover:bg-red-50/25 dark:text-red-300 dark:hover:bg-red-950/30"
                               type="button"
                               disabled={busy.value}
-                              onClick={($event: any) => deletePasskey(credential)}>{t('common.delete')}</button>
+                              onClick={() => deletePasskey(credential)}>{t('common.delete')}</button>
                           </div>
                         </div>))}
                     </div>}
@@ -222,7 +220,7 @@ export default function ProfilePasskeyCard(props: Props) {
                     <div className="relative w-full max-w-md transform border border-[var(--surface-edge)] p-6 shadow-xl transition-all surface-panel">
                       <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{t('profile.passkey.deleteTitle')}</h3>
                       <p className="mt-2 break-words text-sm surface-muted">{t('profile.passkey.deleteConfirm', { name: deleteTarget.value.name })}</p>
-                      <form className="mt-4 space-y-4" onSubmit={($event: any) => { $event.preventDefault(); confirmDelete($event) }}>
+                      <form className="mt-4 space-y-4" onSubmit={event => { event.preventDefault(); confirmDelete() }}>
                         <div>
                           <label className="input-label" htmlFor="passkey-delete-password">{t('profile.currentPassword')}</label>
                           <input className="input"

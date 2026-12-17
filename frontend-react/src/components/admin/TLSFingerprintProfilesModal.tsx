@@ -1,6 +1,6 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
 // Ported 1:1 from frontend/src/components/admin/TLSFingerprintProfilesModal.vue
-import { useSetup, ref, reactive, watch, nextTick, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, watch, useI18n, cls, vFor } from '@/lib/vueCompat'
 import { Fragment } from 'react'
 import { useAppStore } from '@/lib/vueCompatServices'
 import { adminAPI } from '@/api/admin'
@@ -19,7 +19,7 @@ interface Props {
 }
 
 export default function TLSFingerprintProfilesModal(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -312,14 +312,14 @@ export default function TLSFingerprintProfilesModal(props: Props) {
       <BaseDialog open={props.show}
               title={t('admin.tlsFingerprintProfiles.title')}
               width="wide"
-              onClose={($event: any) => $emit('close')}
+              onClose={() => $emit('close')}
               footer={<Fragment><div className="flex justify-end">
-                  <button className="btn btn-secondary" onClick={($event: any) => $emit('close')}>{t('common.close')}</button>
+                  <button className="btn btn-secondary" onClick={() => $emit('close')}>{t('common.close')}</button>
                 </div></Fragment>}>
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <p className="text-sm surface-muted">{t('admin.tlsFingerprintProfiles.description')}</p>
-                  <button className="btn btn-primary btn-sm" onClick={($event: any) => showCreateModal.value = true}>
+                  <button className="btn btn-primary btn-sm" onClick={() => showCreateModal.value = true}>
                     <Icon className="mr-1" name="plus" size="sm" />
                     {" "}
                     {t('admin.tlsFingerprintProfiles.createProfile')}
@@ -360,10 +360,10 @@ export default function TLSFingerprintProfilesModal(props: Props) {
                             <td className="px-3 py-2">
                               <div className="flex items-center gap-1">
                                 <button className="p-1 hover:text-primary-600 dark:hover:text-primary-400 surface-control surface-muted"
-                                  onClick={($event: any) => handleEdit(profile)}
+                                  onClick={() => handleEdit(profile)}
                                   title={t('common.edit')}><Icon name="edit" size="sm" /></button>
                                 <button className="p-1 hover:text-red-600 dark:hover:text-red-400 surface-control surface-muted"
-                                  onClick={($event: any) => handleDelete(profile)}
+                                  onClick={() => handleDelete(profile)}
                                   title={t('common.delete')}><Icon name="trash" size="sm" /></button>
                               </div>
                             </td>
@@ -384,11 +384,11 @@ export default function TLSFingerprintProfilesModal(props: Props) {
                       {showEditModal.value ? t('common.update') : t('common.create')}
                     </button>
                   </div></Fragment>}>
-                <form className="space-y-4" onSubmit={($event: any) => { $event.preventDefault(); handleSubmit($event) }}>
+                <form className="space-y-4" onSubmit={($event: any) => { $event.preventDefault(); handleSubmit() }}>
                   <div>
                     <label className="input-label">{t('admin.tlsFingerprintProfiles.form.pasteYaml')}</label>
                     <textarea className="input font-mono text-xs"
-                      rows="4"
+                      rows={4}
                       placeholder={t('admin.tlsFingerprintProfiles.form.pasteYamlPlaceholder')}
                       onPaste={handleYamlPaste}
                       value={yamlInput.value ?? ''}
@@ -429,7 +429,7 @@ export default function TLSFingerprintProfilesModal(props: Props) {
                     <div>
                       <label className="input-label text-xs">{t('admin.tlsFingerprintProfiles.form.cipherSuites')}</label>
                       <textarea className="input font-mono text-xs"
-                        rows="2"
+                        rows={2}
                         placeholder={'0x1301, 0x1302, 0xc02c'}
                         value={fieldInputs.cipher_suites ?? ''}
                         onChange={($event: any) => { fieldInputs.cipher_suites = $event.target.value }}></textarea>
@@ -438,7 +438,7 @@ export default function TLSFingerprintProfilesModal(props: Props) {
                     <div>
                       <label className="input-label text-xs">{t('admin.tlsFingerprintProfiles.form.curves')}</label>
                       <textarea className="input font-mono text-xs"
-                        rows="2"
+                        rows={2}
                         placeholder={'29, 23, 24'}
                         value={fieldInputs.curves ?? ''}
                         onChange={($event: any) => { fieldInputs.curves = $event.target.value }}></textarea>
@@ -447,7 +447,7 @@ export default function TLSFingerprintProfilesModal(props: Props) {
                     <div>
                       <label className="input-label text-xs">{t('admin.tlsFingerprintProfiles.form.signatureAlgorithms')}</label>
                       <textarea className="input font-mono text-xs"
-                        rows="2"
+                        rows={2}
                         placeholder={'0x0403, 0x0804, 0x0401'}
                         value={fieldInputs.signature_algorithms ?? ''}
                         onChange={($event: any) => { fieldInputs.signature_algorithms = $event.target.value }}></textarea>
@@ -455,7 +455,7 @@ export default function TLSFingerprintProfilesModal(props: Props) {
                     <div>
                       <label className="input-label text-xs">{t('admin.tlsFingerprintProfiles.form.supportedVersions')}</label>
                       <textarea className="input font-mono text-xs"
-                        rows="2"
+                        rows={2}
                         placeholder={'0x0304, 0x0303'}
                         value={fieldInputs.supported_versions ?? ''}
                         onChange={($event: any) => { fieldInputs.supported_versions = $event.target.value }}></textarea>
@@ -463,7 +463,7 @@ export default function TLSFingerprintProfilesModal(props: Props) {
                     <div>
                       <label className="input-label text-xs">{t('admin.tlsFingerprintProfiles.form.keyShareGroups')}</label>
                       <textarea className="input font-mono text-xs"
-                        rows="2"
+                        rows={2}
                         placeholder={'29, 23'}
                         value={fieldInputs.key_share_groups ?? ''}
                         onChange={($event: any) => { fieldInputs.key_share_groups = $event.target.value }}></textarea>
@@ -471,7 +471,7 @@ export default function TLSFingerprintProfilesModal(props: Props) {
                     <div>
                       <label className="input-label text-xs">{t('admin.tlsFingerprintProfiles.form.extensions')}</label>
                       <textarea className="input font-mono text-xs"
-                        rows="2"
+                        rows={2}
                         placeholder={'0x0000, 0x0005, 0x000a'}
                         value={fieldInputs.extensions ?? ''}
                         onChange={($event: any) => { fieldInputs.extensions = $event.target.value }}></textarea>
@@ -479,7 +479,7 @@ export default function TLSFingerprintProfilesModal(props: Props) {
                     <div>
                       <label className="input-label text-xs">{t('admin.tlsFingerprintProfiles.form.pointFormats')}</label>
                       <textarea className="input font-mono text-xs"
-                        rows="2"
+                        rows={2}
                         placeholder={'0'}
                         value={fieldInputs.point_formats ?? ''}
                         onChange={($event: any) => { fieldInputs.point_formats = $event.target.value }}></textarea>
@@ -487,7 +487,7 @@ export default function TLSFingerprintProfilesModal(props: Props) {
                     <div>
                       <label className="input-label text-xs">{t('admin.tlsFingerprintProfiles.form.pskModes')}</label>
                       <textarea className="input font-mono text-xs"
-                        rows="2"
+                        rows={2}
                         placeholder={'1'}
                         value={fieldInputs.psk_modes ?? ''}
                         onChange={($event: any) => { fieldInputs.psk_modes = $event.target.value }}></textarea>
@@ -496,7 +496,7 @@ export default function TLSFingerprintProfilesModal(props: Props) {
                   <div>
                     <label className="input-label text-xs">{t('admin.tlsFingerprintProfiles.form.alpnProtocols')}</label>
                     <textarea className="input font-mono text-xs"
-                      rows="2"
+                      rows={2}
                       placeholder={'h2, http/1.1'}
                       value={fieldInputs.alpn_protocols ?? ''}
                       onChange={($event: any) => { fieldInputs.alpn_protocols = $event.target.value }}></textarea>
@@ -510,7 +510,7 @@ export default function TLSFingerprintProfilesModal(props: Props) {
                 cancelText={t('common.cancel')}
                 danger={true}
                 onConfirm={confirmDelete}
-                onClose={($event: any) => showDeleteDialog.value = false} />
+                onClose={() => showDeleteDialog.value = false} />
             </BaseDialog>
     </>
   )

@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
 // Ported 1:1 from frontend/src/components/account/ZhipuLinkPanel.vue
 import { useSetup, ref, computed, watch, onMounted, useI18n, cls, toNumber } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -13,7 +13,7 @@ interface Props { proxyId?: number
 }
 
 export default function ZhipuLinkPanel(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -123,7 +123,7 @@ export default function ZhipuLinkPanel(props: Props) {
                         searchable={false}
                         options={capabilities.value.providers.map(item => ({ value: item, label: t(`admin.accounts.oauth.zhipu.providers.${item}`) }))}
                         value={provider.value}
-                        onChange={(v: any) => { provider.value = v }} />
+                        onChange={(v) => { if (v === 'bigmodel' || v === 'zai') provider.value = v }} />
                     </div>
                     <div>
                       <label className="input-label">{t('admin.accounts.oauth.zhipu.planLabel')}</label>
@@ -132,7 +132,7 @@ export default function ZhipuLinkPanel(props: Props) {
                         searchable={false}
                         options={planOptions.value}
                         value={planKind.value}
-                        onChange={(v: any) => { planKind.value = v }} />
+                        onChange={(v) => { if (v === 'individual-coding-plan' || v === 'team-coding-plan' || v === 'start-plan' || v === 'off-peak') planKind.value = v }} />
                     </div>
                   </div>{needsTeamScope.value ? <div className="mt-3 grid gap-3 sm:grid-cols-2">
                       <div>
@@ -167,12 +167,12 @@ export default function ZhipuLinkPanel(props: Props) {
                     </div> : null}{!ready.value ? <div className="mt-3 space-y-2">
                       <button className="text-xs text-indigo-600 hover:underline dark:text-indigo-400 surface-control"
                         type="button"
-                        onClick={($event: any) => showFallback.value = !showFallback.value}>
+                        onClick={() => showFallback.value = !showFallback.value}>
                         {showFallback.value ? t('admin.accounts.oauth.zhipu.hideFallback') : t('admin.accounts.oauth.zhipu.showFallback')}
                       </button>
                       {showFallback.value ? <div className="space-y-2">
                           <textarea className="input font-mono text-xs"
-                            rows="2"
+                            rows={2}
                             placeholder={t('admin.accounts.oauth.zhipu.fallbackPlaceholder')}
                             data-testid="zhipu-link-callback"
                             value={callback.value ?? ''}

@@ -1,12 +1,10 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/views/admin/ProxiesView.vue
 import { useSetup, ref, reactive, computed, onMounted, onUnmounted, useI18n, cls, vFor, toNumber } from '@/lib/vueCompat'
 import { Fragment } from 'react'
 import { useAppStore } from '@/lib/vueCompatServices'
 import { adminAPI } from '@/api/admin'
 import type { Proxy, ProxyAccountSummary, ProxyProtocol, ProxyQualityCheckResult } from '@/types'
-import type { Column } from '@/components/common/types'
 import { getTimezoneOptions } from '@/utils/timezones'
 import { getCountryOptions } from '@/utils/countries'
 import { useClipboard } from '@/lib/vueCompatServices'
@@ -19,8 +17,8 @@ import { proxyTestSnapshot } from '@/utils/proxyTestSnapshot'
 import { TablePageLayout } from '@/components/layout/TablePageLayout'
 import { Icon } from '@/components/common/Icon'
 import { Select } from '@/components/common/Select'
-import { DataTable } from '@/components/common/DataTable'
-import { ActionMenu } from '@/components/common/ActionMenu'
+import { DataTable, type DataColumn as Column } from '@/components/common/DataTable'
+import { ActionMenu, type ActionMenuItem } from '@/components/common/ActionMenu'
 import VueEmptyState from '@/components/common/VueEmptyState'
 import { Pagination } from '@/components/common/Pagination'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
@@ -39,7 +37,7 @@ function __refSetter(refObj: any) {
 }
 
 export default function ProxiesView() {
-  const $s = useSetup(() => {
+  const $s = useSetup(function useSetupState() {
 
 
     const { t, locale } = useI18n()
@@ -56,7 +54,7 @@ export default function ProxiesView() {
     const appStore = useAppStore()
     const { copyToClipboard } = useClipboard()
 
-    const columns = computed<Column[]>(() => [
+    const columns = computed<Column<Proxy>[]>(() => [
       { key: 'select', label: '', sortable: false },
       { key: 'name', label: t('admin.proxies.columns.name'), sortable: true },
       { key: 'protocol', label: t('admin.proxies.columns.protocol'), sortable: true },
@@ -1246,13 +1244,13 @@ export default function ProxiesView() {
                     <Select options={protocolOptions.value}
                       placeholder={t('admin.proxies.allProtocols')}
                       value={filters.protocol}
-                      onChange={(v: any) => { filters.protocol = v; handleFilterChange(v) }} />
+                      onChange={(v: any) => { filters.protocol = v; handleFilterChange() }} />
                   </div>
                   <div className="filter-field">
                     <Select options={statusOptions.value}
                       placeholder={t('admin.proxies.allStatus')}
                       value={filters.status}
-                      onChange={(v: any) => { filters.status = v; handleFilterChange(v) }} />
+                      onChange={(v: any) => { filters.status = v; handleFilterChange() }} />
                   </div>
                   <div className="filter-actions">
                     <button className="btn btn-secondary" onClick={loadProxies} disabled={loading.value} title={t('common.refresh')}><Icon className={cls(loading.value ? 'animate-spin' : '')} name="refresh" size="md" /></button>
@@ -1276,11 +1274,11 @@ export default function ProxiesView() {
                       {" "}
                       {t('admin.proxies.batchDeleteAction')}
                     </button>
-                    <button className="btn btn-secondary" onClick={($event: any) => showImportData.value = true}>{t('admin.proxies.dataImport')}</button>
-                    <button className="btn btn-secondary" onClick={($event: any) => showExportDataDialog.value = true}>
+                    <button className="btn btn-secondary" onClick={() => showImportData.value = true}>{t('admin.proxies.dataImport')}</button>
+                    <button className="btn btn-secondary" onClick={() => showExportDataDialog.value = true}>
                       {selectedCount.value > 0 ? t('admin.proxies.dataExportSelected') : t('admin.proxies.dataExport')}
                     </button>
-                    <button className="btn btn-primary" onClick={($event: any) => showCreateModal.value = true}><Icon className="mr-2" name="plus" size="md" />{" "}{t('admin.proxies.createProxy')}</button>
+                    <button className="btn btn-primary" onClick={() => showCreateModal.value = true}><Icon className="mr-2" name="plus" size="md" />{" "}{t('admin.proxies.createProxy')}</button>
                   </div>
                 </div></Fragment>}
               table={<Fragment><div className="flex min-h-0 flex-1 flex-col overflow-hidden" ref={__refSetter(proxyTableRef)}>
@@ -1326,7 +1324,7 @@ export default function ProxiesView() {
                         {formatLocation(row) ? <span className="text-sm surface-muted">{formatLocation(row)}</span> : <span className="text-sm surface-muted">-</span>}
                       </div></Fragment>), "cell-account_count": ({ row, value }: any) => (<Fragment>{(value || 0) > 0 ? <button className="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium text-primary-700 hover:surface-hover dark:text-primary-300 dark:hover:bg-dark-500 surface-control"
                           type="button"
-                          onClick={($event: any) => openAccountsModal(row)}>{t('admin.groups.accountsCount', { count: value || 0 })}</button> : <span className="inline-flex items-center rounded surface-inset px-2 py-0.5 text-xs font-medium text-gray-800 dark:text-gray-300">{t('admin.groups.accountsCount', { count: 0 })}</span>}</Fragment>), "cell-latency": ({ row }: any) => (<Fragment><div className="flex flex-col gap-1">
+                          onClick={() => openAccountsModal(row)}>{t('admin.groups.accountsCount', { count: value || 0 })}</button> : <span className="inline-flex items-center rounded surface-inset px-2 py-0.5 text-xs font-medium text-gray-800 dark:text-gray-300">{t('admin.groups.accountsCount', { count: 0 })}</span>}</Fragment>), "cell-latency": ({ row }: any) => (<Fragment><div className="flex flex-col gap-1">
                         {row.latency_status === 'failed' ? <span className="badge badge-danger" title={row.latency_message || undefined}>{t('admin.proxies.latencyFailed')}</span> : typeof row.latency_ms === 'number' ? <span className={cls(['badge', row.latency_ms < 200 ? 'badge-success' : 'badge-warning'])}>{row.latency_ms}{"ms "}</span> : <span className="text-sm surface-muted">-</span>}
                         {typeof row.quality_checked === 'number' ? <div className="flex items-center gap-1 text-xs surface-muted" title={row.quality_summary || undefined}>
                             <span>
@@ -1342,7 +1340,7 @@ export default function ProxiesView() {
                       value === 'active' ? 'badge-success' : value === 'expired' ? 'badge-danger' : 'badge-danger'
                     ])}>{t('admin.accounts.status.' + value)}</span></Fragment>), "cell-actions": ({ row }: any) => (<Fragment><div className="table-actions">
                         <button className="table-action"
-                          onClick={($event: any) => handleTestConnection(row)}
+                          onClick={() => handleTestConnection(row)}
                           disabled={testingProxyIds.value.has(row.id)}>
                           {testingProxyIds.value.has(row.id) ? <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
@@ -1352,12 +1350,12 @@ export default function ProxiesView() {
                             </svg> : <Icon name="checkCircle" size="sm" />}
                           <span className="text-xs">{t('admin.proxies.testConnection')}</span>
                         </button>
-                        <button className="table-action" onClick={($event: any) => handleEdit(row)}><Icon name="edit" size="sm" /><span className="text-xs">{t('common.edit')}</span></button>
+                        <button className="table-action" onClick={() => handleEdit(row)}><Icon name="edit" size="sm" /><span className="text-xs">{t('common.edit')}</span></button>
                         <ActionMenu items={proxyRowActions(row)} onSelect={($event: any) => handleProxyRowAction(row, $event)} />
                       </div></Fragment>), "empty": () => (<Fragment><VueEmptyState title={t('admin.proxies.noProxiesYet')}
                         description={t('admin.proxies.createFirstProxy')}
                         actionText={t('admin.proxies.createProxy')}
-                        onAction={($event: any) => showCreateModal.value = true} /></Fragment>) }} />
+                        onAction={() => showCreateModal.value = true} /></Fragment>) }} />
                 </div></Fragment>}
               pagination={<Fragment>{pagination.total > 0 ? <Pagination page={pagination.page}
                     total={pagination.total}
@@ -1399,7 +1397,7 @@ export default function ProxiesView() {
                     type="button"
                     role="tab"
                     aria-selected={createMode.value === 'standard'}
-                    onClick={($event: any) => createMode.value = 'standard'}>
+                    onClick={() => createMode.value = 'standard'}>
                     <Icon className="mr-1.5 inline" name="plus" size="sm" />
                     {" "}
                     {t('admin.proxies.standardAdd')}
@@ -1408,7 +1406,7 @@ export default function ProxiesView() {
                     type="button"
                     role="tab"
                     aria-selected={createMode.value === 'batch'}
-                    onClick={($event: any) => createMode.value = 'batch'}>
+                    onClick={() => createMode.value = 'batch'}>
                     <svg className="mr-1.5 inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
                       <path strokeLinecap="round"
                         strokeLinejoin="round"
@@ -1421,7 +1419,7 @@ export default function ProxiesView() {
               </div>
               {createMode.value === 'standard' ? <form className="space-y-5"
                   id="create-proxy-form"
-                  onSubmit={($event: any) => { $event.preventDefault(); handleCreateProxy($event) }}>
+                  onSubmit={($event: any) => { $event.preventDefault(); handleCreateProxy() }}>
                   <div>
                     <label className="input-label">{t('admin.proxies.name')}</label>
                     <input className="input"
@@ -1475,7 +1473,7 @@ export default function ProxiesView() {
                         onChange={($event: any) => { createForm.password = $event.target.value }} />
                       <button className="absolute right-3 top-1/2 -translate-y-1/2 hover:text-gray-600 dark:hover:text-gray-300 surface-control surface-muted"
                         type="button"
-                        onClick={($event: any) => createPasswordVisible.value = !createPasswordVisible.value}><Icon name={createPasswordVisible.value ? 'eyeOff' : 'eye'} size="md" /></button>
+                        onClick={() => createPasswordVisible.value = !createPasswordVisible.value}><Icon name={createPasswordVisible.value ? 'eyeOff' : 'eye'} size="md" /></button>
                     </div>
                   </div>
                   <div>
@@ -1483,7 +1481,7 @@ export default function ProxiesView() {
                     <div className="mb-2 flex flex-wrap gap-2">
                       {vFor(EXPIRY_PRESETS, (d) => (<button className={cls("btn btn-sm", createForm.expires_at === addDaysToBase('', d) ? 'btn-primary' : 'btn-secondary')}
                           type="button"
-                          onClick={($event: any) => createExpiresDays.value = d}
+                          onClick={() => createExpiresDays.value = d}
                           key={d}>{t('admin.proxies.nDays', { days: d })}</button>))}
                     </div>
                     <input className="input mb-2"
@@ -1537,7 +1535,7 @@ export default function ProxiesView() {
                   <div>
                     <label className="input-label">{t('admin.proxies.batchInput')}</label>
                     <textarea className="input font-mono text-sm"
-                      rows="10"
+                      rows={10}
                       placeholder={t('admin.proxies.batchInputPlaceholder')}
                       onInput={parseBatchInput}
                       value={batchInput.value ?? ''}
@@ -1584,7 +1582,7 @@ export default function ProxiesView() {
                 </div></Fragment>}>
               {editingProxy.value ? <form className="space-y-5"
                   id="edit-proxy-form"
-                  onSubmit={($event: any) => { $event.preventDefault(); handleUpdateProxy($event) }}>
+                  onSubmit={($event: any) => { $event.preventDefault(); handleUpdateProxy() }}>
                   <div>
                     <label className="input-label">{t('admin.proxies.name')}</label>
                     <input className="input"
@@ -1630,12 +1628,12 @@ export default function ProxiesView() {
                       <input className="input pr-10"
                         type={editPasswordVisible.value ? 'text' : 'password'}
                         placeholder={t('admin.proxies.leaveEmptyToKeep')}
-                        onInput={($event: any) => editPasswordDirty.value = true}
+                        onInput={() => editPasswordDirty.value = true}
                         value={editForm.password ?? ''}
                         onChange={($event: any) => { editForm.password = $event.target.value }} />
                       <button className="absolute right-3 top-1/2 -translate-y-1/2 hover:text-gray-600 dark:hover:text-gray-300 surface-control surface-muted"
                         type="button"
-                        onClick={($event: any) => editPasswordVisible.value = !editPasswordVisible.value}><Icon name={editPasswordVisible.value ? 'eyeOff' : 'eye'} size="md" /></button>
+                        onClick={() => editPasswordVisible.value = !editPasswordVisible.value}><Icon name={editPasswordVisible.value ? 'eyeOff' : 'eye'} size="md" /></button>
                     </div>
                   </div>
                   <div>
@@ -1647,7 +1645,7 @@ export default function ProxiesView() {
                     <div className="mb-2 flex flex-wrap gap-2">
                       {vFor(EXPIRY_PRESETS, (d) => (<button className={cls("btn btn-sm", editForm.expires_at === addDaysToBase(editBaseDate.value, d) ? 'btn-primary' : 'btn-secondary')}
                           type="button"
-                          onClick={($event: any) => editExpiresDays.value = d}
+                          onClick={() => editExpiresDays.value = d}
                           key={d}>{t('admin.proxies.nDays', { days: d })}</button>))}
                     </div>
                     <input className="input mb-2"
@@ -1706,7 +1704,7 @@ export default function ProxiesView() {
               cancelText={t('common.cancel')}
               danger={true}
               onConfirm={confirmDelete}
-              onClose={($event: any) => showDeleteDialog.value = false} />
+              onClose={() => showDeleteDialog.value = false} />
       <ConfirmDialog open={showBatchDeleteDialog.value}
               title={t('admin.proxies.batchDelete')}
               message={t('admin.proxies.batchDeleteConfirm', { count: selectedCount.value })}
@@ -1714,15 +1712,15 @@ export default function ProxiesView() {
               cancelText={t('common.cancel')}
               danger={true}
               onConfirm={confirmBatchDelete}
-              onClose={($event: any) => showBatchDeleteDialog.value = false} />
+              onClose={() => showBatchDeleteDialog.value = false} />
       <ConfirmDialog open={showExportDataDialog.value}
               title={t('admin.proxies.dataExport')}
               message={t('admin.proxies.dataExportConfirmMessage')}
               confirmText={t('admin.proxies.dataExportConfirm')}
               cancelText={t('common.cancel')}
               onConfirm={handleExportData}
-              onClose={($event: any) => showExportDataDialog.value = false} />
-      <ImportDataModal show={showImportData.value} onClose={($event: any) => showImportData.value = false} onImported={handleDataImported} />
+              onClose={() => showExportDataDialog.value = false} />
+      <ImportDataModal show={showImportData.value} onClose={() => showImportData.value = false} onImported={handleDataImported} />
       <BaseDialog open={showQualityReportDialog.value}
               title={t('admin.proxies.qualityReportTitle')}
               width="normal"

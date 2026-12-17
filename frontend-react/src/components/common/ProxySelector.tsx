@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/common/ProxySelector.vue
 import { useSetup, ref, reactive, computed, watch, onMounted, onUnmounted, nextTick, useI18n, cls, vFor, withDefaults } from '@/lib/vueCompat'
@@ -33,16 +32,10 @@ export default function ProxySelector(rawProps: Props) {
   const props = withDefaults(rawProps, {
   disabled: false
 })
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()
-
-    interface Props {
-      modelValue: number | null
-      proxies: Proxy[]
-      disabled?: boolean
-    }
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
 
@@ -216,7 +209,7 @@ export default function ProxySelector(rawProps: Props) {
                       </div>
                       {props.proxies.length > 0 ? <button className="batch-test-btn surface-control"
                           type="button"
-                          onClick={($event: any) => { $event.stopPropagation(); handleBatchTest($event) }}
+                          onClick={($event: any) => { $event.stopPropagation(); handleBatchTest() }}
                           disabled={batchTesting.value}
                           title={t('admin.proxies.batchTest')}>
                           {batchTesting.value ? <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
@@ -229,12 +222,12 @@ export default function ProxySelector(rawProps: Props) {
                     </div>
                     <div className="select-options">
                       <div className={cls(['select-option', props.modelValue === null && 'select-option-selected'])}
-                        onClick={($event: any) => selectOption(null)}>
+                        onClick={() => selectOption(null)}>
                         <span className="select-option-label">{t('admin.accounts.noProxy')}</span>
                         {props.modelValue === null ? <Icon className="text-primary-500" name="check" size="sm" /> : null}
                       </div>
                       {vFor(filteredProxies.value, (proxy) => (<div className={cls(['select-option', props.modelValue === proxy.id && 'select-option-selected'])}
-                          onClick={($event: any) => selectOption(proxy.id)}
+                          onClick={() => selectOption(proxy.id)}
                           key={proxy.id}>
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2">

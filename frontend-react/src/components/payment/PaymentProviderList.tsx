@@ -1,8 +1,6 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/payment/PaymentProviderList.vue
 import { useSetup, ref, watch, useI18n, cls, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import type { ProviderInstance } from '@/types/payment'
 import type { TypeOption } from './providerConfig'
 import { getAvailableTypes } from './providerConfig'
@@ -23,7 +21,7 @@ interface Props {
 }
 
 export default function PaymentProviderList(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -35,14 +33,6 @@ export default function PaymentProviderList(props: Props) {
     watch(() => props.providers, (val) => {
       localProviders.value = [...val]
     }, { immediate: true })
-
-    function onDragEnd() {
-      const updates = localProviders.value.map((p, idx) => ({
-        id: p.id,
-        sort_order: idx,
-      }))
-      emit('reorder', updates)
-    }
 
     function isEnabled(providerKey: string): boolean {
       return props.enabledPaymentTypes.includes(providerKey)
@@ -56,9 +46,9 @@ export default function PaymentProviderList(props: Props) {
         )
     }
 
-    return { t, emit, onDragEnd, isEnabled, getTypes, localProviders }
+    return { t, emit, isEnabled, getTypes, localProviders }
   }, props)
-  const { t, emit, onDragEnd, isEnabled, getTypes, localProviders } = $s
+  const { t, emit, isEnabled, getTypes, localProviders } = $s
   return (
     <>
       <div className={cls("card", props.className)}>
@@ -71,14 +61,14 @@ export default function PaymentProviderList(props: Props) {
                   <div className="flex items-center gap-2">
                     <button className="btn btn-secondary btn-sm"
                       type="button"
-                      onClick={($event: any) => emit('refresh')}
+                      onClick={() => emit('refresh')}
                       disabled={props.loading}
                       title={t('common.refresh')}><Icon className={cls(props.loading ? 'animate-spin' : '')} name="refresh" size="sm" /></button>
                     <button className={cls(props.canCreate
                     ? 'btn btn-primary btn-sm'
                     : 'btn btn-secondary btn-sm cursor-not-allowed opacity-50')}
                       type="button"
-                      onClick={($event: any) => emit('create')}
+                      onClick={() => emit('create')}
                       disabled={!props.canCreate}>{t('admin.settings.payment.createProvider')}</button>
                   </div>
                 </div>
@@ -100,8 +90,8 @@ export default function PaymentProviderList(props: Props) {
                             availableTypes={getTypes(p.provider_key)}
                             onToggleField={(field) => emit('toggleField', p, field)}
                             onToggleType={(type) => emit('toggleType', p, type)}
-                            onEdit={($event: any) => emit('edit', p)}
-                            onDelete={($event: any) => emit('delete', p)} />
+                            onEdit={() => emit('edit', p)}
+                            onDelete={() => emit('delete', p)} />
                         </div>
                       </div>))}
                   </div> : !props.loading ? <div className="py-6 text-center">
@@ -110,7 +100,7 @@ export default function PaymentProviderList(props: Props) {
                   ? t('admin.settings.payment.noProviders')
                   : t('admin.settings.payment.enableTypesFirst')}
                     </p>
-                    {props.canCreate ? <button className="btn btn-primary btn-sm mt-2" type="button" onClick={($event: any) => emit('create')}>{t('admin.settings.payment.createProvider')}</button> : null}
+                    {props.canCreate ? <button className="btn btn-primary btn-sm mt-2" type="button" onClick={() => emit('create')}>{t('admin.settings.payment.createProvider')}</button> : null}
                   </div> : null}
               </div>
             </div>

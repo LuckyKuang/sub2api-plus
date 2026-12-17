@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/admin/user/UserCreateModal.vue
 import { useSetup, ref, reactive, watch, useI18n, toNumber } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -18,7 +17,7 @@ interface Props { show: boolean
 }
 
 export default function UserCreateModal(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
 
@@ -26,7 +25,7 @@ export default function UserCreateModal(props: Props) {
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }; const { t } = useI18n()
     const appStore = useAppStore()
 
-    const form = reactive({ email: '', password: '', username: '', notes: '', role: 'user' as 'user' | 'admin', balance: '', concurrency: 1, rpm_limit: 0 })
+    const form = reactive({ email: '', password: '', username: '', notes: '', role: 'user' as 'user' | 'admin', balance: '' as string | number, concurrency: 1, rpm_limit: 0 })
 
     const stepUp = useStepUp()
     const loading = ref(false)
@@ -77,12 +76,12 @@ export default function UserCreateModal(props: Props) {
       <BaseDialog open={props.show}
               title={t('admin.users.createUser')}
               width="normal"
-              onClose={($event: any) => $emit('close')}
+              onClose={() => $emit('close')}
               footer={<Fragment><div className="flex justify-end gap-3">
-                  <button className="btn btn-secondary" onClick={($event: any) => $emit('close')} type="button">{t('common.cancel')}</button>
+                  <button className="btn btn-secondary" onClick={() => $emit('close')} type="button">{t('common.cancel')}</button>
                   <button className="btn btn-primary" type="submit" form="create-user-form" disabled={loading.value}>{loading.value ? t('admin.users.creating') : t('common.create')}</button>
                 </div></Fragment>}>
-              <form className="space-y-5" id="create-user-form" onSubmit={($event: any) => { $event.preventDefault(); submit($event) }}>
+              <form className="space-y-5" id="create-user-form" onSubmit={($event: any) => { $event.preventDefault(); submit() }}>
                 <div>
                   <label className="input-label">{t('admin.users.email')}</label>
                   <input className="input"

@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
 // Ported 1:1 from frontend/src/components/account/OutboundIdentityEditor.vue
 import { useSetup, ref, computed, watch, onBeforeUnmount, useI18n, vFor } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -14,12 +14,12 @@ interface Props { platform: string; accountType: string; modelValue?: IdentitySe
 }
 
 export default function OutboundIdentityEditor(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
     const { t } = useI18n()
-    const preview = ref<ResolvedIdentity>()
+    const preview = ref<ResolvedIdentity | undefined>(undefined)
     const error = ref('')
     const declarations = ref<PresetDeclarations[]>([])
     const policies = ref<IdentityAccountPolicy[]>([])
@@ -104,13 +104,13 @@ export default function OutboundIdentityEditor(props: Props) {
                 <h3 className="text-sm font-semibold">{t('admin.settings.outboundIdentity.title')}</h3>
                 {!policy.value && !policyError.value ? <p className="text-xs surface-muted">{t('common.loading')}</p> : null}
                 {policyError.value ? <p className="text-xs text-red-600" role="alert">{t('admin.settings.outboundIdentity.loadFailed')}</p> : null}
-                {policy.value ? <Fragment>{policy.value.allow_default_mapping ? <Select modelValue={props.modelValue?.preset || ''}
+                {policy.value ? <Fragment>{policy.value.allow_default_mapping ? <Select value={props.modelValue?.preset || ''}
                         searchable={false}
                         aria-label={t('admin.settings.outboundIdentity.title')}
                         options={[{ value: '', label: t('admin.settings.outboundIdentity.inherit') }, ...policy.value.allowed_presets.map(preset => ({ value: preset, label: identityNames[preset] }))]}
-                        onUpdateModelValue={($event: any) => selectPreset(String($event || ''))} /> : <p className="text-sm" data-testid="fixed-identity-family">
+                        onChange={v => selectPreset(String(v || ''))} /> : <p className="text-sm" data-testid="fixed-identity-family">
                         {t('admin.settings.outboundIdentity.fixedClient', { client: identityNames[policy.value.native_preset] })}
-                      </p>}{props.modelValue ? <button className="text-xs text-primary-600 surface-control" type="button" onClick={($event: any) => selectPreset('')}>{t('admin.settings.outboundIdentity.inherit')}</button> : null}{isVersionlessSelection.value ? <p className="text-xs surface-muted">{t('admin.settings.outboundIdentity.versionlessHint')}</p> : effectivePreset.value === 'minimax_apikey' ? <p className="text-xs surface-muted">{t('admin.settings.outboundIdentity.pinnedSdkHint')}</p> : !(props.platform === 'openai' && effectivePreset.value === 'codex') ? <Fragment><input className="input font-mono"
+                      </p>}{props.modelValue ? <button className="text-xs text-primary-600 surface-control" type="button" onClick={() => selectPreset('')}>{t('admin.settings.outboundIdentity.inherit')}</button> : null}{isVersionlessSelection.value ? <p className="text-xs surface-muted">{t('admin.settings.outboundIdentity.versionlessHint')}</p> : effectivePreset.value === 'minimax_apikey' ? <p className="text-xs surface-muted">{t('admin.settings.outboundIdentity.pinnedSdkHint')}</p> : !(props.platform === 'openai' && effectivePreset.value === 'codex') ? <Fragment><input className="input font-mono"
                           value={props.modelValue?.version}
                           aria-label={t('admin.settings.outboundIdentity.version')}
                           placeholder={t('admin.settings.outboundIdentity.version')}

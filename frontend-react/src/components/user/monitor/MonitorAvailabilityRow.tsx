@@ -1,8 +1,6 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/user/monitor/MonitorAvailabilityRow.vue
 import { useSetup, computed, useI18n, sty } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import { hslForPct } from '@/composables/useChannelMonitorFormat'
 
 interface Props {
@@ -16,7 +14,7 @@ interface Props {
 }
 
 export default function MonitorAvailabilityRow(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()

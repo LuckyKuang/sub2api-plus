@@ -9,7 +9,7 @@ import { cx } from './primitives'
 /** Port of Vue components/common/GroupSelector.vue. */
 export function GroupSelector({ value, groups, onChange, platform, mixedScheduling = false, searchable = 'auto', className }: {
   value: number[]
-  groups: Array<AdminGroup & { account_count?: number }>
+  groups: Array<Pick<AdminGroup, 'id' | 'name' | 'platform' | 'subscription_type' | 'rate_multiplier' | 'description'> & { account_count?: number }>
   onChange?: (value: number[]) => void
   platform?: GroupPlatform
   mixedScheduling?: boolean

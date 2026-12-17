@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/admin/channel/ModelTagInput.vue
 import { useSetup, ref, useI18n, cls, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
+import type { ClipboardEvent, KeyboardEvent } from 'react'
 import { getPlatformTagClass } from './types'
 import { Icon } from '@/components/common/Icon'
 
@@ -24,7 +23,7 @@ function __refSetter(refObj: any) {
 }
 
 export default function ModelTagInput(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()
@@ -32,7 +31,7 @@ export default function ModelTagInput(props: Props) {
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
 
     const inputValue = ref('')
-    const inputRef = ref<HTMLInputElement>()
+    const inputRef = ref<HTMLInputElement | null>(null)
 
     function addModel() {
       const val = inputValue.value.trim()
@@ -43,7 +42,7 @@ export default function ModelTagInput(props: Props) {
       inputValue.value = ''
     }
 
-    function handleTab(event: KeyboardEvent) {
+    function handleTab(event: KeyboardEvent<HTMLInputElement>) {
       if (!inputValue.value.trim()) return
       event.preventDefault()
       addModel()
@@ -61,7 +60,7 @@ export default function ModelTagInput(props: Props) {
       }
     }
 
-    function handlePaste(e: ClipboardEvent) {
+    function handlePaste(e: ClipboardEvent<HTMLInputElement>) {
       e.preventDefault()
       const text = e.clipboardData?.getData('text') || ''
       const items = text.split(/[,\n;]+/).map(s => s.trim()).filter(Boolean)
@@ -84,15 +83,15 @@ export default function ModelTagInput(props: Props) {
                     {" "}
                     <button className="ml-0.5 rounded-full p-0.5 hover:bg-primary-200/25 dark:hover:bg-primary-800/25 surface-control"
                       type="button"
-                      onClick={($event: any) => removeModel(idx)}><Icon name="x" size="xs" /></button>
+                      onClick={() => removeModel(idx)}><Icon name="x" size="xs" /></button>
                   </span>))}
                 <input className="flex-1 min-w-[120px] border-none bg-transparent text-sm outline-none placeholder:text-gray-400 dark:text-white"
                   type="text"
                   placeholder={props.models.length === 0 ? props.placeholder : ''}
                   onKeyDown={($event: any) => {
-                    if ($event.key === 'Enter') { $event.preventDefault(); addModel($event) }
+                    if ($event.key === 'Enter') { $event.preventDefault(); addModel() }
                     else if ($event.key === 'Tab') handleTab($event)
-                    else if (['Delete', 'Backspace'].includes($event.key)) handleBackspace($event)
+                    else if (['Delete', 'Backspace'].includes($event.key)) handleBackspace()
                   }}
                   onPaste={handlePaste}
                   onBlur={addModel}

@@ -1,9 +1,6 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/user/profile/ProfileIdentityBindingsSection.vue
 import { useSetup, ref, reactive, computed, watch, useI18n, cls, vFor, withDefaults } from '@/lib/vueCompat'
-import { Fragment } from 'react'
-import { supportReadonly as vSupportReadonly } from '@/lib/vueSupportDirectives'
 import { useRoute } from '@/lib/vueCompatServices'
 import {
   hasExplicitWeChatOAuthCapabilities,
@@ -52,7 +49,7 @@ export default function ProfileIdentityBindingsSection(rawProps: Props) {
     embedded: false,
     compact: false,
   })
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()
@@ -227,13 +224,13 @@ export default function ProfileIdentityBindingsSection(rawProps: Props) {
 
     function isProviderEnabledForBinding(provider: BindableProvider): boolean {
       if (provider === 'linuxdo') {
-        return props.linuxdoEnabled
+        return props.linuxdoEnabled ?? false
       }
       if (provider === 'dingtalk') {
-        return props.dingtalkEnabled
+        return props.dingtalkEnabled ?? false
       }
       if (provider === 'oidc') {
-        return props.oidcEnabled
+        return props.oidcEnabled ?? false
       }
       return resolvedWeChatBinding.value.mode !== null
     }
@@ -524,7 +521,7 @@ export default function ProfileIdentityBindingsSection(rawProps: Props) {
                                 type="email"
                                 placeholder={t('profile.authBindings.emailPlaceholder')}
                                 disabled={isSendingEmailCode.value || isBindingEmail.value}
-                                onInput={($event: any) => isEmailBindingFormDirty.value = true}
+                                onInput={() => isEmailBindingFormDirty.value = true}
                                 value={emailBindingForm.email ?? ''}
                                 onChange={($event: any) => { emailBindingForm.email = $event.target.value.trim() }} />
                               <button className="btn btn-secondary btn-sm"
@@ -540,10 +537,10 @@ export default function ProfileIdentityBindingsSection(rawProps: Props) {
                                 data-testid="profile-binding-email-code-input"
                                 type="text"
                                 inputMode="numeric"
-                                maxLength="6"
+                                maxLength={6}
                                 placeholder={t('profile.authBindings.codePlaceholder')}
                                 disabled={isBindingEmail.value}
-                                onInput={($event: any) => isEmailBindingFormDirty.value = true}
+                                onInput={() => isEmailBindingFormDirty.value = true}
                                 value={emailBindingForm.verifyCode ?? ''}
                                 onChange={($event: any) => { emailBindingForm.verifyCode = $event.target.value.trim() }} />
                               <input className="input"
@@ -551,7 +548,7 @@ export default function ProfileIdentityBindingsSection(rawProps: Props) {
                                 type="password"
                                 placeholder={emailPasswordPlaceholder.value}
                                 disabled={isBindingEmail.value}
-                                onInput={($event: any) => isEmailBindingFormDirty.value = true}
+                                onInput={() => isEmailBindingFormDirty.value = true}
                                 value={emailBindingForm.password ?? ''}
                                 onChange={($event: any) => { emailBindingForm.password = $event.target.value }} />
                               <button className="btn btn-primary btn-sm sm:col-span-2"
@@ -575,12 +572,12 @@ export default function ProfileIdentityBindingsSection(rawProps: Props) {
                         {item.canBind ? <button className="btn btn-primary btn-sm"
                             data-testid={`profile-binding-${item.provider}-action`}
                             type="button"
-                            onClick={($event: any) => startBinding(item.provider)}>{t('profile.authBindings.bindAction', { providerName: item.label })}</button> : null}
+                            onClick={() => startBinding(item.provider)}>{t('profile.authBindings.bindAction', { providerName: item.label })}</button> : null}
                         {item.canUnbind ? <button className="btn btn-secondary btn-sm"
                             data-testid={`profile-binding-${item.provider}-unbind`}
                             type="button"
                             disabled={unbindingProvider.value === item.provider}
-                            onClick={($event: any) => handleUnbindForItem(item.provider, item.label)}>
+                            onClick={() => handleUnbindForItem(item.provider, item.label)}>
                             {unbindingProvider.value === item.provider
                         ? t('common.loading')
                         : t('profile.authBindings.unbindAction')}

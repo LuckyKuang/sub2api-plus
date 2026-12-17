@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/modelPlaza/PlazaModelCard.vue
 import { useSetup, computed, useI18n, cls, vFor } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -20,7 +19,7 @@ interface Props { model: PlazaModel; group: ModelPlazaGroup; groupCount: number
 }
 
 export default function PlazaModelCard(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
     const { t } = useI18n()
     const { copied, copyToClipboard } = useClipboard()
     const actionLabel = computed(() => props.groupCount > 1
@@ -46,7 +45,7 @@ export default function PlazaModelCard(props: Props) {
                       type="button"
                       aria-haspopup="dialog"
                       aria-label={props.model.name + ' · ' + actionLabel.value}
-                      onClick={($event: any) => $emit('open')}>{props.model.name}</button>
+                      onClick={() => $emit('open')}>{props.model.name}</button>
                   </h3>
                   <p className="mt-0.5 break-words text-xs surface-muted">
                     {props.group.name}
@@ -58,7 +57,7 @@ export default function PlazaModelCard(props: Props) {
                   type="button"
                   title={t('modelPlaza.table.copyModelId', { model: props.model.name })}
                   aria-label={t('modelPlaza.table.copyModelId', { model: props.model.name })}
-                  onClick={($event: any) => copyToClipboard(props.model.name)}><Icon name={copied.value ? 'check' : 'copy'} size="sm" aria-hidden="true" /></button>
+                  onClick={() => copyToClipboard(props.model.name)}><Icon name={copied.value ? 'check' : 'copy'} size="sm" aria-hidden="true" /></button>
               </header>
               <div className="model-prices">
                 {!props.model.pricing ? <p className="text-[13px] surface-muted">{t('modelPlaza.detail.noPricing')}</p> : <Fragment><dl className="flex flex-wrap items-baseline gap-x-4 gap-y-1">

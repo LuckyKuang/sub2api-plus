@@ -1,8 +1,6 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/keys/EndpointPopover.vue
 import { useSetup, ref, computed, onBeforeUnmount, useI18n, cls, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import { useClipboard } from '@/lib/vueCompatServices'
 import type { CustomEndpoint } from '@/types'
 
@@ -16,7 +14,7 @@ interface Props {
 }
 
 export default function EndpointPopover(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()
@@ -94,16 +92,15 @@ export default function EndpointPopover(props: Props) {
                       </div>
                       <code className="min-w-0 cursor-pointer truncate font-mono decoration-gray-400 decoration-dashed underline-offset-2 hover:text-primary-600 hover:underline focus:text-primary-600 focus:underline focus:outline-none dark:decoration-gray-500 dark:hover:text-primary-400 dark:focus:text-primary-400 surface-muted"
                         role="button"
-                        tabIndex="0"
-                        onClick={($event: any) => copy(item.endpoint)}
-                        onKeyDown={($event: any) => { if ($event.key !== "Enter") return; $event.preventDefault(); copy(item.endpoint) }}
-                        onKeyDown={($event: any) => { if ($event.key !== " ") return; $event.preventDefault(); copy(item.endpoint) }}>{item.endpoint}</code>
+                        tabIndex={0}
+                        onClick={() => copy(item.endpoint)}
+                        onKeyDown={($event: any) => { if ($event.key !== "Enter" && $event.key !== " ") return; $event.preventDefault(); copy(item.endpoint) }}>{item.endpoint}</code>
                       <button className={cls("shrink-0 rounded p-0.5 transition-colors hover:surface-hover", copiedEndpoint.value === item.endpoint
                   ? 'text-emerald-500 dark:text-emerald-400'
                   : 'surface-muted hover:text-primary-500 dark:hover:text-primary-400')}
                         type="button"
                         aria-label={tooltipHint(item.endpoint)}
-                        onClick={($event: any) => copy(item.endpoint)}>
+                        onClick={() => copy(item.endpoint)}>
                         {copiedEndpoint.value === item.endpoint ? <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7"></path></svg> : <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                             <path strokeLinecap="round"
                               strokeLinejoin="round"

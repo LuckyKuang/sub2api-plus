@@ -1,8 +1,7 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/views/admin/SettingsView.vue
 import { useSetup, ref, reactive, computed, watch, onMounted, useI18n, cls, sty, vFor, toNumber, chkChecked, chkNext, looseEq } from '@/lib/vueCompat'
-import { Fragment } from 'react'
+import { Fragment, type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent, type ClipboardEvent as ReactClipboardEvent } from 'react'
 import './settingsWorkspace.css'
 import { listPlatformIds } from "@/constants/platformCatalog";
 import { adminAPI } from "@/api";
@@ -86,7 +85,7 @@ import { Icon } from '@/components/common/Icon'
 import AdminAccessKeysSettings from '@/components/admin/settings/AdminAccessKeysSettings'
 import PlatformPricingFallbackSettings from '@/features/admin-advanced/settings/PlatformPricingFallbackSettings'
 import { Toggle } from '@/components/common/Toggle'
-import { Select } from '@/components/common/Select'
+import { Select, type SelectOption } from '@/components/common/Select'
 import OpenAIFastPolicyUserSelector from '@/features/admin-advanced/settings/OpenAIFastPolicyUserSelector'
 import RegistrationEmailBlacklistEditor from '@/components/admin/settings/RegistrationEmailBlacklistEditor'
 import { Link as RouterLink } from 'react-router-dom'
@@ -146,14 +145,13 @@ interface ClaudeOAuthSystemPromptRawBlock {
   cache_control?: unknown;
 }
 
-interface DefaultSubscriptionGroupOption {
+interface DefaultSubscriptionGroupOption extends SelectOption {
   value: number;
   label: string;
-  description: string | null;
+  description?: string;
   platform: AdminGroup["platform"];
   subscriptionType: AdminGroup["subscription_type"];
   rate: number;
-  [key: string]: unknown;
 }
 
 type SettingsForm = Omit<
@@ -279,7 +277,7 @@ interface AffiliateModalState {
 }
 
 export default function SettingsView(props: any) {
-  const $s = useSetup((props: any) => {
+  const $s = useSetup(function useSetupState() {
 
 
     const { t, locale } = useI18n();
@@ -1610,7 +1608,7 @@ export default function SettingsView(props: any) {
       subscriptionGroups.value.map((group) => ({
         value: group.id,
         label: group.name,
-        description: group.description,
+        description: group.description ?? undefined,
         platform: group.platform,
         subscriptionType: group.subscription_type,
         rate: group.rate_multiplier,
@@ -1664,9 +1662,9 @@ export default function SettingsView(props: any) {
     }
 
     function handleRegistrationEmailSuffixWhitelistDraftKeydown(
-      event: KeyboardEvent,
+      event: ReactKeyboardEvent<HTMLInputElement>,
     ) {
-      if (event.isComposing) {
+      if (event.nativeEvent.isComposing) {
         return;
       }
 
@@ -1685,7 +1683,7 @@ export default function SettingsView(props: any) {
       }
     }
 
-    function handleRegistrationEmailSuffixWhitelistPaste(event: ClipboardEvent) {
+    function handleRegistrationEmailSuffixWhitelistPaste(event: ReactClipboardEvent<HTMLInputElement>) {
       const text = event.clipboardData?.getData("text") || "";
       if (!text.trim()) {
         return;
@@ -1792,8 +1790,8 @@ export default function SettingsView(props: any) {
       forwardedClientIpHeaderDraft.value = "";
     }
 
-    function handleForwardedClientIpHeaderKeydown(event: KeyboardEvent) {
-      if (event.isComposing) {
+    function handleForwardedClientIpHeaderKeydown(event: ReactKeyboardEvent<HTMLInputElement>) {
+      if (event.nativeEvent.isComposing) {
         return;
       }
       if (forwardedClientIpHeaderSeparatorKeys.has(event.key)) {
@@ -1810,7 +1808,7 @@ export default function SettingsView(props: any) {
       }
     }
 
-    function handleForwardedClientIpHeaderPaste(event: ClipboardEvent) {
+    function handleForwardedClientIpHeaderPaste(event: ReactClipboardEvent<HTMLInputElement>) {
       const text = event.clipboardData?.getData("text") || "";
       if (!text.trim()) {
         return;
@@ -4270,7 +4268,7 @@ export default function SettingsView(props: any) {
       loadAffiliateUsers();
     }
 
-    function toggleAffiliateSelectAll(e: Event) {
+    function toggleAffiliateSelectAll(e: ChangeEvent<HTMLInputElement>) {
       const checked = (e.target as HTMLInputElement).checked;
       affiliateState.selected = checked ? affiliateState.entries.map((entry) => entry.user_id) : [];
     }
@@ -4466,7 +4464,7 @@ export default function SettingsView(props: any) {
 
     return { loadSettings, saveSettings, t, settingsTabs, selectSettingsTab, handleSettingsTabKeydown, regenerateAdminApiKey, deleteAdminApiKey, copyNewKey, form, overloadCooldownForm, saveOverloadCooldownSettings, rateLimit429CooldownForm, saveRateLimit429CooldownSettings, streamTimeoutForm, saveStreamTimeoutSettings, rectifierForm, saveRectifierSettings, betaPolicyForm, getBetaDisplayName, betaPresets, applyBetaPreset, commonModelPatterns, addQuickPattern, saveBetaPolicySettings, openaiFastPolicyForm, removeOpenAIFastPolicyRule, hasOpenAIFastPolicyTargetModels, openaiFastPolicyActionSummary, removeOpenAIFastPolicyModelPattern, addOpenAIFastPolicyModelPattern, addOpenAIFastPolicyRule, removeRegistrationEmailSuffixWhitelistTag, handleRegistrationEmailSuffixWhitelistDraftInput, handleRegistrationEmailSuffixWhitelistDraftKeydown, commitRegistrationEmailSuffixWhitelistDraft, handleRegistrationEmailSuffixWhitelistPaste, removeForwardedClientIpHeader, handleForwardedClientIpHeaderKeydown, commitForwardedClientIpHeaderDraft, handleForwardedClientIpHeaderPaste, panelRateLimitForm, savePanelRateLimitSettings, selectCaptchaProvider, setAndCopyLinuxdoRedirectUrl, localText, setAndCopyEmailOAuthRedirectUrl, handleWeChatOpenEnabledChange, handleWeChatMPEnabledChange, handleWeChatMobileEnabledChange, setAndCopyWeChatRedirectUrl, setAndCopyOIDCRedirectUrl, addDefaultSubscription, removeDefaultSubscription, platformQuotaRows, authSourceDefaults, addAuthSourceDefaultSubscription, removeAuthSourceDefaultSubscription, removeCodexFingerprintRow, addCodexFingerprintRow, removeCodexBlacklistRow, addCodexBlacklistRow, removeCodexWhitelistRow, addCodexWhitelistRow, ollamaCloudUsageForm, saveOllamaCloudUsageSettings, schedulingThresholdPlatforms, getClaudeOAuthPresetLabel, toggleClaudeOAuthSystemPromptBlock, moveClaudeOAuthSystemPromptBlock, removeClaudeOAuthSystemPromptBlock, applyClaudeOAuthSystemPromptPreset, markClaudeOAuthSystemPromptBlockCustom, addClaudeOAuthSystemPromptBlock, resetClaudeOAuthSystemPromptBlocks, webSearchConfig, addWebSearchProvider, toggleProviderExpand, expandedProviders, removeWebSearchProvider, apiKeyVisible, copyApiKey, formatSubscribedAt, parseSubscribedAt, quotaPercentage, resetWebSearchUsage, openTestDialog, testWebSearchProvider, removeEndpoint, addEndpoint, moveMenuItem, removeMenuItem, addMenuItem, addLoginAgreementDocument, loginAgreementRoutePath, removeLoginAgreementDocument, channelMonitorModes, channelMonitorProbeTimeoutMaxSeconds, openAffiliateModal, onAffiliateSearchInput, affiliateState, openAffiliateBatchModal, toggleAffiliateSelectAll, toggleAffiliateSelect, askResetAffiliateUser, changeAffiliatePage, closeAffiliateModal, affiliateModal, clearSelectedAffiliateUser, onAffiliateUserSearchInput, selectAffiliateUser, submitAffiliateModal, affiliateBatchModal, submitAffiliateBatchModal, togglePaymentType, isPaymentTypeEnabled, loadProviders, openCreateProvider, openEditProvider, confirmDeleteProvider, handleToggleField, handleToggleType, handleReorderProviders, testSmtpConnection, sendTestEmail, currentOrigin, addQuotaNotifyEmail, handleSaveProvider, handleDeleteProvider, affiliateConfirmDialog, handleAffiliateConfirm, cancelAffiliateConfirm, settingsStepUp, loading, activeTab, settingsBody, adminApiKeyLoading, adminApiKeyMasked, adminApiKeyOperating, newAdminApiKey, adminApiKeyExists, saving, loadFailed, pricingFallbackLoaded, overloadCooldownLoading, overloadCooldownSaving, rateLimit429CooldownLoading, rateLimit429CooldownSaving, streamTimeoutLoading, streamTimeoutSaving, rectifierLoading, rectifierSaving, betaPolicyLoading, betaPolicyActionOptions, betaPolicyScopeOptions, betaPolicySaving, openaiFastPolicyTierOptions, openaiFastPolicyActionOptions, openaiFastPolicyScopeOptions, registrationEmailSuffixWhitelistTags, registrationEmailSuffixWhitelistDraft, forwardedClientIpHeaderDraft, panelRateLimitLoading, panelRateLimitSaving, captchaMasterEnabled, captchaProviderSelection, tencentCaptchaLinks, linuxdoRedirectUrlSuggestion, isZhLocale, githubOAuthRedirectUrlSuggestion, googleOAuthRedirectUrlSuggestion, wechatRedirectUrlSuggestion, oidcRedirectUrlSuggestion, subscriptionGroups, defaultSubscriptionGroupOptions, authSourceDefaultsMeta, codexFingerprintRows, codexFingerprintNoRequired, codexBlacklistRows, codexWhitelistRows, ollamaCloudUsageLoading, ollamaCloudUsageSaving, openAIAdvancedSchedulerWeightFields, claudeOAuthSystemPromptBlocks, claudeOAuthSystemPromptPresetOptions, claudeOAuthSystemPromptBlockTypeOptions, claudeOAuthSystemPromptCacheTTLOptions, webSearchProxies, wsTestDialogOpen, wsTestQuery, wsTestLoading, wsTestResult, tablePageSizeOptionsInput, showChannelMonitorProbeTimeouts, catalogLayoutOptions, siteBillingModeHint, siteBillingMode, siteBillingModeOptions, riskControlAllowlistedUserIds, affiliateModalCanSubmit, paymentGuideHref, loadBalanceOptions, cancelRateLimitModeOptions, cancelRateLimitUnitOptions, allPaymentTypes, paymentMethodsHref, providers, providersLoading, hasAnyPaymentTypeEnabled, testingSmtp, smtpPasswordManuallyEdited, testEmailAddress, sendingTestEmail, outboundIdentitySettings, codexTimezoneOptions, codexEgressCountryOptions, codexResidencyOptions, codexEffectiveVersionLabel, identityTabVisited, providerDialogRef, showProviderDialog, providerSaving, editingProvider, providerKeyOptions, enabledProviderKeyOptions, showDeleteProviderDialog, bindSettingsBody, bindOutboundIdentitySettings, bindProviderDialogRef }
   }, props)
-  const { loadSettings, saveSettings, t, settingsTabs, selectSettingsTab, handleSettingsTabKeydown, regenerateAdminApiKey, deleteAdminApiKey, copyNewKey, form, overloadCooldownForm, saveOverloadCooldownSettings, rateLimit429CooldownForm, saveRateLimit429CooldownSettings, streamTimeoutForm, saveStreamTimeoutSettings, rectifierForm, saveRectifierSettings, betaPolicyForm, getBetaDisplayName, betaPresets, applyBetaPreset, commonModelPatterns, addQuickPattern, saveBetaPolicySettings, openaiFastPolicyForm, removeOpenAIFastPolicyRule, hasOpenAIFastPolicyTargetModels, openaiFastPolicyActionSummary, removeOpenAIFastPolicyModelPattern, addOpenAIFastPolicyModelPattern, addOpenAIFastPolicyRule, removeRegistrationEmailSuffixWhitelistTag, handleRegistrationEmailSuffixWhitelistDraftInput, handleRegistrationEmailSuffixWhitelistDraftKeydown, commitRegistrationEmailSuffixWhitelistDraft, handleRegistrationEmailSuffixWhitelistPaste, removeForwardedClientIpHeader, handleForwardedClientIpHeaderKeydown, commitForwardedClientIpHeaderDraft, handleForwardedClientIpHeaderPaste, panelRateLimitForm, savePanelRateLimitSettings, selectCaptchaProvider, setAndCopyLinuxdoRedirectUrl, localText, setAndCopyEmailOAuthRedirectUrl, handleWeChatOpenEnabledChange, handleWeChatMPEnabledChange, handleWeChatMobileEnabledChange, setAndCopyWeChatRedirectUrl, setAndCopyOIDCRedirectUrl, addDefaultSubscription, removeDefaultSubscription, platformQuotaRows, authSourceDefaults, addAuthSourceDefaultSubscription, removeAuthSourceDefaultSubscription, removeCodexFingerprintRow, addCodexFingerprintRow, removeCodexBlacklistRow, addCodexBlacklistRow, removeCodexWhitelistRow, addCodexWhitelistRow, ollamaCloudUsageForm, saveOllamaCloudUsageSettings, schedulingThresholdPlatforms, getClaudeOAuthPresetLabel, toggleClaudeOAuthSystemPromptBlock, moveClaudeOAuthSystemPromptBlock, removeClaudeOAuthSystemPromptBlock, applyClaudeOAuthSystemPromptPreset, markClaudeOAuthSystemPromptBlockCustom, addClaudeOAuthSystemPromptBlock, resetClaudeOAuthSystemPromptBlocks, webSearchConfig, addWebSearchProvider, toggleProviderExpand, expandedProviders, removeWebSearchProvider, apiKeyVisible, copyApiKey, formatSubscribedAt, parseSubscribedAt, quotaPercentage, resetWebSearchUsage, openTestDialog, testWebSearchProvider, removeEndpoint, addEndpoint, moveMenuItem, removeMenuItem, addMenuItem, addLoginAgreementDocument, loginAgreementRoutePath, removeLoginAgreementDocument, channelMonitorModes, channelMonitorProbeTimeoutMaxSeconds, openAffiliateModal, onAffiliateSearchInput, affiliateState, openAffiliateBatchModal, toggleAffiliateSelectAll, toggleAffiliateSelect, askResetAffiliateUser, changeAffiliatePage, closeAffiliateModal, affiliateModal, clearSelectedAffiliateUser, onAffiliateUserSearchInput, selectAffiliateUser, submitAffiliateModal, affiliateBatchModal, submitAffiliateBatchModal, togglePaymentType, isPaymentTypeEnabled, loadProviders, openCreateProvider, openEditProvider, confirmDeleteProvider, handleToggleField, handleToggleType, handleReorderProviders, testSmtpConnection, sendTestEmail, currentOrigin, addQuotaNotifyEmail, handleSaveProvider, handleDeleteProvider, affiliateConfirmDialog, handleAffiliateConfirm, cancelAffiliateConfirm, settingsStepUp, loading, activeTab, settingsBody, adminApiKeyLoading, adminApiKeyMasked, adminApiKeyOperating, newAdminApiKey, adminApiKeyExists, saving, loadFailed, pricingFallbackLoaded, overloadCooldownLoading, overloadCooldownSaving, rateLimit429CooldownLoading, rateLimit429CooldownSaving, streamTimeoutLoading, streamTimeoutSaving, rectifierLoading, rectifierSaving, betaPolicyLoading, betaPolicyActionOptions, betaPolicyScopeOptions, betaPolicySaving, openaiFastPolicyTierOptions, openaiFastPolicyActionOptions, openaiFastPolicyScopeOptions, registrationEmailSuffixWhitelistTags, registrationEmailSuffixWhitelistDraft, forwardedClientIpHeaderDraft, panelRateLimitLoading, panelRateLimitSaving, captchaMasterEnabled, captchaProviderSelection, tencentCaptchaLinks, linuxdoRedirectUrlSuggestion, isZhLocale, githubOAuthRedirectUrlSuggestion, googleOAuthRedirectUrlSuggestion, wechatRedirectUrlSuggestion, oidcRedirectUrlSuggestion, subscriptionGroups, defaultSubscriptionGroupOptions, authSourceDefaultsMeta, codexFingerprintRows, codexFingerprintNoRequired, codexBlacklistRows, codexWhitelistRows, ollamaCloudUsageLoading, ollamaCloudUsageSaving, openAIAdvancedSchedulerWeightFields, claudeOAuthSystemPromptBlocks, claudeOAuthSystemPromptPresetOptions, claudeOAuthSystemPromptBlockTypeOptions, claudeOAuthSystemPromptCacheTTLOptions, webSearchProxies, wsTestDialogOpen, wsTestQuery, wsTestLoading, wsTestResult, tablePageSizeOptionsInput, showChannelMonitorProbeTimeouts, catalogLayoutOptions, siteBillingModeHint, siteBillingMode, siteBillingModeOptions, riskControlAllowlistedUserIds, affiliateModalCanSubmit, paymentGuideHref, loadBalanceOptions, cancelRateLimitModeOptions, cancelRateLimitUnitOptions, allPaymentTypes, paymentMethodsHref, providers, providersLoading, hasAnyPaymentTypeEnabled, testingSmtp, smtpPasswordManuallyEdited, testEmailAddress, sendingTestEmail, outboundIdentitySettings, codexTimezoneOptions, codexEgressCountryOptions, codexResidencyOptions, codexEffectiveVersionLabel, identityTabVisited, providerDialogRef, showProviderDialog, providerSaving, editingProvider, providerKeyOptions, enabledProviderKeyOptions, showDeleteProviderDialog, bindSettingsBody, bindOutboundIdentitySettings, bindProviderDialogRef } = $s
+  const { loadSettings, saveSettings, t, settingsTabs, selectSettingsTab, handleSettingsTabKeydown, regenerateAdminApiKey, deleteAdminApiKey, copyNewKey, form, overloadCooldownForm, saveOverloadCooldownSettings, rateLimit429CooldownForm, saveRateLimit429CooldownSettings, streamTimeoutForm, saveStreamTimeoutSettings, rectifierForm, saveRectifierSettings, betaPolicyForm, getBetaDisplayName, betaPresets, applyBetaPreset, commonModelPatterns, addQuickPattern, saveBetaPolicySettings, openaiFastPolicyForm, removeOpenAIFastPolicyRule, hasOpenAIFastPolicyTargetModels, openaiFastPolicyActionSummary, removeOpenAIFastPolicyModelPattern, addOpenAIFastPolicyModelPattern, addOpenAIFastPolicyRule, removeRegistrationEmailSuffixWhitelistTag, handleRegistrationEmailSuffixWhitelistDraftInput, handleRegistrationEmailSuffixWhitelistDraftKeydown, commitRegistrationEmailSuffixWhitelistDraft, handleRegistrationEmailSuffixWhitelistPaste, removeForwardedClientIpHeader, handleForwardedClientIpHeaderKeydown, commitForwardedClientIpHeaderDraft, handleForwardedClientIpHeaderPaste, panelRateLimitForm, savePanelRateLimitSettings, selectCaptchaProvider, setAndCopyLinuxdoRedirectUrl, localText, setAndCopyEmailOAuthRedirectUrl, handleWeChatOpenEnabledChange, handleWeChatMPEnabledChange, handleWeChatMobileEnabledChange, setAndCopyWeChatRedirectUrl, setAndCopyOIDCRedirectUrl, addDefaultSubscription, removeDefaultSubscription, platformQuotaRows, authSourceDefaults, addAuthSourceDefaultSubscription, removeAuthSourceDefaultSubscription, removeCodexFingerprintRow, addCodexFingerprintRow, removeCodexBlacklistRow, addCodexBlacklistRow, removeCodexWhitelistRow, addCodexWhitelistRow, ollamaCloudUsageForm, saveOllamaCloudUsageSettings, schedulingThresholdPlatforms, getClaudeOAuthPresetLabel, toggleClaudeOAuthSystemPromptBlock, moveClaudeOAuthSystemPromptBlock, removeClaudeOAuthSystemPromptBlock, markClaudeOAuthSystemPromptBlockCustom, addClaudeOAuthSystemPromptBlock, resetClaudeOAuthSystemPromptBlocks, webSearchConfig, addWebSearchProvider, toggleProviderExpand, expandedProviders, removeWebSearchProvider, apiKeyVisible, copyApiKey, formatSubscribedAt, parseSubscribedAt, quotaPercentage, resetWebSearchUsage, openTestDialog, testWebSearchProvider, removeEndpoint, addEndpoint, moveMenuItem, removeMenuItem, addMenuItem, addLoginAgreementDocument, loginAgreementRoutePath, removeLoginAgreementDocument, channelMonitorModes, channelMonitorProbeTimeoutMaxSeconds, openAffiliateModal, onAffiliateSearchInput, affiliateState, openAffiliateBatchModal, toggleAffiliateSelectAll, toggleAffiliateSelect, askResetAffiliateUser, changeAffiliatePage, closeAffiliateModal, affiliateModal, clearSelectedAffiliateUser, onAffiliateUserSearchInput, selectAffiliateUser, submitAffiliateModal, affiliateBatchModal, submitAffiliateBatchModal, togglePaymentType, isPaymentTypeEnabled, loadProviders, openCreateProvider, openEditProvider, confirmDeleteProvider, handleToggleField, handleToggleType, handleReorderProviders, testSmtpConnection, sendTestEmail, currentOrigin, addQuotaNotifyEmail, handleSaveProvider, handleDeleteProvider, affiliateConfirmDialog, handleAffiliateConfirm, cancelAffiliateConfirm, settingsStepUp, loading, activeTab, adminApiKeyLoading, adminApiKeyMasked, adminApiKeyOperating, newAdminApiKey, adminApiKeyExists, saving, loadFailed, pricingFallbackLoaded, overloadCooldownLoading, overloadCooldownSaving, rateLimit429CooldownLoading, rateLimit429CooldownSaving, streamTimeoutLoading, streamTimeoutSaving, rectifierLoading, rectifierSaving, betaPolicyLoading, betaPolicyActionOptions, betaPolicyScopeOptions, betaPolicySaving, openaiFastPolicyTierOptions, openaiFastPolicyActionOptions, openaiFastPolicyScopeOptions, registrationEmailSuffixWhitelistTags, registrationEmailSuffixWhitelistDraft, forwardedClientIpHeaderDraft, panelRateLimitLoading, panelRateLimitSaving, captchaMasterEnabled, captchaProviderSelection, tencentCaptchaLinks, linuxdoRedirectUrlSuggestion, isZhLocale, githubOAuthRedirectUrlSuggestion, googleOAuthRedirectUrlSuggestion, wechatRedirectUrlSuggestion, oidcRedirectUrlSuggestion, subscriptionGroups, defaultSubscriptionGroupOptions, authSourceDefaultsMeta, codexFingerprintRows, codexFingerprintNoRequired, codexBlacklistRows, codexWhitelistRows, ollamaCloudUsageLoading, ollamaCloudUsageSaving, openAIAdvancedSchedulerWeightFields, claudeOAuthSystemPromptBlocks, claudeOAuthSystemPromptPresetOptions, claudeOAuthSystemPromptBlockTypeOptions, claudeOAuthSystemPromptCacheTTLOptions, webSearchProxies, wsTestDialogOpen, wsTestQuery, wsTestLoading, wsTestResult, tablePageSizeOptionsInput, showChannelMonitorProbeTimeouts, catalogLayoutOptions, siteBillingModeHint, siteBillingMode, siteBillingModeOptions, riskControlAllowlistedUserIds, affiliateModalCanSubmit, paymentGuideHref, loadBalanceOptions, cancelRateLimitModeOptions, cancelRateLimitUnitOptions, allPaymentTypes, paymentMethodsHref, providers, providersLoading, hasAnyPaymentTypeEnabled, testingSmtp, smtpPasswordManuallyEdited, testEmailAddress, sendingTestEmail, codexTimezoneOptions, codexEgressCountryOptions, codexResidencyOptions, codexEffectiveVersionLabel, identityTabVisited, showProviderDialog, providerSaving, editingProvider, providerKeyOptions, enabledProviderKeyOptions, showDeleteProviderDialog, bindSettingsBody, bindOutboundIdentitySettings, bindProviderDialogRef } = $s
   return (
     <>
       <div className={cls("workspace-page", props.className)}>
@@ -4474,7 +4472,7 @@ export default function SettingsView(props: any) {
                   <p className="text-sm text-red-700 dark:text-red-300">{t('admin.settings.failedToLoad')}</p>
                   <button className="btn btn-secondary btn-sm mt-3" type="button" onClick={loadSettings}>{t('common.retry')}</button>
                 </div> : <form className="settings-workspace-form workspace-body workspace-clip"
-                  onSubmit={($event: any) => { $event.preventDefault(); saveSettings($event) }}
+                  onSubmit={($event: any) => { $event.preventDefault(); saveSettings() }}
                   noValidate>
                   <div className="settings-tabs-shell workspace-fixed">
                     <nav className="settings-tabs-scroll" role="tablist" aria-label={t('admin.settings.title')}>
@@ -4488,7 +4486,7 @@ export default function SettingsView(props: any) {
                             role="tab"
                             aria-selected={activeTab.value === tab.key}
                             tabIndex={activeTab.value === tab.key ? 0 : -1}
-                            onClick={($event: any) => selectSettingsTab(tab.key)}
+                            onClick={() => selectSettingsTab(tab.key)}
                             onKeyDown={($event: any) => handleSettingsTabKeydown($event, tab.key)}
                             key={tab.key}>
                             <span className="settings-tab-icon"><Icon name={tab.icon} size="sm" /></span>
@@ -4583,12 +4581,12 @@ export default function SettingsView(props: any) {
                                 type="button"
                                 aria-label={t('common.remove') + ' ' + (rule.domain || index + 1)}
                                 disabled={saving.value}
-                                onClick={($event: any) => form.gateway_ingress_timeouts.splice(index, 1)}><Icon name="trash" size="sm" /></button>
+                                onClick={() => form.gateway_ingress_timeouts.splice(index, 1)}><Icon name="trash" size="sm" /></button>
                             </div>))}
                           <button className="btn btn-secondary"
                             type="button"
                             disabled={saving.value}
-                            onClick={($event: any) => form.gateway_ingress_timeouts.push({ domain: '', timeout_seconds: 120 })}>
+                            onClick={() => form.gateway_ingress_timeouts.push({ domain: '', timeout_seconds: 120 })}>
                             <Icon className="mr-1.5" name="plus" size="sm" />
                             {" "}
                             {t("admin.settings.gatewayIngressTimeouts.add")}
@@ -4827,7 +4825,7 @@ export default function SettingsView(props: any) {
                                             onChange={($event: any) => { rectifierForm.apikey_signature_patterns[index] = $event.target.value }} />
                                           <button className="btn btn-ghost btn-xs text-red-500 hover:text-red-700"
                                             type="button"
-                                            onClick={($event: any) => rectifierForm.apikey_signature_patterns.splice(
+                                            onClick={() => rectifierForm.apikey_signature_patterns.splice(
                                   index,
                                   1,
                                 )}>
@@ -4838,7 +4836,7 @@ export default function SettingsView(props: any) {
                                         </div>))}
                                       <button className="btn btn-ghost btn-xs text-primary-600 dark:text-primary-400"
                                         type="button"
-                                        onClick={($event: any) => rectifierForm.apikey_signature_patterns.push('')}>{" + "}{t("admin.settings.rectifier.addPattern")}</button>
+                                        onClick={() => rectifierForm.apikey_signature_patterns.push('')}>{" + "}{t("admin.settings.rectifier.addPattern")}</button>
                                     </div> : null}
                                 </div> : null}<div className="flex justify-end border-t border-[var(--surface-edge)] pt-4">
                                 <button className="btn btn-primary btn-sm" type="button" onClick={saveRectifierSettings} disabled={rectifierSaving.value}>
@@ -4896,7 +4894,7 @@ export default function SettingsView(props: any) {
                                       <div className="flex flex-wrap gap-2">
                                         {vFor(betaPresets[rule.beta_token], (preset) => (<button className="inline-flex items-center gap-1 rounded-md border border-primary-200 bg-primary-50/[0.15] px-2.5 py-1 text-xs font-medium text-primary-700 transition-colors hover:bg-primary-100/25 dark:border-primary-800 dark:bg-primary-900/30 dark:text-primary-300 dark:hover:bg-primary-900/50"
                                             type="button"
-                                            onClick={($event: any) => applyBetaPreset(rule, preset)}
+                                            onClick={() => applyBetaPreset(rule, preset)}
                                             title={preset.description}
                                             key={preset.label}>{preset.label}</button>))}
                                       </div>
@@ -4912,13 +4910,13 @@ export default function SettingsView(props: any) {
                                           onChange={($event: any) => { rule.model_whitelist![index] = $event.target.value }} />
                                         <button className="shrink-0 rounded p-1 text-red-400 transition-colors hover:bg-red-50/25 hover:text-red-600 dark:hover:bg-red-900/20 surface-control"
                                           type="button"
-                                          onClick={($event: any) => rule.model_whitelist!.splice(index, 1)}>
+                                          onClick={() => rule.model_whitelist!.splice(index, 1)}>
                                           <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
                                         </button>
                                       </div>))}
                                     <button className="mb-2 inline-flex items-center gap-1 text-xs text-primary-600 transition-colors hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 surface-control"
                                       type="button"
-                                      onClick={($event: any) => { if (!rule.model_whitelist) rule.model_whitelist = [];
+                                      onClick={() => { if (!rule.model_whitelist) rule.model_whitelist = [];
                               rule.model_whitelist.push('') }}>
                                       <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4"></path></svg>
                                       {" "}
@@ -4928,7 +4926,7 @@ export default function SettingsView(props: any) {
                                       <span className="text-xs surface-muted">{t("admin.settings.betaPolicy.commonPatterns")}:</span>
                                       {vFor(commonModelPatterns, (pattern) => (<button className="rounded border border-[var(--surface-edge)] px-2 py-0.5 text-xs transition-colors hover:border-primary-300 hover:bg-primary-50/25 hover:text-primary-700 dark:hover:border-primary-700 dark:hover:bg-primary-900/30 dark:hover:text-primary-300 surface-control surface-muted"
                                           type="button"
-                                          onClick={($event: any) => addQuickPattern(rule, pattern)}
+                                          onClick={() => addQuickPattern(rule, pattern)}
                                           key={pattern}>{pattern}</button>))}
                                     </div>
                                   </div>
@@ -4978,7 +4976,7 @@ export default function SettingsView(props: any) {
                                 </span>
                                 <button className="rounded p-1 text-red-400 transition-colors hover:bg-red-50/25 hover:text-red-600 dark:hover:bg-red-900/20 surface-control"
                                   type="button"
-                                  onClick={($event: any) => removeOpenAIFastPolicyRule(ruleIndex)}
+                                  onClick={() => removeOpenAIFastPolicyRule(ruleIndex)}
                                   title={t('admin.settings.openaiFastPolicy.removeRule')}>
                                   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
                                 </button>
@@ -5068,13 +5066,13 @@ export default function SettingsView(props: any) {
                                       onChange={($event: any) => { rule.model_whitelist![patternIdx] = $event.target.value }} />
                                     <button className="shrink-0 rounded p-1 text-red-400 transition-colors hover:bg-red-50/25 hover:text-red-600 dark:hover:bg-red-900/20 surface-control"
                                       type="button"
-                                      onClick={($event: any) => removeOpenAIFastPolicyModelPattern(rule, patternIdx)}>
+                                      onClick={() => removeOpenAIFastPolicyModelPattern(rule, patternIdx)}>
                                       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
                                     </button>
                                   </div>))}
                                 <button className="mb-2 inline-flex items-center gap-1 text-xs text-primary-600 transition-colors hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 surface-control"
                                   type="button"
-                                  onClick={($event: any) => addOpenAIFastPolicyModelPattern(rule)}>
+                                  onClick={() => addOpenAIFastPolicyModelPattern(rule)}>
                                   <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4"></path></svg>
                                   {" "}
                                   {t("admin.settings.openaiFastPolicy.addModelPattern")}
@@ -5142,7 +5140,7 @@ export default function SettingsView(props: any) {
                                     <span>{suffix}</span>
                                     <button className="rounded-full hover:surface-hover hover:text-gray-700 dark:hover:bg-dark-500 dark:hover:text-white surface-control surface-muted"
                                       type="button"
-                                      onClick={($event: any) => removeRegistrationEmailSuffixWhitelistTag(suffix)}><Icon className="h-3.5 w-3.5" name="x" size="xs" strokeWidth={2} /></button>
+                                      onClick={() => removeRegistrationEmailSuffixWhitelistTag(suffix)}><Icon className="h-3.5 w-3.5" name="x" size="xs" strokeWidth={2} /></button>
                                   </span>))}
                                 <div className="flex min-w-[220px] flex-1 items-center gap-1 rounded border border-transparent px-2 py-1 focus-within:border-primary-300 dark:focus-within:border-primary-700">
                                   <input className="w-full bg-transparent text-sm font-mono text-gray-900 outline-none placeholder:text-gray-400 dark:text-white dark:placeholder:text-gray-500"
@@ -5321,7 +5319,7 @@ export default function SettingsView(props: any) {
                                       <button className="rounded-full hover:surface-hover hover:text-gray-700 dark:hover:bg-dark-500 dark:hover:text-white surface-control surface-muted"
                                         type="button"
                                         aria-label={t('admin.settings.apiKeyAcl.removeForwardedClientIpHeader', { header })}
-                                        onClick={($event: any) => removeForwardedClientIpHeader(header)}><Icon className="h-3.5 w-3.5" name="x" size="xs" strokeWidth={2} /></button>
+                                        onClick={() => removeForwardedClientIpHeader(header)}><Icon className="h-3.5 w-3.5" name="x" size="xs" strokeWidth={2} /></button>
                                     </span>))}
                                   <div className="flex min-w-[220px] flex-1 items-center gap-1 rounded border border-transparent px-2 py-1 focus-within:border-primary-300 dark:focus-within:border-primary-700">
                                     <input className="w-full bg-transparent text-sm font-mono text-gray-900 outline-none placeholder:text-gray-400 dark:text-white dark:placeholder:text-gray-500"
@@ -5458,19 +5456,19 @@ export default function SettingsView(props: any) {
                                 : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white')}
                                     type="button"
                                     data-testid="captcha-provider-turnstile"
-                                    onClick={($event: any) => selectCaptchaProvider('turnstile')}>{t("admin.settings.captcha.providerTurnstile")}</button>
+                                    onClick={() => selectCaptchaProvider('turnstile')}>{t("admin.settings.captcha.providerTurnstile")}</button>
                                   <button className={cls("inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition surface-control", captchaProviderSelection.value === 'tencent'
                                 ? 'surface-field text-primary-700 shadow-sm dark:text-primary-300'
                                 : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white')}
                                     type="button"
                                     data-testid="captcha-provider-tencent"
-                                    onClick={($event: any) => selectCaptchaProvider('tencent')}>{t("admin.settings.captcha.providerTencent")}</button>
+                                    onClick={() => selectCaptchaProvider('tencent')}>{t("admin.settings.captcha.providerTencent")}</button>
                                   <button className={cls("inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition surface-control", captchaProviderSelection.value === 'aliyun'
                                 ? 'surface-field text-primary-700 shadow-sm dark:text-primary-300'
                                 : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white')}
                                     type="button"
                                     data-testid="captcha-provider-aliyun"
-                                    onClick={($event: any) => selectCaptchaProvider('aliyun')}>{t("admin.settings.captcha.providerAliyun")}</button>
+                                    onClick={() => selectCaptchaProvider('aliyun')}>{t("admin.settings.captcha.providerAliyun")}</button>
                                 </div>
                               </div>
                               {captchaProviderSelection.value === 'turnstile' ? <div className="grid grid-cols-1 gap-6">
@@ -5484,7 +5482,7 @@ export default function SettingsView(props: any) {
                                     <p className="mt-1.5 text-xs surface-muted">
                                       {t("admin.settings.turnstile.siteKeyHint")}
                                       {" "}
-                                      <a className="text-primary-600 hover:text-primary-500" href="https://dash.cloudflare.com/" target="_blank">{t("admin.settings.turnstile.cloudflareDashboard")}</a>
+                                      <a className="text-primary-600 hover:text-primary-500" href="https://dash.cloudflare.com/" target="_blank" rel="noreferrer">{t("admin.settings.turnstile.cloudflareDashboard")}</a>
                                     </p>
                                   </div>
                                   <div>
@@ -5511,13 +5509,13 @@ export default function SettingsView(props: any) {
                                   : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white')}
                                         type="button"
                                         data-testid="tencent-captcha-region-cn"
-                                        onClick={($event: any) => form.tencent_captcha_region = 'cn'}>{t("admin.settings.tencentCaptcha.regionCn")}</button>
+                                        onClick={() => form.tencent_captcha_region = 'cn'}>{t("admin.settings.tencentCaptcha.regionCn")}</button>
                                       <button className={cls("inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium transition surface-control", form.tencent_captcha_region === 'intl'
                                   ? 'surface-field text-primary-700 shadow-sm dark:text-primary-300'
                                   : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white')}
                                         type="button"
                                         data-testid="tencent-captcha-region-intl"
-                                        onClick={($event: any) => form.tencent_captcha_region = 'intl'}>{t("admin.settings.tencentCaptcha.regionIntl")}</button>
+                                        onClick={() => form.tencent_captcha_region = 'intl'}>{t("admin.settings.tencentCaptcha.regionIntl")}</button>
                                     </div>
                                     <p className="mt-1.5 text-xs surface-muted">{t("admin.settings.tencentCaptcha.regionHint")}</p>
                                   </div>
@@ -5601,12 +5599,12 @@ export default function SettingsView(props: any) {
                                     ? 'surface-field text-primary-700 shadow-sm dark:text-primary-300'
                                     : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white')}
                                           type="button"
-                                          onClick={($event: any) => form.aliyun_captcha_region = 'cn'}>{t("admin.settings.aliyunCaptcha.regionCn")}</button>
+                                          onClick={() => form.aliyun_captcha_region = 'cn'}>{t("admin.settings.aliyunCaptcha.regionCn")}</button>
                                         <button className={cls("inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium transition surface-control", form.aliyun_captcha_region === 'sgp'
                                     ? 'surface-field text-primary-700 shadow-sm dark:text-primary-300'
                                     : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white')}
                                           type="button"
-                                          onClick={($event: any) => form.aliyun_captcha_region = 'sgp'}>{t("admin.settings.aliyunCaptcha.regionSgp")}</button>
+                                          onClick={() => form.aliyun_captcha_region = 'sgp'}>{t("admin.settings.aliyunCaptcha.regionSgp")}</button>
                                       </div>
                                       <p className="mt-1.5 text-xs surface-muted">{t("admin.settings.aliyunCaptcha.regionHint")}</p>
                                     </div>
@@ -5785,7 +5783,7 @@ export default function SettingsView(props: any) {
                                     <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
                                       <button className="btn btn-secondary btn-sm w-fit"
                                         type="button"
-                                        onClick={($event: any) => setAndCopyEmailOAuthRedirectUrl('github')}>{localText("生成并复制", "Generate and copy")}</button>
+                                        onClick={() => setAndCopyEmailOAuthRedirectUrl('github')}>{localText("生成并复制", "Generate and copy")}</button>
                                       {githubOAuthRedirectUrlSuggestion.value ? <code className="select-all break-all rounded surface-inset px-2 py-1 font-mono text-xs surface-muted">{githubOAuthRedirectUrlSuggestion.value}</code> : null}
                                     </div>
                                   </div>
@@ -5849,7 +5847,7 @@ export default function SettingsView(props: any) {
                                     <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
                                       <button className="btn btn-secondary btn-sm w-fit"
                                         type="button"
-                                        onClick={($event: any) => setAndCopyEmailOAuthRedirectUrl('google')}>{localText("生成并复制", "Generate and copy")}</button>
+                                        onClick={() => setAndCopyEmailOAuthRedirectUrl('google')}>{localText("生成并复制", "Generate and copy")}</button>
                                       {googleOAuthRedirectUrlSuggestion.value ? <code className="select-all break-all rounded surface-inset px-2 py-1 font-mono text-xs surface-muted">{googleOAuthRedirectUrlSuggestion.value}</code> : null}
                                     </div>
                                   </div>
@@ -6578,7 +6576,7 @@ export default function SettingsView(props: any) {
                                     <div className="flex items-end">
                                       <button className="btn btn-secondary default-sub-delete-btn w-full text-red-600 hover:text-red-700 dark:text-red-400"
                                         type="button"
-                                        onClick={($event: any) => removeDefaultSubscription(index)}>{t("common.delete")}</button>
+                                        onClick={() => removeDefaultSubscription(index)}>{t("common.delete")}</button>
                                     </div>
                                   </div>))}
                               </div>}
@@ -6702,7 +6700,7 @@ export default function SettingsView(props: any) {
                                       </div>
                                       <button className="btn btn-secondary btn-sm"
                                         type="button"
-                                        onClick={($event: any) => addAuthSourceDefaultSubscription(authSource.source)}
+                                        onClick={() => addAuthSourceDefaultSubscription(authSource.source)}
                                         disabled={subscriptionGroups.value.length === 0}>{t("admin.settings.defaults.addDefaultSubscription")}</button>
                                     </div>
                                     {authSourceDefaults[authSource.source].subscriptions
@@ -6763,7 +6761,7 @@ export default function SettingsView(props: any) {
                                             <div className="flex items-end">
                                               <button className="btn btn-secondary w-full text-red-600 hover:text-red-700 dark:text-red-400"
                                                 type="button"
-                                                onClick={($event: any) => removeAuthSourceDefaultSubscription(
+                                                onClick={() => removeAuthSourceDefaultSubscription(
                                       authSource.source,
                                       index,
                                     )}>{t("common.delete")}</button>
@@ -6909,7 +6907,7 @@ export default function SettingsView(props: any) {
                                 </label>
                                 <button className="btn btn-secondary btn-sm shrink-0 text-red-600 hover:text-red-700 dark:text-red-400"
                                   type="button"
-                                  onClick={($event: any) => removeCodexFingerprintRow(i)}>{t("admin.settings.gatewayForwarding.codexRemoveRow")}</button>
+                                  onClick={() => removeCodexFingerprintRow(i)}>{t("admin.settings.gatewayForwarding.codexRemoveRow")}</button>
                               </div>))}
                             <button className="btn btn-secondary btn-sm" type="button" onClick={addCodexFingerprintRow}>{t("admin.settings.gatewayForwarding.codexAddRow")}</button>
                             {codexFingerprintNoRequired.value ? <p className="mt-2 text-xs text-amber-600 dark:text-amber-500">{t("admin.settings.gatewayForwarding.codexFingerprintNoRequiredWarn")}</p> : null}
@@ -6942,7 +6940,7 @@ export default function SettingsView(props: any) {
                                   onChange={($event: any) => { row.uaContains = $event.target.value }} />
                                 <button className="btn btn-secondary btn-sm shrink-0 text-red-600 hover:text-red-700 dark:text-red-400"
                                   type="button"
-                                  onClick={($event: any) => removeCodexBlacklistRow(i)}>{t("admin.settings.gatewayForwarding.codexRemoveRow")}</button>
+                                  onClick={() => removeCodexBlacklistRow(i)}>{t("admin.settings.gatewayForwarding.codexRemoveRow")}</button>
                               </div>))}
                             <button className="btn btn-secondary btn-sm" type="button" onClick={addCodexBlacklistRow}>{t("admin.settings.gatewayForwarding.codexAddRow")}</button>
                           </div>
@@ -6974,7 +6972,7 @@ export default function SettingsView(props: any) {
                                 </label>
                                 <button className="btn btn-secondary btn-sm shrink-0 text-red-600 hover:text-red-700 dark:text-red-400"
                                   type="button"
-                                  onClick={($event: any) => removeCodexWhitelistRow(i)}>{t("admin.settings.gatewayForwarding.codexRemoveRow")}</button>
+                                  onClick={() => removeCodexWhitelistRow(i)}>{t("admin.settings.gatewayForwarding.codexRemoveRow")}</button>
                               </div>))}
                             <button className="btn btn-secondary btn-sm" type="button" onClick={addCodexWhitelistRow}>{t("admin.settings.gatewayForwarding.codexAddRow")}</button>
                           </div>
@@ -7008,7 +7006,7 @@ export default function SettingsView(props: any) {
                                       min="1"
                                       max="60"
                                       data-testid="ollama-cloud-usage-global-debounce"
-                                      onKeyDown={($event: any) => { if ($event.key !== "Enter") return; $event.preventDefault(); saveOllamaCloudUsageSettings($event) }}
+                                      onKeyDown={($event: any) => { if ($event.key !== "Enter") return; $event.preventDefault(); saveOllamaCloudUsageSettings() }}
                                       value={ollamaCloudUsageForm.debounce_minutes ?? ''}
                                       onChange={($event: any) => { ollamaCloudUsageForm.debounce_minutes = toNumber($event.target.value) }} />
                                     <p className="mt-1.5 text-xs surface-muted">{t("admin.settings.ollamaCloudUsage.debounceHint")}</p>
@@ -7021,7 +7019,7 @@ export default function SettingsView(props: any) {
                                       min="15"
                                       max="1440"
                                       data-testid="ollama-cloud-usage-global-interval"
-                                      onKeyDown={($event: any) => { if ($event.key !== "Enter") return; $event.preventDefault(); saveOllamaCloudUsageSettings($event) }}
+                                      onKeyDown={($event: any) => { if ($event.key !== "Enter") return; $event.preventDefault(); saveOllamaCloudUsageSettings() }}
                                       value={ollamaCloudUsageForm.interval_minutes ?? ''}
                                       onChange={($event: any) => { ollamaCloudUsageForm.interval_minutes = toNumber($event.target.value) }} />
                                     <p className="mt-1.5 text-xs surface-muted">{t("admin.settings.ollamaCloudUsage.intervalHint")}</p>
@@ -7317,19 +7315,19 @@ export default function SettingsView(props: any) {
                                     : t(
                                         'admin.settings.gatewayForwarding.systemBlockShow',
                                       )}
-                                        onClick={($event: any) => toggleClaudeOAuthSystemPromptBlock(index)}><Icon name={block.expanded ? 'eyeOff' : 'eye'} size="xs" /></button>
+                                        onClick={() => toggleClaudeOAuthSystemPromptBlock(index)}><Icon name={block.expanded ? 'eyeOff' : 'eye'} size="xs" /></button>
                                       <button className="btn btn-secondary btn-sm px-2"
                                         type="button"
                                         disabled={index === 0}
-                                        onClick={($event: any) => moveClaudeOAuthSystemPromptBlock(index, -1)}><Icon name="arrowUp" size="xs" /></button>
+                                        onClick={() => moveClaudeOAuthSystemPromptBlock(index, -1)}><Icon name="arrowUp" size="xs" /></button>
                                       <button className="btn btn-secondary btn-sm px-2"
                                         type="button"
                                         disabled={index === claudeOAuthSystemPromptBlocks.value.length - 1}
-                                        onClick={($event: any) => moveClaudeOAuthSystemPromptBlock(index, 1)}><Icon name="arrowDown" size="xs" /></button>
+                                        onClick={() => moveClaudeOAuthSystemPromptBlock(index, 1)}><Icon name="arrowDown" size="xs" /></button>
                                       <Toggle modelValue={block.enabled} onChange={(v: any) => { block.enabled = v }} />
                                       <button className="btn btn-secondary btn-sm px-2 text-red-600 hover:text-red-700 dark:text-red-400"
                                         type="button"
-                                        onClick={($event: any) => removeClaudeOAuthSystemPromptBlock(index)}><Icon name="trash" size="xs" /></button>
+                                        onClick={() => removeClaudeOAuthSystemPromptBlock(index)}><Icon name="trash" size="xs" /></button>
                                     </div>
                                   </div>
                                   <div style={sty({ display: (block.expanded) ? undefined : 'none' })}>
@@ -7341,8 +7339,6 @@ export default function SettingsView(props: any) {
                                     )}
                                         </label>
                                         <Select options={claudeOAuthSystemPromptPresetOptions.value}
-                                          onChange={(value) =>
-                                      applyClaudeOAuthSystemPromptPreset(index, value)}
                                           value={block.preset}
                                           onChange={(v: any) => { block.preset = v }} />
                                       </div>
@@ -7358,8 +7354,8 @@ export default function SettingsView(props: any) {
                                     <div className="mt-3">
                                       <label className="mb-1 block text-xs font-medium surface-muted">{t("admin.settings.gatewayForwarding.systemBlockText")}</label>
                                       <textarea className="input w-full resize-y font-mono text-xs leading-5"
-                                        rows="6"
-                                        onInput={($event: any) => markClaudeOAuthSystemPromptBlockCustom(block)}
+                                        rows={6}
+                                        onInput={() => markClaudeOAuthSystemPromptBlockCustom(block)}
                                         value={block.text ?? ''}
                                         onChange={($event: any) => { block.text = $event.target.value }}></textarea>
                                     </div>
@@ -7484,7 +7480,7 @@ export default function SettingsView(props: any) {
                               {webSearchConfig.providers.length === 0 ? <div className="rounded-lg border border-dashed border-[var(--surface-edge)] p-4 text-center text-sm surface-muted">{t("admin.settings.webSearchEmulation.noProviders")}</div> : null}
                               {vFor(webSearchConfig.providers, (provider, pIdx) => (<div className="rounded-lg border border-[var(--surface-edge)]" key={pIdx}>
                                   <div className="flex cursor-pointer items-center justify-between px-4 py-3"
-                                    onClick={($event: any) => toggleProviderExpand(pIdx)}>
+                                    onClick={() => toggleProviderExpand(pIdx)}>
                                     <div className="flex items-center gap-3">
                                       <svg className={cls("h-4 w-4 text-gray-400 transition-transform", { 'rotate-90': expandedProviders[pIdx] })}
                                         fill="none"
@@ -7492,14 +7488,15 @@ export default function SettingsView(props: any) {
                                         stroke="currentColor">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7"></path>
                                       </svg>
-                                      <Select className="w-36"
-                                        options={[
-                                { value: 'brave', label: 'Brave Search' },
-                                { value: 'tavily', label: 'Tavily' },
-                              ]}
-                                        onClick={($event: any) => { $event.stopPropagation() }}
-                                        value={provider.type}
-                                        onChange={(v: any) => { provider.type = v }} />
+                                      <span className="inline-flex" onClick={($event: any) => { $event.stopPropagation() }}>
+                                        <Select className="w-36"
+                                          options={[
+                                            { value: 'brave', label: 'Brave Search' },
+                                            { value: 'tavily', label: 'Tavily' },
+                                          ]}
+                                          value={provider.type}
+                                          onChange={(v: any) => { provider.type = v }} />
+                                      </span>
                                       <span className="text-xs surface-muted">
                                         {provider.quota_used ?? 0}
                                         {" / "}
@@ -7544,7 +7541,7 @@ export default function SettingsView(props: any) {
                                       : t(
                                           'admin.settings.webSearchEmulation.showApiKey',
                                         )}
-                                                onClick={($event: any) => apiKeyVisible[pIdx] = !apiKeyVisible[pIdx]}>
+                                                onClick={() => apiKeyVisible[pIdx] = !apiKeyVisible[pIdx]}>
                                                 {!apiKeyVisible[pIdx] ? <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
                                                     <path strokeLinecap="round"
@@ -7565,7 +7562,7 @@ export default function SettingsView(props: any) {
                                                 type="button"
                                                 title={t('admin.settings.webSearchEmulation.copyApiKey')}
                                                 disabled={!provider.api_key}
-                                                onClick={($event: any) => copyApiKey(pIdx)}>
+                                                onClick={() => copyApiKey(pIdx)}>
                                                 <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                   <path strokeLinecap="round"
                                                     strokeLinejoin="round"
@@ -7597,9 +7594,7 @@ export default function SettingsView(props: any) {
                                             aria-label={t('admin.settings.webSearchEmulation.subscribedAt')}
                                             value={formatSubscribedAt(provider.subscribed_at)}
                                             type="date"
-                                            onInput={($event: any) => provider.subscribed_at = parseSubscribedAt(
-                                    ($event.target as HTMLInputElement).value,
-                                  )} />
+                                            onChange={value => provider.subscribed_at = parseSubscribedAt(value)} />
                                           <p className="mt-0.5 text-xs surface-muted">
                                             {t(
                                     "admin.settings.webSearchEmulation.subscribedAtHint",
@@ -7631,7 +7626,7 @@ export default function SettingsView(props: any) {
                                         </span>
                                         {(provider.quota_used ?? 0) > 0 ? <button className="text-xs text-primary-600 hover:text-primary-700 surface-control"
                                             type="button"
-                                            onClick={($event: any) => resetWebSearchUsage(pIdx)}>{t("admin.settings.webSearchEmulation.resetUsage")}</button> : null}
+                                            onClick={() => resetWebSearchUsage(pIdx)}>{t("admin.settings.webSearchEmulation.resetUsage")}</button> : null}
                                       </div>
                                       <div className="flex items-end gap-3">
                                         <div className="flex-1">
@@ -7640,7 +7635,7 @@ export default function SettingsView(props: any) {
                                             modelValue={provider.proxy_id}
                                             onUpdateModelValue={(v: any) => { provider.proxy_id = v }} />
                                         </div>
-                                        <button className="btn btn-secondary btn-sm whitespace-nowrap" type="button" onClick={($event: any) => openTestDialog()}>{t("admin.settings.webSearchEmulation.test")}</button>
+                                        <button className="btn btn-secondary btn-sm whitespace-nowrap" type="button" onClick={() => openTestDialog()}>{t("admin.settings.webSearchEmulation.test")}</button>
                                       </div>
                                     </div> : null}
                                 </div>))}
@@ -7661,7 +7656,7 @@ export default function SettingsView(props: any) {
                               <button className="btn btn-primary btn-sm"
                                 type="button"
                                 disabled={wsTestLoading.value}
-                                onClick={($event: any) => testWebSearchProvider()}>
+                                onClick={() => testWebSearchProvider()}>
                                 {wsTestLoading.value
                             ? t("admin.settings.webSearchEmulation.testing")
                             : t("admin.settings.webSearchEmulation.test")}
@@ -7675,12 +7670,12 @@ export default function SettingsView(props: any) {
                                 </p>
                                 {wsTestResult.value.results.length === 0 ? <div className="text-sm surface-muted">{t("admin.settings.webSearchEmulation.testNoResults")}</div> : null}
                                 {vFor(wsTestResult.value.results, (r, rIdx) => (<div className="mt-2 border-t border-[var(--surface-edge)] pt-2 first:mt-0 first:border-0 first:pt-0" key={rIdx}>
-                                    <a className="text-sm font-medium text-blue-600 hover:underline dark:text-blue-400" href={r.url} target="_blank">{r.title}</a>
+                                    <a className="text-sm font-medium text-blue-600 hover:underline dark:text-blue-400" href={r.url} target="_blank" rel="noreferrer">{r.title}</a>
                                     <p className="mt-0.5 text-xs surface-muted">{r.snippet}</p>
                                   </div>))}
                               </div> : null}
                             <div className="mt-4 flex justify-end">
-                              <button className="btn btn-secondary btn-sm" type="button" onClick={($event: any) => wsTestDialogOpen.value = false}>{t("common.close")}</button>
+                              <button className="btn btn-secondary btn-sm" type="button" onClick={() => wsTestDialogOpen.value = false}>{t("common.close")}</button>
                             </div>
                           </div>
                         </div> : null}
@@ -7785,7 +7780,7 @@ export default function SettingsView(props: any) {
                                     </span>
                                     <button className="rounded p-1 text-red-400 hover:bg-red-50/25 hover:text-red-600 dark:hover:bg-red-900/20 surface-control"
                                       type="button"
-                                      onClick={($event: any) => removeEndpoint(index)}>
+                                      onClick={() => removeEndpoint(index)}>
                                       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                                         <path strokeLinecap="round"
                                           strokeLinejoin="round"
@@ -7870,7 +7865,7 @@ export default function SettingsView(props: any) {
                           <div>
                             <label className="mb-2 block text-sm font-medium surface-muted">{t("admin.settings.site.homeContent")}</label>
                             <textarea className="input font-mono text-sm"
-                              rows="6"
+                              rows={6}
                               placeholder={t('admin.settings.site.homeContentPlaceholder')}
                               value={form.home_content ?? ''}
                               onChange={($event: any) => { form.home_content = $event.target.value }}></textarea>
@@ -7908,19 +7903,19 @@ export default function SettingsView(props: any) {
                                   {index > 0 ? <button className="rounded p-1 hover:surface-hover hover:text-gray-600 surface-control surface-muted"
                                       type="button"
                                       title={t('admin.settings.customMenu.moveUp')}
-                                      onClick={($event: any) => moveMenuItem(index, -1)}>
+                                      onClick={() => moveMenuItem(index, -1)}>
                                       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7"></path></svg>
                                     </button> : null}
                                   {index < form.custom_menu_items.length - 1 ? <button className="rounded p-1 hover:surface-hover hover:text-gray-600 surface-control surface-muted"
                                       type="button"
                                       title={t('admin.settings.customMenu.moveDown')}
-                                      onClick={($event: any) => moveMenuItem(index, 1)}>
+                                      onClick={() => moveMenuItem(index, 1)}>
                                       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7"></path></svg>
                                     </button> : null}
                                   <button className="rounded p-1 text-red-400 hover:bg-red-50/25 hover:text-red-600 dark:hover:bg-red-900/20 surface-control"
                                     type="button"
                                     title={t('admin.settings.customMenu.remove')}
-                                    onClick={($event: any) => removeMenuItem(index)}>
+                                    onClick={() => removeMenuItem(index)}>
                                     <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                                       <path strokeLinecap="round"
                                         strokeLinejoin="round"
@@ -7990,9 +7985,9 @@ export default function SettingsView(props: any) {
                               <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{localText("登录条款确认", "Login agreement")}</h2>
                               <p className="mt-1 text-sm surface-muted">
                                 {localText(
-      	                        "控制登录页是否要求用户先阅读并同意服务条款、隐私政策或其他 Markdown 文档。",
-      	                        "Control whether the login page requires users to accept Markdown policy documents first.",
-      	                      )}
+                                "控制登录页是否要求用户先阅读并同意服务条款、隐私政策或其他 Markdown 文档。",
+                                "Control whether the login page requires users to accept Markdown policy documents first.",
+                              )}
                               </p>
                             </div>
                             <div className="flex items-center gap-3">
@@ -8012,12 +8007,12 @@ export default function SettingsView(props: any) {
                                 ? 'surface-field text-primary-700 shadow-sm dark:text-primary-300'
                                 : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white')}
                                   type="button"
-                                  onClick={($event: any) => form.login_agreement_mode = 'modal'}><Icon name="shield" size="sm" />{" "}{t('admin.settings.agreementEditor.modal')}</button>
+                                  onClick={() => form.login_agreement_mode = 'modal'}><Icon name="shield" size="sm" />{" "}{t('admin.settings.agreementEditor.modal')}</button>
                                 <button className={cls("inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition surface-control", form.login_agreement_mode === 'checkbox'
                                 ? 'surface-field text-primary-700 shadow-sm dark:text-primary-300'
                                 : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white')}
                                   type="button"
-                                  onClick={($event: any) => form.login_agreement_mode = 'checkbox'}><Icon name="checkCircle" size="sm" />{" "}{t('admin.settings.agreementEditor.checkbox')}</button>
+                                  onClick={() => form.login_agreement_mode = 'checkbox'}><Icon name="checkCircle" size="sm" />{" "}{t('admin.settings.agreementEditor.checkbox')}</button>
                               </div>
                               <p className="mt-1.5 text-xs surface-muted">
                                 {form.login_agreement_mode === "checkbox"
@@ -8074,7 +8069,7 @@ export default function SettingsView(props: any) {
                                       aria-label={`${t('common.remove')} ${doc.title}`}
                                       disabled={form.login_agreement_enabled &&
                                 form.login_agreement_documents.length <= 1}
-                                      onClick={($event: any) => removeLoginAgreementDocument(index)}><Icon name="trash" size="sm" /></button>
+                                      onClick={() => removeLoginAgreementDocument(index)}><Icon name="trash" size="sm" /></button>
                                   </div>
                                   <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                                     <div>
@@ -8100,7 +8095,7 @@ export default function SettingsView(props: any) {
                                   <div className="mt-3">
                                     <label className="mb-1 block text-xs font-medium surface-muted">{localText("Markdown 内容", "Markdown content")}</label>
                                     <textarea className="input font-mono text-sm"
-                                      rows="8"
+                                      rows={8}
                                       placeholder={localText('在这里填写正式 Markdown 内容。', 'Write the final Markdown content here.')}
                                       value={doc.content_md ?? ''}
                                       onChange={($event: any) => { doc.content_md = $event.target.value }}></textarea>
@@ -8228,7 +8223,7 @@ export default function SettingsView(props: any) {
                                       type="button"
                                       data-mode={mode}
                                       aria-pressed={form.channel_monitor_mode === mode}
-                                      onClick={($event: any) => form.channel_monitor_mode = mode}
+                                      onClick={() => form.channel_monitor_mode = mode}
                                       key={mode}>{t(`admin.settings.features.channelMonitor.mode${mode.toUpperCase()}`)}</button>))}
                                 </div>
                                 <p className="mt-1.5 text-xs surface-muted">
@@ -8375,7 +8370,7 @@ export default function SettingsView(props: any) {
                               <label className="text-sm font-medium surface-muted">{t('admin.settings.features.modelPlaza.priceDescription')}</label>
                               <p className="mb-2 mt-0.5 text-xs surface-muted">{t('admin.settings.features.modelPlaza.priceDescriptionHint')}</p>
                               <textarea className="input font-mono text-sm"
-                                rows="6"
+                                rows={6}
                                 value={form.model_plaza_description ?? ''}
                                 onChange={($event: any) => { form.model_plaza_description = $event.target.value }}></textarea>
                             </div> : null}
@@ -8580,7 +8575,7 @@ export default function SettingsView(props: any) {
                                     <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('admin.settings.features.affiliate.customUsers.title')}</h3>
                                     <p className="mt-0.5 text-xs surface-muted">{t('admin.settings.features.affiliate.customUsers.description')}</p>
                                   </div>
-                                  <button className="btn btn-primary btn-sm" type="button" onClick={($event: any) => openAffiliateModal(null)}>{" + "}{t('admin.settings.features.affiliate.customUsers.addButton')}</button>
+                                  <button className="btn btn-primary btn-sm" type="button" onClick={() => openAffiliateModal(null)}>{" + "}{t('admin.settings.features.affiliate.customUsers.addButton')}</button>
                                 </div>
                                 <div className="mb-3 flex items-center gap-2">
                                   <input className="input flex-1"
@@ -8611,15 +8606,15 @@ export default function SettingsView(props: any) {
                                     </thead>
                                     <tbody className="divide-y divide-[var(--surface-edge)]">
                                       {affiliateState.loading ? <tr>
-                                          <td className="px-3 py-6 text-center text-sm surface-muted" colSpan="6">{t('common.loading')}</td>
+                                          <td className="px-3 py-6 text-center text-sm surface-muted" colSpan={6}>{t('common.loading')}</td>
                                         </tr> : affiliateState.entries.length === 0 ? <tr>
-                                          <td className="px-3 py-6 text-center text-sm surface-muted" colSpan="6">{t('admin.settings.features.affiliate.customUsers.empty')}</td>
+                                          <td className="px-3 py-6 text-center text-sm surface-muted" colSpan={6}>{t('admin.settings.features.affiliate.customUsers.empty')}</td>
                                         </tr> : null}
                                       {vFor(affiliateState.entries, (entry) => (<tr key={entry.user_id}>
                                           <td className="px-3 py-2">
                                             <input type="checkbox"
                                               checked={affiliateState.selected.includes(entry.user_id)}
-                                              onChange={($event: any) => toggleAffiliateSelect(entry.user_id)} />
+                                              onChange={() => toggleAffiliateSelect(entry.user_id)} />
                                           </td>
                                           <td className="px-3 py-2 text-sm text-gray-900 dark:text-white">{entry.email}</td>
                                           <td className="px-3 py-2 text-sm surface-muted">{entry.username}</td>
@@ -8635,10 +8630,10 @@ export default function SettingsView(props: any) {
                                             <div className="flex items-center gap-2">
                                               <button className="text-primary-600 hover:underline surface-control"
                                                 type="button"
-                                                onClick={($event: any) => openAffiliateModal(entry)}>{t('common.edit')}</button>
+                                                onClick={() => openAffiliateModal(entry)}>{t('common.edit')}</button>
                                               <button className="text-red-600 hover:underline surface-control"
                                                 type="button"
-                                                onClick={($event: any) => askResetAffiliateUser(entry)}>{t('common.delete')}</button>
+                                                onClick={() => askResetAffiliateUser(entry)}>{t('common.delete')}</button>
                                             </div>
                                           </td>
                                         </tr>))}
@@ -8653,13 +8648,13 @@ export default function SettingsView(props: any) {
                                     showPageSizeSelector={false}
                                     disabled={affiliateState.loading}
                                     onPageChange={changeAffiliatePage}
-                                    info={<Fragment>{t('admin.settings.features.affiliate.customUsers.totalLabel', { total: affiliateState.total })}</Fragment>} /> : null}
+                                    renderInfo={<Fragment>{t('admin.settings.features.affiliate.customUsers.totalLabel', { total: affiliateState.total })}</Fragment>} /> : null}
                               </div>
                             </div> : null}
                         </div>
                       </div>
                       {affiliateModal.open ? <div className="fixed inset-0 z-50 flex items-center justify-center p-4 surface-overlay"
-                          onClick={($event: any) => { if ($event.target !== $event.currentTarget) return; closeAffiliateModal($event) }}>
+                          onClick={($event: any) => { if ($event.target !== $event.currentTarget) return; closeAffiliateModal() }}>
                           <div className="w-full max-w-md rounded-lg surface-inset p-6 shadow-xl">
                             <h3 className="mb-4 text-lg font-semibold">
                               {affiliateModal.mode === 'add' ? t('admin.settings.features.affiliate.modal.addTitle') : t('admin.settings.features.affiliate.modal.editTitle')}
@@ -8684,7 +8679,7 @@ export default function SettingsView(props: any) {
                                         onChange={($event: any) => { affiliateModal.userQuery = $event.target.value }} />{affiliateModal.userResults.length > 0 ? <div className="mt-1 max-h-40 overflow-y-auto rounded border border-[var(--surface-edge)]">
                                           {vFor(affiliateModal.userResults, (u) => (<button className="w-full px-3 py-1.5 text-left text-sm hover:surface-hover surface-control"
                                               type="button"
-                                              onClick={($event: any) => selectAffiliateUser(u)}
+                                              onClick={() => selectAffiliateUser(u)}
                                               key={u.id}>{u.email}{" "}<span className="text-xs surface-muted">({u.username})</span></button>))}
                                         </div> : null}</Fragment>}
                                 </div> : <div>
@@ -8696,7 +8691,7 @@ export default function SettingsView(props: any) {
                                 <input className="input font-mono"
                                   type="text"
                                   placeholder={t('admin.settings.features.affiliate.modal.codePlaceholder')}
-                                  maxLength="32"
+                                  maxLength={32}
                                   value={affiliateModal.code ?? ''}
                                   onChange={($event: any) => { affiliateModal.code = $event.target.value }} />
                                 <p className="mt-1 text-xs surface-muted">{t('admin.settings.features.affiliate.modal.codeHint')}</p>
@@ -8749,7 +8744,7 @@ export default function SettingsView(props: any) {
                             </div>
                             <p className="mt-2 text-xs surface-muted">{t('admin.settings.features.affiliate.batchModal.clearHint')}</p>
                             <div className="mt-6 flex justify-end gap-2">
-                              <button className="btn btn-secondary" type="button" onClick={($event: any) => affiliateBatchModal.open = false}>{t('common.cancel')}</button>
+                              <button className="btn btn-secondary" type="button" onClick={() => affiliateBatchModal.open = false}>{t('common.cancel')}</button>
                               <button className="btn btn-primary" type="button" disabled={affiliateBatchModal.saving} onClick={submitAffiliateBatchModal}>{affiliateBatchModal.saving ? t('common.saving') : t('common.save')}</button>
                             </div>
                           </div>
@@ -9024,7 +9019,7 @@ export default function SettingsView(props: any) {
                                 : 'border-[var(--surface-edge)] surface-inset text-gray-600 hover:border-gray-400 hover:surface-hover dark:text-gray-300 dark:hover:border-dark-500',
                             ])}
                                       type="button"
-                                      onClick={($event: any) => togglePaymentType(pt.value)}
+                                      onClick={() => togglePaymentType(pt.value)}
                                       key={pt.value}>{pt.label}</button>))}
                                 </div>
                                 <p className="mt-2 text-xs surface-muted">
@@ -9049,14 +9044,13 @@ export default function SettingsView(props: any) {
                                   <label className="input-label">{t("admin.settings.payment.helpImage")}</label>
                                   <ImageUpload uploadLabel={t('admin.settings.site.uploadImage')}
                                     removeLabel={t('admin.settings.site.remove')}
-                                    placeholder={t('admin.settings.payment.helpImagePlaceholder')}
                                     value={form.payment_help_image_url}
                                     onChange={(v: any) => { form.payment_help_image_url = v }} />
                                 </div>
                                 <div>
                                   <label className="input-label">{t("admin.settings.payment.helpText")}</label>
                                   <textarea className="input"
-                                    rows="3"
+                                    rows={3}
                                     placeholder={t('admin.settings.payment.helpTextPlaceholder')}
                                     value={form.payment_help_text ?? ''}
                                     onChange={($event: any) => { form.payment_help_text = $event.target.value }}></textarea>
@@ -9178,10 +9172,10 @@ export default function SettingsView(props: any) {
                                 <input className="input"
                                   type="password"
                                   autoComplete="new-password"
-                                  autocapitalize="off"
+                                  autoCapitalize="off"
                                   spellCheck="false"
-                                  onKeyDown={($event: any) => smtpPasswordManuallyEdited.value = true}
-                                  onPaste={($event: any) => smtpPasswordManuallyEdited.value = true}
+                                  onKeyDown={() => smtpPasswordManuallyEdited.value = true}
+                                  onPaste={() => smtpPasswordManuallyEdited.value = true}
                                   placeholder={form.smtp_password_configured
                               ? t('admin.settings.smtp.passwordConfiguredPlaceholder')
                               : t('admin.settings.smtp.passwordPlaceholder')}
@@ -9324,7 +9318,7 @@ export default function SettingsView(props: any) {
                                       value={entry.email ?? ''}
                                       onChange={($event: any) => { entry.email = $event.target.value }} />
                                     <button className="btn btn-secondary px-2"
-                                      onClick={($event: any) => form.account_quota_notify_emails.splice(index, 1)}
+                                      onClick={() => form.account_quota_notify_emails.splice(index, 1)}
                                       type="button"><Icon className="h-4 w-4" name="x" size="xs" /></button>
                                   </div>))}
                                 <button className="btn btn-secondary btn-sm" onClick={addQuotaNotifyEmail} type="button">{" + "}{t("admin.settings.quotaNotify.addEmail")}</button>
@@ -9457,7 +9451,7 @@ export default function SettingsView(props: any) {
                 enabledKeyOptions={enabledProviderKeyOptions.value}
                 allPaymentTypes={allPaymentTypes.value}
                 redirectLabel={t('admin.settings.payment.easypayRedirect')}
-                onClose={($event: any) => showProviderDialog.value = false}
+                onClose={() => showProviderDialog.value = false}
                 onSave={handleSaveProvider}
                 ref={bindProviderDialogRef} />
               <ConfirmDialog open={showDeleteProviderDialog.value}
@@ -9466,7 +9460,7 @@ export default function SettingsView(props: any) {
                 confirmText={t('common.delete')}
                 danger
                 onConfirm={handleDeleteProvider}
-                onClose={($event: any) => showDeleteProviderDialog.value = false} />
+                onClose={() => showDeleteProviderDialog.value = false} />
               <ConfirmDialog open={affiliateConfirmDialog.show}
                 title={affiliateConfirmDialog.title}
                 message={affiliateConfirmDialog.message}

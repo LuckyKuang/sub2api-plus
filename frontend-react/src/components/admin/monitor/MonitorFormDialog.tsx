@@ -667,9 +667,9 @@ export default function MonitorFormDialog(props: Props) {
       <BaseDialog open={props.show}
               title={editing.value ? t('admin.channelMonitor.editTitle') : t('admin.channelMonitor.createTitle')}
               width="wide"
-              onClose={($event: any) => $emit('close')}
+              onClose={() => $emit('close')}
               footer={<Fragment><div className="flex justify-end gap-3">
-                  <button className="btn btn-secondary" onClick={($event: any) => $emit('close')} type="button">{t('common.cancel')}</button>
+                  <button className="btn btn-secondary" onClick={() => $emit('close')} type="button">{t('common.cancel')}</button>
                   <button className="btn btn-primary" type="submit" form="channel-monitor-form" disabled={submitting.value}>
                     {submitting.value
                   ? t('common.submitting')
@@ -678,7 +678,7 @@ export default function MonitorFormDialog(props: Props) {
                 </div></Fragment>}>
               <form className="space-y-5"
                 id="channel-monitor-form"
-                onSubmit={($event: any) => { $event.preventDefault(); handleSubmit($event) }}>
+                onSubmit={($event: any) => { $event.preventDefault(); handleSubmit() }}>
                 <div>
                   <label className="input-label">{t('admin.channelMonitor.form.name')}{" "}<span className="text-red-500">*</span></label>
                   <input className="input"
@@ -699,7 +699,7 @@ export default function MonitorFormDialog(props: Props) {
                         data-testid={`monitor-check-mode-${opt.value}`}
                         aria-pressed={form.check_mode === opt.value}
                         disabled={opt.disabled}
-                        onClick={($event: any) => selectCheckMode(opt.value)}
+                        onClick={() => selectCheckMode(opt.value)}
                         key={opt.value}>
                         <span className="min-w-0 text-left">
                           <span className="block font-semibold">{opt.label}</span>
@@ -715,7 +715,7 @@ export default function MonitorFormDialog(props: Props) {
                         type="button"
                         data-testid={`monitor-provider-${opt.value}`}
                         aria-pressed={form.provider === opt.value}
-                        onClick={($event: any) => selectProvider(opt.value)}
+                        onClick={() => selectProvider(opt.value)}
                         key={opt.value}><ProviderIcon provider={opt.value} size={18} /><span>{opt.label}</span></button>))}
                   </div>
                 </div>
@@ -741,7 +741,7 @@ export default function MonitorFormDialog(props: Props) {
                       {vFor(apiModeOptions.value, (opt) => (<button className="segmented-option basis-40"
                           type="button"
                           aria-pressed={form.api_mode === opt.value}
-                          onClick={($event: any) => form.api_mode = opt.value}
+                          onClick={() => form.api_mode = opt.value}
                           key={opt.value}>
                           <span className="min-w-0 text-left">
                             <span className="block font-semibold">{opt.label}</span>
@@ -864,7 +864,7 @@ export default function MonitorFormDialog(props: Props) {
               keys={myActiveKeys.value}
               provider={form.provider}
               userGroupRates={userGroupRates.value}
-              onClose={($event: any) => showKeyPicker.value = false}
+              onClose={() => showKeyPicker.value = false}
               onPick={pickMyKey} />
     </>
   )

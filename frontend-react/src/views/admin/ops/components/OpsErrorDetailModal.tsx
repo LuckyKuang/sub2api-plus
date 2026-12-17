@@ -1,5 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */ // @ts-nocheck
-// @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
 // Ported 1:1 from frontend/src/views/admin/ops/components/OpsErrorDetailModal.vue
 import { useSetup, ref, computed, watch, onBeforeUnmount, useI18n, cls, vFor } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -10,11 +9,6 @@ import { useClipboard } from '@/lib/vueCompatServices'
 import { extractReportedHeaderGroups, resolveUpstreamPayload } from '../utils/errorDetailResponse'
 import DetailContentHost from '@/components/common/DetailContentHost'
 import { Icon } from '@/components/common/Icon'
-
-interface Emits {
-  (e: 'update:show', value: boolean): void
-  (e: 'back'): void
-}
 
 type DiagnosticPayloadKey = 'client' | 'upstream_message' | 'upstream_detail' | 'upstream_events'
 
@@ -32,17 +26,8 @@ interface Props {
 }
 
 export default function OpsErrorDetailModal(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
-
-    interface Props {
-      embedded?: boolean
-      placement?: 'center' | 'right'
-      show: boolean
-      errorId: number | null
-      errorType?: 'request' | 'upstream'
-      backToList?: boolean
-    }
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
 
@@ -259,9 +244,7 @@ export default function OpsErrorDetailModal(props: Props) {
       <DetailContentHost embedded={props.embedded}
               show={props.show}
               title={title.value}
-              width="full"
               placement={props.placement}
-              closeOnClickOutside={true}
               onClose={close}
               footer={<Fragment><button className="btn btn-secondary" type="button" data-testid="error-detail-back-to-list" onClick={goBack}>{t('admin.ops.errorDetail.backToList')}</button></Fragment>}>
               {loading.value ? <div className="flex items-center justify-center py-16">
@@ -360,7 +343,7 @@ export default function OpsErrorDetailModal(props: Props) {
                                   <span className="min-w-0 flex-1 break-all font-mono text-sm font-medium text-gray-900 dark:text-white">{header.value}</span>
                                   <button className="flex-shrink-0 rounded-md px-2 py-1 text-[10px] font-bold text-primary-700 transition-colors hover:bg-primary-50 dark:text-primary-200 dark:hover:surface-hover"
                                     type="button"
-                                    onClick={($event: any) => copyReportedHeader(header.name, header.value)}>{t('admin.ops.errorDetail.reportedHeaders.copy')}</button>
+                                    onClick={() => copyReportedHeader(header.name, header.value)}>{t('admin.ops.errorDetail.reportedHeaders.copy')}</button>
                                 </div>))}
                             </div>
                           </div>))}
@@ -409,7 +392,7 @@ export default function OpsErrorDetailModal(props: Props) {
                                     type="button"
                                     disabled={!getUpstreamResponsePreview(ev)}
                                     title={getUpstreamResponsePreview(ev) ? '' : t('common.noData')}
-                                    onClick={($event: any) => toggleUpstreamDetail(ev.id)}>
+                                    onClick={() => toggleUpstreamDetail(ev.id)}>
                                     <Icon name={expandedUpstreamDetailIds.value.has(ev.id) ? 'chevronDown' : 'chevronRight'} size="xs" strokeWidth={2} />
                                     <span>
                                       {expandedUpstreamDetailIds.value.has(ev.id)

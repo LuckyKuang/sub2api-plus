@@ -1,7 +1,7 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
 // Ported 1:1 from frontend/src/components/account/CodexCLICreateSettings.vue
 import { useSetup, ref, watch, onBeforeUnmount, useI18n } from '@/lib/vueCompat'
-import { Fragment, useImperativeHandle } from 'react'
+import { useImperativeHandle } from 'react'
 import { getCodexCLIRuntime, type CodexCLIRuntimeStatus } from '@/api/admin/codexCliRuntime'
 import { Toggle } from '@/components/common/Toggle'
 
@@ -12,7 +12,7 @@ interface Props { enabled: boolean; configToml: string; disabled?: boolean; acti
 }
 
 export default function CodexCLICreateSettings(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -58,7 +58,7 @@ export default function CodexCLICreateSettings(props: Props) {
     return { t, checking, runtime, errorKey, $expose }
   }, props)
   const { t, checking, runtime, errorKey } = $s
-  useImperativeHandle((props as any).ref, () => $s.$expose, [])
+  useImperativeHandle((props as any).ref, () => $s.$expose, [$s.$expose])
   const $emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
   return (
     <>
@@ -81,7 +81,7 @@ export default function CodexCLICreateSettings(props: Props) {
                     id="create-codex-cli-config"
                     value={props.configToml}
                     disabled={props.disabled}
-                    rows="7"
+                    rows={7}
                     spellCheck="false"
                     data-testid="codex-cli-create-config"
                     onInput={($event: any) => $emit('update:configToml', ($event.target as HTMLTextAreaElement).value)}></textarea>

@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key */
 // Ported 1:1 from frontend/src/components/admin/account/UsageAlertPanel.vue
 import { useSetup, ref, watch, useI18n, vFor, toNumber } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -33,7 +33,7 @@ interface Props {
 }
 
 export default function UsageAlertPanel(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -265,7 +265,7 @@ export default function UsageAlertPanel(props: Props) {
   const { t, emit, maxRules, addRule, canTest, handleTest, removeRule, webhookPlaceholder, webhookHint, addQuietRange, removeQuietRange, formatTime, truncateError, handleSave, loading, rules, testingIndex, saving, error, successMessage } = $s
   return (
     <>
-      <BaseDialog open={props.show} title={t('admin.usageAlert.title')} width="wide" onClose={($event: any) => emit('close')}>
+      <BaseDialog open={props.show} title={t('admin.usageAlert.title')} width="wide" onClose={() => emit('close')}>
               <div className="space-y-4">
                 <p className="text-sm surface-muted">{t('admin.usageAlert.description')}</p>
                 {loading.value ? <div className="py-8 text-center text-sm surface-muted">{t('common.loading')}</div> : <Fragment><div className="flex items-center justify-between gap-2">
@@ -282,13 +282,13 @@ export default function UsageAlertPanel(props: Props) {
                             <button className="btn btn-secondary text-xs"
                               type="button"
                               disabled={testingIndex.value === index || saving.value || !canTest(rule)}
-                              onClick={($event: any) => handleTest(index)}>
+                              onClick={() => handleTest(index)}>
                               {testingIndex.value === index ? t('admin.usageAlert.testing') : t('admin.usageAlert.testSend')}
                             </button>
                             <button className="text-xs text-red-600 hover:underline dark:text-red-400 surface-control"
                               type="button"
                               disabled={saving.value || testingIndex.value !== null}
-                              onClick={($event: any) => removeRule(index)}>{t('common.delete')}</button>
+                              onClick={() => removeRule(index)}>{t('common.delete')}</button>
                           </div>
                         </div>
                         <div className="flex items-center justify-between gap-3">
@@ -391,7 +391,7 @@ export default function UsageAlertPanel(props: Props) {
                             <button className="btn btn-secondary text-xs"
                               type="button"
                               disabled={(rule.quiet_hours_ranges?.length || 0) >= 10}
-                              onClick={($event: any) => addQuietRange(index)}>{t('admin.usageAlert.quietHoursAdd')}</button>
+                              onClick={() => addQuietRange(index)}>{t('admin.usageAlert.quietHoursAdd')}</button>
                           </div>
                           {!rule.quiet_hours_ranges?.length ? <div className="text-xs surface-muted">{t('admin.usageAlert.quietHoursEmpty')}</div> : null}
                           {vFor(rule.quiet_hours_ranges, (range, qi) => (<div className="flex flex-wrap items-end gap-2" key={`${rule._key}-q-${qi}`}>
@@ -415,7 +415,7 @@ export default function UsageAlertPanel(props: Props) {
                               </div>
                               <button className="mb-1 text-xs text-red-600 hover:underline dark:text-red-400 surface-control"
                                 type="button"
-                                onClick={($event: any) => removeQuietRange(index, qi)}>{t('common.delete')}</button>
+                                onClick={() => removeQuietRange(index, qi)}>{t('common.delete')}</button>
                             </div>))}
                         </div>
                         {rule.next_run_at || rule.last_run_at || rule.threshold_next_run_at || rule.last_threshold_alert_at || rule.last_error ? <div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-3 text-xs">

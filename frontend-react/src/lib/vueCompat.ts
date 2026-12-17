@@ -96,7 +96,7 @@ function hasChanged(a: unknown, b: unknown): boolean {
 export function watch(
   source: unknown,
   callback: (value: any, oldValue: any, onCleanup?: (fn: () => void) => void) => void,
-  options?: { immediate?: boolean; deep?: boolean },
+  options?: { immediate?: boolean; deep?: boolean; flush?: 'pre' | 'post' | 'sync' },
 ) {
   const ctx = currentCtx
   if (!ctx) throw new Error('watch() must be called inside setup()')
@@ -380,14 +380,14 @@ export function nextTick(fn?: () => void): Promise<void> {
 export function toRaw<T>(value: T): T { return value }
 export function useTemplateRef<T = any>(_name: string) { return ref<T | null>(null) }
 
-export function withDefaults<T extends Record<string, any>>(raw: T | undefined, defaults: Partial<T>): T {
+export function withDefaults<T extends Record<string, any>, D extends Partial<{ [K in keyof T]: T[K] | (() => T[K]) }>>(raw: T | undefined, defaults: D): T & Required<Pick<T, Extract<keyof D, keyof T>>> {
   const source = (raw || {}) as T
   const resolved: Record<string, unknown> = {}
   for (const key of Object.keys(defaults)) {
     const value = (defaults as Record<string, unknown>)[key]
     resolved[key] = typeof value === 'function' && !/^on[A-Z]/.test(key) ? (value as () => unknown)() : value
   }
-  return new Proxy({} as T, {
+  return new Proxy({} as T & Required<Pick<T, Extract<keyof D, keyof T>>>, {
     get(_target, key) {
       const value = Reflect.get(source, key)
       if (value !== undefined) return value
@@ -442,7 +442,7 @@ export function sty(...values: unknown[]): any {
   return Object.keys(out).length ? out : undefined
 }
 
-export function vFor<T>(items: T[] | number | Record<string, unknown> | null | undefined, render: (item: T, index: number) => ReactNode) {
+export function vFor<T>(items: readonly T[] | number | Record<string, unknown> | null | undefined, render: (item: T, index: number) => ReactNode) {
   // Vue's `v-for="n in count"` iterates 1..count.
   if (typeof items === 'number') return Array.from({ length: Math.max(0, items) }, (_, index) => render((index + 1) as unknown as T, index))
   if (items && !Array.isArray(items) && typeof items === 'object') {
@@ -454,7 +454,7 @@ export function toNumber(value: unknown): number { return Number(value) }
 export function chkChecked(value: unknown, trueValue?: unknown, _falseValue?: unknown): boolean {
   return trueValue !== undefined ? value === trueValue : Boolean(value)
 }
-export function chkNext(_current: unknown, trueValue: unknown, checked: boolean, falseValue?: unknown): unknown {
+export function chkNext(_current: unknown, trueValue: unknown, checked: boolean, falseValue?: unknown, ..._rest: unknown[]): unknown {
   if (checked) return trueValue !== undefined ? trueValue : true
   return falseValue !== undefined ? falseValue : false
 }

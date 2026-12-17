@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/features/prompt-audit/components/RuntimeOverview.vue
 import { useSetup, computed, useI18n, cls, vFor } from '@/lib/vueCompat'
@@ -12,7 +11,7 @@ interface Props { runtime: PromptAuditRuntime | null; loading: boolean; error: s
 }
 
 export default function RuntimeOverview(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
     const { t, locale } = useI18n()
 
     function dependencyLabel(status: string): string {
@@ -85,11 +84,11 @@ export default function RuntimeOverview(props: Props) {
                   <h2 className="text-base font-semibold text-gray-950 dark:text-white" id="prompt-runtime-title">{t('admin.promptAudit.runtime.title')}</h2>
                   <p className="mt-1 text-sm surface-muted">{t('admin.promptAudit.runtime.description')}</p>
                 </div>
-                <button className="btn btn-secondary btn-sm" type="button" disabled={props.loading} onClick={($event: any) => $emit('refresh')}>{t('admin.promptAudit.actions.refresh')}</button>
+                <button className="btn btn-secondary btn-sm" type="button" disabled={props.loading} onClick={() => $emit('refresh')}>{t('admin.promptAudit.actions.refresh')}</button>
               </div>
               {props.error ? <div className="mt-5 rounded-lg bg-red-50/[0.15] px-4 py-3 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-300"
                   role="alert">{props.error}</div> : props.loading && !props.runtime ? <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" aria-busy="true">
-                  {vFor(6, (index) => (<div className="h-16 animate-pulse rounded-lg bg-gray-100 dark:bg-dark-800" key={index}></div>))}
+                  {vFor(6, (index: number) => (<div className="h-16 animate-pulse rounded-lg bg-gray-100 dark:bg-dark-800" key={index}></div>))}
                 </div> : props.runtime ? <Fragment><dl className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
                     {vFor(statusItems.value, (item) => (<div className="rounded-lg border border-[var(--surface-edge)] surface-inset px-3 py-3" key={item.label}>
                         <dt className="text-xs surface-muted">{item.label}</dt>

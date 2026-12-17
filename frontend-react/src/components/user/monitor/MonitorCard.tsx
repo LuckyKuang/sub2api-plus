@@ -1,8 +1,6 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/user/monitor/MonitorCard.vue
 import { useSetup, computed, useI18n, cls } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import type { UserMonitorView } from '@/api/channelMonitor'
 import {
   useChannelMonitorFormat,
@@ -27,7 +25,7 @@ interface Props {
 }
 
 export default function MonitorCard(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     // 图标配色与 utils/platformColors.ts 的平台色对齐（新 4 家 + ollama_cloud）。
@@ -82,7 +80,7 @@ export default function MonitorCard(props: Props) {
     <>
       <button className={cls("glass-surface group text-left p-5 min-h-[280px] w-full border border-[var(--surface-edge)] shadow-card hover:-translate-y-0.5 hover:shadow-card-hover hover:border-primary-300 dark:hover:border-primary-500/40 transition-all duration-200 ease-out flex flex-col", props.className)}
               type="button"
-              onClick={($event: any) => emit('click')}>
+              onClick={() => emit('click')}>
               <div className="flex items-start gap-3">
                 <span className={cls("w-9 h-9 rounded-lg ring-1 ring-black/5 dark:ring-white/10 grid place-items-center flex-shrink-0", [providerGradient(props.item.provider), providerTintClass.value])}><ProviderIcon provider={props.item.provider} size={20} /></span>
                 <div className="flex-1 min-w-0">

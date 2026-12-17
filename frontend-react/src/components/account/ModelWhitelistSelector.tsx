@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/account/ModelWhitelistSelector.vue
 import { useSetup, ref, computed, watch, useI18n, cls, vFor, withDefaults } from '@/lib/vueCompat'
-import { Fragment, useEffect, useImperativeHandle, useRef } from 'react'
+import { useEffect, useImperativeHandle, useRef, type CSSProperties } from 'react'
 import { useAppStore } from '@/lib/vueCompatServices'
 import { accountsAPI } from '@/api/admin/accounts'
 import type { SyncUpstreamPreviewParams } from '@/api/admin/accounts'
@@ -30,6 +30,7 @@ interface Props {
   /** Models the account's upstream catalogue reports; keeps the fill button
    *  honest when a provider ships a model the bundled preset list lacks. */
   upstreamModels?: string[]
+  style?: CSSProperties
 
   className?: string
   ref?: any
@@ -40,8 +41,9 @@ export default function ModelWhitelistSelector(rawProps: Props) {
   const props = withDefaults(rawProps, { showSyncButton: true, upstreamModels: () => [] })
   const lifecycle = useRef({ generation: 0, active: true })
   useEffect(() => {
-    lifecycle.current.active = true
-    return () => { lifecycle.current.active = false; lifecycle.current.generation++ }
+    const current = lifecycle.current
+    current.active = true
+    return () => { current.active = false; current.generation++ }
   }, [])
   const $s = useSetup(function useSetupState(props: Props) {
 
@@ -265,7 +267,7 @@ export default function ModelWhitelistSelector(rawProps: Props) {
   useImperativeHandle((props as any).ref, () => $s.$expose, [$s.$expose])
   return (
     <>
-      <div className={cls(props.className)}>
+      <div className={cls(props.className)} style={props.style}>
               {props.platform === 'stepfun' ? <p className="input-hint mb-3">{t('admin.accounts.stepfunModelDiscoveryHint')}</p> : null}
               <div className="relative mb-3">
                 <div className="cursor-pointer rounded-lg border border-[var(--surface-edge)] surface-inset px-3 py-2"
@@ -302,7 +304,7 @@ export default function ModelWhitelistSelector(rawProps: Props) {
                           <button className="flex min-w-0 flex-1 items-center gap-2 rounded-[var(--surface-radius-item)] px-3 py-2 text-left text-sm hover:surface-hover surface-control"
                             type="button"
                             data-testid="select-model"
-                            onClick={($event: any) => toggleModel(model.value)}>
+                            onClick={() => toggleModel(model.value)}>
                             <span className={cls([
                         'flex h-4 w-4 shrink-0 items-center justify-center rounded border',
                         props.modelValue.includes(model.value)
@@ -321,7 +323,7 @@ export default function ModelWhitelistSelector(rawProps: Props) {
                             data-testid="copy-model-id"
                             title={`${t('common.copy')} ${model.value}`}
                             aria-label={`${t('common.copy')} ${model.value}`}
-                            onClick={($event: any) => copyModelId(model.value)}><Icon name="copy" size="sm" /></button>
+                            onClick={() => copyModelId(model.value)}><Icon name="copy" size="sm" /></button>
                         </div>))}
                       {filteredModels.value.length === 0 ? <div className="px-3 py-4 text-center text-sm surface-muted">{t('admin.accounts.noMatchingModels')}</div> : null}
                     </div>
@@ -348,9 +350,9 @@ export default function ModelWhitelistSelector(rawProps: Props) {
                   <input className="input flex-1"
                     type="text"
                     placeholder={t('admin.accounts.enterCustomModelName')}
-                    onKeyDown={($event: any) => { if ($event.key !== "Enter") return; $event.preventDefault(); handleEnter($event) }}
-                    onCompositionStart={($event: any) => isComposing.value = true}
-                    onCompositionEnd={($event: any) => isComposing.value = false}
+                    onKeyDown={($event: any) => { if ($event.key !== "Enter") return; $event.preventDefault(); handleEnter() }}
+                    onCompositionStart={() => isComposing.value = true}
+                    onCompositionEnd={() => isComposing.value = false}
                     value={customModel.value ?? ''}
                     onChange={($event: any) => { customModel.value = $event.target.value }} />
                   <button className="rounded-lg bg-primary-50/[0.15] px-4 py-2 text-sm font-medium text-primary-600 hover:bg-primary-100/25 dark:bg-primary-900/30 dark:text-primary-400 dark:hover:bg-primary-900/50"

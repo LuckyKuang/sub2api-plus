@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/views/admin/ops/components/OpsThroughputTrendChart.vue
 import { useSetup, ref, computed, watch, useI18n, cls, vFor } from '@/lib/vueCompat'
@@ -8,7 +7,6 @@ import { chartTooltipStyle } from '@/utils/chartTooltip'
 import { useDocumentDarkMode } from '@/lib/vueCompatServices'
 import { Chart as ChartJS, CategoryScale, Filler, Legend, LineElement, LinearScale, PointElement, Title, Tooltip } from 'chart.js'
 import { Line } from '@/lib/vueChartShim'
-import type { ChartComponentRef } from '@/lib/vueChartShim'
 import type { OpsThroughputGroupBreakdownItem, OpsThroughputPlatformBreakdownItem, OpsThroughputTrendPoint } from '@/api/admin/ops'
 import type { ChartState } from '../types'
 import { formatHistoryLabel, sumNumbers } from '../utils/opsFormatters'
@@ -30,24 +28,15 @@ interface Props {
 }
 
 export default function OpsThroughputTrendChart(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     ChartJS.register(Title, Tooltip, Legend, LineElement, LinearScale, PointElement, CategoryScale, Filler)
 
-    interface Props {
-      points: OpsThroughputTrendPoint[]
-      loading: boolean
-      timeRange: string
-      byPlatform?: OpsThroughputPlatformBreakdownItem[]
-      topGroups?: OpsThroughputGroupBreakdownItem[]
-      fullscreen?: boolean
-    }
-
     const { t } = useI18n()
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
 
-    const throughputChartRef = ref<ChartComponentRef | null>(null)
+    const throughputChartRef = ref<{ chart: ChartJS | null } | null>(null)
     watch(
       () => props.timeRange,
       () => {
@@ -188,7 +177,7 @@ export default function OpsThroughputTrendChart(props: Props) {
   const { t, emit, resetZoom, downloadChart, state, throughputChartRef, chartData, options } = $s
   const setThroughputChartRef = useCallback((instance: any) => {
     if (throughputChartRef.value !== instance) throughputChartRef.value = instance
-  }, [])
+  }, [throughputChartRef])
   return (
     <>
       <div className={cls("glass-surface flex h-full min-w-0 flex-col p-6", props.className)}>
@@ -214,7 +203,7 @@ export default function OpsThroughputTrendChart(props: Props) {
                         type="button"
                         disabled={state.value !== 'ready'}
                         title={t('admin.ops.requestDetails.title')}
-                        onClick={($event: any) => emit('openDetails')}>{t('admin.ops.requestDetails.details')}</button><button className="inline-flex shrink-0 items-center rounded-lg border border-[var(--surface-edge)] px-2 py-1 text-[11px] font-semibold hover:surface-hover disabled:opacity-50 surface-control surface-muted"
+                        onClick={() => emit('openDetails')}>{t('admin.ops.requestDetails.details')}</button><button className="inline-flex shrink-0 items-center rounded-lg border border-[var(--surface-edge)] px-2 py-1 text-[11px] font-semibold hover:surface-hover disabled:opacity-50 surface-control surface-muted"
                         type="button"
                         disabled={state.value !== 'ready'}
                         title={t('admin.ops.charts.resetZoomHint')}
@@ -228,7 +217,7 @@ export default function OpsThroughputTrendChart(props: Props) {
               {(props.topGroups?.length ?? 0) > 0 ? <div className="mb-3 flex flex-wrap gap-2">
                   {vFor(props.topGroups, (g) => (<button className="inline-flex items-center gap-2 rounded-md border border-[var(--surface-edge)] px-3 py-1 text-[11px] font-semibold hover:surface-hover surface-control surface-muted"
                       type="button"
-                      onClick={($event: any) => emit('selectGroup', g.group_id)}
+                      onClick={() => emit('selectGroup', g.group_id)}
                       key={g.group_id}>
                       <span className="max-w-[180px] truncate">{g.group_name || `#${g.group_id}`}</span>
                       <span className="tabular-nums surface-muted">{formatNumber(g.request_count)}</span>
@@ -236,7 +225,7 @@ export default function OpsThroughputTrendChart(props: Props) {
                 </div> : (props.byPlatform?.length ?? 0) > 0 ? <div className="mb-3 flex flex-wrap gap-2">
                   {vFor(props.byPlatform, (p) => (<button className="inline-flex items-center gap-2 rounded-md border border-[var(--surface-edge)] px-3 py-1 text-[11px] font-semibold hover:surface-hover surface-control surface-muted"
                       type="button"
-                      onClick={($event: any) => emit('selectPlatform', p.platform)}
+                      onClick={() => emit('selectPlatform', p.platform)}
                       key={p.platform}>
                       <span className="uppercase">{p.platform}</span>
                       <span className="tabular-nums surface-muted">{formatNumber(p.request_count)}</span>

@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/admin/user/UserAllowedGroupsModal.vue
 import { useSetup, ref, computed, watch, useI18n, cls, vFor } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -26,7 +25,7 @@ interface Props { show: boolean; user: AdminUser | null
 }
 
 export default function UserAllowedGroupsModal(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -178,9 +177,9 @@ export default function UserAllowedGroupsModal(props: Props) {
       <BaseDialog open={props.show}
               title={t('admin.users.groupConfig')}
               width="wide"
-              onClose={($event: any) => $emit('close')}
+              onClose={() => $emit('close')}
               footer={<Fragment><div className="flex justify-end gap-3">
-                  <button className="btn btn-secondary px-5" onClick={($event: any) => $emit('close')}>{t('common.cancel')}</button>
+                  <button className="btn btn-secondary px-5" onClick={() => $emit('close')}>{t('common.cancel')}</button>
                   <button className="btn btn-primary px-6" onClick={handleSave} disabled={submitting.value}>
                     {submitting.value ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
@@ -232,7 +231,7 @@ export default function UserAllowedGroupsModal(props: Props) {
                                       <input className="peer sr-only"
                                         type="checkbox"
                                         checked={config.isSelected}
-                                        onChange={($event: any) => toggleExclusiveGroup(config.groupId)} />
+                                        onChange={() => toggleExclusiveGroup(config.groupId)} />
                                       <div className="h-5 w-5 rounded-md border-2 border-[var(--surface-edge)] transition-all peer-checked:border-primary-500 peer-checked:bg-primary-500 peer-checked:dark:border-primary-500">
                                         {config.isSelected ? <svg className="h-full w-full text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="3"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7"></path></svg> : null}
                                       </div>
@@ -292,7 +291,7 @@ export default function UserAllowedGroupsModal(props: Props) {
                                     {restrictPublicGroups.value ? <input className="h-5 w-5 cursor-pointer rounded-md border-2 border-green-400 text-green-600 focus:ring-green-500 dark:border-green-600"
                                         type="checkbox"
                                         checked={config.isSelected}
-                                        onChange={($event: any) => togglePublicGroup(config.groupId)} /> : <div className="flex h-5 w-5 items-center justify-center rounded-md border-2 border-green-400 bg-green-500 dark:border-green-600 dark:bg-green-600">
+                                        onChange={() => togglePublicGroup(config.groupId)} /> : <div className="flex h-5 w-5 items-center justify-center rounded-md border-2 border-green-400 bg-green-500 dark:border-green-600 dark:bg-green-600">
                                         <svg className="h-full w-full text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="3"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7"></path></svg>
                                       </div>}
                                   </div>

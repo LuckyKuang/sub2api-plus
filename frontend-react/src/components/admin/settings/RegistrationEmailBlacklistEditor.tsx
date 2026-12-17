@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/admin/settings/RegistrationEmailBlacklistEditor.vue
 import { useSetup, ref, computed, onMounted, useI18n, cls, vFor } from '@/lib/vueCompat'
@@ -13,7 +12,7 @@ import { Dialog as BaseDialog } from '@/components/common/overlay'
 import { ConfirmDialog } from '@/components/common/overlay'
 
 export default function RegistrationEmailBlacklistEditor(props: any) {
-  const $s = useSetup((props: any) => {
+  const $s = useSetup(function useSetupState() {
 
 
     const VISIBLE_LIMIT = 200
@@ -226,7 +225,7 @@ export default function RegistrationEmailBlacklistEditor(props: any) {
                     type="button"
                     disabled={loading.value || loadError.value || savedEmails.value.length === 0 || checking.value}
                     data-testid="email-blacklist-check"
-                    onClick={($event: any) => checkRegisteredUsers(savedEmails.value)}>
+                    onClick={() => checkRegisteredUsers(savedEmails.value)}>
                     <Icon className="mr-1" name="search" size="sm" />
                     {" "}
                     {t('admin.settings.registration.emailBlacklist.checkUsers')}
@@ -256,7 +255,7 @@ export default function RegistrationEmailBlacklistEditor(props: any) {
                     <label className="text-sm font-medium text-gray-700 dark:text-gray-300" htmlFor="email-blacklist-bulk">{t('admin.settings.registration.emailBlacklist.bulkLabel')}</label>
                     <textarea className="input mt-2 w-full font-mono text-sm"
                       id="email-blacklist-bulk"
-                      rows="5"
+                      rows={5}
                       placeholder={t('admin.settings.registration.emailBlacklist.bulkPlaceholder')}
                       data-testid="email-blacklist-bulk-input"
                       value={bulkInput.value ?? ''}
@@ -323,7 +322,7 @@ export default function RegistrationEmailBlacklistEditor(props: any) {
                                 type="button"
                                 title={t('admin.settings.registration.emailBlacklist.remove')}
                                 aria-label={t('admin.settings.registration.emailBlacklist.remove')}
-                                onClick={($event: any) => removeEmail(email)}><Icon name="x" size="sm" /></button>
+                                onClick={() => removeEmail(email)}><Icon name="x" size="sm" /></button>
                             </li>))}
                         </ul>}
                     </div>
@@ -346,7 +345,7 @@ export default function RegistrationEmailBlacklistEditor(props: any) {
                 cancelText={t('admin.settings.registration.emailBlacklist.discardCancel')}
                 danger
                 onConfirm={discardDraft}
-                onClose={($event: any) => discardConfirmOpen.value = false} />
+                onClose={() => discardConfirmOpen.value = false} />
               <BaseDialog open={disableDialogOpen.value}
                 title={t('admin.settings.registration.emailBlacklist.disableTitle')}
                 width="normal"

@@ -1,9 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/views/admin/QualityInspectionView.vue
 import { useSetup, ref, computed, watch, onMounted, useI18n, cls, vFor, toNumber, chkChecked, chkNext } from '@/lib/vueCompat'
 import { Fragment } from 'react'
-import { supportReadonly as vSupportReadonly } from '@/directives/supportReadonly'
 import type { GroupPlatform } from '@/types'
 import {
   compareQualityResults,
@@ -35,7 +33,7 @@ import { Toggle } from '@/components/common/Toggle'
 import { ConfirmDialog } from '@/components/common/overlay'
 
 export default function QualityInspectionView(props: any) {
-  const $s = useSetup((props: any) => {
+  const $s = useSetup(function useSetupState() {
 
 
     const { t, tm } = useI18n()
@@ -205,7 +203,7 @@ export default function QualityInspectionView(props: any) {
           quarantine_fail_rounds: Number(plan.quarantine_fail_rounds) || 2,
           revision: Number(plan.revision) || 0,
           questions: plan.questions,
-        }
+        } as QualityPlanPayload
         if (plan.id) {
           await updateQualityPlan(plan.id, payload)
         } else {
@@ -493,10 +491,10 @@ export default function QualityInspectionView(props: any) {
                                 </td>
                                 <td className="text-right">
                                   <div className="flex items-center justify-end gap-1 whitespace-nowrap">
-                                    <button className="table-action" type="button" onClick={($event: any) => startEdit(plan)}><Icon name="edit" size="sm" /><span>{copy.value.edit}</span></button>
+                                    <button className="table-action" type="button" onClick={() => startEdit(plan)}><Icon name="edit" size="sm" /><span>{copy.value.edit}</span></button>
                                     <button className={cls("table-action", { 'table-action-active': activePlan.value?.id === plan.id })}
                                       type="button"
-                                      onClick={($event: any) => loadRuns(plan)}><Icon name="clock" size="sm" /><span>{copy.value.history}</span></button>
+                                      onClick={() => loadRuns(plan)}><Icon name="clock" size="sm" /><span>{copy.value.history}</span></button>
                                     <ActionMenu items={[
                                   { key: 'run', label: copy.value.run, icon: 'play', mutates: true, disabled: !plan.enabled || busy.value },
                                   { key: 'delete', label: copy.value.remove, icon: 'trash', mutates: true, tone: 'danger', disabled: busy.value },
@@ -550,17 +548,17 @@ export default function QualityInspectionView(props: any) {
                             <span className="input-label">{copy.value.name}</span>
                             <input className="input"
                               name="plan-name"
-                              maxLength="120"
+                              maxLength={120}
                               placeholder={copy.value.namePlaceholder}
                               value={draft.value.name ?? ''}
-                              onChange={($event: any) => { draft.value.name = $event.target.value }} />
+                              onChange={($event: any) => { draft.value!.name = $event.target.value }} />
                           </label>
                           <label className="block">
                             <span className="input-label">{copy.value.group}</span>
                             <Select options={groupOptions.value}
                               disabled={Boolean(draft.value.id)}
                               value={draft.value.group_id}
-                              onChange={(v: any) => { draft.value.group_id = v }} />
+                              onChange={(v: any) => { draft.value!.group_id = v }} />
                           </label>
                         </div>
                         <div className="grid gap-4 md:grid-cols-3">
@@ -570,18 +568,18 @@ export default function QualityInspectionView(props: any) {
                               name="plan-model"
                               placeholder={copy.value.modelPlaceholder}
                               value={draft.value.model ?? ''}
-                              onChange={($event: any) => { draft.value.model = $event.target.value }} />
+                              onChange={($event: any) => { draft.value!.model = $event.target.value }} />
                           </label>
                           <label className="block">
                             <span className="input-label">{copy.value.effort}</span>
-                            <Select options={effortOptions} searchable={false} value={draft.value.effort} onChange={(v: any) => { draft.value.effort = v }} />
+                            <Select options={effortOptions} searchable={false} value={draft.value.effort} onChange={(v: any) => { draft.value!.effort = v }} />
                           </label>
                           <label className="block">
                             <span className="input-label">{copy.value.endpoint}</span>
                             <Select options={endpointOptions.value}
                               searchable={false}
                               value={draft.value.endpoint}
-                              onChange={(v: any) => { draft.value.endpoint = v }} />
+                              onChange={(v: any) => { draft.value!.endpoint = v }} />
                           </label>
                         </div>
                         <p className="text-xs surface-muted">{copy.value.endpointHint}</p>
@@ -591,17 +589,17 @@ export default function QualityInspectionView(props: any) {
                           <h3 className="text-xs font-semibold uppercase tracking-wider surface-muted">{copy.value.sectionSchedule}</h3>
                           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                             <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-900 dark:text-white">
-                              <Toggle modelValue={draft.value.enabled} onChange={(v: any) => { draft.value.enabled = v }} />
+                              <Toggle modelValue={draft.value.enabled} onChange={(v: any) => { draft.value!.enabled = v }} />
                               <span>{copy.value.enabled}</span>
                             </label>
                             <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-900 dark:text-white">
-                              <Toggle modelValue={draft.value.schedule_enabled} onChange={(v: any) => { draft.value.schedule_enabled = v }} />
+                              <Toggle modelValue={draft.value.schedule_enabled} onChange={(v: any) => { draft.value!.schedule_enabled = v }} />
                               <span>{copy.value.schedule}</span>
                             </label>
                             <label className={cls("flex items-center gap-2 text-sm text-gray-900 dark:text-white", settings.value?.quarantine_enabled ? 'cursor-pointer' : 'cursor-not-allowed opacity-50')}>
                               <Toggle disabled={!settings.value?.quarantine_enabled}
                                 modelValue={draft.value.quarantine_enabled}
-                                onChange={(v: any) => { draft.value.quarantine_enabled = v }} />
+                                onChange={(v: any) => { draft.value!.quarantine_enabled = v }} />
                               <span>{copy.value.quarantine}</span>
                             </label>
                           </div>
@@ -614,7 +612,7 @@ export default function QualityInspectionView(props: any) {
                               min="1"
                               max="5"
                               value={draft.value.max_accounts ?? ''}
-                              onChange={($event: any) => { draft.value.max_accounts = toNumber($event.target.value) }} />
+                              onChange={($event: any) => { draft.value!.max_accounts = toNumber($event.target.value) }} />
                           </label>
                           <label className="block">
                             <span className="input-label">{copy.value.maxRounds}</span>
@@ -623,7 +621,7 @@ export default function QualityInspectionView(props: any) {
                               min="1"
                               max="200"
                               value={draft.value.max_saved_rounds ?? ''}
-                              onChange={($event: any) => { draft.value.max_saved_rounds = toNumber($event.target.value) }} />
+                              onChange={($event: any) => { draft.value!.max_saved_rounds = toNumber($event.target.value) }} />
                           </label>
                           <label className="block">
                             <span className="input-label">{copy.value.interval}</span>
@@ -632,28 +630,28 @@ export default function QualityInspectionView(props: any) {
                               min="30"
                               max="1440"
                               value={draft.value.interval_minutes ?? ''}
-                              onChange={($event: any) => { draft.value.interval_minutes = toNumber($event.target.value) }} />
+                              onChange={($event: any) => { draft.value!.interval_minutes = toNumber($event.target.value) }} />
                           </label>
                           <label className="block">
                             <span className="input-label">{copy.value.pauseStart}</span>
                             <input className="input tabular-nums"
                               type="time"
                               value={draft.value.pause_start ?? ''}
-                              onChange={($event: any) => { draft.value.pause_start = $event.target.value }} />
+                              onChange={($event: any) => { draft.value!.pause_start = $event.target.value }} />
                           </label>
                           <label className="block">
                             <span className="input-label">{copy.value.pauseEnd}</span>
                             <input className="input tabular-nums"
                               type="time"
                               value={draft.value.pause_end ?? ''}
-                              onChange={($event: any) => { draft.value.pause_end = $event.target.value }} />
+                              onChange={($event: any) => { draft.value!.pause_end = $event.target.value }} />
                           </label>
                           <label className="block">
                             <span className="input-label">{copy.value.timezone}</span>
                             <input className="input"
                               placeholder="Asia/Shanghai"
                               value={draft.value.timezone ?? ''}
-                              onChange={($event: any) => { draft.value.timezone = $event.target.value }} />
+                              onChange={($event: any) => { draft.value!.timezone = $event.target.value }} />
                           </label>
                         </div>
                         <div className={cls("grid gap-4 border-t border-[var(--surface-edge)] pt-4 sm:grid-cols-2", { 'opacity-60': !settings.value?.quarantine_enabled || !draft.value.quarantine_enabled })}>
@@ -664,7 +662,7 @@ export default function QualityInspectionView(props: any) {
                               min="5"
                               max="10080"
                               value={draft.value.quarantine_cooldown_minutes ?? ''}
-                              onChange={($event: any) => { draft.value.quarantine_cooldown_minutes = toNumber($event.target.value) }} />
+                              onChange={($event: any) => { draft.value!.quarantine_cooldown_minutes = toNumber($event.target.value) }} />
                           </label>
                           <label className="block">
                             <span className="input-label">{copy.value.failRounds}</span>
@@ -673,7 +671,7 @@ export default function QualityInspectionView(props: any) {
                               min="1"
                               max="5"
                               value={draft.value.quarantine_fail_rounds ?? ''}
-                              onChange={($event: any) => { draft.value.quarantine_fail_rounds = toNumber($event.target.value) }} />
+                              onChange={($event: any) => { draft.value!.quarantine_fail_rounds = toNumber($event.target.value) }} />
                           </label>
                         </div>
                       </section>
@@ -694,8 +692,8 @@ export default function QualityInspectionView(props: any) {
                                     onChange={($event: any) => {
                                       const enabled = chkNext(question.enabled, undefined, $event.target.checked, undefined, undefined) as boolean
                                       draft.value = {
-                                        ...draft.value,
-                                        questions: draft.value.questions.map((item) => item.id === question.id ? { ...item, enabled } : item),
+                                        ...draft.value!,
+                                        questions: draft.value!.questions.map((item) => item.id === question.id ? { ...item, enabled } : item),
                                       }
                                     }} />
                                   <span>{question.title || question.id}</span>
@@ -715,7 +713,7 @@ export default function QualityInspectionView(props: any) {
                                 <label className="block min-w-0">
                                   <span className="input-label text-xs">{copy.value.prompt}</span>
                                   <textarea className="input w-full resize-y text-sm"
-                                    rows="2"
+                                    rows={2}
                                     placeholder={copy.value.prompt}
                                     value={question.prompt ?? ''}
                                     onChange={($event: any) => { question.prompt = $event.target.value }}></textarea>
@@ -738,7 +736,7 @@ export default function QualityInspectionView(props: any) {
                   danger={confirmation.value?.kind === 'delete'}
                   loading={busy.value}
                   onConfirm={confirmPlanAction}
-                  onClose={($event: any) => confirmation.value = null} />
+                  onClose={() => confirmation.value = null} />
                 {activePlan.value ? <section className="card min-w-0 space-y-4 p-5">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex min-w-0 flex-wrap items-center gap-2.5">
@@ -764,7 +762,7 @@ export default function QualityInspectionView(props: any) {
                       <div className="min-w-0 space-y-2" data-testid="quality-rounds">
                         {vFor(pagedRuns.value, (run) => (<button className={cls("surface-subcard-interactive w-full p-3 text-left text-sm", activeRun.value?.id === run.id ? 'border-primary-500 bg-primary-500/10 ring-1 ring-primary-500/30' : '')}
                             type="button"
-                            onClick={($event: any) => openRun(run)}
+                            onClick={() => openRun(run)}
                             key={run.id}>
                             <div className="flex items-center justify-between gap-2">
                               <span className={cls(['badge', statusClass(String(run.stats?.verdict ?? run.status))])}>{statusLabel(String(run.stats?.verdict ?? run.status))}</span>
@@ -833,13 +831,13 @@ export default function QualityInspectionView(props: any) {
                                           aria-label={`${copy.value.compare} ${result.question_id}`}
                                           disabled={compareIds.value.length >= 4 && !compareIds.value.includes(result.id)}
                                           checked={compareIds.value.includes(result.id)}
-                                          onChange={($event: any) => toggleCompare(result)} />
-                                        {result.has_artifact ? <button className="table-action" type="button" onClick={($event: any) => preview(result)}><Icon name="eye" size="sm" /><span>{copy.value.viewArtifact}</span></button> : null}
+                                          onChange={() => toggleCompare(result)} />
+                                        {result.has_artifact ? <button className="table-action" type="button" onClick={() => preview(result)}><Icon name="eye" size="sm" /><span>{copy.value.viewArtifact}</span></button> : null}
                                       </label>
                                     </td>
                                   </tr>))}
                                 {resultsLoading.value || !results.value.length ? <tr>
-                                    <td className="py-6 text-center surface-muted" colSpan="5">{resultsLoading.value ? copy.value.loading : copy.value.noResults}</td>
+                                    <td className="py-6 text-center surface-muted" colSpan={5}>{resultsLoading.value ? copy.value.loading : copy.value.noResults}</td>
                                   </tr> : null}
                               </tbody>
                             </table>
@@ -858,7 +856,7 @@ export default function QualityInspectionView(props: any) {
                     {artifact.value ? <div className="surface-subcard overflow-hidden">
                         <div className="flex items-center justify-between border-b border-[var(--surface-edge)] px-3.5 py-2.5">
                           <h3 className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white"><Icon className="surface-muted" name="eye" size="sm" /><span>{copy.value.artifact}</span></h3>
-                          <button className="table-action" type="button" onClick={($event: any) => artifact.value = null}><Icon name="x" size="sm" /><span>{copy.value.close}</span></button>
+                          <button className="table-action" type="button" onClick={() => artifact.value = null}><Icon name="x" size="sm" /><span>{copy.value.close}</span></button>
                         </div>
                         <iframe className="h-[420px] w-full bg-white" title={copy.value.artifact} src={artifact.value} sandbox="allow-scripts"></iframe>
                       </div> : null}

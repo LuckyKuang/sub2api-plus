@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getStatusConfig, updateStatusConfig, type StatusConfig } from '@/api/channelMonitorV3'
 import { useAppStore } from '@/stores/app'
@@ -23,13 +23,13 @@ export default function StatusSettingsPanel({ className }: { className?: string 
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true)
     try { setDraft(await getStatusConfig()) }
     catch (error) { useAppStore.getState().showToast('error', extractApiErrorMessage(error, t('channelMonitorV3.settings.loadFailed'))) }
     finally { setLoading(false) }
-  }
-  useEffect(() => { void load() }, [])
+  }, [t])
+  useEffect(() => { void load() }, [load])
 
   const setPlatform = (platform: string, enabled: boolean) => {
     setDraft(current => current ? { ...current, disabled_platforms: enabled ? current.disabled_platforms.filter(name => name !== platform) : [...current.disabled_platforms, platform] } : current)

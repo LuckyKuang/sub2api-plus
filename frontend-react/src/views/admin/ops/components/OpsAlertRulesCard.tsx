@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/views/admin/ops/components/OpsAlertRulesCard.vue
 import { useSetup, ref, computed, onMounted, useI18n, cls, vFor, toNumber, chkChecked, chkNext } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -11,7 +10,7 @@ import type { AlertRule, MetricType, Operator } from '../types'
 import type { OpsSeverity } from '@/api/admin/ops'
 import { formatDateTime } from '../utils/opsFormatters'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
-import { Select } from '@/components/common/Select'
+import { Select, type SelectOption } from '@/components/common/Select'
 import { ConfirmDialog } from '@/components/common/overlay'
 
 type MetricGroup = 'system' | 'group' | 'account'
@@ -27,7 +26,7 @@ interface MetricDefinition {
 }
 
 export default function OpsAlertRulesCard(props: any) {
-  const $s = useSetup((props: any) => {
+  const $s = useSetup(function useSetupState(_props: any) {
 
 
     const { t } = useI18n()
@@ -441,8 +440,8 @@ export default function OpsAlertRulesCard(props: any) {
                             <div className="flex items-center justify-between gap-2">
                               <span className="text-xs surface-muted">{row.enabled ? t('common.enabled') : t('common.disabled')}</span>
                               <div className="flex items-center gap-2">
-                                <button className="btn btn-sm btn-secondary" onClick={($event: any) => openEdit(row)}>{t('common.edit')}</button>
-                                <button className="btn btn-sm btn-danger" onClick={($event: any) => requestDelete(row)}>{t('common.delete')}</button>
+                                <button className="btn btn-sm btn-secondary" onClick={() => openEdit(row)}>{t('common.edit')}</button>
+                                <button className="btn btn-sm btn-danger" onClick={() => requestDelete(row)}>{t('common.delete')}</button>
                               </div>
                             </div>
                             {row.updated_at ? <div className="text-[10px] tabular-nums surface-muted">{formatDateTime(row.updated_at)}</div> : null}
@@ -472,8 +471,8 @@ export default function OpsAlertRulesCard(props: any) {
                               <td className="whitespace-nowrap px-4 py-3 text-xs font-bold surface-muted">{row.severity}</td>
                               <td className="whitespace-nowrap px-4 py-3 text-xs surface-muted">{row.enabled ? t('common.enabled') : t('common.disabled')}</td>
                               <td className="whitespace-nowrap px-4 py-3 text-right text-xs">
-                                <button className="btn btn-sm btn-secondary" onClick={($event: any) => openEdit(row)}>{t('common.edit')}</button>
-                                <button className="ml-2 btn btn-sm btn-danger" onClick={($event: any) => requestDelete(row)}>{t('common.delete')}</button>
+                                <button className="btn btn-sm btn-secondary" onClick={() => openEdit(row)}>{t('common.edit')}</button>
+                                <button className="ml-2 btn btn-sm btn-danger" onClick={() => requestDelete(row)}>{t('common.delete')}</button>
                               </td>
                             </tr>))}
                         </tbody>
@@ -483,9 +482,9 @@ export default function OpsAlertRulesCard(props: any) {
               <BaseDialog open={showEditor.value}
                 title={editingId.value ? t('admin.ops.alertRules.editTitle') : t('admin.ops.alertRules.createTitle')}
                 width="wide"
-                onClose={($event: any) => showEditor.value = false}
+                onClose={() => { showEditor.value = false }}
                 footer={<Fragment><div className="flex items-center justify-end gap-2">
-                    <button className="btn btn-secondary" disabled={saving.value} onClick={($event: any) => showEditor.value = false}>{t('common.cancel')}</button>
+                    <button className="btn btn-secondary" disabled={saving.value} onClick={() => { showEditor.value = false }}>{t('common.cancel')}</button>
                     <button className="btn btn-primary" disabled={saving.value} onClick={save}>{saving.value ? t('common.saving') : t('common.save')}</button>
                   </div></Fragment>}>
                 {draft.value ? (<div className="space-y-4">
@@ -582,14 +581,14 @@ export default function OpsAlertRulesCard(props: any) {
                       <input className="h-4 w-4 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                         type="checkbox"
                         checked={chkChecked(draft.value!.enabled, undefined, undefined)}
-                        onChange={($event: any) => { draft.value!.enabled = chkNext(draft.value!.enabled, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        onChange={($event: any) => { draft.value!.enabled = chkNext(draft.value!.enabled, undefined, $event.target.checked, undefined) as any }} />
                     </div>
                     <div className="surface-subcard flex items-center justify-between px-4 py-3 md:col-span-2">
                       <span className="text-xs font-bold surface-muted">{t('admin.ops.alertRules.form.notifyEmail')}</span>
                       <input className="h-4 w-4 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                         type="checkbox"
                         checked={chkChecked(draft.value!.notify_email, undefined, undefined)}
-                        onChange={($event: any) => { draft.value!.notify_email = chkNext(draft.value!.notify_email, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        onChange={($event: any) => { draft.value!.notify_email = chkNext(draft.value!.notify_email, undefined, $event.target.checked, undefined) as any }} />
                     </div>
                   </div>
                 </div>) : null}

@@ -64,7 +64,6 @@ describe('PaymentDashboardPage requirements', () => {
   it('announces loading and disables refresh while the request is pending', async () => {
     let resolve!: (value: { data: typeof stats }) => void
     mocks.dashboard.mockReturnValue(new Promise(value => { resolve = value }))
-    const u = userEvent.setup()
     await renderUser(<PaymentDashboardPage />)
     expect(await screen.findByRole('status', { name: /Loading/ })).toBeInTheDocument()
     expect(screen.getByTitle('Refresh')).toBeDisabled()

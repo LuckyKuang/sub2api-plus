@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/views/user/ChannelStatusV2View.vue
 import { useSetup, ref, computed, watch, onMounted, onBeforeUnmount, useI18n, cls, sty, vFor } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -52,8 +51,8 @@ type HealthMode = 'overall' | 'success' | 'ttft' | 'cache'
 
 type TrendView = 'pulse' | 'line'
 
-export default function ChannelStatusV2View(props: any) {
-  const $s = useSetup((props: any) => {
+export default function ChannelStatusV2View() {
+  const $s = useSetup(function useSetupState() {
 
 
     const route = useRoute()
@@ -109,7 +108,7 @@ export default function ChannelStatusV2View(props: any) {
     const dimensions = ref<MonitorDimensions>({ platforms: [], groups: [], models: [] })
     const snapshot = ref<MonitorSnapshot | null>(null)
     const matrix = ref<MonitorMatrixResponse | null>(null)
-    const matrixViewState = ref<MatrixViewState>()
+    const matrixViewState = ref<MatrixViewState | undefined>(undefined)
     const matrixDimensionKey = ref('')
     const modelRows = ref<MonitorModelRow[]>([])
     const errorRows = ref<MonitorErrorRow[]>([])
@@ -189,7 +188,7 @@ export default function ChannelStatusV2View(props: any) {
           }
         }
       },
-      { flush: 'post' },
+      { immediate: true },
     )
     const activeRowsEmpty = computed(() =>
       activeTab.value === 'models'
@@ -492,11 +491,11 @@ export default function ChannelStatusV2View(props: any) {
     })
 
     return { t, formatTime, reload, setRange, clearDimensions, formatPercent, formatMs, latencyKpiSecondary, latencyDetail, ttftCellState, formatTps, exactTps, formatRate, exactRate, drillModel, statusDot, toggleError, errorLabel, loading, refreshing, snapshot, bootstrapActive, bootstrapPercent, ranges, filter, platformOptions, groupOptions, selectedGroupIds, modelOptions, hasDimensionFilter, matrixGroupOptions, matrixGroupBy, trendView, healthModeOptions, healthMode, showThroughput, matrixDimensionKey, matrixRows, matrix, matrixViewState, tabs, activeTab, modelRows, errorRows, expandedErrors, isAdmin, userRows, tabLoading, activeRowsEmpty }
-  }, props)
+  })
   const { t, formatTime, reload, setRange, clearDimensions, formatPercent, formatMs, latencyKpiSecondary, latencyDetail, ttftCellState, formatTps, exactTps, formatRate, exactRate, drillModel, statusDot, toggleError, errorLabel, loading, refreshing, snapshot, bootstrapActive, bootstrapPercent, ranges, filter, platformOptions, groupOptions, selectedGroupIds, modelOptions, hasDimensionFilter, matrixGroupOptions, matrixGroupBy, trendView, healthModeOptions, healthMode, showThroughput, matrixDimensionKey, matrixRows, matrix, matrixViewState, tabs, activeTab, modelRows, errorRows, expandedErrors, isAdmin, userRows, tabLoading, activeRowsEmpty } = $s
   return (
     <>
-      <div className={cls("workspace-page", props.className)}>
+      <div className={cls("workspace-page")}>
               <section className="channel-monitor-toolbar card workspace-shell workspace-fixed p-0">
                 <header className="page-header mb-0 flex flex-wrap items-start justify-between gap-3 border-b border-[var(--surface-edge)] px-4 py-3 sm:px-5">
                   <div className="min-w-0">
@@ -524,7 +523,7 @@ export default function ChannelStatusV2View(props: any) {
                     type="button"
                     title={t('common.refresh')}
                     disabled={loading.value}
-                    onClick={($event: any) => reload(false)}><Icon className={cls(loading.value ? 'animate-spin' : '')} name="refresh" size="sm" /></button>
+                    onClick={() => reload(false)}><Icon className={cls(loading.value ? 'animate-spin' : '')} name="refresh" size="sm" /></button>
                 </header>
                 {bootstrapActive.value ? <div className="bg-blue-50/90 px-4 py-2.5 dark:bg-blue-950/40 sm:px-5" role="status" aria-live="polite">
                     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -537,8 +536,8 @@ export default function ChannelStatusV2View(props: any) {
                     <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-blue-200/80 dark:bg-blue-900/60"
                       role="progressbar"
                       aria-valuenow={bootstrapPercent.value}
-                      aria-valuemin="0"
-                      aria-valuemax="100"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
                       aria-label={t('channelMonitorV2.bootstrap.working')}>
                       <div className="console-data-mark h-full rounded-full bg-blue-500 transition-[width] duration-500 ease-out dark:bg-blue-400"
                         style={sty({ width: `${bootstrapPercent.value}%` })}></div>
@@ -548,7 +547,7 @@ export default function ChannelStatusV2View(props: any) {
                   <div className="tabs inline-flex shrink-0" role="group" aria-label={t('channelMonitorV2.timeRange')}>
                     {vFor(ranges.value, (option) => (<button className={cls("tab !px-2 !py-1 text-xs sm:!px-2.5", filter.value.range === option.value ? 'tab-active' : '')}
                         type="button"
-                        onClick={($event: any) => setRange(option.value)}
+                        onClick={() => setRange(option.value)}
                         key={option.value}>{option.label}</button>))}
                   </div>
                   <span className="mx-0.5 hidden h-5 w-px shrink-0 surface-inset sm:block" aria-hidden="true"></span>
@@ -583,15 +582,15 @@ export default function ChannelStatusV2View(props: any) {
                   <div className="tabs inline-flex shrink-0" role="group" aria-label={t('channelMonitorV2.trendView.label')}>
                     <button className={cls("tab !px-2 !py-1 text-xs", trendView.value === 'pulse' ? 'tab-active' : '')}
                       type="button"
-                      onClick={($event: any) => trendView.value = 'pulse'}>{t('channelMonitorV2.trendView.pulse')}</button>
+                      onClick={() => trendView.value = 'pulse'}>{t('channelMonitorV2.trendView.pulse')}</button>
                     <button className={cls("tab !px-2 !py-1 text-xs", trendView.value === 'line' ? 'tab-active' : '')}
                       type="button"
-                      onClick={($event: any) => trendView.value = 'line'}>{t('channelMonitorV2.trendView.line')}</button>
+                      onClick={() => trendView.value = 'line'}>{t('channelMonitorV2.trendView.line')}</button>
                   </div>
                   {trendView.value === 'pulse' ? <div className="tabs inline-flex shrink-0" role="group" aria-label={t('channelMonitorV2.healthMode.label')}>
                       {vFor(healthModeOptions.value, (option) => (<button className={cls("tab !px-2 !py-1 text-xs", healthMode.value === option.value ? 'tab-active' : '')}
                           type="button"
-                          onClick={($event: any) => healthMode.value = option.value}
+                          onClick={() => healthMode.value = option.value}
                           key={option.value}>{option.label}</button>))}
                     </div> : null}
                 </div>
@@ -622,7 +621,7 @@ export default function ChannelStatusV2View(props: any) {
                         title={exactRate(snapshot.value.metrics.rpm)} /> : null}
                   </section> : loading.value ? <section className={cls("grid grid-cols-2 gap-3 sm:grid-cols-3", showThroughput.value ? 'xl:grid-cols-5' : 'xl:grid-cols-4')}
                     aria-hidden="true">
-                    {vFor((showThroughput.value ? 5 : 4), (i) => (<div className="card h-24 animate-pulse" key={i}></div>))}
+                    {vFor<number>((showThroughput.value ? 5 : 4), (i) => (<div className="card h-24 animate-pulse" key={i}></div>))}
                   </section> : null}
                 <div className="relative min-h-[320px]">
                   {trendView.value === 'line' ? <MonitorTrendChart className="workspace-shell"
@@ -643,7 +642,7 @@ export default function ChannelStatusV2View(props: any) {
                           type="button"
                           role="tab"
                           aria-selected={activeTab.value === item.value}
-                          onClick={($event: any) => activeTab.value = item.value}
+                          onClick={() => activeTab.value = item.value}
                           key={item.value}>{item.label}</button>))}
                     </nav>
                   </div>
@@ -688,7 +687,7 @@ export default function ChannelStatusV2View(props: any) {
                         {vFor(errorRows.value, (row) => (<div className={cls("surface-subcard p-3 text-sm", row.ignored ? 'opacity-60' : '')} key={row.category}>
                             <button className="grid w-full grid-cols-[minmax(100px,200px)_1fr_auto_auto] items-center gap-3 text-left"
                               type="button"
-                              onClick={($event: any) => toggleError(row.category)}>
+                              onClick={() => toggleError(row.category)}>
                               <span className="flex min-w-0 items-center gap-1.5 truncate surface-muted">
                                 <span className="truncate">{errorLabel(row.category)}</span>
                                 {row.ignored ? <span className="badge badge-gray shrink-0 !px-1.5 !py-0 text-[10px]">{t('channelMonitorV2.ignored')}</span> : null}

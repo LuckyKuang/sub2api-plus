@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/admin/user/GroupReplaceModal.vue
 import { useSetup, ref, computed, watch, useI18n, cls, vFor, looseEq } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -21,15 +20,8 @@ interface Props {
 }
 
 export default function GroupReplaceModal(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
-
-    interface Props {
-      show: boolean
-      user: AdminUser | null
-      oldGroup: { id: number; name: string } | null
-      allGroups: AdminGroup[]
-    }
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
     const { t } = useI18n()
@@ -77,9 +69,9 @@ export default function GroupReplaceModal(props: Props) {
       <BaseDialog open={props.show}
               title={t('admin.users.replaceGroupTitle')}
               width="narrow"
-              onClose={($event: any) => $emit('close')}
+              onClose={() => $emit('close')}
               footer={<Fragment><div className="flex justify-end gap-3">
-                  <button className="btn btn-secondary px-5" onClick={($event: any) => $emit('close')}>{t('common.cancel')}</button>
+                  <button className="btn btn-secondary px-5" onClick={() => $emit('close')}>{t('common.cancel')}</button>
                   <button className="btn btn-primary px-6" onClick={handleReplace} disabled={!selectedGroupId.value || submitting.value}>
                     {submitting.value ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>

@@ -1,9 +1,6 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/user/profile/ProfilePasswordForm.vue
 import { useSetup, ref, useI18n, cls, withDefaults } from '@/lib/vueCompat'
-import { Fragment } from 'react'
-import { supportReadonly as vSupportReadonly } from '@/lib/vueSupportDirectives'
 import { useAppStore } from '@/lib/vueCompatServices'
 import { userAPI } from '@/api'
 import { extractApiErrorMessage } from '@/utils/apiError'
@@ -20,7 +17,7 @@ export default function ProfilePasswordForm(rawProps: Props) {
   const props = withDefaults(rawProps, {
   embedded: false,
 })
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState() {
 
 
     const { t } = useI18n()
@@ -67,7 +64,7 @@ export default function ProfilePasswordForm(rawProps: Props) {
                 </div> : null}
               <div className={cls(props.embedded ? '' : 'px-6 py-6')}>
                 <form className="max-w-[460px] space-y-4"
-                  onSubmit={($event: any) => { $event.preventDefault(); handleChangePassword($event) }}>
+                  onSubmit={event => { event.preventDefault(); handleChangePassword() }}>
                   {props.embedded ? <div>
                       <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('profile.changePassword')}</p>
                     </div> : null}

@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
 // Ported 1:1 from frontend/src/components/account/BulkEditAccountModal.vue
 import { useSetup, ref, computed, watch, useI18n, cls, vFor, toNumber, chkChecked, chkNext } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -81,24 +81,8 @@ interface Props {
 }
 
 export default function BulkEditAccountModal(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
-
-    interface Props {
-      show: boolean
-      accountIds: number[]
-      selectedPlatforms: AccountPlatform[]
-      selectedTypes: AccountType[]
-      target?: {
-        mode: 'selected' | 'filtered'
-        filters?: Record<string, unknown>
-        previewCount?: number
-        selectedPlatforms?: AccountPlatform[]
-        selectedTypes?: AccountType[]
-      }
-      proxies: ProxyConfig[]
-      groups: AdminGroup[]
-    }
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
 
@@ -1011,7 +995,7 @@ export default function BulkEditAccountModal(props: Props) {
                 </div></Fragment>}>
               <form className="space-y-5"
                 id="bulk-edit-account-form"
-                onSubmit={($event: any) => { $event.preventDefault(); (() => handleSubmit())($event) }}>
+                onSubmit={($event: any) => { $event.preventDefault(); handleSubmit() }}>
                 <div className="rounded-lg bg-blue-50/[0.15] p-4 dark:bg-blue-900/20">
                   <p className="text-sm text-blue-700 dark:text-blue-400">
                     <svg className="mr-1.5 inline h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1170,7 +1154,7 @@ export default function BulkEditAccountModal(props: Props) {
                         aria-labelledby="bulk-edit-openai-ignore-default-service-tier-downgrade-label"
                         disabled={!enableOpenAIIgnoreDefaultServiceTierDowngrade.value}
                         aria-checked={openAIIgnoreDefaultServiceTierDowngradeEnabled.value}
-                        onClick={($event: any) => openAIIgnoreDefaultServiceTierDowngradeEnabled.value = !openAIIgnoreDefaultServiceTierDowngradeEnabled.value}>
+                        onClick={() => openAIIgnoreDefaultServiceTierDowngradeEnabled.value = !openAIIgnoreDefaultServiceTierDowngradeEnabled.value}>
                         <span className={cls([
                       'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
                       openAIIgnoreDefaultServiceTierDowngradeEnabled.value ? 'translate-x-5' : 'translate-x-0'
@@ -1247,7 +1231,7 @@ export default function BulkEditAccountModal(props: Props) {
                           : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                       ])}
                             type="button"
-                            onClick={($event: any) => modelRestrictionMode.value = 'whitelist'}>
+                            onClick={() => modelRestrictionMode.value = 'whitelist'}>
                             <svg className="mr-1.5 inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                             </svg>
@@ -1261,7 +1245,7 @@ export default function BulkEditAccountModal(props: Props) {
                           : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                       ])}
                             type="button"
-                            onClick={($event: any) => modelRestrictionMode.value = 'mapping'}>
+                            onClick={() => modelRestrictionMode.value = 'mapping'}>
                             <svg className="mr-1.5 inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path>
                             </svg>
@@ -1320,7 +1304,7 @@ export default function BulkEditAccountModal(props: Props) {
                                       onChange={($event: any) => { mapping.to = $event.target.value }} />
                                     <button className="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50/25 hover:text-red-600 dark:hover:bg-red-900/20 surface-control"
                                       type="button"
-                                      onClick={($event: any) => removeModelMapping(index)}>
+                                      onClick={() => removeModelMapping(index)}>
                                       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path strokeLinecap="round"
                                           strokeLinejoin="round"
@@ -1342,7 +1326,7 @@ export default function BulkEditAccountModal(props: Props) {
                             <div className="flex flex-wrap gap-2">
                               {vFor(filteredPresets.value, (preset) => (<button className={cls(['rounded-lg px-3 py-1 text-xs transition-colors', preset.color])}
                                   type="button"
-                                  onClick={($event: any) => addPresetMapping(preset.from, preset.to)}
+                                  onClick={() => addPresetMapping(preset.from, preset.to)}
                                   key={preset.label}>{" + "}{preset.label}</button>))}
                             </div>
                           </div>}</Fragment>}
@@ -1377,7 +1361,7 @@ export default function BulkEditAccountModal(props: Props) {
                         : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                     ])}
                             type="button"
-                            onClick={($event: any) => toggleErrorCode(code.value)}
+                            onClick={() => toggleErrorCode(code.value)}
                             key={code.value}>{code.value}{" "}{code.label}</button>))}
                       </div>
                       <div className="flex items-center gap-2">
@@ -1388,7 +1372,7 @@ export default function BulkEditAccountModal(props: Props) {
                           max="599"
                           placeholder={t('admin.accounts.enterErrorCode')}
                           aria-labelledby="bulk-edit-custom-error-codes-label"
-                          onKeyUp={($event: any) => { if ($event.key !== "Enter") return; addCustomErrorCode($event) }}
+                          onKeyUp={($event: any) => { if ($event.key !== "Enter") return; addCustomErrorCode() }}
                           value={customErrorCodeInput.value ?? ''}
                           onChange={($event: any) => { customErrorCodeInput.value = toNumber($event.target.value) }} />
                         <button className="btn btn-secondary px-3" type="button" onClick={addCustomErrorCode}>
@@ -1404,7 +1388,7 @@ export default function BulkEditAccountModal(props: Props) {
                             {" "}
                             <button className="hover:text-red-900 dark:hover:text-red-300 surface-control"
                               type="button"
-                              onClick={($event: any) => removeErrorCode(code)}><Icon className="h-3.5 w-3.5" name="x" size="xs" strokeWidth={2} /></button>
+                              onClick={() => removeErrorCode(code)}><Icon className="h-3.5 w-3.5" name="x" size="xs" strokeWidth={2} /></button>
                           </span>))}
                         {selectedErrorCodes.value.length === 0 ? <span className="text-xs surface-muted">{t('admin.accounts.noneSelectedUsesDefault')}</span> : null}
                       </div>
@@ -1489,7 +1473,7 @@ export default function BulkEditAccountModal(props: Props) {
                       min="1"
                       disabled={!enableConcurrency.value}
                       aria-labelledby="bulk-edit-concurrency-label"
-                      onInput={($event: any) => concurrency.value = Math.max(1, concurrency.value || 1)}
+                      onInput={() => concurrency.value = Math.max(1, concurrency.value || 1)}
                       value={concurrency.value ?? ''}
                       onChange={($event: any) => { concurrency.value = toNumber($event.target.value) }} />
                   </div>
@@ -1509,7 +1493,7 @@ export default function BulkEditAccountModal(props: Props) {
                       min="1"
                       disabled={!enableLoadFactor.value}
                       aria-labelledby="bulk-edit-load-factor-label"
-                      onInput={($event: any) => loadFactor.value = (loadFactor.value && loadFactor.value >= 1) ? loadFactor.value : null}
+                      onInput={() => loadFactor.value = (loadFactor.value && loadFactor.value >= 1) ? loadFactor.value : null}
                       value={loadFactor.value ?? ''}
                       onChange={($event: any) => { loadFactor.value = toNumber($event.target.value) }} />
                     <p className="input-hint">{t('admin.accounts.loadFactorHint')}</p>
@@ -1769,7 +1753,7 @@ export default function BulkEditAccountModal(props: Props) {
                                 onChange={($event: any) => { mapping.to = $event.target.value }} />
                               <button className="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50/25 hover:text-red-600 dark:hover:bg-red-900/20 surface-control"
                                 type="button"
-                                onClick={($event: any) => removeOpenAICompactModelMapping(index)}><Icon name="trash" size="sm" /></button>
+                                onClick={() => removeOpenAICompactModelMapping(index)}><Icon name="trash" size="sm" /></button>
                             </div>))}
                         </div> : null}
                       <button className="mb-3 w-full rounded-lg border-2 border-dashed border-[var(--surface-edge)] px-4 py-2 transition-colors hover:border-gray-400 hover:text-gray-700 dark:hover:border-dark-400 dark:hover:text-gray-300 surface-control surface-muted"
@@ -1819,7 +1803,7 @@ export default function BulkEditAccountModal(props: Props) {
                             : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                         ])}
                                 type="button"
-                                onClick={($event: any) => bulkRpmStrategy.value = 'tiered'}>{t('admin.accounts.quotaControl.rpmLimit.strategyTiered')}</button>
+                                onClick={() => bulkRpmStrategy.value = 'tiered'}>{t('admin.accounts.quotaControl.rpmLimit.strategyTiered')}</button>
                               <button className={cls([
                           'flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-all',
                           bulkRpmStrategy.value === 'sticky_exempt'
@@ -1827,7 +1811,7 @@ export default function BulkEditAccountModal(props: Props) {
                             : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                         ])}
                                 type="button"
-                                onClick={($event: any) => bulkRpmStrategy.value = 'sticky_exempt'}>{t('admin.accounts.quotaControl.rpmLimit.strategyStickyExempt')}</button>
+                                onClick={() => bulkRpmStrategy.value = 'sticky_exempt'}>{t('admin.accounts.quotaControl.rpmLimit.strategyStickyExempt')}</button>
                             </div>
                           </div>
                           {bulkRpmStrategy.value === 'tiered' ? <div>
@@ -1854,7 +1838,7 @@ export default function BulkEditAccountModal(props: Props) {
                         : 'surface-inset surface-muted border-[var(--surface-edge)] hover:surface-hover dark:hover:surface-hover'
                     ])}
                             type="button"
-                            onClick={($event: any) => userMsgQueueMode.value = userMsgQueueMode.value === opt.value ? null : opt.value}
+                            onClick={() => userMsgQueueMode.value = userMsgQueueMode.value === opt.value ? null : opt.value}
                             key={opt.value}>{opt.label}</button>))}
                       </div>
                     </div>

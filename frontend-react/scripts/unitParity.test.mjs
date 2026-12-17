@@ -77,7 +77,6 @@ test('many-to-one merge permits a reviewed target to cover two sources', t => {
   const context = fixture(t, { sources: [
     ['frontend/src/a.spec.ts', 'first source'], ['frontend/src/a.spec.ts', 'second source'],
   ] })
-  const target = context.targetRefs[0]
   const result = compare(context, [context.approved(context.sourceRefs[0], [0]), context.approved(context.sourceRefs[1], [0])])
   assert.equal(result.status, 'pass')
   assert.deepEqual(result.cases.map(row => row.relationship), ['many-to-one', 'many-to-one'])

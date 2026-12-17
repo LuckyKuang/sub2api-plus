@@ -1,8 +1,6 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/user/monitor/MonitorTimeline.vue
 import { useSetup, computed, useI18n, cls, sty, vFor, withDefaults } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import type { MonitorTimelinePoint } from '@/api/channelMonitor'
 import { useChannelMonitorFormat } from '@/composables/useChannelMonitorFormat'
 
@@ -25,11 +23,11 @@ interface Props {
 
 export default function MonitorTimeline(rawProps: Props) {
   const props = withDefaults(rawProps, {
-  buckets: () => [],
+  buckets: [],
   length: 60,
   maintenance: false,
 })
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()
@@ -58,10 +56,10 @@ export default function MonitorTimeline(rawProps: Props) {
       // bar represents "now". Pad the left with empty placeholders to keep the
       // bar count stable at `length`.
       const real = [...(props.buckets ?? [])]
-        .slice(0, props.length)
+        .slice(0, props.length ?? 60)
         .reverse()
 
-      const padCount = Math.max(0, props.length - real.length)
+      const padCount = Math.max(0, (props.length ?? 60) - real.length)
       const bars: Bar[] = []
 
       for (let i = 0; i < padCount; i += 1) {

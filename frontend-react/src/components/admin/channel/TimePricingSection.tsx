@@ -1,8 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/admin/channel/TimePricingSection.vue
 import { useSetup, computed, useI18n, cls, vFor, getCurrentInstance } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import {
   COMMON_TIMEZONES,
   formatTimezoneOffset,
@@ -20,7 +18,7 @@ interface Props { modelValue: TimePricingFormEntry
 }
 
 export default function TimePricingSection(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()
@@ -126,7 +124,7 @@ export default function TimePricingSection(props: Props) {
                           value={period.start_time}
                           type="text"
                           inputMode="numeric"
-                          maxLength="8"
+                          maxLength={8}
                           placeholder="HH:mm:ss"
                           pattern={"[0-9]{2}:[0-9]{2}:[0-9]{2}"}
                           autoComplete="off"
@@ -139,7 +137,7 @@ export default function TimePricingSection(props: Props) {
                           value={period.end_time}
                           type="text"
                           inputMode="numeric"
-                          maxLength="8"
+                          maxLength={8}
                           placeholder="HH:mm:ss"
                           pattern={"[0-9]{2}:[0-9]{2}:[0-9]{2}"}
                           autoComplete="off"
@@ -161,7 +159,7 @@ export default function TimePricingSection(props: Props) {
                         title={t('admin.channels.form.removeTimePeriod')}
                         aria-label={t('admin.channels.form.removeTimePeriod')}
                         data-testid={`remove-time-period-${index}`}
-                        onClick={($event: any) => removePeriod(index)}><Icon name="trash" size="sm" /></button>
+                        onClick={() => removePeriod(index)}><Icon name="trash" size="sm" /></button>
                     </div>))}
                 </div> : null}
             </section>

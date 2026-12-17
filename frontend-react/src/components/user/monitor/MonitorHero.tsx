@@ -1,8 +1,6 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/user/monitor/MonitorHero.vue
 import { useSetup, computed, useI18n, cls, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import { Icon } from '@/components/common/Icon'
 import { AutoRefreshButton } from '@/components/common/AutoRefreshButton'
 
@@ -29,7 +27,7 @@ interface Props {
 }
 
 export default function MonitorHero(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
 
@@ -78,7 +76,7 @@ export default function MonitorHero(props: Props) {
                       type="button"
                       role="tab"
                       aria-selected={props.window === opt.value}
-                      onClick={($event: any) => emit('update:window', opt.value)}
+                      onClick={() => emit('update:window', opt.value)}
                       key={opt.value}>{opt.label}</button>))}
                 </div>
                 <span className={cls("inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold tracking-wider uppercase", overallChipClass.value)}>
@@ -90,7 +88,7 @@ export default function MonitorHero(props: Props) {
                   type="button"
                   disabled={props.loading}
                   title={t('common.refresh')}
-                  onClick={($event: any) => emit('refresh')}><Icon className={cls(props.loading ? 'animate-spin' : '')} name="refresh" size="md" /></button>
+                  onClick={() => emit('refresh')}><Icon className={cls(props.loading ? 'animate-spin' : '')} name="refresh" size="md" /></button>
                 {props.autoRefresh ? <AutoRefreshButton enabled={props.autoRefresh.enabled.value}
                     intervalSeconds={props.autoRefresh.intervalSeconds.value}
                     countdown={props.autoRefresh.countdown.value}

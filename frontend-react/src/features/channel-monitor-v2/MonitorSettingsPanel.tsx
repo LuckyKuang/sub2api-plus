@@ -1,7 +1,6 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks */
 import './MonitorSettingsPanel.css'// Ported 1:1 from frontend/src/features/channel-monitor-v2/MonitorSettingsPanel.vue
-import { useSetup, ref, computed, watch, onMounted, useI18n, cls, vFor, toNumber } from '@/lib/vueCompat'
-import { Fragment } from 'react'
+import { useSetup, ref, computed, onMounted, useI18n, cls, vFor, toNumber } from '@/lib/vueCompat'
 import { platformLabel as getPlatformLabel } from '@/utils/platformColors'
 import MonitorPlatformManager from './MonitorPlatformManager'
 import { normalizePlatform } from './monitorModelSettings'
@@ -21,7 +20,7 @@ import { Link as RouterLink } from 'react-router-dom'
 import { Toggle } from '@/components/common/Toggle'
 
 export default function MonitorSettingsPanel(props: any) {
-  const $s = useSetup((props: any) => {
+  const $s = useSetup(function useSetupState(_props: any) {
 
 
     const { t, te } = useI18n()
@@ -224,7 +223,7 @@ export default function MonitorSettingsPanel(props: any) {
                         <strong className="text-sm font-semibold text-gray-900 dark:text-white">{t('channelMonitorV2.settings.enableTitle')}</strong>
                         <p className="mt-0.5 text-xs surface-muted">{t('channelMonitorV2.settings.enableHint')}</p>
                       </div>
-                      <Toggle modelValue={draft.value.enabled} onChange={(v: any) => { draft.value.enabled = v }} />
+                      <Toggle modelValue={draft.value!.enabled} onChange={(v: any) => { draft.value!.enabled = v }} />
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
                       <div>
@@ -232,33 +231,33 @@ export default function MonitorSettingsPanel(props: any) {
                         <p className="mt-0.5 text-xs surface-muted">{t('channelMonitorV2.settings.refreshHint')}</p>
                       </div>
                       <div className="tabs inline-flex w-auto" role="group" aria-label={t('channelMonitorV2.settings.refreshAria')}>
-                        <button className={cls("tab", draft.value.refresh_interval_seconds === 60 ? 'tab-active' : '')}
+                        <button className={cls("tab", draft.value!.refresh_interval_seconds === 60 ? 'tab-active' : '')}
                           type="button"
-                          onClick={($event: any) => draft.value.refresh_interval_seconds = 60}>{" 1 min "}</button>
-                        <button className={cls("tab", draft.value.refresh_interval_seconds === 300 ? 'tab-active' : '')}
+                          onClick={() => draft.value!.refresh_interval_seconds = 60}>{" 1 min "}</button>
+                        <button className={cls("tab", draft.value!.refresh_interval_seconds === 300 ? 'tab-active' : '')}
                           type="button"
-                          onClick={($event: any) => draft.value.refresh_interval_seconds = 300}>{" 5 min "}</button>
+                          onClick={() => draft.value!.refresh_interval_seconds = 300}>{" 5 min "}</button>
                       </div>
                     </div>
                   </div>
-                  <MonitorPlatformManager groupIds={draft.value.group_ids}
+                  <MonitorPlatformManager groupIds={draft.value!.group_ids}
                     disabled={saving.value}
-                    modelValue={draft.value.platforms}
-                    onUpdateModelValue={(v: any) => { draft.value.platforms = v }}
+                    modelValue={draft.value!.platforms}
+                    onUpdateModelValue={(v: any) => { draft.value!.platforms = v }}
                     key={configRevision.value} />
                   <details className="card settings-collapsible overflow-hidden">
                     <summary className="card-header cursor-pointer list-none flex flex-wrap items-center justify-between gap-2 !py-3">
                       <div>
                         <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('channelMonitorV2.settings.groupsTitle')}</h3>
                         <p className="mt-0.5 text-xs surface-muted">
-                          {draft.value.group_ids.length
-                        ? t('channelMonitorV2.settings.groupsSelected', { count: draft.value.group_ids.length })
+                          {draft.value!.group_ids.length
+                        ? t('channelMonitorV2.settings.groupsSelected', { count: draft.value!.group_ids.length })
                         : t('channelMonitorV2.settings.groupsAll')}
                         </p>
                       </div>
-                      {draft.value.group_ids.length ? <button className="btn btn-ghost btn-sm"
+                      {draft.value!.group_ids.length ? <button className="btn btn-ghost btn-sm"
                           type="button"
-                          onClick={($event: any) => { $event.stopPropagation(); $event.preventDefault(); draft.value.group_ids = [] }}>{t('channelMonitorV2.settings.groupsAll')}</button> : null}
+                          onClick={($event: any) => { $event.stopPropagation(); $event.preventDefault(); draft.value!.group_ids = [] }}>{t('channelMonitorV2.settings.groupsAll')}</button> : null}
                     </summary>
                     <div className="px-5 pt-3">
                       <input className="input"
@@ -274,8 +273,8 @@ export default function MonitorSettingsPanel(props: any) {
                             key={group.id}>
                             <input className="h-4 w-4 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500/40"
                               type="checkbox"
-                              checked={draft.value.group_ids.includes(group.id)}
-                              onChange={($event: any) => toggleGroup(group.id)} />
+                              checked={draft.value!.group_ids.includes(group.id)}
+                              onChange={() => toggleGroup(group.id)} />
                             <span className="min-w-0 flex-1 truncate font-medium text-gray-800 dark:text-gray-100">{group.name}</span>
                             <small className="shrink-0 text-xs surface-muted">{platformLabel(group.platform)}{" · #"}{group.id}</small>
                           </label>))}
@@ -290,12 +289,12 @@ export default function MonitorSettingsPanel(props: any) {
                     </summary>
                     <div className="max-h-[min(40vh,320px)] overflow-y-auto px-3 py-2 sm:px-4">
                       <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-                        {vFor(errorCategories, (category) => (<label className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition hover:surface-hover"
+                        {vFor([...errorCategories], (category: string) => (<label className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition hover:surface-hover"
                             key={category}>
                             <input className="h-4 w-4 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500/40"
                               type="checkbox"
                               checked={isCategoryIgnored(category)}
-                              onChange={($event: any) => toggleIgnoredCategory(category)} />
+                              onChange={() => toggleIgnoredCategory(category)} />
                             <span className="min-w-0 flex-1 truncate font-medium text-gray-800 dark:text-gray-100">{categoryLabel(category)}</span>
                             <small className="shrink-0 font-mono text-[10px] surface-muted">{category}</small>
                           </label>))}
@@ -303,7 +302,7 @@ export default function MonitorSettingsPanel(props: any) {
                     </div>
                     <div className="border-t border-[var(--surface-edge)] px-5 py-3 text-xs surface-muted">
                       {t('channelMonitorV2.settings.ignoredSummary', {
-                    ignored: draft.value.ignored_error_categories?.length || 0,
+                    ignored: draft.value!.ignored_error_categories?.length || 0,
                     counted: countedErrorCategoryCount.value,
                   })}
                     </div>
@@ -320,8 +319,8 @@ export default function MonitorSettingsPanel(props: any) {
                           type="number"
                           min="1"
                           max="10000"
-                          value={draft.value.health_thresholds.minimum_sample ?? ''}
-                          onChange={($event: any) => { draft.value.health_thresholds.minimum_sample = toNumber($event.target.value) }} />
+                          value={draft.value!.health_thresholds.minimum_sample ?? ''}
+                          onChange={($event: any) => { draft.value!.health_thresholds.minimum_sample = toNumber($event.target.value) }} />
                       </label>
                       <label className="block">
                         <span className="input-label">{t('channelMonitorV2.settings.fields.warningError')}</span>
@@ -349,8 +348,8 @@ export default function MonitorSettingsPanel(props: any) {
                           type="number"
                           min="1"
                           step="100"
-                          value={draft.value.health_thresholds.target_ttft_ms ?? ''}
-                          onChange={($event: any) => { draft.value.health_thresholds.target_ttft_ms = toNumber($event.target.value) }} />
+                          value={draft.value!.health_thresholds.target_ttft_ms ?? ''}
+                          onChange={($event: any) => { draft.value!.health_thresholds.target_ttft_ms = toNumber($event.target.value) }} />
                       </label>
                       <label className="block">
                         <span className="input-label">{t('channelMonitorV2.settings.fields.warningTtft')}</span>
@@ -358,8 +357,8 @@ export default function MonitorSettingsPanel(props: any) {
                           type="number"
                           min="1"
                           step="100"
-                          value={draft.value.health_thresholds.warning_ttft_ms ?? ''}
-                          onChange={($event: any) => { draft.value.health_thresholds.warning_ttft_ms = toNumber($event.target.value) }} />
+                          value={draft.value!.health_thresholds.warning_ttft_ms ?? ''}
+                          onChange={($event: any) => { draft.value!.health_thresholds.warning_ttft_ms = toNumber($event.target.value) }} />
                       </label>
                       <label className="block">
                         <span className="input-label">{t('channelMonitorV2.settings.fields.criticalTtft')}</span>
@@ -367,8 +366,8 @@ export default function MonitorSettingsPanel(props: any) {
                           type="number"
                           min="1"
                           step="100"
-                          value={draft.value.health_thresholds.critical_ttft_ms ?? ''}
-                          onChange={($event: any) => { draft.value.health_thresholds.critical_ttft_ms = toNumber($event.target.value) }} />
+                          value={draft.value!.health_thresholds.critical_ttft_ms ?? ''}
+                          onChange={($event: any) => { draft.value!.health_thresholds.critical_ttft_ms = toNumber($event.target.value) }} />
                       </label>
                       <label className="block">
                         <span className="input-label">{t('channelMonitorV2.settings.fields.warningCache')}</span>

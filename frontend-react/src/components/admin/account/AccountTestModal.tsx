@@ -1,7 +1,7 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
 // Ported 1:1 from frontend/src/components/admin/account/AccountTestModal.vue
 import { useSetup, ref, computed, watch, nextTick, useI18n, cls, vFor, onScopeDispose } from '@/lib/vueCompat'
-import { Fragment } from 'react'
+import { Fragment, type ChangeEvent } from 'react'
 import { Portal } from '@/components/common/overlay'
 import { Icon } from '@/components/common/Icon'
 import './AccountTestModal.css'
@@ -37,7 +37,7 @@ interface Props {
 }
 
 export default function AccountTestModal(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()
@@ -129,17 +129,14 @@ export default function AccountTestModal(props: Props) {
     })
 
     const modelOptionsForMode = computed(() => {
-      if (!isGrokAccount.value) return availableModels.value
-      if (grokTestMode.value === 'image') {
-        return availableModels.value.filter((m) => isGrokImageModel(m.id))
+      let models = availableModels.value
+      if (isGrokAccount.value) {
+        if (grokTestMode.value === 'image') models = models.filter((m) => isGrokImageModel(m.id))
+        else if (grokTestMode.value === 'video') models = models.filter((m) => isGrokVideoModel(m.id))
+        else if (grokTestMode.value === 'text') models = models.filter((m) => isGrokTextModel(m.id))
+        else models = []
       }
-      if (grokTestMode.value === 'video') {
-        return availableModels.value.filter((m) => isGrokVideoModel(m.id))
-      }
-      if (grokTestMode.value === 'text') {
-        return availableModels.value.filter((m) => isGrokTextModel(m.id))
-      }
-      return []
+      return models.map(model => ({ value: model.id, label: model.display_name }))
     })
 
     const supportsPromptInput = computed(() => {
@@ -178,7 +175,7 @@ export default function AccountTestModal(props: Props) {
         reader.readAsDataURL(file)
       })
 
-    const onImageFileChange = async (event: Event) => {
+    const onImageFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
       const input = event.target as HTMLInputElement
       const file = input.files?.[0]
       if (!file) {
@@ -207,7 +204,7 @@ export default function AccountTestModal(props: Props) {
       }
     }
 
-    const onAudioFileChange = async (event: Event) => {
+    const onAudioFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
       const input = event.target as HTMLInputElement
       const file = input.files?.[0]
       if (!file) {
@@ -367,16 +364,16 @@ export default function AccountTestModal(props: Props) {
         selectedModelId.value = ''
         return
       }
-      if (opts.some((m) => m.id === selectedModelId.value)) return
+      if (opts.some((m) => m.value === selectedModelId.value)) return
       if (grokTestMode.value === 'text') {
         const preferred =
-          opts.find((m) => m.id.includes('grok-4.5')) ||
-          opts.find((m) => m.id === 'grok') ||
+          opts.find((m) => m.value.includes('grok-4.5')) ||
+          opts.find((m) => m.value === 'grok') ||
           opts[0]
-        selectedModelId.value = preferred.id
+        selectedModelId.value = preferred.value
         return
       }
-      selectedModelId.value = opts[0].id
+      selectedModelId.value = opts[0].value
     }
 
     watch(
@@ -753,8 +750,6 @@ export default function AccountTestModal(props: Props) {
                     <label className="text-sm font-medium surface-muted">{t('admin.accounts.selectTestModel')}</label>
                     <Select options={modelOptionsForMode.value}
                       disabled={loadingModels.value || status.value === 'connecting'}
-                      valueKey="id"
-                      labelKey="display_name"
                       placeholder={loadingModels.value ? t('common.loading') + '...' : t('admin.accounts.selectTestModel')}
                       value={selectedModelId.value}
                       onChange={(v: any) => { selectedModelId.value = v }} />
@@ -771,7 +766,7 @@ export default function AccountTestModal(props: Props) {
                       placeholder={promptInputPlaceholder.value}
                       hint={promptInputHint.value}
                       disabled={status.value === 'connecting'}
-                      rows="3"
+                      rows={3}
                       modelValue={testPrompt.value}
                       onUpdateModelValue={(v: any) => { testPrompt.value = v }} />
                   </div> : isGrokAccount.value && promptInputHint.value ? <p className="text-xs surface-muted">{promptInputHint.value}</p> : null}
@@ -781,7 +776,7 @@ export default function AccountTestModal(props: Props) {
                       <button className="btn btn-secondary btn-sm shrink-0"
                         type="button"
                         disabled={status.value === 'connecting'}
-                        onClick={($event: any) => imageFileInput.value?.click()}>{t('admin.accounts.grok.chooseImageFile')}</button>
+                        onClick={() => imageFileInput.value?.click()}>{t('admin.accounts.grok.chooseImageFile')}</button>
                       <span className="min-w-0 truncate text-xs surface-muted">
                         {uploadImageName.value
                       ? t('common.selectedFile', { name: uploadImageName.value })
@@ -807,7 +802,7 @@ export default function AccountTestModal(props: Props) {
                       <button className="btn btn-secondary btn-sm shrink-0"
                         type="button"
                         disabled={status.value === 'connecting'}
-                        onClick={($event: any) => audioFileInput.value?.click()}>{t('admin.accounts.grok.chooseAudioFile')}</button>
+                        onClick={() => audioFileInput.value?.click()}>{t('admin.accounts.grok.chooseAudioFile')}</button>
                       <span className="min-w-0 truncate text-xs surface-muted">
                         {uploadAudioName.value
                       ? t('common.selectedFile', { name: uploadAudioName.value })
@@ -847,7 +842,7 @@ export default function AccountTestModal(props: Props) {
                     <div className="text-xs font-medium surface-muted">{t('admin.accounts.imagePreview')}</div>
                     <div className="flex flex-wrap justify-center gap-3">
                       {vFor(generatedImages.value, (image, index) => (<div className="group/img relative cursor-pointer overflow-hidden rounded-lg border border-[var(--surface-edge)] surface-inset shadow-sm transition hover:border-primary-300 hover:shadow-md"
-                          onClick={($event: any) => previewImageUrl.value = image.url}
+                          onClick={() => previewImageUrl.value = image.url}
                           key={`${image.url}-${index}`}>
                           <img className="max-h-[360px] w-full object-contain"
                             src={image.url}
@@ -865,21 +860,21 @@ export default function AccountTestModal(props: Props) {
                 {generatedAudios.value.length > 0 ? <div className="space-y-2">
                     <div className="text-xs font-medium surface-muted">{t('admin.accounts.audioPreview')}</div>
                     {vFor(generatedAudios.value, (audio, index) => (<div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-3" key={`audio-${index}`}>
-                        <audio className="w-full" src={audio.url} controls type={audio.mimeType}></audio>
+                        <audio className="w-full" src={audio.url} controls></audio>
                         <div className="mt-1 text-xs surface-muted">{audio.mimeType || 'audio/*'}</div>
                       </div>))}
                   </div> : null}
                 {generatedVideos.value.length > 0 ? <div className="space-y-2">
                     <div className="text-xs font-medium surface-muted">{t('admin.accounts.videoPreview')}</div>
                     {vFor(generatedVideos.value, (video, index) => (<div className="overflow-hidden rounded-lg border border-[var(--surface-edge)] bg-black" key={`video-${index}`}>
-                        <video className="max-h-[360px] w-full" src={video.url} controls type={video.mimeType}></video>
+                        <video className="max-h-[360px] w-full" src={video.url} controls></video>
                         <div className="border-t border-[var(--surface-edge)] surface-inset px-3 py-1.5 text-xs surface-muted">{video.mimeType || 'video/*'}</div>
                       </div>))}
                   </div> : null}
                 <Portal><Fragment>{previewImageUrl.value ? <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 surface-overlay"
                         onClick={($event: any) => { if ($event.target !== $event.currentTarget) return; previewImageUrl.value = '' }}>
                         <button className="absolute right-4 top-4 rounded-full bg-black/50 p-2 text-white transition-colors hover:bg-black/70 surface-control"
-                          onClick={($event: any) => previewImageUrl.value = ''}><Icon name="x" size="lg" strokeWidth={2} /></button>
+                          onClick={() => previewImageUrl.value = ''}><Icon name="x" size="lg" strokeWidth={2} /></button>
                         <img className="max-h-[90vh] max-w-[90vw] rounded-lg object-contain shadow-2xl"
                           src={previewImageUrl.value}
                           alt={t('admin.accounts.imageLightboxAlt')} />

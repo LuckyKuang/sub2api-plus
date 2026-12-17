@@ -1,8 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/views/admin/ops/components/OpsRequestDetailsModal.vue
 import { useSetup, ref, computed, watch, onBeforeUnmount, useI18n, cls, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import { useMediaQuery } from '@/lib/vueCompatServices'
 import { useClipboard } from '@/lib/vueCompatServices'
 import { useAppStore } from '@/lib/vueCompatServices'
@@ -11,6 +9,14 @@ import { parseTimeRangeMinutes, formatDateTime } from '../utils/opsFormatters'
 import { getAccountNameMap } from '../utils/accountNameMap'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
 import { Pagination } from '@/components/common/Pagination'
+
+export interface OpsRequestDetailsPreset {
+  title: string
+  kind?: OpsRequestDetailsParams['kind']
+  sort?: OpsRequestDetailsParams['sort']
+  min_duration_ms?: number
+  max_duration_ms?: number
+}
 
 interface Props {
   modelValue: boolean
@@ -26,25 +32,8 @@ interface Props {
 }
 
 export default function OpsRequestDetailsModal(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
-
-    interface OpsRequestDetailsPreset {
-      title: string
-      kind?: OpsRequestDetailsParams['kind']
-      sort?: OpsRequestDetailsParams['sort']
-      min_duration_ms?: number
-      max_duration_ms?: number
-    }
-
-    interface Props {
-      modelValue: boolean
-      timeRange: string
-      preset: OpsRequestDetailsPreset
-      platform?: string
-      groupId?: number | null
-      resumeState?: boolean
-    }
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
 
@@ -260,10 +249,10 @@ export default function OpsRequestDetailsModal(props: Props) {
                                     {row.request_id ? <div className="flex items-center gap-2">
                                         <span className="min-w-0 flex-1 truncate font-mono text-[11px] surface-muted" title={row.request_id}>{row.request_id}</span>
                                         <button className="shrink-0 rounded-md px-2 py-1 text-[10px] font-bold hover:surface-hover surface-control surface-muted"
-                                          onClick={($event: any) => handleCopyRequestId(row.request_id)}>{t('admin.ops.requestDetails.copy')}</button>
+                                          onClick={() => handleCopyRequestId(row.request_id)}>{t('admin.ops.requestDetails.copy')}</button>
                                       </div> : null}
                                     {row.kind === 'error' && row.error_id ? <button className="w-full rounded-lg bg-red-50/[0.15] px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-100/25 dark:bg-red-900/20 dark:text-red-300 dark:hover:bg-red-900/30"
-                                        onClick={($event: any) => openErrorDetail(row.error_id)}>{t('admin.ops.requestDetails.viewError')}</button> : null}
+                                        onClick={() => openErrorDetail(row.error_id)}>{t('admin.ops.requestDetails.viewError')}</button> : null}
                                   </div>))}
                               </div> : <table className="record-table min-w-full divide-y divide-[var(--surface-edge)]">
                                 <thead className="sticky top-0 z-10">
@@ -296,12 +285,12 @@ export default function OpsRequestDetailsModal(props: Props) {
                                         {row.request_id ? <div className="flex items-center gap-2">
                                             <span className="max-w-[220px] truncate font-mono text-[11px] surface-muted" title={row.request_id}>{row.request_id}</span>
                                             <button className="rounded-md px-2 py-1 text-[10px] font-bold hover:surface-hover surface-control surface-muted"
-                                              onClick={($event: any) => handleCopyRequestId(row.request_id)}>{t('admin.ops.requestDetails.copy')}</button>
+                                              onClick={() => handleCopyRequestId(row.request_id)}>{t('admin.ops.requestDetails.copy')}</button>
                                           </div> : <span className="text-xs surface-muted">-</span>}
                                       </td>
                                       <td className="whitespace-nowrap px-4 py-3 text-right">
                                         {row.kind === 'error' && row.error_id ? <button className="rounded-lg bg-red-50/[0.15] px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-100/25 dark:bg-red-900/20 dark:text-red-300 dark:hover:bg-red-900/30"
-                                            onClick={($event: any) => openErrorDetail(row.error_id)}>{t('admin.ops.requestDetails.viewError')}</button> : <span className="text-xs surface-muted">-</span>}
+                                            onClick={() => openErrorDetail(row.error_id)}>{t('admin.ops.requestDetails.viewError')}</button> : <span className="text-xs surface-muted">-</span>}
                                       </td>
                                     </tr>))}
                                 </tbody>

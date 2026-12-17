@@ -1,9 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/views/admin/ops/components/OpsConcurrencyCard.vue
 import { useSetup, ref, computed, watch, useI18n, cls, sty, vFor, withDefaults } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import opsAPI, { type OpsAccountAvailabilityStatsResponse, type OpsConcurrencyStatsResponse, type OpsUserConcurrencyStatsResponse } from '@/api/admin/ops'
 
 interface SummaryRow {
@@ -70,14 +68,8 @@ export default function OpsConcurrencyCard(rawProps: Props) {
   platformFilter: '',
   groupIdFilter: null
 })
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
-
-    interface Props {
-      platformFilter?: string
-      groupIdFilter?: number | null
-      refreshToken: number
-    }
 
     const { t } = useI18n()
 
@@ -375,7 +367,7 @@ export default function OpsConcurrencyCard(rawProps: Props) {
                   ? 'bg-blue-100/[0.15] text-blue-600 dark:bg-blue-900/30 dark:text-blue-400'
                   : 'surface-field text-gray-500 hover:surface-hover hover:text-gray-700 dark:text-gray-400 dark:hover:surface-hover dark:hover:text-gray-300')}
                     title={showByUser.value ? t('admin.ops.concurrency.switchToPlatform') : t('admin.ops.concurrency.switchToUser')}
-                    onClick={($event: any) => showByUser.value = !showByUser.value}>
+                    onClick={() => { showByUser.value = !showByUser.value }}>
                     <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round"
                         strokeLinejoin="round"

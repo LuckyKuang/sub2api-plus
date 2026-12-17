@@ -1,8 +1,6 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/user/monitor/ProviderIcon.vue
 import { useSetup, computed, sty, vFor, withDefaults } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import type { Provider } from '@/api/admin/channelMonitor'
 
 interface IconData {
@@ -22,7 +20,7 @@ export default function ProviderIcon(rawProps: Props) {
   const props = withDefaults(rawProps, {
   size: 20,
 })
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     // Provider SVG paths extracted from src/components/common/ModelIcon.vue (which
@@ -102,16 +100,18 @@ export default function ProviderIcon(rawProps: Props) {
     return { iconInfo, fallbackText }
   }, props)
   const { iconInfo, fallbackText } = $s
+  const info = iconInfo.value
+  const size = props.size ?? 20
   return (
     <>
-      {iconInfo.value ? <svg width={props.size}
-                height={props.size}
+      {info ? <svg width={size}
+                height={size}
                 viewBox="0 0 24 24"
                 xmlns="http://www.w3.org/2000/svg"
                 fill="currentColor"
                 fillRule="evenodd"
-                aria-hidden="true">{vFor(iconInfo.value.paths, (p, idx) => (<path d={p} key={idx}></path>))}</svg> : <span className="inline-flex items-center justify-center font-bold surface-muted"
-                style={sty({ width: `${props.size}px`, height: `${props.size}px`, fontSize: `${Math.round(props.size * 0.5)}px` })}>{fallbackText.value}</span>}
+                aria-hidden="true">{vFor(info.paths, (p, idx) => (<path d={p} key={idx}></path>))}</svg> : <span className="inline-flex items-center justify-center font-bold surface-muted"
+                style={sty({ width: `${size}px`, height: `${size}px`, fontSize: `${Math.round(size * 0.5)}px` })}>{fallbackText.value}</span>}
     </>
   )
 }

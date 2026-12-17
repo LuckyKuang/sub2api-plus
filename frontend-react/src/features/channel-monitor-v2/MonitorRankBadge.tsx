@@ -1,8 +1,6 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/features/channel-monitor-v2/MonitorRankBadge.vue
 import { useSetup, computed, useI18n, cls } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 
 interface Props {
   rank: number | null | undefined
@@ -13,7 +11,7 @@ interface Props {
 }
 
 export default function MonitorRankBadge(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()

@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/user/MonitorDetailDialog.vue
 import { useSetup, ref, watch, useI18n, cls, vFor } from '@/lib/vueCompat'
@@ -23,7 +22,7 @@ interface Props {
 }
 
 export default function MonitorDetailDialog(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
     const { t } = useI18n()
     const appStore = useAppStore()
@@ -65,9 +64,9 @@ export default function MonitorDetailDialog(props: Props) {
       <BaseDialog open={props.show}
               title={props.title}
               width="wide"
-              onClose={($event: any) => $emit('close')}
+              onClose={() => $emit('close')}
               footer={<Fragment><div className="flex justify-end">
-                  <button className="btn btn-secondary" onClick={($event: any) => $emit('close')}>{t('channelStatus.closeDetail')}</button>
+                  <button className="btn btn-secondary" onClick={() => $emit('close')}>{t('channelStatus.closeDetail')}</button>
                 </div></Fragment>}>
               {loading.value ? <div className="py-8 text-center text-sm surface-muted">{t('common.loading')}</div> : !detail.value ? <div className="py-8 text-center text-sm surface-muted">{t('channelStatus.detailLoadError')}</div> : <div className="record-table-scroll record-table-dialog-scroll table-container overflow-x-auto">
                   <table className="record-table table">

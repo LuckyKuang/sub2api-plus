@@ -1,8 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/user/UserConcurrencyCell.vue
 import { useSetup, computed, cls } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 
 interface Props {
   current: number
@@ -14,7 +12,7 @@ interface Props {
 }
 
 export default function UserConcurrencyCell(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     // Status color based on usage

@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/keys/GroupRateSummary.vue
 import { useSetup, computed, useI18n, cls, vFor } from '@/lib/vueCompat'
@@ -15,7 +14,7 @@ interface Props { group?: CatalogGroup; loading?: boolean; failed?: boolean; com
 }
 
 export default function GroupRateSummary(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -35,7 +34,7 @@ export default function GroupRateSummary(props: Props) {
       <section className={cls("min-w-0 space-y-2 text-xs", props.className)} aria-live="polite">
               {props.loading ? <p className="surface-muted">{t('common.loading')}</p> : props.failed || !summary.value || summary.value.status === 'unavailable' ? <div className="flex flex-wrap items-center gap-2 text-amber-700 dark:text-amber-300">
                   <span>{t('billingRates.unknown')}</span>
-                  {!props.compact ? <button className="btn btn-secondary btn-sm" type="button" onClick={($event: any) => emit('retry')}>{t('billingRates.retry')}</button> : null}
+                  {!props.compact ? <button className="btn btn-secondary btn-sm" type="button" onClick={() => emit('retry')}>{t('billingRates.retry')}</button> : null}
                 </div> : summary.value.status === 'empty' ? <p className="surface-muted">{t('billingRates.noModels')}</p> : <Fragment>{vFor(summary.value.entries, (entry) => (<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
                       data-rate-entry={`${entry.platform}:${entry.billing_unit}`}
                       key={`${entry.platform}:${entry.billing_unit}`}>

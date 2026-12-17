@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/keys/KeyTestModal.vue
 import { useSetup, ref, computed, watch, onBeforeUnmount, useI18n, cls, vFor, withDefaults } from '@/lib/vueCompat'
@@ -48,14 +47,8 @@ interface Props {
 
 export default function KeyTestModal(rawProps: Props) {
   const props = withDefaults(rawProps, { baseUrl: '' })
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
-
-    interface Props {
-      show: boolean
-      apiKey: ApiKey | null
-      baseUrl?: string
-    }
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
     const { t } = useI18n()
@@ -290,7 +283,7 @@ export default function KeyTestModal(rawProps: Props) {
       const startedAt = now()
       let request: KeyTestRequest
       try {
-        request = buildTestRequest(props.baseUrl, key.key, candidate, prompt.value.trim())
+        request = buildTestRequest(props.baseUrl ?? '', key.key, candidate, prompt.value.trim())
       } catch {
         clearTimeout(timer)
         testing.value = false
@@ -377,11 +370,11 @@ export default function KeyTestModal(rawProps: Props) {
       <BaseDialog open={props.show}
               title={t('keys.testModal.title')}
               width="normal"
-              onClose={($event: any) => emit('close')}
+              onClose={() => emit('close')}
               footer={<Fragment><div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   {showCostHint.value ? <p className="text-xs surface-muted" data-testid="key-test-cost-hint">{t('keys.testModal.costHint')}</p> : null}
                   <div className="flex justify-end gap-3">
-                    <button className="btn btn-secondary" type="button" onClick={($event: any) => emit('close')}>{t('common.close')}</button>
+                    <button className="btn btn-secondary" type="button" onClick={() => emit('close')}>{t('common.close')}</button>
                     <button className="btn btn-primary" type="button" data-testid="key-test-start" disabled={!canStart.value} onClick={startTest}>
                       <Icon className={cls(testing.value ? 'animate-spin' : '')} name={testing.value ? 'refresh' : 'play'} size="sm" />
                       {" "}
@@ -461,7 +454,7 @@ export default function KeyTestModal(rawProps: Props) {
                                         alt={t('keys.testModal.generatedImage', { index: index + 1 })}
                                         referrerPolicy="no-referrer"
                                         data-testid="key-test-output-image"
-                                        onError={($event: any) => handleImageError(image)} />
+                                        onError={() => handleImageError(image)} />
                                     </div>))}
                                 </div> : null}
                             </section> : null}</Fragment>}</Fragment>}

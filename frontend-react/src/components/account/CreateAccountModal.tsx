@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
 // Ported 1:1 from frontend/src/components/account/CreateAccountModal.vue
 import { useSetup, ref, reactive, computed, watch, useI18n, cls, sty, vFor, toNumber, chkChecked, chkNext, looseEq, onScopeDispose } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -143,6 +143,10 @@ interface OAuthFlowExposed {
   reset: () => void
 }
 
+interface CodexCLICreateSettingsHandle {
+  prepareCreate(): { enabled: boolean; config_toml: string } | null
+}
+
 interface ModelMapping {
   from: string
   to: string
@@ -172,7 +176,7 @@ interface Props {
 }
 
 export default function CreateAccountModal(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     // Type for exposed OAuthAuthorizationFlow component
@@ -180,7 +184,7 @@ export default function CreateAccountModal(props: Props) {
 
     const { t, locale } = useI18n()
     const browserTimeZone = getBrowserTimeZone()
-    const codexCLICreateSettings = ref<InstanceType<typeof CodexCLICreateSettings> | null>(null)
+    const codexCLICreateSettings = ref<CodexCLICreateSettingsHandle | null>(null)
     const codexCLIBridgeEnabled = ref(false)
     const codexCLITaskOnlyEnabled = ref(false)
     const codexCLIConfigTOML = ref('')
@@ -254,12 +258,6 @@ export default function CreateAccountModal(props: Props) {
       }
     })
 
-    interface Props {
-      show: boolean
-      proxies: Proxy[]
-      groups: AdminGroup[]
-    }
-
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
 
     const appStore = useAppStore()
@@ -313,8 +311,7 @@ export default function CreateAccountModal(props: Props) {
     const oauthInputMethod = ref<AuthInputMethod>('manual')
     const oauthAuthCodeVersion = ref(0)
     const currentOAuthInputMethod = (): AuthInputMethod => {
-      const exposed = oauthFlowRef.value?.inputMethod as unknown as { value?: AuthInputMethod } | AuthInputMethod | undefined
-      const childMethod = exposed && typeof exposed === 'object' && 'value' in exposed ? exposed.value : exposed
+      const childMethod = oauthFlowRef.value?.inputMethod
       return oauthInputMethod.value === 'manual' ? (childMethod ?? oauthInputMethod.value) : oauthInputMethod.value
     }
     const openaiDeviceCode = ref<{
@@ -342,7 +339,7 @@ export default function CreateAccountModal(props: Props) {
     const apiKeyBaseUrl = ref('https://api.anthropic.com')
     const stepFunUsageQuery = ref<ReturnType<typeof stepFunUsageQueryMode>>('')
     const apiKeyValue = ref('')
-    const stepFunOAuthSession = ref<string>()
+    const stepFunOAuthSession = ref<string | undefined>(undefined)
 
     // ── 国产供应商（Kimi / Zhipu / DeepSeek）账号类型、API 协议与端点 ──
     // 多协议供应商（国产厂商与走通用表单的供应商）的接入模式；OpenCode 用 openCodeAccountMode。
@@ -765,14 +762,14 @@ export default function CreateAccountModal(props: Props) {
     const bedrockSessionToken = ref('')
     const bedrockRegion = ref('us-east-1')
     const bedrockRegionOptions = [
-      { value: 'group:US', label: 'US', kind: 'group', disabled: true },
+      { value: 'group:US', label: 'US', kind: 'group' as const, disabled: true },
       { value: 'us-east-1', label: 'us-east-1 (N. Virginia)' },
       { value: 'us-east-2', label: 'us-east-2 (Ohio)' },
       { value: 'us-west-1', label: 'us-west-1 (N. California)' },
       { value: 'us-west-2', label: 'us-west-2 (Oregon)' },
       { value: 'us-gov-east-1', label: 'us-gov-east-1 (GovCloud US-East)' },
       { value: 'us-gov-west-1', label: 'us-gov-west-1 (GovCloud US-West)' },
-      { value: 'group:Europe', label: 'Europe', kind: 'group', disabled: true },
+      { value: 'group:Europe', label: 'Europe', kind: 'group' as const, disabled: true },
       { value: 'eu-west-1', label: 'eu-west-1 (Ireland)' },
       { value: 'eu-west-2', label: 'eu-west-2 (London)' },
       { value: 'eu-west-3', label: 'eu-west-3 (Paris)' },
@@ -781,7 +778,7 @@ export default function CreateAccountModal(props: Props) {
       { value: 'eu-south-1', label: 'eu-south-1 (Milan)' },
       { value: 'eu-south-2', label: 'eu-south-2 (Spain)' },
       { value: 'eu-north-1', label: 'eu-north-1 (Stockholm)' },
-      { value: 'group:Asia Pacific', label: 'Asia Pacific', kind: 'group', disabled: true },
+      { value: 'group:Asia Pacific', label: 'Asia Pacific', kind: 'group' as const, disabled: true },
       { value: 'ap-northeast-1', label: 'ap-northeast-1 (Tokyo)' },
       { value: 'ap-northeast-2', label: 'ap-northeast-2 (Seoul)' },
       { value: 'ap-northeast-3', label: 'ap-northeast-3 (Osaka)' },
@@ -789,9 +786,9 @@ export default function CreateAccountModal(props: Props) {
       { value: 'ap-south-2', label: 'ap-south-2 (Hyderabad)' },
       { value: 'ap-southeast-1', label: 'ap-southeast-1 (Singapore)' },
       { value: 'ap-southeast-2', label: 'ap-southeast-2 (Sydney)' },
-      { value: 'group:Canada', label: 'Canada', kind: 'group', disabled: true },
+      { value: 'group:Canada', label: 'Canada', kind: 'group' as const, disabled: true },
       { value: 'ca-central-1', label: 'ca-central-1 (Canada)' },
-      { value: 'group:South America', label: 'South America', kind: 'group', disabled: true },
+      { value: 'group:South America', label: 'South America', kind: 'group' as const, disabled: true },
       { value: 'sa-east-1', label: 'sa-east-1 (São Paulo)' }
     ]
     const bedrockForceGlobal = ref(false)
@@ -2113,8 +2110,8 @@ export default function CreateAccountModal(props: Props) {
 
     const parseVertexServiceAccountJson = () => applyVertexServiceAccountJson(vertexServiceAccountJson.value)
 
-    const handleVertexServiceAccountFile = async (event: Event) => {
-      const input = event.target as HTMLInputElement
+    const handleVertexServiceAccountFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+      const input = event.currentTarget
       const file = input.files?.[0]
       if (!file) return
       try {
@@ -2124,7 +2121,7 @@ export default function CreateAccountModal(props: Props) {
       }
     }
 
-    const handleVertexServiceAccountDrop = async (event: DragEvent) => {
+    const handleVertexServiceAccountDrop = async (event: React.DragEvent<HTMLDivElement>) => {
       vertexServiceAccountDragActive.value = false
       const file = event.dataTransfer?.files?.[0]
       if (!file) return
@@ -3874,7 +3871,7 @@ export default function CreateAccountModal(props: Props) {
                 </div> : null}
               <form className="space-y-5"
                 id="create-account-form"
-                onSubmit={($event: any) => { $event.preventDefault(); handleSubmit($event) }}
+                onSubmit={($event: any) => { $event.preventDefault(); handleSubmit() }}
                 style={sty({ display: (step.value === 1) ? undefined : 'none' })}>
                 <OutboundIdentityEditor platform={form.platform}
                   accountType={form.type}
@@ -3894,7 +3891,7 @@ export default function CreateAccountModal(props: Props) {
                 <div>
                   <label className="input-label">{t('admin.accounts.notes')}</label>
                   <textarea className="input"
-                    rows="3"
+                    rows={3}
                     placeholder={t('admin.accounts.notesPlaceholder')}
                     value={form.notes ?? ''}
                     onChange={($event: any) => { form.notes = $event.target.value }}></textarea>
@@ -3910,7 +3907,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
                   ])}
                       type="button"
-                      onClick={($event: any) => form.platform = 'anthropic'}><Icon name="sparkles" size="sm" />{" Anthropic "}</button>
+                      onClick={() => form.platform = 'anthropic'}><Icon name="sparkles" size="sm" />{" Anthropic "}</button>
                     <button className={cls([
                     'flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-all',
                     form.platform === 'openai'
@@ -3918,7 +3915,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
                   ])}
                       type="button"
-                      onClick={($event: any) => form.platform = 'openai'}>
+                      onClick={() => form.platform = 'openai'}>
                       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"></path>
                       </svg>
@@ -3931,7 +3928,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
                   ])}
                       type="button"
-                      onClick={($event: any) => form.platform = 'gemini'}>
+                      onClick={() => form.platform = 'gemini'}>
                       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 2l1.5 6.5L20 10l-6.5 1.5L12 18l-1.5-6.5L4 10l6.5-1.5L12 2z"></path>
                       </svg>
@@ -3944,7 +3941,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
                   ])}
                       type="button"
-                      onClick={($event: any) => form.platform = 'antigravity'}><Icon name="cloud" size="sm" />{" Antigravity "}</button>
+                      onClick={() => form.platform = 'antigravity'}><Icon name="cloud" size="sm" />{" Antigravity "}</button>
                     <button className={cls([
                     'flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-all',
                     form.platform === 'grok'
@@ -3952,7 +3949,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
                   ])}
                       type="button"
-                      onClick={($event: any) => form.platform = 'grok'}><PlatformIcon platform="grok" size="sm" />{" Grok "}</button>
+                      onClick={() => form.platform = 'grok'}><PlatformIcon platform="grok" size="sm" />{" Grok "}</button>
                     <button className={cls([
                     'flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-all',
                     form.platform === 'typesafe'
@@ -3960,7 +3957,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
                   ])}
                       type="button"
-                      onClick={($event: any) => selectTypeSafePlatform()}><PlatformIcon platform="typesafe" size="sm" />{" TypeSafe / Jev "}</button>
+                      onClick={selectTypeSafePlatform}><PlatformIcon platform="typesafe" size="sm" />{" TypeSafe / Jev "}</button>
                   </div>
                   <div className="mt-2 flex flex-wrap rounded-lg surface-inset p-1" data-testid="platform-row-cn">
                     <button className={cls([
@@ -3970,7 +3967,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
                   ])}
                       type="button"
-                      onClick={($event: any) => selectCNPlatform('kimi')}><PlatformIcon platform="kimi" size="sm" />{" Kimi "}</button>
+                      onClick={() => selectCNPlatform('kimi')}><PlatformIcon platform="kimi" size="sm" />{" Kimi "}</button>
                     <button className={cls([
                     'flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-all',
                     form.platform === 'zhipu'
@@ -3978,7 +3975,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
                   ])}
                       type="button"
-                      onClick={($event: any) => selectCNPlatform('zhipu')}><PlatformIcon platform="zhipu" size="sm" />{" Zhipu GLM "}</button>
+                      onClick={() => selectCNPlatform('zhipu')}><PlatformIcon platform="zhipu" size="sm" />{" Zhipu GLM "}</button>
                     <button className={cls([
                     'flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-all',
                     form.platform === 'deepseek'
@@ -3986,7 +3983,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
                   ])}
                       type="button"
-                      onClick={($event: any) => selectCNPlatform('deepseek')}><PlatformIcon platform="deepseek" size="sm" />{" DeepSeek "}</button>
+                      onClick={() => selectCNPlatform('deepseek')}><PlatformIcon platform="deepseek" size="sm" />{" DeepSeek "}</button>
                     <button className={cls([
                     'flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-all',
                     form.platform === 'minimax'
@@ -3994,7 +3991,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
                   ])}
                       type="button"
-                      onClick={($event: any) => selectCNPlatform('minimax')}><PlatformIcon platform="minimax" size="sm" />{" MiniMax "}</button>
+                      onClick={() => selectCNPlatform('minimax')}><PlatformIcon platform="minimax" size="sm" />{" MiniMax "}</button>
                     <button className={cls([
                     'flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-all',
                     form.platform === 'stepfun'
@@ -4002,7 +3999,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
                   ])}
                       type="button"
-                      onClick={($event: any) => selectCNPlatform('stepfun')}><PlatformIcon platform="stepfun" size="sm" />{" StepFun "}</button>
+                      onClick={() => selectCNPlatform('stepfun')}><PlatformIcon platform="stepfun" size="sm" />{" StepFun "}</button>
                   </div>
                   <div className="mt-2 flex flex-wrap rounded-lg surface-inset p-1" data-testid="platform-row-aggregators">
                     <button className={cls([
@@ -4013,7 +4010,7 @@ export default function CreateAccountModal(props: Props) {
                   ])}
                       type="button"
                       data-testid="platform-button-opencode_go"
-                      onClick={($event: any) => selectOpenCodeGoPlatform()}><PlatformIcon platform="opencode_go" size="sm" />{" OpenCode "}</button>
+                      onClick={selectOpenCodeGoPlatform}><PlatformIcon platform="opencode_go" size="sm" />{" OpenCode "}</button>
                     {vFor(extraMultiProtocolPlatforms.value, (spec) => (<button className={cls([
                     'flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-all',
                     form.platform === spec.id
@@ -4022,7 +4019,7 @@ export default function CreateAccountModal(props: Props) {
                   ])}
                         type="button"
                         data-testid={`platform-button-${spec.id}`}
-                        onClick={($event: any) => selectGenericMultiProtocolPlatform(spec.id)}
+                        onClick={() => selectGenericMultiProtocolPlatform(spec.id)}
                         key={spec.id}><PlatformIcon platform={spec.id} size="sm" />{" "}{spec.display_name}</button>))}
                     <button className={cls([
                     'flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-all',
@@ -4031,7 +4028,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
                   ])}
                       type="button"
-                      onClick={($event: any) => selectOllamaCloudPlatform()}><PlatformIcon platform="ollama_cloud" size="sm" />{" Ollama "}</button>
+                      onClick={selectOllamaCloudPlatform}><PlatformIcon platform="ollama_cloud" size="sm" />{" Ollama "}</button>
                   </div>
                 </div>
                 {form.platform === 'anthropic' ? <div>
@@ -4044,7 +4041,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'border-[var(--surface-edge)] hover:border-orange-300 dark:hover:border-orange-700'
                   ])}
                         type="button"
-                        onClick={($event: any) => accountCategory.value = 'oauth-based'}>
+                        onClick={() => accountCategory.value = 'oauth-based'}>
                         <div className={cls([
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                       accountCategory.value === 'oauth-based'
@@ -4063,7 +4060,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'border-[var(--surface-edge)] hover:border-purple-300 dark:hover:border-purple-700'
                   ])}
                         type="button"
-                        onClick={($event: any) => accountCategory.value = 'apikey'}>
+                        onClick={() => accountCategory.value = 'apikey'}>
                         <div className={cls([
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                       accountCategory.value === 'apikey'
@@ -4082,7 +4079,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'border-[var(--surface-edge)] hover:border-amber-300 dark:hover:border-amber-700'
                   ])}
                         type="button"
-                        onClick={($event: any) => accountCategory.value = 'bedrock'}>
+                        onClick={() => accountCategory.value = 'bedrock'}>
                         <div className={cls([
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                       accountCategory.value === 'bedrock'
@@ -4101,7 +4098,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'border-[var(--surface-edge)] hover:border-sky-300 dark:hover:border-sky-700'
                   ])}
                         type="button"
-                        onClick={($event: any) => accountCategory.value = 'service_account'}>
+                        onClick={() => accountCategory.value = 'service_account'}>
                         <div className={cls([
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                       accountCategory.value === 'service_account'
@@ -4126,7 +4123,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'border-[var(--surface-edge)] hover:border-green-300 dark:hover:border-green-700'
                   ])}
                         type="button"
-                        onClick={($event: any) => accountCategory.value = 'oauth-based'}>
+                        onClick={() => accountCategory.value = 'oauth-based'}>
                         <div className={cls([
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                       accountCategory.value === 'oauth-based'
@@ -4145,7 +4142,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'border-[var(--surface-edge)] hover:border-purple-300 dark:hover:border-purple-700'
                   ])}
                         type="button"
-                        onClick={($event: any) => accountCategory.value = 'apikey'}>
+                        onClick={() => accountCategory.value = 'apikey'}>
                         <div className={cls([
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                       accountCategory.value === 'apikey'
@@ -4169,7 +4166,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'border-[var(--surface-edge)] hover:border-zinc-400 dark:hover:border-zinc-600'
                   ])}
                         type="button"
-                        onClick={($event: any) => accountCategory.value = 'oauth-based'}>
+                        onClick={() => accountCategory.value = 'oauth-based'}>
                         <div className={cls([
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                       accountCategory.value === 'oauth-based'
@@ -4189,7 +4186,7 @@ export default function CreateAccountModal(props: Props) {
                   ])}
                         type="button"
                         data-testid="grok-account-type-api-key"
-                        onClick={($event: any) => accountCategory.value = 'apikey'}>
+                        onClick={() => accountCategory.value = 'apikey'}>
                         <div className={cls([
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                       accountCategory.value === 'apikey'
@@ -4213,7 +4210,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'border-[var(--surface-edge)] hover:border-gray-400 dark:hover:border-gray-600'
                   ])}
                         type="button"
-                        onClick={($event: any) => openCodeAccountMode.value = 'zen'}>
+                        onClick={() => openCodeAccountMode.value = 'zen'}>
                         <div className={cls([
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                       openCodeAccountMode.value === 'zen' ? cnAccentIconClass.value : 'surface-inset text-gray-500 dark:text-gray-400'
@@ -4230,7 +4227,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'border-[var(--surface-edge)] hover:border-gray-400 dark:hover:border-gray-600'
                   ])}
                         type="button"
-                        onClick={($event: any) => openCodeAccountMode.value = 'go'}>
+                        onClick={() => openCodeAccountMode.value = 'go'}>
                         <div className={cls([
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                       openCodeAccountMode.value === 'go' ? cnAccentIconClass.value : 'surface-inset text-gray-500 dark:text-gray-400'
@@ -4252,7 +4249,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'border-gray-200 hover:border-gray-400 dark:border-dark-600 dark:hover:border-gray-600'
                   ])}
                         type="button"
-                        onClick={($event: any) => ollamaAccountMode.value = 'ollama_legacy'}>
+                        onClick={() => ollamaAccountMode.value = 'ollama_legacy'}>
                         <div className={cls([
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                       ollamaAccountMode.value === 'ollama_legacy'
@@ -4271,7 +4268,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'border-gray-200 hover:border-gray-400 dark:border-dark-600 dark:hover:border-gray-600'
                   ])}
                         type="button"
-                        onClick={($event: any) => ollamaAccountMode.value = 'ollama_credits'}>
+                        onClick={() => ollamaAccountMode.value = 'ollama_credits'}>
                         <div className={cls([
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                       ollamaAccountMode.value === 'ollama_credits'
@@ -4293,16 +4290,16 @@ export default function CreateAccountModal(props: Props) {
                           placeholder={t('admin.accounts.ollamaCloud.accountMode.monthlyCreditUsdPlaceholder')}
                           data-testid="ollama-monthly-credit-usd"
                           value={ollamaMonthlyCreditUsdInput.value ?? ''}
-                          onChange={($event: any) => { ollamaMonthlyCreditUsdInput.value = toNumber($event.target.value) }} />
+                          onChange={($event: any) => { ollamaMonthlyCreditUsdInput.value = $event.target.value }} />
                         <div className="mt-2 flex gap-2">
                           <button className="rounded-md border border-gray-200 px-3 py-1 text-xs font-medium text-gray-600 transition-all hover:border-stone-400 hover:text-stone-600 dark:border-dark-600 dark:text-gray-400 dark:hover:border-stone-500 dark:hover:text-stone-300"
                             type="button"
                             data-testid="ollama-credit-preset-60"
-                            onClick={($event: any) => ollamaMonthlyCreditUsdInput.value = '60'}>{" 60 "}</button>
+                            onClick={() => ollamaMonthlyCreditUsdInput.value = '60'}>{" 60 "}</button>
                           <button className="rounded-md border border-gray-200 px-3 py-1 text-xs font-medium text-gray-600 transition-all hover:border-stone-400 hover:text-stone-600 dark:border-dark-600 dark:text-gray-400 dark:hover:border-stone-500 dark:hover:text-stone-300"
                             type="button"
                             data-testid="ollama-credit-preset-300"
-                            onClick={($event: any) => ollamaMonthlyCreditUsdInput.value = '300'}>{" 300 "}</button>
+                            onClick={() => ollamaMonthlyCreditUsdInput.value = '300'}>{" 300 "}</button>
                         </div>
                       </div> : null}
                   </div> : null}
@@ -4316,7 +4313,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'border-[var(--surface-edge)] hover:border-gray-400 dark:hover:border-gray-600'
                   ])}
                           type="button"
-                          onClick={($event: any) => accountMode.value = mode}
+                          onClick={() => accountMode.value = mode}
                           key={mode}>
                           <div className={cls([
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
@@ -4336,7 +4333,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'border-[var(--surface-edge)] hover:border-gray-400 dark:hover:border-gray-600'
                   ])}
                         type="button"
-                        onClick={($event: any) => accountMode.value = 'payg'}>
+                        onClick={() => accountMode.value = 'payg'}>
                         <div className={cls([
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                       accountMode.value === 'payg'
@@ -4355,7 +4352,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'border-[var(--surface-edge)] hover:border-gray-400 dark:hover:border-gray-600'
                   ])}
                           type="button"
-                          onClick={($event: any) => accountMode.value = 'coding'}>
+                          onClick={() => accountMode.value = 'coding'}>
                           <div className={cls([
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                       accountMode.value === 'coding'
@@ -4379,7 +4376,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'border-[var(--surface-edge)] hover:border-gray-400 dark:hover:border-gray-600'
                   ])}
                           type="button"
-                          onClick={($event: any) => apiProtocol.value = opt.value}
+                          onClick={() => apiProtocol.value = opt.value}
                           key={opt.value}>
                           <div className={cls([
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
@@ -4443,7 +4440,7 @@ export default function CreateAccountModal(props: Props) {
                       <label className="input-label">{t('admin.accounts.accountType')}</label>
                       <button className="flex items-center gap-1 rounded px-2 py-1 text-xs text-blue-600 hover:bg-blue-50/25 dark:text-blue-400 dark:hover:bg-blue-900/20 surface-control"
                         type="button"
-                        onClick={($event: any) => showGeminiHelpDialog.value = true}>
+                        onClick={() => showGeminiHelpDialog.value = true}>
                         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                           <path strokeLinecap="round"
                             strokeLinejoin="round"
@@ -4461,7 +4458,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'border-[var(--surface-edge)] hover:border-blue-300 dark:hover:border-blue-700'
                   ])}
                         type="button"
-                        onClick={($event: any) => accountCategory.value = 'oauth-based'}>
+                        onClick={() => accountCategory.value = 'oauth-based'}>
                         <div className={cls([
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                       accountCategory.value === 'oauth-based'
@@ -4480,7 +4477,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'border-[var(--surface-edge)] hover:border-purple-300 dark:hover:border-purple-700'
                   ])}
                         type="button"
-                        onClick={($event: any) => accountCategory.value = 'apikey'}>
+                        onClick={() => accountCategory.value = 'apikey'}>
                         <div className={cls([
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                       accountCategory.value === 'apikey'
@@ -4505,7 +4502,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'border-[var(--surface-edge)] hover:border-sky-300 dark:hover:border-sky-700'
                   ])}
                         type="button"
-                        onClick={($event: any) => accountCategory.value = 'service_account'}>
+                        onClick={() => accountCategory.value = 'service_account'}>
                         <div className={cls([
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                       accountCategory.value === 'service_account'
@@ -4539,7 +4536,7 @@ export default function CreateAccountModal(props: Props) {
                         : 'border-[var(--surface-edge)] hover:border-purple-300 dark:hover:border-purple-700'
                     ])}
                             type="button"
-                            onClick={($event: any) => handleSelectGeminiOAuthType('google_one')}>
+                            onClick={() => handleSelectGeminiOAuthType('google_one')}>
                             <div className={cls([
                         'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                         geminiOAuthType.value === 'google_one'
@@ -4562,7 +4559,7 @@ export default function CreateAccountModal(props: Props) {
                         : 'border-[var(--surface-edge)] hover:border-blue-300 dark:hover:border-blue-700'
                     ])}
                             type="button"
-                            onClick={($event: any) => handleSelectGeminiOAuthType('code_assist')}>
+                            onClick={() => handleSelectGeminiOAuthType('code_assist')}>
                             <div className={cls([
                         'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                         geminiOAuthType.value === 'code_assist'
@@ -4590,7 +4587,7 @@ export default function CreateAccountModal(props: Props) {
                         <div className="mt-3">
                           <button className="flex items-center gap-2 text-sm hover:text-gray-900 dark:hover:text-gray-200 surface-control surface-muted"
                             type="button"
-                            onClick={($event: any) => showAdvancedOAuth.value = !showAdvancedOAuth.value}>
+                            onClick={() => showAdvancedOAuth.value = !showAdvancedOAuth.value}>
                             <svg className={cls(['h-4 w-4 transition-transform', showAdvancedOAuth.value ? 'rotate-90' : ''])}
                               fill="none"
                               viewBox="0 0 24 24"
@@ -4613,7 +4610,7 @@ export default function CreateAccountModal(props: Props) {
                     ])}
                               type="button"
                               disabled={!geminiAIStudioOAuthEnabled.value}
-                              onClick={($event: any) => handleSelectGeminiOAuthType('ai_studio')}>
+                              onClick={() => handleSelectGeminiOAuthType('ai_studio')}>
                               <div className={cls([
                         'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                         geminiOAuthType.value === 'ai_studio'
@@ -4667,7 +4664,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'border-[var(--surface-edge)] hover:border-purple-300 dark:hover:border-purple-700'
                   ])}
                         type="button"
-                        onClick={($event: any) => antigravityAccountType.value = 'oauth'}>
+                        onClick={() => antigravityAccountType.value = 'oauth'}>
                         <div className={cls([
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                       antigravityAccountType.value === 'oauth'
@@ -4686,7 +4683,7 @@ export default function CreateAccountModal(props: Props) {
                       : 'border-[var(--surface-edge)] hover:border-purple-300 dark:hover:border-purple-700'
                   ])}
                         type="button"
-                        onClick={($event: any) => antigravityAccountType.value = 'upstream'}>
+                        onClick={() => antigravityAccountType.value = 'upstream'}>
                         <div className={cls([
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                       antigravityAccountType.value === 'upstream'
@@ -4780,7 +4777,7 @@ export default function CreateAccountModal(props: Props) {
                               <Select aria-required="true"
                                 triggerClass="font-mono"
                                 searchable={false}
-                                options={VERTEX_LOCATION_OPTIONS.flatMap(group => [{ value: 'group:' + group.label, label: group.label, kind: 'group', disabled: true }, ...group.options.map(option => ({ value: option.value, label: option.label }))])}
+                                options={VERTEX_LOCATION_OPTIONS.flatMap(group => [{ value: 'group:' + group.label, label: group.label, kind: 'group' as const, disabled: true }, ...group.options.map(option => ({ value: option.value, label: option.label }))])}
                                 value={vertexLocation.value}
                                 onChange={(v: any) => { vertexLocation.value = v }} />
                               <p className="input-hint">{t('admin.accounts.vertexLocationHint')}</p>
@@ -4791,7 +4788,7 @@ export default function CreateAccountModal(props: Props) {
                             type="file"
                             accept="application/json,.json"
                             onChange={handleVertexServiceAccountFile}
-                            ref={vertexServiceAccountFileInput} />
+                            ref={__refSetter(vertexServiceAccountFileInput)} />
                           <div className={cls([
                       'rounded-lg border-2 border-dashed px-4 py-5 transition-colors',
                       vertexServiceAccountDragActive.value
@@ -4816,7 +4813,7 @@ export default function CreateAccountModal(props: Props) {
                               </div>
                               <button className="btn btn-secondary shrink-0"
                                 type="button"
-                                onClick={($event: any) => vertexServiceAccountFileInput.value?.click()}><Icon name="upload" size="sm" />{" "}{t('admin.accounts.vertexSaJsonSelectBtn')}</button>
+                                onClick={() => vertexServiceAccountFileInput.value?.click()}><Icon name="upload" size="sm" />{" "}{t('admin.accounts.vertexSaJsonSelectBtn')}</button>
                             </div>
                             {vertexClientEmail.value ? <div className="mt-3 rounded-lg border border-sky-200 surface-inset px-3 py-2 text-xs text-sky-900 dark:border-sky-800/50 dark:text-sky-200">
                                 <div className="truncate">{"Project ID: "}<span className="font-mono">{vertexProjectId.value}</span></div>
@@ -4839,7 +4836,7 @@ export default function CreateAccountModal(props: Props) {
                             <Select aria-required="true"
                               triggerClass="font-mono"
                               searchable={false}
-                              options={VERTEX_LOCATION_OPTIONS.flatMap(group => [{ value: 'group:' + group.label, label: group.label, kind: 'group', disabled: true }, ...group.options.map(option => ({ value: option.value, label: option.label }))])}
+                              options={VERTEX_LOCATION_OPTIONS.flatMap(group => [{ value: 'group:' + group.label, label: group.label, kind: 'group' as const, disabled: true }, ...group.options.map(option => ({ value: option.value, label: option.label }))])}
                               value={vertexLocation.value}
                               onChange={(v: any) => { vertexLocation.value = v }} />
                             <p className="input-hint">{t('admin.accounts.vertexLocationHint')}</p>
@@ -4876,7 +4873,7 @@ export default function CreateAccountModal(props: Props) {
                                   onChange={($event: any) => { mapping.to = $event.target.value }} />
                                 <button className="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50/25 hover:text-red-600 dark:hover:bg-red-900/20 surface-control"
                                   type="button"
-                                  onClick={($event: any) => removeAntigravityModelMapping(index)}>
+                                  onClick={() => removeAntigravityModelMapping(index)}>
                                   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round"
                                       strokeLinejoin="round"
@@ -4901,7 +4898,7 @@ export default function CreateAccountModal(props: Props) {
                       <div className="flex flex-wrap gap-2">
                         {vFor(antigravityPresetMappings.value, (preset) => (<button className={cls(['rounded-lg px-3 py-1 text-xs transition-colors', preset.color])}
                             type="button"
-                            onClick={($event: any) => addAntigravityPresetMapping(preset.from, preset.to)}
+                            onClick={() => addAntigravityPresetMapping(preset.from, preset.to)}
                             key={preset.label}>{" + "}{preset.label}</button>))}
                       </div>
                     </div>
@@ -4993,7 +4990,7 @@ export default function CreateAccountModal(props: Props) {
                           : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                       ])}
                               type="button"
-                              onClick={($event: any) => modelRestrictionMode.value = 'whitelist'}>
+                              onClick={() => modelRestrictionMode.value = 'whitelist'}>
                               <svg className="mr-1.5 inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                               </svg>
@@ -5007,7 +5004,7 @@ export default function CreateAccountModal(props: Props) {
                           : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                       ])}
                               type="button"
-                              onClick={($event: any) => modelRestrictionMode.value = 'mapping'}>
+                              onClick={() => modelRestrictionMode.value = 'mapping'}>
                               <svg className="mr-1.5 inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path>
                               </svg>
@@ -5019,7 +5016,7 @@ export default function CreateAccountModal(props: Props) {
                                 platform={form.platform}
                                 syncCredentials={syncPreviewCredentials.value}
                                 oauthSessionId={stepFunOAuthSession.value}
-                                onUpstreamSynced={($event: any) => upstreamModelsPreviewed.value = true}
+                                onUpstreamSynced={() => upstreamModelsPreviewed.value = true}
                                 modelValue={allowedModels.value}
                                 onUpdateModelValue={(v: any) => { allowedModels.value = v }} />
                               <p className="text-xs surface-muted">
@@ -5057,7 +5054,7 @@ export default function CreateAccountModal(props: Props) {
                                         onChange={($event: any) => { mapping.to = $event.target.value }} />
                                       <button className="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50/25 hover:text-red-600 dark:hover:bg-red-900/20 surface-control"
                                         type="button"
-                                        onClick={($event: any) => removeModelMapping(index)}>
+                                        onClick={() => removeModelMapping(index)}>
                                         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                           <path strokeLinecap="round"
                                             strokeLinejoin="round"
@@ -5079,7 +5076,7 @@ export default function CreateAccountModal(props: Props) {
                               <div className="flex flex-wrap gap-2">
                                 {vFor(presetMappings.value, (preset) => (<button className={cls(['rounded-lg px-3 py-1 text-xs transition-colors', preset.color])}
                                     type="button"
-                                    onClick={($event: any) => addPresetMapping(preset.from, preset.to)}
+                                    onClick={() => addPresetMapping(preset.from, preset.to)}
                                     key={preset.label}>{" + "}{preset.label}</button>))}
                               </div>
                             </div>}</Fragment>}
@@ -5182,7 +5179,7 @@ export default function CreateAccountModal(props: Props) {
                           : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                       ])}
                                 type="button"
-                                onClick={($event: any) => toggleErrorCode(code.value)}
+                                onClick={() => toggleErrorCode(code.value)}
                                 key={code.value}>{code.value}{" "}{code.label}</button>))}
                           </div>
                           <div className="flex items-center gap-2">
@@ -5191,7 +5188,7 @@ export default function CreateAccountModal(props: Props) {
                               min="100"
                               max="599"
                               placeholder={t('admin.accounts.enterErrorCode')}
-                              onKeyUp={($event: any) => { if ($event.key !== "Enter") return; addCustomErrorCode($event) }}
+                              onKeyUp={($event: any) => { if ($event.key !== "Enter") return; addCustomErrorCode() }}
                               value={customErrorCodeInput.value ?? ''}
                               onChange={($event: any) => { customErrorCodeInput.value = toNumber($event.target.value) }} />
                             <button className="btn btn-secondary px-3" type="button" onClick={addCustomErrorCode}>
@@ -5207,7 +5204,7 @@ export default function CreateAccountModal(props: Props) {
                                 {" "}
                                 <button className="hover:text-red-900 dark:hover:text-red-300 surface-control"
                                   type="button"
-                                  onClick={($event: any) => removeErrorCode(code)}><Icon name="x" size="sm" strokeWidth={2} /></button>
+                                  onClick={() => removeErrorCode(code)}><Icon name="x" size="sm" strokeWidth={2} /></button>
                               </span>))}
                             {selectedErrorCodes.value.length === 0 ? <span className="text-xs surface-muted">{t('admin.accounts.noneSelectedUsesDefault')}</span> : null}
                           </div>
@@ -5316,7 +5313,7 @@ export default function CreateAccountModal(props: Props) {
                         : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                     ])}
                           type="button"
-                          onClick={($event: any) => modelRestrictionMode.value = 'whitelist'}>{t('admin.accounts.modelWhitelist')}</button>
+                          onClick={() => modelRestrictionMode.value = 'whitelist'}>{t('admin.accounts.modelWhitelist')}</button>
                         <button className={cls([
                       'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
                       modelRestrictionMode.value === 'mapping'
@@ -5324,13 +5321,13 @@ export default function CreateAccountModal(props: Props) {
                         : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                     ])}
                           type="button"
-                          onClick={($event: any) => modelRestrictionMode.value = 'mapping'}>{t('admin.accounts.modelMapping')}</button>
+                          onClick={() => modelRestrictionMode.value = 'mapping'}>{t('admin.accounts.modelMapping')}</button>
                       </div>
                       {modelRestrictionMode.value === 'whitelist' ? <div>
                           <ModelWhitelistSelector modelMappings={modelMappings.value}
                             platform="anthropic"
                             syncCredentials={syncPreviewCredentials.value}
-                            onUpstreamSynced={($event: any) => upstreamModelsPreviewed.value = true}
+                            onUpstreamSynced={() => upstreamModelsPreviewed.value = true}
                             modelValue={allowedModels.value}
                             onUpdateModelValue={(v: any) => { allowedModels.value = v }} />
                           <p className="text-xs surface-muted">
@@ -5353,15 +5350,15 @@ export default function CreateAccountModal(props: Props) {
                                 onChange={($event: any) => { mapping.to = $event.target.value }} />
                               <button className="text-red-500 hover:text-red-700 surface-control"
                                 type="button"
-                                onClick={($event: any) => modelMappings.value.splice(index, 1)}><Icon name="trash" size="sm" /></button>
+                                onClick={() => modelMappings.value.splice(index, 1)}><Icon name="trash" size="sm" /></button>
                             </div>))}
                           <button className="btn btn-secondary text-sm"
                             type="button"
-                            onClick={($event: any) => modelMappings.value.push({ from: '', to: '' })}>{" + "}{t('admin.accounts.addMapping')}</button>
+                            onClick={() => modelMappings.value.push({ from: '', to: '' })}>{" + "}{t('admin.accounts.addMapping')}</button>
                           <div className="flex flex-wrap gap-2">
                             {vFor(bedrockPresets.value, (preset) => (<button className={cls(['rounded-lg px-3 py-1 text-xs transition-colors', preset.color])}
                                 type="button"
-                                onClick={($event: any) => addPresetMapping(preset.from, preset.to)}
+                                onClick={() => addPresetMapping(preset.from, preset.to)}
                                 key={preset.from}>{" + "}{preset.label}</button>))}
                           </div>
                         </div>}
@@ -5418,7 +5415,7 @@ export default function CreateAccountModal(props: Props) {
                     <QuotaLimitCard totalLimit={editQuotaLimit.value}
                       dailyLimit={editQuotaDailyLimit.value}
                       weeklyLimit={editQuotaWeeklyLimit.value}
-                      quotaNotifyGlobalEnabled={quotaNotifyGlobalEnabled}
+                      quotaNotifyGlobalEnabled={quotaNotifyGlobalEnabled.value}
                       quotaNotifyDailyEnabled={quotaNotifyState.daily.enabled}
                       quotaNotifyDailyThreshold={quotaNotifyState.daily.threshold}
                       quotaNotifyDailyThresholdType={quotaNotifyState.daily.thresholdType}
@@ -5460,7 +5457,7 @@ export default function CreateAccountModal(props: Props) {
                     <QuotaLimitCard totalLimit={editQuotaLimit.value}
                       dailyLimit={editQuotaDailyLimit.value}
                       weeklyLimit={editQuotaWeeklyLimit.value}
-                      quotaNotifyGlobalEnabled={quotaNotifyGlobalEnabled}
+                      quotaNotifyGlobalEnabled={quotaNotifyGlobalEnabled.value}
                       quotaNotifyDailyEnabled={quotaNotifyState.daily.enabled}
                       quotaNotifyDailyThreshold={quotaNotifyState.daily.threshold}
                       quotaNotifyDailyThresholdType={quotaNotifyState.daily.thresholdType}
@@ -5548,7 +5545,7 @@ export default function CreateAccountModal(props: Props) {
                         : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                     ])}
                             type="button"
-                            onClick={($event: any) => modelRestrictionMode.value = 'whitelist'}>{t('admin.accounts.modelWhitelist')}</button>
+                            onClick={() => modelRestrictionMode.value = 'whitelist'}>{t('admin.accounts.modelWhitelist')}</button>
                           <button className={cls([
                       'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
                       modelRestrictionMode.value === 'mapping'
@@ -5556,12 +5553,12 @@ export default function CreateAccountModal(props: Props) {
                         : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                     ])}
                             type="button"
-                            onClick={($event: any) => modelRestrictionMode.value = 'mapping'}>{t('admin.accounts.modelMapping')}</button>
+                            onClick={() => modelRestrictionMode.value = 'mapping'}>{t('admin.accounts.modelMapping')}</button>
                         </div>{modelRestrictionMode.value === 'whitelist' ? <div>
                             <ModelWhitelistSelector modelMappings={modelMappings.value}
                               platform={form.platform}
                               syncCredentials={syncPreviewCredentials.value}
-                              onUpstreamSynced={($event: any) => upstreamModelsPreviewed.value = true}
+                              onUpstreamSynced={() => upstreamModelsPreviewed.value = true}
                               modelValue={allowedModels.value}
                               onUpdateModelValue={(v: any) => { allowedModels.value = v }} />
                             <p className="text-xs surface-muted">
@@ -5590,7 +5587,7 @@ export default function CreateAccountModal(props: Props) {
                                       onChange={($event: any) => { mapping.to = $event.target.value }} />
                                     <button className="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50/25 hover:text-red-600 dark:hover:bg-red-900/20 surface-control"
                                       type="button"
-                                      onClick={($event: any) => removeModelMapping(index)}>
+                                      onClick={() => removeModelMapping(index)}>
                                       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path strokeLinecap="round"
                                           strokeLinejoin="round"
@@ -5606,7 +5603,7 @@ export default function CreateAccountModal(props: Props) {
                             <div className="flex flex-wrap gap-2">
                               {vFor(presetMappings.value, (preset) => (<button className={cls(['rounded-lg px-3 py-1 text-xs transition-colors', preset.color])}
                                   type="button"
-                                  onClick={($event: any) => addPresetMapping(preset.from, preset.to)}
+                                  onClick={() => addPresetMapping(preset.from, preset.to)}
                                   key={'oauth-' + preset.label}>{" + "}{preset.label}</button>))}
                             </div>
                           </div>}</Fragment>}
@@ -5630,7 +5627,7 @@ export default function CreateAccountModal(props: Props) {
                       <div className="flex flex-wrap gap-2">
                         {vFor(tempUnschedPresets.value, (preset) => (<button className="rounded-lg px-3 py-1.5 text-xs font-medium transition-colors hover:surface-hover dark:hover:bg-dark-500 surface-control surface-muted"
                             type="button"
-                            onClick={($event: any) => addTempUnschedRule(preset.rule)}
+                            onClick={() => addTempUnschedRule(preset.rule)}
                             key={preset.label}>{" + "}{preset.label}</button>))}
                       </div>
                       {tempUnschedRules.value.length > 0 ? <div className="space-y-3">
@@ -5641,18 +5638,18 @@ export default function CreateAccountModal(props: Props) {
                                   <button className="rounded p-1 transition-colors hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:text-gray-200 surface-control surface-muted"
                                     type="button"
                                     disabled={index === 0}
-                                    onClick={($event: any) => moveTempUnschedRule(index, -1)}><Icon name="chevronUp" size="sm" strokeWidth={2} /></button>
+                                    onClick={() => moveTempUnschedRule(index, -1)}><Icon name="chevronUp" size="sm" strokeWidth={2} /></button>
                                   <button className="rounded p-1 transition-colors hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:text-gray-200 surface-control surface-muted"
                                     type="button"
                                     disabled={index === tempUnschedRules.value.length - 1}
-                                    onClick={($event: any) => moveTempUnschedRule(index, 1)}>
+                                    onClick={() => moveTempUnschedRule(index, 1)}>
                                     <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path>
                                     </svg>
                                   </button>
                                   <button className="rounded p-1 text-red-500 transition-colors hover:text-red-600 surface-control"
                                     type="button"
-                                    onClick={($event: any) => removeTempUnschedRule(index)}><Icon name="x" size="sm" strokeWidth={2} /></button>
+                                    onClick={() => removeTempUnschedRule(index)}><Icon name="x" size="sm" strokeWidth={2} /></button>
                                 </div>
                               </div>
                               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -5690,7 +5687,7 @@ export default function CreateAccountModal(props: Props) {
                                         role="radio"
                                         aria-checked={rule.scope === option.value}
                                         data-testid={`temp-unsched-scope-${option.value}`}
-                                        onClick={($event: any) => rule.scope = option.value}
+                                        onClick={() => rule.scope = option.value}
                                         key={option.value}>
                                         <span className={cls([
                                 'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2',
@@ -5728,7 +5725,7 @@ export default function CreateAccountModal(props: Props) {
                         </div> : null}
                       <button className="w-full rounded-lg border-2 border-dashed border-[var(--surface-edge)] px-4 py-2 text-sm transition-colors hover:border-gray-400 hover:text-gray-700 dark:hover:border-dark-400 dark:hover:text-gray-300 surface-control surface-muted"
                         type="button"
-                        onClick={($event: any) => addTempUnschedRule()}>
+                        onClick={() => addTempUnschedRule()}>
                         <svg className="mr-1 inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4"></path>
                         </svg>
@@ -5857,7 +5854,7 @@ export default function CreateAccountModal(props: Props) {
                             : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                         ])}
                                 type="button"
-                                onClick={($event: any) => rpmStrategy.value = 'tiered'}>
+                                onClick={() => rpmStrategy.value = 'tiered'}>
                                 <div className="text-center">
                                   <div>{t('admin.accounts.quotaControl.rpmLimit.strategyTiered')}</div>
                                   <div className="mt-0.5 text-[10px] opacity-70">{t('admin.accounts.quotaControl.rpmLimit.strategyTieredHint')}</div>
@@ -5870,7 +5867,7 @@ export default function CreateAccountModal(props: Props) {
                             : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                         ])}
                                 type="button"
-                                onClick={($event: any) => rpmStrategy.value = 'sticky_exempt'}>
+                                onClick={() => rpmStrategy.value = 'sticky_exempt'}>
                                 <div className="text-center">
                                   <div>{t('admin.accounts.quotaControl.rpmLimit.strategyStickyExempt')}</div>
                                   <div className="mt-0.5 text-[10px] opacity-70">{t('admin.accounts.quotaControl.rpmLimit.strategyStickyExemptHint')}</div>
@@ -5901,7 +5898,7 @@ export default function CreateAccountModal(props: Props) {
                           : 'surface-inset surface-muted border-[var(--surface-edge)] hover:surface-hover dark:hover:surface-hover'
                       ])}
                               type="button"
-                              onClick={($event: any) => userMsgQueueMode.value = opt.value}
+                              onClick={() => userMsgQueueMode.value = opt.value}
                               key={opt.value}>{opt.label}</button>))}
                         </div>
                       </div>
@@ -5982,7 +5979,7 @@ export default function CreateAccountModal(props: Props) {
                     <input className="input"
                       type="number"
                       min="1"
-                      onInput={($event: any) => form.concurrency = Math.max(1, form.concurrency || 1)}
+                      onInput={() => form.concurrency = Math.max(1, form.concurrency || 1)}
                       value={form.concurrency ?? ''}
                       onChange={($event: any) => { form.concurrency = toNumber($event.target.value) }} />
                   </div>
@@ -5992,7 +5989,7 @@ export default function CreateAccountModal(props: Props) {
                       type="number"
                       min="1"
                       placeholder={String(form.concurrency || 1)}
-                      onInput={($event: any) => form.load_factor = (form.load_factor && form.load_factor >= 1) ? form.load_factor : null}
+                      onInput={() => form.load_factor = (form.load_factor && form.load_factor >= 1) ? form.load_factor : null}
                       value={form.load_factor ?? ''}
                       onChange={($event: any) => { form.load_factor = toNumber($event.target.value) }} />
                     <p className="input-hint">{t('admin.accounts.loadFactorHint')}</p>
@@ -6028,10 +6025,10 @@ export default function CreateAccountModal(props: Props) {
                   <div className="mt-2 flex gap-2">
                     <button className="btn btn-secondary btn-sm"
                       type="button"
-                      onClick={($event: any) => form.expires_at = getAccountExpiryTimestamp(1)}>{t('payment.oneMonth')}</button>
+                      onClick={() => form.expires_at = getAccountExpiryTimestamp(1)}>{t('payment.oneMonth')}</button>
                     <button className="btn btn-secondary btn-sm"
                       type="button"
-                      onClick={($event: any) => form.expires_at = getAccountExpiryTimestamp(12)}>{t('payment.oneYear')}</button>
+                      onClick={() => form.expires_at = getAccountExpiryTimestamp(12)}>{t('payment.oneYear')}</button>
                   </div>
                   <p className="input-hint">
                     {t('admin.accounts.expiresAtHint')}
@@ -6068,7 +6065,7 @@ export default function CreateAccountModal(props: Props) {
                     <input className="input"
                       id="create-openai-account-user-agent"
                       type="text"
-                      maxLength="512"
+                      maxLength={512}
                       data-testid="create-openai-account-user-agent"
                       placeholder={t('admin.accounts.openai.accountUserAgentPlaceholder')}
                       value={openaiAccountUserAgent.value ?? ''}
@@ -6197,7 +6194,7 @@ export default function CreateAccountModal(props: Props) {
                         aria-labelledby="create-openai-ignore-default-service-tier-downgrade-label"
                         disabled={!isCustomOpenAIBaseUrl(apiKeyBaseUrl.value)}
                         aria-checked={ignoreDefaultTierDowngrade.value}
-                        onClick={($event: any) => openAIIgnoreDefaultServiceTierDowngradeEnabled.value = !openAIIgnoreDefaultServiceTierDowngradeEnabled.value}>
+                        onClick={() => openAIIgnoreDefaultServiceTierDowngradeEnabled.value = !openAIIgnoreDefaultServiceTierDowngradeEnabled.value}>
                         <span className={cls([
                       'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
                       ignoreDefaultTierDowngrade.value ? 'translate-x-5' : 'translate-x-0'
@@ -6280,7 +6277,7 @@ export default function CreateAccountModal(props: Props) {
                                 onChange={($event: any) => { mapping.to = $event.target.value }} />
                               <button className="text-red-500 hover:text-red-700 surface-control"
                                 type="button"
-                                onClick={($event: any) => removeOpenAICompactModelMapping(index)}><Icon name="trash" size="sm" /></button>
+                                onClick={() => removeOpenAICompactModelMapping(index)}><Icon name="trash" size="sm" /></button>
                             </div>))}
                         </div> : null}
                       <button className="btn btn-secondary text-sm" type="button" onClick={addOpenAICompactModelMapping}>{" + "}{t('admin.accounts.addMapping')}</button>
@@ -6423,9 +6420,9 @@ export default function CreateAccountModal(props: Props) {
       <BaseDialog open={showGeminiHelpDialog.value}
               title={t('admin.accounts.gemini.helpDialog.title')}
               width="wide"
-              onClose={($event: any) => showGeminiHelpDialog.value = false}
+              onClose={() => { showGeminiHelpDialog.value = false }}
               footer={<Fragment><div className="flex justify-end">
-                  <button className="btn btn-primary" onClick={($event: any) => showGeminiHelpDialog.value = false} type="button">{t('common.close')}</button>
+                  <button className="btn btn-primary" onClick={() => showGeminiHelpDialog.value = false} type="button">{t('common.close')}</button>
                 </div></Fragment>}>
               <div className="space-y-6">
                 <div>

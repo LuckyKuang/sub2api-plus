@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/channels/CatalogModelCard.vue
 import { useSetup, ref, onUnmounted, useI18n, cls, vFor } from '@/lib/vueCompat'
@@ -17,7 +16,7 @@ interface Props { model: CatalogModel; rateUnavailable: boolean
 }
 
 export default function CatalogModelCard(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
     const { t } = useI18n()
     const { copyToClipboard } = useClipboard()
@@ -100,7 +99,7 @@ export default function CatalogModelCard(props: Props) {
                 <button className="catalog-card-details-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                   type="button"
                   aria-label={t('availableChannels.catalog.detailsFor', { model: props.model.name })}
-                  onClick={($event: any) => $emit('details', props.model)}>
+                  onClick={() => $emit('details', props.model)}>
                   <span>{t('availableChannels.catalog.details')}</span>
                   <span className="catalog-detail-arrow" aria-hidden="true">→</span>
                 </button>

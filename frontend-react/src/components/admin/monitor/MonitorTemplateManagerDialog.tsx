@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/admin/monitor/MonitorTemplateManagerDialog.vue
 import { useSetup, ref, reactive, computed, watch, onBeforeUnmount, useI18n, cls, vFor } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -56,7 +55,7 @@ interface Props { show: boolean
 }
 
 export default function MonitorTemplateManagerDialog(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -336,13 +335,13 @@ export default function MonitorTemplateManagerDialog(props: Props) {
       <BaseDialog open={props.show}
               title={t('admin.channelMonitor.template.managerTitle')}
               width="wide"
-              onClose={($event: any) => $emit('close')}
+              onClose={() => $emit('close')}
               footer={<Fragment><div className="flex w-full items-center justify-between">
                   <div>
                     {editing.value ? <button className="btn btn-secondary" onClick={backToList}>{t('common.back')}</button> : null}
                   </div>
                   <div className="flex gap-2">
-                    <button className="btn btn-secondary" onClick={($event: any) => $emit('close')}>{t('common.close')}</button>
+                    <button className="btn btn-secondary" onClick={() => $emit('close')}>{t('common.close')}</button>
                     {editing.value ? <button className="btn btn-primary" disabled={submitting.value} onClick={handleSubmit}>
                         {submitting.value ? t('common.submitting') : editing.value === 'new' ? t('common.create') : t('common.update')}
                       </button> : null}
@@ -354,7 +353,7 @@ export default function MonitorTemplateManagerDialog(props: Props) {
                       type="button"
                       role="tab"
                       aria-selected={activeProvider.value === tab.value}
-                      onClick={($event: any) => activeProvider.value = tab.value}
+                      onClick={() => activeProvider.value = tab.value}
                       key={tab.value}>
                       {tab.label}
                       {" "}
@@ -390,13 +389,13 @@ export default function MonitorTemplateManagerDialog(props: Props) {
                             <button className="btn btn-secondary btn-sm"
                               disabled={tpl.associated_monitors === 0}
                               title={t('admin.channelMonitor.template.applyTooltip')}
-                              onClick={($event: any) => confirmApply(tpl)}>
+                              onClick={() => confirmApply(tpl)}>
                               <Icon className="mr-1" name="refresh" size="sm" />
                               {" "}
                               {t('admin.channelMonitor.template.applyButton')}
                             </button>
-                            <button className="btn btn-secondary btn-sm" onClick={($event: any) => openEditForm(tpl)}>{t('common.edit')}</button>
-                            <button className="btn btn-secondary btn-sm text-red-600" onClick={($event: any) => handleDelete(tpl)}>{t('common.delete')}</button>
+                            <button className="btn btn-secondary btn-sm" onClick={() => openEditForm(tpl)}>{t('common.edit')}</button>
+                            <button className="btn btn-secondary btn-sm text-red-600" onClick={() => handleDelete(tpl)}>{t('common.delete')}</button>
                           </div>
                         </div>
                       </div>))}
@@ -415,7 +414,7 @@ export default function MonitorTemplateManagerDialog(props: Props) {
                       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                         {vFor(providerTabs.value, (opt) => (<button className={cls("rounded-lg border-2 px-3 py-2 text-sm font-medium transition-colors surface-control", providerPickerClass(opt.value, form.provider === opt.value))}
                             type="button"
-                            onClick={($event: any) => form.provider = opt.value}
+                            onClick={() => form.provider = opt.value}
                             key={opt.value}>{opt.label}</button>))}
                       </div>
                     </div> : null}
@@ -424,7 +423,7 @@ export default function MonitorTemplateManagerDialog(props: Props) {
                       <div className="grid gap-3 sm:grid-cols-2">
                         {vFor(apiModeOptions.value, (opt) => (<button className={cls("rounded-lg border-2 px-3 py-2 text-left transition-colors surface-control", apiModeButtonClass(opt.value))}
                             type="button"
-                            onClick={($event: any) => form.api_mode = opt.value}
+                            onClick={() => form.api_mode = opt.value}
                             key={opt.value}>
                             <span className="block text-sm font-semibold">{opt.label}</span>
                             <span className="mt-0.5 block text-xs opacity-80">{opt.hint}</span>
@@ -454,7 +453,7 @@ export default function MonitorTemplateManagerDialog(props: Props) {
       <MonitorTemplateApplyPickerDialog show={applyPicker.show}
               templateId={applyPicker.tpl ? applyPicker.tpl.id : null}
               templateName={applyPicker.tpl ? applyPicker.tpl.name : ''}
-              onClose={($event: any) => applyPicker.show = false}
+              onClose={() => applyPicker.show = false}
               onApplied={onApplied} />
       <ConfirmDialog open={confirmDelete.show}
               title={t('common.delete')}
@@ -463,7 +462,7 @@ export default function MonitorTemplateManagerDialog(props: Props) {
               cancelText={t('common.cancel')}
               danger={true}
               onConfirm={doDelete}
-              onClose={($event: any) => confirmDelete.show = false} />
+              onClose={() => confirmDelete.show = false} />
     </>
   )
 }

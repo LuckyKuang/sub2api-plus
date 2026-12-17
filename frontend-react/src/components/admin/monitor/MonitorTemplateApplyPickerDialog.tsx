@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/admin/monitor/MonitorTemplateApplyPickerDialog.vue
 import { useSetup, ref, computed, watch, useI18n, vFor } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -20,7 +19,7 @@ interface Props {
 }
 
 export default function MonitorTemplateApplyPickerDialog(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -100,9 +99,9 @@ export default function MonitorTemplateApplyPickerDialog(props: Props) {
     <>
       <BaseDialog open={props.show}
               title={t('admin.channelMonitor.template.applyPickerTitle', { name: props.templateName })}
-              onClose={($event: any) => $emit('close')}
+              onClose={() => $emit('close')}
               footer={<Fragment><div className="flex justify-end gap-2">
-                  <button className="btn btn-secondary" onClick={($event: any) => $emit('close')}>{t('common.cancel')}</button>
+                  <button className="btn btn-secondary" onClick={() => $emit('close')}>{t('common.cancel')}</button>
                   <button className="btn btn-primary" disabled={submitting.value || selectedIds.value.length === 0} onClick={handleApply}>
                     {submitting.value
                   ? t('common.submitting')
@@ -123,7 +122,7 @@ export default function MonitorTemplateApplyPickerDialog(props: Props) {
                   </div>
                   <ul className="max-h-80 divide-y divide-[var(--surface-edge)] overflow-y-auto rounded-lg border border-[var(--surface-edge)]">
                     {vFor(monitors.value, (m) => (<li className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:surface-hover"
-                        onClick={($event: any) => toggle(m.id)}
+                        onClick={() => toggle(m.id)}
                         key={m.id}>
                         <input className="h-4 w-4 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                           type="checkbox"

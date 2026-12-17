@@ -1,8 +1,6 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/features/prompt-audit/components/PolicyPanel.vue
 import { useSetup, ref, computed, useI18n, cls, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import type { PromptAuditDraft, PromptAuditGroup } from '../types'
 import { cloneData, SCANNER_CATALOG } from '../viewModel'
 
@@ -13,7 +11,7 @@ interface Props { draft: PromptAuditDraft; groups: PromptAuditGroup[]
 }
 
 export default function PolicyPanel(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -66,7 +64,7 @@ export default function PolicyPanel(props: Props) {
                         <input type="radio"
                           name="prompt-audit-scope"
                           checked={props.draft.all_groups}
-                          onChange={($event: any) => patch({ all_groups: true, group_ids: [] })} />
+                          onChange={() => patch({ all_groups: true, group_ids: [] })} />
                         {" "}
                         {t('admin.promptAudit.policy.allGroups')}
                       </label>
@@ -74,7 +72,7 @@ export default function PolicyPanel(props: Props) {
                         <input type="radio"
                           name="prompt-audit-scope"
                           checked={!props.draft.all_groups}
-                          onChange={($event: any) => patch({ all_groups: false })} />
+                          onChange={() => patch({ all_groups: false })} />
                         {" "}
                         {t('admin.promptAudit.policy.selectedGroups')}
                       </label>
@@ -96,7 +94,7 @@ export default function PolicyPanel(props: Props) {
                               <input className="shrink-0"
                                 type="checkbox"
                                 checked={props.draft.group_ids.includes(group.id)}
-                                onChange={($event: any) => toggleGroup(group.id)} />
+                                onChange={() => toggleGroup(group.id)} />
                               <span className="min-w-0 [overflow-wrap:anywhere]">{group.name}</span>
                             </span>
                             <span className="text-xs surface-muted">{group.platform}{" · "}{group.status}</span>
@@ -109,11 +107,11 @@ export default function PolicyPanel(props: Props) {
                   <fieldset className="mt-5 min-w-0 border-t border-[var(--surface-edge)] pt-5">
                     <legend className="text-sm font-medium text-gray-900 dark:text-white">{t('admin.promptAudit.policy.scanners')}</legend>
                     <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                      {vFor(SCANNER_CATALOG, (scanner) => (<label className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:surface-hover surface-muted" key={scanner.id}>
+                      {vFor([...SCANNER_CATALOG], (scanner) => (<label className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:surface-hover surface-muted" key={scanner.id}>
                           <input type="checkbox"
                             checked={props.draft.scanners.includes(scanner.id)}
                             aria-label={scannerLabel(scanner.id)}
-                            onChange={($event: any) => toggleScanner(scanner.id)} />
+                            onChange={() => toggleScanner(scanner.id)} />
                           <span>{scannerLabel(scanner.id)}</span>
                         </label>))}
                     </div>

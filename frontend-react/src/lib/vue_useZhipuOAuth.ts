@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/ban-ts-comment, @typescript-eslint/no-explicit-any */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/ban-ts-comment, @typescript-eslint/no-explicit-any */
 import { onScopeDispose, ref, shallowRef } from '@/lib/vueCompat'
 import {
   createZhipuAccountFromLink,
@@ -38,9 +38,9 @@ export function zhipuPlanNeedsTeamScope(planKind: ZhipuPlanKind): boolean {
  * disposed with the owning component scope.
  */
 export function useZhipuOAuth() {
-  const capabilities = shallowRef<ZhipuOAuthCapabilities>()
-  const session = ref<ZhipuLinkSession>()
-  const ready = shallowRef<ZhipuLinkToken>()
+  const capabilities = shallowRef<ZhipuOAuthCapabilities | undefined>(undefined)
+  const session = ref<ZhipuLinkSession | undefined>(undefined)
+  const ready = shallowRef<ZhipuLinkToken | undefined>(undefined)
   const loading = ref(false)
   const polling = ref(false)
   const error = ref('')

@@ -1,11 +1,9 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/admin/monitor/MonitorActionsCell.vue
 import { useSetup, computed, useI18n, cls } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import type { ChannelMonitor } from '@/api/admin/channelMonitor'
 import { Icon } from '@/components/common/Icon'
-import { ActionMenu } from '@/components/common/ActionMenu'
+import { ActionMenu, type ActionMenuItem } from '@/components/common/ActionMenu'
 
 interface Props {
   row: ChannelMonitor
@@ -19,7 +17,7 @@ interface Props {
 }
 
 export default function MonitorActionsCell(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -65,13 +63,13 @@ export default function MonitorActionsCell(props: Props) {
                 <button className="table-action disabled:pointer-events-none"
                   data-testid="monitor-run"
                   title={runTitle.value}
-                  onClick={($event: any) => $emit('run', props.row)}
+                  onClick={() => $emit('run', props.row)}
                   disabled={props.running || props.probesEnabled === false}>
                   <Icon className={cls(props.running ? 'animate-spin' : '')} name="refresh" size="sm" />
                   <span className="text-xs">{t(props.running ? 'admin.channelMonitor.running' : 'admin.channelMonitor.runNow')}</span>
                 </button>
               </span>
-              <button className="table-action" onClick={($event: any) => $emit('edit', props.row)}><Icon name="edit" size="sm" /><span className="text-xs">{t('common.edit')}</span></button>
+              <button className="table-action" onClick={() => $emit('edit', props.row)}><Icon name="edit" size="sm" /><span className="text-xs">{t('common.edit')}</span></button>
               <ActionMenu items={menuItems.value} onSelect={handleSelect} />
             </div>
     </>

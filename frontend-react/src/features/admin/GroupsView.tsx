@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/views/admin/GroupsView.vue
 import { useSetup, ref, reactive, computed, watch, onMounted, onUnmounted, useI18n, cls, vFor, toNumber, chkChecked, chkNext } from '@/lib/vueCompat'
 import { Fragment } from 'react'
+import type { ComponentRef } from 'react'
 import { useRoute } from '@/lib/vueCompatServices';
 import { useAppStore } from '@/lib/vueCompatServices';
 import { useAuthStore } from '@/lib/vueCompatServices';
@@ -25,7 +25,6 @@ import {
   CONCRETE_PLATFORM_OPTIONS,
   GROUP_PLATFORM_OPTIONS,
 } from "@/constants/platforms";
-import type { Column } from "@/components/common/types";
 import { platformLabel } from "@/utils/platformColors";
 import { hasGroupPriceOverride, modelRateCardKeys, removeModelCardRates } from "@/components/admin/group/modelRateCards";
 import type { BillingRatePolicy } from "@/types/billingRate";
@@ -104,10 +103,10 @@ import {
 import { TablePageLayout } from '@/components/layout/TablePageLayout'
 import { Icon } from '@/components/common/Icon'
 import { Select } from '@/components/common/Select'
-import { DataTable } from '@/components/common/DataTable'
+import { DataTable, type DataColumn as Column } from '@/components/common/DataTable'
 import PlatformIcon from '@/components/common/PlatformIcon'
 import { GroupCapacityBadge } from '@/components/common/GroupCapacityBadge'
-import { ActionMenu } from '@/components/common/ActionMenu'
+import { ActionMenu, type ActionMenuItem } from '@/components/common/ActionMenu'
 import VueEmptyState from '@/components/common/VueEmptyState'
 import { Pagination } from '@/components/common/Pagination'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
@@ -199,7 +198,7 @@ const __refCache = new WeakMap<object, (el: any) => void>()
 function __refSetter(refObj: any) { let fn = __refCache.get(refObj); if (!fn) { fn = (el: any) => { if (refObj && typeof refObj === 'object' && '_v' in refObj) refObj._v = el; else refObj.value = el }; __refCache.set(refObj, fn) } return fn }
 
 export default function GroupsView() {
-  const $s = useSetup(() => {
+  const $s = useSetup(function useSetupState() {
 
 
     const supportsLivePlatform = (platform: string): boolean =>
@@ -314,8 +313,8 @@ export default function GroupsView() {
       2: ["id"],
     };
 
-    const allColumns = computed<Column[]>(() => {
-      const basic: Column[] = [
+    const allColumns = computed<Column<AdminGroup>[]>(() => {
+      const basic: Column<AdminGroup>[] = [
         { key: "name", label: t("admin.groups.columns.name"), sortable: true },
         { key: "id", label: t("admin.groups.columns.id"), sortable: true },
         { key: "platform", label: t("admin.groups.columns.platform"), sortable: true },
@@ -438,7 +437,7 @@ export default function GroupsView() {
       }
     };
 
-    const columns = computed<Column[]>(() =>
+    const columns = computed<Column<AdminGroup>[]>(() =>
       allColumns.value.filter(
         (col) => ALWAYS_VISIBLE_COLUMNS.has(col.key) || !hiddenColumns.has(col.key),
       ),
@@ -769,12 +768,12 @@ export default function GroupsView() {
       }
     };
 
-    const createLongContextRef = ref<InstanceType<typeof LongContextPolicyFields> | null>(null);
-    const createBillingRatePolicyRef = ref<InstanceType<typeof BillingRatePolicyFields> | null>(null);
-    const editLongContextRef = ref<InstanceType<typeof LongContextPolicyFields> | null>(null);
-    const editBillingRatePolicyRef = ref<InstanceType<typeof BillingRatePolicyFields> | null>(null);
-    const createModelBillingRatePolicyRef = ref<InstanceType<typeof BillingRatePolicyFields> | null>(null);
-    const editModelBillingRatePolicyRef = ref<InstanceType<typeof BillingRatePolicyFields> | null>(null);
+    const createLongContextRef = ref<ComponentRef<typeof LongContextPolicyFields> | null>(null);
+    const createBillingRatePolicyRef = ref<ComponentRef<typeof BillingRatePolicyFields> | null>(null);
+    const editLongContextRef = ref<ComponentRef<typeof LongContextPolicyFields> | null>(null);
+    const editBillingRatePolicyRef = ref<ComponentRef<typeof BillingRatePolicyFields> | null>(null);
+    const createModelBillingRatePolicyRef = ref<ComponentRef<typeof BillingRatePolicyFields> | null>(null);
+    const editModelBillingRatePolicyRef = ref<ComponentRef<typeof BillingRatePolicyFields> | null>(null);
     const createForm = reactive({
       name: "",
       description: "",
@@ -2191,7 +2190,7 @@ export default function GroupsView() {
           refreshing = false;
         }
       }, 15_000);
-      onCleanup(() => {
+      onCleanup?.(() => {
         active = false;
         clearInterval(timer);
       });
@@ -3098,14 +3097,14 @@ export default function GroupsView() {
                     <button className="btn btn-secondary" onClick={loadGroups} disabled={loading.value} title={t('common.refresh')}><Icon className={cls(loading.value ? 'animate-spin' : '')} name="refresh" size="md" /></button>
                     <div className="relative" ref={__refSetter(columnDropdownRef)}>
                       <button className="btn btn-secondary"
-                        onClick={($event: any) => showColumnDropdown.value = !showColumnDropdown.value}
+                        onClick={() => showColumnDropdown.value = !showColumnDropdown.value}
                         title={t('admin.groups.columnSettings')}>
                         <Icon className="mr-2" name="grid" size="md" />
                         <span className="hidden md:inline">{t("admin.groups.columnSettings")}</span>
                       </button>
                       {showColumnDropdown.value ? <div className="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 space-y-0.5 overflow-y-auto border border-[var(--surface-edge)] p-1 shadow-lg surface-panel">
                           {vFor(toggleableColumns.value, (col) => (<button className="flex w-full items-center justify-between rounded-[var(--surface-radius-item)] px-3 py-2 text-left text-sm hover:surface-hover surface-control surface-muted"
-                              onClick={($event: any) => toggleColumn(col.key)}
+                              onClick={() => toggleColumn(col.key)}
                               key={col.key}>
                               <span>{col.label}</span>
                               {isColumnVisible(col.key) ? <Icon className="text-primary-500" name="check" size="sm" strokeWidth={2} /> : null}
@@ -3238,14 +3237,14 @@ export default function GroupsView() {
                       'badge',
                       value === 'active' ? 'badge-success' : 'badge-danger',
                     ])}>{t("admin.accounts.status." + value)}</span></Fragment>), "cell-actions": ({ row }: any) => (<Fragment><div className="table-actions">
-                      <button className="table-action" onClick={($event: any) => handleEdit(row)}><Icon name="edit" size="sm" /><span className="text-xs">{t("common.edit")}</span></button>
+                      <button className="table-action" onClick={() => handleEdit(row)}><Icon name="edit" size="sm" /><span className="text-xs">{t("common.edit")}</span></button>
                       {!authStore.isSimpleMode ? <button className="table-action"
                           data-testid="group-duplicate"
                           title={duplicatingGroupIds.has(row.id)
                           ? t('admin.groups.duplicating')
                           : t('admin.groups.duplicate')}
                           disabled={duplicatingGroupIds.has(row.id)}
-                          onClick={($event: any) => handleDuplicate(row)}>
+                          onClick={() => handleDuplicate(row)}>
                           <Icon name="copy" size="sm" />
                           <span className="text-xs">
                             {duplicatingGroupIds.has(row.id)
@@ -3285,7 +3284,7 @@ export default function GroupsView() {
                 </div></Fragment>}>
               <form className="space-y-5"
                 id="create-group-form"
-                onSubmit={($event: any) => { $event.preventDefault(); handleCreateGroup($event) }}>
+                onSubmit={($event: any) => { $event.preventDefault(); handleCreateGroup() }}>
                 <div>
                   <GroupI18nField label={t('admin.groups.form.name')}
                     field="name"
@@ -3302,7 +3301,7 @@ export default function GroupsView() {
                   <GroupI18nField label={t('admin.groups.form.description')}
                     field="description"
                     multiline
-                    rows="3"
+                    rows={3}
                     placeholder={t('admin.groups.optionalDescription')}
                     value={createForm.description}
                     onChange={(v: any) => { createForm.description = v }}
@@ -3332,7 +3331,7 @@ export default function GroupsView() {
                             {" "}
                             <button className="ml-0.5 text-primary-500 hover:text-primary-700 dark:hover:text-primary-200 surface-control"
                               type="button"
-                              onClick={($event: any) => createForm.copy_accounts_from_group_ids =
+                              onClick={() => createForm.copy_accounts_from_group_ids =
                           createForm.copy_accounts_from_group_ids.filter(
                             (id) => id !== groupId,
                           )}><Icon name="x" size="xs" /></button>
@@ -3502,10 +3501,10 @@ export default function GroupsView() {
                               <div className="flex items-center gap-1.5">
                                 <button className="rounded px-2 py-1 font-medium text-primary-600 transition-colors hover:bg-primary-50/25 dark:text-primary-400 dark:hover:bg-primary-900/20 surface-control"
                                   type="button"
-                                  onClick={($event: any) => selectAllModelAllowlistItems(createModelAllowlistState)}>{t("admin.groups.modelAllowlist.selectAll")}</button>
+                                  onClick={() => selectAllModelAllowlistItems(createModelAllowlistState)}>{t("admin.groups.modelAllowlist.selectAll")}</button>
                                 <button className="rounded px-2 py-1 font-medium transition-colors hover:surface-hover surface-control surface-muted"
                                   type="button"
-                                  onClick={($event: any) => invertModelAllowlistSelection(createModelAllowlistState)}>{t("admin.groups.modelAllowlist.invertSelection")}</button>
+                                  onClick={() => invertModelAllowlistSelection(createModelAllowlistState)}>{t("admin.groups.modelAllowlist.invertSelection")}</button>
                               </div>
                             </div> : null}
                           <div className="max-h-64 space-y-2 overflow-y-auto p-2">
@@ -3523,11 +3522,11 @@ export default function GroupsView() {
                                 <button className="rounded p-1 hover:surface-hover hover:text-gray-700 disabled:opacity-40 dark:hover:text-gray-200 surface-control surface-muted"
                                   type="button"
                                   disabled={index === 0}
-                                  onClick={($event: any) => moveCreateModelAllowlistItem(index, index - 1)}><Icon name="arrowUp" size="sm" /></button>
+                                  onClick={() => moveCreateModelAllowlistItem(index, index - 1)}><Icon name="arrowUp" size="sm" /></button>
                                 <button className="rounded p-1 hover:surface-hover hover:text-gray-700 disabled:opacity-40 dark:hover:text-gray-200 surface-control surface-muted"
                                   type="button"
                                   disabled={index === createModelAllowlistState.items.length - 1}
-                                  onClick={($event: any) => moveCreateModelAllowlistItem(index, index + 1)}><Icon name="arrowDown" size="sm" /></button>
+                                  onClick={() => moveCreateModelAllowlistItem(index, index + 1)}><Icon name="arrowDown" size="sm" /></button>
                               </div>))}
                           </div>
                           <div className="border-t border-[var(--surface-edge)] px-3 py-2">
@@ -3536,7 +3535,7 @@ export default function GroupsView() {
                                 type="text"
                                 placeholder={t('admin.groups.modelAllowlist.customPlaceholder')}
                                 aria-label={t('admin.groups.modelAllowlist.customPlaceholder')}
-                                onKeyDown={($event: any) => { if ($event.key !== "Enter") return; $event.preventDefault(); submitCreateAllowlistCustomEntry($event) }}
+                                onKeyDown={($event: any) => { if ($event.key !== "Enter") return; $event.preventDefault(); submitCreateAllowlistCustomEntry() }}
                                 value={createAllowlistCustomEntry.value ?? ''}
                                 onChange={($event: any) => { createAllowlistCustomEntry.value = $event.target.value }} />
                               <button className="rounded bg-primary-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-primary-700"
@@ -3831,21 +3830,21 @@ export default function GroupsView() {
                             <input className="h-4 w-4 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500 dark:bg-dark-700"
                               type="checkbox"
                               checked={createForm.supported_model_scopes.includes('claude')}
-                              onChange={($event: any) => toggleCreateScope('claude')} />
+                              onChange={() => toggleCreateScope('claude')} />
                             <span className="text-sm surface-muted">{t("admin.groups.supportedScopes.claude")}</span>
                           </label>
                           <label className="flex items-center gap-2 cursor-pointer">
                             <input className="h-4 w-4 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500 dark:bg-dark-700"
                               type="checkbox"
                               checked={createForm.supported_model_scopes.includes('gemini_text')}
-                              onChange={($event: any) => toggleCreateScope('gemini_text')} />
+                              onChange={() => toggleCreateScope('gemini_text')} />
                             <span className="text-sm surface-muted">{t("admin.groups.supportedScopes.geminiText")}</span>
                           </label>
                           <label className="flex items-center gap-2 cursor-pointer">
                             <input className="h-4 w-4 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500 dark:bg-dark-700"
                               type="checkbox"
                               checked={createForm.supported_model_scopes.includes('gemini_image')}
-                              onChange={($event: any) => toggleCreateScope('gemini_image')} />
+                              onChange={() => toggleCreateScope('gemini_image')} />
                             <span className="text-sm surface-muted">{t("admin.groups.supportedScopes.geminiImage")}</span>
                           </label>
                         </div>
@@ -3916,7 +3915,7 @@ export default function GroupsView() {
                         </div>
                         <button className="btn btn-secondary shrink-0 whitespace-nowrap"
                           type="button"
-                          onClick={($event: any) => addGroupPricing(createForm.model_pricing)}><Icon className="mr-1" name="plus" size="sm" />{t("admin.groups.modelPricing.add")}</button>
+                          onClick={() => addGroupPricing(createForm.model_pricing)}><Icon className="mr-1" name="plus" size="sm" />{t("admin.groups.modelPricing.add")}</button>
                       </div>
                       <LongContextPolicyFields platform={createForm.platform}
                         value={createForm.billing_rate_policy}
@@ -3938,14 +3937,14 @@ export default function GroupsView() {
                             autoFillPricing={false}
                             splitNewModels={false}
                             onUpdate={($event: any) => updateGroupPricing(createForm, index, $event)}
-                            onRemove={($event: any) => removeGroupPricing(createForm, index)}
+                            onRemove={() => removeGroupPricing(createForm, index)}
                             key={index}
                             sellingRates={<Fragment><GroupModelRateFields models={entry.models}
                                 platform={createForm.platform === 'composite' ? (entry.platform || 'composite') : createForm.platform}
                                 selectablePlatform={createForm.platform === 'composite'}
                                 idPrefix={`create-model-rate-${index}`}
                                 onPlatformChange={($event: any) => entry.platform = $event}
-                                onRateOnly={($event: any) => createForm.model_pricing.splice(index, 1)}
+                                onRateOnly={() => createForm.model_pricing.splice(index, 1)}
                                 value={createForm.billing_rate_policy}
                                 onChange={(v: any) => { createForm.billing_rate_policy = { ...createForm.billing_rate_policy, ...v } }} /></Fragment>} />))}
                         <BillingRatePolicyFields platform={createForm.platform}
@@ -4035,7 +4034,7 @@ export default function GroupsView() {
                         <h4 className="text-sm font-medium mb-3 surface-muted">{t("admin.groups.openaiLive.title")}</h4>
                         <div className="flex items-center justify-between">
                           <label className="text-sm surface-muted">{t("admin.groups.openaiLive.allow")}</label>
-                          <Toggle modelValue={!!createForm.allow_live} onChange={($event: any) => toggleLive('create')} />
+                          <Toggle modelValue={!!createForm.allow_live} onChange={() => toggleLive('create')} />
                         </div>
                         <p className="text-xs mt-1 surface-muted">{t("admin.groups.openaiLive.hint")}</p>
                       </div> : null}{supportsMessagesDispatchPlatform(createForm.platform) ? <div className="border-t border-[var(--surface-edge)] dark:border-dark-400 pt-4 mt-4">
@@ -4133,7 +4132,7 @@ export default function GroupsView() {
                                           </div>
                                           <button className="mt-6 flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-red-50/25 hover:text-red-500 dark:hover:bg-red-900/20 dark:hover:text-red-400 surface-control surface-muted"
                                             type="button"
-                                            onClick={($event: any) => removeCreateMessagesDispatchMapping(row)}
+                                            onClick={() => removeCreateMessagesDispatchMapping(row)}
                                             title={t('admin.groups.openaiMessages.removeExactMapping')}><Icon name="trash" size="sm" /></button>
                                         </div>
                                       </div>))}
@@ -4220,7 +4219,7 @@ export default function GroupsView() {
                                               {" "}
                                               <button className="ml-0.5 text-primary-500 hover:text-primary-700 dark:hover:text-primary-200 surface-control"
                                                 type="button"
-                                                onClick={($event: any) => removeSelectedAccount(rule, account.id)}><Icon name="x" size="xs" /></button>
+                                                onClick={() => removeSelectedAccount(rule, account.id)}><Icon name="x" size="xs" /></button>
                                             </span>))}
                                         </div> : null}
                                       <div className="relative account-search-container">
@@ -4231,7 +4230,7 @@ export default function GroupsView() {
                                 )}
                                           aria-label={t('admin.groups.modelRouting.searchAccountPlaceholder')}
                                           onInput={($event: any) => searchAccountsByRule(rule, false, $event.target.value)}
-                                          onFocus={($event: any) => onAccountSearchFocus(rule)}
+                                          onFocus={() => onAccountSearchFocus(rule)}
                                           value={accountSearchKeyword.value[getCreateRuleSearchKey(rule)] ?? ''}
                                           onChange={($event: any) => { accountSearchKeyword.value[getCreateRuleSearchKey(rule)] = $event.target.value }} />
                                         {showAccountDropdown.value[getCreateRuleSearchKey(rule)] &&
@@ -4245,7 +4244,7 @@ export default function GroupsView() {
                                   ),
                                 })}
                                                 type="button"
-                                                onClick={($event: any) => selectAccount(rule, account)}
+                                                onClick={() => selectAccount(rule, account)}
                                                 disabled={rule.accounts.some((a) => a.id === account.id)}
                                                 key={account.id}>
                                                 <span>{account.name}</span>
@@ -4258,7 +4257,7 @@ export default function GroupsView() {
                                   </div>
                                   <button className="mt-5 p-1.5 hover:text-red-500 transition-colors surface-control surface-muted"
                                     type="button"
-                                    onClick={($event: any) => removeCreateRoutingRule(rule)}
+                                    onClick={() => removeCreateRoutingRule(rule)}
                                     title={t('admin.groups.modelRouting.removeRule')}><Icon name="trash" size="sm" /></button>
                                 </div>
                               </div>))}
@@ -4291,7 +4290,7 @@ export default function GroupsView() {
                 </div></Fragment>}>
               {editingGroup.value ? <form className="space-y-5"
                   id="edit-group-form"
-                  onSubmit={($event: any) => { $event.preventDefault(); handleUpdateGroup($event) }}>
+                  onSubmit={($event: any) => { $event.preventDefault(); handleUpdateGroup() }}>
                   <div>
                     <GroupI18nField label={t('admin.groups.form.name')}
                       field="name"
@@ -4307,7 +4306,7 @@ export default function GroupsView() {
                     <GroupI18nField label={t('admin.groups.form.description')}
                       field="description"
                       multiline
-                      rows="3"
+                      rows={3}
                       value={editForm.description}
                       onChange={(v: any) => { editForm.description = v }}
                       i18n={editForm.i18n}
@@ -4337,7 +4336,7 @@ export default function GroupsView() {
                                   {" "}
                                   <button className="ml-0.5 text-primary-500 hover:text-primary-700 dark:hover:text-primary-200 surface-control"
                                     type="button"
-                                    onClick={($event: any) => editForm.copy_accounts_from_group_ids =
+                                    onClick={() => editForm.copy_accounts_from_group_ids =
                           editForm.copy_accounts_from_group_ids.filter(
                             (id) => id !== groupId,
                           )}><Icon name="x" size="xs" /></button>
@@ -4519,10 +4518,10 @@ export default function GroupsView() {
                                 <div className="flex items-center gap-1.5">
                                   <button className="rounded px-2 py-1 font-medium text-primary-600 transition-colors hover:bg-primary-50/25 dark:text-primary-400 dark:hover:bg-primary-900/20 surface-control"
                                     type="button"
-                                    onClick={($event: any) => selectAllModelAllowlistItems(editModelAllowlistState)}>{t("admin.groups.modelAllowlist.selectAll")}</button>
+                                    onClick={() => selectAllModelAllowlistItems(editModelAllowlistState)}>{t("admin.groups.modelAllowlist.selectAll")}</button>
                                   <button className="rounded px-2 py-1 font-medium transition-colors hover:surface-hover surface-control surface-muted"
                                     type="button"
-                                    onClick={($event: any) => invertModelAllowlistSelection(editModelAllowlistState)}>{t("admin.groups.modelAllowlist.invertSelection")}</button>
+                                    onClick={() => invertModelAllowlistSelection(editModelAllowlistState)}>{t("admin.groups.modelAllowlist.invertSelection")}</button>
                                 </div>
                               </div> : null}
                             <div className="max-h-64 space-y-2 overflow-y-auto p-2">
@@ -4540,11 +4539,11 @@ export default function GroupsView() {
                                   <button className="rounded p-1 hover:surface-hover hover:text-gray-700 disabled:opacity-40 dark:hover:text-gray-200 surface-control surface-muted"
                                     type="button"
                                     disabled={index === 0}
-                                    onClick={($event: any) => moveEditModelAllowlistItem(index, index - 1)}><Icon name="arrowUp" size="sm" /></button>
+                                    onClick={() => moveEditModelAllowlistItem(index, index - 1)}><Icon name="arrowUp" size="sm" /></button>
                                   <button className="rounded p-1 hover:surface-hover hover:text-gray-700 disabled:opacity-40 dark:hover:text-gray-200 surface-control surface-muted"
                                     type="button"
                                     disabled={index === editModelAllowlistState.items.length - 1}
-                                    onClick={($event: any) => moveEditModelAllowlistItem(index, index + 1)}><Icon name="arrowDown" size="sm" /></button>
+                                    onClick={() => moveEditModelAllowlistItem(index, index + 1)}><Icon name="arrowDown" size="sm" /></button>
                                 </div>))}
                             </div>
                             <div className="border-t border-[var(--surface-edge)] px-3 py-2">
@@ -4553,7 +4552,7 @@ export default function GroupsView() {
                                   type="text"
                                   placeholder={t('admin.groups.modelAllowlist.customPlaceholder')}
                                 aria-label={t('admin.groups.modelAllowlist.customPlaceholder')}
-                                  onKeyDown={($event: any) => { if ($event.key !== "Enter") return; $event.preventDefault(); submitEditAllowlistCustomEntry($event) }}
+                                  onKeyDown={($event: any) => { if ($event.key !== "Enter") return; $event.preventDefault(); submitEditAllowlistCustomEntry() }}
                                   value={editAllowlistCustomEntry.value ?? ''}
                                   onChange={($event: any) => { editAllowlistCustomEntry.value = $event.target.value }} />
                                 <button className="rounded bg-primary-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-primary-700"
@@ -4848,21 +4847,21 @@ export default function GroupsView() {
                               <input className="h-4 w-4 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500 dark:bg-dark-700"
                                 type="checkbox"
                                 checked={editForm.supported_model_scopes.includes('claude')}
-                                onChange={($event: any) => toggleEditScope('claude')} />
+                                onChange={() => toggleEditScope('claude')} />
                               <span className="text-sm surface-muted">{t("admin.groups.supportedScopes.claude")}</span>
                             </label>
                             <label className="flex items-center gap-2 cursor-pointer">
                               <input className="h-4 w-4 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500 dark:bg-dark-700"
                                 type="checkbox"
                                 checked={editForm.supported_model_scopes.includes('gemini_text')}
-                                onChange={($event: any) => toggleEditScope('gemini_text')} />
+                                onChange={() => toggleEditScope('gemini_text')} />
                               <span className="text-sm surface-muted">{t("admin.groups.supportedScopes.geminiText")}</span>
                             </label>
                             <label className="flex items-center gap-2 cursor-pointer">
                               <input className="h-4 w-4 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500 dark:bg-dark-700"
                                 type="checkbox"
                                 checked={editForm.supported_model_scopes.includes('gemini_image')}
-                                onChange={($event: any) => toggleEditScope('gemini_image')} />
+                                onChange={() => toggleEditScope('gemini_image')} />
                               <span className="text-sm surface-muted">{t("admin.groups.supportedScopes.geminiImage")}</span>
                             </label>
                           </div>
@@ -4937,7 +4936,7 @@ export default function GroupsView() {
                           </div>
                           <button className="btn btn-secondary shrink-0 whitespace-nowrap"
                             type="button"
-                            onClick={($event: any) => addGroupPricing(editForm.model_pricing)}><Icon className="mr-1" name="plus" size="sm" />{t("admin.groups.modelPricing.add")}</button>
+                            onClick={() => addGroupPricing(editForm.model_pricing)}><Icon className="mr-1" name="plus" size="sm" />{t("admin.groups.modelPricing.add")}</button>
                         </div>
                         <LongContextPolicyFields platform={editForm.platform}
                           value={editForm.billing_rate_policy}
@@ -4959,14 +4958,14 @@ export default function GroupsView() {
                               autoFillPricing={false}
                               splitNewModels={false}
                               onUpdate={($event: any) => updateGroupPricing(editForm, index, $event)}
-                              onRemove={($event: any) => removeGroupPricing(editForm, index)}
+                              onRemove={() => removeGroupPricing(editForm, index)}
                               key={index}
                               sellingRates={<Fragment><GroupModelRateFields models={entry.models}
                                   platform={editForm.platform === 'composite' ? (entry.platform || 'composite') : editForm.platform}
                                   selectablePlatform={editForm.platform === 'composite'}
                                   idPrefix={`edit-model-rate-${index}`}
                                   onPlatformChange={($event: any) => entry.platform = $event}
-                                  onRateOnly={($event: any) => editForm.model_pricing.splice(index, 1)}
+                                  onRateOnly={() => editForm.model_pricing.splice(index, 1)}
                                   value={editForm.billing_rate_policy}
                                   onChange={(v: any) => { editForm.billing_rate_policy = { ...editForm.billing_rate_policy, ...v } }} /></Fragment>} />))}
                           <BillingRatePolicyFields platform={editForm.platform}
@@ -5056,7 +5055,7 @@ export default function GroupsView() {
                           <h4 className="text-sm font-medium mb-3 surface-muted">{t("admin.groups.openaiLive.title")}</h4>
                           <div className="flex items-center justify-between">
                             <label className="text-sm surface-muted">{t("admin.groups.openaiLive.allow")}</label>
-                            <Toggle modelValue={!!editForm.allow_live} onChange={($event: any) => toggleLive('edit')} />
+                            <Toggle modelValue={!!editForm.allow_live} onChange={() => toggleLive('edit')} />
                           </div>
                           <p className="text-xs mt-1 surface-muted">{t("admin.groups.openaiLive.hint")}</p>
                         </div> : null}{supportsMessagesDispatchPlatform(editForm.platform) ? <div className="border-t border-[var(--surface-edge)] dark:border-dark-400 pt-4 mt-4">
@@ -5153,7 +5152,7 @@ export default function GroupsView() {
                                             </div>
                                             <button className="mt-6 flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-red-50/25 hover:text-red-500 dark:hover:bg-red-900/20 dark:hover:text-red-400 surface-control surface-muted"
                                               type="button"
-                                              onClick={($event: any) => removeEditMessagesDispatchMapping(row)}
+                                              onClick={() => removeEditMessagesDispatchMapping(row)}
                                               title={t('admin.groups.openaiMessages.removeExactMapping')}><Icon name="trash" size="sm" /></button>
                                           </div>
                                         </div>))}
@@ -5239,7 +5238,7 @@ export default function GroupsView() {
                                                 {" "}
                                                 <button className="ml-0.5 text-primary-500 hover:text-primary-700 dark:hover:text-primary-200 surface-control"
                                                   type="button"
-                                                  onClick={($event: any) => removeSelectedAccount(rule, account.id, true)}><Icon name="x" size="xs" /></button>
+                                                  onClick={() => removeSelectedAccount(rule, account.id, true)}><Icon name="x" size="xs" /></button>
                                               </span>))}
                                           </div> : null}
                                         <div className="relative account-search-container">
@@ -5249,7 +5248,7 @@ export default function GroupsView() {
                                   'admin.groups.modelRouting.searchAccountPlaceholder',
                                 )}
                                             onInput={($event: any) => searchAccountsByRule(rule, true, $event.target.value)}
-                                            onFocus={($event: any) => onAccountSearchFocus(rule, true)}
+                                            onFocus={() => onAccountSearchFocus(rule, true)}
                                             value={accountSearchKeyword.value[getEditRuleSearchKey(rule)] ?? ''}
                                             onChange={($event: any) => { accountSearchKeyword.value[getEditRuleSearchKey(rule)] = $event.target.value }} />
                                           {showAccountDropdown.value[getEditRuleSearchKey(rule)] &&
@@ -5263,7 +5262,7 @@ export default function GroupsView() {
                                   ),
                                 })}
                                                   type="button"
-                                                  onClick={($event: any) => selectAccount(rule, account, true)}
+                                                  onClick={() => selectAccount(rule, account, true)}
                                                   disabled={rule.accounts.some((a) => a.id === account.id)}
                                                   key={account.id}>
                                                   <span>{account.name}</span>
@@ -5276,7 +5275,7 @@ export default function GroupsView() {
                                     </div>
                                     <button className="mt-5 p-1.5 hover:text-red-500 transition-colors surface-control surface-muted"
                                       type="button"
-                                      onClick={($event: any) => removeEditRoutingRule(rule)}
+                                      onClick={() => removeEditRoutingRule(rule)}
                                       title={t('admin.groups.modelRouting.removeRule')}><Icon name="trash" size="sm" /></button>
                                   </div>
                                 </div>))}
@@ -5294,7 +5293,7 @@ export default function GroupsView() {
               cancelText={t('common.cancel')}
               danger={true}
               onConfirm={confirmDelete}
-              onClose={($event: any) => showDeleteDialog.value = false} />
+              onClose={() => showDeleteDialog.value = false} />
       <ConfirmDialog open={showUnsupportedLiveConfirm.value}
               title={t('admin.groups.openaiLive.unsupportedTitle')}
               message={t('admin.groups.openaiLive.unsupportedMessage')}
@@ -5417,11 +5416,11 @@ export default function GroupsView() {
                                     <button className="rounded p-1.5 hover:surface-hover hover:text-primary-600 dark:hover:text-primary-400 surface-control surface-muted"
                                       type="button"
                                       title={t('common.edit')}
-                                      onClick={($event: any) => editCompositeRoute(route)}><Icon name="edit" size="sm" /></button>
+                                      onClick={() => editCompositeRoute(route)}><Icon name="edit" size="sm" /></button>
                                     <button className="rounded p-1.5 hover:bg-red-50/25 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400 surface-control surface-muted"
                                       type="button"
                                       title={t('common.delete')}
-                                      onClick={($event: any) => deleteCompositeRoute(route)}><Icon name="trash" size="sm" /></button>
+                                      onClick={() => deleteCompositeRoute(route)}><Icon name="trash" size="sm" /></button>
                                   </div>
                                 </td>
                               </tr>))}
@@ -5431,7 +5430,7 @@ export default function GroupsView() {
                   </div>
                 </section>
                 <section className="space-y-5">
-                  <form className="space-y-3" onSubmit={($event: any) => { $event.preventDefault(); saveCompositeRoute($event) }}>
+                  <form className="space-y-3" onSubmit={($event: any) => { $event.preventDefault(); saveCompositeRoute() }}>
                     <div className="flex items-center justify-between gap-3">
                       <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
                         {compositeRouteEditingId.value
@@ -5497,7 +5496,7 @@ export default function GroupsView() {
                     <div>
                       <label className="input-label">{t("admin.groups.compositeRoutes.notes")}</label>
                       <textarea className="input"
-                        rows="2"
+                        rows={2}
                         value={compositeRouteForm.notes ?? ''}
                         onChange={($event: any) => { compositeRouteForm.notes = $event.target.value.trim() }}></textarea>
                     </div>
@@ -5522,7 +5521,7 @@ export default function GroupsView() {
                       <input className="input"
                         type="text"
                         placeholder="openrouter/gpt-5"
-                        onKeyUp={($event: any) => { if ($event.key !== "Enter") return; previewCompositeRoute($event) }}
+                        onKeyUp={($event: any) => { if ($event.key !== "Enter") return; previewCompositeRoute() }}
                         value={compositePreviewModel.value ?? ''}
                         onChange={($event: any) => { compositePreviewModel.value = $event.target.value.trim() }} />
                       <div className="flex gap-2">
@@ -5582,11 +5581,11 @@ export default function GroupsView() {
             </BaseDialog>
       <GroupRateMultipliersModal show={showRateMultipliersModal.value}
               group={rateMultipliersGroup.value}
-              onClose={($event: any) => showRateMultipliersModal.value = false}
+              onClose={() => showRateMultipliersModal.value = false}
               onSuccess={loadGroups} />
       <GroupRPMOverridesModal show={showRPMOverridesModal.value}
               group={rpmOverridesGroup.value}
-              onClose={($event: any) => showRPMOverridesModal.value = false}
+              onClose={() => showRPMOverridesModal.value = false}
               onSuccess={loadGroups} />
     </>
   )

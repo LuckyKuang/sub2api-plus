@@ -1,7 +1,8 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
 // Ported 1:1 from frontend/src/components/account/HeaderOverrideJsonTools.vue
 import { useSetup, ref, computed, nextTick, useI18n } from '@/lib/vueCompat'
-import { Fragment } from 'react'
+const __refCache = new WeakMap<object, (el: any) => void>()
+function __refSetter(refObj: any) { let fn = __refCache.get(refObj); if (!fn) { fn = (el: any) => { refObj.value = el }; __refCache.set(refObj, fn) } return fn }
 import { useAppStore } from '@/lib/vueCompatServices'
 import { useClipboard } from '@/lib/vueCompatServices'
 import {
@@ -19,7 +20,7 @@ interface Props {
 }
 
 export default function HeaderOverrideJsonTools(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -80,13 +81,13 @@ export default function HeaderOverrideJsonTools(props: Props) {
               type="button"
               disabled={!hasNamedRows.value}
               onClick={copyAsJson}>{t('admin.accounts.headerOverride.copyJson')}</button>
-      {showImportPanel.value ? <div className="w-full space-y-2" ref={importPanelRef}>
+      {showImportPanel.value ? <div className="w-full space-y-2" ref={__refSetter(importPanelRef)}>
                 <textarea className="input font-mono text-xs"
-                  rows="5"
+                  rows={5}
                   placeholder={IMPORT_JSON_PLACEHOLDER}
                   value={importText.value ?? ''}
                   onChange={($event: any) => { importText.value = $event.target.value }}
-                  ref={importTextareaRef}></textarea>
+                  ref={__refSetter(importTextareaRef)}></textarea>
                 <div className="flex gap-2">
                   <button className="rounded-lg bg-primary-600 px-3 py-1 text-xs text-white transition-colors hover:bg-primary-700"
                     type="button"

@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/admin/user/UserBalanceModal.vue
 import { useSetup, ref, reactive, watch, useI18n, cls, toNumber } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -15,7 +14,7 @@ interface Props { show: boolean, user: AdminUser | null, operation: 'add' | 'sub
 }
 
 export default function UserBalanceModal(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }; const { t } = useI18n(); const appStore = useAppStore()
@@ -78,9 +77,9 @@ export default function UserBalanceModal(props: Props) {
       <BaseDialog open={props.show}
               title={props.operation === 'add' ? t('admin.users.deposit') : t('admin.users.withdraw')}
               width="narrow"
-              onClose={($event: any) => $emit('close')}
+              onClose={() => $emit('close')}
               footer={<Fragment><div className="flex justify-end gap-3">
-                  <button className="btn btn-secondary" onClick={($event: any) => $emit('close')}>{t('common.cancel')}</button>
+                  <button className="btn btn-secondary" onClick={() => $emit('close')}>{t('common.cancel')}</button>
                   <button className={cls("btn", props.operation === 'add' ? 'bg-emerald-600 text-white' : 'btn-danger')}
                     type="submit"
                     form="balance-form"
@@ -88,7 +87,7 @@ export default function UserBalanceModal(props: Props) {
                 </div></Fragment>}>
               {props.user ? <form className="space-y-5"
                   id="balance-form"
-                  onSubmit={($event: any) => { $event.preventDefault(); handleBalanceSubmit($event) }}>
+                  onSubmit={($event: any) => { $event.preventDefault(); handleBalanceSubmit() }}>
                   <div className="flex items-center gap-3 rounded-lg surface-inset p-4">
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100/[0.15]">
                       <span className="text-lg font-medium text-primary-700">{props.user.email.charAt(0).toUpperCase()}</span>
@@ -118,7 +117,7 @@ export default function UserBalanceModal(props: Props) {
                   </div>
                   <div>
                     <label className="input-label">{t('admin.users.notes')}</label>
-                    <textarea className="input" rows="3" value={form.notes ?? ''} onChange={($event: any) => { form.notes = $event.target.value }}></textarea>
+                    <textarea className="input" rows={3} value={form.notes ?? ''} onChange={($event: any) => { form.notes = $event.target.value }}></textarea>
                   </div>
                   {form.amount > 0 ? <div className="rounded-lg border border-blue-200 bg-blue-50/[0.15] p-4 dark:border-blue-800 dark:bg-blue-950">
                       <div className="flex items-center justify-between text-sm">

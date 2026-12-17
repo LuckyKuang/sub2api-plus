@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/admin/channel/IntervalRow.vue
 import { useSetup, computed, useI18n, cls } from '@/lib/vueCompat'
 import './IntervalRow.css'
@@ -20,7 +19,7 @@ interface Props {
 }
 
 export default function IntervalRow(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()
@@ -94,7 +93,7 @@ export default function IntervalRow(props: Props) {
                         <span className="text-gray-300">$/M</span>
                       </label>
                       <input className="input mt-0.5 text-xs"
-                        value={props.interval.input_price}
+                        value={props.interval.input_price ?? ''}
                         onInput={($event: any) => emitField('input_price', ($event.target as HTMLInputElement).value)}
                         type="number"
                         step="any"
@@ -108,7 +107,7 @@ export default function IntervalRow(props: Props) {
                         <span className="text-gray-300">$/M</span>
                       </label>
                       <input className="input mt-0.5 text-xs"
-                        value={props.interval.output_price}
+                        value={props.interval.output_price ?? ''}
                         onInput={($event: any) => emitField('output_price', ($event.target as HTMLInputElement).value)}
                         type="number"
                         step="any"
@@ -121,7 +120,7 @@ export default function IntervalRow(props: Props) {
                         <span className="text-gray-300">$/M</span>
                       </label>
                       <input className="input mt-0.5 text-xs"
-                        value={props.interval.cache_write_price}
+                        value={props.interval.cache_write_price ?? ''}
                         onInput={($event: any) => emitField('cache_write_price', ($event.target as HTMLInputElement).value)}
                         type="number"
                         step="any"
@@ -134,7 +133,7 @@ export default function IntervalRow(props: Props) {
                           <span className="text-gray-300">$/M</span>
                         </label>
                         <input className="input mt-0.5 text-xs"
-                          value={props.interval.cache_write_1h_price}
+                          value={props.interval.cache_write_1h_price ?? ''}
                           onInput={($event: any) => emitField('cache_write_1h_price', ($event.target as HTMLInputElement).value)}
                           type="number"
                           step="any"
@@ -147,7 +146,7 @@ export default function IntervalRow(props: Props) {
                           <span className="text-gray-300">$/M</span>
                         </label>
                         <input className="input mt-0.5 text-xs"
-                          value={props.interval.cache_write_12h_price}
+                          value={props.interval.cache_write_12h_price ?? ''}
                           onInput={($event: any) => emitField('cache_write_12h_price', ($event.target as HTMLInputElement).value)}
                           type="number"
                           step="any"
@@ -160,7 +159,7 @@ export default function IntervalRow(props: Props) {
                         <span className="text-gray-300">$/M</span>
                       </label>
                       <input className="input mt-0.5 text-xs"
-                        value={props.interval.cache_read_price}
+                        value={props.interval.cache_read_price ?? ''}
                         onInput={($event: any) => emitField('cache_read_price', ($event.target as HTMLInputElement).value)}
                         type="number"
                         step="any"
@@ -169,7 +168,7 @@ export default function IntervalRow(props: Props) {
                     {props.enableMultipliers ? <Fragment><div>
                           <label className="text-xs surface-muted">{t('admin.channels.form.inputMultiplier')}</label>
                           <input className="input mt-0.5 text-xs"
-                            value={props.interval.input_multiplier}
+                            value={props.interval.input_multiplier ?? ''}
                             onInput={($event: any) => emitField('input_multiplier', ($event.target as HTMLInputElement).value)}
                             type="number"
                             step="any"
@@ -177,7 +176,7 @@ export default function IntervalRow(props: Props) {
                         </div><div>
                           <label className="text-xs surface-muted">{t('admin.channels.form.outputMultiplier')}</label>
                           <input className="input mt-0.5 text-xs"
-                            value={props.interval.output_multiplier}
+                            value={props.interval.output_multiplier ?? ''}
                             onInput={($event: any) => emitField('output_multiplier', ($event.target as HTMLInputElement).value)}
                             type="number"
                             step="any"
@@ -185,7 +184,7 @@ export default function IntervalRow(props: Props) {
                         </div><div>
                           <label className="text-xs surface-muted">{t('admin.channels.form.cacheWriteMultiplier')}</label>
                           <input className="input mt-0.5 text-xs"
-                            value={props.interval.cache_write_multiplier}
+                            value={props.interval.cache_write_multiplier ?? ''}
                             onInput={($event: any) => emitField('cache_write_multiplier', ($event.target as HTMLInputElement).value)}
                             type="number"
                             step="any"
@@ -193,7 +192,7 @@ export default function IntervalRow(props: Props) {
                         </div><div>
                           <label className="text-xs surface-muted">{t('admin.channels.form.cacheReadMultiplier')}</label>
                           <input className="input mt-0.5 text-xs"
-                            value={props.interval.cache_read_multiplier}
+                            value={props.interval.cache_read_multiplier ?? ''}
                             onInput={($event: any) => emitField('cache_read_multiplier', ($event.target as HTMLInputElement).value)}
                             type="number"
                             step="any"
@@ -235,7 +234,7 @@ export default function IntervalRow(props: Props) {
                       <span className="text-gray-300">$</span>
                     </label>
                     <input className="input mt-0.5 text-xs"
-                      value={props.interval.per_request_price}
+                      value={props.interval.per_request_price ?? ''}
                       onInput={($event: any) => emitField('per_request_price', ($event.target as HTMLInputElement).value)}
                       type="number"
                       step="any"
@@ -243,7 +242,7 @@ export default function IntervalRow(props: Props) {
                   </div></Fragment>}
               <button className="mt-4 rounded p-0.5 hover:text-red-500 surface-control surface-muted"
                 type="button"
-                onClick={($event: any) => emit('remove')}><Icon name="x" size="sm" /></button>
+                onClick={() => emit('remove')}><Icon name="x" size="sm" /></button>
             </div>
     </>
   )

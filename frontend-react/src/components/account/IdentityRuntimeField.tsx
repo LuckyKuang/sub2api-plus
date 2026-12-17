@@ -1,8 +1,6 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/account/IdentityRuntimeField.vue
 import { useSetup, computed, useI18n } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import { getTimezoneOptions } from '@/utils/timezones'
 import { Select } from '@/components/common/Select'
 
@@ -13,7 +11,7 @@ interface Props { name: string; modelValue?: string; fallback?: string
 }
 
 export default function IdentityRuntimeField(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }

@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key */
 import './catalogPage.css'
 // Ported 1:1 from frontend/src/views/user/AvailableChannelsView.vue
 import { useSetup, ref, computed, watch, onUnmounted, useI18n, cls, vFor } from '@/lib/vueCompat'
@@ -21,10 +21,10 @@ import CatalogPriceDetails from '@/components/channels/CatalogPriceDetails'
 
 const liveLayout: { policy: CatalogLayout; view: CatalogView } = { policy: 'list', view: 'card' }
 
-export default function AvailableChannelsPage(props: any) {
+export default function AvailableChannelsPage({ className }: { className?: string } = {}) {
   liveLayout.policy = useReactAppStore(availableChannelsLayout)
   liveLayout.view = useReactAppStore(state => state.availableChannelsView)
-  const $s = useSetup((props: any) => {
+  const $s = useSetup(function useSetupState() {
 
 
     const { t } = useI18n()
@@ -54,7 +54,6 @@ export default function AvailableChannelsPage(props: any) {
     const selectedKey = ref<string | null>(null)
     const selectedModel = ref<CatalogModel | null>(null)
     const detailLoading = ref(false)
-    const refreshButton = ref<HTMLButtonElement>()
     const canSwitchLayout = computed(() => liveLayout.policy === 'both')
     const activeLayout = computed<CatalogView>(() => liveLayout.policy === 'both' ? liveLayout.view : liveLayout.policy)
     const hasActiveFilters = computed(() => Boolean(search.value.trim() || platform.value))
@@ -151,7 +150,7 @@ export default function AvailableChannelsPage(props: any) {
       selectedModel.value = null
     }
 
-    watch(models, (visible) => {
+    watch(models, (visible: CatalogModel[]) => {
       if (selectedKey.value && !visible.some(model => model.key === selectedKey.value)) closeDetails()
     })
 
@@ -199,7 +198,7 @@ export default function AvailableChannelsPage(props: any) {
       loading.value = false
       error.value = ''
       void loadCatalog()
-    }, { immediate: true, flush: 'sync' })
+    }, { immediate: true })
 
     onUnmounted(() => {
       ++requestId
@@ -207,12 +206,12 @@ export default function AvailableChannelsPage(props: any) {
       detailController?.abort()
     })
 
-    return { t, selectCategory, reset, setLayout, loadCatalog, SKELETON_COUNT, openDetails, closeDetails, categoryOptions, category, search, hasActiveFilters, detailLoading, models, loading, error, catalog, activeLayout, canSwitchLayout, refreshButton, platform, platformTotal, platformOptions, allModels, selectedModel }
-  }, props)
-  const { t, selectCategory, reset, setLayout, loadCatalog, SKELETON_COUNT, openDetails, closeDetails, categoryOptions, category, search, hasActiveFilters, detailLoading, models, loading, error, catalog, activeLayout, canSwitchLayout, refreshButton, platform, platformTotal, platformOptions, allModels, selectedModel } = $s
+    return { t, selectCategory, reset, setLayout, loadCatalog, SKELETON_COUNT, openDetails, closeDetails, categoryOptions, category, search, hasActiveFilters, detailLoading, models, loading, error, catalog, activeLayout, canSwitchLayout, platform, platformTotal, platformOptions, allModels, selectedModel }
+  })
+  const { t, selectCategory, reset, setLayout, loadCatalog, SKELETON_COUNT, openDetails, closeDetails, categoryOptions, category, search, hasActiveFilters, detailLoading, models, loading, error, catalog, activeLayout, canSwitchLayout, platform, platformTotal, platformOptions, allModels, selectedModel } = $s
   return (
     <>
-      <div className={cls("catalog-page workspace-page min-w-0", props.className)}>
+      <div className={cls("catalog-page workspace-page min-w-0", className)}>
               <h1 className="sr-only">{t('availableChannels.title')}</h1>
               <div className="catalog-toolbar-card workspace-fixed" data-testid="catalog-filters">
                 {categoryOptions.value.length > 1 ? <div className="segmented-control self-start" role="tablist" aria-label={t('availableChannels.catalog.category')}>
@@ -220,7 +219,7 @@ export default function AvailableChannelsPage(props: any) {
                         type="button"
                         role="tab"
                         aria-selected={category.value === item}
-                        onClick={($event: any) => selectCategory(item)}
+                        onClick={() => selectCategory(item)}
                         key={item}>{t(`availableChannels.catalog.${item}Platforms`)}</button>))}
                   </div> : null}
                 <div className="catalog-toolbar-row">
@@ -248,7 +247,7 @@ export default function AvailableChannelsPage(props: any) {
                         <button className="segmented-option"
                           type="button"
                           aria-pressed={activeLayout.value === 'list'}
-                          onClick={($event: any) => setLayout('list')}>
+                          onClick={() => setLayout('list')}>
                           <svg className="h-3.5 w-3.5 shrink-0"
                             viewBox="0 0 16 16"
                             fill="none"
@@ -261,7 +260,7 @@ export default function AvailableChannelsPage(props: any) {
                         <button className="segmented-option"
                           type="button"
                           aria-pressed={activeLayout.value === 'card'}
-                          onClick={($event: any) => setLayout('card')}>
+                          onClick={() => setLayout('card')}>
                           <svg className="h-3.5 w-3.5 shrink-0"
                             viewBox="0 0 16 16"
                             fill="none"
@@ -282,7 +281,7 @@ export default function AvailableChannelsPage(props: any) {
                       disabled={loading.value}
                       aria-label={t('common.refresh')}
                       title={t('common.refresh')}
-                      onClick={($event: any) => loadCatalog(true)}><Icon className={cls({ 'animate-spin': loading.value })} name="refresh" size="sm" /></button>
+                      onClick={() => loadCatalog(true)}><Icon className={cls({ 'animate-spin': loading.value })} name="refresh" size="sm" /></button>
                   </div>
                 </div>
                 <div className="catalog-platforms">
@@ -291,14 +290,14 @@ export default function AvailableChannelsPage(props: any) {
                     <button className="catalog-platform-chip"
                       type="button"
                       aria-pressed={!platform.value}
-                      onClick={($event: any) => platform.value = ''}>
+                      onClick={() => platform.value = ''}>
                       <span>{t('modelPlaza.filters.all')}</span>
                       <span className="catalog-chip-count">{platformTotal.value}</span>
                     </button>
                     {vFor(platformOptions.value, (item) => (<button className="catalog-platform-chip"
                         type="button"
                         aria-pressed={platform.value === item.platform}
-                        onClick={($event: any) => platform.value = item.platform}
+                        onClick={() => platform.value = item.platform}
                         key={item.platform}>
                         <PlatformIcon platform={item.platform} size="sm" />
                         <span>{item.platform}</span>
@@ -311,17 +310,17 @@ export default function AvailableChannelsPage(props: any) {
                   role="status">
                   {t('availableChannels.catalog.ratesUnavailable')}
                   {" "}
-                  <button className="btn btn-ghost btn-xs underline" type="button" onClick={($event: any) => loadCatalog(true)}>{t('availableChannels.catalog.retry')}</button>
+                  <button className="btn btn-ghost btn-xs underline" type="button" onClick={() => loadCatalog(true)}>{t('availableChannels.catalog.retry')}</button>
                 </div> : null}
               <section className="workspace-shell workspace-scroll" aria-label={t('availableChannels.title')} data-testid="catalog-results">
                 {loading.value ? <div className={cls(activeLayout.value === 'list' ? 'catalog-skeleton-list' : 'catalog-grid')}
                     aria-busy="true"
                     aria-label={t('common.loading')}>
                     {vFor(SKELETON_COUNT, (i) => (<div className={cls("animate-pulse", activeLayout.value === 'list' ? 'catalog-skeleton-row' : 'catalog-skeleton-card')}
-                        key={i}></div>))}
+                        key={String(i)}></div>))}
                   </div> : error.value ? <div className="card py-12 text-center" role="alert">
                     <p className="text-red-600 dark:text-red-400">{error.value}</p>
-                    <button className="btn btn-secondary mt-4" type="button" onClick={($event: any) => loadCatalog(true)}>{t('availableChannels.catalog.retry')}</button>
+                    <button className="btn btn-secondary mt-4" type="button" onClick={() => loadCatalog(true)}>{t('availableChannels.catalog.retry')}</button>
                   </div> : !models.value.length ? <div className="card py-12 text-center surface-muted">
                     <p>
                       {allModels.value.length ? t('availableChannels.catalog.noMatches') : t('availableChannels.noModels')}

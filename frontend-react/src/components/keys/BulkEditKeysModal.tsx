@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/keys/BulkEditKeysModal.vue
 import { useSetup, ref, reactive, computed, watch, useI18n, vFor, toNumber, chkChecked, chkNext } from '@/lib/vueCompat'
@@ -34,7 +33,7 @@ interface Props {
 }
 
 export default function BulkEditKeysModal(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -178,7 +177,7 @@ export default function BulkEditKeysModal(props: Props) {
               footer={<Fragment><button className="btn btn-secondary" type="button" disabled={submitting.value} onClick={close}>{t('common.cancel')}</button><button className="btn btn-primary" type="submit" form="bulk-edit-keys-form" disabled={!canSubmit.value} data-test="submit">
                   {submitting.value ? t('keys.saving') : t('keys.bulkEdit.apply', { count: pendingKeys.value.length })}
                 </button></Fragment>}>
-              <form className="space-y-5" id="bulk-edit-keys-form" onSubmit={($event: any) => { $event.preventDefault(); submit($event) }}>
+              <form className="space-y-5" id="bulk-edit-keys-form" onSubmit={event => { event.preventDefault(); submit() }}>
                 <div className="surface-subcard space-y-1 px-3.5 py-2.5 text-sm">
                   <p className="font-medium text-gray-900 dark:text-white">{t('keys.bulkEdit.selectedCount', { count: pendingKeys.value.length })}</p>
                   <p className="surface-muted">{t('keys.bulkEdit.hint')}</p>
@@ -190,7 +189,7 @@ export default function BulkEditKeysModal(props: Props) {
                         type="checkbox"
                         data-test="enable-group"
                         checked={chkChecked(enabled.group_id, undefined, undefined)}
-                        onChange={($event: any) => { enabled.group_id = chkNext(enabled.group_id, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        onChange={($event: any) => { enabled.group_id = chkNext(enabled.group_id, undefined, $event.target.checked, undefined) as any }} />
                       {" "}
                       {t('keys.groupLabel')}
                     </label>
@@ -201,16 +200,16 @@ export default function BulkEditKeysModal(props: Props) {
                         searchable
                         data-test="group-input"
                         value={groupId.value}
-                        onChange={(v: any) => { groupId.value = v }}
-                        renderSelected={(__a0: any, __a1: any) => ((({ option }: any) => (<Fragment><span>{option?.label}</span></Fragment>))({ option: __a0 }))}
-                        renderOption={(__a0: any, __a1: any) => ((({ option }: any) => (<Fragment><div className="min-w-0 space-y-1">
+                        onChange={v => { groupId.value = v as number | null }}
+                        renderSelected={option => option?.label}
+                        renderOption={option => (<div className="min-w-0 space-y-1">
                             <strong>{option.label}</strong>
                             <GroupRateSummary group={quoteFor(Number(option.value))} loading={props.quotesLoading} failed={props.quotesFailed} compact />
-                          </div></Fragment>))({ option: __a0, selected: __a1 }))} /> : null}
+                          </div>)} /> : null}
                     {enabled.group_id && groupId.value ? <GroupRateSummary group={quoteFor(groupId.value)}
                         loading={props.quotesLoading}
                         failed={props.quotesFailed}
-                        onRetry={($event: any) => emit('retryQuotes')} /> : null}
+                        onClick={() => emit('retryQuotes')} /> : null}
                   </div>
                   <div className="space-y-2">
                     <label className="flex items-center gap-2 text-sm font-medium">
@@ -218,7 +217,7 @@ export default function BulkEditKeysModal(props: Props) {
                         type="checkbox"
                         data-test="enable-status"
                         checked={chkChecked(enabled.status, undefined, undefined)}
-                        onChange={($event: any) => { enabled.status = chkNext(enabled.status, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        onChange={($event: any) => { enabled.status = chkNext(enabled.status, undefined, $event.target.checked, undefined) as any }} />
                       {" "}
                       {t('keys.statusLabel')}
                     </label>
@@ -227,7 +226,7 @@ export default function BulkEditKeysModal(props: Props) {
                         aria-label={t('keys.statusLabel')}
                         data-test="status-input"
                         value={status.value}
-                        onChange={(v: any) => { status.value = v }} /> : null}
+                        onChange={v => { status.value = v as typeof status.value }} /> : null}
                   </div>
                   {vFor(limitFields, (field) => (<div className="space-y-2" key={field.key}>
                       <label className="flex items-center gap-2 text-sm font-medium">
@@ -235,7 +234,7 @@ export default function BulkEditKeysModal(props: Props) {
                           type="checkbox"
                           data-test={`enable-${field.key}`}
                           checked={chkChecked(enabled[field.key], undefined, undefined)}
-                          onChange={($event: any) => { enabled[field.key] = chkNext(enabled[field.key], undefined, $event.target.checked, undefined, undefined) as any }} />
+                          onChange={($event: any) => { enabled[field.key] = chkNext(enabled[field.key], undefined, $event.target.checked, undefined) as any }} />
                         {" "}
                         {t(field.label)}
                       </label>
@@ -247,7 +246,7 @@ export default function BulkEditKeysModal(props: Props) {
                             required
                             aria-label={t(field.label)}
                             data-test={`${field.key}-input`}
-                            value={limits[field.key] ?? ''}
+                            value={limits[field.key] === '' ? '' : Number(limits[field.key])}
                             onChange={($event: any) => { limits[field.key] = toNumber($event.target.value) }} />
                           <p className="input-hint">{t('keys.bulkEdit.limitHint')}</p>
                         </div> : null}
@@ -258,7 +257,7 @@ export default function BulkEditKeysModal(props: Props) {
                         type="checkbox"
                         data-test="enable-expiration"
                         checked={chkChecked(enabled.expires_at, undefined, undefined)}
-                        onChange={($event: any) => { enabled.expires_at = chkNext(enabled.expires_at, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        onChange={($event: any) => { enabled.expires_at = chkNext(enabled.expires_at, undefined, $event.target.checked, undefined) as any }} />
                       {" "}
                       {t('keys.expiration')}
                     </label>
@@ -268,7 +267,7 @@ export default function BulkEditKeysModal(props: Props) {
                             type="checkbox"
                             data-test="never-expires"
                             checked={chkChecked(neverExpires.value, undefined, undefined)}
-                            onChange={($event: any) => { neverExpires.value = chkNext(neverExpires.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                            onChange={($event: any) => { neverExpires.value = chkNext(neverExpires.value, undefined, $event.target.checked, undefined) as any }} />
                           {" "}
                           {t('keys.noExpiration')}
                         </label>
@@ -287,13 +286,13 @@ export default function BulkEditKeysModal(props: Props) {
                           type="checkbox"
                           data-test={`enable-${field.key}`}
                           checked={chkChecked(enabled[field.key], undefined, undefined)}
-                          onChange={($event: any) => { enabled[field.key] = chkNext(enabled[field.key], undefined, $event.target.checked, undefined, undefined) as any }} />
+                          onChange={($event: any) => { enabled[field.key] = chkNext(enabled[field.key], undefined, $event.target.checked, undefined) as any }} />
                         {" "}
                         {t(field.label)}
                       </label>
                       {enabled[field.key] ? <div>
                           <textarea className="input font-mono text-sm"
-                            rows="3"
+                            rows={3}
                             aria-label={t(field.label)}
                             data-test={`${field.key}-input`}
                             value={ipLists[field.key] ?? ''}

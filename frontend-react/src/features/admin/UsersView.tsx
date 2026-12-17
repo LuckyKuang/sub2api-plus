@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/views/admin/UsersView.vue
 import { useSetup, ref, reactive, computed, onMounted, onUnmounted, useI18n, cls, sty, vFor } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -12,13 +11,12 @@ import { adminAPI } from '@/api/admin'
 import type { AdminUser, AdminGroup, UserAttributeDefinition } from '@/types'
 import type { BatchUserUsageStats } from '@/api/admin/dashboard'
 import type { PlatformQuotaItem } from '@/api/admin/users'
-import type { Column } from '@/components/common/types'
 import type { SelectOption } from '@/components/common/Select'
 import { buildApiKeyGroupFilterOptions } from './apiKeyGroupFilterOptions'
 import { TablePageLayout } from '@/components/layout/TablePageLayout'
 import { Icon } from '@/components/common/Icon'
 import { Select } from '@/components/common/Select'
-import { DataTable } from '@/components/common/DataTable'
+import { DataTable, type DataColumn as Column } from '@/components/common/DataTable'
 import { GroupBadge } from '@/components/common/GroupBadge'
 import UserPlatformQuotaCell from '@/components/user/UserPlatformQuotaCell'
 import PlatformUsageBreakdown from '@/components/user/PlatformUsageBreakdown'
@@ -46,7 +44,7 @@ const __refCache = new WeakMap<object, (el: any) => void>()
 function __refSetter(refObj: any) { let fn = __refCache.get(refObj); if (!fn) { fn = (el: any) => { if (refObj && typeof refObj === 'object' && '_v' in refObj) refObj._v = el; else refObj.value = el }; __refCache.set(refObj, fn) } return fn }
 
 export default function UsersView() {
-  const $s = useSetup(() => {
+  const $s = useSetup(function useSetupState() {
 
 
     const { t } = useI18n()
@@ -54,7 +52,7 @@ export default function UsersView() {
     const appStore = useAppStore()
 
     // Generate dynamic attribute columns from enabled definitions
-    const attributeColumns = computed<Column[]>(() =>
+    const attributeColumns = computed<Column<AdminUser>[]>(() =>
       attributeDefinitions.value
         .filter(def => def.enabled)
         .map(def => ({
@@ -100,7 +98,7 @@ export default function UsersView() {
     }
 
     // All possible columns (for column settings)
-    const allColumns = computed<Column[]>(() => [
+    const allColumns = computed<Column<AdminUser>[]>(() => [
       { key: 'email', label: t('admin.users.columns.user'), sortable: true },
       { key: 'id', label: t('admin.users.columns.id'), sortable: true },
       { key: 'username', label: t('admin.users.columns.username'), sortable: true },
@@ -246,7 +244,7 @@ export default function UsersView() {
     )
 
     // Filtered columns based on visibility
-    const columns = computed<Column[]>(() =>
+    const columns = computed<Column<AdminUser>[]>(() =>
       allColumns.value.filter(col =>
         col.key === 'email' || col.key === 'actions' || !hiddenColumns.has(col.key)
       )
@@ -1147,12 +1145,12 @@ export default function UsersView() {
                           {['text', 'textarea', 'email', 'url', 'date'].includes(getAttributeDefinition(Number(attrId))?.type || 'text') ? <input className="input w-full"
                               value={value}
                               onInput={(e) => updateAttributeFilter(Number(attrId), (e.target as HTMLInputElement).value)}
-                              onKeyUp={($event: any) => { if ($event.key !== "Enter") return; applyFilter($event) }}
+                              onKeyUp={($event: any) => { if ($event.key !== "Enter") return; applyFilter() }}
                               placeholder={getAttributeDefinitionName(Number(attrId))} /> : getAttributeDefinition(Number(attrId))?.type === 'number' ? <input className="input w-full"
                               value={value}
                               type="number"
                               onInput={(e) => updateAttributeFilter(Number(attrId), (e.target as HTMLInputElement).value)}
-                              onKeyUp={($event: any) => { if ($event.key !== "Enter") return; applyFilter($event) }}
+                              onKeyUp={($event: any) => { if ($event.key !== "Enter") return; applyFilter() }}
                               placeholder={getAttributeDefinitionName(Number(attrId))} /> : ['select', 'multi_select'].includes(getAttributeDefinition(Number(attrId))?.type || '') ? <Select value={value}
                                 options={[
                             { value: '', label: getAttributeDefinitionName(Number(attrId)) },
@@ -1161,7 +1159,7 @@ export default function UsersView() {
                                 onChange={(val) => { updateAttributeFilter(Number(attrId), String(val ?? '')); applyFilter() }} /> : <input className="input w-full"
                               value={value}
                               onInput={(e) => updateAttributeFilter(Number(attrId), (e.target as HTMLInputElement).value)}
-                              onKeyUp={($event: any) => { if ($event.key !== "Enter") return; applyFilter($event) }}
+                              onKeyUp={($event: any) => { if ($event.key !== "Enter") return; applyFilter() }}
                               placeholder={getAttributeDefinitionName(Number(attrId))} />}
                         </div> : null}</Fragment>))}
                   </div>
@@ -1170,21 +1168,21 @@ export default function UsersView() {
                       <button className="btn btn-secondary px-2 md:px-3" onClick={loadUsers} disabled={loading.value} title={t('common.refresh')}><Icon className={cls(loading.value ? 'animate-spin' : '')} name="refresh" size="md" /></button>
                       <div className="relative" ref={__refSetter(filterDropdownRef)}>
                         <button className="btn btn-secondary px-2 md:px-3"
-                          onClick={($event: any) => showFilterDropdown.value = !showFilterDropdown.value}
+                          onClick={() => showFilterDropdown.value = !showFilterDropdown.value}
                           title={t('admin.users.filterSettings')}>
                           <Icon className="md:mr-1.5" name="filter" size="sm" />
                           <span className="hidden md:inline">{t('admin.users.filterSettings')}</span>
                         </button>
                         {showFilterDropdown.value ? <div className="absolute right-0 top-full z-50 mt-1 w-48 rounded-lg border border-[var(--surface-edge)] py-1 shadow-lg surface-panel">
                             {vFor(builtInFilters.value, (filter) => (<button className="flex w-full items-center justify-between px-4 py-2 text-left text-sm hover:surface-hover surface-control surface-muted"
-                                onClick={($event: any) => toggleBuiltInFilter(filter.key)}
+                                onClick={() => toggleBuiltInFilter(filter.key)}
                                 key={filter.key}>
                                 <span>{filter.name}</span>
                                 {visibleFilters.has(filter.key) ? <Icon className="text-primary-500" name="check" size="sm" strokeWidth={2} /> : null}
                               </button>))}
                             {filterableAttributes.value.length > 0 ? <div className="my-1 border-t border-[var(--surface-edge)]"></div> : null}
                             {vFor(filterableAttributes.value, (attr) => (<button className="flex w-full items-center justify-between px-4 py-2 text-left text-sm hover:surface-hover surface-control surface-muted"
-                                onClick={($event: any) => toggleAttributeFilter(attr)}
+                                onClick={() => toggleAttributeFilter(attr)}
                                 key={attr.id}>
                                 <span>{attr.name}</span>
                                 {visibleFilters.has(`attr_${attr.id}`) ? <Icon className="text-primary-500" name="check" size="sm" strokeWidth={2} /> : null}
@@ -1193,7 +1191,7 @@ export default function UsersView() {
                       </div>
                       <div className="relative" ref={__refSetter(columnDropdownRef)}>
                         <button className="btn btn-secondary px-2 md:px-3"
-                          onClick={($event: any) => showColumnDropdown.value = !showColumnDropdown.value}
+                          onClick={() => showColumnDropdown.value = !showColumnDropdown.value}
                           title={t('admin.users.columnSettings')}>
                           <svg className="h-4 w-4 md:mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.5">
                             <path strokeLinecap="round"
@@ -1210,7 +1208,7 @@ export default function UsersView() {
                               : 'text-gray-700 hover:surface-hover dark:text-gray-300 dark:hover:surface-hover'
                           ])}
                                 disabled={isForcedVisibleColumn(col.key)}
-                                onClick={($event: any) => toggleColumn(col.key)}
+                                onClick={() => toggleColumn(col.key)}
                                 title={isForcedVisibleColumn(col.key) ? t('admin.users.columnAlwaysVisible') : ''}
                                 key={col.key}>
                                 <span>{col.label}</span>
@@ -1222,7 +1220,7 @@ export default function UsersView() {
                           </div> : null}
                       </div>
                       <button className="btn btn-secondary px-2 md:px-3"
-                        onClick={($event: any) => showAttributesModal.value = true}
+                        onClick={() => showAttributesModal.value = true}
                         title={t('admin.users.attributes.configButton')}>
                         <Icon className="md:mr-1.5" name="cog" size="sm" />
                         <span className="hidden md:inline">{t('admin.users.attributes.configButton')}</span>
@@ -1230,7 +1228,7 @@ export default function UsersView() {
                     </div>
                     {selectedCount.value > 0 ? <button className="btn btn-secondary min-w-max flex-1 whitespace-nowrap md:flex-initial"
                         data-test="bulk-edit-limits"
-                        onClick={($event: any) => showBulkEditModal.value = true}>
+                        onClick={() => showBulkEditModal.value = true}>
                         <Icon className="mr-2" name="users" size="md" />
                         {" "}
                         {t('admin.users.bulkLimits.action', { count: selectedCount.value })}
@@ -1238,13 +1236,13 @@ export default function UsersView() {
                     {selectedCount.value > 0 ? <button className="btn btn-danger min-w-max flex-1 whitespace-nowrap md:flex-initial"
                         data-test="bulk-delete-users"
                         disabled={bulkDeleting.value}
-                        onClick={($event: any) => bulkDeleteIds.value = [...selectedIds.value]}>
+                        onClick={() => bulkDeleteIds.value = [...selectedIds.value]}>
                         <Icon className="mr-2" name="trash" size="md" />
                         {" "}
                         {t('admin.users.bulkDelete.action', { count: selectedCount.value })}
                       </button> : null}
                     <button className="btn btn-primary min-w-max flex-1 whitespace-nowrap md:flex-initial"
-                      onClick={($event: any) => showCreateModal.value = true}><Icon className="mr-2" name="plus" size="md" />{" "}{t('admin.users.createUser')}</button>
+                      onClick={() => showCreateModal.value = true}><Icon className="mr-2" name="plus" size="md" />{" "}{t('admin.users.createUser')}</button>
                   </div>
                 </div></Fragment>}
               table={<Fragment><DataTable columns={columns.value}
@@ -1254,7 +1252,6 @@ export default function UsersView() {
                   selectable
                   selectedKeys={selectedIds.value}
                   selectionLabel={getUserSelectionLabel}
-                  actionsCount={7}
                   serverSideSort={true}
                   defaultSortKey="created_at"
                   defaultSortOrder="desc"
@@ -1296,7 +1293,7 @@ export default function UsersView() {
                             </div>
                           </span> : null}
                         {getUserGroups(row).exclusive.length === 0 && getUserGroups(row).publicGroups.length === 0 ? <span className="text-xs surface-muted">-</span> : null}
-                      </div> : <span className="text-xs surface-muted">-</span>}</Fragment>), "cell-subscriptions": ({ row }: any) => (<Fragment>{row.subscriptions && row.subscriptions.length > 0 ? <div className="flex flex-wrap gap-1.5">
+                      </div> : <span className="text-xs surface-muted">-</span>}</Fragment>), "cell-subscriptions": ({ row }: { row: AdminUser }) => (<Fragment>{row.subscriptions && row.subscriptions.length > 0 ? <div className="flex flex-wrap gap-1.5">
                         {vFor(row.subscriptions, (sub) => (<GroupBadge name={sub.group?.name || ''}
                             platform={sub.group?.platform}
                             subscriptionType={sub.group?.subscription_type}
@@ -1310,7 +1307,7 @@ export default function UsersView() {
                       </span>}</Fragment>), "cell-balance": ({ value, row }: any) => (<Fragment><div className="flex items-center gap-2">
                       <div className="group relative">
                         <button className="font-medium text-gray-900 underline decoration-dashed decoration-gray-300 underline-offset-4 transition-colors hover:text-primary-600 dark:text-white dark:decoration-dark-500 dark:hover:text-primary-400 surface-control"
-                          onClick={($event: any) => handleBalanceHistory(row)}>{" $"}{value.toFixed(2)}</button>
+                          onClick={() => handleBalanceHistory(row)}>{" $"}{value.toFixed(2)}</button>
                         <div className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-1.5 -translate-x-1/2 whitespace-nowrap px-3 py-2 text-xs opacity-0 shadow-lg transition-opacity duration-75 group-hover:opacity-100 surface-panel">{t('admin.users.balanceHistoryTip')}</div>
                       </div>
                       <button className="rounded px-2 py-0.5 text-xs font-medium text-emerald-600 transition-colors hover:bg-primary-50/25 dark:text-emerald-400 dark:hover:bg-primary-900/20 surface-control"
@@ -1319,7 +1316,7 @@ export default function UsersView() {
                     </div></Fragment>), "cell-balance_platform_quota": ({ row }: any) => (<Fragment><button className="block text-left underline decoration-dashed decoration-gray-300 underline-offset-4 transition-colors hover:decoration-primary-400 dark:decoration-dark-500 surface-control"
                       type="button"
                       title={t('admin.users.platformQuota.cellColumnTooltip')}
-                      onClick={($event: any) => handlePlatformQuota(row)}><UserPlatformQuotaCell quotas={platformQuotaStats.value[row.id]} /></button></Fragment>), ...Object.fromEntries(USAGE_COLUMN_KEYS.map((usageKey) => [`header-${usageKey}`, ({ column }: any) => (<Fragment><div className="flex items-center gap-1.5">
+                      onClick={() => handlePlatformQuota(row)}><UserPlatformQuotaCell quotas={platformQuotaStats.value[row.id]} /></button></Fragment>), ...Object.fromEntries(USAGE_COLUMN_KEYS.map((usageKey) => [`header-${usageKey}`, ({ column }: any) => (<Fragment><div className="flex items-center gap-1.5">
                       <span>{column.label}</span>
                       <div className="usage-sort-trigger relative">
                         <button className={cls("flex items-center gap-1 rounded px-1 py-0.5 transition-colors hover:surface-hover surface-control", usageSort.value && usageSort.value.key === usageKey
@@ -1339,7 +1336,7 @@ export default function UsersView() {
                             </svg> : <svg className="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M10 3l-4 5h8l-4-5zM10 17l4-5H6l4 5z"></path></svg>}
                         </button>
                         {openUsageSortMenu.value === usageKey ? <div className="absolute right-0 top-full z-50 mt-1 min-w-[120px] rounded-lg border border-[var(--surface-edge)] py-1 shadow-lg surface-panel">
-                            {vFor((['today', 'total'] as const), (metric) => (<button className={cls("flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left text-xs normal-case tracking-normal hover:surface-hover surface-control", isUsageSortActive(usageKey, metric)
+                            {vFor((['today', 'total'] as const).slice(), (metric) => (<button className={cls("flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left text-xs normal-case tracking-normal hover:surface-hover surface-control", isUsageSortActive(usageKey, metric)
                             ? 'font-medium text-primary-600 dark:text-primary-400'
                             : 'surface-muted')}
                                 type="button"
@@ -1367,14 +1364,14 @@ export default function UsersView() {
                       ])}></span>
                       <span className="text-sm surface-muted">{value === 'active' ? t('common.active') : t('admin.users.disabled')}</span>
                     </div></Fragment>), "cell-created_at": ({ value }: any) => (<Fragment><span className="text-sm surface-muted">{formatDateTime(value)}</span></Fragment>), "cell-last_used_at": ({ value }: any) => (<Fragment><span className="text-sm surface-muted">{value ? formatDateTime(value) : '-'}</span></Fragment>), "cell-last_active_at": ({ value }: any) => (<Fragment><span className="text-sm surface-muted">{value ? formatDateTime(value) : '-'}</span></Fragment>), "cell-actions": ({ row }: any) => (<Fragment><div className="table-actions">
-                      <button className="table-action" onClick={($event: any) => handleEdit(row)}><Icon name="edit" size="sm" /><span className="text-xs">{t('common.edit')}</span></button>
+                      <button className="table-action" onClick={() => handleEdit(row)}><Icon name="edit" size="sm" /><span className="text-xs">{t('common.edit')}</span></button>
                       {row.role !== 'admin' ? <button className={cls([
                         'table-action',
                         row.status === 'active'
                           ? 'table-action-warning'
                           : ''
                       ])}
-                          onClick={($event: any) => handleToggleStatus(row)}>
+                          onClick={() => handleToggleStatus(row)}>
                           {row.status === 'active' ? <Icon name="ban" size="sm" /> : <Icon name="checkCircle" size="sm" />}
                           <span className="text-xs">{row.status === 'active' ? t('admin.users.disable') : t('admin.users.enable')}</span>
                         </button> : null}
@@ -1383,7 +1380,7 @@ export default function UsersView() {
                     </div></Fragment>), "empty": () => (<Fragment><VueEmptyState title={t('admin.users.noUsersYet')}
                       description={t('admin.users.createFirstUser')}
                       actionText={t('admin.users.createUser')}
-                      onAction={($event: any) => showCreateModal.value = true} /></Fragment>) }} /></Fragment>}
+                      onAction={() => showCreateModal.value = true} /></Fragment>) }} /></Fragment>}
               pagination={<Fragment>{pagination.total > 0 ? <Pagination page={pagination.page}
                     total={pagination.total}
                     pageSize={pagination.page_size}
@@ -1396,37 +1393,37 @@ export default function UsersView() {
                   style={sty({ top: menuPosition.value.top + 'px', left: menuPosition.value.left + 'px' })}>
                   <div className="py-1">
                     {vFor(users.value, (user) => (<Fragment key={user.id}>{user.id === activeMenuId.value ? <Fragment><button className="flex w-full items-center gap-2 px-4 py-2 text-sm hover:surface-hover surface-control surface-muted"
-                            onClick={($event: any) => { handleViewApiKeys(user); closeActionMenu() }}>
+                            onClick={() => { handleViewApiKeys(user); closeActionMenu() }}>
                             <Icon className="text-gray-400" name="key" size="sm" strokeWidth={2} />
                             {" "}
                             {t('admin.users.apiKeys')}
                           </button><button className="flex w-full items-center gap-2 px-4 py-2 text-sm hover:surface-hover surface-control surface-muted"
-                            onClick={($event: any) => { handleAllowedGroups(user); closeActionMenu() }}>
+                            onClick={() => { handleAllowedGroups(user); closeActionMenu() }}>
                             <Icon className="text-gray-400" name="users" size="sm" strokeWidth={2} />
                             {" "}
                             {t('admin.users.groups')}
                           </button><div className="my-1 border-t border-[var(--surface-edge)]"></div><button className="flex w-full items-center gap-2 px-4 py-2 text-sm hover:surface-hover surface-control surface-muted"
-                            onClick={($event: any) => { handleDeposit(user); closeActionMenu() }}>
+                            onClick={() => { handleDeposit(user); closeActionMenu() }}>
                             <Icon className="text-emerald-500" name="plus" size="sm" strokeWidth={2} />
                             {" "}
                             {t('admin.users.deposit')}
                           </button><button className="flex w-full items-center gap-2 px-4 py-2 text-sm hover:surface-hover surface-control surface-muted"
-                            onClick={($event: any) => { handleWithdraw(user); closeActionMenu() }}>
+                            onClick={() => { handleWithdraw(user); closeActionMenu() }}>
                             <svg className="h-4 w-4 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20 12H4"></path></svg>
                             {" "}
                             {t('admin.users.withdraw')}
                           </button><button className="flex w-full items-center gap-2 px-4 py-2 text-sm hover:surface-hover surface-control surface-muted"
-                            onClick={($event: any) => { handlePlatformQuota(user); closeActionMenu() }}>
+                            onClick={() => { handlePlatformQuota(user); closeActionMenu() }}>
                             <Icon className="text-gray-400" name="chartBar" size="sm" strokeWidth={2} />
                             {" "}
                             {t('admin.users.platformQuota.menuItem')}
                           </button><button className="flex w-full items-center gap-2 px-4 py-2 text-sm hover:surface-hover surface-control surface-muted"
-                            onClick={($event: any) => { handleBalanceHistory(user); closeActionMenu() }}>
+                            onClick={() => { handleBalanceHistory(user); closeActionMenu() }}>
                             <Icon className="text-gray-400" name="dollar" size="sm" strokeWidth={2} />
                             {" "}
                             {t('admin.users.balanceHistory')}
                           </button><div className="my-1 border-t border-[var(--surface-edge)]"></div>{user.role !== 'admin' ? <button className="flex w-full items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50/25 dark:text-red-400 dark:hover:bg-red-900/20 surface-control"
-                              onClick={($event: any) => { handleDelete(user); closeActionMenu() }}><Icon name="trash" size="sm" strokeWidth={2} />{" "}{t('common.delete')}</button> : null}</Fragment> : null}</Fragment>))}
+                              onClick={() => { handleDelete(user); closeActionMenu() }}><Icon name="trash" size="sm" strokeWidth={2} />{" "}{t('common.delete')}</button> : null}</Fragment> : null}</Fragment>))}
                   </div>
                 </div> : null}</Portal>
       <ConfirmDialog open={showDeleteDialog.value}
@@ -1434,19 +1431,19 @@ export default function UsersView() {
               message={t('admin.users.deleteConfirm', { email: deletingUser.value?.email })}
               danger={true}
               onConfirm={confirmDelete}
-              onClose={($event: any) => showDeleteDialog.value = false} />
+              onClose={() => showDeleteDialog.value = false} />
       <ConfirmDialog open={bulkDeleteIds.value.length > 0}
               title={t('admin.users.bulkDelete.title')}
               message={t('admin.users.bulkDelete.confirm', { count: bulkDeleteIds.value.length })}
               confirmText={t('common.delete')}
               danger
               onConfirm={confirmBulkDelete}
-              onClose={($event: any) => bulkDeleteIds.value = []} />
-      <UserCreateModal show={showCreateModal.value} onClose={($event: any) => showCreateModal.value = false} onSuccess={loadUsers} />
+              onClose={() => bulkDeleteIds.value = []} />
+      <UserCreateModal show={showCreateModal.value} onClose={() => showCreateModal.value = false} onSuccess={loadUsers} />
       <UserEditModal show={showEditModal.value} user={editingUser.value} onClose={closeEditModal} onSuccess={loadUsers} />
       <BulkEditUserModal show={showBulkEditModal.value}
               selectedIds={selectedIds.value}
-              onClose={($event: any) => showBulkEditModal.value = false}
+              onClose={() => showBulkEditModal.value = false}
               onSuccess={handleBulkLimitsSuccess} />
       <UserPlatformQuotaModal show={showPlatformQuotaModal.value}
               user={platformQuotaUser.value}

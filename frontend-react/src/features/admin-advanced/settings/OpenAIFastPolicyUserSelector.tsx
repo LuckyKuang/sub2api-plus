@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/views/admin/settings/OpenAIFastPolicyUserSelector.vue
 import { useSetup, ref, computed, watch, onMounted, onUnmounted, useI18n, cls, vFor } from '@/lib/vueCompat'
@@ -16,7 +15,7 @@ interface Props {
 }
 
 export default function OpenAIFastPolicyUserSelector(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
@@ -171,7 +170,7 @@ export default function OpenAIFastPolicyUserSelector(props: Props) {
                         type="button"
                         aria-label={t('admin.settings.openaiFastPolicy.removeUser')}
                         title={t('admin.settings.openaiFastPolicy.removeUser')}
-                        onClick={($event: any) => removeUser(userId)}><Icon name="x" size="xs" strokeWidth={2} /></button>
+                        onClick={() => removeUser(userId)}><Icon name="x" size="xs" strokeWidth={2} /></button>
                     </span>))}
                 </div> : null}
               <div className="relative">
@@ -181,14 +180,14 @@ export default function OpenAIFastPolicyUserSelector(props: Props) {
                   autoComplete="off"
                   placeholder={t('admin.settings.openaiFastPolicy.userSearchPlaceholder')}
                   onInput={debounceSearch}
-                  onFocus={($event: any) => showDropdown.value = true}
+                  onFocus={() => showDropdown.value = true}
                   value={searchQuery.value ?? ''}
                   onChange={($event: any) => { searchQuery.value = $event.target.value }} />
               </div>
               {showDropdown.value && searchQuery.value.trim() ? <div className="absolute z-50 mt-1 max-h-60 w-full space-y-0.5 overflow-auto border border-[var(--surface-edge)] p-1 shadow-lg surface-panel">
                   {searchLoading.value ? <div className="px-4 py-3 text-sm surface-muted">{t("common.loading")}</div> : availableResults.value.length === 0 ? <div className="px-4 py-3 text-sm surface-muted">{t("admin.settings.openaiFastPolicy.userSearchEmpty")}</div> : <Fragment>{vFor(availableResults.value, (user) => (<button className="flex w-full items-center justify-between gap-3 rounded-[var(--surface-radius-item)] px-3 py-2 text-left text-sm hover:surface-hover surface-control"
                           type="button"
-                          onClick={($event: any) => selectUser(user)}
+                          onClick={() => selectUser(user)}
                           key={user.id}>
                           <span className="min-w-0 truncate font-medium text-gray-900 dark:text-white">
                             {user.email}

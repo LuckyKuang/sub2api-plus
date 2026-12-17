@@ -1,7 +1,6 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
 // Ported 1:1 from frontend/src/components/account/QuotaLimitCard.vue
 import { useSetup, ref, computed, watch, useI18n, cls, withDefaults } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import QuotaDimensionRow from './QuotaDimensionRow'
 import { getTimezoneOptions } from '@/utils/timezones'
 import type { QuotaThresholdType, QuotaResetMode } from '@/constants/account'
@@ -46,7 +45,7 @@ export default function QuotaLimitCard(rawProps: Props) {
   quotaNotifyTotalThreshold: null,
   quotaNotifyTotalThresholdType: null,
 })
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()
@@ -125,7 +124,7 @@ export default function QuotaLimitCard(rawProps: Props) {
       <div className={cls("rounded-lg border border-[var(--surface-edge)]", props.className)}>
               <div className={cls("flex items-center justify-between p-4", { 'pb-0': localEnabled.value && !collapsed.value })}>
                 <div className="flex items-center gap-2 flex-1 cursor-pointer"
-                  onClick={($event: any) => localEnabled.value && (collapsed.value = !collapsed.value)}>
+                  onClick={() => localEnabled.value && (collapsed.value = !collapsed.value)}>
                   {localEnabled.value ? <svg className={cls("h-4 w-4 text-gray-400 transition-transform", { '-rotate-90': collapsed.value })}
                       viewBox="0 0 20 20"
                       fill="currentColor">

@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/modelPlaza/PlazaModelDetail.vue
 import { useSetup, ref, computed, watch, useI18n, cls, vFor } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -23,7 +22,7 @@ interface Props { group: ModelPlazaGroup; model: PlazaModel; offers: PlazaOffer[
 }
 
 export default function PlazaModelDetail(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
     const { t } = useI18n()
     const { copied, copyToClipboard } = useClipboard()
     const appStore = useAppStore()
@@ -60,12 +59,12 @@ export default function PlazaModelDetail(props: Props) {
               title={props.model.name}
               placement="right"
               closeOnClickOutside
-              onClose={($event: any) => $emit('close')}
+              onClose={() => $emit('close')}
               headerActions={<Fragment><button className="detail-copy"
                   type="button"
                   title={t('modelPlaza.table.copyModelId', { model: props.model.name })}
                   aria-label={t('modelPlaza.table.copyModelId', { model: props.model.name })}
-                  onClick={($event: any) => copyToClipboard(props.model.name)}><Icon name={copied.value ? 'check' : 'copy'} size="sm" aria-hidden="true" /></button></Fragment>}>
+                  onClick={() => copyToClipboard(props.model.name)}><Icon name={copied.value ? 'check' : 'copy'} size="sm" aria-hidden="true" /></button></Fragment>}>
               <div className="plaza-model-detail min-w-0 space-y-4">
                 <header>
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -116,7 +115,7 @@ export default function PlazaModelDetail(props: Props) {
                       {vFor(comparisons.value, ({ offer, quote }) => (<button className="compare-offer"
                           type="button"
                           aria-pressed={current.value.group.id === offer.group.id}
-                          onClick={($event: any) => selectedGroupId.value = offer.group.id}
+                          onClick={() => { selectedGroupId.value = offer.group.id }}
                           key={offer.group.id}>
                           <span className="flex min-w-0 items-center justify-between gap-2">
                             <span className="break-words text-sm font-medium">{offer.group.name}</span>

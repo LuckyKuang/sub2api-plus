@@ -1,9 +1,8 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks */
 import './MonitorModelPicker.css'// Ported 1:1 from frontend/src/features/channel-monitor-v2/MonitorModelPicker.vue
 import { useSetup, ref, computed, watch, onMounted, onBeforeUnmount, nextTick, useI18n, cls, sty, vFor } from '@/lib/vueCompat'
 import { Fragment } from 'react'
 import { Portal } from '@/components/common/overlay'
-import { useDialogFocus } from '@/lib/vueCompatServices'
 import { parseModelIds } from './monitorModelSettings'
 import { Icon } from '@/components/common/Icon'
 
@@ -20,12 +19,12 @@ interface Props {
 }
 
 export default function MonitorModelPicker(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
     const { t } = useI18n()
-    const panel = ref<HTMLElement | null>(null)
+    const panel = ref<HTMLDivElement | null>(null)
     const mode = ref<'catalog' | 'bulk'>('catalog')
     const query = ref('')
     const bulk = ref('')
@@ -65,7 +64,6 @@ export default function MonitorModelPicker(props: Props) {
       resizeObserver = new ResizeObserver(reposition)
       resizeObserver.observe(element)
     })
-    useDialogFocus(() => props.open, panel, close, () => true, { lockScroll: false })
     onMounted(() => {
       document.addEventListener('pointerdown', outside, true)
       window.addEventListener('resize', reposition)
@@ -87,10 +85,10 @@ export default function MonitorModelPicker(props: Props) {
                   role="dialog"
                   aria-modal="true"
                   aria-label={props.title}
-                  tabIndex="-1"
+                  tabIndex={-1}
                   data-testid="model-picker"
                   style={sty(position.value)}
-                  ref={panel}>
+                  ref={el => { panel.value = el }}>
                   <div className="flex items-center justify-between gap-3">
                     <h4 className="text-sm font-semibold">{props.title}</h4>
                     <button className="btn btn-ghost btn-sm" type="button" aria-label={t('common.close')} onClick={close}><Icon name="x" size="sm" /></button>
@@ -99,11 +97,11 @@ export default function MonitorModelPicker(props: Props) {
                     <button className={cls("tab", mode.value === 'catalog' && 'tab-active')}
                       type="button"
                       aria-pressed={mode.value === 'catalog'}
-                      onClick={($event: any) => mode.value = 'catalog'}>{t('channelMonitorV2.settings.picker.candidates')}</button>
+                      onClick={() => mode.value = 'catalog'}>{t('channelMonitorV2.settings.picker.candidates')}</button>
                     <button className={cls("tab", mode.value === 'bulk' && 'tab-active')}
                       type="button"
                       aria-pressed={mode.value === 'bulk'}
-                      onClick={($event: any) => mode.value = 'bulk'}>{t('channelMonitorV2.settings.picker.bulk')}</button>
+                      onClick={() => mode.value = 'bulk'}>{t('channelMonitorV2.settings.picker.bulk')}</button>
                   </div>
                   {mode.value === 'catalog' ? <Fragment><input className="input mt-3"
                         type="search"
@@ -115,7 +113,7 @@ export default function MonitorModelPicker(props: Props) {
                             <input className="rounded"
                               type="checkbox"
                               checked={selected.value.includes(candidate.model)}
-                              onChange={($event: any) => toggle(candidate.model)} />
+                              onChange={() => toggle(candidate.model)} />
                             <span className="min-w-0 flex-1 break-all text-sm">{candidate.model}</span>
                             <span className="badge badge-gray">{t(`channelMonitorV2.settings.picker.${candidate.source}`)}</span>
                           </label>))}

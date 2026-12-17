@@ -1,11 +1,10 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
 // Ported 1:1 from frontend/src/components/account/GrokBaseUrlPresets.vue
 import { useSetup, useI18n, cls, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import { GROK_BASE_URL_PRESETS, type GrokBaseUrlPreset } from './credentialsBuilder'
 
 export default function GrokBaseUrlPresets(props: any) {
-  const $s = useSetup((props: any) => {
+  const $s = useSetup(function useSetupState(props: any) {
 
 
     // Grok 快捷端点：点击把预设地址填入调用方的输入框。
@@ -28,7 +27,7 @@ export default function GrokBaseUrlPresets(props: any) {
               {vFor(GROK_BASE_URL_PRESETS, (preset) => (<button className="rounded-lg px-3 py-1 text-xs transition-colors hover:bg-primary-50/25 hover:text-primary-700 dark:hover:bg-primary-900/30 dark:hover:text-primary-400 surface-control surface-muted"
                   type="button"
                   data-testid="grok-base-url-preset"
-                  onClick={($event: any) => emit('select', preset.url)}
+                  onClick={() => emit('select', preset.url)}
                   key={preset.url}>{presetLabel(preset)}{" ("}{displayUrl(preset.url)}{") "}</button>))}
             </div>
     </>

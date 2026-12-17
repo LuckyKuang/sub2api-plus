@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/admin/channel/PricingEntryCard.vue
+import type { ReactNode } from 'react'
 import { useSetup, ref, computed, useI18n, cls, vFor, withDefaults } from '@/lib/vueCompat'
 import './PricingEntryCard.css'
-import { Fragment } from 'react'
 import type { PricingFormEntry, IntervalFormEntry } from './types'
 import {
   getPlatformTagClass,
@@ -28,6 +27,8 @@ interface Props {
   enableTierMultipliers?: boolean
   autoFillPricing?: boolean
   splitNewModels?: boolean
+  children?: ReactNode
+  sellingRates?: ReactNode
 
   className?: string
   ref?: any
@@ -42,7 +43,7 @@ export default function PricingEntryCard(rawProps: Props) {
   autoFillPricing: true,
   splitNewModels: true,
 })
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()
@@ -339,7 +340,7 @@ export default function PricingEntryCard(rawProps: Props) {
     <>
       <div className={cls("rounded-lg border border-[var(--surface-edge)] surface-inset p-3", props.className)}>
               <div className="flex cursor-pointer select-none items-center gap-2"
-                onClick={($event: any) => collapsed.value = !collapsed.value}>
+                onClick={() => collapsed.value = !collapsed.value}>
                 <Icon className="flex-shrink-0 text-gray-400 transition-transform duration-200"
                   name={collapsed.value ? 'chevronRight' : 'chevronDown'}
                   size="sm"
@@ -380,7 +381,7 @@ export default function PricingEntryCard(rawProps: Props) {
                         options={billingModeOptions.value} />
                     </div>
                   </div>
-                  {((props as any).sellingRates ?? props.children)}
+                  {props.sellingRates ?? props.children}
                   {displayStatus.value.state !== 'idle' && displayStatus.value.state !== 'priced' ? <div className={cls("mt-2 flex flex-wrap items-center gap-2 rounded border border-dashed px-2 py-1.5 text-xs", displayStatus.value.state === 'loading'
                   ? 'border-[var(--surface-edge)] text-gray-500 dark:text-gray-400'
                   : 'border-amber-300 text-amber-700 dark:border-amber-700 dark:text-amber-300')}
@@ -389,7 +390,7 @@ export default function PricingEntryCard(rawProps: Props) {
                       <button className="text-primary-600 underline hover:text-primary-700 surface-control"
                         type="button"
                         data-testid="pricing-lookup-retry"
-                        onClick={($event: any) => completeEmptyFields()}>{t('admin.channels.form.pricingLookupRetry')}</button>
+                        onClick={() => completeEmptyFields()}>{t('admin.channels.form.pricingLookupRetry')}</button>
                     </div> : null}
                   {lookupSourceMessage.value ? <div className="mt-1 text-xs surface-muted" data-testid="pricing-lookup-source">{lookupSourceMessage.value}</div> : null}
                   {props.entry.billing_mode === 'token' ? <div>
@@ -402,7 +403,7 @@ export default function PricingEntryCard(rawProps: Props) {
                         <div>
                           <label className="text-xs surface-muted">{t('admin.channels.form.inputPrice')}</label>
                           <input className="input mt-0.5 text-sm"
-                            value={props.entry.input_price}
+                            value={props.entry.input_price ?? ''}
                             onInput={($event: any) => emitField('input_price', ($event.target as HTMLInputElement).value)}
                             type="number"
                             step="any"
@@ -412,7 +413,7 @@ export default function PricingEntryCard(rawProps: Props) {
                         <div>
                           <label className="text-xs surface-muted">{t('admin.channels.form.outputPrice')}</label>
                           <input className="input mt-0.5 text-sm"
-                            value={props.entry.output_price}
+                            value={props.entry.output_price ?? ''}
                             onInput={($event: any) => emitField('output_price', ($event.target as HTMLInputElement).value)}
                             type="number"
                             step="any"
@@ -424,7 +425,7 @@ export default function PricingEntryCard(rawProps: Props) {
                             {t(props.platform === 'openai' ? 'admin.channels.form.cacheWrite30mPrice' : 'admin.channels.form.cacheWrite5mPrice')}
                           </label>
                           <input className="input mt-0.5 text-sm"
-                            value={props.entry.cache_write_price}
+                            value={props.entry.cache_write_price ?? ''}
                             onInput={($event: any) => emitField('cache_write_price', ($event.target as HTMLInputElement).value)}
                             type="number"
                             step="any"
@@ -434,7 +435,7 @@ export default function PricingEntryCard(rawProps: Props) {
                         {props.platform !== 'openai' ? <div>
                             <label className="text-xs surface-muted">{t('admin.channels.form.cacheWrite1hPrice')}</label>
                             <input className="input mt-0.5 text-sm"
-                              value={props.entry.cache_write_1h_price}
+                              value={props.entry.cache_write_1h_price ?? ''}
                               onInput={($event: any) => emitField('cache_write_1h_price', ($event.target as HTMLInputElement).value)}
                               type="number"
                               step="any"
@@ -444,7 +445,7 @@ export default function PricingEntryCard(rawProps: Props) {
                         {props.platform === 'openai' ? <div>
                             <label className="text-xs surface-muted" title={t('admin.channels.form.cacheWrite12hHint')}>{t('admin.channels.form.cacheWrite12hPrice')}</label>
                             <input className="input mt-0.5 text-sm"
-                              value={props.entry.cache_write_12h_price}
+                              value={props.entry.cache_write_12h_price ?? ''}
                               onInput={($event: any) => emitField('cache_write_12h_price', ($event.target as HTMLInputElement).value)}
                               type="number"
                               step="any"
@@ -454,7 +455,7 @@ export default function PricingEntryCard(rawProps: Props) {
                         <div>
                           <label className="text-xs surface-muted">{t('admin.channels.form.cacheReadPrice')}</label>
                           <input className="input mt-0.5 text-sm"
-                            value={props.entry.cache_read_price}
+                            value={props.entry.cache_read_price ?? ''}
                             onInput={($event: any) => emitField('cache_read_price', ($event.target as HTMLInputElement).value)}
                             type="number"
                             step="any"
@@ -464,7 +465,7 @@ export default function PricingEntryCard(rawProps: Props) {
                         <div>
                           <label className="text-xs surface-muted">{t('admin.channels.form.imageInputPrice')}</label>
                           <input className="input mt-0.5 text-sm"
-                            value={props.entry.image_input_price}
+                            value={props.entry.image_input_price ?? ''}
                             onInput={($event: any) => emitField('image_input_price', ($event.target as HTMLInputElement).value)}
                             type="number"
                             step="any"
@@ -474,7 +475,7 @@ export default function PricingEntryCard(rawProps: Props) {
                         <div>
                           <label className="text-xs surface-muted">{t('admin.channels.form.imageTokenPrice')}</label>
                           <input className="input mt-0.5 text-sm"
-                            value={props.entry.image_output_price}
+                            value={props.entry.image_output_price ?? ''}
                             onInput={($event: any) => emitField('image_output_price', ($event.target as HTMLInputElement).value)}
                             type="number"
                             step="any"
@@ -486,7 +487,7 @@ export default function PricingEntryCard(rawProps: Props) {
                           <div>
                             <label className="text-xs surface-muted">{t('admin.channels.form.fastMultiplier')}</label>
                             <input className="input mt-0.5 text-sm"
-                              value={props.entry.fast_multiplier}
+                              value={props.entry.fast_multiplier ?? ''}
                               onInput={($event: any) => emitField('fast_multiplier', ($event.target as HTMLInputElement).value)}
                               type="number"
                               step="any"
@@ -496,7 +497,7 @@ export default function PricingEntryCard(rawProps: Props) {
                           <div>
                             <label className="text-xs surface-muted">{t('admin.channels.form.flexMultiplier')}</label>
                             <input className="input mt-0.5 text-sm"
-                              value={props.entry.flex_multiplier}
+                              value={props.entry.flex_multiplier ?? ''}
                               onInput={($event: any) => emitField('flex_multiplier', ($event.target as HTMLInputElement).value)}
                               type="number"
                               step="any"
@@ -506,7 +507,7 @@ export default function PricingEntryCard(rawProps: Props) {
                           {props.platform === 'openai' ? <div>
                               <label className="text-xs surface-muted">{t('admin.channels.form.ultrafastMultiplier')}</label>
                               <input className="input mt-0.5 text-sm"
-                                value={props.entry.ultrafast_multiplier}
+                                value={props.entry.ultrafast_multiplier ?? ''}
                                 onInput={($event: any) => emitField('ultrafast_multiplier', ($event.target as HTMLInputElement).value)}
                                 type="number"
                                 step="any"
@@ -529,7 +530,7 @@ export default function PricingEntryCard(rawProps: Props) {
                                   mode={props.entry.billing_mode}
                                   enableMultipliers={props.enableTierMultipliers}
                                   onUpdate={($event: any) => updateInterval(idx, $event)}
-                                  onRemove={($event: any) => removeInterval(idx)}
+                                  onRemove={() => removeInterval(idx)}
                                   key={idx} />))}
                             </div> : null}
                         </div> : null}
@@ -543,7 +544,7 @@ export default function PricingEntryCard(rawProps: Props) {
                       </label>
                       <div className="mt-1 w-48">
                         <input className="input text-sm"
-                          value={props.entry.per_request_price}
+                          value={props.entry.per_request_price ?? ''}
                           onInput={($event: any) => emitField('per_request_price', ($event.target as HTMLInputElement).value)}
                           type="number"
                           step="any"
@@ -558,7 +559,7 @@ export default function PricingEntryCard(rawProps: Props) {
                           {vFor(props.entry.intervals, (iv, idx) => (<IntervalRow interval={iv}
                               mode={props.entry.billing_mode}
                               onUpdate={($event: any) => updateInterval(idx, $event)}
-                              onRemove={($event: any) => removeInterval(idx)}
+                              onRemove={() => removeInterval(idx)}
                               key={idx} />))}
                         </div> : <div className="mt-2 rounded border border-dashed border-[var(--surface-edge)] p-3 text-center text-xs surface-muted">{t('admin.channels.form.noTiersYet')}</div>}
                     </div> : props.entry.billing_mode === 'image' || props.entry.billing_mode === 'video' ? <div>
@@ -569,7 +570,7 @@ export default function PricingEntryCard(rawProps: Props) {
                       </label>
                       <div className="mt-1 w-48">
                         <input className="input text-sm"
-                          value={props.entry.per_request_price}
+                          value={props.entry.per_request_price ?? ''}
                           onInput={($event: any) => emitField('per_request_price', ($event.target as HTMLInputElement).value)}
                           type="number"
                           step="any"
@@ -586,7 +587,7 @@ export default function PricingEntryCard(rawProps: Props) {
                           {vFor(props.entry.intervals, (iv, idx) => (<IntervalRow interval={iv}
                               mode={props.entry.billing_mode}
                               onUpdate={($event: any) => updateInterval(idx, $event)}
-                              onRemove={($event: any) => removeInterval(idx)}
+                              onRemove={() => removeInterval(idx)}
                               key={idx} />))}
                         </div> : null}
                     </div> : null}
@@ -595,7 +596,7 @@ export default function PricingEntryCard(rawProps: Props) {
                       <label className="text-xs font-medium surface-muted">{t('admin.channels.form.reasoningEffortMultipliers')}</label>
                       {Object.keys(props.entry.reasoning_effort_multipliers || {}).length ? <button className="text-xs hover:text-red-500 surface-control surface-muted"
                           type="button"
-                          onClick={($event: any) => emit('update', { ...props.entry, reasoning_effort_multipliers: null })}>{t('admin.channels.form.clearReasoningEffortMultipliers')}</button> : null}
+                          onClick={() => emit('update', { ...props.entry, reasoning_effort_multipliers: null })}>{t('admin.channels.form.clearReasoningEffortMultipliers')}</button> : null}
                     </div>
                     <p className="mt-1 text-xs surface-muted">{t('admin.channels.form.reasoningEffortMultipliersHint')}</p>
                     <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">

@@ -1,8 +1,7 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/views/admin/RiskControlView.vue
 import { useSetup, ref, reactive, computed, onMounted, onUnmounted, useI18n, cls, sty, vFor, toNumber } from '@/lib/vueCompat'
-import { Fragment } from 'react'
+import { Fragment, type ChangeEvent, type ClipboardEvent as ReactClipboardEvent } from 'react'
 import { adminAPI } from '@/api/admin'
 import type {
   ContentModerationAPIKeyLoad,
@@ -80,7 +79,7 @@ type KeywordNoticeView = {
 }
 
 export default function RiskControlView(props: any) {
-  const $s = useSetup((props: any) => {
+  const $s = useSetup(function useSetupState() {
 
 
     const maxModerationTestImages = 16
@@ -1250,7 +1249,7 @@ export default function RiskControlView(props: any) {
       moderationTestImages.value.splice(index, 1)
     }
 
-    async function handleModerationImageUpload(event: Event) {
+    async function handleModerationImageUpload(event: ChangeEvent<HTMLInputElement>) {
       const input = event.target as HTMLInputElement
       await addModerationTestFiles(input.files)
       input.value = ''
@@ -1260,7 +1259,7 @@ export default function RiskControlView(props: any) {
       await addModerationTestFiles(event.dataTransfer?.files ?? null)
     }
 
-    async function handleModerationImagePaste(event: ClipboardEvent) {
+    async function handleModerationImagePaste(event: ReactClipboardEvent<HTMLDivElement>) {
       const files = Array.from(event.clipboardData?.files ?? []).filter((file) => file.type.startsWith('image/'))
       if (files.length === 0) return
       event.preventDefault()
@@ -1588,7 +1587,7 @@ export default function RiskControlView(props: any) {
                         <button className="btn btn-secondary h-[var(--control-height)] inline-flex items-center gap-2"
                           type="button"
                           disabled={statusLoading.value}
-                          onClick={($event: any) => loadStatus(false)}>
+                          onClick={() => loadStatus(false)}>
                           <Icon className={cls(statusLoading.value ? 'animate-spin' : '')} name="refresh" size="sm" />
                           {" "}
                           {t('admin.riskControl.refreshStatus')}
@@ -1825,7 +1824,7 @@ export default function RiskControlView(props: any) {
                           type="search"
                           aria-label={t('admin.riskControl.filters.search')}
                           placeholder={t('admin.riskControl.filters.search')}
-                          onKeyUp={($event: any) => { if ($event.key !== "Enter") return; reloadLogsFromFirstPage($event) }}
+                          onKeyUp={($event: any) => { if ($event.key !== "Enter") return; reloadLogsFromFirstPage() }}
                           value={filters.search ?? ''}
                           onChange={($event: any) => { filters.search = $event.target.value.trim() }} />
                         <DateTimePicker className="input"
@@ -1861,9 +1860,9 @@ export default function RiskControlView(props: any) {
                         </thead>
                         <tbody className="divide-y divide-[var(--surface-edge)]">
                           {logsLoading.value ? <tr>
-                              <td className="px-5 py-12 text-center text-sm surface-muted" colSpan="11">{t('common.loading')}</td>
+                              <td className="px-5 py-12 text-center text-sm surface-muted" colSpan={11}>{t('common.loading')}</td>
                             </tr> : logs.value.length === 0 ? <tr>
-                              <td className="px-5 py-12 text-center text-sm surface-muted" colSpan="11">{t('admin.riskControl.emptyLogs')}</td>
+                              <td className="px-5 py-12 text-center text-sm surface-muted" colSpan={11}>{t('admin.riskControl.emptyLogs')}</td>
                             </tr> : <Fragment>{vFor(logs.value, (row) => (<tr className="hover:surface-hover" key={row.id}>
                                   <td className="whitespace-nowrap px-5 py-4 text-sm tabular-nums surface-muted">{formatDateTime(row.created_at)}</td>
                                   <td className="whitespace-nowrap px-5 py-4 text-sm surface-muted">{row.group_name || '-'}</td>
@@ -1896,7 +1895,7 @@ export default function RiskControlView(props: any) {
                                     {canUnbanRow(row) ? <button className="mt-2 inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50/[0.15] px-2 py-1 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-100/25 disabled:cursor-not-allowed disabled:opacity-60 dark:border-emerald-900/60 dark:bg-emerald-900/20 dark:text-emerald-300 dark:hover:bg-emerald-900/30"
                                         type="button"
                                         disabled={unbanningUserID.value === row.user_id}
-                                        onClick={($event: any) => unbanUser(row)}>
+                                        onClick={() => unbanUser(row)}>
                                         <Icon className={cls(unbanningUserID.value === row.user_id ? 'animate-spin' : '')} name="checkCircle" size="xs" />
                                         {" "}
                                         {unbanningUserID.value === row.user_id ? t('common.processing') : t('admin.riskControl.unbanUser')}
@@ -1910,7 +1909,7 @@ export default function RiskControlView(props: any) {
                                     <button className="group flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:surface-hover surface-control"
                                       type="button"
                                       title={inputSummaryText(row)}
-                                      onClick={($event: any) => openInputDetail(row)}>
+                                      onClick={() => openInputDetail(row)}>
                                       <span className="min-w-0 flex-1 truncate">{inputSummaryText(row)}</span>
                                       <Icon className="flex-shrink-0 text-gray-300 transition-colors group-hover:text-primary-500 dark:text-gray-500"
                                         name="eye"
@@ -1931,9 +1930,9 @@ export default function RiskControlView(props: any) {
               <BaseDialog open={settingsOpen.value}
                 title={t('admin.riskControl.settingsTitle')}
                 width="extra-wide"
-                onClose={($event: any) => settingsOpen.value = false}
+                onClose={() => settingsOpen.value = false}
                 footer={<Fragment><div className="flex justify-end gap-2">
-                    <button className="btn btn-secondary" type="button" onClick={($event: any) => settingsOpen.value = false}>{t('common.cancel')}</button>
+                    <button className="btn btn-secondary" type="button" onClick={() => settingsOpen.value = false}>{t('common.cancel')}</button>
                     <button className="btn btn-primary inline-flex items-center gap-2" type="button" data-testid="risk-save-config" disabled={saving.value} onClick={saveConfig}>
                       {saving.value ? <Icon className="animate-spin" name="refresh" size="sm" /> : <Icon name="check" size="sm" />}
                       {saving.value ? t('common.saving') : t('admin.riskControl.saveConfig')}
@@ -1945,7 +1944,7 @@ export default function RiskControlView(props: any) {
                         type="button"
                         role="tab"
                         aria-selected={activeSettingsTab.value === tab.id}
-                        onClick={($event: any) => activeSettingsTab.value = tab.id}
+                        onClick={() => activeSettingsTab.value = tab.id}
                         key={tab.id}>{tab.label}</button>))}
                   </div>
                   {activeSettingsTab.value === 'basic' ? <div className="space-y-5">
@@ -1968,7 +1967,7 @@ export default function RiskControlView(props: any) {
                             <button className="inline-flex h-6 w-6 items-center justify-center hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500 dark:hover:text-gray-200 surface-control surface-muted"
                               type="button"
                               aria-label={t('admin.riskControl.policyHelp.open')}
-                              onClick={($event: any) => policyHelpOpen.value = true}><Icon name="exclamationCircle" size="sm" /></button>
+                              onClick={() => policyHelpOpen.value = true}><Icon name="exclamationCircle" size="sm" /></button>
                           </div>
                           <Select options={textAPIModeOptions.value}
                             disabled={configForm.mode === 'off'}
@@ -2055,25 +2054,25 @@ export default function RiskControlView(props: any) {
                                   <button className="btn btn-secondary"
                                     type="button"
                                     disabled={endpointTestingID.value === endpoint.id}
-                                    onClick={($event: any) => testModerationEndpoint(endpoint)}><Icon name="beaker" size="sm" />{" "}{t('admin.riskControl.endpointPool.test')}</button>
+                                    onClick={() => testModerationEndpoint(endpoint)}><Icon name="beaker" size="sm" />{" "}{t('admin.riskControl.endpointPool.test')}</button>
                                   <button className="btn btn-secondary"
                                     type="button"
                                     disabled={index === 0}
                                     aria-label={t('admin.riskControl.endpointPool.moveUp')}
-                                    onClick={($event: any) => moveModerationEndpoint(index, -1)}><Icon name="arrowUp" size="sm" /></button>
+                                    onClick={() => moveModerationEndpoint(index, -1)}><Icon name="arrowUp" size="sm" /></button>
                                   <button className="btn btn-secondary"
                                     type="button"
                                     disabled={index === configForm.endpoints.length - 1}
                                     aria-label={t('admin.riskControl.endpointPool.moveDown')}
-                                    onClick={($event: any) => moveModerationEndpoint(index, 1)}><Icon name="arrowDown" size="sm" /></button>
-                                  <button className="btn btn-secondary" type="button" onClick={($event: any) => toggleEndpointPause(endpoint)}>
+                                    onClick={() => moveModerationEndpoint(index, 1)}><Icon name="arrowDown" size="sm" /></button>
+                                  <button className="btn btn-secondary" type="button" onClick={() => toggleEndpointPause(endpoint)}>
                                     {endpoint.manual_paused ? t('admin.riskControl.endpointPool.resume') : t('admin.riskControl.endpointPool.pause')}
                                   </button>
                                   <button className="btn btn-secondary text-red-600"
                                     type="button"
                                     disabled={configForm.endpoints.length === 1}
                                     aria-label={t('admin.riskControl.endpointPool.delete')}
-                                    onClick={($event: any) => removeModerationEndpoint(index)}><Icon name="trash" size="sm" /></button>
+                                    onClick={() => removeModerationEndpoint(index)}><Icon name="trash" size="sm" /></button>
                                   <Toggle modelValue={endpoint.enabled} onChange={(v: any) => { endpoint.enabled = v }} />
                                 </div>
                               </div>
@@ -2156,7 +2155,7 @@ export default function RiskControlView(props: any) {
                               <button className="btn btn-secondary inline-flex items-center gap-2"
                                 type="button"
                                 disabled={apiKeyTesting.value || inputApiKeyCount.value === 0 || configForm.clear_api_key}
-                                onClick={($event: any) => testApiKeys(true)}>
+                                onClick={() => testApiKeys(true)}>
                                 <Icon className={cls(apiKeyTesting.value ? 'animate-pulse' : '')} name="beaker" size="sm" />
                                 {" "}
                                 {apiKeyTesting.value ? t('admin.riskControl.testingApiKeys') : t('admin.riskControl.testInputApiKeys')}
@@ -2164,7 +2163,7 @@ export default function RiskControlView(props: any) {
                               <button className="btn btn-secondary inline-flex items-center gap-2"
                                 type="button"
                                 disabled={apiKeyTesting.value || effectiveStoredApiKeyCount.value === 0 || pendingDeletedApiKeyCount.value > 0 || configForm.clear_api_key || configForm.api_keys_mode === 'replace'}
-                                onClick={($event: any) => testApiKeys(false)}><Icon name="shield" size="sm" />{" "}{storedApiKeyTestButtonText.value}</button>
+                                onClick={() => testApiKeys(false)}><Icon name="shield" size="sm" />{" "}{storedApiKeyTestButtonText.value}</button>
                               {configForm.api_key_configured ? <button className="btn btn-secondary inline-flex items-center gap-2" type="button" onClick={toggleClearApiKey}>
                                   <Icon name={configForm.clear_api_key ? 'x' : 'trash'} size="sm" />
                                   {" "}
@@ -2183,11 +2182,11 @@ export default function RiskControlView(props: any) {
                                   <button className={cls("rounded-md px-3 py-1.5 text-xs font-medium transition-colors surface-control", configForm.api_keys_mode === 'append' ? 'bg-primary-500 text-white shadow-sm' : 'text-gray-600 hover:surface-hover dark:text-gray-300 dark:hover:surface-hover')}
                                     type="button"
                                     disabled={configForm.clear_api_key}
-                                    onClick={($event: any) => setAPIKeysMode('append')}>{t('admin.riskControl.apiKeysModeAppend')}</button>
+                                    onClick={() => setAPIKeysMode('append')}>{t('admin.riskControl.apiKeysModeAppend')}</button>
                                   <button className={cls("rounded-md px-3 py-1.5 text-xs font-medium transition-colors surface-control", configForm.api_keys_mode === 'replace' ? 'bg-amber-500 text-white shadow-sm' : 'text-gray-600 hover:surface-hover dark:text-gray-300 dark:hover:surface-hover')}
                                     type="button"
                                     disabled={configForm.clear_api_key}
-                                    onClick={($event: any) => setAPIKeysMode('replace')}>{t('admin.riskControl.apiKeysModeReplace')}</button>
+                                    onClick={() => setAPIKeysMode('replace')}>{t('admin.riskControl.apiKeysModeReplace')}</button>
                                 </div>
                               </div>
                               <textarea className="input min-h-44 resize-y font-mono text-sm"
@@ -2244,7 +2243,7 @@ export default function RiskControlView(props: any) {
                                           <img className="h-full w-full object-cover" src={image} alt="" />
                                           <button className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100 surface-control"
                                             type="button"
-                                            onClick={($event: any) => removeModerationTestImage(index)}><Icon name="x" size="xs" strokeWidth={2} /></button>
+                                            onClick={() => removeModerationTestImage(index)}><Icon name="x" size="xs" strokeWidth={2} /></button>
                                         </div>))}
                                     </div> : null}
                                 </div>
@@ -2286,7 +2285,7 @@ export default function RiskControlView(props: any) {
                                                 type="button"
                                                 aria-label={isStoredApiKeyPendingDelete(row) ? t('admin.riskControl.undoDeleteApiKey') : t('admin.riskControl.deleteApiKey')}
                                                 title={isStoredApiKeyPendingDelete(row) ? t('admin.riskControl.undoDeleteApiKey') : t('admin.riskControl.deleteApiKey')}
-                                                onClick={($event: any) => toggleDeleteStoredApiKey(row)}><Icon name={isStoredApiKeyPendingDelete(row) ? 'refresh' : 'trash'} size="xs" /></button> : null}
+                                                onClick={() => toggleDeleteStoredApiKey(row)}><Icon name={isStoredApiKeyPendingDelete(row) ? 'refresh' : 'trash'} size="xs" /></button> : null}
                                           </div>
                                         </div>
                                         {row.last_error ? <p className="mt-1.5 rounded-md bg-amber-50/[0.15] px-2 py-1.5 text-xs leading-5 text-amber-700 dark:bg-amber-900/20 dark:text-amber-300">{row.last_error}</p> : null}
@@ -2298,7 +2297,7 @@ export default function RiskControlView(props: any) {
                                       </span>
                                       <button className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 font-medium text-primary-600 transition-colors hover:bg-primary-50/25 hover:text-primary-700 dark:text-primary-300 dark:hover:bg-primary-900/20 surface-control"
                                         type="button"
-                                        onClick={($event: any) => apiKeyRowsExpanded.value = !apiKeyRowsExpanded.value}>
+                                        onClick={() => apiKeyRowsExpanded.value = !apiKeyRowsExpanded.value}>
                                         <Icon name={apiKeyRowsExpanded.value ? 'chevronUp' : 'chevronDown'} size="xs" />
                                         {" "}
                                         {apiKeyRowsExpanded.value ? t('admin.riskControl.collapseApiKeyRows') : t('admin.riskControl.expandApiKeyRows')}
@@ -2353,11 +2352,11 @@ export default function RiskControlView(props: any) {
                           <button className="segmented-option"
                             type="button"
                             aria-pressed={configForm.all_groups}
-                            onClick={($event: any) => configForm.all_groups = true}>{t('admin.riskControl.allGroups')}</button>
+                            onClick={() => configForm.all_groups = true}>{t('admin.riskControl.allGroups')}</button>
                           <button className="segmented-option"
                             type="button"
                             aria-pressed={!configForm.all_groups}
-                            onClick={($event: any) => configForm.all_groups = false}>{t('admin.riskControl.selectedGroups')}</button>
+                            onClick={() => configForm.all_groups = false}>{t('admin.riskControl.selectedGroups')}</button>
                         </div>
                       </div>
                       {!configForm.all_groups ? <div className="space-y-4">
@@ -2372,7 +2371,7 @@ export default function RiskControlView(props: any) {
                           <div className="grid max-h-[420px] grid-cols-1 gap-3 overflow-y-auto pr-1 md:grid-cols-2 xl:grid-cols-3">
                             {vFor(filteredGroups.value, (group) => (<button className={cls("flex min-h-20 items-center justify-between rounded-lg border p-4 text-left transition-colors surface-control", isGroupSelected(group.id) ? 'border-primary-300 bg-primary-50/[0.15] dark:border-primary-700 dark:bg-primary-900/20' : 'border-[var(--surface-edge)] hover:surface-hover')}
                                 type="button"
-                                onClick={($event: any) => toggleGroup(group.id)}
+                                onClick={() => toggleGroup(group.id)}
                                 key={group.id}>
                                 <span className="min-w-0">
                                   <span className="block truncate text-sm font-semibold text-gray-900 dark:text-white">{group.name}</span>
@@ -2398,7 +2397,7 @@ export default function RiskControlView(props: any) {
                               type="button"
                               aria-label={option.label}
                               aria-pressed={configForm.model_filter_type === option.value}
-                              onClick={($event: any) => setModelFilterType(option.value)}
+                              onClick={() => setModelFilterType(option.value)}
                               key={option.value}>
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-sm font-semibold">{option.label}</span>
@@ -2618,7 +2617,7 @@ export default function RiskControlView(props: any) {
                         <input className="input min-w-0 flex-1"
                           type="search"
                           placeholder={t('admin.riskControl.sessionBlockSearch')}
-                          onKeyUp={($event: any) => { if ($event.key !== "Enter") return; reloadSessionBlocksFromFirstPage($event) }}
+                          onKeyUp={($event: any) => { if ($event.key !== "Enter") return; reloadSessionBlocksFromFirstPage() }}
                           value={sessionFilters.search ?? ''}
                           onChange={($event: any) => { sessionFilters.search = $event.target.value.trim() }} />
                         <button className="btn btn-secondary shrink-0 whitespace-nowrap"
@@ -2640,9 +2639,9 @@ export default function RiskControlView(props: any) {
                           </thead>
                           <tbody className="divide-y divide-[var(--surface-edge)]">
                             {sessionBlocksLoading.value ? <tr>
-                                <td className="px-4 py-10 text-center text-sm surface-muted" colSpan="6">{t('common.loading')}</td>
+                                <td className="px-4 py-10 text-center text-sm surface-muted" colSpan={6}>{t('common.loading')}</td>
                               </tr> : sessionBlocks.value.length === 0 ? <tr>
-                                <td className="px-4 py-10 text-center text-sm surface-muted" colSpan="6">{t('admin.riskControl.sessionBlockEmpty')}</td>
+                                <td className="px-4 py-10 text-center text-sm surface-muted" colSpan={6}>{t('admin.riskControl.sessionBlockEmpty')}</td>
                               </tr> : null}
                             {vFor(sessionBlocks.value, (row) => (<tr className="hover:surface-hover" key={row.id}>
                                 <td className="whitespace-nowrap px-4 py-3 text-sm tabular-nums surface-muted">{formatDateTime(row.created_at)}</td>
@@ -2654,7 +2653,7 @@ export default function RiskControlView(props: any) {
                                   <button className="btn btn-secondary text-xs"
                                     type="button"
                                     disabled={sessionActionLoading.value}
-                                    onClick={($event: any) => deleteSessionBlock(row.block_key)}>{t('admin.riskControl.deleteSessionBlock')}</button>
+                                    onClick={() => deleteSessionBlock(row.block_key)}>{t('admin.riskControl.deleteSessionBlock')}</button>
                                 </td>
                               </tr>))}
                           </tbody>
@@ -2680,7 +2679,7 @@ export default function RiskControlView(props: any) {
                           ? 'border-primary-300 bg-primary-50/[0.15] text-primary-900 shadow-sm dark:border-primary-700 dark:bg-primary-900/20 dark:text-primary-100'
                           : 'border-[var(--surface-edge)] hover:surface-hover')}
                               type="button"
-                              onClick={($event: any) => configForm.keyword_blocking_mode = option.value}
+                              onClick={() => configForm.keyword_blocking_mode = option.value}
                               key={option.value}>
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-sm font-semibold">{option.label}</span>
@@ -2737,8 +2736,8 @@ export default function RiskControlView(props: any) {
               <BaseDialog open={policyHelpOpen.value}
                 title={t('admin.riskControl.policyHelp.title')}
                 width="extra-wide"
-                onClose={($event: any) => policyHelpOpen.value = false}
-                footer={<Fragment><button className="btn btn-primary" type="button" onClick={($event: any) => policyHelpOpen.value = false}>{t('common.close')}</button></Fragment>}>
+                onClose={() => policyHelpOpen.value = false}
+                footer={<Fragment><button className="btn btn-primary" type="button" onClick={() => policyHelpOpen.value = false}>{t('common.close')}</button></Fragment>}>
                 <div className="space-y-5">
                   <div className="surface-subcard border-primary-500/60 px-4 py-3">
                     <p className="text-sm surface-muted">{t('admin.riskControl.policyHelp.summary')}</p>

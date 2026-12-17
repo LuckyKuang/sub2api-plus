@@ -1,8 +1,6 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/components/channels/CatalogPriceTable.vue
 import { useSetup, computed, useI18n, cls, vFor, withDefaults } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import type { UserSupportedModelPricing } from '@/api/channels'
 import { catalogMoney } from './catalog'
 
@@ -16,7 +14,7 @@ interface Props { pricing: UserSupportedModelPricing; rate?: number; token?: boo
 
 export default function CatalogPriceTable(rawProps: Props) {
   const props = withDefaults(rawProps, { rate: 1, token: true })
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()
@@ -43,7 +41,7 @@ export default function CatalogPriceTable(rawProps: Props) {
   return (
     <>
       <div className={cls("record-table-scroll record-table-dialog-scroll max-w-full overflow-x-auto rounded-lg border border-[var(--surface-edge)]", props.className)}
-              tabIndex="0"
+              tabIndex={0}
               aria-label={t('availableChannels.catalog.prices')}>
               <table className="record-table record-table-compact w-full text-left text-xs">
                 <thead className="surface-muted">
@@ -58,7 +56,7 @@ export default function CatalogPriceTable(rawProps: Props) {
                   {vFor(rows.value, (row, i) => (<tr key={i}>
                       <th className="whitespace-nowrap px-3 py-2 font-normal">{row.label}</th>
                       {vFor(fields.value, (field) => (<td className="whitespace-nowrap px-3 py-2 font-mono" key={field.key}>
-                          {catalogMoney(row.pricing[field.key], props.rate, props.token && field.key !== 'per_request_price')}
+                          {catalogMoney(row.pricing[field.key], props.rate ?? 1, props.token && field.key !== 'per_request_price')}
                         </td>))}
                     </tr>))}
                 </tbody>

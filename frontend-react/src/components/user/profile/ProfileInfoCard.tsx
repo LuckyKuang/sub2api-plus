@@ -1,8 +1,6 @@
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from ../../../../../../parity/tmp/ProfileInfoCard2.vue
 import { useSetup, computed, useI18n, cls, sty, vFor, withDefaults } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import type { User, UserAuthBindingStatus, UserAuthProvider, UserProfileSourceContext } from '@/types'
 import { Icon } from '@/components/common/Icon'
 import ProfileAvatarCard from './ProfileAvatarCard'
@@ -34,7 +32,7 @@ export default function ProfileInfoCard2(rawProps: Props) {
   wechatOpenEnabled: undefined,
   wechatMpEnabled: undefined,
 })
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()

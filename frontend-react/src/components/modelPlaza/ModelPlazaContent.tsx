@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/modelPlaza/ModelPlazaContent.vue
 import { useSetup, ref, computed, watch, useI18n, cls, vFor } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -30,7 +29,7 @@ interface Props {
 }
 
 export default function ModelPlazaContent(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()
@@ -49,7 +48,7 @@ export default function ModelPlazaContent(props: Props) {
     })
     watch(() => props.layout, () => {
       selectedView.value = 'cards'
-    }, { flush: 'sync' })
+    })
 
     function setView(mode: 'cards' | 'table') {
       if (canSwitchLayout.value) selectedView.value = mode
@@ -150,7 +149,7 @@ export default function ModelPlazaContent(props: Props) {
     const activeOffer = computed(() => selectedOffers.value.find(offer => offer.group.id === selection.value?.groupId))
 
     // A refresh can remove a group, change its effective rate or replace its translated label.
-    watch(groups, (list) => {
+    watch(groups, (list: ModelPlazaGroup[]) => {
       const group = list.find(g => g.id === selectedGroupId.value)
       if (!group) selectedGroupId.value = 'all'
       const available = group ? [group] : list
@@ -203,10 +202,10 @@ export default function ModelPlazaContent(props: Props) {
                           {vFor(cards.value, (card) => (<PlazaModelCard group={card.group}
                               model={card.model}
                               groupCount={card.groupCount}
-                              onOpen={($event: any) => openModel(card.group, card.model)}
+                              onOpen={() => openModel(card.group, card.model)}
                               key={card.key} />))}
                         </div> : <div className="flex flex-col gap-[var(--shell-gap)]">
-                          {vFor(filteredGroups.value, (group) => (<PlazaGroupSection group={group} onOpen={($event: any) => openModel(group, $event)} key={group.id} />))}
+                          {vFor(filteredGroups.value, (group) => (<PlazaGroupSection group={group} onOpen={($event: PlazaModel) => openModel(group, $event)} key={group.id} />))}
                         </div>}
                     </section> : <div className={cls("card flex flex-col items-center gap-3 px-5 py-10 text-center text-sm surface-muted", { 'workspace-shell': props.embedded })}>
                       <Icon name="search" size="lg" aria-hidden="true" />
@@ -217,7 +216,7 @@ export default function ModelPlazaContent(props: Props) {
                   group={activeOffer.value.group}
                   model={activeOffer.value.model}
                   offers={selectedOffers.value}
-                  onClose={($event: any) => selection.value = null} /> : null}
+                  onClose={() => { selection.value = null }} /> : null}
             </div>
     </>
   )

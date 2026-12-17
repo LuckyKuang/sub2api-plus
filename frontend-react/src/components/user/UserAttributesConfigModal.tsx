@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/user/UserAttributesConfigModal.vue
 import { useSetup, ref, reactive, watch, useI18n, vFor, chkChecked, chkNext } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -12,10 +11,6 @@ import { Icon } from '@/components/common/Icon'
 import { Select } from '@/components/common/Select'
 import { ConfirmDialog } from '@/components/common/overlay'
 
-interface Emits {
-  (e: 'close'): void
-}
-
 interface Props {
   show: boolean
 
@@ -25,15 +20,11 @@ interface Props {
 }
 
 export default function UserAttributesConfigModal(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()
     const appStore = useAppStore()
-
-    interface Props {
-      show: boolean
-    }
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
 
@@ -188,9 +179,9 @@ export default function UserAttributesConfigModal(props: Props) {
       <BaseDialog open={props.show}
               title={t('admin.users.attributes.title')}
               width="wide"
-              onClose={($event: any) => emit('close')}
+              onClose={() => emit('close')}
               footer={<Fragment><div className="flex justify-end">
-                  <button className="btn btn-secondary" onClick={($event: any) => emit('close')}>{t('common.close')}</button>
+                  <button className="btn btn-secondary" onClick={() => emit('close')}>{t('common.close')}</button>
                 </div></Fragment>}>
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
@@ -235,10 +226,10 @@ export default function UserAttributesConfigModal(props: Props) {
                         </div>
                         <div className="flex items-center gap-1">
                           <button className="rounded-lg p-1.5 hover:surface-hover hover:text-primary-600 dark:hover:text-primary-400 surface-control surface-muted"
-                            onClick={($event: any) => openEditModal(attr)}
+                            onClick={() => openEditModal(attr)}
                             title={t('common.edit')}><Icon name="edit" size="sm" /></button>
                           <button className="rounded-lg p-1.5 hover:bg-red-50/25 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400 surface-control surface-muted"
-                            onClick={($event: any) => confirmDelete(attr)}
+                            onClick={() => confirmDelete(attr)}
                             title={t('common.delete')}><Icon name="trash" size="sm" /></button>
                         </div>
                       </div>))}
@@ -261,7 +252,7 @@ export default function UserAttributesConfigModal(props: Props) {
                     {saving.value ? t('common.saving') : (editingAttribute.value ? t('common.update') : t('common.create'))}
                   </button>
                 </div></Fragment>}>
-              <form className="space-y-4" id="attribute-form" onSubmit={($event: any) => { $event.preventDefault(); handleSave($event) }}>
+              <form className="space-y-4" id="attribute-form" onSubmit={event => { event.preventDefault(); handleSave() }}>
                 <div>
                   <label className="input-label">{t('admin.users.attributes.key')}</label>
                   <input className="input font-mono"
@@ -287,7 +278,7 @@ export default function UserAttributesConfigModal(props: Props) {
                   <label className="input-label">{t('admin.users.attributes.type')}</label>
                   <Select options={attributeTypes.map(type => ({ value: type, label: t(`admin.users.attributes.types.${type}`) }))}
                     value={form.type}
-                    onChange={(v: any) => { form.type = v }} />
+                    onChange={v => { form.type = v as UserAttributeType }} />
                 </div>
                 {form.type === 'select' || form.type === 'multi_select' ? <div className="space-y-2">
                     <label className="input-label">{t('admin.users.attributes.options')}</label>
@@ -306,7 +297,7 @@ export default function UserAttributesConfigModal(props: Props) {
                           onChange={($event: any) => { option.label = $event.target.value }} />
                         <button className="rounded-lg p-1.5 hover:bg-red-50/25 hover:text-red-600 surface-control surface-muted"
                           type="button"
-                          onClick={($event: any) => removeOption(index)}><Icon name="x" size="sm" strokeWidth={2} /></button>
+                          onClick={() => removeOption(index)}><Icon name="x" size="sm" strokeWidth={2} /></button>
                       </div>))}
                     <button className="btn btn-secondary btn-sm" type="button" onClick={addOption}>
                       <Icon className="mr-1" name="plus" size="sm" strokeWidth={2} />
@@ -335,14 +326,14 @@ export default function UserAttributesConfigModal(props: Props) {
                     <input className="h-4 w-4 rounded border-[var(--surface-edge)] text-primary-600"
                       type="checkbox"
                       checked={chkChecked(form.required, undefined, undefined)}
-                      onChange={($event: any) => { form.required = chkNext(form.required, undefined, $event.target.checked, undefined, undefined) as any }} />
+                      onChange={($event: any) => { form.required = chkNext(form.required, undefined, $event.target.checked, undefined) as any }} />
                     <span className="text-sm surface-muted">{t('admin.users.attributes.required')}</span>
                   </label>
                   <label className="flex items-center gap-2">
                     <input className="h-4 w-4 rounded border-[var(--surface-edge)] text-primary-600"
                       type="checkbox"
                       checked={chkChecked(form.enabled, undefined, undefined)}
-                      onChange={($event: any) => { form.enabled = chkNext(form.enabled, undefined, $event.target.checked, undefined, undefined) as any }} />
+                      onChange={($event: any) => { form.enabled = chkNext(form.enabled, undefined, $event.target.checked, undefined) as any }} />
                     <span className="text-sm surface-muted">{t('admin.users.attributes.enabled')}</span>
                   </label>
                 </div>
@@ -354,8 +345,8 @@ export default function UserAttributesConfigModal(props: Props) {
               confirmText={t('common.delete')}
               cancelText={t('common.cancel')}
               danger={true}
-              onConfirm={handleDelete}
-              onClose={($event: any) => showDeleteDialog.value = false} />
+              onConfirm={() => handleDelete()}
+              onClose={() => showDeleteDialog.value = false} />
     </>
   )
 }

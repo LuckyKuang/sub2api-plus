@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */ // @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
 // Ported 1:1 from frontend/src/components/account/QuotaDimensionRow.vue
 import { useSetup, useI18n, cls } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -32,7 +32,7 @@ interface Props {
 }
 
 export default function QuotaDimensionRow(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     const { t } = useI18n()
@@ -41,8 +41,8 @@ export default function QuotaDimensionRow(props: Props) {
 
     const hasResetMode = props.dim !== 'total'
 
-    const onLimitInput = (e: Event) => {
-      const raw = (e.target as HTMLInputElement).valueAsNumber
+    const onLimitInput = (e: React.FormEvent<HTMLInputElement>) => {
+      const raw = e.currentTarget.valueAsNumber
       emit('update:limit', Number.isNaN(raw) ? null : raw)
     }
 
@@ -81,10 +81,10 @@ export default function QuotaDimensionRow(props: Props) {
                 <div className={cls(['relative', props.quotaNotifyGlobalEnabled ? 'flex-1 min-w-0' : 'flex-1'])}>
                   <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-sm surface-muted">$</span>
                   <input className="input pl-6 py-1.5 text-sm"
-                    value={props.limit}
+                    value={props.limit ?? ''}
                     onInput={onLimitInput}
                     type="number"
-                    min="0"
+                    min={0}
                     step="0.01"
                     placeholder={t('admin.accounts.quotaLimitPlaceholder')} />
                 </div>
@@ -99,24 +99,24 @@ export default function QuotaDimensionRow(props: Props) {
               {hasResetMode ? <div className="mt-1 flex items-center gap-2 flex-wrap">
                   <label className="text-xs whitespace-nowrap surface-muted">{t('admin.accounts.quotaResetMode')}</label>
                   <Select className="w-auto"
-                    modelValue={props.resetMode || 'rolling'}
-                    onUpdateModelValue={onModeChange}
+                    value={props.resetMode || 'rolling'}
+                    onChange={onModeChange}
                     triggerClass="py-1 text-xs"
                     searchable={false}
                     options={[{ value: 'rolling', label: t('admin.accounts.quotaResetModeRolling') }, { value: 'fixed', label: t('admin.accounts.quotaResetModeFixed') }]} />
                   {props.resetMode === 'fixed' ? <Fragment>{props.dim === 'weekly' ? <Fragment><label className="text-xs whitespace-nowrap surface-muted">{t('admin.accounts.quotaWeeklyResetDay')}</label><Select className="w-36"
-                            modelValue={props.resetDay ?? 1}
-                            onUpdateModelValue={($event: any) => emit('update:resetDay', Number($event))}
+                            value={props.resetDay ?? 1}
+                            onChange={v => emit('update:resetDay', Number(v))}
                             triggerClass="py-1 text-xs"
                             searchable={false}
                             options={props.dayOptions.map(d => ({ value: d.value, label: t('admin.accounts.dayOfWeek.' + d.key) }))} /></Fragment> : null}<label className="text-xs whitespace-nowrap surface-muted">{t('admin.accounts.quotaResetHour')}</label><Select className="w-28"
-                        modelValue={props.resetHour ?? 0}
-                        onUpdateModelValue={($event: any) => emit('update:resetHour', Number($event))}
+                        value={props.resetHour ?? 0}
+                        onChange={v => emit('update:resetHour', Number(v))}
                         triggerClass="py-1 text-xs"
                         searchable={false}
                         options={props.hourOptions.map(h => ({ value: h, label: String(h).padStart(2, '0') + ':00' }))} />{props.timezoneOptions && props.timezoneOptions.length > 0 ? <Select className="w-auto"
-                            modelValue={props.resetTimezone || 'UTC'}
-                            onUpdateModelValue={($event: any) => emit('update:resetTimezone', String($event))}
+                            value={props.resetTimezone || 'UTC'}
+                            onChange={v => emit('update:resetTimezone', String(v))}
                             triggerClass="py-1 text-xs"
                             searchable={false}
                             options={props.timezoneOptions.map(tz => ({ value: tz, label: tz + ' (' + getTimezoneOffsetLabel(tz) + ')' }))} /> : null}</Fragment> : null}

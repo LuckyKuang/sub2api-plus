@@ -1,9 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/views/admin/ops/components/OpsErrorDistributionChart.vue
 import { useSetup, computed, useI18n, cls, sty, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
 import { chartTooltipStyle } from '@/utils/chartTooltip'
 import { useDocumentDarkMode } from '@/lib/vueCompatServices'
 import { Chart as ChartJS, ArcElement, Legend, Tooltip } from 'chart.js'
@@ -29,15 +27,10 @@ interface Props {
 }
 
 export default function OpsErrorDistributionChart(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     ChartJS.register(ArcElement, Tooltip, Legend)
-
-    interface Props {
-      data: OpsErrorDistributionResponse | null
-      loading: boolean
-    }
 
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
     const { t } = useI18n()
@@ -143,7 +136,7 @@ export default function OpsErrorDistributionChart(props: Props) {
                   type="button"
                   disabled={state.value !== 'ready'}
                   title={t('admin.ops.errorTrend')}
-                  onClick={($event: any) => emit('openDetails')}>{t('admin.ops.requestDetails.details')}</button>
+                  onClick={() => emit('openDetails')}>{t('admin.ops.requestDetails.details')}</button>
               </div>
               <div className="relative md:flex-1 md:min-h-0">
                 {state.value === 'ready' && chartData.value ? <div className="flex flex-col md:h-full">
