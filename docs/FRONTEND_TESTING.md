@@ -52,7 +52,7 @@ pnpm --dir frontend-react run test:layout
 
 Full validation runs V8 coverage for both trees. Focused source changes keep
 using `vitest related` without coverage. The configured thresholds are executable
-bootstrap floors (Vue 70/61/60/72, React 55/48/47/59 for
+bootstrap floors (Vue 70/61/60/72, React 60/52/52/64 for
 statements/branches/functions/lines); the migration target remains 80% for all
 four metrics.
 
@@ -82,17 +82,6 @@ supports renamed, split, merged, and React-only scenarios; records the scenario,
 reviewer, evidence, and both test-file SHA-256 hashes; and fails closed for missing,
 duplicate, orphaned, stale, failed, skipped, or unreviewed cases. Title equality is
 used only to bootstrap review candidates and never proves equal assertions.
-
-Inside the validation container, install each frontend from its own frozen
-lockfile, then collect expanded Vue titles and run the React suite. Use the
-repository root and disposable paths; the JSON reporter can contain fixture
-details and is not a repository artifact.
-
-```bash
-pnpm --dir frontend exec vitest list --json=/tmp/vue-cases.json --maxWorkers=3
-pnpm --dir frontend-react run test:run --maxWorkers=3 --reporter=default --reporter=json --outputFile.json=/tmp/react-results.json
-node frontend-react/scripts/unitParity.mjs /tmp/vue-cases.json /tmp/react-results.json > /tmp/unit-parity.json
-```
 
 Use `node frontend-react/scripts/unitParity.mjs --bootstrap-candidates ...` only
 to generate unreviewed exact-title candidates. Bootstrap output is not acceptance

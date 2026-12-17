@@ -159,16 +159,22 @@ fixed duplicate password-reset submission, unchanged admin-key expiration
 payloads, and a failed composite-route load being rendered as an empty success.
 Confirmed unreachable React legacy modules were deleted rather than excluded from
 coverage. Each focused suite passed in WSL2 Docker; newly added files also passed
-scoped ESLint.
+scoped ESLint. The combined 13-file repair batch passes 100/100 cases.
 
 The parity acceptance mechanism now uses a reviewed case-level crosswalk with
 hash-bound source/target references and explicit renamed/split/merged/additional
 relationships. The full profile owns a disposable parity runner, and crosswalk or
 gate changes escalate to the full matrix. Command/scope regressions pass (39 CI
-validation tests, 17 scope tests, and the parity-runner Node test). Crosswalk
-population and semantic review, full React lint, dual-tree 80% coverage, migration
-tool tests, and the final full matrix are still in progress and are not claimed
-as passed.
+validation tests, 17 scope tests, and the parity-runner Node test). The migration
+tool suite is restored with 58 passing unittest cases. Full React ESLint and
+TypeScript now pass after removing `@ts-nocheck` from the compatibility sources
+and repairing the exposed contracts; no blanket suppression was restored.
+The latest React V8 report measures 61.13% statements, 52.44% branches, 53.11%
+functions and 64.56% lines. Its 3,708/3,709 cases passed; the single timeout case
+passed when rerun alone. Vue passes 5,263/5,263 cases at 72.18% statements, 62.84%
+branches, 61.46% functions and 73.99% lines. Crosswalk population and semantic
+review, dual-tree 80% coverage, and the final full matrix remain in progress and
+are not claimed as passed.
 
 ## Tasks
 
