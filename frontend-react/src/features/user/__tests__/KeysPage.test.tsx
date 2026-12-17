@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { authAPI } from '@/api/auth'
+import { useAppStore } from '@/stores/app'
 import KeysPage from '../KeysPage'
 import { renderUser, testKey, testSettings } from './helpers'
 
@@ -166,6 +167,41 @@ describe('KeysPage (1:1 Vue view)', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(vi.mocked(fetch).mock.calls[0][0]).toBe('https://api.example.com/v1/chat/completions')
     expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body))).toEqual(expect.objectContaining({ model: 'gpt-test', stream: false }))
+  })
+
+  it('keeps the key and confirmation dialog visible when deletion is forbidden', async () => {
+    const error = vi.spyOn(useAppStore.getState(), 'showError')
+    const success = vi.spyOn(useAppStore.getState(), 'showSuccess')
+    mocks.remove.mockRejectedValueOnce({ message: 'You cannot delete this key' })
+    const u = userEvent.setup()
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    await u.click(screen.getByRole('button', { name: 'More' }))
+    await u.click(await screen.findByRole('menuitem', { name: 'Delete' }))
+    const dialog = screen.getByRole('dialog')
+    expect(mocks.remove).not.toHaveBeenCalled()
+    await u.click(within(dialog).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(error).toHaveBeenCalledWith('You cannot delete this key'))
+    expect(dialog).toBeInTheDocument()
+    expect(screen.getByText('Primary')).toBeInTheDocument()
+    expect(mocks.list).toHaveBeenCalledTimes(1)
+    expect(success).not.toHaveBeenCalled()
+  })
+
+  it('preserves the current status and does not refresh after a forbidden status change', async () => {
+    const error = vi.spyOn(useAppStore.getState(), 'showError')
+    const success = vi.spyOn(useAppStore.getState(), 'showSuccess')
+    mocks.update.mockRejectedValueOnce(new Error('forbidden'))
+    const u = userEvent.setup()
+    await renderUser(<KeysPage />)
+    const row = (await screen.findByText('Primary')).closest('tr')!
+    await u.click(within(row).getByRole('button', { name: 'More' }))
+    await u.click(await screen.findByRole('menuitem', { name: 'Disable' }))
+    await waitFor(() => expect(error).toHaveBeenCalled())
+    expect(mocks.update).toHaveBeenCalledWith(1, 'inactive')
+    expect(row).toHaveTextContent('Active')
+    expect(mocks.list).toHaveBeenCalledTimes(1)
+    expect(success).not.toHaveBeenCalled()
   })
 
   it('keeps the headers and create hint when the table is empty', async () => {

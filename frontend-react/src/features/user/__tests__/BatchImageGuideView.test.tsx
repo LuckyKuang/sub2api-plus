@@ -265,6 +265,62 @@ describe('BatchImageGuideView requirements', () => {
     expect(screen.queryByText('Job job-a')).not.toBeInTheDocument()
   })
 
+  it('keeps history readable but forbids job creation without submit permission', async () => {
+    mocks.jobs.mockResolvedValue({ data: [job('job-a', { status: 'running', success_count: 0, fail_count: 0 })], has_more: false })
+    mocks.getJob.mockResolvedValue(job('job-a', { status: 'running', success_count: 0, fail_count: 0 }))
+    const u = userEvent.setup()
+    await renderUser(<BatchImageGuideView canSubmit={false} />)
+    await u.click(await screen.findByText('Job job-a'))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Create batch job' })).toBeDisabled()
+    expect(mocks.cancel).not.toHaveBeenCalled()
+    expect(mocks.submit).not.toHaveBeenCalled()
+    expect(mocks.remove).not.toHaveBeenCalled()
+  })
+
+  it('reports a failed job-list request without issuing any mutation', async () => {
+    const error = vi.spyOn(useAppStore.getState(), 'showError')
+    mocks.jobs.mockRejectedValue(new Error('jobs unavailable'))
+    await renderUser(<BatchImageGuideView canSubmit />)
+    await waitFor(() => expect(error).toHaveBeenCalledWith(expect.stringContaining('jobs unavailable')))
+    expect(screen.queryByRole('checkbox', { name: /Select job/ })).not.toBeInTheDocument()
+    expect(mocks.submit).not.toHaveBeenCalled()
+  })
+
+  it('does not delete on rejected confirmation or after a failed deletion', async () => {
+    const error = vi.spyOn(useAppStore.getState(), 'showError')
+    vi.mocked(window.confirm).mockReturnValueOnce(false).mockReturnValueOnce(true)
+    mocks.remove.mockRejectedValueOnce(new Error('record is not ready'))
+    mocks.jobs.mockResolvedValue({ data: [job('job-a')], has_more: false })
+    const u = userEvent.setup()
+    await renderUser(<BatchImageGuideView canSubmit />)
+    const row = (await screen.findByText('Job job-a')).closest('tr')!
+    await u.click(within(row).getByTitle('More actions'))
+    await u.click(screen.getByRole('button', { name: 'Delete records' }))
+    expect(mocks.remove).not.toHaveBeenCalled()
+    await u.click(within(row).getByTitle('More actions'))
+    await u.click(screen.getByRole('button', { name: 'Delete records' }))
+    await waitFor(() => expect(error).toHaveBeenCalledWith(expect.stringContaining('record is not ready')))
+    expect(row).toBeInTheDocument()
+    expect(mocks.remove).toHaveBeenCalledTimes(1)
+  })
+
+  it('retains the selected running job and reports a failed refresh without restarting it', async () => {
+    const error = vi.spyOn(useAppStore.getState(), 'showError')
+    mocks.jobs.mockResolvedValue({ data: [job('job-a', { status: 'running', success_count: 0, fail_count: 0, actual_cost: null })], has_more: false })
+    mocks.getJob.mockResolvedValueOnce(job('job-a', { status: 'running', success_count: 0, fail_count: 0, actual_cost: null })).mockRejectedValueOnce(new Error('refresh failed'))
+    const u = userEvent.setup()
+    await renderUser(<BatchImageGuideView canSubmit />)
+    await u.click(await screen.findByText('Job job-a'))
+    const dialog = await screen.findByRole('dialog')
+    await within(dialog).findByText('Generating')
+    await u.click(within(dialog).getByRole('button', { name: 'Refresh' }))
+    await waitFor(() => expect(error).toHaveBeenCalledWith(expect.stringContaining('refresh failed')))
+    expect(within(dialog).getByText('Generating')).toBeInTheDocument()
+    expect(mocks.submit).not.toHaveBeenCalled()
+  })
+
   it('polls at the documented interval and clears the active timer on unmount', async () => {
     const setIntervalSpy = vi.spyOn(window, 'setInterval')
     const clearIntervalSpy = vi.spyOn(window, 'clearInterval')

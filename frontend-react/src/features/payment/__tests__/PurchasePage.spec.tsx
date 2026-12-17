@@ -30,6 +30,30 @@ describe('PurchasePage order-write boundaries', () => {
     vi.mocked(paymentAPI.createOrder).mockResolvedValue({ data: { order_id: 7, amount: 20, pay_amount: 20, fee_rate: 0, expires_at: new Date(Date.now() + 600000).toISOString(), qr_code: 'qr', out_trade_no: 'trade', payment_mode: 'qrcode' } } as never)
   })
 
+  it('does not write an order outside the provider amount bounds', async () => {
+    vi.mocked(paymentAPI.getCheckoutInfo).mockResolvedValue({ data: { ...checkout, methods: { alipay: { ...checkout.methods.alipay, single_min: 25, single_max: 50 } } } } as never)
+    mount()
+    fireEvent.click(await screen.findByRole('tab', { name: 'payment.tabTopUp' }))
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '20' } })
+    const button = screen.getByTestId('recharge-checkout-action')
+    expect(button).toBeDisabled()
+    fireEvent.click(button)
+    expect(paymentAPI.createOrder).not.toHaveBeenCalled()
+    expect(screen.queryByText('payment.qr.expiresIn')).not.toBeInTheDocument()
+  })
+
+  it('keeps the selected recharge amount and reports a rejected order without showing a payment QR', async () => {
+    vi.mocked(paymentAPI.createOrder).mockRejectedValueOnce(new Error('payment provider unavailable'))
+    mount()
+    fireEvent.click(await screen.findByRole('tab', { name: 'payment.tabTopUp' }))
+    fireEvent.click(screen.getByTestId('quick-amount-20'))
+    fireEvent.click(screen.getByTestId('recharge-checkout-action'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('payment provider unavailable')
+    expect(paymentAPI.createOrder).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('payment.qr.expiresIn')).not.toBeInTheDocument()
+    expect(screen.getByTestId('quick-amount-20')).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('creates exactly one order under rapid duplicate checkout clicks', async () => {
     mount()
     fireEvent.click(await screen.findByRole('tab', { name: 'payment.tabTopUp' }))
