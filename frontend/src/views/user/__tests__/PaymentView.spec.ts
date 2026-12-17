@@ -928,6 +928,8 @@ describe('PaymentView WeChat JSAPI flow', () => {
     expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({
       wechat_resume_token: 'resume-token-123',
     }))
+    expect(showError).toHaveBeenCalledWith('resume failed')
+    expect(routerPush).not.toHaveBeenCalled()
     expect(window.localStorage.getItem(PAYMENT_RECOVERY_STORAGE_KEY)).toBeNull()
   })
 

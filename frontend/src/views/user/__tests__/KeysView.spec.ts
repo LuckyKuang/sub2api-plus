@@ -801,8 +801,12 @@ describe('user KeysView column settings', () => {
       expect(wrapper.find('[data-tour="key-form-group"]').exists()).toBe(false)
       expect(wrapper.findComponent(NativeAccessFields).exists()).toBe(false)
       await wrapper.get('[data-tour="key-form-name"]').setValue('All suppliers')
-      vi.mocked(keysAPI.create).mockResolvedValue({ ...createApiKey(), group_binding_mode: 'all', group_id: null })
+      let finishCreate!: (key: ApiKey) => void
+      vi.mocked(keysAPI.create).mockReturnValueOnce(new Promise<ApiKey>(resolve => { finishCreate = resolve }))
       await wrapper.get('#key-form').trigger('submit')
+      await wrapper.get('#key-form').trigger('submit')
+      expect(keysAPI.create).toHaveBeenCalledOnce()
+      finishCreate({ ...createApiKey(), group_binding_mode: 'all', group_id: null })
       await flushPromises()
       const args = vi.mocked(keysAPI.create).mock.calls[0]!
       expect(args[1]).toBeNull()

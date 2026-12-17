@@ -78,6 +78,15 @@ describe('user subscription card pagination', () => {
     expect(wrapper.get('[data-testid="subscriptions-activity"]').text()).toContain('userSubscriptions.noActiveSubscriptions')
     expect(wrapper.get('.subscriptions-pagination').text()).toContain('userSubscriptions.count')
     expect(wrapper.find('button[aria-label="pagination.next"]').exists()).toBe(false)
+
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    getSubscriptions.mockRejectedValueOnce(new Error('offline'))
+    notifyLocaleChanged(); await flushPromises()
+    expect(showError).toHaveBeenCalledWith('userSubscriptions.failedToLoad')
+    expect(wrapper.get('[data-testid="subscriptions-activity"]').text()).toContain('userSubscriptions.noActiveSubscriptions')
+    expect(wrapper.get('.subscriptions-pagination').text()).toContain('userSubscriptions.count')
+    expect(wrapper.find('.animate-spin').exists()).toBe(false)
+    consoleError.mockRestore()
   })
 })
 

@@ -1914,6 +1914,7 @@ const confirmDelete = (key: ApiKey) => {
 }
 
 const handleSubmit = async () => {
+  if (submitting.value) return
   if (nativeAccessFields.value && !nativeAccessFields.value.validate()) return
   // Validate group_id is required
   if (formData.value.group_binding_mode === 'single' && formData.value.group_id === null) {

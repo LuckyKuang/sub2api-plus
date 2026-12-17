@@ -557,9 +557,16 @@ describe('AsyncImageView task management', () => {
     expect(getUserImageTask).toHaveBeenCalledWith(completedTask.task_id)
     expect(wrapper.get('.base-dialog').text()).toContain('asyncImage.detail.noImage')
     expect(wrapper.findAll('.base-dialog img')).toHaveLength(0)
+    downloadUserImageTaskZip.mockRejectedValueOnce(new Error('ZIP download failed'))
     await clickButtonByText(wrapper, 'asyncImage.actions.downloadAll')
     await flushPromises()
+    expect(showError).toHaveBeenCalledWith('ZIP download failed')
     expect(downloadUserImageTaskZip).toHaveBeenCalledWith(completedTask.task_id)
+    expect(wrapper.get('.base-dialog button').attributes('disabled')).toBeUndefined()
+
+    await clickButtonByText(wrapper, 'asyncImage.actions.downloadAll')
+    await flushPromises()
+    expect(downloadUserImageTaskZip).toHaveBeenCalledTimes(2)
     const create = wrapper.findAll('button').find(button => button.text().includes('asyncImage.actions.create'))!
     expect(create.attributes('disabled')).toBeDefined()
   })

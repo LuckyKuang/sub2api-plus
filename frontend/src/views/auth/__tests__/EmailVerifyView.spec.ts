@@ -824,6 +824,13 @@ describe('EmailVerifyView', () => {
     })
 
     await flushPromises()
+    await wrapper.get('#code').setValue('invalid')
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+    expect(registerMock).not.toHaveBeenCalled()
+    expect(pushMock).not.toHaveBeenCalled()
+    expect(showErrorMock).toHaveBeenCalledWith('auth.invalidCode')
+
     await wrapper.get('#code').setValue('654321')
     await wrapper.get('form').trigger('submit.prevent')
     await flushPromises()

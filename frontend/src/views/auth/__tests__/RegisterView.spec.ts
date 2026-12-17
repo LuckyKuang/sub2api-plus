@@ -162,11 +162,18 @@ describe('RegisterView', () => {
     expect(sessionStorage.getItem('register_data')).toBeNull()
 
     await wrapper.get('#confirmPassword').setValue('secret-123')
+    verifyActionMock.mockResolvedValueOnce(null)
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+    expect(registerMock).not.toHaveBeenCalled()
+    expect(pushMock).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem('register_data')).toBeNull()
+
     await wrapper.get('form').trigger('submit.prevent')
     await flushPromises()
 
     expect(wrapper.get('#confirmPassword').classes()).not.toContain('input-error')
-    expect(verifyActionMock).toHaveBeenCalledOnce()
+    expect(verifyActionMock).toHaveBeenCalledTimes(2)
     expect(registerMock).toHaveBeenCalledWith({
       email: 'user@example.com',
       password: 'secret-123',

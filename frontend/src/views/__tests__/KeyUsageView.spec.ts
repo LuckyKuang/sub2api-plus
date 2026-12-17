@@ -184,7 +184,18 @@ describe('KeyUsageView daily detail', () => {
       },
     })
 
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: false,
+      status: 401,
+      json: async () => ({ error: { message: 'Invalid API key' } }),
+    } as Response)
     await wrapper.find('input').setValue('sk-test-key')
+    await wrapper.find('input').trigger('keydown.enter')
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('Invalid API key')
+    expect(wrapper.text()).not.toContain('Daily Detail')
+    expect(wrapper.find('table').exists()).toBe(false)
+
     await wrapper.find('input').trigger('keydown.enter')
     await flushPromises()
     await nextTick()
@@ -316,6 +327,7 @@ describe('KeyUsageView subscription feature flag', () => {
       const wrapper = await mountAndQuery()
       wrapper.unmount()
       await vi.advanceTimersByTimeAsync(1200)
+      expect(vi.getTimerCount()).toBe(0)
     } finally {
       vi.useRealTimers()
     }
