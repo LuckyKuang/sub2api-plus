@@ -571,10 +571,22 @@ describe('admin RiskControlView', () => {
       expect(adminAPI.riskControl.deleteSessionBlock).toHaveBeenCalledWith('session-1')
       await vm.clearSessionBlocks()
       expect(adminAPI.riskControl.clearSessionBlocks).toHaveBeenCalledTimes(1)
+      vi.mocked(adminAPI.riskControl.listSessionBlocks).mockImplementation(async (query) => ({
+        items: [], total: 0, page: query.page, page_size: query.page_size, pages: 1,
+      }))
       vm.sessionPagination.page = 4
       vm.onSessionPageSizeChange(50)
       await flushPromises()
       expect(adminAPI.riskControl.listSessionBlocks).toHaveBeenLastCalledWith({ page: 1, page_size: 50, search: undefined })
+      vm.sessionFilters.search = ''
+      vm.sessionPagination.page = 3
+      vm.reloadSessionBlocksFromFirstPage()
+      await flushPromises()
+      expect(vm.sessionPagination.page).toBe(1)
+      expect(adminAPI.riskControl.listSessionBlocks).toHaveBeenLastCalledWith({ page: 1, page_size: 50, search: undefined })
+      vm.onSessionPageChange(2)
+      await flushPromises()
+      expect(adminAPI.riskControl.listSessionBlocks).toHaveBeenLastCalledWith({ page: 2, page_size: 50, search: undefined })
 
       vi.mocked(adminAPI.riskControl.unbanUser).mockRejectedValueOnce(new Error('denied'))
       await vm.unbanUser({ user_id: 7 })
@@ -695,6 +707,12 @@ describe('admin RiskControlView', () => {
       expect(vm.pendingDeleteApiKeyHashes).toEqual([])
       expect(vm.queueUsagePercent).toBe('0.0%')
       expect(vm.queueUsageStyle.width).toBe('0.0%')
+      expect(vm.isStoredApiKeyPendingDelete({ ...rows[0], configured: false })).toBe(false)
+      expect(vm.isStoredApiKeyPendingDelete(rows[0])).toBe(false)
+      expect(vm.apiKeyStatusLabel('frozen')).toBe('admin.riskControl.apiKeyStatusFrozen')
+      expect(vm.apiKeyStatusBadgeClass('frozen')).toContain('red')
+      expect(vm.apiKeyStatusMeta({ ...rows[0], failure_count: 2, last_latency_ms: 12, last_http_status: 429, frozen_until: '2026-08-30T00:00:00Z' }))
+        .toContain('admin.riskControl.apiKeyHTTPStatus')
     } finally {
       wrapper.unmount()
     }

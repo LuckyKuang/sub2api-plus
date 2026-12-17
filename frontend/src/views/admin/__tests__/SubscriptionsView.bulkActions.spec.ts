@@ -80,6 +80,17 @@ describe('subscription bulk operations', () => {
     expect(wrapper.getComponent({ name: 'DataTable' }).props('selectedKeys')).toEqual([2, 3])
     expect(form.text()).toContain('Cannot adjust this subscription')
     expect(list).toHaveBeenCalledTimes(2)
+
+    bulkAction.mockRejectedValueOnce(new Error('network unavailable'))
+    await wrapper.findAll('button').find(button => button.text() === 'common.close')!.trigger('click')
+    await wrapper.get('[data-test="bulk-extend"]').trigger('click')
+    const retryForm = wrapper.get('#bulk-subscription-action-form')
+    await retryForm.trigger('submit')
+    await flushPromises()
+    expect(bulkAction).toHaveBeenLastCalledWith({ subscription_ids: [2], action: 'extend', days: 30 }, expect.any(String))
+    expect(wrapper.getComponent({ name: 'DataTable' }).props('selectedKeys')).toEqual([2, 3])
+    expect(retryForm.text()).toContain('network unavailable')
+    expect(list).toHaveBeenCalledTimes(2)
   })
 
   it('disables operations that do not apply to the selected status', async () => {

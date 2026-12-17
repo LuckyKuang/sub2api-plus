@@ -30,6 +30,8 @@ beforeEach(() => {
   vi.mocked(api.listQualityGroupOptions).mockResolvedValue([{ id: 1, name: 'Group one', platform: 'openai' }])
   vi.mocked(api.listQualityRuns).mockResolvedValue([])
   vi.mocked(api.getQualityRun).mockResolvedValue({ run: run(1), results: [] })
+  vi.mocked(api.getQualityArtifactUrl).mockResolvedValue({ url: 'https://artifact.example/current' })
+  vi.mocked(api.compareQualityResults).mockResolvedValue([])
 })
 afterEach(() => { wrapper?.unmount(); document.body.innerHTML = '' })
 
@@ -82,6 +84,42 @@ describe('quality inspection admin workflow', () => {
     expect(wrapper.findAll('table tbody tr')).toHaveLength(2)
     expect(wrapper.find('table tbody').text()).toContain('Plan 11')
   })
+  it('bounds comparison selection and ignores artifacts from a replaced round', async () => {
+    const results = Array.from({ length: 5 }, (_, index) => ({
+      id: index + 1, question_id: `question-${index + 1}`, kind: 'number', status: 'pass',
+      answer: '323', expected: '323', response: '', error_code: '', duration_ms: 1, has_artifact: true,
+    } as api.QualityResult))
+    vi.mocked(api.listQualityRuns).mockResolvedValue([run(1), run(2)])
+    vi.mocked(api.getQualityRun).mockResolvedValue({ run: run(1), results })
+    let resolveStaleArtifact!: (value: { url: string }) => void
+    vi.mocked(api.getQualityArtifactUrl)
+      .mockResolvedValueOnce({ url: 'https://artifact.example/current' })
+      .mockResolvedValueOnce({ url: 'https://artifact.example/current' })
+      .mockReturnValueOnce(new Promise(resolve => { resolveStaleArtifact = resolve }))
+    vi.mocked(api.compareQualityResults).mockResolvedValueOnce([results[0], results[1]])
+
+    render(); await flushPromises(); await button('History').trigger('click'); await flushPromises()
+    const checkboxes = wrapper.findAll('input[type="checkbox"]')
+    for (const checkbox of checkboxes) await checkbox.setValue(true)
+    expect(checkboxes[4].attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).toContain('Compare (4)')
+    await wrapper.findAll('button').find(item => item.text().startsWith('Compare (4)'))!.trigger('click')
+    await flushPromises()
+    expect(api.compareQualityResults).toHaveBeenCalledWith([1, 2, 3, 4])
+    expect(wrapper.text()).toContain('question-1')
+    expect((wrapper.vm as any).compareResults).toHaveLength(2)
+    expect(wrapper.find('iframe[src="https://artifact.example/current"]').exists()).toBe(true)
+
+    await wrapper.findAll('button').find(item => item.text() === 'View artifact')!.trigger('click')
+    await flushPromises()
+    expect(api.getQualityArtifactUrl).toHaveBeenCalledTimes(3)
+    await wrapper.findAll('button').find(item => item.text().includes('Manual'))!.trigger('click')
+    await flushPromises()
+    resolveStaleArtifact({ url: 'https://artifact.example/obsolete' }); await flushPromises()
+    expect(wrapper.find('iframe[src="https://artifact.example/obsolete"]').exists()).toBe(false)
+    expect((wrapper.vm as any).compareResults).toHaveLength(2)
+  })
+
   it('ignores an older round response after a new round is selected', async () => {
     vi.mocked(api.listQualityRuns).mockResolvedValue([run(1), run(2)])
     let resolveOld!: (value: Awaited<ReturnType<typeof api.getQualityRun>>) => void

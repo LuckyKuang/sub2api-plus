@@ -263,6 +263,8 @@ describe('admin UsersView', () => {
     await wrapper.get('[data-test="bulk-delete-users"]').trigger('click')
     await wrapper.get('[data-test="confirm-delete"]').trigger('click')
     expect(wrapper.get('[data-test="bulk-delete-users"]').attributes('disabled')).toBeDefined()
+    await (wrapper.vm as any).confirmBulkDelete()
+    expect(deleteUser).toHaveBeenCalledTimes(1)
     await wrapper.get('[data-test="select-43"]').trigger('click')
     finishDelete()
     await flushPromises()

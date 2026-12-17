@@ -734,6 +734,7 @@ async function loadBackups() {
 }
 
 async function createBackup() {
+  if (creatingBackup.value) return
   creatingBackup.value = true
   try {
     const record = await backupStepUp.run(() => adminAPI.backup.createBackup({ expire_days: manualExpireDays.value }))

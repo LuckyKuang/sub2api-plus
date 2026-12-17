@@ -9,12 +9,28 @@ const {
   getSchedule,
   listBackups,
   getDownloadURL,
+  testS3Connection,
+  updateSchedule,
+  createBackup,
+  restoreBackup,
+  deleteBackup,
+  showError,
+  showSuccess,
+  showWarning,
 } = vi.hoisted(() => ({
   getS3Config: vi.fn(),
   updateS3Config: vi.fn(),
   getSchedule: vi.fn(),
   listBackups: vi.fn(),
   getDownloadURL: vi.fn(),
+  testS3Connection: vi.fn(),
+  updateSchedule: vi.fn(),
+  createBackup: vi.fn(),
+  restoreBackup: vi.fn(),
+  deleteBackup: vi.fn(),
+  showError: vi.fn(),
+  showSuccess: vi.fn(),
+  showWarning: vi.fn(),
 }))
 
 vi.mock('@/api', () => ({
@@ -22,24 +38,24 @@ vi.mock('@/api', () => ({
     backup: {
       getS3Config,
       updateS3Config,
-      testS3Connection: vi.fn(),
+      testS3Connection,
       getSchedule,
-      updateSchedule: vi.fn(),
-      createBackup: vi.fn(),
+      updateSchedule,
+      createBackup,
       listBackups,
       getBackup: vi.fn(),
-      deleteBackup: vi.fn(),
+      deleteBackup,
       getDownloadURL,
-      restoreBackup: vi.fn(),
+      restoreBackup,
     },
   },
 }))
 
 vi.mock('@/stores', () => ({
   useAppStore: () => ({
-    showError: vi.fn(),
-    showSuccess: vi.fn(),
-    showWarning: vi.fn(),
+    showError,
+    showSuccess,
+    showWarning,
   }),
 }))
 
@@ -81,10 +97,18 @@ function mountBackupView() {
 
 describe('admin BackupView 分卷备份', () => {
   beforeEach(() => {
-    getS3Config.mockResolvedValue({})
-    updateS3Config.mockResolvedValue({})
-    getSchedule.mockResolvedValue({ enabled: false, cron_expr: '', retain_days: 14, retain_count: 10 })
+    getS3Config.mockReset().mockResolvedValue({})
+    updateS3Config.mockReset().mockResolvedValue({})
+    getSchedule.mockReset().mockResolvedValue({ enabled: false, cron_expr: '', retain_days: 14, retain_count: 10 })
     getDownloadURL.mockReset()
+    testS3Connection.mockReset().mockResolvedValue({ ok: true, message: 'reachable' })
+    updateSchedule.mockReset().mockResolvedValue({})
+    createBackup.mockReset()
+    restoreBackup.mockReset()
+    deleteBackup.mockReset()
+    showError.mockReset()
+    showSuccess.mockReset()
+    showWarning.mockReset()
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
   })
 
@@ -102,10 +126,48 @@ describe('admin BackupView 分卷备份', () => {
     expect(backupToggle.attributes('aria-checked')).toBe('true')
 
     await backupToggle.trigger('click')
+    expect(backupToggle.attributes('aria-checked')).toBe('false')
+    await wrapper.findAll('button').find(button => button.text() === 'admin.backup.s3.testConnection')!.trigger('click')
+    await flushPromises()
+    expect(testS3Connection).toHaveBeenCalledWith(expect.objectContaining({ append_date_path: false }))
+    expect(showSuccess).toHaveBeenCalledWith('reachable')
     await wrapper.get('[data-testid="save-backup-s3"]').trigger('click')
     await flushPromises()
 
     expect(updateS3Config).toHaveBeenCalledWith(expect.objectContaining({ append_date_path: false }))
+
+    const endpoint = wrapper.findAll('input').find(input => input.attributes('placeholder')?.includes('r2.cloudflarestorage.com'))!
+    await endpoint.setValue('https://draft.example')
+    updateS3Config.mockRejectedValueOnce({ message: 'TOTP_ENCRYPTION_KEY is not configured' })
+    await wrapper.get('[data-testid="save-backup-s3"]').trigger('click')
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('TOTP_ENCRYPTION_KEY is not configured')
+    expect(document.body.textContent).toContain('admin.backup.encryptionKeyGuide.title')
+    expect((endpoint.element as HTMLInputElement).value).toBe('https://draft.example')
+  })
+
+  it('does not create a duplicate backup and keeps destructive actions cancellable', async () => {
+    listBackups.mockResolvedValue({ items: [baseRecord('completed')] })
+    createBackup.mockRejectedValueOnce({ response: { status: 409 } })
+    const wrapper = mountBackupView()
+    await flushPromises()
+    const createButton = wrapper.findAll('button').find(button => button.text() === 'admin.backup.operations.createBackup')!
+    const firstClick = createButton.trigger('click')
+    const secondClick = createButton.trigger('click')
+    await Promise.all([firstClick, secondClick])
+    await flushPromises()
+    expect(createBackup).toHaveBeenCalledOnce()
+    expect(createBackup).toHaveBeenCalledWith({ expire_days: 14 })
+    expect(showWarning).toHaveBeenCalledWith('admin.backup.operations.alreadyInProgress')
+    expect(createButton.attributes('disabled')).toBeUndefined()
+
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const restoreButton = wrapper.findAll('button').find(button => button.text() === 'admin.backup.actions.restore')!
+    await restoreButton.trigger('click')
+    expect(restoreBackup).not.toHaveBeenCalled()
+    await wrapper.findAll('button').find(button => button.text() === 'common.delete')!.trigger('click')
+    expect(deleteBackup).not.toHaveBeenCalled()
+    confirm.mockRestore()
   })
 
   it.each(['backup', 'restore'])('does not resume %s polling after navigation during initial loading', async (operation) => {

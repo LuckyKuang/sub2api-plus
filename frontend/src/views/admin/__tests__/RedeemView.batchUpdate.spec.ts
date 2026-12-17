@@ -258,6 +258,7 @@ describe('admin RedeemView', () => {
     await wrapper.get('[data-test="batch-status-select"]').setValue('disabled')
     await wrapper.get('[data-test="batch-field-notes"]').setValue(true)
     await wrapper.get('[data-test="batch-notes-input"]').setValue('maintenance')
+    batchUpdateRedeemCodes.mockRejectedValueOnce(new Error('temporarily unavailable'))
     await wrapper.get('[data-test="batch-update-form"]').trigger('submit')
     await flushPromises()
 
@@ -265,6 +266,14 @@ describe('admin RedeemView', () => {
       status: 'disabled',
       notes: 'maintenance'
     })
+    expect(showError).toHaveBeenCalledWith('admin.redeem.failedToBatchUpdate')
+    expect(showSuccess).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-test="batch-update-open"]').exists()).toBe(true)
+    expect(wrapper.findAll('[data-test="select-code"]')[0].element).toHaveProperty('checked', true)
+
+    await wrapper.get('[data-test="batch-update-form"]').trigger('submit')
+    await flushPromises()
+    expect(batchUpdateRedeemCodes).toHaveBeenCalledTimes(2)
     expect(showSuccess).toHaveBeenCalledWith('admin.redeem.batchUpdateSuccess')
   })
 })

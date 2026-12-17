@@ -180,6 +180,12 @@ describe('IPAccessControlView', () => {
     await rules.get('input').setValue('198.51.100.0/24')
     await tabs[1].trigger('click')
     expect((failures.get('input').element as HTMLInputElement).value).toBe('203.0.113.8')
+    const vm = wrapper.vm as any
+    vm.failurePage = 3
+    vm.searchFailureStates()
+    await flushPromises()
+    expect(listFailureStates).toHaveBeenCalledWith({ page: 1, page_size: 20, query: '203.0.113.8' })
+    listFailureStates.mockClear()
     await tabs[2].trigger('click')
     expect((rules.get('input').element as HTMLInputElement).value).toBe('198.51.100.0/24')
     await tabs[0].trigger('click')
@@ -475,6 +481,15 @@ describe('IPAccessControlView', () => {
     expect(listFailureStates).toHaveBeenCalledTimes(1)
     expect(listRules).toHaveBeenCalledTimes(1)
     expect(showSuccess).toHaveBeenCalledWith('admin.ipAccessControl.failureStates.manualBlockSuccess')
+
+    blockFailureState.mockRejectedValueOnce(new Error('block unavailable'))
+    await vm.confirmManualBlock(state)
+    await vm.manualBlockFailureState()
+    expect(showError).toHaveBeenCalledWith('common.error')
+    expect(vm.manualBlockTarget).toBeNull()
+    expect(vm.manualBlockSubmitting).toBe(false)
+    expect(listFailureStates).toHaveBeenCalledTimes(2)
+    expect(listRules).toHaveBeenCalledTimes(2)
     wrapper.unmount()
   })
 

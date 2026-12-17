@@ -21,6 +21,10 @@ const {
   getAllGroups,
   createUISession,
   stepUpRun,
+  disablePlugin,
+  removePlugin,
+  testPlugin,
+  showError,
 } = vi.hoisted(() => ({
   listPlugins: vi.fn(),
   uploadPlugin: vi.fn(),
@@ -30,6 +34,10 @@ const {
   getAllGroups: vi.fn(),
   createUISession: vi.fn(),
   stepUpRun: vi.fn((action: () => Promise<unknown>) => action()),
+  disablePlugin: vi.fn(),
+  removePlugin: vi.fn(),
+  testPlugin: vi.fn(),
+  showError: vi.fn(),
 }))
 
 vi.mock('@/api/admin', () => ({
@@ -39,11 +47,11 @@ vi.mock('@/api/admin', () => ({
       list: listPlugins,
       upload: uploadPlugin,
       enable: enablePlugin,
-      disable: vi.fn(),
-      remove: vi.fn(),
+      disable: disablePlugin,
+      remove: removePlugin,
       getConfig: getPluginConfig,
       saveConfig: savePluginConfig,
-      test: vi.fn().mockResolvedValue({ success: true, message: 'ok', latency_ms: 1 }),
+      test: testPlugin,
       createUISession,
     },
   },
@@ -51,7 +59,7 @@ vi.mock('@/api/admin', () => ({
 
 vi.mock('@/stores', () => ({
   useAppStore: () => ({
-    showError: vi.fn(),
+    showError,
     showSuccess: vi.fn(),
     showInfo: vi.fn(),
   }),
@@ -160,6 +168,10 @@ describe('管理员插件页二次验证', () => {
     listPlugins.mockResolvedValue([plugin])
     uploadPlugin.mockResolvedValue(plugin)
     enablePlugin.mockResolvedValue(plugin)
+    disablePlugin.mockResolvedValue(plugin)
+    removePlugin.mockResolvedValue(undefined)
+    testPlugin.mockResolvedValue({ success: false, message: 'probe rejected', latency_ms: 1 })
+    showError.mockReset()
     savePluginConfig.mockResolvedValue({ enabled: true })
     getAllGroups.mockResolvedValue([])
     createUISession.mockResolvedValue({
@@ -195,6 +207,39 @@ describe('管理员插件页二次验证', () => {
 
     expect(stepUpRun).toHaveBeenCalledTimes(1)
     expect(enablePlugin).toHaveBeenCalledWith(7, 100, false)
+  })
+
+  it('keeps plugin mutations cancellable and restores controls after failures', async () => {
+    listPlugins.mockResolvedValue([{ ...plugin, bindings: [{ ...plugin.bindings[0], enabled: true }] }])
+    const wrapper = mountView()
+    await flushPromises()
+    const button = (key: string) => wrapper.findAll('button').find(item => item.text() === key)!
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await button('admin.plugins.disable').trigger('click')
+    await button('admin.plugins.uninstall').trigger('click')
+    expect(disablePlugin).not.toHaveBeenCalled()
+    expect(removePlugin).not.toHaveBeenCalled()
+    expect(stepUpRun).not.toHaveBeenCalled()
+    confirm.mockReturnValue(true)
+    disablePlugin.mockRejectedValueOnce(new Error('disable denied'))
+    await button('admin.plugins.disable').trigger('click')
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('disable denied')
+    expect(button('admin.plugins.disable').attributes('disabled')).toBeUndefined()
+    listPlugins.mockResolvedValue([plugin])
+    await (wrapper.vm as any).loadPlugins()
+    await flushPromises()
+    removePlugin.mockRejectedValueOnce(new Error('remove denied'))
+    await button('admin.plugins.uninstall').trigger('click')
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('remove denied')
+    expect(button('admin.plugins.uninstall').attributes('disabled')).toBeUndefined()
+    await button('admin.plugins.test').trigger('click')
+    await flushPromises()
+    expect(testPlugin).toHaveBeenCalledWith(7)
+    expect(showError).toHaveBeenLastCalledWith('probe rejected')
+    expect(listPlugins).toHaveBeenCalledTimes(2)
+    confirm.mockRestore()
   })
 
   it.each([7, 8])('keeps the latest session when reopening configuration for plugin %s', async (id) => {
