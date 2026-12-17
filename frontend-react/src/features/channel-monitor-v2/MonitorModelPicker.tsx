@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks */
 import './MonitorModelPicker.css'// Ported 1:1 from frontend/src/features/channel-monitor-v2/MonitorModelPicker.vue
 import { useSetup, ref, computed, watch, onMounted, onBeforeUnmount, nextTick, useI18n, cls, sty, vFor } from '@/lib/vueCompat'
-import { Fragment } from 'react'
+import { Fragment, useEffect } from 'react'
 import { Portal } from '@/components/common/overlay'
 import { parseModelIds } from './monitorModelSettings'
 import { Icon } from '@/components/common/Icon'
@@ -79,6 +79,25 @@ export default function MonitorModelPicker(props: Props) {
     return { t, close, toggle, apply, panel, position, mode, query, filtered, selected, bulk, pending }
   }, props)
   const { t, close, toggle, apply, panel, position, mode, query, filtered, selected, bulk, pending } = $s
+  useEffect(() => {
+    if (!props.open) { props.anchor?.focus(); return }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { close(); return }
+      if (event.key !== 'Tab' || !panel.value) return
+      const focusable = [...panel.value.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), [tabindex="0"]')]
+      const first = focusable[0]; const last = focusable.at(-1)
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [props.open, props.anchor, close])
+  useEffect(() => {
+    if (!props.open || !panel.value || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => window.dispatchEvent(new Event('resize')))
+    observer.observe(panel.value)
+    return () => observer.disconnect()
+  }, [props.open])
   return (
     <>
       <Portal>{props.open ? <div className="monitor-model-picker card"
@@ -88,7 +107,7 @@ export default function MonitorModelPicker(props: Props) {
                   tabIndex={-1}
                   data-testid="model-picker"
                   style={sty(position.value)}
-                  ref={el => { panel.value = el }}>
+                  ref={el => { if (el) panel.value = el }}>
                   <div className="flex items-center justify-between gap-3">
                     <h4 className="text-sm font-semibold">{props.title}</h4>
                     <button className="btn btn-ghost btn-sm" type="button" aria-label={t('common.close')} onClick={close}><Icon name="x" size="sm" /></button>

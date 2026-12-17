@@ -236,6 +236,7 @@ export default function KeysView() {
     const showResetQuotaDialog = ref(false)
     const showResetRateLimitDialog = ref(false)
     const showUseKeyModal = ref(false)
+    const createdKey = ref<ApiKey | null>(null)
     const showTestModal = ref(false)
     const showColumnDropdown = ref(false)
     const pendingCcsRow = ref<ApiKey | null>(null)
@@ -555,6 +556,7 @@ export default function KeysView() {
 
     const closeUseKeyModal = () => {
       showUseKeyModal.value = false
+      createdKey.value = null
       selectedKey.value = null
     }
 
@@ -827,7 +829,7 @@ export default function KeysView() {
           appStore.showSuccess(t('keys.keyUpdatedSuccess'))
         } else {
           const customKey = formData.value.use_custom_key ? formData.value.custom_key : undefined
-          await keysAPI.create(
+          const created = await keysAPI.create(
             formData.value.name,
             formData.value.group_binding_mode === 'single' ? formData.value.group_id : null,
             customKey,
@@ -839,6 +841,7 @@ export default function KeysView() {
             { conversion_enabled: groups.value.find(group => group.id === formData.value.group_id)?.platform === 'composite' && formData.value.conversion_enabled, default_client: formData.value.default_client, default_endpoint: formData.value.default_endpoint },
             formData.value.group_binding_mode !== 'single' ? { group_binding_mode: formData.value.group_binding_mode, aggregate_group_ids: formData.value.group_binding_mode === 'custom' ? formData.value.aggregate_group_ids : [] } : undefined
           )
+          createdKey.value = created
           appStore.showSuccess(t('keys.keyCreatedSuccess'))
           // Only advance tour if active, on submit step, and creation succeeded
           if (onboardingStore.isCurrentStep('[data-tour="key-form-submit"]')) {
@@ -846,6 +849,7 @@ export default function KeysView() {
           }
         }
         closeModals()
+        if (createdKey.value) { selectedKey.value = createdKey.value; showUseKeyModal.value = true }
         loadApiKeys()
       } catch (error: unknown) {
         appStore.showError(extractI18nErrorMessage(error, t, 'keys.errors', t('keys.failedToSave')))

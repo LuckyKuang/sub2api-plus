@@ -343,4 +343,98 @@ describe('BatchImageGuideView requirements', () => {
     view.unmount()
     await waitFor(() => expect(clearIntervalSpy).toHaveBeenCalledWith(timer))
   })
+
+  it('does not request jobs or models when no eligible Gemini key exists', async () => {
+    mocks.keys.mockResolvedValue({ items: [], total: 0 })
+    await renderUser(<BatchImageGuideView canSubmit />)
+    await waitFor(() => expect(mocks.keys).toHaveBeenCalled())
+    expect(screen.queryByRole('checkbox', { name: /Select job/ })).not.toBeInTheDocument()
+    expect(mocks.jobs).not.toHaveBeenCalled()
+    expect(mocks.models).not.toHaveBeenCalled()
+    expect(mocks.submit).not.toHaveBeenCalled()
+  })
+
+  // Success boundary: exactly 200 outputs is valid; all 50 prompts retain their explicit count.
+  it('submits exactly 200 expected outputs without dropping any prompt', async () => {    const u = userEvent.setup()
+    await renderUser(<BatchImageGuideView canSubmit />)
+    await waitFor(() => expect(mocks.models).toHaveBeenCalled())
+    await u.click(screen.getByRole('button', { name: 'Create batch job' }))
+    const dialog = await screen.findByRole('dialog')
+    await within(dialog).findByText('gemini-3-flash-image')
+    const prompt = within(dialog).getByPlaceholderText('Paste a prompt, then add it to the list below')
+    for (let index = 0; index < 50; index++) {
+      fireEvent.click(within(dialog).getByTitle('Images per prompt'))
+      const listbox = await screen.findByRole('listbox')
+      fireEvent.click(within(listbox).getAllByRole('option').at(-1)!)
+      fireEvent.input(prompt, { target: { value: `Prompt ${index}` } })
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
+    }
+    await u.click(within(dialog).getByRole('button', { name: 'Submit job' }))
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1))
+    const items = mocks.submit.mock.calls[0][1].items
+    expect(items).toHaveLength(50)
+    expect(items[0]).toMatchObject({ prompt: 'Prompt 0', output_count: 4 })
+    expect(items[49]).toMatchObject({ prompt: 'Prompt 49', output_count: 4 })
+    expect(items.reduce((sum: number, item: { output_count: number }) => sum + item.output_count, 0)).toBe(200)
+  }, 30_000)
+
+  // Failure boundary: 201 outputs must be split by the user, never sent as one billable job.
+  it('blocks 201 expected outputs and retains the draft', async () => {
+    const error = vi.spyOn(useAppStore.getState(), 'showError')
+    const u = userEvent.setup()
+    await renderUser(<BatchImageGuideView canSubmit />)
+    await waitFor(() => expect(mocks.models).toHaveBeenCalled())
+    await u.click(screen.getByRole('button', { name: 'Create batch job' }))
+    const dialog = await screen.findByRole('dialog')
+    await within(dialog).findByText('gemini-3-flash-image')
+    for (let index = 0; index < 51; index++) {
+      fireEvent.click(within(dialog).getByTitle('Images per prompt'))
+      const listbox = await screen.findByRole('listbox')
+      fireEvent.click(within(listbox).getAllByRole('option').at(-1)!)
+      fireEvent.input(within(dialog).getByPlaceholderText('Paste a prompt, then add it to the list below'), { target: { value: `Prompt ${index}` } })
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
+    }
+    await u.click(within(dialog).getByRole('button', { name: 'Submit job' }))
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('each job can generate up to 200 images'))
+    expect(mocks.submit).not.toHaveBeenCalled()
+    expect(dialog).toBeInTheDocument()
+    expect(within(dialog).getByText('Prompt 50')).toBeInTheDocument()
+  }, 30_000)
+
+  // Boundary/side effects: bulk deletion ignores running rows and canceled confirmation writes nothing.
+  it('bulk-deletes only terminal selected records after confirmation', async () => {
+    mocks.jobs.mockResolvedValue({ data: [
+      job('running-job', { status: 'running', success_count: 0, fail_count: 0 }),
+      job('done-job'), job('failed-job', { status: 'failed' }),
+    ], has_more: false })
+    vi.mocked(window.confirm).mockReturnValueOnce(false).mockReturnValueOnce(true)
+    const u = userEvent.setup()
+    await renderUser(<BatchImageGuideView canSubmit />)
+    await screen.findByText('Job running-job')
+    await u.click(screen.getAllByRole('checkbox')[0])
+    await u.click(screen.getByRole('button', { name: 'Delete records' }))
+    expect(mocks.remove).not.toHaveBeenCalled()
+    await u.click(screen.getByRole('button', { name: 'Delete records' }))
+    await waitFor(() => expect(mocks.remove).toHaveBeenCalledTimes(2))
+    expect(mocks.remove.mock.calls.map(call => call[1]).sort()).toEqual(['done-job', 'failed-job'])
+    expect(screen.getByText('Job running-job')).toBeInTheDocument()
+    expect(screen.queryByText('Job done-job')).not.toBeInTheDocument()
+    expect(screen.queryByText('Job failed-job')).not.toBeInTheDocument()
+  })
+
+  // Duplicate: repeated activation while a ZIP is pending must not download or save twice.
+  it('keeps a pending job download single-flight', async () => {
+    const pending = deferred<Blob>()
+    mocks.download.mockReturnValue(pending.promise)
+    mocks.jobs.mockResolvedValue({ data: [job('job-a', { success_count: 2, fail_count: 0 })], has_more: false })
+    const u = userEvent.setup()
+    await renderUser(<BatchImageGuideView canSubmit />)
+    const row = (await screen.findByText('Job job-a')).closest('tr')!
+    const button = within(row).getByTitle('Download ZIP')
+    await u.dblClick(button)
+    expect(mocks.download).toHaveBeenCalledTimes(1)
+    expect(button).toBeDisabled()
+    await act(async () => pending.resolve(new Blob(['zip'])))
+    await waitFor(() => expect(mocks.saveBlob).toHaveBeenCalledTimes(1))
+  })
 })

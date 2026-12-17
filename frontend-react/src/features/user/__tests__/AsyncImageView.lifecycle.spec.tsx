@@ -1,7 +1,8 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import AsyncImageView from '../AsyncImageView'
+import { AsyncImageDownloadValidationError } from '@/api/asyncImage'
 import { deferred, renderUser, testKey } from './helpers'
 import { useAppStore } from '@/stores/app'
 import { adminSupportContext } from '@/utils/adminSupportContext'
@@ -9,15 +10,18 @@ import type { ConsoleImageTask } from '@/api/imageTasks'
 
 const mocks = vi.hoisted(() => ({
   keys: vi.fn(), models: vi.fn(), tasks: vi.fn(), filters: vi.fn(), detail: vi.fn(), submit: vi.fn(), edit: vi.fn(),
+  delete: vi.fn(), download: vi.fn(), save: vi.fn(),
 }))
 vi.mock('@/api/keys', () => ({ keysAPI: { list: mocks.keys } }))
 vi.mock('@/api/asyncImage', async importOriginal => ({
   ...await importOriginal<typeof import('@/api/asyncImage')>(),
   listAsyncImageModels: mocks.models, submitAsyncImageGeneration: mocks.submit, submitAsyncImageEdit: mocks.edit,
+  saveAsyncImageBlob: mocks.save,
 }))
 vi.mock('@/api/imageTasks', async importOriginal => ({
   ...await importOriginal<typeof import('@/api/imageTasks')>(),
   listUserImageTasks: mocks.tasks, getUserImageTaskFilters: mocks.filters, getUserImageTask: mocks.detail,
+  deleteUserImageTask: mocks.delete, downloadUserImageTaskZip: mocks.download,
 }))
 
 const imageKey = { ...testKey, group: { ...testKey.group, platform: 'openai', allow_image_generation: true } }
@@ -35,7 +39,11 @@ beforeEach(() => {
   mocks.filters.mockResolvedValue({ platforms: ['openai'], models: ['gpt-image-2'] })
   mocks.detail.mockResolvedValue(task)
   mocks.submit.mockResolvedValue({ ...task, task_id: 'new-image', status: 'processing', prompt_preview: 'new image' })
+  mocks.delete.mockResolvedValue(undefined)
+  mocks.download.mockResolvedValue(new Blob(['zip']))
 })
+
+afterEach(() => vi.restoreAllMocks())
 
 describe('AsyncImageView validation and request lifecycle', () => {
   it('loads all key pages and only requests models for eligible image keys', async () => {
@@ -157,5 +165,92 @@ describe('AsyncImageView validation and request lifecycle', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(mocks.submit).not.toHaveBeenCalled()
     expect(mocks.edit).not.toHaveBeenCalled()
+  })
+
+  // Success: deletion removes the selected task and reloads history once.
+  it('closes the deleted task detail and reloads history after deletion', async () => {
+    mocks.tasks.mockResolvedValueOnce({ object: 'list', data: [task], has_more: false }).mockResolvedValueOnce({ object: 'list', data: [], has_more: false })
+    const u = userEvent.setup()
+    await renderUser(<AsyncImageView />)
+    await u.click(await screen.findByTestId('view-task-image-1'))
+    const dialog = await screen.findByRole('dialog')
+    await u.click(within(dialog).getByRole('button', { name: 'Close modal' }))
+    await u.click(screen.getByTestId('delete-task-image-1'))
+    expect(mocks.delete).not.toHaveBeenCalled()
+    await u.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(mocks.delete).toHaveBeenCalledExactlyOnceWith('image-1'))
+    await waitFor(() => expect(mocks.tasks).toHaveBeenCalledTimes(2))
+    expect(screen.queryByText('broken image')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  // Failure/forbidden side effects: a policy rejection keeps the row and confirmation, without reload.
+  it('retains the row after a forbidden task deletion', async () => {
+    const error = vi.spyOn(useAppStore.getState(), 'showError')
+    const success = vi.spyOn(useAppStore.getState(), 'showSuccess')
+    mocks.delete.mockRejectedValueOnce({ code: 'IMAGE_TASK_DELETE_NOT_ALLOWED' })
+    const u = userEvent.setup()
+    await renderUser(<AsyncImageView />)
+    await u.click(await screen.findByTestId('delete-task-image-1'))
+    const dialog = screen.getByRole('dialog')
+    await u.click(within(dialog).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(error).toHaveBeenCalledWith('Only failed tasks or completed tasks without archived images can be deleted'))
+    expect(dialog).toBeInTheDocument()
+    expect(screen.getByText('broken image')).toBeInTheDocument()
+    expect(mocks.tasks).toHaveBeenCalledTimes(1)
+    expect(success).not.toHaveBeenCalled()
+  })
+
+  // Failure: an invalid archive is reported and must never be saved as a ZIP.
+  it('does not save an invalid downloaded archive', async () => {
+    mocks.download.mockRejectedValueOnce(new AsyncImageDownloadValidationError())
+    mocks.detail.mockResolvedValue({ ...task, status: 'completed', download_available: true, thumbnail_urls: [] })
+    const error = vi.spyOn(useAppStore.getState(), 'showError')
+    const u = userEvent.setup()
+    await renderUser(<AsyncImageView />)
+    await u.click(await screen.findByTestId('view-task-image-1'))
+    await u.click(await screen.findByRole('button', { name: 'Download originals' }))
+    await waitFor(() => expect(error).toHaveBeenCalledWith('The downloaded archive is invalid. Please try again.'))
+    expect(mocks.save).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  // Stale: selecting B invalidates A's pending detail read; late A cannot overwrite B.
+  it('ignores a stale detail response after selecting another task', async () => {
+    const first = deferred<ConsoleImageTask>()
+    const second = { ...task, task_id: 'image-2', prompt_preview: 'second task' }
+    mocks.tasks.mockResolvedValue({ object: 'list', data: [task, second], has_more: false })
+    mocks.detail.mockReturnValueOnce(first.promise).mockResolvedValueOnce(second)
+    const u = userEvent.setup()
+    await renderUser(<AsyncImageView />)
+    await u.click(await screen.findByTestId('view-task-image-1'))
+    await u.click(screen.getByTestId('view-task-image-2'))
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(dialog).toHaveTextContent('image-2'))
+    await act(async () => first.resolve(task))
+    expect(dialog).toHaveTextContent('image-2')
+    expect(dialog).not.toHaveTextContent('image-1')
+  })
+
+  // Partial failure: one failed poll cannot discard another task's completed update; unmount clears polling.
+  it('applies fulfilled poll updates independently and clears polling on unmount', async () => {
+    const processingA = { ...task, task_id: 'image-a', status: 'processing', prompt_preview: 'poll A' } as ConsoleImageTask
+    const processingB = { ...task, task_id: 'image-b', status: 'processing', prompt_preview: 'poll B' } as ConsoleImageTask
+    mocks.tasks.mockResolvedValue({ object: 'list', data: [processingA, processingB], has_more: false })
+    mocks.detail.mockRejectedValueOnce(new Error('A unavailable')).mockResolvedValueOnce({ ...processingB, status: 'completed' })
+    const interval = vi.spyOn(window, 'setTimeout')
+    const clear = vi.spyOn(window, 'clearTimeout')
+    const view = await renderUser(<AsyncImageView />)
+    await screen.findByText('poll B')
+    const index = interval.mock.calls.findIndex(([, delay]) => delay === 3000)
+    expect(index).toBeGreaterThanOrEqual(0)
+    await act(async () => { (interval.mock.calls[index][0] as () => void)() })
+    expect(screen.getByText('Completed')).toBeInTheDocument()
+    expect(screen.getByText('Processing')).toBeInTheDocument()
+    const nextIndex = interval.mock.calls.map(([, delay]) => delay).lastIndexOf(3000)
+    expect(nextIndex).toBeGreaterThan(index)
+    const nextTimer = interval.mock.results[nextIndex].value
+    view.unmount()
+    await waitFor(() => expect(clear.mock.calls.some(([value]) => value === nextTimer)).toBe(true))
   })
 })

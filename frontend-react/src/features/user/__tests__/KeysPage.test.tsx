@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { authAPI } from '@/api/auth'
 import { useAppStore } from '@/stores/app'
@@ -31,6 +31,13 @@ beforeEach(() => {
   vi.spyOn(authAPI, 'getPublicSettings').mockResolvedValue(testSettings)
   vi.stubGlobal('fetch', vi.fn())
 })
+
+async function openEdit(user = userEvent.setup()) {
+  const row = (await screen.findByText('Primary')).closest('tr') as HTMLElement
+  await user.click(within(row).getByRole('button', { name: 'More' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Edit' }))
+  return user
+}
 
 describe('KeysPage (1:1 Vue view)', () => {
   it('loads the key list with server sorting and keeps the key value masked', async () => {
@@ -67,10 +74,12 @@ describe('KeysPage (1:1 Vue view)', () => {
       undefined,
     )
     await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('sk-new')
   })
 
-  it('keeps the create dialog open when creation fails', async () => {
-    mocks.create.mockRejectedValue({ message: 'Name already exists' })
+  it('keeps the create dialog open and shows the exact quota error without a created secret', async () => {
+    const error = vi.spyOn(useAppStore.getState(), 'showError')
+    mocks.create.mockRejectedValue({ message: 'Insufficient quota' })
     const u = userEvent.setup()
     const { baseElement } = await renderUser(<KeysPage />)
     await screen.findByText('Primary')
@@ -83,6 +92,39 @@ describe('KeysPage (1:1 Vue view)', () => {
     await u.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Create' }))
     await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(error).toHaveBeenCalledWith('Insufficient quota')
+    expect(screen.queryByText('sk-new')).not.toBeInTheDocument()
+    expect(mocks.list).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not submit an empty key name', async () => {
+    const u = userEvent.setup()
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    await u.click(screen.getByRole('button', { name: 'Create API Key' }))
+    await u.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Create' }))
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('disables create while pending and re-enables it after the secret is returned', async () => {
+    let resolveCreate!: (value: unknown) => void
+    mocks.create.mockReturnValue(new Promise(resolve => { resolveCreate = resolve }))
+    const u = userEvent.setup()
+    const { baseElement } = await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    await u.click(screen.getByRole('button', { name: 'Create API Key' }))
+    await u.type(baseElement.querySelector('[data-tour="key-form-name"]') as HTMLInputElement, 'Pending key')
+    fireEvent.click(baseElement.querySelector('[data-tour="key-form-provider"] input[value="openai"]') as HTMLElement)
+    await new Promise(resolve => setTimeout(resolve, 30))
+    fireEvent.click(baseElement.querySelector('#key-form-group') as HTMLElement)
+    fireEvent.click(await screen.findByRole('option', { name: /Standard/ }))
+    const create = within(screen.getByRole('dialog')).getByRole('button', { name: 'Create' })
+    await u.click(create)
+    expect(create).toBeDisabled()
+    await act(async () => resolveCreate({ ...testKey, id: 2, key: 'sk-pending' }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('sk-pending')
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' })).toBeEnabled()
   })
 
   it('requires a group before submitting', async () => {
@@ -211,5 +253,68 @@ describe('KeysPage (1:1 Vue view)', () => {
     expect(screen.getByRole('columnheader', { name: 'Created' })).toBeInTheDocument()
     expect(screen.getByText('Create your first API key to get started with the API.')).toBeVisible()
     expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('reports list failure without loading usage or offering stale records', async () => {
+    const error = vi.spyOn(useAppStore.getState(), 'showError')
+    mocks.list.mockRejectedValueOnce(new Error('offline'))
+    await renderUser(<KeysPage />)
+    await waitFor(() => expect(error).toHaveBeenCalledWith('Failed to load API keys'))
+    expect(screen.queryByText('Primary')).not.toBeInTheDocument()
+    expect(mocks.usage).not.toHaveBeenCalled()
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.update).not.toHaveBeenCalled()
+  })
+
+  // Data preservation: unavailable stored groups must survive an unrelated edit.
+  it('loads and preserves custom aggregate groups on an unrelated key edit', async () => {
+    const custom = { ...testKey, group_id: null, group_binding_mode: 'custom', aggregate_group_ids: [] }
+    mocks.list.mockResolvedValue({ items: [custom], total: 1, page: 1, page_size: 20, pages: 1 })
+    mocks.getById.mockResolvedValue({ ...custom, aggregate_group_ids: [9, 10] })
+    const u = userEvent.setup()
+    await renderUser(<KeysPage />)
+    await openEdit(u)
+    const dialog = await screen.findByRole('dialog')
+    const name = dialog.querySelector('input[data-tour="key-form-name"]') as HTMLInputElement
+    await u.clear(name)
+    await u.type(name, 'Renamed')
+    await u.click(within(dialog).getByRole('button', { name: 'Update' }))
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1))
+    const payload = mocks.update.mock.calls[0][1]
+    expect(payload).toMatchObject({ name: 'Renamed', group_id: undefined })
+    expect(payload).not.toHaveProperty('group_binding_mode')
+    expect(payload).not.toHaveProperty('aggregate_group_ids')
+    expect(mocks.getById).toHaveBeenCalledExactlyOnceWith(1)
+  })
+
+  // Success/boundary: confirmation resets used quota to exactly zero without rewriting the quota limit.
+  it('resets used quota to zero only after confirmation', async () => {
+    mocks.list.mockResolvedValue({ items: [{ ...testKey }], total: 1, page: 1, page_size: 20, pages: 1 })
+    mocks.update.mockResolvedValueOnce({ ...testKey, quota_used: 0, status: 'active' })
+    const u = userEvent.setup()
+    await renderUser(<KeysPage />)
+    await openEdit(u)
+    await u.click(await screen.findByTitle('Reset used quota to 0'))
+    expect(mocks.update).not.toHaveBeenCalled()
+    await u.click(within(screen.getByRole('dialog', { name: 'Confirm Reset Quota' })).getByRole('button', { name: 'Reset' }))
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledExactlyOnceWith(1, { reset_quota: true }))
+    expect(mocks.list).toHaveBeenCalledTimes(1)
+  })
+
+  // Failure: a rejected reset preserves the displayed consumption and permits an explicit retry.
+  it('keeps used quota and the editor after a rejected reset', async () => {
+    mocks.list.mockResolvedValue({ items: [{ ...testKey }], total: 1, page: 1, page_size: 20, pages: 1 })
+    const error = vi.spyOn(useAppStore.getState(), 'showError')
+    mocks.update.mockRejectedValueOnce({ response: { data: { detail: 'Reset is not allowed' } } })
+    const u = userEvent.setup()
+    await renderUser(<KeysPage />)
+    await openEdit(u)
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('$5.0000')
+    await u.click(within(dialog).getByTitle('Reset used quota to 0'))
+    await u.click(within(screen.getByRole('dialog', { name: 'Confirm Reset Quota' })).getByRole('button', { name: 'Reset' }))
+    await waitFor(() => expect(error).toHaveBeenCalledWith('Reset is not allowed'))
+    expect(dialog).toHaveTextContent('$5.0000')
+    expect(mocks.list).toHaveBeenCalledTimes(1)
   })
 })
