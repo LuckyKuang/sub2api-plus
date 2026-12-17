@@ -507,4 +507,83 @@ describe('DataTable', () => {
 
     expect(wrapper.emitted('update:selectedKeys')?.at(-1)?.[0]).toEqual([99, 1, 2])
   })
+
+  it('sorts mixed values with empty values last and keeps equal values stable', async () => {
+    const data = [
+      { id: 1, score: '' }, { id: 2, score: '10' }, { id: 3, score: 2 },
+      { id: 4, score: null }, { id: 5, score: 2 }, { id: 6, score: 'invalid' },
+    ]
+    const wrapper = mount(DataTable, {
+      props: { columns: [{ key: 'score', label: 'Score', sortable: true }], data, defaultSortKey: 'score' },
+    })
+    try {
+      await flushPromises()
+      expect(wrapper.findAll('tbody tr[data-row-id]').map(row => row.attributes('data-row-id'))).toEqual(['3', '5', '2', '6', '1', '4'])
+      await wrapper.get('th').trigger('click')
+      expect(wrapper.findAll('tbody tr[data-row-id]').map(row => row.attributes('data-row-id'))).toEqual(['1', '4', '6', '2', '3', '5'])
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('emits server-side sorting without reordering the supplied page', async () => {
+    const wrapper = mount(DataTable, {
+      props: {
+        columns: [{ key: 'name', label: 'Name', sortable: true }],
+        data: [{ id: 1, name: 'Zulu' }, { id: 2, name: 'Alpha' }], serverSideSort: true,
+      },
+    })
+    try {
+      await wrapper.get('th').trigger('click')
+      await wrapper.get('th').trigger('click')
+      expect(wrapper.emitted('sort')).toEqual([['name', 'asc'], ['name', 'desc']])
+      expect(wrapper.findAll('tbody tr[data-row-id]').map(row => row.attributes('data-row-id'))).toEqual(['1', '2'])
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('restores only valid persisted sort state and falls back when the sorted column disappears', async () => {
+    localStorage.setItem('table-sort-test', JSON.stringify({ key: 'name', order: 'desc' }))
+    const wrapper = mount(DataTable, {
+      props: {
+        columns: [{ key: 'name', label: 'Name', sortable: true }, { key: 'cost', label: 'Cost', sortable: true }],
+        data: [{ id: 1, name: 'Zulu' }, { id: 2, name: 'Alpha' }], sortStorageKey: 'table-sort-test',
+      },
+    })
+    try {
+      expect(wrapper.findAll('tbody tr[data-row-id]').map(row => row.attributes('data-row-id'))).toEqual(['1', '2'])
+      await wrapper.get('th').trigger('click')
+      expect(JSON.parse(localStorage.getItem('table-sort-test')!)).toEqual({ key: 'name', order: 'asc' })
+      await wrapper.setProps({ columns: [{ key: 'cost', label: 'Cost', sortable: true }] })
+      expect(wrapper.get('th').attributes('aria-sort')).toBe('none')
+      expect(wrapper.findAll('tbody tr[data-row-id]').map(row => row.attributes('data-row-id'))).toEqual(['1', '2'])
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('ignores corrupt persisted sort data and storage write failures', async () => {
+    localStorage.setItem('broken-sort', '{bad json')
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const wrapper = mount(DataTable, {
+      props: {
+        columns: [{ key: 'name', label: 'Name', sortable: true }],
+        data: [{ id: 1, name: 'Zulu' }, { id: 2, name: 'Alpha' }], sortStorageKey: 'broken-sort',
+      },
+    })
+    try {
+      expect(error).toHaveBeenCalledWith('[DataTable] Failed to read persisted sort state:', expect.any(Error))
+      await wrapper.get('th').trigger('click')
+      expect(wrapper.emitted('sort')).toBeUndefined()
+      expect(wrapper.findAll('tbody tr[data-row-id]').map(row => row.attributes('data-row-id'))).toEqual(['2', '1'])
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota') })
+      await wrapper.get('th').trigger('click')
+      expect(error).toHaveBeenCalledWith('[DataTable] Failed to persist sort state:', expect.any(Error))
+    } finally {
+      wrapper.unmount()
+      error.mockRestore()
+      vi.restoreAllMocks()
+    }
+  })
 })

@@ -81,7 +81,7 @@ describe('VersionBadge dropdown width', () => {
 describe('VersionBadge admin-only rendering', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    checkUpdates.mockReset()
+    vi.resetAllMocks()
     checkUpdates.mockResolvedValue({
       current_version: '0.1.177',
       latest_version: '0.1.177',
@@ -224,6 +224,71 @@ describe('VersionBadge admin-only rendering', () => {
 
     expect(performUpdate).not.toHaveBeenCalled()
     expect(restartService).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('keeps an update error visible and invalidates the cache only after a successful retry', async () => {
+    const wrapper = mountBadge()
+    const authStore = useAuthStore()
+    const appStore = useAppStore()
+    authStore.user = { id: 2, role: 'admin' } as never
+    await flushPromises()
+    await wrapper.get('button').trigger('click')
+    const invalidate = vi.spyOn(appStore, 'invalidateVersionCheck')
+    performUpdate.mockRejectedValueOnce({ response: { data: { message: 'update rejected' } } })
+    const vm = wrapper.vm as unknown as { handleUpdate: () => Promise<void> }
+    await vm.handleUpdate()
+    expect(wrapper.text()).toContain('update rejected')
+    expect(invalidate).not.toHaveBeenCalled()
+
+    let resolveUpdate!: (value: { need_restart: boolean }) => void
+    performUpdate.mockReturnValueOnce(new Promise(resolve => { resolveUpdate = resolve }))
+    const retry = vm.handleUpdate()
+    await vm.handleUpdate()
+    expect(performUpdate).toHaveBeenCalledTimes(2)
+    resolveUpdate({ need_restart: true })
+    await retry
+    await nextTick()
+    expect(wrapper.text()).not.toContain('update rejected')
+    expect(wrapper.text()).toContain('version.updateComplete')
+    expect(wrapper.text()).toContain('version.restartNow')
+    expect(invalidate).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('preserves rollback selection after failure and prevents duplicate rollback requests', async () => {
+    const wrapper = mountBadge()
+    const authStore = useAuthStore()
+    const appStore = useAppStore()
+    authStore.user = { id: 2, role: 'admin' } as never
+    appStore.buildType = 'release'
+    await flushPromises()
+    getRollbackVersions.mockResolvedValue({ versions: [{ version: '0.1.176', published_at: 'invalid' }] })
+    const vm = wrapper.vm as unknown as { handleRollback: () => Promise<void> }
+    await wrapper.get('button').trigger('click')
+    const rollbackToggle = wrapper.findAll('button').find(button => button.text().includes('version.rollback'))!
+    await rollbackToggle.trigger('click')
+    await flushPromises()
+    const version = wrapper.findAll('button').find(button => button.text().includes('v0.1.176'))!
+    await version.trigger('click')
+    rollback.mockRejectedValueOnce({ message: 'rollback rejected' })
+    await vm.handleRollback()
+    expect(wrapper.text()).toContain('rollback rejected')
+    expect(wrapper.text()).toContain('version.rollbackConfirm')
+
+    let resolveRollback!: (value: { need_restart: boolean }) => void
+    rollback.mockReturnValueOnce(new Promise(resolve => { resolveRollback = resolve }))
+    const invalidate = vi.spyOn(appStore, 'invalidateVersionCheck')
+    const request = vm.handleRollback()
+    await vm.handleRollback()
+    expect(rollback).toHaveBeenCalledTimes(2)
+    expect(rollback).toHaveBeenLastCalledWith('0.1.176')
+    resolveRollback({ need_restart: true })
+    await request
+    await nextTick()
+    expect(wrapper.text()).toContain('version.rollbackComplete')
+    expect(wrapper.text()).not.toContain('rollback rejected')
+    expect(invalidate).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
 })

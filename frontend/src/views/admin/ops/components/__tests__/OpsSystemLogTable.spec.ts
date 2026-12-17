@@ -9,6 +9,10 @@ const mockListSystemLogs = vi.fn()
 const mockCleanupSystemLogs = vi.fn()
 const mockGetSystemLogSinkHealth = vi.fn()
 const mockGetRuntimeLogConfig = vi.fn()
+const mockUpdateRuntimeLogConfig = vi.fn()
+const mockResetRuntimeLogConfig = vi.fn()
+const mockShowError = vi.fn()
+const mockShowSuccess = vi.fn()
 
 vi.mock('@/api/admin/ops', () => ({
   opsAPI: {
@@ -16,13 +20,15 @@ vi.mock('@/api/admin/ops', () => ({
     cleanupSystemLogs: (...args: any[]) => mockCleanupSystemLogs(...args),
     getSystemLogSinkHealth: (...args: any[]) => mockGetSystemLogSinkHealth(...args),
     getRuntimeLogConfig: (...args: any[]) => mockGetRuntimeLogConfig(...args),
+    updateRuntimeLogConfig: (...args: any[]) => mockUpdateRuntimeLogConfig(...args),
+    resetRuntimeLogConfig: (...args: any[]) => mockResetRuntimeLogConfig(...args),
   },
 }))
 
 vi.mock('@/stores', () => ({
   useAppStore: () => ({
-    showError: vi.fn(),
-    showSuccess: vi.fn(),
+    showError: mockShowError,
+    showSuccess: mockShowSuccess,
   }),
 }))
 
@@ -103,6 +109,8 @@ describe('OpsSystemLogTable host support', () => {
     mockCleanupSystemLogs.mockResolvedValue({ deleted: 1 })
     mockGetSystemLogSinkHealth.mockResolvedValue(sinkHealth)
     mockGetRuntimeLogConfig.mockResolvedValue(runtimeConfig)
+    mockUpdateRuntimeLogConfig.mockResolvedValue(runtimeConfig)
+    mockResetRuntimeLogConfig.mockResolvedValue(runtimeConfig)
   })
 
   it('renders the host inside collapsible advanced filters, tracks active count, and sends it with list and cleanup filters', async () => {
@@ -171,5 +179,46 @@ describe('OpsSystemLogTable host support', () => {
     ['en', enLocale],
   ])('defines the Host translation for %s', (_name, locale) => {
     expect(locale.admin.ops.systemLogs.host).toBe('Host')
+  })
+
+  it('does not clean logs after cancellation and keeps runtime changes after a failed save', async () => {
+    const wrapper = mount(OpsSystemLogTable, {
+      global: { stubs: { Select: SelectStub, Pagination: PaginationStub, BaseDialog: BaseDialogStub } },
+    })
+    await flushPromises()
+    vi.mocked(window.confirm).mockReturnValueOnce(false)
+    const cleanup = wrapper.findAll('button').find(button => button.text() === 'admin.ops.systemLogs.cleanCurrentFilters')!
+    await cleanup.trigger('click')
+    expect(mockCleanupSystemLogs).not.toHaveBeenCalled()
+
+    await wrapper.get('[data-testid="ops-system-logs-runtime-config-btn"]').trigger('click')
+    const dialog = wrapper.get('[data-testid="runtime-config-dialog"]')
+    const retention = dialog.findAll('label').find(label => label.text().includes('admin.ops.systemLogs.retentionDays'))!
+    await retention.get('input').setValue('90')
+    mockUpdateRuntimeLogConfig.mockRejectedValueOnce({ response: { data: { detail: 'read-only runtime' } } })
+    const save = dialog.findAll('button').find(button => button.text().includes('admin.ops.systemLogs.saveAndApply'))!
+    await save.trigger('click')
+    await flushPromises()
+    expect(mockUpdateRuntimeLogConfig).toHaveBeenCalledWith(expect.objectContaining({ retention_days: 90 }))
+    expect(mockShowError).toHaveBeenCalledWith('read-only runtime')
+    expect(mockShowSuccess).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="runtime-config-dialog"]').exists()).toBe(true)
+    expect((retention.get('input').element as HTMLInputElement).value).toBe('90')
+    wrapper.unmount()
+  })
+
+  it('reports list failures without discarding the previous page or hiding the retry controls', async () => {
+    const wrapper = mount(OpsSystemLogTable, {
+      global: { stubs: { Select: SelectStub, Pagination: PaginationStub, BaseDialog: BaseDialogStub } },
+    })
+    await flushPromises()
+    mockListSystemLogs.mockRejectedValueOnce({ response: { data: { detail: 'logs unavailable' } } })
+    await wrapper.setProps({ refreshToken: 1 })
+    await flushPromises()
+    expect(mockShowError).toHaveBeenCalledWith('logs unavailable')
+    expect(wrapper.text()).toContain('api-node-1')
+    expect(wrapper.findAll('button').find(button => button.text() === 'admin.ops.systemLogs.search')).toBeDefined()
+    expect(wrapper.find('[data-testid="ops-system-logs-runtime-config-btn"]').attributes('disabled')).toBeUndefined()
+    wrapper.unmount()
   })
 })

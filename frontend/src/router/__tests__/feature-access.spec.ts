@@ -56,6 +56,9 @@ vi.mock('vue-router', () => ({
   }),
 }))
 
+const getSetupStatus = vi.hoisted(() => vi.fn())
+vi.mock('@/api/setup', () => ({ getSetupStatus }))
+
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => authStore,
 }))
@@ -139,6 +142,8 @@ describe('feature route guard', () => {
     asyncImageAccess.canUseAsyncImage.value = false
     asyncImageAccess.refreshAsyncImageAccess.mockReset()
     asyncImageAccess.refreshAsyncImageAccess.mockResolvedValue(false)
+    getSetupStatus.mockReset()
+    getSetupStatus.mockResolvedValue({ needs_setup: true })
   })
 
   it.each([
@@ -266,10 +271,52 @@ describe('feature route guard', () => {
     expect(asyncImageAccess.refreshAsyncImageAccess).not.toHaveBeenCalled()
     expect(next).toHaveBeenCalledWith()
   })
+
+  it('keeps setup reachable when its status fails and redirects once setup is complete', async () => {
+    getSetupStatus.mockRejectedValueOnce(new Error('status unavailable'))
+    const failed = runGuard({ requiresAuth: false }, '/setup')
+    await failed.navigation
+    expect(failed.next).toHaveBeenCalledWith()
+
+    getSetupStatus.mockResolvedValueOnce({ needs_setup: false })
+    const completed = runGuard({ requiresAuth: false }, '/setup')
+    await completed.navigation
+    expect(completed.next).toHaveBeenCalledWith('/dashboard')
+  })
+
+  it('preserves the intended destination for unauthenticated users and never checks admin compliance', async () => {
+    authStore.isAuthenticated = false
+    const { navigation, next } = runGuard({ requiresAdmin: true }, '/admin/users')
+    await navigation
+    expect(next).toHaveBeenCalledWith({ path: '/login', query: { redirect: '/admin/users' } })
+    expect(appStore.fetchPublicSettings).not.toHaveBeenCalled()
+  })
+
+  it('fails closed only for an explicitly disabled public model plaza', async () => {
+    authStore.isAuthenticated = false
+    appStore.fetchPublicSettings.mockImplementation(async () => {
+      appStore.cachedPublicSettings = { model_plaza_enabled: false, model_plaza_require_auth: true }
+      appStore.publicSettingsLoaded = true
+    })
+    const disabled = runGuard({ requiresAuth: false }, '/model-plaza')
+    await disabled.navigation
+    expect(disabled.next).toHaveBeenCalledWith('/home')
+
+    appStore.publicSettingsLoaded = false
+    appStore.cachedPublicSettings = null
+    appStore.fetchPublicSettings.mockImplementation(async () => {
+      appStore.cachedPublicSettings = { model_plaza_enabled: true, model_plaza_require_auth: true }
+      appStore.publicSettingsLoaded = true
+    })
+    const protectedPlaza = runGuard({ requiresAuth: false }, '/model-plaza')
+    await protectedPlaza.navigation
+    expect(protectedPlaza.next).toHaveBeenCalledWith({ path: '/login', query: { redirect: '/model-plaza' } })
+  })
 })
 
 describe('subscription route guard (opt-out flag)', () => {
   beforeEach(() => {
+    authStore.isAuthenticated = true
     authStore.isAdmin = false
     authStore.isSimpleMode = false
     appStore.publicSettingsLoaded = true

@@ -1,6 +1,8 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { defineComponent, ref } from 'vue'
 
-import { findRowIndexByDomPosition } from '../useSwipeSelect'
+import { findRowIndexByDomPosition, useSwipeSelect, type SwipeSelectAdapter } from '../useSwipeSelect'
 
 /**
  * Build a fake scroll element whose `tbody tr[data-index]` rows expose stubbed
@@ -70,5 +72,135 @@ describe('findRowIndexByDomPosition (swipe-select full-render fallback)', () => 
     ])
     expect(findRowIndexByDomPosition(remapped, 150)).toBe(5)
     expect(findRowIndexByDomPosition(remapped, 250)).toBe(9)
+  })
+})
+
+function mountSwipe(initialSelected: number[] = [], batch = false) {
+  const containerRef = ref<HTMLElement | null>(null)
+  const selected = new Set(initialSelected)
+  const adapter: SwipeSelectAdapter = {
+    isSelected: id => selected.has(id),
+    select: id => { selected.add(id) },
+    deselect: id => { selected.delete(id) },
+    ...(batch ? { batchUpdate: (update: (draft: Set<number>) => void) => {
+      const draft = new Set(selected)
+      update(draft)
+      selected.clear()
+      draft.forEach(id => selected.add(id))
+    } } : {}),
+  }
+  const Harness = defineComponent({
+    setup() {
+      const { isDragging } = useSwipeSelect(containerRef, adapter)
+      return { containerRef, isDragging, adapter }
+    },
+    template: `<div class="table-page-layout"><p>copyable</p><div ref="containerRef"><table><tbody>
+      <tr data-row-id="1"><td>One</td></tr><tr data-row-id="2"><td>Two</td></tr>
+      <tr data-row-id="3"><td>Three</td></tr><tr data-row-id="bad"><td>Invalid</td></tr>
+    </tbody></table></div></div>`,
+  })
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const wrapper = mount(Harness, { attachTo: host })
+  const rows = wrapper.findAll('tbody tr')
+  rows.forEach((row, index) => {
+    Object.defineProperty(row.element, 'getBoundingClientRect', {
+      value: () => new DOMRect(0, 100 + index * 100, 500, 100),
+    })
+  })
+  return { wrapper, host, rows, selected, adapter }
+}
+
+function mouse(target: Element, type: string, clientY: number, clientX = 100) {
+  target.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0, clientY, clientX }))
+}
+
+describe('useSwipeSelect drag lifecycle', () => {
+  beforeEach(() => {
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1000)
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(1000)
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    document.querySelectorAll('body > div').forEach(element => element.remove())
+  })
+
+  it('ignores sub-threshold clicks and native controls without selecting or leaving a marquee', async () => {
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { callback(0); return 1 })
+    vi.stubGlobal('cancelAnimationFrame', vi.fn())
+    const { wrapper, host, rows, selected } = mountSwipe()
+    try {
+      mouse(rows[0].get('td').element, 'mousedown', 110)
+      mouse(document, 'mousemove', 114)
+      mouse(document, 'mouseup', 114)
+      expect(selected.size).toBe(0)
+      expect(wrapper.vm.isDragging).toBe(false)
+      expect(document.querySelector('[style*="position: fixed"]')).toBeNull()
+
+      const cellContent = document.createElement('span')
+      cellContent.textContent = 'copyable'
+      rows[0].get('td').element.appendChild(cellContent)
+      for (const target of [cellContent, wrapper.get('p').element]) {
+        mouse(target, 'mousedown', 110)
+        mouse(document, 'mousemove', 160)
+        mouse(document, 'mouseup', 160)
+        expect(selected.size).toBe(0)
+        expect(wrapper.vm.isDragging).toBe(false)
+      }
+      const button = document.createElement('button')
+      rows[0].element.appendChild(button)
+      mouse(button, 'mousedown', 110)
+      mouse(document, 'mousemove', 160)
+      expect(selected.size).toBe(0)
+    } finally {
+      wrapper.unmount()
+      host.remove()
+    }
+  })
+
+  it('restores the initial snapshot when a selection drag contracts and ignores invalid row IDs', async () => {
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { callback(0); return 1 })
+    vi.stubGlobal('cancelAnimationFrame', vi.fn())
+    const { wrapper, host, rows, selected } = mountSwipe([3])
+    try {
+      mouse(rows[0].get('td').element, 'mousedown', 110)
+      mouse(document, 'mousemove', 320)
+      expect(wrapper.vm.isDragging).toBe(true)
+      expect([...selected].sort()).toEqual([1, 2, 3])
+      mouse(document, 'mousemove', 110)
+      expect([...selected].sort()).toEqual([1, 3])
+      mouse(document, 'mouseup', 110)
+      expect(wrapper.vm.isDragging).toBe(false)
+      expect(document.querySelector('[style*="position: fixed"]')).toBeNull()
+    } finally {
+      wrapper.unmount()
+      host.remove()
+    }
+  })
+
+  it('deselects from a selected row, batches updates, and cleans up an active drag on unmount', async () => {
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { callback(0); return 1 })
+    vi.stubGlobal('cancelAnimationFrame', vi.fn())
+    const { wrapper, host, rows, selected } = mountSwipe([1, 2, 3], true)
+    const swipeAdapter = (wrapper.vm as unknown as { adapter: SwipeSelectAdapter }).adapter
+    const batchUpdate = vi.spyOn(swipeAdapter, 'batchUpdate')
+    try {
+      mouse(rows[1].get('td').element, 'mousedown', 210)
+      mouse(document, 'mousemove', 310)
+      expect([...selected]).toEqual([1])
+      mouse(document, 'mousemove', 410)
+      expect([...selected]).toEqual([1])
+      mouse(document, 'mousemove', 110)
+      expect([...selected]).toEqual([3])
+      expect(batchUpdate).toHaveBeenCalled()
+      wrapper.unmount()
+      mouse(document, 'mousemove', 110)
+      mouse(document, 'mouseup', 110)
+      expect(document.querySelector('[style*="position: fixed"]')).toBeNull()
+      expect(wrapper.vm.isDragging).toBe(false)
+    } finally {
+      host.remove()
+    }
   })
 })

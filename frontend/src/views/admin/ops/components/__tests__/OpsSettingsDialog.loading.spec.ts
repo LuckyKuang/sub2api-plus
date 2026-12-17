@@ -83,4 +83,34 @@ describe('ops settings load guard', () => {
     await flushPromises()
     expect(wrapper.get('button.btn-primary').attributes('disabled')).toBeUndefined()
   })
+  it('rejects invalid boundaries without writing any settings', async () => {
+    const wrapper = await openDialog()
+    await flushPromises()
+    const vm = wrapper.vm as unknown as View & { runtimeSettings: { evaluation_interval_seconds: number }; metricThresholds: { sla_percent_min: number } }
+    vm.runtimeSettings.evaluation_interval_seconds = 86401
+    vm.metricThresholds.sla_percent_min = -1
+    await vm.saveAllSettings()
+    expect(showError).toHaveBeenCalledWith('admin.ops.runtime.validation.evalIntervalRange')
+    expect(opsAPI.updateAlertRuntimeSettings).not.toHaveBeenCalled()
+    expect(opsAPI.updateEmailNotificationConfig).not.toHaveBeenCalled()
+    expect(opsAPI.updateAdvancedSettings).not.toHaveBeenCalled()
+    expect(opsAPI.updateMetricThresholds).not.toHaveBeenCalled()
+    expect(wrapper.emitted('saved')).toBeUndefined()
+  })
+  it('disables recipient-free notifications and keeps the dialog open after a partial save failure', async () => {
+    opsAPI.getEmailNotificationConfig.mockResolvedValue({
+      alert: { enabled: true, recipients: [] }, report: { enabled: true, recipients: [] },
+    })
+    opsAPI.updateMetricThresholds.mockRejectedValueOnce({ response: { data: { message: 'threshold write failed' } } })
+    const wrapper = await openDialog()
+    await flushPromises()
+    await (wrapper.vm as unknown as View).saveAllSettings()
+    expect(opsAPI.updateEmailNotificationConfig).toHaveBeenCalledWith({
+      alert: { enabled: false, recipients: [] }, report: { enabled: false, recipients: [] },
+    })
+    expect(showError).toHaveBeenCalledWith('threshold write failed')
+    expect(wrapper.emitted('saved')).toBeUndefined()
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(wrapper.get('button.btn-primary').attributes('disabled')).toBeUndefined()
+  })
 })

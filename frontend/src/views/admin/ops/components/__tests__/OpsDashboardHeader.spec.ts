@@ -1,11 +1,21 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import OpsDashboardHeader from '../OpsDashboardHeader.vue'
+import { adminAPI } from '@/api'
+import { opsAPI } from '@/api/admin/ops'
+import { useAdminSettingsStore } from '@/stores'
 import type { OpsDashboardOverview } from '@/api/admin/ops'
 
 vi.mock('@/api', () => ({ adminAPI: { groups: { getAll: vi.fn().mockResolvedValue([]) } } }))
 vi.mock('@/api/admin/ops', () => ({ opsAPI: { getRealtimeTrafficSummary: vi.fn().mockResolvedValue({ enabled: true, summary: null }) } }))
-vi.mock('@/stores', () => ({ useAdminSettingsStore: () => ({ opsRealtimeMonitoringEnabled: true, setOpsRealtimeMonitoringEnabledLocal: vi.fn() }) }))
+vi.mock('@/stores', async () => {
+  const { reactive } = await import('vue')
+  const state = reactive({ enabled: true })
+  return { useAdminSettingsStore: () => ({
+    get opsRealtimeMonitoringEnabled() { return state.enabled },
+    setOpsRealtimeMonitoringEnabledLocal: (value: boolean) => { state.enabled = value },
+  }) }
+})
 vi.mock('vue-i18n', async () => ({
   ...await vi.importActual<typeof import('vue-i18n')>('vue-i18n'),
   useI18n: () => ({ t: (key: string, params?: Record<string, unknown>) => params ? `${key}:${JSON.stringify(params)}` : key })
@@ -20,7 +30,11 @@ function mountHeader(value = overview) {
 }
 
 describe('OpsDashboardHeader output TPS', () => {
-
+  beforeEach(() => {
+    useAdminSettingsStore().setOpsRealtimeMonitoringEnabledLocal(true)
+    vi.clearAllMocks()
+    vi.mocked(opsAPI.getRealtimeTrafficSummary).mockResolvedValue({ enabled: true, summary: null })
+  })
   it('shows per-request P50, slower-tail percentiles and sample count separately from traffic TPS', async () => {
     const wrapper = mountHeader({ ...overview, output_tps: { p5: 2.35, p10: 3.7, p50: 55, avg: 277.75, sample_count: 4 } })
     await flushPromises()
@@ -55,6 +69,70 @@ describe('OpsDashboardHeader output TPS', () => {
     const systemGrid = wrapper.get('[data-testid="ops-system-health-grid"]')
     expect(overviewCard.element.parentElement).toBe(systemGrid.element.parentElement)
     expect(systemGrid.findAll('.surface-subcard')).toHaveLength(6)
+    wrapper.unmount()
+  })
+
+  it('clears incompatible groups and rejects invalid group filter values', async () => {
+    vi.mocked(adminAPI.groups.getAll).mockResolvedValueOnce([
+      { id: 1, name: 'OpenAI', platform: 'openai' }, { id: 2, name: 'Claude', platform: 'claude' },
+    ] as never)
+    const wrapper = mountHeader()
+    await flushPromises()
+    await wrapper.setProps({ groupId: 2 })
+    await flushPromises()
+    const vm = wrapper.vm as unknown as { handlePlatformChange: (value: unknown) => void; handleGroupChange: (value: unknown) => void }
+    await wrapper.setProps({ platform: 'openai' })
+    await flushPromises()
+    expect(wrapper.emitted('update:group')).toEqual([[null]])
+    for (const value of [null, '', true, 'invalid', 0, -1]) vm.handleGroupChange(value)
+    expect(wrapper.emitted('update:group')).toEqual([[null], [null], [null], [null], [null], [null], [null]])
+    vm.handleGroupChange('12')
+    expect(wrapper.emitted('update:group')?.at(-1)).toEqual([12])
+    wrapper.unmount()
+  })
+
+  it('emits a complete custom range before switching modes and leaves the prior range untouched on cancel', async () => {
+    const wrapper = mountHeader()
+    await flushPromises()
+    const vm = wrapper.vm as unknown as {
+      handleTimeRangeChange: (value: string) => void
+      handleCustomTimeRangeConfirm: () => void
+      handleCustomTimeRangeCancel: () => void
+      customStartTimeInput: string
+      customEndTimeInput: string
+    }
+    vm.handleTimeRangeChange('custom')
+    await flushPromises()
+    vm.customStartTimeInput = '2026-07-14T01:00:00'
+    vm.customEndTimeInput = '2026-07-14T02:00:00'
+    vm.handleCustomTimeRangeConfirm()
+    expect(wrapper.emitted('update:customTimeRange')).toEqual([['2026-07-14T01:00:00.000Z', '2026-07-14T02:00:00.000Z']])
+    expect(wrapper.emitted('update:timeRange')).toEqual([['custom']])
+    wrapper.emitted('update:timeRange')
+    vm.handleTimeRangeChange('custom')
+    await flushPromises()
+    vm.handleCustomTimeRangeCancel()
+    expect(wrapper.emitted('update:customTimeRange')).toHaveLength(1)
+    expect(wrapper.emitted('update:timeRange')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('clears stale realtime values on failure and stops fetching after the feature is disabled upstream', async () => {
+    vi.mocked(opsAPI.getRealtimeTrafficSummary).mockRejectedValueOnce(new Error('offline'))
+    const wrapper = mountHeader()
+    await flushPromises()
+    expect(wrapper.vm).toHaveProperty('realtimeTrafficSummary', null)
+    expect(wrapper.vm).toHaveProperty('realtimeTrafficLoading', false)
+
+    vi.mocked(opsAPI.getRealtimeTrafficSummary).mockResolvedValueOnce({ enabled: false } as never)
+    await wrapper.setProps({ timeRange: '5m' })
+    await flushPromises()
+    expect(opsAPI.getRealtimeTrafficSummary).toHaveBeenLastCalledWith('1min', '', null)
+    expect(wrapper.vm).toHaveProperty('realtimeTrafficSummary', expect.objectContaining({ window: '1min', qps: { current: 0, peak: 0, avg: 0 } }))
+    const calls = vi.mocked(opsAPI.getRealtimeTrafficSummary).mock.calls.length
+    await wrapper.setProps({ platform: 'openai' })
+    await flushPromises()
+    expect(opsAPI.getRealtimeTrafficSummary).toHaveBeenCalledTimes(calls)
     wrapper.unmount()
   })
 
