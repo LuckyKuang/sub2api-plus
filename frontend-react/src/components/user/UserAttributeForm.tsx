@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
 // Ported 1:1 from frontend/src/components/user/UserAttributeForm.vue
 import { useSetup, ref, watch, onMounted, vFor, toNumber } from '@/lib/vueCompat'
 import { Fragment } from 'react'
@@ -22,7 +21,7 @@ interface Props {
 }
 
 export default function UserAttributeForm(props: Props) {
-  const $s = useSetup((props: Props) => {
+  const $s = useSetup(function useSetupState(props: Props) {
 
 
     interface Props {
@@ -148,7 +147,7 @@ export default function UserAttributeForm(props: Props) {
                         required={attr.required}
                         onInput={emitChange}
                         value={localValues.value[attr.id]}
-                        onChange={(v: any) => { localValues.value[attr.id] = v }} /> : attr.type === 'textarea' ? <textarea className="input"
+                        onChange={(v: any) => { localValues.value[attr.id] = v; emitChange() }} /> : attr.type === 'textarea' ? <textarea className="input"
                         required={attr.required}
                         placeholder={attr.placeholder}
                         rows="3"
