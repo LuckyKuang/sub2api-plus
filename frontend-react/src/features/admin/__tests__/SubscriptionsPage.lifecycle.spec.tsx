@@ -16,7 +16,10 @@ vi.mock('@/api/admin/users', () => ({ default: usersAPI }))
 vi.mock('@/api/admin/usage', () => ({ default: usageAPI }))
 vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: { getState: () => ({ user: { id: 99 } }) } }))
-vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: { showToast: ReturnType<typeof vi.fn> }) => unknown) => selector({ showToast: toast }), { getState: () => ({ showToast: toast }) }) }))
+vi.mock('@/stores/app', () => {
+  const state = { showToast: toast, cachedPublicSettings: { server_timezone: 'UTC' } }
+  return { useAppStore: Object.assign((selector: (value: typeof state) => unknown) => selector(state), { getState: () => state }) }
+})
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))
 vi.mock('@/components/common/DateTimePicker', () => ({ DateTimePicker: ({ value, onChange, 'aria-label': label }: { value: string; onChange: (value: string) => void; 'aria-label': string }) => <input aria-label={label} value={value} onChange={event => onChange(event.target.value)} /> }))
 
@@ -122,6 +125,22 @@ describe('subscription mutation requirements', () => {
     fireEvent.submit(document.querySelector<HTMLFormElement>('#extend-subscription-form')!)
     await waitFor(() => expect(subscriptionsAPI.extend).toHaveBeenCalledExactlyOnceWith(1, { days: -1 }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  // Vue parity: a daily reset must be midnight in the server timezone, not the browser timezone.
+  it('rejects a non-midnight daily reset in the server timezone without writing', async () => {
+    const user = userEvent.setup()
+    render(<SubscriptionsPage />, { wrapper })
+    await screen.findByText('user@example.com')
+    await user.click(document.querySelector<HTMLButtonElement>('[data-test="adjust-subscription"]')!)
+    await user.click(screen.getByRole('combobox', { name: 'admin.subscriptions.form.adjustMode' }))
+    await user.click(await screen.findByRole('option', { name: 'admin.subscriptions.expiryModeWindows' }))
+    const reset = await screen.findByLabelText('admin.subscriptions.form.dailyReset')
+    fireEvent.change(reset, { target: { value: '2028-12-31T12:00:00' } })
+    fireEvent.submit(document.querySelector<HTMLFormElement>('#extend-subscription-form')!)
+    expect(toast).toHaveBeenCalledWith('error', 'admin.subscriptions.dailyResetMustBeMidnight')
+    expect(subscriptionsAPI.extend).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
   it.each(['0', '36501', '1.5'])('rejects invalid adjustment %s and preserves the draft', async value => {
