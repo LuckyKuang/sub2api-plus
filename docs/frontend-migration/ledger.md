@@ -149,6 +149,27 @@ lint still reports 271 errors and 11 warnings in existing legacy/compat code;
 changed-file scoped lint passes. Strict parity, the 80% coverage target and the
 repository-wide lint gate remain open.
 
+## 2026-12-17 release-blocker repair continuation
+
+Focused local commits added requirement-driven coverage for the batch-image
+lifecycle and API, account recovery, shared status/subscription primitives,
+affiliate records, admin access keys, the Ops dashboard, general site settings,
+user attributes/quota cells, and composite routes. New regressions found and
+fixed duplicate password-reset submission, unchanged admin-key expiration
+payloads, and a failed composite-route load being rendered as an empty success.
+Confirmed unreachable React legacy modules were deleted rather than excluded from
+coverage. Each focused suite passed in WSL2 Docker; newly added files also passed
+scoped ESLint.
+
+The parity acceptance mechanism now uses a reviewed case-level crosswalk with
+hash-bound source/target references and explicit renamed/split/merged/additional
+relationships. The full profile owns a disposable parity runner, and crosswalk or
+gate changes escalate to the full matrix. Command/scope regressions pass (39 CI
+validation tests, 17 scope tests, and the parity-runner Node test). Crosswalk
+population and semantic review, full React lint, dual-tree 80% coverage, migration
+tool tests, and the final full matrix are still in progress and are not claimed
+as passed.
+
 ## Tasks
 
 | Task | Status | Description | Evidence / handoff |
