@@ -52,13 +52,14 @@ beforeEach(() => {
   mocks.errorTrend.mockResolvedValue({ points: [{ x: 2 }] })
   mocks.latency.mockResolvedValue({ buckets: [] })
   mocks.distribution.mockResolvedValue({ items: [] })
-  mocks.settings.mockResolvedValue({ display_openai_token_stats: true, auto_refresh_enabled: true, auto_refresh_interval_seconds: 30 })
+  mocks.settings.mockResolvedValue({ display_openai_token_stats: true, auto_refresh_enabled: false, auto_refresh_interval_seconds: 0 })
 })
 
 function state() { return JSON.parse(screen.getByTestId('ops-state').textContent!) }
 
 describe('OpsPage data lifecycle', () => {
   it('loads the snapshot and optional chart/settings data with normalized filters', async () => {
+    mocks.settings.mockResolvedValue({ display_openai_token_stats: true, auto_refresh_enabled: true, auto_refresh_interval_seconds: 30 })
     await renderUser(<OpsPage />)
     await waitFor(() => expect(state()).toMatchObject({ loading: false, platform: '', groupId: null, timeRange: '1h', autoRefreshEnabled: true, autoRefreshCountdown: 30, overview: { total_requests: 10 }, lastUpdated: true }))
     expect(mocks.snapshot).toHaveBeenCalledWith(expect.objectContaining({ mode: 'auto', time_range: '1h' }), expect.objectContaining({ signal: expect.any(AbortSignal) }))
