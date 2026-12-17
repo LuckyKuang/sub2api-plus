@@ -339,6 +339,7 @@ const toggleSelect = (id: string) => {
 }
 
 const handlePreview = async () => {
+  if (previewing.value) return
   if (!form.base_url.trim() || !form.username.trim() || !form.password.trim()) {
     appStore.showError(t('admin.accounts.syncMissingFields'))
     return
@@ -363,6 +364,7 @@ const handlePreview = async () => {
 }
 
 const handleSync = async () => {
+  if (syncing.value) return
   if (!form.base_url.trim() || !form.username.trim() || !form.password.trim()) {
     appStore.showError(t('admin.accounts.syncMissingFields'))
     return

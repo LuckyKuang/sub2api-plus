@@ -8,11 +8,12 @@ import {
   setPlatformCatalog
 } from '@/constants/platformCatalog'
 
-const { updateAccountMock, checkMixedChannelRiskMock, authIsSimpleMode, getAccountMock, syncModelsMock } = vi.hoisted(() => ({
+const { updateAccountMock, checkMixedChannelRiskMock, authIsSimpleMode, getAccountMock, syncModelsMock, showErrorMock } = vi.hoisted(() => ({
   updateAccountMock: vi.fn(),
   checkMixedChannelRiskMock: vi.fn(),
   getAccountMock: vi.fn(),
   syncModelsMock: vi.fn(),
+  showErrorMock: vi.fn(),
   authIsSimpleMode: { value: true }
 }))
 
@@ -26,7 +27,7 @@ vi.mock('@/components/account/CodexCLIEditor.vue', () => ({ default: {
 
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
-    showError: vi.fn(),
+    showError: showErrorMock,
     showSuccess: vi.fn(),
     showInfo: vi.fn()
   })
@@ -359,6 +360,14 @@ describe('EditAccountModal', () => {
     selector.vm.$emit('update:modelValue', [])
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
     expect(updateAccountMock.mock.calls[1][1].credentials.model_mapping).toBeUndefined()
+    updateAccountMock.mockRejectedValueOnce({ response: { data: { detail: 'save refused' } } })
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock).toHaveBeenCalledTimes(3)
+    expect(wrapper.emitted('updated')).toHaveLength(2)
+    expect(wrapper.emitted('close')).toHaveLength(2)
+    expect(showErrorMock).toHaveBeenCalledWith('admin.accounts.failedToUpdate')
+    expect(showErrorMock).not.toHaveBeenCalledWith('save refused')
     wrapper.unmount()
   })
   it('preserves the StepFun international endpoint on reload and when switching to Step Plan', async () => {

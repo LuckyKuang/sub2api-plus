@@ -146,11 +146,35 @@ describe('AccountTestModal', () => {
       model_id: 'gpt-5.4',
       mode: 'compact'
     })
+    expect(options.signal).toBeInstanceOf(AbortSignal)
+    await wrapper.setProps({ show: false })
+    expect(options.signal.aborted).toBe(true)
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+    expect((wrapper.vm as any).selectedModelId).toBe('gpt-5.4')
+    expect((wrapper.vm as any).testMode).toBe('default')
+    expect(getAvailableModelsMock).toHaveBeenCalledTimes(1)
+    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 503 } as any)
+    await (wrapper.vm as any).startTest()
+    await flushPromises()
+    expect(wrapper.text()).toContain('Error: HTTP error! status: 503')
+    expect((wrapper.vm as any).status).toBe('error')
+    await wrapper.setProps({ show: false })
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+    expect((wrapper.vm as any).selectedModelId).toBe('gpt-5.4')
+    expect((wrapper.vm as any).testMode).toBe('default')
+    expect((wrapper.vm as any).outputLines).toEqual([])
+    expect(getAvailableModelsMock).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
   })
 
   it('renders Chat Completions path status from test SSE', async () => {
     const encoder = new TextEncoder()
     const chunks = [
+      encoder.encode('data: {"type":"test_start","model":"gpt-5.4"}\n\n'),
+      encoder.encode('data: {"type":"content","text":"streamed answer"}\n\n'),
+      encoder.encode('data: {"type":"image","image_url":"data:image/png;base64,AA==","mime_type":"image/png"}\n\n'),
       encoder.encode('data: {"type":"status","text":"已通过 /v1/chat/completions 验证"}\n\n'),
       encoder.encode('data: {"type":"test_complete","success":true}\n\n')
     ]
@@ -188,5 +212,17 @@ describe('AccountTestModal', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('已通过 /v1/chat/completions 验证')
+    expect(wrapper.text()).toContain('streamed answer')
+    expect(wrapper.text()).toContain('admin.accounts.usingModel')
+    expect(wrapper.text()).toContain('admin.accounts.imageReceived')
+    expect((wrapper.vm as any).generatedImages).toEqual([{ url: 'data:image/png;base64,AA==', mimeType: 'image/png' }])
+    expect((wrapper.vm as any).status).toBe('success')
+    expect((wrapper.vm as any).streamingContent).toBe('')
+    await wrapper.setProps({ show: false })
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+    expect((wrapper.vm as any).outputLines).toEqual([])
+    expect((wrapper.vm as any).generatedImages).toEqual([])
+    wrapper.unmount()
   })
 })

@@ -78,6 +78,11 @@ describe('Codex CLI account editor', () => {
     expect(wrapper.find('input[type="password"]').exists()).toBe(false)
     expect(wrapper.vm.prepareSave()).toBeNull()
     expect(updateAccount).not.toHaveBeenCalled()
+    ;(wrapper.vm as any).enabled = true
+    expect(wrapper.get('[data-testid="codex-cli-mode"]').attributes('disabled')).toBeDefined()
+    expect(() => wrapper.vm.prepareSave()).toThrow('codexCli.account.runtimeUnavailable')
+    expect(wrapper.get('[role="status"]').text()).toBe('codexCli.account.runtimeUnavailable')
+    expect(updateAccount).not.toHaveBeenCalled()
   })
 
   it.each(['off', 'unknown', 'check-failed'])('hides official CLI controls when global bridge is %s', async state => {
@@ -195,6 +200,13 @@ describe('Codex CLI account editor', () => {
     await flushPromises()
     await wrapper.get('[data-testid="codex-cli-config"]').setValue('')
     expect(wrapper.vm.prepareSave()!.payload).toEqual({ expected_owner: ownerA, config_toml: '' })
+    getAccount.mockResolvedValueOnce(view({ expected_owner: '' }))
+    await wrapper.setProps({ active: false })
+    await wrapper.setProps({ active: true })
+    await flushPromises()
+    await wrapper.get('[data-testid="codex-cli-config"]').setValue('draft')
+    expect(() => wrapper.vm.prepareSave()).toThrow('codexCli.account.ownerChanged')
+    expect(updateAccount).not.toHaveBeenCalled()
   })
 
   it('separates secret preservation, replacement and explicit clearing', async () => {
@@ -242,6 +254,8 @@ describe('Codex CLI account editor', () => {
   it('submits workspace changes for server validation without adopting a new owner', async () => {
     const wrapper = editor()
     await flushPromises()
+    await wrapper.get('[data-testid="codex-cli-workspace"]').setValue('   ')
+    expect(wrapper.vm.prepareSave()!.payload.auth).toEqual({ auth_mode: 'chatgpt', tokens: { account_id: null } })
     await wrapper.get('[data-testid="codex-cli-workspace"]').setValue('workspace-other')
     expect(wrapper.vm.prepareSave()!.payload.auth).toEqual({ auth_mode: 'chatgpt', tokens: { account_id: 'workspace-other' } })
     updateAccount.mockRejectedValueOnce({ status: 409, message: 'sensitive-server-detail' })

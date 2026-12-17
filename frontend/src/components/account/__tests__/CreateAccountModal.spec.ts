@@ -611,6 +611,17 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
         { pattern: 'qwen*', protocol: 'anthropic' }
       ]
     })
+    const vm = wrapper.vm as any
+    vm.openCodeAccountMode = 'zen'
+    vm.apiProtocol = 'adaptive'
+    vm.adaptiveBaseUrls.chat_completions = 'https://relay.example/zen/v1'
+    vm.openCodeGoProtocolRules = [{ pattern: 'custom-*', protocol: 'chat_completions' }]
+    await nextTick()
+    vm.openCodeAccountMode = 'go'
+    await nextTick()
+    expect(vm.apiKeyBaseUrl).toBe('https://relay.example/zen/v1')
+    expect(vm.openCodeGoProtocolRules).toEqual([{ pattern: 'custom-*', protocol: 'chat_completions' }])
+    wrapper.unmount()
   })
 
   describe('providers using the generic form', () => {
@@ -696,6 +707,17 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
       expect(payload?.credentials?.api_base_urls).not.toHaveProperty('responses')
       // 没有内置模型列表时不预填白名单，新账号不限制模型。
       expect(payload?.credentials).not.toHaveProperty('model_mapping')
+      const vm = wrapper.vm as any
+      vm.selectTypeSafePlatform()
+      expect(vm.form).toMatchObject({ platform: 'typesafe', type: 'apikey' })
+      expect(vm.apiKeyBaseUrl).toBe('https://api.typesafe.ai')
+      expect(vm.allowedModels).toEqual(['jev-latest'])
+      vm.selectCNPlatform('deepseek')
+      expect(vm.form).toMatchObject({ platform: 'deepseek', type: 'apikey' })
+      expect(vm.accountMode).toBe('payg')
+      expect(vm.apiProtocol).toBe('adaptive')
+      expect(createAccountMock).toHaveBeenCalledTimes(1)
+      wrapper.unmount()
     })
 
     it('switches endpoints and default rules with the provider mode', async () => {

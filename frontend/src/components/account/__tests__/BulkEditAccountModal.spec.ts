@@ -128,6 +128,10 @@ describe('BulkEditAccountModal', () => {
       selectedTypes: ['apikey']
     })
 
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('admin.accounts.bulkEdit.noFieldsSelected')
+    expect(adminAPI.accounts.bulkUpdate).not.toHaveBeenCalled()
     await wrapper.get('#bulk-edit-model-restriction-enabled').setValue(true)
     await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
     await flushPromises()
@@ -138,6 +142,17 @@ describe('BulkEditAccountModal', () => {
         model_mapping: {}
       }
     })
+    let finish!: (value: unknown) => void
+    const closesBefore = wrapper.emitted('close')?.length ?? 0
+    vi.mocked(adminAPI.accounts.bulkUpdate).mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledTimes(2)
+    expect(wrapper.emitted('close')).toHaveLength(closesBefore)
+    finish({ success: 2, failed: 0, results: [] })
+    await flushPromises()
+    expect(wrapper.emitted('close')).toHaveLength(closesBefore + 1)
+    wrapper.unmount()
   })
 
   it('全部目标为 Grok OAuth 时，官方主机 base_url 作为手动端点切换正常提交', async () => {
@@ -629,6 +644,28 @@ describe('BulkEditAccountModal', () => {
     expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledWith([1, 2], {
       status: 'active'
     })
+    await wrapper.setProps({ selectedPlatforms: ['antigravity'], selectedTypes: ['apikey'] })
+    wrapper.findComponent({ name: 'GroupSelector' }).vm.$emit('update:modelValue', [9])
+    await wrapper.get('#bulk-edit-groups-enabled').setValue(true)
+    vi.mocked(adminAPI.accounts.checkMixedChannelRisk).mockResolvedValueOnce({ has_risk: true, message: 'mixed route warning' })
+    await wrapper.get('#bulk-edit-status-enabled').setValue(true)
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(adminAPI.accounts.checkMixedChannelRisk).toHaveBeenCalledWith({ platform: 'antigravity', group_ids: [9] })
+    expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledTimes(1)
+    const warning = wrapper.findComponent({ name: 'ConfirmDialog' })
+    expect(warning.exists()).toBe(true)
+    const closesBefore = wrapper.emitted('close')?.length ?? 0
+    warning.vm.$emit('cancel')
+    expect(wrapper.emitted('close')).toHaveLength(closesBefore)
+    vi.mocked(adminAPI.accounts.checkMixedChannelRisk).mockResolvedValueOnce({ has_risk: true, message: 'mixed route warning' })
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    wrapper.findComponent({ name: 'ConfirmDialog' }).vm.$emit('confirm')
+    await flushPromises()
+    expect(adminAPI.accounts.bulkUpdate).toHaveBeenLastCalledWith([1, 2], { group_ids: [9], status: 'active', confirm_mixed_channel_risk: true })
+    expect(wrapper.emitted('close')).toHaveLength(closesBefore + 1)
+    wrapper.unmount()
   })
 
   it('至少保留一个端点能力', async () => {
