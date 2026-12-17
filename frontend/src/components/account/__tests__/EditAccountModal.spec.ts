@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent } from 'vue'
+import { defineComponent, nextTick } from 'vue'
 import DateTimePicker from '@/components/common/DateTimePicker.vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import {
@@ -8,9 +8,11 @@ import {
   setPlatformCatalog
 } from '@/constants/platformCatalog'
 
-const { updateAccountMock, checkMixedChannelRiskMock, authIsSimpleMode } = vi.hoisted(() => ({
+const { updateAccountMock, checkMixedChannelRiskMock, authIsSimpleMode, getAccountMock, syncModelsMock } = vi.hoisted(() => ({
   updateAccountMock: vi.fn(),
   checkMixedChannelRiskMock: vi.fn(),
+  getAccountMock: vi.fn(),
+  syncModelsMock: vi.fn(),
   authIsSimpleMode: { value: true }
 }))
 
@@ -42,7 +44,9 @@ vi.mock('@/api/admin', () => ({
   adminAPI: {
     accounts: {
       update: updateAccountMock,
-      checkMixedChannelRisk: checkMixedChannelRiskMock
+      checkMixedChannelRisk: checkMixedChannelRiskMock,
+      getById: getAccountMock,
+      syncUpstreamModels: syncModelsMock
     },
     settings: {
       getWebSearchEmulationConfig: vi.fn().mockResolvedValue({ enabled: false, providers: [] }),
@@ -2566,5 +2570,138 @@ describe('EditAccountModal ollama_cloud regressions', () => {
       wrapper.get('[data-testid="openai-ignore-default-service-tier-downgrade-toggle"]').attributes('aria-checked')
     ).toBe('false')
     wrapper.unmount()
+  })
+})
+
+describe('EditAccountModal account-type rendering boundaries', () => {
+  beforeEach(() => {
+    updateAccountMock.mockReset()
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+    getAccountMock.mockReset()
+    syncModelsMock.mockReset()
+  })
+
+  it.each([
+    ['openai', 'apikey'],
+    ['openai', 'oauth'],
+    ['openai', 'setup-token'],
+    ['anthropic', 'oauth'],
+    ['anthropic', 'setup-token'],
+    ['gemini', 'oauth'],
+    ['gemini', 'service_account'],
+    ['gemini', 'apikey'],
+    ['antigravity', 'oauth'],
+    ['grok', 'oauth'],
+    ['grok', 'apikey'],
+    ['bedrock', 'bedrock'],
+    ['bedrock', 'apikey'],
+  ])('renders the %s %s editor without writing on open', async (platform, type) => {
+    const account = { ...buildAccount(), platform, type, credentials: { base_url: 'https://api.openai.com' } }
+    const wrapper = mountModal(account)
+    try {
+      await nextTick()
+      expect(wrapper.find('form#edit-account-form').exists()).toBe(true)
+      expect(wrapper.get<HTMLInputElement>('form#edit-account-form input[type="text"]').element.value).toBe(account.name)
+      expect(updateAccountMock).not.toHaveBeenCalled()
+      expect(checkMixedChannelRiskMock).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('switches credential modes locally without submitting or losing the account name', async () => {
+    const account = { ...buildVertexAccount(), id: 20 }
+    const wrapper = mountModal(account)
+    const vm = wrapper.vm as any
+    try {
+      await nextTick()
+      vm.editVertexApiKey = 'local-only'
+      await nextTick()
+      expect(vm.form.name).toBe(account.name)
+      expect(vm.editVertexApiKey).toBe('local-only')
+      expect(updateAccountMock).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+})
+
+describe('EditAccountModal parsing and stale diagnostics guards', () => {
+  beforeEach(() => {
+    getAccountMock.mockReset()
+    syncModelsMock.mockReset()
+  })
+
+  it('normalizes stored retry statuses and Grok model mappings', () => {
+    const wrapper = mountModal()
+    const vm = wrapper.vm as any
+    try {
+      expect(vm.parsePoolModeRetryStatusCodes('')).toEqual([])
+      expect(vm.parsePoolModeRetryStatusCodes('503,401,401,99,600,1.5,x')).toEqual([401, 503])
+      expect(vm.formatPoolModeRetryStatusCodes(null)).toBe('')
+      expect(vm.formatPoolModeRetryStatusCodes(['503', 401, 401, 99, 600, 1.5])).toBe('401, 503')
+      expect(vm.normalizedGrokMapping(null)).toEqual({})
+      expect(vm.normalizedGrokMapping({ ' a ': ' b ', blank: '', c: 3 })).toEqual({ a: 'b' })
+      expect(vm.sameGrokMapping({ a: 'b' }, { a: 'b' })).toBe(true)
+      expect(vm.sameGrokMapping({ a: 'b' }, { a: 'c' })).toBe(false)
+      expect(vm.sameGrokMapping({ a: 'b' }, {})).toBe(false)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('discards diagnostics responses after the account changes', async () => {
+    let resolveOld!: (value: unknown) => void
+    getAccountMock.mockResolvedValue({ ...buildGrokOAuthAccount(), grok_model_diagnostics: null })
+    const wrapper = mountModal(buildGrokOAuthAccount())
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      getAccountMock.mockReset().mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve }))
+      const pending = vm.refreshGrokDiagnostics()
+      expect(vm.diagnosticsLoading).toBe(true)
+      await wrapper.setProps({ account: { ...buildAccount(), id: 99 } })
+      resolveOld({ id: 5, grok_model_diagnostics: { models: ['stale'] } })
+      await pending
+      expect(vm.grokDiagnostics).toBeNull()
+      expect(vm.diagnosticsLoading).toBe(false)
+      await vm.refreshGrokDiagnostics()
+      expect(getAccountMock).toHaveBeenCalledTimes(1)
+      await wrapper.setProps({ account: { ...buildGrokOAuthAccount(), id: 5 } })
+      getAccountMock.mockRejectedValueOnce(new Error('offline'))
+      await vm.refreshGrokDiagnostics()
+      expect(vm.diagnosticsRefreshFailed).toBe(true)
+      expect(vm.diagnosticsLoading).toBe(false)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('does not sync an in-flight catalogue twice and reports metadata warnings', async () => {
+    const account = buildGrokOAuthAccount()
+    let resolveSync!: (value: unknown) => void
+    syncModelsMock.mockReturnValueOnce(new Promise(resolve => { resolveSync = resolve }))
+    getAccountMock.mockResolvedValue({ ...account, grok_model_diagnostics: { models: ['grok-new'] } })
+    const wrapper = mountModal(account)
+    const vm = wrapper.vm as any
+    try {
+      const first = vm.syncGrokDiagnostics()
+      const duplicate = vm.syncGrokDiagnostics()
+      expect(syncModelsMock).toHaveBeenCalledTimes(1)
+      resolveSync({ discovery_source: 'configured_fallback', warnings: [{ code: 'upstream_model_metadata_partial' }] })
+      await Promise.all([first, duplicate])
+      expect(vm.grokDiagnostics.models).toEqual(['grok-new'])
+      expect(vm.grokDiagnosticsSyncing).toBe(false)
+      syncModelsMock.mockRejectedValueOnce(new Error('denied'))
+      await vm.syncGrokDiagnostics()
+      expect(vm.grokDiagnosticsSyncing).toBe(false)
+      vm.modelRestrictionMode = 'whitelist'
+      vm.grokApiKeyWhitelistRef = null
+      vm.grokOAuthWhitelistRef = null
+      await vm.requestGrokCatalogSync()
+      expect(syncModelsMock).toHaveBeenCalledTimes(2)
+    } finally {
+      wrapper.unmount()
+    }
   })
 })

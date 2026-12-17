@@ -1,4 +1,4 @@
-import { defineComponent } from 'vue'
+import { defineComponent, nextTick } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -243,6 +243,151 @@ describe('GroupsView duplicate action', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+  })
+
+  it('blocks invalid group drafts and creates only validated normalized payloads', async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      await vm.handleCreateGroup()
+      expect(createGroup).not.toHaveBeenCalled()
+      expect(showError).toHaveBeenLastCalledWith('admin.groups.nameRequired')
+      vm.createForm.name = 'New group'
+      vm.createForm.model_pricing = []
+      vm.createLongContextRef = { validate: () => false }
+      await vm.handleCreateGroup()
+      expect(createGroup).not.toHaveBeenCalled()
+      vm.createLongContextRef = null
+      vm.createModelAllowlistState.enabled = true
+      vm.createModelAllowlistState.selected = []
+      await vm.handleCreateGroup()
+      expect(showError).toHaveBeenLastCalledWith('admin.groups.modelAllowlist.emptySelectionError')
+      vm.createModelAllowlistState.enabled = false
+      createGroup.mockRejectedValueOnce(new Error('offline'))
+      await vm.handleCreateGroup()
+      expect(vm.submitting).toBe(false)
+      expect(vm.showCreateModal).toBe(false)
+      expect(showError).toHaveBeenLastCalledWith('offline')
+      vm.showCreateModal = true
+      await vm.handleCreateGroup()
+      expect(createGroup).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'New group', platform: 'anthropic', model_routing: null }))
+      expect(vm.showCreateModal).toBe(false)
+      expect(showSuccess).toHaveBeenCalledWith('admin.groups.groupCreated')
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('limits simple-mode creation to the public group fields', async () => {
+    authState.isSimpleMode = true
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      vm.createForm.name = 'Simple'
+      vm.createForm.description = 'Public'
+      vm.createForm.platform = 'openai'
+      await vm.handleCreateGroup()
+      expect(createGroup).toHaveBeenCalledWith({ name: 'Simple', description: 'Public', i18n: {}, platform: 'openai' })
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('renders create and edit form sections without persisting cancelled drafts', async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      vm.openCreateModal()
+      await nextTick()
+      expect(vm.showCreateModal).toBe(true)
+      expect(wrapper.text()).toContain('admin.groups.createGroup')
+      vm.createForm.name = 'Cancelled draft'
+      vm.closeCreateModal()
+      await nextTick()
+      vm.editingGroup = sourceGroup
+      vm.showEditModal = true
+      vm.editForm.name = 'Edited draft'
+      await nextTick()
+      expect(vm.showEditModal).toBe(true)
+      expect(wrapper.find('form#edit-group-form').exists()).toBe(true)
+      vm.closeEditModal()
+      expect(vm.showEditModal).toBe(false)
+      expect(createGroup).not.toHaveBeenCalled()
+      expect(updateGroup).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('resets all create drafts and routing state when the create dialog is cancelled', async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      vm.showCreateModal = true
+      vm.createForm.name = 'Draft'
+      vm.createForm.allow_live = true
+      vm.createForm.supported_model_scopes = ['claude']
+      vm.createModelRoutingRules = [{ pattern: 'gpt-*', accounts: [{ id: 1, name: 'One' }] }]
+      vm.accountSearchKeyword = { draft: 'query' }
+      vm.closeCreateModal()
+      expect(vm.showCreateModal).toBe(false)
+      expect(vm.createForm.name).toBe('')
+      expect(vm.createForm.platform).toBe('anthropic')
+      expect(vm.createForm.allow_live).toBe(false)
+      expect(vm.createForm.supported_model_scopes).toEqual(['claude', 'gemini_text', 'gemini_image'])
+      expect(vm.createModelRoutingRules).toEqual([])
+      expect(vm.accountSearchKeyword).toEqual({})
+      expect(createGroup).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('converts routing rules while preserving unavailable account IDs and ignoring invalid selections', async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      expect(vm.convertRoutingRulesToApiFormat([{ pattern: ' ', accounts: [{ id: 1 }] }, { pattern: 'gpt-*', accounts: [{ id: -1 }] }])).toBeNull()
+      getAccountById.mockResolvedValueOnce({ id: 4, name: 'Available' }).mockRejectedValueOnce(new Error('missing'))
+      const rules = await vm.convertApiFormatToRoutingRules({ 'gpt-*': [4, 9], 'claude-*': [] })
+      expect(rules).toEqual([
+        { pattern: 'gpt-*', accounts: [{ id: 4, name: 'Available' }, { id: 9, name: '#9' }] },
+        { pattern: 'claude-*', accounts: [] },
+      ])
+      expect(await vm.convertApiFormatToRoutingRules(null)).toEqual([])
+      expect(vm.convertRoutingRulesToApiFormat(rules)).toEqual({ 'gpt-*': [4, 9] })
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('cancels unsupported live mode and only enables it after explicit confirmation', async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      vm.createForm.allow_live = true
+      await vm.toggleLive('create')
+      expect(vm.createForm.allow_live).toBe(false)
+      await vm.toggleLive('create')
+      expect(vm.showUnsupportedLiveConfirm).toBe(true)
+      expect(vm.pendingLiveForm).toBe('create')
+      vm.cancelUnsupportedLive()
+      expect(vm.createForm.allow_live).toBe(false)
+      await vm.toggleLive('edit')
+      vm.confirmUnsupportedLive()
+      expect(vm.editForm.allow_live).toBe(true)
+      expect(vm.pendingLiveForm).toBeNull()
+      expect(createGroup).not.toHaveBeenCalled()
+      expect(updateGroup).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+    }
   })
 
   it.each([

@@ -12977,6 +12977,7 @@ async function handleDeleteProvider() {
   if (!deletingProviderId.value) return;
   try {
     await adminAPI.payment.deleteProvider(deletingProviderId.value);
+    deletingProviderId.value = null;
     appStore.showSuccess(t("common.deleted"));
     showDeleteProviderDialog.value = false;
     loadProviders();

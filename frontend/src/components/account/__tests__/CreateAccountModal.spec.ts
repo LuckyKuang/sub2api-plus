@@ -1,4 +1,4 @@
-import { defineComponent } from 'vue'
+import { defineComponent, nextTick } from 'vue'
 import DateTimePicker from '@/components/common/DateTimePicker.vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -1623,5 +1623,280 @@ describe('CreateAccountModal OpenAI ignore default service_tier downgrade', () =
     expect(createAccountMock.mock.calls[0]?.[0]?.extra).not.toHaveProperty(
       'openai_ignore_default_service_tier_downgrade'
     )
+  })
+})
+
+describe('CreateAccountModal provider form branches', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    authIsSimpleMode.value = true
+    createAccountMock.mockReset().mockResolvedValue({ id: 42 })
+    codexRuntimeMock.mockReset().mockResolvedValue({ execution_available: true, bridge_enabled: false })
+  })
+
+  afterEach(() => vi.useRealTimers())
+
+  it.each([
+    ['anthropic', 'https://api.anthropic.com', 'sk-ant-...'],
+    ['openai', 'https://api.openai.com', 'sk-proj-...'],
+    ['gemini', 'https://generativelanguage.googleapis.com', 'AQ.Ab...'],
+    ['grok', 'https://api.x.ai/v1', 'xai-...'],
+    ['kimi', 'https://api.moonshot.cn/v1', 'sk-...'],
+    ['zhipu', 'https://open.bigmodel.cn/api/paas/v4', '<api-key>.<secret>'],
+    ['deepseek', 'https://api.deepseek.com', 'sk-...'],
+    ['stepfun', 'https://api.stepfun.com/v1', 'sk-...'],
+    ['minimax', 'https://api.minimaxi.com/v1', 'sk-...'],
+    ['opencode_go', 'https://opencode.ai/zen/v1', 'sk-...'],
+    ['typesafe', 'https://api.typesafe.ai', 'ts-...'],
+  ])('renders API-key requirements for %s without sending credentials', async (platform, baseUrl, placeholder) => {
+    const wrapper = mountModal()
+    const vm = wrapper.vm as any
+    try {
+      vm.form.platform = platform
+      vm.form.type = 'apikey'
+      vm.accountCategory = 'apikey'
+      vm.form.name = `${platform} key`
+      vm.apiKeyValue = 'secret'
+      await nextTick()
+      expect(wrapper.find('form#create-account-form').exists()).toBe(true)
+      expect(vm.apiKeyBaseUrlPlaceholder).toBe(baseUrl)
+      expect(vm.apiKeyValuePlaceholder).toBe(placeholder)
+      expect(vm.form.credentials.api_key).toBeUndefined()
+      expect(createAccountMock).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('renders OAuth step titles and advanced credential alternatives without creating accounts', async () => {
+    const wrapper = mountModal()
+    const vm = wrapper.vm as any
+    try {
+      for (const [platform, title] of [
+        ['openai', 'admin.accounts.oauth.openai.title'],
+        ['gemini', 'admin.accounts.oauth.gemini.title'],
+        ['antigravity', 'admin.accounts.oauth.antigravity.title'],
+        ['grok', 'admin.accounts.oauth.grok.title'],
+        ['anthropic', 'admin.accounts.oauth.title'],
+      ]) {
+        vm.form.platform = platform
+        vm.step = 2
+        await nextTick()
+        expect(vm.oauthStepTitle).toBe(title)
+        expect(wrapper.text()).toContain(title)
+      }
+      vm.form.platform = 'gemini'
+      vm.accountCategory = 'service_account'
+      await nextTick()
+      vm.vertexAuthMode = 'apikey'
+      await nextTick()
+      expect(vm.vertexUsesApiKey).toBe(true)
+      vm.vertexAuthMode = 'service_account'
+      await nextTick()
+      expect(vm.vertexUsesApiKey).toBe(false)
+      vm.form.platform = 'antigravity'
+      vm.antigravityAccountType = 'upstream'
+      await nextTick()
+      expect(vm.buildAntigravityExtra()).toBeUndefined()
+      expect(createAccountMock).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+})
+
+describe('CreateAccountModal credential parsing and cancellation boundaries', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    authIsSimpleMode.value = true
+    createAccountMock.mockReset().mockResolvedValue({ id: 42 })
+    codexRuntimeMock.mockReset().mockResolvedValue({ execution_available: true, bridge_enabled: false })
+    showWarningMock.mockReset()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('builds provider extras without retaining retired compatibility keys', () => {
+    const wrapper = mountModal()
+    const vm = wrapper.vm as any
+    try {
+      vm.form.platform = 'openai'
+      vm.accountCategory = 'oauth-based'
+      vm.form.type = 'oauth'
+      vm.form.group_ids = [1, 2]
+      vm.openaiOAuthResponsesWebSocketV2Mode = 'passthrough'
+      vm.openaiOAuthSessionSharingEnabled = true
+      vm.openaiFlattenNamespacesEnabled = true
+      vm.codexCLIOnlyEnabled = true
+      vm.codexFingerprintMode = 'full'
+      vm.codexEnvironmentTimezone = ' UTC '
+      vm.codexEgressCountry = ' us '
+      const oauth = vm.buildOpenAIExtra({ responses_websockets_v2_enabled: true, openai_ws_enabled: true, codex_cli_only_allowed_clients: ['old'], codex_cli_only_allow_app_server: true })
+      expect(oauth).toMatchObject({
+        openai_oauth_responses_websockets_v2_mode: 'passthrough',
+        openai_oauth_responses_websockets_v2_enabled: true,
+        openai_oauth_session_policy: { enabled: true, allowed_group_ids: [1, 2] },
+        openai_responses_flatten_namespaces: true,
+        codex_cli_only: true,
+        codex_fingerprint_mode: 'full',
+        codex_environment_timezone: 'UTC',
+        egress_country: 'US',
+      })
+      expect(oauth).not.toHaveProperty('responses_websockets_v2_enabled')
+      expect(oauth).not.toHaveProperty('openai_ws_enabled')
+      expect(oauth).not.toHaveProperty('codex_cli_only_allowed_clients')
+      expect(oauth).not.toHaveProperty('codex_cli_only_allow_app_server')
+      vm.accountCategory = 'apikey'
+      vm.form.type = 'apikey'
+      vm.openaiPassthroughEnabled = true
+      vm.openaiPassthroughModelFilterEnabled = true
+      vm.openaiAPIKeyResponsesWebSocketV2Mode = 'http_bridge'
+      vm.openAIImagesUrlToB64JsonEnabled = true
+      vm.openAIImageGenerationEnabled = false
+      const apiKey = vm.buildOpenAIExtra({ openai_passthrough: true, codex_fingerprint_mode: 'full' })
+      expect(apiKey).toMatchObject({ openai_passthrough: true, openai_passthrough_model_filter: true, openai_apikey_responses_websockets_v2_mode: 'http_bridge', images_url_to_b64_json: true, openai_image_generation_enabled: false })
+      expect(apiKey).not.toHaveProperty('codex_fingerprint_mode')
+      expect(vm.buildOpenAIExtra()).not.toHaveProperty('openai_oauth_session_policy')
+      vm.form.platform = 'anthropic'
+      vm.anthropicPassthroughEnabled = true
+      vm.anthropicAPIKeyAuthScheme = 'authorization_bearer'
+      vm.webSearchEmulationMode = 'always'
+      expect(vm.buildAnthropicExtra({ anthropic_passthrough: true })).toEqual({ anthropic_passthrough: true, anthropic_apikey_auth_scheme: 'authorization_bearer', web_search_emulation: 'always' })
+      vm.upstreamRequestIdHeader = ' x-request-id '
+      expect(vm.withUpstreamRequestIdHeader({ a: 1 })).toEqual({ a: 1, upstream_request_id_header: 'x-request-id' })
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('normalizes pool retry counts and filters malformed or duplicate status codes', () => {
+    const wrapper = mountModal()
+    const vm = wrapper.vm as any
+    try {
+      expect(vm.parsePoolModeRetryStatusCodes('')).toEqual([])
+      expect(vm.parsePoolModeRetryStatusCodes('429, 401,429,99,600,403.5,foo, 503')).toEqual([401, 429, 503])
+      expect(vm.normalizePoolModeRetryCount(Number.NaN)).toBe(3)
+      expect(vm.normalizePoolModeRetryCount(-1)).toBe(0)
+      expect(vm.normalizePoolModeRetryCount(4.9)).toBe(4)
+      expect(vm.normalizePoolModeRetryCount(99)).toBe(10)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('requires confirmed destructive-looking error codes and rejects duplicates', () => {
+    const wrapper = mountModal()
+    const vm = wrapper.vm as any
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    try {
+      vm.selectedErrorCodes = []
+      vm.toggleErrorCode(429)
+      vm.addCustomErrorCode()
+      vm.customErrorCodeInput = 529
+      vm.addCustomErrorCode()
+      expect(vm.selectedErrorCodes).toEqual([])
+      confirm.mockReturnValue(true)
+      vm.toggleErrorCode(429)
+      vm.customErrorCodeInput = 429
+      vm.addCustomErrorCode()
+      vm.customErrorCodeInput = 99
+      vm.addCustomErrorCode()
+      expect(vm.selectedErrorCodes).toEqual([429])
+      vm.removeErrorCode(429)
+      vm.removeErrorCode(429)
+      expect(vm.selectedErrorCodes).toEqual([])
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('builds only valid temporary unschedulable rules and cancels stale prompts', async () => {
+    const wrapper = mountModal()
+    const vm = wrapper.vm as any
+    try {
+      const valid = { error_code: 529, keywords: 'overload, busy; quota', duration_minutes: 30.9, description: ' test ', scope: 'model' }
+      expect(vm.buildTempUnschedRules([
+        valid,
+        { ...valid, error_code: 99 },
+        { ...valid, duration_minutes: 0 },
+        { ...valid, keywords: ' , ; ' },
+      ])).toEqual([{ error_code: 529, keywords: ['overload', 'busy', 'quota'], duration_minutes: 30, description: 'test', scope: 'model' }])
+      vm.tempUnschedEnabled = false
+      const credentials: Record<string, unknown> = { temp_unschedulable_enabled: true, temp_unschedulable_rules: [1] }
+      expect(vm.applyTempUnschedConfig(credentials)).toBe(true)
+      expect(credentials).toEqual({})
+      vm.tempUnschedEnabled = true
+      expect(vm.applyTempUnschedConfig(credentials)).toBe(false)
+      expect(credentials).toEqual({})
+      vm.tempUnschedRules = [valid]
+      expect(vm.applyTempUnschedConfig(credentials)).toBe(true)
+      expect(credentials.temp_unschedulable_enabled).toBe(true)
+      vm.tempUnschedRules = [{ ...valid }, { ...valid }]
+      vm.moveTempUnschedRule(0, 1)
+      vm.moveTempUnschedRule(0, -1)
+      expect(vm.tempUnschedRules).toHaveLength(2)
+      vm.removeTempUnschedRule(1)
+      expect(vm.tempUnschedRules).toHaveLength(1)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('validates Vertex service-account JSON before exposing project identity', async () => {
+    const wrapper = mountModal()
+    const vm = wrapper.vm as any
+    try {
+      expect(vm.applyVertexServiceAccountJson('')).toBe(false)
+      expect(vm.vertexProjectId).toBe('')
+      expect(vm.applyVertexServiceAccountJson('{')).toBe(false)
+      expect(vm.applyVertexServiceAccountJson('{}')).toBe(false)
+      expect(vm.applyVertexServiceAccountJson(JSON.stringify({ project_id: ' p ', client_email: ' e ', private_key: ' k ' }))).toBe(true)
+      expect(vm.vertexProjectId).toBe('p')
+      expect(vm.vertexClientEmail).toBe('e')
+      expect(JSON.parse(vm.vertexServiceAccountJson).private_key).toBe(' k ')
+      const input = { files: [{ text: async () => '{}' }], value: 'selected' }
+      await vm.handleVertexServiceAccountFile({ target: input })
+      expect(input.value).toBe('')
+      vm.vertexServiceAccountDragActive = true
+      await vm.handleVertexServiceAccountDrop({ dataTransfer: { files: [] } })
+      expect(vm.vertexServiceAccountDragActive).toBe(false)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('validates Grok upstream configuration before OAuth and clears cancelled mixed-channel actions', async () => {
+    const wrapper = mountModal()
+    const vm = wrapper.vm as any
+    try {
+      vm.grokOAuthCustomBaseUrlEnabled = true
+      expect(vm.validateGrokOAuthUpstreamConfig()).toBe(false)
+      vm.grokOAuthBaseUrl = 'file:///tmp'
+      expect(vm.validateGrokOAuthUpstreamConfig()).toBe(false)
+      vm.grokOAuthBaseUrl = ' https://upstream.test/v1 '
+      expect(vm.validateGrokOAuthUpstreamConfig()).toBe(true)
+      const credentials: Record<string, unknown> = {}
+      vm.applyGrokOAuthUpstreamConfig(credentials)
+      expect(credentials.base_url).toBe('https://upstream.test/v1')
+      const action = vi.fn()
+      vm.openMixedChannelDialog({ onConfirm: action })
+      expect(vm.mixedChannelWarningDetails).toBeNull()
+      expect(vm.showMixedChannelWarning).toBe(true)
+      await vm.handleMixedChannelConfirm()
+      expect(action).toHaveBeenCalledTimes(1)
+      expect(vm.mixedChannelWarningAction).toBeNull()
+      vm.openMixedChannelDialog({ response: { details: {} }, onConfirm: action })
+      expect(vm.mixedChannelWarningDetails).toEqual({ groupName: 'Unknown', currentPlatform: 'Unknown', otherPlatform: 'Unknown' })
+      vm.handleMixedChannelCancel()
+      expect(vm.showMixedChannelWarning).toBe(false)
+      expect(vm.mixedChannelWarningAction).toBeNull()
+      expect(vm.buildMixedChannelDetails()).toBeNull()
+      expect(vm.needsMixedChannelCheck('openai')).toBe(false)
+    } finally {
+      wrapper.unmount()
+    }
   })
 })

@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, nextTick } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { DOMWrapper, VueWrapper } from '@vue/test-utils'
 
 import RiskControlView from '../RiskControlView.vue'
+import { adminAPI } from '@/api/admin'
 import type { ContentModerationConfig, UpdateContentModerationConfig } from '@/api/admin/riskControl'
 
 const {
@@ -513,6 +514,269 @@ describe('admin RiskControlView', () => {
     await wrapper.get('button[aria-label="admin.riskControl.policyHelp.open"]').trigger('click')
     expect(wrapper.text()).toContain('admin.riskControl.policyHelp.combinations.observe.blocking')
     expect(wrapper.text()).toContain('admin.riskControl.policyHelp.combinations.off.any')
+  })
+
+  it('renders every risk settings tab and cancels without persisting', async () => {
+    const wrapper = mount(RiskControlView, {
+      global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } },
+    })
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      vm.openSettings()
+      for (const tab of vm.settingsTabs) {
+        vm.activeSettingsTab = tab.id
+        await nextTick()
+        expect(wrapper.text()).toContain(tab.label)
+        expect(vm.settingsOpen).toBe(true)
+      }
+      vm.settingsOpen = false
+      expect(updateConfig).not.toHaveBeenCalled()
+      expect(adminAPI.riskControl.deleteFlaggedHash).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('covers destructive audit actions, guards, failures, and confirmation cancellation', async () => {
+    const wrapper = mount(RiskControlView, {
+      global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } },
+    })
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      const hash = 'a'.repeat(64)
+      vm.flaggedHashInput = 'invalid'
+      await vm.deleteFlaggedHash()
+      expect(adminAPI.riskControl.deleteFlaggedHash).not.toHaveBeenCalled()
+      vm.flaggedHashInput = hash
+      vi.mocked(adminAPI.riskControl.deleteFlaggedHash).mockResolvedValueOnce({ deleted: true })
+      await vm.deleteFlaggedHash()
+      expect(adminAPI.riskControl.deleteFlaggedHash).toHaveBeenCalledWith(hash)
+      expect(vm.flaggedHashInput).toBe('')
+      expect(showSuccess).toHaveBeenLastCalledWith('admin.riskControl.flaggedHashDeleted')
+
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+      await vm.clearFlaggedHashes()
+      expect(adminAPI.riskControl.clearFlaggedHashes).not.toHaveBeenCalled()
+      confirm.mockReturnValue(true)
+      vi.mocked(adminAPI.riskControl.clearFlaggedHashes).mockResolvedValueOnce({ deleted: 3 })
+      await vm.clearFlaggedHashes()
+      expect(showSuccess).toHaveBeenLastCalledWith('admin.riskControl.flaggedHashesCleared')
+
+      await vm.deleteSessionBlock('')
+      expect(adminAPI.riskControl.deleteSessionBlock).not.toHaveBeenCalled()
+      vi.mocked(adminAPI.riskControl.deleteSessionBlock).mockResolvedValueOnce({ deleted: true })
+      await vm.deleteSessionBlock('session-1')
+      expect(adminAPI.riskControl.deleteSessionBlock).toHaveBeenCalledWith('session-1')
+      await vm.clearSessionBlocks()
+      expect(adminAPI.riskControl.clearSessionBlocks).toHaveBeenCalledTimes(1)
+      vm.sessionPagination.page = 4
+      vm.onSessionPageSizeChange(50)
+      await flushPromises()
+      expect(adminAPI.riskControl.listSessionBlocks).toHaveBeenLastCalledWith({ page: 1, page_size: 50, search: undefined })
+
+      vi.mocked(adminAPI.riskControl.unbanUser).mockRejectedValueOnce(new Error('denied'))
+      await vm.unbanUser({ user_id: 7 })
+      expect(showError).toHaveBeenLastCalledWith('admin.riskControl.unbanFailed')
+      expect(vm.unbanningUserID).toBeNull()
+      confirm.mockRestore()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('keeps endpoint operations local when cancelled, invalid, or unsaved and persists valid operations', async () => {
+    const wrapper = mount(RiskControlView, {
+      global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } },
+    })
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      vm.removeModerationEndpoint(0)
+      expect(vm.configForm.endpoints).toHaveLength(1)
+      vm.addModerationEndpoint()
+      expect(vm.configForm.endpoints).toHaveLength(2)
+      const added = vm.configForm.endpoints[1]
+      expect(added.persisted).toBe(false)
+      await vm.toggleEndpointPause(added)
+      expect(added.manual_paused).toBe(true)
+      vm.moveModerationEndpoint(0, 1)
+      expect(vm.configForm.endpoints[1].id).toBe('default')
+      vm.moveModerationEndpoint(1, 1)
+      vm.moveModerationEndpoint(0, -1)
+      expect(vm.configForm.endpoints[1].id).toBe('default')
+      await vm.testModerationEndpoint(added)
+      expect(adminAPI.riskControl.testAPIKeys).not.toHaveBeenCalled()
+      added.api_keys_text = 'sk-test'
+      vi.mocked(adminAPI.riskControl.testAPIKeys).mockRejectedValueOnce(new Error('offline'))
+      await vm.testModerationEndpoint(added)
+      expect(adminAPI.riskControl.testAPIKeys).toHaveBeenCalledWith(expect.objectContaining({ api_keys: ['sk-test'], endpoint_id: undefined }))
+      expect(vm.endpointTestingID).toBeNull()
+      expect(showError).toHaveBeenLastCalledWith('admin.riskControl.endpointPool.testFailed')
+      expect(vm.effectiveEndpointStatus(added)).toBe('manual_pause')
+      expect(vm.endpointStatusBadgeClass(added)).toContain('amber')
+      for (const status of ['healthy', 'error', 'disabled']) {
+        const row = { ...added, manual_paused: false, runtime: { status } }
+        expect(vm.endpointStatusLabel(row)).toBe(`admin.riskControl.endpointPool.status.${status}`)
+        expect(vm.endpointStatusDotClass(row)).toBeTruthy()
+      }
+      vm.removeModerationEndpoint(1)
+      expect(vm.configForm.endpoints).toHaveLength(1)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('validates model and API-key write modes without issuing forbidden updates', async () => {
+    const wrapper = mount(RiskControlView, {
+      global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } },
+    })
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      vm.setModelFilterType('include')
+      await vm.saveConfig()
+      expect(updateConfig).not.toHaveBeenCalled()
+      expect(showError).toHaveBeenLastCalledWith('admin.riskControl.modelFilterModelsRequired')
+      vm.setModelFilterType('all')
+      vm.setAPIKeysMode('replace')
+      await vm.saveConfig()
+      expect(updateConfig).not.toHaveBeenCalled()
+      expect(showError).toHaveBeenLastCalledWith('admin.riskControl.apiKeysReplaceNoInput')
+      vm.configForm.api_keys_text = 'key-1\nkey-2'
+      vm.pendingDeleteApiKeyHashes = ['old']
+      vm.configForm.non_hit_retention_days = 99
+      await vm.saveConfig()
+      expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({
+        api_keys: ['key-1', 'key-2'], api_keys_mode: 'replace', non_hit_retention_days: 3,
+      }))
+      vm.setAPIKeysMode('append')
+      vm.toggleClearApiKey()
+      expect(vm.configForm.clear_api_key).toBe(true)
+      expect(vm.configForm.api_keys_text).toBe('')
+      expect(vm.pendingDeleteApiKeyHashes).toEqual([])
+      vm.toggleClearApiKey()
+      expect(vm.configForm.clear_api_key).toBe(false)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('merges stored key test results and rejects unconfigured key deletion', async () => {
+    const wrapper = mount(RiskControlView, {
+      global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } },
+    })
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      await vm.testApiKeys(true)
+      expect(showError).toHaveBeenLastCalledWith('admin.riskControl.apiKeyTestNoInput')
+      const rows = [
+        { index: 0, key_hash: 'one', masked: 'one', configured: true, status: 'active' },
+        { index: 1, key_hash: 'two', masked: 'two', configured: true, status: 'active' },
+      ]
+      vm.configForm.api_key_statuses = rows
+      getStatus.mockResolvedValue({ ...runtimeStatus(), api_key_statuses: [{ ...rows[0], status: 'error' }, rows[1]] })
+      vi.mocked(adminAPI.riskControl.testAPIKeys).mockResolvedValueOnce({ items: [{ ...rows[0], status: 'error' }], audit_result: { action: 'block' } } as any)
+      await vm.testApiKeys(false)
+      expect(vm.configForm.api_key_statuses[0].status).toBe('error')
+      expect(vm.configForm.api_key_statuses[1]).toEqual(rows[1])
+      expect(vm.moderationTestResult).toEqual({ action: 'block' })
+      vm.toggleDeleteStoredApiKey({ configured: false, key_hash: 'one' })
+      expect(vm.pendingDeleteApiKeyHashes).toEqual([])
+      vm.toggleDeleteStoredApiKey(rows[0])
+      vm.toggleDeleteStoredApiKey(rows[0])
+      expect(vm.pendingDeleteApiKeyHashes).toEqual([])
+      vm.toggleDeleteStoredApiKey(rows[0])
+      vm.configForm.api_key_statuses = [rows[1]]
+      vm.status.api_key_statuses = [rows[1]]
+      vm.prunePendingDeleteAPIKeyHashes()
+      expect(vm.pendingDeleteApiKeyHashes).toEqual([])
+      expect(vm.queueUsagePercent).toBe('0.0%')
+      expect(vm.queueUsageStyle.width).toBe('0.0%')
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('loads only image audit inputs and resets transient test state', async () => {
+    const wrapper = mount(RiskControlView, {
+      global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } },
+    })
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      await vm.addModerationTestFiles(null)
+      const file = new File(['image'], 'ok.png', { type: 'image/png' })
+      await vm.addModerationTestFiles([new File(['text'], 'bad.txt', { type: 'text/plain' }), file])
+      expect(vm.moderationTestImages).toEqual(['data:image/png;base64,aW1hZ2U='])
+      vm.moderationTestImages = Array(16).fill('data:image/png;base64,AA==')
+      await vm.addModerationTestFiles([file])
+      expect(vm.moderationTestImages).toHaveLength(16)
+      expect(showError).toHaveBeenLastCalledWith('admin.riskControl.auditTestImageLimit')
+      vm.moderationTestImages = []
+      await vm.addModerationTestFiles([new File(['x'], 'large.png', { type: 'image/png' })])
+      // jsdom File.size is byte-backed, so use a sized blob for the 8 MiB boundary.
+      const large = new File([new Uint8Array(8 * 1024 * 1024 + 1)], 'large.png', { type: 'image/png' })
+      await vm.addModerationTestFiles([large])
+      expect(vm.moderationTestImages).toEqual(['data:image/png;base64,eA=='])
+      expect(showError).toHaveBeenLastCalledWith('admin.riskControl.auditTestImageTooLarge')
+      vm.removeModerationTestImage(0)
+      vm.moderationTestPrompt = 'prompt'
+      vm.clearModerationTestInput()
+      expect(vm.moderationTestImages).toEqual([])
+      expect(vm.moderationTestPrompt).toBe('')
+      expect(vm.moderationTestResult).toBeNull()
+      vm.logs = [{ user_id: 7, input_excerpt: '', error: 'upstream' }]
+      expect(vm.inputSummaryText(vm.logs[0])).toBe('upstream')
+      expect(vm.canUnbanRow(vm.logs[0])).toBe(false)
+      vm.openInputDetail(vm.logs[0])
+      expect(vm.inputDetailRow).toBe(vm.logs[0])
+      vm.closeInputDetail()
+      expect(vm.inputDetailRow).toBeNull()
+      expect(vm.normalizeDateTimeLocal('')).toBeUndefined()
+      expect(vm.normalizeDateTimeLocal('not-a-date')).toBeUndefined()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('normalizes audit filters, keywords, and thresholds at trust boundaries', async () => {
+    const wrapper = mount(RiskControlView, {
+      global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } },
+    })
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      expect(vm.parseApiKeys(' a\nb\na\n \n')).toEqual(['a', 'b'])
+      expect(vm.parseBlockedKeywords(' One\ntwo\none\n\n')).toEqual(['One', 'two'])
+      expect(vm.normalizeKeywordBlockingMode('api_only')).toBe('api_only')
+      expect(vm.normalizeKeywordBlockingMode('unknown')).toBe('keyword_and_api')
+      expect(vm.normalizeModelFilter(null)).toEqual({ type: 'all', models: [] })
+      expect(vm.normalizeModelFilter({ type: 'include', models: [' GPT-5', 'gpt-5', ' ', 3] })).toEqual({ type: 'include', models: ['GPT-5', '3'] })
+      expect(vm.normalizeModelFilter({ type: 'exclude', models: ['a'] }).type).toBe('exclude')
+      expect(vm.normalizeModelFilterType('bad')).toBe('all')
+      expect(vm.normalizeModelNames(null)).toEqual([])
+      expect(vm.clampPercent('bad')).toBe(0)
+      expect(vm.clampPercent(-1)).toBe(0)
+      expect(vm.clampPercent(101)).toBe(100)
+      expect(vm.formatThresholdPercent(12.34)).toBe('12.3%')
+      expect(vm.riskThresholdsFromConfig({ sexual: 1.2, harassment: Number.NaN }).sexual).toBe(100)
+      expect(vm.riskThresholdsFromConfig(null).harassment).toBe(vm.riskThresholdDefaults.harassment)
+      vm.configForm.thresholds.sexual = 150
+      expect(vm.buildRiskThresholdPayload().sexual).toBe(1)
+      vm.resetRiskThresholds()
+      expect(vm.configForm.thresholds).toEqual(vm.riskThresholdDefaults)
+      expect(vm.violationCountText({ flagged: false })).toBe('-')
+      expect(vm.violationCountText({ flagged: true, violation_count: 0 })).toBe('admin.riskControl.violationNotCounted')
+      expect(vm.violationCountText({ flagged: true, violation_count: 2 })).toBe('admin.riskControl.violationCount')
+      expect(vm.normalizeDateTimeLocal('2026-01-02T03:04:05Z')).toBe('2026-01-02T03:04:05.000Z')
+      expect(vm.formatDateTime('bad')).toBe('-')
+      expect(vm.formatNumber(1234)).toBe(new Intl.NumberFormat().format(1234))
+    } finally {
+      wrapper.unmount()
+    }
   })
 
   it('shows moderation platform attribution and warning endpoint health', async () => {

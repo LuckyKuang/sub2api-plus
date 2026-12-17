@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { defineComponent, h, ref } from "vue";
+import { defineComponent, h, nextTick, ref } from "vue";
 import { flushPromises, mount, RouterLinkStub } from "@vue/test-utils";
 
 import enCommon from "@/i18n/locales/en/common";
@@ -88,6 +88,11 @@ const {
   adminSettingsFetch,
   showError,
   showSuccess,
+  listAffiliateUsers,
+  lookupAffiliateUsers,
+  updateAffiliateUser,
+  clearAffiliateUser,
+  batchAffiliateRate,
 } = vi.hoisted(() => ({
   getSettings: vi.fn(),
   updateSettings: vi.fn(),
@@ -125,6 +130,11 @@ const {
   adminSettingsFetch: vi.fn(),
   showError: vi.fn(),
   showSuccess: vi.fn(),
+  listAffiliateUsers: vi.fn(),
+  lookupAffiliateUsers: vi.fn(),
+  updateAffiliateUser: vi.fn(),
+  clearAffiliateUser: vi.fn(),
+  batchAffiliateRate: vi.fn(),
 }));
 
 const localeRef = ref("zh-CN");
@@ -137,6 +147,23 @@ afterEach(() => {
     )).toEqual([]);
   } finally { vi.mocked(console.warn).mockRestore(); }
 });
+
+vi.mock("@/api/admin/affiliates", () => ({
+  default: {
+    listUsers: listAffiliateUsers,
+    lookupUsers: lookupAffiliateUsers,
+    updateUserSettings: updateAffiliateUser,
+    clearUserSettings: clearAffiliateUser,
+    batchSetRate: batchAffiliateRate,
+  },
+  affiliatesAPI: {
+    listUsers: listAffiliateUsers,
+    lookupUsers: lookupAffiliateUsers,
+    updateUserSettings: updateAffiliateUser,
+    clearUserSettings: clearAffiliateUser,
+    batchSetRate: batchAffiliateRate,
+  },
+}));
 
 vi.mock("@/api", () => ({
   adminAPI: {
@@ -155,6 +182,8 @@ vi.mock("@/api", () => ({
       getRectifierSettings,
       getBetaPolicySettings,
       getRegistrationEmailBlacklist: vi.fn().mockResolvedValue({ emails: [], max: 20000 }),
+      resetWebSearchUsage: vi.fn().mockResolvedValue({}),
+      testWebSearchEmulation: vi.fn().mockResolvedValue({ success: true }),
     },
     accounts: {
       getOllamaCloudUsageSettings,
@@ -217,6 +246,7 @@ vi.mock("@/composables/useClipboard", () => ({
 
 vi.mock("@/utils/apiError", () => ({
   extractApiErrorMessage: () => "error",
+  extractI18nErrorMessage: () => "error",
 }));
 
 vi.mock("vue-i18n", async () => {
@@ -718,6 +748,338 @@ async function openUsersTab(wrapper: ReturnType<typeof mountView>) {
   await usersTabButton?.trigger("click");
   await flushPromises();
 }
+
+describe("admin SettingsView parser and cancellation boundaries", () => {
+  beforeEach(() => {
+    getSettings.mockReset().mockResolvedValue({})
+    updateSettings.mockReset().mockResolvedValue({})
+    getGroups.mockReset().mockResolvedValue([])
+    listProxies.mockReset().mockResolvedValue([])
+    getProviders.mockReset().mockResolvedValue([])
+    updateProvider.mockReset()
+    createProvider.mockReset()
+    deleteProvider.mockReset()
+    showError.mockReset()
+    showSuccess.mockReset()
+  })
+
+  it("round-trips Claude prompt blocks and preserves cache controls and ordering", () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      expect(vm.parseClaudeOAuthSystemPromptCacheControl(true)).toEqual({ enabled: true, ttl: '5m' })
+      expect(vm.parseClaudeOAuthSystemPromptCacheControl({ ttl: '1h' })).toEqual({ enabled: true, ttl: '1h' })
+      expect(vm.parseClaudeOAuthSystemPromptCacheControl(false)).toEqual({ enabled: false, ttl: '5m' })
+      expect(vm.parseClaudeOAuthSystemPromptBlocks('')).toHaveLength(3)
+      expect(vm.parseClaudeOAuthSystemPromptBlocks('{')).toHaveLength(3)
+      expect(vm.parseClaudeOAuthSystemPromptBlocks('{"blocks":[]}')).toHaveLength(3)
+      const blocks = vm.parseClaudeOAuthSystemPromptBlocks(JSON.stringify({ blocks: [{ text: 'custom', cache_control: true }, { text: 'off', enabled: false }] }))
+      expect(blocks).toHaveLength(2)
+      expect(blocks[0].cacheControlEnabled).toBe(true)
+      expect(blocks[1].enabled).toBe(false)
+      vm.claudeOAuthSystemPromptBlocks = blocks
+      vm.toggleClaudeOAuthSystemPromptBlock(99)
+      vm.toggleClaudeOAuthSystemPromptBlock(0)
+      expect(blocks[0].expanded).toBe(false)
+      vm.moveClaudeOAuthSystemPromptBlock(0, 1)
+      expect(vm.claudeOAuthSystemPromptBlocks[1].text).toBe('custom')
+      vm.moveClaudeOAuthSystemPromptBlock(0, -1)
+      expect(vm.claudeOAuthSystemPromptBlocks[1].text).toBe('custom')
+      vm.applyClaudeOAuthSystemPromptPreset(0, 'billing')
+      expect(vm.claudeOAuthSystemPromptBlocks[0].text).toBe('{billing_header}')
+      vm.applyClaudeOAuthSystemPromptPreset(0, 'system')
+      expect(vm.claudeOAuthSystemPromptBlocks[0].text).toBe(vm.defaultClaudeCodeSystemPrompt)
+      vm.applyClaudeOAuthSystemPromptPreset(0, 'expansion')
+      expect(vm.claudeOAuthSystemPromptBlocks[0].cacheControlEnabled).toBe(true)
+      vm.markClaudeOAuthSystemPromptBlockCustom(vm.claudeOAuthSystemPromptBlocks[0])
+      const serialized = vm.serializeClaudeOAuthSystemPromptBlocksToJSON(vm.claudeOAuthSystemPromptBlocks)
+      expect(JSON.parse(serialized)[0].cache_control).toEqual({ type: 'ephemeral', ttl: '5m' })
+      vm.removeClaudeOAuthSystemPromptBlock(1)
+      expect(vm.claudeOAuthSystemPromptBlocks).toHaveLength(1)
+      vm.addClaudeOAuthSystemPromptBlock()
+      expect(vm.claudeOAuthSystemPromptBlocks).toHaveLength(2)
+      vm.resetClaudeOAuthSystemPromptBlocks()
+      expect(vm.claudeOAuthSystemPromptBlocks).toHaveLength(3)
+      expect(JSON.parse(vm.form.claude_oauth_system_prompt_blocks)).toHaveLength(3)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it("validates web-search quotas and preserves provider state when reset is cancelled", async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      vm.webSearchConfig.providers = [{ type: 'brave', api_key: 'key', quota_limit: 100, quota_used: 25 }]
+      expect(vm.formatSubscribedAt(null)).toBe('')
+      expect(vm.parseSubscribedAt('')).toBeNull()
+      expect(vm.parseSubscribedAt('2026-01-02')).toBe(1767312000)
+      expect(vm.quotaPercentage(vm.webSearchConfig.providers[0])).toBe(25)
+      expect(vm.quotaPercentage({ quota_limit: 0 })).toBe(0)
+      vm.toggleProviderExpand(0)
+      vm.apiKeyVisible[0] = true
+      vm.addWebSearchProvider()
+      expect(vm.webSearchConfig.providers).toHaveLength(2)
+      vm.webSearchConfig.providers[1].quota_used = 25
+      vm.removeWebSearchProvider(0)
+      expect(vm.expandedProviders[0]).toBe(true)
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+      await vm.resetWebSearchUsage(0)
+      expect(vm.webSearchConfig.providers[0].quota_used).toBe(25)
+      confirm.mockReturnValue(true)
+      await vm.resetWebSearchUsage(0)
+      expect(vm.webSearchConfig.providers[0].quota_used).toBe(0)
+      vm.webSearchConfig.providers[0].quota_limit = 0.5
+      expect(await vm.saveWebSearchConfig()).toBe(false)
+      expect(updateWebSearchEmulationConfig).not.toHaveBeenCalled()
+      vm.webSearchConfig.providers[0].quota_limit = 0
+      expect(await vm.saveWebSearchConfig()).toBe(true)
+      expect(updateWebSearchEmulationConfig).toHaveBeenCalledWith(expect.objectContaining({ providers: [expect.objectContaining({ quota_limit: null })] }))
+      await vm.copyApiKey(99)
+      expect(showError).toHaveBeenLastCalledWith('admin.settings.webSearchEmulation.apiKeyPlaceholder')
+      vm.wsTestQuery = ' query '
+      await vm.testWebSearchProvider()
+      expect(vm.wsTestResult).toEqual({ success: true })
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it("validates affiliate rates and submits explicit clearing without empty updates", async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      expect(vm.parseRebateRate("")).toBeNull()
+      expect(vm.parseRebateRate(30)).toBe(30)
+      expect(vm.parseRebateRate("101")).toBeUndefined()
+      expect(vm.parseRebateRate("bad")).toBeUndefined()
+      vm.openAffiliateModal(null)
+      expect(vm.affiliateModalCanSubmit).toBe(false)
+      await vm.submitAffiliateModal()
+      expect(updateAffiliateUser).not.toHaveBeenCalled()
+      vm.selectAffiliateUser({ id: 7, email: "user@example.test" })
+      vm.affiliateModal.code = " invite "
+      vm.affiliateModal.rate = "25"
+      expect(vm.affiliateModalCanSubmit).toBe(true)
+      listAffiliateUsers.mockResolvedValue({ items: [], total: 0 })
+      updateAffiliateUser.mockResolvedValue({})
+      await vm.submitAffiliateModal()
+      expect(updateAffiliateUser).toHaveBeenCalledWith(7, { aff_code: "INVITE", aff_rebate_rate_percent: 25 })
+      vm.affiliateModal.editingEntry = { user_id: 7, aff_rebate_rate_percent: 25 }
+      vm.affiliateModal.mode = "edit"
+      vm.affiliateModal.code = ""
+      vm.affiliateModal.rate = ""
+      expect(vm.affiliateModalCanSubmit).toBe(true)
+      await vm.submitAffiliateModal()
+      expect(updateAffiliateUser).toHaveBeenLastCalledWith(7, { clear_rebate_rate: true })
+      vm.affiliateModal.editingEntry = null
+      expect(vm.affiliateModalCanSubmit).toBe(false)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it("drops stale affiliate selections and applies batch rates only to selected users", async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      listAffiliateUsers.mockResolvedValue({ items: [{ user_id: 1 }, { user_id: 2 }], total: 2 })
+      await vm.loadAffiliateUsers()
+      vm.toggleAffiliateSelectAll({ target: { checked: true } })
+      expect(vm.affiliateState.selected).toEqual([1, 2])
+      vm.toggleAffiliateSelect(1)
+      vm.toggleAffiliateSelect(1)
+      expect(vm.affiliateState.selected).toEqual([2, 1])
+      listAffiliateUsers.mockResolvedValue({ items: [{ user_id: 2 }], total: 1 })
+      await vm.loadAffiliateUsers()
+      expect(vm.affiliateState.selected).toEqual([2])
+      vm.openAffiliateBatchModal()
+      vm.affiliateBatchModal.rate = "12.5"
+      batchAffiliateRate.mockResolvedValue({})
+      await vm.submitAffiliateBatchModal()
+      expect(batchAffiliateRate).toHaveBeenCalledWith({ user_ids: [2], aff_rebate_rate_percent: 12.5 })
+      expect(vm.affiliateState.selected).toEqual([])
+      vm.openAffiliateBatchModal()
+      expect(vm.affiliateBatchModal.open).toBe(false)
+      vm.changeAffiliatePage(0)
+      expect(vm.affiliateState.page).toBe(1)
+      vm.toggleAffiliateSelectAll({ target: { checked: false } })
+      expect(vm.affiliateState.selected).toEqual([])
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it("keeps provider drafts local on conflicts and persists valid toggles, reorder, and deletion", async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    const provider = { id: 1, provider_key: "alipay", name: "Alipay", enabled: false, refund_enabled: true, allow_user_refund: true, supported_types: ["alipay"] }
+    try {
+      await flushPromises()
+      getProviders.mockResolvedValue({ data: [{ ...provider, supported_types: null }] })
+      await vm.loadProviders()
+      expect(vm.providers[0].supported_types).toEqual([])
+      vm.providers = [provider, { ...provider, id: 2, provider_key: "easypay", enabled: true, supported_types: ["alipay"] }]
+      await vm.handleToggleField(provider, "enabled")
+      expect(updateProvider).not.toHaveBeenCalled()
+      expect(vm.showProviderDialog).toBe(false)
+      expect(showError).toHaveBeenCalledWith("admin.settings.payment.enableConflict")
+      vm.handleToggleField(provider, "refund_enabled")
+      expect(updateProvider).toHaveBeenCalledWith(1, { refund_enabled: false, allow_user_refund: false })
+      await vm.handleToggleType(provider, "wechat")
+      expect(updateProvider).toHaveBeenLastCalledWith(1, { supported_types: ["alipay", "wechat"] })
+      await vm.handleReorderProviders([{ id: 1, sort_order: 2 }])
+      expect(updateProvider).toHaveBeenLastCalledWith(1, { sort_order: 2 })
+      vm.confirmDeleteProvider(provider)
+      expect(vm.deletingProviderId).toBe(1)
+      deleteProvider.mockRejectedValueOnce(new Error('offline'))
+      await vm.handleDeleteProvider()
+      expect(vm.deletingProviderId).toBe(1)
+      expect(vm.showDeleteProviderDialog).toBe(true)
+      expect(showError).toHaveBeenCalled()
+      deleteProvider.mockResolvedValue({})
+      await vm.handleDeleteProvider()
+      expect(deleteProvider).toHaveBeenCalledTimes(2)
+      expect(vm.deletingProviderId).toBeNull()
+      expect(vm.showDeleteProviderDialog).toBe(false)
+      await vm.handleDeleteProvider()
+      expect(deleteProvider).toHaveBeenCalledTimes(2)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it("renders every settings section without persisting drafts while navigating", async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      for (const tab of vm.settingsTabs) {
+        vm.selectSettingsTab(tab.key)
+        await nextTick()
+        expect(vm.activeTab).toBe(tab.key)
+        expect(wrapper.find('[data-test="settings-body-scroll"]').exists()).toBe(true)
+      }
+      expect(updateSettings).not.toHaveBeenCalled()
+      expect(updateProvider).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it("accepts only bounded unique integer page sizes", () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      expect(vm.parseTablePageSizeOptionsInput("")).toBeNull()
+      expect(vm.parseTablePageSizeOptionsInput("20, 5,20,1000")).toEqual([5, 20, 1000])
+      expect(vm.parseTablePageSizeOptionsInput("4,20")).toBeNull()
+      expect(vm.parseTablePageSizeOptionsInput("20,1001")).toBeNull()
+      expect(vm.parseTablePageSizeOptionsInput("20,2.5")).toBeNull()
+      expect(vm.formatTablePageSizeOptions([5, 20])).toBe("5, 20")
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it("normalizes trusted client-IP headers and rejects malformed, duplicate, and excess entries", () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      expect(vm.normalizeForwardedClientIpHeaders(null)).toEqual([])
+      expect(vm.normalizeForwardedClientIpHeaders([" x-forwarded-for ", "X-Forwarded-For", "bad header", 3])).toEqual(["X-Forwarded-For"])
+      vm.form.forwarded_client_ip_headers = []
+      expect(vm.addForwardedClientIpHeader("bad header")).toBe("invalid")
+      expect(vm.addForwardedClientIpHeader("x-real-ip")).toBe("added")
+      expect(vm.addForwardedClientIpHeader("X-Real-IP")).toBe("duplicate")
+      vm.form.forwarded_client_ip_headers = Array.from({ length: 16 }, (_, i) => `X-Header-${i}`)
+      expect(vm.addForwardedClientIpHeader("x-extra")).toBe("full")
+      vm.showForwardedClientIpHeaderError("invalid")
+      vm.showForwardedClientIpHeaderError("full")
+      expect(showError).toHaveBeenCalledTimes(2)
+      vm.removeForwardedClientIpHeader("X-Header-0")
+      expect(vm.form.forwarded_client_ip_headers).toHaveLength(15)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it("commits pasted client-IP headers while preserving duplicate behavior and composition", () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      vm.form.forwarded_client_ip_headers = []
+      vm.forwardedClientIpHeaderDraft = "x-one"
+      const composing = { isComposing: true, key: "Enter", preventDefault: vi.fn() }
+      vm.handleForwardedClientIpHeaderKeydown(composing)
+      expect(composing.preventDefault).not.toHaveBeenCalled()
+      expect(vm.forwardedClientIpHeaderDraft).toBe("x-one")
+      const enter = { isComposing: false, key: "Enter", preventDefault: vi.fn() }
+      vm.handleForwardedClientIpHeaderKeydown(enter)
+      expect(enter.preventDefault).toHaveBeenCalledOnce()
+      expect(vm.form.forwarded_client_ip_headers).toEqual(["X-One"])
+      const paste = { clipboardData: { getData: () => "x-two, X-Two; bad header\nx-three" }, preventDefault: vi.fn() }
+      vm.handleForwardedClientIpHeaderPaste(paste)
+      expect(paste.preventDefault).toHaveBeenCalledOnce()
+      expect(vm.form.forwarded_client_ip_headers).toEqual(["X-One", "X-Two", "X-Three"])
+      vm.forwardedClientIpHeaderDraft = ""
+      vm.handleForwardedClientIpHeaderKeydown({ isComposing: false, key: "Backspace", preventDefault: vi.fn() })
+      expect(vm.form.forwarded_client_ip_headers).toEqual(["X-One", "X-Two"])
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it("round-trips Codex client rows without retaining empty entries", () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      expect(vm.parseCodexEntriesToRows("")).toEqual([])
+      expect(vm.parseCodexEntriesToRows("{")).toEqual([])
+      expect(vm.parseCodexEntriesToRows("{}")).toEqual([])
+      const rows = vm.parseCodexEntriesToRows(JSON.stringify([
+        { originator: " codex ", ua_contains: ["a", 2, "b"], skip_engine_fingerprint: true },
+        { originator: 3 },
+      ]))
+      expect(rows).toEqual([
+        { originator: " codex ", uaContains: "a, b", skipEngineFingerprint: true },
+        { originator: "", uaContains: "", skipEngineFingerprint: false },
+      ])
+      expect(JSON.parse(vm.serializeCodexRowsToJSON(rows))).toEqual([{ originator: "codex", ua_contains: ["a", "b"], skip_engine_fingerprint: true }])
+      expect(vm.serializeCodexRowsToJSON([{ originator: "", uaContains: "" }])).toBe("")
+      vm.addCodexBlacklistRow()
+      vm.removeCodexBlacklistRow(0)
+      vm.addCodexWhitelistRow()
+      vm.removeCodexWhitelistRow(0)
+      vm.addCodexFingerprintRow()
+      expect(vm.codexFingerprintNoRequired).toBe(true)
+      vm.removeCodexFingerprintRow(0)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it("keeps the last settings payload when saving fails and allows a clean retry", async () => {
+    getSettings.mockResolvedValue({ site_name: "Original" })
+    updateSettings.mockRejectedValueOnce(new Error("offline"))
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      vm.form.site_name = "Changed"
+      await vm.saveSettings()
+      expect(updateSettings).toHaveBeenCalledWith(expect.objectContaining({ site_name: "Changed" }))
+      expect(showError).toHaveBeenCalled()
+      expect(vm.saving).toBe(false)
+      expect(vm.loadFailed).toBe(false)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+})
 
 describe("admin SettingsView email domain quota copy", () => {
   it("documents the email domain quota and empty-whitelist behavior in both locales", () => {
