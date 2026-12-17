@@ -20,9 +20,9 @@ def build_dossier(root: Path, path: str, mappings: dict | None = None, tests: li
         inventory = build_inventory(root)
         all_tests = inventory["paths"]
     except MigrationError as exc:
-        # Dossiers also support standalone/untracked Vue inputs. A repository is
-        # not required for static extraction; only Git-backed inventories are.
-        if "not a git repository" not in str(exc):
+        # Dossiers support standalone/untracked Vue inputs. Only unrelated missing
+        # worktree files are irrelevant; Git discovery/corruption still fail closed.
+        if "not a git repository" not in str(exc) and "tracked files missing from worktree" not in str(exc):
             raise
         all_tests = sorted(
             path.relative_to(root).as_posix()

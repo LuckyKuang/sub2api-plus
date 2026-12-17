@@ -87,6 +87,7 @@ def write_registry(root: Path) -> list[str]:
     output = Path(root) / "tools/frontend-migrate/registry.json"
     if output.exists():
         raise MigrationError(f"refusing to overwrite {output}")
+    output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(registry(), indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return [str(output)]
 

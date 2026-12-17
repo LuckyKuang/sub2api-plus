@@ -49,7 +49,7 @@ def _route_paths(root: Path, target_prefix: str) -> set[str]:
     resources = _support_resources(support_texts)
     pattern = r"\bpath\s*:\s*(['\"])(.*?)\1|<Route\b[^>]*\bpath\s*=\s*(['\"])(.*?)\3|\bpath\s*[:=]\s*`([^`]+)`"
     for text in texts.values():
-        result.update(re.findall(r"\broute\(\s*['\"]([^'\"]+)['\"]", text))
+        result.update(re.findall(r"\broute\(\s*['\"`]([^'\"`]+)['\"`]", text))
         for match in re.finditer(pattern, text):
             plain, jsx, template = match.group(2), match.group(4), match.group(5)
             if template is not None:
@@ -156,7 +156,8 @@ def compare_contracts(root: Path, vue_prefix: str = "frontend", react_prefix: st
     source_keys = set().union(*(_locale_keys(p, t) for p, t in source_locales.items())) if source_locales else set()
     target_keys = set().union(*(_locale_keys(p, t) for p, t in target_locales.items())) if target_locales else set()
     comparisons = {
-        "routes": (source_routes, target_routes),
+        "routes": ({re.sub(r":[A-Za-z_$][\w$]*", ":param", path) for path in source_routes},
+                   {re.sub(r":[A-Za-z_$][\w$]*", ":param", path) for path in target_routes}),
         "api": (_api(source_api), _api(target_api)),
         "i18n": (source_keys, target_keys),
         "storage": (_storage(source_storage), _storage(target_storage)),
@@ -181,7 +182,10 @@ def parity_check(root: Path, manifest_path: Path, *, vue_prefix: str = "frontend
         return result
     errors = validate_manifest(root, manifest, require_complete=require_complete,
                                historical_paths=[p for p in _tracked(root) if p.startswith(vue_prefix + "/")])
-    result = compare_contracts(root, vue_prefix, react_prefix, manifest["entries"], require_complete)
+    try:
+        result = compare_contracts(root, vue_prefix, react_prefix, manifest["entries"], require_complete)
+    except MigrationError as exc:
+        result = {"status": "fail", "errors": [str(exc)], "checks": {}}
     result["errors"] = errors + result["errors"]
     result["status"] = "fail" if result["errors"] else result["status"]
     return result

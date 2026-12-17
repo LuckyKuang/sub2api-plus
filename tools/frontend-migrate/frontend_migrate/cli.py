@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-from .common import MigrationError, dump_json, find_root, load_json, write_new
+from .common import MigrationError, dump_json, find_root, load_json, read_text, write_new
 from .contracts import codemod, extract_contracts
 from .delta import apply_manifest_mappings, build_delta, validate_delta
 from .dossier import build_dossier, dossier_markdown, scaffold
@@ -137,7 +137,7 @@ def run(args) -> int:
         _output({"ok": not errors, "errors": errors}, args.json)
         return bool(errors)
     if args.command == "delta":
-        path = args.path or args.output
+        path = args.path
         if path:
             data = load_json(path)
             errors = validate_delta(root, data, base=args.base, head=args.head, repository=args.repository, require_complete=args.require_complete)
@@ -165,7 +165,7 @@ def run(args) -> int:
         _output({"ok": not errors, "errors": errors}, args.json)
         return bool(errors)
     if args.command == "contract":
-        text = (root / args.path).read_text(encoding="utf-8")
+        text = read_text(root, args.path)
         if args.write_target:
             result = codemod(root, args.path, args.write_target)
             write_new(root / args.write_target, result.pop("content"))

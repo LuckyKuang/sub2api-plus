@@ -47,7 +47,7 @@ def extract_contracts(text: str, path: str) -> dict:
         "localeKeys": locale_keys,
         "functions": sorted(set(re.findall(r"\b(?:export\s+)?(?:async\s+)?function\s+(\w+)\s*\(", text))),
         "endpoints": endpoints,
-        "imports": sorted(set(re.findall(r"\bfrom\s*['\"]([^'\"]+)['\"]|\bimport\s*\(\s*['\"]([^'\"]+)['\"]", text))),
+        "imports": sorted({source for pair in re.findall(r"\bfrom\s*['\"]([^'\"]+)['\"]|\bimport\s*\(\s*['\"]([^'\"]+)['\"]", text) for source in pair if source}),
     }
 
 

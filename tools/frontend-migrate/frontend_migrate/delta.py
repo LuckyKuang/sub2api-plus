@@ -37,14 +37,19 @@ def validate_delta(root: Path, document: object, *, base: str | None = None, hea
     if errors:
         return errors
     git = Git(root)
-    expected_base = git.resolve(base) if base else document["base"]
-    expected_head = git.resolve(head) if head else document["head"]
+    try:
+        expected_base = git.resolve(base or document["base"])
+        expected_head = git.resolve(head or document["head"])
+    except MigrationError as exc:
+        return [f"cannot resolve delta commit: {exc}"]
     if document["base"] != expected_base:
         errors.append(f"stale/substituted base: {document['base']} != {expected_base}")
     if document["head"] != expected_head:
         errors.append(f"stale/substituted head: {document['head']} != {expected_head}")
     if repository and document["repository"] != repository:
         errors.append(f"unexpected repository: {document['repository']}")
+    if errors:
+        return errors
     if expected_base == expected_head and document["files"]:
         errors.append("equal base/head must have an empty delta")
     actual = git.changed(expected_base, expected_head, ("frontend/",))

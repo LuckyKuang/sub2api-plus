@@ -1,6 +1,7 @@
 """Read-only Git access. Renames are deliberately expanded to delete + add."""
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -34,8 +35,9 @@ class Git:
 
     def resolve(self, ref: str) -> str:
         value = self.run("rev-parse", "--verify", f"{ref}^{{commit}}").strip()
-        if len(value) != 40:
+        if not re.fullmatch(r"[0-9a-f]{40}", value):
             raise MigrationError(f"cannot resolve full commit SHA for {ref!r}")
+        self.run("cat-file", "-e", f"{value}^{{commit}}")
         return value
 
     def resolve_head(self) -> str | None:

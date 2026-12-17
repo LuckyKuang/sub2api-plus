@@ -146,6 +146,8 @@ tests
 !skills/release-cli/tests/**
 !skills/sub2api-admin/tests/
 !skills/sub2api-admin/tests/**
+!tools/frontend-migrate/tests/
+!tools/frontend-migrate/tests/**
 CLAUDE.md
 .claude
 scripts
