@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import SettingsPage from '../SettingsPage'
 import { renderWithQuery } from '../testUtils'
 
-const api = vi.hoisted(() => ({ identity: vi.fn(), updateIdentity: vi.fn(), get: vi.fn(), update: vi.fn(), checkUpdates: vi.fn(), rollbackVersions: vi.fn(), list: vi.fn(), getS3: vi.fn(), getSchedule: vi.fn(), updateS3: vi.fn(), updateSchedule: vi.fn(), templates: vi.fn(), updateTemplate: vi.fn(), errorCatalog: vi.fn(), patchErrors: vi.fn(), panel: vi.fn(), updatePanel: vi.fn(), ollama: vi.fn(), updateOllama: vi.fn() }))
+const api = vi.hoisted(() => ({ identity: vi.fn(), updateIdentity: vi.fn(), get: vi.fn(), update: vi.fn(), checkUpdates: vi.fn(), rollbackVersions: vi.fn(), list: vi.fn(), getS3: vi.fn(), getSchedule: vi.fn(), updateS3: vi.fn(), updateSchedule: vi.fn(), templates: vi.fn(), updateTemplate: vi.fn(), errorCatalog: vi.fn(), patchErrors: vi.fn(), panel: vi.fn(), updatePanel: vi.fn(), ollama: vi.fn(), updateOllama: vi.fn(), webGet: vi.fn(), webUpdate: vi.fn(), webTest: vi.fn(), webReset: vi.fn() }))
 vi.mock('@/api/admin/settings', async original => ({ ...await original<typeof import('@/api/admin/settings')>(), getCodexErrorMessages: api.errorCatalog, patchCodexErrorMessages: api.patchErrors }))
 vi.mock('@/api/admin/outboundIdentity', async original => ({
   ...await original<typeof import('@/api/admin/outboundIdentity')>(),
@@ -17,6 +17,8 @@ vi.mock('@/api', async importOriginal => {
   return { ...actual, adminAPI: { ...actual.adminAPI,
     settings: { ...actual.adminAPI.settings,
       getSettings: api.get, updateSettings: api.update,
+      getWebSearchEmulationConfig: api.webGet, updateWebSearchEmulationConfig: api.webUpdate,
+      testWebSearchEmulation: api.webTest, resetWebSearchUsage: api.webReset,
       getPanelRateLimitSettings: api.panel, updatePanelRateLimitSettings: api.updatePanel,
       getEmailTemplates: api.templates,
       getEmailTemplate: vi.fn().mockResolvedValue({ subject: 'Verify', html: '<p>Code</p>', placeholders: ['verification_code'] }),
@@ -51,6 +53,10 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     vi.clearAllMocks()
     useAppStore.getState().clearAllToasts()
     api.get.mockResolvedValue({ site_name: 'Sub2API', future_field: { retained: true }, smtp_host: 'mail.example.test', gateway_ingress_timeouts: [] })
+    api.webGet.mockResolvedValue({ enabled: true, providers: [] })
+    api.webUpdate.mockResolvedValue({ enabled: true, providers: [] })
+    api.webTest.mockResolvedValue({ provider: 'brave', results: [] })
+    api.webReset.mockResolvedValue({ message: 'reset' })
     api.update.mockImplementation(async payload => payload)
     const identity = { settings: { profiles: {}, defaults: {} }, effective: [], account_policies: [], declarations: [], presets: [] }
     api.identity.mockResolvedValue(identity)
@@ -174,6 +180,9 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   }
   function submit() {
     fireEvent.click(screen.getByText('admin.settings.saveSettings'))
+  }
+  function expandWebProvider() {
+    fireEvent.click(screen.getByText('Brave Search').closest('.cursor-pointer') as HTMLElement)
   }
   const error = (message: string) => waitFor(() => expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'error', message }))
   it('keeps all security and gateway sections in the scroll area while tabs and saving remain outside', async () => {
@@ -926,5 +935,70 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     await act(async () => submit())
     await waitFor(() => expect(api.update).toHaveBeenCalledOnce())
     sources.forEach((source, index) => expect(api.update.mock.calls[0][0][`auth_source_default_${source}_platform_quotas`].openai).toEqual({ daily: index + 1.25, weekly: 0, monthly: null }))
+  })
+
+  // Web-search provider contract: a fractional quota is invalid and must not reach the provider API.
+  it('rejects a fractional web-search quota without writing provider configuration', async () => {
+    api.webGet.mockResolvedValue({ enabled: true, providers: [{ type: 'brave', api_key: '', api_key_configured: false, quota_limit: 0.5, quota_used: 0, subscribed_at: null, proxy_id: null, expires_at: null }] })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('features')
+    expandWebProvider()
+    const quota = screen.getByDisplayValue('0.5')
+    fireEvent.change(quota, { target: { value: '0.25' } })
+    await act(async () => submit())
+    await error('admin.settings.webSearchEmulation.quotaLimitMustBePositive')
+    expect(api.webUpdate).not.toHaveBeenCalled()
+    expect(quota).toHaveValue(0.25)
+  })
+
+  // Boundary/success: zero quota means unlimited (null), and a confirmed usage reset is independent of global settings.
+  it('serializes zero quota as unlimited and resets usage without saving global settings', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    api.webGet.mockResolvedValue({ enabled: true, providers: [{ type: 'brave', api_key: '', api_key_configured: false, quota_limit: 100, quota_used: 25, subscribed_at: null, proxy_id: null, expires_at: null }] })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('features')
+    expandWebProvider()
+    expect(await screen.findByPlaceholderText('∞')).toBeInTheDocument()
+    fireEvent.click(await screen.findByText('admin.settings.webSearchEmulation.resetUsage'))
+    await waitFor(() => expect(api.webReset).toHaveBeenCalledExactlyOnceWith({ provider_type: 'brave' }))
+    expect(confirm).toHaveBeenCalledWith('admin.settings.webSearchEmulation.resetUsageConfirm')
+    expect(api.update).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByPlaceholderText('∞'), { target: { value: '0' } })
+    await act(async () => submit())
+    await waitFor(() => expect(api.webUpdate).toHaveBeenCalledWith({ enabled: true, providers: [expect.objectContaining({ type: 'brave', quota_limit: null, quota_used: 0 })] }))
+  })
+
+  // Cancellation: declining the usage reset leaves both usage and configuration untouched.
+  it('does not reset web-search usage when confirmation is cancelled', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(false)
+    api.webGet.mockResolvedValue({ enabled: true, providers: [{ type: 'brave', api_key: '', api_key_configured: false, quota_limit: 100, quota_used: 25, subscribed_at: null, proxy_id: null, expires_at: null }] })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('features')
+    expandWebProvider()
+    expect(await screen.findByPlaceholderText('∞')).toBeInTheDocument()
+    fireEvent.click(await screen.findByText('admin.settings.webSearchEmulation.resetUsage'))
+    expect(api.webReset).not.toHaveBeenCalled()
+    expect(api.webUpdate).not.toHaveBeenCalled()
+    expect(api.update).not.toHaveBeenCalled()
+    expect(screen.getByText('Brave Search').closest('.cursor-pointer')).toHaveTextContent(/25\s*\/\s*100/)
+  })
+
+  // Success/failure: a blank query uses the localized default; failures clear any prior result and do not save config.
+  it('tests the default web-search query and clears results after a failed retry', async () => {
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('features')
+    fireEvent.click(screen.getByText('admin.settings.webSearchEmulation.addProvider'))
+    fireEvent.click((await screen.findAllByText('admin.settings.webSearchEmulation.test'))[0]!)
+    const dialog = screen.getByText('admin.settings.webSearchEmulation.testResultTitle').parentElement!
+    fireEvent.change(document.querySelector<HTMLInputElement>('input[placeholder="admin.settings.webSearchEmulation.testDefaultQuery"]')!, { target: { value: '   ' } })
+    fireEvent.click(within(dialog).getByText('admin.settings.webSearchEmulation.test'))
+    expect(await within(dialog).findByText('admin.settings.webSearchEmulation.testNoResults')).toBeInTheDocument()
+    expect(api.webTest).toHaveBeenCalledWith('admin.settings.webSearchEmulation.testDefaultQuery')
+    api.webTest.mockRejectedValueOnce(new Error('search unavailable'))
+    fireEvent.click(within(dialog).getByText('admin.settings.webSearchEmulation.test'))
+    await error('search unavailable')
+    expect(within(dialog).queryByText('admin.settings.webSearchEmulation.testNoResults')).toBeNull()
+    expect(api.webUpdate).not.toHaveBeenCalled()
+    expect(api.update).not.toHaveBeenCalled()
   })
 })

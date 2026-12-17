@@ -38,6 +38,19 @@ function parseLocalDateTime(value: string): Date | null {
   const timestamp = parseDateTimeLocalInput(value)
   return timestamp === null ? null : new Date(timestamp * 1000)
 }
+function isServerMidnight(date: Date): boolean | null {
+  const timeZone = useAppStore.getState().cachedPublicSettings?.server_timezone
+  if (!timeZone) return null
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit',
+    }).formatToParts(date)
+    return parts.filter(part => ['hour', 'minute', 'second'].includes(part.type)).every(part => part.value === '00')
+  } catch {
+    // The API remains authoritative when cached timezone data is unavailable.
+    return null
+  }
+}
 function getUserSelectionLabel() { return '' }
 
 function GroupOptionItem({ name, description, platform, subscriptionType, rate, selected }: { name: string; description?: string | null; platform?: any; subscriptionType?: any; rate?: number; selected?: boolean }) {
@@ -480,6 +493,7 @@ export default function SubscriptionsPage() {
         const resetAt = parseLocalDateTime(value)
         if (!resetAt || resetAt <= now) { showToast('error', t('admin.subscriptions.windowResetMustBeFuture')); return }
         if (adjusting.expires_at) { const expiresTime = new Date(adjusting.expires_at).getTime(); if (Number.isFinite(expiresTime) && resetAt.getTime() >= expiresTime) { showToast('error', t('admin.subscriptions.resetAfterExpiry', { time: formatDateTimeToMinute(toDateTimeLocalSeconds(new Date(adjusting.expires_at))) })); return } }
+        if (window === 'daily' && isServerMidnight(resetAt) === false) { showToast('error', t('admin.subscriptions.dailyResetMustBeMidnight')); return }
         request[QUOTA_WINDOW_REQUEST_KEYS[window]] = resetAt.toISOString()
       }
       if (!request.five_hour_reset_at && !request.daily_reset_at && !request.weekly_reset_at && !request.monthly_reset_at) { showToast('error', t('admin.subscriptions.resetTimeRequired')); return }
