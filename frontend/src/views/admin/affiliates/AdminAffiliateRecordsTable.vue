@@ -127,7 +127,7 @@
       :show="overviewDialog"
       :title="t('admin.affiliates.overview.title')"
       width="normal"
-      @close="overviewDialog = false"
+      @close="closeOverview"
     >
       <div v-if="overviewLoading" class="flex justify-center py-8">
         <div class="h-6 w-6 animate-spin rounded-full border-2 border-primary-500 border-t-transparent"></div>
@@ -154,7 +154,7 @@
 
 <script setup lang="ts">
 import DateTimePicker from '@/components/common/DateTimePicker.vue'
-import { computed, defineComponent, h, onMounted, reactive, ref, type PropType } from 'vue'
+import { computed, defineComponent, h, onBeforeUnmount, onMounted, reactive, ref, type PropType } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
@@ -187,6 +187,8 @@ const overviewDialog = ref(false)
 const overviewLoading = ref(false)
 const selectedOverview = ref<AffiliateUserOverview | null>(null)
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
+let recordsRequestVersion = 0
+let overviewRequestVersion = 0
 
 const columns = computed<Column[]>(() => {
   if (props.type === 'invites') {
@@ -276,15 +278,19 @@ async function fetchRecords(params: ListAffiliateRecordsParams): Promise<Paginat
 }
 
 async function loadRecords() {
+  const version = ++recordsRequestVersion
   loading.value = true
   try {
     const res = await fetchRecords(buildParams())
+    if (version !== recordsRequestVersion) return
     records.value = res.items || []
     pagination.total = res.total || 0
   } catch (error) {
-    appStore.showError(extractI18nErrorMessage(error, t, 'admin.affiliates.errors', t('common.error')))
+    if (version === recordsRequestVersion) {
+      appStore.showError(extractI18nErrorMessage(error, t, 'admin.affiliates.errors', t('common.error')))
+    }
   } finally {
-    loading.value = false
+    if (version === recordsRequestVersion) loading.value = false
   }
 }
 
@@ -329,18 +335,29 @@ function formatDateTime(value: string | null | undefined): string {
   return value ? formatDisplayDateTime(value) : '-'
 }
 
+function closeOverview() {
+  overviewRequestVersion++
+  overviewDialog.value = false
+  overviewLoading.value = false
+  selectedOverview.value = null
+}
+
 async function openUserOverview(userId: number) {
   if (!userId) return
+  const version = ++overviewRequestVersion
   overviewDialog.value = true
   overviewLoading.value = true
   selectedOverview.value = null
   try {
-    selectedOverview.value = await affiliatesAPI.getUserOverview(userId)
+    const overview = await affiliatesAPI.getUserOverview(userId)
+    if (version === overviewRequestVersion) selectedOverview.value = overview
   } catch (error) {
-    overviewDialog.value = false
-    appStore.showError(extractI18nErrorMessage(error, t, 'admin.affiliates.errors', t('common.error')))
+    if (version === overviewRequestVersion) {
+      overviewDialog.value = false
+      appStore.showError(extractI18nErrorMessage(error, t, 'admin.affiliates.errors', t('common.error')))
+    }
   } finally {
-    overviewLoading.value = false
+    if (version === overviewRequestVersion) overviewLoading.value = false
   }
 }
 
@@ -412,6 +429,12 @@ const OverviewStat = defineComponent({
       }, statProps.value),
     ])
   },
+})
+
+onBeforeUnmount(() => {
+  recordsRequestVersion++
+  overviewRequestVersion++
+  if (debounceTimer) clearTimeout(debounceTimer)
 })
 
 onMounted(() => {
