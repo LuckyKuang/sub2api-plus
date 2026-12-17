@@ -90,6 +90,20 @@ test('additional React-only case is approved and counted', t => {
   assert.equal(result.cases[1].relationship, 'react-only')
 })
 
+test('React-only additional cases cannot reuse source-backed or duplicate targets', t => {
+  const context = fixture(t, { extraTargets: [
+    ['frontend-react/src/extra.spec.tsx', 'additional one', 'passed'],
+    ['frontend-react/src/extra.spec.tsx', 'additional two', 'passed'],
+  ] })
+  const overlap = compare(context, [context.approved(context.sourceRefs[0], [0]), context.approved(null, [0])])
+  assert.equal(overlap.status, 'fail')
+  assert.ok(overlap.errors.some(error => error.includes('both source-backed and React-only')))
+
+  const duplicate = compare(context, [context.approved(context.sourceRefs[0], [0]), context.approved(null, [1]), context.approved(null, [1])])
+  assert.equal(duplicate.status, 'fail')
+  assert.ok(duplicate.errors.some(error => error.includes('duplicate React-only target')))
+})
+
 // Failure/boundary: missing, duplicate, orphan, stale and unsupported relationships fail closed.
 test('missing source and target cases fail closed', t => {
   const context = fixture(t, { extraTargets: [['frontend-react/src/extra.spec.tsx', 'unclaimed', 'passed']] })

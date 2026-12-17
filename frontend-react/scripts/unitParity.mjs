@@ -180,6 +180,8 @@ export function compareUnitParity({ root = repositoryRoot, vueList, reactResults
   }
   const sourceRows = new Map()
   const targetUse = new Map()
+  const sourceTargetUse = new Set()
+  const additionalTargetUse = new Set()
   for (const [index, row] of rows.entries()) {
     const label = `Crosswalk case ${index + 1}`
     if (row.source !== null) {
@@ -196,6 +198,14 @@ export function compareUnitParity({ root = repositoryRoot, vueList, reactResults
     }
     for (const ref of row.targets) {
       targetUse.set(ref.caseId, (targetUse.get(ref.caseId) ?? 0) + 1)
+      if (row.source === null) {
+        if (sourceTargetUse.has(ref.caseId)) errors.push(`${label}: target ${ref.caseId} is both source-backed and React-only`)
+        if (additionalTargetUse.has(ref.caseId)) errors.push(`${label}: duplicate React-only target case ID ${ref.caseId}`)
+        additionalTargetUse.add(ref.caseId)
+      } else {
+        if (additionalTargetUse.has(ref.caseId)) errors.push(`${label}: target ${ref.caseId} is both source-backed and React-only`)
+        sourceTargetUse.add(ref.caseId)
+      }
       const actual = targetCases.get(ref.caseId)
       if (!actual) errors.push(`${label}: orphan target case ID ${ref.caseId}`)
       else {
