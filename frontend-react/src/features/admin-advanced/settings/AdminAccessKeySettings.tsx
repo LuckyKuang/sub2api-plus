@@ -43,6 +43,7 @@ export function AdminAccessKeySettings() {
     input.name = input.name.trim(); input.allowed_ips = ips.split(/[\n,]/).map(value => value.trim()).filter(Boolean)
     input.confirm_full_access = !!input.policy.full_access && fullAccessConfirmed
     if (expiration !== initialExpiration) input.expires_at = expiration ? new Date(expiration).toISOString() : null
+    else delete input.expires_at
     if (editingID) { const result = await apiClient.put<AdminKey>(`${base}/${encodeURIComponent(editingID)}`, input).then(r => r.data); replace(result) }
     else { const result = await apiClient.post<{ key: string; item: AdminKey }>(base, input).then(r => r.data); replace(result.item); setSecret(result.key) }
   }), onSuccess: () => { setDraft(null); showToast('success', t('adminAccessKeys.saved')) }, onError: error => { if (!reportStepUpError(error, t, showToast)) showToast('error', errorMessage(error, t('adminAccessKeys.operationFailed'))) } })
