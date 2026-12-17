@@ -109,7 +109,6 @@ describe('KeysPage (1:1 Vue view)', () => {
       { id: 2, name: 'Standard', platform: 'openai', rate_multiplier: 1, subscription_type: 'standard' },
       { id: 3, name: 'Extra', platform: 'openai', rate_multiplier: 1.5, subscription_type: 'standard' },
     ])
-    const u = userEvent.setup()
     await renderUser(<KeysPage />)
     await screen.findByText('Primary')
     fireEvent.click(screen.getByTitle('Click to change group'))
