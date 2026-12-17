@@ -187,6 +187,9 @@ class ValidationScopeTests(unittest.TestCase):
     def test_candidate_lock_configuration_and_tooling_changes_escalate_to_full(self) -> None:
         for path in ("frontend-react/pnpm-lock.yaml", "frontend-react/package.json",
                      "frontend-react/e2e/playwright.config.ts", "frontend-migration.json",
+                     "frontend-unit-crosswalk.json", "frontend-react/scripts/unitParity.mjs",
+                     "frontend-react/scripts/unitParity.test.mjs",
+                     "tools/frontend-migrate/schemas/frontend-unit-crosswalk.schema.json",
                      "tools/frontend-migrate/frontend_migrate/cli.py"):
             with self.subTest(path=path):
                 self.git("reset", "--hard", self.base)

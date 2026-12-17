@@ -41,6 +41,9 @@ FULL_PATHS = frozenset({
     "frontend/vite.config.ts", "frontend-react/package.json",
     "frontend-react/pnpm-lock.yaml", "frontend-react/vitest.config.ts",
     "frontend-react/vite.config.ts", "frontend-migration.json",
+    "frontend-unit-crosswalk.json", "frontend-react/scripts/unitParity.mjs",
+    "frontend-react/scripts/unitParity.test.mjs",
+    "tools/frontend-migrate/schemas/frontend-unit-crosswalk.schema.json",
     "docs/CI_VALIDATION.md", "docs/RELEASING.md",
 })
 HIGH_RISK_PARTS = (
