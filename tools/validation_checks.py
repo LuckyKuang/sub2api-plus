@@ -255,6 +255,12 @@ def full_steps(
             "frontend",
         ),
         ValidationStep(
+            "Frontend unit parity",
+            ["node", "frontend-react/scripts/runUnitParity.mjs"],
+            root,
+            "frontend",
+        ),
+        ValidationStep(
             "Frontend React locale checks",
             ["pnpm", "--dir", "frontend-react", "run", "check:i18n"],
             root,
@@ -413,7 +419,8 @@ CI_STEP_NAMES = {
         "Frontend frozen install", "Frontend lint", "Frontend typecheck",
         "Frontend tests", "Seven-provider required frontend regressions", "Frontend production build",
         "Frontend React frozen install", "Frontend React lint", "Frontend React typecheck",
-        "Frontend React tests", "Frontend React locale checks", "Frontend React production build",
+        "Frontend React tests", "Frontend unit parity", "Frontend React locale checks",
+        "Frontend React production build",
         "Frontend React browser tests", "Frontend React layout tests",
     ),
     "golangci-lint": ("Backend lint",),

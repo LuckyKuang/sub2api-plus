@@ -124,6 +124,7 @@ class FullCoverageTests(unittest.TestCase):
             ("pnpm", "--dir", "frontend-react", "run", "lint:check"),
             ("pnpm", "--dir", "frontend-react", "run", "typecheck"),
             ("pnpm", "--dir", "frontend-react", "run", "test:coverage", "--maxWorkers=2"),
+            ("node", "frontend-react/scripts/runUnitParity.mjs"),
             ("pnpm", "--dir", "frontend-react", "run", "check:i18n"),
             ("pnpm", "--dir", "frontend-react", "run", "build"),
             ("pnpm", "--dir", "frontend-react", "run", "test:e2e"),

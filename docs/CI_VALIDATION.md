@@ -23,7 +23,8 @@ Vue (`frontend/`) and React (`frontend-react/`) source trees are classified
 independently: candidate-only source changes do not run Vue checks, and Vue
 changes do not silently substitute for candidate coverage. Shared entrypoints,
 dynamic imports and any non-source package/lock/test configuration escalate to
-the full matrix. `tools/frontend-migrate/` and `frontend-migration.json` are
+the full matrix. `tools/frontend-migrate/`, `frontend-migration.json`,
+`frontend-unit-crosswalk.json`, and the unit-parity gate/schema are
 validation-owned high-risk paths. Existing workflow/security/provider high-risk
 and unknown/empty-path escalation remains unchanged. Both production frontend
 suites remain in the full profile throughout dual-tree migration. A focused proof binds the exact
@@ -44,7 +45,7 @@ The [validation operations](VALIDATION_OPERATIONS.md) guide owns their lifecycle
 | --- | --- | --- |
 | `deployment-config` | Installer syntax and real archive/resource installation regressions, pinned in-container Compose parsing, real Redis authentication/readiness regressions, Docker security/gateway/resources, Caddy policy | Union of local and CI deployment checks; runtime regressions run in repository policy |
 | `test` | Full unit suites on Linux amd64 and arm64; Docker-backed integration on amd64 | Same Go commands, additional architecture coverage |
-| `frontend` | Vue frozen install, lint, typecheck, full Vitest with V8 coverage, required seven-provider Vue/API cases, production build/locales; independent React candidate frozen install, lint, typecheck, Vitest with V8 coverage, locales, production build, Playwright E2E and layout tests | Complete local coverage for both dual-tree packages; critical-only tests cannot substitute |
+| `frontend` | Vue frozen install, lint, typecheck, full Vitest with V8 coverage, required seven-provider Vue/API cases, production build/locales; independent React candidate frozen install, lint, typecheck, Vitest with V8 coverage, reviewed case-level unit parity, locales, production build, Playwright E2E and layout tests | Complete local coverage for both dual-tree packages; critical-only tests cannot substitute |
 | `golangci-lint` | Complete backend lint | Same command |
 | `repository-policy` | CLI/release/CI regressions, dual-tree package/script/lock contract, frontend-migrate tests, test-tag rules, identity, README, metadata and migrations | Shared full definition including local-only checks |
 | `goreleaser-config` | Pinned configuration check with embedded Plus version | Additional CI check |

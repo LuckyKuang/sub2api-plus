@@ -189,6 +189,8 @@ class ValidationScopeTests(unittest.TestCase):
                      "frontend-react/e2e/playwright.config.ts", "frontend-migration.json",
                      "frontend-unit-crosswalk.json", "frontend-react/scripts/unitParity.mjs",
                      "frontend-react/scripts/unitParity.test.mjs",
+                     "frontend-react/scripts/runUnitParity.mjs",
+                     "frontend-react/scripts/runUnitParity.test.mjs",
                      "tools/frontend-migrate/schemas/frontend-unit-crosswalk.schema.json",
                      "tools/frontend-migrate/frontend_migrate/cli.py"):
             with self.subTest(path=path):

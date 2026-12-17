@@ -75,18 +75,34 @@ pnpm --dir frontend-react run test:run --maxWorkers=3 --reporter=default --repor
 node frontend-react/scripts/unitParity.mjs /tmp/vue-cases.json /tmp/react-results.json > /tmp/unit-parity.json
 ```
 
-The comparison pairs the mapped file and full suite/test title, counting
-repeated names one at a time. It reports every source case with a stable
-hashed ID, target or gap, plus unmatched React cases. It exits nonzero on
-a difference or failed run. A title match is a review aid, not proof that
-the test drives the same UI, inputs, assertions or side effects. A renamed
-test remains unmatched pending review. Leave unstarted groups pending.
-Use `in-progress` for every entry of an active owner task while implementation
-or review is underway. A group can still contain planned targets at that
-stage. Mark entries `ported` only after reviewing their behavior and evidence.
-See the [December 15 route review](frontend-migration/route-comparison-20261215.md)
-and [unit comparison](frontend-migration/unit-comparison-20261215.md) for the
-current evidence and gaps.
+The comparison uses a reviewed case-level crosswalk in `frontend-unit-crosswalk.json`.
+Each expanded Vue case must link to one or more passing React cases, and every React
+case must be linked or explicitly reviewed as additional coverage. The crosswalk
+supports renamed, split, merged, and React-only scenarios; records the scenario,
+reviewer, evidence, and both test-file SHA-256 hashes; and fails closed for missing,
+duplicate, orphaned, stale, failed, skipped, or unreviewed cases. Title equality is
+used only to bootstrap review candidates and never proves equal assertions.
+
+Inside the validation container, install each frontend from its own frozen
+lockfile, then collect expanded Vue titles and run the React suite. Use the
+repository root and disposable paths; the JSON reporter can contain fixture
+details and is not a repository artifact.
+
+```bash
+pnpm --dir frontend exec vitest list --json=/tmp/vue-cases.json --maxWorkers=3
+pnpm --dir frontend-react run test:run --maxWorkers=3 --reporter=default --reporter=json --outputFile.json=/tmp/react-results.json
+node frontend-react/scripts/unitParity.mjs /tmp/vue-cases.json /tmp/react-results.json > /tmp/unit-parity.json
+```
+
+Use `node frontend-react/scripts/unitParity.mjs --bootstrap-candidates ...` only
+to generate unreviewed exact-title candidates. Bootstrap output is not acceptance
+evidence. A changed source or target test file invalidates its review until the
+crosswalk is regenerated and reapproved. Leave unstarted manifest groups pending;
+use `in-progress` for an active owner task and mark entries `ported` only after
+reviewing their behavior and evidence. See the
+[December 15 route review](frontend-migration/route-comparison-20261215.md) and
+[unit comparison](frontend-migration/unit-comparison-20261215.md) for historical
+evidence and gaps.
 
 ## Compare live public data
 

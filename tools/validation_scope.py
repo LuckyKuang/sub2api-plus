@@ -43,6 +43,8 @@ FULL_PATHS = frozenset({
     "frontend-react/vite.config.ts", "frontend-migration.json",
     "frontend-unit-crosswalk.json", "frontend-react/scripts/unitParity.mjs",
     "frontend-react/scripts/unitParity.test.mjs",
+    "frontend-react/scripts/runUnitParity.mjs",
+    "frontend-react/scripts/runUnitParity.test.mjs",
     "tools/frontend-migrate/schemas/frontend-unit-crosswalk.schema.json",
     "docs/CI_VALIDATION.md", "docs/RELEASING.md",
 })
