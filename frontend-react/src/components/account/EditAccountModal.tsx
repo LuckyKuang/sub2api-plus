@@ -241,6 +241,7 @@ export default function EditAccountModal(rawProps: Props) {
 
     // State
     const submitting = ref(false)
+    const submitBusy = ref(false)
     let accountSaveSequence = 0
     watch([() => props.show, () => props.account?.id], () => {
       accountSaveSequence += 1
@@ -2384,7 +2385,9 @@ export default function EditAccountModal(rawProps: Props) {
     }
 
     const handleSubmit = async () => {
-      if (!props.account) return
+      if (submitBusy.value || !props.account) return
+      submitBusy.value = true
+      try {
       const accountID = props.account.id
 
       if (form.status !== 'active' && form.status !== 'inactive' && form.status !== 'error') {
@@ -3266,6 +3269,9 @@ export default function EditAccountModal(rawProps: Props) {
         await submitUpdateAccount(accountID, updatePayload)
       } catch (error: any) {
         appStore.showError(error.message || t('admin.accounts.failedToUpdate'))
+      }
+      } finally {
+        submitBusy.value = false
       }
     }
 

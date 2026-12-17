@@ -20,7 +20,7 @@ vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ isSimpleMode: false }) 
 vi.mock('@/api/admin', () => ({ adminAPI: {
   accounts: { update: mocks.update, getById: mocks.get, syncUpstreamModels: mocks.sync, checkMixedChannelRisk: mocks.risk,
     getGrokMediaEligibility: mocks.eligibilityGet, updateGrokMediaEligibility: mocks.eligibilityUpdate },
-  settings: { getWebSearchEmulationConfig: vi.fn().mockResolvedValue({ enabled: false, providers: [] }), getSettings: vi.fn().mockResolvedValue({}) },
+  settings: { getWebSearchEmulationConfig: vi.fn().mockResolvedValue({ enabled: true, providers: ['anthropic', 'openai'] }), getSettings: vi.fn().mockResolvedValue({}) },
   tlsFingerprintProfiles: { list: vi.fn().mockResolvedValue([]) },
 } }))
 vi.mock('@/api/admin/accounts', () => ({ default: { syncUpstreamModels: mocks.sync, syncUpstreamModelsPreview: vi.fn() }, accountsAPI: { syncUpstreamModels: mocks.sync, syncUpstreamModelsPreview: vi.fn() }, getAntigravityDefaultModelMapping: vi.fn() }))

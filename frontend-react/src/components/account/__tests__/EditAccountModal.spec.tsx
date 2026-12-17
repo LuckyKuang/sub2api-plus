@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, screen } from '@testing-library/react'
 import { BUILTIN_PLATFORM_CATALOG, resetPlatformCatalog, setPlatformCatalog } from '@/constants/platformCatalog'
-import { account, change, click, modal, mocks, queryTestId, queryText, rerenderModal, submit, testId, text, toggleCheckbox } from './EditAccountModal.testUtils'
+import { account, change, click, deferred, modal, mocks, queryTestId, queryText, rerenderModal, submit, testId, text, toggleCheckbox } from './EditAccountModal.testUtils'
 
 // These cases assert persisted values and forbidden side effects, not child
 // control styling. Each expected value comes from the provider save contract.
@@ -146,6 +147,19 @@ describe('EditAccountModal provider configuration', () => {
 })
 
 describe('EditAccountModal credential preservation and validation', () => {
+  it('ignores duplicate submits while the credential-owner preflight is pending', async () => {
+    const value = account()
+    const pending = deferred<typeof value>()
+    mocks.get.mockReturnValueOnce(pending.promise)
+    modal(value)
+    const form = document.getElementById('edit-account-form')!
+    fireEvent.submit(form)
+    fireEvent.submit(form)
+    expect(mocks.get).toHaveBeenCalledTimes(1)
+    await act(async () => { pending.resolve(value) })
+    await vi.waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1))
+  })
+
   it.each(['redacted', 'legacy', 'missing'] as const)('handles %s API-key existence', async state => {
     const credentials: any = { base_url: 'https://api.openai.com' }
     if (state === 'legacy') credentials.api_key = 'sk-test'
@@ -633,5 +647,190 @@ describe('EditAccountModal remaining provider boundaries', () => {
     expect(testId('auto-reset-credit-5h-threshold')).toBeDisabled()
     await submit()
     expect(mocks.update.mock.calls[0][1].extra).toMatchObject({ auto_reset_credit_enabled: true, auto_reset_credit_5h_disabled: true, auto_reset_credit_7d_disabled: false, auto_reset_credit_7d_threshold: 1 })
+  })
+})
+
+// These cases lock provider persistence, forbidden writes, and lifecycle
+// boundaries independently of child control styling.
+describe('EditAccountModal second wave: credentials and provider settings', () => {
+  async function toggleLabel(key: string) {
+    const label = text(key)
+    const container = label.closest('div.flex.items-center.justify-between') ?? label.parentElement!.parentElement!
+    const toggle = container.querySelector<HTMLElement>('[role="switch"]')
+    expect(toggle, `switch for ${key}`).not.toBeNull()
+    await click(toggle!)
+  }
+  async function chooseOption(label: string, value: string) {
+    await vi.waitFor(() => {
+      const select = Array.from(document.querySelectorAll('select')).find(item => Array.from(item.options).some(option => option.textContent === label))
+      expect(select, `select containing ${label}`).toBeDefined()
+      if (select) change(select, value)
+    })
+  }
+
+  it.each([
+    [{ anthropic_passthrough: true, anthropic_apikey_auth_scheme: 'authorization_bearer', web_search_emulation: true }, { anthropic_passthrough: true, anthropic_apikey_auth_scheme: 'authorization_bearer', web_search_emulation: 'enabled' }],
+    [{ anthropic_passthrough: false, anthropic_apikey_auth_scheme: 'invalid', web_search_emulation: 'invalid' }, {}],
+  ] as const)('normalizes stored Anthropic settings and removes stale extras: %j', async (extra, expected) => {
+    modal(account({ platform: 'anthropic', extra: { ...extra, keep: 'value' } }))
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra).toEqual({ ...expected, keep: 'value' })
+  })
+
+  it('persists Anthropic bearer and web-search settings and clears them on opt-out', async () => {
+    modal(account({ platform: 'anthropic' }))
+    await chooseOption('admin.accounts.anthropic.apiKeyAuthSchemeBearer', 'authorization_bearer')
+    await chooseOption('admin.accounts.anthropic.webSearchDisabled', 'disabled')
+    await toggleLabel('admin.accounts.anthropic.apiKeyPassthrough')
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra).toMatchObject({ anthropic_passthrough: true, anthropic_apikey_auth_scheme: 'authorization_bearer', web_search_emulation: 'disabled' })
+    await chooseOption('admin.accounts.anthropic.apiKeyAuthSchemeXApiKey', 'x_api_key')
+    await chooseOption('admin.accounts.anthropic.webSearchDefault', 'default')
+    await toggleLabel('admin.accounts.anthropic.apiKeyPassthrough')
+    await submit()
+    expect(mocks.update.mock.calls[1][1].extra).not.toHaveProperty('anthropic_passthrough')
+    expect(mocks.update.mock.calls[1][1].extra).not.toHaveProperty('anthropic_apikey_auth_scheme')
+    expect(mocks.update.mock.calls[1][1].extra).not.toHaveProperty('web_search_emulation')
+  })
+
+  it('preserves redacted Bedrock SigV4 secrets while updating region and session token', async () => {
+    const credentials = { auth_mode: 'sigv4', aws_region: 'us-east-1', aws_access_key_id: 'AKIA-SAVED', aws_force_global: 'true' }
+    const value = account({ platform: 'anthropic', type: 'bedrock', credentials, credentials_status: { has_aws_secret_access_key: true } })
+    modal(value)
+    change(screen.getByPlaceholderText('us-east-1'), 'eu-west-1')
+    change(screen.getAllByPlaceholderText('admin.accounts.bedrockSecretKeyLeaveEmpty')[1]!, ' session-token ')
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials).toEqual({ ...credentials, aws_region: 'eu-west-1', aws_session_token: 'session-token' })
+    expect(value.credentials).toEqual(credentials)
+  })
+
+  it('rotates a redacted Bedrock API key with trimmed input', async () => {
+    modal(account({ platform: 'anthropic', type: 'bedrock', credentials: { auth_mode: 'apikey', aws_region: 'us-east-1' }, credentials_status: { has_api_key: true } }))
+    change(screen.getByPlaceholderText('admin.accounts.bedrockApiKeyLeaveEmpty'), ' replacement ')
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials.api_key).toBe('replacement')
+  })
+
+  it('clears Bedrock force-global and pool settings when disabled', async () => {
+    modal(account({ platform: 'anthropic', type: 'bedrock', credentials: { auth_mode: 'apikey', aws_region: 'us-east-1', aws_force_global: 'true', pool_mode: true, pool_mode_retry_count: 5, pool_mode_retry_status_codes: [503] } }))
+    const forceGlobal = text('admin.accounts.bedrockForceGlobal').closest('label')!.querySelector('input')!
+    expect(forceGlobal).toBeChecked()
+    await click(forceGlobal)
+    await toggleLabel('admin.accounts.poolMode')
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials).not.toHaveProperty('aws_force_global')
+    expect(mocks.update.mock.calls[0][1].credentials).not.toHaveProperty('pool_mode')
+    expect(mocks.update.mock.calls[0][1].credentials).not.toHaveProperty('pool_mode_retry_count')
+    expect(mocks.update.mock.calls[0][1].credentials).not.toHaveProperty('pool_mode_retry_status_codes')
+  })
+
+  it.each([
+    [{ project_id: '', client_email: 'sa@example.test', location: 'global' }, 'admin.accounts.vertexSaJsonMissingProjectId'],
+    [{ project_id: 'p', client_email: '', location: 'global' }, 'admin.accounts.vertexSaJsonMissingClientEmail'],
+  ] as const)('rejects incomplete Vertex SA metadata without writing: %j', async (credentials, errorKey) => {
+    modal(account({ platform: 'gemini', type: 'service_account', credentials: { ...credentials, service_account_json: '{}' }, credentials_status: { has_service_account_json: true } }))
+    await submit()
+    expect(mocks.update).not.toHaveBeenCalled()
+    expect(mocks.error).toHaveBeenCalledWith(errorKey)
+  })
+
+  it('uses the default Vertex location when the stored location is blank', async () => {
+    modal(account({ platform: 'gemini', type: 'service_account', credentials: { project_id: 'p', client_email: 'sa@example.test', location: '', service_account_json: '{}' }, credentials_status: { has_service_account_json: true } }))
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials.location).toBe('us-central1')
+  })
+
+  it('normalizes pool retry counts and status codes and removes them when disabled', async () => {
+    modal(account({ credentials: { api_key: 'sk', pool_mode: true, pool_mode_retry_count: 2, pool_mode_retry_status_codes: [503] } }))
+    change(document.querySelector('input[max="10"]')!, '99')
+    change(screen.getByPlaceholderText('401, 403, 429'), '503,401,401,99,600,1.5,x')
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials).toMatchObject({ pool_mode: true, pool_mode_retry_count: 10, pool_mode_retry_status_codes: [401, 503] })
+    await toggleLabel('admin.accounts.poolMode'); await submit()
+    expect(mocks.update.mock.calls[1][1].credentials).not.toHaveProperty('pool_mode')
+    expect(mocks.update.mock.calls[1][1].credentials).not.toHaveProperty('pool_mode_retry_status_codes')
+  })
+
+  it('removes custom error codes when the feature is disabled', async () => {
+    modal(account({ credentials: { api_key: 'sk', custom_error_codes_enabled: true, custom_error_codes: [401, 503] } }))
+    await toggleLabel('admin.accounts.customErrorCodes'); await submit()
+    expect(mocks.update.mock.calls[0][1].credentials).not.toHaveProperty('custom_error_codes_enabled')
+    expect(mocks.update.mock.calls[0][1].credentials).not.toHaveProperty('custom_error_codes')
+  })
+
+  it('rejects enabled temporary-unschedulable rules with no valid entries', async () => {
+    modal(account({ credentials: { api_key: 'sk', temp_unschedulable_enabled: true, temp_unschedulable_rules: [{ error_code: 99, keywords: ['bad'], duration_minutes: 10 }] } }))
+    await submit()
+    expect(mocks.update).not.toHaveBeenCalled()
+    expect(mocks.error).toHaveBeenCalledWith('admin.accounts.tempUnschedulable.rulesInvalid')
+  })
+
+  it('saves normalized temporary rules and removes them when disabled', async () => {
+    modal(account({ credentials: { api_key: 'sk' } }))
+    await toggleLabel('admin.accounts.tempUnschedulable.title')
+    await click(screen.getByRole('button', { name: /admin.accounts.tempUnschedulable.presets.rateLimitLabel/ }))
+    change(screen.getByPlaceholderText('admin.accounts.tempUnschedulable.keywordsPlaceholder'), ' rate limit, too many requests; ')
+    change(screen.getByPlaceholderText('admin.accounts.tempUnschedulable.descriptionPlaceholder'), ' retry ')
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials.temp_unschedulable_rules).toEqual([{ error_code: 429, keywords: ['rate limit', 'too many requests'], duration_minutes: 10, description: 'retry', scope: 'model' }])
+    await toggleLabel('admin.accounts.tempUnschedulable.title'); await submit()
+    expect(mocks.update.mock.calls[1][1].credentials).not.toHaveProperty('temp_unschedulable_enabled')
+    expect(mocks.update.mock.calls[1][1].credentials).not.toHaveProperty('temp_unschedulable_rules')
+  })
+
+  it.each([
+    ['0', 100], ['101', 100], ['84.9', 84], ['', 100],
+  ] as const)('normalizes scheduling threshold %s', async (input, expected) => {
+    modal(account({ platform: 'kimi', credentials: { api_key: 'sk' } }))
+    await click(testId('account-scheduling-threshold-override-enabled'))
+    change(testId('account-scheduling-threshold-override-value'), input)
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials.account_scheduling_threshold).toBe(expected)
+  })
+
+  it('preserves Antigravity legacy whitelist as mappings and toggles scheduling extras', async () => {
+    const value = account({ platform: 'antigravity', type: 'oauth', credentials: { access_token: 'token', model_whitelist: ['gemini-pro', ' gemini-flash '] }, extra: { mixed_scheduling: true, allow_overages: true, keep: 1 } })
+    modal(value)
+    await click(text('admin.accounts.mixedScheduling').closest('label')!.querySelector('input')!)
+    await click(text('admin.accounts.allowOverages').closest('label')!.querySelector('input')!)
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials.model_mapping).toEqual({ 'gemini-pro': 'gemini-pro', 'gemini-flash': 'gemini-flash' })
+    expect(mocks.update.mock.calls[0][1].credentials).not.toHaveProperty('model_whitelist')
+    expect(mocks.update.mock.calls[0][1].extra).toEqual({ keep: 1 })
+  })
+
+  it('persists general scheduling edits and resets the draft on close/reopen', async () => {
+    const value = account({ concurrency: 4, priority: 3, rate_multiplier: 1.5, proxy_id: null, load_factor: null })
+    const view = modal(value)
+    change(document.querySelector('input[aria-label="proxy"]')!, '9')
+    change(document.querySelector('input[value="4"]')!, '11')
+    change(document.querySelector('[data-tour="account-form-priority"]')!, '8')
+    change(testId('account-rate-multiplier'), '2.25')
+    await submit()
+    expect(mocks.update.mock.calls[0][1]).toMatchObject({ proxy_id: 9, concurrency: 11, priority: 8, rate_multiplier: 2.25, load_factor: 0 })
+    await rerenderModal(view, value, false); await rerenderModal(view, value)
+    expect(document.querySelector('input[aria-label="proxy"]')).toHaveValue('')
+    expect(document.querySelector('[data-tour="account-form-priority"]')).toHaveValue(3)
+    expect(testId('account-rate-multiplier')).toHaveValue(1.5)
+    expect(mocks.update).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects a stale credential owner before any update', async () => {
+    mocks.get.mockResolvedValueOnce(account({ proxy_id: 99 }))
+    modal(account())
+    await submit()
+    expect(mocks.update).not.toHaveBeenCalled()
+    expect(mocks.error).toHaveBeenCalledWith('Account credentials or owner changed. Reopen the account before retrying.')
+  })
+
+  it('drops a late update result after switching accounts without success or draft replacement', async () => {
+    const pending = deferred<Account>()
+    mocks.update.mockReturnValueOnce(pending.promise)
+    const view = modal(account())
+    await submit()
+    await rerenderModal(view, account({ id: 42, name: 'Other' }))
+    await act(async () => pending.resolve(account()))
+    expect(mocks.success).not.toHaveBeenCalled()
+    expect(document.querySelector('[data-tour="edit-account-form-name"]')).toHaveValue('Other')
   })
 })

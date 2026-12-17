@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   importSession: vi.fn(), importPAT: vi.fn(), runtime: vi.fn(),
   refresh: vi.fn(), startDevice: vi.fn(), pollDevice: vi.fn(), preview: vi.fn(),
   mixedRisk: vi.fn(), close: vi.fn(), created: vi.fn(), generateAuthUrl: vi.fn(),
-  grokRefresh: vi.fn(), grokSSO: vi.fn(),
+  grokRefresh: vi.fn(), grokSSO: vi.fn(), exchangeCode: vi.fn(), webSearch: vi.fn(), tlsProfiles: vi.fn(),
   simpleMode: { value: true },
   identity: { id: 7, name: 'Workspace identity' },
 }))
@@ -28,11 +28,11 @@ vi.mock('@/api/admin', () => ({ adminAPI: {
   accounts: {
     create: mocks.create, syncUpstreamModels: mocks.sync, importCodexSession: mocks.importSession,
     generateAuthUrl: mocks.generateAuthUrl,
-    createOpenAICodexPAT: mocks.importPAT, checkMixedChannelRisk: mocks.mixedRisk,
+    createOpenAICodexPAT: mocks.importPAT, checkMixedChannelRisk: mocks.mixedRisk, exchangeCode: mocks.exchangeCode,
     refreshOpenAIToken: mocks.refresh, startOpenAIDeviceCode: mocks.startDevice, pollOpenAIDeviceCode: mocks.pollDevice,
   },
-  settings: { getWebSearchEmulationConfig: vi.fn().mockResolvedValue({ enabled: false, providers: [] }), getSettings: vi.fn().mockResolvedValue({}) },
-  tlsFingerprintProfiles: { list: vi.fn().mockResolvedValue([]) },
+  settings: { getWebSearchEmulationConfig: mocks.webSearch, getSettings: vi.fn().mockResolvedValue({}) },
+  tlsFingerprintProfiles: { list: mocks.tlsProfiles },
   grok: { getCapabilities: vi.fn().mockResolvedValue({ password_auth_enabled: false }), createFromSSO: mocks.grokSSO, refreshGrokToken: mocks.grokRefresh },
 } }))
 vi.mock('@/api/admin/codexCliRuntime', () => ({ getCodexCLIRuntime: mocks.runtime }))
@@ -57,7 +57,7 @@ vi.mock('@/components/common/overlay', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/components/common/overlay')>(),
   Dialog: ({ open, title, footer, children }: { open: boolean; title: string; footer: React.ReactNode; children: React.ReactNode }) =>
     open ? <div role="dialog" aria-label={title}>{children}{footer}</div> : null,
-  ConfirmDialog: () => null,
+  ConfirmDialog: ({ open, onConfirm, onClose, message }: { open: boolean; onConfirm: () => void; onClose: () => void; message: React.ReactNode }) => open ? <div role="alertdialog"><span>{message}</span><button type="button" onClick={onConfirm}>confirm-risk</button><button type="button" onClick={onClose}>cancel-risk</button></div> : null,
 }))
 vi.mock('@/components/common/GroupSelector', () => ({ GroupSelector: ({ onChange }: { onChange: (value: number[]) => void }) =>
   <button type="button" data-testid="select-pricing-groups" onClick={() => onChange([1, 2])}>groups</button> }))
@@ -134,6 +134,9 @@ beforeEach(() => {
   mocks.simpleMode.value = true
   mocks.create.mockResolvedValue({ id: 42, platform: 'openai', type: 'apikey' })
   mocks.sync.mockResolvedValue({ models: [], metadata: {} })
+  mocks.webSearch.mockResolvedValue({ enabled: false, providers: [] })
+  mocks.tlsProfiles.mockResolvedValue([])
+  mocks.exchangeCode.mockResolvedValue({ access_token: 'anthropic-access', refresh_token: 'anthropic-refresh' })
   mocks.mixedRisk.mockResolvedValue({ has_risk: false })
   mocks.runtime.mockResolvedValue({ execution_available: true, bridge_enabled: true, default_config_toml: defaultConfig })
   mocks.importSession.mockResolvedValue({ created: 1, updated: 0, skipped: 0, failed: 0, errors: [], warnings: [] })
@@ -739,4 +742,312 @@ describe('validation, failure retention and duplicate prevention', async () => {
     expect(mocks.create).toHaveBeenCalledOnce()
     await act(async () => resolve({ id: 42 }))
   })
+})
+
+// Provider payloads below follow the Vue counterpart's create contract. Each
+// case pairs an accepted payload with rejected input or a forbidden side effect.
+describe('second wave: provider and credential partitions', () => {
+  async function openAnthropicKey() {
+    mountModal(); await clickText('admin.accounts.claudeConsole'); await fillName(); await fillApiKey('sk-ant-synthetic')
+  }
+  async function openBedrock() {
+    mountModal(); await clickText('admin.accounts.bedrockLabel', byTour('account-form-type')); await fillName()
+  }
+  async function openVertexSA() {
+    mountModal(); await choosePlatform('Gemini'); await chooseType('admin.accounts.vertexLabel'); await fillName()
+  }
+  async function toggleLabel(key: string) {
+    const label = screen.getByText(key, { selector: 'label' })
+    const container = label.closest('div.flex.items-center.justify-between') ?? label.parentElement!.parentElement!
+    const toggle = container.querySelector<HTMLElement>('[role="switch"]')
+    expect(toggle, `switch for ${key}`).not.toBeNull()
+    await clickElement(toggle!)
+  }
+  async function chooseSelectByOption(label: string, value: string) {
+    const select = Array.from(document.querySelectorAll('select')).find(item => Array.from(item.options).some(option => option.textContent === label))
+    expect(select, `select containing ${label}`).toBeDefined()
+    await changeElement(select!, value)
+  }
+
+  it('persists Anthropic bearer auth, passthrough and web-search override without retired defaults', async () => {
+    mocks.webSearch.mockResolvedValue({ enabled: true, providers: ['anthropic'] })
+    await openAnthropicKey()
+    await toggleLabel('admin.accounts.anthropic.apiKeyPassthrough')
+    await chooseSelectByOption('admin.accounts.anthropic.apiKeyAuthSchemeBearer', 'authorization_bearer')
+    await chooseSelectByOption('admin.accounts.anthropic.webSearchDisabled', 'disabled')
+    await submit()
+    await waitFor(() => expect(payload()).toMatchObject({ platform: 'anthropic', type: 'apikey', credentials: { api_key: 'sk-ant-synthetic' } }))
+    expect(payload().extra).toEqual({ anthropic_passthrough: true, anthropic_apikey_auth_scheme: 'authorization_bearer', web_search_emulation: 'disabled' })
+  })
+
+  it.each([
+    ['', '', 'admin.accounts.bedrockAccessKeyIdRequired'],
+    ['AKIA-SYNTHETIC', '', 'admin.accounts.bedrockSecretAccessKeyRequired'],
+  ])('rejects incomplete Bedrock SigV4 credentials (%s)', async (access, secret, errorKey) => {
+    await openBedrock()
+    await changeElement(screen.getByPlaceholderText('AKIA...'), access)
+    await changeElement(document.querySelectorAll<HTMLInputElement>('form#create-account-form input[type="password"]')[0]!, secret)
+    await submit()
+    await waitFor(() => expect(mocks.error).toHaveBeenCalledWith(errorKey))
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('creates trimmed Bedrock SigV4 credentials and omits an empty session token', async () => {
+    await openBedrock()
+    await changeElement(screen.getByPlaceholderText('AKIA...'), ' AKIA-SYNTHETIC ')
+    await changeElement(document.querySelectorAll<HTMLInputElement>('form#create-account-form input[type="password"]')[0]!, ' synthetic-secret ')
+    const region = document.querySelector('select:has(option[value="us-west-2"])')!
+    expect(region).not.toBeNull()
+    await changeElement(region, 'us-west-2')
+    await submit()
+    await waitFor(() => expect(payload().credentials).toEqual({ auth_mode: 'sigv4', aws_region: 'us-west-2', aws_access_key_id: 'AKIA-SYNTHETIC', aws_secret_access_key: 'synthetic-secret' }))
+  })
+
+  it('requires a Bedrock API key and creates it without SigV4 fields', async () => {
+    await openBedrock(); await clickElement(screen.getByDisplayValue('apikey')); await submit()
+    await waitFor(() => expect(mocks.error).toHaveBeenCalledWith('admin.accounts.bedrockApiKeyRequired'))
+    expect(mocks.create).not.toHaveBeenCalled()
+    await changeElement(document.querySelector<HTMLInputElement>('form#create-account-form input[type="password"]')!, ' bedrock-key ')
+    await submit()
+    await waitFor(() => expect(payload().credentials).toEqual({ auth_mode: 'apikey', aws_region: 'us-east-1', api_key: 'bedrock-key' }))
+  })
+
+  it.each(['{', '{}', JSON.stringify({ project_id: 'p', client_email: 'e', private_key: '' })])('rejects invalid Vertex JSON %j before creation', async json => {
+    await openVertexSA()
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
+    Object.defineProperty(input, 'files', { configurable: true, value: [{ text: async () => json }] })
+    await act(async () => { fireEvent.change(input); await new Promise(resolve => setTimeout(resolve, 0)) })
+    await submit()
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.error).toHaveBeenCalledWith(json === '{' ? 'admin.accounts.vertexSaJsonInvalid' : 'admin.accounts.vertexSaJsonMissingFields')
+    expect(screen.getByPlaceholderText('admin.accounts.vertexProjectIdPlaceholder')).toHaveValue('')
+  })
+
+  it('creates Vertex SA credentials from an uploaded JSON and resets the file input', async () => {
+    await openVertexSA()
+    const json = JSON.stringify({ project_id: ' project-a ', client_email: ' sa@example.test ', private_key: ' private-key ' })
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
+    Object.defineProperty(input, 'files', { configurable: true, value: [{ text: async () => json }] })
+    await act(async () => { fireEvent.change(input); await new Promise(resolve => setTimeout(resolve, 0)) })
+    expect(screen.getByPlaceholderText('admin.accounts.vertexProjectIdPlaceholder')).toHaveValue('project-a')
+    await submit()
+    await waitFor(() => expect(payload().credentials).toEqual({ service_account_json: JSON.stringify(JSON.parse(json)), project_id: 'project-a', client_email: 'sa@example.test', location: 'global', tier_id: 'vertex' }))
+    expect(input.value).toBe('')
+  })
+
+  it.each([
+    ['', '', 'admin.accounts.upstream.pleaseEnterBaseUrl'],
+    ['https://relay.example/v1', '', 'admin.accounts.upstream.pleaseEnterApiKey'],
+  ])('validates Antigravity upstream credentials before any write', async (baseUrl, key, errorKey) => {
+    mountModal(); await choosePlatform('Antigravity'); await clickText('API Key'); await fillName()
+    await changeElement(screen.getByPlaceholderText('https://cloudcode-pa.googleapis.com'), baseUrl)
+    await changeElement(screen.getByPlaceholderText('sk-...'), key)
+    await submit()
+    await waitFor(() => expect(mocks.error).toHaveBeenCalledWith(errorKey))
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('creates an Antigravity upstream account with trimmed URL and key', async () => {
+    mountModal(); await choosePlatform('Antigravity'); await clickText('API Key'); await fillName()
+    await changeElement(screen.getByPlaceholderText('https://cloudcode-pa.googleapis.com'), ' https://relay.example/v1 ')
+    await changeElement(screen.getByPlaceholderText('sk-...'), ' upstream-key ')
+    await submit()
+    await waitFor(() => expect(payload()).toMatchObject({ platform: 'antigravity', type: 'apikey', credentials: { base_url: 'https://relay.example/v1', api_key: 'upstream-key' } }))
+  })
+
+  it('persists scheduling, groups and auto-pause without implicit expiry', async () => {
+    mountModal([{ id: 3, name: 'Group', platform: 'openai', status: 'active' }] as AdminGroup[])
+    await choosePlatform('OpenAI'); await chooseType('API Key'); await fillName(); await fillApiKey()
+    await clickElement(byTestId('select-pricing-groups'))
+    await changeElement(document.querySelector('form#create-account-form input[type="number"][value="10"]')!, '12')
+    await changeElement(byTour('account-form-priority'), '7')
+    await changeElement(document.querySelector('input[step="0.001"]')!, '1.25')
+    await toggleLabel('admin.accounts.autoPauseOnExpired')
+    await submit()
+    await waitFor(() => expect(payload()).toMatchObject({ group_ids: [1, 2], concurrency: 12, priority: 7, rate_multiplier: 1.25, auto_pause_on_expired: false, expires_at: null }))
+  })
+})
+
+describe('second wave: advanced credential validation and cancellation', () => {
+  async function toggleLabel(key: string) {
+    const label = screen.getByText(key, { selector: 'label' })
+    const container = label.closest('div.flex.items-center.justify-between') ?? label.parentElement!.parentElement!
+    await clickElement(container.querySelector<HTMLElement>('[role="switch"]')!)
+  }
+  async function openKey() { return openAPIKey() }
+
+  it('normalizes pool retries and filters malformed or duplicate status codes', async () => {
+    await openKey(); await toggleLabel('admin.accounts.poolMode')
+    await changeElement(document.querySelector('input[max="10"]')!, '99')
+    await changeElement(screen.getByPlaceholderText('401, 403, 429'), '503,401,401,99,600,1.5,x')
+    await submit()
+    await waitFor(() => expect(payload().credentials).toMatchObject({ pool_mode: true, pool_mode_retry_count: 10, pool_mode_retry_status_codes: [401, 503] }))
+  })
+
+  it('removes pool retry settings when the feature is switched back off', async () => {
+    await openKey(); await toggleLabel('admin.accounts.poolMode'); await submit()
+    await waitFor(() => expect(payload(0).credentials.pool_mode).toBe(true))
+    await toggleLabel('admin.accounts.poolMode'); await submit()
+    await waitFor(() => expect(payload(1).credentials).not.toHaveProperty('pool_mode'))
+    expect(payload(1).credentials).not.toHaveProperty('pool_mode_retry_count')
+  })
+
+  it('requires explicit confirmation for destructive custom error codes and rejects duplicates', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    try {
+      await openKey(); await toggleLabel('admin.accounts.customErrorCodes')
+      await clickElement(screen.getByRole('button', { name: /^429/ }))
+      const input = screen.getByPlaceholderText('admin.accounts.enterErrorCode')
+      await changeElement(input, '429'); await clickElement(input.parentElement!.querySelector('button')!)
+      await submit()
+      await waitFor(() => expect(payload().credentials.custom_error_codes).toEqual([]))
+      confirm.mockReturnValue(true)
+      await clickElement(screen.getByRole('button', { name: /^429/ }))
+      await submit()
+      await waitFor(() => expect(payload(1).credentials.custom_error_codes).toEqual([429]))
+      expect(confirm).toHaveBeenCalled()
+    } finally { confirm.mockRestore() }
+  })
+
+  it('rejects an enabled temporary-unschedulable section without valid rules', async () => {
+    await openKey(); await toggleLabel('admin.accounts.tempUnschedulable.title'); await submit()
+    await waitFor(() => expect(mocks.error).toHaveBeenCalledWith('admin.accounts.tempUnschedulable.rulesInvalid'))
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('saves normalized temporary rules and strips them when disabled', async () => {
+    await openKey(); await toggleLabel('admin.accounts.tempUnschedulable.title')
+    await clickElement(screen.getByRole('button', { name: /admin.accounts.tempUnschedulable.presets.overloadLabel/ }))
+    const keywords = screen.getByPlaceholderText('admin.accounts.tempUnschedulable.keywordsPlaceholder')
+    await changeElement(keywords, ' overloaded, too many; ')
+    await changeElement(screen.getByPlaceholderText('admin.accounts.tempUnschedulable.descriptionPlaceholder'), ' test ')
+    await submit()
+    await waitFor(() => expect(payload().credentials.temp_unschedulable_rules).toEqual([{ error_code: 529, keywords: ['overloaded', 'too many'], duration_minutes: 60, description: 'test', scope: 'model' }]))
+    await toggleLabel('admin.accounts.tempUnschedulable.title'); await submit()
+    await waitFor(() => expect(payload(1).credentials).not.toHaveProperty('temp_unschedulable_enabled'))
+    expect(payload(1).credentials).not.toHaveProperty('temp_unschedulable_rules')
+  })
+
+  it('reports TLS profile load failure without exposing the API error and still permits creation', async () => {
+    mocks.tlsProfiles.mockRejectedValue(new Error('private-profile-diagnostic'))
+    const view = render(<CreateAccountModal show={false} proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />)
+    await act(async () => { view.rerender(<CreateAccountModal show proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />) })
+    await choosePlatform('OpenAI'); await chooseType('API Key'); await fillName(); await fillApiKey()
+    expect(byTestId('create-tls-fingerprint')).toBeVisible()
+    await submit()
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('admin.tlsFingerprintProfiles.loadFailed'))
+    expect(document.body).not.toHaveTextContent('private-profile-diagnostic')
+    await waitFor(() => expect(payload().credentials.api_key).toBe('test-api-key'))
+  })
+
+  it('ignores a create response that finishes after cancellation and reopening', async () => {
+    let resolve!: (value: { id: number }) => void
+    mocks.create.mockReturnValueOnce(new Promise<void>(yes => { resolve = yes }))
+    const view = await openKey(); await submit()
+    expect(mocks.create).toHaveBeenCalledOnce()
+    await clickElement(screen.getByText('common.cancel'))
+    view.rerender(<CreateAccountModal show={false} proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />)
+    await act(async () => {})
+    view.rerender(<CreateAccountModal show proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />)
+    await act(async () => resolve({ id: 42 }))
+    expect(mocks.created).not.toHaveBeenCalled()
+    expect(mocks.sync).not.toHaveBeenCalled()
+    expect(mocks.success).not.toHaveBeenCalled()
+    expect(screen.getByPlaceholderText('admin.accounts.enterAccountName')).toHaveValue('')
+  })
+
+  it('creates an Anthropic OAuth account with quota controls and never treats back-navigation as a write', async () => {
+    mountModal(); await fillName('Anthropic OAuth'); await submit()
+    await clickElement(screen.getByText('admin.accounts.oauth.generateAuthUrl'))
+    await waitFor(() => expect(mocks.generateAuthUrl).toHaveBeenCalledWith('/admin/accounts/generate-auth-url', {}))
+    expect(mocks.create).not.toHaveBeenCalled()
+    const costLabel = screen.getByText('admin.accounts.quotaControl.windowCost.label', { selector: 'label' })
+    await clickElement(costLabel.closest('div.flex.items-center.justify-between')!.querySelector('[role="switch"]')!)
+    await changeElement(screen.getByPlaceholderText('admin.accounts.quotaControl.windowCost.limitPlaceholder'), '25')
+    await changeElement(screen.getByPlaceholderText('admin.accounts.quotaControl.windowCost.stickyReservePlaceholder'), '5')
+    await clickText('common.back')
+    expect(screen.getByPlaceholderText('admin.accounts.enterAccountName')).toHaveValue('Anthropic OAuth')
+    expect(mocks.create).not.toHaveBeenCalled()
+    await submit(); await clickElement(screen.getByText('admin.accounts.oauth.generateAuthUrl'))
+    await changeElement(screen.getByPlaceholderText('admin.accounts.oauth.authCodePlaceholder'), ' synthetic-code ')
+    await clickElement(screen.getByText('admin.accounts.oauth.completeAuth'))
+    await waitFor(() => expect(mocks.create).toHaveBeenCalled())
+    expect(mocks.exchangeCode).toHaveBeenCalledWith('/admin/accounts/exchange-code', { session_id: 'session', code: 'synthetic-code' })
+    expect(payload().extra).toMatchObject({ window_cost_limit: 25, window_cost_sticky_reserve: 5 })
+  })
+
+  it('stops device authorization on denial without creating an account', async () => {
+    mocks.startDevice.mockResolvedValue({ session_id: 'denied-session', user_code: 'code', verification_url: 'https://example.test/device', interval_seconds: 1 })
+    mocks.pollDevice.mockRejectedValue({ response: { data: { error: 'access_denied' } } })
+    await openCodexImport(); await clickElement(screen.getByDisplayValue('device_code')); await clickElement(screen.getByText('admin.accounts.oauth.openai.startDeviceCode'))
+    await waitFor(() => expect(mocks.pollDevice).toHaveBeenCalled())
+    await waitFor(() => expect(mocks.error).toHaveBeenCalled())
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.created).not.toHaveBeenCalled()
+  })
+
+  it('rejects blank Codex session imports without calling the backend', async () => {
+    await openCodexImport(); await clickElement(screen.getByDisplayValue('codex_session'))
+    await changeElement(screen.getByPlaceholderText('admin.accounts.oauth.openai.codexSessionPlaceholder'), '   ')
+    await clickElement(screen.getByText('admin.accounts.oauth.openai.codexSessionImportAndCreate'))
+    expect(screen.getByText('admin.accounts.oauth.openai.codexSessionImportAndCreate')).toBeDisabled()
+    expect(mocks.importSession).not.toHaveBeenCalled()
+    expect(mocks.created).not.toHaveBeenCalled()
+  })
+
+  it('reports partial Codex session import without claiming full success or closing the draft', async () => {
+    mocks.importSession.mockResolvedValueOnce({ created: 1, updated: 0, skipped: 0, failed: 1, errors: [{ index: 2, message: 'synthetic import failure' }], warnings: [] })
+    await openCodexImport(); await importSession()
+    await waitFor(() => expect(mocks.warning).toHaveBeenCalled())
+    expect(mocks.warning.mock.calls[0][0]).toBe('admin.accounts.oauth.openai.codexSessionImportPartial')
+    expect(mocks.success).not.toHaveBeenCalled()
+    expect(mocks.created).toHaveBeenCalledOnce()
+    expect(mocks.close).not.toHaveBeenCalled()
+    expect(screen.getByPlaceholderText('admin.accounts.oauth.openai.codexSessionPlaceholder')).toHaveValue('{"access_token":"synthetic-session"}')
+  })
+
+  it('retains a rejected Codex PAT draft and permits retry without duplicate success', async () => {
+    mocks.importPAT.mockRejectedValueOnce({ response: { data: { detail: 'PAT rejected' } } })
+    await openCodexImport(); await clickElement(screen.getByDisplayValue('codex_pat'))
+    await changeElement(screen.getByPlaceholderText('admin.accounts.oauth.openai.codexPatPlaceholder'), 'pat-token')
+    await clickElement(screen.getByText('admin.accounts.oauth.openai.codexPatImportAndCreate'))
+    await waitFor(() => expect(mocks.error).toHaveBeenCalledWith('PAT rejected'))
+    expect(mocks.created).not.toHaveBeenCalled()
+    expect(screen.getByPlaceholderText('admin.accounts.oauth.openai.codexPatPlaceholder')).toHaveValue('pat-token')
+    await clickElement(screen.getByText('admin.accounts.oauth.openai.codexPatImportAndCreate'))
+    await waitFor(() => expect(mocks.created).toHaveBeenCalledOnce())
+    expect(mocks.importPAT).toHaveBeenCalledTimes(2)
+  })
+
+  it('cancels a mixed-channel warning without retrying the rejected write', async () => {
+    mocks.create.mockRejectedValueOnce({ response: { status: 409, data: { error: 'mixed_channel_warning', message: 'Mixed channel warning' } } })
+    await openAnthropicKeyForRisk(); await submit()
+    await waitFor(() => expect(screen.getByRole('alertdialog')).toHaveTextContent('Mixed channel warning'))
+    await clickElement(screen.getByText('cancel-risk'))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(mocks.create).toHaveBeenCalledOnce()
+    expect(payload()).not.toHaveProperty('confirm_mixed_channel_risk')
+  })
+
+  it('retries a mixed-channel write exactly once only after explicit confirmation', async () => {
+    mocks.create.mockRejectedValueOnce({ response: { status: 409, data: { error: 'mixed_channel_warning', message: 'Mixed channel warning' } } })
+    await openAnthropicKeyForRisk(); await submit()
+    await waitFor(() => expect(screen.getByRole('alertdialog')).toBeInTheDocument())
+    await clickElement(screen.getByText('confirm-risk'))
+    await waitFor(() => expect(mocks.created).toHaveBeenCalledOnce())
+    expect(mocks.create).toHaveBeenCalledTimes(2)
+    expect(payload(1).confirm_mixed_channel_risk).toBe(true)
+  })
+
+  it('fails closed when the mixed-channel preflight fails and preserves the draft', async () => {
+    mocks.mixedRisk.mockRejectedValueOnce({ response: { data: { message: 'risk unavailable' } } })
+    await openAnthropicKeyForRisk(); await submit()
+    await waitFor(() => expect(mocks.error).toHaveBeenCalledWith('risk unavailable'))
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(screen.getByPlaceholderText('admin.accounts.enterAccountName')).toHaveValue('account')
+  })
+
+  async function openAnthropicKeyForRisk() {
+    mountModal(); await clickText('admin.accounts.claudeConsole'); await fillName(); await fillApiKey('sk-ant-synthetic')
+  }
 })
