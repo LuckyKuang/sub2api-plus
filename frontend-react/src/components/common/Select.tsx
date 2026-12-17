@@ -37,7 +37,7 @@ export interface SearchableSelectProps {
   'data-tour'?: string
 }
 
-export function SearchableSelect({ value, options, onChange, onSearch, placeholder, searchPlaceholder, emptyText, disabled = false, error = false, searchable = 'auto', clearable = false, creatable = false, creatablePrefix = 'Search', remote = false, loading = false, id, ariaLabel, ariaDescribedby, className, triggerClass, valueKey = 'value', labelKey = 'label', renderSelected, renderOption, 'data-testid': dataTestId, 'data-test': dataTest, 'data-tour': dataTour }: SearchableSelectProps) {
+export function SearchableSelect({ value, options = [], onChange, onSearch, placeholder, searchPlaceholder, emptyText, disabled = false, error = false, searchable = 'auto', clearable = false, creatable = false, creatablePrefix = 'Search', remote = false, loading = false, id, ariaLabel, ariaDescribedby, className, triggerClass, valueKey = 'value', labelKey = 'label', renderSelected, renderOption, 'data-testid': dataTestId, 'data-test': dataTest, 'data-tour': dataTour }: SearchableSelectProps) {
   const generatedId = useId()
   const { t } = useTranslation()
   const placeholderText = placeholder ?? t('common.selectOption', { defaultValue: 'Select an option' })
