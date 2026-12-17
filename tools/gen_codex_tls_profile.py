@@ -66,7 +66,7 @@ def main() -> int:
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
 
-    raw = args.baseline.read_bytes()
+    raw = args.baseline.read_bytes().replace(b"\r\n", b"\n")
     payload = json.loads(raw)
     tls = payload["tls"]
     version = str(payload.get("version") or "unknown")
