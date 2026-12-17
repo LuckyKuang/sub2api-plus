@@ -789,6 +789,7 @@ function closeDownloadParts() {
 }
 
 async function restoreBackup(id: string) {
+  if (restoringId.value) return
   if (!window.confirm(t('admin.backup.actions.restoreConfirm'))) return
   const password = window.prompt(t('admin.backup.actions.restorePasswordPrompt'))
   if (!password) return

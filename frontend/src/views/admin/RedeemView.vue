@@ -1143,6 +1143,7 @@ const buildBatchUpdateFields = (): BatchUpdateRedeemCodeFields | null => {
 }
 
 const handleGenerateCodes = async () => {
+  if (generating.value) return
   // 订阅类型必须选择分组
   if (generateForm.type === 'subscription' && !generateForm.generate_order && !generateForm.group_id) {
     appStore.showError(t('admin.redeem.groupRequired'))

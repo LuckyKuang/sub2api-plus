@@ -228,6 +228,44 @@ describe('admin RedeemView', () => {
       { generate_order: false, order_currency: 'CNY', order_plan_id: null })
   })
 
+  it('rejects invalid affiliate principal boundaries and generates once while pending', async () => {
+    const wrapper = renderView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      vm.showGenerateDialog = true
+      vm.generateForm.generate_order = true
+      vm.generateForm.type = 'balance'
+      for (const principal of ['0', '-1', '1.234', '1000000000000']) {
+        vm.generateForm.affiliate_principal = principal
+        await vm.handleGenerateCodes()
+        expect(generateCodes).not.toHaveBeenCalled()
+        expect(showError).toHaveBeenLastCalledWith('admin.redeem.affiliatePrincipalInvalid')
+      }
+
+      vm.generateForm.affiliate_principal = '999999999999.99'
+      let resolveGenerate!: (codes: unknown[]) => void
+      generateCodes.mockReturnValueOnce(new Promise(resolve => { resolveGenerate = resolve }))
+      const first = vm.handleGenerateCodes()
+      await vm.handleGenerateCodes()
+      expect(generateCodes).toHaveBeenCalledOnce()
+      expect(generateCodes.mock.calls[0][6]).toEqual(expect.objectContaining({
+        affiliate_principal: 999999999999.99,
+        affiliate_currency: 'CNY'
+      }))
+
+      resolveGenerate([{ id: 1, code: 'GENERATED-1' }])
+      await first
+      await flushPromises()
+      expect(vm.showGenerateDialog).toBe(false)
+      expect(vm.showResultDialog).toBe(true)
+      expect(vm.generatedCodesText).toContain('GENERATED-1')
+      expect(vm.generateForm.affiliate_principal).toBe('')
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('submits only checked fields for selected redeem codes', async () => {
     const wrapper = mount(RedeemView, {
       attachTo: document.body,

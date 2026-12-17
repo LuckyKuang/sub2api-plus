@@ -307,6 +307,46 @@ describe('IPAccessControlView', () => {
     wrapper.unmount()
   })
 
+  it('retains a failed rule draft, rejects duplicate submission, and refreshes only after success', async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      listRules.mockClear()
+      listFailureStates.mockClear()
+      vm.createVisible = true
+      vm.createForm.ip_or_cidr = '203.0.113.8'
+      vm.createForm.reason = 'incident 42'
+      createRule.mockRejectedValueOnce(new Error('rule denied'))
+      await vm.createRule()
+      expect(createRule).toHaveBeenCalledWith({
+        ip_or_cidr: '203.0.113.8', rule_kind: 'manual_block', reason: 'incident 42', expires_at: undefined
+      })
+      expect(vm.createVisible).toBe(true)
+      expect(vm.createForm.ip_or_cidr).toBe('203.0.113.8')
+      expect(vm.creating).toBe(false)
+      expect(showError).toHaveBeenCalledWith('common.error')
+      expect(listRules).not.toHaveBeenCalled()
+      expect(listFailureStates).not.toHaveBeenCalled()
+
+      let resolveCreate!: (value: unknown) => void
+      createRule.mockReturnValueOnce(new Promise(resolve => { resolveCreate = resolve }))
+      const first = vm.createRule()
+      await vm.createRule()
+      expect(createRule).toHaveBeenCalledTimes(2)
+      listRules.mockClear()
+      listFailureStates.mockClear()
+      resolveCreate({ id: 1 })
+      await first
+      expect(vm.createVisible).toBe(false)
+      expect(listRules).toHaveBeenCalledOnce()
+      expect(listFailureStates).toHaveBeenCalledOnce()
+      expect(showSuccess).toHaveBeenCalledWith('common.saved')
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('returns to the last valid page when failure-state data shrinks', async () => {
     const wrapper = mountView()
     await flushPromises()

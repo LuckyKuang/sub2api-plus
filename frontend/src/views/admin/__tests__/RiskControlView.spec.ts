@@ -797,6 +797,60 @@ describe('admin RiskControlView', () => {
     }
   })
 
+  it('ignores an older runtime response and its loading state after a newer refresh settles', async () => {
+    const wrapper = mount(RiskControlView, {
+      global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } },
+    })
+    try {
+      await flushPromises()
+      let resolveOlder!: (value: unknown) => void
+      getStatus.mockReset()
+      getStatus
+        .mockReturnValueOnce(new Promise(resolve => { resolveOlder = resolve }))
+        .mockResolvedValueOnce({ ...runtimeStatus(), processed: 12 })
+      const vm = wrapper.vm as any
+      const older = vm.loadStatus()
+      await vm.loadStatus()
+      expect(vm.status.processed).toBe(12)
+      expect(vm.statusLoading).toBe(false)
+
+      resolveOlder({ ...runtimeStatus(), processed: 1 })
+      await older
+      expect(vm.status.processed).toBe(12)
+      expect(vm.statusLoading).toBe(false)
+      expect(showError).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('persists one save at a time and retains the edited draft after a failed request', async () => {
+    let rejectSave!: (error: Error) => void
+    updateConfig.mockReturnValueOnce(new Promise((_, reject) => { rejectSave = reject }))
+    const wrapper = mount(RiskControlView, {
+      global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } },
+    })
+    try {
+      await flushPromises()
+      const vm = wrapper.vm as any
+      vm.settingsOpen = true
+      vm.configForm.block_message = 'keep this draft'
+      const first = vm.saveConfig()
+      await vm.saveConfig()
+      expect(updateConfig).toHaveBeenCalledOnce()
+      expect(updateConfig.mock.calls[0][0].block_message).toBe('keep this draft')
+
+      rejectSave(new Error('save unavailable'))
+      await first
+      expect(vm.settingsOpen).toBe(true)
+      expect(vm.configForm.block_message).toBe('keep this draft')
+      expect(vm.saving).toBe(false)
+      expect(showError).toHaveBeenCalledWith('admin.riskControl.saveFailed')
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('shows moderation platform attribution and warning endpoint health', async () => {
     const config = baseConfig()
     config.endpoints[0]!.runtime = { status: 'degraded', failure_count: 1, last_error: 'http_500', half_open: false }

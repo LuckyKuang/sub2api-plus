@@ -6,6 +6,7 @@ import UsersView from '../UsersView.vue'
 
 const {
   listUsers,
+  toggleStatus,
   deleteUser,
   showError,
   showSuccess,
@@ -15,6 +16,7 @@ const {
   getBatchUserAttributes
 } = vi.hoisted(() => ({
   listUsers: vi.fn(),
+  toggleStatus: vi.fn(),
   deleteUser: vi.fn(),
   showError: vi.fn(),
   showSuccess: vi.fn(),
@@ -28,7 +30,7 @@ vi.mock('@/api/admin', () => ({
   adminAPI: {
     users: {
       list: listUsers,
-      toggleStatus: vi.fn(),
+      toggleStatus,
       delete: deleteUser
     },
     groups: {
@@ -170,6 +172,7 @@ describe('admin UsersView', () => {
     localStorage.clear()
 
     listUsers.mockReset()
+    toggleStatus.mockReset()
     deleteUser.mockReset()
     showError.mockReset()
     showSuccess.mockReset()
@@ -272,6 +275,61 @@ describe('admin UsersView', () => {
     expect(deleteUser.mock.calls).toEqual([[42]])
     expect(wrapper.get('[data-test="selected-keys"]').text()).toBe('43')
     wrapper.unmount()
+  })
+
+  it('issues one status change per pending action and keeps the user unchanged on failure', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const wrapper = mountBulkDeleteView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      const user = createAdminUser()
+      let rejectToggle!: (error: unknown) => void
+      toggleStatus.mockReturnValueOnce(new Promise((_, reject) => { rejectToggle = reject }))
+      const first = vm.handleToggleStatus(user)
+      await vm.handleToggleStatus(user)
+      expect(toggleStatus).toHaveBeenCalledOnce()
+      expect(toggleStatus).toHaveBeenCalledWith(42, 'disabled')
+
+      rejectToggle({ response: { data: { detail: 'cannot disable last admin' } } })
+      await first
+      expect(vm.users[0].status).toBe('active')
+      expect(showError).toHaveBeenCalledWith('cannot disable last admin')
+      expect(listUsers).toHaveBeenCalledTimes(1)
+      expect(vm.userMutationPending).toBe(false)
+    } finally {
+      consoleError.mockRestore()
+      wrapper.unmount()
+    }
+  })
+
+  it('keeps a failed single deletion open and prevents a duplicate destructive request', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const wrapper = mountBulkDeleteView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      const user = createAdminUser()
+      vm.handleDelete(user)
+      let rejectDelete!: (error: unknown) => void
+      deleteUser.mockReturnValueOnce(new Promise((_, reject) => { rejectDelete = reject }))
+      const first = vm.confirmDelete()
+      await vm.confirmDelete()
+      expect(deleteUser).toHaveBeenCalledOnce()
+      expect(deleteUser).toHaveBeenCalledWith(42)
+
+      rejectDelete({ response: { data: { detail: 'delete denied' } } })
+      await first
+      expect(vm.showDeleteDialog).toBe(true)
+      expect(vm.deletingUser).toEqual(user)
+      expect(vm.users).toHaveLength(1)
+      expect(showError).toHaveBeenCalledWith('delete denied')
+      expect(listUsers).toHaveBeenCalledTimes(1)
+      expect(vm.userMutationPending).toBe(false)
+    } finally {
+      consoleError.mockRestore()
+      wrapper.unmount()
+    }
   })
 
   it('shows active, used, and created activity columns in order and requests last_used_at sort', async () => {

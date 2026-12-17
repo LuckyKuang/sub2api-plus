@@ -1098,7 +1098,6 @@ const {
   isSelected,
   select,
   deselect,
-  clear: clearSelectedProxies,
   removeMany: removeSelectedProxies,
   toggleVisible,
   batchUpdate
@@ -1117,6 +1116,7 @@ const proxyAccounts = ref<ProxyAccountSummary[]>([])
 const accountsLoading = ref(false)
 const editingProxy = ref<Proxy | null>(null)
 const deletingProxy = ref<Proxy | null>(null)
+const batchDeleting = ref(false)
 const showQualityReportDialog = ref(false)
 const qualityReportProxy = ref<Proxy | null>(null)
 const qualityReport = ref<ProxyQualityCheckResult | null>(null)
@@ -2063,12 +2063,14 @@ const confirmDelete = async () => {
 }
 
 const confirmBatchDelete = async () => {
+  if (batchDeleting.value) return
   const ids = Array.from(selectedProxyIds.value)
   if (ids.length === 0) {
     showBatchDeleteDialog.value = false
     return
   }
 
+  batchDeleting.value = true
   try {
     const result = await adminAPI.proxies.batchDelete(ids)
     const deleted = result.deleted_ids?.length || 0
@@ -2080,12 +2082,14 @@ const confirmBatchDelete = async () => {
       appStore.showInfo(t('admin.proxies.batchDeleteSkipped', { skipped }))
     }
 
-    clearSelectedProxies()
+    removeSelectedProxies(result.deleted_ids || [])
     showBatchDeleteDialog.value = false
     loadProxies()
   } catch (error: any) {
     appStore.showError(error.response?.data?.detail || t('admin.proxies.batchDeleteFailed'))
     console.error('Error batch deleting proxies:', error)
+  } finally {
+    batchDeleting.value = false
   }
 }
 

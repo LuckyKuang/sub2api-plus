@@ -235,6 +235,40 @@ describe('admin BackupView 分卷备份', () => {
     expect(document.body.textContent).not.toContain('admin.backup.actions.downloadParts')
   })
 
+  it('requires restore confirmation and a password before issuing one non-duplicated request', async () => {
+    listBackups.mockResolvedValue({ items: [baseRecord('completed')] })
+    const wrapper = mountBackupView()
+    const vm = wrapper.vm as any
+    await flushPromises()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const prompt = vi.spyOn(window, 'prompt').mockReturnValue('secret')
+    await vm.restoreBackup('completed')
+    expect(restoreBackup).not.toHaveBeenCalled()
+    expect(prompt).not.toHaveBeenCalled()
+
+    confirm.mockReturnValue(true)
+    prompt.mockReturnValue('')
+    await vm.restoreBackup('completed')
+    expect(restoreBackup).not.toHaveBeenCalled()
+
+    prompt.mockReturnValue('secret')
+    let rejectRestore!: (error: Error) => void
+    restoreBackup.mockReturnValueOnce(new Promise((_, reject) => { rejectRestore = reject }))
+    const first = vm.restoreBackup('completed')
+    await vm.restoreBackup('completed')
+    expect(restoreBackup).toHaveBeenCalledOnce()
+    expect(restoreBackup).toHaveBeenCalledWith('completed', 'secret')
+    rejectRestore(new Error('restore unavailable'))
+    await first
+
+    expect(showError).toHaveBeenCalledWith('restore unavailable')
+    expect(vm.restoringId).toBe('')
+    expect(vm.backups[0].restore_status).toBeUndefined()
+    confirm.mockRestore()
+    prompt.mockRestore()
+    wrapper.unmount()
+  })
+
   it('运行中的备份不显示删除入口', async () => {
     listBackups.mockResolvedValue({
       items: [{ ...baseRecord('running'), status: 'running', progress: 'uploading' }],

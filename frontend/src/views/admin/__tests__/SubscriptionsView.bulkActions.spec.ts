@@ -93,6 +93,28 @@ describe('subscription bulk operations', () => {
     expect(list).toHaveBeenCalledTimes(2)
   })
 
+  it('ignores an obsolete subscription list response without dropping current selection', async () => {
+    await select([1])
+    let resolveOlder!: (value: unknown) => void
+    list.mockReset()
+    list
+      .mockReturnValueOnce(new Promise(resolve => { resolveOlder = resolve }))
+      .mockResolvedValueOnce({ items: [{ ...rows[0], id: 2, user_id: 22, user: { email: 'newest@example.com' } }], total: 1, pages: 1 })
+    const vm = wrapper.vm as any
+    const older = vm.loadSubscriptions()
+    await vm.loadSubscriptions()
+    expect(vm.subscriptions.map((subscription: { id: number }) => subscription.id)).toEqual([2])
+    expect(vm.selectedIds).toEqual([])
+    expect(list.mock.calls[0][3].signal.aborted).toBe(true)
+
+    resolveOlder({ items: [rows[1]], total: 1, pages: 1 })
+    await older
+    expect(vm.subscriptions.map((subscription: { id: number }) => subscription.id)).toEqual([2])
+    expect(vm.pagination.total).toBe(1)
+    expect(vm.loading).toBe(false)
+    expect(showError).not.toHaveBeenCalled()
+  })
+
   it('disables operations that do not apply to the selected status', async () => {
     await select([3])
     for (const action of ['extend', 'reset_quota', 'revoke']) {

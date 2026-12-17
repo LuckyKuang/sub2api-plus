@@ -15,6 +15,8 @@ import type { BillingRatePolicy } from '@/types/billingRate'
 const {
   listGroups,
   duplicateGroup,
+  deleteGroup,
+  updateSortOrder,
   createGroup,
   updateGroup,
   getModelAllowlistCandidates,
@@ -29,6 +31,8 @@ const {
 } = vi.hoisted(() => ({
   listGroups: vi.fn(),
   duplicateGroup: vi.fn(),
+  deleteGroup: vi.fn(),
+  updateSortOrder: vi.fn(),
   createGroup: vi.fn(),
   updateGroup: vi.fn(),
   getModelAllowlistCandidates: vi.fn(),
@@ -53,15 +57,15 @@ vi.mock('@/api/admin', () => ({
       list: listGroups,
       getById: getGroupById,
       duplicate: duplicateGroup,
+      delete: deleteGroup,
+      updateSortOrder,
       getModelAllowlistCandidates,
       getUsageSummary,
       getCapacitySummary,
       getLiveCapability,
       getAll: vi.fn(),
       create: createGroup,
-      update: updateGroup,
-      delete: vi.fn(),
-      updateSortOrder: vi.fn()
+      update: updateGroup
     },
     accounts: {
       list: listAccounts,
@@ -202,6 +206,8 @@ describe('GroupsView duplicate action', () => {
     for (const fn of [
       listGroups,
       duplicateGroup,
+      deleteGroup,
+      updateSortOrder,
       createGroup,
       updateGroup,
       getModelAllowlistCandidates,
@@ -233,6 +239,8 @@ describe('GroupsView duplicate action', () => {
       name: 'Primary (Copy)',
       status: 'inactive'
     })
+    deleteGroup.mockResolvedValue(undefined)
+    updateSortOrder.mockResolvedValue(undefined)
     getModelAllowlistCandidates.mockResolvedValue([])
     getUsageSummary.mockResolvedValue([])
     getCapacitySummary.mockResolvedValue([])
@@ -1058,6 +1066,57 @@ describe('GroupsView duplicate action', () => {
     } finally {
       wrapper.unmount()
       vi.useRealTimers()
+    }
+  })
+
+  it('keeps a failed deletion open for retry and removes the group only after success', async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      vm.handleDelete(sourceGroup)
+      deleteGroup.mockRejectedValueOnce({ response: { data: { detail: 'group is in use' } } })
+      await vm.confirmDelete()
+      expect(deleteGroup).toHaveBeenCalledWith(42)
+      expect(showError).toHaveBeenCalledWith('group is in use')
+      expect(vm.showDeleteDialog).toBe(true)
+      expect(vm.deletingGroup).toEqual(sourceGroup)
+      expect(listGroups).toHaveBeenCalledTimes(1)
+
+      await vm.confirmDelete()
+      expect(deleteGroup.mock.calls).toEqual([[42], [42]])
+      expect(vm.showDeleteDialog).toBe(false)
+      expect(vm.deletingGroup).toBeNull()
+      expect(listGroups).toHaveBeenCalledTimes(2)
+      expect(showSuccess).toHaveBeenCalledWith('admin.groups.groupDeleted')
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('reopens sorting from current server order and preserves the draft after a failed save', async () => {
+    const second = { ...sourceGroup, id: 43, name: 'Second', sort_order: 20 }
+    vi.mocked(adminAPI.groups.getAll).mockResolvedValue([second, sourceGroup])
+    updateSortOrder.mockRejectedValueOnce({ response: { data: { detail: 'ordering conflict' } } })
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      await vm.openSortModal()
+      expect(vm.sortableGroups.map((group: AdminGroup) => group.id)).toEqual([42, 43])
+      vm.sortableGroups.reverse()
+      await vm.saveSortOrder()
+      expect(updateSortOrder).toHaveBeenCalledWith([{ id: 43, sort_order: 0 }, { id: 42, sort_order: 10 }])
+      expect(vm.showSortModal).toBe(true)
+      expect(vm.sortableGroups.map((group: AdminGroup) => group.id)).toEqual([43, 42])
+      expect(showError).toHaveBeenCalledWith('ordering conflict')
+
+      await vm.saveSortOrder()
+      expect(vm.showSortModal).toBe(false)
+      expect(vm.sortableGroups).toEqual([])
+      expect(showSuccess).toHaveBeenCalledWith('admin.groups.sortOrderUpdated')
+    } finally {
+      wrapper.unmount()
     }
   })
 

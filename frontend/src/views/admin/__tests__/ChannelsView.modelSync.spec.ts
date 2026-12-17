@@ -130,6 +130,32 @@ describe('ChannelsView pricing model sync', () => {
     wrapper.unmount()
   })
 
+  it('keeps the newest channel list when an older request resolves last', async () => {
+    const wrapper = mountView()
+    try {
+      await flushPromises()
+      let resolveOlder!: (value: unknown) => void
+      listChannels.mockReset()
+      listChannels
+        .mockReturnValueOnce(new Promise(resolve => { resolveOlder = resolve }))
+        .mockResolvedValueOnce({ items: [{ id: 2, name: 'newest channel' }], total: 1 })
+      const vm = wrapper.vm as any
+      const older = vm.loadChannels()
+      await vm.loadChannels()
+      expect(vm.channels.map((channel: { name: string }) => channel.name)).toEqual(['newest channel'])
+      expect(listChannels.mock.calls[0][3].signal.aborted).toBe(true)
+
+      resolveOlder({ items: [{ id: 1, name: 'obsolete channel' }], total: 1 })
+      await older
+      expect(vm.channels.map((channel: { name: string }) => channel.name)).toEqual(['newest channel'])
+      expect(vm.pagination.total).toBe(1)
+      expect(vm.loading).toBe(false)
+      expect(showError).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('blocks additional syncs while one request is in flight and adds its models once', async () => {
     let resolveSync!: (value: SyncPricingModelsResult) => void
     syncPricingModels.mockReturnValue(new Promise(resolve => { resolveSync = resolve }))

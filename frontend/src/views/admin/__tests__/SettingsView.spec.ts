@@ -67,14 +67,22 @@ const {
   getWebSearchEmulationConfig,
   updateWebSearchEmulationConfig,
   getAdminApiKey,
+  regenerateAdminApiKey,
+  deleteAdminApiKey,
+  testSmtpConnection,
+  sendTestEmail,
   getOverloadCooldownSettings,
+  updateOverloadCooldownSettings,
   getRateLimit429CooldownSettings,
   updateRateLimit429CooldownSettings,
   getPanelRateLimitSettings,
   updatePanelRateLimitSettings,
   getStreamTimeoutSettings,
+  updateStreamTimeoutSettings,
   getRectifierSettings,
+  updateRectifierSettings,
   getBetaPolicySettings,
+  updateBetaPolicySettings,
   getOllamaCloudUsageSettings,
   updateOllamaCloudUsageSettings,
   getGroups,
@@ -99,7 +107,12 @@ const {
   getWebSearchEmulationConfig: vi.fn(),
   updateWebSearchEmulationConfig: vi.fn(),
   getAdminApiKey: vi.fn(),
+  regenerateAdminApiKey: vi.fn(),
+  deleteAdminApiKey: vi.fn(),
+  testSmtpConnection: vi.fn(),
+  sendTestEmail: vi.fn(),
   getOverloadCooldownSettings: vi.fn(),
+  updateOverloadCooldownSettings: vi.fn(),
   getRateLimit429CooldownSettings: vi.fn(),
   updateRateLimit429CooldownSettings: vi.fn(),
   getPanelRateLimitSettings: vi.fn().mockResolvedValue({
@@ -111,8 +124,11 @@ const {
   }),
   updatePanelRateLimitSettings: vi.fn().mockImplementation(async (payload) => payload),
   getStreamTimeoutSettings: vi.fn(),
+  updateStreamTimeoutSettings: vi.fn(),
   getRectifierSettings: vi.fn(),
+  updateRectifierSettings: vi.fn(),
   getBetaPolicySettings: vi.fn(),
+  updateBetaPolicySettings: vi.fn(),
   getOllamaCloudUsageSettings: vi.fn().mockResolvedValue({
     enabled: false,
     interval_minutes: 60,
@@ -173,14 +189,22 @@ vi.mock("@/api", () => ({
       getWebSearchEmulationConfig,
       updateWebSearchEmulationConfig,
       getAdminApiKey,
+      regenerateAdminApiKey,
+      deleteAdminApiKey,
+      testSmtpConnection,
+      sendTestEmail,
       getOverloadCooldownSettings,
+      updateOverloadCooldownSettings,
       getRateLimit429CooldownSettings,
       updateRateLimit429CooldownSettings,
       getPanelRateLimitSettings,
       updatePanelRateLimitSettings,
       getStreamTimeoutSettings,
+      updateStreamTimeoutSettings,
       getRectifierSettings,
+      updateRectifierSettings,
       getBetaPolicySettings,
+      updateBetaPolicySettings,
       getRegistrationEmailBlacklist: vi.fn().mockResolvedValue({ emails: [], max: 20000 }),
       resetWebSearchUsage: vi.fn().mockResolvedValue({}),
       testWebSearchEmulation: vi.fn().mockResolvedValue({ success: true }),
@@ -1081,6 +1105,460 @@ describe("admin SettingsView parser and cancellation boundaries", () => {
   })
 })
 
+describe("admin SettingsView second-wave panel workflows", () => {
+  beforeEach(() => {
+    getSettings.mockReset().mockResolvedValue({ ...baseSettingsResponse });
+    updateSettings.mockReset().mockResolvedValue({});
+    getWebSearchEmulationConfig.mockReset().mockResolvedValue({ enabled: false, providers: [] });
+    updateWebSearchEmulationConfig.mockReset().mockResolvedValue({ enabled: false, providers: [] });
+    getAdminApiKey.mockReset().mockResolvedValue({ exists: false, masked_key: "" });
+    regenerateAdminApiKey.mockReset();
+    deleteAdminApiKey.mockReset();
+    testSmtpConnection.mockReset();
+    sendTestEmail.mockReset();
+    getGroups.mockReset().mockResolvedValue([]);
+    getProviders.mockReset().mockResolvedValue({ data: [] });
+    listProxies.mockReset().mockResolvedValue({ items: [] });
+    getOverloadCooldownSettings.mockReset().mockResolvedValue({ enabled: true, cooldown_minutes: 10 });
+    updateOverloadCooldownSettings.mockReset().mockImplementation(async payload => payload);
+    getRateLimit429CooldownSettings.mockReset().mockResolvedValue({ enabled: true, cooldown_seconds: 5 });
+    updateRateLimit429CooldownSettings.mockReset().mockImplementation(async payload => payload);
+    getStreamTimeoutSettings.mockReset().mockResolvedValue({ enabled: true, action: "temp_unsched", temp_unsched_minutes: 5, threshold_count: 3, threshold_window_minutes: 10 });
+    updateStreamTimeoutSettings.mockReset().mockImplementation(async payload => payload);
+    getRectifierSettings.mockReset().mockResolvedValue({ enabled: true, thinking_signature_enabled: true, thinking_budget_enabled: true, apikey_signature_enabled: false, apikey_signature_patterns: [] });
+    updateRectifierSettings.mockReset().mockImplementation(async payload => payload);
+    getBetaPolicySettings.mockReset().mockResolvedValue({ rules: [] });
+    updateBetaPolicySettings.mockReset().mockImplementation(async payload => payload);
+    showError.mockReset();
+    showSuccess.mockReset();
+  });
+
+  it("moves tab selection and focus with arrows, boundaries, Home, and End without saving", async () => {
+    const wrapper = mountView(document.body);
+    const raf = vi.spyOn(window, "requestAnimationFrame").mockImplementation(callback => {
+      callback(0);
+      return 1;
+    });
+    try {
+      await flushPromises();
+      const general = wrapper.get("#settings-tab-general");
+      expect(general.attributes("aria-selected")).toBe("true");
+      await general.trigger("keydown", { key: "ArrowLeft" });
+      expect(wrapper.get("#settings-tab-backup").attributes("aria-selected")).toBe("true");
+      expect(document.activeElement).toBe(wrapper.get("#settings-tab-backup").element);
+      expect(wrapper.get('[data-test="settings-save-bar"]').exists()).toBe(true);
+      await wrapper.get("#settings-tab-backup").trigger("keydown", { key: "ArrowRight" });
+      expect(wrapper.get("#settings-tab-general").attributes("aria-selected")).toBe("true");
+      await general.trigger("keydown", { key: "End" });
+      expect(wrapper.get("#settings-tab-backup").attributes("aria-selected")).toBe("true");
+      await wrapper.get("#settings-tab-backup").trigger("keydown", { key: "ArrowDown" });
+      expect(wrapper.get("#settings-tab-general").attributes("aria-selected")).toBe("true");
+      await general.trigger("keydown", { key: "Home" });
+      expect(general.attributes("aria-selected")).toBe("true");
+      await general.trigger("keydown", { key: "Enter" });
+      expect(general.attributes("aria-selected")).toBe("true");
+      expect(updateSettings).not.toHaveBeenCalled();
+      expect(updateOutboundIdentity).not.toHaveBeenCalled();
+    } finally {
+      raf.mockRestore();
+      wrapper.unmount();
+    }
+  });
+
+  it("adds, reorders, removes, and persists custom menu items and endpoints", async () => {
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      vm.form.custom_menu_items = [
+        { id: "docs", label: "Docs", icon_svg: "", url: "https://docs.example.test", visibility: "user", sort_order: 0, hide_open_button: false },
+        { id: "status", label: "Status", icon_svg: "", url: "https://status.example.test", visibility: "admin", sort_order: 1, hide_open_button: true },
+      ];
+      await nextTick();
+      const menuCard = wrapper.findAll(".card").find(card => card.text().includes("admin.settings.customMenu.title"))!;
+      expect(menuCard.exists()).toBe(true);
+      const endpointCard = wrapper.findAll(".card").find(card => card.text().includes("admin.settings.site.customEndpoints.title"))!;
+      await menuCard.findAll("button").find(button => button.text().includes("admin.settings.customMenu.add"))!.trigger("click");
+      expect(vm.form.custom_menu_items.map((item: any) => item.sort_order)).toEqual([0, 1, 2]);
+      vm.moveMenuItem(0, 1);
+      expect(vm.form.custom_menu_items.map((item: any) => item.id)).toEqual(["status", "docs", ""]);
+      expect(vm.form.custom_menu_items.map((item: any) => item.sort_order)).toEqual([0, 1, 2]);
+      vm.moveMenuItem(2, 1);
+      vm.moveMenuItem(0, -1);
+      expect(vm.form.custom_menu_items.map((item: any) => item.id)).toEqual(["status", "docs", ""]);
+      vm.removeMenuItem(1);
+      expect(vm.form.custom_menu_items.map((item: any) => item.id)).toEqual(["status", ""]);
+      expect(vm.form.custom_menu_items.map((item: any) => item.sort_order)).toEqual([0, 1]);
+      await endpointCard.findAll("button").find(button => button.text().includes("admin.settings.site.customEndpoints.add"))!.trigger("click");
+      const endpoint = vm.form.custom_endpoints[0];
+      endpoint.name = "Status";
+      endpoint.endpoint = "https://status.example.test/health";
+      endpoint.description = "Health";
+      await wrapper.get("form").trigger("submit.prevent");
+      await flushPromises();
+      expect(updateSettings).toHaveBeenCalledWith(expect.objectContaining({
+        custom_menu_items: [
+          { id: "status", label: "Status", icon_svg: "", url: "https://status.example.test", visibility: "admin", sort_order: 0, hide_open_button: true },
+          { id: "", label: "", icon_svg: "", url: "", visibility: "user", sort_order: 1 },
+        ],
+        custom_endpoints: [{ name: "Status", endpoint: "https://status.example.test/health", description: "Health" }],
+      }));
+    } finally { wrapper.unmount(); }
+  });
+
+  it("normalizes agreement documents, rejects duplicate routes, and forbids removing the last enabled document", async () => {
+    getSettings.mockResolvedValue({ ...baseSettingsResponse, login_agreement_enabled: true, login_agreement_documents: [
+      { id: " Terms ", title: " Terms ", content_md: " # Terms " },
+      { id: "", title: "Privacy", content_md: " # Privacy " },
+      { id: "", title: "", content_md: "" },
+    ] });
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await wrapper.get("#settings-tab-agreement").trigger("click");
+      const removeButtons = wrapper.findAll(".card").find(card => card.text().includes("协议文档"))!.findAll("button").filter(button => button.classes().includes("text-red-400"));
+      expect(removeButtons.every(button => button.attributes("disabled") === undefined)).toBe(true);
+      vm.form.login_agreement_documents = [{ id: "terms", title: "Terms", content_md: "Terms" }];
+      await nextTick();
+      expect(wrapper.findAll(".card").find(card => card.text().includes("协议文档"))!.findAll("button").filter(button => button.classes().includes("text-red-400"))[0].attributes("disabled")).toBeDefined();
+      vm.form.login_agreement_documents = [
+        { id: " Terms ", title: " Terms ", content_md: " # Terms " },
+        { id: "", title: "Privacy", content_md: " # Privacy " },
+        { id: "", title: "", content_md: "" },
+      ];
+      await nextTick();
+      vm.form.login_agreement_documents[1].id = "terms";
+      await wrapper.get("form").trigger("submit.prevent");
+      await flushPromises();
+      expect(updateSettings).not.toHaveBeenCalled();
+      expect(showError).toHaveBeenCalledWith("登录条款文档路由不能重复：/legal/terms");
+      vm.form.login_agreement_documents[1].id = "privacy";
+      await wrapper.get("form").trigger("submit.prevent");
+      await flushPromises();
+      expect(updateSettings).toHaveBeenCalledWith(expect.objectContaining({
+        login_agreement_mode: "modal",
+        login_agreement_documents: [
+          { id: "terms", title: "Terms", content_md: "# Terms" },
+          { id: "privacy", title: "Privacy", content_md: "# Privacy" },
+        ],
+      }));
+      vm.removeLoginAgreementDocument(0);
+      expect(vm.form.login_agreement_documents).toHaveLength(1);
+      vm.form.login_agreement_documents.push({ id: "", title: "Fallback", content_md: "" });
+      await wrapper.get("form").trigger("submit.prevent");
+      await flushPromises();
+      expect(updateSettings.mock.calls.at(-1)![0].login_agreement_documents[1].id).toBe("fallback");
+    } finally { wrapper.unmount(); }
+  });
+
+  it("loads only active subscription groups and assigns each available group once to global and source defaults", async () => {
+    getSettings.mockResolvedValue({ ...baseSettingsResponse, default_subscriptions: [{ group_id: 1, validity_days: 30 }] });
+    getGroups.mockResolvedValue([
+      { id: 1, name: "Pro", status: "active", subscription_type: "subscription" },
+      { id: 2, name: "Team", status: "active", subscription_type: "subscription" },
+      { id: 3, name: "Inactive", status: "inactive", subscription_type: "subscription" },
+      { id: 4, name: "Standard", status: "active", subscription_type: "standard" },
+    ]);
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      expect(vm.subscriptionGroups.map((group: any) => group.id)).toEqual([1, 2]);
+      await openUsersTab(wrapper);
+      expect(wrapper.get(".default-sub-group-select").exists()).toBe(true);
+      vm.addDefaultSubscription();
+      vm.addDefaultSubscription();
+      expect(vm.form.default_subscriptions).toEqual([{ group_id: 1, validity_days: 30 }, { group_id: 2, validity_days: 30 }]);
+      vm.addAuthSourceDefaultSubscription("email");
+      expect(vm.authSourceDefaults.email.subscriptions).toEqual([{ group_id: 1, validity_days: 30 }]);
+      vm.addAuthSourceDefaultSubscription("email");
+      expect(vm.authSourceDefaults.email.subscriptions.map((item: any) => item.group_id)).toEqual([1, 2]);
+      vm.removeDefaultSubscription(0);
+      vm.removeAuthSourceDefaultSubscription("email", 0);
+      await wrapper.get("form").trigger("submit.prevent");
+      await flushPromises();
+      expect(updateSettings).toHaveBeenCalledWith(expect.objectContaining({
+        default_subscriptions: [{ group_id: 2, validity_days: 30 }],
+        auth_source_default_email_subscriptions: [{ group_id: 2, validity_days: 30 }],
+      }));
+    } finally { wrapper.unmount(); }
+  });
+
+  it("keeps admin API key state intact on cancelled or failed writes and clears it only after confirmed deletion", async () => {
+    getAdminApiKey.mockResolvedValue({ exists: true, masked_key: "sk-old...1234" });
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    try {
+      await flushPromises();
+      await openSecurityTab(wrapper);
+      expect(wrapper.text()).toContain("sk-old...1234");
+      await vm.regenerateAdminApiKey();
+      await vm.deleteAdminApiKey();
+      expect(regenerateAdminApiKey).not.toHaveBeenCalled();
+      expect(deleteAdminApiKey).not.toHaveBeenCalled();
+      confirm.mockReturnValue(true);
+      regenerateAdminApiKey.mockRejectedValueOnce(new Error("denied"));
+      await vm.regenerateAdminApiKey();
+      expect(vm.adminApiKeyExists).toBe(true);
+      expect(vm.adminApiKeyMasked).toBe("sk-old...1234");
+      expect(vm.newAdminApiKey).toBe("");
+      expect(vm.adminApiKeyOperating).toBe(false);
+      deleteAdminApiKey.mockRejectedValueOnce(new Error("denied"));
+      await vm.deleteAdminApiKey();
+      expect(vm.adminApiKeyExists).toBe(true);
+      expect(vm.newAdminApiKey).toBe("");
+      expect(vm.adminApiKeyOperating).toBe(false);
+    } finally { confirm.mockRestore(); wrapper.unmount(); }
+  });
+
+  it("displays and copies a regenerated key, then removes the secret after confirmed deletion", async () => {
+    getAdminApiKey.mockResolvedValue({ exists: true, masked_key: "sk-old...1234" });
+    regenerateAdminApiKey.mockResolvedValue({ key: "sk-new-secret-5678" });
+    deleteAdminApiKey.mockResolvedValue({});
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await openSecurityTab(wrapper);
+      await vm.regenerateAdminApiKey();
+      expect(vm.adminApiKeyMasked).toBe("sk-new-sec...5678");
+      expect(wrapper.text()).toContain("sk-new-secret-5678");
+      vm.copyNewKey();
+      await flushPromises();
+      expect(writeText).toHaveBeenCalledWith("sk-new-secret-5678");
+      writeText.mockRejectedValueOnce(new Error("clipboard denied"));
+      vm.copyNewKey();
+      await flushPromises();
+      expect(showError).toHaveBeenLastCalledWith("common.copyFailed");
+      await vm.deleteAdminApiKey();
+      expect(vm.adminApiKeyExists).toBe(false);
+      expect(vm.adminApiKeyMasked).toBe("");
+      expect(vm.newAdminApiKey).toBe("");
+      expect(wrapper.text()).not.toContain("sk-new-secret-5678");
+      await vm.regenerateAdminApiKey();
+      expect(regenerateAdminApiKey).toHaveBeenCalledOnce();
+    } finally { confirm.mockRestore(); wrapper.unmount(); }
+  });
+
+  it("tests SMTP and sends email with only explicitly edited passwords, recovering from failures", async () => {
+    getSettings.mockResolvedValue({ ...baseSettingsResponse, email_verify_enabled: true, smtp_host: "smtp.example.test", smtp_port: 2525, smtp_username: "mailer", smtp_password_configured: true, smtp_from_email: "noreply@example.test", smtp_from_name: "Sub2API" });
+    let resolveSmtp!: (value: { message: string }) => void;
+    testSmtpConnection.mockReturnValueOnce(new Promise(resolve => { resolveSmtp = resolve; }));
+    testSmtpConnection.mockRejectedValueOnce(new Error("connection refused"));
+    sendTestEmail.mockRejectedValueOnce(new Error("recipient rejected"));
+    sendTestEmail.mockResolvedValueOnce({ message: "Delivered" });
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await wrapper.get("#settings-tab-email").trigger("click");
+      const testButton = wrapper.findAll("button").find(button => button.text().includes("admin.settings.smtp.testConnection"))!;
+      await testButton.trigger("click");
+      expect(testButton.attributes("disabled")).toBeDefined();
+      expect(testSmtpConnection).toHaveBeenLastCalledWith({ smtp_host: "smtp.example.test", smtp_port: 2525, smtp_username: "mailer", smtp_password: "", smtp_use_tls: true });
+      resolveSmtp({ message: "SMTP ready" });
+      await flushPromises();
+      expect(showSuccess).toHaveBeenLastCalledWith("SMTP ready");
+      await vm.testSmtpConnection();
+      expect(showError).toHaveBeenLastCalledWith("error");
+      expect(vm.testingSmtp).toBe(false);
+      await vm.sendTestEmail();
+      expect(sendTestEmail).not.toHaveBeenCalled();
+      vm.testEmailAddress = "admin@example.test";
+      await vm.sendTestEmail();
+      expect(sendTestEmail).toHaveBeenLastCalledWith(expect.objectContaining({ email: "admin@example.test", smtp_password: "" }));
+      expect(vm.sendingTestEmail).toBe(false);
+      vm.smtpPasswordManuallyEdited = true;
+      vm.form.smtp_password = "replacement";
+      await vm.sendTestEmail();
+      expect(sendTestEmail).toHaveBeenLastCalledWith(expect.objectContaining({ smtp_password: "replacement" }));
+      expect(showSuccess).toHaveBeenLastCalledWith("Delivered");
+    } finally { wrapper.unmount(); }
+  });
+
+  it("saves gateway cooldowns independently and preserves rejected drafts for retry", async () => {
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await openGatewayTab(wrapper);
+      vm.overloadCooldownForm.cooldown_minutes = 25;
+      updateOverloadCooldownSettings.mockRejectedValueOnce(new Error("rejected"));
+      await vm.saveOverloadCooldownSettings();
+      expect(vm.overloadCooldownForm.cooldown_minutes).toBe(25);
+      expect(vm.overloadCooldownSaving).toBe(false);
+      expect(updateRateLimit429CooldownSettings).not.toHaveBeenCalled();
+      expect(showError).toHaveBeenLastCalledWith("error");
+      await vm.saveOverloadCooldownSettings();
+      expect(updateOverloadCooldownSettings).toHaveBeenLastCalledWith({ enabled: true, cooldown_minutes: 25 });
+      vm.rateLimit429CooldownForm.enabled = false;
+      await vm.saveRateLimit429CooldownSettings();
+      expect(updateRateLimit429CooldownSettings).toHaveBeenCalledWith({ enabled: false, cooldown_seconds: 5 });
+      expect(showSuccess).toHaveBeenCalledTimes(2);
+    } finally { wrapper.unmount(); }
+  });
+
+  it("keeps fail-safe gateway defaults when optional reads fail and retries stream writes", async () => {
+    getOverloadCooldownSettings.mockRejectedValue(new Error("offline"));
+    getRateLimit429CooldownSettings.mockRejectedValue(new Error("offline"));
+    getStreamTimeoutSettings.mockRejectedValue(new Error("offline"));
+    updateStreamTimeoutSettings.mockRejectedValueOnce(new Error("rejected"));
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await openGatewayTab(wrapper);
+      expect(vm.overloadCooldownLoading).toBe(false);
+      expect(vm.rateLimit429CooldownLoading).toBe(false);
+      expect(vm.streamTimeoutLoading).toBe(false);
+      expect(vm.overloadCooldownForm).toEqual({ enabled: true, cooldown_minutes: 10 });
+      expect(vm.rateLimit429CooldownForm).toEqual({ enabled: true, cooldown_seconds: 5 });
+      expect(vm.streamTimeoutForm).toEqual({ enabled: true, action: "temp_unsched", temp_unsched_minutes: 5, threshold_count: 3, threshold_window_minutes: 10 });
+      vm.streamTimeoutForm.action = "error";
+      await vm.saveStreamTimeoutSettings();
+      expect(vm.streamTimeoutForm.action).toBe("error");
+      expect(vm.streamTimeoutSaving).toBe(false);
+      await vm.saveStreamTimeoutSettings();
+      expect(updateStreamTimeoutSettings).toHaveBeenLastCalledWith({ enabled: true, action: "error", temp_unsched_minutes: 5, threshold_count: 3, threshold_window_minutes: 10 });
+      expect(showSuccess).toHaveBeenCalledWith("admin.settings.streamTimeout.saved");
+    } finally { wrapper.unmount(); }
+  });
+
+  it("normalizes legacy rectifier patterns and preserves beta drafts when saving fails", async () => {
+    getRectifierSettings.mockResolvedValue({ enabled: true, thinking_signature_enabled: true, thinking_budget_enabled: true, apikey_signature_enabled: true, apikey_signature_patterns: null });
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await openGatewayTab(wrapper);
+      expect(vm.rectifierForm.apikey_signature_patterns).toEqual([]);
+      vm.rectifierForm.apikey_signature_patterns = [" sk-* ", "", "  "];
+      await vm.saveRectifierSettings();
+      expect(updateRectifierSettings).toHaveBeenCalledWith({ enabled: true, thinking_signature_enabled: true, thinking_budget_enabled: true, apikey_signature_enabled: true, apikey_signature_patterns: [" sk-* "] });
+      vm.betaPolicyForm.rules = [{ beta_token: "context-1m-2025-08-07", action: "pass", scope: "oauth", error_message: "No", model_whitelist: [" claude-opus-4-6 ", ""], fallback_action: "block", fallback_error_message: "Fallback" }];
+      updateBetaPolicySettings.mockRejectedValueOnce(new Error("rejected"));
+      await vm.saveBetaPolicySettings();
+      expect(vm.betaPolicyForm.rules[0].model_whitelist).toEqual([" claude-opus-4-6 ", ""]);
+      expect(vm.betaPolicySaving).toBe(false);
+      updateBetaPolicySettings.mockResolvedValueOnce({ rules: [] });
+      await vm.saveBetaPolicySettings();
+      expect(updateBetaPolicySettings).toHaveBeenLastCalledWith({ rules: [{ beta_token: "context-1m-2025-08-07", action: "pass", scope: "oauth", error_message: "No", model_whitelist: [" claude-opus-4-6 "], fallback_action: "block", fallback_error_message: "Fallback" }] });
+      expect(vm.betaPolicyForm.rules).toEqual([]);
+      vm.betaPolicyForm.rules = [{ beta_token: "fast-mode-2026-02-01", action: "block", scope: "all", error_message: "No", model_whitelist: [], fallback_action: "filter", fallback_error_message: "Hidden" }];
+      await vm.saveBetaPolicySettings();
+      expect(updateBetaPolicySettings.mock.calls.at(-1)![0].rules[0].fallback_action).toBeUndefined();
+      expect(updateBetaPolicySettings.mock.calls.at(-1)![0].rules[0].fallback_error_message).toBeUndefined();
+    } finally { wrapper.unmount(); }
+  });
+
+  it("keeps web-search drafts after failed saves and normalizes numeric quotas on retry", async () => {
+    getWebSearchEmulationConfig.mockRejectedValueOnce(new Error("offline"));
+    updateWebSearchEmulationConfig.mockRejectedValueOnce(new Error("rejected"));
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await openGatewayTab(wrapper);
+      vm.webSearchConfig.providers = [{ type: "brave", api_key: " key ", quota_limit: "100", quota_used: 25, subscribed_at: "2026-01-02", proxy_url: " http://proxy.example.test:8080 " }];
+      expect(await vm.saveWebSearchConfig()).toBe(false);
+      expect(vm.webSearchConfig.providers[0].api_key).toBe(" key ");
+      expect(vm.webSearchConfig.providers[0].quota_limit).toBe("100");
+      updateWebSearchEmulationConfig.mockResolvedValueOnce({ enabled: true, providers: [] });
+      expect(await vm.saveWebSearchConfig()).toBe(true);
+      expect(updateWebSearchEmulationConfig).toHaveBeenLastCalledWith({ enabled: false, providers: [{ type: "brave", api_key: " key ", quota_limit: 100, quota_used: 25, subscribed_at: "2026-01-02", proxy_url: " http://proxy.example.test:8080 " }] });
+      expect(showError).toHaveBeenLastCalledWith("error");
+    } finally { wrapper.unmount(); }
+  });
+
+  it("surfaces provider reorder failures, reloads server order, and forbids an empty delete", async () => {
+    getProviders.mockResolvedValue({ data: [{ id: 9, name: "Provider", enabled: true, supported_types: ["alipay"], sort_order: 0 }] });
+    updateProvider.mockRejectedValueOnce(new Error("rejected"));
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await openPaymentTab(wrapper);
+      await vm.handleReorderProviders([{ id: 9, sort_order: 4 }]);
+      expect(getProviders).toHaveBeenCalledTimes(2);
+      expect(showError).toHaveBeenCalledWith("error");
+      expect(vm.providers[0].sort_order).toBe(0);
+      await vm.handleDeleteProvider();
+      expect(deleteProvider).not.toHaveBeenCalled();
+      vm.confirmDeleteProvider({ id: 9 });
+      deleteProvider.mockRejectedValueOnce(new Error("rejected"));
+      await vm.handleDeleteProvider();
+      expect(vm.showDeleteProviderDialog).toBe(true);
+      expect(vm.deletingProviderId).toBe(9);
+      deleteProvider.mockResolvedValueOnce({});
+      await vm.handleDeleteProvider();
+      expect(vm.showDeleteProviderDialog).toBe(false);
+      expect(vm.deletingProviderId).toBeNull();
+      expect(getProviders).toHaveBeenCalledTimes(3);
+    } finally { wrapper.unmount(); }
+  });
+
+  it("discards stale affiliate search results and recovers from cancelled or failed resets", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    listAffiliateUsers.mockResolvedValue({ items: [], total: 0 });
+    updateAffiliateUser.mockRejectedValueOnce(new Error("rejected"));
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await openUsersTab(wrapper);
+      vm.affiliateModal.open = true;
+      vm.affiliateModal.userQuery = "old";
+      let resolveOld!: (value: any[]) => void;
+      lookupAffiliateUsers.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve; }));
+      vm.onAffiliateUserSearchInput();
+      await vi.advanceTimersByTimeAsync(300);
+      vm.affiliateModal.userQuery = "new";
+      lookupAffiliateUsers.mockResolvedValueOnce([{ id: 8, email: "new@example.test" }]);
+      vm.onAffiliateUserSearchInput();
+      await vi.advanceTimersByTimeAsync(300);
+      resolveOld([{ id: 1, email: "old@example.test" }]);
+      await flushPromises();
+      expect(vm.affiliateModal.userResults).toEqual([{ id: 8, email: "new@example.test" }]);
+      let rejectStale!: (reason: Error) => void;
+      vm.affiliateModal.userQuery = "stale-error";
+      lookupAffiliateUsers.mockReturnValueOnce(new Promise((_, reject) => { rejectStale = reject; }));
+      vm.onAffiliateUserSearchInput();
+      await vi.advanceTimersByTimeAsync(300);
+      vm.affiliateModal.userQuery = "current";
+      lookupAffiliateUsers.mockResolvedValueOnce([{ id: 9, email: "current@example.test" }]);
+      vm.onAffiliateUserSearchInput();
+      await vi.advanceTimersByTimeAsync(300);
+      const errorsBeforeStaleFailure = showError.mock.calls.length;
+      rejectStale(new Error("stale failure"));
+      await flushPromises();
+      expect(vm.affiliateModal.userResults).toEqual([{ id: 9, email: "current@example.test" }]);
+      expect(showError).toHaveBeenCalledTimes(errorsBeforeStaleFailure);
+      vm.selectAffiliateUser(vm.affiliateModal.userResults[0]);
+      expect(vm.affiliateModal.selectedUser.id).toBe(9);
+      vm.closeAffiliateModal();
+      expect(vm.affiliateModal.open).toBe(false);
+      vm.affiliateState.entries = [{ user_id: 9, email: "user@example.test", aff_code: "CODE", aff_rebate_rate_percent: 12 }];
+      const reset = vi.fn().mockResolvedValue({});
+      vm.openAffiliateConfirm("Reset", "Sure", "Reset", reset);
+      const listCallsBeforeCancel = listAffiliateUsers.mock.calls.length;
+      vm.cancelAffiliateConfirm();
+      await vm.handleAffiliateConfirm();
+      expect(reset).not.toHaveBeenCalled();
+      expect(listAffiliateUsers).toHaveBeenCalledTimes(listCallsBeforeCancel);
+      vm.openAffiliateConfirm("Clear", "Sure", "Clear", async () => updateAffiliateUser(9, { clear_rebate_rate: true }));
+      await vm.handleAffiliateConfirm();
+      expect(updateAffiliateUser).toHaveBeenCalledWith(9, { clear_rebate_rate: true });
+      expect(vm.affiliateConfirmDialog.show).toBe(false);
+      expect(showError).toHaveBeenLastCalledWith("error");
+    } finally { vi.useRealTimers(); wrapper.unmount(); }
+  });
+});
+
 describe("admin SettingsView email domain quota copy", () => {
   it("documents the email domain quota and empty-whitelist behavior in both locales", () => {
     expect(zhCommon.auth.emailDomainRegistrationLimit).toContain("主流邮箱");
@@ -1118,12 +1596,20 @@ describe("admin SettingsView payment visible method controls", () => {
     getWebSearchEmulationConfig.mockReset();
     updateWebSearchEmulationConfig.mockReset();
     getAdminApiKey.mockReset();
+    regenerateAdminApiKey.mockReset();
+    deleteAdminApiKey.mockReset();
+    testSmtpConnection.mockReset();
+    sendTestEmail.mockReset();
     getOverloadCooldownSettings.mockReset();
+    updateOverloadCooldownSettings.mockReset();
     getRateLimit429CooldownSettings.mockReset();
     updateRateLimit429CooldownSettings.mockReset();
     getStreamTimeoutSettings.mockReset();
+    updateStreamTimeoutSettings.mockReset();
     getRectifierSettings.mockReset();
+    updateRectifierSettings.mockReset();
     getBetaPolicySettings.mockReset();
+    updateBetaPolicySettings.mockReset();
     getOllamaCloudUsageSettings.mockReset();
     updateOllamaCloudUsageSettings.mockReset();
     getGroups.mockReset();
@@ -1160,6 +1646,7 @@ describe("admin SettingsView payment visible method controls", () => {
       enabled: true,
       cooldown_minutes: 10,
     });
+    updateOverloadCooldownSettings.mockImplementation(async payload => payload);
     getRateLimit429CooldownSettings.mockResolvedValue({
       enabled: true,
       cooldown_seconds: 5,
@@ -1182,6 +1669,7 @@ describe("admin SettingsView payment visible method controls", () => {
     getBetaPolicySettings.mockResolvedValue({
       rules: [],
     });
+    updateBetaPolicySettings.mockImplementation(async payload => payload);
     getOllamaCloudUsageSettings.mockResolvedValue({
       enabled: false,
       interval_minutes: 60,
@@ -2692,12 +3180,20 @@ describe("admin SettingsView wechat connect controls", () => {
     getWebSearchEmulationConfig.mockReset();
     updateWebSearchEmulationConfig.mockReset();
     getAdminApiKey.mockReset();
+    regenerateAdminApiKey.mockReset();
+    deleteAdminApiKey.mockReset();
+    testSmtpConnection.mockReset();
+    sendTestEmail.mockReset();
     getOverloadCooldownSettings.mockReset();
+    updateOverloadCooldownSettings.mockReset();
     getRateLimit429CooldownSettings.mockReset();
     updateRateLimit429CooldownSettings.mockReset();
     getStreamTimeoutSettings.mockReset();
+    updateStreamTimeoutSettings.mockReset();
     getRectifierSettings.mockReset();
+    updateRectifierSettings.mockReset();
     getBetaPolicySettings.mockReset();
+    updateBetaPolicySettings.mockReset();
     getGroups.mockReset();
     listProxies.mockReset();
     getProviders.mockReset();
@@ -2735,6 +3231,7 @@ describe("admin SettingsView wechat connect controls", () => {
       enabled: true,
       cooldown_minutes: 10,
     });
+    updateOverloadCooldownSettings.mockImplementation(async payload => payload);
     getRateLimit429CooldownSettings.mockResolvedValue({
       enabled: true,
       cooldown_seconds: 5,
@@ -2757,6 +3254,7 @@ describe("admin SettingsView wechat connect controls", () => {
     getBetaPolicySettings.mockResolvedValue({
       rules: [],
     });
+    updateBetaPolicySettings.mockImplementation(async payload => payload);
     getGroups.mockResolvedValue([]);
     listProxies.mockResolvedValue({
       items: [],
@@ -2945,12 +3443,20 @@ describe("admin SettingsView platform quota matrix", () => {
     getWebSearchEmulationConfig.mockReset();
     updateWebSearchEmulationConfig.mockReset();
     getAdminApiKey.mockReset();
+    regenerateAdminApiKey.mockReset();
+    deleteAdminApiKey.mockReset();
+    testSmtpConnection.mockReset();
+    sendTestEmail.mockReset();
     getOverloadCooldownSettings.mockReset();
+    updateOverloadCooldownSettings.mockReset();
     getRateLimit429CooldownSettings.mockReset();
     updateRateLimit429CooldownSettings.mockReset();
     getStreamTimeoutSettings.mockReset();
+    updateStreamTimeoutSettings.mockReset();
     getRectifierSettings.mockReset();
+    updateRectifierSettings.mockReset();
     getBetaPolicySettings.mockReset();
+    updateBetaPolicySettings.mockReset();
     getGroups.mockReset();
     listProxies.mockReset();
     getProviders.mockReset();

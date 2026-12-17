@@ -682,6 +682,7 @@ async function handleFileSelected(event: Event): Promise<void> {
   const target = event.target as HTMLInputElement;
   const file = target.files?.[0];
   target.value = "";
+  if (uploading.value || busyID.value !== null) return;
   if (!file || !file.name.toLowerCase().endsWith(".s2plugin")) {
     appStore.showError(t("admin.plugins.fileRequired"));
     return;
@@ -722,6 +723,7 @@ function setRollout(id: number, event: Event): void {
 }
 
 async function enablePlugin(plugin: PluginInstallation): Promise<void> {
+  if (uploading.value || busyID.value !== null) return;
   let acceptUntested = false;
   if (!plugin.compatibility.tested) {
     acceptUntested = window.confirm(t("admin.plugins.confirmUntested"));
@@ -746,6 +748,7 @@ async function enablePlugin(plugin: PluginInstallation): Promise<void> {
 }
 
 async function disablePlugin(plugin: PluginInstallation): Promise<void> {
+  if (uploading.value || busyID.value !== null) return;
   if (!window.confirm(t("admin.plugins.confirmDisable"))) return;
   busyID.value = plugin.id;
   try {
@@ -760,6 +763,7 @@ async function disablePlugin(plugin: PluginInstallation): Promise<void> {
 }
 
 async function uninstallPlugin(plugin: PluginInstallation): Promise<void> {
+  if (uploading.value || busyID.value !== null) return;
   if (!window.confirm(t("admin.plugins.confirmUninstall"))) return;
   busyID.value = plugin.id;
   try {
@@ -774,6 +778,7 @@ async function uninstallPlugin(plugin: PluginInstallation): Promise<void> {
 }
 
 async function testPlugin(plugin: PluginInstallation): Promise<void> {
+  if (uploading.value || busyID.value !== null) return;
   busyID.value = plugin.id;
   try {
     const result = await pluginStepUp.run(() =>

@@ -209,6 +209,42 @@ describe('管理员插件页二次验证', () => {
     expect(enablePlugin).toHaveBeenCalledWith(7, 100, false)
   })
 
+  it('serializes plugin mutations and uploads without losing failure feedback', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+    let resolveEnable!: (value: unknown) => void
+    enablePlugin.mockReturnValueOnce(new Promise(resolve => { resolveEnable = resolve }))
+    const first = vm.enablePlugin(plugin)
+    await vm.enablePlugin(plugin)
+    await vm.testPlugin(plugin)
+    expect(enablePlugin).toHaveBeenCalledOnce()
+    expect(testPlugin).not.toHaveBeenCalled()
+
+    resolveEnable(plugin)
+    await first
+    await flushPromises()
+    expect(vm.busyID).toBeNull()
+
+    const input = wrapper.get('input[type="file"]')
+    Object.defineProperty(input.element, 'files', {
+      configurable: true,
+      value: [new File(['plugin'], 'transport.s2plugin', { type: 'application/zip' })],
+    })
+    let rejectUpload!: (error: Error) => void
+    uploadPlugin.mockReturnValueOnce(new Promise((_, reject) => { rejectUpload = reject }))
+    const uploadEvent = new Event('change')
+    Object.defineProperty(uploadEvent, 'target', { value: input.element })
+    const upload = vm.handleFileSelected(uploadEvent)
+    await vm.handleFileSelected(uploadEvent)
+    expect(uploadPlugin).toHaveBeenCalledOnce()
+    rejectUpload(new Error('signature rejected'))
+    await upload
+    expect(showError).toHaveBeenCalledWith('signature rejected')
+    expect(vm.uploading).toBe(false)
+    expect(input.element).toHaveProperty('value', '')
+  })
+
   it('keeps plugin mutations cancellable and restores controls after failures', async () => {
     listPlugins.mockResolvedValue([{ ...plugin, bindings: [{ ...plugin.bindings[0], enabled: true }] }])
     const wrapper = mountView()
