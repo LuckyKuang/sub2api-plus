@@ -40,6 +40,24 @@ describe('PendingOAuthCreateAccountForm', () => {
   function verifyChallenge() { fireEvent.click(screen.getByText('Verify')) }
   function implicitSubmit() { fireEvent.submit(field('submit').closest('form')!) }
 
+  it('coalesces pending submissions and restores the form after failure', async () => {
+    let finish!: () => void
+    submit.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve }))
+    mount()
+    fireEvent.click(field('submit'))
+    expect(field('submit')).toBeDisabled()
+    expect(field('submit')).toHaveTextContent('common.processing')
+    implicitSubmit()
+    expect(submit).toHaveBeenCalledTimes(1)
+    await act(async () => finish())
+    expect(field('submit')).toBeEnabled()
+    submit.mockRejectedValueOnce(new Error('create failed'))
+    await act(async () => implicitSubmit())
+    expect(useAppStore.getState().toasts).toMatchObject([{ type: 'error', message: 'create failed' }])
+    expect(field('submit')).toBeEnabled()
+    expect(field('password')).toHaveValue('sample')
+  })
+
   it('does not restart the code cooldown after switching away during a send', async () => {
     vi.useFakeTimers()
     let complete!: () => void

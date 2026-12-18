@@ -16,7 +16,17 @@ const mocks = vi.hoisted(() => ({
   grokRefresh: vi.fn(), grokSSO: vi.fn(), exchangeCode: vi.fn(), webSearch: vi.fn(), tlsProfiles: vi.fn(),
   simpleMode: { value: true },
   identity: { id: 7, name: 'Workspace identity' },
+  setups: [] as Record<string, any>[],
 }))
+
+vi.mock('@/lib/vueCompat', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/vueCompat')>()
+  return { ...actual, useSetup: (setup: Parameters<typeof actual.useSetup>[0], props: unknown) => {
+    const state = actual.useSetup(setup, props)
+    mocks.setups.push(state)
+    return state
+  } }
+})
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }))
 vi.mock('@/lib/vueCompatServices', async (importOriginal) => ({
@@ -1050,4 +1060,164 @@ describe('second wave: advanced credential validation and cancellation', () => {
   async function openAnthropicKeyForRisk() {
     mountModal(); await clickText('admin.accounts.claudeConsole'); await fillName(); await fillApiKey('sk-ant-synthetic')
   }
+})
+
+describe('CreateAccountModal provider and credential parity boundaries', () => {
+  const setup = () => mocks.setups.filter(state => typeof state.buildOpenAIExtra === 'function').at(-1)!
+  const providers = [
+    ['anthropic', 'https://api.anthropic.com', 'sk-ant-...'],
+    ['openai', 'https://api.openai.com', 'sk-proj-...'],
+    ['gemini', 'https://generativelanguage.googleapis.com', 'AQ.Ab...'],
+    ['kimi', 'https://api.moonshot.cn/v1', 'sk-...'],
+    ['zhipu', 'https://open.bigmodel.cn/api/paas/v4', '<api-key>.<secret>'],
+    ['deepseek', 'https://api.deepseek.com', 'sk-...'],
+    ['stepfun', 'https://api.stepfun.com/v1', 'sk-...'],
+    ['minimax', 'https://api.minimaxi.com/v1', 'sk-...'],
+    ['opencode_go', 'https://opencode.ai/zen/v1', 'sk-...'],
+    ['typesafe', 'https://api.typesafe.ai', 'ts-...'],
+  ] as const
+
+  it.each(providers)('renders %s API-key requirements without sending credentials', async (platform, baseUrl, placeholder) => {
+    mountModal()
+    const state = setup()
+    await act(async () => {
+      state.form.platform = platform; state.form.type = 'apikey'; state.accountCategory.value = 'apikey'
+      state.form.name = `${platform} key`; state.apiKeyValue.value = 'secret'
+    })
+    expect(document.querySelector('form#create-account-form')).not.toBeNull()
+    expect(state.apiKeyBaseUrlPlaceholder.value).toBe(baseUrl)
+    expect(state.apiKeyValuePlaceholder.value).toBe(placeholder)
+    expect(state.form.credentials.api_key).toBeUndefined()
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('renders OAuth titles and advanced alternatives without creating accounts', async () => {
+    mountModal()
+    const state = setup()
+    for (const [platform, title] of [
+      ['openai', 'admin.accounts.oauth.openai.title'], ['gemini', 'admin.accounts.oauth.gemini.title'],
+      ['antigravity', 'admin.accounts.oauth.antigravity.title'], ['grok', 'admin.accounts.oauth.grok.title'],
+      ['anthropic', 'admin.accounts.oauth.title'],
+    ]) {
+      await act(async () => { state.form.platform = platform; state.step.value = 2 })
+      expect(state.oauthStepTitle.value).toBe(title)
+      expect(document.body).toHaveTextContent(title)
+    }
+    await act(async () => { state.form.platform = 'gemini'; state.accountCategory.value = 'service_account' })
+    await act(async () => { state.vertexAuthMode.value = 'apikey' })
+    expect(state.vertexUsesApiKey.value).toBe(true)
+    await act(async () => { state.vertexAuthMode.value = 'service_account' })
+    expect(state.vertexUsesApiKey.value).toBe(false)
+    await act(async () => { state.form.platform = 'antigravity'; state.antigravityAccountType.value = 'upstream' })
+    expect(state.buildAntigravityExtra?.()).toBeUndefined()
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('builds provider extras without retired compatibility keys', () => {
+    mountModal()
+    const state = setup()
+    state.form.platform = 'openai'; state.accountCategory.value = 'oauth-based'; state.form.type = 'oauth'; state.form.group_ids = [1, 2]
+    state.openaiResponsesWebSocketV2Mode.value = 'passthrough'; state.openaiOAuthSessionSharingEnabled.value = true
+    state.openaiFlattenNamespacesEnabled.value = true; state.codexCLIOnlyEnabled.value = true
+    state.codexFingerprintMode.value = 'full'; state.codexEnvironmentTimezone.value = ' UTC '; state.codexEgressCountry.value = ' us '
+    const oauth = state.buildOpenAIExtra({ responses_websockets_v2_enabled: true, openai_ws_enabled: true, codex_cli_only_allowed_clients: ['old'], codex_cli_only_allow_app_server: true })
+    expect(oauth).toMatchObject({ openai_oauth_responses_websockets_v2_mode: 'passthrough', openai_oauth_responses_websockets_v2_enabled: true,
+      openai_oauth_session_policy: { enabled: true, allowed_group_ids: [1, 2] }, openai_responses_flatten_namespaces: true,
+      codex_cli_only: true, codex_fingerprint_mode: 'full', codex_environment_timezone: 'UTC', egress_country: 'US' })
+    for (const key of ['responses_websockets_v2_enabled', 'openai_ws_enabled', 'codex_cli_only_allowed_clients', 'codex_cli_only_allow_app_server']) expect(oauth).not.toHaveProperty(key)
+    state.accountCategory.value = 'apikey'; state.form.type = 'apikey'; state.openaiPassthroughEnabled.value = true
+    state.openaiPassthroughModelFilterEnabled.value = true; state.openaiResponsesWebSocketV2Mode.value = 'http_bridge'
+    state.openAIImagesUrlToB64JsonEnabled.value = true; state.openAIImageGenerationEnabled.value = false
+    const apiKey = state.buildOpenAIExtra({ openai_passthrough: true, codex_fingerprint_mode: 'full' })
+    expect(apiKey).toMatchObject({ openai_passthrough: true, openai_passthrough_model_filter: true, openai_apikey_responses_websockets_v2_mode: 'http_bridge', images_url_to_b64_json: true, openai_image_generation_enabled: false })
+    expect(apiKey).not.toHaveProperty('codex_fingerprint_mode')
+    expect(state.buildOpenAIExtra()).not.toHaveProperty('openai_oauth_session_policy')
+    state.form.platform = 'anthropic'; state.anthropicPassthroughEnabled.value = true
+    state.anthropicAPIKeyAuthScheme.value = 'authorization_bearer'; state.webSearchEmulationMode.value = 'always'
+    expect(state.buildAnthropicExtra({ anthropic_passthrough: true })).toEqual({ anthropic_passthrough: true, anthropic_apikey_auth_scheme: 'authorization_bearer', web_search_emulation: 'always' })
+    state.upstreamRequestIdHeader.value = ' x-request-id '
+    expect(state.withUpstreamRequestIdHeader({ a: 1 })).toEqual({ a: 1, upstream_request_id_header: 'x-request-id' })
+  })
+
+  it('normalizes pool retry counts and filters malformed or duplicate status codes', () => {
+    mountModal(); const state = setup()
+    expect(state.parsePoolModeRetryStatusCodes('')).toEqual([])
+    expect(state.parsePoolModeRetryStatusCodes('429, 401,429,99,600,403.5,foo, 503')).toEqual([401, 429, 503])
+    expect(state.normalizePoolModeRetryCount(Number.NaN)).toBe(3)
+    expect(state.normalizePoolModeRetryCount(-1)).toBe(0)
+    expect(state.normalizePoolModeRetryCount(4.9)).toBe(4)
+    expect(state.normalizePoolModeRetryCount(99)).toBe(10)
+  })
+
+  it('requires confirmation for destructive error codes and rejects duplicates', () => {
+    mountModal(); const state = setup(); const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    state.selectedErrorCodes.value = []
+    state.toggleErrorCode(429); state.addCustomErrorCode(); state.customErrorCodeInput.value = 529; state.addCustomErrorCode()
+    expect(state.selectedErrorCodes.value).toEqual([])
+    confirm.mockReturnValue(true); state.toggleErrorCode(429); state.customErrorCodeInput.value = 429; state.addCustomErrorCode()
+    state.customErrorCodeInput.value = 99; state.addCustomErrorCode()
+    expect(state.selectedErrorCodes.value).toEqual([429])
+    state.removeErrorCode(429); state.removeErrorCode(429)
+    expect(state.selectedErrorCodes.value).toEqual([])
+    confirm.mockRestore()
+  })
+
+  it('builds only valid temporary rules and applies cancellation state', () => {
+    mountModal(); const state = setup()
+    const valid = { error_code: 529, keywords: 'overload, busy; quota', duration_minutes: 30.9, description: ' test ', scope: 'model' }
+    expect(state.buildTempUnschedRules([valid, { ...valid, error_code: 99 }, { ...valid, duration_minutes: 0 }, { ...valid, keywords: ' , ; ' }]))
+      .toEqual([{ error_code: 529, keywords: ['overload', 'busy', 'quota'], duration_minutes: 30, description: 'test', scope: 'model' }])
+    state.tempUnschedEnabled.value = false
+    const credentials: Record<string, unknown> = { temp_unschedulable_enabled: true, temp_unschedulable_rules: [1] }
+    expect(state.applyTempUnschedConfig(credentials)).toBe(true); expect(credentials).toEqual({})
+    state.tempUnschedEnabled.value = true
+    expect(state.applyTempUnschedConfig(credentials)).toBe(false); expect(credentials).toEqual({})
+    state.tempUnschedRules.value = [valid]
+    expect(state.applyTempUnschedConfig(credentials)).toBe(true); expect(credentials.temp_unschedulable_enabled).toBe(true)
+    state.tempUnschedRules.value = [{ ...valid }, { ...valid }]
+    state.moveTempUnschedRule(0, 1); state.moveTempUnschedRule(0, -1)
+    expect(state.tempUnschedRules.value).toHaveLength(2)
+    state.removeTempUnschedRule(1); expect(state.tempUnschedRules.value).toHaveLength(1)
+  })
+
+  it('validates Vertex service-account JSON before exposing project identity', async () => {
+    mountModal(); const state = setup()
+    expect(state.applyVertexServiceAccountJson('')).toBe(false); expect(state.vertexProjectId.value).toBe('')
+    expect(state.applyVertexServiceAccountJson('{')).toBe(false); expect(state.applyVertexServiceAccountJson('{}')).toBe(false)
+    expect(state.applyVertexServiceAccountJson(JSON.stringify({ project_id: ' p ', client_email: ' e ', private_key: ' k ' }))).toBe(true)
+    expect(state.vertexProjectId.value).toBe('p'); expect(state.vertexClientEmail.value).toBe('e')
+    expect(JSON.parse(state.vertexServiceAccountJson.value).private_key).toBe(' k ')
+    const input = { files: [{ text: async () => '{}' }], value: 'selected' }
+    await act(async () => { await state.handleVertexServiceAccountFile({ target: input, currentTarget: input }) })
+    expect(input.value).toBe('')
+    state.vertexServiceAccountDragActive.value = true
+    await act(async () => { await state.handleVertexServiceAccountDrop({ dataTransfer: { files: [] } }) })
+    expect(state.vertexServiceAccountDragActive.value).toBe(false)
+  })
+
+  it('validates Grok upstream before OAuth and clears cancelled mixed-channel actions', async () => {
+    mountModal(); const state = setup()
+    state.grokOAuthCustomBaseUrlEnabled.value = true
+    expect(state.validateGrokOAuthUpstreamConfig()).toBe(false)
+    state.grokOAuthBaseUrl.value = 'file:///tmp'; expect(state.validateGrokOAuthUpstreamConfig()).toBe(false)
+    state.grokOAuthBaseUrl.value = ' https://upstream.test/v1 '; expect(state.validateGrokOAuthUpstreamConfig()).toBe(true)
+    const credentials: Record<string, unknown> = {}; state.applyGrokOAuthUpstreamConfig(credentials)
+    expect(credentials.base_url).toBe('https://upstream.test/v1')
+    const action = vi.fn(); state.openMixedChannelDialog({ onConfirm: action })
+    expect(state.mixedChannelWarningDetails.value).toBeNull(); expect(state.showMixedChannelWarning.value).toBe(true)
+    await act(async () => { await state.handleMixedChannelConfirm() })
+    expect(action).toHaveBeenCalledOnce(); expect(state.mixedChannelWarningAction.value).toBeNull()
+    state.openMixedChannelDialog({ response: { details: {} }, onConfirm: action })
+    expect(state.mixedChannelWarningDetails.value).toEqual({ groupName: 'Unknown', currentPlatform: 'Unknown', otherPlatform: 'Unknown' })
+    state.handleMixedChannelCancel()
+    expect(state.showMixedChannelWarning.value).toBe(false); expect(state.mixedChannelWarningAction.value).toBeNull()
+    expect(state.buildMixedChannelDetails()).toBeNull(); expect(state.needsMixedChannelCheck('openai')).toBe(false)
+  })
+
+  it('preserves existing Codex CLI preferences on untouched session import', async () => {
+    await openCodexImport()
+    await importSession()
+    expect(mocks.importSession).toHaveBeenCalledOnce()
+    expect(mocks.importSession.mock.calls[0][0].credential_extras?.codex_cli).toBeUndefined()
+  })
 })

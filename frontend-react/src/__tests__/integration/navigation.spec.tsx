@@ -5,6 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NavigationProgress } from '@/components/common/NavigationProgress'
 import { ANTI_FLICKER_DELAY, endNavigation, resetNavigationLoading, startNavigation, useNavigationLoading } from '@/composables/useNavigationLoading'
 import { prefetchRoute } from '@/app/prefetch'
+import { useRoutePrefetch } from '@/composables/useRoutePrefetch'
+
+vi.mock('@/app/prefetch', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/app/prefetch')>()
+  return { ...actual, prefetchRoute: vi.fn(actual.prefetchRoute) }
+})
 
 const loads = vi.hoisted(() => ({ keys: 0 }))
 vi.mock('@/features/user/KeysPage', () => {
@@ -23,6 +29,7 @@ function RoutePending() {
   return <Pending />
 }
 function Layout() {
+  useRoutePrefetch()
   return <><NavigationProgress /><Location /><Suspense fallback={<RoutePending />}><RouterOutlet /></Suspense></>
 }
 async function app(router: ReturnType<typeof createMemoryRouter>) {
@@ -115,11 +122,39 @@ describe('React navigation loading and prefetch integration', () => {
     expect(screen.getByText('Loading chunk failed')).toBeVisible()
   })
 
-  it('prefetches a known route once and ignores unknown routes', async () => {
+  it('prefetches the completed route once and ignores unknown routes', async () => {
     prefetchRoute('/keys')
     prefetchRoute('/keys')
     prefetchRoute('/not-a-route')
     await act(async () => { await Promise.resolve() })
     expect(loads.keys).toBe(1)
+  })
+
+  it('invokes route prefetch after navigation completes', async () => {
+    vi.mocked(prefetchRoute).mockClear()
+    const router = createMemoryRouter([{ path: '/', element: <Layout />, children: [
+      { path: 'dashboard', element: <Dashboard /> }, { path: 'keys', element: <div>Keys</div> },
+    ] }], { initialEntries: ['/dashboard'] })
+    await app(router)
+    vi.mocked(prefetchRoute).mockClear()
+    await act(async () => { await router.navigate('/keys') })
+    expect(screen.getByTestId('location')).toHaveTextContent('/keys')
+    expect(prefetchRoute).toHaveBeenCalledWith('/dashboard')
+    expect(prefetchRoute).toHaveBeenCalledWith('/usage')
+    expect(prefetchRoute).not.toHaveBeenCalledWith('/keys')
+  })
+
+  it('cancels the previous idle prefetch when navigation changes', async () => {
+    const cancel = vi.fn(); const idle = vi.fn(() => 42)
+    vi.stubGlobal('requestIdleCallback', idle); vi.stubGlobal('cancelIdleCallback', cancel)
+    const router = createMemoryRouter([{ path: '/', element: <Layout />, children: [
+      { path: 'dashboard', element: <Dashboard /> }, { path: 'keys', element: <div>Keys</div> },
+    ] }], { initialEntries: ['/dashboard'] })
+    const view = await app(router)
+    expect(idle).toHaveBeenCalledTimes(1)
+    await act(async () => { await router.navigate('/keys') })
+    expect(cancel).toHaveBeenCalledWith(42)
+    expect(idle).toHaveBeenCalledTimes(2)
+    view.unmount(); vi.unstubAllGlobals()
   })
 })

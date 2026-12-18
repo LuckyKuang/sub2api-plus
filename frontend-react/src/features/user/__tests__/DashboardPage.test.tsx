@@ -81,6 +81,16 @@ describe('Dashboard overview', () => {
     expect(screen.getByText('1.25s')).toBeVisible()
   })
 
+  it('shows an empty dashboard and no statistics after a network failure', async () => {
+    mocks.stats.mockRejectedValue(new Error('Network error'))
+    await renderUser(<DashboardPage />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Network error')
+    expect(screen.queryByTestId('dashboard-charts-panel')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('dashboard-quotas-panel')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('dashboard-recent-panel')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled()
+  })
+
   it('shows empty charts and no fake zero latency or empty quota panel', async () => {
     await renderUser(<DashboardPage />)
     await waitFor(() => expect(screen.getAllByText('No data available').length).toBeGreaterThanOrEqual(2))

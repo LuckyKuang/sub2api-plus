@@ -100,6 +100,67 @@ describe('admin RedeemPage', () => {
     ))
   })
 
+  it('keeps the generation draft and avoids a result dialog or list refresh when generation fails', async () => {
+    api.generate.mockRejectedValueOnce({ response: { data: { detail: 'quota exhausted' } } })
+    render(<RedeemPage />)
+    await screen.findByText('CODE-1')
+    await openGenerate()
+    fireEvent.change(document.querySelector<HTMLInputElement>('#generate-redeem-codes-form input[type="number"]')!, { target: { value: '42' } })
+    fireEvent.submit(form())
+    await waitFor(() => expect(api.showError).toHaveBeenCalledWith('quota exhausted'))
+    expect(screen.getByRole('dialog', { name: 'admin.redeem.generateCodesTitle' })).toBeVisible()
+    expect(document.querySelector<HTMLInputElement>('#generate-redeem-codes-form input[type="number"]')).toHaveValue(42)
+    expect(screen.queryByText('admin.redeem.generatedSuccessfully')).not.toBeInTheDocument()
+    expect(api.list).toHaveBeenCalledTimes(1)
+  })
+
+  it('cancels generation without writing and retains the draft for a retry', async () => {
+    render(<RedeemPage />)
+    await screen.findByText('CODE-1')
+    await openGenerate()
+    fireEvent.change(document.querySelector<HTMLInputElement>('#generate-redeem-codes-form input[type="number"]')!, { target: { value: '42' } })
+    fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }))
+    expect(api.generate).not.toHaveBeenCalled()
+    await openGenerate()
+    expect(document.querySelector<HTMLInputElement>('#generate-redeem-codes-form input[type="number"]')).toHaveValue(42)
+  })
+
+  it('rejects custom expiry 0 before generating a code', async () => {
+    render(<RedeemPage />)
+    await screen.findByText('CODE-1')
+    await openGenerate()
+    fireEvent.click(screen.getByRole('button', { name: 'admin.redeem.customExpiry' }))
+    fireEvent.change(screen.getByPlaceholderText('admin.redeem.customExpiryDays'), { target: { value: '0' } })
+    fireEvent.submit(form())
+    await waitFor(() => expect(api.showError).toHaveBeenCalledWith('admin.redeem.expiryDaysRequired'))
+    expect(api.generate).not.toHaveBeenCalled()
+  })
+
+  it('uses native expiry bounds to block values above 3650 without generating', async () => {
+    render(<RedeemPage />)
+    await screen.findByText('CODE-1')
+    await openGenerate()
+    fireEvent.click(screen.getByRole('button', { name: 'admin.redeem.customExpiry' }))
+    const expiry = screen.getByPlaceholderText('admin.redeem.customExpiryDays')
+    fireEvent.change(expiry, { target: { value: '3651' } })
+    expect(expiry).toBeInvalid()
+    fireEvent.click(screen.getByRole('button', { name: 'admin.redeem.generate' }))
+    expect(api.generate).not.toHaveBeenCalled()
+  })
+
+  it('ignores an obsolete list response after a newer search is issued', async () => {
+    let resolveOld!: (value: object) => void
+    api.list.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve }))
+    render(<RedeemPage />)
+    await waitFor(() => expect(api.list).toHaveBeenCalledTimes(1))
+    api.list.mockResolvedValueOnce({ items: [{ id: 9, code: 'NEW-CODE', type: 'balance', value: 1, status: 'unused', created_at: '' }], total: 1, pages: 1 })
+    fireEvent.input(screen.getByPlaceholderText('admin.redeem.searchCodes'), { target: { value: 'new' } })
+    expect(await screen.findByText('NEW-CODE')).toBeInTheDocument()
+    await act(async () => { resolveOld({ items: [{ id: 1, code: 'OLD-CODE', type: 'balance', value: 1, status: 'unused', created_at: '' }], total: 1, pages: 1 }) })
+    expect(screen.queryByText('OLD-CODE')).not.toBeInTheDocument()
+    expect(screen.getByText('NEW-CODE')).toBeInTheDocument()
+  })
+
   it('submits only checked fields for selected redeem codes', async () => {
     render(<RedeemPage />)
     const rowCheckbox = await waitFor(() => {

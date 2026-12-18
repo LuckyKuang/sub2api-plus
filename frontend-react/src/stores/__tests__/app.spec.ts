@@ -6,6 +6,10 @@ import { useAppStore, availableChannelsLayout, modelPlazaLayout } from '@/stores
 import { getPublicSettings } from '@/api/auth'
 import type { CatalogLayout, PublicSettings } from '@/types'
 import { defaultConsoleAppearance } from '@/types/appearance'
+import { checkUpdates } from '@/api/admin/system'
+import { useAuthStore } from '../auth'
+
+vi.mock('@/api/admin/system', () => ({ default: { checkUpdates: vi.fn() }, checkUpdates: vi.fn() }))
 
 function createDeferred<T>() {
   let resolve!: (value: T | PromiseLike<T>) => void
@@ -150,6 +154,33 @@ describe('useAppStore', () => {
     store().setAppearance(saved)
     expect(store().cachedPublicSettings?.console_appearance).toEqual(saved)
     expect(window.__APP_CONFIG__?.console_appearance).toEqual(saved)
+  })
+
+  it('invalidates a completed version check without clearing the visible version', async () => {
+    useAuthStore.setState({ user: { role: 'admin' } as never, token: 'admin', isAuthenticated: true, isAdmin: true })
+    vi.mocked(checkUpdates).mockResolvedValue({ current_version: '0.1.177', latest_version: '0.1.178', has_update: true, build_type: 'release', cached: false })
+    const store = useAppStore.getState
+    await store().fetchVersion()
+    store().invalidateVersionCheck()
+    expect(store().currentVersion).toBe('0.1.177')
+    expect(store().latestVersion).toBe('0.1.178')
+    expect(store().hasUpdate).toBe(false)
+    expect(store().versionLoaded).toBe(false)
+  })
+
+  it('discards a late version response after administrator logout', async () => {
+    useAuthStore.setState({ user: { role: 'admin' } as never, token: 'admin', isAuthenticated: true, isAdmin: true })
+    const deferred = createDeferred<Awaited<ReturnType<typeof checkUpdates>>>()
+    vi.mocked(checkUpdates).mockReturnValueOnce(deferred.promise)
+    const store = useAppStore.getState
+    const pending = store().fetchVersion()
+    await Promise.resolve()
+    useAuthStore.setState({ user: null, token: null, isAuthenticated: false, isAdmin: false })
+    deferred.resolve({ current_version: '0.1.177', latest_version: '0.1.178', has_update: true, build_type: 'release', cached: false })
+    await expect(pending).resolves.toBeNull()
+    expect(store().currentVersion).toBe('')
+    expect(store().versionLoaded).toBe(false)
+    expect(store().hasUpdate).toBe(false)
   })
 
   describe('Toast 消息管理', () => {

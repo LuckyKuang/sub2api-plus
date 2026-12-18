@@ -37,6 +37,39 @@ describe('PluginsPage requirements', () => {
     await Promise.resolve()
     expect(screen.getByTitle('admin.plugins.configTitle')).toHaveAttribute('src', '/current')
   })
+  // Cancellation and failure: untested rollout confirmation and failed enable writes
+  // must not change plugin state or report success.
+  it('does not enable an untested plugin when confirmation is cancelled', async () => {
+    api.list.mockResolvedValue([{ ...plugin, compatibility: { ...plugin.compatibility, tested: false } }])
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    renderWithQuery(<PluginsPage />)
+    fireEvent.click(await screen.findByText('admin.plugins.enable'))
+    expect(confirm).toHaveBeenCalledWith('admin.plugins.confirmUntested')
+    expect(api.enable).not.toHaveBeenCalled()
+    expect(screen.getByText('admin.plugins.disabled')).toBeInTheDocument()
+    confirm.mockRestore()
+  })
+
+  it('keeps a failed enable disabled and permits retry after the write rejects', async () => {
+    api.enable.mockRejectedValueOnce(new Error('enable denied'))
+    renderWithQuery(<PluginsPage />)
+    const enable = await screen.findByText('admin.plugins.enable')
+    fireEvent.click(enable)
+    await waitFor(() => expect(enable).toBeEnabled())
+    expect(screen.getByText('admin.plugins.disabled')).toBeInTheDocument()
+    expect(screen.queryByText('admin.plugins.enabled')).not.toBeInTheDocument()
+    fireEvent.click(enable)
+    await waitFor(() => expect(api.enable).toHaveBeenCalledTimes(2))
+  })
+
+  it('shows a configuration session failure without exposing an unauthenticated iframe', async () => {
+    api.createUISession.mockRejectedValueOnce(new Error('session denied'))
+    renderWithQuery(<PluginsPage />)
+    fireEvent.click(await screen.findByText('admin.plugins.configure'))
+    expect(await screen.findByText('session denied')).toBeInTheDocument()
+    expect(screen.queryByTitle('admin.plugins.configTitle')).not.toBeInTheDocument()
+  })
+
   // Boundary: plugin iframe stays sandboxed without same-origin or form capabilities.
   it('renders an opaque sandboxed iframe with no referrer', async () => {
     renderWithQuery(<PluginsPage />)

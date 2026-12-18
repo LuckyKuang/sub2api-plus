@@ -15,7 +15,7 @@ describe('FilterMultiSelect checkbox dropdown', () => {
       const [value, setValue] = useState<string[]>([])
       return <FilterMultiSelect label="Platforms" allLabel="All platforms" options={options} value={value} onChange={next => { onChange(next); setValue(next) }} />
     }
-    await renderUser(<Harness />)
+    const view = await renderUser(<Harness />)
     expect(view.container.querySelector('select')).not.toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: 'Platforms' }))
     const popup = screen.getByRole('listbox')
@@ -25,7 +25,6 @@ describe('FilterMultiSelect checkbox dropdown', () => {
     expect(openai.querySelector('small')).toHaveTextContent('2')
     await u.click(openai)
     expect(onChange).toHaveBeenLastCalledWith(['openai'])
-    view.rerender(<FilterMultiSelect label="Platforms" allLabel="All platforms" options={options} value={['openai']} onChange={onChange} />)
     expect(screen.getByRole('option', { name: /OpenAI/ })).toHaveAttribute('aria-selected', 'true')
     await u.click(gemini)
     expect(onChange).toHaveBeenLastCalledWith(['openai', 'gemini'])

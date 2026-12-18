@@ -30,7 +30,7 @@ describe('single composite model picker', () => {
 
   it('keeps search and checkboxes together, applies only on Apply and cancels local selection', async () => {
     const u = userEvent.setup()
-    const { view, anchor, dialog, onApply, onClose } = await picker()
+    const { view, anchor, onApply, onClose } = await picker()
     expect(screen.getByRole('searchbox')).toBeInTheDocument()
     expect(screen.getAllByRole('checkbox')).toHaveLength(2)
     await u.type(screen.getByRole('searchbox'), 'Alpha')

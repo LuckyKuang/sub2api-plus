@@ -12,6 +12,8 @@ vi.mock('@/api/admin/accounts', () => ({ default: { getAntigravityDefaultModelMa
 
 const modal = (platforms: string[] = ['openai'], types: string[] = ['oauth'], extra: Record<string, unknown> = {}) => <BulkEditAccountModal show accountIds={[1, 2]} selectedPlatforms={platforms as never} selectedTypes={types as never} proxies={[]} groups={[]} {...extra} />
 const byId = (id: string) => document.querySelector<HTMLElement>(`#${id}`)!
+const byTestId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!
+const flush = async () => { await act(async () => {}) }
 async function check(id: string) { await act(async () => { fireEvent.click(byId(id)) }) }
 async function choose(testid: string, label: string) {
   const user = userEvent.setup()
@@ -155,5 +157,204 @@ describe('BulkEditAccountModal payload boundaries', () => {
     await check('bulk-edit-status-enabled')
     await submit()
     expect(api.bulkUpdate).toHaveBeenLastCalledWith([1, 2], { status: 'active' })
+  })
+})
+
+describe('BulkEditAccountModal provider and model-filter parity', () => {
+  it('includes Antigravity image models and filters ordinary GPT models from whitelist candidates', async () => {
+    const user = userEvent.setup()
+    render(modal(['antigravity'], ['oauth']))
+    await user.click(document.querySelector<HTMLElement>('.cursor-pointer')!)
+    expect(screen.getByText('gemini-3.1-flash-image')).toBeVisible()
+    expect(screen.getByText('gemini-2.5-flash-image')).toBeVisible()
+    expect(screen.queryByText('gpt-5.3-codex')).toBeNull()
+    expect(api.bulkUpdate).not.toHaveBeenCalled()
+  })
+
+  it('includes Antigravity image mapping presets and filters OpenAI presets', async () => {
+    const user = userEvent.setup()
+    render(modal(['antigravity'], ['oauth']))
+    await user.click(screen.getByRole('button', { name: /admin.accounts.modelMapping/ }))
+    expect(await screen.findByText(/3\.1-Flash-Image透传/)).toBeVisible()
+    expect(screen.getByText(/3-Pro-Image→3\.1/)).toBeVisible()
+    expect(screen.queryByText('GPT-5.3 Codex Spark')).toBeNull()
+    expect(api.bulkUpdate).not.toHaveBeenCalled()
+  })
+
+  it('allows the official Grok endpoint for mixed OAuth and API-key targets', async () => {
+    render(modal(['grok'], ['apikey', 'oauth']))
+    await check('bulk-edit-base-url-enabled')
+    await act(async () => { fireEvent.change(byId('bulk-edit-base-url'), { target: { value: 'https://api.x.ai/v1' } }) })
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith([1, 2], { credentials: { base_url: 'https://api.x.ai/v1' } })
+  })
+
+  it('hides Codex fingerprint mode for setup-token targets', () => {
+    render(modal(['openai'], ['setup-token']))
+    expect(byId('bulk-codex-fingerprint-mode-enabled')).toBeNull()
+    expect(api.bulkUpdate).not.toHaveBeenCalled()
+  })
+
+  it('persists Seedance in a two-capability update', async () => {
+    render(modal(['openai'], ['apikey']))
+    await check('bulk-edit-openai-endpoint-capabilities-enabled')
+    await act(async () => { fireEvent.click(document.querySelector<HTMLElement>('[data-testid="bulk-edit-openai-endpoint-capability-embeddings"]')!) })
+    await act(async () => { fireEvent.click(document.querySelector<HTMLElement>('[data-testid="bulk-edit-openai-endpoint-capability-seedance"]')!) })
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith([1, 2], { credentials: { openai_capabilities: ['chat_completions', 'seedance'] } })
+  })
+
+  it('restores independent Responses editing after endpoint-capability modification is cleared', async () => {
+    render(modal(['openai'], ['apikey']))
+    await check('bulk-edit-openai-endpoint-capabilities-enabled')
+    await act(async () => { fireEvent.click(document.querySelector<HTMLElement>('[data-testid="bulk-edit-openai-endpoint-capability-chat_completions"]')!) })
+    await check('bulk-edit-openai-endpoint-capabilities-enabled')
+    await check('bulk-edit-openai-responses-mode-enabled')
+    expect(document.querySelector<HTMLElement>('[data-testid="bulk-edit-openai-responses-mode-select"]')?.querySelector('[role="combobox"]')).not.toBeDisabled()
+    await choose('bulk-edit-openai-responses-mode-select', 'admin.accounts.openai.responsesModeForceResponses')
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith([1, 2], { extra: { openai_responses_mode: 'force_responses' } })
+  })
+
+  it('resets newly added setting enabled states and values after close', async () => {
+    const view = render(modal(['openai'], ['apikey']))
+    await check('bulk-edit-openai-long-context-billing-enabled')
+    await act(async () => { fireEvent.click(document.querySelector<HTMLElement>('[data-testid="bulk-edit-openai-long-context-billing-toggle"]')!) })
+    await check('bulk-edit-openai-endpoint-capabilities-enabled')
+    await act(async () => { fireEvent.click(document.querySelector<HTMLElement>('[data-testid="bulk-edit-openai-endpoint-capability-chat_completions"]')!) })
+    await check('bulk-edit-openai-responses-mode-enabled')
+    view.rerender(modal(['openai'], ['apikey'], { show: false }))
+    await flush()
+    view.rerender(modal(['openai'], ['apikey']))
+    expect(byId('bulk-edit-openai-long-context-billing-enabled')).not.toBeChecked()
+    expect(document.querySelector<HTMLElement>('[data-testid="bulk-edit-openai-long-context-billing-toggle"]')).toHaveAttribute('aria-checked', 'false')
+    expect(byId('bulk-edit-openai-endpoint-capabilities-enabled')).not.toBeChecked()
+    expect(document.querySelector<HTMLElement>('[data-testid="bulk-edit-openai-endpoint-capability-chat_completions"]')).toBeChecked()
+    expect(document.querySelector<HTMLElement>('[data-testid="bulk-edit-openai-responses-mode-select"]')).toHaveTextContent('admin.accounts.openai.responsesModeAuto')
+    expect(api.bulkUpdate).not.toHaveBeenCalled()
+  })
+
+  it('reports partial success together with inherited counts', async () => {
+    api.bulkUpdate.mockResolvedValueOnce({ success: 1, failed: 1, long_context_inherited_count: 1, results: [] })
+    render(modal(['openai'], ['oauth']))
+    await check('bulk-edit-openai-long-context-billing-enabled')
+    await submit()
+    expect(notices.showError).toHaveBeenCalledWith('admin.accounts.bulkEdit.partialSuccessWithInherited')
+    expect(api.bulkUpdate).toHaveBeenCalledOnce()
+  })
+
+  it('submits Compact mode and its exclusive model mapping for filtered OpenAI targets', async () => {
+    render(modal([], [], { accountIds: [], target: { mode: 'filtered', filters: { platform: 'openai' }, previewCount: 12, selectedPlatforms: ['openai'], selectedTypes: ['oauth', 'apikey'] } }))
+    await check('bulk-edit-openai-compact-mode-enabled')
+    await choose('bulk-edit-openai-compact-mode-select', 'admin.accounts.openai.compactModeForceOn')
+    await check('bulk-edit-openai-compact-model-mapping-enabled')
+    await act(async () => { fireEvent.click(byTestId('bulk-edit-openai-compact-model-mapping-add')) })
+    const inputs = document.querySelectorAll<HTMLInputElement>('[data-testid="bulk-edit-openai-compact-model-mapping-input"]')
+    await act(async () => { fireEvent.change(inputs[0], { target: { value: 'gpt-5.4' } }); fireEvent.change(inputs[1], { target: { value: 'gpt-5.4-openai-compact' } }) })
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith({ filters: { platform: 'openai' }, extra: { openai_compact_mode: 'force_on' }, credentials: { compact_model_mapping: { 'gpt-5.4': 'gpt-5.4-openai-compact' } } })
+  })
+
+  it('bulk-enables passthrough model filtering and submits an explicit whitelist', async () => {
+    render(modal(['openai'], ['apikey']))
+    await check('bulk-edit-openai-passthrough-enabled')
+    await act(async () => { fireEvent.click(byId('bulk-edit-openai-passthrough-toggle')!) })
+    await check('bulk-edit-openai-passthrough-model-filter-enabled')
+    await act(async () => { fireEvent.click(byTestId('bulk-openai-passthrough-model-filter')) })
+    await check('bulk-edit-model-restriction-enabled')
+    const user = userEvent.setup()
+    await user.click(document.querySelector<HTMLElement>('#bulk-edit-model-restriction-body .cursor-pointer')!)
+    const rows = await screen.findAllByTestId('model-option')
+    const row = rows.find(candidate => candidate.textContent?.includes('gpt-5.6-sol'))!
+    await user.click(row.querySelector<HTMLElement>('[data-testid="select-model"]')!)
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledWith([1, 2], { extra: { openai_passthrough: true, openai_passthrough_model_filter: true }, credentials: { model_mapping: { 'gpt-5.6-sol': 'gpt-5.6-sol' } } })
+  })
+
+  it.each([['oauth', true], ['oauth', false], ['apikey', true], ['apikey', false]] as const)('sets model filtering to %s/%s without changing passthrough', async (type, enabled) => {
+    render(modal(['openai'], [type]))
+    expect(byTestId('bulk-openai-passthrough-model-filter')).toBeDisabled()
+    await check('bulk-edit-openai-passthrough-model-filter-enabled')
+    await act(async () => { fireEvent.click(byTestId('bulk-openai-passthrough-model-filter')) })
+    if (!enabled) await act(async () => { fireEvent.click(byTestId('bulk-openai-passthrough-model-filter')) })
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith([1, 2], { extra: { openai_passthrough_model_filter: enabled } })
+  })
+
+  it('updates a whitelist while preserving existing passthrough filtering', async () => {
+    render(modal(['openai'], ['oauth']))
+    await check('bulk-edit-openai-passthrough-enabled')
+    await act(async () => { fireEvent.click(byId('bulk-edit-openai-passthrough-toggle')!) })
+    await check('bulk-edit-model-restriction-enabled')
+    const user = userEvent.setup()
+    await user.click(document.querySelector<HTMLElement>('#bulk-edit-model-restriction-body .cursor-pointer')!)
+    const rows = await screen.findAllByTestId('model-option')
+    const row = rows.find(candidate => candidate.textContent?.includes('gpt-5.6-sol'))!
+    await user.click(row.querySelector<HTMLElement>('[data-testid="select-model"]')!)
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledWith([1, 2], { extra: { openai_passthrough: true }, credentials: { model_mapping: { 'gpt-5.6-sol': 'gpt-5.6-sol' } } })
+    expect(document.body).not.toHaveTextContent('admin.accounts.openai.modelRestrictionDisabledByPassthrough')
+  })
+
+  it('independently disables model filtering for filtered results', async () => {
+    render(modal([], [], { accountIds: [], target: { mode: 'filtered', filters: { platform: 'openai', status: 'active' }, previewCount: 12, selectedPlatforms: ['openai'], selectedTypes: ['oauth', 'apikey'] } }))
+    await check('bulk-edit-openai-passthrough-model-filter-enabled')
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith({ filters: { platform: 'openai', status: 'active' }, extra: { openai_passthrough_model_filter: false } })
+  })
+
+  it('omits model filtering after its modification checkbox is cleared', async () => {
+    render(modal(['openai'], ['apikey']))
+    await check('bulk-edit-openai-passthrough-model-filter-enabled')
+    await act(async () => { fireEvent.click(byTestId('bulk-openai-passthrough-model-filter')) })
+    await check('bulk-edit-openai-passthrough-model-filter-enabled')
+    await check('bulk-edit-status-enabled')
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith([1, 2], { status: 'active' })
+  })
+
+  it('resets model filtering and its modification checkbox when reopened', async () => {
+    const view = render(modal(['openai'], ['apikey']))
+    await check('bulk-edit-openai-passthrough-model-filter-enabled')
+    await act(async () => { fireEvent.click(byTestId('bulk-openai-passthrough-model-filter')) })
+    view.rerender(modal(['openai'], ['apikey'], { show: false }))
+    await flush()
+    view.rerender(modal(['openai'], ['apikey']))
+    expect(byId('bulk-edit-openai-passthrough-model-filter-enabled')).not.toBeChecked()
+    expect(byTestId('bulk-openai-passthrough-model-filter')).not.toBeChecked()
+    await check('bulk-edit-status-enabled'); await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith([1, 2], { status: 'active' })
+  })
+
+  it('shows default-tier downgrade override only for strict OpenAI API-key targets and submits true', async () => {
+    const first = render(modal(['openai'], ['oauth']))
+    expect(byId('bulk-edit-openai-ignore-default-service-tier-downgrade-enabled')).toBeNull()
+    first.unmount()
+    const second = render(modal(['openai'], ['oauth', 'apikey']))
+    expect(byId('bulk-edit-openai-ignore-default-service-tier-downgrade-enabled')).toBeNull()
+    second.unmount()
+    render(modal(['openai'], ['apikey']))
+    await check('bulk-edit-openai-ignore-default-service-tier-downgrade-enabled')
+    await act(async () => { fireEvent.click(byTestId('bulk-edit-openai-ignore-default-service-tier-downgrade-toggle')) })
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith([1, 2], { extra: { openai_ignore_default_service_tier_downgrade: true } })
+  })
+
+  it('resets filtered default-tier downgrade override on reopen and omits it after clearing modification', async () => {
+    const props = { accountIds: [], target: { mode: 'filtered', filters: { platform: 'openai', type: 'apikey' }, previewCount: 5, selectedPlatforms: ['openai'], selectedTypes: ['apikey'] } }
+    const view = render(modal([], [], props))
+    await check('bulk-edit-openai-ignore-default-service-tier-downgrade-enabled')
+    await act(async () => { fireEvent.click(byTestId('bulk-edit-openai-ignore-default-service-tier-downgrade-toggle')) })
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledWith({ filters: { platform: 'openai', type: 'apikey' }, extra: { openai_ignore_default_service_tier_downgrade: true } })
+    view.rerender(modal([], [], { ...props, show: false })); await flush(); view.rerender(modal([], [], props))
+    expect(byId('bulk-edit-openai-ignore-default-service-tier-downgrade-enabled')).not.toBeChecked()
+    expect(byTestId('bulk-edit-openai-ignore-default-service-tier-downgrade-toggle')).toHaveAttribute('aria-checked', 'false')
+    api.bulkUpdate.mockClear()
+    await check('bulk-edit-openai-ignore-default-service-tier-downgrade-enabled')
+    await act(async () => { fireEvent.click(byTestId('bulk-edit-openai-ignore-default-service-tier-downgrade-toggle')) })
+    await check('bulk-edit-openai-ignore-default-service-tier-downgrade-enabled')
+    await check('bulk-edit-status-enabled'); await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith({ filters: { platform: 'openai', type: 'apikey' }, status: 'active' })
   })
 })

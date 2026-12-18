@@ -3,6 +3,16 @@ import { act, fireEvent, screen } from '@testing-library/react'
 import { BUILTIN_PLATFORM_CATALOG, resetPlatformCatalog, setPlatformCatalog } from '@/constants/platformCatalog'
 import { account, change, click, deferred, modal, mocks, queryTestId, queryText, rerenderModal, submit, testId, text, toggleCheckbox } from './EditAccountModal.testUtils'
 
+const setups = vi.hoisted(() => [] as Record<string, any>[])
+vi.mock('@/lib/vueCompat', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/vueCompat')>()
+  return { ...actual, useSetup: (setup: Parameters<typeof actual.useSetup>[0], props: unknown) => {
+    const state = actual.useSetup(setup, props)
+    setups.push(state)
+    return state
+  } }
+})
+
 // These cases assert persisted values and forbidden side effects, not child
 // control styling. Each expected value comes from the provider save contract.
 describe('EditAccountModal provider configuration', () => {
@@ -832,5 +842,61 @@ describe('EditAccountModal second wave: credentials and provider settings', () =
     await act(async () => pending.resolve(account()))
     expect(mocks.success).not.toHaveBeenCalled()
     expect(document.querySelector('[data-tour="edit-account-form-name"]')).toHaveValue('Other')
+  })
+})
+
+describe('EditAccountModal account rendering and parsing parity', () => {
+  const setup = () => setups.filter(state => typeof state.normalizedGrokMapping === 'function').at(-1)!
+  it.each([
+    ['openai', 'apikey'], ['openai', 'oauth'], ['openai', 'setup-token'],
+    ['anthropic', 'oauth'], ['anthropic', 'setup-token'], ['gemini', 'oauth'],
+    ['gemini', 'service_account'], ['gemini', 'apikey'], ['antigravity', 'oauth'],
+    ['grok', 'oauth'], ['grok', 'apikey'], ['bedrock', 'bedrock'], ['bedrock', 'apikey'],
+  ])('renders the %s %s editor without writing on open', async (platform, type) => {
+    const value = account({ platform, type, credentials: { base_url: 'https://api.openai.com' } })
+    modal(value)
+    expect(document.querySelector('form#edit-account-form')).not.toBeNull()
+    expect(document.querySelector<HTMLInputElement>('form#edit-account-form input[type="text"]')).toHaveValue(value.name)
+    expect(mocks.update).not.toHaveBeenCalled()
+    expect(mocks.risk).not.toHaveBeenCalled()
+  })
+
+  it('switches credential modes locally without submitting or losing the account name', async () => {
+    modal(account({ id: 20, platform: 'gemini', type: 'service_account', credentials: { project_id: 'p', client_email: 'e', location: 'global' } }))
+    const state = setup()
+    await act(async () => { state.editVertexApiKey.value = 'local-only' })
+    expect(state.form.name).toBe('Account')
+    expect(state.editVertexApiKey.value).toBe('local-only')
+    expect(mocks.update).not.toHaveBeenCalled()
+  })
+
+  it('normalizes stored retry statuses and Grok model mappings', () => {
+    modal(account()); const state = setup()
+    expect(state.parsePoolModeRetryStatusCodes('')).toEqual([])
+    expect(state.parsePoolModeRetryStatusCodes('503,401,401,99,600,1.5,x')).toEqual([401, 503])
+    expect(state.formatPoolModeRetryStatusCodes(null)).toBe('')
+    expect(state.formatPoolModeRetryStatusCodes(['503', 401, 401, 99, 600, 1.5])).toBe('401, 503')
+    expect(state.normalizedGrokMapping(null)).toEqual({})
+    expect(state.normalizedGrokMapping({ ' a ': ' b ', blank: '', c: 3 })).toEqual({ a: 'b' })
+    expect(state.sameGrokMapping({ a: 'b' }, { a: 'b' })).toBe(true)
+    expect(state.sameGrokMapping({ a: 'b' }, { a: 'c' })).toBe(false)
+    expect(state.sameGrokMapping({ a: 'b' }, {})).toBe(false)
+  })
+
+  it('does not sync an in-flight catalogue twice and reports metadata warnings', async () => {
+    const value = account({ id: 5, platform: 'grok', type: 'oauth', credentials: { access_token: 'token', model_mapping: { friendly: 'grok-4.7' } } })
+    const pending = deferred<{ models: string[]; discovery_source: string; warnings: { code: string }[] }>()
+    mocks.sync.mockReturnValueOnce(pending.promise)
+    mocks.get.mockResolvedValue({ ...value, grok_model_diagnostics: { models: ['grok-new'] } })
+    modal(value); const state = setup()
+    const first = state.syncGrokDiagnostics()
+    const duplicate = state.syncGrokDiagnostics()
+    expect(mocks.sync).toHaveBeenCalledOnce()
+    await act(async () => pending.resolve({ models: ['new-id'], discovery_source: 'configured_fallback', warnings: [{ code: 'upstream_model_metadata_partial' }] }))
+    await Promise.all([first, duplicate])
+    expect(mocks.warning).toHaveBeenCalledWith('admin.accounts.syncUpstreamModelsMetadataPartial')
+    expect(state.grokDiagnostics.value.models).toEqual(['grok-new'])
+    expect(state.isGrokCatalogSyncing.value).toBe(false)
+    expect(mocks.update).not.toHaveBeenCalled()
   })
 })

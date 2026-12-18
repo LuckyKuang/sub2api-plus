@@ -281,7 +281,9 @@ describe('admin DashboardPage', () => {
 
   it('keeps a failed initial snapshot empty and recovers through its refresh action', async () => {
     // Failure: snapshot errors surface the dashboard error and no partial overview.
-    // Success: retry replaces the failed read and renders the base statistics.
+    // Success: retry after the auto-refresh backoff replaces the failed read and renders the base statistics.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 0, 15, 12, 0, 0))
     vi.spyOn(console, 'error').mockImplementation(() => {})
     mocks.getSnapshotV2.mockRejectedValueOnce(new Error('snapshot unavailable'))
     renderDashboard()
@@ -291,6 +293,7 @@ describe('admin DashboardPage', () => {
     expect(screen.queryByText('usage.totalRequests')).toBeNull()
     const retry = screen.getByRole('button', { name: 'inspection.retry' })
     expect(retry).toBeVisible()
+    vi.setSystemTime(new Date(2026, 0, 15, 12, 5, 0))
     fireEvent.click(retry)
 
     expect(await screen.findByText('usage.totalRequests')).toBeVisible()

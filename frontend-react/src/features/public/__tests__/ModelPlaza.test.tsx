@@ -219,3 +219,217 @@ describe('model plaza pricing (Vue parity)', () => {
     expect(page.container.textContent).not.toContain('$7.00')
   })
 })
+
+// Vue PlazaModelPricingTable pricing contracts: each paid tier uses the effective
+// rate, official tiers never do, and non-token meters never share token units.
+describe('model plaza pricing table missing parity', () => {
+  const ladder = [
+    { ...basePricing, min_tokens: 0, max_tokens: 272000, tier_label: '≤272K', input_price: 5e-6, output_price: 30e-6, cache_write_price: 6.25e-6, cache_read_price: 0.5e-6 },
+    { ...basePricing, min_tokens: 272000, max_tokens: null, tier_label: '>272K', input_price: 10e-6, output_price: 45e-6, cache_write_price: 12.5e-6, cache_read_price: 1e-6 },
+  ]
+  const ladderModel = (overrides: Partial<PlazaModel> = {}): PlazaModel => model('gpt-5.6-sol', 'openai', {
+    pricing: { ...basePricing, input_price: 5e-6, output_price: 30e-6, cache_write_price: 6.25e-6, cache_read_price: 0.5e-6, intervals: ladder },
+    official_pricing: { ...basePricing, input_price: 5e-6, output_price: 30e-6, cache_write_price: 6.25e-6, cache_read_price: 0.5e-6, intervals: ladder },
+    long_context_basis: 'whole_request', ...overrides,
+  })
+  const cells = (page: ReturnType<typeof render>) => Array.from(page.container.querySelector('tbody.record-group tr')!.querySelectorAll('td'))
+  const timed = (): PlazaModel => model('deepseek-chat', 'deepseek', {
+    pricing: { ...basePricing, input_price: 3e-6, output_price: 15e-6, cache_write_price: 3.75e-6, cache_read_price: 0.3e-6, intervals: [] },
+    official_pricing: { input_price: 3e-6, output_price: 15e-6, cache_write_price: 3.75e-6, cache_write_1h_price: 6e-6, cache_read_price: 0.3e-6 },
+    time_pricing: { timezone: 'Asia/Shanghai', periods: [
+      { start_time: '00:30', end_time: '08:30:00', multiplier: 0.5 },
+      { start_time: '18:00', end_time: '22:00', multiplier: 1.2 },
+    ] },
+  })
+
+  it('preserves source precision at multiplier one including cache write and read', () => {
+    const page = render(<PlazaModelPricingTable models={[ladderModel({ pricing: { ...basePricing, intervals: [] } })]} rateMultiplier={1} />)
+    expect(page.container.textContent).toContain('$5.00')
+    expect(page.container.textContent).toContain('$30.00')
+    expect(page.container.textContent).toContain('$6.25')
+    expect(page.container.textContent).toContain('$0.50')
+    expect(page.container.textContent).toContain('1x')
+  })
+  it('orders every configured reasoning level and omits unconfigured Fable charges', () => {
+    const page = render(<PlazaModelPricingTable models={[ladderModel({ name: 'claude-fable-5-1', pricing: { ...basePricing, intervals: [], reasoning_effort_multipliers: { max: 3, none: 0.5, high: 1.5 } as never } })]} rateMultiplier={1} />)
+    const badges = Array.from(page.container.querySelectorAll('[data-reasoning-effort]'))
+    expect(badges.map(badge => badge.getAttribute('data-reasoning-effort'))).toEqual(['none', 'high', 'max'])
+    expect(badges.map(badge => badge.getAttribute('title'))).toEqual(['none', 'high', 'max'].map(effort => i18next.t('modelPlaza.table.reasoningMultiplierHint', { effort, multiplier: { none: 0.5, high: 1.5, max: 3 }[effort] })))
+    page.rerender(<PlazaModelPricingTable models={[ladderModel({ name: 'claude-fable-5-1', pricing: { ...basePricing, intervals: [] } })]} rateMultiplier={1} />)
+    expect(page.container.querySelector('[data-reasoning-effort]')).toBeNull()
+  })
+  it('breaks equal official output price ties by descending model version', () => {
+    const page = render(<PlazaModelPricingTable models={[ladderModel({ name: 'gpt-5.5' }), ladderModel({ name: 'gpt-5.6-sol' })]} rateMultiplier={1} />)
+    expect(Array.from(page.container.querySelectorAll('tbody.record-group tr')).map(row => row.querySelector('td button')?.textContent)).toEqual(['gpt-5.6-sol', 'gpt-5.5'])
+  })
+  it('keeps token models ahead of image meters regardless of official price', () => {
+    const image = ladderModel({ name: 'gpt-image-2', pricing: { ...basePricing, billing_mode: 'image', per_request_price: 0.002, intervals: [] } })
+    const low = ladderModel({ name: 'gpt-5.6-luna', official_pricing: { ...basePricing, output_price: 6e-6, intervals: [] } })
+    const high = ladderModel({ name: 'gpt-5.6-terra', official_pricing: { ...basePricing, output_price: 15e-6, intervals: [] } })
+    const page = render(<PlazaModelPricingTable models={[high, image, low]} rateMultiplier={1} />)
+    expect(Array.from(page.container.querySelectorAll('tbody.record-group tr')).map(row => row.querySelector('td button')?.textContent)).toEqual(['gpt-5.6-terra', 'gpt-5.6-luna', 'gpt-image-2'])
+  })
+  it('separates paid and official headers into input output and cache columns', () => {
+    const page = render(<PlazaModelPricingTable models={[ladderModel()]} rateMultiplier={1} />)
+    const headings = Array.from(page.container.querySelectorAll('thead tr')).map(row => Array.from(row.querySelectorAll('th'), th => [th.textContent?.trim(), th.getAttribute('colspan')]))
+    expect(headings[0]).toContainEqual([expect.stringContaining(i18next.t('modelPlaza.table.paidPrice')), '3'])
+    expect(headings[0]).toContainEqual([expect.stringContaining(i18next.t('modelPlaza.table.officialPrice')), '3'])
+    expect(headings[1].map(([label]) => label)).toEqual([i18next.t('modelPlaza.table.input'), i18next.t('modelPlaza.table.output'), i18next.t('modelPlaza.table.cache'), i18next.t('modelPlaza.table.input'), i18next.t('modelPlaza.table.output'), i18next.t('modelPlaza.table.cache')])
+    expect(cells(page)).toHaveLength(8)
+  })
+  it('shows official 1h cache and dashes all official columns when absent', () => {
+    const page = render(<PlazaModelPricingTable models={[timed()]} rateMultiplier={1} />)
+    expect(cells(page)[6].textContent).toContain('(1h $6.00)')
+    page.rerender(<PlazaModelPricingTable models={[{ ...timed(), official_pricing: null }]} rateMultiplier={1} />)
+    expect(cells(page).slice(4, 6).map(cell => cell.textContent?.trim())).toEqual(['-', '-'])
+  })
+  it('keeps paid 5m and 1h cache durations separate', () => {
+    const m = timed(); m.pricing!.cache_write_1h_price = 7e-6
+    const page = render(<PlazaModelPricingTable models={[m]} rateMultiplier={1} />)
+    expect(cells(page)[3].textContent).toContain('$3.75')
+    expect(cells(page)[3].textContent).toContain('(1h $7.00)')
+  })
+  it('multiplies per-request prices without presenting token official prices', () => {
+    const m = ladderModel({ name: 'search', official_pricing: null, pricing: { ...basePricing, billing_mode: 'per_request', per_request_price: 0.04, intervals: [] } })
+    const page = render(<PlazaModelPricingTable models={[m]} rateMultiplier={0.5} />)
+    expect(cells(page)[1]).toHaveTextContent('$0.02')
+    expect(cells(page)[1]).toHaveTextContent(i18next.t('modelPlaza.table.perUnitRequest'))
+    expect(cells(page).slice(2, 5).map(cell => cell.textContent?.trim())).toEqual(['-', '-', '-'])
+  })
+  it('inlines discounted token tiers into input and output columns', () => {
+    const page = render(<PlazaModelPricingTable models={[ladderModel()]} rateMultiplier={0.5} />)
+    expect(cells(page)[1].textContent).toContain('≤272K $2.50')
+    expect(cells(page)[1].textContent).toContain('>272K $5.00')
+    expect(cells(page)[2].textContent).toContain('$15.00')
+    expect(cells(page)[2].textContent).toContain('$22.50')
+    expect(cells(page)[2].textContent).not.toContain('272K')
+  })
+  it('derives all meter tiers from base prices when only interval multipliers are set', () => {
+    const m = ladderModel({ official_pricing: null, pricing: { ...basePricing, input_price: 10e-6, output_price: 50e-6, cache_write_price: 12.5e-6, cache_write_1h_price: 12.5e-6, cache_read_price: 2e-6, intervals: [
+      { ...basePricing, min_tokens: 0, max_tokens: 272000, tier_label: '≤272K', input_price: null, output_price: null },
+      { ...basePricing, min_tokens: 272000, max_tokens: null, tier_label: '>272K', input_price: null, output_price: null, cache_write_price: null, cache_read_price: null, input_multiplier: 2, output_multiplier: 1.5, cache_write_multiplier: 2, cache_read_multiplier: 2 },
+    ] } })
+    const page = render(<PlazaModelPricingTable models={[m]} rateMultiplier={1} />)
+    expect(cells(page)[1].textContent).toContain('$10.00')
+    expect(cells(page)[1].textContent).toContain('$20.00')
+    expect(cells(page)[2].textContent).toContain('$50.00')
+    expect(cells(page)[2].textContent).toContain('$75.00')
+    expect(cells(page)[3].textContent).toContain('$12.50')
+    expect(cells(page)[3].textContent).toContain('$2.00')
+    expect(cells(page)[3].textContent).toContain('$25.00')
+    expect(cells(page)[3].textContent).toContain('$4.00')
+  })
+  it('still uses group rates for image meters when independent image rates are off', () => {
+    const m = ladderModel({ pricing: { ...basePricing, billing_mode: 'image', per_request_price: 0.2, intervals: [] } })
+    const page = render(<PlazaModelPricingTable models={[m]} rateMultiplier={0.1} imageRateIndependent={false} imageRateMultiplier={9} />)
+    expect(cells(page)[1]).toHaveTextContent('$0.02')
+    expect(cells(page).at(-1)).toHaveTextContent('0.1x')
+  })
+  it('renders image resolution chips without treating image output token price as a request meter', () => {
+    const m = ladderModel({ pricing: { ...basePricing, billing_mode: 'image', image_output_price: 3e-5, per_request_price: null, intervals: [
+      { ...basePricing, min_tokens: 0, max_tokens: null, tier_label: '1K', per_request_price: 0.01 },
+      { ...basePricing, min_tokens: 0, max_tokens: null, tier_label: '2K', per_request_price: 0.02 },
+    ] } })
+    const page = render(<PlazaModelPricingTable models={[m]} rateMultiplier={0.1} />)
+    expect(cells(page)[1].textContent).toContain('1K $0.001')
+    expect(cells(page)[1].textContent).toContain('2K $0.002')
+    expect(cells(page)[1].textContent).toContain(i18next.t('modelPlaza.table.perUnitImage'))
+    expect(page.container.textContent).not.toContain('$0.000003')
+  })
+  it('distinguishes same-named composite offers by platform badge', () => {
+    const page = render(<PlazaModelPricingTable models={[ladderModel({ platform: 'anthropic' }), ladderModel()]} platform="composite" rateMultiplier={1} />)
+    const rows = Array.from(page.container.querySelectorAll('tbody.record-group tr'))
+    expect(rows).toHaveLength(2)
+    expect(rows.map(row => row.querySelector('td')?.textContent)).toEqual(['gpt-5.6-solAnthropic', 'gpt-5.6-solOpenAI'])
+  })
+  it('aligns discounted paid cache tiers and labels tiers only in input', () => {
+    const page = render(<PlazaModelPricingTable models={[ladderModel()]} rateMultiplier={0.5} />)
+    const td = cells(page)
+    expect(Array.from(td[3].querySelectorAll('.leading-5')).map(row => row.textContent)).toEqual([
+      expect.stringContaining('$3.125'), expect.stringContaining('$6.25'),
+    ])
+    expect(td[3].textContent).toContain('$6.25')
+    expect(td[3].textContent).toContain('$0.50')
+    expect(td[1].textContent).toContain('≤272K')
+    expect(td[1].textContent).toContain('>272K')
+    expect(td[2].textContent).not.toContain('272K')
+    expect(td[3].textContent).not.toContain('272K')
+    expect(td[1].querySelectorAll('.leading-5')).toHaveLength(2)
+    expect(td[2].querySelectorAll('.leading-5')).toHaveLength(2)
+  })
+  it('keeps official tiers unmultiplied and excludes inline 1h cache', () => {
+    const page = render(<PlazaModelPricingTable models={[ladderModel()]} rateMultiplier={0.5} />)
+    const td = cells(page)
+    expect(td[4].textContent).toContain('$5.00')
+    expect(td[4].textContent).toContain('$10.00')
+    expect(td[5].textContent).toContain('$30.00')
+    expect(td[5].textContent).toContain('$45.00')
+    expect(td[6].textContent).toContain('$6.25')
+    expect(td[6].textContent).toContain('$12.50')
+    expect(td[6].textContent).not.toContain('(1h')
+  })
+  it('uses whole-request hints or marginal badge and explanation for tier labels', () => {
+    const whole = render(<PlazaModelPricingTable models={[ladderModel()]} rateMultiplier={1} />)
+    expect(Array.from(whole.container.querySelectorAll('[title]')).map(el => el.getAttribute('title'))).toContain(i18next.t('modelPlaza.table.tierHint'))
+    expect(whole.container.textContent).not.toContain(i18next.t('modelPlaza.table.marginalBadge'))
+    whole.rerender(<PlazaModelPricingTable models={[ladderModel({ long_context_basis: 'marginal' })]} rateMultiplier={1} />)
+    expect(Array.from(whole.container.querySelectorAll('[title]')).map(el => el.getAttribute('title'))).toContain(i18next.t('modelPlaza.table.tierHintMarginal'))
+    expect(whole.container.querySelector('tbody td')?.textContent).toContain(i18next.t('modelPlaza.table.marginalBadge'))
+  })
+  it('generates and sorts unlabeled tiers by ascending lower bound', () => {
+    const m = ladderModel({ pricing: { ...basePricing, intervals: [
+      { ...ladder[1], min_tokens: 1000000, tier_label: '' },
+      { ...ladder[0], min_tokens: 100000, max_tokens: 200000, tier_label: '' },
+      { ...ladder[0], max_tokens: 100000, tier_label: '' },
+      { ...ladder[1], min_tokens: 200000, max_tokens: 1000000, tier_label: '' },
+    ] } })
+    const page = render(<PlazaModelPricingTable models={[m]} rateMultiplier={1} />)
+    expect(Array.from(cells(page)[1].querySelectorAll('.leading-5')).map(row => row.textContent?.trim().split(/\s+/)[0])).toEqual(['≤100K', '≤200K', '≤1M', '>1M'])
+  })
+  it('keeps flat official prices and two paid cache rows for legacy responses without intervals', () => {
+    const page = render(<PlazaModelPricingTable models={[timed()]} rateMultiplier={1} />)
+    const td = cells(page)
+    expect(td[3].querySelectorAll('.leading-5')).toHaveLength(0)
+    expect(td[3].textContent).toContain(i18next.t('modelPlaza.table.cacheWrite'))
+    expect(td[3].textContent).toContain(i18next.t('modelPlaza.table.cacheRead'))
+    expect(td[6].textContent).toContain('(1h')
+  })
+  it('wraps base and time rows in one card with only outer corners', () => {
+    const page = render(<PlazaModelPricingTable models={[timed()]} rateMultiplier={1} />)
+    const rows = Array.from(page.container.querySelectorAll('tbody.record-group tr'))
+    expect(rows).toHaveLength(3)
+    expect(rows.map(row => Array.from(row.querySelectorAll('td'), cell => cell.getAttribute('data-record-edges')))).toEqual([
+      ['t l tl', 't', 't', 't', 't', 't', 't', 't r tr'],
+      ['l', '', '', '', '', '', '', 'r'],
+      ['b l bl', 'b', 'b', 'b', 'b', 'b', 'b', 'b r br'],
+    ])
+  })
+  it('prefixes weekday-only rows and replaces the weekend fallback hint', () => {
+    const m = timed(); m.time_pricing!.weekdays_only = true
+    const page = render(<PlazaModelPricingTable models={[m]} rateMultiplier={1} />)
+    const rows = page.container.querySelectorAll('tbody.record-group tr')
+    expect(rows[1].querySelector('td')?.textContent).toContain(i18next.t('modelPlaza.table.timePricingWeekdays'))
+    const hint = rows[1].querySelector('td [title*="Asia/Shanghai"]')?.getAttribute('title')
+    expect(hint).toContain('weekends')
+    expect(hint).toContain('On weekdays (Mon–Fri) only')
+  })
+  it('omits weekday prefix for daily time pricing', () => {
+    const page = render(<PlazaModelPricingTable models={[timed()]} rateMultiplier={1} />)
+    expect(page.container.textContent).not.toContain(i18next.t('modelPlaza.table.timePricingWeekdays'))
+    expect(page.container.querySelector('td [title*="Asia/Shanghai"]')).toBeInTheDocument()
+  })
+  it('discloses peak windows in hints without applying peak to row prices or rates', () => {
+    const window = '14:00-18:00 ×1.5 (UTC+08:00)'
+    const page = render(<PlazaModelPricingTable models={[timed()]} rateMultiplier={0.8} peakWindow={window} peakRateMultiplier={1.5} />)
+    const row = page.container.querySelectorAll('tbody.record-group tr')[1]
+    const hint = row.querySelector('td [title*="Asia/Shanghai"]')?.getAttribute('title')
+    expect(hint).toContain(window)
+    expect(hint).toContain('exclude the peak-hour rate')
+    expect(row.querySelectorAll('td')[1]).toHaveTextContent('$1.20')
+    expect(row.querySelector('td:last-child')).toHaveTextContent('0.4x')
+  })
+  it('omits peak disclosure when no window is configured', () => {
+    const page = render(<PlazaModelPricingTable models={[timed()]} rateMultiplier={1} />)
+    expect(page.container.querySelector('[title*="peak"]')?.getAttribute('title') ?? '').not.toContain(i18next.t('modelPlaza.table.timePricingRowHintPeak'))
+  })
+})

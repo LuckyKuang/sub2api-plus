@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { createRef } from 'react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { BUILTIN_PLATFORM_CATALOG, resetPlatformCatalog, setPlatformCatalog } from '@/constants/platformCatalog'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ModelWhitelistSelector from '../ModelWhitelistSelector'
 
 const api = vi.hoisted(() => ({ sync: vi.fn(), preview: vi.fn(), cn: vi.fn() }))
@@ -161,6 +163,172 @@ describe('ModelWhitelistSelector', () => {
     render(selector({ platform: 'gemini', accountId: 174 }))
     await sync(user)
     await waitFor(() => expect(notices.showError).toHaveBeenCalledWith(expect.stringContaining('Vertex API key accounts')))
+  })
+})
+
+describe('ModelWhitelistSelector upstream lifecycle parity', () => {
+  afterEach(() => resetPlatformCatalog())
+  it('preserves saved StepFun whitelist IDs alongside official candidates when editing', async () => {
+    const user = userEvent.setup()
+    render(selector({ platform: 'stepfun', accountId: 42, modelValue: ['step-private-model'] }))
+    await open(user)
+    expect(screen.getAllByTestId('select-model').map(button => button.textContent?.replace(/^S/, ''))).toEqual([
+      'step-5', 'step-5-preview', 'step-3.7-flash', 'step-3.5-flash-2603', 'step-3.5-flash', 'step-router-v1', 'step-private-model',
+    ])
+    expect(screen.getAllByText('step-private-model')[0]).toBeVisible()
+    expect(api.preview).not.toHaveBeenCalled()
+  })
+
+  it('discards a late OAuth catalog after cancellation and keeps the current selection', async () => {
+    const pending = deferred<{ models: string[] }>(); api.cn.mockReturnValueOnce(pending.promise)
+    const user = userEvent.setup()
+    const view = render(selector({ platform: 'stepfun', oauthSessionId: 'old-session', modelValue: ['step-selected'] }))
+    await sync(user)
+    view.rerender(selector({ platform: 'stepfun', modelValue: ['step-selected'] }))
+    await act(async () => pending.resolve({ models: ['step-old-account'] }))
+    await open(user)
+    expect(update).not.toHaveBeenCalled()
+    expect(screen.queryByText('step-old-account')).toBeNull()
+    expect(screen.getAllByText('step-selected')[0]).toBeVisible()
+    expect(notices.showSuccess).not.toHaveBeenCalled()
+  })
+
+  it('drops discovered options when API-key credentials change', async () => {
+    api.preview.mockResolvedValueOnce({ models: ['step-first-account'] })
+    const user = userEvent.setup()
+    const credentials = { platform: 'stepfun', type: 'apikey', api_key: 'first-key' }
+    const view = render(selector({ platform: 'stepfun', syncCredentials: credentials }))
+    await sync(user); await open(user)
+    expect(screen.getAllByText('step-first-account')[0]).toBeVisible()
+    view.rerender(selector({ platform: 'stepfun', syncCredentials: { ...credentials, api_key: 'second-key' } }))
+    await waitFor(() => expect(screen.queryByText('step-first-account')).toBeNull())
+    expect(screen.getByText('step-5')).toBeVisible()
+    expect(screen.getByText('step-5-preview')).toBeVisible()
+    expect(api.preview).toHaveBeenCalledOnce()
+  })
+
+  it.each(['anthropic', 'openai', 'gemini', 'antigravity', 'grok', 'kimi', 'zhipu', 'deepseek', 'minimax', 'opencode_go', 'command_code', 'cline'])('supports upstream sync for %s saved accounts and creation previews', platform => {
+    const view = render(selector({ platform, accountId: 46 }))
+    expect(syncButton()).toBeVisible()
+    view.unmount()
+    render(selector({ platform, syncCredentials: { platform, type: 'apikey', api_key: 'test-key' } }))
+    expect(syncButton()).toBeVisible()
+    expect(api.sync).not.toHaveBeenCalled(); expect(api.preview).not.toHaveBeenCalled()
+  })
+
+  it.each(['typesafe', 'unregistered'])('hides upstream sync for unsupported %s saved accounts and creation previews', platform => {
+    const view = render(selector({ platform, accountId: 46 }))
+    expect(screen.queryByTestId('sync-upstream-models')).toBeNull()
+    view.unmount()
+    render(selector({ platform, syncCredentials: { platform, type: 'apikey', api_key: 'test-key' } }))
+    expect(screen.queryByTestId('sync-upstream-models')).toBeNull()
+    expect(api.sync).not.toHaveBeenCalled(); expect(api.preview).not.toHaveBeenCalled()
+  })
+
+  it('requires a supported request builder for newly registered platforms', () => {
+    const view = render(selector({ platform: 'acme_router', accountId: 46 }))
+    const platforms = [...BUILTIN_PLATFORM_CATALOG.platforms, { id: 'acme_router', display_name: 'Acme Router', gateway: 'openai' as const, cn_provider: false }]
+    setPlatformCatalog({ ...BUILTIN_PLATFORM_CATALOG, platforms })
+    view.rerender(selector({ platform: 'acme_router', accountId: 46 }))
+    expect(screen.queryByTestId('sync-upstream-models')).toBeNull()
+    setPlatformCatalog({ ...BUILTIN_PLATFORM_CATALOG, platforms: platforms.map(spec => spec.id === 'acme_router' ? { ...spec, multi_protocol: { default_mode: 'default', routing: 'by_inbound', modes: [] } } : spec) })
+    view.rerender(selector({ platform: 'acme_router', accountId: 46 }))
+    expect(syncButton()).toBeVisible()
+    view.unmount()
+  })
+
+  it('still allows custom models without a mapping prop', async () => {
+    const user = userEvent.setup(); render(selector())
+    const input = screen.getByPlaceholderText('admin.accounts.enterCustomModelName')
+    await user.type(input, 'custom-model'); await user.click(screen.getByRole('button', { name: 'admin.accounts.addModel' }))
+    expect(update).toHaveBeenCalledExactlyOnceWith(['custom-model'])
+  })
+
+  it('keeps the existing model selection behavior', async () => {
+    const user = userEvent.setup(); render(selector()); await open(user)
+    const row = screen.getByText('gpt-5.6-sol').closest('[data-testid="model-option"]')!
+    await user.click(withinRow(row, 'select-model'))
+    expect(update).toHaveBeenCalledExactlyOnceWith(['gpt-5.6-sol'])
+    expect(copy).not.toHaveBeenCalled()
+  })
+
+  it('shows success and a partial warning when some capabilities were saved', async () => {
+    api.sync.mockResolvedValueOnce({ models: ['gpt-6-astra', 'gpt-image-2'], warnings: [{ code: 'upstream_model_metadata_partial' }] })
+    const user = userEvent.setup(); render(selector({ accountId: 46 })); await sync(user)
+    await waitFor(() => expect(update).toHaveBeenCalledExactlyOnceWith(['gpt-6-astra', 'gpt-image-2']))
+    expect(notices.showSuccess).toHaveBeenCalledWith('admin.accounts.syncUpstreamModelsSuccess')
+    expect(notices.showWarning).toHaveBeenCalledWith('admin.accounts.syncUpstreamModelsMetadataPartial')
+  })
+
+  it('reports a successful preview so account creation can persist metadata', async () => {
+    api.preview.mockResolvedValueOnce({ models: ['x-preview-f-free'], metadata: { 'x-preview-f-free': { id: 'x-preview-f-free', reasoning: true } } })
+    const user = userEvent.setup(); render(selector({ syncCredentials: { platform: 'openai', type: 'apikey', api_key: 'test-key' } })); await sync(user)
+    await waitFor(() => expect(synced).toHaveBeenCalledOnce())
+    expect(api.preview).toHaveBeenCalledOnce(); expect(api.sync).not.toHaveBeenCalled()
+    expect(update).toHaveBeenCalledExactlyOnceWith(['x-preview-f-free']); expect(finished).not.toHaveBeenCalled()
+  })
+
+  it('ships grok-4.7 in the bundled Grok presets', async () => {
+    const user = userEvent.setup(); render(selector({ platform: 'grok' })); await open(user)
+    const values = screen.getAllByTestId('select-model').map(button => button.textContent)
+    expect(values).toEqual(expect.arrayContaining(['grok-4.7', 'grok-4.7-latest', 'grok-4.7-fast', 'grok-4.7-build-fast']))
+  })
+
+  it('keeps appending models when a non-Grok sync omits discovery fields', async () => {
+    api.sync.mockResolvedValueOnce({ models: ['gpt-6'] })
+    const user = userEvent.setup(); render(selector({ accountId: 46 })); await sync(user)
+    await waitFor(() => expect(update).toHaveBeenCalledExactlyOnceWith(['gpt-6']))
+    expect(notices.showSuccess).toHaveBeenCalledWith('admin.accounts.syncUpstreamModelsSuccess')
+    expect(finished).toHaveBeenCalledOnce(); expect(synced).not.toHaveBeenCalled()
+  })
+
+  it('keeps creation preview on the original upstream-synced event only', async () => {
+    api.preview.mockResolvedValueOnce({ models: ['grok-4.7'], discovery_source: 'upstream' })
+    const user = userEvent.setup(); render(selector({ platform: 'grok', syncCredentials: { platform: 'grok', type: 'apikey', api_key: 'xai-test' } })); await sync(user)
+    await waitFor(() => expect(synced).toHaveBeenCalledOnce())
+    expect(api.sync).not.toHaveBeenCalled(); expect(finished).not.toHaveBeenCalled()
+    expect(update).toHaveBeenCalledExactlyOnceWith(['grok-4.7'])
+  })
+
+  it('does not mark a creation preview synced when the catalog is only a configured fallback', async () => {
+    api.preview.mockResolvedValueOnce({ models: ['composer-2.5'], discovery_source: 'configured_fallback' })
+    const user = userEvent.setup(); render(selector({ platform: 'grok', syncCredentials: { platform: 'grok', type: 'apikey', api_key: 'xai-test' } })); await sync(user)
+    await waitFor(() => expect(notices.showWarning).toHaveBeenCalledWith('admin.accounts.grokModelDiagnostics.configuredFallback'))
+    expect(update).not.toHaveBeenCalled(); expect(synced).not.toHaveBeenCalled(); expect(finished).not.toHaveBeenCalled()
+    expect(notices.showSuccess).not.toHaveBeenCalled()
+  })
+
+  it('emits completion when a saved-account sync fails so the last attempt can refresh', async () => {
+    api.sync.mockRejectedValueOnce({ status: 502, message: 'upstream unavailable' })
+    const user = userEvent.setup(); render(selector({ platform: 'grok', accountId: 46, modelValue: ['grok-4.7'] })); await sync(user)
+    await waitFor(() => expect(finished).toHaveBeenCalledOnce())
+    expect(update).not.toHaveBeenCalled(); expect(notices.showError).toHaveBeenCalledOnce(); expect(notices.showSuccess).not.toHaveBeenCalled()
+  })
+
+  it('shows the upstream sync button for OpenCode Go create-account credentials', () => {
+    render(selector({ platform: 'opencode_go', syncCredentials: { platform: 'opencode_go', type: 'apikey', base_url: 'https://opencode.ai/zen/go/v1', api_key: 'sk-test' } }))
+    expect(syncButton()).toBeVisible()
+  })
+
+  it('can hide only the built-in trigger while retaining its public sync action', async () => {
+    api.sync.mockResolvedValueOnce({ models: ['grok-4.7'], discovery_source: 'upstream' })
+    const ref = createRef<{ syncUpstreamModels: () => Promise<void> }>()
+    render(selector({ ref, platform: 'grok', accountId: 46, showSyncButton: false }))
+    expect(screen.queryByTestId('sync-upstream-models')).toBeNull()
+    await act(async () => { await ref.current!.syncUpstreamModels() })
+    expect(api.sync).toHaveBeenCalledExactlyOnceWith(46)
+    expect(update).toHaveBeenCalledExactlyOnceWith(['grok-4.7']); expect(finished).toHaveBeenCalledOnce()
+  })
+
+  it('still withholds configured fallback ids when the built-in trigger is hidden', async () => {
+    api.sync.mockResolvedValueOnce({ models: ['composer-2.5'], discovery_source: 'configured_fallback' })
+    const ref = createRef<{ syncUpstreamModels: () => Promise<void> }>()
+    render(selector({ ref, platform: 'grok', accountId: 46, modelValue: ['grok-4.7'], showSyncButton: false }))
+    await act(async () => { await ref.current!.syncUpstreamModels() })
+    expect(screen.queryByTestId('sync-upstream-models')).toBeNull()
+    expect(update).not.toHaveBeenCalled(); expect(finished).toHaveBeenCalledOnce()
+    expect(notices.showWarning).toHaveBeenCalledWith('admin.accounts.grokModelDiagnostics.configuredFallback')
+    expect(notices.showSuccess).not.toHaveBeenCalled()
   })
 })
 function withinRow(row: Element, testid: string) { const found = row.querySelector<HTMLElement>(`[data-testid="${testid}"]`); if (!found) throw new Error(`Missing ${testid}`); return found }

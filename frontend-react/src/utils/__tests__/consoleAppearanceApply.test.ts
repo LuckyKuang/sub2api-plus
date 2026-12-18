@@ -36,6 +36,32 @@ it('clamps masks independently and restores defaults for invalid inputs', () => 
   expect(root.hasAttribute('data-console-transparent-cards')).toBe(false)
 })
 
+it('preserves the exact default accent and updates the whole palette without reloading', () => {
+  applyConsoleAppearance(defaultConsoleAppearance())
+  expect(css('accent-500')).toBe('20 184 166')
+  expect(css('accent-700')).toBe('15 118 110')
+  applyConsoleAppearance({ ...defaultConsoleAppearance(), accent_color: '#f59e0b' })
+  expect(css('accent-500')).toBe('245 158 11')
+  expect(css('accent-700')).toBe('164 106 7')
+  applyConsoleAppearance({ ...defaultConsoleAppearance(), accent_color: 'url(javascript:invalid)', card_transparency: null })
+  expect(css('accent-500')).toBe('20 184 166')
+  expect(css('card-alpha')).toBe('1')
+})
+
+it('updates primary label contrast with the accent and keeps text opaque', () => {
+  applyConsoleAppearance({ ...defaultConsoleAppearance(), accent_color: '#ffff00' })
+  expect(css('primary-foreground')).toBe('#000000')
+  expect(css('primary-end')).toBe('255 255 82')
+  applyConsoleAppearance({ ...defaultConsoleAppearance(), accent_color: '#000080' })
+  expect(css('primary-foreground')).toBe('#ffffff')
+  expect(css('primary-end')).toBe('0 0 105')
+  applyConsoleAppearance({ ...defaultConsoleAppearance(), accent_color: 'invalid' })
+  expect(css('primary-foreground')).toBe('#000000')
+  expect(css('primary-end')).toBe('45 212 191')
+  expect(root.style.opacity).toBe('')
+  expect(root.style.getPropertyValue('backdrop-filter')).toBe('')
+})
+
 it('only activates loaded backgrounds, rejects stale completions and clears on error', () => {
   const images: HTMLImageElement[] = []
   vi.stubGlobal('Image', class {

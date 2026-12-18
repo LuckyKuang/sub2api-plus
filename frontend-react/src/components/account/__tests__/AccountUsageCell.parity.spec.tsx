@@ -1,0 +1,436 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import accountsAPI from '@/api/admin/accounts'
+import type { Account, AccountUsageInfo } from '@/types'
+import AccountUsageCell from '../AccountUsageCell'
+
+const { queryQuota } = vi.hoisted(() => ({ queryQuota: vi.fn() }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock('@/api/admin/accounts', () => ({ default: { getUsage: vi.fn() } }))
+vi.mock('@/api/admin/grok', () => ({ default: { queryQuota } }))
+vi.mock('../ClaudeResetCreditsCell', () => ({ ClaudeResetCreditsCell: ({ onRedeemed }: { onRedeemed: () => void }) => <button onClick={onRedeemed}>Redeemed</button> }))
+vi.mock('../OpenAIQuotaResetCell', () => ({ OpenAIQuotaResetCell: ({ account, onAccountUpdated }: { account: Account; onAccountUpdated: (account: Account) => void }) => <button data-testid="quota-reset-result" onClick={() => onAccountUpdated({ ...account, updated_at: '2026-03-07T10:01:00Z' })}>reset</button> }))
+vi.mock('../AccountQuotaInfo', () => ({ AccountQuotaInfo: () => null }))
+vi.mock('../HelpTooltip', () => ({ HelpTooltip: () => null }))
+vi.mock('../CNProviderQuotaCell', () => ({ CNProviderQuotaCell: () => <div data-testid="cn-quota-cell" /> }))
+vi.mock('../CNProviderBalanceCell', () => ({ CNProviderBalanceCell: () => <div data-testid="cn-balance-cell" /> }))
+vi.mock('../OllamaCloudUsageCell', () => ({ OllamaCloudUsageCell: ({ account, onUpdated }: { account: Account; onUpdated: (usage: NonNullable<Account['ollama_cloud_usage']>) => void }) => <button data-testid="embedded-ollama" onClick={() => onUpdated({ ...account.ollama_cloud_usage!, auto_refresh_enabled: false })}>ollama</button> }))
+vi.mock('../UsageProgressBar', () => ({ UsageProgressBar: ({ label, utilization, resetsAt, windowStats, estimatedTotalCost, remainingCapacity }: { label: string; utilization: number; resetsAt?: string | null; windowStats?: { tokens: number }; estimatedTotalCost?: number | null; remainingCapacity?: boolean }) => <div data-testid="bar" data-label={label} data-utilization={utilization} data-resets-at={resetsAt ?? ''} data-estimate={estimatedTotalCost ?? 'none'} data-remaining={String(!!remainingCapacity)} data-tokens={windowStats?.tokens ?? 'none'}>{label}|{estimatedTotalCost ?? 'none'}</div> }))
+
+const getUsage = vi.mocked(accountsAPI.getUsage)
+const makeAccount = (overrides: Partial<Account> = {}): Account => ({ id: 1, name: 'account', platform: 'antigravity', type: 'oauth', proxy_id: null, concurrency: 1, priority: 1, status: 'active', error_message: null, last_used_at: null, expires_at: null, auto_pause_on_expired: true, created_at: '2026-03-15T00:00:00Z', updated_at: '2026-03-15T00:00:00Z', schedulable: true, rate_limited_at: null, rate_limit_reset_at: null, overload_until: null, temp_unschedulable_until: null, temp_unschedulable_reason: null, session_window_start: null, session_window_end: null, session_window_status: null, ...overrides } as Account)
+const grok = (id = 4400) => makeAccount({ id, platform: 'grok', type: 'oauth', extra: {} })
+const ollama = (id: number, eligible = true): NonNullable<Account['ollama_cloud_usage']> => ({ account_id: id, eligible, configured: true, auto_refresh_enabled: true, encryption_key_configured: true, snapshot: { status: 'ok', last_attempt_at: '2026-07-23T00:00:00Z', next_refresh_at: '2026-07-23T01:00:00Z', data: { five_hour: { used_percent: 12 }, seven_day: { used_percent: 34 } } } })
+const bars = () => screen.queryAllByTestId('bar')
+const bar = (label: string) => screen.getAllByTestId('bar').find(item => item.dataset.label === label)!
+const local = (tokens: number, requests = 5) => ({ requests, tokens, cost: 0, standard_cost: 0, user_cost: 0 })
+const stats = { requests: 56, tokens: 5_715_898, cost: 2.6253228, user_cost: 0.003426 }
+
+beforeEach(() => { getUsage.mockReset(); queryQuota.mockReset(); vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })) })
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+describe('AccountUsageCell provider branch parity', () => {
+  it.each([['access_token_expired', false, 'accessTokenExpired'], ['unauthenticated', false, 'usageAuthenticationFailed'], ['unauthenticated', true, 'needsReauth']] as const)('labels Antigravity usage error %s (reauth %s)', async (errorCode, needsReauth, label) => {
+    getUsage.mockResolvedValue({ error_code: errorCode, error: 'quota unavailable', needs_reauth: needsReauth })
+    render(<AccountUsageCell account={makeAccount({ id: 6403 })} />)
+    expect(await screen.findByText(`admin.accounts.${label}`)).toBeVisible()
+    expect(document.body.textContent?.includes('admin.accounts.needsReauth')).toBe(needsReauth)
+  })
+
+  it('shows Antigravity local usage and separate account/user costs when upstream fails', async () => {
+    getUsage.mockRejectedValue(new Error('upstream quota unavailable'))
+    render(<AccountUsageCell account={makeAccount({ id: 6401 })} todayStats={stats} />)
+    expect(await screen.findByText(/56 req/)).toBeVisible()
+    expect(screen.getByTitle('usage.accountBilled')).toHaveTextContent('A $2.63')
+    expect(screen.getByTitle('usage.userBilled')).toHaveTextContent('U $0.00')
+  })
+
+  it('shows forbidden verification links and copies only a provided validation URL', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    getUsage.mockResolvedValue({ is_forbidden: true, forbidden_type: 'validation', validation_url: 'https://verify.example/account' })
+    const view = render(<AccountUsageCell account={makeAccount({ id: 6401 })} />)
+    expect(await screen.findByText('admin.accounts.forbiddenValidation')).toBeVisible()
+    expect(screen.getByTitle('admin.accounts.openVerification')).toHaveAttribute('href', 'https://verify.example/account')
+    fireEvent.click(screen.getByTitle('admin.accounts.copyLink'))
+    await waitFor(() => expect(writeText).toHaveBeenCalledExactlyOnceWith('https://verify.example/account'))
+    expect(document.body).toHaveTextContent('admin.accounts.linkCopied')
+    getUsage.mockResolvedValueOnce({ is_forbidden: true, forbidden_type: 'violation' })
+    view.rerender(<AccountUsageCell account={makeAccount({ id: 6402 })} />)
+    await waitFor(() => expect(document.body).toHaveTextContent('admin.accounts.forbiddenViolation'))
+    expect(screen.queryByTitle('admin.accounts.copyLink')).toBeNull()
+    Reflect.deleteProperty(navigator, 'clipboard')
+  })
+
+  it.each(['kimi', 'zhipu', 'deepseek', 'minimax', 'stepfun'] as const)('renders Ollama usage and skips CN cells for eligible %s API keys', async platform => {
+    render(<AccountUsageCell account={makeAccount({ id: 9002, platform, type: 'apikey', credentials: { account_mode: 'coding' }, ollama_cloud_usage: ollama(9002) })} />)
+    expect(screen.getByTestId('embedded-ollama')).toBeVisible()
+    expect(screen.queryByTestId('cn-quota-cell')).toBeNull(); expect(screen.queryByTestId('cn-balance-cell')).toBeNull()
+    expect(getUsage).not.toHaveBeenCalled()
+  })
+
+  it.each(['payg', 'coding'] as const)('shows only configured local quota for StepFun %s API key', mode => {
+    render(<AccountUsageCell account={makeAccount({ platform: 'stepfun', type: 'apikey', credentials: { account_mode: mode }, quota_daily_limit: 8, quota_daily_used: 2, quota_limit: 10, quota_used: 6 })} />)
+    expect(screen.getByText(mode === 'coding' ? 'admin.accounts.cnProviders.stepfun.usageNotConfigured' : 'admin.accounts.cnProviders.stepfun.apiKeyUsageUnsupported')).toBeVisible()
+    expect(screen.getByText('admin.accounts.cnProviders.stepfun.localQuota')).toBeVisible()
+    expect(bar('1d').dataset.utilization).toBe('25'); expect(bar('total').dataset.utilization).toBe('60')
+    expect(screen.queryByTestId('cn-quota-cell')).toBeNull()
+  })
+
+  it('labels a StepFun key without local quota and omits bars', () => {
+    render(<AccountUsageCell account={makeAccount({ platform: 'stepfun', type: 'apikey', credentials: { account_mode: 'payg' } })} />)
+    expect(screen.getByText('admin.accounts.cnProviders.stepfun.apiKeyUsageUnsupported')).toBeVisible()
+    expect(screen.queryByText('admin.accounts.cnProviders.stepfun.localQuota')).toBeNull(); expect(bars()).toHaveLength(0)
+  })
+
+  it('forwards Ollama updates through account-updated for CN platforms', () => {
+    const updated = vi.fn()
+    render(<AccountUsageCell account={makeAccount({ id: 9003, platform: 'kimi', type: 'apikey', credentials: { account_mode: 'coding' }, ollama_cloud_usage: ollama(9003) })} onAccountUpdated={updated} />)
+    fireEvent.click(screen.getByTestId('embedded-ollama'))
+    expect(updated).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 9003, ollama_cloud_usage: expect.objectContaining({ auto_refresh_enabled: false }) }))
+  })
+
+  it.each([undefined, { ...ollama(9004), eligible: false }])('keeps CN cells for ordinary Kimi API keys (%j)', usage => {
+    render(<AccountUsageCell account={makeAccount({ id: 9004, platform: 'kimi', type: 'apikey', credentials: { account_mode: 'coding' }, ollama_cloud_usage: usage })} />)
+    expect(screen.getByTestId('cn-quota-cell')).toBeVisible(); expect(screen.getByTestId('cn-balance-cell')).toBeVisible()
+    expect(screen.queryByTestId('embedded-ollama')).toBeNull()
+  })
+
+  it('renders eligible Ollama Cloud API keys without requesting generic usage', () => {
+    render(<AccountUsageCell account={makeAccount({ id: 9100, platform: 'ollama_cloud', type: 'apikey', ollama_cloud_usage: ollama(9100) })} />)
+    expect(screen.getByTestId('embedded-ollama')).toBeVisible()
+    expect(screen.queryByTestId('cn-quota-cell')).toBeNull(); expect(screen.queryByTestId('cn-balance-cell')).toBeNull()
+    expect(getUsage).not.toHaveBeenCalled()
+  })
+
+  it('renders Command Code quota and balance cells', () => {
+    render(<AccountUsageCell account={makeAccount({ id: 9103, platform: 'command_code', type: 'apikey', credentials: { api_key: 'user_test_key', account_mode: 'payg' } })} />)
+    expect(screen.getByTestId('cn-quota-cell')).toBeVisible(); expect(screen.getByTestId('cn-balance-cell')).toBeVisible()
+  })
+
+  it('shows placeholder for custom Command Code endpoints without a balance endpoint', () => {
+    render(<AccountUsageCell account={makeAccount({ id: 9105, platform: 'command_code', type: 'apikey', credentials: { api_key: 'user_test_key', account_mode: 'payg', base_url: 'https://relay.example.com/v1' } })} />)
+    expect(screen.getByTitle('admin.accounts.cnProviders.noBalanceEndpoint')).toBeVisible()
+  })
+
+  it('renders ClinePass window and credit balance cells', () => {
+    render(<AccountUsageCell account={makeAccount({ id: 9104, platform: 'cline', type: 'apikey', credentials: { api_key: 'sk-cline' } })} />)
+    expect(screen.getByTestId('cn-quota-cell')).toBeVisible(); expect(screen.getByTestId('cn-balance-cell')).toBeVisible()
+  })
+
+  it('aggregates Antigravity old and new image model usage', async () => {
+    getUsage.mockResolvedValue({ antigravity_quota: { 'gemini-2.5-flash-image': { utilization: 45, reset_time: '2026-03-01T11:00:00Z' }, 'gemini-3.1-flash-image': { utilization: 20, reset_time: '2026-03-01T10:00:00Z' }, 'gemini-3-pro-image': { utilization: 70, reset_time: '2026-03-01T09:00:00Z' } } })
+    render(<AccountUsageCell account={makeAccount({ id: 1001, platform: 'antigravity', type: 'oauth', extra: {} })} />)
+    await waitFor(() => expect(bar('admin.accounts.usageWindow.gemini3Image').dataset.utilization).toBe('70'))
+    expect(bar('admin.accounts.usageWindow.gemini3Image').dataset.resetsAt).toBe('2026-03-01T09:00:00Z')
+  })
+
+  it('shows each Antigravity quota group 5-hour and weekly window', async () => {
+    getUsage.mockResolvedValue({ antigravity_quota: { 'gemini-3-flash': { utilization: 99, reset_time: '2026-11-11T15:52:48Z' } }, antigravity_quota_groups: [
+      { key: 'gemini', name: 'Gemini Models', windows: [{ window: '5h', utilization: 60, resets_at: '2026-11-04T20:52:48Z' }, { window: 'weekly', utilization: 25, resets_at: '2026-11-11T15:52:48Z' }] },
+      { key: '3p', name: 'Claude and GPT models', windows: [{ window: '5h', utilization: 0, resets_at: null }, { window: 'weekly', utilization: 10, resets_at: '2026-11-11T15:52:48Z' }] },
+      { key: 'gemini-argon-wtu', name: 'Gemini 4 Argon', windows: [{ window: 'weekly', utilization: 20, resets_at: '2026-11-11T17:11:15Z' }] },
+    ] })
+    render(<AccountUsageCell account={makeAccount({ id: 1003, platform: 'antigravity', type: 'oauth', extra: {} })} />)
+    await waitFor(() => expect(bars()).toHaveLength(5))
+    expect(bars().map(item => [item.dataset.label, item.dataset.utilization, item.dataset.resetsAt])).toEqual([
+      ['admin.accounts.usageWindow.antigravityGemini5h', '60', '2026-11-04T20:52:48Z'], ['admin.accounts.usageWindow.antigravityGeminiWeekly', '25', '2026-11-11T15:52:48Z'],
+      ['admin.accounts.usageWindow.antigravityOther5h', '0', ''], ['admin.accounts.usageWindow.antigravityOtherWeekly', '10', '2026-11-11T15:52:48Z'],
+      ['admin.accounts.usageWindow.antigravityArgonWeekly', '20', '2026-11-11T17:11:15Z'],
+    ])
+    expect(screen.queryByText(/gemini3Flash/)).toBeNull()
+  })
+
+  it('refreshes Antigravity past the server cache on active query', async () => {
+    getUsage.mockResolvedValueOnce({ antigravity_quota_groups: [{ key: '3p', name: 'Claude and GPT models', windows: [{ window: 'weekly', utilization: 100, resets_at: '2026-11-12T03:39:37Z' }] }] })
+      .mockResolvedValueOnce({ antigravity_quota_groups: [{ key: '3p', name: 'Claude and GPT models', windows: [{ window: 'weekly', utilization: 0, resets_at: '2026-11-14T21:22:49Z' }] }] })
+    render(<AccountUsageCell account={makeAccount({ id: 1006, platform: 'antigravity', type: 'oauth', extra: {} })} />)
+    await waitFor(() => expect(bar('admin.accounts.usageWindow.antigravityOtherWeekly').dataset.utilization).toBe('100'))
+    fireEvent.click(screen.getByTestId('antigravity-active-query'))
+    await waitFor(() => expect(bar('admin.accounts.usageWindow.antigravityOtherWeekly').dataset.utilization).toBe('0'))
+    expect(getUsage).toHaveBeenLastCalledWith(1006, 'active', true)
+    expect(bar('admin.accounts.usageWindow.antigravityOtherWeekly').dataset.resetsAt).toBe('2026-11-14T21:22:49Z')
+  })
+
+  it('shows Antigravity AI Credits balance', async () => {
+    getUsage.mockResolvedValue({ ai_credits: [{ credit_type: 'GOOGLE_ONE_AI', amount: 25, minimum_balance: 5 }] })
+    render(<AccountUsageCell account={makeAccount({ id: 1002, platform: 'antigravity', type: 'oauth', extra: {} })} />)
+    expect(await screen.findByText(/admin.accounts.aiCreditsBalance/)).toBeVisible(); expect(document.body).toHaveTextContent('25')
+  })
+
+  it('shows Vertex today stats without Gemini quota policy or generic usage', () => {
+    render(<AccountUsageCell account={makeAccount({ id: 4001, platform: 'gemini', type: 'service_account', credentials: { tier_id: 'vertex', project_id: 'vertex-proj', client_email: 'svc@vertex-proj.iam.gserviceaccount.com', location: 'global' }, extra: {} })} todayStats={{ requests: 0, tokens: 0, cost: 0, standard_cost: 0, user_cost: 0 }} />)
+    expect(screen.getByText('0 req')).toBeVisible(); expect(screen.getByTitle('usage.accountBilled')).toHaveTextContent('A $0.00')
+    expect(screen.getByTitle('usage.userBilled')).toHaveTextContent('U $0.00'); expect(document.body).toHaveTextContent('vertex')
+    expect(document.body).not.toHaveTextContent('admin.accounts.gemini.quotaPolicy.title'); expect(document.body).not.toHaveTextContent('admin.accounts.gemini.rateLimit.unlimited')
+    expect(getUsage).not.toHaveBeenCalled()
+  })
+
+  it('omits Vertex quota bars without a configured limit', () => {
+    render(<AccountUsageCell account={makeAccount({ id: 4011, platform: 'gemini', type: 'service_account', credentials: { tier_id: 'vertex', project_id: 'vertex-proj', location: 'global' }, extra: {} })} todayStats={{ requests: 3, tokens: 1200, cost: 0.42, standard_cost: 0.42, user_cost: 0.5 }} />)
+    expect(screen.getByTitle('usage.accountBilled')).toHaveTextContent('A $0.42'); expect(bars()).toHaveLength(0); expect(getUsage).not.toHaveBeenCalled()
+  })
+
+  it('shows Vertex quota bars when limits are configured', () => {
+    render(<AccountUsageCell account={makeAccount({ id: 4012, platform: 'gemini', type: 'service_account', credentials: { tier_id: 'vertex', project_id: 'vertex-proj', location: 'global' }, extra: { quota_daily_start: new Date().toISOString() }, quota_used: 123.456, quota_limit: 500, quota_daily_limit: 50, quota_daily_used: 12.5 })} />)
+    expect(bars().map(item => item.dataset.label)).toEqual(['1d', 'total']); expect(getUsage).not.toHaveBeenCalled()
+  })
+
+  it('renders third-party Gemini API keys as ordinary key usage without Gemini badges', () => {
+    render(<AccountUsageCell account={makeAccount({ id: 4002, platform: 'gemini', type: 'apikey', credentials: { base_url: 'https://relay.example.com/gemini', api_key: 'sk-relay', tier_id: 'aistudio_free' }, extra: {}, quota_daily_limit: 10, quota_daily_used: 2.5 })} todayStats={{ requests: 123, tokens: 2_300_000, cost: 1.79, standard_cost: 1.79, user_cost: 0 }} />)
+    expect(screen.getByText('123 req')).toBeVisible(); expect(screen.getByTitle('usage.accountBilled')).toHaveTextContent('A $1.79'); expect(screen.getByTitle('usage.userBilled')).toHaveTextContent('U $0.00')
+    expect(bars().map(item => item.dataset.label)).toEqual(['1d'])
+    for (const value of ['api key', 'ai studio', 'free', 'relay.example.com', 'admin.accounts.gemini.quotaPolicy.title', 'admin.accounts.gemini.quotaPolicy.simulatedNote', 'admin.accounts.gemini.rateLimit.unlimited']) expect(document.body).not.toHaveTextContent(value)
+    expect(getUsage).not.toHaveBeenCalled()
+  })
+
+  it('retains AI Studio tier and simulated quota for official Gemini API keys', async () => {
+    getUsage.mockResolvedValue({ gemini_pro_daily: { utilization: 20, resets_at: '2026-10-11T07:00:00Z', remaining_seconds: 3600 } })
+    render(<AccountUsageCell account={makeAccount({ id: 4003, platform: 'gemini', type: 'apikey', credentials: { base_url: 'https://generativelanguage.googleapis.com', api_key: 'AIza-official', tier_id: 'aistudio_paid' }, extra: {} })} />)
+    expect(await screen.findByText('ai studio paid')).toBeVisible()
+    expect(document.body).toHaveTextContent('admin.accounts.gemini.quotaPolicy.simulatedNote')
+    expect(getUsage).toHaveBeenCalledWith(4003)
+  })
+
+  it.each(['oauth', 'setup-token'] as const)('estimates Claude %s 5h and 7d totals without mixing model-specific costs', async type => {
+    getUsage.mockResolvedValue({ five_hour: { utilization: 25, resets_at: null, remaining_seconds: 0, window_stats: { requests: 1, tokens: 100, cost: 2, user_cost: 20 } }, seven_day: { utilization: 40, resets_at: null, remaining_seconds: 0, window_stats: { requests: 2, tokens: 200, cost: 12, user_cost: 120 } }, seven_day_sonnet: { utilization: 50, resets_at: null, remaining_seconds: 0 }, seven_day_fable: { utilization: 60, resets_at: null, remaining_seconds: 0 } })
+    render(<AccountUsageCell account={makeAccount({ id: type === 'oauth' ? 6761 : 6762, platform: 'anthropic', type })} />)
+    await waitFor(() => expect(bar('5h').dataset.estimate).toBe('8'))
+    expect(bar('7d').dataset.estimate).toBe('30'); expect(bar('7d S').dataset.estimate).toBe('none'); expect(bar('7d F').dataset.estimate).toBe('none')
+  })
+
+  it.each([
+    { utilization: 0, cost: 12 }, { utilization: -1, cost: 12 }, { utilization: Number.NaN, cost: 12 }, { utilization: Number.POSITIVE_INFINITY, cost: 12 },
+    { utilization: 40, cost: 0 }, { utilization: 40, cost: -1 }, { utilization: 40, cost: Number.POSITIVE_INFINITY }, { utilization: 40, cost: undefined }, { utilization: undefined, cost: 12 },
+  ])('hides Claude estimates for invalid utilization or cost (%j)', async input => {
+    const window = { ...input, resets_at: null, remaining_seconds: 0, window_stats: { requests: 1, tokens: 100, cost: input.cost } }
+    getUsage.mockResolvedValue({ five_hour: window, seven_day: window })
+    render(<AccountUsageCell account={makeAccount({ id: 6763, platform: 'anthropic', type: 'setup-token' })} />)
+    await waitFor(() => expect(bar('5h').dataset.estimate).toBe('none'))
+    expect(bar('7d').dataset.estimate).toBe('none'); expect(document.body.textContent ?? '').not.toMatch(/Infinity|NaN/)
+  })
+
+  it('computes an estimated total only for the OpenAI OAuth 7d window', async () => {
+    getUsage.mockResolvedValue({ five_hour: { utilization: 25, resets_at: null, remaining_seconds: 0, window_stats: { requests: 1, tokens: 100, cost: 2 } }, seven_day: { utilization: 40, resets_at: null, remaining_seconds: 0, window_stats: { requests: 2, tokens: 200, cost: 12 } } })
+    render(<AccountUsageCell account={makeAccount({ id: 6752, platform: 'openai', type: 'oauth' })} />)
+    await waitFor(() => expect(bar('5h').dataset.estimate).toBe('none'))
+    expect(bar('7d').dataset.estimate).toBe('30')
+  })
+
+  it.each([{ id: 6801, utilization: 0, cost: 12 }, { id: 6802, utilization: -1, cost: 12 }, { id: 6803, utilization: Number.NaN, cost: 12 }, { id: 6804, utilization: 40, cost: 0 }, { id: 6805, utilization: 40, cost: Number.POSITIVE_INFINITY }])('omits OpenAI 7d estimate for invalid input (%j)', async input => {
+    getUsage.mockResolvedValue({ seven_day: { utilization: input.utilization, resets_at: null, remaining_seconds: 0, window_stats: { requests: 1, tokens: 100, cost: input.cost } } })
+    render(<AccountUsageCell account={makeAccount({ id: input.id, platform: 'openai', type: 'oauth' })} />)
+    await waitFor(() => expect(bar('7d').dataset.estimate).toBe('none'))
+    expect(document.body.textContent ?? '').not.toMatch(/Infinity|NaN/)
+  })
+
+  it('renders Anthropic 7d F (Fable) alongside 7d S', async () => {
+    getUsage.mockResolvedValue({ five_hour: { utilization: 41, resets_at: null, remaining_seconds: 0 }, seven_day: { utilization: 56, resets_at: null, remaining_seconds: 0 }, seven_day_sonnet: { utilization: 30, resets_at: null, remaining_seconds: 0 }, seven_day_fable: { utilization: 100, resets_at: null, remaining_seconds: 0 } })
+    render(<AccountUsageCell account={makeAccount({ id: 3001, platform: 'anthropic', type: 'oauth', extra: {} })} />)
+    await waitFor(() => expect(bar('5h').dataset.utilization).toBe('41'))
+    expect(bar('7d').dataset.utilization).toBe('56'); expect(bar('7d S').dataset.utilization).toBe('30'); expect(bar('7d F').dataset.utilization).toBe('100')
+  })
+
+  it('omits Anthropic 7d F when Fable data is absent', async () => {
+    getUsage.mockResolvedValue({ five_hour: { utilization: 41, resets_at: null, remaining_seconds: 0 }, seven_day: { utilization: 56, resets_at: null, remaining_seconds: 0 } })
+    render(<AccountUsageCell account={makeAccount({ id: 3002, platform: 'anthropic', type: 'oauth', extra: {} })} />)
+    await waitFor(() => expect(bar('5h').dataset.utilization).toBe('41'))
+    expect(bar('7d').dataset.utilization).toBe('56'); expect(screen.queryByText('7d S')).toBeNull(); expect(screen.queryByText('7d F')).toBeNull()
+  })
+})
+
+describe('AccountUsageCell OpenAI snapshot parity', () => {
+  const usage = { five_hour: { utilization: 15, resets_at: '2099-03-08T12:00:00Z', remaining_seconds: 3600, window_stats: { requests: 3, tokens: 300, cost: 0.03, standard_cost: 0.03, user_cost: 0.03 } }, seven_day: { utilization: 77, resets_at: '2099-03-13T12:00:00Z', remaining_seconds: 3600, window_stats: { requests: 3, tokens: 300, cost: 0.03, standard_cost: 0.03, user_cost: 0.03 } } }
+  it.each([true, false])('requests and renders usage API data with an existing Codex snapshot=%s', async existing => {
+    getUsage.mockResolvedValue(usage)
+    render(<AccountUsageCell account={makeAccount({ id: existing ? 2001 : 2000, platform: 'openai', type: 'oauth', extra: existing ? { codex_usage_updated_at: '2099-03-07T10:00:00Z', codex_5h_used_percent: 12, codex_7d_used_percent: 34 } : { codex_usage_updated_at: '2026-03-07T00:00:00Z', codex_5h_used_percent: 12, codex_7d_used_percent: 34 } })} />)
+    await waitFor(() => expect(bar('5h').dataset.utilization).toBe('15'))
+    expect(getUsage).toHaveBeenCalledWith(existing ? 2001 : 2000)
+    expect(bar('5h').dataset.tokens).toBe('300'); expect(bar('7d').dataset.utilization).toBe('77'); expect(bar('7d').dataset.tokens).toBe('300')
+  })
+
+  it('falls back to usage windows when no Codex snapshot exists', async () => {
+    getUsage.mockResolvedValue({ five_hour: { utilization: 0, resets_at: null, remaining_seconds: 0, window_stats: { requests: 2, tokens: 27700, cost: 0.06, standard_cost: 0.06, user_cost: 0.06 } }, seven_day: { utilization: 0, resets_at: null, remaining_seconds: 0, window_stats: { requests: 2, tokens: 27700, cost: 0.06, standard_cost: 0.06, user_cost: 0.06 } } })
+    render(<AccountUsageCell account={makeAccount({ id: 2002, platform: 'openai', type: 'oauth', extra: {} })} />)
+    await waitFor(() => expect(bar('5h').dataset.tokens).toBe('27700'))
+    expect(bar('7d').dataset.utilization).toBe('0'); expect(getUsage).toHaveBeenCalledWith(2002)
+  })
+
+  it('reloads usage when row data changes but no Codex snapshot exists', async () => {
+    getUsage.mockResolvedValueOnce({ five_hour: { utilization: 0, resets_at: null, remaining_seconds: 0, window_stats: { requests: 1, tokens: 100, cost: 0.01, standard_cost: 0.01, user_cost: 0.01 } }, seven_day: null })
+      .mockResolvedValueOnce({ five_hour: { utilization: 0, resets_at: null, remaining_seconds: 0, window_stats: { requests: 2, tokens: 200, cost: 0.02, standard_cost: 0.02, user_cost: 0.02 } }, seven_day: null })
+    const account = makeAccount({ id: 2003, platform: 'openai', type: 'oauth', updated_at: '2026-03-07T10:00:00Z', extra: {} })
+    const view = render(<AccountUsageCell account={account} />)
+    await waitFor(() => expect(bar('5h').dataset.tokens).toBe('100')); expect(getUsage).toHaveBeenCalledOnce()
+    view.rerender(<AccountUsageCell account={{ ...account, updated_at: '2026-03-07T10:01:00Z' }} />)
+    await waitFor(() => expect(bar('5h').dataset.tokens).toBe('200')); expect(getUsage).toHaveBeenCalledTimes(2)
+  })
+
+  it('reloads usage after a reset response updates the account row', async () => {
+    getUsage.mockResolvedValue({ five_hour: { utilization: 0, resets_at: null, remaining_seconds: 0 }, seven_day: null })
+    const account = makeAccount({ id: 2004, platform: 'openai', type: 'oauth', updated_at: '2026-03-07T10:00:00Z', extra: {} })
+    const updated = vi.fn()
+    const view = render(<AccountUsageCell account={account} onAccountUpdated={updated} />)
+    await waitFor(() => expect(getUsage).toHaveBeenCalledOnce())
+    fireEvent.click(screen.getByTestId('quota-reset-result'))
+    expect(updated).toHaveBeenCalledWith(expect.objectContaining({ updated_at: '2026-03-07T10:01:00Z' }))
+    view.rerender(<AccountUsageCell account={updated.mock.calls[0][0]} />)
+    await waitFor(() => expect(getUsage).toHaveBeenCalledTimes(2))
+  })
+
+  it('reloads usage on a manual refresh signal even with an existing Codex snapshot', async () => {
+    getUsage.mockResolvedValue(usage)
+    const account = makeAccount({ id: 2010, platform: 'openai', type: 'oauth', extra: { codex_usage_updated_at: '2099-03-07T10:00:00Z', codex_5h_used_percent: 12, codex_7d_used_percent: 34 } })
+    const view = render(<AccountUsageCell account={account} manualRefreshToken={0} />)
+    await waitFor(() => expect(bar('5h').dataset.utilization).toBe('15')); expect(getUsage).toHaveBeenCalledOnce()
+    view.rerender(<AccountUsageCell account={account} manualRefreshToken={1} />)
+    await waitFor(() => expect(getUsage).toHaveBeenCalledTimes(2))
+    expect(getUsage).toHaveBeenLastCalledWith(2010); expect(bar('5h').dataset.utilization).toBe('15')
+  })
+
+  it('renders usage API limit data when the OAuth account is already rate limited', async () => {
+    getUsage.mockResolvedValue({ five_hour: { utilization: 100, resets_at: '2026-03-07T12:00:00Z', remaining_seconds: 3600, window_stats: { requests: 211, tokens: 106_540_000, cost: 38.13, standard_cost: 38.13, user_cost: 38.13 } }, seven_day: { utilization: 100, resets_at: '2026-03-13T12:00:00Z', remaining_seconds: 3600, window_stats: { requests: 211, tokens: 106_540_000, cost: 38.13, standard_cost: 38.13, user_cost: 38.13 } } })
+    render(<AccountUsageCell account={makeAccount({ id: 2004, platform: 'openai', type: 'oauth', rate_limit_reset_at: '2099-03-07T12:00:00Z', extra: { codex_5h_used_percent: 0, codex_7d_used_percent: 0 } })} />)
+    await waitFor(() => expect(bar('5h').dataset.utilization).toBe('100'))
+    expect(bar('5h').dataset.tokens).toBe('106540000'); expect(bar('7d').dataset.utilization).toBe('100'); expect(bar('7d').dataset.tokens).toBe('106540000')
+  })
+})
+
+describe('AccountUsageCell Grok quota parity', () => {
+  it('shows observed header quotas when billing has no usable allowance', async () => {
+    getUsage.mockResolvedValue({ subscription_tier: 'supergrok', grok_billing: { period_type: 'weekly', period_start: '2026-11-11T02:00:00Z', period_end: '2026-11-18T02:00:00Z', is_unified_billing_user: true, monthly_limit_cents: 0, used_cents: 0, prepaid_balance: 0 }, grok_local_usage: local(1200, 4), grok_request_quota: { limit: 8300, remaining: 8300 }, grok_token_quota: { limit: 53_000_000, remaining: 53_000_000 }, grok_quota_snapshot_state: 'billing_observed' })
+    render(<AccountUsageCell account={grok(3861)} />)
+    await waitFor(() => expect(bar('admin.accounts.usageWindow.grokRequests').dataset.utilization).toBe('100'))
+    expect(bar('admin.accounts.usageWindow.grokTokens').dataset.utilization).toBe('100')
+    expect(document.body).toHaveTextContent('8.3K / 8.3K'); expect(document.body).toHaveTextContent('53.0M / 53.0M')
+    expect(document.body).not.toHaveTextContent('4 req'); expect(document.body).not.toHaveTextContent('admin.accounts.usageWindow.grokUnknown')
+    expect(screen.queryByText('7d')).toBeNull(); expect(screen.queryByText('30d')).toBeNull()
+  })
+
+  it.each([{ name: 'partly used', limit: 100, remaining: 25, percent: 25, amount: '25 / 100' }, { name: 'exhausted', limit: 100, remaining: 0, percent: 0, amount: '0 / 100' }, { name: 'negative remaining', limit: 100, remaining: -2, percent: 0, amount: '0 / 100' }, { name: 'remaining above limit', limit: 100, remaining: 101, percent: 100, amount: '100 / 100' }])('bounds Grok header fallback for $name', async ({ limit, remaining, percent, amount }) => {
+    render(<AccountUsageCell account={grok(4420)} requestBatchedUsage={vi.fn()} batchedUsage={{ subscription_tier: 'supergrok', grok_token_quota: { limit, remaining }, grok_quota_snapshot_state: 'billing_observed' } as AccountUsageInfo} />)
+    expect(bar('admin.accounts.usageWindow.grokTokens').dataset.utilization).toBe(String(percent))
+    expect(bar('admin.accounts.usageWindow.grokTokens').dataset.remaining).toBe('true'); expect(document.body).toHaveTextContent(amount)
+    expect(document.body).not.toHaveTextContent('admin.accounts.usageWindow.grokUnknown')
+  })
+
+  it.each([{ reset: { reset_at: '2026-12-01T00:00:00Z' }, expected: '2026-12-01T00:00:00.000Z' }, { reset: { reset_unix: 1796083200 }, expected: '2026-12-01T00:00:00.000Z' }, { reset: {}, expected: '' }, { reset: { reset_at: 'invalid' }, expected: '' }])('uses only an observed valid Grok reset time (%j)', ({ reset, expected }) => {
+    render(<AccountUsageCell account={grok(4423)} requestBatchedUsage={vi.fn()} batchedUsage={{ subscription_tier: 'supergrok', grok_token_quota: { limit: 100, remaining: 25, ...reset } } as AccountUsageInfo} />)
+    expect(bar('admin.accounts.usageWindow.grokTokens').dataset.resetsAt).toBe(expected)
+  })
+
+  it.each([{ limit: 0, remaining: 0 }, { limit: -1, remaining: 10 }, { limit: 100, remaining: null }, { limit: null, remaining: 10 }, { limit: Number.POSITIVE_INFINITY, remaining: 10 }, { limit: 100, remaining: Number.NaN }])('does not display incomplete or invalid Grok header quotas (%j)', quota => {
+    render(<AccountUsageCell account={grok(4421)} requestBatchedUsage={vi.fn()} batchedUsage={{ subscription_tier: 'supergrok', grok_billing: { period_type: 'weekly', is_unified_billing_user: true }, grok_token_quota: quota, grok_quota_snapshot_state: 'billing_observed' } as AccountUsageInfo} />)
+    expect(bars()).toHaveLength(0); expect(document.body).toHaveTextContent('admin.accounts.usageWindow.grokBillingQuotaUnavailable'); expect(document.body).not.toHaveTextContent('admin.accounts.usageWindow.grokUnknown')
+  })
+
+  it('manual probe refreshes the account-list batch and replaces unknown with quotas', async () => {
+    const account = grok(4422); const requestBatchedUsage = vi.fn()
+    queryQuota.mockResolvedValue({ source: 'hybrid_probe', headers_observed: true, snapshot: { tokens: { limit: 1000, remaining: 250 } } })
+    const view = render(<AccountUsageCell account={account} requestBatchedUsage={requestBatchedUsage} batchedUsage={{ subscription_tier: 'supergrok' } as AccountUsageInfo} />)
+    expect(document.body).toHaveTextContent('admin.accounts.usageWindow.grokUnknown')
+    fireEvent.click(screen.getByText('admin.accounts.usageWindow.grokProbe'))
+    await waitFor(() => expect(queryQuota).toHaveBeenCalledWith(4422))
+    expect(requestBatchedUsage).toHaveBeenCalledWith(account, { force: true })
+    view.rerender(<AccountUsageCell account={account} requestBatchedUsage={requestBatchedUsage} batchedUsage={{ subscription_tier: 'supergrok', grok_billing: { period_type: 'weekly', is_unified_billing_user: true }, grok_quota_snapshot_state: 'billing_observed', grok_token_quota: { limit: 1000, remaining: 250, reset_at: '2026-12-01T00:00:00Z' } } as AccountUsageInfo} />)
+    expect(document.body).toHaveTextContent('250 / 1.0K'); expect(bar('admin.accounts.usageWindow.grokTokens').dataset.utilization).toBe('25')
+    expect(document.body).not.toHaveTextContent('admin.accounts.usageWindow.grokUnknown')
+  })
+
+  it('shows paid monthly limits as 30d without free 24h', async () => {
+    getUsage.mockResolvedValue({ grok_billing: { period_type: 'weekly', usage_percent: null, used_percent: 12, monthly_limit_cents: 25_000, used_cents: 3_000, plan: '' }, grok_entitlement_status: 'free', grok_token_quota: { limit: 1000, remaining: 250 } })
+    render(<AccountUsageCell account={grok(4402)} />)
+    await waitFor(() => expect(bar('30d')).toBeVisible())
+    expect(screen.queryByText('24h')).toBeNull()
+  })
+
+  it('uses the official weekly billing percentage when available', async () => {
+    getUsage.mockResolvedValue({ grok_billing: { period_type: 'weekly', usage_percent: 37, period_end: '2026-07-16T03:25:00Z', plan: 'SuperGrok' }, grok_local_usage: local(2_200_000), grok_request_quota: { limit: 100, remaining: 100 }, grok_token_quota: { limit: 2_000_000, remaining: 2_000_000 } })
+    render(<AccountUsageCell account={grok(4201)} />)
+    await waitFor(() => expect(bar('7d').dataset.utilization).toBe('37'))
+    expect(bar('7d').dataset.resetsAt).toBe('2026-07-16T03:25:00Z')
+    expect(screen.queryByText('admin.accounts.usageWindow.grokRequests')).toBeNull(); expect(screen.queryByText('admin.accounts.usageWindow.grokTokens')).toBeNull()
+  })
+
+  it.each([{ tokens: 0, expected: 0 }, { tokens: 500_000, expected: 50 }, { tokens: 1_000_000, expected: 100 }, { tokens: 1_100_000, expected: 100 }])('derives Grok Free 1M quota from local tokens $tokens', async ({ tokens, expected }) => {
+    getUsage.mockResolvedValue({ grok_free_token_limit: 1_000_000, grok_billing: { period_type: 'weekly', usage_percent: null, plan: '' }, grok_local_usage_24h: local(tokens), grok_request_quota: { limit: 100, remaining: 100 }, grok_token_quota: { limit: 1_000_000, remaining: 1_000_000 } })
+    render(<AccountUsageCell account={grok(4300 + expected)} />)
+    await waitFor(() => expect(bar('24h').dataset.utilization).toBe(String(expected)))
+    expect(bars()).toHaveLength(1); expect(screen.queryByText('admin.accounts.usageWindow.grokRequests')).toBeNull(); expect(screen.queryByText('7d')).toBeNull()
+  })
+
+  it('uses rolling 24h usage instead of today-only usage', async () => {
+    getUsage.mockResolvedValue({ grok_free_token_limit: 1_000_000, grok_billing: { period_type: 'weekly', usage_percent: null, plan: '' }, grok_local_usage: local(250_000, 2), grok_local_usage_24h: local(750_000, 12) })
+    render(<AccountUsageCell account={grok(4398)} todayStats={{ requests: 2, tokens: 200_000, cost: 0, standard_cost: 0 }} />)
+    await waitFor(() => expect(bar('24h').dataset.utilization).toBe('75'))
+    expect(bar('24h').dataset.tokens).toBe('750000'); expect(screen.queryByText('7d')).toBeNull()
+  })
+
+  it('does not substitute today stats when rolling 24h usage is unavailable', async () => {
+    getUsage.mockResolvedValue({ grok_free_token_limit: 1_000_000, grok_billing: { period_type: 'weekly', usage_percent: null, plan: '' }, grok_local_usage: local(250_000, 1) })
+    render(<AccountUsageCell account={grok(4399)} todayStats={{ requests: 4, tokens: 1_000_000, cost: 0, standard_cost: 0, user_cost: 0 }} />)
+    await waitFor(() => expect(getUsage).toHaveBeenCalledOnce())
+    expect(bars()).toHaveLength(0); expect(screen.queryByText('24h')).toBeNull()
+  })
+
+  it('shows JWT free 24h despite leftover Heavy billing metrics', async () => {
+    getUsage.mockResolvedValue({ grok_free_token_limit: 500_000, subscription_tier: 'free', grok_billing: { plan: 'SuperGrok Heavy', monthly_limit_cents: 150_000, usage_percent: 10, used_percent: 5 }, grok_local_usage_24h: local(250_000, 2) })
+    render(<AccountUsageCell account={grok(4404)} />)
+    await waitFor(() => expect(bar('24h')).toBeVisible())
+    expect(screen.queryByText('7d')).toBeNull(); expect(screen.queryByText('30d')).toBeNull()
+  })
+
+  it('keeps SuperGrok Lite on paid 7d rather than free 24h', async () => {
+    getUsage.mockResolvedValue({ subscription_tier: 'supergrok_lite', grok_billing: { period_type: 'weekly', plan: 'SuperGrok', usage_percent: 20 }, grok_local_usage_24h: local(100, 1) })
+    render(<AccountUsageCell account={grok(4405)} />)
+    await waitFor(() => expect(bar('7d').dataset.utilization).toBe('20'))
+    expect(screen.queryByText('24h')).toBeNull()
+  })
+
+  it('keeps credential Free 1M fallback when billing is unavailable', async () => {
+    getUsage.mockResolvedValue({ grok_free_token_limit: 1_000_000, subscription_tier: 'FREE', grok_local_usage_24h: local(1_000_000, 3) })
+    render(<AccountUsageCell account={grok(4403)} />)
+    await waitFor(() => expect(bar('24h').dataset.utilization).toBe('100'))
+  })
+
+  it('shows rolling local usage chips on the Free 24h bar', async () => {
+    getUsage.mockResolvedValue({ grok_free_token_limit: 1_000_000, grok_billing: { period_type: 'weekly', usage_percent: null, plan: '' }, grok_local_usage: local(250_000, 2), grok_local_usage_24h: { ...local(750_000, 12), cost: 0.12, standard_cost: 0.12, user_cost: 0.04 } })
+    render(<AccountUsageCell account={grok(4410)} />)
+    await waitFor(() => expect(bar('24h').dataset.tokens).toBe('750000'))
+    expect(bar('24h').dataset.utilization).toBe('75'); expect(screen.queryByText('7d')).toBeNull()
+  })
+
+  it('shows period-aligned local 7d and 30d usage for SuperGrok and Heavy', async () => {
+    getUsage.mockResolvedValue({ subscription_tier: 'SuperGrok Heavy', grok_billing: { period_type: 'weekly', usage_percent: 37, used_percent: 12, monthly_limit_cents: 150_000, period_end: '2026-07-16T03:25:00Z', billing_period_end: '2026-08-01T00:00:00Z', plan: 'SuperGrok Heavy' }, grok_local_usage: local(99, 1), grok_local_usage_24h: local(100, 2), grok_local_usage_7d: local(2_200_000, 8), grok_local_usage_monthly: local(8_000_000, 20) })
+    render(<AccountUsageCell account={grok(4411)} />)
+    await waitFor(() => expect(bar('7d').dataset.utilization).toBe('37'))
+    expect(bar('7d').dataset.tokens).toBe('2200000'); expect(bar('30d').dataset.utilization).toBe('12'); expect(bar('30d').dataset.tokens).toBe('8000000')
+    expect(screen.queryByText('24h')).toBeNull()
+  })
+
+  it('falls back to official seven_day and thirty_day window stats for paid bars', async () => {
+    getUsage.mockResolvedValue({ subscription_tier: 'SuperGrok', grok_billing: { period_type: 'weekly', usage_percent: 20, used_percent: 8, monthly_limit_cents: 25_000, plan: 'SuperGrok' }, seven_day: { utilization: 20, window_stats: { requests: 6, tokens: 1_500_000, cost: 3.1, standard_cost: 3.1 } }, thirty_day: { utilization: 8, window_stats: { requests: 14, tokens: 4_400_000, cost: 9.2, standard_cost: 9.2 } } })
+    render(<AccountUsageCell account={grok(4412)} />)
+    await waitFor(() => expect(bar('7d').dataset.tokens).toBe('1500000'))
+    expect(bar('7d').dataset.utilization).toBe('20'); expect(bar('30d').dataset.tokens).toBe('4400000'); expect(bar('30d').dataset.utilization).toBe('8')
+  })
+
+  it('hides zero prepaid and used/limit when monthly limit is zero', async () => {
+    getUsage.mockResolvedValue({ subscription_tier: 'SuperGrok', grok_billing: { period_type: 'weekly', usage_percent: 20, prepaid_balance: 0, monthly_limit: 0, monthly_used: 3.5, plan: 'SuperGrok' } })
+    render(<AccountUsageCell account={grok(4413)} />)
+    await waitFor(() => expect(getUsage).toHaveBeenCalledOnce())
+    expect(document.body).not.toHaveTextContent('admin.accounts.usageWindow.grokPrepaid'); expect(document.body).not.toHaveTextContent('admin.accounts.usageWindow.grokUsed'); expect(document.body).not.toHaveTextContent('3.5/0')
+  })
+
+  it('shows used/limit without prepaid, and prepaid without zero monthly limit', async () => {
+    getUsage.mockResolvedValueOnce({ subscription_tier: 'SuperGrok', grok_billing: { period_type: 'weekly', usage_percent: 20, monthly_limit: 25, monthly_used: 3.5, plan: 'SuperGrok' } })
+    const view = render(<AccountUsageCell account={grok(4414)} />)
+    await waitFor(() => expect(document.body).toHaveTextContent('admin.accounts.usageWindow.grokUsed'))
+    expect(document.body).toHaveTextContent('3.50/25.0'); expect(document.body).not.toHaveTextContent('admin.accounts.usageWindow.grokPrepaid')
+    view.unmount()
+    getUsage.mockResolvedValueOnce({ subscription_tier: 'SuperGrok Heavy', grok_billing: { period_type: 'weekly', usage_percent: 20, prepaid_balance: 12.5, monthly_limit: 0, monthly_used: 8, plan: 'SuperGrok Heavy' } })
+    render(<AccountUsageCell account={grok(4415)} />)
+    await waitFor(() => expect(document.body).toHaveTextContent('admin.accounts.usageWindow.grokPrepaid'))
+    expect(document.body).toHaveTextContent('$12.5'); expect(document.body).not.toHaveTextContent('admin.accounts.usageWindow.grokUsed'); expect(document.body).not.toHaveTextContent('8.00/0')
+  })
+})

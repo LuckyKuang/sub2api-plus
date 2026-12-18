@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { act } from '@testing-library/react'
 import { account, change, click, deferred, modal, mocks, queryTestId, readySync, rerenderModal, submit, testId, text } from './EditAccountModal.testUtils'
 
 const grok = (credentials: Record<string, unknown> = {}, extra: Record<string, unknown> = {}, type = 'oauth') => account({
@@ -433,5 +434,143 @@ describe('EditAccountModal Grok editor and sync overlap boundaries', () => {
     expect(input).toHaveValue('https://api.x.ai/v1')
     await submit()
     expect(mocks.update.mock.calls[0][1].credentials.base_url).toBe('https://api.x.ai/v1')
+  })
+})
+
+describe('EditAccountModal Grok saved-sync parity boundaries', () => {
+  it.each(['oauth', 'apikey'] as const)('does not recreate retired cache configuration for %s', async type => {
+    const value = grok({}, { custom_setting: 'keep-me' }, type)
+    if (type === 'apikey') value.credentials = { api_key: 'xai-test' }
+    modal(value)
+    expect(queryTestId('grok-client-tool-cache-toggle')).toBeNull()
+    await submit()
+    expect(mocks.update.mock.calls[0][1].extra).toEqual({ custom_setting: 'keep-me' })
+    expect(value.extra).toEqual({ custom_setting: 'keep-me' })
+  })
+
+  it('does not toast a selector error after close and reopen', async () => {
+    const pending = deferred<never>()
+    mocks.sync.mockReturnValueOnce(pending.promise)
+    const value = grok({ model_mapping: { friendly: 'grok-4.7' } })
+    const view = modal(value)
+    await readySync()
+    await click(testId('grok-diagnostics-sync'))
+    await rerenderModal(view, value, false)
+    await rerenderModal(view, value)
+    const gets = mocks.get.mock.calls.length
+    mocks.error.mockClear(); mocks.success.mockClear(); mocks.warning.mockClear()
+    await act(async () => pending.reject(new Error('old account failure')))
+    expect(mocks.error).not.toHaveBeenCalled()
+    expect(mocks.success).not.toHaveBeenCalled()
+    expect(mocks.warning).not.toHaveBeenCalled()
+    expect(mocks.get).toHaveBeenCalledTimes(gets)
+    expect(testId('grok-diagnostics-details-toggle')).toHaveAttribute('aria-expanded', 'false')
+    expect(queryTestId('grok-diagnostics-details')).toBeNull()
+    expect(testId('grok-diagnostics-sync')).not.toBeDisabled()
+  })
+
+  it.each(['oauth', 'apikey'] as const)('does not append catalog ids when a %s mapping sync finishes in whitelist', async type => {
+    const value = grok({ base_url: 'https://my-relay.example.com', model_mapping: { friendly: 'grok-4.7' } }, {}, type)
+    if (type === 'apikey') value.credentials = { ...value.credentials, api_key: 'xai-test' }
+    const pending = deferred<{ models: string[]; discovery_source: string }>()
+    mocks.sync.mockReturnValueOnce(pending.promise)
+    modal(value)
+    await readySync()
+    const gets = mocks.get.mock.calls.length
+    change(mappingInput(mappingRows()[0], 'admin.accounts.actualModel'), 'grok-4.5')
+    await click(testId('grok-diagnostics-sync'))
+    await click(testId('grok-diagnostics-sync'))
+    expect(mocks.sync).toHaveBeenCalledOnce()
+    await click(mode('modelWhitelist'))
+    expect(testId('grok-diagnostics-sync')).toBeDisabled()
+    await act(async () => pending.resolve({ models: ['new-catalog-id'], discovery_source: 'upstream' }))
+    expect(JSON.parse(testId('model-whitelist-selector').dataset.values!)).toEqual([])
+    await click(mode('modelMapping'))
+    expect(mappingInput(mappingRows()[0], 'admin.accounts.actualModel')).toHaveValue('grok-4.5')
+    expect(mocks.get).toHaveBeenCalledTimes(gets + 1)
+    expect(mocks.success).not.toHaveBeenCalled()
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials.model_mapping).toEqual({ friendly: 'grok-4.5' })
+    expect(mocks.update.mock.calls[0][1].credentials).not.toHaveProperty('grok_model_diagnostics')
+  })
+
+  it.each(['oauth', 'apikey'] as const)('syncs a saved %s whitelist once for success', async type => {
+    const value = grok({ model_mapping: { 'keep-local': 'keep-local' } }, {}, type)
+    if (type === 'apikey') value.credentials = { ...value.credentials, api_key: 'xai-test' }
+    mocks.sync.mockResolvedValueOnce({ models: ['new-id'], discovery_source: 'upstream' })
+    modal(value); await readySync()
+    const gets = mocks.get.mock.calls.length
+    await click(testId('grok-diagnostics-sync'))
+    await vi.waitFor(() => expect(mocks.sync).toHaveBeenCalledOnce())
+    await vi.waitFor(() => expect(JSON.parse(testId('model-whitelist-selector').dataset.values!)).toEqual(['keep-local', 'new-id']))
+    expect(mocks.get).toHaveBeenCalledTimes(gets + 1)
+    expect(mocks.success).toHaveBeenCalledOnce()
+    expect(mocks.warning).not.toHaveBeenCalled()
+  })
+
+  it.each(['oauth', 'apikey'] as const)('syncs a saved %s whitelist once for fallback', async type => {
+    const value = grok({ model_mapping: { 'keep-local': 'keep-local' } }, {}, type)
+    if (type === 'apikey') value.credentials = { ...value.credentials, api_key: 'xai-test' }
+    mocks.sync.mockResolvedValueOnce({ models: ['composer'], discovery_source: 'configured_fallback' })
+    modal(value); await readySync()
+    const gets = mocks.get.mock.calls.length
+    await click(testId('grok-diagnostics-sync'))
+    await vi.waitFor(() => expect(mocks.sync).toHaveBeenCalledOnce())
+    await vi.waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(gets + 1))
+    expect(JSON.parse(testId('model-whitelist-selector').dataset.values!)).toEqual(['keep-local'])
+    expect(mocks.success).not.toHaveBeenCalled()
+    expect(mocks.warning).toHaveBeenCalledExactlyOnceWith('admin.accounts.grokModelDiagnostics.configuredFallback')
+  })
+
+  it.each(['oauth', 'apikey'] as const)('syncs a saved %s whitelist once for incomplete metadata', async type => {
+    const value = grok({ model_mapping: { 'keep-local': 'keep-local' } }, {}, type)
+    if (type === 'apikey') value.credentials = { ...value.credentials, api_key: 'xai-test' }
+    mocks.sync.mockResolvedValueOnce({ models: ['new-id'], discovery_source: 'upstream', warnings: [{ code: 'upstream_model_metadata_incomplete' }] })
+    modal(value); await readySync()
+    const gets = mocks.get.mock.calls.length
+    await click(testId('grok-diagnostics-sync'))
+    await vi.waitFor(() => expect(mocks.sync).toHaveBeenCalledOnce())
+    await vi.waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(gets + 1))
+    expect(JSON.parse(testId('model-whitelist-selector').dataset.values!)).toEqual(['keep-local', 'new-id'])
+    expect(mocks.success).not.toHaveBeenCalled()
+    expect(mocks.warning).toHaveBeenCalledExactlyOnceWith('admin.accounts.syncUpstreamModelsMetadataIncomplete')
+  })
+
+  it.each(['oauth', 'apikey'] as const)('syncs a saved %s whitelist once for partial metadata', async type => {
+    const value = grok({ model_mapping: { 'keep-local': 'keep-local' } }, {}, type)
+    if (type === 'apikey') value.credentials = { ...value.credentials, api_key: 'xai-test' }
+    mocks.sync.mockResolvedValueOnce({ models: ['new-id'], discovery_source: 'upstream', warnings: [{ code: 'upstream_model_metadata_partial' }] })
+    modal(value); await readySync()
+    const gets = mocks.get.mock.calls.length
+    await click(testId('grok-diagnostics-sync'))
+    await vi.waitFor(() => expect(mocks.sync).toHaveBeenCalledOnce())
+    await vi.waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(gets + 1))
+    expect(JSON.parse(testId('model-whitelist-selector').dataset.values!)).toEqual(['keep-local', 'new-id'])
+    expect(mocks.success).toHaveBeenCalledOnce()
+    expect(mocks.warning).toHaveBeenCalledExactlyOnceWith('admin.accounts.syncUpstreamModelsMetadataPartial')
+  })
+
+  it('persists edited OAuth base URL and appended whitelist without diagnostics', async () => {
+    const value = grok({ base_url: 'https://my-relay.example.com', model_mapping: { 'keep-local': 'keep-local' } })
+    mocks.sync.mockResolvedValueOnce({ models: ['new-catalog-id'], discovery_source: 'upstream' })
+    modal(value); await readySync()
+    change(testId('grok-custom-base-url-input'), 'https://draft.example.com')
+    await click(testId('grok-diagnostics-sync'))
+    await vi.waitFor(() => expect(mocks.sync).toHaveBeenCalledOnce())
+    expect(testId('grok-custom-base-url-input')).toHaveValue('https://draft.example.com')
+    await submit()
+    const payload = mocks.update.mock.calls[0][1]
+    expect(payload.credentials.base_url).toBe('https://draft.example.com')
+    expect(payload.credentials.model_mapping).toEqual({ 'keep-local': 'keep-local', 'new-catalog-id': 'new-catalog-id' })
+    expect(payload.credentials).not.toHaveProperty('grok_model_diagnostics')
+    expect(payload).not.toHaveProperty('grok_model_diagnostics')
+  })
+
+  it('does not toast when a whitelist sync fails after the editor unmounts', async () => {
+    const pending = deferred<never>(); mocks.sync.mockReturnValueOnce(pending.promise)
+    const view = modal(grok({ model_mapping: { 'keep-local': 'keep-local' } }))
+    await readySync(); await click(testId('grok-diagnostics-sync')); view.unmount()
+    await act(async () => pending.reject(new Error('old account failure')))
+    expect(mocks.error).not.toHaveBeenCalled(); expect(mocks.success).not.toHaveBeenCalled(); expect(mocks.warning).not.toHaveBeenCalled()
   })
 })

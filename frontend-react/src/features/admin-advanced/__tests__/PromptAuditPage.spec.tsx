@@ -27,6 +27,7 @@ const config = { enabled: true, blocking_enabled: false, store_pass_events: fals
 const event = { id: 9, snapshot: { request_id: 'req-9', user_email: 'u@example.test', model: 'gpt', full_prompt: 'bounded', redacted_preview: 'bounded', full_prompt_truncated: false }, decision: 'flag', risk_level: 'medium', action: 'Warn', categories: [], issue_summaries: [], latency_ms: 1, created_at: '2026-01-01T00:00:00Z' }
 
 const runtime = { process_status: 'running', effective_mode: 'async_audit', expected_config_version: 3, active_config_version: 3, worker_active: 1, worker_total: 4, queue_capacity: 100, queue: { staging: 0, queued: 0, processing: 0, retry: 0, done: 5, failed: 0, active: 0 }, processed_total: 5, failed_total: 0, enqueued_total: 5, dropped_total: 0, extraction_attempted: 0, extraction_succeeded: 0, extraction_empty: 0, extraction_failed: 0, database_status: 'ok', redis_status: 'ok', endpoints: {}, guard_metrics: { total: 0, allowed: 0, flagged: 0, blocked: 0, unavailable: 0, invalid: 0, timeouts: 0, failovers: 0, bulkhead_full: 0, record_failed: 0 } }
+const byTest = (name: string) => document.querySelector<HTMLElement>(`[data-test="${name}"]`)!
 describe('PromptAuditPage deletion scope', () => {
   beforeEach(() => {
     vi.clearAllMocks(); api.config.mockResolvedValue(config); api.runtime.mockResolvedValue(runtime); api.all.mockResolvedValue([])
@@ -92,5 +93,95 @@ describe('PromptAuditPage deletion scope', () => {
     await waitFor(() => expect(api.previewDelete).toHaveBeenCalled())
     expect(screen.queryByTestId('prompt-confirm-filter-delete')).not.toBeInTheDocument()
     expect(api.deleteByFilter).not.toHaveBeenCalled()
+  })
+
+  it('loads config, runtime, groups and events independently despite a runtime failure', async () => {
+    api.runtime.mockRejectedValueOnce(new Error('runtime offline'))
+    renderWithQuery(<PromptAuditPage />)
+    await waitFor(() => expect(api.events).toHaveBeenCalledTimes(1))
+    expect(api.config).toHaveBeenCalledTimes(1); expect(api.runtime).toHaveBeenCalledTimes(1); expect(api.all).toHaveBeenCalledTimes(1)
+    expect(await screen.findByText('runtime offline')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'admin.promptAudit.tabs.config' })).toBeInTheDocument()
+    expect(api.update).not.toHaveBeenCalled()
+  })
+
+  it('keeps configuration and events in fixed tabs and preserves the draft between them', async () => {
+    renderWithQuery(<PromptAuditPage />)
+    const configTab = await screen.findByRole('tab', { name: 'admin.promptAudit.tabs.config' })
+    expect(screen.getByRole('tab', { name: 'admin.promptAudit.tabs.events' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByTestId('save-config')).not.toBeInTheDocument()
+    fireEvent.click(configTab)
+    const storePass = byTest('store-pass-toggle')
+    fireEvent.click(storePass)
+    expect(storePass).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(screen.getByRole('tab', { name: 'admin.promptAudit.tabs.events' }))
+    fireEvent.click(configTab)
+    expect(byTest('store-pass-toggle')).toHaveAttribute('aria-checked', 'true')
+    expect(api.update).not.toHaveBeenCalled(); expect(api.config).toHaveBeenCalledTimes(1)
+  })
+
+  it('requires confirmation for blocking and disables blocking when auditing is turned off', async () => {
+    renderWithQuery(<PromptAuditPage />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'admin.promptAudit.tabs.config' }))
+    const blocking = byTest('blocking-toggle')
+    fireEvent.click(blocking)
+    expect(blocking).toHaveAttribute('aria-checked', 'false')
+    fireEvent.click(await screen.findByText('admin.promptAudit.blockingConfirm.confirm'))
+    expect(blocking).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(byTest('enabled-toggle'))
+    expect(byTest('enabled-toggle')).toHaveAttribute('aria-checked', 'false')
+    expect(blocking).toHaveAttribute('aria-checked', 'false')
+    expect(blocking).toBeDisabled()
+    expect(api.update).not.toHaveBeenCalled()
+  })
+
+  it('uses native labeled switches and a fixed save surface outside the scrolling panel', async () => {
+    renderWithQuery(<PromptAuditPage />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'admin.promptAudit.tabs.config' }))
+    const switches = screen.getAllByRole('switch')
+    expect(switches).toHaveLength(3)
+    expect(switches.every(item => item.hasAttribute('aria-label'))).toBe(true)
+    const saveBar = byTest('prompt-save-bar')
+    expect(saveBar).toHaveClass('workspace-fixed', 'card')
+    expect(saveBar).not.toHaveClass('fixed')
+    expect(saveBar.parentElement).toBe(document.querySelector('.workspace-page'))
+    expect(saveBar.querySelector('[data-test="save-config"]')).toBeInTheDocument()
+  })
+
+  it('prevents the switch label default action and updates the draft without saving', async () => {
+    renderWithQuery(<PromptAuditPage />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'admin.promptAudit.tabs.config' }))
+    const button = byTest('store-pass-toggle')
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+    fireEvent(button, click)
+    expect(click.defaultPrevented).toBe(true)
+    expect(button).toHaveAttribute('aria-checked', 'true')
+    expect(api.update).not.toHaveBeenCalled()
+  })
+
+  it('mints a confirmation token for one-click filter deletion without a manual preview', async () => {
+    renderWithQuery(<PromptAuditPage />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'admin.promptAudit.tabs.events' }))
+    await screen.findByText('u@example.test')
+    fireEvent.click(screen.getByText('admin.promptAudit.events.deleteByFilter'))
+    await screen.findByRole('dialog', { name: 'admin.promptAudit.events.filterDeleteDialogTitle' })
+    expect(api.previewDelete).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'admin.promptAudit.events.confirmFilterDelete' }))
+    await waitFor(() => expect(api.previewDelete).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(api.deleteByFilter).toHaveBeenCalledWith(expect.any(Object), expect.objectContaining({ snapshot_max_id: 50, confirmation_token: 'confirmation' })))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'admin.promptAudit.events.filterDeleteDialogTitle' })).not.toBeInTheDocument())
+  })
+  it('sends an edited endpoint secret once and clears plaintext after save', async () => {
+    api.config.mockResolvedValue({ ...config, endpoints: [{ id: 'guard-1', name: 'Guard One', protocol: 'openai_compatible', base_url: 'http://127.0.0.1:8000', model: 'guard-model', timeout_ms: 3000, input_limit: 4000, enabled: true, has_token: true, token_status: 'configured' }] })
+    api.update.mockResolvedValue({ ...config, config_version: 4, endpoints: [{ id: 'guard-1', name: 'Guard One', protocol: 'openai_compatible', base_url: 'http://127.0.0.1:8000', model: 'guard-model', timeout_ms: 3000, input_limit: 4000, enabled: true, has_token: true, token_status: 'configured' }] })
+    renderWithQuery(<PromptAuditPage />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'admin.promptAudit.tabs.config' }))
+    fireEvent.click(await screen.findByText('common.edit'))
+    fireEvent.change(screen.getByLabelText('admin.promptAudit.pool.apiKey'), { target: { value: 'PENDING_SECRET_CANARY' } })
+    fireEvent.click(byTest('save-endpoint'))
+    fireEvent.click(byTest('save-config'))
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ endpoints: [expect.objectContaining({ token: 'PENDING_SECRET_CANARY', clear_token: false })] })))
+    await waitFor(() => expect(screen.queryByDisplayValue('PENDING_SECRET_CANARY')).not.toBeInTheDocument())
+    expect(document.body).not.toHaveTextContent('PENDING_SECRET_CANARY')
   })
 })

@@ -1,6 +1,14 @@
 import { useState } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import i18next from 'i18next'
+import { loadLocaleMessages } from '@/i18n'
+import RuntimeOverview from '../components/RuntimeOverview'
+import EndpointPool from '../components/EndpointPool'
+import PolicyPanel from '../components/PolicyPanel'
+import FilterDeleteDialog from '../components/FilterDeleteDialog'
+import { resolveDeleteRangeFilters, SCANNER_CATALOG } from '../viewModel'
+import type { PromptAuditDraft, PromptAuditRuntime, PromptDeletePreview } from '../types'
 import userEvent from '@testing-library/user-event'
 import EventDetailDialog from '../components/EventDetailDialog'
 import EventWorkspace from '../components/EventWorkspace'
@@ -31,6 +39,7 @@ beforeEach(() => {
   localStorage.clear()
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockResolvedValue(undefined) } })
 })
+afterEach(async () => { await act(async () => { await i18next.changeLanguage('en') }) })
 
 describe('Prompt Audit event details (Vue parity)', () => {
   it('shows truncated retention, risk evidence and boundary durations without pretending content is complete', async () => {
@@ -73,6 +82,28 @@ describe('Prompt Audit event details (Vue parity)', () => {
     await u.click(screen.getByRole('button', { name: 'next event' }))
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Audit summary' })).toHaveAttribute('aria-selected', 'true'))
     expect(document.querySelector('[data-test="summary-prompt-full"]')).toHaveTextContent('complete retained prompt')
+  })
+
+  it('shows the full unredacted prompt and structured guard return on the risks tab', async () => {
+    const u = userEvent.setup()
+    const detail = event({ snapshot: { ...event().snapshot, redacted_preview: 'redacted prompt body', full_prompt: 'complete unmasked prompt body' }, scanner_evidence: { pii: 'PII evidence' } })
+    await renderUser(<EventDetailDialog show event={detail} loading={false} />)
+    await u.click(screen.getByRole('tab', { name: 'Specific risks' }))
+    expect(document.querySelector('[data-test="risk-prompt-preview"]')).toHaveTextContent('complete unmasked prompt body')
+    expect(document.querySelector('[data-test="risk-prompt-preview"]')).not.toHaveTextContent('redacted prompt body')
+    expect(document.querySelector('[data-test="risk-prompt-full"]')).toHaveClass('overflow-auto')
+    expect(document.querySelector('[data-test="risk-guard-return"]')).toHaveTextContent('"pii": "PII evidence"')
+    expect(document.querySelector('[data-test="download-prompt"]')).not.toBeInTheDocument()
+  })
+
+  it('falls back to the redacted preview for legacy truncated events without a download', async () => {
+    const u = userEvent.setup()
+    const detail = event({ snapshot: { ...event().snapshot, full_prompt: '', redacted_preview: 'legacy redacted preview', full_prompt_truncated: true } })
+    await renderUser(<EventDetailDialog show event={detail} loading={false} />)
+    await u.click(screen.getByRole('tab', { name: 'Specific risks' }))
+    expect(document.querySelector('[data-test="risk-prompt-full"]')).toHaveTextContent('legacy redacted preview')
+    expect(document.querySelector('[data-test="prompt-truncated-warning"]')).toHaveTextContent('truncated')
+    expect(document.querySelector('[data-test="download-prompt"]')).not.toBeInTheDocument()
   })
 
   it('wraps keyboard tab navigation and does not expose event content while loading', async () => {
@@ -146,5 +177,169 @@ describe('Prompt Audit event workspace (Vue parity)', () => {
     view.rerender(<EventWorkspace {...props({ events: [] })} />)
     expect(screen.getByText('No matching events.')).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Select all events on this page' })).not.toBeChecked()
+  })
+
+  it('collapses eight advanced filters, counts only active values, and resets every filter', async () => {
+    const u = userEvent.setup()
+    const callbacks = props({ events: [] })
+    await renderUser(<EventWorkspace {...callbacks} />)
+    const primary = screen.getByTestId('event-primary-filters')
+    const advanced = screen.getByTestId('event-advanced-panel')
+    expect(primary.querySelectorAll('.filter-field')).toHaveLength(4)
+    expect(advanced.querySelectorAll('.filter-field')).toHaveLength(8)
+    expect(advanced).not.toBeVisible()
+    expect(screen.queryByTestId('event-advanced-count')).not.toBeInTheDocument()
+    await u.click(screen.getByTestId('event-advanced-toggle'))
+    expect(advanced).toBeVisible()
+    await u.type(screen.getByRole('textbox', { name: 'Endpoint' }), '/v1/responses')
+    await u.type(screen.getByRole('textbox', { name: 'Request ID' }), 'req-99')
+    await u.click(screen.getByTestId('event-advanced-toggle'))
+    expect(advanced).not.toBeVisible()
+    expect(screen.getByTestId('event-advanced-count')).toHaveTextContent('2')
+    await u.click(screen.getByRole('button', { name: 'Reset' }))
+    expect(screen.queryByTestId('event-advanced-count')).not.toBeInTheDocument()
+    expect(callbacks.onSearch).toHaveBeenLastCalledWith(emptyEventFilters())
+    expect(callbacks.filters).toEqual(emptyEventFilters())
+  })
+})
+
+describe('Prompt Audit runtime, endpoint and policy components', () => {
+  function runtime(database: string, redis: string): PromptAuditRuntime {
+    return {
+      process_status: 'running', effective_mode: 'blocking', expected_config_version: 7, active_config_version: 7,
+      worker_total: 4, worker_active: 1, queue_capacity: 100,
+      queue: { staging: 0, queued: 0, processing: 1, retry: 0, done: 5, failed: 0, active: 1 },
+      processed_total: 5, failed_total: 0, enqueued_total: 5, dropped_total: 0,
+      extraction_attempted: 7, extraction_succeeded: 5, extraction_empty: 1, extraction_failed: 1,
+      last_processed_at: '2026-07-16T00:05:00Z', last_error_at: '2026-07-16T00:01:00Z',
+      last_error_code: 'prompt_guard_unavailable', last_error_message: 'Prompt Guard unavailable',
+      database_status: database, redis_status: redis, endpoints: {},
+      guard_metrics: { total: 1, allowed: 1, flagged: 0, blocked: 0, unavailable: 0, invalid: 0, timeouts: 0, failovers: 0, bulkhead_full: 0, record_failed: 0 },
+    }
+  }
+
+  it.each([
+    { locale: 'en', database: 'ok', redis: 'error', label: 'Database: Healthy · Redis: Error', extraction: 'Content extraction coverage' },
+    { locale: 'zh', database: 'error', redis: 'ok', label: '数据库：异常 · Redis：正常', extraction: '内容提取覆盖' },
+  ])('surfaces extraction outcomes and translates dependency states in $locale', async ({ locale, database, redis, label, extraction }) => {
+    await renderUser(<RuntimeOverview runtime={runtime(database, redis)} loading={false} error="" />)
+    await loadLocaleMessages('zh')
+    await act(async () => { await i18next.changeLanguage(locale) })
+    expect(document.querySelector('[data-test="extraction-metrics"]')).toHaveTextContent(extraction)
+    expect(document.querySelector('[data-test="extraction-metric-attempted"] dd')).toHaveTextContent('7')
+    expect(document.querySelector('[data-test="extraction-metric-succeeded"] dd')).toHaveTextContent('5')
+    expect(document.querySelector('[data-test="extraction-metric-empty"] dd')).toHaveTextContent('1')
+    expect(document.querySelector('[data-test="extraction-metric-failed"] dd')).toHaveClass('text-red-700')
+    expect(screen.getByText('prompt_guard_unavailable')).toBeInTheDocument()
+    expect(screen.getByText(label)).toBeInTheDocument()
+    expect(screen.queryByText('admin.promptAudit.runtime.dependencySummary')).not.toBeInTheDocument()
+    await i18next.changeLanguage('en')
+  })
+
+  function endpoint(token_status = 'configured') {
+    return { id: 'guard-1', name: 'Guard One', protocol: 'openai_compatible' as const, base_url: 'http://127.0.0.1:8000', model: 'guard-model', timeout_ms: 3000, input_limit: 4000, enabled: true, has_token: true, token_status: token_status as never, token: '', clear_token: false }
+  }
+
+  it('keeps a blank secret, replaces it without clearing, and emits a probe action', async () => {
+    const u = userEvent.setup()
+    const onUpdateEndpoints = vi.fn()
+    const onProbe = vi.fn()
+    await renderUser(<EndpointPool endpoints={[endpoint()]} probeResults={{}} probingIds={[]} onUpdateEndpoints={onUpdateEndpoints} onProbe={onProbe} />)
+    expect(screen.getByText('API Key configured')).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Edit' }))
+    const token = screen.getByLabelText('API Key')
+    expect(token).toHaveValue('')
+    expect(token).toHaveAttribute('placeholder', expect.stringContaining('Leave blank'))
+    expect(screen.getByLabelText('Unicode characters per chunk')).toHaveAttribute('max', '100000')
+    await u.click(screen.getByLabelText('Explicitly clear the saved API Key'))
+    await u.type(token, 'replacement-canary')
+    await u.click(document.querySelector<HTMLButtonElement>('[data-test="save-endpoint"]')!)
+    expect(onUpdateEndpoints).toHaveBeenCalledWith([expect.objectContaining({ token: 'replacement-canary', clear_token: false })])
+    await u.click(screen.getByRole('button', { name: 'Test connection' }))
+    expect(onProbe).toHaveBeenCalledWith(expect.objectContaining({ id: 'guard-1' }))
+  })
+
+  it('requires re-entry for an undecryptable saved credential', async () => {
+    const u = userEvent.setup()
+    await renderUser(<EndpointPool endpoints={[endpoint('invalid')]} probeResults={{}} probingIds={[]} />)
+    expect(screen.getByText('API Key cannot be decrypted; re-enter it')).toBeInTheDocument()
+    expect(screen.queryByText('API Key configured')).not.toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(screen.getByLabelText('API Key')).toHaveAttribute('placeholder', expect.stringContaining('encryption key changed'))
+  })
+
+  it('searches groups without hiding stale selections and exposes nine scanners and bounded workers', async () => {
+    const u = userEvent.setup()
+    const draft: PromptAuditDraft = { enabled: true, blocking_enabled: false, store_pass_events: false, effective_mode: 'async_audit', strategy: 'priority', worker_count: 4, queue_capacity: 100, scanners: SCANNER_CATALOG.map(item => item.id), all_groups: false, group_ids: [1, 99], endpoints: [endpoint()], config_version: 1, updated_at: '', updated_by: 0, change_summary: '' }
+    const onUpdateDraft = vi.fn()
+    await renderUser(<PolicyPanel draft={draft} groups={[{ id: 1, name: 'Alpha', platform: 'openai', status: 'active' }, { id: 2, name: 'Beta', platform: 'claude', status: 'inactive' }]} onUpdateDraft={onUpdateDraft} />)
+    expect(screen.getByText(/99/)).toBeInTheDocument()
+    expect(screen.getAllByRole('checkbox', { name: /PII|Personal|Identity/i }).length).toBeGreaterThan(0)
+    expect(document.querySelectorAll('input[type="checkbox"][aria-label^="admin.promptAudit.scanners."]')).toHaveLength(0)
+    expect(document.querySelectorAll('input[type="checkbox"]')).toHaveLength(11)
+    await u.type(screen.getByRole('searchbox', { name: 'Search groups' }), 'Beta')
+    expect(screen.getByText('Beta')).toBeInTheDocument()
+    expect(screen.queryByText('Alpha')).not.toBeInTheDocument()
+    fireEvent.input(screen.getByRole('spinbutton', { name: 'Worker count' }), { target: { value: '6' } })
+    expect(onUpdateDraft).toHaveBeenLastCalledWith(expect.objectContaining({ worker_count: 6 }))
+    expect(screen.getByRole('spinbutton', { name: 'Worker count' })).toHaveAttribute('max', '32')
+  })
+})
+
+describe('Prompt Audit filter deletion boundaries', () => {
+  const byTest = (name: string) => document.querySelector<HTMLElement>(`[data-test="${name}"]`)!
+  it('resolves preset cutoffs independently and preserves explicit custom ranges', () => {
+    const now = Date.parse('2026-07-17T12:00:00Z')
+    expect(resolveDeleteRangeFilters(emptyEventFilters(), '7d', now)).toMatchObject({ start_at: '1970-01-01T00:00:00.000Z', end_at: '2026-07-10T12:00:00.000Z' })
+    expect(resolveDeleteRangeFilters(emptyEventFilters(), 'all', now)).toMatchObject({ start_at: '1970-01-01T00:00:00.000Z', end_at: '2026-07-17T12:00:00.000Z' })
+    const custom = { ...emptyEventFilters(), start_at: '2026-07-01T00:00', end_at: '2026-07-02T00:00' }
+    expect(resolveDeleteRangeFilters(custom, 'custom', now)).toEqual(custom)
+  })
+
+  it('validates custom ranges, previews exact criteria and confirms only after a nonempty preview', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-07-15T12:00:00'))
+    const u = userEvent.setup()
+    const onPreview = vi.fn()
+    const onConfirm = vi.fn()
+    let setPreviewValue!: (value: PromptDeletePreview | null) => void
+    function Harness() {
+      const [preview, setPreview] = useState<PromptDeletePreview | null>(null)
+      setPreviewValue = setPreview
+      return <FilterDeleteDialog show initialFilters={emptyEventFilters()} preview={preview} previewing={false} deleting={false} onPreview={onPreview} onConfirm={onConfirm} />
+    }
+    await renderUser(<Harness />)
+    expect(byTest('range-preset-7d')).toBeChecked()
+    expect(byTest('confirm-filter-delete')).toBeEnabled()
+    await u.click(byTest('range-preset-custom'))
+    expect(byTest('confirm-filter-delete')).toBeDisabled()
+    expect(byTest('run-delete-preview')).toBeDisabled()
+    expect(onConfirm).not.toHaveBeenCalled()
+    await u.click(screen.getByRole('button', { name: 'Start time' }))
+    await u.click(screen.getByRole('gridcell', { name: 'July 1, 2026' }))
+    await u.click(screen.getByRole('button', { name: 'Apply' }))
+    await u.click(screen.getByRole('button', { name: 'End time' }))
+    await u.click(screen.getByRole('gridcell', { name: 'July 2, 2026' }))
+    await u.click(screen.getByRole('button', { name: 'Apply' }))
+    vi.useRealTimers()
+    await u.click(byTest('run-delete-preview'))
+    expect(onPreview).toHaveBeenLastCalledWith(expect.objectContaining({ start_at: '2026-07-01T00:00', end_at: '2026-07-02T00:00' }))
+    await act(async () => { setPreviewValue({ matched_count: 3, filter_summary: {}, snapshot_max_id: 9, filter_hash: 'b'.repeat(64), confirmation_token: 'tok', expires_at: '2026-07-16T00:05:00Z' }) })
+    await u.click(byTest('confirm-filter-delete'))
+    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ start_at: '2026-07-01T00:00', end_at: '2026-07-02T00:00' }))
+  })
+
+  it('blocks zero-match deletion and explains why', async () => {
+    await renderUser(<FilterDeleteDialog show initialFilters={emptyEventFilters()} preview={{ matched_count: 0, filter_summary: {}, snapshot_max_id: 0, filter_hash: 'c'.repeat(64), confirmation_token: 'tok', expires_at: '2026-07-16T00:05:00Z' }} previewing={false} deleting={false} />)
+    expect(byTest('confirm-filter-delete')).toBeDisabled()
+    expect(byTest('confirm-disabled-reason')).toHaveTextContent('The current filters matched 0 events')
+  })
+
+  it('inherits an explicit range and its decision as the custom preset', async () => {
+    await renderUser(<FilterDeleteDialog show initialFilters={{ ...emptyEventFilters(), start_at: '2026-07-01T00:00', end_at: '2026-07-02T00:00', decision: 'critical' }} preview={null} previewing={false} deleting={false} />)
+    expect(byTest('range-preset-custom')).toBeChecked()
+    expect(screen.getByLabelText('Start time', { selector: 'input' })).toHaveValue('2026-07-01T00:00')
+    expect(byTest('delete-decision')).toHaveTextContent('Critical')
+    expect(byTest('run-delete-preview')).toBeEnabled()
   })
 })

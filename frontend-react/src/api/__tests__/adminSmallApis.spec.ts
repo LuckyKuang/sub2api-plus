@@ -66,7 +66,9 @@ describe('small admin API contracts', () => {
     const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ data: { access_token: 'access' } })
     const auth = { proxy_id: 3 }
     const exchange = { session_id: 's', state: 'state', code: 'code', proxy_id: 3 }
-    await antigravity.generateAuthUrl(auth)
+    const response = { auth_url: 'https://auth.test', session_id: 's', state: 'state' }
+    post.mockResolvedValueOnce({ data: response })
+    await expect(antigravity.generateAuthUrl(auth)).resolves.toEqual(response)
     await antigravity.exchangeCode(exchange)
     await antigravity.refreshAntigravityToken('refresh')
     await antigravity.refreshAntigravityToken('refresh', 4)
@@ -81,8 +83,10 @@ describe('small admin API contracts', () => {
     const get = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: { ai_studio_oauth_enabled: true } })
     const auth = { proxy_id: 2, project_id: 'project', oauth_type: 'ai_studio' as const, tier_id: 'tier' }
     const exchange = { session_id: 's', state: 'state', code: 'code', ...auth }
-    await gemini.generateAuthUrl(auth)
-    await gemini.exchangeCode(exchange)
+    const response = { auth_url: 'https://gemini.test', session_id: 'gemini-session', state: 'gemini-state' }
+    post.mockResolvedValueOnce({ data: response }).mockResolvedValueOnce({ data: { access_token: 'gemini-access' } })
+    await expect(gemini.generateAuthUrl(auth)).resolves.toEqual(response)
+    await expect(gemini.exchangeCode(exchange)).resolves.toEqual({ access_token: 'gemini-access' })
     await gemini.getCapabilities()
     expect(post).toHaveBeenNthCalledWith(1, '/admin/gemini/oauth/auth-url', auth)
     expect(post).toHaveBeenNthCalledWith(2, '/admin/gemini/oauth/exchange-code', exchange)
@@ -90,9 +94,9 @@ describe('small admin API contracts', () => {
   })
 
   it('uses account-scoped CN quota and balance endpoints', async () => {
-    const get = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: { success: true } })
-    await cnProviders.queryQuota(7)
-    await cnProviders.queryBalance(7)
+    const get = vi.spyOn(apiClient, 'get').mockResolvedValueOnce({ data: { provider: 'kimi', success: true, fetched_at: 1, persisted: true } }).mockResolvedValueOnce({ data: { provider: 'deepseek', success: true, balance: 2, available: true, fetched_at: 1, persisted: true } })
+    await expect(cnProviders.queryQuota(7)).resolves.toEqual({ provider: 'kimi', success: true, fetched_at: 1, persisted: true })
+    await expect(cnProviders.queryBalance(7)).resolves.toEqual({ provider: 'deepseek', success: true, balance: 2, available: true, fetched_at: 1, persisted: true })
     expect(get).toHaveBeenNthCalledWith(1, '/admin/cn-providers/accounts/7/quota')
     expect(get).toHaveBeenNthCalledWith(2, '/admin/cn-providers/accounts/7/balance')
   })

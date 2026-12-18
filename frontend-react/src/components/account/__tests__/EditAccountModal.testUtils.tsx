@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   error: vi.fn(), success: vi.fn(), warning: vi.fn(),
 }))
 
-import React, { forwardRef, useImperativeHandle, useRef } from 'react'
+import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach } from 'vitest'
 import type { Account } from '@/types'
@@ -42,12 +42,15 @@ vi.mock('@/components/common/DateTimePicker', () => ({ DateTimePicker: ({ value,
 vi.mock('@/components/common/Select', () => ({ Select: ({ value, options, onChange, onUpdateModelValue, ...props }: any) => <select {...props} value={value ?? ''} onChange={e => { const raw = e.target.value; const next = options.find((o: any) => String(o.value) === raw)?.value ?? raw; onChange?.(next); onUpdateModelValue?.(next) }}>{options.map((o: any) => <option key={String(o.value)} value={String(o.value)}>{o.label}</option>)}</select> }))
 vi.mock('@/components/account/ModelWhitelistSelector', () => ({ default: forwardRef(function Selector({ modelValue, modelMappings, onUpdateModelValue, onUpstreamSyncFinished, upstreamModels, showSyncButton }: any, ref: any) {
   const syncingRef = useRef(false)
+  const activeRef = useRef(true)
+  useEffect(() => () => { activeRef.current = false }, [])
   const latest = useRef({ modelValue, onUpdateModelValue, onUpstreamSyncFinished })
   latest.current = { modelValue, onUpdateModelValue, onUpstreamSyncFinished }
   useImperativeHandle(ref, () => ({ get isSyncingUpstream() { return syncingRef.current }, syncUpstreamModels: async () => {
     syncingRef.current = true
     try {
       const result = await mocks.sync(5)
+      if (!activeRef.current) return
       const current = latest.current
       if (result.discovery_source !== 'configured_fallback') current.onUpdateModelValue([...new Set([...current.modelValue, ...result.models])])
       if (result.discovery_source === 'configured_fallback') mocks.warning('admin.accounts.grokModelDiagnostics.configuredFallback')
@@ -56,7 +59,9 @@ vi.mock('@/components/account/ModelWhitelistSelector', () => ({ default: forward
         if (result.warnings?.some((w: any) => w.code === 'upstream_model_metadata_partial')) mocks.warning('admin.accounts.syncUpstreamModelsMetadataPartial')
         mocks.success('synced')
       }
-    } catch { mocks.error('sync failed') } finally { syncingRef.current = false; latest.current.onUpstreamSyncFinished?.() }
+    } catch { if (activeRef.current) mocks.error('sync failed') } finally {
+      if (activeRef.current) { syncingRef.current = false; latest.current.onUpstreamSyncFinished?.() }
+    }
   } }), [])
   return <div data-testid="model-whitelist-selector" data-values={JSON.stringify(modelValue)} data-mappings={JSON.stringify(modelMappings)} data-upstream={JSON.stringify(upstreamModels)}>
     <button type="button" data-testid="rewrite-to-snapshot" onClick={() => onUpdateModelValue(['gpt-5.2-2025-12-11'])}>rewrite</button>

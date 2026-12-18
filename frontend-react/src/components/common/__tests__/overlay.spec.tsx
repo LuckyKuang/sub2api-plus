@@ -56,6 +56,39 @@ describe('overlay focus and layering', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
+  it('keeps focus and scrolling with the upper surface when a lower surface closes', () => {
+    const view = (lower: boolean) => <><Dialog open={lower} onClose={() => undefined} title="Lower"><button>Lower action</button></Dialog><Dialog open onClose={() => undefined} title="Upper"><button>Upper action</button></Dialog></>
+    const { rerender, unmount } = render(view(true))
+    const upperAction = screen.getByRole('button', { name: 'Upper action' })
+    upperAction.focus()
+    rerender(view(false))
+    expect(upperAction).toHaveFocus()
+    expect(document.body.classList.contains('modal-open')).toBe(true)
+    unmount()
+    expect(document.body.classList.contains('modal-open')).toBe(false)
+  })
+
+  it('contains Tab in an empty panel by keeping focus on the panel itself', () => {
+    render(<Dialog open onClose={() => undefined} title="Empty" showCloseButton={false} />)
+    const panel = screen.getByRole('dialog', { name: 'Empty' })
+    expect(panel).toHaveFocus()
+    fireEvent.keyDown(document, { key: 'Tab' })
+    expect(panel).toHaveFocus()
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
+    expect(panel).toHaveFocus()
+  })
+
+  it('does not lock scroll or steal focus when closed before the opening effect', () => {
+    const opener = document.createElement('button')
+    document.body.append(opener)
+    opener.focus()
+    const { unmount } = render(<Dialog open={false} onClose={() => undefined} title="Never opened" />)
+    expect(opener).toHaveFocus()
+    expect(document.body.classList.contains('modal-open')).toBe(false)
+    unmount()
+    opener.remove()
+  })
+
   it('exposes tooltip text as text on focus and closes it before an enclosing dialog', async () => {
     const close = vi.fn()
     render(<Dialog open onClose={close} title="Parent"><Tooltip content="<b>Plain text</b>"><button>Help</button></Tooltip></Dialog>)

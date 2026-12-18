@@ -13,6 +13,9 @@ import EmailVerifyPage from '../EmailVerifyPage'
 import ResetPasswordPage from '../ResetPasswordPage'
 import WechatPaymentCallbackPage from '../WechatPaymentCallbackPage'
 import LinuxDoCallbackPage from '../LinuxDoCallbackPage'
+import { Route, Routes, useLocation } from 'react-router-dom'
+
+function Destination() { const location = useLocation(); return <div data-testid="destination">{location.pathname}</div> }
 
 const authMocks = vi.hoisted(() => ({ validatePromoCode: vi.fn(), validateInvitationCode: vi.fn(), login: vi.fn(), login2FA: vi.fn(), loginWithPasskey: vi.fn(), resetPassword: vi.fn(), exchange: vi.fn(), getCurrentUser: vi.fn(), sendCode: vi.fn(), register: vi.fn() }))
 vi.mock('@/components/common', async () => import('@/components/common/primitives'))
@@ -50,10 +53,11 @@ async function expectErrorToast(message: string) {
 
 describe('LoginPage requirement scenarios', { timeout: 30_000 }, () => {
   it('success authenticates, persists tokens, clears affiliate state, and replaces the safe redirect', async () => {
+    const loginRoutes = <Routes><Route path="/login" element={<LoginPage />} /><Route path="/dashboard/safe" element={<Destination />} /></Routes>
     sessionStorage.setItem('oauth_aff_code', 'aff')
     authMocks.login.mockResolvedValue({ access_token: 'access', refresh_token: 'refresh', expires_in: 60, token_type: 'Bearer', user })
     const toast = toastSpy(); const u = userEvent.setup()
-    await renderWithLocale(<LoginPage />, '/login?redirect=/dashboard/safe')
+    await renderWithLocale(loginRoutes, '/login?redirect=/dashboard/safe')
     await u.type(await screen.findByLabelText(/^Email/), 'user@example.com')
     await u.type(screen.getByLabelText('Password'), 'secret')
     await u.click(screen.getByRole('button', { name: /sign in/i }))
@@ -65,6 +69,20 @@ describe('LoginPage requirement scenarios', { timeout: 30_000 }, () => {
     await waitFor(() => expect(sessionStorage.getItem('oauth_aff_code')).toBeNull())
     expect(toast).toHaveBeenCalledWith('success', expect.any(String))
     expect(authMocks.login).toHaveBeenCalledWith(expect.objectContaining({ email: 'user@example.com', password: 'secret' }))
+    expect(await screen.findByTestId('destination')).toHaveTextContent('/dashboard/safe')
+  })
+  it('disables submit only while login is pending and re-enables after completion', async () => {
+    const pending = deferred<{ access_token: string; token_type: string; user: User }>()
+    authMocks.login.mockReturnValue(pending.promise)
+    const u = userEvent.setup()
+    await renderWithLocale(<LoginPage />, '/login')
+    await u.type(await screen.findByLabelText(/^Email/), 'user@example.com'); await u.type(screen.getByLabelText('Password'), 'secret')
+    const submit = screen.getByRole('button', { name: /sign in/i })
+    await u.click(submit)
+    expect(submit).toBeDisabled()
+    expect(screen.getByRole('button', { name: /signing in/i })).toBeDisabled()
+    await act(async () => pending.resolve({ access_token: 'access', token_type: 'Bearer', user }))
+    await waitFor(() => expect(submit).toBeEnabled())
   })
   it('failure does not authenticate and reports the server error', async () => {
     authMocks.login.mockRejectedValue({ response: { data: { message: 'Wrong credentials' } } })

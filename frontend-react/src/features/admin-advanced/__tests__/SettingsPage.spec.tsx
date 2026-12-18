@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import SettingsPage from '../SettingsPage'
 import { renderWithQuery } from '../testUtils'
 
-const api = vi.hoisted(() => ({ identity: vi.fn(), updateIdentity: vi.fn(), get: vi.fn(), update: vi.fn(), checkUpdates: vi.fn(), rollbackVersions: vi.fn(), list: vi.fn(), getS3: vi.fn(), getSchedule: vi.fn(), updateS3: vi.fn(), updateSchedule: vi.fn(), templates: vi.fn(), updateTemplate: vi.fn(), errorCatalog: vi.fn(), patchErrors: vi.fn(), panel: vi.fn(), updatePanel: vi.fn(), ollama: vi.fn(), updateOllama: vi.fn(), webGet: vi.fn(), webUpdate: vi.fn(), webTest: vi.fn(), webReset: vi.fn() }))
+const api = vi.hoisted(() => ({ identity: vi.fn(), updateIdentity: vi.fn(), get: vi.fn(), update: vi.fn(), checkUpdates: vi.fn(), rollbackVersions: vi.fn(), list: vi.fn(), getS3: vi.fn(), getSchedule: vi.fn(), updateS3: vi.fn(), updateSchedule: vi.fn(), templates: vi.fn(), updateTemplate: vi.fn(), errorCatalog: vi.fn(), patchErrors: vi.fn(), panel: vi.fn(), updatePanel: vi.fn(), ollama: vi.fn(), updateOllama: vi.fn(), webGet: vi.fn(), webUpdate: vi.fn(), webTest: vi.fn(), webReset: vi.fn(), providers: vi.fn(), createProvider: vi.fn(), updateProvider: vi.fn(), deleteProvider: vi.fn(), affiliateUsers: vi.fn(), affiliateLookup: vi.fn(), affiliateUpdate: vi.fn(), affiliateClear: vi.fn(), affiliateBatch: vi.fn(), groups: vi.fn() }))
 vi.mock('@/api/admin/settings', async original => ({ ...await original<typeof import('@/api/admin/settings')>(), getCodexErrorMessages: api.errorCatalog, patchCodexErrorMessages: api.patchErrors }))
 vi.mock('@/api/admin/outboundIdentity', async original => ({
   ...await original<typeof import('@/api/admin/outboundIdentity')>(),
@@ -26,14 +26,26 @@ vi.mock('@/api', async importOriginal => {
       updateEmailTemplate: api.updateTemplate,
       restoreOfficialEmailTemplate: vi.fn(),
     },
-    groups: { ...actual.adminAPI.groups, getAll: vi.fn().mockResolvedValue([]) },
+    groups: { ...actual.adminAPI.groups, getAll: api.groups },
     accounts: { ...actual.adminAPI.accounts, getOllamaCloudUsageSettings: api.ollama, updateOllamaCloudUsageSettings: api.updateOllama },
     proxies: { ...actual.adminAPI.proxies, list: vi.fn().mockResolvedValue({ items: [] }) },
-    payment: { ...actual.adminAPI.payment, getProviders: vi.fn().mockResolvedValue({ items: [] }) },
+    payment: { ...actual.adminAPI.payment, getProviders: api.providers, createProvider: api.createProvider, updateProvider: api.updateProvider, deleteProvider: api.deleteProvider },
   } }
 })
+vi.mock('@/api/admin/affiliates', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/api/admin/affiliates')>()
+  const affiliatesAPI = {
+    ...actual.affiliatesAPI,
+    listUsers: api.affiliateUsers,
+    lookupUsers: api.affiliateLookup,
+    updateUserSettings: api.affiliateUpdate,
+    clearUserSettings: api.affiliateClear,
+    batchSetRate: api.affiliateBatch,
+  }
+  return { ...actual, affiliatesAPI, default: affiliatesAPI }
+})
 vi.mock('@/api/admin/adminAccessKeys', async importOriginal => ({ ...(await importOriginal<typeof import('@/api/admin/adminAccessKeys')>()), list: vi.fn().mockResolvedValue({ items: [], permissions: [] }), create: vi.fn().mockResolvedValue({ key: 'once', item: { id: 'key-1' } }) }))
-vi.mock('@/api/admin/groups', async importOriginal => ({ ...(await importOriginal<typeof import('@/api/admin/groups')>()), getAllIncludingInactive: vi.fn().mockResolvedValue([]) }))
+vi.mock('@/api/admin/groups', async importOriginal => ({ ...(await importOriginal<typeof import('@/api/admin/groups')>()), getAllIncludingInactive: api.groups }))
 vi.mock('@/api/admin/codexCliRuntime', () => ({ getCodexCLIRuntime: vi.fn().mockResolvedValue({ target_version: '0.177.3', installed_version: '', path: '', source: '', source_verified: false, platform: 'linux-arm64', installed: false, version_match: false, can_install: true, execution_available: false, bridge_enabled: false, unavailable_code: 'not_installed' }), installCodexCLI: vi.fn(), updateCodexCLIBridge: vi.fn() }))
 vi.mock('@/api/imageTasks', () => ({ getImageTaskSettings: vi.fn().mockResolvedValue({ ordinary_enabled: true, batch_enabled: false, storage_secret_configured: false, storage: { reuse_backup_s3: false, prefix: 'images/' } }), updateImageTaskSettings: vi.fn(), testImageTaskStorage: vi.fn(), getImageTaskModes: vi.fn().mockResolvedValue({ ordinary: { can_view: true, can_submit: true }, batch: { can_view: true, can_submit: true } }) }))
 vi.mock('@/api/admin/backup', () => {
@@ -77,6 +89,9 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     api.updatePanel.mockImplementation(async payload => payload)
     api.ollama.mockResolvedValue({ enabled: false, interval_minutes: 60, debounce_minutes: 1 })
     api.updateOllama.mockImplementation(async payload => payload)
+    api.providers.mockResolvedValue({ data: [] })
+    api.affiliateUsers.mockResolvedValue({ items: [], total: 0 })
+    api.groups.mockResolvedValue([])
   })
   afterEach(() => useAppStore.getState().clearAllToasts())
   // Round-trip unknown fields and other tabs. Unchanged gateway rules must be omitted to avoid replacing a concurrent edit.
@@ -1000,5 +1015,372 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     expect(within(dialog).queryByText('admin.settings.webSearchEmulation.testNoResults')).toBeNull()
     expect(api.webUpdate).not.toHaveBeenCalled()
     expect(api.update).not.toHaveBeenCalled()
+  })
+
+  // Second-wave requirements are the matching panels and handlers in
+  // frontend/src/views/admin/SettingsView.vue (prompt blocks, tag editors,
+  // web search, affiliate users, payment providers, defaults and notifications).
+  // Gateway prompt blocks: malformed JSON must recover to the documented defaults;
+  // edits, reorder, removal and reset are draft-only until the single global save.
+  it.each(['not json', '{}', '[]'])('recovers default Claude prompt blocks from %s and resets an edited draft', async raw => {
+    api.get.mockResolvedValue({ claude_oauth_system_prompt_blocks: raw })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('gateway')
+    const promptSection = screen.getByText('admin.settings.gatewayForwarding.resetSystemBlocks').closest('.card') as HTMLElement
+    expect(within(promptSection).getAllByRole('textbox')).toHaveLength(3)
+    expect(within(promptSection).getByDisplayValue('{billing_header}')).toBeVisible()
+    fireEvent.click(within(promptSection).getByText('admin.settings.gatewayForwarding.addSystemBlock'))
+    const blocks = within(promptSection).getAllByRole('textbox')
+    fireEvent.change(blocks[3]!, { target: { value: 'Custom fourth block' } })
+    const addedCard = within(promptSection).getAllByText(/admin.settings.gatewayForwarding.systemBlockTitle/).at(-1)!.closest('.rounded-lg') as HTMLElement
+    expect(within(addedCard).getAllByRole('button')[2]).toBeDisabled()
+    fireEvent.click(within(promptSection).getByText('admin.settings.gatewayForwarding.resetSystemBlocks'))
+    expect(within(promptSection).getAllByRole('textbox')).toHaveLength(3)
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledOnce())
+    const saved = JSON.parse(api.update.mock.calls[0][0].claude_oauth_system_prompt_blocks)
+    expect(saved.map((block: { text: string }) => block.text)).toEqual(['{billing_header}', expect.any(String), expect.any(String)])
+    expect(saved[2]).toMatchObject({ enabled: true, cache_control: { type: 'ephemeral', ttl: '5m' } })
+  })
+
+  it('serializes Claude prompt block disable, removal and addition before saving', async () => {
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('gateway')
+    const cards = screen.getAllByText(/admin.settings.gatewayForwarding.systemBlockTitle/).map(node => node.closest('.rounded-lg') as HTMLElement)
+    fireEvent.click(within(cards[2]!).getAllByRole('switch')[0]!)
+    fireEvent.click(within(cards[1]!).getAllByRole('button')[3]!)
+    fireEvent.click(screen.getByText('admin.settings.gatewayForwarding.addSystemBlock'))
+    const added = screen.getAllByText(/admin.settings.gatewayForwarding.systemBlockTitle/).map(node => node.closest('.rounded-lg') as HTMLElement).at(-1)!
+    fireEvent.change(within(added).getByRole('textbox'), { target: { value: 'Tail block' } })
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledOnce())
+    const saved = JSON.parse(api.update.mock.calls[0][0].claude_oauth_system_prompt_blocks)
+    expect(saved).toHaveLength(3)
+    expect(saved[0].text).toBe('{billing_header}')
+    expect(saved[1]).toMatchObject({ enabled: false, cache_control: { type: 'ephemeral', ttl: '5m' } })
+    expect(saved[2]).toEqual({ enabled: true, type: 'text', text: 'Tail block' })
+  })
+
+  // Forwarded header boundary: case-insensitive dedupe, 16-header ceiling, paste and Backspace.
+  it('normalizes, deduplicates and caps forwarded client-IP headers at sixteen', async () => {
+    const stored = Array.from({ length: 16 }, (_, i) => `X-Header-${i}`)
+    api.get.mockResolvedValue({ forwarded_client_ip_headers: ['x-header-0', 'X-Header-0', 'Bad Header', ...stored.slice(1), 'X-Extra'] })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('security')
+    const input = screen.getByTestId('forwarded-client-ip-headers-input')
+    fireEvent.change(input, { target: { value: 'x-custom-ip' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await error('admin.settings.apiKeyAcl.forwardedClientIpHeadersLimit')
+    expect(input).toHaveValue('')
+    fireEvent.change(input, { target: { value: 'X-Custom-Ip, X-Other-IP' } })
+    fireEvent.paste(input, { clipboardData: { getData: () => 'X-Custom-Ip, X-Other-IP' } })
+    await error('admin.settings.apiKeyAcl.forwardedClientIpHeadersLimit')
+    fireEvent.change(input, { target: { value: '' } })
+    fireEvent.keyDown(input, { key: 'Backspace' })
+    expect(screen.queryByText('X-Header-15')).not.toBeInTheDocument()
+    fireEvent.change(input, { target: { value: 'x-new-ip' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(screen.getByText('X-New-Ip')).toBeVisible()
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledOnce())
+    expect(api.update.mock.calls[0][0].forwarded_client_ip_headers).toHaveLength(16)
+    expect(api.update.mock.calls[0][0].forwarded_client_ip_headers.at(-1)).toBe('X-New-Ip')
+  })
+
+  // Registration suffix draft: paste normalizes and deduplicates; empty Backspace removes the last tag.
+  it('commits normalized email suffix drafts by paste and keyboard without duplicates', async () => {
+    api.get.mockResolvedValue({ registration_email_suffix_whitelist: ['example.com'] })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('security')
+    const input = screen.getByPlaceholderText('admin.settings.registration.emailSuffixWhitelistPlaceholder')
+    fireEvent.change(input, { target: { value: '@Example.COM' } })
+    fireEvent.paste(input, { clipboardData: { getData: () => '@Example.COM, school.edu\ninvalid domain, school.edu' } })
+    expect(screen.getByText('example.com')).toBeVisible()
+    expect(screen.getByText('school.edu')).toBeVisible()
+    expect(screen.queryByText('invalid domain')).not.toBeInTheDocument()
+    fireEvent.change(input, { target: { value: '' } })
+    fireEvent.keyDown(input, { key: 'Backspace' })
+    expect(screen.queryByText('school.edu')).not.toBeInTheDocument()
+    fireEvent.change(input, { target: { value: 'new.edu' } })
+    fireEvent.keyDown(input, { key: ',' })
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ registration_email_suffix_whitelist: ['@example.com', '@new.edu'] })))
+  })
+
+  // Web-search draft identity: removal must not move the remaining provider's expansion/key visibility.
+  it('removes one web-search provider while retaining the other provider draft and UTC dates', async () => {
+    api.webGet.mockResolvedValue({ enabled: true, providers: [
+      { type: 'brave', api_key: 'secret-key', api_key_configured: true, quota_limit: 100, quota_used: 20, subscribed_at: 1767225600, proxy_id: null, expires_at: null },
+      { type: 'tavily', api_key: 'tavily-key', api_key_configured: true, quota_limit: 50, quota_used: 10, subscribed_at: 1767225600, proxy_id: null, expires_at: null },
+    ] })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('features')
+    expandWebProvider()
+    fireEvent.click(screen.getAllByTitle('admin.settings.webSearchEmulation.showApiKey')[0]!)
+    expect(screen.getAllByDisplayValue('secret-key')).toHaveLength(1)
+    fireEvent.click(screen.getAllByText('admin.settings.webSearchEmulation.removeProvider')[0]!)
+    expect(screen.queryByText('Brave Search')).not.toBeInTheDocument()
+    expect(screen.getByText('Tavily')).toBeInTheDocument()
+    expect(screen.queryByDisplayValue('secret-key')).not.toBeInTheDocument()
+    fireEvent.click(screen.getAllByText('admin.settings.webSearchEmulation.removeProvider')[0]!.closest('.cursor-pointer') as HTMLElement)
+    const tavilyCard = screen.getByText('Tavily').closest('.rounded-lg') as HTMLElement
+    fireEvent.click(tavilyCard.querySelector('.date-time-trigger') as HTMLElement)
+    const dateDialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dateDialog).getAllByRole('button')[1]!)
+    fireEvent.click(document.querySelector('[data-date="2026-02-03"]') as HTMLElement)
+    fireEvent.click(within(dateDialog).getByRole('button', { name: 'dates.apply' }))
+    await act(async () => submit())
+    await waitFor(() => expect(api.webUpdate).toHaveBeenCalledWith({ enabled: true, providers: [expect.objectContaining({ type: 'tavily', quota_limit: 50, subscribed_at: 1770076800 })] }))
+    expect(api.update).toHaveBeenCalledOnce()
+  })
+
+  // Clipboard failure is observable and must not alter the stored key or save configuration.
+  it('reports a failed web-search key copy without writing settings', async () => {
+    api.webGet.mockResolvedValue({ enabled: true, providers: [{ type: 'brave', api_key: 'secret-key', api_key_configured: true, quota_limit: 100, quota_used: 20, subscribed_at: null, proxy_id: null, expires_at: null }] })
+    const writeText = vi.fn().mockRejectedValueOnce(new Error('denied'))
+    const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    try {
+      renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+      await tab('features')
+      expandWebProvider()
+      fireEvent.click(await screen.findByTitle('admin.settings.webSearchEmulation.copyApiKey'))
+      await error('common.error')
+      expect(writeText).toHaveBeenCalledWith('secret-key')
+      expect(api.webUpdate).not.toHaveBeenCalled()
+      expect(api.update).not.toHaveBeenCalled()
+    } finally {
+      if (clipboardDescriptor) Object.defineProperty(navigator, 'clipboard', clipboardDescriptor)
+      else Reflect.deleteProperty(navigator, 'clipboard')
+    }
+  })
+
+  async function openAffiliateUsers() {
+    await tab('features')
+    await act(async () => {})
+    const toggle = screen.getByText('admin.settings.features.affiliate.enabled').parentElement!.parentElement!.lastElementChild as HTMLElement
+    if (toggle.getAttribute('aria-checked') === 'false') fireEvent.click(toggle)
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'))
+    await waitFor(() => expect(api.affiliateUsers).toHaveBeenCalled())
+    await screen.findByRole('button', { name: /admin.settings.features.affiliate.customUsers.addButton/ })
+  }
+
+  // Affiliate add: no user/change means no write; rate bounds are inclusive and codes are uppercased.
+  it('selects an affiliate user, rejects out-of-range rates and saves normalized custom settings', async () => {
+    api.get.mockResolvedValue({ affiliate_enabled: false })
+    api.affiliateLookup.mockResolvedValue([{ id: 42, email: 'affiliate@example.test', username: 'affiliate' }])
+    api.affiliateUpdate.mockResolvedValue({ user_id: 42 })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await openAffiliateUsers()
+    fireEvent.click(screen.getByRole('button', { name: /admin.settings.features.affiliate.customUsers.addButton/ }))
+    const dialog = screen.getByText('admin.settings.features.affiliate.modal.addTitle').closest('.fixed') as HTMLElement
+    expect(within(dialog).getByRole('button', { name: 'common.save' })).toBeDisabled()
+    fireEvent.change(within(dialog).getByPlaceholderText('admin.settings.features.affiliate.modal.userPlaceholder'), { target: { value: 'affiliate' } })
+    fireEvent.click(await within(dialog).findByRole('button', { name: /affiliate@example.test/ }, { timeout: 3000 }))
+    fireEvent.change(within(dialog).getByPlaceholderText('admin.settings.features.affiliate.modal.codePlaceholder'), { target: { value: ' invite-code ' } })
+    const rate = within(dialog).getByPlaceholderText('admin.settings.features.affiliate.modal.ratePlaceholder')
+    fireEvent.change(rate, { target: { value: '101' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'common.save' }))
+    await error('admin.settings.features.affiliate.modal.errorBadRate')
+    expect(api.affiliateUpdate).not.toHaveBeenCalled()
+    fireEvent.change(rate, { target: { value: '100' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'common.save' }))
+    await waitFor(() => expect(api.affiliateUpdate).toHaveBeenCalledExactlyOnceWith(42, { aff_code: 'INVITE-CODE', aff_rebate_rate_percent: 100 }))
+    expect(screen.queryByText('admin.settings.features.affiliate.modal.addTitle')).not.toBeInTheDocument()
+    expect(api.update).not.toHaveBeenCalled()
+  })
+
+  // Affiliate edit: cancellation preserves the draft; blank rate explicitly clears only after confirmation via Save.
+  it('retains an affiliate edit after cancellation and clears an exclusive rate explicitly', async () => {
+    const entry = { user_id: 7, email: 'editor@example.test', username: 'editor', aff_code: 'CUSTOM', aff_code_custom: true, aff_rebate_rate_percent: 25, aff_count: 0 }
+    api.get.mockResolvedValue({ affiliate_enabled: false })
+    api.affiliateUsers.mockResolvedValue({ items: [entry], total: 1 })
+    api.affiliateUpdate.mockResolvedValue({ user_id: 7 })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await openAffiliateUsers()
+    await screen.findByText('editor@example.test')
+    fireEvent.click(await screen.findByRole('button', { name: 'common.edit' }))
+    let dialog = screen.getByText('admin.settings.features.affiliate.modal.editTitle').closest('.fixed') as HTMLElement
+    const rate = within(dialog).getByPlaceholderText('admin.settings.features.affiliate.modal.ratePlaceholder')
+    expect(rate).toHaveValue(25)
+    fireEvent.change(rate, { target: { value: '' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'common.cancel' }))
+    expect(api.affiliateUpdate).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'common.edit' }))
+    dialog = screen.getByText('admin.settings.features.affiliate.modal.editTitle').closest('.fixed') as HTMLElement
+    fireEvent.change(within(dialog).getByPlaceholderText('admin.settings.features.affiliate.modal.ratePlaceholder'), { target: { value: '' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'common.save' }))
+    await waitFor(() => expect(api.affiliateUpdate).toHaveBeenCalledExactlyOnceWith(7, { aff_code: 'CUSTOM', clear_rebate_rate: true }))
+    expect(api.update).not.toHaveBeenCalled()
+  })
+
+  // Batch boundary: blank means clear; failed batch preserves selection/modal for retry.
+  it('clears selected affiliate rates in one batch and retains the draft after failure', async () => {
+    const entries = [1, 2].map(id => ({ user_id: id, email: `u${id}@example.test`, username: `u${id}`, aff_code: `C${id}`, aff_code_custom: true, aff_rebate_rate_percent: 10, aff_count: 0 }))
+    api.get.mockResolvedValue({ affiliate_enabled: false })
+    api.affiliateUsers.mockResolvedValue({ items: entries, total: 2 })
+    api.affiliateBatch.mockRejectedValueOnce(new Error('batch unavailable')).mockResolvedValueOnce({ affected: 2 })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await openAffiliateUsers()
+    await screen.findByText('u1@example.test')
+    fireEvent.click(screen.getAllByRole('checkbox')[0]!)
+    fireEvent.click(screen.getByRole('button', { name: 'admin.settings.features.affiliate.customUsers.batchButton' }))
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
+    await error('batch unavailable')
+    expect(screen.getByText('admin.settings.features.affiliate.batchModal.title')).toBeVisible()
+    expect(api.affiliateBatch).toHaveBeenCalledWith({ user_ids: [1, 2], clear: true })
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
+    await waitFor(() => expect(api.affiliateBatch).toHaveBeenCalledTimes(2))
+    expect(screen.queryByText('admin.settings.features.affiliate.batchModal.title')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('checkbox')[0]).not.toBeChecked()
+    expect(api.update).not.toHaveBeenCalled()
+  })
+
+  // Affiliate reset: cancel is side-effect free; failed confirmed delete keeps the row and surfaces the error.
+  it('cancels and retries a confirmed affiliate reset without touching global settings', async () => {
+    const entry = { user_id: 9, email: 'reset@example.test', username: 'reset', aff_code: 'RESET', aff_code_custom: true, aff_rebate_rate_percent: 15, aff_count: 1 }
+    api.get.mockResolvedValue({ affiliate_enabled: false })
+    api.affiliateUsers.mockResolvedValue({ items: [entry], total: 1 })
+    api.affiliateClear.mockRejectedValueOnce(new Error('reset failed')).mockResolvedValueOnce({ user_id: 9 })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await openAffiliateUsers()
+    await screen.findByText('reset@example.test')
+    fireEvent.click(await screen.findByRole('button', { name: 'common.delete' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'common.cancel' }))
+    expect(api.affiliateClear).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'common.delete' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'common.delete' }))
+    await error('reset failed')
+    expect(screen.getByText('reset@example.test')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'common.delete' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'common.delete' }))
+    await waitFor(() => expect(api.affiliateClear).toHaveBeenCalledTimes(2))
+    expect(api.affiliateClear).toHaveBeenLastCalledWith(9)
+    expect(api.update).not.toHaveBeenCalled()
+  })
+
+  // Stale selections must be dropped when a different page no longer contains those users.
+  it('drops affiliate selections that disappear after pagination', async () => {
+    const first = { user_id: 1, email: 'first@example.test', username: 'first', aff_code: 'FIRST', aff_code_custom: false, aff_count: 0 }
+    const second = { user_id: 21, email: 'second@example.test', username: 'second', aff_code: 'SECOND', aff_code_custom: false, aff_count: 0 }
+    api.get.mockResolvedValue({ affiliate_enabled: false })
+    api.affiliateUsers.mockResolvedValueOnce({ items: [first], total: 21 }).mockResolvedValue({ items: [second], total: 21 })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await openAffiliateUsers()
+    await screen.findByText('first@example.test')
+    fireEvent.click(screen.getAllByRole('checkbox')[0]!)
+    expect(screen.getByRole('button', { name: 'admin.settings.features.affiliate.customUsers.batchButton' })).toBeVisible()
+    fireEvent.click(within(screen.getAllByRole('navigation', { name: 'Pagination' })[0]!).getByText('2'))
+    await screen.findByText('second@example.test')
+    expect(screen.queryByText('first@example.test')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'admin.settings.features.affiliate.customUsers.batchButton' })).not.toBeInTheDocument()
+    expect(api.affiliateUsers).toHaveBeenLastCalledWith({ page: 2, page_size: 20, search: '' })
+    expect(api.affiliateBatch).not.toHaveBeenCalled()
+    expect(api.update).not.toHaveBeenCalled()
+  })
+
+  // Payment provider drafts: type cascade and refund cascade stay local until global save succeeds.
+  it('defers provider cascades until the global save and sends only changed provider fields', async () => {
+    const provider = { id: 1, name: 'Primary', provider_key: 'alipay', supported_types: ['alipay'], enabled: true, refund_enabled: true, allow_user_refund: true, sort_order: 0 }
+    api.get.mockResolvedValue({ payment_enabled: true, payment_enabled_types: ['alipay', 'wxpay'] })
+    api.providers.mockResolvedValue({ data: [provider] })
+    api.updateProvider.mockResolvedValue(provider)
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('payment')
+    expect(await screen.findByText('Primary')).toBeVisible()
+    const primaryCard = () => screen.getByText('Primary').closest('.group') as HTMLElement
+    const globalAlipay = () => screen.getAllByRole('button', { name: 'payment.methods.alipay' }).find(button => !primaryCard().contains(button))!
+    fireEvent.click(globalAlipay())
+    expect(api.updateProvider).not.toHaveBeenCalled()
+    expect(api.update).not.toHaveBeenCalled()
+    await act(async () => submit())
+    await waitFor(() => expect(api.updateProvider).toHaveBeenCalledExactlyOnceWith(1, { enabled: false }))
+    expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ payment_enabled_types: ['wxpay'] }))
+    expect(api.update.mock.invocationCallOrder[0]).toBeLessThan(api.updateProvider.mock.invocationCallOrder[0]!)
+    fireEvent.click(globalAlipay())
+    fireEvent.click(screen.getByRole('switch', { name: 'admin.settings.payment.refundEnabled' }))
+    await act(async () => submit())
+    await waitFor(() => expect(api.updateProvider).toHaveBeenLastCalledWith(1, { refund_enabled: false, allow_user_refund: false }))
+  })
+
+  // Forbidden write: enabling a second provider claiming the same visible method must be rejected.
+  it('blocks conflicting provider enablement without a provider or settings write', async () => {
+    const providers = [
+      { id: 1, name: 'Existing', provider_key: 'alipay', supported_types: ['alipay'], enabled: true, refund_enabled: false, allow_user_refund: false, sort_order: 0 },
+      { id: 2, name: 'Candidate', provider_key: 'alipay', supported_types: ['alipay'], enabled: false, refund_enabled: false, allow_user_refund: false, sort_order: 1 },
+    ]
+    api.get.mockResolvedValue({ payment_enabled: true, payment_enabled_types: ['alipay'] })
+    api.providers.mockResolvedValue({ data: providers })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('payment')
+    await screen.findByText('Candidate')
+    fireEvent.click(screen.getAllByRole('switch', { name: 'common.enabled' })[1]!)
+    await error('admin.settings.payment.enableConflict')
+    expect(screen.getAllByRole('switch', { name: 'common.enabled' })[1]).toHaveAttribute('aria-checked', 'false')
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledOnce())
+    expect(api.updateProvider).not.toHaveBeenCalled()
+  })
+
+  // Deletion owner: cancel and failure cannot delete; success refreshes only payment providers.
+  it('keeps a payment provider after cancelled and failed deletion, then deletes explicitly', async () => {
+    const provider = { id: 3, name: 'Disposable', provider_key: 'stripe', supported_types: [], enabled: false, refund_enabled: false, allow_user_refund: false, sort_order: 0 }
+    api.get.mockResolvedValue({ payment_enabled: true, payment_enabled_types: ['stripe'] })
+    api.providers.mockResolvedValueOnce({ data: [provider] }).mockResolvedValue({ data: [] })
+    api.deleteProvider.mockRejectedValueOnce(new Error('delete failed')).mockResolvedValueOnce({})
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('payment')
+    await screen.findByText('Disposable')
+    fireEvent.click(within(screen.getByText('Disposable').closest('.group') as HTMLElement).getByRole('button', { name: 'common.delete' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'common.cancel' }))
+    expect(api.deleteProvider).not.toHaveBeenCalled()
+    fireEvent.click(within(screen.getByText('Disposable').closest('.group') as HTMLElement).getByRole('button', { name: 'common.delete' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'common.delete' }))
+    await error('delete failed')
+    expect(screen.getByText('Disposable')).toBeVisible()
+    fireEvent.click(within(screen.getByText('Disposable').closest('.group') as HTMLElement).getByRole('button', { name: 'common.delete' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'common.delete' }))
+    await waitFor(() => expect(api.deleteProvider).toHaveBeenCalledTimes(2))
+    expect(api.deleteProvider).toHaveBeenLastCalledWith(3)
+    expect(api.update).not.toHaveBeenCalled()
+  })
+
+  // Users defaults: a group may appear only once; removing the duplicate permits an atomic save.
+  it('rejects duplicate default subscription groups and saves the deduplicated draft', async () => {
+    api.groups.mockResolvedValue([{ id: 4, name: 'Default group', platform: 'openai', subscription_type: 'subscription', status: 'active', rate_multiplier: 1 }])
+    let resolveSettings!: (value: unknown) => void
+    api.get.mockReturnValueOnce(new Promise(resolve => { resolveSettings = resolve }))
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await waitFor(() => expect(api.groups).toHaveBeenCalled())
+    await act(async () => {})
+    await act(async () => resolveSettings({ default_subscriptions: [{ group_id: 4, validity_days: 30 }, { group_id: 4, validity_days: 60 }] }))
+    await tab('users')
+    const add = screen.getByText('admin.settings.defaults.addDefaultSubscription')
+    const rows = add.closest('.border-t')!.querySelectorAll('.default-sub-delete-btn')
+    expect(rows).toHaveLength(2)
+    await act(async () => submit())
+    await error('admin.settings.defaults.defaultSubscriptionsDuplicate')
+    expect(api.update).not.toHaveBeenCalled()
+    fireEvent.click(rows[1]!)
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ default_subscriptions: [{ group_id: 4, validity_days: 30 }] })))
+  })
+
+  // Notification emails: an absent list is initialized locally and persisted as one settings payload.
+  it('adds, edits and disables quota notification recipients before one save', async () => {
+    api.get.mockResolvedValue({ account_quota_notify_enabled: false })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('email')
+    await act(async () => {})
+    const notifyToggle = screen.getByText('admin.settings.quotaNotify.enabled').closest('.flex')!.querySelector('[role="switch"]') as HTMLElement
+    fireEvent.click(notifyToggle)
+    await waitFor(() => expect(notifyToggle).toHaveAttribute('aria-checked', 'true'))
+    fireEvent.click(await screen.findByRole('button', { name: /admin.settings.quotaNotify.addEmail/ }))
+    const email = screen.getByPlaceholderText('admin.settings.quotaNotify.emailPlaceholder')
+    fireEvent.change(email, { target: { value: 'ops@example.test' } })
+    fireEvent.click(screen.getByRole('switch', { name: 'ops@example.test' }))
+    await act(async () => submit())
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ account_quota_notify_emails: [{ email: 'ops@example.test', disabled: true, verified: true }] })))
   })
 })

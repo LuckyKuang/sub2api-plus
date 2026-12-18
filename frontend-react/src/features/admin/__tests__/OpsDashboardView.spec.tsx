@@ -1,0 +1,150 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref } from '@/lib/vueCompat'
+import OpsDashboardView from '../OpsDashboardView'
+import { deferred } from '@/features/user/__tests__/helpers'
+
+// Requirement: disabled Ops redirects without reads; deep links scope the first fetch; obsolete
+// snapshots are ignored; only one detail dialog is visible and back restores its source list.
+const api = vi.hoisted(() => ({
+  snapshot: vi.fn(), overview: vi.fn(), throughput: vi.fn(), errorTrend: vi.fn(), latency: vi.fn(), distribution: vi.fn(), advanced: vi.fn(), thresholds: vi.fn(),
+}))
+const runtime = vi.hoisted(() => ({
+  route: { query: {} as Record<string, string> }, replace: vi.fn(), fetch: vi.fn(), enabled: true, realtime: false,
+}))
+const notices = vi.hoisted(() => ({ showError: vi.fn() }))
+const routeQuery = ref<Record<string, string>>({})
+Object.defineProperty(runtime.route, 'query', { get: () => routeQuery.value })
+vi.mock('@/api/admin/ops', () => ({ default: {
+  getDashboardSnapshotV2: api.snapshot, getDashboardOverview: api.overview, getThroughputTrend: api.throughput,
+  getErrorTrend: api.errorTrend, getLatencyHistogram: api.latency, getErrorDistribution: api.distribution,
+  getAdvancedSettings: api.advanced, getMetricThresholds: api.thresholds,
+}, opsAPI: {
+  getDashboardSnapshotV2: api.snapshot, getDashboardOverview: api.overview, getThroughputTrend: api.throughput,
+  getErrorTrend: api.errorTrend, getLatencyHistogram: api.latency, getErrorDistribution: api.distribution,
+  getAdvancedSettings: api.advanced, getMetricThresholds: api.thresholds,
+} }))
+vi.mock('@/lib/vueCompatServices', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/vueCompatServices')>()),
+  useRoute: () => runtime.route,
+  useRouter: () => ({ replace: runtime.replace }),
+  useProductAppearance: () => undefined,
+  useAdminSettingsStore: () => ({ opsMonitoringEnabled: runtime.enabled, opsQueryModeDefault: 'auto', fetch: runtime.fetch }),
+  useAppStore: () => notices,
+  useIntervalFn: () => ({ pause: vi.fn(), resume: vi.fn() }),
+}))
+vi.mock('@/views/admin/ops/components/OpsDashboardSkeleton', () => ({ default: () => <div>dashboard skeleton</div> }))
+vi.mock('@/views/admin/ops/components/OpsDashboardHeader', () => ({ default: (props: { loading: boolean; overview?: { health_score?: number }; onRefresh: () => void; onOpenRequestDetails: () => void; onOpenErrorDetails: (kind: string) => void; children?: React.ReactNode; navigation?: React.ReactNode; panels?: React.ReactNode }) => <div data-testid="dashboard-header">
+  <div>header loading:{String(props.loading)} health:{props.overview?.health_score ?? 'none'}</div>
+  <button onClick={props.onRefresh}>refresh dashboard</button>
+  <button onClick={() => props.onOpenRequestDetails({ title: 'Requests', sort: 'ttft_desc' })}>open request list</button>
+  <button onClick={() => props.onOpenErrorDetails('upstream')}>open upstream errors</button>
+  {props.navigation}{props.panels}{props.children}
+</div> }))
+vi.mock('@/views/admin/ops/components/OpsConcurrencyCard', () => ({ default: () => null }))
+vi.mock('@/views/admin/ops/components/OpsSwitchRateTrendChart', () => ({ default: () => null }))
+vi.mock('@/views/admin/ops/components/OpsThroughputTrendChart', () => ({ default: () => null }))
+vi.mock('@/views/admin/ops/components/OpsLatencyChart', () => ({ default: () => null }))
+vi.mock('@/views/admin/ops/components/OpsErrorDistributionChart', () => ({ default: () => null }))
+vi.mock('@/views/admin/ops/components/OpsErrorTrendChart', () => ({ default: () => null }))
+vi.mock('@/views/admin/ops/components/OpsOpenAITokenStatsCard', () => ({ default: () => null }))
+vi.mock('@/views/admin/ops/components/OpsAlertEventsCard', () => ({ default: () => null }))
+vi.mock('@/views/admin/ops/components/OpsSystemLogTable', () => ({ default: () => null }))
+vi.mock('@/views/admin/ops/components/OpsAlertRulesCard', () => ({ default: () => null }))
+vi.mock('@/views/admin/ops/components/OpsSettingsDialog', () => ({ default: () => null }))
+vi.mock('@/views/admin/ops/components/OpsErrorDetailsModal', () => ({ default: (props: { show: boolean; errorType: string; resumeState: boolean; onUpdateShow: (show: boolean) => void; onOpenErrorDetail: (id: number) => void }) => props.show ? <div>
+  <div>error list:{props.errorType}:resume:{String(props.resumeState)}</div>
+  <button onClick={() => props.onOpenErrorDetail(9)}>open selected error</button>
+  <button onClick={() => props.onUpdateShow(false)}>close error list</button>
+</div> : null }))
+vi.mock('@/views/admin/ops/components/OpsRequestDetailsModal', () => ({ default: (props: { modelValue: boolean; resumeState: boolean; onUpdateModelValue: (show: boolean) => void; onOpenErrorDetail: (id: number) => void }) => props.modelValue ? <div>
+  <div>request list:resume:{String(props.resumeState)}</div>
+  <button onClick={() => props.onOpenErrorDetail(9)}>open request error</button>
+</div> : null }))
+vi.mock('@/views/admin/ops/components/OpsErrorDetailModal', () => ({ default: (props: { show: boolean; errorId: number | null; backToList: boolean; onUpdateShow: (show: boolean) => void; onBack: () => void }) => props.show ? <div>
+  <div>error detail:{props.errorId}:back:{String(props.backToList)}</div>
+  <button onClick={props.onBack}>back to source list</button>
+</div> : null }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+
+const overview = { health_score: 96, request_count_total: 1, token_consumed: 1, sla: 1, error_rate: 0, upstream_error_rate: 0, qps: { current: 1, peak: 1, avg: 1 }, tps: { current: 1, peak: 1, avg: 1 }, duration: {}, ttft: {} }
+const throughput = { bucket: '1m', points: [] }
+const errorTrend = { bucket: '1m', points: [] }
+
+beforeEach(() => {
+  vi.clearAllMocks(); routeQuery.value = {}; runtime.enabled = true
+  runtime.fetch.mockResolvedValue(undefined); runtime.replace.mockResolvedValue(undefined)
+  api.snapshot.mockResolvedValue({ generated_at: '', overview, throughput_trend: throughput, error_trend: errorTrend })
+  api.overview.mockResolvedValue(overview); api.throughput.mockResolvedValue(throughput); api.errorTrend.mockResolvedValue(errorTrend)
+  api.latency.mockResolvedValue({ start_time: '', end_time: '', platform: '', total_requests: 0, buckets: [] })
+  api.distribution.mockResolvedValue({ total: 0, items: [] })
+  api.advanced.mockResolvedValue({ display_alert_events: true, display_openai_token_stats: false, auto_refresh_enabled: false, auto_refresh_interval_seconds: 30 })
+  api.thresholds.mockResolvedValue(null)
+  vi.spyOn(console, 'error').mockImplementation(() => undefined)
+})
+
+describe('OpsDashboardView lifecycle', () => {
+  it('redirects to settings and performs no dashboard reads when Ops monitoring is disabled', async () => {
+    runtime.enabled = false
+    render(<OpsDashboardView />)
+    await waitFor(() => expect(runtime.replace).toHaveBeenCalledWith('/admin/settings'))
+    expect(api.snapshot).not.toHaveBeenCalled()
+    expect(api.overview).not.toHaveBeenCalled()
+    expect(api.advanced).not.toHaveBeenCalled()
+  })
+
+  it('applies deep-link filters and mode before the initial snapshot request', async () => {
+    routeQuery.value = { tr: '30m', platform: 'openai', group_id: '3', mode: 'raw', open_error_details: '1', error_type: 'upstream' }
+    render(<OpsDashboardView />)
+    await waitFor(() => expect(api.snapshot).toHaveBeenCalledWith(expect.objectContaining({ time_range: '30m', platform: 'openai', group_id: 3, mode: 'raw' }), expect.objectContaining({ signal: expect.any(AbortSignal) })))
+    expect(screen.getByText('error list:upstream:resume:false')).toBeInTheDocument()
+  })
+
+  it('falls back to the split reads when the snapshot endpoint fails and still renders the dashboard', async () => {
+    api.snapshot.mockRejectedValueOnce(new Error('snapshot unsupported'))
+    render(<OpsDashboardView />)
+    await waitFor(() => expect(api.overview).toHaveBeenCalledTimes(1))
+    expect(api.throughput).toHaveBeenCalledTimes(2)
+    expect(api.errorTrend).toHaveBeenCalledTimes(1)
+    expect(api.latency).toHaveBeenCalledTimes(1)
+    expect(api.distribution).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('dashboard skeleton')).not.toBeInTheDocument()
+    expect(screen.getByTestId('dashboard-header')).toHaveTextContent('header loading:false health:96')
+    expect(notices.showError).not.toHaveBeenCalled()
+  })
+
+  it('keeps only the latest overview when an older snapshot resolves late', async () => {
+    const pending = deferred<{ generated_at: string; overview: object; throughput_trend: object; error_trend: object }>()
+    api.snapshot.mockReturnValueOnce(pending.promise)
+    render(<OpsDashboardView />)
+    await waitFor(() => expect(api.snapshot).toHaveBeenCalledTimes(1))
+    act(() => { routeQuery.value = { platform: 'openai' } })
+    await waitFor(() => expect(api.snapshot.mock.calls.length).toBeGreaterThanOrEqual(2))
+    await act(async () => pending.resolve({ generated_at: '', overview: { ...overview, health_score: 1 }, throughput_trend: throughput, error_trend: errorTrend }))
+    await waitFor(() => expect(screen.getByTestId('dashboard-header')).toHaveTextContent('header loading:false health:96'))
+    expect(screen.getByTestId('dashboard-header')).not.toHaveTextContent('health:1')
+  })
+
+  it('returns from error detail to its source list without reopening a second dialog', async () => {
+    render(<OpsDashboardView />)
+    await screen.findByTestId('dashboard-header')
+    fireEvent.click(screen.getByRole('button', { name: 'open request list' }))
+    expect(screen.getByText('request list:resume:false')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'open request error' }))
+    expect(screen.getByText('error detail:9:back:true')).toBeInTheDocument()
+    expect(screen.queryByText('request list:resume:false')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'back to source list' }))
+    expect(screen.getByText('request list:resume:true')).toBeInTheDocument()
+    expect(screen.queryByText('error detail:9:back:true')).not.toBeInTheDocument()
+  })
+
+  it('does not send an unsupported time_range=custom when dates are incomplete', async () => {
+    routeQuery.value = { tr: 'custom' }
+    render(<OpsDashboardView />)
+    await waitFor(() => expect(api.snapshot).toHaveBeenCalled())
+    const params = api.snapshot.mock.calls[0]![0]
+    expect(params.time_range).toBe('1h')
+    expect(params).not.toHaveProperty('start_time')
+    expect(params).not.toHaveProperty('end_time')
+  })
+})
