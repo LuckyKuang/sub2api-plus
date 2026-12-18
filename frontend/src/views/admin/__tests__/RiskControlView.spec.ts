@@ -1150,4 +1150,72 @@ describe('admin RiskControlView', () => {
     expect(listLogs).toHaveBeenCalled()
     wrapper.unmount()
   })
+
+  it('continues loading when proxies fail, updates matching audit log rows after unban, and toggles input details', async () => {
+    getProxies.mockRejectedValueOnce(new Error('proxies unavailable'))
+    listLogs.mockResolvedValueOnce({
+      items: [
+        { id: 1, user_id: 7, user_status: 'disabled', auto_banned: true, flagged: true, violation_count: 0, error: 'audit error' },
+        { id: 2, user_id: 8, user_status: 'disabled', auto_banned: true, flagged: true, violation_count: 2 },
+      ],
+      total: 2,
+      page: 1,
+      page_size: 20,
+      pages: 1,
+    })
+    vi.mocked(adminAPI.riskControl.unbanUser).mockClear()
+    vi.mocked(adminAPI.riskControl.unbanUser).mockResolvedValueOnce({ status: 'active' } as any)
+    const wrapper = mount(RiskControlView, {
+      global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } },
+    })
+    try {
+      await flushPromises()
+      const vm = wrapper.vm as any
+      expect(vm.loading).toBe(false)
+      expect(vm.proxies).toEqual([])
+      expect(showError).not.toHaveBeenCalled()
+
+      await vm.unbanUser({ user_id: 7 })
+      expect(vm.logs[0].user_status).toBe('active')
+      expect(vm.logs[1].user_status).toBe('disabled')
+      expect(showSuccess).toHaveBeenLastCalledWith('admin.riskControl.unbanSuccess')
+      expect(vm.unbanningUserID).toBeNull()
+      await vm.unbanUser({ user_id: null })
+      expect(adminAPI.riskControl.unbanUser).toHaveBeenCalledTimes(1)
+
+      const row = vm.logs[0]
+      expect(vm.inputSummaryText(row)).toBe('audit error')
+      expect(vm.inputSummaryText({ ...row, error: '' })).toBe('-')
+      vm.openInputDetail(row)
+      expect(vm.inputDetailRow).toBe(row)
+      vm.closeInputDetail()
+      expect(vm.inputDetailRow).toBeNull()
+      expect(vm.violationCountText(row)).toBe('admin.riskControl.violationNotCounted')
+      expect(vm.violationCountText({ ...row, flagged: false })).toBe('-')
+      expect(vm.violationCountText({ ...row, violation_count: 3 })).toBe('admin.riskControl.violationCount')
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('polls runtime status every 15 seconds and stops polling after unmount', async () => {
+    vi.useFakeTimers()
+    try {
+      const wrapper = mount(RiskControlView, {
+        global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } },
+      })
+      await vi.advanceTimersByTimeAsync(0)
+      await flushPromises()
+      getStatus.mockClear()
+      await vi.advanceTimersByTimeAsync(15000)
+      await flushPromises()
+      expect(getStatus).toHaveBeenCalledTimes(1)
+      wrapper.unmount()
+      await vi.advanceTimersByTimeAsync(15000)
+      await flushPromises()
+      expect(getStatus).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

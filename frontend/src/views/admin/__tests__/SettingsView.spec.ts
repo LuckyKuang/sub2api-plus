@@ -7,6 +7,7 @@ import enSettings from "@/i18n/locales/en/admin/settings";
 import zhCommon from "@/i18n/locales/zh/common";
 import zhSettings from "@/i18n/locales/zh/admin/settings";
 import SettingsView from "../SettingsView.vue";
+import { adminAPI } from "@/api";
 import PlatformPricingFallbackSettings from "../settings/PlatformPricingFallbackSettings.vue";
 import { identityPresets, type OutboundIdentityView } from "@/api/admin/outboundIdentity";
 import { identityPolicyFixture } from "@/components/account/__tests__/identityPolicyFixture";
@@ -1558,6 +1559,132 @@ describe("admin SettingsView second-wave panel workflows", () => {
       expect(showError).toHaveBeenLastCalledWith("error");
     } finally { vi.useRealTimers(); wrapper.unmount(); }
   });
+
+  it("loads web-search providers when the proxy list fails and tolerates a missing config", async () => {
+    getWebSearchEmulationConfig.mockResolvedValueOnce({
+      enabled: true,
+      providers: [{ type: "brave", api_key: "key", quota_limit: 100, quota_used: 5 }],
+    });
+    listProxies.mockRejectedValueOnce(new Error("proxy offline"));
+
+    const wrapper = mountView();
+    try {
+      await flushPromises();
+      const vm = wrapper.vm as any;
+      expect(vm.webSearchConfig.enabled).toBe(true);
+      expect(vm.webSearchConfig.providers).toHaveLength(1);
+      expect(vm.webSearchProxies).toEqual([]);
+
+      const testMock = vi.mocked(adminAPI.settings.testWebSearchEmulation);
+      testMock.mockClear();
+      vm.wsTestQuery = "   ";
+      await vm.testWebSearchProvider();
+      expect(testMock).toHaveBeenCalledWith(
+        "admin.settings.webSearchEmulation.testDefaultQuery",
+      );
+      expect(vm.wsTestResult).toEqual({ success: true });
+
+      await vm.resetWebSearchUsage(99);
+      expect(vm.webSearchConfig.providers).toHaveLength(1);
+
+      showError.mockClear();
+      getWebSearchEmulationConfig.mockRejectedValueOnce({ status: 404 });
+      await vm.loadWebSearchConfig();
+      expect(showError).not.toHaveBeenCalled();
+
+      getWebSearchEmulationConfig.mockRejectedValueOnce({ status: 500 });
+      await vm.loadWebSearchConfig();
+      expect(showError).toHaveBeenLastCalledWith("error");
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("filters blank quota notification emails and clears DingTalk internal-only flags when policy changes", async () => {
+    getSettings.mockResolvedValueOnce({
+      ...baseSettingsResponse,
+      account_quota_notify_enabled: true,
+      account_quota_notify_emails: [
+        { email: "ops@example.test", disabled: false, verified: true },
+        { email: "   ", disabled: false, verified: true },
+        { email: "", disabled: true, verified: false },
+      ],
+      dingtalk_connect_enabled: true,
+      dingtalk_connect_corp_restriction_policy: "internal_only",
+      dingtalk_connect_bypass_registration: true,
+      dingtalk_connect_sync_corp_email: true,
+      dingtalk_connect_sync_display_name: true,
+      dingtalk_connect_sync_dept: true,
+    });
+
+    const wrapper = mountView();
+    try {
+      await flushPromises();
+      const vm = wrapper.vm as any;
+      expect(vm.form.dingtalk_connect_bypass_registration).toBe(true);
+
+      await openSecurityTab(wrapper);
+      const policyNone = wrapper.get('input[type="radio"][value="none"]');
+      await policyNone.setValue();
+      await nextTick();
+      expect(vm.form.dingtalk_connect_corp_restriction_policy).toBe("none");
+      expect(vm.form.dingtalk_connect_bypass_registration).toBe(false);
+      expect(vm.form.dingtalk_connect_sync_corp_email).toBe(false);
+      expect(vm.form.dingtalk_connect_sync_display_name).toBe(false);
+      expect(vm.form.dingtalk_connect_sync_dept).toBe(false);
+
+      await wrapper.find("form").trigger("submit.prevent");
+      await flushPromises();
+      expect(updateSettings).toHaveBeenCalledTimes(1);
+      expect(updateSettings.mock.calls[0]?.[0]?.account_quota_notify_emails).toEqual([
+        { email: "ops@example.test", disabled: false, verified: true },
+      ]);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("updates site billing mode flags together and submits the derived switches", async () => {
+    getSettings.mockResolvedValueOnce({
+      ...baseSettingsResponse,
+      subscription_enabled: true,
+      payment_balance_disabled: false,
+    });
+
+    const wrapper = mountView();
+    try {
+      await flushPromises();
+      const vm = wrapper.vm as any;
+      await wrapper.get("#settings-tab-features").trigger("click");
+      const billingSelect = wrapper
+        .findAll("select")
+        .find((select) =>
+          select.findAll("option").some((option) => option.element.value === "subscription_only"),
+        );
+      expect(billingSelect).toBeDefined();
+
+      await billingSelect!.setValue("subscription_only");
+      await nextTick();
+      expect(vm.form.subscription_enabled).toBe(true);
+      expect(vm.form.payment_balance_disabled).toBe(true);
+
+      await billingSelect!.setValue("recharge_only");
+      await nextTick();
+      expect(vm.form.subscription_enabled).toBe(false);
+      expect(vm.form.payment_balance_disabled).toBe(false);
+
+      await wrapper.find("form").trigger("submit.prevent");
+      await flushPromises();
+      expect(updateSettings).toHaveBeenCalledWith(
+        expect.objectContaining({
+          subscription_enabled: false,
+          payment_balance_disabled: false,
+        }),
+      );
+    } finally {
+      wrapper.unmount();
+    }
+  });
 });
 
 describe("admin SettingsView email domain quota copy", () => {
@@ -2639,6 +2766,20 @@ describe("admin SettingsView payment visible method controls", () => {
     for (const link of paymentLinks) {
       expect(link.attributes("href")).toContain("docs/PAYMENT");
     }
+
+    localeRef.value = "en-US";
+    await nextTick();
+    expect(paymentLinks[0]?.attributes("href")).toBe(
+      "https://github.com/luckykuang/sub2api-plus/blob/main/docs/PAYMENT.md",
+    );
+    expect(paymentLinks[1]?.attributes("href")).toBe(
+      "https://github.com/luckykuang/sub2api-plus/blob/main/docs/PAYMENT.md#supported-payment-methods",
+    );
+    await openSecurityTab(wrapper);
+    expect(wrapper.text()).toContain("Email OAuth Sign-in");
+    (wrapper.vm as any).form.github_oauth_enabled = true;
+    await nextTick();
+    expect(wrapper.text()).toContain("Backend Callback URL");
   });
 
   it("does not submit legacy visible payment method settings", async () => {

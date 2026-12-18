@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RouteRecordRaw } from 'vue-router'
 
 type NavigationGuard = (
@@ -344,5 +344,91 @@ describe('subscription route guard (opt-out flag)', () => {
     await navigation
 
     expect(next).toHaveBeenCalledWith('/admin/dashboard')
+  })
+})
+
+describe('backend mode route guard', () => {
+  beforeEach(() => {
+    authStore.isAuthenticated = false
+    authStore.isAdmin = false
+    authStore.isSimpleMode = false
+    authStore.hasPendingAuthSession = false
+    appStore.backendModeEnabled = true
+    appStore.publicSettingsLoaded = true
+    appStore.cachedPublicSettings = null
+    appStore.fetchPublicSettings.mockReset()
+    getSetupStatus.mockReset()
+    getSetupStatus.mockResolvedValue({ needs_setup: true })
+  })
+
+  afterEach(() => {
+    appStore.backendModeEnabled = false
+    authStore.hasPendingAuthSession = false
+  })
+
+  it.each([
+    ['/login'],
+    ['/key-usage'],
+    ['/key-usage/prefix/key'],
+    ['/setup'],
+    ['/payment/result'],
+    ['/payment/airwallex'],
+    ['/legal'],
+    ['/legal/terms'],
+    ['/auth/callback'],
+    ['/auth/linuxdo/callback'],
+    ['/auth/dingtalk/callback'],
+    ['/auth/dingtalk/email-completion'],
+    ['/auth/oidc/callback'],
+    ['/auth/wechat/callback'],
+    ['/auth/wechat/payment/callback'],
+  ])('allows anonymous access to public path %s', async (path) => {
+    const { navigation, next } = runGuard({ requiresAuth: false }, path)
+    await navigation
+    expect(next).toHaveBeenCalledWith()
+  })
+
+  it.each([
+    ['/register', true, true],
+    ['/email-verify', true, true],
+    ['/register', false, false],
+    ['/email-verify', false, false],
+    ['/dashboard', false, false],
+    ['/model-plaza', false, false],
+  ])('applies pending-auth rules to %s with pending session %s', async (path, pending, allowed) => {
+    authStore.hasPendingAuthSession = pending
+    const { navigation, next } = runGuard({ requiresAuth: false }, path)
+    await navigation
+    if (allowed) expect(next).toHaveBeenCalledWith()
+    else expect(next).toHaveBeenCalledWith('/login')
+  })
+
+  it('lets authenticated admins through protected routes and blocks non-admin users to login', async () => {
+    authStore.isAuthenticated = true
+    authStore.isAdmin = true
+    const admin = runGuard({ requiresAuth: true }, '/admin/users')
+    await admin.navigation
+    expect(admin.next).toHaveBeenCalledWith()
+
+    authStore.isAdmin = false
+    const user = runGuard({ requiresAuth: true }, '/dashboard')
+    await user.navigation
+    expect(user.next).toHaveBeenCalledWith('/login')
+
+    const allowedForUser = runGuard({ requiresAuth: true }, '/key-usage')
+    await allowedForUser.navigation
+    expect(allowedForUser.next).toHaveBeenCalledWith()
+  })
+
+  it('keeps non-admin users on login and lets public pages pass for authenticated non-admins', async () => {
+    authStore.isAuthenticated = true
+    authStore.isAdmin = false
+    const login = runGuard({ requiresAuth: false }, '/login')
+    await login.navigation
+    expect(login.next).toHaveBeenCalledWith()
+
+    const publicPage = runGuard({ requiresAuth: false }, '/key-usage')
+    await publicPage.navigation
+    expect(publicPage.next).toHaveBeenCalledWith()
   })
 })

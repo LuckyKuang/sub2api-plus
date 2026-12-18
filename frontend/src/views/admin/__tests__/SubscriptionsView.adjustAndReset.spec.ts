@@ -521,7 +521,7 @@ describe('subscription adjust and reset dialogs', () => {
     expect(vm.formatQuotaEndDuration({ days: 0, hours: 2, minutes: 3 })).toBe('admin.subscriptions.quotaEndsInHoursMinutes')
     expect(vm.formatQuotaEndDuration({ days: 0, hours: 0, minutes: 3 })).toBe('admin.subscriptions.quotaEndsInMinutes')
 
-    const now = Date.now()
+    const now = Date.now() - 60000
     expect(vm.formatResetTime(null, 'daily')).toBe('admin.subscriptions.windowNotActive')
     expect(vm.formatResetTime(new Date(now).toISOString(), 'daily')).toContain('admin.subscriptions.resetInHoursMinutes')
     expect(vm.formatResetTime(new Date(now).toISOString(), 'weekly')).toContain('admin.subscriptions.resetInDaysHours')
@@ -636,5 +636,15 @@ describe('subscription adjust and reset dialogs', () => {
     expect(vm.resetQuotaWindows).toEqual(['fiveHour', 'daily', 'weekly', 'monthly'])
     expect(vm.showResetQuotaConfirm).toBe(true)
     consoleError.mockRestore()
+  })
+
+  it('falls back to all quota windows when progress loading fails', async () => {
+    getProgress.mockRejectedValueOnce(new Error('progress unavailable'))
+    await wrapper.get('[data-test="adjust-subscription"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="extend-adjust-mode"]').setValue('windows')
+    expect(getProgress).toHaveBeenCalledWith(1)
+    expect(wrapper.find('[data-test="extend-daily-reset"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="extend-monthly-reset"]').exists()).toBe(true)
   })
 })

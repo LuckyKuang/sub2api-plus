@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import OpsSystemLogTable from '../OpsSystemLogTable.vue'
@@ -219,6 +219,310 @@ describe('OpsSystemLogTable host support', () => {
     expect(wrapper.text()).toContain('api-node-1')
     expect(wrapper.findAll('button').find(button => button.text() === 'admin.ops.systemLogs.search')).toBeDefined()
     expect(wrapper.find('[data-testid="ops-system-logs-runtime-config-btn"]').attributes('disabled')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  function mountTable(props: Record<string, unknown> = {}) {
+    return mount(OpsSystemLogTable, {
+      props,
+      global: { stubs: { Select: SelectStub, Pagination: PaginationStub, BaseDialog: BaseDialogStub } },
+    })
+  }
+
+  it('formats every log detail field, extra value type, timestamp, and level badge in desktop and mobile layouts', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockListSystemLogs.mockResolvedValue({
+      items: [
+        {
+          id: 1,
+          created_at: 'not-a-date',
+          host: '',
+          level: 'error',
+          message: ' request failed ',
+          request_id: 'req-1',
+          client_request_id: 'creq-1',
+          user_id: 5,
+          api_key_id: 6,
+          account_id: 7,
+          platform: 'openai',
+          model: 'gpt-5',
+          extra: {
+            status_code: 502,
+            latency_ms: 12.5,
+            method: 'POST',
+            path: '/v1/chat',
+            client_ip: '203.0.113.2',
+            protocol: 'HTTP/2',
+            errors: 'timeout',
+            error: 'upstream failed',
+            ignored: { nested: true },
+          },
+        },
+        { id: 2, created_at: '', level: 'fatal', message: '', extra: { err: false, status_code: null } },
+        { id: 3, created_at: '2026-07-14T00:10:01Z', level: 'warning' },
+        { id: 4, created_at: '2026-07-14T00:10:01Z', level: 'debug' },
+        { id: 5, created_at: '2026-07-14T00:10:01Z', level: 'info', host: 'api-node-2' },
+      ],
+      total: 5,
+      page: 1,
+      page_size: 20,
+    })
+
+    const desktop = mountTable()
+    await flushPromises()
+    const text = desktop.text()
+    expect(text).toContain('not-a-date')
+    expect(text).toContain('request failed')
+    expect(text).toContain('status=502 latency_ms=12.5 method=POST path=/v1/chat ip=203.0.113.2 proto=HTTP/2')
+    expect(text).toContain('req=req-1 client_req=creq-1 user=5 key=6 acc=7 platform=openai model=gpt-5')
+    expect(text).toContain('errors=timeout')
+    expect(text).toContain('error=upstream failed')
+    expect(text).toContain('error=false')
+    expect(desktop.html()).toContain('bg-red-100/[0.15]')
+    expect(desktop.html()).toContain('bg-amber-100/[0.15]')
+    expect(desktop.html()).toContain('text-slate-700')
+    expect(desktop.html()).toContain('bg-blue-100/[0.15]')
+    desktop.unmount()
+
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }) as MediaQueryList)
+    const mobile = mountTable()
+    await flushPromises()
+    expect(mobile.find('table').exists()).toBe(false)
+    expect(mobile.text()).toContain('api-node-2')
+    expect(mobile.text()).toContain('request failed')
+    mobile.unmount()
+    expect(consoleError).not.toHaveBeenCalled()
+  })
+
+  it('builds every advanced filter, pages through logs, and resets filters to the platform default', async () => {
+    const wrapper = mountTable({ platformFilter: 'anthropic' })
+    await flushPromises()
+    expect(mockListSystemLogs).toHaveBeenLastCalledWith(expect.objectContaining({ platform: 'anthropic' }))
+
+    const vm = wrapper.vm as any
+    Object.assign(vm.filters, {
+      time_range: '30d',
+      start_time: '2026-07-14T00:00:00Z',
+      end_time: '2026-07-15T00:00:00Z',
+      host: ' api-node ',
+      level: 'warn',
+      component: ' gateway ',
+      request_id: ' req ',
+      client_request_id: ' creq ',
+      user_id: ' 42 ',
+      api_key_id: '7',
+      account_id: '8',
+      platform: ' openai ',
+      model: ' gpt-5 ',
+      q: ' timeout ',
+    })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="ops-system-logs-advanced-count"]').text()).toBe('10')
+    const search = wrapper.findAll('button').find(button => button.text() === 'admin.ops.systemLogs.search')!
+    await search.trigger('click')
+    await flushPromises()
+    expect(mockListSystemLogs).toHaveBeenLastCalledWith({
+      page: 1,
+      page_size: 20,
+      time_range: '30d',
+      start_time: '2026-07-14T00:00:00.000Z',
+      end_time: '2026-07-15T00:00:00.000Z',
+      host: 'api-node',
+      level: 'warn',
+      component: 'gateway',
+      request_id: 'req',
+      client_request_id: 'creq',
+      user_id: 42,
+      api_key_id: 7,
+      account_id: 8,
+      platform: 'openai',
+      model: 'gpt-5',
+      q: 'timeout',
+    })
+
+    vm.filters.user_id = 'abc'
+    vm.filters.api_key_id = '0'
+    vm.filters.account_id = '-2'
+    vm.filters.start_time = 'bad-date'
+    await search.trigger('click')
+    await flushPromises()
+    const invalidQuery = mockListSystemLogs.mock.calls.at(-1)![0]
+    expect(invalidQuery.user_id).toBeUndefined()
+    expect(invalidQuery.api_key_id).toBeUndefined()
+    expect(invalidQuery.account_id).toBeUndefined()
+    expect(invalidQuery.start_time).toBeUndefined()
+
+    wrapper.findComponent(PaginationStub).vm.$emit('update:page', 3)
+    await flushPromises()
+    expect(mockListSystemLogs).toHaveBeenLastCalledWith(expect.objectContaining({ page: 3 }))
+    wrapper.findComponent(PaginationStub).vm.$emit('update:page-size', 50)
+    await flushPromises()
+    expect(mockListSystemLogs).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, page_size: 50 }))
+
+    mockListSystemLogs.mockClear()
+    const reset = wrapper.findAll('button').find(button => button.text() === 'common.reset')!
+    await reset.trigger('click')
+    await flushPromises()
+    expect(mockListSystemLogs).toHaveBeenLastCalledWith(expect.objectContaining({
+      page: 1,
+      page_size: 50,
+      time_range: '1h',
+      platform: 'anthropic',
+    }))
+    expect(vm.filters.q).toBe('')
+    expect(vm.filters.host).toBe('')
+    wrapper.unmount()
+  })
+
+  it('cleans up current filters, reports success and mapped errors, refreshes health, and ignores health failures', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const wrapper = mountTable()
+    await flushPromises()
+    const vm = wrapper.vm as any
+    Object.assign(vm.filters, {
+      start_time: '2026-07-14T00:00:00Z',
+      end_time: '2026-07-15T00:00:00Z',
+      host: ' host ',
+      level: 'error',
+      component: ' comp ',
+      request_id: ' req ',
+      client_request_id: ' creq ',
+      user_id: '9',
+      api_key_id: '10',
+      account_id: '11',
+      platform: 'openai',
+      model: 'gpt',
+      q: 'query',
+    })
+    mockCleanupSystemLogs.mockResolvedValueOnce({ deleted: 4 })
+    mockGetSystemLogSinkHealth.mockRejectedValueOnce(new Error('health down'))
+    const cleanup = wrapper.findAll('button').find(button => button.text() === 'admin.ops.systemLogs.cleanCurrentFilters')!
+    await cleanup.trigger('click')
+    await flushPromises()
+    expect(mockCleanupSystemLogs).toHaveBeenCalledWith({
+      start_time: '2026-07-14T00:00:00.000Z',
+      end_time: '2026-07-15T00:00:00.000Z',
+      host: 'host',
+      level: 'error',
+      component: 'comp',
+      request_id: 'req',
+      client_request_id: 'creq',
+      user_id: 9,
+      api_key_id: 10,
+      account_id: 11,
+      platform: 'openai',
+      model: 'gpt',
+      q: 'query',
+    })
+    expect(mockShowSuccess).toHaveBeenCalledWith('admin.ops.systemLogs.cleanupSuccess')
+    expect(vm.page).toBe(1)
+    expect(mockListSystemLogs).toHaveBeenCalled()
+    expect(mockGetSystemLogSinkHealth).toHaveBeenCalled()
+
+    mockCleanupSystemLogs.mockRejectedValueOnce({ reason: 'OPS_SYSTEM_LOG_CLEANUP_FILTER_REQUIRED' })
+    await cleanup.trigger('click')
+    await flushPromises()
+    expect(mockShowError).toHaveBeenLastCalledWith('admin.ops.systemLogs.cleanupFilterRequired')
+
+    mockCleanupSystemLogs.mockRejectedValueOnce(new Error('cleanup failed'))
+    await cleanup.trigger('click')
+    await flushPromises()
+    expect(mockShowError).toHaveBeenLastCalledWith('cleanup failed')
+
+    mockListSystemLogs.mockRejectedValueOnce(new Error('list failed'))
+    const search = wrapper.findAll('button').find(button => button.text() === 'admin.ops.systemLogs.search')!
+    await search.trigger('click')
+    await flushPromises()
+    expect(mockShowError).toHaveBeenLastCalledWith('admin.ops.systemLogs.loadFailed')
+    expect(consoleError).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('loads, saves, and resets runtime log configuration with success and failure feedback', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockGetRuntimeLogConfig.mockRejectedValueOnce(new Error('config down'))
+    const failingLoad = mountTable()
+    await flushPromises()
+    expect(consoleError).toHaveBeenCalledWith('[OpsSystemLogTable] Failed to load runtime log config', expect.any(Error))
+    failingLoad.unmount()
+
+    const wrapper = mountTable()
+    await flushPromises()
+    await wrapper.get('[data-testid="ops-system-logs-runtime-config-btn"]').trigger('click')
+    const dialog = wrapper.get('[data-testid="runtime-config-dialog"]')
+
+    mockUpdateRuntimeLogConfig.mockResolvedValueOnce({
+      ...runtimeConfig,
+      level: 'debug',
+      enable_sampling: true,
+      sampling_initial: 10,
+      sampling_thereafter: 20,
+      caller: false,
+      stacktrace_level: 'fatal',
+      retention_days: 90,
+      persist_access_logs: true,
+    })
+    const save = dialog.findAll('button').find(button => button.text().includes('admin.ops.systemLogs.saveAndApply'))!
+    await save.trigger('click')
+    await flushPromises()
+    expect(mockShowSuccess).toHaveBeenCalledWith('admin.ops.systemLogs.runtimeConfigActive')
+    expect((wrapper.vm as any).runtimeConfig.level).toBe('debug')
+    expect((wrapper.vm as any).runtimeConfig.enable_sampling).toBe(true)
+
+    vi.mocked(window.confirm).mockReturnValueOnce(false)
+    const reset = dialog.findAll('button').find(button => button.text() === 'admin.ops.systemLogs.resetDefaults')!
+    await reset.trigger('click')
+    expect(mockResetRuntimeLogConfig).not.toHaveBeenCalled()
+
+    mockResetRuntimeLogConfig.mockResolvedValueOnce({ ...runtimeConfig, level: 'warn', retention_days: 7 })
+    await reset.trigger('click')
+    await flushPromises()
+    expect(mockShowSuccess).toHaveBeenLastCalledWith('admin.ops.systemLogs.runtimeConfigReset')
+    expect((wrapper.vm as any).runtimeConfig.level).toBe('warn')
+    expect((wrapper.vm as any).runtimeConfig.retention_days).toBe(7)
+
+    mockResetRuntimeLogConfig.mockRejectedValueOnce({ response: { data: { detail: 'reset denied' } } })
+    await reset.trigger('click')
+    await flushPromises()
+    expect(mockShowError).toHaveBeenLastCalledWith('reset denied')
+
+    mockResetRuntimeLogConfig.mockRejectedValueOnce(new Error('reset exploded'))
+    await reset.trigger('click')
+    await flushPromises()
+    expect(mockShowError).toHaveBeenLastCalledWith('admin.ops.systemLogs.runtimeConfigResetFailed')
+    wrapper.unmount()
+  })
+
+  it('reacts to platform filter and refresh token changes', async () => {
+    mockGetSystemLogSinkHealth.mockResolvedValueOnce({ ...sinkHealth, last_error: 'boom', written_count: 3 })
+    const wrapper = mountTable({ platformFilter: '' })
+    await flushPromises()
+    expect(wrapper.text()).toContain('admin.ops.systemLogs.latestWriteError')
+    expect(wrapper.text()).toContain('boom')
+
+    await wrapper.setProps({ platformFilter: 'openai' })
+    await flushPromises()
+    expect(mockListSystemLogs).toHaveBeenLastCalledWith(expect.objectContaining({ platform: 'openai' }))
+
+    mockListSystemLogs.mockClear()
+    mockGetSystemLogSinkHealth.mockClear()
+    await wrapper.setProps({ refreshToken: 2 })
+    await flushPromises()
+    expect(mockListSystemLogs).toHaveBeenCalledOnce()
+    expect(mockGetSystemLogSinkHealth).toHaveBeenCalledOnce()
     wrapper.unmount()
   })
 })

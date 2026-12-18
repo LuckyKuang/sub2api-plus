@@ -1529,4 +1529,34 @@ describe('user KeysView modal and reset coverage', () => {
     expect(vm.formatResetTime(new Date(Date.now() + 5 * 60000).toISOString())).toContain('m')
     wrapper.unmount()
   })
+
+  it('refreshes reset countdowns every minute and exposes bulk selection labels and clear action', async () => {
+    const originalSetInterval = globalThis.setInterval
+    let resetCallback: (() => void) | null = null
+    const intervalSpy = vi.spyOn(globalThis, 'setInterval').mockImplementation(((handler: TimerHandler, timeout?: number, ...args: unknown[]) => {
+      if (timeout === 60000 && typeof handler === 'function') resetCallback = handler as () => void
+      return originalSetInterval(handler as any, timeout, ...args) as any
+    }) as typeof setInterval)
+    const wrapper = await mountView()
+    try {
+      const vm = wrapper.vm as any
+      expect(resetCallback).toBeTruthy()
+      vm.now = new Date(0)
+      resetCallback!()
+      expect(vm.now.getTime()).toBeGreaterThan(0)
+
+      const table = wrapper.findComponent(DataTableStub)
+      const selectionLabel = (table.vm.$attrs['selection-label'] ?? table.props('selectionLabel')) as (key: { name: string }) => string
+      expect(selectionLabel({ name: 'First key' })).toContain('keys.bulkEdit.selectKey')
+      const firstId = vm.apiKeys[0].id
+      table.vm.$emit('update:selectedKeys', [firstId])
+      await flushPromises()
+      const clearButton = wrapper.findAll('button').find(button => button.text() === 'keys.bulkEdit.clearSelection')!
+      await clearButton.trigger('click')
+      expect(vm.selectedIds).toEqual([])
+    } finally {
+      intervalSpy.mockRestore()
+      wrapper.unmount()
+    }
+  })
 })

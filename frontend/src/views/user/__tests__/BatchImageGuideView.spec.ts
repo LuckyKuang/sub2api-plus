@@ -859,4 +859,250 @@ describe('BatchImageGuideView', () => {
     vi.useRealTimers()
     wrapper.unmount()
   })
+
+  it('covers preview cache storage, thumbnail fallbacks, polling timers, child sorting, and file reader failures', async () => {
+    const originalCreate = URL.createObjectURL
+    const originalRevoke = URL.revokeObjectURL
+    const createObjectURL = vi.fn((blob: Blob) => `blob:cache-${(blob as Blob & { tag?: string }).tag || 'x'}`)
+    const revokeObjectURL = vi.fn()
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL })
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeObjectURL })
+    const records = new Map<string, any>()
+    const store = {
+      createIndex: vi.fn(),
+      get: (key: string) => {
+        const req: any = {}
+        Promise.resolve().then(() => { req.result = records.get(key); req.onsuccess?.() })
+        return req
+      },
+      put: (record: any) => {
+        const req: any = {}
+        Promise.resolve().then(() => { records.set(record.key, record); req.result = record.key; req.onsuccess?.() })
+        return req
+      },
+      delete: (key: string) => {
+        const req: any = {}
+        Promise.resolve().then(() => { records.delete(key); req.result = undefined; req.onsuccess?.() })
+        return req
+      },
+      getAll: () => {
+        const req: any = {}
+        Promise.resolve().then(() => { req.result = Array.from(records.values()); req.onsuccess?.() })
+        return req
+      },
+    }
+    const db = {
+      objectStoreNames: { contains: () => false },
+      createObjectStore: () => store,
+      transaction: () => ({ objectStore: () => store }),
+    }
+    const indexedDBMock = {
+      open: vi.fn(() => {
+        const req: any = {}
+        Promise.resolve().then(() => {
+          req.result = db
+          req.onupgradeneeded?.()
+          req.onsuccess?.()
+        })
+        return req
+      }),
+    }
+    const originalIndexedDB = Object.getOwnPropertyDescriptor(window, 'indexedDB')
+    Object.defineProperty(window, 'indexedDB', { configurable: true, value: indexedDBMock })
+    const originalBitmap = Object.getOwnPropertyDescriptor(window, 'createImageBitmap')
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.useFakeTimers()
+    try {
+      const wrapper = mountView()
+      await flushPromises()
+      const vm = wrapper.vm as any
+
+      expect(vm.previewCacheKey('b/1', 'c 2', 1)).toBe('b%2F1:c%202:1')
+      expect(vm.previewCacheSupported()).toBe(true)
+      const blob = new Blob(['preview'])
+      const req: any = { result: 'ok' }
+      const success = vm.idbRequest(req)
+      req.onsuccess()
+      await expect(success).resolves.toBe('ok')
+      const failReq: any = { error: new Error('idb failed') }
+      const failed = vm.idbRequest(failReq)
+      failReq.onerror()
+      await expect(failed).rejects.toThrow('idb failed')
+
+      const dbFirst = vm.openPreviewCacheDB()
+      const dbSecond = vm.openPreviewCacheDB()
+      expect(dbSecond).toBe(dbFirst)
+      await expect(dbFirst).resolves.toBe(db)
+      expect(store.createIndex).toHaveBeenCalledWith('lastAccessedAt', 'lastAccessedAt', { unique: false })
+
+      await vm.touchCachedPreview('missing', Date.now())
+      await vm.putCachedPreviewBlob('fresh', blob)
+      await flushPromises()
+      expect(records.get('fresh').size).toBe(blob.size)
+      const cached = await vm.getCachedPreviewBlob('fresh')
+      expect(cached).toBe(blob)
+      await flushPromises()
+      expect(records.get('fresh').lastAccessedAt).toBeGreaterThan(0)
+      await expect(vm.getCachedPreviewBlob('unknown')).resolves.toBeNull()
+
+      records.set('stale', {
+        key: 'stale', blob, size: blob.size,
+        createdAt: Date.now() - 4 * 24 * 60 * 60 * 1000,
+        lastAccessedAt: Date.now() - 4 * 24 * 60 * 60 * 1000,
+      })
+      await expect(vm.getCachedPreviewBlob('stale')).resolves.toBeNull()
+      await flushPromises()
+      expect(records.has('stale')).toBe(false)
+
+      await vm.touchCachedPreview('fresh', 123456)
+      await flushPromises()
+      expect(records.get('fresh').lastAccessedAt).toBe(123456)
+      await vm.deleteCachedPreview('fresh')
+      await flushPromises()
+      expect(records.has('fresh')).toBe(false)
+
+      records.set('old-small', {
+        key: 'old-small', blob, size: 10,
+        createdAt: Date.now() - 10 * 24 * 60 * 60 * 1000,
+        lastAccessedAt: 1,
+      })
+      records.set('old-large', {
+        key: 'old-large', blob, size: 50 * 1024 * 1024,
+        createdAt: Date.now(), lastAccessedAt: 2,
+      })
+      records.set('new-small', {
+        key: 'new-small', blob, size: 10,
+        createdAt: Date.now(), lastAccessedAt: 3,
+      })
+      await vm.cleanupPreviewCache()
+      await flushPromises()
+      expect(records.has('old-small')).toBe(false)
+      expect(records.has('old-large')).toBe(false)
+      expect(records.has('new-small')).toBe(true)
+
+      records.clear()
+      const freshBlob = Object.assign(new Blob(['cached']), { tag: 'cached' })
+      records.set('batch-1:img_cached:0', {
+        key: 'batch-1:img_cached:0', blob: freshBlob, size: freshBlob.size,
+        createdAt: Date.now(), lastAccessedAt: Date.now(),
+      })
+      vm.selectedBatchId = 'batch-1'
+      await vm.hydrateCachedItemPreviews([
+        { batch_id: 'batch-1', custom_id: 'img_cached', status: 'succeeded', image_count: 1 },
+      ])
+      await flushPromises()
+      expect(createObjectURL).toHaveBeenCalledWith(freshBlob)
+      expect(vm.itemPreviewUrls[vm.previewCacheKey('batch-1', 'img_cached', 0)]).toBeTruthy()
+
+      mocks.getItemContent.mockRejectedValueOnce(new Error('preview failed'))
+      const item = { batch_id: 'batch-1', custom_id: 'img_retry', status: 'succeeded', image_count: 1 }
+      await vm.loadItemPreview(item)
+      expect(vm.previewErrorIds.has(vm.itemPreviewKey(item))).toBe(true)
+      expect(mocks.showError).toHaveBeenCalledWith('preview failed')
+
+      mocks.getItemContent.mockResolvedValueOnce(new Blob(['image']))
+      const fakeCtx = { drawImage: vi.fn() }
+      const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(fakeCtx as any)
+      const toBlob = vi.fn((callback: (blob: Blob | null) => void) => callback(new Blob(['thumb'])))
+      Object.defineProperty(HTMLCanvasElement.prototype, 'toBlob', { configurable: true, value: toBlob })
+      Object.defineProperty(window, 'createImageBitmap', {
+        configurable: true,
+        writable: true,
+        value: vi.fn().mockResolvedValue({ width: 100, height: 50, close: vi.fn() }),
+      })
+      await vm.loadItemPreview(item)
+      await flushPromises()
+      expect(vm.previewErrorIds.has(vm.itemPreviewKey(item))).toBe(false)
+      expect(fakeCtx.drawImage).toHaveBeenCalled()
+      expect(toBlob).toHaveBeenCalledWith(expect.any(Function), 'image/webp', expect.any(Number))
+      expect(vm.itemPreviewUrls[vm.itemPreviewKey(item)]).toBeTruthy()
+
+      toBlob.mockImplementationOnce((callback: (blob: Blob | null) => void) => callback(null))
+      await expect(vm.createThumbnailBlob(new Blob(['x']))).rejects.toThrow('thumbnail unavailable')
+      getContext.mockReturnValueOnce(null)
+      await expect(vm.createThumbnailBlob(new Blob(['x']))).rejects.toThrow('canvas unavailable')
+
+      delete (window as any).createImageBitmap
+      const images: any[] = []
+      class FakeImage {
+        naturalWidth = 8
+        naturalHeight = 6
+        onload: (() => void) | null = null
+        onerror: (() => void) | null = null
+        set src(_value: string) {
+          images.push(this)
+          if (images.length === 1) queueMicrotask(() => this.onload?.())
+          else queueMicrotask(() => this.onerror?.())
+        }
+      }
+      vi.stubGlobal('Image', FakeImage)
+      getContext.mockReturnValue(fakeCtx as any)
+      toBlob.mockImplementation((callback: (blob: Blob | null) => void) => callback(new Blob(['thumb'])))
+      await expect(vm.createThumbnailBlob(new Blob(['x']))).resolves.toBeInstanceOf(Blob)
+      await expect(vm.createThumbnailBlob(new Blob(['y']))).rejects.toThrow('image unavailable')
+      expect(revokeObjectURL).toHaveBeenCalled()
+
+      class FailingFileReader {
+        error: Error | null = null
+        result: string | ArrayBuffer | null = null
+        onerror: (() => void) | null = null
+        onload: (() => void) | null = null
+        readAsDataURL(file: File) {
+          if (file.name === 'fail') {
+            this.error = new Error('read failed')
+            this.onerror?.()
+            return
+          }
+          this.result = 'data:image/png;base64,AA=='
+          this.onload?.()
+        }
+      }
+      vi.stubGlobal('FileReader', FailingFileReader)
+      await expect(vm.readFileAsBase64(new File(['x'], 'ok', { type: 'image/png' }))).resolves.toBe('AA==')
+      await expect(vm.readFileAsBase64(new File(['x'], 'fail', { type: 'image/png' }))).rejects.toThrow('read failed')
+      class NoCommaFileReader extends FailingFileReader {
+        readAsDataURL() {
+          this.result = 'raw-base64'
+          this.onload?.()
+        }
+      }
+      vi.stubGlobal('FileReader', NoCommaFileReader)
+      await expect(vm.readFileAsBase64(new File(['x'], 'raw', { type: 'image/png' }))).resolves.toBe('raw-base64')
+
+      vm.batchJobs = [
+        { ...job({ id: 'parent' }), api_key_id: 1, is_child: false },
+        { ...job({ id: 'child-b', parent_batch_id: 'parent', created_at: 20 }), api_key_id: 1, is_child: true },
+        { ...job({ id: 'child-a', parent_batch_id: 'parent', created_at: 10 }), api_key_id: 1, is_child: true },
+      ]
+      expect(vm.childrenByParent.get('parent').map((row: any) => row.id)).toEqual(['child-a', 'child-b'])
+
+      vm.currentJob = job({ id: 'done', status: 'completed' })
+      vm.startPolling()
+      expect(vm.pollTimer).not.toBeNull()
+      vi.advanceTimersByTime(8000)
+      expect(vm.pollTimer).toBeNull()
+      records.set('timer-stale', {
+        key: 'timer-stale', blob, size: blob.size,
+        createdAt: Date.now() - 10 * 24 * 60 * 60 * 1000,
+        lastAccessedAt: 1,
+      })
+      vi.advanceTimersByTime(3600000)
+      await flushPromises()
+      expect(indexedDBMock.open).toHaveBeenCalled()
+      expect(records.has('timer-stale')).toBe(false)
+      expect(consoleError).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+      consoleError.mockRestore()
+      if (originalCreate === undefined) delete (URL as any).createObjectURL
+      else Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: originalCreate })
+      if (originalRevoke === undefined) delete (URL as any).revokeObjectURL
+      else Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: originalRevoke })
+      if (originalIndexedDB) Object.defineProperty(window, 'indexedDB', originalIndexedDB)
+      else delete (window as any).indexedDB
+      if (originalBitmap) Object.defineProperty(window, 'createImageBitmap', originalBitmap)
+      else delete (window as any).createImageBitmap
+      vi.unstubAllGlobals()
+    }
+  })
 })

@@ -452,4 +452,110 @@ describe('admin AccountsView behavior coverage', () => {
     expect(listAccounts).toHaveBeenCalled()
     wrapper.unmount()
   })
+
+  it('handles visible selection, swipe context getters, bulk-edit metadata, filter matching, and tools dropdown styles', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    const vm = wrapper.vm as View
+
+    vm.toggleSelectAllVisible({ target: { checked: true } })
+    expect(vm.selIds).toEqual([42])
+    vm.toggleSelectAllVisible({ target: { checked: false } })
+    expect(vm.selIds).toEqual([])
+
+    const context = vm.swipeVirtualContext
+    expect(context.getVirtualizer()).toBeNull()
+    expect(context.getSortedData()).toEqual([expect.objectContaining({ id: 42 })])
+    expect(context.getRowId({ id: 9 })).toBe(9)
+
+    expect(vm.accountToolsDropdownStyle).toEqual({ top: 'auto', bottom: 'auto', left: '16px', width: '320px' })
+    vm.accountToolsDropdownPosition.top = 24
+    vm.accountToolsDropdownPosition.bottom = null
+    expect(vm.accountToolsDropdownStyle.top).toBe('24px')
+    expect(vm.accountToolsDropdownStyle.bottom).toBe('auto')
+    vm.accountToolsDropdownPosition.top = null
+    vm.accountToolsDropdownPosition.bottom = 12
+    expect(vm.accountToolsDropdownStyle.top).toBe('auto')
+    expect(vm.accountToolsDropdownStyle.bottom).toBe('12px')
+
+    listAccounts.mockResolvedValueOnce({
+      items: [
+        { ...listRow, id: 1, platform: 'openai', type: 'oauth' },
+        { ...listRow, id: 2, platform: 'anthropic', type: 'api_key' },
+        { ...listRow, id: 3, platform: 'openai', type: 'oauth' },
+      ],
+      total: 3,
+      page: 1,
+      page_size: 100,
+      pages: 1,
+    })
+    await vm.openBulkEditFiltered()
+    expect(vm.showBulkEdit).toBe(true)
+    expect(vm.bulkEditTarget).toEqual(expect.objectContaining({
+      mode: 'filtered',
+      previewCount: 3,
+      selectedPlatforms: ['openai', 'anthropic'],
+      selectedTypes: ['oauth', 'api_key'],
+    }))
+
+    vm.params.group = '7'
+    vm.params.platform = 'openai'
+    vm.params.type = 'oauth'
+    vm.params.status = ''
+    vm.params.privacy_mode = ''
+    vm.params.search = 'compact'
+    expect(vm.accountMatchesCurrentFilters({
+      ...listRow,
+      group_ids: undefined,
+      groups: [{ id: 7, name: 'codex' }],
+    })).toBe(true)
+    expect(vm.accountMatchesCurrentFilters({ ...listRow, group_ids: undefined, groups: [{ id: 8 }] })).toBe(false)
+    vm.params.group = 'ungrouped'
+    expect(vm.accountMatchesCurrentFilters({ ...listRow, group_ids: undefined, groups: [] })).toBe(true)
+    expect(vm.accountMatchesCurrentFilters({ ...listRow, group_ids: [7] })).toBe(false)
+    vm.params.group = ''
+    vm.params.privacy_mode = '__unset__'
+    expect(vm.accountMatchesCurrentFilters({ ...listRow, extra: {} })).toBe(true)
+    expect(vm.accountMatchesCurrentFilters({ ...listRow, extra: { privacy_mode: 'training_off' } })).toBe(false)
+    vm.params.privacy_mode = 'training_off'
+    expect(vm.accountMatchesCurrentFilters({ ...listRow, extra: { privacy_mode: 'training_off' } })).toBe(true)
+    expect(vm.accountMatchesCurrentFilters({ ...listRow, extra: { privacy_mode: 'other' } })).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('tracks modern and legacy desktop viewport media-query listeners', async () => {
+    const addEventListener = vi.fn()
+    const removeEventListener = vi.fn()
+    let changeListener: ((event: MediaQueryListEvent) => void) | null = null
+    addEventListener.mockImplementation((_type: string, listener: (event: MediaQueryListEvent) => void) => {
+      changeListener = listener
+    })
+    vi.spyOn(window, 'matchMedia').mockImplementation(() => ({
+      matches: true,
+      addEventListener,
+      removeEventListener,
+    }) as unknown as MediaQueryList)
+    const modern = mountView()
+    await flushPromises()
+    expect(addEventListener).toHaveBeenCalled()
+    expect((modern.vm as View).isDesktopViewport).toBe(true)
+    changeListener?.({ matches: false } as MediaQueryListEvent)
+    expect((modern.vm as View).isDesktopViewport).toBe(false)
+    modern.unmount()
+    expect(removeEventListener).toHaveBeenCalled()
+
+    const addListener = vi.fn()
+    const removeListener = vi.fn()
+    vi.spyOn(window, 'matchMedia').mockImplementation(() => ({
+      matches: false,
+      addListener,
+      removeListener,
+    }) as unknown as MediaQueryList)
+    const legacy = mountView()
+    await flushPromises()
+    expect(addListener).toHaveBeenCalled()
+    expect((legacy.vm as View).isDesktopViewport).toBe(false)
+    legacy.unmount()
+    expect(removeListener).toHaveBeenCalled()
+  })
 })

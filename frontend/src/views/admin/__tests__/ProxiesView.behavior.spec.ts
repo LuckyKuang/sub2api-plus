@@ -782,4 +782,115 @@ describe('admin ProxiesView helper and pagination coverage', () => {
     expect(showError).toHaveBeenCalledWith('admin.proxies.failedToLoad')
     consoleError.mockRestore()
   })
+
+  it('interacts with toolbar dialogs, create-form controls, checkbox stops, and import/export callbacks', async () => {
+    list.mockResolvedValue({
+      items: [
+        proxy({ id: 1, username: 'user name', password: 'p@ss' }),
+        proxy({ id: 2, username: '', password: '', account_count: 3 }),
+      ],
+      total: 2,
+      pages: 1,
+    })
+    wrapper = mountView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+
+    const importButton = findButton(wrapper, 'admin.proxies.dataImport')
+    await importButton.trigger('click')
+    expect(vm.showImportData).toBe(true)
+    const importModal = wrapper.findComponent({ name: 'ImportDataModal' })
+    if (importModal.exists()) {
+      importModal.vm.$emit('close')
+      expect(vm.showImportData).toBe(false)
+      await importButton.trigger('click')
+      list.mockClear()
+      importModal.vm.$emit('imported')
+      await flushPromises()
+      expect(vm.showImportData).toBe(false)
+      expect(list).toHaveBeenCalled()
+    }
+
+    await findButton(wrapper, 'admin.proxies.dataExport').trigger('click')
+    expect(vm.showExportDataDialog).toBe(true)
+    await wrapper.get('[data-test="confirm-cancel"]').trigger('click')
+    expect(vm.showExportDataDialog).toBe(false)
+
+    await findButton(wrapper, 'admin.proxies.createProxy').trigger('click')
+    await flushPromises()
+    expect(vm.showCreateModal).toBe(true)
+    const dialog = wrapper.get('[data-dialog="admin.proxies.createProxy"]')
+    const tabs = dialog.findAll('button[role="tab"]')
+    await tabs[1].trigger('click')
+    expect(vm.createMode).toBe('batch')
+    await tabs[0].trigger('click')
+    expect(vm.createMode).toBe('standard')
+    const form = dialog.get('#create-proxy-form')
+    const textInputs = form.findAll('input[type="text"]')
+    await textInputs[0].setValue('proxy form')
+    await textInputs[1].setValue('proxy.example')
+    const numberInputs = form.findAll('input[type="number"]')
+    await numberInputs[0].setValue('8080')
+    const passwordInput = form.get('input[type="password"]')
+    const passwordToggle = passwordInput.element.parentElement!.querySelector('button')!
+    passwordToggle.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await flushPromises()
+    expect(vm.createPasswordVisible).toBe(true)
+    expect(vm.createForm.username).toBe('')
+    const preset = form.findAll('button').find(button => button.text().includes('admin.proxies.nDays'))!
+    await preset.trigger('click')
+    expect(vm.createForm.expires_at).not.toBe('')
+    await form.trigger('submit.prevent')
+    await flushPromises()
+    expect(create).toHaveBeenCalled()
+    expect(vm.showCreateModal).toBe(false)
+
+    const headerCheckbox = wrapper.get('input[type="checkbox"]')
+    await headerCheckbox.trigger('click')
+    headerCheckbox.element.checked = true
+    await headerCheckbox.trigger('change')
+    await flushPromises()
+    expect(vm.selectedCount).toBe(2)
+    const rowCheckbox = wrapper.get('[data-test="row-1"] [data-test="cell-select"] input[type="checkbox"]')
+    await rowCheckbox.trigger('click')
+    rowCheckbox.element.checked = false
+    await rowCheckbox.trigger('change')
+    await flushPromises()
+    expect(vm.selectedProxyIds.has(1)).toBe(false)
+
+    const addressCell = wrapper.get('[data-test="cell-address"]')
+    await addressCell.get('button').trigger('click')
+    await flushPromises()
+    expect(copyToClipboard).toHaveBeenCalled()
+    await addressCell.get('button').trigger('contextmenu')
+    await flushPromises()
+    const menuButtons = addressCell.findAll('button')
+    expect(menuButtons.length).toBeGreaterThan(1)
+    await menuButtons[1].trigger('click')
+    await flushPromises()
+    expect(vm.copyMenuProxyId).toBeNull()
+
+    const authCells = wrapper.findAll('[data-test="cell-auth"]')
+    const toggleButton = authCells[0].get('button')
+    await toggleButton.trigger('click')
+    await flushPromises()
+    expect(vm.visiblePasswordIds.has(1)).toBe(true)
+    await toggleButton.trigger('click')
+    await flushPromises()
+    expect(vm.visiblePasswordIds.has(1)).toBe(false)
+
+    const accountButton = wrapper.get('[data-test="row-2"] [data-test="cell-account_count"] button')
+    await accountButton.trigger('click')
+    await flushPromises()
+    expect(getProxyAccounts).toHaveBeenCalledWith(2)
+
+    vm.showDeleteDialog = true
+    await flushPromises()
+    await wrapper.findAll('[data-test="confirm-cancel"]')[0].trigger('click')
+    expect(vm.showDeleteDialog).toBe(false)
+    vm.showBatchDeleteDialog = true
+    await flushPromises()
+    const cancelButtons = wrapper.findAll('[data-test="confirm-cancel"]')
+    await cancelButtons[cancelButtons.length - 1].trigger('click')
+  })
 })

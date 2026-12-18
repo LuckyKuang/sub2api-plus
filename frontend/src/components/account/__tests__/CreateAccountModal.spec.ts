@@ -30,6 +30,12 @@ const {
   webSearchConfigMock,
   tlsProfilesMock,
   antigravityMappingMock,
+  grokCreateFromSSOMock,
+  grokExchangeCodeMock,
+  geminiGetCapabilitiesMock,
+  geminiExchangeCodeMock,
+  antigravityExchangeCodeMock,
+  antigravityRefreshTokenMock,
 } = vi.hoisted(() => ({
   createAccountMock: vi.fn(),
   syncUpstreamModelsMock: vi.fn(),
@@ -52,6 +58,12 @@ const {
   webSearchConfigMock: vi.fn().mockResolvedValue({ enabled: false, providers: [] }),
   tlsProfilesMock: vi.fn().mockResolvedValue([]),
   antigravityMappingMock: vi.fn().mockResolvedValue({}),
+  grokCreateFromSSOMock: vi.fn(),
+  grokExchangeCodeMock: vi.fn(),
+  geminiGetCapabilitiesMock: vi.fn().mockResolvedValue(null),
+  geminiExchangeCodeMock: vi.fn(),
+  antigravityExchangeCodeMock: vi.fn(),
+  antigravityRefreshTokenMock: vi.fn(),
 }))
 
 vi.mock('@/components/account/OutboundIdentityEditor.vue', () => ({ default: { template: '<div />' } }))
@@ -94,6 +106,18 @@ vi.mock('@/api/admin', () => ({
     },
     tlsFingerprintProfiles: {
       list: tlsProfilesMock,
+    },
+    grok: {
+      createFromSSO: grokCreateFromSSOMock,
+      exchangeCode: grokExchangeCodeMock,
+    },
+    gemini: {
+      getCapabilities: geminiGetCapabilitiesMock,
+      exchangeCode: geminiExchangeCodeMock,
+    },
+    antigravity: {
+      exchangeCode: antigravityExchangeCodeMock,
+      refreshAntigravityToken: antigravityRefreshTokenMock,
     },
   },
 }))
@@ -2802,6 +2826,293 @@ describe('CreateAccountModal gap coverage: provider capabilities and batch auth'
       expect(createAccountMock).toHaveBeenCalledTimes(2)
       expect(wrapper.emitted('created')?.length ?? 0).toBe(createdBeforeFailure)
       expect(vm.oauth.error.value).toBe('admin.accounts.oauth.keyAuthFailed')
+    } finally {
+      wrapper.unmount()
+    }
+  })
+})
+
+describe('CreateAccountModal remaining OAuth batch and exchange paths', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    authIsSimpleMode.value = true
+    createAccountMock.mockReset().mockResolvedValue({ id: 42 })
+    syncUpstreamModelsMock.mockReset().mockResolvedValue({ models: [], warnings: [] })
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+    showErrorMock.mockReset()
+    showSuccessMock.mockReset()
+    showWarningMock.mockReset()
+    grokCreateFromSSOMock.mockReset()
+    grokExchangeCodeMock.mockReset()
+    geminiGetCapabilitiesMock.mockReset().mockResolvedValue(null)
+    geminiExchangeCodeMock.mockReset()
+    antigravityExchangeCodeMock.mockReset()
+    antigravityRefreshTokenMock.mockReset()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('imports Grok SSO batches with partial-failure diagnostics and closes only on full success', async () => {
+    const wrapper = mountModal()
+    const vm = wrapper.vm as any
+    try {
+      vm.form.platform = 'grok'
+      await vm.handleGrokImportSSO(' \n ')
+      expect(grokCreateFromSSOMock).not.toHaveBeenCalled()
+
+      vm.grokOAuthCustomBaseUrlEnabled = true
+      vm.grokOAuthBaseUrl = 'file:///tmp'
+      await vm.handleGrokImportSSO('sso-one')
+      expect(grokCreateFromSSOMock).not.toHaveBeenCalled()
+      vm.grokOAuthCustomBaseUrlEnabled = false
+
+      vm.tempUnschedEnabled = true
+      vm.tempUnschedRules = []
+      await vm.handleGrokImportSSO('sso-one')
+      expect(grokCreateFromSSOMock).not.toHaveBeenCalled()
+      expect(vm.grokOAuth.loading.value).toBe(false)
+      vm.tempUnschedEnabled = false
+
+      grokCreateFromSSOMock.mockResolvedValueOnce({
+        created: [{ index: 1, name: 'one' }],
+        failed: [{ index: 2, error: 'token rejected' }]
+      })
+      await vm.handleGrokImportSSO(' sso-one \n\n sso-two ')
+      expect(grokCreateFromSSOMock).toHaveBeenCalledOnce()
+      expect(grokCreateFromSSOMock.mock.calls[0][0].sso_tokens).toEqual(['sso-one', 'sso-two'])
+      expect(grokCreateFromSSOMock.mock.calls[0][0].name).toBeUndefined()
+      expect(showWarningMock).toHaveBeenCalledWith('admin.accounts.oauth.batchPartialSuccess')
+      expect(vm.grokOAuth.error.value).toBe('#2: token rejected')
+      expect(wrapper.emitted('created')).toHaveLength(1)
+      expect(wrapper.emitted('close')).toBeUndefined()
+
+      grokCreateFromSSOMock.mockResolvedValueOnce({ created: [], failed: [] })
+      await vm.handleGrokImportSSO('sso-three')
+      expect(vm.grokOAuth.error.value).toBe('admin.accounts.oauth.grok.failedToConvertSSO')
+      expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.oauth.batchFailed')
+
+      grokCreateFromSSOMock.mockRejectedValueOnce({})
+      await vm.handleGrokImportSSO('sso-four')
+      expect(vm.grokOAuth.error.value).toBe('admin.accounts.oauth.grok.failedToConvertSSO')
+      expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.oauth.grok.failedToConvertSSO')
+
+      grokCreateFromSSOMock.mockResolvedValueOnce({ created: [{ index: 1 }], failed: [] })
+      await vm.handleGrokImportSSO('single')
+      expect(showSuccessMock).toHaveBeenCalledWith('admin.accounts.accountCreated')
+      expect(wrapper.emitted('created')).toHaveLength(2)
+      expect(wrapper.emitted('close')).toHaveLength(1)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('validates Antigravity refresh-token batches and preserves single vs multi-token names', async () => {
+    const wrapper = mountModal()
+    const vm = wrapper.vm as any
+    try {
+      vm.form.platform = 'antigravity'
+      vm.form.name = 'AG import'
+      vm.form.proxy_id = 5
+      await vm.handleAntigravityValidateRT('  \n ')
+      expect(antigravityRefreshTokenMock).not.toHaveBeenCalled()
+
+      antigravityRefreshTokenMock.mockRejectedValueOnce({ response: { data: { detail: 'invalid token' } } })
+      antigravityRefreshTokenMock.mockResolvedValueOnce({ access_token: 'ag-access', refresh_token: 'ag-rt', email: 'ag@example.test' })
+      await vm.handleAntigravityValidateRT('bad-token\n good-token ')
+      expect(antigravityRefreshTokenMock).toHaveBeenNthCalledWith(1, 'bad-token', 5)
+      expect(antigravityRefreshTokenMock).toHaveBeenNthCalledWith(2, 'good-token', 5)
+      expect(createAccountMock).toHaveBeenCalledOnce()
+      expect(createAccountMock.mock.calls[0][0]).toMatchObject({
+        name: 'AG import #2',
+        platform: 'antigravity',
+        type: 'oauth',
+        proxy_id: 5,
+        credentials: { access_token: 'ag-access', refresh_token: 'ag-rt' }
+      })
+      expect(showWarningMock).toHaveBeenCalledWith('admin.accounts.oauth.batchPartialSuccess')
+      expect(vm.antigravityOAuth.error.value).toBe('#1: invalid token')
+      expect(wrapper.emitted('created')).toHaveLength(1)
+      expect(vm.antigravityOAuth.loading.value).toBe(false)
+
+      antigravityRefreshTokenMock.mockReset()
+      antigravityRefreshTokenMock.mockRejectedValueOnce({})
+      await vm.handleAntigravityValidateRT('only-fails')
+      expect(vm.antigravityOAuth.error.value).toBe(
+        '#1: admin.accounts.oauth.antigravity.failedToValidateRT'
+      )
+      expect(showErrorMock).toHaveBeenCalledWith('admin.accounts.oauth.batchFailed')
+
+      const throwSpy = vi.spyOn(vm.antigravityOAuth, 'validateRefreshToken')
+        .mockRejectedValueOnce({})
+      await vm.handleAntigravityValidateRT('throws')
+      expect(vm.antigravityOAuth.error.value).toBe('#1: Unknown error')
+      throwSpy.mockRestore()
+
+      antigravityRefreshTokenMock.mockReset()
+      antigravityRefreshTokenMock.mockResolvedValueOnce({ access_token: 'single-access', refresh_token: 'single-rt' })
+      await vm.handleAntigravityValidateRT('single-token')
+      expect(createAccountMock).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'AG import' }))
+      expect(showSuccessMock).toHaveBeenCalledWith('admin.accounts.accountCreated')
+      expect(wrapper.emitted('created')).toHaveLength(2)
+      expect(wrapper.emitted('close')).toHaveLength(1)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('exchanges Gemini authorization codes with the selected OAuth type and tier', async () => {
+    const wrapper = mountModal()
+    const vm = wrapper.vm as any
+    try {
+      vm.form.platform = 'gemini'
+      vm.accountCategory = 'oauth-based'
+      vm.form.name = 'Gemini OAuth'
+      vm.form.proxy_id = 3
+      vm.geminiOAuthType = 'code_assist'
+      vm.geminiTierGcp = 'gcp_enterprise'
+      await vm.handleGeminiExchange('')
+      await vm.handleGeminiExchange('code')
+      expect(geminiExchangeCodeMock).not.toHaveBeenCalled()
+
+      vm.geminiOAuth.sessionId.value = 'gem-session'
+      await vm.handleGeminiExchange('code')
+      expect(geminiExchangeCodeMock).not.toHaveBeenCalled()
+      expect(vm.geminiOAuth.error.value).toBe('admin.accounts.oauth.authFailed')
+      expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.oauth.authFailed')
+
+      vm.geminiOAuth.state.value = 'gem-state'
+      geminiExchangeCodeMock.mockResolvedValueOnce({
+        access_token: 'gem-access',
+        refresh_token: 'gem-refresh',
+        token_type: 'Bearer',
+        expires_at: 1700000000,
+        scope: 'scope',
+        project_id: 'proj',
+        oauth_type: 'code_assist',
+        tier_id: 'gcp_enterprise',
+        extra: { source: 'gemini' }
+      })
+      await vm.handleGeminiExchange(' auth-code ')
+      expect(geminiExchangeCodeMock).toHaveBeenCalledWith({
+        code: 'auth-code',
+        session_id: 'gem-session',
+        state: 'gem-state',
+        proxy_id: 3,
+        oauth_type: 'code_assist',
+        tier_id: 'gcp_enterprise'
+      })
+      expect(createAccountMock).toHaveBeenCalledWith(expect.objectContaining({
+        name: 'Gemini OAuth',
+        platform: 'gemini',
+        type: 'oauth',
+        credentials: expect.objectContaining({
+          access_token: 'gem-access',
+          refresh_token: 'gem-refresh',
+          expires_at: '1700000000',
+          scope: 'scope',
+          project_id: 'proj',
+          oauth_type: 'code_assist',
+          tier_id: 'gcp_enterprise'
+        }),
+        extra: { source: 'gemini' }
+      }))
+      expect(showSuccessMock).toHaveBeenCalledWith('admin.accounts.accountCreated')
+      expect(wrapper.emitted('created')).toHaveLength(1)
+
+      const exchangeSpy = vi.spyOn(vm.geminiOAuth, 'exchangeAuthCode')
+        .mockRejectedValueOnce({ response: { data: { detail: 'gemini rejected' } } })
+      await vm.handleGeminiExchange('second-code')
+      expect(vm.geminiOAuth.error.value).toBe('gemini rejected')
+      expect(showErrorMock).toHaveBeenLastCalledWith('gemini rejected')
+      exchangeSpy.mockRestore()
+
+      const fallbackSpy = vi.spyOn(vm.geminiOAuth, 'exchangeAuthCode')
+        .mockRejectedValueOnce({})
+      await vm.handleGeminiExchange('third-code')
+      expect(vm.geminiOAuth.error.value).toBe('admin.accounts.oauth.authFailed')
+      fallbackSpy.mockRestore()
+
+      geminiExchangeCodeMock.mockResolvedValueOnce(null)
+      await vm.handleGeminiExchange('null-code')
+      expect(createAccountMock).toHaveBeenCalledTimes(1)
+      expect(vm.geminiOAuth.loading.value).toBe(false)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('exchanges Antigravity authorization codes with project, warmup, and mapping credentials', async () => {
+    const wrapper = mountModal()
+    const vm = wrapper.vm as any
+    try {
+      vm.form.platform = 'antigravity'
+      await flushPromises()
+      vm.accountCategory = 'oauth-based'
+      vm.form.name = 'Antigravity OAuth'
+      vm.form.proxy_id = 4
+      vm.antigravityProjectId = 'configured-project'
+      vm.interceptWarmupRequests = true
+      vm.antigravityModelMappings = [{ from: 'm1', to: 't1' }, { from: '', to: '' }]
+      await vm.handleAntigravityExchange('code')
+      expect(antigravityExchangeCodeMock).not.toHaveBeenCalled()
+
+      vm.antigravityOAuth.sessionId.value = 'ag-session'
+      await vm.handleAntigravityExchange('code')
+      expect(antigravityExchangeCodeMock).not.toHaveBeenCalled()
+      expect(vm.antigravityOAuth.error.value).toBe('admin.accounts.oauth.authFailed')
+      expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.oauth.authFailed')
+
+      vm.antigravityOAuth.state.value = 'ag-state'
+      antigravityExchangeCodeMock.mockResolvedValueOnce({
+        access_token: 'ag-access',
+        refresh_token: 'ag-refresh',
+        token_type: 'Bearer',
+        expires_at: 1700000001,
+        project_id: 'token-project',
+        email: 'ag@example.test',
+        plan_type: 'pro'
+      })
+      await vm.handleAntigravityExchange(' auth-code ')
+      expect(antigravityExchangeCodeMock).toHaveBeenCalledWith({
+        code: 'auth-code',
+        session_id: 'ag-session',
+        state: 'ag-state',
+        proxy_id: 4
+      })
+      expect(createAccountMock).toHaveBeenCalledWith(expect.objectContaining({
+        name: 'Antigravity OAuth',
+        platform: 'antigravity',
+        type: 'oauth',
+        credentials: expect.objectContaining({
+          access_token: 'ag-access',
+          refresh_token: 'ag-refresh',
+          expires_at: '1700000001',
+          project_id: 'token-project',
+          email: 'ag@example.test',
+          plan_type: 'pro',
+          antigravity_project_id: 'configured-project',
+          intercept_warmup_requests: true,
+          model_mapping: { m1: 't1' }
+        })
+      }))
+      expect(showSuccessMock).toHaveBeenCalledWith('admin.accounts.accountCreated')
+      expect(wrapper.emitted('created')).toHaveLength(1)
+
+      const exchangeSpy = vi.spyOn(vm.antigravityOAuth, 'exchangeAuthCode')
+        .mockRejectedValueOnce({ response: { data: { detail: 'antigravity rejected' } } })
+      await vm.handleAntigravityExchange('second-code')
+      expect(vm.antigravityOAuth.error.value).toBe('antigravity rejected')
+      expect(showErrorMock).toHaveBeenLastCalledWith('antigravity rejected')
+      exchangeSpy.mockRestore()
+
+      const fallbackSpy = vi.spyOn(vm.antigravityOAuth, 'exchangeAuthCode')
+        .mockRejectedValueOnce({})
+      await vm.handleAntigravityExchange('third-code')
+      expect(vm.antigravityOAuth.error.value).toBe('admin.accounts.oauth.authFailed')
+      fallbackSpy.mockRestore()
     } finally {
       wrapper.unmount()
     }

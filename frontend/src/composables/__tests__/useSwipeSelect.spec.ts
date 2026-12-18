@@ -75,7 +75,7 @@ describe('findRowIndexByDomPosition (swipe-select full-render fallback)', () => 
   })
 })
 
-function mountSwipe(initialSelected: number[] = [], batch = false, virtual = false) {
+function mountSwipe(initialSelected: number[] = [], batch = false, virtual = false, customVirtual?: SwipeSelectVirtualContext) {
   const containerRef = ref<HTMLElement | null>(null)
   const selected = new Set(initialSelected)
   const adapter: SwipeSelectAdapter = {
@@ -90,7 +90,7 @@ function mountSwipe(initialSelected: number[] = [], batch = false, virtual = fal
     } } : {}),
   }
   const data = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }]
-  const virtualContext: SwipeSelectVirtualContext | undefined = virtual ? {
+  const virtualContext: SwipeSelectVirtualContext | undefined = virtual ? (customVirtual ?? {
     getVirtualizer: () => ({
       scrollElement: containerRef.value,
       getVirtualItems: () => [
@@ -103,7 +103,7 @@ function mountSwipe(initialSelected: number[] = [], batch = false, virtual = fal
     }) as never,
     getSortedData: () => data,
     getRowId: row => row.id,
-  } : undefined
+  }) : undefined
   const Harness = defineComponent({
     setup() {
       const { isDragging } = useSwipeSelect(containerRef, adapter, virtualContext)
@@ -289,6 +289,156 @@ describe('useSwipeSelect drag lifecycle', () => {
       expect(document.querySelector('[style*="position: fixed"]')).toBeNull()
       expect(wrapper.vm.isDragging).toBe(false)
     } finally {
+      host.remove()
+    }
+  })
+
+  it('blocks text selection only during threshold/drag and ignores horizontal scrollbar drags', async () => {
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { callback(0); return 1 })
+    vi.stubGlobal('cancelAnimationFrame', vi.fn())
+    const { wrapper, host, rows, selected } = mountSwipe()
+    try {
+      mouse(rows[0].get('td').element, 'mousedown', 110)
+      const thresholdSelectStart = new Event('selectstart', { cancelable: true })
+      document.dispatchEvent(thresholdSelectStart)
+      expect(thresholdSelectStart.defaultPrevented).toBe(true)
+
+      mouse(document, 'mousemove', 210)
+      const dragSelectStart = new Event('selectstart', { cancelable: true })
+      document.dispatchEvent(dragSelectStart)
+      expect(dragSelectStart.defaultPrevented).toBe(true)
+
+      mouse(document, 'mouseup', 210)
+      const afterDrag = new Event('selectstart', { cancelable: true })
+      document.dispatchEvent(afterDrag)
+      expect(afterDrag.defaultPrevented).toBe(false)
+      selected.clear()
+
+      const table = rows[0].element.parentElement!.parentElement!
+      Object.defineProperty(table, 'scrollWidth', { value: 500 })
+      Object.defineProperty(table, 'clientWidth', { value: 100 })
+      Object.defineProperty(table, 'scrollHeight', { value: 100 })
+      Object.defineProperty(table, 'clientHeight', { value: 100 })
+      Object.defineProperty(table, 'getBoundingClientRect', {
+        value: () => new DOMRect(0, 100, 100, 100),
+      })
+      mouse(rows[0].get('td').element, 'mousedown', 250, 50)
+      mouse(document, 'mousemove', 310)
+      expect(selected.size).toBe(0)
+      expect(wrapper.vm.isDragging).toBe(false)
+    } finally {
+      wrapper.unmount()
+      host.remove()
+    }
+  })
+
+  it('re-applies selection on wheel scroll and ignores a wheel frame that completes after drag end', async () => {
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { callback(0); return 1 })
+    vi.stubGlobal('cancelAnimationFrame', vi.fn())
+    const { wrapper, host, rows, selected, adapter } = mountSwipe([], true)
+    const batchUpdate = vi.spyOn(adapter, 'batchUpdate')
+    try {
+      mouse(rows[0].get('td').element, 'mousedown', 110)
+      mouse(document, 'mousemove', 210)
+      const beforeWheel = batchUpdate.mock.calls.length
+      document.dispatchEvent(new Event('wheel'))
+      expect(batchUpdate.mock.calls.length).toBeGreaterThan(beforeWheel)
+      mouse(document, 'mouseup', 210)
+
+      let nextId = 0
+      const pending = new Map<number, FrameRequestCallback>()
+      vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+        const id = ++nextId
+        pending.set(id, callback)
+        return id
+      })
+      vi.stubGlobal('cancelAnimationFrame', (id: number) => { pending.delete(id) })
+      mouse(rows[0].get('td').element, 'mousedown', 110)
+      mouse(document, 'mousemove', 210)
+      document.dispatchEvent(new Event('wheel'))
+      mouse(document, 'mouseup', 210)
+      const afterMouseUp = batchUpdate.mock.calls.length
+      for (const callback of pending.values()) callback(0)
+      expect(batchUpdate.mock.calls.length).toBe(afterMouseUp)
+      expect(selected.size).toBeGreaterThanOrEqual(0)
+    } finally {
+      wrapper.unmount()
+      host.remove()
+    }
+  })
+
+  it('handles virtual mode when the virtualizer, scroll element, items, or data are missing', async () => {
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { callback(0); return 1 })
+    vi.stubGlobal('cancelAnimationFrame', vi.fn())
+    const state: { virt: any; data: Array<{ id: number }> } = {
+      virt: null,
+      data: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }],
+    }
+    const customVirtual: SwipeSelectVirtualContext = {
+      getVirtualizer: () => state.virt,
+      getSortedData: () => state.data,
+      getRowId: row => row.id,
+    }
+    const { wrapper, host, rows, selected } = mountSwipe([], false, true, customVirtual)
+    try {
+      mouse(rows[0].get('td').element, 'mousedown', 110)
+      mouse(document, 'mousemove', 210)
+      expect(wrapper.vm.isDragging).toBe(true)
+      mouse(document, 'mouseup', 210)
+      expect(selected.size).toBe(0)
+
+      state.virt = {
+        scrollElement: null,
+        getVirtualItems: () => [{ index: 0, start: 0, end: 150 }],
+        options: { estimateSize: () => 100 },
+      }
+      mouse(rows[0].get('td').element, 'mousedown', 110)
+      mouse(document, 'mousemove', 210)
+      mouse(document, 'mouseup', 210)
+      expect(selected.size).toBe(0)
+
+      const scrollEl = document.createElement('div')
+      Object.defineProperty(scrollEl, 'getBoundingClientRect', {
+        value: () => new DOMRect(0, 0, 500, 1000),
+      })
+      state.virt = {
+        scrollElement: scrollEl,
+        getVirtualItems: () => [{ index: 0, start: 0, end: 150 }],
+        options: { estimateSize: () => 100 },
+      }
+      mouse(rows[0].get('td').element, 'mousedown', 110)
+      mouse(document, 'mousemove', 120)
+      expect([...selected]).toEqual([1])
+      mouse(document, 'mouseup', 120)
+
+      selected.clear()
+      state.virt.getVirtualItems = () => []
+      mouse(rows[0].get('td').element, 'mousedown', 60)
+      mouse(document, 'mousemove', 120)
+      expect([...selected]).toEqual([1, 2])
+      mouse(document, 'mouseup', 120)
+
+      selected.clear()
+      state.data = []
+      mouse(rows[0].get('td').element, 'mousedown', 110)
+      mouse(document, 'mousemove', 210)
+      expect(wrapper.vm.isDragging).toBe(false)
+    } finally {
+      wrapper.unmount()
+      host.remove()
+    }
+  })
+
+  it('skips drag start when the table has no data rows', () => {
+    const { wrapper, host, selected } = mountSwipe()
+    try {
+      wrapper.findAll('tbody tr').forEach((row) => row.element.remove())
+      mouse(wrapper.get('table').element, 'mousedown', 110)
+      mouse(document, 'mousemove', 210)
+      expect(selected.size).toBe(0)
+      expect(wrapper.vm.isDragging).toBe(false)
+    } finally {
+      wrapper.unmount()
       host.remove()
     }
   })

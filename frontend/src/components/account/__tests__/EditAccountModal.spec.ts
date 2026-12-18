@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
 import DateTimePicker from '@/components/common/DateTimePicker.vue'
+import OllamaCloudUsageSettings from '../OllamaCloudUsageSettings.vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import {
   BUILTIN_PLATFORM_CATALOG,
@@ -3361,6 +3362,158 @@ describe('EditAccountModal gap coverage: capability labels, guards, and mixed ch
       expect((fallbackWrapper.vm as any).openAIEndpointCapabilities).toEqual(['chat_completions', 'embeddings'])
     } finally {
       fallbackWrapper.unmount()
+    }
+  })
+})
+
+describe('EditAccountModal remaining settings and mixed-channel workflows', () => {
+  beforeEach(() => {
+    updateAccountMock.mockReset()
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+    showErrorMock.mockReset()
+    showSuccessMock.mockReset()
+    showWarningMock.mockReset()
+  })
+
+  it('propagates Ollama Cloud usage updates to the parent account only when an account is loaded', async () => {
+    const account = buildAccount()
+    account.ollama_cloud_usage = {
+      eligible: true,
+      configured: false,
+      encryption_key_configured: true,
+      account_id: 1,
+      mode: 'ollama_legacy',
+      snapshot: null
+    } as any
+    const updatedState = { ...account.ollama_cloud_usage, configured: true } as any
+
+    const wrapper = mountModal(account)
+    try {
+      await flushPromises()
+      const child = wrapper.findComponent(OllamaCloudUsageSettings)
+      expect(child.exists()).toBe(true)
+      child.vm.$emit('updated', updatedState)
+      await nextTick()
+      expect(wrapper.emitted('updated')?.at(-1)?.[0]).toMatchObject({
+        id: account.id,
+        ollama_cloud_usage: updatedState
+      })
+    } finally {
+      wrapper.unmount()
+    }
+
+    const emptyWrapper = mountModal(null as any)
+    try {
+      const vm = emptyWrapper.vm as any
+      vm.handleOllamaCloudUsageUpdated(updatedState)
+      expect(emptyWrapper.emitted('updated')).toBeUndefined()
+    } finally {
+      emptyWrapper.unmount()
+    }
+  })
+
+  it('applies a CN base URL preset to account mode, protocol, and base URL before saving', async () => {
+    const account = buildAccount()
+    account.platform = 'kimi'
+    account.credentials = {
+      api_key: 'sk-kimi',
+      account_mode: 'payg',
+      api_protocol: 'chat_completions',
+      base_url: 'https://api.moonshot.cn/v1'
+    }
+    updateAccountMock.mockResolvedValue(account)
+
+    const wrapper = mountModal(account)
+    try {
+      await flushPromises()
+      const presets = wrapper.findComponent({ name: 'CnBaseUrlPresets' })
+      expect(presets.exists()).toBe(true)
+      presets.vm.$emit('select', {
+        mode: 'coding',
+        protocol: 'anthropic',
+        url: 'https://api.kimi.com/coding'
+      })
+      await flushPromises()
+      await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+      await flushPromises()
+
+      expect(updateAccountMock).toHaveBeenCalledOnce()
+      expect(updateAccountMock.mock.calls[0]?.[1]?.credentials).toMatchObject({
+        account_mode: 'coding',
+        api_protocol: 'anthropic',
+        base_url: 'https://api.kimi.com/coding'
+      })
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('requires confirmation for a risky Antigravity edit and submits the confirmed retry', async () => {
+    const account = buildAntigravityAccount()
+    updateAccountMock.mockResolvedValue(account)
+    checkMixedChannelRiskMock.mockResolvedValueOnce({
+      has_risk: true,
+      details: {
+        group_name: 'Mixed',
+        current_platform: 'anthropic',
+        other_platform: 'antigravity'
+      }
+    })
+
+    const wrapper = mountModal(account)
+    try {
+      await flushPromises()
+      await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+      await flushPromises()
+      const vm = wrapper.vm as any
+      expect(updateAccountMock).not.toHaveBeenCalled()
+      expect(vm.showMixedChannelWarning).toBe(true)
+      expect(vm.mixedChannelWarningDetails).toMatchObject({ groupName: 'Mixed' })
+
+      await vm.handleMixedChannelConfirm()
+      await flushPromises()
+      expect(updateAccountMock).toHaveBeenCalledOnce()
+      expect(updateAccountMock.mock.calls[0]?.[1]).toMatchObject({
+        confirm_mixed_channel_risk: true
+      })
+      expect(showSuccessMock).toHaveBeenCalledWith('admin.accounts.accountUpdated')
+      expect(wrapper.emitted('updated')).toHaveLength(1)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('retries a 409 mixed-channel save only after explicit confirmation', async () => {
+    const account = buildAntigravityAccount()
+    updateAccountMock
+      .mockRejectedValueOnce({
+        status: 409,
+        error: 'mixed_channel_warning',
+        message: 'Mixed channel detected'
+      })
+      .mockResolvedValueOnce(account)
+
+    const wrapper = mountModal(account)
+    try {
+      await flushPromises()
+      await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+      await flushPromises()
+      const vm = wrapper.vm as any
+      expect(updateAccountMock).toHaveBeenCalledOnce()
+      expect(vm.showMixedChannelWarning).toBe(true)
+      expect(vm.mixedChannelWarningRawMessage).toBe('Mixed channel detected')
+      expect(showErrorMock).not.toHaveBeenCalled()
+
+      await vm.handleMixedChannelConfirm()
+      await flushPromises()
+      expect(updateAccountMock).toHaveBeenCalledTimes(2)
+      expect(updateAccountMock.mock.calls[1]?.[1]).toMatchObject({
+        confirm_mixed_channel_risk: true
+      })
+      expect(showErrorMock).not.toHaveBeenCalled()
+      expect(showSuccessMock).toHaveBeenCalledWith('admin.accounts.accountUpdated')
+    } finally {
+      wrapper.unmount()
     }
   })
 })

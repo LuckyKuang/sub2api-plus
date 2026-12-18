@@ -760,4 +760,463 @@ describe('GroupsView workflow coverage: composite routes and helpers', () => {
       wrapper.unmount()
     }
   })
+
+  it('covers group pricing helpers, guards, and composite platform fallback', async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      expect(vm.groupPricingFromAPI(undefined)).toEqual([])
+
+      const parsed = vm.groupPricingFromAPI([{
+        platform: '',
+        models: undefined,
+        billing_mode: '',
+        input_price: 1e-6,
+        output_price: null,
+        cache_write_price: null,
+        cache_read_price: null,
+        image_input_price: null,
+        image_output_price: null,
+        per_request_price: null,
+        reasoning_effort_multipliers: { high: 1.5 },
+        intervals: undefined
+      }])
+      expect(parsed[0]).toMatchObject({
+        platform: '',
+        models: [],
+        billing_mode: 'token',
+        input_price: 1,
+        reasoning_effort_multipliers: { high: 1.5 }
+      })
+      expect(vm.groupPricingFromAPI([{
+        platform: 'openai',
+        models: ['m'],
+        input_price: null,
+        output_price: null,
+        cache_write_price: null,
+        cache_read_price: null,
+        image_input_price: null,
+        image_output_price: null,
+        per_request_price: null,
+        reasoning_effort_multipliers: null,
+        intervals: []
+      }])[0].reasoning_effort_multipliers).toBeNull()
+
+      const converted = vm.groupPricingToAPI([
+        { ...parsed[0], platform: '', models: ['m1'], input_price: 1 },
+        { ...parsed[0], platform: 'openai', models: ['m2'], input_price: 2, billing_mode: 'per_request', intervals: [] },
+        { ...parsed[0], models: [], input_price: 3 }
+      ], 'composite')
+      expect(converted).toHaveLength(2)
+      expect(converted[0].platform).toBe('composite')
+      expect(converted[0].intervals).toEqual([])
+      expect(converted[1].platform).toBe('openai')
+      expect(vm.groupPricingToAPI([
+        { ...parsed[0], platform: 'openai', models: ['m3'], input_price: 1 }
+      ], 'anthropic')[0].platform).toBe('anthropic')
+
+      const emptyForm = {
+        platform: 'openai',
+        model_pricing: [] as any[],
+        billing_rate_policy: { platform_multipliers: {}, model_multipliers: [] }
+      }
+      vm.removeGroupPricing(emptyForm, 5)
+      expect(emptyForm.model_pricing).toEqual([])
+
+      const pricingForm = {
+        platform: 'openai',
+        model_pricing: [{ ...parsed[0], platform: 'openai', models: ['keep', 'drop'] }],
+        billing_rate_policy: {
+          platform_multipliers: {},
+          model_multipliers: [
+            { platform: 'openai', model: 'keep', multiplier: 1.5 },
+            { platform: 'openai', model: 'drop', multiplier: 2 }
+          ]
+        }
+      }
+      const nextEntry = { ...pricingForm.model_pricing[0], models: ['KEEP'] }
+      vm.updateGroupPricing(pricingForm, 0, nextEntry)
+      expect(pricingForm.model_pricing[0]).toBe(nextEntry)
+      expect(pricingForm.billing_rate_policy.model_multipliers).toEqual([
+        { platform: 'openai', model: 'keep', multiplier: 1.5 }
+      ])
+
+      const missingIndexForm = {
+        platform: 'openai',
+        model_pricing: [] as any[],
+        billing_rate_policy: { platform_multipliers: {}, model_multipliers: [] }
+      }
+      vm.updateGroupPricing(missingIndexForm, 0, nextEntry)
+      expect(missingIndexForm.model_pricing[0]).toBe(nextEntry)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('renders eligible fallback, copy-account, and routing options for anthropic groups', async () => {
+    const anthropicPrimary = {
+      ...sourceGroup,
+      id: 100,
+      name: 'Anthropic Primary',
+      platform: 'anthropic' as const,
+      account_count: 2,
+      claude_code_only: false,
+      status: 'active' as const,
+      subscription_type: 'standard' as const,
+      fallback_group_id_on_invalid_request: null
+    }
+    const anthropicChild = {
+      ...sourceGroup,
+      id: 101,
+      name: 'Anthropic Child',
+      platform: 'anthropic' as const,
+      account_count: 1,
+      claude_code_only: true,
+      status: 'active' as const,
+      subscription_type: 'standard' as const,
+      fallback_group_id_on_invalid_request: null
+    }
+    const anthropicInactive = {
+      ...sourceGroup,
+      id: 102,
+      name: 'Anthropic Inactive',
+      platform: 'anthropic' as const,
+      account_count: 1,
+      claude_code_only: false,
+      status: 'inactive' as const,
+      subscription_type: 'standard' as const,
+      fallback_group_id_on_invalid_request: null
+    }
+    const anthropicSubscription = {
+      ...sourceGroup,
+      id: 103,
+      name: 'Anthropic Subscription',
+      platform: 'anthropic' as const,
+      account_count: 1,
+      claude_code_only: false,
+      status: 'active' as const,
+      subscription_type: 'subscription' as const,
+      fallback_group_id_on_invalid_request: null
+    }
+    const anthropicFallbackUsed = {
+      ...sourceGroup,
+      id: 104,
+      name: 'Anthropic Fallback Used',
+      platform: 'anthropic' as const,
+      account_count: 1,
+      claude_code_only: false,
+      status: 'active' as const,
+      subscription_type: 'standard' as const,
+      fallback_group_id_on_invalid_request: 9
+    }
+    const anthropicNoAccounts = {
+      ...sourceGroup,
+      id: 105,
+      name: 'Anthropic Empty',
+      platform: 'anthropic' as const,
+      account_count: undefined as any,
+      claude_code_only: false,
+      status: 'active' as const,
+      subscription_type: 'standard' as const,
+      fallback_group_id_on_invalid_request: null
+    }
+    const openaiOther = {
+      ...sourceGroup,
+      id: 106,
+      name: 'OpenAI Other',
+      platform: 'openai' as const,
+      account_count: 1
+    }
+    listGroups.mockResolvedValue({
+      items: [
+        anthropicPrimary,
+        anthropicChild,
+        anthropicInactive,
+        anthropicSubscription,
+        anthropicFallbackUsed,
+        anthropicNoAccounts,
+        openaiOther
+      ],
+      total: 7,
+      page: 1,
+      page_size: 20,
+      pages: 1
+    })
+    getGroupById.mockResolvedValue(anthropicPrimary)
+
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      vm.openCreateModal()
+      await nextTick()
+      vm.createForm.claude_code_only = true
+      vm.createForm.model_routing_enabled = true
+      vm.createModelRoutingRules = [{
+        pattern: 'claude-*',
+        accounts: [{ id: 1, name: 'Primary account' }]
+      }]
+      await nextTick()
+
+      expect(wrapper.find('#create-group-form').exists()).toBe(true)
+      expect(vm.fallbackGroupOptions.map((o: any) => o.value)).toEqual([null, 100, 103, 104, 105])
+      expect(vm.invalidRequestFallbackOptions.map((o: any) => o.value)).toEqual([null, 100, 101, 105])
+      expect(vm.copyAccountsGroupOptions.map((o: any) => o.value)).toEqual([100, 101, 102, 103, 104])
+      expect(wrapper.findAll('.account-search-container').length).toBeGreaterThanOrEqual(1)
+
+      vm.closeCreateModal()
+      await vm.handleEdit(anthropicPrimary)
+      await flushPromises()
+      vm.editForm.claude_code_only = true
+      vm.editForm.model_routing_enabled = true
+      vm.editModelRoutingRules = [{
+        pattern: 'claude-opus-*',
+        accounts: [{ id: 1, name: 'Primary account' }]
+      }]
+      await nextTick()
+
+      expect(wrapper.find('#edit-group-form').exists()).toBe(true)
+      expect(vm.fallbackGroupOptionsForEdit.map((o: any) => o.value)).toEqual([null, 103, 104, 105])
+      expect(vm.invalidRequestFallbackOptionsForEdit.map((o: any) => o.value)).toEqual([null, 101, 105])
+      expect(vm.copyAccountsGroupOptionsForEdit.map((o: any) => o.value)).toEqual([101, 102, 103, 104])
+      expect(wrapper.findAll('.account-search-container').length).toBeGreaterThanOrEqual(1)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('adds and removes create and edit exact-model dispatch mappings in the rendered forms', async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      vm.openCreateModal()
+      await nextTick()
+      vm.createForm.platform = 'openai'
+      vm.createForm.allow_messages_dispatch = true
+      await nextTick()
+      expect(vm.createForm.exact_model_mappings).toEqual([])
+      const addCreate = wrapper.findAll('button').find(button =>
+        button.text().includes('admin.groups.openaiMessages.addExactMapping')
+      )
+      expect(addCreate).toBeDefined()
+      await addCreate!.trigger('click')
+      expect(vm.createForm.exact_model_mappings).toEqual([{ claude_model: '', target_model: '' }])
+      const removeCreate = wrapper.findAll('button').find(button =>
+        button.attributes('title') === 'admin.groups.openaiMessages.removeExactMapping'
+      )
+      expect(removeCreate).toBeDefined()
+      await removeCreate!.trigger('click')
+      expect(vm.createForm.exact_model_mappings).toEqual([])
+      vm.removeCreateMessagesDispatchMapping({ claude_model: '', target_model: '' })
+
+      vm.closeCreateModal()
+      await vm.handleEdit(sourceGroup)
+      await flushPromises()
+      vm.editForm.allow_messages_dispatch = true
+      await nextTick()
+      expect(vm.editForm.exact_model_mappings).toEqual([])
+      const addEdit = wrapper.findAll('button').find(button =>
+        button.text().includes('admin.groups.openaiMessages.addExactMapping')
+      )
+      expect(addEdit).toBeDefined()
+      await addEdit!.trigger('click')
+      expect(vm.editForm.exact_model_mappings).toEqual([{ claude_model: '', target_model: '' }])
+      const removeEdit = wrapper.findAll('button').find(button =>
+        button.attributes('title') === 'admin.groups.openaiMessages.removeExactMapping'
+      )
+      expect(removeEdit).toBeDefined()
+      await removeEdit!.trigger('click')
+      expect(vm.editForm.exact_model_mappings).toEqual([])
+      vm.removeEditMessagesDispatchMapping({ claude_model: '', target_model: '' })
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('closes account-search and column dropdowns on outside clicks while preserving inside clicks', async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    const insideSearch = document.createElement('div')
+    insideSearch.className = 'account-search-container'
+    document.body.appendChild(insideSearch)
+    try {
+      await flushPromises()
+      const columnButton = wrapper.findAll('button').find(button =>
+        button.attributes('title') === 'admin.groups.columnSettings'
+      )
+      expect(columnButton).toBeDefined()
+      await columnButton!.trigger('click')
+      expect(vm.showColumnDropdown).toBe(true)
+
+      vm.showAccountDropdown = { rule: true }
+      insideSearch.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await nextTick()
+      expect(vm.showAccountDropdown).toEqual({ rule: true })
+      expect(vm.showColumnDropdown).toBe(false)
+
+      await columnButton!.trigger('click')
+      expect(vm.showColumnDropdown).toBe(true)
+      vm.showAccountDropdown = { rule: true }
+      vm.handleClickOutside({
+        target: columnButton!.element.parentElement!
+      } as unknown as MouseEvent)
+      await nextTick()
+      expect(vm.showAccountDropdown).toEqual({ rule: false })
+      expect(vm.showColumnDropdown).toBe(true)
+    } finally {
+      insideSearch.remove()
+      wrapper.unmount()
+    }
+  })
+
+  it('opens edit with safe defaults for legacy groups and resolves manifest account names', async () => {
+    const legacy = {
+      ...sourceGroup,
+      id: 70,
+      name: 'Legacy group',
+      platform: 'anthropic' as const,
+      description: undefined as any,
+      i18n: undefined as any,
+      subscription_type: undefined as any,
+      model_pricing: undefined as any,
+      billing_rate_policy: undefined as any,
+      allow_image_generation: undefined as any,
+      allow_batch_image_generation: undefined as any,
+      image_count_billing: undefined as any,
+      image_rate_independent: undefined as any,
+      image_rate_multiplier: undefined as any,
+      batch_image_discount_multiplier: undefined as any,
+      batch_image_hold_multiplier: undefined as any,
+      video_rate_independent: undefined as any,
+      video_rate_multiplier: undefined as any,
+      video_model_prices: undefined as any,
+      web_search_price_per_call: undefined as any,
+      search_price_per_1k: undefined as any,
+      audio_realtime_price_per_min: undefined as any,
+      audio_tts_price_per_million_chars: undefined as any,
+      audio_stt_price_per_hour: undefined as any,
+      peak_rate_enabled: undefined as any,
+      peak_start: undefined as any,
+      peak_end: undefined as any,
+      peak_rate_multiplier: undefined as any,
+      profit_control_enabled: undefined as any,
+      profit_min_margin: undefined as any,
+      profit_safety_buffer: undefined as any,
+      claude_code_only: undefined as any,
+      fallback_group_id: undefined as any,
+      fallback_group_id_on_invalid_request: undefined as any,
+      allow_live: undefined as any,
+      require_oauth_only: undefined as any,
+      require_privacy_set: undefined as any,
+      model_routing_enabled: undefined as any,
+      supported_model_scopes: undefined as any,
+      mcp_xml_inject: undefined as any,
+      rpm_limit: undefined as any,
+      max_reasoning_effort: undefined as any,
+      max_reasoning_effort_over_limit: undefined as any,
+      reasoning_effort_mappings: undefined as any,
+      long_context_pricing_enabled: undefined as any,
+      force_openai_fast: undefined as any,
+      force_openai_ultrafast: undefined as any,
+      free_openai_fast: undefined as any,
+      quota_reset_source_account_id: undefined as any,
+      quota_reset_include_monthly: undefined as any,
+      codex_models_manifest_config: { account_ids: [17, 18] } as any,
+      messages_dispatch_model_config: undefined,
+      allow_messages_dispatch: undefined as any,
+      model_routing: null,
+      model_allowlist: undefined,
+      status: 'active' as const
+    }
+    getGroupById.mockResolvedValueOnce(legacy)
+    getAccountById.mockImplementation(async (id: number) => {
+      if (id === 17) return { id: 17, name: 'Agent 17' } as any
+      throw new Error('missing')
+    })
+
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      await vm.handleEdit(legacy)
+      await flushPromises()
+      expect(vm.editForm.subscription_type).toBe('standard')
+      expect(vm.editForm.allow_image_generation).toBe(false)
+      expect(vm.editForm.allow_batch_image_generation).toBe(false)
+      expect(vm.editForm.image_count_billing).toBe(false)
+      expect(vm.editForm.image_rate_independent).toBe(false)
+      expect(vm.editForm.image_rate_multiplier).toBe(1)
+      expect(vm.editForm.batch_image_discount_multiplier).toBe(0.5)
+      expect(vm.editForm.batch_image_hold_multiplier).toBe(0.6)
+      expect(vm.editForm.video_rate_independent).toBe(false)
+      expect(vm.editForm.video_rate_multiplier).toBe(1)
+      expect(vm.editForm.peak_rate_enabled).toBe(false)
+      expect(vm.editForm.peak_start).toBe('')
+      expect(vm.editForm.peak_end).toBe('')
+      expect(vm.editForm.peak_rate_multiplier).toBe(1)
+      expect(vm.editForm.profit_control_enabled).toBe(false)
+      expect(vm.editForm.profit_min_margin_percent).toBe(0)
+      expect(vm.editForm.profit_safety_buffer_percent).toBe(0)
+      expect(vm.editForm.supported_model_scopes).toEqual(['claude', 'gemini_text', 'gemini_image'])
+      expect(vm.editForm.mcp_xml_inject).toBe(true)
+      expect(vm.editForm.rpm_limit).toBe(0)
+      expect(vm.editCodexManifestConfig).toEqual({
+        enabled: false,
+        account_ids: [17, 18],
+        fallback_to_scheduler: false
+      })
+      expect(vm.editCodexManifestAccountNames).toEqual({ 17: 'Agent 17' })
+      expect(vm.showEditModal).toBe(true)
+
+      vm.closeEditModal()
+      let resolveLate!: (value: any) => void
+      const stale = {
+        ...legacy,
+        id: 71,
+        codex_models_manifest_config: { account_ids: [19] }
+      }
+      getGroupById.mockResolvedValueOnce(stale)
+      getAccountById.mockImplementationOnce(() => new Promise(resolve => { resolveLate = resolve }))
+      const editPromise = vm.handleEdit(stale)
+      await flushPromises()
+      vm.closeEditModal()
+      resolveLate({ id: 19, name: 'Late account' })
+      await editPromise
+      await flushPromises()
+      expect(vm.editCodexManifestAccountNames).toEqual({})
+      expect(vm.showEditModal).toBe(false)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('keeps an invalid saved quota reset source visible while no bound account matches', async () => {
+    listAccounts.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 100, pages: 0 })
+    const group = {
+      ...sourceGroup,
+      id: 71,
+      name: 'Follow reset',
+      platform: 'openai' as const,
+      subscription_type: 'subscription' as const,
+      quota_reset_source_account_id: 501,
+      quota_reset_source_account_name: undefined as any,
+      quota_reset_source_status: 'waiting' as const
+    }
+    getGroupById.mockResolvedValueOnce(group)
+
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      await vm.handleEdit(group)
+      await flushPromises()
+      expect(vm.editForm.quota_reset_source_account_id).toBe(501)
+      const option = vm.editQuotaResetSourceOptions.find((item: any) => item.value === 501)
+      expect(option?.label).toBe('admin.groups.subscription.quotaFollowReset.invalidSourceOption')
+    } finally {
+      wrapper.unmount()
+    }
+  })
 })

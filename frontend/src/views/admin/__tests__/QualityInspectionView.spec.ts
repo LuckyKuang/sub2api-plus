@@ -130,4 +130,119 @@ describe('quality inspection admin workflow', () => {
     resolveOld({ run: run(1), results: [{ id: 1, question_id: 'old-response', answer: 'stale' } as api.QualityResult] }); await flushPromises()
     expect(wrapper.text()).not.toContain('stale')
   })
+
+  it('edits an existing plan with cloned questions, saves it, and surfaces save errors', async () => {
+    vi.mocked(api.updateQualityPlan).mockResolvedValue({ plan: plan(1), questions: [question] } as any)
+    render(); await flushPromises()
+    const vm = wrapper.vm as any
+    const originalChoices = vm.plans[0].questions[0].choices
+    await button('Edit').trigger('click')
+    const dialog = wrapper.find('[role="dialog"]')
+    expect((dialog.find('input[name="plan-name"]').element as HTMLInputElement).value).toBe('Plan 1')
+    vm.draft.questions[0].choices.push('extra-choice')
+    expect(originalChoices).toEqual([])
+
+    await dialog.find('input[name="plan-name"]').setValue('Edited plan')
+    await dialog.find('input[name="plan-model"]').setValue('gpt-edited')
+    vm.draft.max_accounts = 2
+    vm.draft.interval_minutes = 90
+    vm.draft.pause_start = '21:30'
+    vm.draft.quarantine_enabled = true
+    vm.draft.questions[0].enabled = false
+    await flushPromises()
+    expect(vm.enabledQuestionCount).toBe(0)
+    expect(vm.estimated).toBe(0)
+    expect(button('Save').attributes('disabled')).toBeDefined()
+    vm.draft.questions[0].enabled = true
+    await flushPromises()
+    await dialog.find('textarea').setValue('updated prompt')
+    await dialog.find('input[type="checkbox"]').setValue(false)
+    await dialog.find('input[type="checkbox"]').setValue(true)
+    await flushPromises()
+    await button('Save').trigger('click')
+    await flushPromises()
+    expect(api.updateQualityPlan).toHaveBeenCalledWith(1, expect.objectContaining({
+      group_id: 1,
+      name: 'Edited plan',
+      model: 'gpt-edited',
+      max_accounts: 2,
+      interval_minutes: 90,
+      pause_start: '21:30',
+      quarantine_enabled: true,
+      questions: [expect.objectContaining({ id: 'numeric', prompt: 'updated prompt', enabled: true })],
+    }))
+    expect(api.listQualityPlans).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+
+    vi.mocked(api.updateQualityPlan).mockRejectedValueOnce(new Error('save boom'))
+    await button('Edit').trigger('click')
+    await button('Save').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="dialog"]').text()).toContain('save boom')
+    const cancelButton = wrapper.find('[role="dialog"]').findAll('button').find(item => item.text() === 'Cancel')!
+    await cancelButton.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+  })
+
+  it('guards draft closing while saving and flags request estimates above the round limit', async () => {
+    render(); await flushPromises(); await button('New plan').trigger('click')
+    const vm = wrapper.vm as any
+
+    vm.saving = true
+    vm.closeDraft()
+    expect(vm.draft).not.toBeNull()
+    vm.saving = false
+    await flushPromises()
+    const cancel = wrapper.find('[role="dialog"]').findAll('button').find(item => item.text() === 'Cancel')!
+    await cancel.trigger('click')
+    await flushPromises()
+    expect(vm.draft).toBeNull()
+
+    await button('New plan').trigger('click')
+    vm.draft.max_accounts = 5
+    vm.draft.questions[0].rounds = 3
+    vm.draft.questions.push(
+      { ...question, id: 'choice', kind: 'choice', choices: ['a', 'b'] },
+      { ...question, id: 'json', kind: 'json' },
+      { ...question, id: 'drawing', kind: 'drawing', expected: '' },
+    )
+    vm.draft.questions.forEach((item: any) => { item.rounds = 3 })
+    await flushPromises()
+    expect(vm.estimated).toBe(60)
+    expect(vm.exceedsMaxRequests).toBe(true)
+    expect(wrapper.find('[role="dialog"]').text()).toMatch(/30/)
+    expect(vm.kindBadgeClass('number')).toBe('badge-primary')
+    expect(vm.kindBadgeClass('json')).toBe('badge-purple')
+    expect(vm.kindBadgeClass('drawing')).toBe('badge-warning')
+    expect(vm.kindBadgeClass('other')).toBe('badge-gray')
+    expect(vm.showExpectedField({ ...question, kind: 'drawing', expected: '' })).toBe(false)
+    expect(vm.showExpectedField({ ...question, kind: 'drawing', expected: 'x' })).toBe(true)
+  })
+
+  it('closes active history when its plan is deleted and reports load failures', async () => {
+    render(); await flushPromises()
+    vi.mocked(api.listQualityRuns).mockResolvedValue([run(1)])
+    await button('History').trigger('click')
+    await flushPromises()
+    expect((wrapper.vm as any).activePlan?.id).toBe(1)
+
+    await action('delete')
+    await button('Confirm').trigger('click')
+    await flushPromises()
+    expect(api.deleteQualityPlan).toHaveBeenCalledWith(1)
+    expect((wrapper.vm as any).activePlan).toBeNull()
+    expect((wrapper.vm as any).runs).toEqual([])
+    expect((wrapper.vm as any).results).toEqual([])
+
+    vi.mocked(api.listQualityRuns).mockRejectedValueOnce(new Error('history boom'))
+    await button('History').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('history boom')
+
+    vi.mocked(api.listQualityPlans).mockRejectedValueOnce(new Error('plans boom'))
+    wrapper.unmount()
+    render(); await flushPromises()
+    expect(wrapper.text()).toContain('plans boom')
+  })
 })

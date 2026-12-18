@@ -36,6 +36,7 @@ const translate = vi.hoisted(() => vi.fn((key: string) => key))
 const appStoreState = vi.hoisted(() => ({
   setPublicSettings: (_value: Record<string, unknown> | undefined) => {},
 }))
+const deviceState = vi.hoisted(() => ({ mobile: true }))
 
 vi.mock('vue-router', async () => {
   const actual = await vi.importActual<typeof import('vue-router')>('vue-router')
@@ -108,7 +109,7 @@ vi.mock('@/api/payment', () => ({
 }))
 
 vi.mock('@/utils/device', () => ({
-  isMobileDevice: () => true,
+  isMobileDevice: () => deviceState.mobile,
 }))
 
 function checkoutInfoFixture(overrides: Partial<CheckoutInfoResponse> = {}) {
@@ -1618,6 +1619,144 @@ describe('PaymentView payment completion and checkout recovery', () => {
       expect(vm.renewGroupId).toBeNull()
     } finally {
       wrapper.unmount()
+    }
+  })
+
+})
+
+describe('PaymentView subscription refresh catch paths and Stripe popup', () => {
+  const paymentMethod = (): MethodLimit => ({
+    daily_limit: 0,
+    daily_used: 0,
+    daily_remaining: 0,
+    single_min: 0,
+    single_max: 0,
+    fee_rate: 0,
+    available: true,
+  })
+
+  beforeEach(() => {
+    vi.useRealTimers()
+    deviceState.mobile = true
+    routeState.path = '/purchase'
+    routeState.query = {}
+    routerReplace.mockReset().mockResolvedValue(undefined)
+    routerPush.mockReset().mockResolvedValue(undefined)
+    routerResolve.mockClear()
+    createOrder.mockReset()
+    refreshUser.mockReset()
+    fetchActiveSubscriptions.mockReset().mockResolvedValue(undefined)
+    showError.mockReset()
+    showInfo.mockReset()
+    showWarning.mockReset()
+    getCheckoutInfo.mockReset()
+    bridgeInvoke.mockReset()
+    window.localStorage.clear()
+    ;(window as Window & { WeixinJSBridge?: { invoke: typeof bridgeInvoke } }).WeixinJSBridge = undefined
+  })
+
+  afterEach(() => {
+    deviceState.mobile = true
+  })
+
+  it('swallows subscription refresh failures after payment success and done', async () => {
+    fetchActiveSubscriptions.mockRejectedValue(new Error('refresh failed'))
+    window.localStorage.setItem(PAYMENT_RECOVERY_STORAGE_KEY, JSON.stringify({
+      orderId: 321,
+      amount: 66,
+      qrCode: 'qr-code',
+      expiresAt: '2099-01-01T00:10:00.000Z',
+      paymentType: 'wxpay',
+      payUrl: '',
+      outTradeNo: 'out-321',
+      clientSecret: '',
+      intentId: '',
+      currency: 'CNY',
+      countryCode: '',
+      paymentEnv: '',
+      payAmount: 66,
+      orderType: 'subscription',
+      paymentMode: 'qrcode',
+      resumeToken: 'resume-321',
+      createdAt: Date.now(),
+    }))
+    getCheckoutInfo.mockResolvedValue(checkoutInfoWithPlansFixture())
+    const wrapper = shallowMount(PaymentView, {
+      global: {
+        stubs: {
+          AppLayout: { template: '<div><slot /></div>' },
+          PaymentStatusPanel: {
+            template: '<div data-test="status"><button data-test="panel-success" @click="$emit(\'success\')" /><button data-test="panel-done" @click="$emit(\'done\')" /></div>',
+          },
+          Teleport: true,
+          Transition: false,
+        },
+      },
+    })
+    await flushPromises()
+    await flushPromises()
+    fetchActiveSubscriptions.mockClear()
+    await wrapper.get('[data-test="panel-success"]').trigger('click')
+    await flushPromises()
+    expect(fetchActiveSubscriptions).toHaveBeenCalledWith(true)
+    expect(routerPush).toHaveBeenCalled()
+    await wrapper.get('[data-test="panel-done"]').trigger('click')
+    await flushPromises()
+    expect(fetchActiveSubscriptions).toHaveBeenCalledTimes(2)
+    expect(showError).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('opens the Stripe popup for desktop Alipay checkout', async () => {
+    deviceState.mobile = false
+    routeState.query = { tab: 'recharge' }
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue({ closed: false } as Window)
+    try {
+      getCheckoutInfo.mockResolvedValue(checkoutInfoFixture({
+        methods: { alipay: paymentMethod() },
+      }))
+      const wrapper = shallowMount(PaymentView, {
+        global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } },
+      })
+      await flushPromises()
+      await flushPromises()
+      wrapper.getComponent(AmountInput).vm.$emit('update:modelValue', 50)
+      await flushPromises()
+      createOrder.mockResolvedValueOnce({
+        order_id: 12,
+        amount: 50,
+        pay_amount: 50,
+        payment_type: 'alipay',
+        client_secret: 'secret',
+        expires_at: '2099-01-01T00:10:00.000Z',
+        out_trade_no: 'out-12',
+      })
+      await wrapper.get('[data-testid="recharge-checkout-action"] button').trigger('click')
+      await flushPromises()
+      expect(openSpy).toHaveBeenCalledWith('/payment/stripe?mock=1', 'paymentPopup', expect.any(String))
+      expect(showError).not.toHaveBeenCalled()
+      wrapper.unmount()
+    } finally {
+      openSpy.mockRestore()
+    }
+  })
+
+  it('reports changed and removed selected plans during background quote refresh', async () => {
+    const visible = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    try {
+      const wrapper = await mountSubscriptionConfirm()
+      getCheckoutInfo.mockResolvedValueOnce(checkoutInfoWithPlansFixture({ plan: { price: 200 } }))
+      window.dispatchEvent(new Event('focus'))
+      await flushPromises()
+      expect(wrapper.text()).toContain('billingRates.changed')
+
+      getCheckoutInfo.mockResolvedValueOnce(checkoutInfoFixture({ plans: [] }))
+      window.dispatchEvent(new Event('focus'))
+      await flushPromises()
+      expect(wrapper.text()).toContain('billingRates.unavailablePlan')
+      wrapper.unmount()
+    } finally {
+      visible.mockRestore()
     }
   })
 })

@@ -1240,4 +1240,72 @@ describe('admin UsersView interactions', () => {
     expect(showError).toHaveBeenLastCalledWith('delete denied')
     wrapper.unmount()
   })
+
+  it('opens group replacement and balance/quota modals from rendered table cells', async () => {
+    localStorage.setItem('user-hidden-columns', JSON.stringify([
+      'notes', 'usage', 'concurrency',
+      'usage_anthropic', 'usage_openai', 'usage_gemini', 'usage_antigravity',
+    ]))
+    localStorage.setItem('user-column-settings-version', '3')
+    getAllGroups.mockResolvedValue([
+      { id: 1, name: 'Exclusive A', status: 'active', subscription_type: 'standard', is_exclusive: true, platform: 'openai' },
+      { id: 2, name: 'Public A', status: 'active', subscription_type: 'standard', is_exclusive: false, platform: 'openai' },
+    ])
+    listUsers.mockResolvedValue({
+      items: [
+        createAdminUser({
+          allowed_groups: [1],
+          subscriptions: [{
+            id: 9,
+            expires_at: new Date(Date.now() + 86400000).toISOString(),
+            group: { id: 2, name: 'Public A', platform: 'openai', subscription_type: 'standard' },
+          }],
+        } as Partial<AdminUser>),
+        createAdminUser({ id: 43, email: 'plain@example.com', allowed_groups: [] }),
+      ],
+      total: 2,
+      page: 1,
+      page_size: 20,
+      pages: 1,
+    })
+    const wrapper = mountTrackedRichUsersView()
+    await flushPromises()
+
+    const groupsCell = wrapper.get('[data-test="cell-groups"]')
+    expect(groupsCell.text()).toContain('admin.users.exclusiveLabel')
+    expect(groupsCell.text()).toContain('admin.users.publicLabel')
+    const exclusive = groupsCell.findAll('span').find(item => item.text().includes('admin.users.exclusiveLabel'))!
+    await exclusive.trigger('click')
+    await flushPromises()
+    expect((wrapper.vm as any).expandedGroupUserId).toBe(42)
+    expect(groupsCell.text()).toContain('admin.users.clickToReplace')
+    const replaceItem = groupsCell.findAll('div').filter(item => item.text() === 'Exclusive A').at(-1)!
+    await replaceItem.trigger('click')
+    await flushPromises()
+    expect((wrapper.vm as any).showGroupReplaceModal).toBe(true)
+    expect(wrapper.find('[data-test="group-replace-modal"]').exists()).toBe(true)
+    wrapper.get('[data-test="group-replace-modal"] [data-test="modal-close"]').trigger('click')
+    await flushPromises()
+    expect((wrapper.vm as any).showGroupReplaceModal).toBe(false)
+
+    expect(wrapper.get('[data-test="cell-subscriptions"]').text()).not.toContain('admin.users.noSubscription')
+    expect(wrapper.findAll('[data-test="cell-subscriptions"]')[1].text()).toContain('admin.users.noSubscription')
+
+    const balanceCell = wrapper.get('[data-test="cell-balance"]')
+    await balanceCell.findAll('button')[0].trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="balance-history-modal"]').exists()).toBe(true)
+    wrapper.get('[data-test="balance-history-modal"] [data-test="modal-deposit"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="balance-modal"]').exists()).toBe(true)
+    wrapper.get('[data-test="balance-modal"] [data-test="modal-close"]').trigger('click')
+    await balanceCell.findAll('button')[1].trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="balance-modal"]').exists()).toBe(true)
+    wrapper.get('[data-test="balance-modal"] [data-test="modal-close"]').trigger('click')
+
+    await wrapper.get('[data-test="cell-balance_platform_quota"] button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="quota-modal"]').exists()).toBe(true)
+  })
 })

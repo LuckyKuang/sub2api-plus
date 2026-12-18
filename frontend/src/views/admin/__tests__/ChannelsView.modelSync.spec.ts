@@ -467,4 +467,44 @@ describe('ChannelsView behavior branches', () => {
       wrapper.unmount()
     }
   })
+
+  it('labels group ids and validates account-stats rule pricing before channel submission', async () => {
+    getGroups.mockResolvedValue([{ id: 1, name: 'Group A' }])
+    const wrapper = mountView()
+    await openDialog(wrapper)
+    const vm = wrapper.vm as any
+    try {
+      expect(vm.getGroupNameById(1)).toBe('Group A')
+      expect(vm.getGroupNameById(99)).toBe('#99')
+
+      await enablePlatform(wrapper, 'openai')
+      const section = vm.form.platforms.find((item: any) => item.platform === 'openai')
+      const index = vm.form.platforms.indexOf(section)
+      section.group_ids = [1]
+      vm.form.name = 'Rule channel'
+
+      vm.addAccountStatsRule(index)
+      vm.addRulePricingEntry(index, 0)
+      expect(section.account_stats_pricing_rules).toHaveLength(1)
+      expect(section.account_stats_pricing_rules[0].pricing).toHaveLength(1)
+      vm.addRulePricingEntry(index, 0)
+      expect(section.account_stats_pricing_rules[0].pricing).toHaveLength(2)
+      vm.removeRulePricingEntry(index, 0, 1)
+      expect(section.account_stats_pricing_rules[0].pricing).toHaveLength(1)
+      vm.addAccountStatsRule(index)
+      expect(section.account_stats_pricing_rules).toHaveLength(2)
+      vm.removeAccountStatsRule(index, 1)
+      expect(section.account_stats_pricing_rules).toHaveLength(1)
+
+      const entry = section.account_stats_pricing_rules[0].pricing[0]
+      entry.models = ['gpt-5']
+      entry.reasoning_effort_multipliers = { bogus: '2' }
+      await vm.handleSubmit()
+      expect(showError).toHaveBeenCalledWith(expect.stringContaining('reasoningEffortLevelInvalid'))
+      expect(vm.activeTab).toBe('openai')
+      expect(vm.showDialog).toBe(true)
+    } finally {
+      wrapper.unmount()
+    }
+  })
 })
