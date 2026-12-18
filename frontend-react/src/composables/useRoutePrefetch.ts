@@ -20,8 +20,8 @@ export function useRoutePrefetch() {
   useEffect(() => {
     const paths = adjacency[pathname] ?? []
     if (!paths.length) return
-    const idle = window.requestIdleCallback
-    const cancel = window.cancelIdleCallback
+    const idle = (window as Partial<Window>).requestIdleCallback
+    const cancel = (window as Partial<Window>).cancelIdleCallback
     let handle: number | undefined
     if (idle && cancel) handle = idle(() => { for (const path of paths) prefetchRoute(path) }, { timeout: 2000 })
     else for (const path of paths) prefetchRoute(path)
