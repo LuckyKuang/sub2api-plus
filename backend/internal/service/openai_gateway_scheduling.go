@@ -1796,11 +1796,6 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 		if !s.isOpenAIAccountTransportCompatible(selection.Account, requiredTransport) {
 			return nil, ErrNoAvailableAccounts
 		}
-		if !stickySpillover {
-			if err := s.bindLegacyStickyCandidate(ctx, groupID, sessionHash, selection.Account, requiredTransport); err != nil {
-				return nil, err
-			}
-		}
 		return selection, nil
 	}
 

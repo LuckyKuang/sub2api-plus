@@ -93,7 +93,7 @@ func TestRawChatIdleContractBeforeOutputFailsOverAndAfterOutputDoesNot(t *testin
 		name   string
 		frames string
 	}{
-		{"before_output", `data: {"id":"chatcmpl_idle","object":"chat.completion.chunk","model":"gpt-5.4","choices":[{"index":0,"delta":{"role":"assistant"},"finish_reason":null}]}` + "\n\n"},
+		{"before_output", ""},
 		{"after_output", idleChatContent},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -130,12 +130,13 @@ func resultUsageInput(result *OpenAIForwardResult) int {
 
 func TestChatIdleContractDisabledPassesThroughAndTerminalWins(t *testing.T) {
 	for _, tc := range []struct {
-		name     string
-		interval int
-		frames   string
+		name      string
+		interval  int
+		frames    string
+		wantInput int
 	}{
-		{"disabled_passes_through", 0, idleChatContent + "data: [DONE]\n\n"},
-		{"terminal_before_idle", 1, idleChatContent + idleChatUsage + "data: [DONE]\n\n"},
+		{"disabled_passes_through", 0, idleChatContent + "data: [DONE]\n\n", 0},
+		{"terminal_before_idle", 1, idleChatContent + idleChatUsage + "data: [DONE]\n\n", 4},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			gin.SetMode(gin.TestMode)
@@ -153,7 +154,7 @@ func TestChatIdleContractDisabledPassesThroughAndTerminalWins(t *testing.T) {
 			require.NotNil(t, result)
 			require.False(t, result.UsageIncomplete)
 			require.True(t, strings.Contains(rec.Body.String(), "data: [DONE]"))
-			require.Equal(t, 1, result.Usage.InputTokens)
+			require.Equal(t, tc.wantInput, result.Usage.InputTokens)
 		})
 	}
 }

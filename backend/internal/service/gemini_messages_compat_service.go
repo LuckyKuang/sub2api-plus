@@ -3804,7 +3804,7 @@ func parseGeminiSubsecondRetryResetTimeAt(body []byte, now time.Time) *int64 {
 
 // parseGeminiRetryDelayResetTime 只解析响应里显式给出的重试时长，返回重置时间的 Unix 时间戳。
 func parseGeminiRetryDelayResetTime(body []byte) *int64 {
-	if resetAt := parseGeminiPrimaryRateLimitResetTime(body); resetAt != nil {
+	if resetAt := parseGeminiStructuredRetryDelayResetTime(body); resetAt != nil {
 		return resetAt
 	}
 	return parseGeminiRetryInResetTime(body)

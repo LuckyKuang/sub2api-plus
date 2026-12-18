@@ -394,11 +394,12 @@ account/user/policy authorization domain. Neither policy allows one tenant's
 raw session string to acquire another tenant's routing binding. Legacy
 tenant-less route bindings are not a fallback source.
 
-Responses WebSocket affinity is published only for the final account that passes
-transport eligibility after slot acquisition or wait planning. Rejected batch
-or non-batch candidates cannot create, replace or extend an HTTP fallback
-binding, and a stale completion cannot overwrite a concurrent rebind or its
-TTL. `native_compaction_v2` follows the current turn's `compaction_trigger` for
+Responses WebSocket affinity is published only for a final account that passes
+transport eligibility after slot acquisition. A batch fallback wait plan does
+not bind the session; sequential eager binding retains its existing behavior.
+Rejected batch or non-batch candidates cannot create, replace or extend an HTTP
+fallback binding, and a stale completion cannot overwrite a concurrent rebind or
+its TTL. `native_compaction_v2` follows the current turn's `compaction_trigger` for
 both passthrough and pooled WS; retries and account switches reset the cached
 first body so a previous turn cannot leak into usage logs, filtering or totals.
 
