@@ -77,6 +77,18 @@ function compareSortValues(a: unknown, b: unknown): number {
   return result === 0 ? 0 : result < 0 ? -1 : 1
 }
 
+function sameIdentityMultiset(left: unknown[], right: unknown[]) {
+  if (left.length !== right.length) return false
+  const counts = new Map<unknown, number>()
+  for (const value of left) counts.set(value, (counts.get(value) ?? 0) + 1)
+  for (const value of right) {
+    const count = counts.get(value)
+    if (!count) return false
+    if (count === 1) counts.delete(value); else counts.set(value, count - 1)
+  }
+  return counts.size === 0
+}
+
 export interface DataTableProps<T = Record<string, unknown>> {
   columns: DataColumn<T>[]
   data: T[]
@@ -328,7 +340,7 @@ export function DataTable<T = Record<string, unknown>>({
       let offset = 0
       for (const cell of side === 'left' ? headers : [...headers].reverse()) {
         if (cell.dataset.sticky !== side) continue
-        if (cell.dataset.field) offsets[cell.dataset.field] = offset
+        if (cell.dataset.field) { offsets[cell.dataset.field] = offset; cell.style.left = `${offset}px` }
         offset += cell.getBoundingClientRect().width
       }
     }
@@ -346,6 +358,31 @@ export function DataTable<T = Record<string, unknown>>({
     requiredTableWidth.current = Math.ceil(width + wrapper.offsetWidth - wrapper.clientWidth)
     setTableDoesNotFit(width > wrapper.clientWidth + 1)
   }, [userTableLayout, isDesktop])
+
+  const [probingTable, setProbingTable] = useState(false)
+  const probeWidth = useRef(0)
+  const userFitContent = useMemo(() => {
+    if (!userTableLayout) return ''
+    try { return JSON.stringify(data) } catch { return String(data) }
+  }, [data, userTableLayout])
+  const fitKey = `${userFitContent}|${columnsSignature}|${selectable}|${isDesktop}|${userTableLayout}`
+  const previousFitKey = useRef<string | null>(null)
+  useEffect(() => {
+    if (previousFitKey.current === null) { previousFitKey.current = fitKey; return }
+    if (previousFitKey.current === fitKey) return
+    previousFitKey.current = fitKey
+    if (!userTableLayout || !isDesktop) return
+    if (showDesktopTable) { measureUserTable(); return }
+    const width = cardsWrapperRef.current?.getBoundingClientRect().width ?? 0
+    if (width <= 0) return
+    probeWidth.current = width
+    setProbingTable(true)
+  }, [fitKey, userTableLayout, isDesktop, showDesktopTable, measureUserTable])
+  useLayoutEffect(() => {
+    if (!probingTable) return
+    measureUserTable()
+    setProbingTable(false)
+  }, [probingTable, measureUserTable])
 
   useLayoutEffect(() => {
     if (!showDesktopTable) return
@@ -386,6 +423,16 @@ export function DataTable<T = Record<string, unknown>>({
     initialRect: { width: 0, height: typeof window === 'undefined' ? 600 : Math.max(window.innerHeight - 320, 400) },
   })
   const virtualItems = shouldVirtualize ? virtualizer.getVirtualItems() : []
+  const cacheIdentity = useMemo(() => sortedData.map(row => resolveStableRowKey(row) ?? row), [sortedData, resolveStableRowKey])
+  const previousCacheIdentity = useRef<unknown[] | null>(null)
+  useEffect(() => {
+    const previous = previousCacheIdentity.current
+    previousCacheIdentity.current = cacheIdentity
+    if (!previous || sameIdentityMultiset(previous, cacheIdentity)) return
+    virtualizer.itemSizeCache.clear()
+    virtualizer.elementsCache.clear()
+    virtualizer.measure()
+  }, [cacheIdentity, virtualizer])
   const virtualPaddingTop = virtualItems.length > 0 ? virtualItems[0]!.start : 0
   const virtualPaddingBottom = virtualItems.length > 0 ? virtualizer.getTotalSize() - virtualItems[virtualItems.length - 1]!.end : 0
   const renderRows = shouldVirtualize
@@ -410,8 +457,7 @@ export function DataTable<T = Record<string, unknown>>({
     <p className="text-sm text-red-600">{error}</p>
     {onRetry && <button type="button" className="btn btn-secondary mt-2" onClick={onRetry}>{t('common.retry', { defaultValue: 'Retry' })}</button>}
   </div>
-  if (!showDesktopTable) {
-    return <div ref={cardsWrapperRef} data-test={dataTest} className={cx('record-cards space-y-3', userTableLayout && 'user-record-cards', className)} aria-busy={loading}>
+  const cardsView = !showDesktopTable ? (<div ref={cardsWrapperRef} data-test={dataTest} className={cx('record-cards space-y-3', userTableLayout && 'user-record-cards', className)} aria-busy={loading}>
       {loading && !rows.length ? Array.from({ length: 5 }, (_, index) => <div key={index} className="surface-card rounded-xl p-4">
         <div className="space-y-3">
           {dataColumns.map(column => <div key={column.key} className="flex justify-between">
@@ -454,8 +500,8 @@ export function DataTable<T = Record<string, unknown>>({
             </div>
           })}
         </>}
-    </div>
-  }
+    </div>) : null
+  if (!showDesktopTable && !probingTable) return cardsView
 
   const header = (measure: boolean) => <thead className={cx('table-header surface-inset', measure && 'static-table-measure-head')}>
         <tr>
@@ -484,8 +530,11 @@ export function DataTable<T = Record<string, unknown>>({
         </tr>
       </thead>
 
-  const viewport = <div ref={tableWrapperRef} data-test={dataTest} className={cx('table-wrapper table-container record-table-scroll', className)}
-      data-static-table-body-viewport={geometry ? '' : undefined} aria-busy={loading}>
+  const probeActive = probingTable && !showDesktopTable
+  const viewport = <div ref={tableWrapperRef} data-test={dataTest} className={cx('table-wrapper table-container record-table-scroll', probeActive && 'data-table-fit-probe', className)}
+      data-static-table-body-viewport={geometry ? '' : undefined} aria-busy={loading}
+      aria-hidden={probeActive || undefined} inert={probeActive || undefined}
+      style={probeActive ? { position: 'absolute', visibility: 'hidden', pointerEvents: 'none', width: `${probeWidth.current}px`, top: '0', left: '0' } : undefined}>
     <table className={cx('record-table w-full min-w-max divide-y divide-gray-200 dark:divide-dark-700', geometry && 'static-table-source')}
       style={geometry ? { '--static-table-head-height': geometry.height + 'px' } as CSSProperties : undefined}>
       {header(!!geometry)}
@@ -521,6 +570,7 @@ export function DataTable<T = Record<string, unknown>>({
       </tbody>
     </table>
   </div>
+  if (!showDesktopTable) return <>{cardsView}{viewport}</>
   if (!geometry) return viewport
   return <div className="static-table-frame" style={geometry.frame}>
     <div className="static-table-header-rail" ref={rail} style={{ marginLeft: geometry.left, width: geometry.width }}>

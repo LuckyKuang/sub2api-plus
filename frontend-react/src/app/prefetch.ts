@@ -18,6 +18,7 @@ const loaders: Record<string, () => Promise<unknown>> = {
   '/admin/settings': () => import('@/features/admin-advanced/SettingsPage'),
 }
 const pending = new Map<string, Promise<unknown>>()
+export function resetPrefetchState(): void { pending.clear() }
 export function prefetchRoute(path: string): void {
   const loader = loaders[path]
   if (!loader || pending.has(path)) return

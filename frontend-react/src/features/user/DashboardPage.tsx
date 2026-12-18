@@ -131,7 +131,7 @@ export default function DashboardPage() {
           <div className="dashboard-refresh flex flex-wrap items-center gap-2.5 text-xs surface-muted">
             {stats && <span>{t('inspection.timezone', { zone: stats.timezone || 'UTC' })}</span>}
             <RefreshControl state={overviewRefresh} />
-            {!stats && !!overviewRefresh.error && <button className="btn btn-secondary" onClick={() => void refreshAll()}>{t('inspection.retry')}</button>}
+            {!stats && !!overviewRefresh.error && <><p role="alert" className="text-xs text-red-600 dark:text-red-400">{overviewRefresh.error instanceof Error ? overviewRefresh.error.message : String(overviewRefresh.error)}</p><button className="btn btn-secondary" onClick={() => void refreshAll()}>{t('inspection.retry')}</button></>}
           </div>
         </div>
         {loading && !stats ? <div className="flex items-center justify-center py-10"><LoadingSpinner /></div>

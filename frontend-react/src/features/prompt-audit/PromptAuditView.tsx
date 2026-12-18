@@ -405,6 +405,7 @@ function SaveToggle({ label, modelValue, disabled = false, onUpdateModelValue, '
       modelValue={modelValue}
       aria-label={label}
       disabled={disabled}
+      onClick={event => event.preventDefault()}
       onChange={(value: boolean) => onUpdateModelValue?.(value)}
     />
     <span className={cls('select-none surface-muted', disabled && 'opacity-50')}>{label}</span>

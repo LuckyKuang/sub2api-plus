@@ -1,5 +1,9 @@
 import type { ApiKey } from '@/types'
 
+export function canViewAsyncImage(isAdmin: boolean, hasEligibleKey: boolean): boolean {
+  return isAdmin || hasEligibleKey
+}
+
 export function keyCanManageAsyncImage(key: ApiKey): boolean {
   return key.status === 'active' || key.status === 'quota_exhausted' || key.status === 'expired'
 }

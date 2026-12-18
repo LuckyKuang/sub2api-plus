@@ -17,6 +17,7 @@ const interactive = (step?: DriveStep) => step?.popover?.showButtons?.length ===
 
 function renderFooter(popover: PopoverDOM, step: DriveStep, last: boolean, t: (key: string) => string) {
   if (interactive(step)) {
+    if (popover.description.querySelector('.driver-popover-description-hint')) return
     const hint = document.createElement('div')
     hint.className = 'driver-popover-description-hint mt-2 text-xs text-gray-500 flex items-center gap-1'
     const icon = document.createElement('span')
@@ -78,7 +79,7 @@ export function Onboarding(): null {
     const keyDown = (event: KeyboardEvent) => {
       if (!tour?.isActive()) return
       if (event.key !== 'Escape' && (event.target as HTMLElement)?.closest?.('input,textarea,select,[contenteditable=true]')) return
-      if (!['Escape', 'ArrowRight', 'ArrowLeft'].includes(event.key)) return
+      if (!['Escape', 'ArrowRight', 'ArrowLeft', 'Enter'].includes(event.key)) return
       event.preventDefault()
       event.stopPropagation()
       if (event.key === 'Escape') tour.destroy()

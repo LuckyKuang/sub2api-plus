@@ -8,7 +8,7 @@ import { getPublicSettings, sendVerifyCode, sendPendingOAuthVerifyCode, isOAuthL
 import { useAuthStore, type PendingAuthSession } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import type { PublicSettings, RegisterRequest } from '@/types'
-import { isRegistrationEmailSuffixAllowed } from '@/utils/registrationEmailPolicy'
+import { formatRegistrationEmailSuffixWhitelistForMessage, isRegistrationEmailSuffixAllowed } from '@/utils/registrationEmailPolicy'
 import { clearAllAffiliateReferralCodes, loadAffiliateReferralCode, oauthAffiliatePayload } from '@/utils/oauthAffiliate'
 import { AuthLayout } from '@/components/layout/AuthLayout'
 import { CaptchaWidget, type CaptchaHandle } from './components/CaptchaWidget'
@@ -16,7 +16,7 @@ import { establishSession, syncAuthenticatedFlags, registrationErrorMessage, san
 
 interface RegisterData extends RegisterRequest { pending_auth_token?: string; pending_auth_token_field?: PendingAuthSession['token_field']; pending_provider?: string; pending_redirect?: string; pending_adoption_decision?: { adopt_display_name?: boolean; adopt_avatar?: boolean } }
 export default function EmailVerifyPage() {
-  const { t } = useTranslation(); const navigate = useNavigate()
+  const { t, i18n } = useTranslation(); const navigate = useNavigate()
   const [settings, setSettings] = useState<PublicSettings | null>(null)
   const [data, setData] = useState<RegisterData | null>(null); const [hasData, setHasData] = useState(false)
   const [code, setCode] = useState(''); const [countdown, setCountdown] = useState(0)
@@ -39,7 +39,14 @@ export default function EmailVerifyPage() {
       const raw = sessionStorage.getItem('register_data')
       if (raw) {
         const parsed = JSON.parse(raw) as RegisterData
-        setData(parsed); setHasData(!!(parsed.email && parsed.password))
+        const merged: RegisterData = {
+          ...parsed,
+          pending_auth_token: parsed.pending_auth_token || pending?.token || '',
+          pending_auth_token_field: parsed.pending_auth_token_field || pending?.token_field || 'pending_auth_token',
+          pending_provider: parsed.pending_provider || pending?.provider || '',
+          pending_redirect: parsed.pending_redirect || pending?.redirect || '',
+        }
+        setData(merged); setHasData(!!(parsed.email && parsed.password))
         const token = parsed.tencent_captcha_ticket || parsed.turnstile_token || ''
         initialProof.current = token ? { token, randstr: parsed.tencent_captcha_randstr || '' } : null
       } else if (pending) setData({ email: '', password: '', pending_auth_token: pending.token, pending_auth_token_field: pending.token_field, pending_provider: pending.provider, pending_redirect: pending.redirect })
@@ -58,7 +65,13 @@ export default function EmailVerifyPage() {
     if (!data?.email) return
     setSending(true); setError(''); let succeeded = false; let used = false
     try {
-      if (!pendingFlow && !settings?.registration_email_domain_quota_enabled && !isRegistrationEmailSuffixAllowed(data.email, settings?.registration_email_suffix_whitelist)) { setError(t('auth.emailSuffixNotAllowed')); return }
+      if (!pendingFlow && !settings?.registration_email_domain_quota_enabled && !isRegistrationEmailSuffixAllowed(data.email, settings?.registration_email_suffix_whitelist)) {
+        const suffixes = formatRegistrationEmailSuffixWhitelistForMessage(settings?.registration_email_suffix_whitelist, {
+          separator: i18n.language.toLowerCase().startsWith('zh') ? '、' : ', ',
+          more: count => t('auth.emailSuffixAllowedMore', { count }),
+        })
+        setError(suffixes ? t('auth.emailSuffixNotAllowedWithAllowed', { suffixes }) : t('auth.emailSuffixNotAllowed')); return
+      }
       const staged = captcha.current?.getProof() || initialProof.current
       const payload = { email: data.email, [data.pending_auth_token_field || 'pending_auth_token']: data.pending_auth_token || undefined,
         turnstile_token: settings?.turnstile_enabled || settings?.aliyun_captcha_enabled ? staged?.token : undefined,
@@ -70,7 +83,7 @@ export default function EmailVerifyPage() {
       const session = response as typeof response & { auth_result?: string; provider?: string; redirect?: string }
       if (pendingFlow && session.auth_result === 'pending_session') {
         sessionStorage.removeItem('register_data')
-        useAuthStore.getState().setPendingAuthSession({ token: '', token_field: 'pending_oauth_token', provider: session.provider || provider, redirect: sanitizeRedirectPath(session.redirect) })
+        useAuthStore.getState().setPendingAuthSession({ token: data.pending_auth_token || '', token_field: data.pending_auth_token_field || 'pending_auth_token', provider: session.provider || provider, redirect: sanitizeRedirectPath(session.redirect) })
         await navigate(providerRoute(session.provider || provider)); return
       }
     } catch (err) { if (active.current) { const message = registrationErrorMessage(err, t); useAppStore.getState().showError(message); if (settings?.turnstile_enabled && !succeeded) setResendCaptcha(true) } }
@@ -78,8 +91,8 @@ export default function EmailVerifyPage() {
       if (used) { clearStoredProof(); initialProof.current = null; captcha.current?.reset(); setResendVerified(false) }
       if (active.current) setSending(false)
     }
-  }, [data, pendingFlow, provider, settings, t, navigate])
-  useEffect(() => { if (settings && hasData && !pendingFlow && !initialSent.current) { initialSent.current = true; void send() } }, [settings, hasData, pendingFlow, send]) // initial send only; data is restored before settings
+  }, [data, pendingFlow, provider, settings, t, i18n, navigate])
+  useEffect(() => { if (settings && hasData && !initialSent.current) { initialSent.current = true; void send() } }, [settings, hasData, send]) // initial send only; data is restored before settings
 
   const resend = async () => {
     if (settings?.turnstile_enabled && !resendCaptcha) { setResendCaptcha(true); return }

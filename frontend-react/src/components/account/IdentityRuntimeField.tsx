@@ -38,7 +38,7 @@ export default function IdentityRuntimeField(props: Props) {
     <>
       {kind.value ? <Select value={props.modelValue || ''}
                 options={options.value}
-                aria-label={props.name}
+                ariaLabel={props.name}
                 searchable={kind.value !== 'deepseek-language'}
                 onChange={($event: any) => emit('update:modelValue', String($event ?? ''))} /> : <input className="input font-mono text-sm"
                 value={props.modelValue}

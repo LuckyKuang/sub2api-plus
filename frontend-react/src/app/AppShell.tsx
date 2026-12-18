@@ -5,6 +5,7 @@ import { AppSidebar } from '@/components/layout/AppSidebar'
 import { AdminSupportBanner } from '@/components/admin/support/AdminSupportBanner'
 import { usePortalArea } from '@/composables/usePortalArea'
 import { useUserView } from '@/composables/useUserView'
+import { useRoutePrefetch } from '@/composables/useRoutePrefetch'
 import { useSignal } from '@/lib/useSignal'
 import { useAppStore } from '@/stores/app'
 import { selfPaths, supportResourceFromPath } from '@/utils/adminSupport'
@@ -43,6 +44,7 @@ function useSupportTransition() {
 
 export function AppShell() {
   const { pathname } = useLocation()
+  useRoutePrefetch()
   const area = usePortalArea()
   const collapsed = useAppStore(state => state.sidebarCollapsed)
   const mobileOpen = useAppStore(state => state.mobileOpen)

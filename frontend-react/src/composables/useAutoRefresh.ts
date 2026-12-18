@@ -111,10 +111,11 @@ export function useAutoRefresh(options: UseAutoRefreshOptions): AutoRefreshState
     const isPaused = () => {
       return document.hidden || navigator.onLine === false || opts().active?.() === false || opts().shouldPause?.() === true
     }
-    const run = (manual = false): Promise<void> => {
+    const run = (): Promise<void> => {
       const x = st()
       if (x.pending) return x.pending
-      if (x.disposed || document.hidden || navigator.onLine === false || (!manual && Date.now() < x.retryNotBefore)) return Promise.resolve()
+      // Manual refresh cannot bypass the server's Retry-After backoff.
+      if (x.disposed || document.hidden || navigator.onLine === false || Date.now() < x.retryNotBefore) return Promise.resolve()
       x.fetching = true
       notify()
       const promise: Promise<void> = Promise.resolve().then(async () => {
@@ -192,7 +193,7 @@ export function useAutoRefresh(options: UseAutoRefreshOptions): AutoRefreshState
     }
     const setError = (error: unknown) => { st().error = error; notify() }
     apiRef.current = Object.assign(
-      { setEnabled, setInterval: setIntervalSeconds, setError, resetCountdown, start, stop, refresh: () => run(true), activate },
+      { setEnabled, setInterval: setIntervalSeconds, setError, resetCountdown, start, stop, refresh: () => run(), activate },
       { __tick: tick, __visibility: visibilityChanged },
     )
   }

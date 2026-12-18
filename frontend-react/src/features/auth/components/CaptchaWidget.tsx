@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useId, useRef, useState } from 'react'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { loadTencentCaptcha, normalizeTencentCaptchaRegion } from '@/utils/tencentCaptcha'
 import type { PublicSettings } from '@/types'
@@ -25,6 +25,7 @@ declare global {
   }
 }
 let turnstileScript: Promise<void> | null = null
+export function resetTurnstileLoaderForTest(): void { turnstileScript = null }
 function loadTurnstile() {
   if (window.turnstile) return Promise.resolve()
   if (!turnstileScript) turnstileScript = new Promise((resolve, reject) => {
@@ -59,6 +60,10 @@ export const CaptchaWidget = forwardRef<CaptchaHandle, Props>(function CaptchaWi
   const widgetId = useRef<string | null>(null)
   const proof = useRef<CaptchaProof | null>(null)
   const resolver = useRef<((value: CaptchaProof | null) => void) | null>(null)
+  const rejecter = useRef<((error: Error) => void) | null>(null)
+  const pendingVerification = useRef<Promise<CaptchaProof | null> | null>(null)
+  const tencentError = useRef<Error | null>(null)
+  const proofAt = useRef(0)
   const [ready, setReady] = useState(false); const [widgetVersion, setWidgetVersion] = useState(0)
   const elementId = `captcha-${useId().replace(/:/g, '')}`
   const tencent = useRef<TencentCaptchaInstance | null>(null)
@@ -69,6 +74,19 @@ export const CaptchaWidget = forwardRef<CaptchaHandle, Props>(function CaptchaWi
   const tencentEnabled = settings.tencent_captcha_enabled === true && !!settings.tencent_captcha_app_id
   const aliyunEnabled = settings.aliyun_captcha_enabled === true && !!settings.aliyun_captcha_scene_id && !!settings.aliyun_captcha_prefix
   const actionEnabled = tencentEnabled || aliyunEnabled
+  const settle = useCallback((value: CaptchaProof | null, error?: Error) => {
+    proofAt.current = value ? Date.now() : 0
+    if (error) { proof.current = null; callbacks.current.onError?.(); rejecter.current?.(error) }
+    else resolver.current?.(value)
+    resolver.current = null; rejecter.current = null; pendingVerification.current = null
+  }, [])
+  const tencentResult = useCallback((result: { ret: number; ticket?: string | null; randstr?: string | null; errorCode?: number }) => {
+    if (result.ret === 0 && result.ticket && !String(result.ticket).startsWith('trerror_')) {
+      const value = { token: result.ticket, randstr: result.randstr || '' }
+      proof.current = value; callbacks.current.onVerify?.(value); settle(value)
+    } else if (result.ret === 0 && result.ticket) settle(null, new Error('Tencent Captcha verification failed'))
+    else settle(null)
+  }, [settle])
 
   useEffect(() => {
     let cancelled = false
@@ -81,65 +99,68 @@ export const CaptchaWidget = forwardRef<CaptchaHandle, Props>(function CaptchaWi
         'error-callback': () => { proof.current = null; callbacks.current.onError?.() },
       })
       setReady(true)
-    }).catch(() => callbacks.current.onError?.())
+    }).catch(() => { callbacks.current.onError?.(); if (!cancelled) setReady(true) })
     else if (tencentEnabled) void loadTencentCaptcha(normalizeTencentCaptchaRegion(settings.tencent_captcha_region)).then(Ctor => {
       if (cancelled || !container.current) return
-      if (settings.tencent_captcha_region === 'intl') tencent.current = new Ctor(container.current, settings.tencent_captcha_app_id!, result => {
-        if (result.ret === 0 && result.ticket) {
-          proof.current = { token: result.ticket, randstr: result.randstr || '' }
-          callbacks.current.onVerify?.(proof.current)
-          resolver.current?.(proof.current)
-          resolver.current = null
-        } else { callbacks.current.onError?.(); resolver.current?.(null); resolver.current = null }
-      }, { region: 'intl' })
-      else tencent.current = new Ctor(settings.tencent_captcha_app_id!, result => {
-        if (result.ret === 0 && result.ticket) {
-          proof.current = { token: result.ticket, randstr: result.randstr || '' }
-          callbacks.current.onVerify?.(proof.current)
-          resolver.current?.(proof.current)
-          resolver.current = null
-        } else { callbacks.current.onError?.(); resolver.current?.(null); resolver.current = null }
-      })
+      if (settings.tencent_captcha_region === 'intl') tencent.current = new Ctor(container.current, settings.tencent_captcha_app_id!, tencentResult, { region: 'intl', enableAutoCheck: false, type: 'popup' })
+      else tencent.current = new Ctor(settings.tencent_captcha_app_id!, tencentResult)
       setReady(true)
-    }).catch(() => callbacks.current.onError?.())
+    }).catch(error => { tencentError.current = error; callbacks.current.onError?.(); if (!cancelled) setReady(true) })
     return () => {
       cancelled = true
-      resolver.current?.(null); resolver.current = null
+      settle(null)
       if (widgetId.current && window.turnstile) window.turnstile.remove(widgetId.current)
       widgetId.current = null
       tencent.current?.destroy(); tencent.current = null
     }
-  }, [turnstile, siteKey, tencentEnabled, settings.tencent_captcha_app_id, settings.tencent_captcha_region, aliyunEnabled, widgetVersion])
+  }, [turnstile, siteKey, tencentEnabled, settings.tencent_captcha_app_id, settings.tencent_captcha_region, aliyunEnabled, widgetVersion, tencentResult])
 
   useImperativeHandle(ref, () => ({
     getProof: () => proof.current,
     reset() {
+      settle(null)
       proof.current = null
+      tencentError.current = null
       if (widgetId.current) window.turnstile?.reset(widgetId.current)
       if (tencentEnabled) { tencent.current?.destroy(); tencent.current = null; setReady(false); setWidgetVersion(value => value + 1) }
     },
     verifyAction() {
       if (!actionEnabled) return Promise.resolve(null)
-      if (tencentEnabled && tencent.current) {
-        tencent.current.show()
-        return new Promise(resolve => { resolver.current = resolve })
-      }
-      if (aliyunEnabled) return loadAliyun(settings.aliyun_captcha_region || 'cn', settings.aliyun_captcha_prefix || '').then(() => new Promise<CaptchaProof | null>(resolve => {
-        resolver.current = resolve
-        window.initAliyunCaptcha?.({
-          SceneId: settings.aliyun_captcha_scene_id, prefix: settings.aliyun_captcha_prefix,
-          mode: 'popup', element: `#${elementId}`, button: `#${elementId}`,
-          language: document.documentElement.lang.toLowerCase().startsWith('zh') ? 'cn' : 'en',
-          captchaVerifyCallback: (value: string) => {
-            proof.current = { token: value, randstr: '' }; callbacks.current.onVerify?.(proof.current)
-            resolver.current?.(proof.current); resolver.current = null
-            return { captchaResult: true }
-          },
+      if (pendingVerification.current) return pendingVerification.current
+      if (proof.current) return Promise.resolve(proof.current)
+      if (tencentEnabled) {
+        if (tencent.current) {
+          pendingVerification.current = new Promise<CaptchaProof | null>((resolve, reject) => { resolver.current = resolve; rejecter.current = reject })
+          tencent.current.show()
+          return pendingVerification.current
+        }
+        return loadTencentCaptcha(normalizeTencentCaptchaRegion(settings.tencent_captcha_region)).then(() => {
+          if (!tencent.current) throw tencentError.current || new Error('Tencent Captcha is unavailable')
+          pendingVerification.current = new Promise<CaptchaProof | null>((resolve, reject) => { resolver.current = resolve; rejecter.current = reject })
+          tencent.current.show()
+          return pendingVerification.current
         })
-      })).catch(() => { callbacks.current.onError?.(); return null })
+      }
+      if (aliyunEnabled) {
+        const request = loadAliyun(settings.aliyun_captcha_region || 'cn', settings.aliyun_captcha_prefix || '').then(() => new Promise<CaptchaProof | null>((resolve, reject) => {
+          resolver.current = resolve; rejecter.current = reject
+          window.initAliyunCaptcha?.({
+            SceneId: settings.aliyun_captcha_scene_id, prefix: settings.aliyun_captcha_prefix,
+            mode: 'popup', element: `#${elementId}`, button: `#${elementId}`,
+            language: document.documentElement.lang.toLowerCase().startsWith('zh') ? 'cn' : 'en',
+            captchaVerifyCallback: (value: string) => {
+              const proofValue = { token: value, randstr: '' }
+              proof.current = proofValue; callbacks.current.onVerify?.(proofValue); settle(proofValue)
+              return { captchaResult: true }
+            },
+          })
+        })).catch(error => { settle(null, error); return null })
+        pendingVerification.current = request
+        return request
+      }
       return Promise.resolve(null)
     },
-  }), [actionEnabled, tencentEnabled, aliyunEnabled, settings.aliyun_captcha_prefix, settings.aliyun_captcha_scene_id, settings.aliyun_captcha_region, elementId])
+  }), [actionEnabled, tencentEnabled, aliyunEnabled, settings.aliyun_captcha_prefix, settings.aliyun_captcha_scene_id, settings.aliyun_captcha_region, settings.tencent_captcha_region, elementId, settle, tencentResult])
 
   if (!turnstile && !actionEnabled) return null
   return <div className="space-y-2">

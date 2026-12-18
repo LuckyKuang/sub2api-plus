@@ -2,6 +2,7 @@
 // Ported 1:1 from frontend/src/features/prompt-audit/components/RuntimeOverview.vue
 import { useSetup, computed, useI18n, cls, vFor } from '@/lib/vueCompat'
 import { Fragment } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { PromptAuditRuntime } from '../types'
 
 interface Props { runtime: PromptAuditRuntime | null; loading: boolean; error: string 
@@ -11,6 +12,7 @@ interface Props { runtime: PromptAuditRuntime | null; loading: boolean; error: s
 }
 
 export default function RuntimeOverview(props: Props) {
+  useTranslation()
   const $s = useSetup(function useSetupState(props: Props) {
     const { t, locale } = useI18n()
 

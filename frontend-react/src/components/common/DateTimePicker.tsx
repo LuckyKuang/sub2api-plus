@@ -7,6 +7,7 @@ import { Button, cx } from './primitives'
 
 type TimePart = 'hours' | 'minutes' | 'seconds'
 const pad = (value: number | string) => String(value).padStart(2, '0')
+const padPart = (value: number | string) => { const [whole, fraction] = String(value).split('.'); return `${pad(whole!)}${fraction === undefined ? '' : `.${fraction}`}` }
 function dateValue(date: Date) { return `${String(date.getFullYear()).padStart(4, '0')}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` }
 function localDate(value: string) { const [year, month, day] = value.split('-').map(Number); const date = new Date(0); date.setFullYear(year!, month! - 1, day!); date.setHours(12, 0, 0, 0); return date }
 function compareDates(left: string, right: string) {
@@ -77,7 +78,7 @@ export function DateTimePicker({ value, onChange, type = 'datetime-local', min, 
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [month, min, max, locale])
-  const draftValue = type === 'date' ? draftDate : `${clock.hours}:${pad(Number(clock.minutes))}${includeSeconds ? `:${pad(Number(clock.seconds))}` : ''}`
+  const draftValue = type === 'date' ? draftDate : `${clock.hours}:${padPart(Number(clock.minutes))}${includeSeconds ? `:${padPart(Number(clock.seconds))}` : ''}`
   const completeValue = type === 'date' ? draftValue : type === 'time' ? draftValue : `${draftDate}T${draftValue}`
   const valid = useMemo(() => {
     if (type !== 'date' && timeParts.some(part => {
@@ -133,8 +134,9 @@ export function DateTimePicker({ value, onChange, type = 'datetime-local', min, 
     if (type !== 'time' && dateDisabled(date)) date = (min || max)?.split('T')[0] || date
     setDraftDate(date); setFocusedDate(date); setMonth(localDate(date))
   }
-  const openPicker = () => { if (disabled || readonly || open) return; initialize(); setOpen(true) }
-  const commit = (next: string) => { if (disabled || readonly) { close(); return } close(); if (next !== String(value ?? '')) onChange?.(next) }
+  const domGuarded = () => !!rootRef.current?.querySelector<HTMLInputElement>('.date-time-value-proxy')?.readOnly || !!triggerRef.current?.disabled
+  const openPicker = () => { if (disabled || readonly || domGuarded() || open) return; initialize(); setOpen(true) }
+  const commit = (next: string) => { if (disabled || readonly || domGuarded()) { close(); return } close(); if (next !== String(value ?? '')) onChange?.(next) }
   const monthStart = (delta: number) => {
     const next = new Date(month)
     next.setMonth(next.getMonth() + delta, 1)
@@ -167,11 +169,11 @@ export function DateTimePicker({ value, onChange, type = 'datetime-local', min, 
     const amount = part === 'seconds' && Number(step) > 0 && Number(step) < 60 ? Number(step) : 1
     const units = limit * 1000
     const next = Math.round(Number(clock[part] || 0) * 1000) + delta * Math.round(amount * 1000)
-    setClock(current => ({ ...current, [part]: pad(((next % units + units) % units) / 1000) }))
+    setClock(current => ({ ...current, [part]: padPart(((next % units + units) % units) / 1000) }))
   }
   return <div ref={rootRef} className={cx('date-time-picker input', disabled && 'date-time-picker-disabled', className)} title={title}>
     <input type={type} name={name} value={value ?? ''} min={min} max={max} step={step} required={required} disabled={disabled} readOnly={readonly} onChange={() => undefined}
-      tabIndex={-1} aria-hidden="true" className="date-time-value-proxy" onInvalid={event => { event.preventDefault(); openPicker(); triggerRef.current?.focus() }} />
+      tabIndex={-1} aria-hidden="true" className="date-time-value-proxy" onClick={event => { event.preventDefault(); openPicker() }} onInvalid={event => { event.preventDefault(); openPicker(); triggerRef.current?.focus() }} />
     <button ref={triggerRef} id={id} type="button" disabled={disabled} aria-readonly={readonly || undefined} aria-required={required || undefined}
       aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? panelId : undefined} aria-label={ariaLabel ?? placeholder}
       onClick={() => open ? close() : openPicker()} onKeyDown={event => { if (event.key === 'ArrowDown') { event.preventDefault(); openPicker() } }}
@@ -196,7 +198,7 @@ export function DateTimePicker({ value, onChange, type = 'datetime-local', min, 
           <button type="button" aria-label={t('dates.decrease', { unit: part.label })} onClick={() => adjust(part.key, -1)}><svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path strokeLinecap="round" d="M5 12h14" /></svg></button>
           <input id={`${panelId}-${part.key}`} type="number" min={0} max={part.max} step={part.key === 'seconds' && (step === 'any' || (Number(step) > 0 && Number(step) < 60)) ? step : 1}
             value={clock[part.key]} aria-label={part.label} onChange={event => setClock(current => ({ ...current, [part.key]: event.target.value }))}
-            onBlur={() => { if (clock[part.key] !== '') setClock(current => ({ ...current, [part.key]: pad(Number(current[part.key])) })) }} />
+            onBlur={() => { if (clock[part.key] !== '') setClock(current => ({ ...current, [part.key]: padPart(Number(current[part.key])) })) }} />
           <button type="button" aria-label={t('dates.increase', { unit: part.label })} onClick={() => adjust(part.key, 1)}><Icon name="plus" size="sm" /></button>
         </div></div>)}</div>}
       {!valid && <p className="date-time-validation" role="status">{t('dates.outOfRange', { defaultValue: 'Value is out of range' })}</p>}

@@ -4,7 +4,7 @@ import { Doughnut } from 'react-chartjs-2'
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
 import { LoadingSpinner } from '@/components/common/primitives'
 import { useDocumentDarkMode } from '@/composables/useDocumentDarkMode'
-import { chartTooltipStyle } from '@/utils/chartTooltip'
+import { useChartTooltipStyle } from '@/utils/chartTooltip'
 import { formatTokenShare, tokenShare } from '@/utils/tokenShare'
 import { getUserBreakdown } from '@/api/admin/dashboard'
 import type { EndpointStat, UserBreakdownItem } from '@/types'
@@ -42,6 +42,7 @@ export function EndpointDistributionChart({
 }) {
   const { t } = useTranslation()
   const dark = useDocumentDarkMode()
+  const tooltipStyle = useChartTooltipStyle(dark)
   const [expandedKey, setExpandedKey] = useState<string | null>(null)
   const [breakdownItems, setBreakdownItems] = useState<UserBreakdownItem[]>([])
   const [breakdownLoading, setBreakdownLoading] = useState(false)
@@ -93,7 +94,7 @@ export function EndpointDistributionChart({
     plugins: {
       legend: { display: false },
       tooltip: {
-        ...chartTooltipStyle(dark),
+        ...tooltipStyle,
         callbacks: {
           label: (context: { raw: unknown; label: string; dataset: { data: number[] } }) => {
             const value = context.raw as number

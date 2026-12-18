@@ -94,11 +94,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
   setAuthFromResponse: response => {
+    clearAvailableChannelCatalogCache()
     localStorage.setItem(AUTH_KEYS.token, response.access_token)
     if (response.refresh_token) localStorage.setItem(AUTH_KEYS.refresh, response.refresh_token)
     if (response.expires_in) localStorage.setItem(AUTH_KEYS.expires, String(Date.now() + response.expires_in * 1000))
     localStorage.setItem(AUTH_KEYS.user, JSON.stringify(response.user))
-    set({ token: response.access_token, refreshToken: response.refresh_token || null, tokenExpiresAt: response.expires_in ? Date.now() + response.expires_in * 1000 : null, user: response.user, ...sync({ token: response.access_token, user: response.user }) })
+    const runMode = (response.user as User & { run_mode?: 'standard' | 'simple' }).run_mode || get().runMode
+    set({ token: response.access_token, refreshToken: response.refresh_token || null, tokenExpiresAt: response.expires_in ? Date.now() + response.expires_in * 1000 : null, user: response.user, runMode, isSimpleMode: runMode === 'simple', ...sync({ token: response.access_token, user: response.user }) })
     scheduleRefresh(get)
   },
   login: async credentials => {
@@ -111,7 +113,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   login2FA: async request => { try { const response = await authAPI.login2FA(request); get().setAuthFromResponse(response); return response.user } catch (error) { get().clearAuth(); throw error } },
   loginWithPasskey: async proof => { try { const response = await passkeyAPI.login(proof); get().setAuthFromResponse(response); return response.user } catch (error) { get().clearAuth(); throw error } },
   register: async request => { try { const response = await authAPI.register(request); get().setAuthFromResponse(response); return response } catch (error) { get().clearAuth(); throw error } },
-  refreshUser: async () => { const response = await authAPI.getCurrentUser(); const user = response.data; localStorage.setItem(AUTH_KEYS.user, JSON.stringify(user)); const runMode = (response.data as User & { run_mode?: 'standard' | 'simple' }).run_mode || get().runMode; set({ user, runMode, isSimpleMode: runMode === 'simple', ...sync({ user, token: get().token }) }) },
+  refreshUser: async () => {
+    if (!get().isAuthenticated) throw new Error('Not authenticated')
+    const response = await authAPI.getCurrentUser(); const user = response.data; localStorage.setItem(AUTH_KEYS.user, JSON.stringify(user)); const runMode = (response.data as User & { run_mode?: 'standard' | 'simple' }).run_mode || get().runMode; set({ user, runMode, isSimpleMode: runMode === 'simple', ...sync({ user, token: get().token }) })
+  },
   performTokenRefresh: async () => {
     if (!get().refreshToken) return
     const tokens = await refreshAuthTokens()
@@ -124,7 +129,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     for (const key of [AUTH_KEYS.token, AUTH_KEYS.refresh, AUTH_KEYS.user, AUTH_KEYS.expires]) localStorage.removeItem(key)
     setAdminSupportContext(null)
     clearAvailableChannelCatalogCache()
-    set({ user: null, token: null, refreshToken: null, tokenExpiresAt: null, isAuthenticated: false, isAdmin: false })
+    set({ user: null, token: null, refreshToken: null, tokenExpiresAt: null, runMode: 'standard', isSimpleMode: false, isAuthenticated: false, isAdmin: false })
   },
   setPendingAuthSession: pendingAuthSession => {
     if (pendingAuthSession) localStorage.setItem(AUTH_KEYS.pending, JSON.stringify(pendingAuthSession))

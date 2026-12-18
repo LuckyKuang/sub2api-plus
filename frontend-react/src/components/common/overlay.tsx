@@ -75,7 +75,7 @@ export function useFocusStack({ open, panelRef, onClose, closeOnEscape = true, l
       }
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || [...overlayStack].at(-1) !== id) return
+      if (event.defaultPrevented || event.isComposing || [...overlayStack].at(-1) !== id) return
       if (event.key === 'Escape' && escapeRef.current) {
         event.preventDefault()
         event.stopPropagation()
@@ -239,13 +239,20 @@ export function useFloatingPanel({ open, anchorRef, panelRef, align = 'start', m
     const right = leftInset + (viewport?.width ?? window.innerWidth) - 16
     const bottom = topInset + (viewport?.height ?? window.innerHeight) - 16
     const anchorRect = anchor.getBoundingClientRect()
+    const anchorLeft = anchorRect.left - (viewport?.offsetLeft ?? 0)
+    const anchorTop = anchorRect.top - (viewport?.offsetTop ?? 0)
+    const anchorRight = anchorLeft + anchorRect.width
     const naturalWidth = minWidth === 0 ? Math.max(panel.scrollWidth, panel.offsetWidth) : anchorRect.width
     const preferredWidth = Math.min(maxWidth, Math.max(minWidth, naturalWidth))
     const width = Math.min(preferredWidth, Math.max(0, right - leftInset))
-    const left = align === 'end' ? Math.max(leftInset, Math.min(anchorRect.right - width, right - width)) : Math.max(leftInset, Math.min(anchorRect.left, right - width))
-    const below = anchorRect.bottom + 4
-    const top = below + panel.offsetHeight <= bottom ? below : Math.max(topInset, Math.min(anchorRect.top - panel.offsetHeight - 4, bottom - panel.offsetHeight))
-    setStyle({ position: 'fixed', left, top, minWidth: width, maxWidth, maxHeight: Math.max(0, bottom - topInset), zIndex: 100000020 })
+    const left = align === 'end' ? Math.max(leftInset, Math.min(anchorRight - width, right - width)) : Math.max(leftInset, Math.min(anchorLeft, right - width))
+    const belowTop = anchorTop + anchorRect.height + 4
+    const spaceAbove = Math.max(0, anchorTop - topInset - 4)
+    const spaceBelow = Math.max(0, bottom - belowTop)
+    const placeBelow = panel.offsetHeight <= spaceBelow || spaceBelow >= spaceAbove
+    const maxHeight = placeBelow ? spaceBelow : spaceAbove
+    const top = placeBelow ? belowTop : anchorTop - 4 - Math.min(panel.offsetHeight, maxHeight)
+    setStyle({ position: 'fixed', left, top, minWidth: width, maxWidth: width, maxHeight, zIndex: 100000020 })
   }, [open, anchorRef, panelRef, align, minWidth, maxWidth])
   useLayoutEffect(() => {
     if (!open) return

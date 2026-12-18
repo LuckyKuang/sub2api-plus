@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '@/stores/auth'
 import type { AdminGroup, GroupPlatform } from '@/types'
@@ -36,6 +36,13 @@ export function GroupSelector({ value, groups, onChange, platform, mixedScheduli
     }
     return result
   }, [groups, isSimpleMode, platform, mixedScheduling, isSearchable, searchText])
+
+  useEffect(() => {
+    if (!isSimpleMode) return
+    const visible = new Set(groups.filter(group => group.platform !== 'composite').map(group => group.id))
+    const cleaned = value.filter(id => visible.has(id))
+    if (cleaned.length !== value.length) onChange?.(cleaned)
+  }, [isSimpleMode, groups, value, onChange])
 
   const handleChange = (groupId: number, checked: boolean) => {
     onChange?.(checked ? [...value, groupId] : value.filter(id => id !== groupId))

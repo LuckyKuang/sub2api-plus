@@ -4,7 +4,7 @@ import { Doughnut } from 'react-chartjs-2'
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
 import { LoadingSpinner } from '@/components/common/primitives'
 import { useDocumentDarkMode } from '@/composables/useDocumentDarkMode'
-import { chartTooltipStyle } from '@/utils/chartTooltip'
+import { useChartTooltipStyle } from '@/utils/chartTooltip'
 import { formatTokenShare, tokenShare } from '@/utils/tokenShare'
 import { getUserBreakdown } from '@/api/admin/dashboard'
 import type { ModelStat, UserBreakdownItem, UserSpendingRankingItem } from '@/types'
@@ -58,6 +58,7 @@ export function ModelDistributionChart({
 }) {
   const { t } = useTranslation()
   const dark = useDocumentDarkMode()
+  const tooltipStyle = useChartTooltipStyle(dark)
   const [expandedKey, setExpandedKey] = useState<string | null>(null)
   const [breakdownItems, setBreakdownItems] = useState<UserBreakdownItem[]>([])
   const [breakdownLoading, setBreakdownLoading] = useState(false)
@@ -147,7 +148,7 @@ export function ModelDistributionChart({
     plugins: {
       legend: { display: false },
       tooltip: {
-        ...chartTooltipStyle(dark),
+        ...tooltipStyle,
         callbacks: {
           label: (context: TooltipContext) => {
             const value = context.raw as number
@@ -165,7 +166,7 @@ export function ModelDistributionChart({
     plugins: {
       ...doughnutOptions.plugins,
       tooltip: {
-        ...chartTooltipStyle(dark),
+        ...tooltipStyle,
         callbacks: {
           label: (context: TooltipContext) => {
             const value = context.raw as number

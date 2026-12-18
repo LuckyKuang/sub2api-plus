@@ -182,6 +182,7 @@ export function useColumnPreferenceKey(base: string): string {
 }
 export function useAnchoredDropdown(anchor: { value: HTMLElement | null }, active: () => boolean) {
   const style = ref<Record<string, string>>({})
+  let lastActive: boolean | undefined
   const update = () => {
     if (!active() || !anchor.value) return
     const rect = anchor.value.getBoundingClientRect()
@@ -198,8 +199,13 @@ export function useAnchoredDropdown(anchor: { value: HTMLElement | null }, activ
       maxHeight: `${Math.min(240, upward ? above : below)}px`,
     }
   }
-  watch(active, async () => { await nextTick(); update() })
+  watch(active, async () => {
+    if (active() === lastActive) return
+    lastActive = active()
+    await nextTick(); update()
+  })
   onMounted(() => {
+    lastActive = active()
     update()
     window.addEventListener('resize', update)
     window.addEventListener('scroll', update, { capture: true, passive: true } as AddEventListenerOptions)

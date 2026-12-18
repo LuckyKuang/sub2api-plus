@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getCurrentUser, type OAuthTokenResponse } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
+import { extractApiErrorCode } from '@/utils/apiError'
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -34,7 +35,7 @@ export function requestMessage(error: unknown, fallback: string): string {
 }
 
 export function registrationErrorMessage(error: unknown, t: (key: string) => string): string {
-  const code = (error as { response?: { data?: { code?: string } } })?.response?.data?.code
+  const code = extractApiErrorCode(error)
   if (code === 'EMAIL_DOMAIN_REGISTRATION_LIMIT') return t('auth.emailDomainRegistrationLimit')
   if (code === 'EMAIL_BLOCKED') return t('auth.errors.EMAIL_BLOCKED')
   return requestMessage(error, t('auth.registrationFailed'))

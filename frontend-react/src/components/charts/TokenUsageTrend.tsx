@@ -4,7 +4,7 @@ import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement
 import { LoadingSpinner } from '@/components/common/primitives'
 import { Icon } from '@/components/common/Icon'
 import { useDocumentDarkMode } from '@/composables/useDocumentDarkMode'
-import { chartTooltipStyle } from '@/utils/chartTooltip'
+import { useChartTooltipStyle } from '@/utils/chartTooltip'
 import { formatTokenShare, sumTokenBuckets } from '@/utils/tokenShare'
 import type { TrendDataPoint } from '@/types'
 import './tokenUsageTrend.css'
@@ -34,6 +34,7 @@ export function TokenUsageTrend({ workspace, fullWidth, trendData, loading }: {
 }) {
   const { t } = useTranslation()
   const dark = useDocumentDarkMode()
+  const tooltipStyle = useChartTooltipStyle(dark)
   const colors = {
     text: dark ? '#e5e5e5' : '#525252',
     grid: dark ? '#404040' : '#e5e5e5',
@@ -60,7 +61,7 @@ export function TokenUsageTrend({ workspace, fullWidth, trendData, loading }: {
     plugins: {
       legend: { position: 'top' as const, labels: { color: colors.text, usePointStyle: true, pointStyle: 'circle', padding: 15, font: { size: 11 } } },
       tooltip: {
-        ...chartTooltipStyle(dark),
+        ...tooltipStyle,
         callbacks: {
           label: (context: { dataIndex: number; dataset: { label?: string }; raw: unknown }) => {
             const point = trendData[context.dataIndex]

@@ -106,7 +106,7 @@ export default function OutboundIdentityEditor(props: Props) {
                 {policyError.value ? <p className="text-xs text-red-600" role="alert">{t('admin.settings.outboundIdentity.loadFailed')}</p> : null}
                 {policy.value ? <Fragment>{policy.value.allow_default_mapping ? <Select value={props.modelValue?.preset || ''}
                         searchable={false}
-                        aria-label={t('admin.settings.outboundIdentity.title')}
+                        ariaLabel={t('admin.settings.outboundIdentity.title')}
                         options={[{ value: '', label: t('admin.settings.outboundIdentity.inherit') }, ...policy.value.allowed_presets.map(preset => ({ value: preset, label: identityNames[preset] }))]}
                         onChange={v => selectPreset(String(v || ''))} /> : <p className="text-sm" data-testid="fixed-identity-family">
                         {t('admin.settings.outboundIdentity.fixedClient', { client: identityNames[policy.value.native_preset] })}

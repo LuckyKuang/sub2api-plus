@@ -6,7 +6,7 @@ import {
 import { Line } from 'react-chartjs-2'
 import { LoadingSpinner } from '@/components/common/primitives'
 import { useDocumentDarkMode } from '@/composables/useDocumentDarkMode'
-import { chartTooltipStyle } from '@/utils/chartTooltip'
+import { useChartTooltipStyle } from '@/utils/chartTooltip'
 import type { DailyPaymentStats } from '@/types/payment'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend, Filler)
@@ -22,6 +22,7 @@ const colors = [
 export function DailyRevenueChart({ data, loading = false }: { data: DailyPaymentStats[]; loading?: boolean }) {
   const { t } = useTranslation()
   const isDarkMode = useDocumentDarkMode()
+  const tooltipStyle = useChartTooltipStyle(isDarkMode)
   const chartData = useMemo(() => {
     if (!data || data.length === 0) return null
     const currencies = [...new Set(data.flatMap(day => Object.keys(day.amount)))].sort()
@@ -76,9 +77,9 @@ export function DailyRevenueChart({ data, loading = false }: { data: DailyPaymen
     },
     plugins: {
       legend: { position: 'top' as const },
-      tooltip: chartTooltipStyle(isDarkMode),
+      tooltip: tooltipStyle,
     },
-  }), [t, isDarkMode])
+  }), [t, isDarkMode, tooltipStyle])
   return <div className="card p-4">
     <h3 className="mb-4 text-sm font-semibold text-gray-900 dark:text-white">{t('payment.admin.dailyRevenue')}</h3>
     <div className="h-64">

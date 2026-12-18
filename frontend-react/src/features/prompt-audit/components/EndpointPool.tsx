@@ -166,7 +166,7 @@ export default function EndpointPool(props: Props) {
                   </div></Fragment>}>
                 {editing.value ? <form className="grid gap-4 sm:grid-cols-2"
                     onSubmit={($event: any) => { $event.preventDefault(); saveEditor() }}
-                    ref={el => { editorForm.value = el }}>
+                    ref={el => { if (el) editorForm.value = el }}>
                     <label className="space-y-1 text-sm surface-muted">
                       <span>{t('admin.promptAudit.pool.name')}</span>
                       <input className="input w-full"

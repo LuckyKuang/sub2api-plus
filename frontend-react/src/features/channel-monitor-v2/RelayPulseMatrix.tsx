@@ -35,10 +35,14 @@ export default function RelayPulseMatrix({ rows, coverage, healthMode, showThrou
   const locale = i18n.language || undefined
   const emitState = (state: MatrixViewState) => { onViewState?.(state); onUpdateViewState?.(state) }
   const tooltipRef = useRef<HTMLDivElement>(null)
+  const matrixFrameRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const headerRailRef = useRef<HTMLDivElement>(null)
   const headerRef = useRef<HTMLDivElement>(null)
   const tableRef = useRef<HTMLDivElement>(null)
+  const [viewport, setViewport] = useState(() => ({ width: typeof window === 'undefined' ? 1024 : window.innerWidth, height: 0 }))
+  const [scrollTop, setScrollTop] = useState(0)
+  const [pendingFocus, setPendingFocus] = useState<{ row: number; column: number } | null>(null)
   const [headerHeight, setHeaderHeight] = useState(36)
   const [headerWidth, setHeaderWidth] = useState<number | null>(null)
   const [scrollbarWidth, setScrollbarWidth] = useState(0)
@@ -184,6 +188,26 @@ export default function RelayPulseMatrix({ rows, coverage, healthMode, showThrou
     }
     return { row, slots, key: rowKey(row) }
   }), [rows, bucketStarts, bucketStartIndex])
+  const rowHeight = viewport.width <= 640 ? 48 : 36
+  const overscan = 4
+  const bodyHeight = alignedRows.length * rowHeight
+  const visibleStart = Math.max(0, Math.floor(scrollTop / rowHeight) - overscan)
+  const visibleCount = Math.max(1, Math.ceil(Math.max(viewport.height, rowHeight) / rowHeight)) + overscan * 2 + 1
+  const visibleEnd = Math.min(alignedRows.length, visibleStart + visibleCount)
+  const renderedIndexes = new Set<number>()
+  for (let index = visibleStart; index < visibleEnd; index += 1) renderedIndexes.add(index)
+  if (pendingFocus && pendingFocus.row >= 0 && pendingFocus.row < alignedRows.length) renderedIndexes.add(pendingFocus.row)
+  const visibleRows = [...renderedIndexes].sort((left, right) => left - right).map(index => ({
+    index, entry: alignedRows[index]!, start: index * rowHeight,
+  }))
+  useLayoutEffect(() => {
+    if (!pendingFocus) return
+    if (pendingFocus.row >= rows.length) { setPendingFocus(null); return }
+    const cell = scrollRef.current?.querySelector<HTMLElement>(`[data-index="${pendingFocus.row}"] [data-column="${pendingFocus.column}"]`)
+    if (!cell) return
+    cell.focus({ preventScroll: true })
+    setPendingFocus(null)
+  }, [pendingFocus, scrollTop, viewport.width, viewport.height, rows.length, bucketStarts.length])
   const intensity = zoomed ? Math.min(12, Math.round((1 - zoom.span) / 0.08)) : 0
   const pulseMinWidth = useMemo(() => {
     const count = Math.max(1, bucketStarts.length)
@@ -219,36 +243,54 @@ export default function RelayPulseMatrix({ rows, coverage, healthMode, showThrou
     const height = headerRef.current?.getBoundingClientRect().height
     if (height) setHeaderHeight(height)
   }
+  const hasRows = rows.length > 0
   useEffect(() => {
     const element = scrollRef.current
     if (!element) return
     const restored = viewState?.domainKey === domainKey ? viewState : undefined
     element.scrollTop = restored?.scrollTop || 0
     element.scrollLeft = restored?.scrollLeft || 0
+    setScrollTop(element.scrollTop)
     if (headerRailRef.current) headerRailRef.current.scrollLeft = element.scrollLeft
+    const measureViewport = () => {
+      const rect = element.getBoundingClientRect()
+      const width = rect.width || element.clientWidth || window.innerWidth
+      const height = rect.height || element.clientHeight
+      setViewport(previous => previous.width === width && previous.height === height ? previous : { width, height })
+    }
+    measureViewport()
     syncHeaderGeometry()
     if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(syncHeaderGeometry)
+    const observer = new ResizeObserver(() => { measureViewport(); syncHeaderGeometry() })
     observer.observe(element)
     if (tableRef.current) observer.observe(tableRef.current)
     if (headerRef.current) observer.observe(headerRef.current)
     return () => observer.disconnect()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [domainKey])
+  }, [domainKey, hasRows])
   useEffect(() => {
     setZoom(viewState?.zoom || resetZoom())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [domainKey])
-  const onMatrixWheel = (event: React.WheelEvent) => {
+  const onMatrixWheel = (event: WheelEvent) => {
     if (!event.ctrlKey) return
     event.preventDefault()
     const pulse = (event.target as HTMLElement | null)?.closest<HTMLElement>('.pulse-track')
-    const next = applyWheelZoom(zoom, event.nativeEvent, clientXRatio(event.clientX, pulse || scrollRef.current))
+    const next = applyWheelZoom(zoom, event, clientXRatio(event.clientX, pulse || scrollRef.current))
     if (next === zoom) return
     hideTooltip()
     setZoom(next)
     saveViewport(next)
   }
+  const wheelHandlerRef = useRef(onMatrixWheel)
+  wheelHandlerRef.current = onMatrixWheel
+  useEffect(() => {
+    const frame = matrixFrameRef.current
+    if (!frame || !hasRows) return
+    const listener = (event: WheelEvent) => wheelHandlerRef.current(event)
+    frame.addEventListener('wheel', listener, { passive: false })
+    return () => frame.removeEventListener('wheel', listener)
+  }, [hasRows])
   const resetMatrixZoom = () => {
     if (!zoomed) return
     const next = resetZoom()
@@ -258,6 +300,7 @@ export default function RelayPulseMatrix({ rows, coverage, healthMode, showThrou
   }
   const onScroll = () => {
     if (headerRailRef.current && scrollRef.current && headerRailRef.current.scrollLeft !== scrollRef.current.scrollLeft) headerRailRef.current.scrollLeft = scrollRef.current.scrollLeft
+    setScrollTop(scrollRef.current?.scrollTop ?? 0)
     hideTooltip()
     saveViewport()
   }
@@ -267,9 +310,26 @@ export default function RelayPulseMatrix({ rows, coverage, healthMode, showThrou
     saveViewport()
   }
   const focusCell = (rowIndex: number, column: number) => {
-    const cell = scrollRef.current?.querySelector<HTMLElement>(`[data-index="${rowIndex}"] [data-column="${column}"]`)
-    cell?.focus({ preventScroll: true })
-    cell?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    if (!rows.length || !bucketStarts.length) return
+    const nextRow = Math.max(0, Math.min(rowIndex, rows.length - 1))
+    const nextColumn = Math.max(0, Math.min(column, bucketStarts.length - 1))
+    const element = scrollRef.current
+    if (element) {
+      const rowSize = viewport.width <= 640 ? 48 : 36
+      const targetTop = nextRow * rowSize
+      const maximum = Math.max(0, rows.length * rowSize - viewport.height)
+      const currentTop = element.scrollTop
+      const currentBottom = currentTop + (viewport.height || rowSize)
+      let nextTop = currentTop
+      if (targetTop < currentTop) nextTop = targetTop
+      else if (targetTop + rowSize > currentBottom) nextTop = Math.min(maximum, targetTop + rowSize - viewport.height)
+      nextTop = Math.max(0, Math.min(nextTop, maximum))
+      if (nextTop !== currentTop) {
+        element.scrollTop = nextTop
+        setScrollTop(nextTop)
+      }
+    }
+    setPendingFocus({ row: nextRow, column: nextColumn })
   }
   const onCellKeydown = (event: React.KeyboardEvent, rowIndex: number, column: number) => {
     const columns = bucketStarts.length
@@ -308,7 +368,7 @@ export default function RelayPulseMatrix({ rows, coverage, healthMode, showThrou
       </div>
     </div>
     <div className="card-body min-h-0 flex-1 !p-0">
-      {rows.length > 0 ? <div className="matrix-frame max-h-[min(42vh,420px)] max-w-full rounded-lg border border-[var(--surface-edge)] surface-inset p-2" onWheel={onMatrixWheel}>
+      {rows.length > 0 ? <div ref={matrixFrameRef} className="matrix-frame max-h-[min(42vh,420px)] max-w-full rounded-lg border border-[var(--surface-edge)] surface-inset p-2">
         <div ref={headerRailRef} className="matrix-header-rail" style={headerRailStyle} onScroll={onHeaderScroll}>
           <div ref={headerRef} className={'matrix-header matrix-row w-full text-[10px] font-semibold uppercase tracking-wide surface-muted ' + (showThroughput ? 'matrix-row--with-tps' : '')} style={headerStyle}>
             <span>{t('channelMonitorV2.matrix.dimension')}</span>
@@ -321,9 +381,10 @@ export default function RelayPulseMatrix({ rows, coverage, healthMode, showThrou
         </div>
         <div ref={scrollRef} className="matrix-scroll max-w-full overflow-auto" style={scrollStyle} onScroll={onScroll}  onBlur={event => { if (!scrollRef.current?.contains(event.relatedTarget as Node | null)) hideTooltip() }}>
           <div ref={tableRef} className="matrix-table w-full" style={tableStyle}>
-            <div className="matrix-virtual-body relative">
-              {alignedRows.map((entry, rowIndex) => <div key={entry.key} data-index={rowIndex} data-row-key={entry.key}
-                className={'matrix-data-row matrix-row border-b border-[var(--surface-edge)] ' + (showThroughput ? 'matrix-row--with-tps' : '')}>
+            <div className="matrix-virtual-body relative" style={{ height: `${bodyHeight}px` }}>
+              {visibleRows.map(({ entry, index: rowIndex, start }) => <div key={entry.key} data-index={rowIndex} data-row-key={entry.key}
+                style={{ transform: `translateY(${start}px)` }}
+                className={'matrix-data-row matrix-row absolute inset-x-0 top-0 border-b border-[var(--surface-edge)] ' + (showThroughput ? 'matrix-row--with-tps' : '')}>
                 <div className="dimension-cell flex min-w-0 items-center gap-2 surface-inset" title={rowLabel(entry.row)}>
                   <span className={'status-dot ' + cellClass(entry.row.health, entry.row.metrics.request_count)}></span>
                   <strong className="truncate text-xs font-semibold text-gray-800 dark:text-gray-100">{rowLabel(entry.row)}</strong>
