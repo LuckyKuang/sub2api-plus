@@ -1482,6 +1482,7 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 					} else if !parentHealthy {
 						_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
 					} else {
+						transportLost := false
 						result, err := s.tryAcquireAccountSlot(ctx, accountID, account.Concurrency)
 						if err == nil && result != nil && result.Acquired {
 							selection, selectErr := s.newAcquiredSelectionResult(ctx, groupID, account, result.ReleaseFunc)
@@ -1492,30 +1493,34 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 								if selection.ReleaseFunc != nil {
 									selection.ReleaseFunc()
 								}
-								return nil, ErrNoAvailableAccounts
-							}
-							_ = s.refreshStickySessionTTL(ctx, groupID, sessionHash, openaiStickySessionTTL)
-							return markStickySessionHit(selection, true), nil
-						}
-
-						waitingCount, _ := s.concurrencyService.GetAccountWaitingCount(ctx, accountID)
-						if waitingCount < cfg.StickySessionMaxWaiting {
-							selection, selectErr := s.newSelectionResult(ctx, groupID, account, false, nil, &AccountWaitPlan{
-								AccountID:      accountID,
-								MaxConcurrency: account.Concurrency,
-								Timeout:        cfg.StickySessionWaitTimeout,
-								MaxWaiting:     cfg.StickySessionMaxWaiting,
-							})
-							if selectErr != nil {
-								return nil, selectErr
-							}
-							if !s.isOpenAIAccountTransportCompatible(selection.Account, requiredTransport) {
 								_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
+								transportLost = true
 							} else {
+								_ = s.refreshStickySessionTTL(ctx, groupID, sessionHash, openaiStickySessionTTL)
 								return markStickySessionHit(selection, true), nil
 							}
-						} else {
-							stickySpillover = true
+						}
+
+						if !transportLost {
+							waitingCount, _ := s.concurrencyService.GetAccountWaitingCount(ctx, accountID)
+							if waitingCount < cfg.StickySessionMaxWaiting {
+								selection, selectErr := s.newSelectionResult(ctx, groupID, account, false, nil, &AccountWaitPlan{
+									AccountID:      accountID,
+									MaxConcurrency: account.Concurrency,
+									Timeout:        cfg.StickySessionWaitTimeout,
+									MaxWaiting:     cfg.StickySessionMaxWaiting,
+								})
+								if selectErr != nil {
+									return nil, selectErr
+								}
+								if !s.isOpenAIAccountTransportCompatible(selection.Account, requiredTransport) {
+									_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
+								} else {
+									return markStickySessionHit(selection, true), nil
+								}
+							} else {
+								stickySpillover = true
+							}
 						}
 					}
 				}
@@ -1794,7 +1799,7 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 			return nil, selectErr
 		}
 		if !s.isOpenAIAccountTransportCompatible(selection.Account, requiredTransport) {
-			return nil, ErrNoAvailableAccounts
+			continue
 		}
 		return selection, nil
 	}

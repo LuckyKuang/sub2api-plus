@@ -12,10 +12,11 @@ runtime instructions or proof for a changed source tree.
   checks the compiled version against every pinned descriptor without clamping a
   valid manual pin; retired synchronization settings remain inert.
 - Official Anthropic/OpenAI API-key connection tests use standard probe payloads
-  only on exact official hosts. `TestOfficialAPIKeyProbesFinalWire` and
-  `TestOfficialOpenAIProbeRejectsCodexIdentityCandidatesAtomically` verify final
-  authentication and identity declarations while OAuth, relay and lookalike
-  paths retain their existing behavior.
+  only on exact official hosts. `TestOfficialAPIKeyProbesFinalWire`,
+  `TestOfficialOpenAIProbeRejectsCodexIdentityCandidatesAtomically` and
+  `TestOfficialOpenAIChatProbeRejectsCodexIdentity` verify final authentication
+  and identity declarations for Responses and Chat probes while OAuth, relay and
+  lookalike paths retain their existing behavior.
 - Protocol conversion keeps native WS `additional_tools` IDs stable and compacts
   OAuth HTTP/WS-to-HTTP requests together. `TestOpenAIWSCompatibilityKeepsAdditionalToolsIDs`
   and `TestOpenAIWSHTTPBridgeCompactsAdditionalToolsIDsForOAuth` cover prewarm,
@@ -25,10 +26,11 @@ runtime instructions or proof for a changed source tree.
   reasoning-policy suite verify latest recognized `configuration_update`
   handling, requested-versus-actual effort and serialized Chat fallback.
 - `TestInbandTempRuleUsesExplicitStatusErrorFieldsAndCredentialFence`,
-  `TestInbandModelTempRuleUsesCredentialFencedModelWrite` and
-  `TestInbandTempRuleNeverFallsBackToUnfencedWrites` require explicit 400–599
-  status/error-field matching and credential-generation conditional writes for
-  account- and model-scoped rules. The PostgreSQL
+  `TestInbandModelTempRuleUsesCredentialFencedModelWrite`,
+  `TestInbandTempRuleNeverFallsBackToUnfencedWrites` and
+  `TestInbandTempRulePoolModeRequiresCustomErrorCodes` require explicit 400–599
+  status/error-field matching, credential-generation conditional writes and the
+  existing pool-mode guard for account- and model-scoped rules. The PostgreSQL
   `TestCredentialModelRateLimitMutationFencesOwnerAndPublishesOutbox` verifies
   stale-owner rejection, atomic outbox publication and snapshot eviction.
 - `TestForwardAsAnthropicInterruptedAfterPartialOutputWritesOneSSEError` and the
@@ -53,9 +55,12 @@ runtime instructions or proof for a changed source tree.
   transport-aware binding use the existing snapshot/session suites plus the
   current-turn replay regression.
   `TestLegacySchedulingSnapshotLossDuringAcquisitionReleasesWithoutRebind`,
-  `TestLegacySchedulingStickyWaitPlanRejectsHydratedTransportLoss` and
-  `TestLegacySchedulingStickyWaitTransportLossAllowsEligibleRebind` cover
-  batch/non-batch acquisition, sticky wait-plan transport loss and eligible rebind.
+  `TestLegacySchedulingStickyWaitPlanRejectsHydratedTransportLoss`,
+  `TestLegacySchedulingStickyWaitTransportLossAllowsEligibleRebind`,
+  `TestLegacySchedulingStickyAcquireTransportLossAllowsEligibleRebind` and
+  `TestLegacySchedulingFallbackWaitSkipsTransportLostCandidate` cover
+  batch/non-batch acquisition, sticky wait/acquire transport loss, eligible rebind
+  and fallback-wait candidate skipping.
   `TestChatToResponsesStreamTerminalOutputPreservesRefusalToolOrder` keeps
   terminal output positions aligned with streamed item indexes.
 - `TestProviderFilesBlockingAuditPreventsAllDownstreamSideEffects` and the route

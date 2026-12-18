@@ -85,6 +85,24 @@ func TestOfficialOpenAIProbeRejectsCodexIdentityCandidatesAtomically(t *testing.
 	require.Empty(t, upstream.requests[0].Header.Get("Originator"))
 }
 
+func TestOfficialOpenAIChatProbeRejectsCodexIdentity(t *testing.T) {
+	c, _ := newTestContext()
+	upstream := &queuedHTTPUpstream{responses: []*http.Response{newJSONResponse(http.StatusOK, "data: {\"id\":\"chatcmpl_probe\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-5.4\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"ok\"},\"finish_reason\":null}]}\n\ndata: [DONE]\n\n")}}
+	svc := &AccountTestService{settingService: openAIProbeNativeSettings(), httpUpstream: upstream, cfg: codexTransportTestConfig()}
+	account := &Account{ID: 302, Platform: PlatformOpenAI, Type: AccountTypeAPIKey, Concurrency: 1,
+		Credentials: map[string]any{"api_key": "sk-probe", "base_url": "https://api.openai.com/v1", "user_agent": "codex_cli_rs/0.177.4 (Ubuntu 24.04; x86_64) xterm-256color"},
+		Extra:       map[string]any{"openai_responses_supported": false},
+	}
+	require.NoError(t, svc.testOpenAIAccountConnection(c, account, "gpt-5.4", "", ""))
+	require.Len(t, upstream.requests, 1)
+	req := upstream.requests[0]
+	require.Equal(t, "/v1/chat/completions", req.URL.Path)
+	require.Equal(t, "OpenAI/JS 6.34.0", req.Header.Get("User-Agent"))
+	require.Empty(t, req.Header.Get("Originator"))
+	require.Empty(t, req.Header.Get("Version"))
+	require.NotContains(t, req.Header.Get("User-Agent"), "codex_cli_rs")
+}
+
 func TestOAuthProbeRetainsCodexPayloadAndIdentity(t *testing.T) {
 	c, _ := newTestContext()
 	upstream := &queuedHTTPUpstream{responses: []*http.Response{newJSONResponse(http.StatusOK, "data: {\"type\":\"response.completed\"}\n\n")}}

@@ -999,7 +999,7 @@ func (s *AccountTestService) testOpenAIAccountConnection(c *gin.Context, account
 			return s.sendErrorAndEnd(c, fmt.Sprintf("Invalid base URL: %s", err.Error()))
 		}
 		if !openai_compat.ShouldUseResponsesAPI(account.Extra) {
-			return s.testOpenAIChatCompletionsConnection(c, account, testModelID, prompt, normalizedBaseURL, authToken)
+			return s.testOpenAIChatCompletionsConnection(c, credentialAccount, testModelID, prompt, normalizedBaseURL, authToken)
 		}
 		apiURL = buildOpenAIResponsesURLForPlatform(credentialAccount.Platform, normalizedBaseURL)
 	} else {
@@ -2322,7 +2322,12 @@ func (s *AccountTestService) testOpenAIChatCompletionsConnection(
 	// OpenAI 的身份头由最终收口阶段写入，通用覆写不得影响它们。
 	account.applyOpenAIHeaderOverrides(req.Header)
 	applyOpenCodeSessionHeader(c, account, apiURL, req.Header, payloadBytes)
-	s.applyOpenAIOutboundIdentity(ctx, account, req.Header, true)
+	officialAPIKey := shouldUseStandardOpenAIAPIKeyProbe(account, apiURL)
+	if officialAPIKey {
+		s.applyStandardProbeIdentity(ctx, account, req, true)
+	} else {
+		s.applyOpenAIOutboundIdentity(ctx, account, req.Header, true)
+	}
 
 	proxyURL := ""
 	if account.ProxyID != nil && account.Proxy != nil {

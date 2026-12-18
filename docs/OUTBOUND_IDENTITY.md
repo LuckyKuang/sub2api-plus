@@ -267,7 +267,7 @@ parameters can override global declarations within that family. A custom base
 URL or proxy does not change this rule.
 
 Official `api.anthropic.com` and `api.openai.com` API-key connection tests use
-standard Messages or Responses probe payloads. They remain provider-bound
+standard Messages, Responses or Chat Completions probe payloads. They remain provider-bound
 requests: authentication, strict proxy binding and account → global → compiled
 identity precedence still apply. Codex is not a valid identity candidate for the
 standard OpenAI Platform probe, so an absent or invalid non-Codex account/global

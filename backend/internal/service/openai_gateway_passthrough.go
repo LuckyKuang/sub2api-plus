@@ -2041,6 +2041,9 @@ func (s *OpenAIGatewayService) applyOpenAIStreamFailureTempUnschedRules(ctx cont
 	if s == nil || s.rateLimitService == nil || account == nil || !account.IsTempUnschedulableEnabled() {
 		return false
 	}
+	if account.IsPoolMode() && !account.IsCustomErrorCodesEnabled() {
+		return false
+	}
 	// These failures are request-scoped, not evidence of account ill health.
 	if isOpenAIRequestScopedCapacityShed("", payload) || isOpenAIContextWindowError("", payload) ||
 		openAIInputTerminalCode(0, payload) != "" || openAIStreamRequestScopedFailure(payload) {

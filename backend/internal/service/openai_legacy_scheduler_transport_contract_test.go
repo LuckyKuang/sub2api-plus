@@ -35,6 +35,18 @@ func legacyContractServiceWithSnapshot(t *testing.T, accounts []Account, batch b
 	return svc
 }
 
+type legacyHydrationMutationCache struct {
+	*openAISnapshotCacheStub
+	onGet func(int64)
+}
+
+func (c *legacyHydrationMutationCache) GetAccount(ctx context.Context, accountID int64) (*Account, error) {
+	if c.onGet != nil {
+		c.onGet(accountID)
+	}
+	return c.openAISnapshotCacheStub.GetAccount(ctx, accountID)
+}
+
 func legacyContractAccounts() []Account {
 	const mode = "openai_oauth_responses_websockets_v2_mode"
 	return []Account{
@@ -217,6 +229,72 @@ func TestLegacySchedulingStickyWaitTransportLossAllowsEligibleRebind(t *testing.
 	bound, err := svc.getStickySessionAccountID(ctx, &groupID, session)
 	require.NoError(t, err)
 	require.Equal(t, accounts[2].ID, bound, "an eligible final account may replace a hard-invalidated owner")
+}
+
+func TestLegacySchedulingStickyAcquireTransportLossAllowsEligibleRebind(t *testing.T) {
+	accounts := legacyContractAccounts()
+	accounts[0].Extra["openai_oauth_responses_websockets_v2_mode"] = OpenAIWSIngressModeHTTPBridge
+	accounts = append(accounts, Account{ID: 38103, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Status: StatusActive, Schedulable: true, Concurrency: 1, GroupIDs: []int64{38100},
+		Extra: map[string]any{"openai_oauth_responses_websockets_v2_mode": OpenAIWSIngressModeHTTPBridge}})
+	var released []int64
+	cache := legacyAcquireMutationCache{schedulerTestConcurrencyCache: schedulerTestConcurrencyCache{
+		acquireResults: map[int64]bool{accounts[0].ID: true}, releasedIDs: &released,
+	}, onAcquire: func(int64) {
+		accounts[0].Extra["openai_oauth_responses_websockets_v2_mode"] = OpenAIWSIngressModeOff
+	}}
+	svc := legacyContractServiceWithSnapshot(t, accounts, true, cache)
+	ctx := context.Background()
+	groupID := int64(38100)
+	const session = "sticky-acquire-transport-rebind"
+	require.NoError(t, svc.BindStickySession(ctx, &groupID, session, accounts[0].ID))
+
+	selection, err := svc.selectAccountWithLoadAwareness(ctx, &groupID, PlatformOpenAI, session, "gpt-6.3-astra", nil, false, "", true, OpenAIUpstreamTransportResponsesWebsocketV2Ingress)
+	require.NoError(t, err)
+	require.NotNil(t, selection)
+	require.Equal(t, accounts[2].ID, selection.Account.ID)
+	require.Equal(t, []int64{accounts[0].ID}, released)
+	bound, err := svc.getStickySessionAccountID(ctx, &groupID, session)
+	require.NoError(t, err)
+	require.Equal(t, accounts[2].ID, bound)
+}
+
+func TestLegacySchedulingFallbackWaitSkipsTransportLostCandidate(t *testing.T) {
+	accounts := legacyContractAccounts()
+	accounts[0].Extra["openai_oauth_responses_websockets_v2_mode"] = OpenAIWSIngressModeHTTPBridge
+	accounts = append(accounts, Account{ID: 38103, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Status: StatusActive, Schedulable: true, Concurrency: 1, GroupIDs: []int64{38100},
+		Extra: map[string]any{"openai_oauth_responses_websockets_v2_mode": OpenAIWSIngressModeHTTPBridge}})
+	concurrency := schedulerTestConcurrencyCache{
+		acquireResults: map[int64]bool{accounts[0].ID: false, accounts[2].ID: false},
+		loadMap: map[int64]*AccountLoadInfo{
+			accounts[0].ID: {AccountID: accounts[0].ID, LoadRate: 100},
+			accounts[2].ID: {AccountID: accounts[2].ID, LoadRate: 100},
+		},
+	}
+	svc := legacyContractService(t, accounts, true, concurrency)
+	snapshotAccounts := make([]*Account, 0, len(accounts))
+	accountsByID := make(map[int64]*Account, len(accounts))
+	for i := range accounts {
+		snapshotAccounts = append(snapshotAccounts, &accounts[i])
+		accountsByID[accounts[i].ID] = &accounts[i]
+	}
+	snapshotCache := &legacyHydrationMutationCache{openAISnapshotCacheStub: &openAISnapshotCacheStub{
+		snapshotAccounts: snapshotAccounts, accountsByID: accountsByID,
+	}, onGet: func(id int64) {
+		if id == accounts[0].ID {
+			accounts[0].Extra["openai_oauth_responses_websockets_v2_mode"] = OpenAIWSIngressModeOff
+		}
+	}}
+	svc.schedulerSnapshot = NewSchedulerSnapshotService(snapshotCache, nil, svc.accountRepo, nil, svc.cfg)
+	ctx := context.Background()
+	groupID := int64(38100)
+	const session = "fallback-wait-transport-skip"
+
+	selection, err := svc.selectAccountWithLoadAwareness(ctx, &groupID, PlatformOpenAI, session, "gpt-6.3-astra", nil, false, "", true, OpenAIUpstreamTransportResponsesWebsocketV2Ingress)
+	require.NoError(t, err)
+	require.NotNil(t, selection)
+	require.Equal(t, accounts[2].ID, selection.Account.ID)
+	require.NotNil(t, selection.WaitPlan)
+	require.Empty(t, svc.cache.(*schedulerTestGatewayCache).sessionBindings, "a batch wait plan does not bind")
 }
 
 func TestLegacySchedulingFinalTransportCheckProtectsExistingBinding(t *testing.T) {

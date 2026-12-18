@@ -151,6 +151,25 @@ func TestInbandTempRuleNeverFallsBackToUnfencedWrites(t *testing.T) {
 	require.Zero(t, repo.modelCalls)
 }
 
+func TestInbandTempRulePoolModeRequiresCustomErrorCodes(t *testing.T) {
+	for _, customErrorCodes := range []bool{false, true} {
+		t.Run(map[bool]string{false: "pool_only", true: "pool_with_custom_codes"}[customErrorCodes], func(t *testing.T) {
+			svc, repo := inbandService()
+			account := inbandAccount(inbandRule(http.StatusServiceUnavailable, "temporarily unavailable"))
+			account.Credentials["pool_mode"] = true
+			account.Credentials["custom_error_codes_enabled"] = customErrorCodes
+			_, handled := svc.handleOpenAIStreamTerminalAccountSideEffects(nil, account, []byte(inband503), "", nil, "gpt-5.4")
+			require.Equal(t, customErrorCodes, handled)
+			if customErrorCodes {
+				require.Equal(t, 1, repo.fenceCalls)
+			} else {
+				require.Zero(t, repo.fenceCalls)
+				require.Zero(t, repo.tempCalls)
+			}
+		})
+	}
+}
+
 func TestInbandTempRuleFallbackStatusAndNegativeCases(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
