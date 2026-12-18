@@ -3,8 +3,17 @@ import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/t
 
 import AsyncImageView from '../AsyncImageView.vue'
 import DateTimePicker from '@/components/common/DateTimePicker.vue'
+import Select from '@/components/common/Select.vue'
 import { installAppStyles } from '@/__tests__/appStyles'
 import { setAdminSupportContext } from '@/utils/adminSupportContext'
+import {
+  AsyncImageDownloadValidationError,
+  listAsyncImageModels,
+  preferredAsyncImageModel,
+  saveAsyncImageBlob,
+  submitAsyncImageEdit,
+  submitAsyncImageGeneration,
+} from '@/api/asyncImage'
 
 enableAutoUnmount(afterEach)
 
@@ -155,6 +164,11 @@ describe('AsyncImageView task management', () => {
     listUserImageTasks.mockReset()
     showError.mockReset()
     showSuccess.mockReset()
+    vi.mocked(listAsyncImageModels).mockReset().mockResolvedValue([])
+    vi.mocked(preferredAsyncImageModel).mockReset().mockReturnValue('')
+    vi.mocked(saveAsyncImageBlob).mockReset()
+    vi.mocked(submitAsyncImageEdit).mockReset()
+    vi.mocked(submitAsyncImageGeneration).mockReset()
     keysList.mockResolvedValue({
       items: [{
         id: 9,
@@ -650,5 +664,344 @@ describe('AsyncImageView task management', () => {
     expect(listUserImageTasks).toHaveBeenCalledTimes(4)
     expect(listUserImageTasks.mock.calls.map(call => call[0]?.offset)).toEqual([0, 20, 20, 0])
     expect(wrapper.findAll('[aria-current="page"]')[0]!.text()).toBe('1')
+  })
+
+  it('reports filter, key, detail and delete failures while paginating keys', async () => {
+    keysList
+      .mockResolvedValueOnce({ items: [{ id: 1, user_id: 7, key: 'sk-page-1', name: 'page 1', status: 'active', group: { platform: 'openai', allow_image_generation: true } }], pages: 2 })
+      .mockResolvedValueOnce({ items: [{ id: 2, user_id: 7, key: 'sk-page-2', name: 'page 2', status: 'active', group: { platform: 'openai', allow_image_generation: true } }], pages: 2 })
+    const wrapper = mountView()
+    await flushPromises()
+    expect(keysList.mock.calls.map(call => call[0])).toEqual([1, 2])
+
+    // Invalid start/end ordering is rejected locally instead of querying history.
+    const callsBeforeRange = listUserImageTasks.mock.calls.length
+    const [start, end] = wrapper.findAllComponents(DateTimePicker)
+    start.vm.$emit('update:modelValue', '2026-02-02T00:00')
+    end.vm.$emit('update:modelValue', '2026-02-01T00:00')
+    await flushPromises()
+    end.vm.$emit('change', new Event('change'))
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('asyncImage.errors.invalidTimeRange')
+    expect(listUserImageTasks).toHaveBeenCalledTimes(callsBeforeRange)
+
+    // Reset the invalid range so refresh can proceed to the API error paths.
+    start.vm.$emit('update:modelValue', '')
+    end.vm.$emit('update:modelValue', '')
+    await flushPromises()
+    getUserImageTaskFilters.mockRejectedValueOnce(new Error('filters failed'))
+    listUserImageTasks.mockRejectedValueOnce(new Error('list failed'))
+    await wrapper.get('button[title="asyncImage.actions.refresh"]').trigger('click')
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('list failed')
+    expect(showError).toHaveBeenCalledWith('filters failed')
+
+    listUserImageTasks.mockRejectedValueOnce({})
+    await wrapper.get('button[title="asyncImage.actions.refresh"]').trigger('click')
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('asyncImage.errors.loadTasks')
+    await wrapper.get('button[title="asyncImage.actions.refresh"]').trigger('click')
+    await flushPromises()
+
+    getUserImageTask.mockRejectedValueOnce(new Error('detail failed'))
+    await wrapper.get('[data-testid="view-task-imgtask_failed"]').trigger('click')
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('detail failed')
+    expect(wrapper.find('.base-dialog').exists()).toBe(false)
+
+    getUserImageTask.mockRejectedValueOnce({})
+    await wrapper.get('[data-testid="view-task-imgtask_failed"]').trigger('click')
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('asyncImage.errors.refresh')
+
+    deleteUserImageTask.mockRejectedValueOnce(new Error('delete refused'))
+    await wrapper.get('[data-testid="delete-task-imgtask_failed"]').trigger('click')
+    await clickButtonByText(wrapper, 'common.delete')
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('asyncImage.errors.delete')
+    expect(wrapper.find('[data-testid="delete-task-imgtask_failed"]').exists()).toBe(true)
+
+    deleteUserImageTask.mockRejectedValueOnce({})
+    await clickButtonByText(wrapper, 'common.delete')
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('asyncImage.errors.delete')
+
+    getUserImageTask.mockResolvedValueOnce({ ...completedTask, download_available: true })
+    await wrapper.get('[data-testid="view-task-imgtask_completed"]').trigger('click')
+    await flushPromises()
+    downloadUserImageTaskZip.mockRejectedValueOnce(new AsyncImageDownloadValidationError('bad archive'))
+    await clickButtonByText(wrapper, 'asyncImage.actions.downloadAll')
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('asyncImage.errors.invalidArchive')
+    wrapper.unmount()
+
+    keysList.mockRejectedValueOnce(new Error('keys failed'))
+    const failedKeys = mountView()
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('keys failed')
+    failedKeys.unmount()
+
+    keysList.mockRejectedValueOnce({})
+    const fallbackKeys = mountView()
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('asyncImage.errors.loadKeys')
+    fallbackKeys.unmount()
+  })
+
+  it('validates and submits generation requests, blocks closing while submitting, and keeps failures open', async () => {
+    vi.mocked(listAsyncImageModels).mockResolvedValue(['gemini-2.5-flash-image'])
+    vi.mocked(preferredAsyncImageModel).mockImplementation(models => models[0] || '')
+    const wrapper = mountView()
+    await flushPromises()
+
+    // Change a filter first to prove creation resets it back to the first page.
+    await wrapper.get('[data-testid="async-image-platform-filter"]').trigger('click')
+    const grokOption = Array.from(document.querySelectorAll('[role="option"]')).find(option => option.textContent?.includes('Grok'))
+    ;(grokOption as HTMLElement).click()
+    await flushPromises()
+
+    await clickButtonByText(wrapper, 'asyncImage.actions.create')
+    await flushPromises()
+    const prompt = wrapper.get('.base-dialog textarea')
+    await prompt.setValue('   ')
+    await wrapper.get('.base-dialog form').trigger('submit.prevent')
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('asyncImage.create.promptRequired')
+    expect(submitAsyncImageGeneration).not.toHaveBeenCalled()
+
+    await prompt.setValue('  a cat in space  ')
+    let resolveSubmit!: (value: unknown) => void
+    vi.mocked(submitAsyncImageGeneration).mockReturnValueOnce(new Promise(resolve => { resolveSubmit = resolve }))
+    await wrapper.get('.base-dialog form').trigger('submit.prevent')
+    expect(submitAsyncImageGeneration).toHaveBeenCalledWith('sk-selected-key', {
+      model: 'gemini-2.5-flash-image',
+      prompt: 'a cat in space',
+      size: '1K',
+      n: 1,
+      aspect_ratio: '1:1',
+    })
+    // Cancel cannot close a dialog while its submission is still in flight.
+    await clickButtonByText(wrapper, 'common.cancel')
+    expect(wrapper.find('.base-dialog').exists()).toBe(true)
+    resolveSubmit({
+      task_id: 'created-task',
+      status: 'processing',
+      created_at: 100,
+      expires_at: 200,
+      thumbnail_urls: [],
+      download_available: false,
+      prompt_preview: 'a cat in space',
+    })
+    await flushPromises()
+    expect(showSuccess).toHaveBeenCalledWith('asyncImage.create.submitted')
+    expect(wrapper.find('.base-dialog').exists()).toBe(false)
+    expect(wrapper.find('[data-task-id="created-task"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="async-image-platform-filter"]').text())
+      .toContain('asyncImage.filters.allPlatforms')
+
+    // Reopening loads models again; failure keeps the draft and reports the error.
+    await clickButtonByText(wrapper, 'asyncImage.actions.create')
+    await flushPromises()
+    await wrapper.get('.base-dialog textarea').setValue('will fail')
+    vi.mocked(submitAsyncImageGeneration).mockRejectedValueOnce(new Error('submit refused'))
+    await wrapper.get('.base-dialog form').trigger('submit.prevent')
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('submit refused')
+    expect(wrapper.find('.base-dialog').exists()).toBe(true)
+
+    vi.mocked(submitAsyncImageGeneration).mockRejectedValueOnce({})
+    await wrapper.get('.base-dialog form').trigger('submit.prevent')
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('asyncImage.errors.submit')
+    wrapper.unmount()
+
+    vi.mocked(listAsyncImageModels).mockRejectedValueOnce(new Error('models failed'))
+    vi.mocked(preferredAsyncImageModel).mockReturnValue('')
+    const modelFailure = mountView()
+    await flushPromises()
+    await clickButtonByText(modelFailure, 'asyncImage.actions.create')
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('models failed')
+    modelFailure.unmount()
+  })
+
+  it('validates custom GPT image sizes and submits quality without a Gemini aspect ratio', async () => {
+    vi.mocked(listAsyncImageModels).mockResolvedValue(['gpt-image-2'])
+    vi.mocked(preferredAsyncImageModel).mockReturnValue('gpt-image-2')
+    vi.mocked(submitAsyncImageGeneration).mockResolvedValue({ task_id: 'gpt-task', status: 'completed', created_at: 100, expires_at: 200, thumbnail_urls: [], download_available: false } as any)
+    const wrapper = mountView()
+    await flushPromises()
+    await clickButtonByText(wrapper, 'asyncImage.actions.create')
+    await flushPromises()
+
+    const sizeSelect = wrapper.findAllComponents(Select).find(select =>
+      select.props('options').some(option => option.value === 'custom')
+    )!
+    sizeSelect.vm.$emit('update:modelValue', 'custom')
+    await flushPromises()
+    const numberInputs = wrapper.findAll('.base-dialog input[type="number"]')
+    expect(numberInputs).toHaveLength(2)
+    await numberInputs[0].setValue('100')
+    await numberInputs[1].setValue('100')
+    await wrapper.get('.base-dialog textarea').setValue('custom gpt image')
+    await flushPromises()
+    expect(wrapper.text()).toContain('asyncImage.create.customSizeErrors.multipleOf16')
+    await wrapper.get('.base-dialog form').trigger('submit.prevent')
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('asyncImage.create.customSizeErrors.multipleOf16')
+    expect(submitAsyncImageGeneration).not.toHaveBeenCalled()
+
+    await numberInputs[0].setValue('1024')
+    await numberInputs[1].setValue('1024')
+    await flushPromises()
+    await wrapper.get('.base-dialog form').trigger('submit.prevent')
+    await flushPromises()
+    expect(submitAsyncImageGeneration).toHaveBeenCalledWith('sk-selected-key', {
+      model: 'gpt-image-2',
+      prompt: 'custom gpt image',
+      size: '1024x1024',
+      n: 1,
+      quality: 'auto',
+    })
+    wrapper.unmount()
+  })
+
+  it('validates edit uploads, revokes removed objects, and submits references plus mask', async () => {
+    vi.mocked(listAsyncImageModels).mockResolvedValue(['gemini-2.5-flash-image'])
+    vi.mocked(preferredAsyncImageModel).mockReturnValue('gemini-2.5-flash-image')
+    vi.mocked(submitAsyncImageEdit).mockResolvedValue({ task_id: 'edited-task', status: 'processing', created_at: 100, expires_at: 200, thumbnail_urls: [], download_available: false } as any)
+    let objectUrlCount = 0
+    const createObjectURL = vi.fn(() => `blob:mock-${++objectUrlCount}`)
+    const revokeObjectURL = vi.fn()
+    const originalCreate = URL.createObjectURL
+    const originalRevoke = URL.revokeObjectURL
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL })
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeObjectURL })
+    try {
+      const wrapper = mountView()
+      await flushPromises()
+      await clickButtonByText(wrapper, 'asyncImage.actions.create')
+      await flushPromises()
+      await clickButtonByText(wrapper, 'asyncImage.create.edit')
+      await flushPromises()
+      await wrapper.get('.base-dialog textarea').setValue('edit this')
+
+      const referenceInput = wrapper.get('.base-dialog input[type="file"][multiple]')
+      const maskInput = wrapper.get('.base-dialog input[type="file"]:not([multiple])')
+      const setFiles = async (input: typeof referenceInput, files: unknown[]) => {
+        Object.defineProperty(input.element, 'files', { configurable: true, value: files })
+        await input.trigger('change')
+        await flushPromises()
+      }
+      const file = (name: string, type: string, size: number) => ({ name, type, size } as unknown as File)
+
+      await wrapper.get('.base-dialog form').trigger('submit.prevent')
+      await flushPromises()
+      expect(showError).toHaveBeenLastCalledWith('asyncImage.create.referenceImageRequired')
+
+      await setFiles(referenceInput, [file('note.txt', 'text/plain', 10)])
+      expect(showError).toHaveBeenLastCalledWith('asyncImage.create.invalidUploadType')
+      await setFiles(referenceInput, [file('big.png', 'image/png', 21 * 1024 * 1024)])
+      expect(showError).toHaveBeenLastCalledWith('asyncImage.create.uploadFileTooLarge')
+      await setFiles(referenceInput, [
+        file('a.png', 'image/png', 15 * 1024 * 1024),
+        file('b.png', 'image/png', 15 * 1024 * 1024),
+        file('c.png', 'image/png', 15 * 1024 * 1024),
+      ])
+      expect(showError).toHaveBeenLastCalledWith('asyncImage.create.uploadTotalTooLarge')
+      await setFiles(referenceInput, Array.from({ length: 5 }, (_, index) => file(`f${index}.png`, 'image/png', 10)))
+      expect(showError).toHaveBeenLastCalledWith('asyncImage.create.referenceImageLimit')
+
+      const first = file('one.png', 'image/png', 100)
+      const second = file('two.png', 'image/png', 100)
+      await setFiles(referenceInput, [first, second])
+      expect(createObjectURL).toHaveBeenCalledTimes(2)
+      expect(wrapper.text()).toContain('one.png')
+      await setFiles(maskInput, [file('mask.jpg', 'image/jpeg', 100)])
+      expect(showError).toHaveBeenLastCalledWith('asyncImage.create.invalidUploadType')
+      const mask = file('mask.png', 'image/png', 100)
+      await setFiles(maskInput, [mask])
+      expect(createObjectURL).toHaveBeenCalledTimes(3)
+      expect(wrapper.text()).toContain('mask.png')
+
+      // Removing the first reference image also drops its mask.
+      await wrapper.get('button[title="asyncImage.create.removeReferenceImage"]').trigger('click')
+      await flushPromises()
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-1')
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-3')
+      expect(wrapper.text()).not.toContain('mask.png')
+
+      // Re-add a reference and mask, then submit the edit request.
+      await setFiles(referenceInput, [file('three.png', 'image/png', 100)])
+      await setFiles(maskInput, [mask])
+      await wrapper.get('.base-dialog form').trigger('submit.prevent')
+      await flushPromises()
+      expect(submitAsyncImageEdit).toHaveBeenCalledWith('sk-selected-key', expect.objectContaining({
+        model: 'gemini-2.5-flash-image',
+        prompt: 'edit this',
+        size: '1K',
+        aspect_ratio: '1:1',
+        images: expect.any(Array),
+        mask: expect.anything(),
+      }))
+      const payload = vi.mocked(submitAsyncImageEdit).mock.calls[0]![1] as { images: File[]; mask: File }
+      expect(payload.images.map(image => image.name)).toEqual(['two.png', 'three.png'])
+      expect(payload.mask.name).toBe('mask.png')
+      expect(showSuccess).toHaveBeenCalledWith('asyncImage.create.submitted')
+      wrapper.unmount()
+    } finally {
+      if (originalCreate === undefined) delete (URL as any).createObjectURL
+      else Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: originalCreate })
+      if (originalRevoke === undefined) delete (URL as any).revokeObjectURL
+      else Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: originalRevoke })
+    }
+  })
+
+  it('keeps the newest task detail, survives rejected polling, and stops thumbnail polling outside its window', async () => {
+    const taskA = { ...completedTask, task_id: 'task-a', id: 'task-a' }
+    const taskB = { ...completedTask, task_id: 'task-b', id: 'task-b' }
+    listUserImageTasks.mockResolvedValue({ object: 'list', data: [taskA, taskB], has_more: false })
+    let resolveA!: (value: unknown) => void
+    getUserImageTask
+      .mockReturnValueOnce(new Promise(resolve => { resolveA = resolve }))
+      .mockResolvedValueOnce(taskB)
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.get('[data-testid="view-task-task-a"]').trigger('click')
+    await wrapper.get('[data-testid="view-task-task-b"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.base-dialog').text()).toContain('task-b')
+    resolveA(taskA)
+    await flushPromises()
+    expect(wrapper.get('.base-dialog').text()).toContain('task-b')
+    expect(wrapper.get('.base-dialog').text()).not.toContain('task-a')
+    wrapper.unmount()
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    getUserImageTask.mockClear()
+    const processing = { ...completedTask, task_id: 'poll-task', id: 'poll-task', status: 'processing', completed_at: undefined }
+    listUserImageTasks.mockResolvedValue({ object: 'list', data: [processing], has_more: false })
+    getUserImageTask.mockRejectedValue(new Error('poll failed'))
+    const polling = mountView()
+    await flushPromises()
+    vi.advanceTimersByTime(3000)
+    await flushPromises()
+    expect(getUserImageTask).toHaveBeenCalledTimes(1)
+    expect(polling.find('[data-task-id="poll-task"]').exists()).toBe(true)
+    expect(showError).toHaveBeenCalledTimes(0)
+    polling.unmount()
+
+    const staleThumbnail = {
+      ...completedTask,
+      task_id: 'old-thumb',
+      id: 'old-thumb',
+      thumbnail_pending: true,
+      completed_at: Math.floor(Date.now() / 1000) - 130,
+    }
+    listUserImageTasks.mockResolvedValue({ object: 'list', data: [staleThumbnail], has_more: false })
+    const noPoll = mountView()
+    await flushPromises()
+    expect(vi.getTimerCount()).toBe(0)
+    noPoll.unmount()
   })
 })

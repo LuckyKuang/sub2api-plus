@@ -386,4 +386,386 @@ describe('BatchImageGuideView', () => {
     expect(modelSelect.text()).not.toContain('old-model')
     expect(mocks.showError).not.toHaveBeenCalled()
   })
+
+  it('applies, resets and paginates filters, and reports job load failure and empty key lists', async () => {
+    mocks.listKeys.mockResolvedValue({ items: [apiKey(1), apiKey(2)], total: 2 })
+    mocks.listJobs.mockImplementation((key: string) => Promise.resolve(jobsResponse([
+      job({ id: key === 'key-1' ? 'a' : 'b', task_name: key === 'key-1' ? 'Cat task' : 'Dog task', status: 'completed', success_count: 1, actual_cost: 0.1 }),
+    ], key === 'key-1')))
+    const wrapper = mountView()
+    await flushPromises()
+    await flushPromises()
+    expect(mocks.listJobs).toHaveBeenCalledTimes(2)
+    expect(wrapper.findAll('.batch-record')).toHaveLength(2)
+
+    await wrapper.get('.batch-search').setValue('cat')
+    wrapper.findComponent({ name: 'SearchInput' }).vm.$emit('search')
+    await flushPromises()
+    expect(mocks.listJobs.mock.calls.some(call => call[0] === 'key-2' && call[1].taskName === 'cat')).toBe(true)
+
+    const selects = wrapper.findAll('.filter-bar select')
+    await selects[0]!.setValue('1')
+    await flushPromises()
+    expect(mocks.listJobs).toHaveBeenLastCalledWith('key-1', expect.objectContaining({ taskName: 'cat' }))
+
+    await selects[1]!.setValue('completed')
+    await flushPromises()
+    await selects[2]!.setValue('true')
+    await flushPromises()
+    expect(mocks.listJobs).toHaveBeenLastCalledWith('key-1', expect.objectContaining({
+      taskName: 'cat', status: 'completed', downloaded: 'true', cursor: '0',
+    }))
+
+    const pagination = wrapper.findComponent({ name: 'Pagination' })
+    pagination.vm.$emit('update:page', 2)
+    await flushPromises()
+    expect(mocks.listJobs).toHaveBeenLastCalledWith('key-1', expect.objectContaining({ cursor: '20' }))
+    const pageCalls = mocks.listJobs.mock.calls.length
+    pagination.vm.$emit('update:page', 2)
+    pagination.vm.$emit('update:page', 0)
+    pagination.vm.$emit('update:page-size', null)
+    pagination.vm.$emit('update:page-size', true)
+    await flushPromises()
+    expect(mocks.listJobs).toHaveBeenCalledTimes(pageCalls)
+
+    pagination.vm.$emit('update:page-size', '50')
+    await flushPromises()
+    expect(mocks.listJobs).toHaveBeenLastCalledWith('key-1', expect.objectContaining({ limit: 50, cursor: '0' }))
+
+    await wrapper.findAll('button').find(button => button.text() === 'common.reset')!.trigger('click')
+    await flushPromises()
+    expect(mocks.listJobs.mock.calls.at(-1)![1]).toEqual({ limit: 50, cursor: '0' })
+
+    mocks.listJobs.mockRejectedValueOnce(new Error('jobs failed'))
+    await wrapper.get('button[title="common.refresh"]').trigger('click')
+    await flushPromises()
+    await flushPromises()
+    expect(mocks.showError).toHaveBeenCalledWith('jobs failed')
+    expect(wrapper.getComponent(DataTableStub).props('loading')).toBe(false)
+    wrapper.unmount()
+
+    mocks.listKeys.mockResolvedValueOnce({ items: [], total: 0 })
+    mocks.listJobs.mockClear()
+    const empty = mountView()
+    await flushPromises()
+    await flushPromises()
+    expect(mocks.listJobs).not.toHaveBeenCalled()
+    expect(empty.getComponent(DataTableStub).props('data')).toEqual([])
+  })
+
+  it('validates prompts and reference image uploads, including model limits and base64 payloads', async () => {
+    class MockFileReader {
+      result: string | null = null
+      onload: (() => void) | null = null
+      onerror: (() => void) | null = null
+      readAsDataURL(file: File) {
+        this.result = `data:${file.type};base64,QUJD`
+        this.onload?.()
+      }
+    }
+    vi.stubGlobal('FileReader', MockFileReader)
+    try {
+      mocks.listModels.mockResolvedValue({ object: 'list', data: [
+        { id: 'gemini-2.5-flash-image', object: 'model', provider: 'gemini_api' },
+        { id: 'gemini-2.5-flash', object: 'model', provider: 'gemini_api' },
+      ] })
+      const wrapper = mountView()
+      await flushPromises()
+      const create = await openCreate(wrapper)
+      await flushPromises()
+
+      await create.get('form').trigger('submit.prevent')
+      await flushPromises()
+      expect(mocks.showError).toHaveBeenLastCalledWith('batchImage.messages.promptRequired')
+
+      const selects = create.findAll('select')
+      expect((selects[1]!.element as HTMLSelectElement).value).toBe('gemini-2.5-flash-image')
+      await create.get('textarea').setValue('  first prompt  ')
+      await create.get('input[placeholder="batchImage.create.customIdPlaceholder"]').setValue('img_001')
+      await create.findAll('button').find(button => button.text() === 'common.add')!.trigger('click')
+      await flushPromises()
+      expect(create.text()).toContain('img_001')
+      expect(create.text()).toContain('first prompt')
+
+      await create.get('textarea').setValue('second prompt')
+      await create.get('input[placeholder="batchImage.create.customIdPlaceholder"]').setValue('img_001')
+      await create.findAll('select')[3]!.setValue('2')
+      await create.findAll('button').find(button => button.text() === 'common.add')!.trigger('click')
+      await flushPromises()
+      expect(create.text()).toContain('img_001_2')
+      expect(create.text()).toContain('x2')
+
+      const fileInput = create.get('input[type="file"]')
+      const setFiles = async (files: unknown[]) => {
+        Object.defineProperty(fileInput.element, 'files', { configurable: true, value: files })
+        await fileInput.trigger('change')
+        await flushPromises()
+      }
+      const file = (name: string, type: string, size: number) => ({ name, type, size } as unknown as File)
+
+      await setFiles([file('bad.txt', 'text/plain', 10)])
+      expect(mocks.showError).toHaveBeenLastCalledWith('batchImage.create.refFormatUnsupported')
+      await setFiles([file('big.png', 'image/png', 11 * 1024 * 1024)])
+      expect(mocks.showError).toHaveBeenLastCalledWith('batchImage.create.refFileTooLarge')
+      await setFiles([
+        file('a.png', 'image/png', 100), file('b.png', 'image/png', 100),
+        file('c.png', 'image/png', 100), file('d.png', 'image/png', 100),
+      ])
+      expect(mocks.showError).toHaveBeenLastCalledWith('batchImage.create.refLimitExceededIgnored')
+      expect(create.text()).toContain('a.png')
+      expect(create.findAll('button[title="batchImage.create.removeReferenceImage"]')).toHaveLength(3)
+      expect(fileInput.attributes('disabled')).toBeDefined()
+      Object.defineProperty(fileInput.element, 'files', { configurable: true, value: [file('extra.png', 'image/png', 100)] })
+      await (wrapper.vm as any).handleReferenceImageFiles({ target: fileInput.element })
+      await flushPromises()
+      expect(mocks.showError).toHaveBeenLastCalledWith('batchImage.create.refLimitReached')
+
+      await create.findAll('button[title="batchImage.create.removeReferenceImage"]')[0]!.trigger('click')
+      await flushPromises()
+      expect(create.findAll('button[title="batchImage.create.removeReferenceImage"]')).toHaveLength(2)
+
+      // A model without reference support clears drafts and rejects new uploads.
+      await create.findAll('select')[1]!.setValue('gemini-2.5-flash')
+      await flushPromises()
+      expect(create.findAll('button[title="batchImage.create.removeReferenceImage"]')).toHaveLength(0)
+      Object.defineProperty(fileInput.element, 'files', { configurable: true, value: [file('nope.png', 'image/png', 100)] })
+      await (wrapper.vm as any).handleReferenceImageFiles({ target: fileInput.element })
+      await flushPromises()
+      expect(mocks.showError).toHaveBeenLastCalledWith('batchImage.create.modelNoReferenceImages')
+
+      await create.findAll('select')[1]!.setValue('gemini-2.5-flash-image')
+      await flushPromises()
+      await setFiles([file('ref.png', 'image/png', 100)])
+      await create.get('textarea').setValue('third prompt')
+      await create.findAll('button').find(button => button.text() === 'common.add')!.trigger('click')
+      await flushPromises()
+      await create.findAll('button').find(button => button.text() === 'batchImage.actions.submitJob')!.trigger('click')
+      await flushPromises()
+      const submittedItems = mocks.submitJob.mock.calls[0]![1].items
+      expect(submittedItems[0]).toEqual({ custom_id: 'img_001', prompt: 'first prompt' })
+      expect(submittedItems[1]).toEqual({ custom_id: 'img_001_2', prompt: 'second prompt', output_count: 2 })
+      expect(submittedItems[2]).toEqual({
+        custom_id: expect.stringMatching(/^img_/),
+        prompt: 'third prompt',
+        reference_images: [expect.objectContaining({ id: 'ref.png', mime_type: 'image/png', data: 'QUJD' })],
+      })
+      wrapper.unmount()
+
+      mocks.listModels.mockRejectedValueOnce(new Error('models failed'))
+      const failedModels = mountView()
+      await flushPromises()
+      const failedCreate = await openCreate(failedModels)
+      await flushPromises()
+      expect(failedCreate.text()).toContain('models failed')
+      failedModels.unmount()
+
+      mocks.listModels.mockResolvedValue({ object: 'list', data: [] })
+      const noModels = mountView()
+      await flushPromises()
+      const noModelCreate = await openCreate(noModels)
+      await flushPromises()
+      expect(noModelCreate.text()).toContain('batchImage.messages.noModelsHint')
+      await noModelCreate.get('textarea').setValue('prompt without model')
+      await noModelCreate.get('form').trigger('submit.prevent')
+      await flushPromises()
+      expect(mocks.showError).toHaveBeenLastCalledWith('batchImage.messages.noModelsForKey')
+      noModels.unmount()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('loads detail items, previews, popovers, retries failed items, and handles detail errors', async () => {
+    const partial = job({ id: 'partial', status: 'completed', item_count: 2, success_count: 1, fail_count: 1, actual_cost: 0.2 })
+    mocks.listJobs.mockResolvedValue(jobsResponse([partial]))
+    mocks.listItems.mockResolvedValue({ object: 'list', data: [
+      { custom_id: 'img_001', prompt_preview: 'first prompt', status: 'succeeded', image_count: 1 },
+      { custom_id: 'img_002', prompt_preview: 'second prompt', status: 'failed', image_count: 0, error: { code: 'EMPTY_IMAGE_OUTPUT', message: 'empty' } },
+      { custom_id: 'img_003', prompt_preview: 'third prompt', status: 'failed', image_count: 0 },
+    ], has_more: false })
+    mocks.getJob.mockResolvedValue(partial)
+    const createObjectURL = vi.fn(() => 'blob:preview-1')
+    const revokeObjectURL = vi.fn()
+    const originalCreate = URL.createObjectURL
+    const originalRevoke = URL.revokeObjectURL
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL })
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeObjectURL })
+    const originalBitmap = (window as any).createImageBitmap
+    ;(window as any).createImageBitmap = vi.fn().mockResolvedValue({ width: 10, height: 10, close: vi.fn() })
+    try {
+      const wrapper = mountView()
+      await flushPromises()
+      const detail = await openRunningDetail(wrapper)
+      await flushPromises()
+      expect(detail.text()).toContain('img_001')
+      expect(detail.text()).toContain('batchImage.itemStatus.succeeded')
+      expect(detail.text()).toContain('batchImage.itemResult.emptyImageOutput')
+      expect(detail.text()).toContain('batchImage.itemResult.noUsableImage')
+
+      // Prompt popover opens on click and copies the full prompt.
+      await detail.get('.batch-prompt-trigger').trigger('click')
+      await flushPromises()
+      const popover = document.body.querySelector('.batch-prompt-popover')
+      expect(popover).toBeTruthy()
+      expect(popover?.textContent).toContain('first prompt')
+      ;(popover?.querySelector('button') as HTMLButtonElement).click()
+      expect(mocks.copyToClipboard).toHaveBeenCalledWith('first prompt', 'batchImage.promptPopover.copied')
+      window.dispatchEvent(new Event('resize'))
+      await flushPromises()
+      expect(document.body.querySelector('.batch-prompt-popover')).toBeNull()
+
+      // Preview loads on demand, zooms, and recovers from a broken image.
+      mocks.getItemContent.mockResolvedValue(new Blob(['image']))
+      await detail.get('button[title="batchImage.detail.previewLoad"]').trigger('click')
+      await flushPromises()
+      await flushPromises()
+      expect(mocks.getItemContent).toHaveBeenCalledWith('key-1', 'partial', 'img_001', 0)
+      expect(detail.find('img').attributes('src')).toBe('blob:preview-1')
+      await detail.get('button[title^="batchImage.detail.previewZoom"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.find('[data-dialog="img_001"]').exists()).toBe(true)
+      await wrapper.get('[data-dialog="img_001"] .close-dialog').trigger('click')
+      await detail.get('img').trigger('error')
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:preview-1')
+      expect(detail.find('button[title="batchImage.detail.previewReload"]').exists()).toBe(true)
+
+      // Refresh errors surface separately for job refresh and item loading.
+      mocks.getJob.mockRejectedValueOnce(new Error('refresh failed'))
+      mocks.listItems.mockRejectedValueOnce(new Error('items failed'))
+      await detail.findAll('button').find(button => button.text() === 'common.refresh')!.trigger('click')
+      await flushPromises()
+      expect(mocks.showError).toHaveBeenCalledWith('refresh failed')
+      expect(mocks.showError).toHaveBeenCalledWith('items failed')
+
+      // Retrying reuses loaded failed items and submits a child retry batch.
+      mocks.listItems.mockResolvedValue({ object: 'list', data: [
+        { custom_id: 'img_002', prompt_preview: 'retry me', status: 'failed', image_count: 0 },
+      ], has_more: false })
+      await detail.findAll('button').find(button => button.text() === 'common.refresh')!.trigger('click')
+      await flushPromises()
+      const retryJob = job({ id: 'retry-1', parent_batch_id: 'partial', task_name: 'Retry child' })
+      mocks.submitJob.mockResolvedValueOnce(retryJob)
+      await detail.findAll('button').find(button => button.text() === 'batchImage.actions.retryFailedItems')!.trigger('click')
+      await flushPromises()
+      expect(mocks.submitJob).toHaveBeenCalledWith('key-1', expect.objectContaining({
+        model: 'gemini-2.5-flash-image',
+        parent_batch_id: 'partial',
+        provider: 'gemini_api',
+        items: [{ custom_id: expect.stringMatching(/^img_002_retry_/), prompt: 'retry me' }],
+      }), expect.stringMatching(/^sub2api-ui-retry-partial-/))
+      expect(mocks.showSuccess).toHaveBeenCalledWith('batchImage.messages.retrySubmitted')
+      wrapper.unmount()
+
+      // Missing prompts and failed retry/cancel/delete errors are reported.
+      mocks.listItems.mockResolvedValue({ object: 'list', data: [
+        { custom_id: 'img_003', prompt_preview: '', status: 'failed', image_count: 0 },
+      ], has_more: false })
+      mocks.getJob.mockResolvedValue(partial)
+      const second = mountView()
+      await flushPromises()
+      const secondDetail = await openRunningDetail(second)
+      await flushPromises()
+      await secondDetail.findAll('button').find(button => button.text() === 'batchImage.actions.retryFailedItems')!.trigger('click')
+      await flushPromises()
+      expect(mocks.showError).toHaveBeenCalledWith('batchImage.messages.retryMissingPrompts')
+
+      mocks.submitJob.mockRejectedValueOnce(new Error('retry rejected'))
+      mocks.listItems.mockResolvedValue({ object: 'list', data: [
+        { custom_id: 'img_004', prompt_preview: 'retry prompt', status: 'failed', image_count: 0 },
+      ], has_more: false })
+      await secondDetail.findAll('button').find(button => button.text() === 'common.refresh')!.trigger('click')
+      await flushPromises()
+      await secondDetail.findAll('button').find(button => button.text() === 'batchImage.actions.retryFailedItems')!.trigger('click')
+      await flushPromises()
+      expect(mocks.showError).toHaveBeenLastCalledWith('retry rejected')
+
+      mocks.cancelJob.mockRejectedValueOnce(new Error('cancel rejected'))
+      vi.spyOn(window, 'confirm').mockReturnValue(true)
+      mocks.getJob.mockResolvedValueOnce({ ...partial, status: 'running' })
+      await secondDetail.findAll('button').find(button => button.text() === 'common.refresh')!.trigger('click')
+      await flushPromises()
+      await secondDetail.findAll('button').find(button => button.text() === 'batchImage.actions.cancelJob')!.trigger('click')
+      await flushPromises()
+      expect(mocks.showError).toHaveBeenLastCalledWith('cancel rejected')
+      second.unmount()
+    } finally {
+      if (originalCreate === undefined) delete (URL as any).createObjectURL
+      else Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: originalCreate })
+      if (originalRevoke === undefined) delete (URL as any).revokeObjectURL
+      else Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: originalRevoke })
+      if (originalBitmap === undefined) delete (window as any).createImageBitmap
+      else (window as any).createImageBitmap = originalBitmap
+    }
+  })
+
+  it('bulk downloads and deletes selected records, reports failures, and copies guide instructions', async () => {
+    const completed = job({ id: 'done-1', status: 'completed', success_count: 2, actual_cost: 0.2 })
+    const failed = job({ id: 'failed-1', status: 'failed', success_count: 0, fail_count: 1, actual_cost: 0 })
+    mocks.listJobs.mockResolvedValue(jobsResponse([completed, failed]))
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const wrapper = mountView()
+    await flushPromises()
+
+    const selects = wrapper.findAll('.batch-cell-select input')
+    await selects[0]!.setValue(true)
+    await selects[1]!.setValue(true)
+    expect(wrapper.findAll('button').some(button => button.text() === 'batchImage.actions.downloadSelected')).toBe(true)
+    expect(wrapper.findAll('button').some(button => button.text() === 'batchImage.actions.deleteRecords')).toBe(true)
+
+    await wrapper.findAll('button').find(button => button.text() === 'batchImage.actions.downloadSelected')!.trigger('click')
+    await flushPromises()
+    expect(mocks.downloadJob).toHaveBeenCalledTimes(1)
+    expect(mocks.downloadJob).toHaveBeenCalledWith('key-1', 'done-1')
+    expect(mocks.saveBlob).toHaveBeenCalledWith(expect.any(Blob), 'done-1.zip')
+    expect(mocks.showSuccess).toHaveBeenCalledWith('batchImage.messages.batchDownloadStarted')
+    expect(wrapper.findAll('.batch-cell-downloaded')[0]!.text()).not.toBe('batchImage.list.notDownloaded')
+
+    mocks.downloadJob.mockRejectedValueOnce(new Error('bulk download failed'))
+    await wrapper.findAll('button').find(button => button.text() === 'batchImage.actions.downloadSelected')!.trigger('click')
+    await flushPromises()
+    expect(mocks.showError).toHaveBeenLastCalledWith('bulk download failed')
+
+    const deleteSelected = wrapper.findAll('button').find(button => button.text() === 'batchImage.actions.deleteRecords')!
+    await deleteSelected.trigger('click')
+    expect(mocks.deleteJob).not.toHaveBeenCalled()
+    confirm.mockReturnValue(true)
+    mocks.deleteJob.mockRejectedValueOnce(new Error('bulk delete failed'))
+    await deleteSelected.trigger('click')
+    await flushPromises()
+    expect(mocks.showError).toHaveBeenLastCalledWith('bulk delete failed')
+
+    mocks.deleteJob.mockResolvedValue(undefined)
+    mocks.deleteJob.mockClear()
+    await deleteSelected.trigger('click')
+    await flushPromises()
+    expect(mocks.deleteJob).toHaveBeenCalledTimes(2)
+    expect(mocks.deleteJob).toHaveBeenCalledWith('key-1', 'done-1')
+    expect(mocks.deleteJob).toHaveBeenCalledWith('key-1', 'failed-1')
+    expect(mocks.showSuccess).toHaveBeenCalledWith('batchImage.messages.deleted')
+    expect(wrapper.findAll('.batch-record')).toHaveLength(0)
+
+    await wrapper.findAll('button').find(button => button.text() === 'batchImage.actions.usageGuide')!.trigger('click')
+    const guide = dialog(wrapper, 'batchImage.guide.title')
+    expect(guide.text()).toContain('batchImage.guide.skillTitle')
+    await guide.findAll('button').find(button => button.text() === 'batchImage.actions.copyInstruction')!.trigger('click')
+    expect(mocks.copyToClipboard).toHaveBeenCalledWith(expect.stringContaining('sub2api-batch-image'), 'batchImage.messages.copiedInstruction')
+    await guide.findAll('button').find(button => button.text() === 'common.close')!.trigger('click')
+    expect(wrapper.find('[data-dialog="batchImage.guide.title"]').exists()).toBe(false)
+    wrapper.unmount()
+
+    // Row-level delete/retry menu errors and success.
+    mocks.listJobs.mockResolvedValue(jobsResponse([failed]))
+    const failedWrapper = mountView()
+    await flushPromises()
+    await failedWrapper.get('button[title="batchImage.actions.moreActions"]').trigger('click')
+    const deleteButton = Array.from(document.body.querySelectorAll('button'))
+      .find(button => button.textContent?.includes('batchImage.actions.deleteRecords')) as HTMLButtonElement
+    expect(deleteButton).toBeTruthy()
+    confirm.mockReturnValue(true)
+    mocks.deleteJob.mockRejectedValueOnce(new Error('delete rejected'))
+    deleteButton.click()
+    await flushPromises()
+    expect(mocks.showError).toHaveBeenLastCalledWith('delete rejected')
+    failedWrapper.unmount()
+  })
 })

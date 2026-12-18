@@ -208,6 +208,8 @@ const DataTableStub = {
         <slot name="cell-name" :value="row.name" :row="row" />
         <slot name="cell-key" :value="row.key" :row="row" />
         <div data-test="key-status"><slot name="cell-status" :value="row.status" :row="row" /></div>
+        <div data-test="key-group"><slot name="cell-group" :row="row" /></div>
+        <div data-test="key-rate-limit"><slot name="cell-rate_limit" :row="row" /></div>
         <slot name="cell-actions" :row="row" />
         <div data-test="current-concurrency">
           <slot name="cell-current_concurrency" :value="row.current_concurrency" :row="row" />
@@ -351,6 +353,8 @@ describe('user KeysView column settings', () => {
     getKeyById.mockReset().mockResolvedValue({ ...createApiKey(), group_binding_mode: 'custom', aggregate_group_ids: [1, 2] })
     updateKey.mockReset()
     vi.mocked(keysAPI.create).mockReset()
+    vi.mocked(keysAPI.toggleStatus).mockReset()
+    vi.mocked(keysAPI.delete).mockReset()
     getPublicSettings.mockReset()
     getDashboardApiKeysUsage.mockReset()
     getAvailableGroups.mockReset()
@@ -1175,5 +1179,288 @@ describe('user KeysView column settings', () => {
       expect(wrapper.get('[data-test="usage"]').text()).toContain('$0.0000')
       consoleError.mockRestore()
     })
+
+    it('ignores aborted usage requests without logging or surfacing an error', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+      getDashboardApiKeysUsage.mockRejectedValue({ name: 'AbortError' })
+      const wrapper = await mountView()
+      expect(consoleError.mock.calls.some(call => String(call[0]).includes('Failed to load usage stats'))).toBe(false)
+      expect(showError).not.toHaveBeenCalledWith('keys.failedToLoad')
+      consoleError.mockRestore()
+      wrapper.unmount()
+    })
+  })
+
+  it('validates custom keys and submits IP restrictions, quota, rate limits, and expiration', async () => {
+    getAvailableGroups.mockResolvedValue([{ id: 1, name: 'Anthropic', platform: 'anthropic', rate_multiplier: 1, subscription_type: 'standard' }])
+    vi.mocked(keysAPI.create).mockResolvedValue({ ...createApiKey(), group_id: 1 })
+    isCurrentStep.mockReturnValue(true)
+    const wrapper = await mountView()
+    await wrapper.get('[data-tour="keys-create-btn"]').trigger('click')
+    await wrapper.get('[data-tour="key-form-name"]').setValue('Custom key')
+    wrapper.findComponent('[data-tour="key-form-group"]').vm.$emit('update:modelValue', 1)
+    await nextTick()
+
+    const toggles = wrapper.findAllComponents({ name: 'Toggle' })
+    await toggles[0]!.find('button').trigger('click')
+    await nextTick()
+    const customInput = wrapper.get('input[placeholder="keys.customKeyPlaceholder"]')
+    await wrapper.get('#key-form').trigger('submit')
+    expect(showError).toHaveBeenLastCalledWith('keys.customKeyRequired')
+
+    await customInput.setValue('short')
+    expect(wrapper.text()).toContain('keys.customKeyTooShort')
+    await wrapper.get('#key-form').trigger('submit')
+    expect(showError).toHaveBeenLastCalledWith('keys.customKeyTooShort')
+
+    await customInput.setValue('invalid key with spaces!')
+    expect(wrapper.text()).toContain('keys.customKeyInvalidChars')
+    await wrapper.get('#key-form').trigger('submit')
+    expect(showError).toHaveBeenLastCalledWith('keys.customKeyInvalidChars')
+
+    await customInput.setValue('valid_custom_key_123')
+    await toggles[1]!.find('button').trigger('click')
+    await nextTick()
+    await wrapper.get('textarea[placeholder="keys.ipWhitelistPlaceholder"]').setValue(' 1.2.3.4 \n\n 5.6.7.8 ')
+    await wrapper.get('textarea[placeholder="keys.ipBlacklistPlaceholder"]').setValue('\n 9.9.9.9 ')
+
+    await toggles[2]!.find('button').trigger('click')
+    await nextTick()
+    await wrapper.get('input[placeholder="keys.quotaAmountPlaceholder"]').setValue('25')
+    const rateInputs = wrapper.findAll('input[placeholder="0"]')
+    await rateInputs[0]!.setValue('10')
+    await rateInputs[1]!.setValue('20')
+    await rateInputs[2]!.setValue('30')
+
+    await toggles[3]!.find('button').trigger('click')
+    await nextTick()
+    await wrapper.findAll('button').find(button => button.text().includes('keys.expiresInDays'))!.trigger('click')
+    await nextTick()
+    await wrapper.get('#key-form').trigger('submit')
+    await flushPromises()
+
+    expect(keysAPI.create).toHaveBeenCalledOnce()
+    expect(vi.mocked(keysAPI.create).mock.calls[0]).toEqual([
+      'Custom key',
+      1,
+      'valid_custom_key_123',
+      ['1.2.3.4', '5.6.7.8'],
+      ['9.9.9.9'],
+      25,
+      7,
+      { rate_limit_5h: 10, rate_limit_1d: 20, rate_limit_7d: 30 },
+      { conversion_enabled: false, default_client: '', default_endpoint: '' },
+      undefined,
+    ])
+    expect(showSuccess).toHaveBeenCalledWith('keys.keyCreatedSuccess')
+    expect(nextStep).toHaveBeenCalledWith(500)
+    expect(listKeys).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-tour="key-form-name"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('copies keys with a timed indicator and handles row status, delete, and rate-limit reset errors', async () => {
+    const key: ApiKey = {
+      ...createApiKey(),
+      group_id: 1,
+      quota: 10,
+      quota_used: 5,
+      rate_limit_5h: 10,
+      rate_limit_1d: 20,
+      rate_limit_7d: 30,
+      usage_5h: 1,
+      usage_1d: 2,
+      usage_7d: 3,
+      reset_5h_at: new Date(Date.now() + 30 * 60_000).toISOString(),
+      reset_1d_at: new Date(Date.now() - 1000).toISOString(),
+      reset_7d_at: new Date(Date.now() + 2 * 86_400_000 + 3 * 3_600_000).toISOString(),
+      group: { id: 1, name: 'G', platform: 'anthropic', rate_multiplier: 1, subscription_type: 'standard' },
+    }
+    listKeys.mockResolvedValue({ items: [key], total: 1, page: 1, page_size: 20, pages: 1 })
+    localStorage.setItem('api-key-hidden-columns', JSON.stringify(['id', 'last_used_at', 'last_used_ip']))
+    localStorage.setItem('api-key-column-settings-version', '3')
+    copyToClipboard.mockResolvedValue(true)
+    vi.mocked(keysAPI.toggleStatus).mockResolvedValue(undefined as any)
+    vi.mocked(keysAPI.delete).mockResolvedValue(undefined as any)
+    updateKey.mockResolvedValue({ ...key, status: 'active' })
+    const wrapper = await mountView()
+
+    expect(wrapper.text()).toContain('keys.resetNow')
+    expect(wrapper.text()).toContain('d ')
+    expect(wrapper.text()).toContain('m')
+
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    try {
+      await wrapper.get('button[title="keys.copyToClipboard"]').trigger('click')
+      await flushPromises()
+      expect(copyToClipboard).toHaveBeenCalledWith('sk-test-key', 'keys.copied')
+      expect(wrapper.get('button[title="keys.copied"]').exists()).toBe(true)
+      vi.advanceTimersByTime(800)
+      await nextTick()
+      expect(wrapper.get('button[title="keys.copyToClipboard"]').exists()).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+
+    await openRowMenu(wrapper)
+    await getButtonByText(wrapper, 'keys.disable').trigger('click')
+    await flushPromises()
+    expect(keysAPI.toggleStatus).toHaveBeenCalledWith(1, 'inactive')
+    expect(showSuccess).toHaveBeenCalledWith('keys.keyDisabledSuccess')
+    vi.mocked(keysAPI.toggleStatus).mockRejectedValueOnce(new Error('toggle refused'))
+    await openRowMenu(wrapper)
+    await getButtonByText(wrapper, 'keys.disable').trigger('click')
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('keys.failedToUpdateStatus')
+
+    await openRowMenu(wrapper)
+    await getButtonByText(wrapper, 'common.delete').trigger('click')
+    const deleteDialog = wrapper.findAllComponents({ name: 'ConfirmDialog' })
+      .find(dialog => dialog.props('title') === 'keys.deleteKey')!
+    vi.mocked(keysAPI.delete).mockRejectedValueOnce({ message: 'forbidden delete' })
+    deleteDialog.vm.$emit('confirm')
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('forbidden delete')
+    vi.mocked(keysAPI.delete).mockRejectedValueOnce({})
+    deleteDialog.vm.$emit('confirm')
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('keys.failedToDelete')
+    vi.mocked(keysAPI.delete).mockResolvedValueOnce(undefined as any)
+    deleteDialog.vm.$emit('confirm')
+    await flushPromises()
+    expect(keysAPI.delete).toHaveBeenCalledWith(1)
+    expect(showSuccess).toHaveBeenCalledWith('keys.keyDeletedSuccess')
+
+    await wrapper.get('button[title="keys.resetRateLimitUsage"]').trigger('click')
+    const rateDialog = () => wrapper.findAllComponents({ name: 'ConfirmDialog' })
+      .find(dialog => dialog.props('title') === 'keys.resetRateLimitTitle')!
+    updateKey.mockRejectedValueOnce({ response: { data: { detail: 'rate reset refused' } } })
+    rateDialog().vm.$emit('confirm')
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('rate reset refused')
+    await wrapper.get('button[title="keys.resetRateLimitUsage"]').trigger('click')
+    updateKey.mockRejectedValueOnce({})
+    rateDialog().vm.$emit('confirm')
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('keys.failedToResetRateLimit')
+    await wrapper.get('button[title="keys.resetRateLimitUsage"]').trigger('click')
+    updateKey.mockResolvedValueOnce({ ...key, status: 'active' })
+    rateDialog().vm.$emit('confirm')
+    await flushPromises()
+    expect(updateKey).toHaveBeenLastCalledWith(1, { reset_rate_limit_usage: true })
+    expect(showSuccess).toHaveBeenCalledWith('keys.rateLimitResetSuccess')
+    wrapper.unmount()
+  })
+
+  it('searches and changes groups inline, closes dropdowns on outside clicks, and reports change errors', async () => {
+    const groups = [
+      { id: 1, name: 'Alpha Group', description: 'first', platform: 'anthropic', rate_multiplier: 1, subscription_type: 'standard', peak_rate_enabled: false, peak_start: '', peak_end: '', peak_rate_multiplier: 1 },
+      { id: 2, name: 'Beta Group', description: 'second', platform: 'openai', rate_multiplier: 1, subscription_type: 'standard', peak_rate_enabled: false, peak_start: '', peak_end: '', peak_rate_multiplier: 1 },
+    ]
+    getAvailableGroups.mockResolvedValue(groups as any)
+    listKeys.mockResolvedValue({
+      items: [{ ...createApiKey(), group_id: 1, group: groups[0] as any }],
+      total: 1, page: 1, page_size: 20, pages: 1,
+    })
+    updateKey.mockResolvedValue({ ...createApiKey(), group_id: 2 })
+    const wrapper = await mountView()
+
+    await wrapper.get('button[title="keys.clickToChangeGroup"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="key-inline-group-selector"]').exists()).toBe(true)
+    const search = wrapper.get('input[placeholder="keys.searchGroup"]')
+    await search.setValue('beta')
+    expect(wrapper.find('[data-test="key-inline-group-selector"] button[title="second"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="key-inline-group-selector"] button[title="first"]').exists()).toBe(false)
+    await search.setValue('missing')
+    expect(wrapper.text()).toContain('keys.noGroupFound')
+    await search.setValue('beta')
+    await wrapper.get('[data-test="key-inline-group-selector"] button[title="second"]').trigger('click')
+    await flushPromises()
+    expect(updateKey).toHaveBeenCalledWith(1, { group_id: 2 })
+    expect(showSuccess).toHaveBeenCalledWith('keys.groupChangedSuccess')
+
+    updateKey.mockRejectedValueOnce(new Error('group change refused'))
+    await wrapper.get('button[title="keys.clickToChangeGroup"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('input[placeholder="keys.searchGroup"]').setValue('beta')
+    await wrapper.get('[data-test="key-inline-group-selector"] button[title="second"]').trigger('click')
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('keys.failedToChangeGroup')
+
+    await wrapper.get('button[title="keys.clickToChangeGroup"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="key-inline-group-selector"]').exists()).toBe(true)
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await flushPromises()
+    expect(wrapper.find('[data-test="key-inline-group-selector"]').exists()).toBe(false)
+
+    await wrapper.get('button[title="Column Settings"]').trigger('click')
+    await nextTick()
+    expect(wrapper.findAll('button').some(button => button.text().includes('Rate Limit'))).toBe(true)
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await nextTick()
+    expect(wrapper.findAll('button').some(button => button.text().includes('Rate Limit'))).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('recovers from invalid column storage and reports load failures without crashing', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      localStorage.setItem('api-key-hidden-columns', '{invalid')
+      const wrapper = await mountView()
+      expect(consoleError.mock.calls.some(call => String(call[0]).includes('Failed to load API key table columns'))).toBe(true)
+      expect(visibleColumnKeys(wrapper)).toEqual([
+        'name', 'key', 'group', 'current_concurrency', 'usage', 'expires_at', 'status', 'created_at', 'actions'
+      ])
+      const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => { throw new Error('quota exceeded') })
+      await wrapper.get('button[title="Column Settings"]').trigger('click')
+      await getButtonByText(wrapper, 'Rate Limit').trigger('click')
+      expect(consoleError.mock.calls.some(call => String(call[0]).includes('Failed to save API key table columns'))).toBe(true)
+      expect(visibleColumnKeys(wrapper)).toContain('rate_limit')
+      setItem.mockRestore()
+      wrapper.unmount()
+
+      getPublicSettings.mockRejectedValue(new Error('settings failed'))
+      getUserGroupRates.mockRejectedValue(new Error('rates failed'))
+      getAvailableGroups.mockRejectedValue(new Error('groups failed'))
+      const failedDeps = await mountView()
+      expect(consoleError.mock.calls.some(call => String(call[0]).includes('Failed to load groups'))).toBe(true)
+      expect(consoleError.mock.calls.some(call => String(call[0]).includes('Failed to load user group rates'))).toBe(true)
+      expect(consoleError.mock.calls.some(call => String(call[0]).includes('Failed to load public settings'))).toBe(true)
+      failedDeps.unmount()
+
+      listKeys.mockRejectedValueOnce({ name: 'AbortError' })
+      showError.mockClear()
+      const aborted = await mountView()
+      expect(showError).not.toHaveBeenCalledWith('keys.failedToLoad')
+      aborted.unmount()
+
+      listKeys.mockRejectedValueOnce({ code: 'ERR_CANCELED' })
+      showError.mockClear()
+      const canceled = await mountView()
+      expect(showError).not.toHaveBeenCalledWith('keys.failedToLoad')
+      canceled.unmount()
+
+      listKeys.mockRejectedValueOnce('plain failure')
+      showError.mockClear()
+      const primitives = await mountView()
+      expect(showError).toHaveBeenCalledWith('keys.failedToLoad')
+      primitives.unmount()
+
+      let resolveFirst!: (value: unknown) => void
+      listKeys.mockReturnValueOnce(new Promise(resolve => { resolveFirst = resolve }))
+        .mockResolvedValueOnce({ items: [{ ...createApiKey(), id: 2, name: 'newest' }], total: 1, page: 1, page_size: 20, pages: 1 })
+      const stale = await mountView()
+      await (stale.vm as any).loadApiKeys()
+      await flushPromises()
+      expect(stale.findComponent({ name: 'DataTable' }).props('data')[0].name).toBe('newest')
+      resolveFirst({ items: [createApiKey()], total: 1, page: 1, page_size: 20, pages: 1 })
+      await flushPromises()
+      expect(stale.findComponent({ name: 'DataTable' }).props('data')[0].name).toBe('newest')
+      stale.unmount()
+    } finally {
+      consoleError.mockRestore()
+    }
   })
 })
