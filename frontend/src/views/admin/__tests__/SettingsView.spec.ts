@@ -4338,3 +4338,768 @@ describe("admin SettingsView platform quota matrix", () => {
     expect(quotas["anthropic"]?.["daily"]).toBe(null);
   });
 });
+
+describe("admin SettingsView interactive form coverage", () => {
+  beforeEach(() => {
+    getSettings.mockReset().mockResolvedValue({ ...baseSettingsResponse });
+    updateSettings.mockReset().mockResolvedValue({});
+    getWebSearchEmulationConfig.mockReset().mockResolvedValue({
+      enabled: true,
+      providers: [
+        {
+          type: "tavily",
+          api_key: "",
+          api_key_configured: true,
+          quota_limit: 1000,
+          quota_used: 10,
+          proxy_id: null,
+          subscribed_at: "",
+        },
+      ],
+    });
+    updateWebSearchEmulationConfig.mockReset().mockResolvedValue({ enabled: true, providers: [] });
+    getAdminApiKey.mockReset().mockResolvedValue({ exists: false, masked_key: "" });
+    regenerateAdminApiKey.mockReset();
+    deleteAdminApiKey.mockReset();
+    testSmtpConnection.mockReset();
+    sendTestEmail.mockReset();
+    getGroups.mockReset().mockResolvedValue([]);
+    getProviders.mockReset().mockResolvedValue({ data: [] });
+    listProxies.mockReset().mockResolvedValue({ items: [] });
+    getOverloadCooldownSettings.mockReset().mockResolvedValue({ enabled: true, cooldown_minutes: 10 });
+    updateOverloadCooldownSettings.mockReset().mockImplementation(async payload => payload);
+    getRateLimit429CooldownSettings.mockReset().mockResolvedValue({ enabled: true, cooldown_seconds: 5 });
+    updateRateLimit429CooldownSettings.mockReset().mockImplementation(async payload => payload);
+    getStreamTimeoutSettings.mockReset().mockResolvedValue({ enabled: true, action: "temp_unsched", temp_unsched_minutes: 5, threshold_count: 3, threshold_window_minutes: 10 });
+    updateStreamTimeoutSettings.mockReset().mockImplementation(async payload => payload);
+    getRectifierSettings.mockReset().mockResolvedValue({ enabled: true, thinking_signature_enabled: true, thinking_budget_enabled: true, apikey_signature_enabled: false, apikey_signature_patterns: [] });
+    updateRectifierSettings.mockReset().mockImplementation(async payload => payload);
+    getBetaPolicySettings.mockReset().mockResolvedValue({ rules: [] });
+    updateBetaPolicySettings.mockReset().mockImplementation(async payload => payload);
+    showError.mockReset();
+    showSuccess.mockReset();
+  });
+
+  it("edits every settings control and blocks an invalid combined draft from persisting", async () => {
+    const wrapper = mountView();
+    try {
+      await flushPromises();
+      const form = wrapper.get("form");
+
+      const toggled = new WeakSet<Element>();
+      for (let pass = 0; pass < 4; pass += 1) {
+        const boxes = form.findAll('input[type="checkbox"]');
+        let changed = false;
+        for (const box of boxes) {
+          if (toggled.has(box.element) || box.attributes("disabled") !== undefined) continue;
+          toggled.add(box.element);
+          const input = box.element as HTMLInputElement;
+          await box.setValue(!input.checked);
+          changed = true;
+        }
+        if (!changed) break;
+        await nextTick();
+        await flushPromises();
+      }
+
+      const edited = new WeakSet<Element>();
+      for (let pass = 0; pass < 3; pass += 1) {
+        const controls = form.findAll("input, textarea, select");
+        let changed = false;
+        for (const control of controls) {
+          if (edited.has(control.element)) continue;
+          if (control.attributes("disabled") !== undefined || control.attributes("readonly") !== undefined) continue;
+          const el = control.element as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+          const tag = el.tagName.toLowerCase();
+          if (tag === "input") {
+            const input = el as HTMLInputElement;
+            if (["checkbox", "radio", "file", "color", "hidden", "submit", "button"].includes(input.type)) continue;
+            edited.add(control.element);
+            if (input.type === "number") {
+              const min = input.min !== "" ? Number(input.min) : Number.NEGATIVE_INFINITY;
+              const max = input.max !== "" ? Number(input.max) : Number.POSITIVE_INFINITY;
+              const step = input.step && input.step !== "any" ? Number(input.step) : 1;
+              const current = input.value === "" ? Number.NaN : Number(input.value);
+              let next = Number.isFinite(current) ? current + (Number.isFinite(step) ? step : 1) : 1;
+              if (Number.isFinite(min) && next < min) next = min;
+              if (Number.isFinite(max) && next > max) next = Number.isFinite(min) ? min : max;
+              if (next === current) next = current === 0 ? 1 : 0;
+              await control.setValue(String(Number(next.toFixed(6))));
+            } else if (input.type === "date") {
+              edited.add(control.element);
+              await control.setValue("2026-02-03");
+            } else if (input.type === "time") {
+              edited.add(control.element);
+              await control.setValue("12:34");
+            } else if (input.type === "url") {
+              edited.add(control.element);
+              await control.setValue("https://admin.example.test/settings");
+            } else if (input.type === "email") {
+              edited.add(control.element);
+              await control.setValue("operator@example.test");
+            } else {
+              edited.add(control.element);
+              await control.setValue("updated-value");
+            }
+          } else if (tag === "textarea") {
+            edited.add(control.element);
+            await control.setValue("updated-text");
+          } else {
+            const select = el as HTMLSelectElement;
+            const options = Array.from(select.options).filter(option => !option.disabled);
+            if (options.length === 0) continue;
+            edited.add(control.element);
+            const choice = options.find(option => option.value !== select.value) ?? options[0];
+            await control.setValue(choice.value);
+          }
+          changed = true;
+          await nextTick();
+        }
+        if (!changed) break;
+        await flushPromises();
+      }
+
+      const providerButtons = wrapper.findAll('[data-testid="captcha-provider-tencent"], [data-testid="captcha-provider-aliyun"]');
+      for (const button of providerButtons) await button.trigger("click");
+      await flushPromises();
+
+      // Representative edits are observable in the rendered controls.
+      const editedTextInputs = form.findAll("input").filter(input => input.element.value === "updated-value");
+      expect(editedTextInputs.length).toBeGreaterThan(0);
+
+      await form.trigger("submit.prevent");
+      await flushPromises();
+      // The combined invalid draft is rejected before any backend write.
+      expect(updateSettings).not.toHaveBeenCalled();
+      expect(showError).toHaveBeenCalledWith("admin.settings.features.affiliate.fxInvalid");
+    } finally {
+      wrapper.unmount();
+    }
+  }, 30000);
+});
+
+describe("admin SettingsView web search and policy interactions", () => {
+  beforeEach(() => {
+    getSettings.mockReset().mockResolvedValue({ ...baseSettingsResponse });
+    updateSettings.mockReset().mockResolvedValue({});
+    getWebSearchEmulationConfig.mockReset().mockResolvedValue({ enabled: false, providers: [] });
+    updateWebSearchEmulationConfig.mockReset().mockResolvedValue({ enabled: true, providers: [] });
+    getGroups.mockReset().mockResolvedValue([]);
+    getProviders.mockReset().mockResolvedValue({ data: [] });
+    listProxies.mockReset().mockResolvedValue({ items: [] });
+    getOverloadCooldownSettings.mockReset().mockResolvedValue({ enabled: true, cooldown_minutes: 10 });
+    updateOverloadCooldownSettings.mockReset().mockImplementation(async payload => payload);
+    getRateLimit429CooldownSettings.mockReset().mockResolvedValue({ enabled: true, cooldown_seconds: 5 });
+    updateRateLimit429CooldownSettings.mockReset().mockImplementation(async payload => payload);
+    getStreamTimeoutSettings.mockReset().mockResolvedValue({ enabled: true, action: "temp_unsched", temp_unsched_minutes: 5, threshold_count: 3, threshold_window_minutes: 10 });
+    updateStreamTimeoutSettings.mockReset().mockImplementation(async payload => payload);
+    getRectifierSettings.mockReset().mockResolvedValue({ enabled: true, thinking_signature_enabled: true, thinking_budget_enabled: true, apikey_signature_enabled: false, apikey_signature_patterns: [] });
+    updateRectifierSettings.mockReset().mockImplementation(async payload => payload);
+    getBetaPolicySettings.mockReset().mockResolvedValue({ rules: [] });
+    updateBetaPolicySettings.mockReset().mockImplementation(async payload => payload);
+    showError.mockReset();
+    showSuccess.mockReset();
+  });
+
+  it("expands, edits, tests, resets, and removes web search providers", async () => {
+    getWebSearchEmulationConfig.mockResolvedValue({
+      enabled: true,
+      providers: [
+        { type: "tavily", api_key: "", api_key_configured: true, quota_limit: 1000, quota_used: 950, subscribed_at: 1700000000, proxy_id: null },
+        { type: "brave", api_key: "brave-secret", api_key_configured: false, quota_limit: 100, quota_used: 75, subscribed_at: null, proxy_id: null },
+        { type: "brave", api_key: "", api_key_configured: false, quota_limit: null, quota_used: 0, subscribed_at: null, proxy_id: null }
+      ]
+    });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const testWebSearch = vi.mocked((adminAPI.settings as any).testWebSearchEmulation);
+    const resetWebSearchUsage = vi.mocked((adminAPI.settings as any).resetWebSearchUsage);
+    resetWebSearchUsage.mockReset().mockResolvedValue({});
+    testWebSearch.mockReset();
+    const wrapper = mountView();
+    try {
+      await flushPromises();
+      const section = wrapper.findAll(".card").find(card => card.text().includes("admin.settings.webSearchEmulation.title"));
+      expect(section).toBeDefined();
+
+      const headers = section!.findAll(".cursor-pointer");
+      expect(headers.length).toBeGreaterThanOrEqual(2);
+      await headers[0].trigger("click");
+      await nextTick();
+
+      const showHide = section!.findAll("button").find(btn =>
+        (btn.attributes("title") || "").includes("admin.settings.webSearchEmulation.showApiKey") ||
+        (btn.attributes("title") || "").includes("admin.settings.webSearchEmulation.hideApiKey")
+      );
+      expect(showHide).toBeDefined();
+      await showHide!.trigger("click");
+      await nextTick();
+
+      const apiKeyInput = section!.findAll("input").find(input =>
+        ((input.element as HTMLInputElement).type === "password" || (input.element as HTMLInputElement).type === "text") &&
+        input.attributes("placeholder") !== undefined
+      );
+      expect(apiKeyInput).toBeDefined();
+      await apiKeyInput!.setValue("search-secret");
+      await nextTick();
+      const copyButton = section!.findAll("button").find(btn =>
+        (btn.attributes("title") || "").includes("admin.settings.webSearchEmulation.copyApiKey")
+      );
+      expect(copyButton).toBeDefined();
+      await copyButton!.trigger("click");
+      await flushPromises();
+      expect(writeText).toHaveBeenCalledWith("search-secret");
+      expect(showSuccess).toHaveBeenCalledWith("admin.settings.webSearchEmulation.copied");
+
+      writeText.mockRejectedValueOnce(new Error("clipboard failed"));
+      await copyButton!.trigger("click");
+      await flushPromises();
+      expect(showError).toHaveBeenCalled();
+
+      const providerSelect = section!.findAll("select").find(select =>
+        Array.from((select.element as HTMLSelectElement).options).some(option => option.value === "brave")
+      );
+      expect(providerSelect).toBeDefined();
+      await providerSelect!.setValue("brave");
+      const quotaInput = section!.findAll('input[type="number"]').find(input =>
+        (input.element as HTMLInputElement).placeholder === "∞" || (input.element as HTMLInputElement).value === "1000"
+      );
+      if (quotaInput) await quotaInput.setValue("200");
+
+      const resetButton = section!.findAll("button").find(btn => btn.text().includes("admin.settings.webSearchEmulation.resetUsage"));
+      expect(resetButton).toBeDefined();
+      confirmSpy.mockReturnValueOnce(false);
+      await resetButton!.trigger("click");
+      await flushPromises();
+      expect(resetWebSearchUsage).not.toHaveBeenCalled();
+      confirmSpy.mockReturnValue(true);
+      resetWebSearchUsage.mockRejectedValueOnce(new Error("reset failed"));
+      await resetButton!.trigger("click");
+      await flushPromises();
+      expect(showError).toHaveBeenCalled();
+      await resetButton!.trigger("click");
+      await flushPromises();
+      expect(resetWebSearchUsage).toHaveBeenCalledWith({ provider_type: "brave" });
+
+      const addProvider = section!.findAll("button").find(btn => btn.text().includes("admin.settings.webSearchEmulation.addProvider"));
+      expect(addProvider).toBeDefined();
+      await addProvider!.trigger("click");
+      await nextTick();
+      const removeButtons = section!.findAll("button").filter(btn => btn.text().includes("admin.settings.webSearchEmulation.removeProvider"));
+      expect(removeButtons.length).toBe(4);
+      await removeButtons[removeButtons.length - 1].trigger("click");
+
+      testWebSearch
+        .mockResolvedValueOnce({ provider: "tavily", results: [{ title: "Result", url: "https://example.test", snippet: "Snippet" }] })
+        .mockResolvedValueOnce({ provider: "tavily", results: [] })
+        .mockRejectedValueOnce(new Error("search failed"));
+      const testButton = section!.findAll("button").find(btn => btn.text().trim() === "admin.settings.webSearchEmulation.test");
+      expect(testButton).toBeDefined();
+      await testButton!.trigger("click");
+      await nextTick();
+      const dialogInput = wrapper.findAll("input").find(input =>
+        input.attributes("placeholder") === "admin.settings.webSearchEmulation.testDefaultQuery"
+      );
+      expect(dialogInput).toBeDefined();
+      await dialogInput!.setValue("grok pricing");
+      const dialogTestButton = wrapper.findAll("button").filter(btn => btn.text().trim() === "admin.settings.webSearchEmulation.test").at(-1);
+      expect(dialogTestButton).toBeDefined();
+      await dialogTestButton!.trigger("click");
+      await flushPromises();
+      expect(testWebSearch).toHaveBeenCalledWith("grok pricing");
+      expect(wrapper.text()).toContain("Result");
+      await dialogTestButton!.trigger("click");
+      await flushPromises();
+      expect(wrapper.text()).toContain("admin.settings.webSearchEmulation.testNoResults");
+      await dialogTestButton!.trigger("click");
+      await flushPromises();
+      expect(showError).toHaveBeenCalled();
+      const closeButton = wrapper.findAll("button").find(btn => btn.text() === "common.close");
+      expect(closeButton).toBeDefined();
+      await closeButton!.trigger("click");
+      await nextTick();
+      expect(wrapper.find('[placeholder="admin.settings.webSearchEmulation.testDefaultQuery"]').exists()).toBe(false);
+    } finally {
+      wrapper.unmount();
+    }
+  }, 30000);
+
+  it("edits Claude prompt blocks, beta/fast policy rules, captcha regions, and agreement modes through controls", async () => {
+    getSettings.mockResolvedValueOnce({
+      ...baseSettingsResponse,
+      openai_fast_policy_settings: {
+        rules: [{
+          service_tier: "priority",
+          action: "block",
+          scope: "all",
+          user_ids: [1],
+          error_message: "blocked",
+          model_whitelist: ["gpt-*"],
+          fallback_action: "block",
+          fallback_error_message: "fallback"
+        }]
+      },
+      codex_cli_only_blacklist: JSON.stringify([{ originator: "old-client", ua_contains: ["legacy"] }]),
+      codex_cli_only_whitelist: JSON.stringify([{ originator: "trusted", ua_contains: ["ok"], skip_engine_fingerprint: true }]),
+      account_quota_notify_emails: [{ email: "ops@example.test", disabled: false }],
+      custom_menu_items: [{ id: "m1", label: "Docs", visibility: "all", url: "/docs", icon_svg: "" }, { id: "m2", label: "Status", visibility: "all", url: "/status", icon_svg: "" }],
+      custom_endpoints: [{ name: "Main", endpoint: "https://api.example.test", description: "" }]
+    });
+    getBetaPolicySettings.mockResolvedValueOnce({
+      rules: [{
+        beta_token: "context-1m-2025-08-07",
+        action: "filter",
+        scope: "all",
+        error_message: "",
+        model_whitelist: ["claude-opus-4-6"],
+        fallback_action: "block",
+        fallback_error_message: "fallback"
+      }]
+    });
+    const wrapper = mountView();
+    try {
+      await flushPromises();
+
+      const addBlock = wrapper.findAll("button").find(btn => btn.text().includes("admin.settings.gatewayForwarding.addSystemBlock"));
+      expect(addBlock).toBeDefined();
+      await addBlock!.trigger("click");
+      await nextTick();
+      const blockRoot = wrapper.findAll("div").find(div => div.classes().includes("rounded-lg") && div.text().includes("admin.settings.gatewayForwarding.systemBlockTitle"));
+      expect(blockRoot).toBeDefined();
+      const blockButtons = blockRoot!.findAll("button");
+      for (const button of blockButtons) {
+        if (button.attributes("disabled") === undefined) await button.trigger("click");
+        await nextTick();
+      }
+      const blockSelects = blockRoot!.findAll("select");
+      for (const select of blockSelects) {
+        const options = Array.from((select.element as HTMLSelectElement).options).filter(option => !option.disabled);
+        if (options.length > 1) await select.setValue(options[1].value);
+      }
+      const blockTextarea = blockRoot!.find("textarea");
+      await blockTextarea.setValue("custom prompt block");
+      await nextTick();
+
+      const resetBlocks = wrapper.findAll("button").find(btn => btn.text().includes("admin.settings.gatewayForwarding.resetSystemBlocks"));
+      if (resetBlocks) await resetBlocks.trigger("click");
+
+      const betaCard = wrapper.findAll("h2").find(h => h.text().includes("admin.settings.betaPolicy.title"))!.element.closest(".card")!;
+      const betaCardWrapper = wrapper.findAll("div").find(div => div.element === betaCard);
+      expect(betaCardWrapper).toBeDefined();
+      const presetButton = betaCardWrapper!.findAll("button").find(btn => btn.text().includes("admin.settings.betaPolicy.presetOpusOnly"));
+      if (presetButton) await presetButton.trigger("click");
+      const quickPattern = betaCardWrapper!.findAll("button").find(btn => btn.text() === "claude-sonnet-*");
+      if (quickPattern) await quickPattern.trigger("click");
+      const betaAdd = betaCardWrapper!.findAll("button").find(btn => btn.text().includes("admin.settings.betaPolicy.addModelPattern"));
+      if (betaAdd) await betaAdd.trigger("click");
+      await nextTick();
+      const betaCardElement = betaCard as HTMLElement;
+      const betaShrink = Array.from(betaCardElement.querySelectorAll<HTMLButtonElement>("button")).filter(btn => btn.className.includes("shrink-0"));
+      for (const button of betaShrink) button.click();
+      await nextTick();
+      const betaSelects = betaCardWrapper!.findAll("select");
+      for (const select of betaSelects) {
+        const options = Array.from((select.element as HTMLSelectElement).options).filter(option => !option.disabled);
+        if (options.length > 1) await select.setValue(options[1].value);
+      }
+      await nextTick();
+
+      const fastCard = wrapper.findAll("h2").find(h => h.text().includes("admin.settings.openaiFastPolicy.title"))!.element.closest(".card")!;
+      const fastCardWrapper = wrapper.findAll("div").find(div => div.element === fastCard);
+      expect(fastCardWrapper).toBeDefined();
+      const addFastRule = fastCardWrapper!.findAll("button").find(btn => btn.text().includes("admin.settings.openaiFastPolicy.addRule"));
+      expect(addFastRule).toBeDefined();
+      await addFastRule!.trigger("click");
+      await nextTick();
+      const addFastPattern = fastCardWrapper!.findAll("button").find(btn => btn.text().includes("admin.settings.openaiFastPolicy.addModelPattern"));
+      expect(addFastPattern).toBeDefined();
+      await addFastPattern!.trigger("click");
+      await nextTick();
+      const fastElement = fastCard as HTMLElement;
+      const fastButtons = Array.from(fastElement.querySelectorAll<HTMLButtonElement>("button"));
+      for (const button of fastButtons) {
+        if ((button.getAttribute("title") || "").includes("removeRule") || button.className.includes("shrink-0")) {
+          button.click();
+          await nextTick();
+        }
+      }
+      const fastSelects = fastCardWrapper!.findAll("select");
+      for (const select of fastSelects) {
+        const options = Array.from((select.element as HTMLSelectElement).options).filter(option => !option.disabled);
+        if (options.length > 1) await select.setValue(options[options.length - 1].value);
+      }
+      await nextTick();
+      const fallbackInputs = fastCardWrapper!.findAll('input[type="text"]');
+      for (const input of fallbackInputs) await input.setValue("fallback message");
+      await wrapper.findAll("button").find(btn => btn.text().includes("admin.settings.openaiFastPolicy.addRule"))!.trigger("click");
+      await nextTick();
+
+      const turnstile = wrapper.find('[data-testid="captcha-provider-turnstile"]');
+      if (turnstile.exists()) await turnstile.trigger("click");
+      const tencent = wrapper.find('[data-testid="captcha-provider-tencent"]');
+      if (tencent.exists()) await tencent.trigger("click");
+      const tencentCn = wrapper.find('[data-testid="tencent-captcha-region-cn"]');
+      if (tencentCn.exists()) await tencentCn.trigger("click");
+      const tencentIntl = wrapper.find('[data-testid="tencent-captcha-region-intl"]');
+      if (tencentIntl.exists()) await tencentIntl.trigger("click");
+      const aliyun = wrapper.find('[data-testid="captcha-provider-aliyun"]');
+      if (aliyun.exists()) await aliyun.trigger("click");
+      await nextTick();
+      const aliyunCn = wrapper.findAll("button").find(btn => btn.text().includes("admin.settings.aliyunCaptcha.regionCn"));
+      if (aliyunCn) await aliyunCn.trigger("click");
+      const aliyunSgp = wrapper.findAll("button").find(btn => btn.text().includes("admin.settings.aliyunCaptcha.regionSgp"));
+      if (aliyunSgp) await aliyunSgp.trigger("click");
+
+      const modalMode = wrapper.findAll("button").find(btn => btn.text().includes("弹窗") || btn.text().includes("Modal"));
+      if (modalMode) await modalMode.trigger("click");
+      const checkboxMode = wrapper.findAll("button").find(btn => btn.text().includes("复选框") || btn.text().includes("Checkbox"));
+      if (checkboxMode) await checkboxMode.trigger("click");
+      await nextTick();
+
+      const blacklistRemove = wrapper.findAll("button").filter(btn => btn.text() === "" && btn.classes().includes("p-1"));
+      for (const button of blacklistRemove.slice(0, 3)) {
+        if (button.attributes("disabled") === undefined) await button.trigger("click");
+      }
+      await nextTick();
+    } finally {
+      wrapper.unmount();
+    }
+  }, 30000);
+});
+
+describe("admin SettingsView save validation boundaries", () => {
+  beforeEach(() => {
+    getSettings.mockReset().mockResolvedValue({ ...baseSettingsResponse });
+    updateSettings.mockReset().mockResolvedValue({});
+    getWebSearchEmulationConfig.mockReset().mockResolvedValue({ enabled: false, providers: [] });
+    updateWebSearchEmulationConfig.mockReset().mockResolvedValue({ enabled: false, providers: [] });
+    getAdminApiKey.mockReset().mockResolvedValue({ exists: false, masked_key: "" });
+    regenerateAdminApiKey.mockReset();
+    deleteAdminApiKey.mockReset();
+    testSmtpConnection.mockReset();
+    sendTestEmail.mockReset();
+    getGroups.mockReset().mockResolvedValue([]);
+    getProviders.mockReset().mockResolvedValue({ data: [] });
+    listProxies.mockReset().mockResolvedValue({ items: [] });
+    getOverloadCooldownSettings.mockReset().mockResolvedValue({ enabled: true, cooldown_minutes: 10 });
+    updateOverloadCooldownSettings.mockReset().mockImplementation(async payload => payload);
+    getRateLimit429CooldownSettings.mockReset().mockResolvedValue({ enabled: true, cooldown_seconds: 5 });
+    updateRateLimit429CooldownSettings.mockReset().mockImplementation(async payload => payload);
+    getStreamTimeoutSettings.mockReset().mockResolvedValue({ enabled: true, action: "temp_unsched", temp_unsched_minutes: 5, threshold_count: 3, threshold_window_minutes: 10 });
+    updateStreamTimeoutSettings.mockReset().mockImplementation(async payload => payload);
+    getRectifierSettings.mockReset().mockResolvedValue({ enabled: true, thinking_signature_enabled: true, thinking_budget_enabled: true, apikey_signature_enabled: false, apikey_signature_patterns: [] });
+    updateRectifierSettings.mockReset().mockImplementation(async payload => payload);
+    getBetaPolicySettings.mockReset().mockResolvedValue({ rules: [] });
+    updateBetaPolicySettings.mockReset().mockImplementation(async payload => payload);
+    showError.mockReset();
+    showSuccess.mockReset();
+  });
+
+  it("rejects invalid settings combinations and normalizes optional values on a valid save", async () => {
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      const submit = async () => {
+        await wrapper.get("form").trigger("submit.prevent");
+        await flushPromises();
+      };
+      const expectRejected = async (mutate: () => void, message?: string) => {
+        updateSettings.mockClear();
+        showError.mockClear();
+        mutate();
+        await submit();
+        expect(updateSettings).not.toHaveBeenCalled();
+        expect(showError).toHaveBeenCalled();
+        if (message) expect(showError).toHaveBeenLastCalledWith(message);
+      };
+
+      await expectRejected(() => {
+        vm.form.affiliate_order_required = true;
+        vm.form.affiliate_cny_per_usd = "bad";
+      }, "admin.settings.features.affiliate.fxInvalid");
+      vm.form.affiliate_order_required = false;
+      vm.form.affiliate_cny_per_usd = "";
+
+      await expectRejected(() => {
+        vm.form.gateway_ingress_timeouts = [{ domain: "", timeout_seconds: 1 }];
+      }, "admin.settings.gatewayIngressTimeouts.invalid");
+      vm.form.gateway_ingress_timeouts = [];
+
+      await expectRejected(() => {
+        vm.form.channel_monitor_enabled = true;
+        vm.form.channel_monitor_mode = "v1";
+        vm.form.channel_monitor_probe_response_header_timeout_seconds = 20;
+        vm.form.channel_monitor_probe_total_timeout_seconds = 10;
+      }, expect.stringContaining("admin.settings.features.channelMonitor.probeTimeoutsError"));
+      vm.form.channel_monitor_probe_response_header_timeout_seconds = 5;
+      vm.form.channel_monitor_probe_total_timeout_seconds = 10;
+
+      await expectRejected(() => {
+        vm.form.table_default_page_size = 0;
+      }, expect.stringContaining("admin.settings.site.tableDefaultPageSizeRangeError"));
+      vm.form.table_default_page_size = 20;
+
+      await expectRejected(() => {
+        vm.tablePageSizeOptionsInput = "bad";
+      }, expect.stringContaining("admin.settings.site.tablePageSizeOptionsFormatError"));
+      vm.tablePageSizeOptionsInput = "10,20,50,100";
+
+      await expectRejected(() => {
+        vm.form.login_agreement_enabled = true;
+        vm.form.login_agreement_documents = [];
+      });
+      await expectRejected(() => {
+        vm.form.login_agreement_documents = [{ id: "a", title: "", content_md: "" }];
+      });
+      await expectRejected(() => {
+        vm.form.login_agreement_documents = [
+          { id: "a", title: "A", content_md: "" },
+          { id: "a", title: "B", content_md: "" }
+        ];
+      });
+      vm.form.login_agreement_documents = [
+        { id: "a", title: "A", content_md: "" },
+        { id: "b", title: "B", content_md: "" }
+      ];
+
+      await expectRejected(() => {
+        vm.form.default_subscriptions = [
+          { group_id: 1, validity_days: 30 },
+          { group_id: 1, validity_days: 30 }
+        ];
+      }, expect.stringContaining("admin.settings.defaults.defaultSubscriptionsDuplicate"));
+      vm.form.default_subscriptions = [];
+
+      await expectRejected(() => {
+        vm.authSourceDefaults.email.subscriptions = [
+          { group_id: 2, validity_days: 30 },
+          { group_id: 2, validity_days: 30 }
+        ];
+      });
+      vm.authSourceDefaults.email.subscriptions = [];
+
+      await expectRejected(() => {
+        vm.form.wechat_connect_mp_enabled = true;
+        vm.form.wechat_connect_mobile_enabled = true;
+      });
+      vm.form.wechat_connect_mobile_enabled = false;
+
+      showError.mockClear();
+      vm.form.frontend_url = "ftp://bad";
+      vm.form.doc_url = "not-a-url";
+      vm.form.login_agreement_mode = "checkbox";
+      vm.form.audit_log_retention_days = Number.NaN;
+      vm.form.affiliate_rebate_rate = 0;
+      vm.form.grok_default_text_model = "";
+      vm.form.claude_oauth_system_prompt = "";
+      vm.form.codex_residency = "us";
+      vm.form.client_disconnect_consecutive_ban_threshold = 0;
+      vm.form.cyber_session_block_ttl_seconds = 0;
+      vm.form.payment_min_amount = 0;
+      vm.form.payment_max_amount = 0;
+      vm.form.payment_daily_limit = 0;
+      vm.form.payment_max_pending_orders = 0;
+      vm.form.payment_order_timeout_minutes = 0;
+      vm.form.payment_balance_recharge_multiplier = 0;
+      vm.form.payment_cancel_rate_limit_max = 0;
+      vm.form.payment_cancel_rate_limit_window = 0;
+      vm.form.account_quota_notify_emails = null;
+      vm.form.quality_inspection_quarantine_cooldown_minutes = 0;
+      vm.form.quality_inspection_max_requests_per_round = 0;
+      vm.form.quality_inspection_stability_rounds = 0;
+      vm.form.channel_monitor_default_interval_seconds = 0;
+      await submit();
+      expect(showError).not.toHaveBeenCalled();
+      expect(updateSettings).toHaveBeenCalledTimes(1);
+      const payload = updateSettings.mock.calls[0][0] as Record<string, any>;
+      expect(payload.frontend_url).toBe("");
+      expect(payload.doc_url).toBe("");
+      expect(payload.login_agreement_mode).toBe("checkbox");
+      expect(payload.grok_default_text_model).toBe("grok-4.5");
+      expect(payload.codex_residency).toBe("us");
+      expect(payload.client_disconnect_consecutive_ban_threshold).toBe(10);
+      expect(payload.cyber_session_block_ttl_seconds).toBe(3600);
+      expect(payload.payment_min_amount).toBe(0);
+      expect(payload.payment_balance_recharge_multiplier).toBe(1);
+      expect(payload.payment_cancel_rate_limit_max).toBe(10);
+      expect(payload.payment_cancel_rate_limit_window).toBe(1);
+      expect(payload.quality_inspection_quarantine_cooldown_minutes).toBe(60);
+      expect(payload.quality_inspection_max_requests_per_round).toBe(30);
+      expect(payload.quality_inspection_stability_rounds).toBe(5);
+      expect(payload.channel_monitor_default_interval_seconds).toBe(60);
+      expect(payload.affiliate_rebate_rate).toBe(0);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+});
+
+describe("admin SettingsView save validation boundaries", () => {
+  beforeEach(() => {
+    getSettings.mockReset().mockResolvedValue({ ...baseSettingsResponse });
+    updateSettings.mockReset().mockResolvedValue({});
+    getWebSearchEmulationConfig.mockReset().mockResolvedValue({ enabled: false, providers: [] });
+    updateWebSearchEmulationConfig.mockReset().mockResolvedValue({ enabled: false, providers: [] });
+    getAdminApiKey.mockReset().mockResolvedValue({ exists: false, masked_key: "" });
+    regenerateAdminApiKey.mockReset();
+    deleteAdminApiKey.mockReset();
+    testSmtpConnection.mockReset();
+    sendTestEmail.mockReset();
+    getGroups.mockReset().mockResolvedValue([]);
+    getProviders.mockReset().mockResolvedValue({ data: [] });
+    listProxies.mockReset().mockResolvedValue({ items: [] });
+    getOverloadCooldownSettings.mockReset().mockResolvedValue({ enabled: true, cooldown_minutes: 10 });
+    updateOverloadCooldownSettings.mockReset().mockImplementation(async payload => payload);
+    getRateLimit429CooldownSettings.mockReset().mockResolvedValue({ enabled: true, cooldown_seconds: 5 });
+    updateRateLimit429CooldownSettings.mockReset().mockImplementation(async payload => payload);
+    getStreamTimeoutSettings.mockReset().mockResolvedValue({ enabled: true, action: "temp_unsched", temp_unsched_minutes: 5, threshold_count: 3, threshold_window_minutes: 10 });
+    updateStreamTimeoutSettings.mockReset().mockImplementation(async payload => payload);
+    getRectifierSettings.mockReset().mockResolvedValue({ enabled: true, thinking_signature_enabled: true, thinking_budget_enabled: true, apikey_signature_enabled: false, apikey_signature_patterns: [] });
+    updateRectifierSettings.mockReset().mockImplementation(async payload => payload);
+    getBetaPolicySettings.mockReset().mockResolvedValue({ rules: [] });
+    updateBetaPolicySettings.mockReset().mockImplementation(async payload => payload);
+    showError.mockReset();
+    showSuccess.mockReset();
+  });
+
+  it("rejects invalid settings combinations and normalizes optional values on a valid save", async () => {
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      const submit = async () => {
+        await wrapper.get("form").trigger("submit.prevent");
+        await flushPromises();
+      };
+      const expectRejected = async (mutate: () => void, message?: string) => {
+        updateSettings.mockClear();
+        showError.mockClear();
+        mutate();
+        await submit();
+        expect(updateSettings).not.toHaveBeenCalled();
+        expect(showError).toHaveBeenCalled();
+        if (message) expect(showError).toHaveBeenLastCalledWith(message);
+      };
+
+      await expectRejected(() => {
+        vm.form.affiliate_order_required = true;
+        vm.form.affiliate_cny_per_usd = "bad";
+      }, "admin.settings.features.affiliate.fxInvalid");
+      vm.form.affiliate_order_required = false;
+      vm.form.affiliate_cny_per_usd = "";
+
+      await expectRejected(() => {
+        vm.form.gateway_ingress_timeouts = [{ domain: "", timeout_seconds: 1 }];
+      }, "admin.settings.gatewayIngressTimeouts.invalid");
+      vm.form.gateway_ingress_timeouts = [];
+
+      await expectRejected(() => {
+        vm.form.channel_monitor_enabled = true;
+        vm.form.channel_monitor_mode = "v1";
+        vm.form.channel_monitor_probe_response_header_timeout_seconds = 20;
+        vm.form.channel_monitor_probe_total_timeout_seconds = 10;
+      }, expect.stringContaining("admin.settings.features.channelMonitor.probeTimeoutsError"));
+      vm.form.channel_monitor_probe_response_header_timeout_seconds = 5;
+      vm.form.channel_monitor_probe_total_timeout_seconds = 10;
+
+      await expectRejected(() => {
+        vm.form.table_default_page_size = 0;
+      }, expect.stringContaining("admin.settings.site.tableDefaultPageSizeRangeError"));
+      vm.form.table_default_page_size = 20;
+
+      await expectRejected(() => {
+        vm.tablePageSizeOptionsInput = "bad";
+      }, expect.stringContaining("admin.settings.site.tablePageSizeOptionsFormatError"));
+      vm.tablePageSizeOptionsInput = "10,20,50,100";
+
+      await expectRejected(() => {
+        vm.form.login_agreement_enabled = true;
+        vm.form.login_agreement_documents = [];
+      });
+      await expectRejected(() => {
+        vm.form.login_agreement_documents = [{ id: "a", title: "", content_md: "" }];
+      });
+      await expectRejected(() => {
+        vm.form.login_agreement_documents = [
+          { id: "a", title: "A", content_md: "" },
+          { id: "a", title: "B", content_md: "" }
+        ];
+      });
+      vm.form.login_agreement_documents = [
+        { id: "a", title: "A", content_md: "" },
+        { id: "b", title: "B", content_md: "" }
+      ];
+
+      await expectRejected(() => {
+        vm.form.default_subscriptions = [
+          { group_id: 1, validity_days: 30 },
+          { group_id: 1, validity_days: 30 }
+        ];
+      }, expect.stringContaining("admin.settings.defaults.defaultSubscriptionsDuplicate"));
+      vm.form.default_subscriptions = [];
+
+      await expectRejected(() => {
+        vm.authSourceDefaults.email.subscriptions = [
+          { group_id: 2, validity_days: 30 },
+          { group_id: 2, validity_days: 30 }
+        ];
+      });
+      vm.authSourceDefaults.email.subscriptions = [];
+
+      await expectRejected(() => {
+        vm.form.wechat_connect_mp_enabled = true;
+        vm.form.wechat_connect_mobile_enabled = true;
+      });
+      vm.form.wechat_connect_mobile_enabled = false;
+
+      showError.mockClear();
+      vm.form.frontend_url = "ftp://bad";
+      vm.form.doc_url = "not-a-url";
+      vm.form.login_agreement_mode = "checkbox";
+      vm.form.audit_log_retention_days = Number.NaN;
+      vm.form.affiliate_rebate_rate = 0;
+      vm.form.grok_default_text_model = "";
+      vm.form.claude_oauth_system_prompt = "";
+      vm.form.codex_residency = "us";
+      vm.form.client_disconnect_consecutive_ban_threshold = 0;
+      vm.form.cyber_session_block_ttl_seconds = 0;
+      vm.form.payment_min_amount = 0;
+      vm.form.payment_max_amount = 0;
+      vm.form.payment_daily_limit = 0;
+      vm.form.payment_max_pending_orders = 0;
+      vm.form.payment_order_timeout_minutes = 0;
+      vm.form.payment_balance_recharge_multiplier = 0;
+      vm.form.payment_cancel_rate_limit_max = 0;
+      vm.form.payment_cancel_rate_limit_window = 0;
+      vm.form.account_quota_notify_emails = null;
+      vm.form.quality_inspection_quarantine_cooldown_minutes = 0;
+      vm.form.quality_inspection_max_requests_per_round = 0;
+      vm.form.quality_inspection_stability_rounds = 0;
+      vm.form.channel_monitor_default_interval_seconds = 0;
+      await submit();
+      expect(showError).not.toHaveBeenCalled();
+      expect(updateSettings).toHaveBeenCalledTimes(1);
+      const payload = updateSettings.mock.calls[0][0] as Record<string, any>;
+      expect(payload.frontend_url).toBe("");
+      expect(payload.doc_url).toBe("");
+      expect(payload.login_agreement_mode).toBe("checkbox");
+      expect(payload.grok_default_text_model).toBe("grok-4.5");
+      expect(payload.codex_residency).toBe("us");
+      expect(payload.client_disconnect_consecutive_ban_threshold).toBe(10);
+      expect(payload.cyber_session_block_ttl_seconds).toBe(3600);
+      expect(payload.payment_min_amount).toBe(0);
+      expect(payload.payment_balance_recharge_multiplier).toBe(1);
+      expect(payload.payment_cancel_rate_limit_max).toBe(10);
+      expect(payload.payment_cancel_rate_limit_window).toBe(1);
+      expect(payload.quality_inspection_quarantine_cooldown_minutes).toBe(60);
+      expect(payload.quality_inspection_max_requests_per_round).toBe(30);
+      expect(payload.quality_inspection_stability_rounds).toBe(5);
+      expect(payload.channel_monitor_default_interval_seconds).toBe(60);
+      expect(payload.affiliate_rebate_rate).toBe(0);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+});

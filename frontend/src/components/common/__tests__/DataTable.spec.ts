@@ -587,3 +587,282 @@ describe('DataTable', () => {
     }
   })
 })
+
+describe('DataTable rendering and interaction branches', () => {
+  beforeEach(() => {
+    stubDesktopMatchMedia()
+    localStorage.clear()
+  })
+
+  it('renders mobile loading skeletons, empty slots, formatters and selection controls', async () => {
+    stubMobileMatchMedia()
+    const formatter = vi.fn((value: unknown) => `formatted-${value}`)
+    const wrapper = mount(DataTable, {
+      props: {
+        columns: [
+          { key: 'name', label: 'Name', formatter },
+          { key: 'plain', label: '' },
+          { key: 'actions', label: 'Actions' },
+        ],
+        data: [],
+        loading: true,
+        selectable: true,
+      },
+      slots: {
+        empty: '<div class="empty-slot">empty</div>',
+        'cell-actions': '<button class="action-btn">act</button>',
+      },
+    })
+    expect(wrapper.findAll('.surface-card').length).toBeGreaterThan(0)
+    expect(wrapper.find('[data-test="select-all-mobile"]').exists()).toBe(false)
+
+    await wrapper.setProps({ loading: false })
+    expect(wrapper.get('.empty-slot').text()).toBe('empty')
+
+    await wrapper.setProps({
+      data: [
+        { id: 1, name: 'Alpha', plain: 'P1', actions: 'A' },
+        { id: 2, name: 'Beta', plain: 'P2', actions: 'B' },
+      ],
+      selectedKeys: [1],
+      selectionLabel: (row: { name: string }) => `pick-${row.name}`,
+      clickableRows: true,
+    })
+    expect(wrapper.text()).toContain('formatted-Alpha')
+    expect(wrapper.text()).toContain('common.selectedCount')
+    expect(wrapper.get('[data-test="select-row"]').attributes('aria-label')).toBe('pick-Alpha')
+    expect(wrapper.findAll('[data-test="select-row"]')[0].element.checked).toBe(true)
+
+    await wrapper.get('[data-test="select-all-mobile"]').setValue(true)
+    expect(wrapper.emitted('update:selectedKeys')?.at(-1)?.[0]).toEqual([1, 2])
+    expect(wrapper.emitted('selectionChange')?.at(-1)?.[0]).toEqual([1, 2])
+    await wrapper.get('[data-test="select-all-mobile"]').setValue(false)
+    expect(wrapper.emitted('update:selectedKeys')?.at(-1)?.[0]).toEqual([])
+
+    await wrapper.findAll('[data-test="select-row"]')[1].setValue(true)
+    expect(wrapper.emitted('update:selectedKeys')?.at(-1)?.[0]).toEqual([1, 2])
+
+    await wrapper.findAll('.surface-card')[0].trigger('click')
+    expect(wrapper.emitted('rowClick')).toEqual([[expect.objectContaining({ id: 1 })]])
+    await wrapper.get('.action-btn').trigger('click')
+    expect(wrapper.emitted('rowClick')).toHaveLength(1)
+
+    await wrapper.setProps({ selectionLabel: 'choose row' })
+    expect(wrapper.get('[data-test="select-row"]').attributes('aria-label')).toBe('choose row')
+    await wrapper.setProps({ selectionLabel: undefined })
+    expect(wrapper.get('[data-test="select-row"]').attributes('aria-label')).toContain('common.selectOption')
+
+    await wrapper.get('.action-btn').trigger('click')
+    await wrapper.setProps({ clickableRows: false })
+    await wrapper.findAll('.surface-card')[0].trigger('click')
+    expect(wrapper.emitted('rowClick')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('renders desktop loading, empty and formatted rows with header alignment and sticky variants', async () => {
+    const wrapper = mount(DataTable, {
+      props: {
+        columns: [
+          { key: 'select', label: 'Select', class: 'text-center' },
+          { key: 'name', label: 'Name', class: 'text-right', sticky: false as never, sortable: true },
+          { key: 'value', label: 'Value', class: 'text-left', sortable: true, formatter: (v: unknown) => `v:${v}` },
+          { key: 'actions', label: 'Actions' },
+        ],
+        data: [],
+        loading: true,
+        selectable: true,
+        clickableRows: true,
+        stickyFirstColumn: false,
+        stickyActionsColumn: false,
+      },
+      slots: {
+        empty: '<div class="empty-slot">none</div>',
+        'cell-actions': '<div><button>a</button><button>b</button></div>',
+      },
+    })
+    expect(wrapper.findAll('tbody tr').length).toBe(5)
+    expect(wrapper.findAll('thead th').length).toBe(5)
+
+    await wrapper.setProps({ loading: false })
+    expect(wrapper.get('.empty-slot').text()).toBe('none')
+
+    await wrapper.setProps({
+      data: [
+        { id: 1, name: 'A', value: 1 },
+        { id: 2, name: 'B', value: 2 },
+      ],
+      selectedKeys: [1],
+    })
+    expect(wrapper.text()).toContain('v:1')
+    expect(wrapper.findAll('thead th')[1].get('div').classes()).toContain('justify-center')
+    expect(wrapper.findAll('thead th')[2].get('div').classes()).toContain('justify-end')
+    expect(wrapper.findAll('thead th')[3].get('div').classes()).toContain('justify-start')
+    expect(wrapper.get('thead th[data-field="name"]').attributes('data-sticky')).toBeUndefined()
+    expect(wrapper.get('thead th[data-field="actions"]').attributes('data-sticky')).toBeUndefined()
+
+    await wrapper.get('thead th[data-field="name"]').trigger('click')
+    expect(wrapper.get('thead th[data-field="name"]').attributes('aria-sort')).toBe('ascending')
+    await wrapper.get('thead th[data-field="name"]').trigger('click')
+    expect(wrapper.get('thead th[data-field="name"]').attributes('aria-sort')).toBe('descending')
+    await wrapper.get('thead th[data-field="value"]').trigger('click')
+    expect(wrapper.get('thead th[data-field="value"]').attributes('aria-sort')).toBe('ascending')
+    await wrapper.get('thead th[data-field="actions"]').trigger('click')
+    expect(wrapper.get('thead th[data-field="value"]').attributes('aria-sort')).toBe('ascending')
+
+    await wrapper.findAll('tbody tr[data-row-id]')[0].trigger('click')
+    expect(wrapper.emitted('rowClick')).toEqual([[expect.objectContaining({ id: 1 })]])
+    const rowChecks = wrapper.findAll('[data-test="select-row"]')
+    await rowChecks[1].setValue(true)
+    expect(wrapper.emitted('update:selectedKeys')?.at(-1)?.[0]).toEqual([1, 2])
+    await rowChecks[1].setValue(false)
+    expect(wrapper.emitted('update:selectedKeys')?.at(-1)?.[0]).toEqual([1])
+    await wrapper.get('[data-test="select-all"]').setValue(true)
+    expect(wrapper.emitted('update:selectedKeys')?.at(-1)?.[0]).toEqual([1, 2])
+    await wrapper.get('[data-test="select-all"]').setValue(false)
+    expect(wrapper.emitted('update:selectedKeys')?.at(-1)?.[0]).toEqual([])
+    wrapper.unmount()
+  })
+
+  it('sorts dates, booleans, objects and circular values without throwing', async () => {
+    const circular: Record<string, unknown> = {}
+    circular.self = circular
+    const data = [
+      { id: 1, val: new Date('2020-01-01T00:00:00Z') },
+      { id: 2, val: true },
+      { id: 3, val: false },
+      { id: 4, val: { b: 1, a: 2 } },
+      { id: 5, val: circular },
+      { id: 6, val: 2 },
+      { id: 7, val: '2' },
+      { id: 8, val: '' },
+    ]
+    const wrapper = mount(DataTable, {
+      props: {
+        columns: [{
+          key: 'val',
+          label: 'Val',
+          sortable: true,
+          formatter: (value: unknown) => (typeof value === 'object' ? 'obj' : String(value)),
+        }],
+        data,
+      },
+    })
+    await wrapper.get('th').trigger('click')
+    expect(wrapper.get('th').attributes('aria-sort')).toBe('ascending')
+    const ascIds = wrapper.findAll('tbody tr[data-row-id]').map((row) => row.attributes('data-row-id'))
+    expect(ascIds.at(-1)).toBe('8')
+    await wrapper.get('th').trigger('click')
+    expect(wrapper.get('th').attributes('aria-sort')).toBe('descending')
+    expect(wrapper.findAll('tbody tr[data-row-id]').map((row) => row.attributes('data-row-id')).at(0)).toBe('8')
+    wrapper.unmount()
+  })
+
+  it('resolves row keys from functions, strings and fallback indexes', async () => {
+    const wrapper = mount(DataTable, {
+      props: {
+        columns: [{ key: 'name', label: 'Name', sortable: true }],
+        data: [{ name: 'a' }, { id: 5, name: 'b' }],
+        rowKey: (row: { id?: number }) => row.id,
+      },
+    })
+    expect(wrapper.findAll('tbody tr[data-row-id]').map((row) => row.attributes('data-row-id'))).toEqual(['0', '5'])
+    await wrapper.setProps({ rowKey: 'id' })
+    expect(wrapper.findAll('tbody tr[data-row-id]').map((row) => row.attributes('data-row-id'))).toEqual(['0', '5'])
+    await wrapper.setProps({ rowKey: '' })
+    expect(wrapper.findAll('tbody tr[data-row-id]').map((row) => row.attributes('data-row-id'))).toEqual(['0', '5'])
+    await wrapper.setProps({ rowKey: 'missing' })
+    expect(wrapper.findAll('tbody tr[data-row-id]').map((row) => row.attributes('data-row-id'))).toEqual(['0', '1'])
+    wrapper.unmount()
+  })
+
+  it('measures expandable action widths and falls back to window resize without ResizeObserver', async () => {
+    vi.stubGlobal('ResizeObserver', undefined)
+    const offsetSpy = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(120)
+    const clientSpy = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(200)
+    const wrapper = mount(DataTable, {
+      props: {
+        columns: [{ key: 'name', label: 'Name' }, { key: 'actions', label: 'Actions' }],
+        data: [{ id: 1, name: 'A' }],
+        expandableActions: true,
+      },
+      slots: {
+        'cell-actions': '<div><button>one</button><button>two</button><button>three</button></div>',
+      },
+    })
+    await flushPromises()
+    expect(wrapper.find('table').exists()).toBe(true)
+    window.dispatchEvent(new Event('resize'))
+    await flushPromises()
+
+    const twoButtons = mount(DataTable, {
+      props: {
+        columns: [{ key: 'name', label: 'Name' }, { key: 'actions', label: 'Actions' }],
+        data: [{ id: 1, name: 'A' }],
+        expandableActions: true,
+      },
+      slots: { 'cell-actions': '<div><button>one</button><button>two</button></div>' },
+    })
+    await flushPromises()
+    expect(twoButtons.find('table').exists()).toBe(true)
+
+    const emptyActions = mount(DataTable, {
+      props: {
+        columns: [{ key: 'name', label: 'Name' }, { key: 'actions', label: 'Actions' }],
+        data: [{ id: 1, name: 'A' }],
+        expandableActions: true,
+      },
+    })
+    await flushPromises()
+    wrapper.unmount()
+    twoButtons.unmount()
+    emptyActions.unmount()
+    offsetSpy.mockRestore()
+    clientSpy.mockRestore()
+    vi.unstubAllGlobals()
+  })
+
+  it('supports legacy media query listeners and cleans up on unmount', async () => {
+    let listener: ((event: MediaQueryListEvent) => void) | null = null
+    const addListener = vi.fn((fn: (event: MediaQueryListEvent) => void) => { listener = fn })
+    const removeListener = vi.fn()
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: vi.fn((query: string) => ({
+        matches: true,
+        media: query,
+        addListener,
+        removeListener,
+      })),
+    })
+    const wrapper = mount(DataTable, {
+      props: { columns: [{ key: 'name', label: 'Name' }], data: [{ id: 1, name: 'A' }] },
+    })
+    expect(addListener).toHaveBeenCalledTimes(1)
+    listener!({ matches: false } as MediaQueryListEvent)
+    await flushPromises()
+    expect(wrapper.find('.record-cards').exists()).toBe(true)
+    listener!({ matches: true } as MediaQueryListEvent)
+    await flushPromises()
+    expect(wrapper.find('table').exists()).toBe(true)
+    wrapper.unmount()
+    expect(removeListener).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps row selection labels stable and handles empty data arrays', async () => {
+    const wrapper = mount(DataTable, {
+      props: {
+        columns: [{ key: 'name', label: 'Name' }],
+        data: [] as Array<{ id: number; name: string }>,
+        selectable: true,
+        selectedKeys: [],
+      },
+    })
+    expect(wrapper.text()).toContain('empty.noData')
+    await wrapper.setProps({ data: [{ id: 1, name: 'One' }, { id: 2, name: 'Two' }] })
+    await wrapper.get('[data-test="select-all"]').setValue(true)
+    expect(wrapper.emitted('update:selectedKeys')?.at(-1)?.[0]).toEqual([1, 2])
+    await wrapper.get('[data-test="select-all"]').setValue(false)
+    expect(wrapper.emitted('update:selectedKeys')?.at(-1)?.[0]).toEqual([])
+    wrapper.unmount()
+  })
+})

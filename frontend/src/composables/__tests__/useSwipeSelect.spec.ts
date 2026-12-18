@@ -443,3 +443,277 @@ describe('useSwipeSelect drag lifecycle', () => {
     }
   })
 })
+
+describe('useSwipeSelect additional branches', () => {
+  beforeEach(() => {
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1000)
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(1000)
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    document.body.replaceChildren()
+    document.documentElement.classList.remove('dark')
+  })
+
+  function manualRaf() {
+    let nextId = 0
+    const pending = new Map<number, FrameRequestCallback>()
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      const id = ++nextId
+      pending.set(id, callback)
+      return id
+    })
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => { pending.delete(id) })
+    return {
+      pending,
+      flushOne() {
+        const first = pending.entries().next().value
+        if (first) {
+          pending.delete(first[0])
+          first[1](0)
+        }
+      },
+    }
+  }
+
+  it('deselects in DOM non-batch mode and restores the snapshot when contracting', async () => {
+    const raf = manualRaf()
+    const { wrapper, host, rows, selected } = mountSwipe([1, 3], false)
+    try {
+      mouse(rows[0].get('td').element, 'mousedown', 110)
+      mouse(document, 'mousemove', 310)
+      raf.flushOne()
+      expect([...selected].sort()).toEqual([])
+      mouse(document, 'mousemove', 210)
+      raf.flushOne()
+      expect([...selected].sort()).toEqual([3])
+      mouse(document, 'mousemove', 110)
+      raf.flushOne()
+      expect([...selected].sort()).toEqual([3])
+      mouse(document, 'mouseup', 110)
+    } finally {
+      wrapper.unmount()
+      host.remove()
+    }
+  })
+
+  it('handles virtual mode non-batch selection, deselection and snapshot restoration', async () => {
+    const raf = manualRaf()
+    const { wrapper, host, rows, selected } = mountSwipe([1, 3], false, true)
+    try {
+      mouse(rows[0].get('td').element, 'mousedown', 100)
+      mouse(document, 'mousemove', 300)
+      raf.flushOne()
+      expect([...selected].sort()).toEqual([])
+      mouse(document, 'mousemove', 400)
+      raf.flushOne()
+      expect([...selected].sort()).toEqual([])
+      mouse(document, 'mousemove', 100)
+      raf.flushOne()
+      expect([...selected].sort()).toEqual([3])
+      mouse(document, 'mouseup', 100)
+    } finally {
+      wrapper.unmount()
+      host.remove()
+    }
+  })
+
+  it('uses thead height, DOM fallback and estimate fallback in virtual mode', async () => {
+    const raf = manualRaf()
+    const state: { virt: any; data: Array<{ id: number }> } = {
+      virt: null,
+      data: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }],
+    }
+    const scrollEl = document.createElement('div')
+    Object.defineProperty(scrollEl, 'getBoundingClientRect', {
+      value: () => new DOMRect(0, 0, 500, 1000),
+    })
+    const thead = document.createElement('thead')
+    Object.defineProperty(thead, 'getBoundingClientRect', {
+      value: () => new DOMRect(0, 0, 500, 50),
+    })
+    scrollEl.appendChild(thead)
+    const tbody = document.createElement('tbody')
+    ;[0, 1].forEach((index) => {
+      const tr = document.createElement('tr')
+      tr.setAttribute('data-index', String(index))
+      Object.defineProperty(tr, 'getBoundingClientRect', {
+        value: () => new DOMRect(0, 100 + index * 100, 500, 100),
+      })
+      tbody.appendChild(tr)
+    })
+    scrollEl.appendChild(tbody)
+    state.virt = {
+      scrollElement: scrollEl,
+      getVirtualItems: () => [],
+      options: { estimateSize: () => 100 },
+    }
+    const customVirtual: SwipeSelectVirtualContext = {
+      getVirtualizer: () => state.virt,
+      getSortedData: () => state.data,
+      getRowId: row => row.id,
+    }
+    const { wrapper, host, rows, selected } = mountSwipe([], false, true, customVirtual)
+    try {
+      mouse(rows[0].get('td').element, 'mousedown', 110)
+      mouse(document, 'mousemove', 250)
+      raf.flushOne()
+      expect([...selected].sort()).toEqual([1, 2])
+      mouse(document, 'mouseup', 250)
+
+      selected.clear()
+      mouse(rows[0].get('td').element, 'mousedown', 110)
+      state.data = []
+      mouse(document, 'mousemove', 250)
+      raf.flushOne()
+      expect(wrapper.vm.isDragging).toBe(true)
+      expect(selected.size).toBe(0)
+      mouse(document, 'mouseup', 250)
+
+      state.data = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }]
+      state.virt.getVirtualItems = () => [{ index: 0, start: 0, end: 50 }]
+      mouse(rows[0].get('td').element, 'mousedown', 110)
+      mouse(document, 'mousemove', 250)
+      raf.flushOne()
+      expect([...selected].sort()).toEqual([1, 2, 3])
+      mouse(document, 'mouseup', 250)
+    } finally {
+      wrapper.unmount()
+      host.remove()
+    }
+  })
+
+  it('handles text nodes, handles, rows without cells and containers outside table layouts', async () => {
+    const raf = manualRaf()
+    const { wrapper, host, rows, selected } = mountSwipe()
+    const containerRef = ref<HTMLElement | null>(null)
+    const selectedSet = new Set<number>()
+    const Harness = defineComponent({
+      setup() {
+        useSwipeSelect(containerRef, {
+          isSelected: id => selectedSet.has(id),
+          select: id => selectedSet.add(id),
+          deselect: id => selectedSet.delete(id),
+        })
+        return { containerRef }
+      },
+      template: `<div><div ref="containerRef"><table><tbody>
+        <tr data-row-id="1"><td>One</td></tr><tr data-row-id="2"><td>Two</td></tr>
+      </tbody></table><p class="spacer">   </p></div><p class="outside">outside</p></div>`,
+    })
+    const host2 = document.createElement('div')
+    document.body.appendChild(host2)
+    const wrapper2 = mount(Harness, { attachTo: host2 })
+    try {
+      const rect = () => new DOMRect(0, 100, 500, 100)
+      const rowEls = wrapper2.findAll('tbody tr')
+      rowEls.forEach((row, index) => {
+        Object.defineProperty(row.element, 'getBoundingClientRect', {
+          value: () => new DOMRect(0, 100 + index * 100, 500, 100),
+        })
+      })
+      const container = rowEls[0].element.parentElement!.parentElement!.parentElement!
+      Object.defineProperty(container, 'getBoundingClientRect', { value: rect })
+
+      mouse(wrapper2.get('.outside').element, 'mousedown', 110)
+      mouse(document, 'mousemove', 210)
+      expect(selectedSet.size).toBe(0)
+
+      const rowWithoutCell = rowEls[0].element
+      mouse(rowWithoutCell, 'mousedown', 110)
+      mouse(document, 'mousemove', 210)
+      raf.flushOne()
+      expect([...selectedSet].sort()).toEqual([1, 2])
+      mouse(document, 'mouseup', 210)
+
+      selectedSet.clear()
+      const handle = document.createElement('span')
+      handle.setAttribute('data-swipe-select-handle', '')
+      handle.textContent = 'handle'
+      rowEls[0].get('td').element.appendChild(handle)
+      mouse(handle, 'mousedown', 110)
+      mouse(document, 'mousemove', 210)
+      raf.flushOne()
+      expect([...selectedSet].sort()).toEqual([1, 2])
+      mouse(document, 'mouseup', 210)
+
+      selectedSet.clear()
+      const whitespace = wrapper2.get('.spacer').element
+      mouse(whitespace, 'mousedown', 110)
+      mouse(document, 'mousemove', 210)
+      raf.flushOne()
+      expect([...selectedSet].sort()).toEqual([1, 2])
+      mouse(document, 'mouseup', 210)
+
+      mouse(rows[0].get('td').element, 'mousedown', 110)
+      mouse(document, 'mouseup', 110)
+      expect(selected.size).toBe(0)
+    } finally {
+      wrapper.unmount()
+      wrapper2.unmount()
+      host.remove()
+      host2.remove()
+    }
+  })
+
+  it('applies dark marquee styling and auto-scrolls scrollable parents and the document', async () => {
+    const raf = manualRaf()
+    const { wrapper, host, rows } = mountSwipe()
+    try {
+      document.documentElement.classList.add('dark')
+      const container = rows[0].element.parentElement!.parentElement!.parentElement!
+      container.style.overflowY = 'auto'
+      let scrollTop = 0
+      Object.defineProperty(container, 'scrollTop', {
+        get: () => scrollTop,
+        set: (value: number) => { scrollTop = value },
+        configurable: true,
+      })
+      Object.defineProperty(container, 'getBoundingClientRect', {
+        value: () => new DOMRect(0, 100, 500, 400),
+      })
+
+      mouse(rows[0].get('td').element, 'mousedown', 110)
+      mouse(document, 'mousemove', 150)
+      const marquee = document.querySelector('[style*="position: fixed"]') as HTMLElement
+      expect(marquee.style.background).toContain('96, 165, 250')
+      raf.flushOne()
+      expect(scrollTop).toBe(-8)
+      mouse(document, 'mouseup', 150)
+
+      scrollTop = 0
+      mouse(rows[0].get('td').element, 'mousedown', 110)
+      mouse(document, 'mousemove', 460)
+      raf.flushOne()
+      expect(scrollTop).toBe(8)
+      mouse(document, 'mouseup', 460)
+      wrapper.unmount()
+
+      document.documentElement.classList.remove('dark')
+      const originalHeight = window.innerHeight
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: 500 })
+      const second = mountSwipe()
+      try {
+        mouse(second.rows[0].get('td').element, 'mousedown', 110)
+        mouse(document, 'mousemove', 50)
+        raf.flushOne()
+        expect(second.wrapper.vm.isDragging).toBe(true)
+        mouse(document, 'mouseup', 50)
+
+        mouse(second.rows[0].get('td').element, 'mousedown', 110)
+        mouse(document, 'mousemove', 480)
+        raf.flushOne()
+        expect(second.wrapper.vm.isDragging).toBe(true)
+        mouse(document, 'mouseup', 480)
+      } finally {
+        second.wrapper.unmount()
+        second.host.remove()
+        Object.defineProperty(window, 'innerHeight', { configurable: true, value: originalHeight })
+      }
+    } finally {
+      host.remove()
+    }
+  })
+})

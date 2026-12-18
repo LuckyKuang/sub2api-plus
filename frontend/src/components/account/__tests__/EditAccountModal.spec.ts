@@ -328,7 +328,7 @@ function buildOpenAIOAuthParentAccount() {
   } as any
 }
 
-function mountModal(account = buildAccount(), renderGroupSelector = false) {
+function mountModal(account = buildAccount(), renderGroupSelector = false, extraStubs: Record<string, any> = {}) {
   return mount(EditAccountModal, {
     props: {
       show: true,
@@ -343,7 +343,8 @@ function mountModal(account = buildAccount(), renderGroupSelector = false) {
         Icon: true,
         ProxySelector: true,
         GroupSelector: renderGroupSelector ? false : GroupSelectorStub,
-        ModelWhitelistSelector: ModelWhitelistSelectorStub
+        ModelWhitelistSelector: ModelWhitelistSelectorStub,
+        ...extraStubs
       }
     }
   })
@@ -3516,4 +3517,840 @@ describe('EditAccountModal remaining settings and mixed-channel workflows', () =
       wrapper.unmount()
     }
   })
+})
+
+const editQuotaEvents = [
+  'totalLimit', 'dailyLimit', 'weeklyLimit',
+  'quotaNotifyDailyEnabled', 'quotaNotifyDailyThreshold', 'quotaNotifyDailyThresholdType',
+  'quotaNotifyWeeklyEnabled', 'quotaNotifyWeeklyThreshold', 'quotaNotifyWeeklyThresholdType',
+  'quotaNotifyTotalEnabled', 'quotaNotifyTotalThreshold', 'quotaNotifyTotalThresholdType',
+  'dailyResetMode', 'dailyResetHour', 'weeklyResetMode', 'weeklyResetDay', 'weeklyResetHour', 'resetTimezone'
+]
+
+const EditQuotaLimitCardStub = defineComponent({
+  name: 'QuotaLimitCard',
+  emits: editQuotaEvents.map(event => `update:${event}`),
+  template: `
+    <div>
+      <button
+        v-for="event in quotaEvents"
+        :key="event"
+        type="button"
+        :data-quota-event="event"
+        @click="$emit('update:' + event, event.endsWith('Enabled') ? true : 5)"
+      >{{ event }}</button>
+    </div>
+  `,
+  data: () => ({ quotaEvents: editQuotaEvents })
+})
+
+const EditChildActionStub = defineComponent({
+  name: 'EditChildAction',
+  emits: ['update:modelValue', 'completed', 'created', 'select', 'update:rows', 'updated'],
+  template: `
+    <div>
+      <button type="button" data-edit-child="outbound" @click="$emit('update:modelValue', { id: 5, name: 'identity' })">outbound</button>
+      <button type="button" data-edit-child="completed" @click="$emit('completed')">completed</button>
+      <button type="button" data-edit-child="created" @click="$emit('created')">created</button>
+      <button type="button" data-edit-child="select-base" @click="$emit('select', 'https://api.example.test/v1')">select</button>
+      <button type="button" data-edit-child="rows" @click="$emit('update:rows', [{ key: 'X-Test', value: '1' }])">rows</button>
+      <button type="button" data-edit-child="updated" @click="$emit('updated', { id: 1 })">updated</button>
+    </div>
+  `
+})
+
+function editExtraStubs() {
+  return {
+    OutboundIdentityEditor: EditChildActionStub,
+    QuotaLimitCard: EditQuotaLimitCardStub,
+    CNOAuthPanel: EditChildActionStub,
+    ZhipuLinkPanel: EditChildActionStub,
+    GrokBaseUrlPresets: EditChildActionStub,
+    HeaderOverrideEditor: EditChildActionStub,
+    StepFunUsageSettings: EditChildActionStub,
+    OpenCodeGoProtocolRulesEditor: EditChildActionStub,
+    OpenAIImageSizeTiersField: EditChildActionStub,
+    OllamaCloudUsageSettings: EditChildActionStub
+  }
+}
+
+async function clickAllEditChildActions(wrapper: ReturnType<typeof mountModal>) {
+  for (const button of wrapper.findAll('[data-edit-child], [data-quota-event], [data-testid="rewrite-to-snapshot"]')) {
+    if (button.attributes('disabled') === undefined) await button.trigger('click')
+  }
+  await nextTick()
+}
+
+async function exerciseEditForm(wrapper: ReturnType<typeof mountModal>, label: string) {
+  const form = wrapper.get('form#edit-account-form')
+  const toggled = new WeakSet<Element>()
+  const edited = new WeakSet<Element>()
+  for (let pass = 0; pass < 3; pass += 1) {
+    let changed = false
+    for (const box of form.findAll('input[type="checkbox"]')) {
+      if (toggled.has(box.element) || box.attributes('disabled') !== undefined) continue
+      toggled.add(box.element)
+      const input = box.element as HTMLInputElement
+      if (!input.checked) {
+        await box.setValue(true)
+        changed = true
+      }
+    }
+    for (const radio of form.findAll('input[type="radio"]')) {
+      if (radio.attributes('disabled') !== undefined) continue
+      await radio.setValue(true)
+      changed = true
+    }
+    for (const button of form.findAll('button[role="switch"]')) {
+      if (toggled.has(button.element) || button.attributes('disabled') !== undefined) continue
+      toggled.add(button.element)
+      if (button.attributes('aria-checked') !== 'true') {
+        await button.trigger('click')
+        changed = true
+      }
+    }
+    for (const control of form.findAll('input, textarea, select')) {
+      if (edited.has(control.element) || control.attributes('disabled') !== undefined || control.attributes('readonly') !== undefined) continue
+      const el = control.element as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+      const tag = el.tagName.toLowerCase()
+      if (tag === 'input') {
+        const input = el as HTMLInputElement
+        if (['checkbox', 'radio', 'file', 'color', 'hidden', 'submit', 'button'].includes(input.type)) continue
+        edited.add(control.element)
+        if (input.type === 'number') {
+          const min = input.min !== '' ? Number(input.min) : Number.NEGATIVE_INFINITY
+          const max = input.max !== '' ? Number(input.max) : Number.POSITIVE_INFINITY
+          const step = input.step && input.step !== 'any' ? Number(input.step) : 1
+          const current = input.value === '' ? Number.NaN : Number(input.value)
+          let next = Number.isFinite(current) ? current + (Number.isFinite(step) ? step : 1) : 1
+          if (Number.isFinite(min) && next < min) next = min
+          if (Number.isFinite(max) && next > max) next = Number.isFinite(min) ? min : max
+          if (next === current) next = current === 0 ? 1 : 0
+          await control.setValue(String(Number(next.toFixed(6))))
+        } else if (input.type === 'password') {
+          edited.add(control.element)
+          await control.setValue('sk-edit-secret')
+        } else if (input.type === 'datetime-local') {
+          edited.add(control.element)
+          await control.setValue('2026-03-04T12:30')
+        } else if (input.type === 'time') {
+          edited.add(control.element)
+          await control.setValue('12:30')
+        } else if (input.type === 'date') {
+          edited.add(control.element)
+          await control.setValue('2026-03-04')
+        } else {
+          edited.add(control.element)
+          await control.setValue(input.type === 'url' ? 'https://api.example.test/v1' : `updated-${label}`)
+        }
+      } else if (tag === 'textarea') {
+        edited.add(control.element)
+        await control.setValue(`notes-${label}`)
+      } else {
+        const select = el as HTMLSelectElement
+        const options = Array.from(select.options).filter(option => !option.disabled)
+        if (options.length === 0) continue
+        edited.add(control.element)
+        const choice = options.find(option => option.value !== select.value) ?? options[0]
+        await control.setValue(choice.value)
+      }
+      changed = true
+      await nextTick()
+    }
+    await clickAllEditChildActions(wrapper)
+    if (!changed) break
+    await flushPromises()
+  }
+}
+
+describe('EditAccountModal interactive provider forms', () => {
+  beforeEach(() => {
+    authIsSimpleMode.value = true
+    setPlatformCatalog(BUILTIN_PLATFORM_CATALOG)
+    getAccountMock.mockReset()
+    updateAccountMock.mockReset()
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+    syncModelsMock.mockReset().mockResolvedValue({ models: [], metadata: {} })
+    tlsProfilesListMock.mockReset().mockResolvedValue([{ id: 1, name: 'profile' }])
+    webSearchConfigMock.mockReset().mockResolvedValue({ enabled: true, providers: [] })
+    showErrorMock.mockReset()
+    showSuccessMock.mockReset()
+    showWarningMock.mockReset()
+  })
+
+  afterEach(() => {
+    resetPlatformCatalog()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('edits provider, credential, and policy sections for every account shape without saving', async () => {
+    const cases: Array<{ label: string; account: any }> = [
+      { label: 'openai-apikey', account: buildAccount() },
+      { label: 'openai-oauth', account: buildOpenAIOAuthParentAccount() },
+      { label: 'openai-setup-token', account: buildOpenAISetupTokenAccount() },
+      { label: 'vertex-sa', account: buildVertexAccount() },
+      { label: 'antigravity-oauth', account: buildAntigravityAccount() },
+      { label: 'grok-oauth', account: buildGrokOAuthAccount() },
+      { label: 'grok-apikey', account: buildGrokAPIKeyAccount() },
+      {
+        label: 'anthropic-apikey',
+        account: { ...buildAccount(), id: 8, platform: 'anthropic', type: 'apikey', credentials: { api_key: 'sk-ant', base_url: 'https://api.anthropic.com' }, extra: {} }
+      },
+      {
+        label: 'anthropic-oauth',
+        account: { ...buildAccount(), id: 9, platform: 'anthropic', type: 'oauth', credentials: { access_token: 'token' }, extra: {} }
+      },
+      {
+        label: 'anthropic-bedrock',
+        account: { ...buildAccount(), id: 10, platform: 'anthropic', type: 'bedrock', credentials: { aws_region: 'us-east-1' }, extra: {} }
+      },
+      {
+        label: 'gemini-apikey',
+        account: { ...buildAccount(), id: 11, platform: 'gemini', type: 'apikey', credentials: { api_key: 'gemini-key', base_url: 'https://generativelanguage.googleapis.com' }, extra: {} }
+      },
+      {
+        label: 'opencode-zen',
+        account: { ...buildAccount(), id: 12, platform: 'opencode_go', type: 'apikey', credentials: { api_key: 'oc-key', account_mode: 'zen' }, extra: {} }
+      },
+      {
+        label: 'zhipu-coding',
+        account: { ...buildAccount(), id: 13, platform: 'zhipu', type: 'apikey', credentials: { api_key: 'zhipu-key', account_mode: 'coding', api_protocol: 'anthropic' }, extra: {} }
+      },
+      {
+        label: 'ollama-credits',
+        account: { ...buildAccount(), id: 14, platform: 'ollama_cloud', type: 'apikey', credentials: { api_key: 'ollama-key', account_mode: 'ollama_credits', monthly_credit_usd: 60 }, extra: {}, ollama_cloud_usage: { eligible: true } }
+      },
+      {
+        label: 'stepfun-plan',
+        account: { ...buildAccount(), id: 15, platform: 'stepfun', type: 'apikey', credentials: { api_key: 'step-key', account_mode: 'coding', api_protocol: 'adaptive' }, extra: {} }
+      }
+    ]
+
+    for (const { label, account } of cases) {
+      getAccountMock.mockReset().mockResolvedValue(account)
+      updateAccountMock.mockReset().mockResolvedValue(account)
+      checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+      const wrapper = mountModal(account, false, editExtraStubs())
+      try {
+        await flushPromises()
+        if (!wrapper.find('form#edit-account-form').exists()) continue
+        await exerciseEditForm(wrapper, label)
+        for (const key of [
+          'admin.accounts.opencodeGo.accountMode.zen',
+          'admin.accounts.opencodeGo.accountMode.go',
+          'admin.accounts.cnProviders.accountMode.payg',
+          'admin.accounts.cnProviders.accountMode.coding',
+          'admin.accounts.cnProviders.apiProtocol.adaptive',
+          'admin.accounts.cnProviders.apiProtocol.anthropic',
+          'admin.accounts.cnProviders.apiProtocol.responses',
+          'admin.accounts.cnProviders.apiProtocol.chat_completions'
+        ]) {
+          const button = wrapper.findAll('button').find(candidate => candidate.text().includes(key) && candidate.attributes('disabled') === undefined)
+          if (button) {
+            await button.trigger('click')
+            await nextTick()
+            await exerciseEditForm(wrapper, label)
+          }
+        }
+        for (const childAction of ['completed', 'created', 'select-base', 'rows', 'updated']) {
+          const button = wrapper.find(`[data-edit-child="${childAction}"]`)
+          if (button.exists() && button.attributes('disabled') === undefined) await button.trigger('click')
+        }
+        await flushPromises()
+        expect(updateAccountMock).not.toHaveBeenCalled()
+      } finally {
+        wrapper.unmount()
+      }
+    }
+  }, 30000)
+})
+
+describe('EditAccountModal submit, validation, and quota-control boundaries', () => {
+  beforeEach(() => {
+    authIsSimpleMode.value = true
+    getAccountMock.mockReset()
+    updateAccountMock.mockReset()
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+    syncModelsMock.mockReset().mockResolvedValue({ models: [], metadata: {} })
+    tlsProfilesListMock.mockReset().mockResolvedValue([{ id: 1, name: 'profile' }])
+    webSearchConfigMock.mockReset().mockResolvedValue({ enabled: true, providers: [] })
+    showErrorMock.mockReset()
+    showSuccessMock.mockReset()
+    showWarningMock.mockReset()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  async function submitAccount(account: any, mutate?: (vm: any) => void) {
+    getAccountMock.mockReset().mockResolvedValue(account)
+    updateAccountMock.mockReset().mockResolvedValue(account)
+    const wrapper = mountModal(account)
+    const vm = wrapper.vm as any
+    await flushPromises()
+    mutate?.(vm)
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    wrapper.unmount()
+    return vm
+  }
+
+  it('loads and persists enabled quota controls and clears disabled ones', async () => {
+    const enabled = {
+      ...buildAccount(),
+      id: 21,
+      platform: 'anthropic',
+      type: 'oauth',
+      credentials: { access_token: 'tok', intercept_warmup_requests: true },
+      extra: {},
+      window_cost_limit: 10,
+      window_cost_sticky_reserve: 2,
+      max_sessions: 3,
+      session_idle_timeout_minutes: 4,
+      base_rpm: 20,
+      rpm_strategy: 'sticky_exempt',
+      rpm_sticky_buffer: 5,
+      user_msg_queue_mode: 'throttle',
+      enable_tls_fingerprint: true,
+      tls_fingerprint_profile_id: 1,
+      session_id_masking_enabled: true,
+      cache_ttl_override_enabled: true,
+      cache_ttl_override_target: '1h',
+      custom_base_url_enabled: true,
+      custom_base_url: 'https://relay.example.test',
+      intercept_warmup_requests: true
+    } as any
+    await submitAccount(enabled)
+    expect(updateAccountMock).toHaveBeenCalledTimes(1)
+    expect(updateAccountMock.mock.calls[0][1].extra).toMatchObject({
+      window_cost_limit: 10,
+      window_cost_sticky_reserve: 2,
+      max_sessions: 3,
+      session_idle_timeout_minutes: 4,
+      base_rpm: 20,
+      rpm_strategy: 'sticky_exempt',
+      rpm_sticky_buffer: 5,
+      user_msg_queue_mode: 'throttle',
+      enable_tls_fingerprint: true,
+      tls_fingerprint_profile_id: 1,
+      session_id_masking_enabled: true,
+      cache_ttl_override_enabled: true,
+      cache_ttl_override_target: '1h',
+      custom_base_url_enabled: true,
+      custom_base_url: 'https://relay.example.test'
+    })
+    expect(updateAccountMock.mock.calls[0][1].credentials.intercept_warmup_requests).toBe(true)
+
+    const disabled = {
+      ...buildAccount(),
+      id: 22,
+      platform: 'anthropic',
+      type: 'oauth',
+      credentials: { access_token: 'tok' },
+      extra: {
+        window_cost_limit: 5,
+        max_sessions: 2,
+        base_rpm: 10,
+        enable_tls_fingerprint: true,
+        session_id_masking_enabled: true,
+        cache_ttl_override_enabled: true,
+        custom_base_url_enabled: true
+      }
+    } as any
+    await submitAccount(disabled, vm => {
+      vm.windowCostEnabled = false
+      vm.windowCostLimit = null
+      vm.windowCostStickyReserve = null
+      vm.sessionLimitEnabled = false
+      vm.maxSessions = null
+      vm.sessionIdleTimeout = null
+      vm.rpmLimitEnabled = false
+      vm.baseRpm = null
+      vm.rpmStickyBuffer = null
+      vm.userMsgQueueMode = ''
+      vm.tlsFingerprintEnabled = false
+      vm.tlsFingerprintProfileId = null
+      vm.sessionIdMaskingEnabled = false
+      vm.cacheTTLOverrideEnabled = false
+      vm.customBaseUrlEnabled = false
+      vm.customBaseUrl = ''
+      vm.interceptWarmupRequests = false
+    })
+    const disabledExtra = updateAccountMock.mock.calls[0][1].extra
+    for (const key of [
+      'window_cost_limit', 'window_cost_sticky_reserve', 'max_sessions', 'session_idle_timeout_minutes',
+      'base_rpm', 'rpm_strategy', 'rpm_sticky_buffer', 'user_msg_queue_mode',
+      'enable_tls_fingerprint', 'tls_fingerprint_profile_id', 'session_id_masking_enabled',
+      'cache_ttl_override_enabled', 'cache_ttl_override_target', 'custom_base_url_enabled', 'custom_base_url'
+    ]) {
+      expect(disabledExtra).not.toHaveProperty(key)
+    }
+  }, 30000)
+
+  it('validates and submits provider-specific credentials and extras', async () => {
+    // Zhipu coding organization/project combinations.
+    const zhipu = {
+      ...buildAccount(),
+      id: 31,
+      platform: 'zhipu',
+      type: 'apikey',
+      credentials: { api_key: 'zhipu-key', account_mode: 'coding', api_protocol: 'anthropic' },
+      extra: {}
+    } as any
+    await submitAccount(zhipu, vm => {
+      vm.editZhipuOrganization = 'org-1'
+      vm.editZhipuProject = 'project-1'
+    })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].credentials).toMatchObject({
+      zhipu_organization: 'org-1',
+      zhipu_project: 'project-1'
+    })
+    await submitAccount(zhipu, vm => {
+      vm.editZhipuOrganization = 'org-only'
+      vm.editZhipuProject = ''
+    })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].credentials.zhipu_organization).toBe('org-only')
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].credentials).not.toHaveProperty('zhipu_project')
+    await submitAccount(zhipu, vm => {
+      vm.editZhipuOrganization = ''
+      vm.editZhipuProject = ''
+    })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].credentials).not.toHaveProperty('zhipu_organization')
+
+    // StepFun global/CN region and usage query.
+    const stepfun = {
+      ...buildAccount(),
+      id: 32,
+      platform: 'stepfun',
+      type: 'apikey',
+      credentials: { api_key: 'step-key', account_mode: 'coding', api_protocol: 'adaptive' },
+      extra: {}
+    } as any
+    await submitAccount(stepfun, vm => {
+      vm.editBaseUrl = 'https://api.stepfun.ai/v1'
+      vm.stepFunUsageQuery = 'manual'
+    })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].credentials).toMatchObject({ region: 'global' })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].credentials).not.toHaveProperty('stepfun_usage_query')
+    await submitAccount(stepfun, vm => {
+      vm.editBaseUrl = 'https://api.stepfun.com/step_plan/v1'
+      vm.stepFunUsageQuery = 'manual'
+    })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].credentials).toMatchObject({
+      region: 'cn',
+      stepfun_usage_query: 'manual'
+    })
+
+    // Ollama Cloud credits validation and persistence.
+    const ollama = {
+      ...buildAccount(),
+      id: 33,
+      platform: 'ollama_cloud',
+      type: 'apikey',
+      credentials: { api_key: 'ollama-key', account_mode: 'ollama_credits', monthly_credit_usd: 60 },
+      extra: {}
+    } as any
+    await submitAccount(ollama, vm => {
+      vm.editOllamaMonthlyCreditUsd = ''
+    })
+    expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.ollamaCloud.accountMode.monthlyCreditUsdInvalid')
+    expect(updateAccountMock).not.toHaveBeenCalled()
+    await submitAccount(ollama, vm => {
+      vm.editOllamaMonthlyCreditUsd = '120'
+    })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].credentials.monthly_credit_usd).toBe(120)
+
+    // Pool mode, custom error codes, header override, temp rules, and load factor clearing.
+    const openaiKey = buildAccount()
+    await submitAccount(openaiKey, vm => {
+      vm.form.load_factor = 0
+      vm.poolModeEnabled = true
+      vm.poolModeRetryStatusCodesInput = ''
+      vm.poolModeRetryCount = 2
+      vm.customErrorCodesEnabled = true
+      vm.selectedErrorCodes = [429]
+      vm.headerOverrideEnabled = true
+      vm.headerOverrideRows = [{ name: 'X-Test', value: '1' }]
+      vm.tempUnschedEnabled = true
+      vm.tempUnschedRules = [{ error_code: 429, keywords: 'limit', duration_minutes: 5, description: 'rate', scope: 'model' }]
+      vm.interceptWarmupRequests = true
+    })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1]).toMatchObject({
+      load_factor: 0,
+      credentials: {
+        pool_mode: true,
+        pool_mode_retry_count: 2,
+        custom_error_codes_enabled: true,
+        custom_error_codes: [429],
+        temp_unschedulable_rules: [{ error_code: 429, keywords: ['limit'], duration_minutes: 5, description: 'rate', scope: 'model' }],
+        intercept_warmup_requests: true
+      }
+    })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].credentials).not.toHaveProperty('pool_mode_retry_status_codes')
+
+    await submitAccount(openaiKey, vm => {
+      vm.poolModeEnabled = true
+      vm.poolModeRetryStatusCodesInput = '429, 500'
+      vm.headerOverrideEnabled = true
+      vm.headerOverrideRows = [{ name: '', value: '1' }]
+    })
+    expect(showErrorMock).toHaveBeenCalledWith(expect.stringContaining('admin.accounts.headerOverride.'))
+    await submitAccount(openaiKey, vm => {
+      vm.tempUnschedEnabled = true
+      vm.tempUnschedRules = []
+    })
+    expect(showErrorMock).toHaveBeenCalled()
+
+    // Upstream account credentials branch.
+    const upstream = {
+      ...buildAccount(),
+      id: 34,
+      platform: 'antigravity',
+      type: 'upstream',
+      credentials: {},
+      extra: {}
+    } as any
+    await submitAccount(upstream, vm => {
+      vm.editBaseUrl = 'https://upstream.example.test'
+      vm.editApiKey = 'upstream-key'
+      vm.interceptWarmupRequests = true
+    })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].credentials).toMatchObject({
+      base_url: 'https://upstream.example.test',
+      api_key: 'upstream-key',
+      intercept_warmup_requests: true
+    })
+    await submitAccount(upstream, vm => {
+      vm.editBaseUrl = 'https://upstream.example.test'
+      vm.editApiKey = ''
+    })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].credentials).not.toHaveProperty('api_key')
+
+    // Vertex API key mode validation and payloads.
+    const vertexKey = {
+      ...buildVertexAccount(),
+      credentials: { api_key: 'masked', auth_mode: 'apikey', project_id: 'proj', location: 'us-central1' },
+      credentials_status: { has_api_key: true }
+    } as any
+    await submitAccount(vertexKey, vm => {
+      vm.editVertexApiKey = ''
+      vm.editVertexProjectId = 'proj-2'
+      vm.editVertexLocation = ''
+    })
+    expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.vertexLocationRequired')
+    await submitAccount(vertexKey, vm => {
+      vm.editVertexApiKey = ' new-key '
+      vm.editVertexProjectId = 'proj-2'
+      vm.editVertexLocation = 'global'
+    })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].credentials).toMatchObject({
+      api_key: 'new-key',
+      project_id: 'proj-2',
+      location: 'global',
+      tier_id: 'vertex'
+    })
+    await submitAccount(vertexKey, vm => {
+      vm.editVertexApiKey = 'new-key'
+      vm.editVertexProjectId = ''
+      vm.editVertexLocation = 'global'
+    })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].credentials).not.toHaveProperty('project_id')
+
+    // Vertex service-account JSON validation branches.
+    const vertexSa = buildVertexAccount()
+    await submitAccount(vertexSa, vm => {
+      vm.editVertexProjectId = ''
+    })
+    expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.vertexSaJsonMissingProjectId')
+    await submitAccount(vertexSa, vm => {
+      vm.editVertexProjectId = 'proj'
+      vm.editVertexClientEmail = ''
+    })
+    expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.vertexSaJsonMissingClientEmail')
+    await submitAccount(vertexSa, vm => {
+      vm.editVertexProjectId = 'proj'
+      vm.editVertexClientEmail = 'sa@example.test'
+      vm.editVertexLocation = ''
+    })
+    expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.vertexLocationRequired')
+    const vertexSaMissing = { ...buildVertexAccount(), credentials: { project_id: 'p', client_email: 'e' }, credentials_status: {} } as any
+    await submitAccount(vertexSaMissing, vm => {
+      vm.editVertexProjectId = 'proj'
+      vm.editVertexClientEmail = 'sa@example.test'
+      vm.editVertexLocation = 'us-central1'
+    })
+    expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.vertexSaJsonRequired')
+    await submitAccount(vertexSa)
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].credentials).toMatchObject({
+      project_id: 'demo-project',
+      client_email: 'sa@example.iam.gserviceaccount.com',
+      location: 'us-central1',
+      tier_id: 'vertex'
+    })
+
+    // Bedrock SigV4/API key modes and pool branches.
+    const bedrock = {
+      ...buildAccount(),
+      id: 35,
+      platform: 'anthropic',
+      type: 'bedrock',
+      credentials: { aws_region: 'us-east-1', aws_access_key_id: 'old', aws_secret_access_key: 'secret' },
+      extra: {}
+    } as any
+    await submitAccount(bedrock, vm => {
+      vm.editBedrockRegion = 'eu-west-1'
+      vm.editBedrockForceGlobal = false
+      vm.editBedrockSecretAccessKey = ''
+      vm.editBedrockSessionToken = 'session-token'
+      vm.poolModeEnabled = false
+      vm.modelRestrictionMode = 'whitelist'
+      vm.allowedModels = []
+    })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].credentials).toMatchObject({
+      aws_region: 'eu-west-1',
+      aws_session_token: 'session-token'
+    })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].credentials).not.toHaveProperty('aws_force_global')
+    await submitAccount({ ...bedrock, credentials: { aws_region: 'us-east-1', auth_mode: 'apikey', api_key: 'masked-key' } } as any, vm => {
+      vm.editBedrockApiKeyValue = ' rotated-key '
+      vm.editBedrockForceGlobal = true
+      vm.editBedrockRegion = 'us-west-2'
+      vm.poolModeEnabled = true
+      vm.poolModeRetryStatusCodesInput = '503'
+      vm.modelRestrictionMode = 'mapping'
+      vm.modelMappings = [{ from: 'b1', to: 'b2' }]
+    })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].credentials).toMatchObject({
+      api_key: 'rotated-key',
+      aws_force_global: 'true',
+      aws_region: 'us-west-2',
+      pool_mode: true,
+      pool_mode_retry_status_codes: [503],
+      model_mapping: { b1: 'b2' }
+    })
+
+    // Grok OAuth custom upstream and header override.
+    const grok = buildGrokOAuthAccount()
+    await submitAccount(grok, vm => {
+      vm.grokOAuthCustomBaseUrlEnabled = true
+      vm.grokOAuthBaseUrl = ''
+    })
+    expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.grokCustomBaseUrl.required')
+    await submitAccount(grok, vm => {
+      vm.grokOAuthCustomBaseUrlEnabled = true
+      vm.grokOAuthBaseUrl = 'file:///bad'
+    })
+    expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.grokCustomBaseUrl.invalid')
+    await submitAccount(grok, vm => {
+      vm.grokOAuthCustomBaseUrlEnabled = true
+      vm.grokOAuthBaseUrl = 'https://grok.example.test'
+      vm.headerOverrideEnabled = true
+      vm.headerOverrideRows = [{ name: 'X-Grok', value: '1' }]
+    })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].credentials).toMatchObject({
+      base_url: 'https://grok.example.test'
+    })
+    await submitAccount(grok, vm => {
+      vm.grokOAuthCustomBaseUrlEnabled = false
+    })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].credentials).not.toHaveProperty('base_url')
+
+    // Antigravity mixed scheduling, allow overages, and model mapping.
+    const antigravity = buildAntigravityAccount()
+    await submitAccount(antigravity, vm => {
+      vm.mixedScheduling = true
+      vm.allowOverages = true
+      vm.antigravityProjectId = 'proj-ag'
+      vm.antigravityModelMappings = [{ from: 'a1', to: 'a2' }]
+    })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1]).toMatchObject({
+      extra: { mixed_scheduling: true, allow_overages: true },
+      credentials: { antigravity_project_id: 'proj-ag', model_mapping: { a1: 'a2' } }
+    })
+    await submitAccount(antigravity, vm => {
+      vm.mixedScheduling = false
+      vm.allowOverages = false
+      vm.antigravityModelMappings = []
+    })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].extra).toEqual({})
+
+    // Anthropic API key passthrough and web search mode branches.
+    const anthropicKey = {
+      ...buildAccount(),
+      id: 36,
+      platform: 'anthropic',
+      type: 'apikey',
+      credentials: { api_key: 'sk-ant' },
+      extra: {}
+    } as any
+    await submitAccount(anthropicKey, vm => {
+      vm.anthropicPassthroughEnabled = true
+      vm.anthropicAPIKeyAuthScheme = 'authorization_bearer'
+      vm.webSearchEmulationMode = 'enabled'
+    })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].extra).toMatchObject({
+      anthropic_passthrough: true,
+      anthropic_apikey_auth_scheme: 'authorization_bearer',
+      web_search_emulation: 'enabled'
+    })
+    await submitAccount(anthropicKey, vm => {
+      vm.anthropicPassthroughEnabled = false
+      vm.anthropicAPIKeyAuthScheme = 'x_api_key'
+      vm.webSearchEmulationMode = 'default'
+    })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].extra).toEqual({})
+
+    // OpenAI OAuth session policy/flatten branches and API key WS branches.
+    const oauthAccount = buildOpenAIOAuthParentAccount()
+    await submitAccount(oauthAccount, vm => {
+      vm.openaiPassthroughEnabled = true
+      vm.openaiOAuthSessionSharingEnabled = true
+      vm.openaiPassthroughModelFilterEnabled = true
+      vm.openaiFlattenNamespacesEnabled = true
+    })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].extra).toMatchObject({
+      openai_passthrough: true,
+      openai_passthrough_model_filter: true,
+      openai_responses_flatten_namespaces: true,
+      openai_oauth_session_policy: { enabled: true }
+    })
+    await submitAccount(oauthAccount, vm => {
+      vm.openaiPassthroughEnabled = false
+      vm.openaiOAuthSessionSharingEnabled = false
+      vm.openaiPassthroughModelFilterEnabled = false
+      vm.openaiFlattenNamespacesEnabled = false
+    })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].extra).not.toHaveProperty('openai_passthrough')
+    await submitAccount(buildAccount(), vm => {
+      vm.openaiOAuthResponsesWebSocketV2Mode = 'ctx_pool'
+      vm.openaiAPIKeyResponsesWebSocketV2Mode = 'http_bridge'
+    })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].extra).toMatchObject({
+      openai_apikey_responses_websockets_v2_mode: 'http_bridge'
+    })
+
+    // OpenAI OAuth plan override branch.
+    await submitAccount(oauthAccount, vm => {
+      vm.editPlanType = 'pro'
+    })
+    expect(updateAccountMock.mock.calls.at(-1)?.[1].credentials.plan_type).toBe('pro')
+  }, 30000)
+})
+
+describe('EditAccountModal template control and CNOAuth boundaries', () => {
+  beforeEach(() => {
+    authIsSimpleMode.value = true
+    getAccountMock.mockReset()
+    updateAccountMock.mockReset()
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+    syncModelsMock.mockReset().mockResolvedValue({ models: [], metadata: {} })
+    tlsProfilesListMock.mockReset().mockResolvedValue([])
+    webSearchConfigMock.mockReset().mockResolvedValue({ enabled: false, providers: [] })
+    showErrorMock.mockReset()
+    showSuccessMock.mockReset()
+    showWarningMock.mockReset()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('clicks remaining mapping, error-code, temp-rule, RPM, and compact controls and reloads CNOAuth completions', async () => {
+    const account = { ...buildAccount(), platform: 'openai', type: 'apikey' }
+    getAccountMock.mockReset().mockResolvedValue(account)
+    const wrapper = mountModal(account, false, editExtraStubs())
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      const clickText = async (text: string) => {
+        const button = wrapper.findAll('button').find(candidate => candidate.text().includes(text))
+        if (button && button.attributes('disabled') === undefined) {
+          await button.trigger('click')
+          await nextTick()
+        }
+      }
+      await clickText('admin.accounts.modelMapping')
+      await clickText('admin.accounts.addMapping')
+      vm.modelMappings = [{ from: 'm1', to: 'm2' }]
+      await nextTick()
+      await clickText('admin.accounts.modelWhitelist')
+      await clickText('admin.accounts.modelMapping')
+      const removeMapping = wrapper.findAll('button').find(button => button.classes().includes('rounded-lg') && button.classes().includes('text-red-500'))
+      if (removeMapping) await removeMapping.trigger('click')
+      const presetAdds = wrapper.findAll('button').filter(button => button.text().trim().startsWith('+'))
+      for (const button of presetAdds.slice(0, 2)) await button.trigger('click')
+
+      vm.customErrorCodesEnabled = true
+      await nextTick()
+      const errorCode = wrapper.findAll('button').find(button => button.text().includes('429'))
+      if (errorCode) await errorCode.trigger('click')
+      await nextTick()
+      const selectedRemove = wrapper.findAll('span').find(span => span.text().trim().startsWith('429') && span.findAll('button').length > 0)
+      if (selectedRemove) await selectedRemove.find('button').trigger('click')
+      const customErrorInput = wrapper.findAll('input').find(input => input.attributes('placeholder') === 'admin.accounts.enterErrorCode')
+      if (customErrorInput) {
+        await customErrorInput.setValue('418')
+        customErrorInput.element.parentElement?.querySelector<HTMLButtonElement>('button')?.click()
+        await nextTick()
+      }
+
+      vm.tempUnschedEnabled = true
+      await nextTick()
+      const tempAdd = wrapper.findAll('button').find(button => button.text().includes('admin.accounts.tempUnschedulable.addRule'))
+      if (tempAdd) await tempAdd.trigger('click')
+      await nextTick()
+      const scopeModel = wrapper.find('[data-testid="temp-unsched-scope-model"]')
+      if (scopeModel.exists()) await scopeModel.trigger('click')
+      const scopeAccount = wrapper.find('[data-testid="temp-unsched-scope-account"]')
+      if (scopeAccount.exists()) await scopeAccount.trigger('click')
+      const tempPresets = wrapper.findAll('button').filter(button => button.text().trim().startsWith('+'))
+      for (const button of tempPresets.slice(0, 2)) await button.trigger('click')
+      await nextTick()
+      const moveButtons = wrapper.findAll('button').filter(button => button.classes().includes('p-1') && button.attributes('disabled') === undefined)
+      for (const button of moveButtons.slice(0, 3)) await button.trigger('click')
+
+      vm.openAICompactModelMappings = [{ from: 'c1', to: 'c2' }]
+      await nextTick()
+      const compactRemove = wrapper.findAll('button').find(button => button.classes().includes('text-red-500') && button.findAll('svg').length > 0)
+      if (compactRemove) await compactRemove.trigger('click')
+      await clickText('admin.accounts.addMapping')
+      await nextTick()
+
+      vm.rpmLimitEnabled = true
+      await nextTick()
+      const strategyTiered = wrapper.findAll('button').find(button => button.text().includes('admin.accounts.quotaControl.rpmLimit.strategyTiered'))
+      if (strategyTiered) await strategyTiered.trigger('click')
+      const strategySticky = wrapper.findAll('button').find(button => button.text().includes('admin.accounts.quotaControl.rpmLimit.strategyStickyExempt'))
+      if (strategySticky) await strategySticky.trigger('click')
+      const umqButtons = wrapper.findAll('button').filter(button => button.text().includes('admin.accounts.quotaControl.rpmLimit.umqMode'))
+      for (const button of umqButtons.slice(0, 2)) await button.trigger('click')
+      await nextTick()
+      expect(updateAccountMock).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+    }
+
+    const cnAccount = { ...buildAccount(), id: 77, platform: 'kimi', type: 'oauth', credentials: { access_token: 'tk' } } as any
+    getAccountMock.mockReset().mockResolvedValue(cnAccount)
+    const cnWrapper = mountModal(cnAccount, false, editExtraStubs())
+    const cnVm = cnWrapper.vm as any
+    try {
+      await flushPromises()
+      await cnVm.handleCNOAuthCompleted(999)
+      expect(showErrorMock).not.toHaveBeenCalled()
+      await cnVm.handleCNOAuthCompleted(77)
+      await flushPromises()
+      expect(showSuccessMock).toHaveBeenLastCalledWith('admin.accounts.accountUpdated')
+      expect(cnWrapper.emitted('updated')).toHaveLength(1)
+
+      getAccountMock.mockRejectedValueOnce(new Error('reload failed'))
+      await cnVm.handleCNOAuthCompleted(77)
+      await flushPromises()
+      expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.oauth.domestic.reload')
+    } finally {
+      cnWrapper.unmount()
+    }
+  }, 30000)
 })

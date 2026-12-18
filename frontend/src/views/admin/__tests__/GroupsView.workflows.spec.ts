@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AdminGroup } from '@/types'
 import GroupsView from '@/views/admin/GroupsView.vue'
+import { adminAPI } from '@/api/admin'
 
 const {
   listGroups,
@@ -1219,4 +1220,557 @@ describe('GroupsView workflow coverage: composite routes and helpers', () => {
       wrapper.unmount()
     }
   })
+})
+
+const InteractiveSelectStub = defineComponent({
+  name: 'Select',
+  inheritAttrs: false,
+  props: {
+    modelValue: { type: [String, Number, Boolean, null], default: '' },
+    options: { type: Array, default: () => [] },
+    disabled: { type: Boolean, default: false }
+  },
+  emits: ['update:modelValue', 'change'],
+  template: `
+    <select
+      v-bind="$attrs"
+      :disabled="disabled"
+      :value="modelValue ?? ''"
+      @change="$emit('update:modelValue', $event.target.value); $emit('change', $event.target.value, null)"
+    >
+      <option v-for="option in options" :key="String(option.value ?? '')" :value="option.value">
+        {{ option.label }}
+      </option>
+    </select>
+  `
+})
+const AllCellsDataTableStub = defineComponent({
+  name: 'DataTable',
+  props: {
+    data: { type: Array, default: () => [] },
+    columns: { type: Array, default: () => [] },
+    loading: { type: Boolean, default: false }
+  },
+  template: `
+    <div>
+      <div v-for="row in data" :key="row.id" class="group-row">
+        <slot name="cell-name" :row="row" :value="row.name" />
+        <slot name="cell-id" :row="row" :value="row.id" />
+        <slot name="cell-platform" :row="row" :value="row.platform" />
+        <slot name="cell-billing_type" :row="row" :value="row.subscription_type" />
+        <slot name="cell-rate_multiplier" :row="row" :value="row.rate_multiplier" />
+        <slot name="cell-is_exclusive" :row="row" :value="row.is_exclusive" />
+        <slot name="cell-account_count" :row="row" :value="row.account_count" />
+        <slot name="cell-capacity" :row="row" :value="row.account_count" />
+        <slot name="cell-usage" :row="row" :value="row.account_count" />
+        <slot name="cell-status" :row="row" :value="row.status" />
+        <slot name="cell-actions" :row="row" />
+      </div>
+      <slot name="empty" />
+    </div>
+  `
+})
+
+const InteractiveDatePickerStub = defineComponent({
+  name: 'DateTimePicker',
+  props: { modelValue: { type: String, default: '' } },
+  emits: ['update:modelValue'],
+  template: `<input type="text" :value="modelValue" @input="$emit('update:modelValue', $event.target.value)" />`
+})
+
+const PassthroughStub = defineComponent({
+  template: '<div><slot /></div>'
+})
+
+function mountInteractiveView() {
+  return mount(GroupsView, {
+    global: {
+      stubs: {
+        AppLayout: AppLayoutStub,
+        TablePageLayout: TablePageLayoutStub,
+        DataTable: AllCellsDataTableStub,
+        Pagination: true,
+        BaseDialog: BaseDialogStub,
+        ConfirmDialog: true,
+        EmptyState: true,
+        Select: InteractiveSelectStub,
+        PlatformIcon: true,
+        Icon: true,
+        DateTimePicker: InteractiveDatePickerStub,
+        GroupCapacityBadge: true,
+        GroupRateMultipliersModal: true,
+        GroupRPMOverridesModal: true,
+        VueDraggable: PassthroughStub
+      }
+    }
+  })
+}
+
+function resetGroupMocks() {
+  authState.isSimpleMode = false
+  localStorage.clear()
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  for (const fn of [
+    listGroups, duplicateGroup, deleteGroup, updateSortOrder, createGroup, updateGroup,
+    getModelAllowlistCandidates, getUsageSummary, getCapacitySummary, getLiveCapability,
+    listAccounts, getGroupById, getAccountById, listCompositeRoutes, createCompositeRoute,
+    updateCompositeRoute, deleteCompositeRoute, previewCompositeRoute, showSuccess, showError
+  ]) fn.mockReset()
+  getModelAllowlistCandidates.mockResolvedValue([])
+  getUsageSummary.mockResolvedValue([])
+  getCapacitySummary.mockResolvedValue([])
+  getLiveCapability.mockResolvedValue({ supported: false })
+  listAccounts.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 100, pages: 0 })
+  getAccountById.mockResolvedValue({ id: 1, name: 'Account 1' })
+  listCompositeRoutes.mockResolvedValue([])
+  previewCompositeRoute.mockResolvedValue({ matched: false, source: 'detector', candidate_platforms: [], target_platform: '', upstream_model: '', public_model: '' })
+  createGroup.mockResolvedValue(sourceGroup)
+  updateGroup.mockResolvedValue(sourceGroup)
+  duplicateGroup.mockResolvedValue(sourceGroup)
+  deleteGroup.mockResolvedValue(undefined)
+  updateSortOrder.mockResolvedValue(undefined)
+  createCompositeRoute.mockResolvedValue({})
+  updateCompositeRoute.mockResolvedValue({})
+  deleteCompositeRoute.mockResolvedValue(undefined)
+}
+
+async function fillGroupFormControls(scope: ReturnType<typeof mount>, platform: string, preserveSubscription = false) {
+  const platformSelect = scope.findAll('select').find(select =>
+    Array.from((select.element as HTMLSelectElement).options).some(option => option.value === platform)
+  )
+  if (platformSelect) {
+    await platformSelect.setValue(platform)
+    await nextTick()
+  }
+  const toggled = new WeakSet<Element>()
+  const edited = new WeakSet<Element>()
+  for (let pass = 0; pass < 4; pass += 1) {
+    let changed = false
+    for (const box of scope.findAll('input[type="checkbox"]')) {
+      if (toggled.has(box.element) || box.attributes('disabled') !== undefined) continue
+      toggled.add(box.element)
+      const input = box.element as HTMLInputElement
+      if (!input.checked) {
+        await box.setValue(true)
+        changed = true
+      }
+    }
+    for (const button of scope.findAll('button[role="switch"]')) {
+      if (toggled.has(button.element) || button.attributes('disabled') !== undefined) continue
+      toggled.add(button.element)
+      await button.trigger('click')
+      changed = true
+    }
+    for (const control of scope.findAll('input, textarea, select')) {
+      if (edited.has(control.element) || control.attributes('disabled') !== undefined || control.attributes('readonly') !== undefined) continue
+      const el = control.element as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+      const tag = el.tagName.toLowerCase()
+      if (tag === 'input') {
+        const input = el as HTMLInputElement
+        if (['checkbox', 'radio', 'file', 'color', 'hidden', 'submit', 'button'].includes(input.type)) continue
+        edited.add(control.element)
+        if (input.type === 'number') {
+          const min = input.min !== '' ? Number(input.min) : Number.NEGATIVE_INFINITY
+          const max = input.max !== '' ? Number(input.max) : Number.POSITIVE_INFINITY
+          const step = input.step && input.step !== 'any' ? Number(input.step) : 1
+          const current = input.value === '' ? Number.NaN : Number(input.value)
+          let nextValue = Number.isFinite(current) ? current + (Number.isFinite(step) ? step : 1) : 1
+          if (Number.isFinite(min) && nextValue < min) nextValue = min
+          if (Number.isFinite(max) && nextValue > max) nextValue = Number.isFinite(min) ? min : max
+          if (nextValue === current) nextValue = current === 0 ? 1 : 0
+          await control.setValue(String(Number(nextValue.toFixed(6))))
+        } else if (input.type === 'time') {
+          edited.add(control.element)
+          await control.setValue('12:30')
+        } else if (input.type === 'date') {
+          edited.add(control.element)
+          await control.setValue('2026-02-03')
+        } else {
+          edited.add(control.element)
+          await control.setValue(input.type === 'url' ? 'https://example.test/page' : `updated-${platform}`)
+        }
+      } else if (tag === 'textarea') {
+        edited.add(control.element)
+        await control.setValue(`updated-${platform}`)
+      } else {
+        const select = el as HTMLSelectElement
+        if (select === platformSelect?.element || (preserveSubscription && select.value === 'subscription')) continue
+        const options = Array.from(select.options).filter(option => !option.disabled)
+        if (options.length === 0) continue
+        edited.add(control.element)
+        const choice = options.find(option => option.value !== select.value) ?? options[0]
+        await control.setValue(choice.value)
+      }
+      changed = true
+      await nextTick()
+    }
+    if (!changed) break
+    await flushPromises()
+  }
+}
+
+describe('GroupsView interactive forms and table cells', () => {
+  beforeEach(() => {
+    resetGroupMocks()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('renders subscription limits, reset sources, capacity, and platform badges for every row variant', async () => {
+    const platforms = ['anthropic', 'openai', 'antigravity', 'grok', 'kimi', 'zhipu', 'deepseek', 'minimax', 'opencode_go', 'ollama_cloud', 'composite']
+    const platformRows = platforms.map((platform, index) => ({
+      ...sourceGroup,
+      id: 100 + index,
+      name: `Platform ${platform}`,
+      platform,
+      account_count: index % 2,
+      active_account_count: index % 2,
+      rate_limited_account_count: index === 0 ? 2 : 0,
+      is_exclusive: index % 2 === 0,
+      status: index === 1 ? 'inactive' : 'active'
+    }))
+    const subscriptionBase = {
+      ...sourceGroup,
+      platform: 'openai',
+      subscription_type: 'subscription',
+      quota_reset_source_account_id: 77
+    }
+    const subscriptionRows = [
+      { ...subscriptionBase, id: 201, name: 'Daily only', daily_limit_usd: 5, quota_reset_source_status: 'invalid' },
+      { ...subscriptionBase, id: 202, name: 'Weekly only', weekly_limit_usd: 15 },
+      { ...subscriptionBase, id: 203, name: 'Monthly only', monthly_limit_usd: 30 },
+      { ...subscriptionBase, id: 204, name: 'Five hour only', five_hour_limit_usd: 2 },
+      { ...subscriptionBase, id: 205, name: 'Monthly and five hour', monthly_limit_usd: 30, five_hour_limit_usd: 2 },
+      {
+        ...subscriptionBase,
+        id: 206,
+        name: 'All limits',
+        daily_limit_usd: 5,
+        weekly_limit_usd: 15,
+        monthly_limit_usd: 30,
+        five_hour_limit_usd: 2,
+        quota_reset_source_status: 'active'
+      },
+      { ...subscriptionBase, id: 207, name: 'No limits', quota_reset_source_account_id: null }
+    ]
+    const rows = [...platformRows, ...subscriptionRows]
+    listGroups.mockResolvedValue({ items: rows, total: rows.length, page: 1, page_size: 20, pages: 1 })
+    getGroupById.mockImplementation(async (id: number) => rows.find(row => row.id === id) ?? sourceGroup)
+    getUsageSummary.mockResolvedValue([
+      { group_id: 206, today_cost: 1.5, yesterday_cost: 2.5, total_cost: 9 },
+      { group_id: 207, today_cost: 0, yesterday_cost: 0, total_cost: 0 }
+    ])
+    getCapacitySummary.mockResolvedValue([
+      { group_id: 206, concurrency_used: 1, concurrency_max: 4, sessions_used: 2, sessions_max: 5, rpm_used: 3, rpm_max: 60 }
+    ])
+
+    const wrapper = mountInteractiveView()
+    try {
+      await flushPromises()
+      const text = wrapper.text()
+      expect(wrapper.findAll('.group-row')).toHaveLength(rows.length)
+      expect(text).toContain('Platform grok')
+      expect(text).toContain('All limits')
+      expect(text).toContain('admin.groups.limitFiveHours')
+      expect(text).toContain('admin.groups.subscription.noLimit')
+      expect(text).toContain('admin.groups.accountsRateLimited')
+      expect(text).toContain('—')
+      expect(text).toContain('admin.groups.exclusive')
+      expect(text).toContain('admin.groups.public')
+    } finally {
+      wrapper.unmount()
+    }
+  }, 30000)
+
+  it('edits create and edit group forms across platform-specific sections without persisting cancelled drafts', async () => {
+    listGroups.mockResolvedValue({ items: [sourceGroup], total: 1, page: 1, page_size: 20, pages: 1 })
+    getGroupById.mockResolvedValue(sourceGroup)
+    createGroup.mockResolvedValue(sourceGroup)
+    updateGroup.mockResolvedValue(sourceGroup)
+    const wrapper = mountInteractiveView()
+    try {
+      await flushPromises()
+      const createButton = wrapper.findAll('button').find(button => button.text().includes('admin.groups.createGroup'))
+      expect(createButton).toBeDefined()
+      await createButton!.trigger('click')
+      await flushPromises()
+      const createForm = wrapper.get('#create-group-form')
+
+      for (const platform of ['anthropic', 'openai', 'gemini', 'grok', 'antigravity', 'composite']) {
+        await fillGroupFormControls(wrapper, platform)
+        await nextTick()
+        await flushPromises()
+      }
+      const subscriptionSelect = wrapper.findAll('select').find(select =>
+        Array.from((select.element as HTMLSelectElement).options).some(option => option.value === 'subscription')
+      )
+      expect(subscriptionSelect).toBeDefined()
+      await subscriptionSelect!.setValue('subscription')
+      await nextTick()
+      await fillGroupFormControls(wrapper, 'openai', true)
+      expect(createForm.text()).toContain('admin.groups.peakRate.enable')
+      expect(createForm.text()).toContain('admin.groups.profitControl.enable')
+
+      await wrapper.findAll('button').find(button => button.text().includes('common.cancel'))?.trigger('click')
+      expect(showError).not.toHaveBeenCalled()
+      expect(createGroup).not.toHaveBeenCalled()
+
+      const editButton = wrapper.findAll('button').find(button => button.text().includes('common.edit'))
+      expect(editButton).toBeDefined()
+      await editButton!.trigger('click')
+      await flushPromises()
+      expect(wrapper.find('#edit-group-form').exists()).toBe(true)
+      for (const platform of ['openai', 'gemini', 'grok', 'antigravity']) {
+        await fillGroupFormControls(wrapper, platform)
+        await nextTick()
+        await flushPromises()
+      }
+      await wrapper.findAll('button').find(button => button.text().includes('common.cancel'))?.trigger('click')
+      expect(updateGroup).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+    }
+  }, 30000)
+})
+
+describe('GroupsView advanced form and modal interactions', () => {
+  beforeEach(() => {
+    resetGroupMocks()
+    vi.useRealTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('edits allowlists, routing rules, platform scopes, subscriptions, sort order, and composite routes through controls', async () => {
+    const anthropicGroup = { ...sourceGroup, id: 40, name: 'Anthropic', platform: 'anthropic' as const }
+    const openaiGroup = { ...sourceGroup, id: 41, name: 'OpenAI', platform: 'openai' as const }
+    const compositeGroup = { ...sourceGroup, id: 50, name: 'Composite', platform: 'composite' as const }
+    const groups = [anthropicGroup, openaiGroup, compositeGroup]
+    listGroups.mockResolvedValue({ items: groups, total: groups.length, page: 1, page_size: 20, pages: 1 })
+    getGroupById.mockImplementation(async (id: number) => groups.find(group => group.id === id) ?? sourceGroup)
+    getModelAllowlistCandidates.mockResolvedValue(['gpt-*', 'gpt-4o', 'claude-*'])
+    listAccounts.mockResolvedValue({ items: [{ id: 4, name: 'Account 4' }], total: 1, page: 1, page_size: 20, pages: 1 })
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const route = {
+      id: 1,
+      group_id: 50,
+      public_model: 'gpt-5',
+      match_type: 'prefix',
+      target_platform: 'kimi',
+      upstream_model: 'kimi-upstream',
+      endpoint: 'responses',
+      priority: 100,
+      enabled: true,
+      notes: 'route note'
+    }
+    listCompositeRoutes.mockResolvedValue([route])
+    previewCompositeRoute.mockResolvedValue({
+      matched: true,
+      source: 'route',
+      candidate_platforms: [],
+      target_platform: 'kimi',
+      upstream_model: 'kimi-upstream',
+      public_model: 'gpt-5'
+    })
+
+    const wrapper = mountInteractiveView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      const createButton = wrapper.findAll('button').find(button => button.text().includes('admin.groups.createGroup'))
+      await createButton!.trigger('click')
+      await flushPromises()
+      const createForm = wrapper.get('#create-group-form')
+
+      // Copy accounts select and tag removal.
+      const copySelect = createForm.findAll('select').find(select =>
+        Array.from((select.element as HTMLSelectElement).options).some(option => option.value === String(anthropicGroup.id))
+      )
+      if (copySelect) {
+        await copySelect.setValue(String(anthropicGroup.id))
+        await nextTick()
+        const tag = createForm.findAll('span').find(span => span.text().includes('Anthropic') && span.findAll('button').length > 0)
+        if (tag) await tag.find('button').trigger('click')
+      }
+
+      // Enable model allowlist and exercise select all/invert/move/custom entries.
+      const allowlistLabel = createForm.findAll('label').find(label => label.text().includes('admin.groups.modelAllowlist.title'))
+      if (allowlistLabel) {
+        const toggle = allowlistLabel.element.closest('div')?.parentElement?.querySelector<HTMLButtonElement>('button[role="switch"]')
+        toggle?.click()
+        await nextTick()
+        await flushPromises()
+      }
+      const selectAll = createForm.findAll('button').find(button => button.text().includes('admin.groups.modelAllowlist.selectAll'))
+      if (selectAll) await selectAll.trigger('click')
+      const invert = createForm.findAll('button').find(button => button.text().includes('admin.groups.modelAllowlist.invertSelection'))
+      if (invert) await invert.trigger('click')
+      await nextTick()
+      const allowlistItems = createForm.findAll('span').filter(span => span.text().includes('gpt-*'))
+      for (const item of allowlistItems) {
+        const container = item.element.closest('div')
+        const checkbox = container?.querySelector<HTMLInputElement>('input[type="checkbox"]')
+        if (checkbox) {
+          checkbox.checked = !checkbox.checked
+          checkbox.dispatchEvent(new Event('change', { bubbles: true }))
+        }
+        for (const button of Array.from(container?.querySelectorAll<HTMLButtonElement>('button') ?? [])) {
+          if (!button.disabled) button.click()
+        }
+      }
+      await nextTick()
+      const customInput = createForm.find('input[placeholder="admin.groups.modelAllowlist.customPlaceholder"]')
+      if (customInput.exists()) {
+        const addCustom = createForm.findAll('button').find(button => button.text().includes('admin.groups.modelAllowlist.addCustom'))
+        await customInput.setValue('gpt-4o')
+        await addCustom!.trigger('click')
+        await customInput.setValue('duplicate gpt-4o')
+        await addCustom!.trigger('click')
+        await customInput.setValue('custom/model')
+        await addCustom!.trigger('click')
+        await nextTick()
+      }
+
+      // Model routing rules and account search dropdown.
+      const routingLabel = createForm.findAll('label').find(label => label.text().includes('admin.groups.modelRouting.title'))
+      const routingSwitch = routingLabel?.element.closest('div')?.parentElement?.querySelector<HTMLButtonElement>('button[role="switch"]')
+      routingSwitch?.click()
+      await nextTick()
+      const addRule = createForm.findAll('button').find(button => button.text().includes('admin.groups.modelRouting.addRule'))
+      if (addRule) {
+        await addRule.trigger('click')
+        await nextTick()
+        const patternInput = createForm.find('input[placeholder="admin.groups.modelRouting.modelPatternPlaceholder"]')
+        await patternInput.setValue('claude-*')
+        const searchInput = createForm.find('input[placeholder="admin.groups.modelRouting.searchAccountPlaceholder"]')
+        await searchInput.trigger('focus')
+        await searchInput.setValue('Account')
+        await new Promise(resolve => setTimeout(resolve, 350))
+        await flushPromises()
+        await nextTick()
+        const resultButton = createForm.findAll('button').find(button => button.text().includes('Account 4'))
+        if (resultButton) await resultButton.trigger('click')
+        await nextTick()
+        const selectedTag = createForm.findAll('span').find(span => span.text().includes('Account 4') && span.findAll('button').length > 0)
+        if (selectedTag) await selectedTag.find('button').trigger('click')
+        const removeRule = createForm.findAll('button').find(button => button.attributes('title') === 'admin.groups.modelRouting.removeRule')
+        if (removeRule) await removeRule.trigger('click')
+      }
+
+      // Antigravity scope toggles and MCP switch, then subscription/peak fields.
+      const platformSelect = createForm.findAll('select').find(select =>
+        Array.from((select.element as HTMLSelectElement).options).some(option => option.value === 'antigravity')
+      )
+      await platformSelect!.setValue('antigravity')
+      await nextTick()
+      const scopeBoxes = createForm.findAll('input[type="checkbox"]').filter(box => {
+        const parent = (box.element as HTMLInputElement).closest('label')
+        return parent?.textContent?.includes('admin.groups.supportedScopes.')
+      })
+      for (const box of scopeBoxes) await box.setValue(!(box.element as HTMLInputElement).checked)
+      await nextTick()
+      const mcpSwitch = createForm.findAll('button[role="switch"]').find(button => button.attributes('aria-checked') === 'true')
+      if (mcpSwitch) await mcpSwitch.trigger('click')
+      const subscriptionSelect = createForm.findAll('select').find(select =>
+        Array.from((select.element as HTMLSelectElement).options).some(option => option.value === 'subscription')
+      )
+      await subscriptionSelect!.setValue('subscription')
+      await nextTick()
+      const peakBox = createForm.findAll('label').find(label => label.text().includes('admin.groups.peakRate.enable'))?.find('input[type="checkbox"]')
+      if (peakBox) await peakBox.setValue(true)
+      await nextTick()
+      const peakInputs = createForm.findAll('input[type="text"]')
+      for (const input of peakInputs.slice(-3)) await input.setValue('12:30')
+      await nextTick()
+
+      await wrapper.findAll('button').find(button => button.text().includes('common.cancel'))?.trigger('click')
+      await nextTick()
+
+      // Edit modal advanced interactions.
+      const editButton = wrapper.findAll('button').find(button => button.text().includes('common.edit'))
+      await editButton!.trigger('click')
+      await flushPromises()
+      const editForm = wrapper.get('#edit-group-form')
+      const editPlatformSelect = editForm.findAll('select').find(select =>
+        Array.from((select.element as HTMLSelectElement).options).some(option => option.value === 'antigravity')
+      )
+      if (editPlatformSelect) {
+        await editPlatformSelect.setValue('antigravity')
+        await nextTick()
+        const editScopeBoxes = editForm.findAll('input[type="checkbox"]').filter(box => {
+          const parent = (box.element as HTMLInputElement).closest('label')
+          return parent?.textContent?.includes('admin.groups.supportedScopes.')
+        })
+        for (const box of editScopeBoxes) await box.setValue(!(box.element as HTMLInputElement).checked)
+      }
+      const editSubscription = editForm.findAll('select').find(select =>
+        Array.from((select.element as HTMLSelectElement).options).some(option => option.value === 'subscription')
+      )
+      if (editSubscription) {
+        await editSubscription.setValue('subscription')
+        await nextTick()
+        const editPeakBox = editForm.findAll('label').find(label => label.text().includes('admin.groups.peakRate.enable'))?.find('input[type="checkbox"]')
+        if (editPeakBox) await editPeakBox.setValue(true)
+        await nextTick()
+        const editPeakInputs = editForm.findAll('input[type="text"]')
+        for (const input of editPeakInputs.slice(-3)) await input.setValue('13:45')
+      }
+      vm.editForm.copy_accounts_from_group_ids = [anthropicGroup.id]
+      await nextTick()
+      const editTag = editForm.findAll('span').find(span => span.text().includes('Anthropic') && span.findAll('button').length > 0)
+      if (editTag) await editTag.find('button').trigger('click')
+      await nextTick()
+      await wrapper.findAll('button').find(button => button.text().includes('common.cancel'))?.trigger('click')
+      await flushPromises()
+
+      // Sort modal renders sortable rows and saves.
+      vm.handleGroupRowAction(compositeGroup, 'composite-routes')
+      await flushPromises()
+      const compositeModalText = wrapper.text()
+      expect(compositeModalText).toContain('gpt-5')
+      const routeEdit = wrapper.findAll('button').find(button => button.attributes('title') === 'common.edit')
+      if (routeEdit) {
+        await routeEdit.trigger('click')
+        await nextTick()
+      }
+      const composeInputs = wrapper.findAll('input[type="text"]')
+      for (const input of composeInputs) {
+        if (input.attributes('placeholder') === 'openrouter/gpt-5') await input.setValue('preview-model')
+      }
+      const composeSelects = wrapper.findAll('select')
+      for (const select of composeSelects) {
+        const options = Array.from((select.element as HTMLSelectElement).options).filter(option => !option.disabled)
+        if (options.length > 1) await select.setValue(options[1].value)
+      }
+      const previewInput = wrapper.findAll('input[placeholder="openrouter/gpt-5"]').at(-1)
+      if (previewInput) await previewInput.setValue('preview-model')
+      vm.previewCompositeRoute()
+      await flushPromises()
+      expect(previewCompositeRoute).toHaveBeenCalled()
+      const routeDelete = wrapper.findAll('button').find(button => button.attributes('title') === 'common.delete')
+      if (routeDelete) {
+        await routeDelete.trigger('click')
+        await flushPromises()
+      }
+      expect(confirmSpy).toHaveBeenCalled()
+      vm.closeCompositeRoutesModal()
+      await nextTick()
+
+      vi.mocked(adminAPI.groups.getAll).mockResolvedValue(groups as any)
+      await vm.openSortModal()
+      await flushPromises()
+      expect(wrapper.text()).toContain('admin.groups.sortOrderHint')
+      const sortCancel = wrapper.findAll('button').find(button => button.text().includes('common.cancel'))
+      if (sortCancel) await sortCancel.trigger('click')
+      await nextTick()
+      expect(vm.showSortModal).toBe(false)
+    } finally {
+      wrapper.unmount()
+    }
+  }, 30000)
 })

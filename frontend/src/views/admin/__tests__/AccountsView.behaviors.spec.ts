@@ -558,4 +558,255 @@ describe('admin AccountsView behavior coverage', () => {
     legacy.unmount()
     expect(removeListener).toHaveBeenCalled()
   })
+
+  it('renders every account template slot and invokes its inline handlers', async () => {
+    const richRow = {
+      ...fullAccount,
+      name: 'Rich account',
+      notes: 'note value',
+      platform: 'openai',
+      type: 'api_key',
+      status: 'active',
+      schedulable: true,
+      extra: { base_url: 'https://chatgpt.com', privacy_mode: 'training_off' },
+      credentials: { subscription_expires_at: '2030-01-01T00:00:00Z' },
+      proxy: { id: 3, name: 'proxy-a', country_code: 'US', expires_at: '2030-01-01T00:00:00Z' },
+      proxy_fallback_origin_id: 8,
+      proxy_fallback_origin_name: 'origin-a',
+      rate_multiplier: 2,
+      last_used_at: 1700000000,
+      created_at: '2026-01-01T00:00:00Z',
+      expires_at: '2020-01-01T00:00:00Z',
+      auto_pause_on_expired: true,
+      scheduler_score: { group_name: 'g', group_score: 90, base_score: 80, sticky_score: 70 },
+    }
+    listAccounts.mockResolvedValue({ items: [richRow], total: 1, page: 1, page_size: 20, pages: 1 })
+
+    const AllSlotsTable = defineComponent({
+      props: ['data', 'loading'],
+      template: `<div class="all-slots-table">
+        <template v-for="row in data" :key="row.id">
+          <slot name="cell-select" :row="row" :value="row.id" />
+          <slot name="cell-id" :row="row" :value="row.id" />
+          <slot name="cell-name" :row="row" :value="row.name" />
+          <slot name="cell-notes" :row="row" :value="row.notes" />
+          <slot name="cell-platform_type" :row="row" />
+          <slot name="cell-capacity" :row="row" />
+          <slot name="cell-status" :row="row" />
+          <slot name="cell-schedulable" :row="row" />
+          <slot name="cell-today_stats" :row="row" />
+          <slot name="cell-groups" :row="row" />
+          <slot name="cell-usage" :row="row" />
+          <slot name="cell-proxy" :row="row" />
+          <slot name="cell-rate_multiplier" :row="row" :value="row.rate_multiplier" />
+          <slot name="cell-priority" :row="row" />
+          <slot name="cell-scheduler_score" :row="row" :value="row.scheduler_score" />
+          <slot name="cell-last_used_at" :row="row" :value="row.last_used_at" />
+          <slot name="cell-created_at" :row="row" :value="row.created_at" />
+          <slot name="cell-expires_at" :row="row" :value="row.expires_at" />
+          <slot name="cell-actions" :row="row" />
+        </template>
+        <slot name="header-select" />
+        <slot name="header-usage" :column="{ label: 'usage' }" />
+        <slot name="header-scheduler_score" :column="{ label: 'score' }" />
+        <slot name="empty" />
+      </div>`,
+    })
+    const FiltersStub = defineComponent({
+      name: 'AccountTableFilters',
+      emits: ['update:searchQuery', 'update:filters', 'change'],
+      template: `<div><button class="filter-search" @click="$emit('update:searchQuery', 'q'); $emit('change')">s</button>
+        <button class="filter-update" @click="$emit('update:filters', { platform: 'openai' })">u</button></div>`,
+    })
+    const ActionsStub = defineComponent({
+      name: 'AccountTableActions',
+      emits: ['refresh', 'create'],
+      template: `<div><button class="actions-refresh" @click="$emit('refresh')">r</button>
+        <button class="actions-create" @click="$emit('create')">c</button><slot name="after" /></div>`,
+    })
+    const modal = (name: string, events: string[]) => defineComponent({
+      name,
+      props: ['show'],
+      emits: events,
+      template: '<div class="modal-stub" />',
+    })
+    const ToggleStub = defineComponent({
+      name: 'Toggle',
+      props: ['modelValue'],
+      emits: ['update:modelValue'],
+      template: '<div class="toggle-stub" />',
+    })
+    const UsageStub = defineComponent({
+      name: 'AccountUsageCell',
+      emits: ['account-updated', 'usage-loading', 'usage-loaded'],
+      template: '<div class="usage-stub" />',
+    })
+    const StatusStub = defineComponent({
+      name: 'AccountStatusIndicator',
+      emits: ['show-temp-unsched'],
+      template: '<div class="status-stub" />',
+    })
+    const PriorityStub = defineComponent({
+      name: 'AccountPriorityCell',
+      emits: ['updated', 'error'],
+      template: '<div class="priority-stub" />',
+    })
+    const BaseDialogStub = defineComponent({
+      name: 'BaseDialog',
+      props: ['show'],
+      emits: ['close'],
+      template: '<div class="base-dialog-stub"><slot /><slot name="footer" /></div>',
+    })
+    const ConfirmStub = defineComponent({
+      name: 'ConfirmDialog',
+      props: ['show'],
+      emits: ['confirm', 'cancel'],
+      template: '<div class="confirm-stub" />',
+    })
+    const wrapper = mount(AccountsView, {
+      attachTo: document.body,
+      global: {
+        stubs: {
+          AppLayout: { template: '<div><slot /></div>' },
+          TablePageLayout: { template: '<div><slot name="filters" /><slot name="bulk-actions" /><slot name="table" /><slot name="pagination" /></div>' },
+          DataTable: AllSlotsTable,
+          AccountTableFilters: FiltersStub,
+          AccountTableActions: ActionsStub,
+          AccountBulkActionsBar: true,
+          Pagination: true,
+          AccountActionMenu: modal('AccountActionMenu', ['close', 'test', 'stats', 'schedule', 'usage-alert', 'duplicate', 'reauth', 'refresh-token', 'recover-state', 'reset-quota', 'set-privacy', 'create-spark-shadow']),
+          CreateAccountModal: modal('CreateAccountModal', ['close', 'created']),
+          EditAccountModal: modal('EditAccountModal', ['close', 'updated']),
+          ReAuthAccountModal: modal('ReAuthAccountModal', ['close', 'reauthorized']),
+          AccountTestModal: modal('AccountTestModal', ['close']),
+          AccountStatsModal: modal('AccountStatsModal', ['close']),
+          ScheduledTestsPanel: modal('ScheduledTestsPanel', ['close']),
+          UsageAlertPanel: modal('UsageAlertPanel', ['close']),
+          SyncFromCrsModal: modal('SyncFromCrsModal', ['close', 'synced']),
+          ImportDataModal: modal('ImportDataModal', ['close', 'imported']),
+          BulkEditAccountModal: modal('BulkEditAccountModal', ['close', 'updated']),
+          TempUnschedStatusModal: modal('TempUnschedStatusModal', ['close', 'reset']),
+          ConfirmDialog: ConfirmStub,
+          BaseDialog: BaseDialogStub,
+          ErrorPassthroughRulesModal: modal('ErrorPassthroughRulesModal', ['close']),
+          TLSFingerprintProfilesModal: modal('TLSFingerprintProfilesModal', ['close']),
+          AccountPriorityCell: PriorityStub,
+          AccountStatusIndicator: StatusStub,
+          AccountUsageCell: UsageStub,
+          AccountCapacityCell: true,
+          AccountTodayStatsCell: true,
+          AccountGroupsCell: true,
+          PlatformTypeBadge: true,
+          HelpTooltip: { template: '<div><slot name="trigger" /><slot /></div>' },
+          Toggle: ToggleStub,
+          Teleport: { template: '<div><slot /></div>' },
+          Icon: true,
+        },
+      },
+    })
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await flushPromises()
+      const vm = wrapper.vm as View
+
+      await wrapper.get('.filter-search').trigger('click')
+      await wrapper.get('.filter-update').trigger('click')
+      await wrapper.get('.actions-create').trigger('click')
+      const autoButton = wrapper.findAll('button').find(button => button.attributes('title') === 'admin.accounts.autoRefresh')!
+      await autoButton.trigger('click')
+      const enableAuto = wrapper.findAll('button').find(button => button.text().includes('admin.accounts.enableAutoRefresh'))!
+      await enableAuto.trigger('click')
+      const intervalButton = wrapper.findAll('button').find(button => button.text().includes('admin.accounts.refreshInterval5s'))!
+      await intervalButton.trigger('click')
+      const toolsButton = wrapper.findAll('button').find(button => button.attributes('title') === 'admin.accounts.moreActions')!
+      await toolsButton.trigger('click')
+      await flushPromises()
+      const menuButtons = wrapper.findAll('.account-tools-menu-item')
+      expect(menuButtons.length).toBeGreaterThan(0)
+      await menuButtons[0].trigger('click')
+      await menuButtons[1].trigger('click')
+      await wrapper.findAll('button').find(button => button.text().includes('admin.accounts.dataExport'))!.trigger('click')
+      await flushPromises()
+      const columnButton = wrapper.findAll('button').find(button => button.text().includes('admin.accounts.columns.'))
+      if (columnButton) await columnButton.trigger('click')
+
+      const statusCell = wrapper.findComponent(StatusStub)
+      statusCell.vm.$emit('show-temp-unsched', richRow)
+      const priorityCell = wrapper.findComponent(PriorityStub)
+      priorityCell.vm.$emit('error', 'priority failed')
+      priorityCell.vm.$emit('updated', richRow)
+      const usageCell = wrapper.findComponent(UsageStub)
+      usageCell.vm.$emit('usage-loading')
+      usageCell.vm.$emit('usage-loaded', { five_hour: { utilization: 10 } })
+      usageCell.vm.$emit('account-updated', richRow)
+      wrapper.findComponent(ToggleStub).vm.$emit('update:modelValue', true)
+      await flushPromises()
+
+      await wrapper.findAll('button').find(button => button.text() === 'admin.accounts.revertProxy')?.trigger('click')
+      await wrapper.findAll('button').find(button => button.text() === 'common.edit')?.trigger('click')
+      await wrapper.findAll('button').find(button => button.text() === 'common.more')?.trigger('click')
+      await flushPromises()
+
+      const emit = (name: string, event: string, ...args: unknown[]) => {
+        wrapper.findAllComponents({ name }).forEach(component => component.vm.$emit(event, ...args))
+      }
+      emit('CreateAccountModal', 'close')
+      emit('CreateAccountModal', 'created')
+      emit('EditAccountModal', 'close')
+      emit('EditAccountModal', 'updated', fullAccount)
+      emit('ReAuthAccountModal', 'close')
+      emit('ReAuthAccountModal', 'reauthorized', fullAccount)
+      emit('AccountTestModal', 'close')
+      emit('AccountStatsModal', 'close')
+      emit('ScheduledTestsPanel', 'close')
+      emit('UsageAlertPanel', 'close')
+      emit('SyncFromCrsModal', 'close')
+      emit('SyncFromCrsModal', 'synced')
+      emit('ImportDataModal', 'close')
+      emit('ImportDataModal', 'imported')
+      emit('BulkEditAccountModal', 'close')
+      emit('BulkEditAccountModal', 'updated', fullAccount)
+      emit('TempUnschedStatusModal', 'close')
+      emit('TempUnschedStatusModal', 'reset')
+      emit('ConfirmDialog', 'confirm')
+      emit('ConfirmDialog', 'cancel')
+      emit('BaseDialog', 'close')
+      emit('ErrorPassthroughRulesModal', 'close')
+      emit('TLSFingerprintProfilesModal', 'close')
+      await flushPromises()
+
+      vm.showExportDataDialog = true
+      vm.exportStepUpRequired = true
+      await flushPromises()
+      await wrapper.get('#account-export-form input[type="checkbox"]').setValue(true)
+      await wrapper.get('#account-export-password').setValue('secret')
+      await wrapper.get('#account-export-totp').setValue('123456')
+      await wrapper.get('#account-export-form').trigger('submit')
+      await flushPromises()
+      expect(exportData).toHaveBeenCalled()
+
+      // Error callbacks for column storage, scheduler reload, today stats refresh and bulk fallback.
+      const fresh = mountView()
+      const freshVm = fresh.vm as View
+      localStorage.setItem('account-hidden-columns', '{invalid')
+      freshVm.loadSavedColumns()
+      getBatchTodayStats.mockRejectedValueOnce(new Error('stats failed'))
+      freshVm.toggleColumn('usage')
+      await flushPromises()
+      getBatchTodayStats.mockRejectedValueOnce(new Error('stats failed'))
+      freshVm.toggleColumn('scheduler_score')
+      await flushPromises()
+      listAccounts.mockRejectedValueOnce(new Error('load failed'))
+      getBatchTodayStats.mockRejectedValueOnce(new Error('stats failed'))
+      bulkUpdate.mockResolvedValueOnce({})
+      freshVm.setSelectedIds([42])
+      await freshVm.handleBulkToggleSchedulable(false)
+      await flushPromises()
+      expect(consoleError).toHaveBeenCalled()
+      fresh.unmount()
+    } finally {
+      consoleError.mockRestore()
+      wrapper.unmount()
+    }
+  })
 })

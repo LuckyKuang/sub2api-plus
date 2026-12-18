@@ -236,7 +236,7 @@ const ModelWhitelistSelectorStub = defineComponent({
   >models</button>`,
 })
 
-function mountModal(groups: any[] = [], realModelSelector = false) {
+function mountModal(groups: any[] = [], realModelSelector = false, extraStubs: Record<string, any> = {}) {
   return mount(CreateAccountModal, {
     props: { show: true, proxies: [], groups },
     global: {
@@ -252,6 +252,7 @@ function mountModal(groups: any[] = [], realModelSelector = false) {
         GroupSelector: GroupSelectorStub,
         ModelWhitelistSelector: realModelSelector ? false : ModelWhitelistSelectorStub,
         QuotaLimitCard: true,
+        ...extraStubs,
       },
     },
   })
@@ -3117,4 +3118,1235 @@ describe('CreateAccountModal remaining OAuth batch and exchange paths', () => {
       wrapper.unmount()
     }
   })
+})
+
+const createQuotaEvents = [
+  'totalLimit', 'dailyLimit', 'weeklyLimit',
+  'quotaNotifyDailyEnabled', 'quotaNotifyDailyThreshold', 'quotaNotifyDailyThresholdType',
+  'quotaNotifyWeeklyEnabled', 'quotaNotifyWeeklyThreshold', 'quotaNotifyWeeklyThresholdType',
+  'quotaNotifyTotalEnabled', 'quotaNotifyTotalThreshold', 'quotaNotifyTotalThresholdType',
+  'dailyResetMode', 'dailyResetHour', 'weeklyResetMode', 'weeklyResetDay', 'weeklyResetHour', 'resetTimezone'
+]
+
+const CreateQuotaLimitCardStub = defineComponent({
+  name: 'QuotaLimitCard',
+  emits: createQuotaEvents.map(event => `update:${event}`),
+  template: `
+    <div>
+      <button
+        v-for="event in quotaEvents"
+        :key="event"
+        type="button"
+        :data-quota-event="event"
+        @click="$emit('update:' + event, event.endsWith('Enabled') ? true : 5)"
+      >{{ event }}</button>
+    </div>
+  `,
+  data: () => ({ quotaEvents: createQuotaEvents })
+})
+
+const CreateChildActionStub = defineComponent({
+  name: 'CreateChildAction',
+  emits: ['update:modelValue', 'ready-session', 'completed', 'created', 'select', 'update:rows', 'update:enabled', 'update:config-toml'],
+  template: `
+    <div>
+      <button type="button" data-create-child="outbound" @click="$emit('update:modelValue', { id: 5, name: 'identity' })">outbound</button>
+      <button type="button" data-create-child="ready" @click="$emit('ready-session', { session: 'ready' })">ready</button>
+      <button type="button" data-create-child="completed" @click="$emit('completed')">completed</button>
+      <button type="button" data-create-child="created" @click="$emit('created')">created</button>
+      <button type="button" data-create-child="select-base" @click="$emit('select', 'https://api.example.test/v1')">select</button>
+      <button type="button" data-create-child="rows" @click="$emit('update:rows', [{ key: 'X-Test', value: '1' }])">rows</button>
+      <button type="button" data-create-child="enabled" @click="$emit('update:enabled', true)">enabled</button>
+      <button type="button" data-create-child="toml" @click="$emit('update:config-toml', 'model = gpt-5')">toml</button>
+    </div>
+  `
+})
+
+function createExtraStubs() {
+  return {
+    OutboundIdentityEditor: CreateChildActionStub,
+    QuotaLimitCard: CreateQuotaLimitCardStub,
+    CNOAuthPanel: CreateChildActionStub,
+    ZhipuLinkPanel: CreateChildActionStub,
+    GrokBaseUrlPresets: CreateChildActionStub,
+    HeaderOverrideEditor: CreateChildActionStub,
+    StepFunUsageSettings: CreateChildActionStub,
+    OpenCodeGoProtocolRulesEditor: CreateChildActionStub,
+    CodexCLICreateSettings: CreateChildActionStub,
+    OpenAIImageSizeTiersField: CreateChildActionStub
+  }
+}
+
+async function clickAllCreateChildActions(wrapper: ReturnType<typeof mountModal>) {
+  for (const button of wrapper.findAll('[data-create-child], [data-quota-event], [data-testid="model-whitelist-selector"], [data-testid="select-pricing-groups"]')) {
+    if (button.attributes('disabled') === undefined) await button.trigger('click')
+  }
+  await nextTick()
+}
+
+async function exerciseCreateForm(wrapper: ReturnType<typeof mountModal>, platform: string) {
+  const form = wrapper.get('form#create-account-form')
+  const toggled = new WeakSet<Element>()
+  const edited = new WeakSet<Element>()
+  for (let pass = 0; pass < 3; pass += 1) {
+    let changed = false
+    for (const box of form.findAll('input[type="checkbox"]')) {
+      if (toggled.has(box.element) || box.attributes('disabled') !== undefined) continue
+      toggled.add(box.element)
+      const input = box.element as HTMLInputElement
+      if (!input.checked) {
+        await box.setValue(true)
+        changed = true
+      }
+    }
+    for (const radio of form.findAll('input[type="radio"]')) {
+      if (radio.attributes('disabled') !== undefined) continue
+      await radio.setValue(true)
+      changed = true
+    }
+    for (const button of form.findAll('button[role="switch"]')) {
+      if (toggled.has(button.element) || button.attributes('disabled') !== undefined) continue
+      toggled.add(button.element)
+      if (button.attributes('aria-checked') !== 'true') {
+        await button.trigger('click')
+        changed = true
+      }
+    }
+    for (const control of form.findAll('input, textarea, select')) {
+      if (edited.has(control.element) || control.attributes('disabled') !== undefined || control.attributes('readonly') !== undefined) continue
+      const el = control.element as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+      const tag = el.tagName.toLowerCase()
+      if (tag === 'input') {
+        const input = el as HTMLInputElement
+        if (['checkbox', 'radio', 'file', 'color', 'hidden', 'submit', 'button'].includes(input.type)) continue
+        edited.add(control.element)
+        if (input.type === 'number') {
+          const min = input.min !== '' ? Number(input.min) : Number.NEGATIVE_INFINITY
+          const max = input.max !== '' ? Number(input.max) : Number.POSITIVE_INFINITY
+          const step = input.step && input.step !== 'any' ? Number(input.step) : 1
+          const current = input.value === '' ? Number.NaN : Number(input.value)
+          let next = Number.isFinite(current) ? current + (Number.isFinite(step) ? step : 1) : 1
+          if (Number.isFinite(min) && next < min) next = min
+          if (Number.isFinite(max) && next > max) next = Number.isFinite(min) ? min : max
+          if (next === current) next = current === 0 ? 1 : 0
+          await control.setValue(String(Number(next.toFixed(6))))
+        } else if (input.type === 'password') {
+          edited.add(control.element)
+          await control.setValue('sk-test-secret')
+        } else if (input.type === 'datetime-local') {
+          edited.add(control.element)
+          await control.setValue('2026-03-04T12:30')
+        } else if (input.type === 'time') {
+          edited.add(control.element)
+          await control.setValue('12:30')
+        } else if (input.type === 'date') {
+          edited.add(control.element)
+          await control.setValue('2026-03-04')
+        } else {
+          edited.add(control.element)
+          await control.setValue(input.type === 'url' ? 'https://api.example.test/v1' : `updated-${platform}`)
+        }
+      } else if (tag === 'textarea') {
+        edited.add(control.element)
+        await control.setValue(`notes-${platform}`)
+      } else {
+        const select = el as HTMLSelectElement
+        const options = Array.from(select.options).filter(option => !option.disabled)
+        if (options.length === 0) continue
+        edited.add(control.element)
+        const choice = options.find(option => option.value !== select.value) ?? options[0]
+        await control.setValue(choice.value)
+      }
+      changed = true
+      await nextTick()
+    }
+    await clickAllCreateChildActions(wrapper)
+    if (!changed) break
+    await flushPromises()
+  }
+}
+
+async function clickButtonContaining(wrapper: ReturnType<typeof mountModal>, text: string) {
+  const button = wrapper.findAll('button').find(candidate => candidate.text().includes(text) && candidate.attributes('disabled') === undefined)
+  if (button) {
+    await button.trigger('click')
+    await nextTick()
+    await flushPromises()
+  }
+}
+
+describe('CreateAccountModal interactive provider forms', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    authIsSimpleMode.value = true
+    setPlatformCatalog(BUILTIN_PLATFORM_CATALOG)
+    createAccountMock.mockReset().mockResolvedValue({ id: 42, platform: 'openai', type: 'apikey' })
+    syncUpstreamModelsMock.mockReset().mockResolvedValue({ models: [], metadata: {} })
+    showWarningMock.mockReset()
+    showErrorMock.mockReset()
+    showSuccessMock.mockReset()
+    importCodexSessionMock.mockReset().mockResolvedValue({ created: 1, updated: 0, skipped: 0, failed: 0, errors: [], warnings: [] })
+    createOpenAICodexPATMock.mockReset().mockResolvedValue({})
+    cnOAuthRequestMock.mockReset().mockResolvedValue({})
+    cnOAuthModelsMock.mockReset().mockResolvedValue([])
+    previewModelsMock.mockReset().mockResolvedValue({ models: [], metadata: {} })
+    codexRuntimeMock.mockReset().mockResolvedValue({ execution_available: true, bridge_enabled: true, default_config_toml: '' })
+    refreshOpenAITokenMock.mockReset().mockResolvedValue({})
+    startOpenAIDeviceCodeMock.mockReset().mockResolvedValue({})
+    pollOpenAIDeviceCodeMock.mockReset().mockResolvedValue({})
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+    webSearchConfigMock.mockReset().mockResolvedValue({ enabled: true, providers: [] })
+    tlsProfilesMock.mockReset().mockResolvedValue([{ id: 1, name: 'profile' }])
+    antigravityMappingMock.mockReset().mockResolvedValue({ 'gemini-2.5-flash': 'gemini-2.5-flash' })
+    grokCreateFromSSOMock.mockReset()
+    grokExchangeCodeMock.mockReset()
+    geminiGetCapabilitiesMock.mockReset().mockResolvedValue(null)
+    geminiExchangeCodeMock.mockReset()
+    antigravityExchangeCodeMock.mockReset()
+    antigravityRefreshTokenMock.mockReset()
+  })
+
+  afterEach(() => {
+    resetPlatformCatalog()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('edits every provider form, mode, and conditional section without submitting a draft', async () => {
+    const wrapper = mountModal([], false, createExtraStubs())
+    try {
+      await flushPromises()
+      const platformContainers = wrapper.findAll('[data-tour="account-form-platform"], [data-testid="platform-row-cn"], [data-testid="platform-row-aggregators"]')
+      const platformButtons = platformContainers.flatMap(container => container.findAll('button'))
+      expect(platformButtons.length).toBeGreaterThan(5)
+
+      for (const platformButton of platformButtons) {
+        const label = platformButton.text().trim() || 'provider'
+        await platformButton.trigger('click')
+        await nextTick()
+
+        const typeButtons = wrapper.findAll('[data-tour="account-form-type"] button')
+        if (typeButtons.length > 0) {
+          for (const typeButton of typeButtons) {
+            await typeButton.trigger('click')
+            await nextTick()
+            await exerciseCreateForm(wrapper, label)
+          }
+        } else {
+          await exerciseCreateForm(wrapper, label)
+        }
+
+        for (const key of [
+          'admin.accounts.opencodeGo.accountMode.zen',
+          'admin.accounts.opencodeGo.accountMode.go',
+          'admin.accounts.ollamaCloud.accountMode.legacy',
+          'admin.accounts.ollamaCloud.accountMode.credits',
+          'admin.accounts.cnProviders.accountMode.payg',
+          'admin.accounts.cnProviders.accountMode.coding',
+          'admin.accounts.cnProviders.apiProtocol.adaptive',
+          'admin.accounts.cnProviders.apiProtocol.anthropic',
+          'admin.accounts.cnProviders.apiProtocol.responses',
+          'admin.accounts.gemini.oauthType.showAdvanced',
+          'admin.accounts.gemini.oauthType.hideAdvanced'
+        ]) {
+          await clickButtonContaining(wrapper, key)
+          await exerciseCreateForm(wrapper, label)
+        }
+        for (const testid of ['ollama-credit-preset-60', 'ollama-credit-preset-300', 'grok-account-type-api-key']) {
+          const button = wrapper.find(`[data-testid="${testid}"]`)
+          if (button.exists() && button.attributes('disabled') === undefined) {
+            await button.trigger('click')
+            await exerciseCreateForm(wrapper, label)
+          }
+        }
+        for (const childAction of ['ready', 'completed', 'created', 'select-base', 'rows', 'enabled', 'toml']) {
+          const button = wrapper.find(`[data-create-child="${childAction}"]`)
+          if (button.exists() && button.attributes('disabled') === undefined) await button.trigger('click')
+        }
+        const helpButton = wrapper.findAll('button').find(button => button.text().includes('admin.accounts.gemini.helpButton'))
+        if (helpButton) {
+          await helpButton.trigger('click')
+          await nextTick()
+          const closeButton = wrapper.findAll('button').find(button => button.text().includes('common.close'))
+          if (closeButton) await closeButton.trigger('click')
+          await nextTick()
+        }
+      }
+
+      await flushPromises()
+      expect(createAccountMock).not.toHaveBeenCalled()
+      expect(showErrorMock).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+    }
+  }, 30000)
+})
+
+describe('CreateAccountModal submit validation and OAuth batch boundaries', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    authIsSimpleMode.value = true
+    setPlatformCatalog(BUILTIN_PLATFORM_CATALOG)
+    createAccountMock.mockReset().mockResolvedValue({ id: 42, platform: 'openai', type: 'apikey' })
+    syncUpstreamModelsMock.mockReset().mockResolvedValue({ models: [], metadata: {} })
+    showWarningMock.mockReset()
+    showErrorMock.mockReset()
+    showSuccessMock.mockReset()
+    importCodexSessionMock.mockReset().mockResolvedValue({ created: 1, updated: 0, skipped: 0, failed: 0, errors: [], warnings: [] })
+    createOpenAICodexPATMock.mockReset().mockResolvedValue({})
+    cnOAuthRequestMock.mockReset().mockResolvedValue({})
+    cnOAuthModelsMock.mockReset().mockResolvedValue([])
+    previewModelsMock.mockReset().mockResolvedValue({ models: [], metadata: {} })
+    codexRuntimeMock.mockReset().mockResolvedValue({ execution_available: true, bridge_enabled: true, default_config_toml: '' })
+    refreshOpenAITokenMock.mockReset().mockResolvedValue({})
+    startOpenAIDeviceCodeMock.mockReset().mockResolvedValue({})
+    pollOpenAIDeviceCodeMock.mockReset().mockResolvedValue({})
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+    webSearchConfigMock.mockReset().mockResolvedValue({ enabled: true, providers: [] })
+    tlsProfilesMock.mockReset().mockResolvedValue([{ id: 1, name: 'profile' }])
+    antigravityMappingMock.mockReset().mockResolvedValue({})
+    grokCreateFromSSOMock.mockReset()
+    grokExchangeCodeMock.mockReset()
+    geminiGetCapabilitiesMock.mockReset().mockResolvedValue(null)
+    geminiExchangeCodeMock.mockReset()
+    antigravityExchangeCodeMock.mockReset()
+    antigravityRefreshTokenMock.mockReset()
+  })
+
+  afterEach(() => {
+    resetPlatformCatalog()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('covers Grok refresh-token and password batch success, partial, failure, and validation paths', async () => {
+    const wrapper = mountModal()
+    const vm = wrapper.vm as any
+    try {
+      vm.form.platform = 'grok'
+      vm.form.name = ''
+      vm.form.proxy_id = 7
+      vm.form.load_factor = null
+      const validateSpy = vi.spyOn(vm.grokOAuth, 'validateRefreshToken')
+      vi.spyOn(vm.grokOAuth, 'buildCredentials').mockReturnValue({ access_token: 'grok-access' })
+      vi.spyOn(vm.grokOAuth, 'buildExtraInfo').mockReturnValue({ email: 'grok@example.test' })
+
+      await vm.handleGrokValidateRT('   ')
+      expect(validateSpy).not.toHaveBeenCalled()
+
+      vm.grokOAuthCustomBaseUrlEnabled = true
+      vm.grokOAuthBaseUrl = 'file:///invalid'
+      await vm.handleGrokValidateRT('rt-invalid-base')
+      expect(validateSpy).not.toHaveBeenCalled()
+      vm.grokOAuthCustomBaseUrlEnabled = false
+
+      vm.tempUnschedEnabled = true
+      vm.tempUnschedRules = []
+      validateSpy.mockResolvedValueOnce({ access_token: 'a' })
+      await vm.handleGrokValidateRT('rt-invalid-rules')
+      expect(createAccountMock).not.toHaveBeenCalled()
+      vm.tempUnschedEnabled = false
+
+      validateSpy
+        .mockResolvedValueOnce(null)
+        .mockImplementationOnce(async () => {
+          vm.grokOAuth.error.value = 'provider failure'
+          return null
+        })
+        .mockRejectedValueOnce({ response: { data: { detail: 'detail failure' } } })
+        .mockRejectedValueOnce(new Error('network failure'))
+        .mockRejectedValueOnce({})
+      await vm.handleGrokValidateRT('t1\nt2\nt3\nt4\nt5')
+      expect(createAccountMock).not.toHaveBeenCalled()
+      expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.oauth.batchFailed')
+      expect(vm.grokOAuth.error.value).toContain('#1: Validation failed')
+      expect(vm.grokOAuth.error.value).toContain('#2: provider failure')
+      expect(vm.grokOAuth.error.value).toContain('#3: detail failure')
+      expect(vm.grokOAuth.error.value).toContain('#4: network failure')
+      expect(vm.grokOAuth.error.value).toContain('#5: Unknown error')
+
+      vm.modelRestrictionMode = 'mapping'
+      vm.modelMappings = [{ from: 'grok-a', to: 'grok-b' }]
+      validateSpy.mockResolvedValue({ access_token: 'ok', email: 'ok@example.test' })
+      await vm.handleGrokValidateRT('ok-1\nok-2')
+      expect(createAccountMock).toHaveBeenCalledTimes(2)
+      expect(createAccountMock.mock.calls[0][0]).toMatchObject({
+        platform: 'grok',
+        type: 'oauth',
+        credentials: { access_token: 'grok-access', model_mapping: { 'grok-a': 'grok-b' } }
+      })
+      expect(createAccountMock.mock.calls[0][0].name).toBe('ok@example.test #1')
+      expect(showSuccessMock).toHaveBeenLastCalledWith('admin.accounts.oauth.batchSuccess')
+
+      vm.modelRestrictionMode = 'whitelist'
+      vm.allowedModels = []
+      vm.form.name = 'Named Grok'
+      validateSpy.mockResolvedValueOnce({ access_token: 'single' })
+      await vm.handleGrokValidateRT('single')
+      expect(createAccountMock.mock.calls.at(-1)?.[0]).toMatchObject({ name: 'Named Grok' })
+      expect(showSuccessMock).toHaveBeenLastCalledWith('admin.accounts.accountCreated')
+
+      const passwordSpy = vi.spyOn(vm.grokOAuth, 'authorizePassword')
+      await vm.handleGrokAuthorizePassword('  ')
+      expect(passwordSpy).not.toHaveBeenCalled()
+      vm.grokOAuthCustomBaseUrlEnabled = true
+      vm.grokOAuthBaseUrl = 'ftp://invalid'
+      await vm.handleGrokAuthorizePassword('u@example.test----p')
+      expect(passwordSpy).not.toHaveBeenCalled()
+      vm.grokOAuthCustomBaseUrlEnabled = false
+
+      await vm.handleGrokAuthorizePassword('missing-separator')
+      expect(vm.grokOAuth.error.value).toBe('admin.accounts.oauth.grok.pleaseEnterPassword')
+
+      passwordSpy
+        .mockResolvedValueOnce(null)
+        .mockRejectedValueOnce({ response: { data: { detail: 'denied' } } })
+        .mockRejectedValueOnce(new Error('boom'))
+        .mockRejectedValueOnce({})
+      await vm.handleGrokAuthorizePassword('a----b\nc----d\ne----f\ng----h')
+      expect(vm.grokOAuth.error.value).toContain('#1: Authorization failed')
+      expect(vm.grokOAuth.error.value).toContain('#2: denied')
+      expect(vm.grokOAuth.error.value).toContain('#3: boom')
+      expect(vm.grokOAuth.error.value).toContain('#4: Unknown error')
+
+      passwordSpy.mockResolvedValue({ access_token: 'pw', email: 'pw@example.test' })
+      vm.form.name = ''
+      vm.modelRestrictionMode = 'mapping'
+      vm.modelMappings = [{ from: 'p1', to: 'p2' }]
+      await vm.handleGrokAuthorizePassword('u1----p1\nu2----p2')
+      expect(createAccountMock.mock.calls.at(-1)?.[0]?.name).toBe('pw@example.test #2')
+      expect(showSuccessMock).toHaveBeenLastCalledWith('admin.accounts.oauth.batchSuccess')
+
+      vm.modelRestrictionMode = 'whitelist'
+      vm.form.name = 'PW Single'
+      passwordSpy.mockResolvedValueOnce({ access_token: 'pw-single' })
+      await vm.handleGrokAuthorizePassword('single@example.test----pw')
+      expect(showSuccessMock).toHaveBeenLastCalledWith('admin.accounts.accountCreated')
+    } finally {
+      wrapper.unmount()
+    }
+  }, 30000)
+
+  it('covers provider auth URL generation and OpenAI batch/exchange boundaries', async () => {
+    const wrapper = mountModal()
+    const vm = wrapper.vm as any
+    try {
+      const generated: string[] = []
+      for (const clientName of ['oauth', 'openaiOAuth', 'geminiOAuth', 'antigravityOAuth', 'grokOAuth'] as const) {
+        vi.spyOn(vm[clientName], 'generateAuthUrl').mockImplementation(async () => {
+          generated.push(clientName)
+          return true
+        })
+      }
+      for (const platform of ['openai', 'gemini', 'antigravity', 'grok', 'anthropic']) {
+        vm.form.platform = platform
+        vm.form.proxy_id = 3
+        await vm.handleGenerateUrl()
+      }
+      expect(generated).toEqual(['openaiOAuth', 'geminiOAuth', 'antigravityOAuth', 'grokOAuth', 'oauth'])
+
+      vm.form.platform = 'openai'
+      vm.form.name = ''
+      vm.form.proxy_id = 4
+      vm.form.load_factor = null
+      const validateSpy = vi.spyOn(vm.openaiOAuth, 'validateRefreshToken')
+      vi.spyOn(vm.openaiOAuth, 'buildCredentials').mockReturnValue({ access_token: 'oa' })
+      vi.spyOn(vm.openaiOAuth, 'buildExtraInfo').mockReturnValue({ email: 'oa@example.test' })
+
+      await vm.handleOpenAIBatchRT('   ')
+      expect(validateSpy).not.toHaveBeenCalled()
+
+      validateSpy
+        .mockRejectedValueOnce({ response: { data: { detail: 'bad detail' } } })
+        .mockResolvedValueOnce({ email: 'ok@example.test', access_token: 'ok' })
+      await vm.handleOpenAIBatchRT('bad\ngood')
+      expect(createAccountMock).toHaveBeenCalledTimes(1)
+      expect(createAccountMock.mock.calls[0][0]).toMatchObject({
+        name: 'ok@example.test #2',
+        platform: 'openai',
+        type: 'oauth'
+      })
+      expect(showWarningMock).toHaveBeenLastCalledWith('admin.accounts.oauth.batchPartialSuccess')
+      expect(vm.openaiOAuth.error.value).toContain('bad detail')
+
+      validateSpy
+        .mockRejectedValueOnce(new Error('net'))
+        .mockRejectedValueOnce({})
+        .mockResolvedValueOnce(null)
+      await vm.handleOpenAIBatchRT('e1\ne2\ne3')
+      expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.oauth.batchFailed')
+      expect(vm.openaiOAuth.error.value).toContain('net')
+      expect(vm.openaiOAuth.error.value).toContain('Unknown error')
+
+      vm.modelRestrictionMode = 'mapping'
+      vm.modelMappings = [{ from: 'm1', to: 'm2' }]
+      vm.openAICompactMode = 'force_on'
+      vm.openAICompactModelMappings = [{ from: 'c1', to: 'c2' }]
+      validateSpy.mockResolvedValue({ email: 'ok@example.test', access_token: 'ok' })
+      await vm.handleOpenAIBatchRT('ok1\nok2')
+      expect(createAccountMock.mock.calls.at(-1)?.[0].credentials).toMatchObject({
+        model_mapping: { m1: 'm2' },
+        compact_model_mapping: { c1: 'c2' }
+      })
+      expect(showSuccessMock).toHaveBeenLastCalledWith('admin.accounts.oauth.batchSuccess')
+
+      vm.form.name = 'OA Single'
+      vm.modelRestrictionMode = 'whitelist'
+      vm.allowedModels = []
+      validateSpy.mockResolvedValueOnce({ email: 'single@example.test', access_token: 's' })
+      await vm.handleOpenAIBatchRT('single')
+      expect(showSuccessMock).toHaveBeenLastCalledWith('admin.accounts.accountCreated')
+
+      const exchangeSpy = vi.spyOn(vm.openaiOAuth, 'exchangeAuthCode')
+      vm.openaiOAuth.sessionId.value = 'sess'
+      vm.openaiOAuth.oauthState.value = ''
+      await vm.handleOpenAIExchange('   ')
+      await vm.handleOpenAIExchange('code')
+      expect(exchangeSpy).not.toHaveBeenCalled()
+      expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.oauth.authFailed')
+
+      vm.openaiOAuth.oauthState.value = 'state'
+      exchangeSpy.mockResolvedValueOnce(null)
+      await vm.handleOpenAIExchange('code')
+      exchangeSpy.mockResolvedValueOnce({ access_token: 'token', email: 'ex@example.test' })
+      await vm.handleOpenAIExchange('code')
+      expect(createAccountMock).toHaveBeenCalled()
+      expect(showSuccessMock).toHaveBeenLastCalledWith('admin.accounts.accountCreated')
+
+      for (const platform of ['openai', 'antigravity', 'grok', 'anthropic']) {
+        vm.form.platform = platform
+        await vm.handleValidateRefreshToken('   ')
+      }
+    } finally {
+      wrapper.unmount()
+    }
+  }, 30000)
+
+  it('validates and submits provider-specific account forms and credential extras', async () => {
+    const submit = async (setup: (vm: any) => void) => {
+      const wrapper = mountModal()
+      const vm = wrapper.vm as any
+      try {
+        for (let pass = 0; pass < 3; pass += 1) {
+          setup(vm)
+          await nextTick()
+          await flushPromises()
+        }
+        await wrapper.get('form#create-account-form').trigger('submit.prevent')
+        await flushPromises()
+        return { wrapper, vm }
+      } finally {
+        wrapper.unmount()
+      }
+    }
+
+    // Bedrock SigV4/API key validation and payloads.
+    let result = await submit(vm => {
+      vm.form.platform = 'anthropic'
+      vm.accountCategory = 'bedrock'
+      vm.form.name = ''
+    })
+    expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.pleaseEnterAccountName')
+    result = await submit(vm => {
+      vm.form.platform = 'anthropic'
+      vm.accountCategory = 'bedrock'
+      vm.form.name = 'Bedrock'
+      vm.bedrockAuthMode = 'sigv4'
+    })
+    expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.bedrockAccessKeyIdRequired')
+    result = await submit(vm => {
+      vm.form.platform = 'anthropic'
+      vm.accountCategory = 'bedrock'
+      vm.form.name = 'Bedrock'
+      vm.bedrockAuthMode = 'sigv4'
+      vm.bedrockAccessKeyId = 'AK'
+    })
+    expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.bedrockSecretAccessKeyRequired')
+    await submit(vm => {
+      vm.form.platform = 'anthropic'
+      vm.accountCategory = 'bedrock'
+      vm.form.name = 'Bedrock'
+      vm.bedrockAuthMode = 'sigv4'
+      vm.bedrockAccessKeyId = 'AK'
+      vm.bedrockSecretAccessKey = 'SK'
+      vm.bedrockRegion = ''
+      vm.bedrockForceGlobal = true
+      vm.modelRestrictionMode = 'mapping'
+      vm.modelMappings = [{ from: 'b1', to: 'b2' }]
+      vm.poolModeEnabled = true
+      vm.poolModeRetryStatusCodesInput = ''
+    })
+    expect(createAccountMock.mock.calls.at(-1)?.[0]).toMatchObject({
+      platform: 'anthropic',
+      type: 'bedrock',
+      credentials: {
+        auth_mode: 'sigv4',
+        aws_region: 'us-east-1',
+        aws_access_key_id: 'AK',
+        aws_secret_access_key: 'SK',
+        aws_force_global: 'true',
+        model_mapping: { b1: 'b2' },
+        pool_mode: true
+      }
+    })
+    result = await submit(vm => {
+      vm.form.platform = 'anthropic'
+      vm.accountCategory = 'bedrock'
+      vm.form.name = 'Bedrock'
+      vm.bedrockAuthMode = 'apikey'
+    })
+    expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.bedrockApiKeyRequired')
+    await submit(vm => {
+      vm.form.platform = 'anthropic'
+      vm.accountCategory = 'bedrock'
+      vm.form.name = 'Bedrock'
+      vm.bedrockAuthMode = 'apikey'
+      vm.bedrockApiKeyValue = 'bk'
+    })
+    expect(createAccountMock.mock.calls.at(-1)?.[0].credentials).toMatchObject({ api_key: 'bk' })
+
+    // Antigravity upstream validation and payload.
+    result = await submit(vm => {
+      vm.form.platform = 'antigravity'
+      vm.antigravityAccountType = 'upstream'
+      vm.form.name = ''
+    })
+    expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.pleaseEnterAccountName')
+    result = await submit(vm => {
+      vm.form.platform = 'antigravity'
+      vm.antigravityAccountType = 'upstream'
+      vm.form.name = 'AG'
+    })
+    expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.upstream.pleaseEnterBaseUrl')
+    result = await submit(vm => {
+      vm.form.platform = 'antigravity'
+      vm.antigravityAccountType = 'upstream'
+      vm.form.name = 'AG'
+      vm.upstreamBaseUrl = 'https://ag.example.test'
+    })
+    expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.upstream.pleaseEnterApiKey')
+    await submit(vm => {
+      vm.form.platform = 'antigravity'
+      vm.antigravityAccountType = 'upstream'
+      vm.form.name = 'AG'
+      vm.upstreamBaseUrl = 'https://ag.example.test'
+      vm.upstreamApiKey = 'ag-key'
+      vm.antigravityModelMappings = [{ from: 'a1', to: 'a2' }]
+    })
+    expect(createAccountMock.mock.calls.at(-1)?.[0]).toMatchObject({
+      platform: 'antigravity',
+      type: 'apikey',
+      credentials: {
+        base_url: 'https://ag.example.test',
+        api_key: 'ag-key',
+        model_mapping: { a1: 'a2' }
+      }
+    })
+
+    // Vertex API key validation and project/location branches.
+    result = await submit(vm => {
+      vm.form.platform = 'gemini'
+      vm.accountCategory = 'service_account'
+      vm.vertexAuthMode = 'apikey'
+      vm.form.name = ''
+    })
+    expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.pleaseEnterAccountName')
+    result = await submit(vm => {
+      vm.form.platform = 'gemini'
+      vm.accountCategory = 'service_account'
+      vm.vertexAuthMode = 'apikey'
+      vm.form.name = 'Vertex'
+    })
+    expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.vertexApiKeyRequired')
+    result = await submit(vm => {
+      vm.form.platform = 'gemini'
+      vm.accountCategory = 'service_account'
+      vm.vertexAuthMode = 'apikey'
+      vm.form.name = 'Vertex'
+      vm.vertexApiKey = 'vk'
+      vm.vertexProjectId = 'proj'
+      vm.vertexLocation = ''
+    })
+    expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.vertexLocationRequired')
+    await submit(vm => {
+      vm.form.platform = 'gemini'
+      vm.accountCategory = 'service_account'
+      vm.vertexAuthMode = 'apikey'
+      vm.form.name = 'Vertex'
+      vm.vertexApiKey = 'vk'
+      vm.vertexProjectId = ''
+      vm.vertexLocation = ''
+    })
+    expect(createAccountMock.mock.calls.at(-1)?.[0].credentials).toMatchObject({
+      auth_mode: 'apikey',
+      api_key: 'vk',
+      location: 'global'
+    })
+    result = await submit(vm => {
+      vm.form.platform = 'gemini'
+      vm.accountCategory = 'service_account'
+      vm.vertexAuthMode = 'service_account'
+      vm.form.name = 'Vertex'
+    })
+    expect(showErrorMock).toHaveBeenCalled()
+    await submit(vm => {
+      vm.form.platform = 'anthropic'
+      vm.accountCategory = 'service_account'
+      vm.form.name = 'Vertex'
+      vm.vertexLocation = ''
+    })
+    expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.vertexLocationRequired')
+
+    // Default base URLs and multi-protocol credential branches.
+    for (const [platform, expectedUrl] of [
+      ['openai', 'https://api.openai.com'],
+      ['gemini', 'https://generativelanguage.googleapis.com'],
+      ['grok', 'https://api.x.ai/v1'],
+      ['typesafe', 'https://api.typesafe.ai'],
+      ['anthropic', 'https://api.anthropic.com']
+    ] as const) {
+      await submit(vm => {
+        vm.form.platform = platform
+        vm.accountCategory = 'apikey'
+        vm.form.name = 'API'
+        vm.apiKeyValue = 'key'
+        vm.apiKeyBaseUrl = ''
+      })
+      expect(createAccountMock.mock.calls.at(-1)?.[0].credentials.base_url).toBe(expectedUrl)
+    }
+
+    result = await submit(vm => {
+      vm.form.platform = 'ollama_cloud'
+      vm.accountCategory = 'apikey'
+      vm.form.name = 'Ollama'
+      vm.apiKeyValue = 'key'
+      vm.ollamaAccountMode = 'ollama_credits'
+      vm.ollamaMonthlyCreditUsdInput = ''
+    })
+    expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.ollamaCloud.accountMode.monthlyCreditUsdInvalid')
+    await submit(vm => {
+      vm.form.platform = 'ollama_cloud'
+      vm.accountCategory = 'apikey'
+      vm.form.name = 'Ollama'
+      vm.apiKeyValue = 'key'
+      vm.ollamaAccountMode = 'ollama_credits'
+      vm.ollamaMonthlyCreditUsdInput = '60'
+    })
+    expect(createAccountMock.mock.calls.at(-1)?.[0].credentials).toMatchObject({ monthly_credit_usd: 60 })
+
+    await submit(vm => {
+      vm.form.platform = 'zhipu'
+      vm.accountCategory = 'apikey'
+      vm.form.name = 'Zhipu'
+      vm.apiKeyValue = 'key'
+      vm.accountMode = 'coding'
+      vm.apiProtocol = 'anthropic'
+      vm.zhipuOrganization = 'org-1'
+      vm.zhipuProject = 'proj-1'
+    })
+    expect(createAccountMock.mock.calls.at(-1)?.[0].credentials).toMatchObject({
+      zhipu_organization: 'org-1',
+      zhipu_project: 'proj-1'
+    })
+    await submit(vm => {
+      vm.form.platform = 'zhipu'
+      vm.accountCategory = 'apikey'
+      vm.form.name = 'Zhipu'
+      vm.apiKeyValue = 'key'
+      vm.accountMode = 'coding'
+      vm.apiProtocol = 'chat_completions'
+      vm.zhipuOrganization = 'org-only'
+      vm.zhipuProject = ''
+      vm.adaptiveBaseUrls = { chat_completions: '', anthropic: '', responses: '' }
+    })
+    expect(createAccountMock.mock.calls.at(-1)?.[0].credentials.zhipu_project).toBeUndefined()
+    await submit(vm => {
+      vm.form.platform = 'zhipu'
+      vm.accountCategory = 'apikey'
+      vm.form.name = 'Zhipu'
+      vm.apiKeyValue = 'key'
+      vm.accountMode = 'coding'
+      vm.apiProtocol = 'chat_completions'
+      vm.zhipuOrganization = ''
+      vm.zhipuProject = ''
+    })
+    expect(createAccountMock.mock.calls.at(-1)?.[0].credentials.zhipu_organization).toBeUndefined()
+
+    await submit(vm => {
+      vm.form.platform = 'stepfun'
+      vm.accountCategory = 'apikey'
+      vm.form.name = 'Step'
+      vm.apiKeyValue = 'key'
+      vm.apiKeyBaseUrl = 'https://api.stepfun.ai/v1'
+      vm.apiProtocol = 'adaptive'
+      vm.adaptiveBaseUrls = { chat_completions: '', anthropic: '', responses: '' }
+      vm.stepFunUsageQuery = 'manual'
+    })
+    expect(createAccountMock.mock.calls.at(-1)?.[0].credentials).toMatchObject({
+      region: 'global',
+      api_base_urls: expect.any(Object)
+    })
+    await submit(vm => {
+      vm.form.platform = 'stepfun'
+      vm.accountCategory = 'apikey'
+      vm.form.name = 'Step'
+      vm.apiKeyValue = 'key'
+      vm.apiKeyBaseUrl = 'https://api.stepfun.com/step_plan/v1'
+      vm.apiProtocol = 'anthropic'
+      vm.stepFunUsageQuery = 'manual'
+    })
+    expect(createAccountMock.mock.calls.at(-1)?.[0].credentials).toMatchObject({
+      region: 'cn',
+      stepfun_usage_query: 'manual'
+    })
+
+    // OpenAI API key extras: mappings, retry codes, custom errors, header override, temp rules, quota extras.
+    await submit(vm => {
+      vm.form.platform = 'openai'
+      vm.accountCategory = 'apikey'
+      vm.form.name = 'OpenAI'
+      vm.apiKeyValue = 'key'
+      vm.apiKeyBaseUrl = 'https://api.openai.com'
+      vm.poolModeEnabled = true
+      vm.poolModeRetryStatusCodesInput = '429, 500'
+      vm.customErrorCodesEnabled = true
+      vm.selectedErrorCodes = [429]
+      vm.headerOverrideEnabled = true
+      vm.headerOverrideRows = [{ name: 'X-Test', value: '1' }]
+      vm.modelRestrictionMode = 'mapping'
+      vm.modelMappings = [{ from: 'gpt-a', to: 'gpt-b' }]
+      vm.openAICompactMode = 'force_on'
+      vm.openAICompactModelMappings = [{ from: 'c1', to: 'c2' }]
+      vm.upstreamRequestIdHeader = 'X-Request-Id'
+      vm.autoPauseOnExpired = true
+    })
+    expect(createAccountMock.mock.calls.at(-1)?.[0].credentials).toMatchObject({
+      pool_mode: true,
+      pool_mode_retry_status_codes: [429, 500],
+      custom_error_codes_enabled: true,
+      custom_error_codes: [429],
+      model_mapping: { 'gpt-a': 'gpt-b' },
+      compact_model_mapping: { c1: 'c2' }
+    })
+
+    result = await submit(vm => {
+      vm.form.platform = 'openai'
+      vm.accountCategory = 'apikey'
+      vm.form.name = 'OpenAI'
+      vm.apiKeyValue = 'key'
+      vm.apiKeyBaseUrl = 'https://api.openai.com'
+      vm.headerOverrideEnabled = true
+      vm.headerOverrideRows = [{ name: '', value: '1' }]
+    })
+    expect(showErrorMock).toHaveBeenCalledWith(expect.stringContaining('admin.accounts.headerOverride.'))
+
+    result = await submit(vm => {
+      vm.form.platform = 'anthropic'
+      vm.accountCategory = 'apikey'
+      vm.form.name = 'Claude'
+      vm.apiKeyValue = 'key'
+      vm.apiKeyBaseUrl = 'https://api.anthropic.com'
+      vm.tempUnschedEnabled = true
+      vm.tempUnschedRules = []
+    })
+    expect(showErrorMock).toHaveBeenCalled()
+    await submit(vm => {
+      vm.form.platform = 'antigravity'
+      vm.antigravityAccountType = 'upstream'
+      vm.form.name = 'AG Quota'
+      vm.upstreamBaseUrl = 'https://ag.example.test'
+      vm.upstreamApiKey = 'ag-key'
+      vm.editQuotaLimit = 100
+      vm.editQuotaDailyLimit = 10
+      vm.editQuotaWeeklyLimit = 50
+      vm.editDailyResetMode = 'fixed'
+      vm.editDailyResetHour = null
+      vm.editWeeklyResetMode = 'fixed'
+      vm.editWeeklyResetDay = null
+      vm.editWeeklyResetHour = null
+      vm.editResetTimezone = ''
+      vm.interceptWarmupRequests = true
+      vm.tempUnschedEnabled = false
+    })
+    expect(createAccountMock.mock.calls.at(-1)?.[0].extra).toMatchObject({
+      quota_limit: 100,
+      quota_daily_limit: 10,
+      quota_weekly_limit: 50,
+      quota_daily_reset_mode: 'fixed',
+      quota_daily_reset_hour: 0,
+      quota_weekly_reset_mode: 'fixed',
+      quota_weekly_reset_day: 1,
+      quota_weekly_reset_hour: 0,
+      quota_reset_timezone: 'UTC'
+    })
+  }, 30000)
+})
+
+describe('CreateAccountModal exchange and dispatch boundaries', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    authIsSimpleMode.value = true
+    setPlatformCatalog(BUILTIN_PLATFORM_CATALOG)
+    createAccountMock.mockReset().mockResolvedValue({ id: 42, platform: 'openai', type: 'apikey' })
+    syncUpstreamModelsMock.mockReset().mockResolvedValue({ models: [], metadata: {} })
+    exchangeCodeMock.mockReset()
+    showWarningMock.mockReset()
+    showErrorMock.mockReset()
+    showSuccessMock.mockReset()
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+    webSearchConfigMock.mockReset().mockResolvedValue({ enabled: false, providers: [] })
+    tlsProfilesMock.mockReset().mockResolvedValue([])
+    antigravityMappingMock.mockReset().mockResolvedValue({})
+    grokExchangeCodeMock.mockReset()
+    grokCreateFromSSOMock.mockReset()
+    geminiGetCapabilitiesMock.mockReset().mockResolvedValue(null)
+    geminiExchangeCodeMock.mockReset()
+    antigravityExchangeCodeMock.mockReset()
+    antigravityRefreshTokenMock.mockReset()
+  })
+
+  afterEach(() => {
+    resetPlatformCatalog()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('covers Grok/Anthropic exchange, dispatch routing, and OpenAI exchange error branches', async () => {
+    const wrapper = mountModal()
+    const vm = wrapper.vm as any
+    try {
+      const exchangeSpy = vi.spyOn(vm.grokOAuth, 'exchangeAuthCode')
+      vi.spyOn(vm.grokOAuth, 'buildCredentials').mockReturnValue({ access_token: 'grok-access' })
+      vi.spyOn(vm.grokOAuth, 'buildExtraInfo').mockReturnValue({ email: 'grok@example.test' })
+      vm.form.platform = 'grok'
+      vm.form.name = 'Grok'
+      vm.form.proxy_id = 5
+      vm.form.load_factor = null
+      vm.grokOAuth.sessionId.value = ''
+      await vm.handleGrokExchange('   ')
+      expect(exchangeSpy).not.toHaveBeenCalled()
+
+      vm.grokOAuth.sessionId.value = 'grok-session'
+      vm.grokOAuthCustomBaseUrlEnabled = true
+      vm.grokOAuthBaseUrl = 'file:///bad'
+      await vm.handleGrokExchange('code')
+      expect(exchangeSpy).not.toHaveBeenCalled()
+      vm.grokOAuthCustomBaseUrlEnabled = false
+
+      vm.grokOAuth.state.value = ''
+      await vm.handleGrokExchange('code')
+      expect(vm.grokOAuth.error.value).toBe('admin.accounts.oauth.authFailed')
+      expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.oauth.authFailed')
+
+      vm.grokOAuth.state.value = 'state'
+      exchangeSpy.mockResolvedValueOnce(null)
+      await vm.handleGrokExchange('code')
+      expect(createAccountMock).not.toHaveBeenCalled()
+
+      exchangeSpy.mockRejectedValueOnce({ response: { data: { detail: 'grok denied' } } })
+      await vm.handleGrokExchange('code')
+      expect(vm.grokOAuth.error.value).toBe('grok denied')
+      exchangeSpy.mockRejectedValueOnce({})
+      await vm.handleGrokExchange('code')
+      expect(vm.grokOAuth.error.value).toBe('admin.accounts.oauth.authFailed')
+
+      vm.modelRestrictionMode = 'mapping'
+      vm.modelMappings = [{ from: 'g1', to: 'g2' }]
+      exchangeSpy.mockResolvedValueOnce({ access_token: 'grok-access' })
+      await vm.handleGrokExchange(' code ')
+      expect(createAccountMock.mock.calls.at(-1)?.[0]).toMatchObject({
+        platform: 'grok',
+        type: 'oauth',
+        name: 'Grok',
+        credentials: { access_token: 'grok-access', model_mapping: { g1: 'g2' } }
+      })
+
+      vm.tempUnschedEnabled = true
+      vm.tempUnschedRules = []
+      exchangeSpy.mockResolvedValueOnce({ access_token: 'grok-access' })
+      await vm.handleGrokExchange('code')
+      expect(vm.grokOAuth.loading.value).toBe(false)
+      vm.tempUnschedEnabled = false
+
+      vm.oauthFlowRef = { authCode: '', oauthState: '' }
+      for (const platform of ['openai', 'gemini', 'antigravity', 'grok', 'anthropic']) {
+        vm.form.platform = platform
+        await vm.handleExchangeCode()
+      }
+
+      vm.form.platform = 'anthropic'
+      await vm.handleAnthropicExchange('   ')
+      vm.oauth.sessionId.value = ''
+      await vm.handleAnthropicExchange('code')
+      expect(exchangeCodeMock).not.toHaveBeenCalled()
+
+      vm.oauth.sessionId.value = 'anthropic-session'
+      vm.form.proxy_id = 3
+      vm.addMethod = 'setup-token'
+      await nextTick()
+      vm.windowCostEnabled = true
+      vm.windowCostLimit = 5
+      vm.windowCostStickyReserve = null
+      vm.sessionLimitEnabled = true
+      vm.maxSessions = 2
+      vm.sessionIdleTimeout = null
+      vm.rpmLimitEnabled = true
+      vm.baseRpm = null
+      vm.rpmStrategy = 'tiered'
+      vm.rpmStickyBuffer = null
+      vm.userMsgQueueMode = 'throttle'
+      vm.tlsFingerprintEnabled = true
+      vm.tlsFingerprintProfileId = 'profile-1'
+      vm.codexCLITaskOnlyEnabled = true
+      vm.sessionIdMaskingEnabled = true
+      vm.cacheTTLOverrideEnabled = true
+      vm.cacheTTLOverrideTarget = '1h'
+      vm.customBaseUrlEnabled = true
+      vm.customBaseUrl = 'https://relay.example.test'
+      vm.interceptWarmupRequests = true
+      exchangeCodeMock.mockResolvedValueOnce({ access_token: 'anthropic-token' })
+      await vm.handleAnthropicExchange(' code ')
+      expect(exchangeCodeMock).toHaveBeenCalledWith('/admin/accounts/exchange-setup-token-code', {
+        session_id: 'anthropic-session',
+        code: 'code',
+        proxy_id: 3
+      })
+      expect(createAccountMock.mock.calls.at(-1)?.[0].extra).toMatchObject({
+        window_cost_limit: 5,
+        window_cost_sticky_reserve: 10,
+        max_sessions: 2,
+        session_idle_timeout_minutes: 5,
+        base_rpm: 15,
+        rpm_strategy: 'tiered',
+        user_msg_queue_mode: 'throttle',
+        enable_tls_fingerprint: true,
+        tls_fingerprint_profile_id: 'profile-1',
+        codex_cli_task_only: true,
+        session_id_masking_enabled: true,
+        cache_ttl_override_enabled: true,
+        cache_ttl_override_target: '1h',
+        custom_base_url_enabled: true,
+        custom_base_url: 'https://relay.example.test'
+      })
+
+      vm.addMethod = 'oauth'
+      vm.form.proxy_id = null
+      vm.windowCostEnabled = true
+      vm.windowCostLimit = null
+      vm.sessionLimitEnabled = true
+      vm.maxSessions = null
+      vm.rpmLimitEnabled = false
+      vm.baseRpm = 25
+      vm.rpmStrategy = 'sticky_exempt'
+      vm.rpmStickyBuffer = 3
+      vm.cacheTTLOverrideEnabled = false
+      vm.customBaseUrlEnabled = true
+      vm.customBaseUrl = ''
+      vm.tlsFingerprintEnabled = false
+      vm.tlsFingerprintProfileId = null
+      exchangeCodeMock.mockResolvedValueOnce({ access_token: 'anthropic-token-2' })
+      await vm.handleAnthropicExchange('code-two')
+      expect(exchangeCodeMock).toHaveBeenLastCalledWith('/admin/accounts/exchange-code', {
+        session_id: 'anthropic-session',
+        code: 'code-two'
+      })
+      const secondExtra = createAccountMock.mock.calls.at(-1)?.[0].extra
+      expect(secondExtra).not.toHaveProperty('window_cost_limit')
+      expect(secondExtra).not.toHaveProperty('max_sessions')
+      expect(secondExtra).not.toHaveProperty('base_rpm')
+
+      exchangeCodeMock.mockRejectedValueOnce({ response: { data: { detail: 'anthropic denied' } } })
+      await vm.handleAnthropicExchange('bad-code')
+      expect(vm.oauth.error.value).toBe('anthropic denied')
+      exchangeCodeMock.mockRejectedValueOnce({})
+      await vm.handleAnthropicExchange('bad-code-2')
+      expect(vm.oauth.error.value).toBe('admin.accounts.oauth.authFailed')
+
+      vm.form.platform = 'openai'
+      await nextTick()
+      vm.openaiOAuth.sessionId.value = 'openai-session'
+      vm.openaiOAuth.oauthState.value = 'openai-state'
+      const openaiExchange = vi.spyOn(vm.openaiOAuth, 'exchangeAuthCode')
+      vi.spyOn(vm.openaiOAuth, 'buildCredentials').mockReturnValue({ access_token: 'oa' })
+      vi.spyOn(vm.openaiOAuth, 'buildExtraInfo').mockReturnValue({})
+      createAccountMock.mockRejectedValueOnce({ response: { data: { detail: 'create failed' } } })
+      openaiExchange.mockResolvedValueOnce({ access_token: 'oa', email: 'oa@example.test' })
+      await vm.handleOpenAIExchange('code')
+      expect(vm.openaiOAuth.error.value).toBe('create failed')
+      expect(showErrorMock).toHaveBeenLastCalledWith('create failed')
+      createAccountMock.mockRejectedValueOnce({})
+      openaiExchange.mockResolvedValueOnce({ access_token: 'oa' })
+      await vm.handleOpenAIExchange('code')
+      expect(vm.openaiOAuth.error.value).toBe('admin.accounts.oauth.authFailed')
+
+      vm.tempUnschedEnabled = true
+      vm.tempUnschedRules = []
+      openaiExchange.mockResolvedValueOnce({ access_token: 'oa' })
+      await vm.handleOpenAIExchange('code')
+      vm.tempUnschedEnabled = false
+
+      const createCountBefore = createAccountMock.mock.calls.length
+      vm.form.platform = 'anthropic'
+      vm.modelRestrictionMode = 'mapping'
+      vm.modelMappings = [{ from: 'm1', to: 'm2' }]
+      openaiExchange.mockResolvedValueOnce({ access_token: 'oa' })
+      await vm.handleOpenAIExchange('code')
+      expect(createAccountMock.mock.calls.length).toBe(createCountBefore)
+      expect(wrapper.emitted('created')).toBeTruthy()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+})
+
+describe('CreateAccountModal remaining template control interactions', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    authIsSimpleMode.value = true
+    setPlatformCatalog(BUILTIN_PLATFORM_CATALOG)
+    createAccountMock.mockReset().mockResolvedValue({ id: 42 })
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+    webSearchConfigMock.mockReset().mockResolvedValue({ enabled: false, providers: [] })
+    tlsProfilesMock.mockReset().mockResolvedValue([])
+    antigravityMappingMock.mockReset().mockResolvedValue({})
+    showErrorMock.mockReset()
+    showSuccessMock.mockReset()
+    showWarningMock.mockReset()
+  })
+
+  afterEach(() => {
+    resetPlatformCatalog()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('clicks remaining Gemini, Antigravity, mapping, error-code, and temp-rule controls', async () => {
+    const wrapper = mountModal()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+
+      // Gemini OAuth type/tier/help controls.
+      vm.form.platform = 'gemini'
+      await nextTick()
+      vm.accountCategory = 'oauth-based'
+      await nextTick()
+      await flushPromises()
+      await selectButtonByText(wrapper, 'Google One')
+      await selectButtonByText(wrapper, 'GCP Code Assist')
+      await selectButtonByText(wrapper, 'admin.accounts.gemini.oauthType.showAdvanced')
+      await selectButtonByText(wrapper, 'admin.accounts.gemini.oauthType.hideAdvanced')
+      const geminiSelects = wrapper.get('form#create-account-form').findAll('select')
+      for (const select of geminiSelects) {
+        const options = Array.from((select.element as HTMLSelectElement).options).filter(option => !option.disabled)
+        if (options.length > 1) await select.setValue(options[options.length - 1].value)
+      }
+      await selectButtonByText(wrapper, 'admin.accounts.gemini.helpButton')
+      await selectButtonByText(wrapper, 'common.close')
+
+      // Gemini Vertex API key + drag/upload controls.
+      vm.accountCategory = 'service_account'
+      await nextTick()
+      const apikeyRadio = wrapper.find('[data-testid="vertex-auth-mode-apikey"]')
+      if (apikeyRadio.exists()) await apikeyRadio.setValue(true)
+      await nextTick()
+      const vertexProject = wrapper.find('[data-testid="vertex-api-key-project-id-input"]')
+      if (vertexProject.exists()) await vertexProject.setValue('vertex-project')
+      await nextTick()
+      const vertexSelect = wrapper.get('form#create-account-form').findAll('select').find(select =>
+        Array.from((select.element as HTMLSelectElement).options).some(option => String(option.value).includes('us-central1'))
+      )
+      if (vertexSelect) await vertexSelect.setValue((vertexSelect.element as HTMLSelectElement).options[1]?.value ?? 'us-central1')
+      const uploadButton = wrapper.findAll('button').find(button => button.text().includes('admin.accounts.vertexSaJsonSelectBtn'))
+      if (uploadButton) await uploadButton.trigger('click')
+      const dropZone = wrapper.get('form#create-account-form').findAll('div').find(div =>
+        div.classes().includes('rounded-lg') && div.classes().includes('border-dashed')
+      )
+      if (dropZone) {
+        await dropZone.trigger('dragenter')
+        await dropZone.trigger('dragover')
+        await dropZone.trigger('dragleave')
+        await dropZone.trigger('drop')
+      }
+      const serviceAccountRadio = wrapper.find('input[type="radio"][value="service_account"]')
+      if (serviceAccountRadio.exists()) await serviceAccountRadio.setValue(true)
+      await nextTick()
+
+      // Antigravity OAuth/API key buttons and model mapping controls.
+      vm.form.platform = 'antigravity'
+      await nextTick()
+      await flushPromises()
+      await selectButtonByText(wrapper, 'admin.accounts.types.antigravityOauth')
+      await selectButtonByText(wrapper, 'admin.accounts.types.antigravityApikey')
+      vm.antigravityModelMappings = [{ from: 'a*', to: 'b' }, { from: 'c*', to: 'd*' }]
+      await nextTick()
+      const antigravityMappingButtons = wrapper.findAll('button').filter(button => button.classes().includes('rounded-lg') && button.classes().includes('text-red-500'))
+      for (const button of antigravityMappingButtons.slice(0, 1)) await button.trigger('click')
+      const antigravityPresetButtons = wrapper.findAll('button').filter(button => button.text().trim().startsWith('+'))
+      for (const button of antigravityPresetButtons.slice(0, 2)) await button.trigger('click')
+
+      // OpenAI API key mapping, custom error codes, pool mode, and temp-unscheduled controls.
+      vm.form.platform = 'openai'
+      await nextTick()
+      await flushPromises()
+      vm.accountCategory = 'apikey'
+      await nextTick()
+      await selectButtonByText(wrapper, 'admin.accounts.modelMapping')
+      await selectButtonByText(wrapper, 'admin.accounts.addMapping')
+      await nextTick()
+      vm.modelMappings = [{ from: 'm1', to: 'm2' }]
+      await nextTick()
+      await selectButtonByText(wrapper, 'admin.accounts.modelWhitelist')
+      await selectButtonByText(wrapper, 'admin.accounts.modelMapping')
+      const removeMapping = wrapper.findAll('button').find(button => button.classes().includes('rounded-lg') && button.classes().includes('text-red-500'))
+      if (removeMapping) await removeMapping.trigger('click')
+      const presetAdds = wrapper.findAll('button').filter(button => button.text().trim().startsWith('+'))
+      for (const button of presetAdds.slice(0, 2)) await button.trigger('click')
+
+      vm.customErrorCodesEnabled = true
+      await nextTick()
+      const errorCodeButton = wrapper.findAll('button').find(button => button.text().includes('429'))
+      if (errorCodeButton) await errorCodeButton.trigger('click')
+      await nextTick()
+      const selectedCodeRemove = wrapper.findAll('span').find(span => span.text().trim().startsWith('429') && span.findAll('button').length > 0)
+      if (selectedCodeRemove) await selectedCodeRemove.find('button').trigger('click')
+      const customCodeInput = wrapper.findAll('input').find(input => input.attributes('placeholder') === 'admin.accounts.enterErrorCode')
+      if (customCodeInput) {
+        await customCodeInput.setValue('418')
+        const addCode = customCodeInput.element.parentElement?.querySelector<HTMLButtonElement>('button')
+        addCode?.click()
+        await nextTick()
+      }
+
+      vm.tempUnschedEnabled = true
+      await nextTick()
+      await selectButtonByText(wrapper, 'admin.accounts.tempUnschedulable.addRule')
+      await nextTick()
+      const scopeButton = wrapper.find('[data-testid="temp-unsched-scope-account"]')
+      if (scopeButton.exists()) await scopeButton.trigger('click')
+      const accountScopeButton = wrapper.find('[data-testid="temp-unsched-scope-model"]')
+      if (accountScopeButton.exists()) await accountScopeButton.trigger('click')
+      const tempPresets = wrapper.findAll('button').filter(button => button.text().trim().startsWith('+'))
+      for (const button of tempPresets.slice(0, 2)) await button.trigger('click')
+      await nextTick()
+      const tempRuleActions = wrapper.findAll('button').filter(button =>
+        button.classes().includes('p-1') && button.attributes('disabled') === undefined
+      )
+      for (const button of tempRuleActions.slice(0, 3)) await button.trigger('click')
+      await nextTick()
+
+      vm.form.platform = 'anthropic'
+      await nextTick()
+      await flushPromises()
+      vm.accountCategory = 'bedrock'
+      await nextTick()
+      const bedrockPresets = wrapper.findAll('button').filter(button => button.text().trim().startsWith('+'))
+      for (const button of bedrockPresets.slice(0, 2)) await button.trigger('click')
+      const bedrockMappingRemove = wrapper.findAll('button').find(button => button.classes().includes('rounded-lg') && button.classes().includes('text-red-500'))
+      if (bedrockMappingRemove) await bedrockMappingRemove.trigger('click')
+      expect(createAccountMock).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+    }
+  }, 30000)
 })

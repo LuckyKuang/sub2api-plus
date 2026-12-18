@@ -593,4 +593,260 @@ describe('admin RedeemView', () => {
     consoleError.mockRestore()
     wrapper.unmount()
   })
+
+  it('renders redeem row variants, selection, clipboard feedback, paging and sorting', async () => {
+    const codeRows = [
+      {
+        id: 1, code: 'BAL-1', type: 'balance', value: 10, status: 'unused', used_by: null, used_at: null,
+        created_at: '2026-01-01T00:00:00Z', expires_at: null,
+        generate_order: true, order_amount: 12, order_currency: 'USD', order_plan_name: 'Plan X',
+        affiliate_principal: 3, affiliate_currency: 'CNY',
+      },
+      {
+        id: 2, code: 'GRP-1', type: 'group_balance', value: 25.5, status: 'used', used_by: 9, used_at: '2026-01-02T00:00:00Z',
+        created_at: '2026-01-01T00:00:00Z', expires_at: '2026-02-01T00:00:00Z',
+        group: { id: 1, name: 'Group A' }, balance_expires_at: '2026-03-01T00:00:00Z',
+        user: { id: 9, email: 'u@test.com' },
+      },
+      {
+        id: 3, code: 'GRP-2', type: 'group_balance', value: 5, status: 'expired', used_by: 8, used_at: null,
+        created_at: '2026-01-01T00:00:00Z', expires_at: null,
+        group: { id: 2, name: 'Group B' }, balance_expires_at: null,
+      },
+      {
+        id: 4, code: 'SUB-1', type: 'subscription', value: 0, status: 'disabled', used_by: null, used_at: null,
+        created_at: '2026-01-01T00:00:00Z', expires_at: '2026-02-01T00:00:00Z',
+        group: { id: 3, name: 'Group C' }, validity_days: 0,
+      },
+      {
+        id: 5, code: 'CON-1', type: 'concurrency', value: 4, status: 'unused', used_by: null, used_at: null,
+        created_at: '2026-01-01T00:00:00Z', expires_at: null,
+      },
+    ]
+    listRedeemCodes.mockResolvedValue({ items: codeRows, total: 5, page: 1, page_size: 20, pages: 1 })
+    copyToClipboard.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    const wrapper = renderView()
+    await flushPromises()
+    const text = wrapper.text()
+    expect(text).toContain('BAL-1')
+    expect(text).toContain('featureExtensions.redeemOrder')
+    expect(text).toContain('Plan X')
+    expect(text).toContain('admin.redeem.affiliatePrincipal')
+    expect(text).toContain('$10.00')
+    expect(text).toContain('Group A')
+    expect(text).toContain('admin.redeem.balanceExpiresAt')
+    expect(text).toContain('admin.redeem.neverExpires')
+    expect(text).toContain('Group B')
+    expect(text).toContain('admin.redeem.days')
+    expect(text).toContain('u@test.com')
+    expect(text).toContain('admin.redeem.userPrefix')
+    expect(text).toContain('-')
+
+    const copyButtons = wrapper.findAll('tbody tr')[0].findAll('button')
+    await copyButtons[0].trigger('click')
+    await flushPromises()
+    expect(copyToClipboard).toHaveBeenCalledWith('BAL-1', 'admin.redeem.copied')
+    expect(copyButtons[0].attributes('title')).toBe('admin.redeem.copied')
+
+    const rowCheckbox = wrapper.findAll('[data-test="select-code"]')[0]
+    await rowCheckbox.setValue(true)
+    await flushPromises()
+    expect(wrapper.text()).toContain('admin.redeem.selectedCount')
+    const selectAll = wrapper.get('[data-test="select-all-codes"]')
+    await selectAll.setValue(true)
+    await flushPromises()
+    expect((wrapper.vm as any).selectedCount).toBe(5)
+    await selectAll.setValue(false)
+    await flushPromises()
+    expect((wrapper.vm as any).selectedCount).toBe(0)
+
+    const vm = wrapper.vm as any
+    vi.useFakeTimers()
+    vm.handleSearch()
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    expect(vm.pagination.page).toBe(1)
+    vi.useRealTimers()
+    vm.handlePageChange(2)
+    vm.handlePageSizeChange(50)
+    expect(vm.pagination.page).toBe(1)
+    expect(vm.pagination.page_size).toBe(50)
+    vm.handleSort('status', 'asc')
+    await flushPromises()
+    expect(vm.sortState).toEqual({ sort_by: 'status', sort_order: 'asc' })
+
+    vm.filters.status = 'unused'
+    await flushPromises()
+    expect(wrapper.text()).toContain('admin.redeem.deleteAllUnused')
+    wrapper.unmount()
+  })
+
+  it('handles search and loading races, load failures and abort on unmount', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    let resolveFirst!: (value: any) => void
+    listRedeemCodes
+      .mockImplementationOnce(() => new Promise(resolve => { resolveFirst = resolve }))
+      .mockResolvedValueOnce({ items: [], total: 0, page: 1, page_size: 20, pages: 0 })
+    const wrapper = renderView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+    const firstSignal = listRedeemCodes.mock.calls[0][3].signal as AbortSignal
+    await vm.loadCodes()
+    expect(firstSignal.aborted).toBe(true)
+    resolveFirst({ items: [{ id: 9, code: 'OLD' }], total: 1, page: 1, page_size: 20, pages: 1 })
+    await flushPromises()
+    expect(vm.codes).toEqual([])
+
+    listRedeemCodes.mockRejectedValueOnce(Object.assign(new Error('aborted'), { name: 'AbortError' }))
+    await vm.loadCodes()
+    await flushPromises()
+    expect(showError).not.toHaveBeenCalledWith('admin.redeem.failedToLoad')
+
+    listRedeemCodes.mockRejectedValueOnce(Object.assign(new Error('cancelled'), { code: 'ERR_CANCELED' }))
+    await vm.loadCodes()
+    await flushPromises()
+    expect(showError).not.toHaveBeenCalledWith('admin.redeem.failedToLoad')
+
+    listRedeemCodes.mockRejectedValueOnce(new Error('load boom'))
+    await vm.loadCodes()
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('admin.redeem.failedToLoad')
+    expect(consoleError).toHaveBeenCalled()
+
+    listRedeemCodes.mockImplementationOnce(() => new Promise(() => {}))
+    const pendingLoad = vm.loadCodes()
+    const pendingSignal = listRedeemCodes.mock.calls.at(-1)![3].signal as AbortSignal
+    wrapper.unmount()
+    expect(pendingSignal.aborted).toBe(true)
+    void pendingLoad
+    consoleError.mockRestore()
+  })
+
+  it('covers generation dialog branches, plan loading failures and expiry rules', async () => {
+    getAllGroups.mockRejectedValue(new Error('groups failed'))
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    getPlans.mockRejectedValueOnce(new Error('plans failed'))
+    const wrapper = renderView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+    expect(consoleError).toHaveBeenCalled()
+
+    await wrapper.findAll('button').find(b => b.text() === 'admin.redeem.generateCodes')!.trigger('click')
+    await flushPromises()
+    expect(vm.orderPlans).toEqual([])
+
+    vm.generateForm.type = 'invitation'
+    await flushPromises()
+    expect(vm.generateForm.value).toBe(0)
+    vm.generateForm.type = 'balance'
+    await flushPromises()
+    expect(vm.generateForm.value).toBe(10)
+    vm.generateForm.type = 'subscription'
+    await flushPromises()
+    await vm.handleGenerateCodes()
+    expect(showError).toHaveBeenLastCalledWith('admin.redeem.groupRequired')
+    vm.generateForm.generate_order = true
+    await vm.handleGenerateCodes()
+    expect(showError).toHaveBeenLastCalledWith('featureExtensions.selectPlan')
+
+    vm.generateForm.generate_order = false
+    vm.generateForm.group_id = 1
+    vm.generateForm.expiry_option = 'custom'
+    vm.generateForm.custom_expiry_days = 0
+    await vm.handleGenerateCodes()
+    expect(showError).toHaveBeenLastCalledWith('admin.redeem.expiryDaysRequired')
+    vm.generateForm.custom_expiry_days = NaN
+    await vm.handleGenerateCodes()
+    expect(showError).toHaveBeenLastCalledWith('admin.redeem.expiryDaysRequired')
+
+    vm.generateForm.type = 'balance'
+    vm.generateForm.balance_purpose = 'group'
+    await flushPromises()
+    vm.generateForm.group_id = null
+    await vm.handleGenerateCodes()
+    expect(showError).toHaveBeenLastCalledWith('admin.redeem.groupBalanceGroupRequired')
+    vm.generateForm.group_id = 2
+    vm.generateForm.group_balance_validity_days = 'abc'
+    await vm.handleGenerateCodes()
+    expect(showError).toHaveBeenLastCalledWith('admin.redeem.groupBalanceValidityInvalid')
+    vm.generateForm.group_balance_validity_days = '0'
+    await vm.handleGenerateCodes()
+    expect(showError).toHaveBeenLastCalledWith('admin.redeem.groupBalanceValidityInvalid')
+    vm.generateForm.group_balance_validity_days = ''
+    vm.generateForm.expiry_option = '7'
+    generateCodes.mockResolvedValueOnce([{ id: 1, code: 'NEW' }])
+    await vm.handleGenerateCodes()
+    await flushPromises()
+    expect(generateCodes).toHaveBeenLastCalledWith(
+      1, 'group_balance', 10, 2, 0, 7,
+      { generate_order: false, order_currency: 'CNY', order_plan_id: null },
+    )
+
+    vm.closeResultDialog()
+    expect(vm.showResultDialog).toBe(false)
+    vm.showResultDialog = true
+    vm.generatedCodes = [{ id: 1, code: 'C1' }, { id: 2, code: 'C2' }]
+    const url = { create: vi.fn().mockReturnValue('blob:u'), revoke: vi.fn() }
+    vi.stubGlobal('URL', { createObjectURL: url.create, revokeObjectURL: url.revoke })
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    vm.downloadGeneratedCodes()
+    expect(url.create).toHaveBeenCalled()
+    expect(url.revoke).toHaveBeenCalledWith('blob:u')
+    wrapper.unmount()
+    consoleError.mockRestore()
+  })
+
+  it('handles generation failure fallbacks and batch open with empty selection', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const wrapper = renderView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+    vm.openBatchUpdateDialog()
+    expect(showInfo).toHaveBeenCalledWith('admin.redeem.selectCodesFirst')
+
+    vm.showGenerateDialog = true
+    vm.generateForm.type = 'balance'
+    vm.generateForm.balance_purpose = 'general'
+    vm.generateForm.expiry_option = 'never'
+    generateCodes.mockRejectedValueOnce({ response: { data: { detail: 'detail generate' } } })
+    await vm.handleGenerateCodes()
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('detail generate')
+    generateCodes.mockRejectedValueOnce(new Error('no detail'))
+    await vm.handleGenerateCodes()
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('admin.redeem.failedToGenerate')
+
+    deleteRedeemCode.mockRejectedValueOnce(new Error('no detail'))
+    showError.mockClear()
+    await vm.confirmDelete()
+    expect(showError).not.toHaveBeenCalled()
+    vm.deletingCode = { id: 1 }
+    await vm.confirmDelete()
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('admin.redeem.failedToDelete')
+
+    batchDeleteRedeemCodes.mockRejectedValueOnce(new Error('no detail'))
+    vm.showDeleteUnusedDialog = true
+    await vm.confirmDeleteUnused()
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('admin.redeem.failedToDeleteUnused')
+
+    exportRedeemCodes.mockRejectedValueOnce(new Error('no detail'))
+    await vm.handleExportCodes()
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('admin.redeem.failedToExport')
+
+    listRedeemCodes.mockResolvedValue({ items: [] })
+    await wrapper.findAll('[data-test="select-code"]')[0].setValue(true)
+    vm.batchUpdateForm.update_status = true
+    batchUpdateRedeemCodes.mockRejectedValueOnce(new Error('no detail'))
+    await vm.handleBatchUpdate()
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('admin.redeem.failedToBatchUpdate')
+
+    vm.showGenerateDialog = false
+    wrapper.unmount()
+    consoleError.mockRestore()
+  })
 })

@@ -536,3 +536,274 @@ describe('PaymentResultView', () => {
     expect(wrapper.text()).not.toContain('payment.methods.alipay_direct')
   })
 })
+
+describe('PaymentResultView rendering and recovery branches', () => {
+  beforeEach(() => {
+    routeState.query = {}
+    routerPush.mockReset()
+    pollOrderStatus.mockReset()
+    verifyOrder.mockReset()
+    verifyOrderPublic.mockReset()
+    resolveOrderPublicByResumeToken.mockReset()
+    refreshUser.mockReset()
+    refreshUser.mockResolvedValue({})
+    window.localStorage.clear()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  function mountView() {
+    return mount(PaymentResultView, {
+      global: { stubs: { OrderStatusBadge: true } },
+    })
+  }
+
+  it('renders fee, bonus, credited amounts and subscription order rows', async () => {
+    routeState.query = { resume_token: 'r1' }
+    resolveOrderPublicByResumeToken.mockResolvedValue({
+      data: {
+        ...orderFactory('COMPLETED'),
+        amount: 90,
+        pay_amount: 103,
+        fee_rate: 3,
+        bonus_amount: 5,
+        order_type: 'subscription',
+        payment_type: 'alipay',
+      },
+    })
+    const wrapper = mountView()
+    await flushPromises()
+    const text = wrapper.text()
+    expect(text).toContain('payment.orders.orderId')
+    expect(text).toContain('#42')
+    expect(text).toContain('payment.orders.orderNo')
+    expect(text).toContain('sub2_20260420abcd1234')
+    expect(text).toContain('payment.orders.baseAmount')
+    expect(text).toContain('payment.orders.fee')
+    expect(text).toContain('(3%)')
+    expect(text).toContain('payment.orders.payAmount')
+    expect(text).toContain('payment.orders.bonusAmount')
+    expect(text).toContain('+$5.00')
+    expect(text).toContain('payment.orders.creditedAmount')
+    expect(text).toContain('payment.orders.paymentMethod')
+    expect(text).toContain('payment.orders.status')
+    expect(refreshUser).not.toHaveBeenCalled()
+    await wrapper.get('button.btn-secondary').trigger('click')
+    await wrapper.get('button.btn-primary').trigger('click')
+    expect(routerPush).toHaveBeenNthCalledWith(1, '/purchase')
+    expect(routerPush).toHaveBeenNthCalledWith(2, '/orders')
+    wrapper.unmount()
+  })
+
+  it('renders balance credited amount and skips hidden optional fields', async () => {
+    routeState.query = { resume_token: 'r2' }
+    resolveOrderPublicByResumeToken.mockResolvedValue({
+      data: {
+        ...orderFactory('RECHARGING'),
+        amount: 88,
+        pay_amount: 90,
+        fee_rate: 0,
+        payment_type: '',
+        bonus_amount: -1,
+      },
+    })
+    const wrapper = mountView()
+    await flushPromises()
+    const text = wrapper.text()
+    expect(text).toContain('payment.result.success')
+    expect(text).toContain('$88.00')
+    expect(text).toContain('payment.orders.creditedAmount')
+    expect(text).not.toContain('payment.orders.fee')
+    expect(text).not.toContain('payment.orders.bonusAmount')
+    expect(text).not.toContain('payment.orders.paymentMethod')
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['CREATED', 'payment.result.processing'],
+    ['PROCESSING', 'payment.result.processing'],
+    ['FAILED', 'payment.result.failed'],
+    ['REFUNDED', 'payment.result.failed'],
+  ])('renders status %s with title %s', async (status, title) => {
+    routeState.query = { resume_token: `r-${status}` }
+    resolveOrderPublicByResumeToken.mockResolvedValue({
+      data: orderFactory(status),
+    })
+    const wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.text()).toContain(title)
+    wrapper.unmount()
+  })
+
+  it('renders legacy return info and clears terminal recovery snapshots', async () => {
+    window.localStorage.setItem(PAYMENT_RECOVERY_STORAGE_KEY, JSON.stringify(recoverySnapshotFactory('old')))
+    routeState.query = {
+      out_trade_no: 'legacy-trade',
+      trade_status: 'WAIT',
+      money: '12.5',
+      type: 'alipay_direct',
+    }
+    verifyOrder.mockRejectedValue(new Error('auth unavailable'))
+    verifyOrderPublic.mockRejectedValue(new Error('missing'))
+    const wrapper = mountView()
+    await flushPromises()
+    const text = wrapper.text()
+    expect(text).toContain('legacy-trade')
+    expect(text).toContain('payment.orders.payAmount')
+    expect(text).toContain('payment.methods.alipay')
+    expect(text).toContain('payment.result.failed')
+    expect(pollOrderStatus).not.toHaveBeenCalled()
+    expect(window.localStorage.getItem(PAYMENT_RECOVERY_STORAGE_KEY)).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('renders legacy return info without optional money or payment type', async () => {
+    routeState.query = {
+      out_trade_no: 'legacy-min',
+      trade_status: 'WAIT',
+      money: '',
+      type: '',
+    }
+    verifyOrder.mockRejectedValue(new Error('auth unavailable'))
+    verifyOrderPublic.mockRejectedValue(new Error('missing'))
+    const wrapper = mountView()
+    await flushPromises()
+    const text = wrapper.text()
+    expect(text).toContain('legacy-min')
+    expect(text).not.toContain('payment.orders.payAmount')
+    expect(text).not.toContain('payment.orders.paymentMethod')
+    wrapper.unmount()
+  })
+
+  it('falls back from failed resume token to public trade verification then public endpoint', async () => {
+    routeState.query = {
+      resume_token: 'stale-token',
+      out_trade_no: 'legacy-trade',
+      trade_status: 'OK',
+    }
+    resolveOrderPublicByResumeToken.mockRejectedValue(new Error('stale'))
+    verifyOrder.mockRejectedValue(new Error('auth'))
+    verifyOrderPublic.mockResolvedValueOnce({
+      data: { ...orderFactory('PAID'), payment_type: 'wxpay' },
+    })
+    const wrapper = mountView()
+    await flushPromises()
+    expect(verifyOrder).toHaveBeenCalledWith('legacy-trade')
+    expect(verifyOrderPublic).toHaveBeenCalledWith('legacy-trade')
+    expect(wrapper.text()).toContain('payment.result.success')
+    expect(wrapper.text()).toContain('payment.methods.wxpay')
+    wrapper.unmount()
+  })
+
+  it('restores matching recovery snapshots with currency and out trade no', async () => {
+    window.localStorage.setItem(PAYMENT_RECOVERY_STORAGE_KEY, JSON.stringify({
+      ...recoverySnapshotFactory('old'),
+      currency: 'usd',
+    }))
+    routeState.query = { out_trade_no: 'sub2_20260420abcd1234' }
+    pollOrderStatus.mockResolvedValueOnce(orderFactory('COMPLETED'))
+    const wrapper = mountView()
+    await flushPromises()
+    expect(pollOrderStatus).toHaveBeenCalledWith(42)
+    expect(wrapper.text()).toContain(formatPaymentAmount(88, 'USD'))
+    expect(window.localStorage.getItem(PAYMENT_RECOVERY_STORAGE_KEY)).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('ignores snapshots whose order id or trade number does not match the route', async () => {
+    window.localStorage.setItem(PAYMENT_RECOVERY_STORAGE_KEY, JSON.stringify(recoverySnapshotFactory('old')))
+    routeState.query = { order_id: '99', trade_status: 'OK' }
+    pollOrderStatus.mockResolvedValueOnce(orderFactory('COMPLETED'))
+    const first = mountView()
+    await flushPromises()
+    expect(pollOrderStatus).toHaveBeenCalledWith(99)
+    first.unmount()
+
+    pollOrderStatus.mockReset()
+    routeState.query = { out_trade_no: 'other-trade', trade_status: '' }
+    verifyOrder.mockRejectedValue(new Error('auth'))
+    verifyOrderPublic.mockRejectedValue(new Error('missing'))
+    const second = mountView()
+    await flushPromises()
+    expect(pollOrderStatus).not.toHaveBeenCalled()
+    expect(second.text()).toContain('payment.result.failed')
+    second.unmount()
+
+    routeState.query = {}
+    pollOrderStatus.mockResolvedValueOnce(orderFactory('COMPLETED'))
+    const third = mountView()
+    await flushPromises()
+    expect(pollOrderStatus).not.toHaveBeenCalled()
+    third.unmount()
+  })
+
+  it('keeps polling pending orders until completion and clears timers on unmount', async () => {
+    vi.useFakeTimers()
+    routeState.query = { order_id: '42' }
+    pollOrderStatus
+      .mockResolvedValueOnce(orderFactory('PENDING'))
+      .mockResolvedValueOnce(orderFactory('PROCESSING'))
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(orderFactory('COMPLETED'))
+    const wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.text()).toContain('payment.result.processing')
+
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(pollOrderStatus).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(2000)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(wrapper.text()).toContain('payment.result.success')
+    wrapper.unmount()
+
+    pollOrderStatus.mockReset()
+    pollOrderStatus.mockResolvedValue(orderFactory('PENDING'))
+    const pending = mountView()
+    await flushPromises()
+    expect(pollOrderStatus).toHaveBeenCalledTimes(1)
+    pending.unmount()
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(pollOrderStatus).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops polling pending orders after the maximum refresh attempts', async () => {
+    vi.useFakeTimers()
+    routeState.query = { order_id: '42' }
+    pollOrderStatus.mockResolvedValue(orderFactory('PENDING'))
+    const wrapper = mountView()
+    await flushPromises()
+    for (let i = 0; i < 20; i += 1) {
+      await vi.advanceTimersByTimeAsync(2000)
+    }
+    expect(pollOrderStatus).toHaveBeenCalledTimes(16)
+    wrapper.unmount()
+  })
+
+  it('refreshes balances for completed public orders and polls after resume fallback', async () => {
+    routeState.query = { resume_token: 'r3' }
+    resolveOrderPublicByResumeToken.mockResolvedValueOnce({
+      data: { status: 'COMPLETED', out_trade_no: 'pub', amount: 1, pay_amount: 1 },
+    })
+    const wrapper = mountView()
+    await flushPromises()
+    expect(refreshUser).toHaveBeenCalledTimes(1)
+    await wrapper.get('button.btn-primary').trigger('click')
+    expect(routerPush).toHaveBeenCalledWith('/orders')
+    wrapper.unmount()
+  })
+
+  it('keeps order result when profile refresh fails', async () => {
+    refreshUser.mockRejectedValueOnce(new Error('down'))
+    routeState.query = { resume_token: 'r4' }
+    resolveOrderPublicByResumeToken.mockResolvedValue({
+      data: { ...orderFactory('COMPLETED'), order_type: 'balance' },
+    })
+    const wrapper = mountView()
+    await flushPromises()
+    expect(refreshUser).toHaveBeenCalled()
+    expect(wrapper.text()).toContain('payment.result.success')
+    wrapper.unmount()
+  })
+})
