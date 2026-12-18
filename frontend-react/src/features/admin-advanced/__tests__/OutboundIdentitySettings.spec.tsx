@@ -100,7 +100,11 @@ describe('outbound identity settings requirements', () => {
     api.get.mockResolvedValue(view)
     renderWithQuery(<OutboundIdentitySettings />)
     await screen.findByTestId('outbound-identity-settings')
-    const group = document.querySelector('[data-identity-group="grok"]') as HTMLElement
+    const group = await waitFor(() => {
+      const element = document.querySelector('[data-identity-group="grok"]') as HTMLElement | null
+      expect(element).not.toBeNull()
+      return element!
+    })
     expect(group.textContent).toContain('grok-shell/1.0.45 (linux; x86_64)')
     expect(within(group).getByTestId('outbound-identity-wire-headers').textContent).toContain('xai-grok-build/1.0.45')
     expect(group.textContent).toContain('admin.settings.outboundIdentity.grokMedia')
@@ -182,7 +186,11 @@ describe('outbound identity settings requirements', () => {
     api.get.mockResolvedValue(richFixture())
     renderWithQuery(<OutboundIdentitySettings />)
     await screen.findByTestId('outbound-identity-settings')
-    const group = document.querySelector('[data-identity-group="deepseek"]') as HTMLElement
+    const group = await waitFor(() => {
+      const element = document.querySelector('[data-identity-group="deepseek"]') as HTMLElement | null
+      expect(element).not.toBeNull()
+      return element!
+    })
     expect(group.textContent).toContain('DeepSeek')
     expect(document.querySelector('[data-identity-preset="deepseek"]')!.textContent).toContain('deepseek/1.2.3')
     expect(document.querySelector('[data-identity-mapping="deepseek:apikey"]')).toBeNull()
