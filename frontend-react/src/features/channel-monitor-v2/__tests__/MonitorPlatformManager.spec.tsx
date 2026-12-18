@@ -1,6 +1,7 @@
 import { act } from '@testing-library/react'
+import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import MonitorPlatformManager from '../MonitorPlatformManager'
 import type { MonitorModelCatalog, MonitorPlatformConfig } from '@/api/channelMonitorV2'
@@ -114,5 +115,80 @@ describe('MonitorPlatformManager catalog and change boundaries', () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search platforms' }), { target: { value: 'no-such-platform' } })
     expect(screen.getAllByText('No matching platforms. Add a platform to begin.')).toHaveLength(2)
     expect(onUpdate).toHaveBeenCalledTimes(2)
+  })
+
+  it('searches and selects current results without excluding nonmatching models', async () => {
+    const u = userEvent.setup()
+    const onUpdate = vi.fn()
+    const platforms: MonitorPlatformConfig[] = [{ platform: 'openai', enabled: true, models: ['Alpha', 'Bravo', 'charlie'], model_display_mode: 'selected', excluded_models: ['Hidden'] }]
+    mocks.catalog.mockResolvedValue(catalog(['Alpha', 'Bravo', 'charlie']))
+    await renderUser(<MonitorPlatformManager modelValue={platforms} groupIds={[]} onUpdateModelValue={onUpdate} />)
+    await screen.findByRole('checkbox', { name: 'Select Alpha' })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search model names…' }), { target: { value: 'brav' } })
+    await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Select Alpha' })).not.toBeInTheDocument())
+    expect(screen.getByRole('checkbox', { name: 'Select Bravo' })).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('select-visible-models'))
+    await u.click(screen.getByRole('button', { name: 'Exclude' }))
+    expect(onUpdate).toHaveBeenCalledWith([expect.objectContaining({ models: ['Alpha', 'charlie'], excluded_models: ['Bravo', 'Hidden'] })])
+  })
+
+  it('allows pausing and removing unknown saved platforms and undo restores their exact rules', async () => {
+    const first = { platform: 'custom', enabled: true, models: ['Alpha'], model_display_mode: 'selected' as const, excluded_models: ['hidden'] }
+    const second = { platform: 'other-provider', enabled: false, models: [], model_display_mode: 'all' as const, excluded_models: [] }
+    mocks.catalog.mockResolvedValue({
+      config_version: 7, range: '30d' as never, start: '', end: '',
+      items: [{ platform: 'custom', model: 'Alpha', sources: ['success'] as never, success_requests: 2, error_requests: 0 }],
+    })
+    const onUpdate = vi.fn()
+    function Harness() {
+      const [value, setValue] = useState<MonitorPlatformConfig[]>([first, second])
+      return <MonitorPlatformManager modelValue={value} groupIds={[]} onUpdateModelValue={next => { onUpdate(next); setValue(next) }} />
+    }
+    await renderUser(<Harness />)
+    await screen.findByRole('checkbox', { name: 'Select Alpha' })
+    fireEvent.click(screen.getByRole('switch'))
+    await waitFor(() => expect(onUpdate).toHaveBeenLastCalledWith([{ ...first, enabled: false }, second]))
+    fireEvent.click(screen.getByTestId('remove-platform'))
+    await waitFor(() => expect(onUpdate).toHaveBeenLastCalledWith([second]))
+    fireEvent.click(screen.getByTestId('undo-model-change'))
+    await waitFor(() => expect(onUpdate).toHaveBeenLastCalledWith([{ ...first, enabled: false }, second]))
+  })
+
+  it('tags zero-traffic seeds truthfully and ignores stale catalog responses after switching platforms', async () => {
+    const first = deferred<MonitorModelCatalog>()
+    const initialPlatforms: MonitorPlatformConfig[] = [
+      { platform: 'custom', enabled: true, models: ['Alpha'], model_display_mode: 'selected', excluded_models: [] },
+      { platform: 'other-provider', enabled: false, models: [], model_display_mode: 'all', excluded_models: [] },
+    ]
+    mocks.catalog.mockReturnValueOnce(first.promise).mockResolvedValueOnce({
+      config_version: 7, range: '30d' as never, start: '', end: '',
+      items: [
+        { platform: 'other-provider', model: 'real-traffic', sources: ['error'] as never, success_requests: 0, error_requests: 1 },
+        { platform: 'other-provider', model: 'configured-only', sources: ['configured'] as never, success_requests: 0, error_requests: 0 },
+      ],
+    })
+    function Harness() {
+      const [value, setValue] = useState<MonitorPlatformConfig[]>(initialPlatforms)
+      return <MonitorPlatformManager modelValue={value} groupIds={[]} onUpdateModelValue={setValue} />
+    }
+    await renderUser(<Harness />)
+    await waitFor(() => expect(mocks.catalog).toHaveBeenCalledTimes(1))
+    fireEvent.click(document.querySelector('[data-platform="other-provider"]') as HTMLElement)
+    await waitFor(() => expect(mocks.catalog).toHaveBeenCalledTimes(2))
+    await act(async () => first.resolve({
+      config_version: 7, range: '30d' as never, start: '', end: '',
+      items: [{ platform: 'other-provider', model: 'wrong-platform', sources: ['success'] as never, success_requests: 1, error_requests: 0 }],
+    }))
+    fireEvent.click(document.querySelector('[data-category="named"]') as HTMLElement)
+    expect(await screen.findByRole('checkbox', { name: 'Select real-traffic' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Select wrong-platform' })).not.toBeInTheDocument()
+    fireEvent.click(document.querySelector('[data-mode="selected"]') as HTMLElement)
+    await waitFor(() => expect(screen.getByTestId('open-model-picker')).toBeEnabled())
+    fireEvent.click(screen.getByTestId('open-model-picker'))
+    const picker = await screen.findByRole('dialog')
+    expect(within(picker).getByText('real-traffic')).toBeInTheDocument()
+    expect(within(picker).getByText('Observed traffic')).toBeInTheDocument()
+    expect(within(picker).getByText('configured-only')).toBeInTheDocument()
+    expect(within(picker).getByText('Configured')).toBeInTheDocument()
   })
 })

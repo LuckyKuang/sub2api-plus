@@ -625,4 +625,150 @@ describe('BulkEditAccountModal validation, scalar fields and confirmations', () 
     await waitFor(() => expect(notices.showError).toHaveBeenLastCalledWith('precheck down'))
     expect(api.bulkUpdate).toHaveBeenCalledTimes(1)
   })
+
+  // Vue BulkEditAccountModal header override submission: invalid/blocked rows
+  // are rejected before writing, valid rows are normalized, and disabling clears.
+  it('validates and submits header override rows, including clearing via disable toggle', async () => {
+    render(modal(['kimi'], ['apikey']))
+    await check('bulk-edit-header-override-enabled')
+    const headerToggle = () => document.querySelector<HTMLElement>('#bulk-edit-header-override-body [role="switch"]')!
+    fireEvent.click(headerToggle())
+    await submit()
+    expect(notices.showError).toHaveBeenLastCalledWith('admin.accounts.headerOverride.bulkEmptyRows')
+    expect(api.bulkUpdate).not.toHaveBeenCalled()
+
+    const addRow = screen.getAllByRole('button').find(button => button.textContent?.includes('admin.accounts.headerOverride.addRow'))!
+    fireEvent.click(addRow)
+    const nameInput = screen.getByPlaceholderText('admin.accounts.headerOverride.namePlaceholder') as HTMLInputElement
+    const valueInput = screen.getByPlaceholderText('admin.accounts.headerOverride.valuePlaceholder') as HTMLInputElement
+    await act(async () => {
+      fireEvent.change(nameInput, { target: { value: 'User-Agent' } })
+      fireEvent.change(valueInput, { target: { value: 'bad' } })
+    })
+    await submit()
+    expect(notices.showError).toHaveBeenLastCalledWith('admin.accounts.headerOverride.blockedName')
+    expect(api.bulkUpdate).not.toHaveBeenCalled()
+
+    await act(async () => {
+      fireEvent.change(nameInput, { target: { value: 'X-Custom-Header' } })
+      fireEvent.change(valueInput, { target: { value: 'allowed' } })
+    })
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith([1, 2], {
+      credentials: { header_override_enabled: true, header_overrides: { 'x-custom-header': 'allowed' } },
+    })
+
+    api.bulkUpdate.mockClear()
+    fireEvent.click(headerToggle())
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith([1, 2], {
+      credentials: { header_override_enabled: false, header_overrides: {} },
+    })
+  })
+
+  // Vue BulkEditAccountModal model mapping rows and presets: adding a manual row,
+  // removing it and deduplicating a preset must persist the preset mapping.
+  it('adds, deduplicates, removes and submits model mapping rows and presets', async () => {
+    render(modal(['antigravity'], ['apikey']))
+    await check('bulk-edit-model-restriction-enabled')
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /admin\.accounts\.modelMapping/ })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /admin\.accounts\.addMapping/ })) })
+    const fromInputs = document.querySelectorAll<HTMLInputElement>('input[placeholder="admin.accounts.requestModel"]')
+    const toInputs = document.querySelectorAll<HTMLInputElement>('input[placeholder="admin.accounts.actualModel"]')
+    await act(async () => {
+      fireEvent.change(fromInputs[0]!, { target: { value: 'manual-from' } })
+      fireEvent.change(toInputs[0]!, { target: { value: 'manual-to' } })
+    })
+    const row = fromInputs[0]!.closest('.flex')!
+    fireEvent.click(row.querySelector('button')!)
+    expect(document.querySelectorAll('input[placeholder="admin.accounts.requestModel"]')).toHaveLength(0)
+
+    const preset = screen.getAllByRole('button').find(button => button.textContent?.includes('3.1-Flash-Image透传'))!
+    fireEvent.click(preset)
+    fireEvent.click(preset)
+    expect(notices.showInfo).toHaveBeenCalledWith('admin.accounts.mappingExists')
+    expect(document.querySelectorAll('input[placeholder="admin.accounts.requestModel"]')).toHaveLength(1)
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith([1, 2], {
+      credentials: { model_mapping: { 'gemini-3.1-flash-image': 'gemini-3.1-flash-image' } },
+    })
+  })
+
+  // Vue BulkEditAccountModal Ollama base URL mapping: base URL variants and the
+  // allowed_models clear must ship together with an empty mapping restriction.
+  it('maps Ollama Cloud base URLs and clears allowed_models when applying model restriction', async () => {
+    render(modal(['ollama_cloud'], ['apikey']))
+    await check('bulk-edit-base-url-enabled')
+    await act(async () => { fireEvent.change(byId('bulk-edit-base-url'), { target: { value: 'https://ollama.example/v1' } }) })
+    await check('bulk-edit-model-restriction-enabled')
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /admin\.accounts\.modelMapping/ })) })
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith([1, 2], {
+      extra: { allowed_models: null },
+      credentials: {
+        base_url: 'https://ollama.example/v1',
+        api_base_urls: {
+          chat_completions: 'https://ollama.example/v1',
+          responses: 'https://ollama.example/v1',
+          anthropic: 'https://ollama.example',
+        },
+        model_mapping: {},
+      },
+    })
+  })
+
+  // Vue BulkEditAccountModal RPM/UMQ boundary sequence: explicit sticky_exempt,
+  // explicit reset sentinels, and user message queue throttle/clear payloads.
+  it('persists RPM tier settings, resets them when disabled, and handles user message queue mode toggles', async () => {
+    render(modal(['anthropic'], ['oauth']))
+    await check('bulk-edit-rpm-limit-enabled')
+    const toggle = () => document.querySelector<HTMLElement>('#bulk-edit-rpm-limit-body [role="switch"]')!
+    fireEvent.click(toggle())
+    const numberInputs = () => document.querySelectorAll<HTMLInputElement>('#bulk-edit-rpm-limit-body input[type="number"]')
+    await act(async () => {
+      fireEvent.change(numberInputs()[0]!, { target: { value: '120' } })
+      fireEvent.change(numberInputs()[1]!, { target: { value: '30' } })
+    })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'admin.accounts.quotaControl.rpmLimit.strategyStickyExempt' })) })
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith([1, 2], {
+      extra: { base_rpm: 120, rpm_strategy: 'sticky_exempt', rpm_sticky_buffer: 30 },
+    })
+
+    api.bulkUpdate.mockClear()
+    fireEvent.click(toggle())
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith([1, 2], {
+      extra: { base_rpm: 0, rpm_strategy: '', rpm_sticky_buffer: 0 },
+    })
+
+    api.bulkUpdate.mockClear()
+    await check('bulk-edit-rpm-limit-enabled')
+    const throttle = screen.getByRole('button', { name: 'admin.accounts.quotaControl.rpmLimit.umqModeThrottle' })
+    fireEvent.click(throttle)
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith([1, 2], {
+      extra: { user_msg_queue_mode: 'throttle', user_msg_queue_enabled: false },
+    })
+
+    api.bulkUpdate.mockClear()
+    fireEvent.click(throttle)
+    fireEvent.click(screen.getByRole('button', { name: 'admin.accounts.quotaControl.rpmLimit.umqModeOff' }))
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith([1, 2], {
+      extra: { user_msg_queue_mode: '', user_msg_queue_enabled: false },
+    })
+  })
+
+  // Vue BulkEditAccountModal generic failure reporting: a response with zero
+  // successes and failures must surface the bulk-failed notice without closing.
+  it('reports unsuccessful bulk update results', async () => {
+    api.bulkUpdate.mockResolvedValueOnce({ success: 0, failed: 2, results: [] })
+    const close = vi.fn()
+    render(modal(['anthropic'], ['oauth'], { onClose: close }))
+    await check('bulk-edit-status-enabled')
+    await submit()
+    expect(notices.showError).toHaveBeenLastCalledWith('admin.accounts.bulkEdit.failed')
+    expect(close).not.toHaveBeenCalled()
+  })
 })

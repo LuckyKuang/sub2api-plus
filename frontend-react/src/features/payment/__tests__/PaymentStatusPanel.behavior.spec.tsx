@@ -156,4 +156,85 @@ describe('PaymentStatusPanel rendering and outcomes', () => {
     view.unmount()
     expect(mocks.launcher.dispose).toHaveBeenCalled()
   })
+
+  it('treats RECHARGING as a successful terminal state', async () => {
+    vi.mocked(paymentAPI.getOrder).mockResolvedValueOnce({ data: { id: 7, status: 'RECHARGING' } } as never)
+    const onSuccess = vi.fn()
+    render(<PaymentStatusPanel {...base} onSuccess={onSuccess} />)
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
+    expect(paymentAPI.getOrder).toHaveBeenCalledWith(7)
+    expect(screen.getByText('payment.result.success')).toBeInTheDocument()
+    expect(onSuccess).toHaveBeenCalledTimes(1)
+  })
+
+  it('actively verifies a stuck pending order and settles it when upstream confirms payment', async () => {
+    vi.mocked(paymentAPI.getOrder).mockResolvedValueOnce({ data: { id: 7, status: 'PENDING', out_trade_no: 'trade-7' } } as never)
+    vi.mocked(paymentAPI.verifyOrder).mockResolvedValueOnce({ data: { id: 7, status: 'COMPLETED' } } as never)
+    const onSuccess = vi.fn()
+    render(<PaymentStatusPanel {...base} paymentType="wxpay" onSuccess={onSuccess} />)
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
+    expect(paymentAPI.verifyOrder).toHaveBeenCalledWith('trade-7')
+    expect(screen.getByText('payment.result.success')).toBeInTheDocument()
+    expect(onSuccess).toHaveBeenCalledTimes(1)
+  })
+
+  it('actively verifies a pending mobile Alipay precreate order', async () => {
+    vi.mocked(paymentAPI.getOrder).mockResolvedValueOnce({ data: { id: 7, status: 'PENDING', out_trade_no: 'trade-alipay' } } as never)
+    vi.mocked(paymentAPI.verifyOrder).mockResolvedValueOnce({ data: { id: 7, status: 'COMPLETED' } } as never)
+    const onSuccess = vi.fn()
+    render(<PaymentStatusPanel {...base} paymentType="alipay" qrCode="https://qr.alipay.com/dynamic-order-7" mobileAlipayDeepLink outTradeNo="trade-alipay" onSuccess={onSuccess} />)
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
+    expect(paymentAPI.verifyOrder).toHaveBeenCalledWith('trade-alipay')
+    expect(onSuccess).toHaveBeenCalledTimes(1)
+  })
+
+  it('actively verifies a pending desktop Alipay order', async () => {
+    vi.mocked(paymentAPI.getOrder).mockResolvedValueOnce({ data: { id: 7, status: 'PENDING', out_trade_no: 'trade-desktop' } } as never)
+    vi.mocked(paymentAPI.verifyOrder).mockResolvedValueOnce({ data: { id: 7, status: 'COMPLETED' } } as never)
+    const onSuccess = vi.fn()
+    render(<PaymentStatusPanel {...base} paymentType="alipay" qrCode="https://qr.alipay.com/desktop-order-7" outTradeNo="trade-desktop" onSuccess={onSuccess} />)
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
+    expect(paymentAPI.verifyOrder).toHaveBeenCalledWith('trade-desktop')
+    expect(onSuccess).toHaveBeenCalledTimes(1)
+  })
+
+  it('uses order currency for pay_amount and USD for credited amount', async () => {
+    vi.mocked(paymentAPI.getOrder).mockResolvedValueOnce({
+      data: {
+        id: 42, user_id: 9, amount: 100, pay_amount: 108, currency: 'CNY', fee_rate: 8,
+        payment_type: 'alipay', out_trade_no: 'sub2_202606250001', status: 'COMPLETED',
+        order_type: 'subscription', created_at: '2026-06-25T10:00:00Z', expires_at: '2099-01-01T10:30:00Z', refund_amount: 0,
+      },
+    } as never)
+    render(<PaymentStatusPanel {...base} orderId={42} amount={100} payAmount={108} currency="CNY" paymentType="alipay" orderType="subscription" />)
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
+    expect(paymentAPI.getOrder).toHaveBeenCalledWith(42)
+    expect(document.body.textContent).toContain('$100.00')
+    expect(document.body.textContent).toContain('¥108.00')
+  })
+
+  it('catches up after timers were suspended', async () => {
+    vi.setSystemTime(new Date('2026-09-30T12:00:00Z'))
+    render(<PaymentStatusPanel {...base} expiresAt={new Date(Date.now() + 120_000).toISOString()} />)
+    expect(document.body.textContent).toContain('02:00')
+    vi.setSystemTime(Date.now() + 65_000)
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+    expect(document.body.textContent).toContain('00:54')
+  })
+
+  it('still counts down normally', async () => {
+    vi.setSystemTime(new Date('2026-09-30T12:00:00Z'))
+    render(<PaymentStatusPanel {...base} expiresAt={new Date(Date.now() + 120_000).toISOString()} />)
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+    expect(document.body.textContent).toContain('01:59')
+  })
+
+  it('expires and stops polling on the first overdue tick', async () => {
+    vi.setSystemTime(new Date('2026-09-30T12:00:00Z'))
+    render(<PaymentStatusPanel {...base} expiresAt={new Date(Date.now() + 120_000).toISOString()} />)
+    vi.setSystemTime(Date.now() + 121_000)
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+    expect(document.body.textContent).toContain('payment.qr.expired')
+    expect(vi.getTimerCount()).toBe(0)
+  })
 })

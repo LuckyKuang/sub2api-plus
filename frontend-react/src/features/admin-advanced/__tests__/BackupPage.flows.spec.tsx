@@ -142,4 +142,114 @@ describe('BackupPage operations', () => {
     await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
     await waitFor(() => expect(api.listBackups.mock.calls.length).toBeGreaterThan(before))
   })
+
+  // Duplicate/cancellation: one backup request at a time; destructive confirmation cancels cleanly.
+  it('does not create a duplicate backup and keeps destructive actions cancellable', async () => {
+    let finish!: (value: unknown) => void
+    api.createBackup.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    renderWithQuery(<BackupPage />)
+    await screen.findByText('backup.sql.gz')
+    const createButton = screen.getByRole('button', { name: 'admin.backup.operations.createBackup' })
+    await act(async () => { fireEvent.click(createButton); fireEvent.click(createButton) })
+    expect(api.createBackup).toHaveBeenCalledOnce()
+    expect(api.createBackup).toHaveBeenCalledWith({ expire_days: 14 })
+    expect(createButton).toBeDisabled()
+    await act(async () => { finish(record({ id: 'b2', status: 'running' })); await Promise.resolve() })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'admin.backup.operations.backing' })).toBeDisabled())
+    vi.mocked(window.confirm).mockReturnValue(false)
+    const restore = screen.getByRole('button', { name: 'admin.backup.actions.restore' })
+    await click(restore)
+    const dialog = await screen.findByRole('dialog', { name: 'admin.backup.actions.restoreConfirm' })
+    await click(within(dialog).getByRole('button', { name: 'common.cancel' }))
+    expect(screen.queryByRole('dialog', { name: 'admin.backup.actions.restoreConfirm' })).toBeNull()
+    expect(api.restoreBackup).not.toHaveBeenCalled()
+    const deleteButton = screen.getByRole('button', { name: 'common.delete' })
+    await click(deleteButton)
+    expect(api.deleteBackup).not.toHaveBeenCalled()
+  })
+
+  // Success/failure: schedule saves round-trip and retain the draft after a failed save.
+  it('saves the schedule and keeps the form available after a failure', async () => {
+    const toast = vi.spyOn(useAppStore.getState(), 'showToast')
+    api.updateSchedule.mockResolvedValueOnce({})
+    renderWithQuery(<BackupPage />)
+    await screen.findByText('backup.sql.gz')
+    await change(document.querySelector('#backup-cron')!, '0 3 * * *')
+    await change(document.querySelector('#backup-retain_days')!, '7')
+    await change(document.querySelector('#backup-retain_count')!, '5')
+    await click(screen.getByTestId('save-backup-schedule'))
+    await waitFor(() => expect(api.updateSchedule).toHaveBeenCalledWith({ enabled: false, cron_expr: '0 3 * * *', retain_days: 7, retain_count: 5 }))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('success', 'admin.backup.schedule.saved'))
+    api.updateSchedule.mockRejectedValueOnce(new Error('cron rejected'))
+    await click(screen.getByTestId('save-backup-schedule'))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('error', 'cron rejected'))
+    expect(document.querySelector('#backup-cron')).toHaveValue('0 3 * * *')
+    expect(screen.getByTestId('save-backup-schedule')).toBeEnabled()
+  })
+
+  // Failure boundary: schedule load failure reports the error and falls back to defaults.
+  it('falls back to default schedule values and reports load failures', async () => {
+    const toast = vi.spyOn(useAppStore.getState(), 'showToast')
+    api.getSchedule.mockRejectedValueOnce(new Error('schedule unavailable'))
+    renderWithQuery(<BackupPage />)
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('error', 'schedule unavailable'))
+    expect(document.querySelector('#backup-cron')).toHaveValue('0 2 * * *')
+    expect(document.querySelector('#backup-retain_days')).toHaveValue(14)
+    expect(document.querySelector('#backup-retain_count')).toHaveValue(10)
+  })
+
+  // Visibility/polling: hidden tabs pause polling, visibility resumes it and transient failures retry.
+  it('stops polling while hidden and resumes running backup polling with retry on transient errors', async () => {
+    vi.useFakeTimers()
+    const originalHidden = Object.getOwnPropertyDescriptor(document, 'hidden')
+    try {
+      const toast = vi.spyOn(useAppStore.getState(), 'showToast')
+      api.listBackups.mockResolvedValueOnce({ items: [] }).mockResolvedValue({ items: [record({ id: 'b1', status: 'running' })] })
+      api.createBackup.mockResolvedValueOnce(record({ id: 'b1', status: 'running' }))
+      api.getBackup.mockRejectedValueOnce(new Error('transient')).mockResolvedValueOnce(record({ id: 'b1', status: 'completed' }))
+      renderWithQuery(<BackupPage />)
+      await act(async () => { await Promise.resolve(); await Promise.resolve() })
+      await click(screen.getByRole('button', { name: 'admin.backup.operations.createBackup' }))
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+      await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+      expect(api.getBackup).not.toHaveBeenCalled()
+
+      Object.defineProperty(document, 'hidden', { configurable: true, value: false })
+      await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+      await act(async () => { await Promise.resolve(); await Promise.resolve() })
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+      expect(api.getBackup).toHaveBeenCalledWith('b1')
+      expect(toast).not.toHaveBeenCalledWith('error', 'transient')
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+      expect(toast).toHaveBeenCalledWith('success', 'admin.backup.operations.backupCreated')
+    } finally {
+      vi.useRealTimers()
+      if (originalHidden) Object.defineProperty(document, 'hidden', originalHidden)
+      else delete (document as never).hidden
+    }
+  })
+
+  // Visibility/polling: a running restore resumes when the tab becomes visible and reports completion.
+  it('resumes a running restore poll when the tab becomes visible and reports completion', async () => {
+    vi.useFakeTimers()
+    const originalHidden = Object.getOwnPropertyDescriptor(document, 'hidden')
+    try {
+      const toast = vi.spyOn(useAppStore.getState(), 'showToast')
+      api.listBackups.mockResolvedValueOnce({ items: [] }).mockResolvedValue({ items: [record({ id: 'r1', status: 'completed', restore_status: 'running' })] })
+      api.getBackup.mockResolvedValueOnce(record({ id: 'r1', status: 'completed', restore_status: 'completed' }))
+      renderWithQuery(<BackupPage />)
+      await act(async () => { await Promise.resolve(); await Promise.resolve() })
+      Object.defineProperty(document, 'hidden', { configurable: true, value: false })
+      await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+      await act(async () => { await Promise.resolve(); await Promise.resolve() })
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+      expect(api.getBackup).toHaveBeenCalledWith('r1')
+      expect(toast).toHaveBeenCalledWith('success', 'admin.backup.actions.restoreSuccess')
+    } finally {
+      vi.useRealTimers()
+      if (originalHidden) Object.defineProperty(document, 'hidden', originalHidden)
+      else delete (document as never).hidden
+    }
+  })
 })

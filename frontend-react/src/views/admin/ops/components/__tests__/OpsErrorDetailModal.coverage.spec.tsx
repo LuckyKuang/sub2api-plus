@@ -138,4 +138,14 @@ describe('OpsErrorDetailModal coverage', () => {
     expect(screen.getByText('admin.ops.errorDetail.noErrorSelected')).toBeInTheDocument()
     expect(api.getRequestErrorDetail).toHaveBeenCalledTimes(2)
   })
+
+  // Known empty pools render zero; unknown pools stay unknown instead of inventing zero.
+  it.each([0, undefined, null])('renders candidate pool %s without inventing zero', async pool => {
+    api.getRequestErrorDetail.mockResolvedValueOnce(requestDetail({
+      routing_diagnostics: { selection_decision: 'no_available_account', candidate_pool: pool, selection_reason: 'channel_pricing_restricted' },
+    }))
+    render(<OpsErrorDetailModal show errorId={20} errorType="request" onUpdateShow={vi.fn()} onBack={vi.fn()} />)
+    expect(await screen.findByTestId('candidate-pool')).toHaveTextContent(pool === 0 ? '0' : 'admin.ops.errorDetail.unknownDiagnostic')
+    expect(screen.getByTestId('selection-reason')).toHaveTextContent('channel_pricing_restricted')
+  })
 })

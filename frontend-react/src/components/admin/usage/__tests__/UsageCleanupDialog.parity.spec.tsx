@@ -1,0 +1,72 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import UsageCleanupDialog from '../UsageCleanupDialog'
+
+const mocks = vi.hoisted(() => ({
+  listCleanupTasks: vi.fn(), createCleanupTask: vi.fn(), cancelCleanupTask: vi.fn(),
+  showError: vi.fn(), showSuccess: vi.fn(),
+}))
+vi.mock('@/api/admin/usage', () => ({ adminUsageAPI: { listCleanupTasks: mocks.listCleanupTasks, createCleanupTask: mocks.createCleanupTask, cancelCleanupTask: mocks.cancelCleanupTask } }))
+vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError: mocks.showError, showSuccess: mocks.showSuccess }) }))
+vi.mock('@/components/admin/usage/UsageFilters', () => ({ UsageFilters: () => null }))
+vi.mock('@/components/common/DateRangePicker', () => ({ DateRangePicker: () => null }))
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string; page?: number }) => options?.defaultValue ?? key }),
+}))
+
+const click = async (element: Element) => { await act(async () => { fireEvent.click(element) }) }
+const page = (number: number, items?: unknown[]) => ({
+  items: items ?? [{ id: number, status: 'succeeded', deleted_rows: number, filters: {} }],
+  total: 15, page: number, page_size: 5,
+})
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (error: Error) => void
+  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej })
+  return { promise, resolve, reject }
+}
+async function openDialog() {
+  mocks.listCleanupTasks.mockResolvedValueOnce(page(1))
+  const view = render(<UsageCleanupDialog show={false} filters={{}} startDate="2026-09-01" endDate="2026-09-02" onClose={vi.fn()} />)
+  view.rerender(<UsageCleanupDialog show filters={{}} startDate="2026-09-01" endDate="2026-09-02" onClose={vi.fn()} />)
+  await waitFor(() => expect(mocks.listCleanupTasks).toHaveBeenCalledWith({ page: 1, page_size: 5 }))
+  return view
+}
+const pageButton = (number: number) => screen.getAllByRole('button', { name: `Go to page ${number}` })[0]!
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+})
+afterEach(() => { vi.restoreAllMocks() })
+
+describe('UsageCleanupDialog parity', () => {
+  it.each(['success', 'failure'] as const)('ignores an older page request that completes with %s', async outcome => {
+    await openDialog()
+    const pending = deferred<ReturnType<typeof page>>()
+    mocks.listCleanupTasks.mockReturnValueOnce(pending.promise)
+    await click(pageButton(2))
+    await waitFor(() => expect(mocks.listCleanupTasks).toHaveBeenLastCalledWith({ page: 2, page_size: 5 }))
+    mocks.listCleanupTasks.mockResolvedValueOnce(page(3))
+    await click(pageButton(3))
+    await waitFor(() => expect(mocks.listCleanupTasks).toHaveBeenLastCalledWith({ page: 3, page_size: 5 }))
+    if (outcome === 'success') await act(async () => { pending.resolve(page(2)) })
+    else await act(async () => { pending.reject(new Error('old failure')) })
+    await act(async () => {})
+    expect(screen.getAllByRole('button', { name: 'Go to page 3' })[0]).toHaveAttribute('aria-current', 'page')
+    expect(document.body.textContent).toContain('#3')
+    expect(mocks.showError).not.toHaveBeenCalled()
+  })
+
+  it('reports task load failures and handles an empty task list', async () => {
+    mocks.listCleanupTasks.mockRejectedValueOnce(new Error('load failed'))
+    const view = render(<UsageCleanupDialog show={false} filters={{}} startDate="2026-09-01" endDate="2026-09-02" onClose={vi.fn()} />)
+    view.rerender(<UsageCleanupDialog show filters={{}} startDate="2026-09-01" endDate="2026-09-02" onClose={vi.fn()} />)
+    await waitFor(() => expect(mocks.showError).toHaveBeenCalledWith('admin.usage.cleanup.loadFailed'))
+    expect(screen.getByText('admin.usage.cleanup.noTasks')).toBeInTheDocument()
+
+    mocks.listCleanupTasks.mockResolvedValueOnce(page(1, []))
+    await click(screen.getByRole('button', { name: 'common.refresh' }))
+    await waitFor(() => expect(screen.getByText('admin.usage.cleanup.noTasks')).toBeInTheDocument())
+  })
+})

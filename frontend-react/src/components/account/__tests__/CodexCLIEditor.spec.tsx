@@ -48,6 +48,16 @@ describe('Codex CLI account editor', () => {
     expect(mocks.update).not.toHaveBeenCalled()
   })
 
+  it('preserves a custom saved config when global bridging is enabled', async () => {
+    const custom = 'sandbox_mode = "read-only"\nmodel = "gpt-6.1-sol"\n'
+    mocks.runtime.mockResolvedValue({ execution_available: true, bridge_enabled: true })
+    mocks.get.mockResolvedValueOnce(view({ config_toml: custom }))
+    const { ref } = editor()
+    await waitFor(() => expect(screen.getByTestId('codex-cli-config')).toHaveValue(custom))
+    expect(ref.current!.prepareSave()).toBeNull()
+    expect(mocks.update).not.toHaveBeenCalled()
+  })
+
   it('refreshes global permission when reopened and does not save a hidden draft', async () => {
     const { ref, rerender } = editor(); await loaded()
     change(screen.getByTestId('codex-cli-config'), 'sandbox_mode = "read-only"')
@@ -102,6 +112,18 @@ describe('Codex CLI account editor', () => {
     expect(mocks.update).not.toHaveBeenCalled()
   })
 
+  it('rejects a prepared API-key update after the credential owner changes', async () => {
+    const oldAccount = account(24, { type: 'apikey', oauth_credential_owner: '', credentials: { api_key: 'old-key' } })
+    const newAccount = account(24, { type: 'apikey', oauth_credential_owner: '', credentials: { api_key: 'new-key' } })
+    const { ref, rerender } = editor(oldAccount); await loaded()
+    change(screen.getByTestId('codex-cli-config'), 'sandbox_mode = "read-only"')
+    const prepared = ref.current!.prepareSave()!
+    rerender(<CodexCLIEditor ref={ref} account={newAccount} />)
+    await waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(2))
+    await act(async () => { await expect(ref.current!.save(prepared)).rejects.toThrow('codexCli.account.ownerChanged') })
+    expect(mocks.update).not.toHaveBeenCalled()
+  })
+
   it('keeps config edits local and includes the original owner when explicitly saved', async () => {
     const { ref } = editor(); await loaded()
     change(screen.getByTestId('codex-cli-config'), 'draft')
@@ -135,6 +157,9 @@ describe('Codex CLI account editor', () => {
     const prepared = ref.current!.prepareSave()!
     expect(prepared.payload).toEqual({ expected_owner: ownerA, config_toml: config, auth: { auth_mode: 'chatgpt', tokens: { access_token: 'new-access', id_token: null } } })
     expect((prepared.payload as any).auth.tokens).not.toHaveProperty('refresh_token')
+    await act(async () => { await ref.current!.save(prepared) })
+    expect(mocks.update).toHaveBeenCalledExactlyOnceWith(24, prepared.payload)
+    expect(document.querySelector('input[type="password"]')).not.toBeInTheDocument()
   })
 
   it('drops a replacement when the administrator switches back to Keep', async () => {

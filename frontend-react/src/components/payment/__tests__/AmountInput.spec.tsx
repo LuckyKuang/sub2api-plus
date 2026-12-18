@@ -54,4 +54,20 @@ describe('AmountInput input boundaries', () => {
     expect(screen.getByTestId('quick-amount-100')).toHaveTextContent('20% OFF')
     expect(within(screen.getByTestId('quick-amount-100')).getByTestId('quick-amount-credited')).toHaveTextContent('payment.rechargeBonus.payShort')
   })
+
+  it('restores the last typed amount rather than a stale prop', () => {
+    const change = vi.fn()
+    render(<AmountInput value={null} onChange={change} />)
+    const input = screen.getByRole('textbox')
+    fireEvent.change(input, { target: { value: '12.50' } })
+    fireEvent.change(input, { target: { value: '12.500' } })
+    expect(input).toHaveValue('12.50')
+    expect(change.mock.calls).toEqual([[12.5]])
+  })
+
+  it('renders no badge or second line when no bonus tiers are configured', () => {
+    render(<AmountInput value={null} onChange={vi.fn()} amounts={[50, 100, 500]} />)
+    expect(screen.queryByTestId('quick-amount-bonus-badge')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('quick-amount-credited')).not.toBeInTheDocument()
+  })
 })

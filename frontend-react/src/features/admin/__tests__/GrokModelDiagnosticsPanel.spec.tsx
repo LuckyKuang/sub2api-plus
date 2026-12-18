@@ -44,6 +44,7 @@ describe('GrokModelDiagnosticsPanel behavioral parity', () => {
   })
   it.each(['weird_status', '__proto__', 'constructor', 'toString'])('labels attempt status %s as unknown without showing it', status => {
     panel(fresh({ last_attempt: attempt(status, 'http_error') })); details()
+    expect(screen.getByTestId('grok-diagnostics-last-attempt')).toHaveTextContent('Unknown attempt status')
     expect(document.body).not.toHaveTextContent(status)
     expect(document.body).not.toHaveTextContent('http_error')
     expect(document.body).not.toHaveTextContent('Upstream HTTP error')
@@ -52,7 +53,7 @@ describe('GrokModelDiagnosticsPanel behavioral parity', () => {
     panel(fresh({ last_attempt: attempt('failed', code) }))
     expect(screen.getByText('Last sync failed')).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent(code)
-    details(); expect(document.body).not.toHaveTextContent(code)
+    details(); expect(screen.getByTestId('grok-diagnostics-last-attempt')).toHaveTextContent('Last sync failed'); expect(document.body).not.toHaveTextContent(code)
   })
   it('shows a fresh snapshot gap as the previous catalog when the latest attempt fell back', () => {
     panel(fresh({ last_attempt: attempt('configured_fallback') }))

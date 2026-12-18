@@ -183,6 +183,39 @@ describe('select viewport constraints', () => {
     expect(panel.style.left).toBe('20px')
   })
 
+  it('preserves the existing 176px minimum width when space is available', () => {
+    viewport(1024); anchor(20, 20, 80)
+    const panel = open()
+    expect(panel.style.left).toBe('20px')
+    expect(panel.style.minWidth).toBe('176px')
+    expect(panel.style.maxWidth).toBe('480px')
+  })
+
+  it('selects and reopens when the wall clock moves backwards between interactions', () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_760_000_000_000)
+    const change = vi.fn()
+    const options = [
+      { value: '', label: 'Empty' }, { value: 2, label: 'Numeric two' },
+      { value: 1, label: 'Numeric one' }, { value: '1', label: 'Text one' },
+    ]
+    function Harness() {
+      const [value, setValue] = useState<SelectValue>('')
+      return <SearchableSelect value={value} searchable={false} ariaLabel="Clock" options={options} onChange={(next, option) => { change(next, option); setValue(next) }} />
+    }
+    render(<Harness />)
+    const trigger = screen.getByRole('combobox', { name: 'Clock' })
+    fireEvent.click(trigger)
+    now.mockReturnValue(1_759_999_999_995)
+    fireEvent.click(screen.getByRole('option', { name: 'Numeric one' }))
+    expect(change).toHaveBeenLastCalledWith(1, expect.objectContaining({ value: 1 }))
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole('option', { name: 'Text one' }))
+    expect(change).toHaveBeenLastCalledWith('1', expect.objectContaining({ value: '1' }))
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('preserves the 176px floor, left/right edge clamping, and offscreen containment', () => {
     viewport(320); anchor(220, 20, 80)
     const panel = open()
@@ -260,7 +293,7 @@ describe('select viewport constraints', () => {
     const panel = screen.getByRole('listbox')
     Object.assign(visible, { width: 390, height: 300 }); act(() => { visible.dispatchEvent(new Event('resize')) })
     expect(panel.style.left).toBe('200px')
-    expect(panel.style.maxWidth).toBe('176px')
+    expect(panel.style.maxWidth).toBe('182px')
     Object.assign(visible, { offsetLeft: 140, offsetTop: 100, width: 250 }); act(() => { visible.dispatchEvent(new Event('scroll')) })
     expect(Number.parseFloat(panel.style.left)).toBeGreaterThanOrEqual(148)
     expect(Number.parseFloat(panel.style.left) + Number.parseFloat(panel.style.maxWidth)).toBeLessThanOrEqual(382)
@@ -499,7 +532,6 @@ describe('date time picker', () => {
   })
 
   it('opens for native required invalidity and submits the applied date through FormData', async () => {
-    const user = userEvent.setup()
     function Harness() {
       const [value, setValue] = useState('')
       return <form><DateTimePicker type="date" name="expires" required value={value} onChange={setValue} /><button type="submit">Submit</button></form>

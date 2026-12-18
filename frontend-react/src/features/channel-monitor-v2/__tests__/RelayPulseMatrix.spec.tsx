@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, screen } from '@testing-library/react'
+import { useState } from 'react'
+import i18next from 'i18next'
 import RelayPulseMatrix from '../RelayPulseMatrix'
 import { renderUser } from '@/features/user/__tests__/helpers'
 import type { MonitorCoverage, MonitorHealth, MonitorMatrixRow, MonitorMetric } from '@/api/channelMonitorV2'
@@ -39,6 +41,23 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
 async function matrix(count = 1, overrides: Record<string, unknown> = {}) {
   return renderUser(<RelayPulseMatrix rows={rows(count)} coverage={coverage} healthMode="overall" dimensionKey="90m:platform_group" {...overrides} />)
+}
+async function matrixState(initial: Record<string, unknown> = {}) {
+  let update: (patch: Record<string, unknown>) => void = () => {}
+  function Harness() {
+    const [props, setProps] = useState<Record<string, unknown>>({
+      rows: rows(417), coverage, dimensionKey: '90m:platform_group', ...initial,
+    })
+    update = patch => setProps(previous => ({ ...previous, ...patch }))
+    return <RelayPulseMatrix healthMode="overall" {...props} />
+  }
+  const view = await renderUser(<Harness />)
+  return {
+    view,
+    container: view.container,
+    rawUpdate: update,
+    update: (patch: Record<string, unknown>) => act(() => { update(patch) }),
+  }
 }
 function scroll(element: HTMLElement, top: number) { fireEvent.scroll(element, { target: { scrollTop: top } }) }
 function cells(container: HTMLElement) { return [...container.querySelectorAll<HTMLElement>('.pulse-cell')] }
@@ -162,5 +181,221 @@ describe('RelayPulseMatrix behavior', () => {
     view.rerender(<RelayPulseMatrix rows={rows(417)} coverage={coverage} healthMode="overall" dimensionKey="90m:platform_group" />)
     expect(view.container.querySelectorAll('.matrix-data-row').length).toBeGreaterThan(0)
     expect(view.container.querySelectorAll('.matrix-data-row').length).toBeLessThan(25)
+  })
+
+  it('keeps transparent headers outside the body scrollport without a vertical paint mask or changed virtual geometry', async () => {
+    const { container } = await matrix(417)
+    const body = container.querySelector<HTMLElement>('.matrix-virtual-body')!
+    const bodyHeight = body.style.height
+    const viewport = container.querySelector<HTMLElement>('.matrix-scroll')!
+    const header = container.querySelector<HTMLElement>('.matrix-header')!
+    const rail = container.querySelector<HTMLElement>('.matrix-header-rail')!
+    expect(header.closest('.matrix-scroll')).toBeNull()
+    expect(rail.nextElementSibling).toBe(viewport)
+    expect(header.className).not.toContain('sticky')
+    expect(body.style.clipPath || '').toBe('')
+    for (const top of [0, 4, 16, 30, 120, 1229, 0]) {
+      scroll(viewport, top)
+      expect(header.closest('.matrix-scroll')).toBeNull()
+      expect(rail.nextElementSibling).toBe(viewport)
+      expect(body.style.height).toBe(bodyHeight)
+      expect(container.querySelectorAll('.matrix-data-row').length).toBeLessThan(25)
+    }
+    const first = container.querySelector<HTMLElement>('[data-index="0"] [data-column="0"]')!
+    first.focus()
+    fireEvent.keyDown(first, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(container.querySelector('[data-index="1"] [data-column="0"]'))
+    expect(body.style.height).toBe(bodyHeight)
+  })
+
+  it('releases detached row nodes from the virtualizer cache after repeated scrolling', async () => {
+    const { container } = await matrix(417)
+    const viewport = container.querySelector<HTMLElement>('.matrix-scroll')!
+    const initialNodes = Array.from(container.querySelectorAll('.matrix-data-row'))
+    for (const top of [7200, 14900, 0, 7200, 14900, 0]) {
+      scroll(viewport, top)
+      const rendered = Array.from(container.querySelectorAll('.matrix-data-row'))
+      expect(rendered.length).toBeGreaterThan(0)
+      expect(rendered.length).toBeLessThan(25)
+      expect(rendered.every(element => element.isConnected)).toBe(true)
+    }
+    scroll(viewport, 14900)
+    expect(initialNodes.every(element => !element.isConnected)).toBe(true)
+  })
+
+  it('batches tooltip moves without rerendering matrix cells or constructing Intl formatters', async () => {
+    const DateFormatter = Intl.DateTimeFormat; const NumberFormatter = Intl.NumberFormat
+    const dateFormat = vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function (_locales: unknown, _options: unknown) { return new DateFormatter(_locales as never, _options as never) })
+    const numberFormat = vi.spyOn(Intl, 'NumberFormat').mockImplementation(function (_locales: unknown, _options: unknown) { return new NumberFormatter(_locales as never, _options as never) })
+    const { container } = await matrix(417)
+    const tSpy = vi.spyOn(i18next, 't')
+    const cell = cells(container)[0]
+    fireEvent.mouseEnter(cell, { clientX: 50, clientY: 300 })
+    await screen.findByRole('tooltip')
+    const translations = tSpy.mock.calls.length
+    const dates = dateFormat.mock.calls.length
+    const numbers = numberFormat.mock.calls.length
+    const bodyHtml = container.querySelector('.matrix-virtual-body')!.innerHTML
+    for (let index = 0; index < 30; index++) fireEvent.mouseMove(cell, { clientX: 100 + index, clientY: 300 })
+    expect(tSpy).toHaveBeenCalledTimes(translations)
+    expect(dateFormat).toHaveBeenCalledTimes(dates)
+    expect(numberFormat).toHaveBeenCalledTimes(numbers)
+    expect(screen.getAllByRole('tooltip')).toHaveLength(1)
+    expect(cells(container)[0]).toBe(cell)
+    expect(container.querySelector('.matrix-virtual-body')!.innerHTML).toBe(bodyHtml)
+  })
+
+  it('allows ordinary wheel scrolling, uses Ctrl for zoom and preserves zoom across ordinary refreshes', async () => {
+    const { container, update } = await matrixState()
+    const viewport = container.querySelector<HTMLElement>('.matrix-scroll')!
+    const plain = new WheelEvent('wheel', { deltaY: -100, cancelable: true, bubbles: true })
+    act(() => { viewport.dispatchEvent(plain) })
+    expect(plain.defaultPrevented).toBe(false)
+    expect(screen.getByRole('button', { name: 'Reset zoom' })).toBeDisabled()
+    const zoom = new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, cancelable: true, bubbles: true })
+    act(() => { viewport.dispatchEvent(zoom) })
+    expect(zoom.defaultPrevented).toBe(true)
+    expect(screen.getByRole('button', { name: 'Reset zoom' })).toBeEnabled()
+    const count = container.querySelectorAll('.matrix-data-row')[0]!.querySelectorAll('.pulse-cell').length
+    scroll(viewport, 7200)
+    update({ coverage: { ...coverage,
+      data_through: '2026-08-01T00:19:00Z', computed_at: '2026-08-01T00:19:00Z',
+      requested_start: '2026-08-01T00:00:10Z', requested_end: '2026-08-01T00:18:10Z',
+    } })
+    expect(screen.getByRole('button', { name: 'Reset zoom' })).toBeEnabled()
+    expect(container.querySelectorAll('.matrix-data-row')[0]!.querySelectorAll('.pulse-cell').length).toBeLessThanOrEqual(count + 1)
+    expect(viewport.scrollTop).toBe(7200)
+    update({ dimensionKey: '24h:platform_group' })
+    expect(screen.getByRole('button', { name: 'Reset zoom' })).toBeDisabled()
+  })
+
+  it('retains and clamps scroll after filtering and restores it across view reconstruction', async () => {
+    const onViewState = vi.fn()
+    const { container, update, view } = await matrixState({ onViewState })
+    const viewport = container.querySelector<HTMLElement>('.matrix-scroll')!
+    scroll(viewport, 7200)
+    update({ rows: rows(417).slice(150) })
+    expect(viewport.scrollTop).toBe(7200)
+    update({ rows: rows(12) })
+    expect(viewport.scrollTop).toBe(228)
+    const viewState = onViewState.mock.calls.at(-1)![0] as MatrixViewState
+    expect(viewState).toMatchObject({ scrollTop: 228 })
+    view.unmount()
+    const rebuilt = await matrix(12, { viewState })
+    expect(rebuilt.container.querySelector<HTMLElement>('.matrix-scroll')!.scrollTop).toBe(228)
+    expect(rebuilt.container.querySelectorAll('.matrix-data-row').length).toBeGreaterThan(0)
+  })
+
+  it('aligns header and body horizontal scroll in both directions and restores the same view', async () => {
+    const onViewState = vi.fn()
+    const first = await matrix(417, { onViewState })
+    const viewport = first.container.querySelector<HTMLElement>('.matrix-scroll')!
+    const rail = first.container.querySelector<HTMLElement>('.matrix-header-rail')!
+    fireEvent.wheel(viewport, { deltaY: -100, ctrlKey: true, cancelable: true })
+    scroll(viewport, 7200)
+    viewport.scrollLeft = 128
+    fireEvent.scroll(viewport)
+    expect(rail.scrollLeft).toBe(128)
+    expect(onViewState).toHaveBeenLastCalledWith(expect.objectContaining({ scrollTop: 7200, scrollLeft: 128 }))
+    rail.scrollLeft = 64
+    fireEvent.scroll(rail)
+    expect(viewport.scrollLeft).toBe(64)
+    expect(viewport.scrollTop).toBe(7200)
+    const viewState = onViewState.mock.calls.at(-1)![0] as MatrixViewState
+    first.unmount()
+    const rebuilt = await matrix(417, { viewState })
+    const rebuiltViewport = rebuilt.container.querySelector<HTMLElement>('.matrix-scroll')!
+    const rebuiltRail = rebuilt.container.querySelector<HTMLElement>('.matrix-header-rail')!
+    expect(rebuiltViewport.scrollLeft).toBe(64)
+    expect(rebuiltRail.scrollLeft).toBe(64)
+    expect(rebuiltViewport.scrollTop).toBe(7200)
+  })
+
+  it('keeps keyboard focus mounted, reaches both ends and tabs between unmounted rows', async () => {
+    const { container, update } = await matrixState()
+    const viewport = container.querySelector<HTMLElement>('.matrix-scroll')!
+    const first = container.querySelector<HTMLElement>('[data-index="0"] [data-column="0"]')!
+    first.focus()
+    scroll(viewport, 7200)
+    expect(document.activeElement).toBe(first)
+    expect(container.querySelector('[data-index="0"]')).toBeInTheDocument()
+    fireEvent.keyDown(first, { key: 'End', ctrlKey: true })
+    expect(document.activeElement).toBe(container.querySelector('[data-index="416"] [data-column="17"]'))
+    fireEvent.keyDown(container.querySelector('[data-index="416"] [data-column="17"]')!, { key: 'Home', ctrlKey: true })
+    expect(document.activeElement).toBe(container.querySelector('[data-index="0"] [data-column="0"]'))
+    fireEvent.keyDown(container.querySelector('[data-index="0"] [data-column="0"]')!, { key: 'PageDown' })
+    const lastCell = container.querySelector<HTMLElement>('[data-index="5"] [data-column="17"]')!
+    lastCell.focus()
+    fireEvent.keyDown(lastCell, { key: 'Tab' })
+    expect(document.activeElement).toBe(container.querySelector('[data-index="6"] [data-column="0"]'))
+    update({ rows: rows(3) })
+    expect(document.activeElement).toBe(container.querySelector('[data-index="2"] [data-column="0"]'))
+  })
+
+  it('transfers focus across virtual rows before delayed native scroll events, including a pinned source outside the viewport', async () => {
+    const { container } = await matrix(417)
+    const viewport = container.querySelector<HTMLElement>('.matrix-scroll')!
+    const first = container.querySelector<HTMLElement>('[data-index="0"] [data-column="0"]')!
+    first.focus()
+    fireEvent.keyDown(first, { key: 'End', ctrlKey: true })
+    const last = container.querySelector<HTMLElement>('[data-index="416"] [data-column="17"]')!
+    expect(last).not.toBeNull()
+    expect(document.activeElement).toBe(last)
+    fireEvent.scroll(viewport)
+    expect(document.activeElement).toBe(last)
+    scroll(viewport, 7200)
+    viewport.scrollTop = 7200
+    expect(document.activeElement).toBe(last)
+    expect(container.querySelector('[data-index="0"]')).not.toBeInTheDocument()
+    fireEvent.keyDown(last, { key: 'Home', ctrlKey: true })
+    const restored = container.querySelector<HTMLElement>('[data-index="0"] [data-column="0"]')!
+    expect(document.activeElement).toBe(restored)
+    fireEvent.scroll(viewport)
+    expect(document.activeElement).toBe(restored)
+    expect(container.querySelectorAll('.matrix-data-row').length).toBeLessThan(25)
+  })
+
+  it('cancels obsolete pending focus when rows disappear and never revives it after an empty result or unmount', async () => {
+    const { container, rawUpdate, update, view } = await matrixState()
+    const first = container.querySelector<HTMLElement>('[data-index="0"] [data-column="0"]')!
+    act(() => { first.focus() })
+    act(() => {
+      first.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', ctrlKey: true, bubbles: true, cancelable: true }))
+      rawUpdate({ rows: rows(3) })
+    })
+    expect(document.activeElement).toBe(container.querySelector('[data-index="0"] [data-column="0"]'))
+    expect(container.querySelector('[data-index="416"]')).not.toBeInTheDocument()
+    update({ rows: [] })
+    expect(document.activeElement).toBe(document.body)
+    update({ rows: rows(417) })
+    expect(document.activeElement).toBe(document.body)
+    const restored = container.querySelector<HTMLElement>('[data-index="0"] [data-column="0"]')!
+    act(() => { restored.focus() })
+    fireEvent.keyDown(restored, { key: 'End', ctrlKey: true })
+    view.unmount()
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('keeps pending focus attached to the requested row key when refreshed rows reorder', async () => {
+    const { container, update } = await matrixState()
+    const first = container.querySelector<HTMLElement>('[data-index="0"] [data-column="0"]')!
+    first.focus()
+    fireEvent.keyDown(first, { key: 'End', ctrlKey: true })
+    update({ rows: rows(417).reverse() })
+    const cell = container.querySelector<HTMLElement>('[data-index="0"] [data-column="17"]')!
+    expect(cell.closest('[data-row-key]')?.getAttribute('data-row-key')).toBe('openai:417:gpt-5')
+    expect(document.activeElement).toBe(cell)
+  })
+
+  it('clamps pending and current keyboard focus when Ctrl wheel changes visible buckets', async () => {
+    const { container } = await matrix(417)
+    const viewport = container.querySelector<HTMLElement>('.matrix-scroll')!
+    const first = container.querySelector<HTMLElement>('[data-index="0"] [data-column="17"]')!
+    first.focus()
+    fireEvent.keyDown(first, { key: 'End', ctrlKey: true })
+    fireEvent.wheel(viewport, { deltaY: -100, ctrlKey: true, clientX: 0, cancelable: true, bubbles: true })
+    expect(document.activeElement).toBe(container.querySelector('[data-index="416"] [data-column="15"]'))
+    fireEvent.wheel(viewport, { deltaY: -100, ctrlKey: true, clientX: 0, cancelable: true, bubbles: true })
+    expect(document.activeElement).toBe(container.querySelector('[data-index="416"] [data-column="13"]'))
   })
 })

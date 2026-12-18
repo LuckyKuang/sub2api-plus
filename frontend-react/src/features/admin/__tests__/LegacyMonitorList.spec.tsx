@@ -99,6 +99,53 @@ describe('LegacyMonitorList requirements', () => {
     expect(useAppStore.getState().toasts).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'success' })]))
   })
 
+  it('keeps a successful duplicate successful when the follow-up refresh fails', async () => {
+    mocks.list.mockResolvedValueOnce({ items: [monitor], total: 1 }).mockRejectedValueOnce(new Error('refresh failed'))
+    const error = vi.spyOn(useAppStore.getState(), 'showError')
+    const u = userEvent.setup()
+    await renderList()
+    await u.click(await screen.findByRole('button', { name: 'Duplicate Primary' }))
+    await waitFor(() => expect(error).toHaveBeenCalledWith('refresh failed'))
+    expect(useAppStore.getState().toasts).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'success' })]))
+    expect(error.mock.calls.map(call => String(call[0]))).not.toEqual(expect.arrayContaining([expect.stringMatching(/duplicate/i)]))
+  })
+
+  it('ignores repeated duplicate clicks while the request is in flight', async () => {
+    let resolve!: (value: { id: number; name: string }) => void
+    mocks.duplicate.mockReturnValue(new Promise(done => { resolve = done }))
+    const u = userEvent.setup()
+    await renderList()
+    const button = await screen.findByRole('button', { name: 'Duplicate Primary' })
+    await u.click(button)
+    await u.click(button)
+    expect(mocks.duplicate).toHaveBeenCalledTimes(1)
+    resolve({ id: 2, name: 'Primary copy' })
+    await waitFor(() => expect(useAppStore.getState().toasts).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'success' })])))
+  })
+
+  it('shows the API error when duplication fails', async () => {
+    mocks.duplicate.mockRejectedValueOnce(new Error('duplicate failed'))
+    const error = vi.spyOn(useAppStore.getState(), 'showError')
+    const u = userEvent.setup()
+    await renderList()
+    await u.click(await screen.findByRole('button', { name: 'Duplicate Primary' }))
+    await waitFor(() => expect(error).toHaveBeenCalledWith('duplicate failed'))
+  })
+
+  it.each([
+    ['quota', 'Quota', 'bg-blue-100', 'surface-inset'],
+    ['quota_probe', 'Probe + Quota', 'bg-blue-100', 'surface-inset'],
+    ['probe', 'Probe', 'surface-inset', 'bg-blue-100'],
+  ] as const)('renders the %s check-mode badge next to the provider badge', async (mode, label, included, excluded) => {
+    mocks.list.mockResolvedValue({ items: [{ ...monitor, check_mode: mode }], total: 1 })
+    await renderList()
+    await screen.findByText('Primary')
+    expect(screen.getByText('OpenAI')).toBeInTheDocument()
+    const badge = screen.getByText(label)
+    expect(badge.className).toContain(included)
+    expect(badge.className).not.toContain(excluded)
+  })
+
   it('deletes only after confirmation and keeps the row after rejection', async () => {
     mocks.remove.mockRejectedValue(new Error('delete denied'))
     const error = vi.spyOn(useAppStore.getState(), 'showError')

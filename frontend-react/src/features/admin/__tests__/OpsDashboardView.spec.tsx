@@ -28,7 +28,6 @@ vi.mock('@/lib/vueCompatServices', async importOriginal => ({
   ...(await importOriginal<typeof import('@/lib/vueCompatServices')>()),
   useRoute: () => runtime.route,
   useRouter: () => ({ replace: runtime.replace }),
-  useProductAppearance: () => undefined,
   useAdminSettingsStore: () => ({ opsMonitoringEnabled: runtime.enabled, opsQueryModeDefault: 'auto', fetch: runtime.fetch }),
   useAppStore: () => notices,
   useIntervalFn: () => ({ pause: vi.fn(), resume: vi.fn() }),
@@ -111,6 +110,8 @@ beforeEach(() => {
 })
 
 function mocksSettingsOnSaved() { return undefined }
+function containerFullscreen(container: HTMLElement) { return !!container.querySelector('.min-h-screen') }
+
 
 describe('OpsDashboardView lifecycle', () => {
   it('redirects to settings and performs no dashboard reads when Ops monitoring is disabled', async () => {
@@ -296,4 +297,31 @@ describe('OpsDashboardView lifecycle', () => {
     expect(screen.getByTestId('openai-token-stats')).toBeInTheDocument()
   })
 
+  // Palette ownership: fullscreen entry/exit and route unmount keep the shared theme attribute consistent.
+  it('retains the shared palette through fullscreen entry, exit and route unmount', async () => {
+    const view = render(<OpsDashboardView />)
+    await screen.findByTestId('dashboard-header')
+    expect(document.documentElement.hasAttribute('data-product-ui')).toBe(true)
+    act(() => { routeQuery.value = { fullscreen: '1' } })
+    await waitFor(() => expect(containerFullscreen(view.container)).toBe(true))
+    expect(document.documentElement.hasAttribute('data-product-ui')).toBe(true)
+    act(() => { routeQuery.value = {} })
+    await waitFor(() => expect(containerFullscreen(view.container)).toBe(false))
+    expect(document.documentElement.hasAttribute('data-product-ui')).toBe(true)
+    act(() => { routeQuery.value = { fullscreen: '1' } })
+    view.unmount()
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+    expect(document.documentElement.hasAttribute('data-product-ui')).toBe(false)
+  })
+
+  // Boundary: all three workspace tabs remain available with the disabled state when alert display is off.
+  it('keeps the three tabs available and shows the disabled state when alert display is off', async () => {
+    api.advanced.mockResolvedValueOnce({ display_alert_events: false, display_openai_token_stats: false, auto_refresh_enabled: false, auto_refresh_interval_seconds: 30 })
+    render(<OpsDashboardView />)
+    await screen.findByTestId('dashboard-header')
+    expect(screen.getAllByRole('tab')).toHaveLength(3)
+    fireEvent.click(screen.getByRole('tab', { name: 'workspace.alerts' }))
+    expect(screen.getByTestId('ops-panel-alerts')).toHaveTextContent('common.disabled')
+    expect(screen.queryByTestId('alert-events-card')).not.toBeInTheDocument()
+  })
 })

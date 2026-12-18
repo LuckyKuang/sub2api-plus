@@ -98,4 +98,34 @@ describe('Dashboard overview', () => {
     expect(screen.queryByText('Quota Usage')).not.toBeInTheDocument()
     expect(screen.queryByText('Per-platform Breakdown')).not.toBeInTheDocument()
   })
+
+  // Approved UI audit: charts, platform quotas and recent usage are one page;
+  // none of the three sections may be hidden behind a tab.
+  it('shows charts, quotas and recent usage together with one summary and toolbar', async () => {
+    mocks.stats.mockResolvedValue({
+      total_requests: 12, today_requests: 3, today_actual_cost: 0.125, today_cost: 2.5,
+      total_actual_cost: 140, average_duration_ms: 1250, active_api_keys: 5, total_api_keys: 8,
+      total_tokens: 1000, today_tokens: 50, timezone: 'UTC', rpm: 1, tpm: 60, by_platform: [],
+    })
+    mocks.quotas.mockResolvedValue({ platform_quotas: [{ platform: 'openai', daily_limit_usd: 10, daily_usage_usd: 2 }] })
+    await renderUser(<DashboardPage />)
+    const charts = await screen.findByTestId('dashboard-charts-panel')
+    const quotas = screen.getByTestId('dashboard-quotas-panel')
+    const recent = screen.getByTestId('dashboard-recent-panel')
+    const activity = screen.getByTestId('dashboard-activity')
+    const overview = screen.getByTestId('user-dashboard-overview')
+    const toolbar = document.querySelector<HTMLElement>('.dashboard-toolbar')!
+    await waitFor(() => expect(quotas.querySelector('[data-platform="openai"]')).toBeTruthy())
+    expect(screen.queryAllByRole('tab')).toHaveLength(0)
+    expect(document.querySelectorAll('.dashboard-toolbar')).toHaveLength(1)
+    expect(overview.contains(toolbar)).toBe(true)
+    expect(screen.getAllByTestId('kpi-card').length).toBeGreaterThan(0)
+    expect(overview.querySelector('[data-testid="dashboard-performance"]')).toBeTruthy()
+    for (const panel of [overview, charts, quotas, recent]) expect(activity.contains(panel)).toBe(true)
+    expect(recent).toHaveTextContent('Recent Usage')
+    expect(document.body.textContent).not.toContain('dashboard.quickActions')
+    expect(mocks.stats).toHaveBeenCalledTimes(1)
+    expect(mocks.trend).toHaveBeenCalledTimes(1)
+    expect(mocks.quotas).toHaveBeenCalledTimes(1)
+  })
 })

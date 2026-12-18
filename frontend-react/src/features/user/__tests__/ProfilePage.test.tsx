@@ -57,4 +57,16 @@ describe('ProfilePage requirement scenarios', () => {
     await waitFor(() => expect(mocks.update).toHaveBeenCalledWith({ username: 'renamed' }))
     expect(input).toHaveValue('renamed')
   })
+
+  it('renders the simplified single-column profile shell without separate stat cards', async () => {
+    await renderUser(<ProfilePage />)
+    const shell = await screen.findByTestId('profile-shell')
+    expect(document.querySelectorAll('.stat-card')).toHaveLength(0)
+    expect(shell).toHaveClass('space-y-6')
+    expect(screen.getByTestId('profile-overview-hero')).toBeInTheDocument()
+    expect(screen.getByTestId('profile-main-column')).toBeInTheDocument()
+    expect(screen.getByTestId('profile-side-column')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Change Password' })).toBeInTheDocument()
+    expect(screen.getByText('Two-Factor Authentication (2FA)')).toBeInTheDocument()
+  })
 })

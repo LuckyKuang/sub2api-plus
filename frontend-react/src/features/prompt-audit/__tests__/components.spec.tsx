@@ -168,6 +168,89 @@ describe('Prompt Audit event workspace (Vue parity)', () => {
     expect(callbacks.onPage).toHaveBeenCalledWith(3)
   })
 
+  it('keeps identity fields separate, supports selection, and opens filter deletion from the toolbar', async () => {
+    const u = userEvent.setup()
+    const callbacks = props()
+    await renderUser(<EventWorkspace {...callbacks} />)
+    const row = document.querySelector('[data-test="event-11"]') as HTMLElement
+    expect(within(row).getByText('Alice')).toBeInTheDocument()
+    expect(within(row).getByText('alice@example.com')).toBeInTheDocument()
+    expect(within(row).getByText('Automation')).toBeInTheDocument()
+    fireEvent.click(document.querySelector('[data-test="filter-delete"]') as HTMLElement)
+    expect(callbacks.onPreviewDelete).toHaveBeenCalledOnce()
+    await u.click(screen.getByRole('checkbox', { name: 'Select event 11' }))
+    expect(callbacks.onSelection).toHaveBeenLastCalledWith([11])
+    await u.click(within(row).getByRole('button', { name: 'Filter by IP 203.0.113.11' }))
+    expect(callbacks.onSearch).toHaveBeenLastCalledWith(expect.objectContaining({ client_ip: '203.0.113.11' }))
+    expect(document.querySelector('[data-test="event-table-scroll"] table')).not.toBeNull()
+    expect(document.querySelector('[data-test="event-table-scroll"] form')).toBeNull()
+    expect(document.querySelector('[data-test="event-table-scroll"] [data-test="pagination"]')).toBeNull()
+  })
+
+  it('submits every filter from the fixed toolbar, resets them, and preserves pagination controls', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 6, 15, 12, 0, 0))
+    const u = userEvent.setup()
+    const callbacks = props({ events: [] })
+    await renderUser(<EventWorkspace {...callbacks} />)
+    const form = document.querySelector('form') as HTMLFormElement
+    const search = document.querySelector('[data-test="event-search"]') as HTMLButtonElement
+    expect(search).toHaveAttribute('form')
+    expect(form.querySelectorAll('label')).toHaveLength(12)
+    const primary = screen.getByTestId('event-primary-filters')
+    const advanced = screen.getByTestId('event-advanced-panel')
+    expect(primary.querySelectorAll('label')).toHaveLength(4)
+    expect(advanced.querySelectorAll('label')).toHaveLength(8)
+    expect(primary.lastElementChild?.className).toContain('event-actions')
+
+    const selectTriggers = primary.querySelectorAll<HTMLElement>('[role="combobox"]')
+    await u.click(selectTriggers[0]!)
+    await u.click(await screen.findByRole('option', { name: 'Flag' }))
+    await u.click(primary.querySelectorAll<HTMLElement>('[role="combobox"]')[1]!)
+    await u.click(await screen.findByRole('option', { name: 'High' }))
+    await u.type(screen.getByRole('textbox', { name: 'Client IP' }), '203.0.113.9')
+    await u.type(screen.getByRole('textbox', { name: 'Keyword' }), 'retained phrase')
+    await u.click(screen.getByTestId('event-advanced-toggle'))
+    await u.type(screen.getByRole('textbox', { name: 'Endpoint' }), '/v1/responses')
+    await u.type(screen.getByRole('spinbutton', { name: 'Group ID' }), '3')
+    await u.type(screen.getByRole('spinbutton', { name: 'User ID' }), '7')
+    await u.type(screen.getByRole('spinbutton', { name: 'API Key ID' }), '11')
+    await u.type(screen.getByRole('textbox', { name: 'Request ID' }), 'request-42')
+    await u.type(screen.getByRole('textbox', { name: 'Prompt SHA-256' }), 'b'.repeat(64))
+
+    await u.click(screen.getByRole('button', { name: 'Start time' }))
+    await u.click(await screen.findByRole('gridcell', { name: /July 1, 2026/ }))
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Hours' }), { target: { value: '08' } })
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Minutes' }), { target: { value: '30' } })
+    await u.click(screen.getByRole('button', { name: 'Apply' }))
+
+    await u.click(screen.getByRole('button', { name: 'End time' }))
+    await u.click(await screen.findByRole('gridcell', { name: /July 2, 2026/ }))
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Hours' }), { target: { value: '18' } })
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Minutes' }), { target: { value: '45' } })
+    await u.click(screen.getByRole('button', { name: 'Apply' }))
+
+    const filters = {
+      decision: 'flag', risk_level: 'high', endpoint: '/v1/responses', client_ip: '203.0.113.9',
+      group_id: '3', user_id: '7', api_key_id: '11', request_id: 'request-42',
+      prompt_hash: 'b'.repeat(64), keyword: 'retained phrase', start_at: '2026-07-01T08:30', end_at: '2026-07-02T18:45',
+    }
+    await u.click(search)
+    expect(callbacks.onSearch).toHaveBeenLastCalledWith(filters)
+    fireEvent.submit(form)
+    expect(callbacks.onSearch).toHaveBeenLastCalledWith(filters)
+    await u.click(document.querySelector('[data-test="event-reset"]') as HTMLElement)
+    expect(callbacks.onSearch).toHaveBeenLastCalledWith(emptyEventFilters())
+    expect(screen.getByRole('textbox', { name: 'Keyword' })).toHaveValue('')
+    expect(screen.queryByTestId('event-advanced-count')).not.toBeInTheDocument()
+
+    await u.click(screen.getAllByRole('button', { name: 'Go to page 3' })[0]!)
+    expect(callbacks.onPage).toHaveBeenCalledWith(3)
+    await u.click(screen.getByRole('combobox', { name: 'Per page' }))
+    await u.click(screen.getByRole('option', { name: '50' }))
+    expect(callbacks.onPageSize).toHaveBeenCalledWith(50)
+  })
+
   it('shows failure and empty/loading states without exposing stale rows as current results', async () => {
     const callbacks = props({ loading: true })
     const view = await renderUser(<EventWorkspace {...callbacks} error="Events unavailable" />)

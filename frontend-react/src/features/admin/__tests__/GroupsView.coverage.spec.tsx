@@ -54,6 +54,7 @@ const compositeRow = { ...row, id: 3, name: 'Composite', platform: 'composite', 
 
 beforeEach(() => {
   vi.clearAllMocks()
+  for (const fn of [...Object.values(groupsAPI), ...Object.values(accountsAPI)]) fn.mockReset()
   localStorage.clear()
   groupsAPI.list.mockResolvedValue({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 })
   groupsAPI.getUsageSummary.mockResolvedValue([])
@@ -708,4 +709,385 @@ describe('GroupsView additional requirement coverage', () => {
       await st.handleUpdateGroup()
     })
   }, 20_000)
+
+  // Success: consecutive manifest child updates are preserved and submitted.
+  it('updates manifest controls immediately and submits the displayed selection', async () => {
+    const openai = { ...row, id: 2, name: 'OpenAI', platform: 'openai', codex_models_manifest_config: { enabled: false, account_ids: [], fallback_to_scheduler: false }, allow_messages_dispatch: false }
+    groupsAPI.list.mockResolvedValue({ items: [openai], total: 1, page: 1, page_size: 20, pages: 1 })
+    groupsAPI.getById.mockResolvedValue(openai)
+    groupsAPI.getAllIncludingInactive.mockResolvedValue([openai])
+    accountsAPI.list.mockResolvedValue({ items: [{ id: 17, name: 'Manifest account' }], total: 1, page: 1, page_size: 20, pages: 1 })
+    const user = userEvent.setup()
+    render(<GroupsView />, { wrapper })
+    await screen.findByText('OpenAI')
+    await user.click(screen.getByRole('button', { name: 'common.edit' }))
+    await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
+    const toggle = screen.getByTestId('codex-manifest-toggle')
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-checked', 'true')
+    const search = screen.getByTestId('codex-manifest-search')
+    fireEvent.focus(search)
+    fireEvent.change(search, { target: { value: '' } })
+    await waitFor(() => expect(accountsAPI.list).toHaveBeenCalledWith(1, 20, { search: '', platform: 'openai', group: '2' }, expect.anything()), { timeout: 1500 })
+    await user.click(await screen.findByRole('button', { name: /Manifest account/ }))
+    expect(screen.getByTestId('codex-manifest-selected-tags')).toHaveTextContent('Manifest account')
+    await user.click(screen.getByRole('button', { name: 'common.update' }))
+    await waitFor(() => expect(groupsAPI.update).toHaveBeenCalledWith(2, expect.objectContaining({
+      codex_models_manifest_config: { enabled: true, account_ids: [17], fallback_to_scheduler: false },
+    })))
+  })
+
+  // OpenAI forced service tier controls: independent switches, Ultra Fast fallback and full clearing.
+  it('keeps OpenAI forced tier switches independent and clears both when turned off', async () => {
+    const openai = { ...row, id: 2, name: 'OpenAI', platform: 'openai', force_openai_fast: false, force_openai_ultrafast: false }
+    groupsAPI.list.mockResolvedValue({ items: [openai], total: 1, page: 1, page_size: 20, pages: 1 })
+    groupsAPI.getById.mockResolvedValue(openai)
+    groupsAPI.getAllIncludingInactive.mockResolvedValue([openai])
+    const user = userEvent.setup()
+    render(<GroupsView />, { wrapper })
+    await screen.findByText('OpenAI')
+    await user.click(screen.getByRole('button', { name: 'common.edit' }))
+    await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
+    const fast = screen.getByTestId('edit-force-openai-fast')
+    const ultra = screen.getByTestId('edit-force-openai-ultrafast')
+    expect(fast).toHaveAttribute('aria-checked', 'false')
+    expect(ultra).toHaveAttribute('aria-checked', 'false')
+    await user.click(fast)
+    expect(fast).toHaveAttribute('aria-checked', 'true')
+    expect(ultra).toHaveAttribute('aria-checked', 'false')
+    await user.click(ultra)
+    expect(fast).toHaveAttribute('aria-checked', 'true')
+    expect(ultra).toHaveAttribute('aria-checked', 'true')
+    await user.click(screen.getByRole('button', { name: 'common.update' }))
+    await waitFor(() => expect(groupsAPI.update).toHaveBeenLastCalledWith(2, expect.objectContaining({ force_openai_fast: true, force_openai_ultrafast: true })))
+
+    groupsAPI.getById.mockResolvedValue({ ...openai, force_openai_fast: true, force_openai_ultrafast: true })
+    await screen.findByText('OpenAI')
+    await user.click(screen.getByRole('button', { name: 'common.edit' }))
+    await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
+    await user.click(screen.getByTestId('edit-force-openai-fast'))
+    await user.click(screen.getByTestId('edit-force-openai-ultrafast'))
+    await user.click(screen.getByRole('button', { name: 'common.update' }))
+    await waitFor(() => expect(groupsAPI.update).toHaveBeenLastCalledWith(2, expect.objectContaining({ force_openai_fast: false, force_openai_ultrafast: false })))
+  })
+
+  // Boundary: turning on Ultra Fast preserves an existing Force Fast fallback.
+  it('turning on Ultra Fast keeps Force Fast as the fallback for other models', async () => {
+    const openai = { ...row, id: 2, name: 'OpenAI', platform: 'openai', force_openai_fast: true, force_openai_ultrafast: false }
+    groupsAPI.list.mockResolvedValue({ items: [openai], total: 1, page: 1, page_size: 20, pages: 1 })
+    groupsAPI.getById.mockResolvedValue(openai)
+    groupsAPI.getAllIncludingInactive.mockResolvedValue([openai])
+    const user = userEvent.setup()
+    render(<GroupsView />, { wrapper })
+    await screen.findByText('OpenAI')
+    await user.click(screen.getByRole('button', { name: 'common.edit' }))
+    await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
+    await user.click(screen.getByTestId('edit-force-openai-ultrafast'))
+    await user.click(screen.getByRole('button', { name: 'common.update' }))
+    await waitFor(() => expect(groupsAPI.update).toHaveBeenCalledWith(2, expect.objectContaining({ force_openai_fast: true, force_openai_ultrafast: true })))
+  })
+
+  // Cancellation: create and edit forms render their sections and discard cancelled drafts.
+  it('renders create and edit form sections without persisting cancelled drafts', async () => {
+    const user = userEvent.setup()
+    render(<GroupsView />, { wrapper })
+    await screen.findByText('Alpha')
+    await user.click(screen.getByRole('button', { name: 'admin.groups.createGroup' }))
+    const createDialog = await screen.findByRole('dialog', { name: 'admin.groups.createGroup' })
+    expect(within(createDialog).getByRole('textbox', { name: 'admin.groups.form.name' })).toBeInTheDocument()
+    const st = state()
+    act(() => { st.createForm.name = 'Cancelled draft' })
+    await user.click(within(createDialog).getByRole('button', { name: 'common.cancel' }))
+    expect(screen.queryByRole('dialog', { name: 'admin.groups.createGroup' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'common.edit' }))
+    const editDialog = await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
+    expect(editDialog.querySelector('#edit-group-form')).not.toBeNull()
+    act(() => { st.editForm.name = 'Edited draft' })
+    await user.click(within(editDialog).getByRole('button', { name: 'common.cancel' }))
+    expect(screen.queryByRole('dialog', { name: 'admin.groups.editGroup' })).toBeNull()
+    expect(groupsAPI.create).not.toHaveBeenCalled()
+    expect(groupsAPI.update).not.toHaveBeenCalled()
+  })
+
+  // Cancellation side effects: closing create resets every draft field, routing rule and search state.
+  it('resets all create drafts and routing state when the create dialog is cancelled', async () => {
+    const user = userEvent.setup()
+    render(<GroupsView />, { wrapper })
+    await screen.findByText('Alpha')
+    await user.click(screen.getByRole('button', { name: 'admin.groups.createGroup' }))
+    const dialog = await screen.findByRole('dialog', { name: 'admin.groups.createGroup' })
+    const st = state()
+    act(() => {
+      st.createForm.name = 'Draft'
+      st.createForm.allow_live = true
+      st.createForm.supported_model_scopes = ['claude']
+      st.createModelRoutingRules.value = [{ pattern: 'gpt-*', accounts: [{ id: 1, name: 'One' }] }]
+      st.accountSearchKeyword.value = { draft: 'query' }
+    })
+    await user.click(within(dialog).getByRole('button', { name: 'common.cancel' }))
+    expect(st.createForm.name).toBe('')
+    expect(st.createForm.platform).toBe('anthropic')
+    expect(st.createForm.allow_live).toBe(false)
+    expect(st.createForm.supported_model_scopes).toEqual(['claude', 'gemini_text', 'gemini_image'])
+    expect(st.createModelRoutingRules.value).toEqual([])
+    expect(st.accountSearchKeyword.value).toEqual({})
+    expect(groupsAPI.create).not.toHaveBeenCalled()
+  })
+
+  // Routing conversion: invalid selections are ignored and unavailable account IDs keep their ID labels.
+  it('converts routing rules while preserving unavailable account IDs and ignoring invalid selections', async () => {
+    render(<GroupsView />, { wrapper })
+    await screen.findByText('Alpha')
+    const st = state()
+    expect(st.convertRoutingRulesToApiFormat([
+      { pattern: ' ', accounts: [{ id: 1, name: 'One' }] },
+      { pattern: 'gpt-*', accounts: [{ id: -1, name: 'Invalid' }] },
+    ])).toBeNull()
+    accountsAPI.getById.mockResolvedValueOnce({ id: 4, name: 'Available' }).mockRejectedValueOnce(new Error('missing'))
+    const rules = await st.convertApiFormatToRoutingRules({ 'gpt-*': [4, 9], 'claude-*': [] })
+    expect(rules).toEqual([
+      { pattern: 'gpt-*', accounts: [{ id: 4, name: 'Available' }, { id: 9, name: '#9' }] },
+      { pattern: 'claude-*', accounts: [] },
+    ])
+    expect(await st.convertApiFormatToRoutingRules(null)).toEqual([])
+    expect(st.convertRoutingRulesToApiFormat(rules)).toEqual({ 'gpt-*': [4, 9] })
+  })
+
+  // Exclusivity: the switch stays visible, defaults on for subscriptions and is submitted.
+  it('keeps the exclusive switch visible, defaults it on for subscriptions, and submits that value', async () => {
+    const user = userEvent.setup()
+    render(<GroupsView />, { wrapper })
+    await screen.findByText('Alpha')
+    await user.click(screen.getByRole('button', { name: 'admin.groups.createGroup' }))
+    const dialog = await screen.findByRole('dialog', { name: 'admin.groups.createGroup' })
+    const exclusive = within(dialog).getByRole('switch', { name: 'admin.groups.form.exclusive' })
+    expect(exclusive).toHaveAttribute('aria-checked', 'false')
+    await user.click(within(dialog).getByRole('combobox', { name: 'admin.groups.subscription.type' }))
+    await user.click(await screen.findByRole('option', { name: 'admin.groups.subscription.subscription' }))
+    expect(exclusive).toHaveAttribute('aria-checked', 'true')
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'admin.groups.form.name' }), { target: { value: 'Subscription default' } })
+    await user.click(within(dialog).getByRole('button', { name: 'common.create' }))
+    await waitFor(() => expect(groupsAPI.create).toHaveBeenCalledWith(expect.objectContaining({
+      subscription_type: 'subscription', is_exclusive: true,
+    })))
+  })
+
+  // Exclusivity stays manual after switching back from subscription to standard billing.
+  it('preserves manual exclusivity after switching back to standard billing', async () => {
+    const user = userEvent.setup()
+    render(<GroupsView />, { wrapper })
+    await screen.findByText('Alpha')
+    await user.click(screen.getByRole('button', { name: 'admin.groups.createGroup' }))
+    const dialog = await screen.findByRole('dialog', { name: 'admin.groups.createGroup' })
+    const subscription = within(dialog).getByRole('combobox', { name: 'admin.groups.subscription.type' })
+    await user.click(subscription)
+    await user.click(await screen.findByRole('option', { name: 'admin.groups.subscription.subscription' }))
+    expect(within(dialog).getByRole('switch', { name: 'admin.groups.form.exclusive' })).toHaveAttribute('aria-checked', 'true')
+    await user.click(within(dialog).getByRole('combobox', { name: 'admin.groups.subscription.type' }))
+    await user.click(await screen.findByRole('option', { name: 'admin.groups.subscription.standard' }))
+    const exclusive = within(dialog).getByRole('switch', { name: 'admin.groups.form.exclusive' })
+    expect(exclusive).toHaveAttribute('aria-checked', 'true')
+    await user.click(exclusive)
+    expect(exclusive).toHaveAttribute('aria-checked', 'false')
+  })
+
+  // Reset source lookup: obsolete resolve/reject/clear outcomes cannot overwrite the latest result.
+  it.each(['resolve', 'reject', 'clear'] as const)('ignores an obsolete source lookup after %s', async outcome => {
+    let resolveOld!: (value: unknown) => void
+    let rejectOld!: (reason: Error) => void
+    const user = userEvent.setup()
+    render(<GroupsView />, { wrapper })
+    await screen.findByText('Alpha')
+    await user.click(screen.getByRole('button', { name: 'admin.groups.createGroup' }))
+    await screen.findByRole('dialog', { name: 'admin.groups.createGroup' })
+    const st = state()
+    act(() => {
+      st.createForm.platform = 'openai'
+      st.createForm.subscription_type = 'subscription'
+    })
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    accountsAPI.list.mockImplementationOnce(() => new Promise((resolve, reject) => { resolveOld = resolve; rejectOld = reject }))
+    act(() => { st.createForm.copy_accounts_from_group_ids = [42] })
+    await waitFor(() => expect(st.quotaResetSourcesLoading.value).toBe(true))
+    const latest = { id: 502, name: 'Latest', platform: 'openai', type: 'oauth', parent_account_id: null }
+    accountsAPI.list.mockResolvedValue({ items: [latest], total: 1, page: 1, page_size: 100, pages: 1 })
+    act(() => { st.createForm.copy_accounts_from_group_ids = outcome === 'clear' ? [] : [43] })
+    await waitFor(() => expect(st.quotaResetSourcesLoading.value).toBe(false))
+    if (outcome !== 'clear') act(() => { st.createForm.quota_reset_source_account_id = 502 })
+    if (outcome === 'reject') rejectOld(new Error('Old lookup failed'))
+    else resolveOld({ items: [{ ...latest, id: 501 }], total: 1, page: 1, page_size: 100, pages: 1 })
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    expect(st.quotaResetSourceAccounts.value.map((account: { id: number }) => account.id)).toEqual(outcome === 'clear' ? [] : [502])
+    expect(st.createForm.quota_reset_source_account_id).toBe(outcome === 'clear' ? null : 502)
+  })
+
+  // Replacement members exclude the saved reset source and clear it once loaded.
+  it('clears the saved reset source when replacement members exclude it', async () => {
+    const subscription = {
+      ...row, id: 2, name: 'Pro', platform: 'openai', subscription_type: 'subscription',
+      quota_reset_source_account_id: 501, quota_reset_source_account_status: 'active',
+    }
+    groupsAPI.list.mockResolvedValue({ items: [subscription], total: 1, page: 1, page_size: 20, pages: 1 })
+    groupsAPI.getById.mockResolvedValue(subscription)
+    groupsAPI.getAllIncludingInactive.mockResolvedValue([subscription])
+    accountsAPI.list.mockResolvedValue({ items: [{ id: 501, name: 'Original', platform: 'openai', type: 'oauth', parent_account_id: null }], total: 1, page: 1, page_size: 100, pages: 1 })
+    const user = userEvent.setup()
+    render(<GroupsView />, { wrapper })
+    await screen.findByText('Pro')
+    await user.click(screen.getByRole('button', { name: 'common.edit' }))
+    await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
+    const st = state()
+    await waitFor(() => expect(st.editForm.quota_reset_source_account_id).toBe(501))
+    await waitFor(() => expect(st.editQuotaResetSourceOptions.value.map((option: { value: number | null }) => option.value)).toContain(501))
+    accountsAPI.list.mockRejectedValueOnce(new Error('Lookup failed'))
+    act(() => { st.editForm.copy_accounts_from_group_ids = [44] })
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    expect(st.editForm.quota_reset_source_account_id).toBe(501)
+    accountsAPI.list.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 100, pages: 0 })
+    act(() => { st.editForm.copy_accounts_from_group_ids = [43] })
+    await waitFor(() => expect(st.editForm.quota_reset_source_account_id).toBeNull())
+    expect(st.editQuotaResetSourceOptions.value.map((option: { value: number | null }) => option.value)).not.toContain(501)
+  })
+
+  // Edit detail: the current weekly baseline is loaded before opening the editor.
+  it('loads the current weekly baseline before opening the editor', async () => {
+    const fresh = {
+      ...row, id: 2, name: 'Pro', platform: 'openai', subscription_type: 'subscription',
+      quota_reset_source_account_id: 501, quota_reset_source_status: 'active',
+      quota_reset_source_reset_at: '2026-09-19T06:00:00Z',
+    }
+    groupsAPI.list.mockResolvedValue({ items: [fresh], total: 1, page: 1, page_size: 20, pages: 1 })
+    groupsAPI.getById.mockResolvedValueOnce(fresh)
+    accountsAPI.list.mockResolvedValue({ items: [{ id: 501, name: 'Source', platform: 'openai', type: 'oauth', parent_account_id: null }], total: 1, page: 1, page_size: 100, pages: 1 })
+    const user = userEvent.setup()
+    render(<GroupsView />, { wrapper })
+    await screen.findByText('Pro')
+    await user.click(screen.getByRole('button', { name: 'common.edit' }))
+    await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
+    const st = state()
+    await waitFor(() => expect(st.editingGroup.value.quota_reset_source_reset_at).toBe(fresh.quota_reset_source_reset_at))
+    expect(st.editForm.quota_reset_source_account_id).toBe(501)
+  })
+
+  // Stale routing loads are ignored after switching, closing, or unmounting the editor.
+  it.each(['switch', 'close', 'unmount'] as const)('ignores old routing loads after editor %s', async action => {
+    const first = { ...row, model_routing: { 'gpt-*': [501] } }
+    const second = { ...row, id: 2, name: 'Second', model_routing: null }
+    groupsAPI.getById.mockResolvedValueOnce(first).mockResolvedValueOnce(second)
+    let resolveAccount!: (value: { id: number; name: string }) => void
+    accountsAPI.getById.mockImplementationOnce(() => new Promise(resolve => { resolveAccount = resolve }))
+    const view = render(<GroupsView />, { wrapper })
+    await screen.findByText('Alpha')
+    const st = state()
+    let firstLoad!: Promise<void>
+    await act(async () => { firstLoad = st.handleEdit(first as never); await Promise.resolve(); await Promise.resolve() })
+    await waitFor(() => expect(accountsAPI.getById).toHaveBeenCalledWith(501))
+    if (action === 'switch') await act(async () => { await st.handleEdit(second as never) })
+    else if (action === 'close') act(() => { st.closeEditModal() })
+    else { view.unmount(); await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) }) }
+    await act(async () => {
+      resolveAccount({ id: 501, name: 'Old routing account' })
+      await firstLoad
+      await Promise.resolve()
+    })
+    expect(st.editModelRoutingRules.value).toEqual([])
+    expect(st.showEditModal.value).toBe(action === 'switch')
+    if (action === 'switch') expect(st.editingGroup.value.id).toBe(second.id)
+  })
+
+  // Baseline polling updates the weekly reset data without overwriting unsaved edits.
+  it('refreshes the open baseline without overwriting unsaved group settings', async () => {
+    const initial = {
+      ...row, id: 2, name: 'Pro', platform: 'openai', subscription_type: 'subscription',
+      quota_reset_source_account_id: 501, quota_reset_source_status: 'waiting',
+      quota_reset_source_reset_at: null,
+    }
+    groupsAPI.list.mockResolvedValue({ items: [initial], total: 1, page: 1, page_size: 20, pages: 1 })
+    groupsAPI.getById.mockResolvedValueOnce(initial)
+    accountsAPI.list.mockResolvedValue({ items: [{ id: 501, name: 'Source', platform: 'openai', type: 'oauth', parent_account_id: null }], total: 1, page: 1, page_size: 100, pages: 1 })
+    const view = render(<GroupsView />, { wrapper })
+    await screen.findByText('Pro')
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      await user.click(screen.getByRole('button', { name: 'common.edit' }))
+      await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
+      const st = state()
+      await waitFor(() => expect(st.showEditModal.value).toBe(true))
+      act(() => { st.editForm.name = 'Unsaved name' })
+      const baseline = '2026-09-19T06:00:00Z'
+      groupsAPI.getById.mockResolvedValueOnce({ ...initial, quota_reset_source_status: 'active', quota_reset_source_reset_at: baseline })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000)
+        await Promise.resolve(); await Promise.resolve()
+      })
+      expect(st.editingGroup.value.quota_reset_source_reset_at).toBe(baseline)
+      expect(st.editForm.name).toBe('Unsaved name')
+    } finally {
+      view.unmount()
+      vi.useRealTimers()
+    }
+  })
+
+  // Existing subscription groups display their saved exclusivity state.
+  it.each([true, false])('shows the saved exclusivity of an existing subscription: %s', async isExclusive => {
+    const subscription = { ...row, subscription_type: 'subscription', is_exclusive: isExclusive }
+    groupsAPI.list.mockResolvedValue({ items: [subscription], total: 1, page: 1, page_size: 20, pages: 1 })
+    groupsAPI.getById.mockResolvedValue(subscription)
+    const user = userEvent.setup()
+    render(<GroupsView />, { wrapper })
+    await screen.findByText('Alpha')
+    await user.click(screen.getByRole('button', { name: 'common.edit' }))
+    await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
+    expect(screen.getByRole('switch', { name: 'admin.groups.form.exclusive' })).toHaveAttribute('aria-checked', String(isExclusive))
+  })
+
+  // Duplicate refresh failure: success is retained and the refresh error is reported instead of duplicate failure.
+  it('does not report a successful duplicate as failed when the refresh fails', async () => {
+    groupsAPI.list.mockReset()
+    groupsAPI.list.mockResolvedValueOnce({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 }).mockRejectedValueOnce(new Error('refresh failed'))
+    const user = userEvent.setup()
+    render(<GroupsView />, { wrapper })
+    await screen.findByText('Alpha')
+    await user.click(screen.getByTestId('group-duplicate'))
+    await waitFor(() => expect(appState.showSuccess).toHaveBeenCalledWith('admin.groups.duplicateSuccess'))
+    expect(appState.showError).toHaveBeenCalledWith('admin.groups.failedToLoad')
+    expect(appState.showError).not.toHaveBeenCalledWith('admin.groups.duplicateFailed')
+  })
+
+  // Edit account filters: OAuth-only and privacy-set-only switches toggle independently and submit their values.
+  it('keeps OAuth and privacy switches independent and submits their selected values', async () => {
+    const user = userEvent.setup()
+    render(<GroupsView />, { wrapper })
+    await screen.findByText('Alpha')
+    await user.click(screen.getByRole('button', { name: 'common.edit' }))
+    await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
+    const oauth = screen.getByRole('switch', { name: 'admin.groups.accountFilters.oauthOnly' })
+    const privacy = screen.getByRole('switch', { name: 'admin.groups.accountFilters.privacySetOnly' })
+    expect(oauth).toHaveAttribute('aria-checked', 'false')
+    expect(privacy).toHaveAttribute('aria-checked', 'false')
+    await user.click(oauth)
+    expect(oauth).toHaveAttribute('aria-checked', 'true')
+    expect(privacy).toHaveAttribute('aria-checked', 'false')
+    await user.click(privacy)
+    expect(oauth).toHaveAttribute('aria-checked', 'true')
+    expect(privacy).toHaveAttribute('aria-checked', 'true')
+    await user.click(screen.getByRole('button', { name: 'common.update' }))
+    await waitFor(() => expect(groupsAPI.update).toHaveBeenCalledWith(1, expect.objectContaining({
+      require_oauth_only: true, require_privacy_set: true,
+    })))
+  })
+
+  // Update failure: the standardized API message is surfaced without closing or retrying.
+  it('shows the standardized API message when updating a group fails', async () => {
+    groupsAPI.update.mockRejectedValueOnce({ status: 409, code: 409, message: 'group name already exists', reason: 'GROUP_EXISTS' })
+    const user = userEvent.setup()
+    render(<GroupsView />, { wrapper })
+    await screen.findByText('Alpha')
+    await user.click(screen.getByRole('button', { name: 'common.edit' }))
+    const dialog = await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
+    await user.click(within(dialog).getByRole('button', { name: 'common.update' }))
+    await waitFor(() => expect(appState.showError).toHaveBeenCalledWith('group name already exists'))
+    expect(groupsAPI.update).toHaveBeenCalledTimes(1)
+  })
 })

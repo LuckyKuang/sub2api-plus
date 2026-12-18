@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,7 +7,7 @@ import AccountsPage from '../AccountsPage'
 import { setAdminSupportContext } from '@/utils/adminSupportContext'
 
 const accountsAPI = vi.hoisted(() => ({
-  list: vi.fn(), getUsage: vi.fn(), getBatchUsage: vi.fn(), getBatchTodayStats: vi.fn(), getById: vi.fn(),
+  list: vi.fn(), listWithEtag: vi.fn(), getUsage: vi.fn(), getBatchUsage: vi.fn(), getBatchTodayStats: vi.fn(), getById: vi.fn(),
   create: vi.fn(), update: vi.fn(), delete: vi.fn(), duplicate: vi.fn(), testAccount: vi.fn(),
   refreshCredentials: vi.fn(), clearError: vi.fn(), toggleStatus: vi.fn(), setSchedulable: vi.fn(),
   batchDelete: vi.fn(), batchClearError: vi.fn(), batchRefresh: vi.fn(), bulkUpdate: vi.fn(),
@@ -58,6 +58,7 @@ beforeEach(() => {
   localStorage.clear()
   setAdminSupportContext(null)
   accountsAPI.list.mockResolvedValue({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 })
+  accountsAPI.listWithEtag.mockResolvedValue({ notModified: true, etag: null, data: null })
   accountsAPI.getUsage.mockResolvedValue({})
   accountsAPI.getBatchUsage.mockResolvedValue({ usage: {}, errors: {} })
   accountsAPI.getBatchTodayStats.mockResolvedValue({ stats: {} })
@@ -305,7 +306,7 @@ describe('AccountsPage requirement coverage', () => {
     await screen.findByText('Primary')
     await user.click(screen.getByText('admin.accounts.bulkActions.selectAllResults'))
     await waitFor(() => expect(accountsAPI.list).toHaveBeenCalledWith(1, 1000, expect.objectContaining({ lite: '1' })))
-    await waitFor(() => expect(screen.getByText('admin.accounts.bulkActions.selected')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('admin.accounts.bulkActions.selectedAll')).toBeInTheDocument())
     await user.click(screen.getByText('admin.accounts.bulkActions.clear'))
     expect(screen.queryByText('admin.accounts.bulkActions.selected')).not.toBeInTheDocument()
 
@@ -448,5 +449,301 @@ describe('AccountsPage selection, scheduling, edit and load-error branches', () 
     await user.click(await screen.findByText('admin.accounts.dataExport'))
     await waitFor(() => expect(appState.showError).toHaveBeenCalledWith('admin.accounts.dataExportFailed'))
     expect(screen.queryByRole('dialog', { name: 'admin.accounts.dataExport' })).not.toBeInTheDocument()
+  })
+
+  // Side effect/boundary: initial list requests keep lite=1 and invalid array filters fall back.
+  it('keeps lite=1 on the initial list request and ignores invalid array filters', async () => {
+    localStorage.setItem('account-filter-values', '[]')
+    render(<AccountsPage />, { wrapper })
+    await screen.findByText('Primary')
+    expect(accountsAPI.list).toHaveBeenCalledWith(1, 20, expect.objectContaining({ lite: '1', platform: '', status: '' }), expect.anything())
+  })
+
+  // Persistence: changed account filters are stored for the next visit.
+  it('persists changed account filters for the next page visit', async () => {
+    const user = userEvent.setup()
+    render(<AccountsPage />, { wrapper })
+    await screen.findByText('Primary')
+    await user.click(document.querySelectorAll<HTMLElement>('.filter-bar [role="combobox"]')[0]!)
+    await user.click(await screen.findByRole('option', { name: 'OpenAI' }))
+    await waitFor(() => expect(accountsAPI.list).toHaveBeenLastCalledWith(1, 20, expect.objectContaining({ platform: 'openai' }), expect.anything()))
+    expect(JSON.parse(localStorage.getItem('account-filter-values') || '{}')).toEqual({ platform: 'openai', status: '' })
+  })
+
+  // Cancellation/loading: existing rows stay mounted and busy during a manual refresh.
+  it('keeps existing rows mounted and busy while a manual refresh is pending', async () => {
+    const user = userEvent.setup()
+    render(<AccountsPage />, { wrapper })
+    const rowNode = (await screen.findByText('Primary')).closest('tr') as HTMLElement
+    let finish!: (value: unknown) => void
+    accountsAPI.list.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    await user.click(screen.getByRole('button', { name: 'common.refresh' }))
+    await waitFor(() => expect(accountsAPI.list).toHaveBeenCalledTimes(2))
+    expect(screen.getByText('Primary').closest('tr')).toBe(rowNode)
+    expect(screen.getByRole('button', { name: 'common.refresh' })).toBeDisabled()
+    await waitFor(() => expect(Array.from(document.querySelectorAll('[aria-busy="true"]')).some(element => element.hasAttribute('inert'))).toBe(true))
+    await act(async () => { finish({ items: [{ ...row, name: 'Updated row' }], total: 1, page: 1, page_size: 20, pages: 1 }); await Promise.resolve() })
+    await screen.findByText('Updated row')
+    expect(screen.getByText('Updated row').closest('tr')).toBe(rowNode)
+    expect(document.querySelector('[aria-busy="true"]')).toBeNull()
+  })
+
+  // Boundary/loading: initial loading stays visible while no rows are available.
+  it('still shows initial loading when no rows are available', async () => {
+    let finish!: (value: unknown) => void
+    accountsAPI.list.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    render(<AccountsPage />, { wrapper })
+    await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).not.toBeNull())
+    expect(Array.from(document.querySelectorAll('[aria-busy="true"]')).some(element => element.hasAttribute('inert'))).toBe(true)
+    await act(async () => { finish({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 }); await Promise.resolve() })
+    await screen.findByText('Primary')
+    expect(document.querySelector('[aria-busy="true"]')).toBeNull()
+  })
+
+  // Scroll containment: the row menu survives internal scrolling but closes on table scrolling.
+  it('keeps the action menu open during internal scrolling but closes it on table scrolling', async () => {
+    render(<AccountsPage />, { wrapper })
+    await screen.findByText('Primary')
+    const { menu } = await openRowMenu('Primary')
+    fireEvent.scroll(menu)
+    expect(document.querySelector('.action-menu-content')).not.toBeNull()
+    fireEvent.scroll(screen.getByText('Primary').closest('table')!)
+    await waitFor(() => expect(document.querySelector('.action-menu-content')).toBeNull())
+  })
+
+  // Success/side effect: automatic refresh keeps lite=1 on the conditional list request.
+  it('keeps lite=1 on automatic refreshes', async () => {
+    vi.useFakeTimers()
+    try {
+      localStorage.setItem('account-auto-refresh', JSON.stringify({ enabled: true, interval_seconds: 5 }))
+      render(<AccountsPage />, { wrapper })
+      await act(async () => { await Promise.resolve(); await Promise.resolve() })
+      expect(accountsAPI.list).toHaveBeenCalledTimes(1)
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+      expect(accountsAPI.listWithEtag).toHaveBeenCalledWith(1, 20, expect.objectContaining({ lite: '1' }), expect.objectContaining({ etag: null }))
+      expect(accountsAPI.list).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  // Success/warning: a partial Antigravity refresh shows the warning and patches the row.
+  it('shows the warning and patches the account after a partial Antigravity refresh', async () => {
+    const oauthRow = { ...row, id: 11, name: 'Antigravity Row', platform: 'antigravity', type: 'oauth' }
+    accountsAPI.list.mockResolvedValue({ items: [oauthRow], total: 1, page: 1, page_size: 20, pages: 1 })
+    accountsAPI.refreshCredentials.mockResolvedValue({
+      account: { ...oauthRow, name: 'refreshed account' },
+      message: 'Token refreshed, but project_id is temporarily unavailable',
+      warning: 'missing_project_id_temporary',
+    })
+    render(<AccountsPage />, { wrapper })
+    await screen.findByText('Antigravity Row')
+    const { user, menu } = await openRowMenu('Antigravity Row')
+    await user.click(within(menu).getByRole('button', { name: 'admin.accounts.refreshToken' }))
+    await waitFor(() => expect(accountsAPI.refreshCredentials).toHaveBeenCalledWith(11))
+    await waitFor(() => expect(appState.showWarning).toHaveBeenCalledWith('Token refreshed, but project_id is temporarily unavailable'))
+    expect(await screen.findByText('refreshed account')).toBeInTheDocument()
+  })
+
+  // Duplicate/forbidden side effects: only one destructive bulk mutation can be pending.
+  it('allows only one destructive bulk mutation while its request is pending', async () => {
+    const user = userEvent.setup()
+    render(<AccountsPage />, { wrapper })
+    await screen.findByText('Primary')
+    await user.click(screen.getAllByRole('checkbox')[0]!)
+    let finish!: (result: unknown) => void
+    accountsAPI.batchDelete.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    await user.click(screen.getByRole('button', { name: 'admin.accounts.bulkActions.delete' }))
+    await user.click(screen.getByRole('button', { name: 'admin.accounts.bulkActions.refreshToken' }))
+    expect(accountsAPI.batchDelete).toHaveBeenCalledOnce()
+    expect(accountsAPI.batchRefresh).not.toHaveBeenCalled()
+    await act(async () => { finish({ total: 1, success: 1, failed: 0 }); await Promise.resolve() })
+    const resultDialog = await screen.findByRole('dialog', { name: 'Batch operation result' })
+    await user.click(within(resultDialog).getByRole('button', { name: /close/i }))
+    expect(screen.queryByText('admin.accounts.bulkActions.selected')).not.toBeInTheDocument()
+
+    accountsAPI.batchRefresh.mockRejectedValueOnce(new Error('refresh denied'))
+    await user.click(screen.getAllByRole('checkbox')[0]!)
+    await user.click(screen.getByRole('button', { name: 'admin.accounts.bulkActions.refreshToken' }))
+    await waitFor(() => expect(appState.showToast).toHaveBeenCalledWith('error', 'refresh denied'))
+    expect(screen.getByText('admin.accounts.bulkActions.selected')).toBeInTheDocument()
+  })
+
+  // Selection: selecting all results clears when the active filters change.
+  it('clears an all-results selection when filters change', async () => {
+    const allRows = Array.from({ length: 45 }, (_, index) => ({ ...row, id: index + 1, name: `Account ${index + 1}` }))
+    accountsAPI.list.mockImplementation(async (_page: number, size: number) => size === 1000
+      ? { items: allRows, total: 45, page: 1, page_size: 1000, pages: 1 }
+      : { items: allRows.slice(0, 20), total: 45, page: 1, page_size: 20, pages: 3 })
+    const user = userEvent.setup()
+    render(<AccountsPage />, { wrapper })
+    await screen.findByText('Account 1')
+    await user.click(screen.getByText('admin.accounts.bulkActions.selectAllResults'))
+    await waitFor(() => expect(accountsAPI.list).toHaveBeenCalledWith(1, 1000, expect.objectContaining({ lite: '1', include_scheduler_score: '0' })))
+    await waitFor(() => expect(screen.getByText('admin.accounts.bulkActions.selectedAll')).toBeInTheDocument())
+    fireEvent.change(screen.getByPlaceholderText('admin.accounts.searchAccounts'), { target: { value: 'needle' } })
+    await waitFor(() => expect(accountsAPI.list).toHaveBeenLastCalledWith(1, 20, expect.objectContaining({ search: 'needle' }), expect.anything()), { timeout: 2000 })
+    expect(screen.queryByText('admin.accounts.bulkActions.selectedAll')).not.toBeInTheDocument()
+    expect(screen.queryByText('admin.accounts.bulkActions.selected')).not.toBeInTheDocument()
+  })
+
+  // Duplicate/cancellation/failure: one in-flight duplicate, cancellation skips the API and failures show the backend error.
+  it('blocks duplicate duplicates in flight, cancels spark shadows and reports duplicate failures', async () => {
+    let finish!: (value: unknown) => void
+    accountsAPI.duplicate.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    render(<AccountsPage />, { wrapper })
+    await screen.findByText('Primary')
+    let opened = await openRowMenu('Primary')
+    await opened.user.click(within(opened.menu).getByRole('button', { name: 'admin.accounts.duplicateAccount' }))
+    await waitFor(() => expect(accountsAPI.duplicate).toHaveBeenCalledExactlyOnceWith(1))
+    opened = await openRowMenu('Primary')
+    await opened.user.click(within(opened.menu).getByRole('button', { name: 'admin.accounts.duplicateAccount' }))
+    expect(accountsAPI.duplicate).toHaveBeenCalledOnce()
+    await act(async () => { finish({ ...row, id: 2 }); await Promise.resolve() })
+
+    accountsAPI.duplicate.mockRejectedValueOnce(new Error('duplicate failed'))
+    opened = await openRowMenu('Primary')
+    await opened.user.click(within(opened.menu).getByRole('button', { name: 'admin.accounts.duplicateAccount' }))
+    await waitFor(() => expect(appState.showToast).toHaveBeenCalledWith('error', 'duplicate failed'))
+
+    const oauth = { ...row, id: 21, name: 'OAuth Parent', type: 'oauth' }
+    accountsAPI.list.mockResolvedValue({ items: [oauth], total: 1, page: 1, page_size: 20, pages: 1 })
+    render(<AccountsPage />, { wrapper })
+    await screen.findByText('OAuth Parent')
+    opened = await openRowMenu('OAuth Parent')
+    await opened.user.click(within(opened.menu).getByRole('button', { name: 'admin.accounts.createSparkShadow' }))
+    const dialog = await screen.findByRole('dialog', { name: 'admin.accounts.createSparkShadow' })
+    await opened.user.click(within(dialog).getByRole('button', { name: 'common.cancel' }))
+    expect(accountsAPI.createSparkShadow).not.toHaveBeenCalled()
+  })
+
+  // Selection: batch token refresh keeps failed IDs, clears on success and preserves the original selection without error details.
+  it.each([
+    { name: 'keeps only failed accounts selected', result: { total: 3, success: 2, failed: 1, errors: [{ account_id: 2, error: 'no refresh token available' }] }, expected: [2] },
+    { name: 'clears the selection after every account succeeds', result: { total: 3, success: 3, failed: 0 }, expected: [] },
+    { name: 'keeps the original selection when failure details are missing', result: { total: 3, success: 2, failed: 1 }, expected: [1, 2, 3] },
+  ])('$name after a batch token refresh and table reload', async ({ result, expected }) => {
+    const rows = [1, 2, 3].map(id => ({ ...row, id, name: `Account ${id}` }))
+    accountsAPI.list.mockResolvedValue({ items: rows, total: 3, page: 1, page_size: 20, pages: 1 })
+    accountsAPI.batchRefresh.mockResolvedValue(result)
+    const user = userEvent.setup()
+    render(<AccountsPage />, { wrapper })
+    await screen.findByText('Account 1')
+    await user.click(screen.getAllByRole('checkbox')[0]!)
+    await user.click(screen.getByRole('button', { name: 'admin.accounts.bulkActions.refreshToken' }))
+    await waitFor(() => expect(accountsAPI.batchRefresh).toHaveBeenCalledExactlyOnceWith([1, 2, 3]))
+    await waitFor(() => expect(accountsAPI.list).toHaveBeenCalledTimes(2))
+    for (const id of [1, 2, 3]) {
+      const box = screen.getByText(`Account ${id}`).closest('tr')!.querySelector<HTMLInputElement>('input[type="checkbox"]')!
+      expect(box.checked).toBe(expected.includes(id))
+    }
+    if (result.failed > 0) {
+      expect(appState.showToast).toHaveBeenCalledWith('error', 'admin.accounts.bulkActions.partialSuccess')
+      const dialog = await screen.findByRole('dialog', { name: 'Batch operation result' })
+      await user.click(within(dialog).getByRole('button', { name: /close/i }))
+      await user.click(screen.getByRole('button', { name: 'admin.accounts.bulkActions.refreshToken' }))
+      await waitFor(() => expect(accountsAPI.batchRefresh).toHaveBeenLastCalledWith(expected))
+    }
+  })
+
+  // Column: scheduler scores fall back to the base score, render grouped rows and show a dash when unavailable.
+  it('renders ungrouped and grouped scheduler scores and requests them only when the migrated column is visible', async () => {
+    localStorage.setItem('account-hidden-columns', JSON.stringify(['today_stats', 'proxy', 'notes', 'rate_multiplier']))
+    localStorage.setItem('account-hidden-columns-version', 'scheduler-score-hidden-by-default')
+    accountsAPI.list.mockResolvedValue({
+      items: [
+        { ...row, id: 1, name: 'Ungrouped', scheduler_score: { base_score: 1.234567, sticky_score: 0, sticky_weighted_enabled: false } },
+        { ...row, id: 2, name: 'Grouped', scheduler_score: { base_score: 2, sticky_score: 3, sticky_weighted_enabled: true }, scheduler_scores: [{ group_id: 5, group_name: 'group-five', base_score: 2, sticky_score: 3, sticky_weighted_enabled: true }] },
+        { ...row, id: 3, name: 'No Score', platform: 'anthropic' },
+      ],
+      total: 3, page: 1, page_size: 20, pages: 1,
+    })
+    render(<AccountsPage />, { wrapper })
+    await screen.findByText('Ungrouped')
+    expect(accountsAPI.list).toHaveBeenCalledWith(1, 20, expect.objectContaining({ include_scheduler_score: '1' }), expect.anything())
+    const cell = (name: string) => screen.getByText(name).closest('tr')!.querySelector<HTMLElement>('td[data-field="scheduler_score"]')!
+    const ungrouped = cell('Ungrouped')
+    expect(ungrouped).toHaveTextContent('admin.accounts.schedulerScore.ungrouped')
+    expect(ungrouped).toHaveTextContent('1.234567')
+    expect(ungrouped).not.toHaveTextContent(/^-$/)
+    const grouped = cell('Grouped')
+    expect(grouped).toHaveTextContent('group-five')
+    expect(within(grouped).getByText('2')).toBeInTheDocument()
+    expect(within(grouped).getByText('3')).toBeInTheDocument()
+    expect(cell('No Score').textContent?.trim()).toBe('-')
+  })
+
+  // Auto refresh: credential-owner and proxy changes replace rows while freshness-only observations preserve the current row.
+  it.each(['redacted credential owner', 'same proxy endpoint'])('auto refresh propagates %s even when updated_at and credential flags are unchanged', async boundary => {
+    vi.useFakeTimers()
+    try {
+      localStorage.setItem('account-auto-refresh', JSON.stringify({ enabled: true, interval_seconds: 5 }))
+      const base = { ...row, id: 81, name: 'Existing login', platform: 'grok', type: 'oauth', oauth_credential_owner: 'a'.repeat(64), proxy_id: 31, proxy: { id: 31, name: 'Saved route', host: 'original.example', port: 8080, protocol: 'http', status: 'active' }, updated_at: '2026-10-25T10:00:00Z', credentials_status: { has_access_token: true, has_refresh_token: true } }
+      const next = { ...base, oauth_credential_owner: 'b'.repeat(64), ...(boundary === 'same proxy endpoint' ? { proxy: { ...base.proxy, host: 'repaired.example' } } : {}) }
+      accountsAPI.list.mockResolvedValue({ items: [base], total: 1, page: 1, page_size: 20, pages: 1 })
+      accountsAPI.listWithEtag.mockResolvedValueOnce({ notModified: false, etag: 'next-owner', data: { items: [next], total: 1, page: 1, page_size: 20, pages: 1 } })
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      render(<AccountsPage />, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> })
+      await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+      const query = () => client.getQueryCache().getAll().find(item => (item.queryKey as unknown[]).includes('admin-accounts'))!
+      const original = (query().state.data as any).items[0]
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+      await act(async () => { await Promise.resolve(); await Promise.resolve() })
+      expect(accountsAPI.listWithEtag).toHaveBeenCalledOnce()
+      const refreshed = (query().state.data as any).items[0]
+      expect(refreshed).not.toBe(original)
+      expect(refreshed.oauth_credential_owner).toBe('b'.repeat(64))
+      expect(refreshed.updated_at).toBe(base.updated_at)
+      expect(refreshed.credentials_status).toEqual(base.credentials_status)
+      expect(refreshed.proxy.host).toBe(boundary === 'same proxy endpoint' ? 'repaired.example' : 'original.example')
+      expect(accountsAPI.list).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('preserves the current row when auto refresh only changes observation freshness', async () => {
+    vi.useFakeTimers()
+    try {
+      localStorage.setItem('account-auto-refresh', JSON.stringify({ enabled: true, interval_seconds: 5 }))
+      const base = { ...row, id: 81, name: 'Existing login', platform: 'grok', type: 'oauth', oauth_credential_owner: 'a'.repeat(64), updated_at: '2026-10-25T10:00:00Z', credentials_status: { has_access_token: true, has_refresh_token: true } }
+      accountsAPI.list.mockResolvedValue({ items: [base], total: 1, page: 1, page_size: 20, pages: 1 })
+      accountsAPI.listWithEtag.mockResolvedValueOnce({ notModified: false, etag: 'fresh-observation', data: { items: [{ ...base, extra: { quota_fetched_at: 1999999999 } }], total: 1, page: 1, page_size: 20, pages: 1 } })
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      render(<AccountsPage />, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> })
+      await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+      const query = () => client.getQueryCache().getAll().find(item => (item.queryKey as unknown[]).includes('admin-accounts'))!
+      const original = (query().state.data as any).items[0]
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+      await act(async () => { await Promise.resolve(); await Promise.resolve() })
+      expect(accountsAPI.listWithEtag).toHaveBeenCalledOnce()
+      const refreshed = (query().state.data as any).items[0]
+      expect(refreshed).toBe(original)
+      expect(refreshed.oauth_credential_owner).toBe('a'.repeat(64))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('replaces a Grok row when auto refresh returns a changed canonical usage snapshot', async () => {
+    vi.useFakeTimers()
+    try {
+      localStorage.setItem('account-auto-refresh', JSON.stringify({ enabled: true, interval_seconds: 5 }))
+      const initial = { ...row, id: 213, name: 'refresh-tier', platform: 'grok', type: 'oauth', extra: { grok_usage_snapshot: { subscription_tier: 'Free', status_code: 200 } } }
+      const refreshed = { ...initial, extra: { grok_usage_snapshot: { subscription_tier: 'SuperGrok', status_code: 200 } } }
+      accountsAPI.list.mockResolvedValue({ items: [initial], total: 1, page: 1, page_size: 20, pages: 1 })
+      accountsAPI.listWithEtag.mockResolvedValueOnce({ notModified: false, etag: 'grok-snapshot-2', data: { items: [refreshed], total: 1, page: 1, page_size: 20, pages: 1 } })
+      render(<AccountsPage />, { wrapper })
+      await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+      await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+      expect(screen.getByText('refresh-tier')).toBeInTheDocument()
+      expect(screen.getByText('Grok Free')).toBeInTheDocument()
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+      await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+      expect(accountsAPI.listWithEtag).toHaveBeenCalledOnce()
+      expect(screen.getByText('SuperGrok')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

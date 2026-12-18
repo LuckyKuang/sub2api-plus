@@ -226,6 +226,40 @@ describe('OpsConcurrencyCard', () => {
     expect(screen.getByText('5/10')).toBeInTheDocument()
     expect(screen.getByText('admin.ops.concurrency.byUser')).toBeInTheDocument()
   })
+
+  it('aggregates platform and group data without dividing by zero or trusting non-finite numbers', async () => {
+    api.concurrency.mockResolvedValue({
+      enabled: true,
+      platform: {
+        openai: { max_capacity: 10, current_in_use: 9, waiting_in_queue: 2 },
+        claude: { max_capacity: 0, current_in_use: 0 },
+        anthropic: { max_capacity: 'invalid', current_in_use: 4 },
+      },
+      group: { 1: { group_name: 'Shared', platform: 'openai', max_capacity: 10, current_in_use: 5 } },
+      account: {},
+    })
+    api.availability.mockResolvedValue({
+      enabled: true,
+      platform: { openai: { total_accounts: 4, available_count: 1, rate_limit_count: 1, error_count: 1 }, claude: { total_accounts: 0, available_count: 0 } },
+      group: { 1: { group_name: 'Shared', platform: 'openai', total_accounts: 4, available_count: 2 } },
+      account: {},
+    })
+    const view = render(<OpsConcurrencyCard refreshToken={0} />)
+    expect(await screen.findByText('OPENAI')).toBeInTheDocument()
+    expect(screen.getByText('CLAUDE')).toBeInTheDocument()
+    expect(screen.getByText('ANTHROPIC')).toBeInTheDocument()
+    expect(screen.getByText('9/10')).toBeInTheDocument()
+    expect(screen.getByText('90%')).toBeInTheDocument()
+    expect(screen.getByText('0/0')).toBeInTheDocument()
+    expect(screen.getByText('4/0')).toBeInTheDocument()
+    expect(screen.getAllByText('0%').length).toBeGreaterThanOrEqual(2)
+
+    view.rerender(<OpsConcurrencyCard platformFilter="openai" refreshToken={1} />)
+    await waitFor(() => expect(api.concurrency).toHaveBeenLastCalledWith('openai', null))
+    expect(await screen.findByText('Shared')).toBeInTheDocument()
+    expect(screen.queryByText('CLAUDE')).not.toBeInTheDocument()
+    expect(document.querySelector('[style*="width: 50%"]')).not.toBeNull()
+  })
 })
 
 describe('OpsAlertRulesCard', () => {

@@ -45,6 +45,14 @@ describe('Ops chart data and navigation', () => {
     expect(open).toHaveBeenCalledTimes(1)
   })
 
+  it('shows the empty state when only business-limited errors are present', () => {
+    render(<OpsErrorDistributionChart loading={false} data={{ total: 4, items: [{ status_code: 500, total: 4, sla: 0, business_limited: 4 }] }} />)
+    expect(screen.queryByTestId('doughnut-chart')).not.toBeInTheDocument()
+    expect(screen.getByText('common.noData')).toBeInTheDocument()
+    expect(screen.getByText('admin.ops.charts.emptyError')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'admin.ops.requestDetails.details' })).toBeDisabled()
+  })
+
   it('enables only error categories with observed errors and preserves the three independent series', () => {
     const request = vi.fn(); const upstream = vi.fn()
     const view = render(<OpsErrorTrendChart points={[{ ...point, error_count_sla: 0, upstream_error_count_excl_429_529: 0, upstream_429_count: 0, upstream_529_count: 0 }]} loading={false} timeRange="1h" onOpenRequestErrors={request} onOpenUpstreamErrors={upstream} />)

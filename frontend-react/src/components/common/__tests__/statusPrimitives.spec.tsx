@@ -106,6 +106,20 @@ describe('SubscriptionProgressMini', () => {
     expect(screen.queryByText('Group 2')).not.toBeInTheDocument()
   })
 
+  it('keeps the summary usable and reports a failed background refresh without an unhandled rejection', async () => {
+    const api = await import('@/api/subscriptions')
+    const getActive = vi.spyOn(api, 'getActiveSubscriptions').mockRejectedValueOnce(new Error('offline'))
+    useAppStore.setState({ cachedPublicSettings: baseSettings })
+    useSubscriptionStore.setState({
+      activeSubscriptions: [subscription(1)], loaded: false, lastFetchedAt: null,
+    })
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    await renderWithLocale(<SubscriptionProgressMini />)
+    await vi.waitFor(() => expect(consoleError).toHaveBeenCalledWith('Failed to load subscriptions in SubscriptionProgressMini:', expect.objectContaining({ message: 'offline' })))
+    expect(screen.getByTitle('View subscription details')).toHaveTextContent('1')
+    expect(getActive).toHaveBeenCalled()
+  })
+
   it('renders unlimited subscriptions and relative expiry labels', async () => {
     useAppStore.setState({ cachedPublicSettings: baseSettings })
     const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()

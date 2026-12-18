@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import PromptAuditPage from '../PromptAuditPage'
 import { renderWithQuery } from '../testUtils'
 
@@ -171,6 +171,59 @@ describe('PromptAuditPage deletion scope', () => {
     await waitFor(() => expect(api.deleteByFilter).toHaveBeenCalledWith(expect.any(Object), expect.objectContaining({ snapshot_max_id: 50, confirmation_token: 'confirmation' })))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'admin.promptAudit.events.filterDeleteDialogTitle' })).not.toBeInTheDocument())
   })
+  it('reports real probe progress/results and invalidates filter confirmation when filters change', async () => {
+    const endpoint = { id: 'guard-1', name: 'Guard One', protocol: 'openai_compatible', base_url: 'http://127.0.0.1:8000', model: 'guard-model', timeout_ms: 3000, input_limit: 4000, enabled: true, has_token: true, token_status: 'configured' }
+    api.config.mockResolvedValue({ ...config, endpoints: [endpoint] })
+    api.probe.mockResolvedValue({ ok: true, status: 'ok', http_status: 200, latency_ms: 12, message: 'probe-ok' })
+    renderWithQuery(<PromptAuditPage />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'admin.promptAudit.tabs.config' }))
+    fireEvent.click(await screen.findByText('admin.promptAudit.pool.probe'))
+    await waitFor(() => expect(api.probe).toHaveBeenCalledWith(expect.objectContaining({ id: 'guard-1' })))
+    expect(await screen.findByText(/probe-ok/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'admin.promptAudit.tabs.events' }))
+    await screen.findByText('u@example.test')
+    fireEvent.click(screen.getByText('admin.promptAudit.events.deleteByFilter'))
+    await screen.findByRole('dialog', { name: 'admin.promptAudit.events.filterDeleteDialogTitle' })
+    expect(api.previewDelete).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('admin.promptAudit.events.filterDeletePreviewAction'))
+    expect(await screen.findByText('admin.promptAudit.events.filterDeleteCount:12')).toBeInTheDocument()
+    fireEvent.click(byTest('range-preset-30d'))
+    await waitFor(() => expect(screen.queryByText('admin.promptAudit.events.filterDeleteCount:12')).not.toBeInTheDocument())
+    expect(byTest('delete-preview-empty')).toBeInTheDocument()
+  })
+
+  it('executes single, selected-batch, and preview-confirmed filter deletion flows', async () => {
+    const second = { ...event, id: 10, snapshot: { ...event.snapshot, user_email: 'v@example.test' } }
+    api.events.mockResolvedValue({ items: [event, second], total: 2, page: 1, page_size: 20, pages: 1 })
+    api.delete.mockResolvedValue({ deleted_events: 1 })
+    api.batchDelete.mockResolvedValue({ deleted_events: 2 })
+    renderWithQuery(<PromptAuditPage />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'admin.promptAudit.tabs.events' }))
+    await screen.findByText('v@example.test')
+
+    const firstRow = document.querySelector<HTMLElement>('[data-test="event-9"]')!
+    fireEvent.click(within(firstRow).getByText('common.delete'))
+    expect(await screen.findByText('admin.promptAudit.events.deleteConfirmMessage:1')).toBeInTheDocument()
+    fireEvent.click(screen.getAllByText('common.delete').at(-1)!)
+    await waitFor(() => expect(api.delete).toHaveBeenCalledWith(9))
+    await screen.findByText('v@example.test')
+
+    fireEvent.click(document.querySelector('[data-test="event-9"] input[type="checkbox"]') as HTMLElement)
+    fireEvent.click(document.querySelector('[data-test="event-10"] input[type="checkbox"]') as HTMLElement)
+    fireEvent.click(screen.getByText('admin.promptAudit.events.deleteSelected:2'))
+    expect(await screen.findByText('admin.promptAudit.events.deleteConfirmMessage:2')).toBeInTheDocument()
+    fireEvent.click(screen.getAllByText('common.delete').at(-1)!)
+    await waitFor(() => expect(api.batchDelete).toHaveBeenCalledWith([9, 10]))
+
+    fireEvent.click(screen.getByText('admin.promptAudit.events.deleteByFilter'))
+    await screen.findByRole('dialog', { name: 'admin.promptAudit.events.filterDeleteDialogTitle' })
+    fireEvent.click(screen.getByText('admin.promptAudit.events.filterDeletePreviewAction'))
+    expect(await screen.findByText('admin.promptAudit.events.filterDeleteCount:12')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'admin.promptAudit.events.confirmFilterDelete' }))
+    await waitFor(() => expect(api.deleteByFilter).toHaveBeenCalledWith(expect.any(Object), expect.objectContaining({ snapshot_max_id: 50, filter_hash: 'hash', confirmation_token: 'confirmation' })))
+  })
+
   it('sends an edited endpoint secret once and clears plaintext after save', async () => {
     api.config.mockResolvedValue({ ...config, endpoints: [{ id: 'guard-1', name: 'Guard One', protocol: 'openai_compatible', base_url: 'http://127.0.0.1:8000', model: 'guard-model', timeout_ms: 3000, input_limit: 4000, enabled: true, has_token: true, token_status: 'configured' }] })
     api.update.mockResolvedValue({ ...config, config_version: 4, endpoints: [{ id: 'guard-1', name: 'Guard One', protocol: 'openai_compatible', base_url: 'http://127.0.0.1:8000', model: 'guard-model', timeout_ms: 3000, input_limit: 4000, enabled: true, has_token: true, token_status: 'configured' }] })

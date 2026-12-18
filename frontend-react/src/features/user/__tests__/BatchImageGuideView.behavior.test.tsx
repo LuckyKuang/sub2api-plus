@@ -1,8 +1,9 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import BatchImageGuideView from '../BatchImageGuideView'
 import { useAppStore } from '@/stores/app'
-import { renderUser } from './helpers'
+import { adminSupportContext } from '@/utils/adminSupportContext'
+import { deferred, renderUser } from './helpers'
 
 const mocks = vi.hoisted(() => ({
   keys: vi.fn(), jobs: vi.fn(), models: vi.fn(), submit: vi.fn(), items: vi.fn(),
@@ -67,6 +68,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks()
   vi.useRealTimers()
+  adminSupportContext.value = null
   Reflect.deleteProperty(window, 'createImageBitmap')
 })
 
@@ -444,6 +446,87 @@ describe('BatchImageGuideView bulk actions and error mapping', () => {
 })
 
 describe('BatchImageGuideView modal cancellation, detail retry, prompt hover and preview cache', () => {
+  it('cancels creation without submitting and clears the draft before reopening', async () => {
+    const { dialog } = await openCreate()
+    const name = dialog.querySelector('input[placeholder="Defaults to the current time if left empty"]') as HTMLInputElement
+    const prompt = dialog.querySelector('textarea[placeholder="Paste a prompt, then add it to the list below"]') as HTMLTextAreaElement
+    fireEvent.change(name, { target: { value: 'discard me' } })
+    fireEvent.change(prompt, { target: { value: 'discard prompt' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(mocks.submit).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: 'Create batch job' }))
+    const reopened = await screen.findByRole('dialog')
+    expect(reopened.querySelector('input[placeholder="Defaults to the current time if left empty"]')).toHaveValue('')
+    expect(reopened.querySelector('textarea[placeholder="Paste a prompt, then add it to the list below"]')).toHaveValue('')
+  }, 15_000)
+
+  it('forbids mutations in admin support read-only mode while keeping download available', async () => {
+    const seed = await renderUser(<div />)
+    seed.unmount()
+    adminSupportContext.value = { userId: 2, actorId: 1 } as never
+    mocks.jobs.mockResolvedValue({ data: [
+      job('job-a', { task_name: 'Job done', status: 'completed', success_count: 2, fail_count: 0, item_count: 2, actual_cost: 0.2 }),
+      job('job-b', { task_name: 'Job running', status: 'running', success_count: 0, fail_count: 0, item_count: 2, actual_cost: null }),
+    ], has_more: false })
+    mocks.getJob.mockImplementation(async (_key: string, id: string) => id === 'job-b'
+      ? job('job-b', { task_name: 'Job running', status: 'running', success_count: 0, fail_count: 0, item_count: 2, actual_cost: null })
+      : job('job-a', { task_name: 'Job done', status: 'completed', success_count: 2, fail_count: 0, item_count: 2, actual_cost: 0.2 }))
+    const view = render(<BatchImageGuideView canSubmit />)
+    await screen.findByText('Job done')
+    const create = screen.getByRole('button', { name: 'Create batch job' })
+    expect(create).toBeDisabled()
+    fireEvent.click(create)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    const doneRow = screen.getByText('Job done').closest('tr') as HTMLElement
+    fireEvent.click(doneRow.querySelector('input[type="checkbox"]') as HTMLInputElement)
+    const remove = await screen.findByRole('button', { name: 'Delete records' })
+    expect(remove).toBeDisabled()
+    fireEvent.click(remove)
+    expect(mocks.remove).not.toHaveBeenCalled()
+
+    const runningRow = screen.getByText('Job running').closest('tr') as HTMLElement
+    fireEvent.click(within(runningRow).getByTitle('View details'))
+    const detail = await screen.findByRole('dialog')
+    await within(detail).findByText('Generating')
+    const cancel = within(detail).getByRole('button', { name: 'Cancel job' })
+    expect(cancel).toBeDisabled()
+    fireEvent.click(cancel)
+    expect(mocks.cancel).not.toHaveBeenCalled()
+    fireEvent.click(within(detail).getByRole('button', { name: 'Close modal' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    const currentDoneRow = screen.getByText('Job done').closest('tr') as HTMLElement
+    fireEvent.click(within(currentDoneRow).getByTitle('Download ZIP'))
+    await waitFor(() => expect(mocks.download).toHaveBeenCalledWith('sk-gemini', 'job-a'))
+    expect(mocks.saveBlob).toHaveBeenCalledWith(expect.any(Blob), 'job-a.zip')
+    view.unmount()
+  }, 15_000)
+
+  it('ignores a stale model response after the user selects another API key', async () => {
+    mocks.keys.mockResolvedValue({ items: [eligibleKey, eligibleKey2], total: 2 })
+    const first = deferred<{ object: string; data: Array<{ id: string }> }>()
+    const second = deferred<{ object: string; data: Array<{ id: string }> }>()
+    mocks.models.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    await renderUser(<BatchImageGuideView canSubmit />)
+    await waitFor(() => expect(mocks.models).toHaveBeenCalledWith('sk-gemini'))
+    fireEvent.click(screen.getByRole('button', { name: 'Create batch job' }))
+    const dialog = await screen.findByRole('dialog')
+    const combos = within(dialog).getAllByRole('combobox')
+    fireEvent.click(combos[0]!)
+    fireEvent.click(await screen.findByRole('option', { name: 'Second Key · Gemini' }))
+    await waitFor(() => expect(mocks.models).toHaveBeenCalledWith('sk-gemini-2'))
+    await act(async () => second.resolve({ object: 'list', data: [{ id: 'new-model' }] }))
+    await waitFor(() => expect(within(dialog).getAllByRole('combobox')[1].querySelector('.select-value')?.textContent).toBe('new-model'))
+    await act(async () => first.resolve({ object: 'list', data: [{ id: 'old-model' }] }))
+    await waitFor(() => expect(within(dialog).getAllByRole('combobox')[1].querySelector('.select-value')?.textContent).toBe('new-model'))
+    fireEvent.click(within(dialog).getAllByRole('combobox')[1]!)
+    expect(screen.queryByRole('option', { name: 'old-model' })).not.toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'new-model' })).toBeInTheDocument()
+    expect(showError).not.toHaveBeenCalled()
+  }, 15_000)
+
   it('closes the create modal and retries failed items from the detail dialog', async () => {
     mocks.jobs.mockResolvedValue({ data: [job('job-a', { status: 'completed', success_count: 1, fail_count: 1 })], has_more: false })
     mocks.getJob.mockResolvedValue(job('job-a', { status: 'completed', success_count: 1, fail_count: 1 }))

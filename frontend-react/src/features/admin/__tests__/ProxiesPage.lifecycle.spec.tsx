@@ -132,13 +132,12 @@ describe('ProxiesPage create, delete and accounts flows', () => {
     await click(within(dialog).getByRole('button', { name: /common.cancel/ }))
     expect(api.batchDelete).not.toHaveBeenCalled()
     await click(screen.getByRole('button', { name: 'admin.proxies.batchDeleteAction' }))
-    await click(within(screen.getByRole('dialog', { name: 'admin.proxies.batchDelete' })).getAllByRole('button').at(-1)!)
+    await click(within(screen.getByRole('dialog', { name: 'admin.proxies.batchDelete' })).getByRole('button', { name: 'common.delete' }))
     await waitFor(() => expect(api.batchDelete).toHaveBeenCalledWith([5]))
     expect(api.showInfo).toHaveBeenCalledWith('admin.proxies.batchDeleteSkipped')
-    api.list.mockResolvedValue({ items: [proxy()], total: 1, pages: 1 })
-    await click(within(document.querySelector<HTMLElement>('thead')!).getByRole('checkbox'))
+    // Skipped proxies stay selected, so the retry keeps the same selection.
     await click(screen.getByRole('button', { name: 'admin.proxies.batchDeleteAction' }))
-    await click(within(screen.getByRole('dialog', { name: 'admin.proxies.batchDelete' })).getAllByRole('button').at(-1)!)
+    await click(within(screen.getByRole('dialog', { name: 'admin.proxies.batchDelete' })).getByRole('button', { name: 'common.delete' }))
     await waitFor(() => expect(api.showError).toHaveBeenCalledWith('batch denied'))
   })
 })
@@ -324,5 +323,114 @@ describe('ProxiesPage export, batch import, copy and probe branches', () => {
     await waitFor(() => expect(api.update).toHaveBeenCalledWith(5, expect.objectContaining({
       fallback_mode: 'proxy', backup_proxy_id: 6, expires_at: expect.any(Number),
     })))
+  })
+
+  // Partial deletion: skipped proxies stay selected and only acknowledged IDs leave the list.
+  it('keeps skipped proxies selected and removes only acknowledged deletions', async () => {
+    api.list.mockResolvedValueOnce({ items: [
+      proxy({ id: 9, name: 'deleted proxy', host: 'one.example' }),
+      proxy({ id: 10, name: 'in-use proxy', host: 'two.example', account_count: 1 }),
+    ], total: 2, pages: 1 }).mockResolvedValue({ items: [proxy({ id: 10, name: 'in-use proxy', host: 'two.example', account_count: 1 })], total: 1, pages: 1 })
+    api.batchDelete.mockResolvedValueOnce({ deleted_ids: [9], skipped: [{ id: 10, reason: 'in_use' }] })
+    render(<ProxiesPage />)
+    await screen.findByText('deleted proxy')
+    await click(screen.getByText('deleted proxy').closest('tr')!.querySelector('input[type="checkbox"]')!)
+    await click(screen.getByText('in-use proxy').closest('tr')!.querySelector('input[type="checkbox"]')!)
+    await click(screen.getByRole('button', { name: 'admin.proxies.batchDeleteAction' }))
+    await click(within(screen.getByRole('dialog', { name: 'admin.proxies.batchDelete' })).getByRole('button', { name: 'common.delete' }))
+    await waitFor(() => expect(api.batchDelete).toHaveBeenCalledWith([9, 10]))
+    await waitFor(() => expect(api.showSuccess).toHaveBeenCalledWith('admin.proxies.batchDeleteDone'))
+    expect(await screen.findByText('in-use proxy')).toBeInTheDocument()
+    expect(screen.queryByText('deleted proxy')).not.toBeInTheDocument()
+    expect(within(screen.getByText('in-use proxy').closest('tr')!).getByRole('checkbox')).toBeChecked()
+  })
+
+  // Duplicate/failure: only one batch delete can be pending; failure retains selection and dialog.
+  it('blocks duplicate batch deletion and preserves selection when the request fails', async () => {
+    const toast = api.showError
+    let rejectBatch!: (error: unknown) => void
+    api.batchDelete.mockReturnValueOnce(new Promise((_, reject) => { rejectBatch = reject }))
+    render(<ProxiesPage />)
+    await screen.findByText('Proxy A')
+    const row = screen.getByText('Proxy A').closest('tr')!
+    await click(row.querySelector('input[type="checkbox"]')!)
+    await click(screen.getByRole('button', { name: 'admin.proxies.batchDeleteAction' }))
+    const dialog = screen.getByRole('dialog', { name: 'admin.proxies.batchDelete' })
+    const confirm = within(dialog).getByRole('button', { name: 'common.delete' })
+    await click(confirm)
+    await click(confirm)
+    expect(api.batchDelete).toHaveBeenCalledOnce()
+    await act(async () => { rejectBatch({ response: { data: { detail: 'delete denied' } } }); await Promise.resolve() })
+    expect(toast).toHaveBeenCalledWith('delete denied')
+    expect(api.showSuccess).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: 'admin.proxies.batchDelete' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'admin.proxies.batchDeleteAction' })).toBeEnabled()
+    expect(api.list).toHaveBeenCalledTimes(1)
+  })
+
+  // Export: selected IDs are exported once and failures restore the dialog state.
+  it('exports selected proxies once and reports failures without duplicate requests', async () => {
+    let rejectExport!: (error: unknown) => void
+    api.exportData.mockReturnValueOnce(new Promise((_, reject) => { rejectExport = reject }))
+    const linkClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+    render(<ProxiesPage />)
+    await screen.findByText('Proxy A')
+    const row = screen.getByText('Proxy A').closest('tr')!
+    await click(row.querySelector('input[type="checkbox"]')!)
+    await click(screen.getAllByRole('button', { name: /admin\.proxies\.dataExport/ })[0]!)
+    const dialog = screen.getByRole('dialog', { name: 'admin.proxies.dataExport' })
+    const confirm = within(dialog).getByRole('button', { name: 'admin.proxies.dataExportConfirm' })
+    await click(confirm)
+    await click(confirm)
+    expect(api.exportData).toHaveBeenCalledOnce()
+    expect(api.exportData).toHaveBeenCalledWith({ ids: [5] })
+    await act(async () => { rejectExport(new Error('export failed')); await Promise.resolve() })
+    await waitFor(() => expect(api.showError).toHaveBeenCalledWith('export failed'))
+    expect(linkClick).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog', { name: 'admin.proxies.dataExport' })).toBeNull()
+    linkClick.mockRestore()
+  })
+
+  // Copy/credentials: encoded URL variants, every context format and credential reveal stay scoped to the row.
+  it('copies encoded URLs for auth, password-only and unauthenticated proxies and exposes every context format', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    api.list.mockResolvedValue({ items: [
+      proxy({ id: 1, name: 'User only', username: 'only-user', password: '' }),
+      proxy({ id: 2, name: 'Pass only', username: '', password: 'only-pass' }),
+      proxy({ id: 3, name: 'No auth', username: '', password: '' }),
+      proxy({ id: 4, name: 'Both', username: 'user name', password: 'p@ss' }),
+    ], total: 4, pages: 1 })
+    render(<ProxiesPage />)
+    await screen.findByText('Both')
+    const copyInRow = (name: string) => screen.getByText(name).closest('tr')!.querySelector<HTMLElement>('button[title="admin.proxies.copyProxyUrl"]')!
+    await click(copyInRow('User only'))
+    expect(writeText).toHaveBeenLastCalledWith('http://only-user@proxy.example:8080')
+    await click(copyInRow('Pass only'))
+    expect(writeText).toHaveBeenLastCalledWith('http://:only-pass@proxy.example:8080')
+    await click(copyInRow('No auth'))
+    expect(writeText).toHaveBeenLastCalledWith('http://proxy.example:8080')
+
+    fireEvent.contextMenu(copyInRow('Both'))
+    const formatTexts = screen.getAllByRole('button').map(button => button.textContent?.trim()).filter(text => text?.includes('proxy.example:8080'))
+    expect(formatTexts).toEqual(expect.arrayContaining([
+      'http://user%20name:p%40ss@proxy.example:8080',
+      'user%20name:p%40ss@proxy.example:8080',
+      'proxy.example:8080',
+    ]))
+    const withoutProtocol = screen.getAllByRole('button').find(button => button.textContent?.trim() === 'user%20name:p%40ss@proxy.example:8080')!
+    await click(withoutProtocol)
+    expect(writeText).toHaveBeenLastCalledWith('user%20name:p%40ss@proxy.example:8080')
+    expect(screen.queryByRole('button', { name: 'user%20name:p%40ss@proxy.example:8080' })).not.toBeInTheDocument()
+    fireEvent.contextMenu(copyInRow('Both'))
+    expect(screen.getByRole('button', { name: 'user%20name:p%40ss@proxy.example:8080' })).toBeInTheDocument()
+    fireEvent.contextMenu(copyInRow('Both'))
+    expect(screen.queryByRole('button', { name: 'user%20name:p%40ss@proxy.example:8080' })).not.toBeInTheDocument()
+
+    const authCell = screen.getByText('Both').closest('tr')!.querySelector<HTMLElement>('[data-field="auth"]')!
+    expect(within(authCell).getByText('••••••')).toBeInTheDocument()
+    expect(within(authCell).queryByText('p@ss')).not.toBeInTheDocument()
+    await click(within(authCell).getByRole('button'))
+    expect(within(authCell).getByText('p@ss')).toBeInTheDocument()
   })
 })

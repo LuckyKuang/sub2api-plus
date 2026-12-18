@@ -209,6 +209,21 @@ describe('DataTable', () => {
 })
 
 describe('Pagination', () => {
+  it('exposes reached pages plus the next one for cursor lists without a total', async () => {
+    const user = userEvent.setup(); const change = vi.fn()
+    const view = render(<Pagination total={null} page={3} pageSize={20} hasMore onPageChange={change} showPageSizeSelector={false} />)
+    const desktop = within(document.querySelector('.pagination-desktop')!)
+    const labels = () => desktop.getAllByRole('button').filter(button => /^\d+$/.test(button.textContent ?? '')).map(button => button.textContent)
+    expect(labels()).toEqual(['1', '2', '3', '4'])
+    expect(desktop.getByText('Page 3 of 4')).toBeInTheDocument()
+    await user.click(desktop.getByRole('button', { name: 'Next page' }))
+    expect(change).toHaveBeenCalledWith(4)
+
+    view.rerender(<Pagination total={null} page={4} pageSize={20} hasMore={false} onPageChange={change} showPageSizeSelector={false} />)
+    expect(labels()).toEqual(['1', '2', '3', '4'])
+    expect(desktop.getByRole('button', { name: 'Next page' })).toBeDisabled()
+  })
+
   it('uses separate numbered buttons, gaps, current page, and boundary disabling', async () => {
     const user = userEvent.setup(); const change = vi.fn()
     render(<Pagination total={100} page={5} pageSize={10} onPageChange={change} showPageSizeSelector={false} />)

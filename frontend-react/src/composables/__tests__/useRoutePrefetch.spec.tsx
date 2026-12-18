@@ -73,4 +73,36 @@ describe('useRoutePrefetch adjacency and lifecycle', () => {
     setup('/dashboard')
     expect(prefetchRoute.mock.calls.map(([path]) => path)).toEqual(['/keys', '/usage'])
   })
+
+  it('executes the idle prefetch when the idle callback times out', () => {
+    vi.stubGlobal('requestIdleCallback', (callback: IdleRequestCallback, options?: IdleRequestOptions) => {
+      const timeout = options?.timeout || 2000
+      return setTimeout(() => callback({ didTimeout: true, timeRemaining: () => 0 }), timeout)
+    })
+    setup('/dashboard')
+    expect(prefetchRoute).not.toHaveBeenCalled()
+    runIdle()
+    expect(prefetchRoute.mock.calls.map(([path]) => path)).toEqual(['/keys', '/usage'])
+  })
+
+  it('swallows failed route imports silently without breaking the page', async () => {
+    const unhandled = vi.fn()
+    process.on('unhandledRejection', unhandled)
+    try {
+      prefetchRoute.mockImplementationOnce(() => Promise.reject(new Error('chunk failed')) as never)
+      setup('/dashboard')
+      await act(async () => { vi.advanceTimersByTime(2000); await Promise.resolve(); await Promise.resolve() })
+      expect(prefetchRoute.mock.calls.map(([path]) => path)).toEqual(['/keys', '/usage'])
+      expect(unhandled).not.toHaveBeenCalled()
+    } finally {
+      process.off('unhandledRejection', unhandled)
+    }
+  })
+
+  it('works without a router context and performs no prefetch', () => {
+    const view = renderHook(() => useRoutePrefetch())
+    runIdle()
+    expect(prefetchRoute).not.toHaveBeenCalled()
+    expect(view.result.current.resetPrefetchState).toBeTypeOf('function')
+  })
 })

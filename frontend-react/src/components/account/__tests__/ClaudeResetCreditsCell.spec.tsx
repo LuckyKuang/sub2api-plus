@@ -15,7 +15,7 @@ async function redeem() { fireEvent.click(screen.getByTestId('claude-reset-redee
 describe('Claude reset credit parity', () => {
   it('queries only on explicit request and shows count and next expiry', async () => {
     render(<ClaudeResetCreditsCell account={account} />); expect(mocks.get).not.toHaveBeenCalled(); expect(screen.getByTestId('claude-reset-redeem')).toBeDisabled()
-    await query(); expect(mocks.get).toHaveBeenCalledExactlyOnceWith(1); expect(screen.getByTestId('claude-reset-count')).toHaveTextContent('admin.accounts.claudeResetCredits.count1'); expect(screen.getByTestId('claude-reset-expiry')).toHaveAttribute('title', expect.stringContaining('Launch reset'))
+    await query(); expect(mocks.get).toHaveBeenCalledExactlyOnceWith(1); expect(screen.getByTestId('claude-reset-count')).toHaveTextContent('admin.accounts.claudeResetCredits.count1'); expect(screen.getByTestId('claude-reset-expiry')).toHaveAttribute('title', expect.stringContaining('Launch reset')); expect(mocks.redeem).not.toHaveBeenCalled()
   })
   it('counts held resets, prefers the next redeemable grant, and flags unusable resets', async () => {
     const view = render(<ClaudeResetCreditsCell account={account} />)
@@ -56,6 +56,12 @@ describe('Claude reset credit parity', () => {
   it('labels cleared windows and falls back to unknown raw window keys', async () => {
     mocks.redeem.mockResolvedValue({ outcome: 'reset', cleared: ['seven_day_overage_included', 'future_window'], replayed: false }); render(<ClaudeResetCreditsCell account={account} />); await query(); await redeem(); expect(screen.getByTestId('claude-reset-feedback')).toHaveTextContent('sevenDayOverage, future_window')
   })
+  it('falls back to failed for an empty refusal without refreshing', async () => {
+    mocks.redeem.mockRejectedValueOnce({}); render(<ClaudeResetCreditsCell account={account} />); await query(); await redeem(); expect(screen.getByTestId('claude-reset-feedback')).toHaveTextContent('outcome.failed'); expect(mocks.get).toHaveBeenCalledTimes(1)
+  })
+  it('tells the operator to retry later after an explicit unavailable answer', async () => {
+    mocks.redeem.mockResolvedValue({ outcome: 'unknown', reason: 'upstream_unavailable', replayed: false }); render(<ClaudeResetCreditsCell account={account} />); await query(); await redeem(); expect(screen.getByTestId('claude-reset-feedback')).toHaveTextContent('outcome.unavailable'); expect(screen.getByTestId('claude-reset-redeem')).toBeDisabled(); expect(mocks.get).toHaveBeenCalledTimes(1)
+  })
   it('requires a fresh status query after an unknown claim and a new confirmation', async () => {
     mocks.redeem.mockResolvedValueOnce({ outcome: 'unknown', reason: 'claim_unconfirmed', replayed: false }); render(<ClaudeResetCreditsCell account={account} />); await query(); await redeem()
     expect(screen.getByTestId('claude-reset-count')).not.toHaveTextContent('1'); expect(screen.getByTestId('claude-reset-redeem')).toBeDisabled(); fireEvent.click(screen.getByTestId('claude-reset-redeem')); expect(screen.queryByRole('dialog')).not.toBeInTheDocument(); expect(mocks.redeem).toHaveBeenCalledOnce()
@@ -73,9 +79,15 @@ describe('Claude reset credit parity', () => {
   it('discards late redemption feedback and refresh after the account changes', async () => {
     const redeemed = vi.fn(); let resolve!: (value: unknown) => void; mocks.redeem.mockReturnValue(new Promise(yes => { resolve = yes })); const view = render(<ClaudeResetCreditsCell account={account} onRedeemed={redeemed} />); await query(); fireEvent.click(screen.getByTestId('claude-reset-redeem')); fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'admin.accounts.claudeResetCredits.reset' }))
     view.rerender(<ClaudeResetCreditsCell account={{ ...account, id: 2 }} onRedeemed={redeemed} />); resolve({ outcome: 'reset', cleared: ['five_hour'], replayed: false }); await Promise.resolve()
-    expect(redeemed).not.toHaveBeenCalled(); expect(screen.queryByTestId('claude-reset-feedback')).not.toBeInTheDocument(); expect(mocks.get).toHaveBeenCalledTimes(1)
+    expect(redeemed).not.toHaveBeenCalled(); expect(screen.queryByTestId('claude-reset-feedback')).not.toBeInTheDocument(); expect(mocks.get).toHaveBeenCalledTimes(1); expect(screen.getByTestId('claude-reset-count')).toBeEnabled(); expect(screen.getByTestId('claude-reset-count')).not.toHaveTextContent('1'); expect(screen.getByTestId('claude-reset-redeem')).toBeDisabled()
   })
   it('hides past or invalid cooldowns and leaves redemption available', async () => {
     mocks.get.mockResolvedValue({ ...snapshot, cooldown_until: '2000-01-01T00:00:00Z' }); render(<ClaudeResetCreditsCell account={account} />); await query(); expect(screen.queryByTestId('claude-reset-cooldown')).not.toBeInTheDocument(); expect(screen.getByTestId('claude-reset-redeem')).toBeEnabled()
+    mocks.get.mockResolvedValueOnce({ ...snapshot, cooldown_until: 'not-a-date' }); await query(); expect(screen.queryByTestId('claude-reset-cooldown')).not.toBeInTheDocument(); expect(screen.getByTestId('claude-reset-redeem')).toBeEnabled()
+  })
+  it('discards in-flight responses when the same account changes type', async () => {
+    let resolve!: (value: unknown) => void; mocks.get.mockReturnValue(new Promise(yes => { resolve = yes })); const view = render(<ClaudeResetCreditsCell account={account} />); fireEvent.click(screen.getByTestId('claude-reset-count'))
+    view.rerender(<ClaudeResetCreditsCell account={{ ...account, type: 'setup-token' }} />); view.rerender(<ClaudeResetCreditsCell account={account} />); resolve(snapshot); await waitFor(() => expect(screen.getByTestId('claude-reset-count')).toBeEnabled())
+    expect(screen.getByTestId('claude-reset-count')).not.toHaveTextContent('1'); expect(screen.queryByTestId('claude-reset-expiry')).not.toBeInTheDocument()
   })
 })

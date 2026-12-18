@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import PluginsPage from '../PluginsPage'
+import { useAppStore } from '@/stores/app'
 import { renderWithQuery } from '../testUtils'
 
 const api = vi.hoisted(() => ({ list: vi.fn(), upload: vi.fn(), enable: vi.fn(), disable: vi.fn(), remove: vi.fn(), getConfig: vi.fn(), saveConfig: vi.fn(), test: vi.fn(), status: vi.fn(), createUISession: vi.fn(), all: vi.fn() }))
@@ -77,5 +78,150 @@ describe('PluginsPage requirements', () => {
     const frame = await screen.findByTitle('admin.plugins.configTitle')
     expect(frame).toHaveAttribute('sandbox', 'allow-scripts')
     expect(frame).toHaveAttribute('referrerpolicy', 'no-referrer')
+  })
+
+  // Boundary: header upload/page guidance stays outside the scrolling plugin cards.
+  it('keeps upload and page guidance outside the scrollable plugin cards', async () => {
+    renderWithQuery(<PluginsPage />)
+    await screen.findByText('Transport')
+    const scroll = document.querySelector('[data-test="plugin-list-scroll"]') as HTMLElement
+    expect(scroll.querySelector('article')).not.toBeNull()
+    expect(scroll.textContent).toContain('Transport')
+    expect(scroll.textContent).not.toContain('admin.plugins.uploadHint')
+    expect(scroll.querySelector('h2')).toBeNull()
+    expect(scroll.querySelector('input[type="file"]')).toBeNull()
+    expect(document.querySelector('.card.workspace-fixed')?.textContent).toContain('admin.plugins.uploadHint')
+    expect(document.querySelector('.card.workspace-fixed')?.querySelector('input[type="file"]')).not.toBeNull()
+  })
+
+  // Cancellation: a pending configuration session is dropped when the dialog closes.
+  it('does not restore a session after the configuration dialog closes', async () => {
+    let resolveSession!: (value: ReturnType<typeof session>) => void
+    api.createUISession.mockReturnValueOnce(new Promise(resolve => { resolveSession = resolve }))
+    renderWithQuery(<PluginsPage />)
+    fireEvent.click(await screen.findByText('admin.plugins.configure'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Close modal' }))
+    await act(async () => { resolveSession(session('/closed-session', 'old')); await Promise.resolve() })
+    expect(screen.queryByTitle('admin.plugins.configTitle')).not.toBeInTheDocument()
+  })
+
+  // Security/bridge: messages from other origins, windows, tokens and invalid or duplicate requests are ignored.
+  it('ignores bridge messages from other origins, windows, tokens and unregistered or duplicate requests', async () => {
+    api.getConfig.mockResolvedValue({ prompt: 'ok' })
+    renderWithQuery(<PluginsPage />)
+    fireEvent.click(await screen.findByText('admin.plugins.configure'))
+    const iframe = await screen.findByTitle('admin.plugins.configTitle') as HTMLIFrameElement
+    const frameWindow = iframe.contentWindow!
+    const postMessage = vi.fn()
+    Object.defineProperty(frameWindow, 'postMessage', { configurable: true, value: postMessage })
+    const send = (data: Record<string, unknown>, overrides: { origin?: string; source?: Window } = {}) => {
+      window.dispatchEvent(new MessageEvent('message', { data, origin: overrides.origin ?? 'null', source: overrides.source ?? frameWindow }))
+    }
+    const base = { source: 'sub2api-plugin-ui', bridge_token: 'current', type: 'config.load', request_id: 'r1' }
+    send({ ...base, request_id: 'bad-origin' }, { origin: 'https://evil.test' })
+    send({ ...base, request_id: 'bad-source' }, { source: window })
+    send({ ...base, bridge_token: 'wrong', request_id: 'bad-token' })
+    send({ ...base, request_id: '   ' })
+    await act(async () => { await Promise.resolve() })
+    expect(api.getConfig).not.toHaveBeenCalled()
+    expect(postMessage).not.toHaveBeenCalled()
+
+    let resolveConfig!: (value: unknown) => void
+    api.getConfig.mockReturnValueOnce(new Promise(resolve => { resolveConfig = resolve }))
+    send(base)
+    send(base)
+    await act(async () => { await Promise.resolve() })
+    expect(api.getConfig).toHaveBeenCalledTimes(1)
+    await act(async () => { resolveConfig({ prompt: 'loaded' }); await Promise.resolve() })
+    expect(postMessage).toHaveBeenCalledTimes(1)
+    expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({
+      source: 'sub2api-plugin-host', bridge_token: 'current', type: 'config.load.result',
+      request_id: 'r1', ok: true, config: { prompt: 'loaded' },
+    }), '*')
+  })
+
+  // Success/failure: bridge config save, test and status validate and respond through the session token.
+  it('validates and executes bridge config save, test and status requests', async () => {
+    renderWithQuery(<PluginsPage />)
+    fireEvent.click(await screen.findByText('admin.plugins.configure'))
+    const iframe = await screen.findByTitle('admin.plugins.configTitle') as HTMLIFrameElement
+    const frameWindow = iframe.contentWindow!
+    const postMessage = vi.fn()
+    Object.defineProperty(frameWindow, 'postMessage', { configurable: true, value: postMessage })
+    const send = (data: Record<string, unknown>) => {
+      window.dispatchEvent(new MessageEvent('message', { data, origin: 'null', source: frameWindow }))
+    }
+    const base = { source: 'sub2api-plugin-ui', bridge_token: 'current' }
+    send({ ...base, type: 'config.save', request_id: 'bad-save', config: [] })
+    await waitFor(() => expect(postMessage).toHaveBeenLastCalledWith(expect.objectContaining({
+      type: 'config.save.result', request_id: 'bad-save', ok: false, error: 'admin.plugins.bridgeRejected',
+    }), '*'))
+    expect(api.saveConfig).not.toHaveBeenCalled()
+
+    postMessage.mockClear()
+    api.saveConfig.mockResolvedValueOnce({ saved: true })
+    send({ ...base, type: 'config.save', request_id: 'save-1', config: { prompt: 'new' } })
+    await waitFor(() => expect(api.saveConfig).toHaveBeenCalledWith(7, { prompt: 'new' }))
+    expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'config.save.result', request_id: 'save-1', ok: true, config: { saved: true },
+    }), '*')
+
+    postMessage.mockClear()
+    api.test.mockResolvedValueOnce({ success: false, message: 'probe rejected' })
+    send({ ...base, type: 'config.test', request_id: 'test-1' })
+    await waitFor(() => expect(api.test).toHaveBeenCalledWith(7))
+    expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'config.test.result', request_id: 'test-1', ok: false }), '*')
+
+    postMessage.mockClear()
+    api.test.mockResolvedValueOnce({ success: true, message: '' })
+    send({ ...base, type: 'config.test', request_id: 'test-2' })
+    await waitFor(() => expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'config.test.result', request_id: 'test-2', ok: true }), '*'))
+
+    postMessage.mockClear()
+    api.status.mockResolvedValueOnce({ healthy: false, message: 'degraded' })
+    send({ ...base, type: 'plugin.status', request_id: 'status-1' })
+    await waitFor(() => expect(api.status).toHaveBeenCalledWith(7))
+    expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'plugin.status.result', request_id: 'status-1', ok: true, result: { healthy: false, message: 'degraded' },
+    }), '*')
+  })
+
+  // Boundary: ready, resize and notification messages apply within their bounds.
+  it('applies ready, resize and notification bridge messages within bounds', async () => {
+    renderWithQuery(<PluginsPage />)
+    fireEvent.click(await screen.findByText('admin.plugins.configure'))
+    const iframe = await screen.findByTitle('admin.plugins.configTitle') as HTMLIFrameElement
+    const frameWindow = iframe.contentWindow!
+    const send = (data: Record<string, unknown>) => {
+      window.dispatchEvent(new MessageEvent('message', {
+        data: { source: 'sub2api-plugin-ui', bridge_token: 'current', ...data },
+        origin: 'null',
+        source: frameWindow,
+      }))
+    }
+    const wrapper = () => iframe.closest('.relative') as HTMLElement
+    expect(wrapper().style.height).toBe('640px')
+    await act(async () => { send({ type: 'sub2api.plugin.ready' }) })
+    await waitFor(() => expect(screen.queryByText('admin.plugins.loadingUI')).not.toBeInTheDocument())
+    await act(async () => { send({ type: 'ui.resize', height: 200 }) })
+    expect(wrapper().style.height).toBe('520px')
+    await act(async () => { send({ type: 'ui.resize', height: 9000 }) })
+    expect(wrapper().style.height).toBe('960px')
+    await act(async () => { send({ type: 'ui.resize', height: 'not-a-number' }) })
+    expect(wrapper().style.height).toBe('960px')
+    await act(async () => { send({ type: 'ui.resize', height: 720.4 }) })
+    expect(wrapper().style.height).toBe('720px')
+    const toasts = useAppStore.getState().toasts
+    useAppStore.getState().clearAllToasts()
+    await act(async () => { send({ type: 'ui.notify', level: 'error', message: 'x'.repeat(600) }) })
+    expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'error', message: 'x'.repeat(500) })
+    await act(async () => { send({ type: 'ui.notify', level: 'success', message: 'done' }) })
+    expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'success', message: 'done' })
+    await act(async () => { send({ type: 'ui.notify', level: 'info', message: 'hello' }) })
+    expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'info', message: 'hello' })
+    useAppStore.getState().clearAllToasts()
+    await act(async () => { send({ type: 'ui.notify', level: 'info', message: '' }) })
+    expect(useAppStore.getState().toasts).toHaveLength(0)
+    expect(toasts).toBeDefined()
   })
 })

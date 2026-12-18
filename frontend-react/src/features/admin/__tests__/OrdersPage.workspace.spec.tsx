@@ -136,4 +136,24 @@ describe('admin orders workspace', () => {
     await waitFor(() => expect(api.getOrders).toHaveBeenCalledTimes(4))
     expect(api.showError).not.toHaveBeenCalled()
   })
+
+  // Requirement: frozen subscription names remain visible on redeem orders and
+  // admin order details expose no refund action for them.
+  it('keeps frozen subscription names visible and omits the detail refund button', async () => {
+    const redeemOrder = {
+      ...order(9, 'COMPLETED'), order_source: 'redeem', order_type: 'subscription',
+      payment_type: 'redeem', currency: 'CNY', plan_name: 'Frozen monthly plan',
+    }
+    api.getOrders.mockResolvedValue({ data: { items: [redeemOrder], total: 1 } })
+    api.getOrder.mockResolvedValue({ data: { order: redeemOrder, audit_logs: [] } })
+    render(<OrdersPage />)
+    await screen.findByText('#9')
+    fireEvent.click(screen.getByRole('button', { name: 'common.view' }))
+    const detail = await screen.findByRole('dialog')
+    expect(detail).toHaveTextContent('Frozen monthly plan')
+    expect(detail).toHaveTextContent('featureExtensions.orderPlan')
+    expect(within(detail).queryByRole('button', { name: /refund/i })).not.toBeInTheDocument()
+    expect(within(detail).queryByRole('button', { name: 'payment.admin.refund' })).not.toBeInTheDocument()
+    expect(api.refundOrder).not.toHaveBeenCalled()
+  })
 })

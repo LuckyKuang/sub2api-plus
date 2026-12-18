@@ -21,6 +21,15 @@ const riskAPI = vi.hoisted(() => ({
   testAPIKeys: api.testKeys,
   listSessionBlocks: api.sessions,
 }))
+const setups = vi.hoisted(() => [] as Record<string, any>[])
+vi.mock('@/lib/vueCompat', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/vueCompat')>()
+  return { ...actual, useSetup: (setup: Parameters<typeof actual.useSetup>[0], props: unknown) => {
+    const state = actual.useSetup(setup, props)
+    setups.push(state)
+    return state
+  } }
+})
 vi.mock('@/api/admin', () => ({ adminAPI: {
   riskControl: riskAPI,
   groups: { getAll: api.all },
@@ -610,5 +619,125 @@ describe('RiskControlPage remaining records and audit-test branches', () => {
     expect(scoreSection).toHaveTextContent('sexual')
     expect(scoreSection).toHaveTextContent('violence')
     expect(within(scoreSection).getAllByText('admin.riskControl.auditTestFlagged').length).toBeGreaterThanOrEqual(1)
+  })
+
+  // Boundary: pre-block synchronous counters and extraction metrics stay separate from worker queue.
+  it('shows pre-block synchronous moderation metrics separately from worker queue', async () => {
+    api.status.mockResolvedValue({
+      ...config, process_status: 'running', queue_length: 0, queue_size: 100, processed: 0, mode: 'pre_block',
+      pre_block_active: 2, pre_block_checked: 128, pre_block_allowed: 120, pre_block_blocked: 8, pre_block_errors: 1,
+      pre_block_avg_latency_ms: 86, extraction_attempted: 129, extraction_succeeded: 128, extraction_empty: 0, extraction_failed: 1,
+      pre_block_api_key_active: 2, pre_block_api_key_available_count: 2, pre_block_api_key_total_calls: 128,
+      active_workers: 3, worker_count: 7, pre_block_api_key_loads: [],
+    })
+    renderWithQuery(<RiskControlPage />)
+    await screen.findByText('admin.riskControl.preBlockSyncStatus')
+    expect(screen.getByText('admin.riskControl.preBlockSyncHint')).toBeVisible()
+    expect(screen.queryByText('admin.riskControl.workerStatus')).not.toBeInTheDocument()
+    const grid = document.querySelector('[data-test="pre-block-metric-grid"]') as HTMLElement
+    expect(grid.textContent).toContain('128')
+    expect(grid.textContent).toContain('120')
+    expect(grid.textContent).toContain('8')
+    expect(grid.textContent).toContain('86 ms')
+    expect(document.querySelector('[data-test="pre-block-api-key-load-card"]')?.textContent).toContain('admin.riskControl.preBlockAPIKeyLoadSummary')
+    expect(document.querySelector('[data-test="content-extraction-runtime"]')?.textContent).toContain('admin.riskControl.extractionStatus')
+    expect(document.querySelector('[data-test="content-extraction-metric-attempted"]')?.textContent).toContain('129')
+    expect(document.querySelector('[data-test="content-extraction-metric-succeeded"]')?.textContent).toContain('128')
+    expect(document.querySelector('[data-test="content-extraction-metric-failed"]')?.textContent).toContain('1')
+  })
+
+  // Success/boundary: effective policy matrix and migrated endpoint pool render the complete contract.
+  it('shows the effective policy matrix and the migrated endpoint pool', async () => {
+    const endpoint = {
+      id: 'default', name: 'OpenAI Moderation', enabled: true, priority: 1, base_url: 'https://moderation.example.test/v1',
+      model: 'omni-moderation-latest', proxy_id: null, timeout_ms: 3000, cooldown_seconds: 30, failure_threshold: 3,
+      api_key_configured: true, api_key_count: 1, api_keys: [], api_keys_text: '', persisted: true,
+      runtime: { status: 'healthy', failure_count: 0, last_error: '', half_open: false },
+    }
+    api.config.mockResolvedValue({ ...config, endpoints: [endpoint] })
+    renderWithQuery(<RiskControlPage />)
+    fireEvent.click(await screen.findByText('admin.riskControl.openSettings'))
+    const pool = document.querySelector('[data-test="moderation-endpoint-pool"]') as HTMLElement
+    expect(pool.textContent).toContain('admin.riskControl.endpointPool.title')
+    expect(document.querySelector('[data-test="moderation-effective-behavior"]')?.textContent).toContain('admin.riskControl.policyHelp.combinations.pre_block.blocking')
+    fireEvent.click(screen.getByRole('button', { name: 'admin.riskControl.policyHelp.open' }))
+    expect(await screen.findByText('admin.riskControl.policyHelp.combinations.observe.blocking')).toBeVisible()
+    expect(screen.getByText('admin.riskControl.policyHelp.combinations.off.any')).toBeVisible()
+  })
+
+  // Trust boundary: malformed keywords, thresholds and model filters normalize before saving.
+  it('normalizes audit filters, keywords, and thresholds at trust boundaries', async () => {
+    api.config.mockResolvedValue({
+      ...config,
+      thresholds: { sexual: 1.2, harassment: Number.NaN },
+      blocked_keywords: [' One ', 'two', 'one'],
+      keyword_blocking_mode: 'unknown',
+      model_filter: null,
+    })
+    renderWithQuery(<RiskControlPage />)
+    fireEvent.click(await screen.findByText('admin.riskControl.openSettings'))
+    fireEvent.click(screen.getByRole('tab', { name: 'admin.riskControl.tabs.keywords' }))
+    const keywords = screen.getByPlaceholderText('admin.riskControl.blockedKeywordsPlaceholder')
+    fireEvent.change(keywords, { target: { value: ' One\ntwo\none\n\n' } })
+    fireEvent.click(screen.getByRole('tab', { name: 'admin.riskControl.tabs.riskThresholds' }))
+    const sexual = document.querySelector<HTMLInputElement>('[data-test="risk-threshold-sexual"]')!
+    expect(sexual).toHaveValue(100)
+    fireEvent.change(sexual, { target: { value: '150' } })
+    fireEvent.click(screen.getByTestId('risk-save-config'))
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({
+      thresholds: expect.objectContaining({ sexual: 1 }),
+      blocked_keywords: ['One', 'two'],
+      keyword_blocking_mode: 'keyword_and_api',
+      model_filter: { type: 'all', models: [] },
+    })))
+  })
+
+  // Generation isolation: an older runtime response cannot overwrite the newest status or loading state.
+  it('ignores an older runtime response and its loading state after a newer refresh settles', async () => {
+    renderWithQuery(<RiskControlPage />)
+    await screen.findByText('admin.riskControl.preBlockSyncStatus')
+    const state = () => setups.filter(candidate => typeof candidate.loadStatus === 'function').at(-1)!
+    let resolveOld!: (value: unknown) => void
+    api.status.mockReset()
+    api.status.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve })).mockResolvedValueOnce({ ...config, process_status: 'running', queue_length: 0, queue_size: 100, processed: 12, mode: 'pre_block', pre_block_active: 2, pre_block_checked: 10, pre_block_allowed: 8, pre_block_blocked: 2, pre_block_errors: 1, pre_block_avg_latency_ms: 15 })
+    const older = state().loadStatus()
+    await state().loadStatus()
+    expect(state().status.value.processed).toBe(12)
+    expect(state().statusLoading.value).toBe(false)
+    resolveOld?.({ ...config, process_status: 'running', queue_length: 0, queue_size: 100, processed: 1, mode: 'pre_block', pre_block_active: 2, pre_block_checked: 10, pre_block_allowed: 8, pre_block_blocked: 2, pre_block_errors: 1, pre_block_avg_latency_ms: 15 })
+    await older
+    expect(state().status.value.processed).toBe(12)
+    expect(state().statusLoading.value).toBe(false)
+  })
+
+  // Failure/attribution: logs show the moderation platform and endpoint health warnings stay amber.
+  it('shows moderation platform attribution and warning endpoint health', async () => {
+    const endpoint = {
+      id: 'default', name: 'OpenAI Moderation', enabled: true, priority: 1, base_url: 'https://moderation.example.test/v1',
+      model: 'omni-moderation-latest', proxy_id: null, timeout_ms: 3000, cooldown_seconds: 30, failure_threshold: 3,
+      api_key_configured: true, api_key_count: 1, api_keys: [], api_keys_text: '', persisted: true,
+      runtime: { status: 'degraded', failure_count: 1, last_error: 'http_500', half_open: false },
+    }
+    api.config.mockResolvedValue({ ...config, endpoints: [endpoint] })
+    api.status.mockResolvedValue({ ...config, process_status: 'running', queue_length: 0, queue_size: 100, processed: 0, mode: 'pre_block', endpoints: [endpoint] })
+    api.logs.mockResolvedValue({
+      items: [{
+        id: 1, request_id: 'req-1', user_id: 7, user_email: 'user@example.test', api_key_id: 9, api_key_name: 'Key',
+        group_id: 3, group_name: 'Default', moderation_endpoint_id: 'default', moderation_endpoint_name: 'OpenAI Moderation',
+        endpoint: '/v1/responses', provider: 'openai', model: 'gpt-5', mode: 'pre_block', action: 'allow', flagged: false,
+        highest_category: 'harassment', highest_score: 0.1, matched_keyword: '', category_scores: {}, threshold_snapshot: {},
+        input_excerpt: 'hello', input_content: 'hello full scan window', input_content_truncated: false, upstream_latency_ms: 12,
+        error: '', violation_count: 0, auto_banned: false, email_sent: false, user_status: 'active', queue_delay_ms: null,
+        created_at: '2026-08-30T00:00:00Z',
+      }],
+      total: 1, page: 1, page_size: 20, pages: 1,
+    })
+    renderWithQuery(<RiskControlPage />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'workspace.auditRecords' }))
+    expect(await screen.findByText('OpenAI Moderation')).toBeVisible()
+    fireEvent.click(screen.getByText('admin.riskControl.openSettings'))
+    const pool = document.querySelector('[data-test="moderation-endpoint-pool"]') as HTMLElement
+    expect(pool.textContent).toContain('admin.riskControl.endpointPool.status.degraded')
+    expect(pool.querySelector('[class~="bg-amber-50/[0.15]"]')).not.toBeNull()
   })
 })

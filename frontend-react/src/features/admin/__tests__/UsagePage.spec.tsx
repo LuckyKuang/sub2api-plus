@@ -584,4 +584,50 @@ describe('admin UsagePage cleanup dialog', () => {
     await user.click(await screen.findByRole('option', { name: '10' }))
     await waitFor(() => expect(mocks.listErrors).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, page_size: 10 })))
   })
+
+  // Stale label: an older routed user lookup cannot replace a newer selected user label.
+  it('does not apply a stale routed user label after user_id changes', async () => {
+    let resolveOld!: (user: { id: number; email: string }) => void
+    mocks.getUserById.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve })).mockResolvedValueOnce({ id: 84, email: 'current-user@test.com' })
+    mocks.searchUsers.mockResolvedValueOnce([{ id: 84, email: 'current-user@test.com', deleted: false }])
+    renderPage('/admin/usage?user_id=42')
+    await waitFor(() => expect(mocks.list).toHaveBeenCalled())
+    const input = screen.getByPlaceholderText('admin.usage.searchUserPlaceholder')
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: 'current' } })
+    const option = await screen.findByRole('button', { name: /current-user@test\.com/ }, { timeout: 1500 })
+    await act(async () => { fireEvent.click(option); await Promise.resolve() })
+    await waitFor(() => expect(lastListParams().user_id).toBe(84))
+    expect(input).toHaveValue('current-user@test.com')
+    await act(async () => { resolveOld({ id: 42, email: 'stale-user@test.com' }); await Promise.resolve() })
+    expect(input).toHaveValue('current-user@test.com')
+  })
+
+  // Cancellation: newer user input is not overwritten when the routed lookup resolves.
+  it('does not overwrite newer user input when the routed user lookup succeeds', async () => {
+    let resolveLookup!: (user: { id: number; email: string }) => void
+    mocks.getUserById.mockReturnValue(new Promise(resolve => { resolveLookup = resolve }))
+    renderPage('/admin/usage?user_id=42')
+    await waitFor(() => expect(mocks.list).toHaveBeenCalled())
+    const input = screen.getByPlaceholderText('admin.usage.searchUserPlaceholder')
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: 'new-search@test.com' } })
+    await act(async () => { resolveLookup({ id: 42, email: 'route-user@test.com' }); await Promise.resolve() })
+    expect(lastListParams().user_id).toBe(42)
+    expect(input).toHaveValue('new-search@test.com')
+  })
+
+  // Failure: a rejected routed lookup does not overwrite newer user input.
+  it('does not overwrite newer user input when the routed user lookup fails', async () => {
+    let rejectLookup!: (error: Error) => void
+    mocks.getUserById.mockReturnValue(new Promise((_, reject) => { rejectLookup = reject }))
+    renderPage('/admin/usage?user_id=42')
+    await waitFor(() => expect(mocks.list).toHaveBeenCalled())
+    const input = screen.getByPlaceholderText('admin.usage.searchUserPlaceholder')
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: 'new-search@test.com' } })
+    await act(async () => { rejectLookup(new Error('lookup failed')); await Promise.resolve() })
+    expect(lastListParams().user_id).toBe(42)
+    expect(input).toHaveValue('new-search@test.com')
+  })
 })

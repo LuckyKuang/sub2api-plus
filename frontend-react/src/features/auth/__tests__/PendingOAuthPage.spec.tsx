@@ -71,13 +71,13 @@ describe('PendingOAuthPage requirement scenarios', () => {
     expect(mocks.navigate).not.toHaveBeenCalled()
   })
 
-  it('rejects a completion without a token or recognized next step', async () => {
-    mocks.exchange.mockResolvedValue({ redirect: '/dashboard' })
+  it('treats a completion without a token as bind success and returns to profile', async () => {
+    mocks.exchange.mockResolvedValue({})
     await renderPending()
-    await waitFor(() => expect(useAppStore.getState().toasts).toMatchObject([{ type: 'error', message: 'Missing login token, please try again.' }]))
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith('/profile', { replace: true }))
     expect(useAuthStore.getState().pendingAuthSession).toBeNull()
     expect(useAuthStore.getState().token).toBeNull()
-    expect(mocks.navigate).not.toHaveBeenCalled()
+    expect(useAppStore.getState().toasts).toMatchObject([{ type: 'success', message: expect.stringMatching(/Account linked successfully|账号绑定成功/) }])
   })
 
   it('establishes a successful login, clears pending/referral state, and replaces a safe redirect', async () => {
@@ -499,5 +499,116 @@ describe('PendingOAuthPage requirement scenarios', () => {
     expect(mocks.navigate).not.toHaveBeenCalled()
     expect(useAuthStore.getState().token).toBeNull()
     expect(callbackStorage()).toEqual(storage)
+  })
+
+  it.each([
+    ['wechat', 'WeChat Nick', { redirect: '/profile/connections' }],
+    ['linuxdo', 'LinuxDo Nick', { redirect: '/profile/security' }],
+    ['oidc', 'OIDC Nick', { redirect: '/profile' }],
+  ] as const)('%s supports bind completion after adoption confirmation', async (provider, nickname, finalResult) => {
+    mocks.exchange.mockResolvedValueOnce({
+      redirect: '/dashboard', adoption_required: true,
+      suggested_display_name: nickname, suggested_avatar_url: 'https://cdn.example/avatar.png',
+    }).mockResolvedValueOnce(finalResult)
+    await renderPending(provider)
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Continue' }))
+    await waitFor(() => expect(mocks.exchange).toHaveBeenNthCalledWith(2, { adoptDisplayName: true, adoptAvatar: true }))
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith(finalResult.redirect, { replace: true }))
+    expect(useAuthStore.getState().token).toBeNull()
+    expect(useAuthStore.getState().pendingAuthSession).toBeNull()
+    expect(useAppStore.getState().toasts).toMatchObject([{ type: 'success', message: expect.stringMatching(/Account linked successfully|账号绑定成功/) }])
+  })
+
+  it('offers existing-account email collection during WeChat invitation flow', async () => {
+    mocks.exchange.mockResolvedValue({ error: 'invitation_required', redirect: '/usage' })
+    await renderPending('wechat')
+    const email = await screen.findByTestId('existing-account-email')
+    fireEvent.change(email, { target: { value: 'user@example.com' } })
+    await userEvent.setup().click(screen.getByTestId('existing-account-submit'))
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledTimes(1))
+    const login = new URL(mocks.navigate.mock.calls[0][0], 'http://localhost')
+    expect(login.pathname).toBe('/login')
+    expect(login.searchParams.get('email')).toBe('user@example.com')
+    const resume = new URL(login.searchParams.get('redirect')!, 'http://localhost')
+    expect(resume.pathname).toBe('/auth/wechat/callback')
+    expect(resume.searchParams.get('wechat_bind_existing')).toBe('1')
+    expect(resume.searchParams.get('email')).toBe('user@example.com')
+    expect(resume.searchParams.get('mode')).toBe('open')
+  })
+
+  it('shows an error and stays on the page when preparing bind-token for the current account fails', async () => {
+    useAuthStore.setState({ token: 'current-auth-token' })
+    mocks.prepare.mockRejectedValueOnce(new Error('bind token failed'))
+    mocks.exchange.mockResolvedValue({ error: 'invitation_required', redirect: '/usage' })
+    await renderPending('wechat')
+    await userEvent.setup().click(await screen.findByTestId('existing-account-submit'))
+    await waitFor(() => expect(useAppStore.getState().toasts).toMatchObject([{ type: 'error', message: 'bind token failed' }]))
+    expect(mocks.assign).not.toHaveBeenCalled()
+    expect(mocks.navigate).not.toHaveBeenCalled()
+  })
+
+  it.each(['wechat', 'linuxdo', 'oidc'] as const)('%s collects email, password, and verify code for pending oauth account creation and submits adoption decisions', async provider => {
+    mocks.settings.mockResolvedValue({ ...settings, email_verify_enabled: true, invitation_code_enabled: true, turnstile_enabled: false } as PublicSettings)
+    mocks.exchange.mockResolvedValue({
+      error: 'email_required', redirect: '/welcome', adoption_required: true,
+      suggested_display_name: 'OAuth Nick', suggested_avatar_url: 'https://cdn.example/avatar.png',
+    })
+    await renderPending(provider)
+    const avatar = await screen.findByRole('checkbox', { name: 'Use avatar' })
+    await userEvent.setup().click(avatar)
+    fireEvent.change(await screen.findByTestId(`${provider}-create-account-email`), { target: { value: '  new@example.com  ' } })
+    fireEvent.change(screen.getByTestId(`${provider}-create-account-password`), { target: { value: 'secret-123' } })
+    fireEvent.change(screen.getByTestId(`${provider}-create-account-verify-code`), { target: { value: '246810' } })
+    fireEvent.change(screen.getByTestId(`${provider}-create-account-invitation-code`), { target: { value: ' INVITE123 ' } })
+    vi.mocked(apiClient.post).mockResolvedValue({ data: tokens })
+    await userEvent.setup().click(screen.getByTestId(`${provider}-create-account-submit`))
+    await waitFor(() => expect(apiClient.post).toHaveBeenCalledWith('/auth/oauth/pending/create-account', {
+      email: 'new@example.com', password: 'secret-123', verify_code: '246810', invitation_code: 'INVITE123',
+      adopt_display_name: true, adopt_avatar: false,
+    }))
+    await waitFor(() => expect(useAuthStore.getState().token).toBe('access'))
+    expect(mocks.navigate).toHaveBeenCalledWith('/welcome', { replace: true })
+  })
+
+  it('allows switching from server-driven bind-login to create-account mode', async () => {
+    mocks.exchange.mockResolvedValue({ step: 'bind_login_required', redirect: '/welcome', email: 'existing@example.com' })
+    await renderPending('wechat')
+    expect(await screen.findByLabelText(/Email/)).toHaveValue('existing@example.com')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Back' }))
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Complete Registration' }))
+    expect(await screen.findByTestId('wechat-create-account-email')).toHaveValue('existing@example.com')
+  })
+
+  it('reuses query email for bind-login when backend does not echo it back', async () => {
+    mocks.exchange.mockResolvedValue({ step: 'bind_login_required', redirect: '/profile' })
+    await renderPending('wechat', '?email=resume%40example.com')
+    expect(await screen.findByLabelText(/Email/)).toHaveValue('resume@example.com')
+  })
+
+  it('restarts the current-user bind flow after returning from login', async () => {
+    useAuthStore.setState({ token: 'existing-auth-token' })
+    await renderWithLocale(<PendingOAuthPage provider="wechat" />, `${paths.wechat}?wechat_bind_existing=1&redirect=%2Fprofile&mode=mp`)
+    await waitFor(() => expect(mocks.assign).toHaveBeenCalledTimes(1))
+    expect(mocks.exchange).not.toHaveBeenCalled()
+    expect(mocks.prepare).toHaveBeenCalledTimes(1)
+    const target = new URL(mocks.assign.mock.calls[0][0], 'http://localhost')
+    expect(target.pathname).toBe('/api/v1/auth/oauth/wechat/bind/start')
+    expect(target.searchParams.get('mode')).toBe('mp')
+    expect(target.searchParams.get('intent')).toBe('bind_current_user')
+    expect(target.searchParams.get('redirect')).toBe('/profile')
+  })
+
+  it.each([
+    ['overrides an incompatible query mode with the configured open capability', { wechat_oauth_enabled: true, wechat_oauth_open_enabled: true, wechat_oauth_mp_enabled: false }, 'mp', 'open'],
+    ['falls back to the query mode when capability settings cannot be confirmed', null, 'mp', 'mp'],
+    ['ignores legacy aggregate wechat settings and reuses the query mode', { wechat_oauth_enabled: true }, 'open', 'open'],
+  ] as const)('%s during bind recovery', async (_name, cached, queryMode, expected) => {
+    useAuthStore.setState({ token: 'current-auth-token' })
+    if (cached) useAppStore.setState({ cachedPublicSettings: cached as PublicSettings, publicSettingsLoaded: true })
+    else mocks.settings.mockRejectedValueOnce(new Error('settings unavailable'))
+    await renderWithLocale(<PendingOAuthPage provider="wechat" />, `${paths.wechat}?wechat_bind_existing=1&mode=${queryMode}&redirect=%2Fprofile`)
+    await waitFor(() => expect(mocks.assign).toHaveBeenCalledTimes(1))
+    const target = new URL(mocks.assign.mock.calls[0][0], 'http://localhost')
+    expect(target.searchParams.get('mode')).toBe(expected)
   })
 })

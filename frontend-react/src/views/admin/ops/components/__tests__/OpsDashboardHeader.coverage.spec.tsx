@@ -9,7 +9,7 @@ vi.mock('@/api/admin', () => ({ adminAPI: { groups: { getAll: api.groups } } }))
 vi.mock('@/api/admin/ops', () => ({ default: { getRealtimeTrafficSummary: api.realtime }, opsAPI: { getRealtimeTrafficSummary: api.realtime } }))
 vi.mock('@/lib/vueCompatServices', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/vueCompatServices')>()), useAdminSettingsStore: () => settings }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))
-vi.mock('i18next', () => ({ default: { t: (key: string) => key, resolvedLanguage: 'en', language: 'en', exists: () => true, getResource: () => undefined } }))
+vi.mock('i18next', () => ({ default: { t: (key: string, options?: { count?: unknown }) => key === 'admin.ops.outputTpsSamples' ? `${key}:${options?.count}` : key, resolvedLanguage: 'en', language: 'en', exists: () => true, getResource: () => undefined } }))
 
 const richOverview: OpsDashboardOverview = {
   start_time: '', end_time: '', platform: '', health_score: 88,
@@ -184,7 +184,7 @@ describe('OpsDashboardHeader controls and layout modes', () => {
     expect(onAlertRules).toHaveBeenCalledTimes(1)
     expect(onSettings).toHaveBeenCalledTimes(1)
     expect(onFullscreen).toHaveBeenCalledTimes(1)
-    expect(screen.getByText('admin.ops.outputTpsSamples')).toBeInTheDocument()
+    expect(screen.getByTestId('output-tps-samples')).toHaveTextContent('admin.ops.outputTpsSamples:100')
     await act(async () => { fireEvent.click(screen.getByTitle('common.refresh')) })
     await waitFor(() => expect(onRefresh).toHaveBeenCalledTimes(1))
     expect(api.realtime.mock.calls.length).toBeGreaterThanOrEqual(2)
@@ -240,5 +240,51 @@ describe('OpsDashboardHeader controls and layout modes', () => {
     view.rerender(<OpsDashboardHeader {...baseProps} overview={richOverview} autoRefreshEnabled autoRefreshCountdown={0} />)
     await waitFor(() => expect(api.realtime).toHaveBeenCalledTimes(2))
     expect(screen.getByText('7.3')).toBeInTheDocument()
+  })
+
+  // Output TPS: per-request percentiles and samples stay separate from the traffic TPS card.
+  it('shows per-request P50, slower-tail percentiles and sample count separately from traffic TPS', () => {
+    const view = renderHeader({
+      overview: overview({
+        tps: { current: 242.7, peak: 242.7, avg: 242.7 },
+        output_tps: { p5: 2.35, p10: 3.7, p50: 55, avg: 277.75, sample_count: 4 },
+      }),
+    })
+    const card = screen.getByTestId('output-tps-card')
+    expect(within(card).getByTestId('output-tps-p50')).toHaveTextContent('55')
+    expect(within(card).getByTestId('output-tps-p5')).toHaveTextContent('2.4')
+    expect(within(card).getByTestId('output-tps-p10')).toHaveTextContent('3.7')
+    expect(within(card).getByTestId('output-tps-avg')).toHaveTextContent('278')
+    expect(card).toHaveTextContent('admin.ops.outputTpsSamples:4')
+    expect(card).toHaveTextContent('tok/s (P50)')
+    expect(card).not.toHaveTextContent('242.7')
+    view.rerender(<OpsDashboardHeader {...baseProps} overview={overview({
+      fullscreen: true,
+      output_tps: { p5: 0.01, p10: 0.02, p50: 0.04, avg: 0.05, sample_count: 1 },
+    } as Partial<OpsDashboardOverview>)} fullscreen />)
+    expect(screen.getByTestId('output-tps-p50')).toHaveTextContent('0.04')
+    expect(screen.getByTestId('output-tps-samples')).toHaveTextContent('admin.ops.outputTpsSamples:1')
+  })
+
+  // Boundary: missing output TPS snapshots render unavailable values instead of zero.
+  it.each([
+    undefined,
+    null,
+    { p5: null, p10: null, p50: null, avg: null, sample_count: 0 },
+  ])('shows missing output TPS as unavailable, not zero: %s', outputTps => {
+    renderHeader({ overview: overview({ output_tps: outputTps as OpsDashboardOverview['output_tps'] }) })
+    for (const metric of ['p5', 'p10', 'p50', 'avg']) {
+      expect(screen.getByTestId(`output-tps-${metric}`)).toHaveTextContent('—')
+    }
+    expect(screen.getByTestId('output-tps-samples')).toHaveTextContent(outputTps == null ? 'admin.ops.outputTpsSamples:—' : 'admin.ops.outputTpsSamples:0')
+  })
+
+  // Layout: the six system health cards sit inside the left column under the overview card.
+  it('embeds the 6 system health cards inside the left column under the overview card', () => {
+    renderHeader()
+    const overviewCard = screen.getByTestId('ops-overview-card')
+    const systemGrid = screen.getByTestId('ops-system-health-grid')
+    expect(overviewCard.parentElement).toBe(systemGrid.parentElement)
+    expect(systemGrid.querySelectorAll('.surface-subcard')).toHaveLength(6)
   })
 })

@@ -15,7 +15,7 @@ vi.mock('../HelpTooltip', () => ({ HelpTooltip: () => null }))
 vi.mock('../CNProviderQuotaCell', () => ({ CNProviderQuotaCell: () => <div data-testid="cn-quota-cell" /> }))
 vi.mock('../CNProviderBalanceCell', () => ({ CNProviderBalanceCell: () => <div data-testid="cn-balance-cell" /> }))
 vi.mock('../OllamaCloudUsageCell', () => ({ OllamaCloudUsageCell: ({ account, onUpdated }: { account: Account; onUpdated: (usage: NonNullable<Account['ollama_cloud_usage']>) => void }) => <button data-testid="embedded-ollama" onClick={() => onUpdated({ ...account.ollama_cloud_usage!, auto_refresh_enabled: false })}>ollama</button> }))
-vi.mock('../UsageProgressBar', () => ({ UsageProgressBar: ({ label, utilization, resetsAt, windowStats, estimatedTotalCost, remainingCapacity }: { label: string; utilization: number; resetsAt?: string | null; windowStats?: { tokens: number }; estimatedTotalCost?: number | null; remainingCapacity?: boolean }) => <div data-testid="bar" data-label={label} data-utilization={utilization} data-resets-at={resetsAt ?? ''} data-estimate={estimatedTotalCost ?? 'none'} data-remaining={String(!!remainingCapacity)} data-tokens={windowStats?.tokens ?? 'none'}>{label}|{estimatedTotalCost ?? 'none'}</div> }))
+vi.mock('../UsageProgressBar', () => ({ UsageProgressBar: ({ label, utilization, resetsAt, windowStats, estimatedTotalCost, remainingCapacity, color }: { label: string; utilization: number; resetsAt?: string | null; windowStats?: { tokens: number }; estimatedTotalCost?: number | null; remainingCapacity?: boolean; color?: string }) => <div data-testid="bar" data-label={label} data-utilization={utilization} data-resets-at={resetsAt ?? ''} data-estimate={estimatedTotalCost ?? 'none'} data-remaining={String(!!remainingCapacity)} data-tokens={windowStats?.tokens ?? 'none'} data-color={color ?? ''}>{label}|{estimatedTotalCost ?? 'none'}</div> }))
 
 const getUsage = vi.mocked(accountsAPI.getUsage)
 const makeAccount = (overrides: Partial<Account> = {}): Account => ({ id: 1, name: 'account', platform: 'antigravity', type: 'oauth', proxy_id: null, concurrency: 1, priority: 1, status: 'active', error_message: null, last_used_at: null, expires_at: null, auto_pause_on_expired: true, created_at: '2026-03-15T00:00:00Z', updated_at: '2026-03-15T00:00:00Z', schedulable: true, rate_limited_at: null, rate_limit_reset_at: null, overload_until: null, temp_unschedulable_until: null, temp_unschedulable_reason: null, session_window_start: null, session_window_end: null, session_window_status: null, ...overrides } as Account)
@@ -100,6 +100,29 @@ describe('AccountUsageCell provider branch parity', () => {
     render(<AccountUsageCell account={makeAccount({ id: 9100, platform: 'ollama_cloud', type: 'apikey', ollama_cloud_usage: ollama(9100) })} />)
     expect(screen.getByTestId('embedded-ollama')).toBeVisible()
     expect(screen.queryByTestId('cn-quota-cell')).toBeNull(); expect(screen.queryByTestId('cn-balance-cell')).toBeNull()
+    expect(getUsage).not.toHaveBeenCalled()
+  })
+
+  it('renders eligible Ollama Cloud state and forwards query updates', () => {
+    const updated = vi.fn()
+    render(<AccountUsageCell account={makeAccount({ id: 9001, platform: 'openai', type: 'apikey', ollama_cloud_usage: ollama(9001) })} onAccountUpdated={updated} />)
+    expect(screen.getByTestId('embedded-ollama')).toBeVisible()
+    expect(getUsage).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByTestId('embedded-ollama'))
+    expect(updated).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 9001, ollama_cloud_usage: expect.objectContaining({ auto_refresh_enabled: false }) }))
+  })
+
+  it('renders a placeholder for Ollama Cloud API keys without usage state', () => {
+    render(<AccountUsageCell account={makeAccount({ id: 9101, platform: 'ollama_cloud', type: 'apikey' })} />)
+    expect(screen.queryByTestId('embedded-ollama')).toBeNull()
+    expect(screen.queryByTestId('cn-quota-cell')).toBeNull(); expect(screen.queryByTestId('cn-balance-cell')).toBeNull()
+    expect(screen.getByText('-')).toBeVisible()
+    expect(getUsage).not.toHaveBeenCalled()
+  })
+
+  it('renders OllamaCloudUsageCell for ineligible Ollama Cloud API keys to show the reason', () => {
+    render(<AccountUsageCell account={makeAccount({ id: 9102, platform: 'ollama_cloud', type: 'apikey', ollama_cloud_usage: { ...ollama(9102, false), eligible_reason: 'unsupported_base_url' } as NonNullable<Account['ollama_cloud_usage']> })} />)
+    expect(screen.getByTestId('embedded-ollama')).toBeVisible()
     expect(getUsage).not.toHaveBeenCalled()
   })
 
@@ -547,6 +570,32 @@ describe('AccountUsageCell Gemini, Antigravity and lifecycle edges', () => {
     render(<AccountUsageCell account={makeAccount({ id: 7201, platform: 'anthropic', type: 'apikey', quota_daily_limit: 10, quota_daily_used: 5, quota_weekly_limit: 20, quota_weekly_used: 5, extra: { quota_daily_reset_mode: 'fixed', quota_daily_reset_at: '2026-12-01T00:00:00Z', quota_weekly_reset_mode: 'fixed', quota_weekly_reset_at: '2026-12-08T00:00:00Z' } })} />)
     expect(bar('1d').dataset.resetsAt).toBe('2026-12-01T00:00:00Z')
     expect(bar('7d').dataset.resetsAt).toBe('2026-12-08T00:00:00Z')
+  })
+
+  it('renders API key local quota bars with fixed and rolling reset times', () => {
+    const dailyResetAt = '2026-12-20T03:00:00Z'
+    const weeklyStart = '2026-12-15T00:00:00Z'
+    render(<AccountUsageCell account={makeAccount({
+      id: 9300,
+      platform: 'openai',
+      type: 'apikey',
+      quota_daily_limit: 10,
+      quota_daily_used: 5,
+      quota_weekly_limit: 20,
+      quota_weekly_used: 10,
+      quota_limit: 100,
+      quota_used: 40,
+      extra: { quota_daily_reset_mode: 'fixed', quota_daily_reset_at: dailyResetAt, quota_weekly_start: weeklyStart },
+    })} />)
+    expect(bar('1d').dataset.utilization).toBe('50')
+    expect(bar('1d').dataset.resetsAt).toBe(dailyResetAt)
+    expect(bar('1d').dataset.color).toBe('indigo')
+    expect(bar('7d').dataset.utilization).toBe('50')
+    expect(bar('7d').dataset.resetsAt).toBe(new Date(new Date(weeklyStart).getTime() + 7 * 24 * 3600 * 1000).toISOString())
+    expect(bar('7d').dataset.color).toBe('emerald')
+    expect(bar('total').dataset.utilization).toBe('40')
+    expect(bar('total').dataset.resetsAt).toBe('')
+    expect(bar('total').dataset.color).toBe('purple')
   })
 
   it('renders a placeholder for an OAuth platform without a dedicated usage panel', () => {

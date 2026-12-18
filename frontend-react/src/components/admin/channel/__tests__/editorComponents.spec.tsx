@@ -193,6 +193,35 @@ describe('ModelTagInput', () => {
     expect(update).toHaveBeenLastCalledWith(['b'])
   })
 
+  it.each([false, true])('allows leaving an empty input with Tab (shift: %s)', (shiftKey) => {
+    const update = vi.fn()
+    render(<ModelTagInput models={['gpt-4o']} onUpdateModels={update} />)
+    const input = screen.getByRole('textbox')
+    expect(fireEvent.keyDown(input, { key: 'Tab', shiftKey })).toBe(true)
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('allows leaving a whitespace-only input', async () => {
+    const update = vi.fn()
+    render(<ModelTagInput models={[]} onUpdateModels={update} />)
+    const input = screen.getByRole('textbox')
+    await change(input, '   ')
+    expect(fireEvent.keyDown(input, { key: 'Tab' })).toBe(true)
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('still commits a pending model with Tab, then allows the next Tab to leave', async () => {
+    const update = vi.fn()
+    const { rerender } = render(<ModelTagInput models={['gpt-4o']} onUpdateModels={update} />)
+    const input = screen.getByRole('textbox')
+    await change(input, 'gpt-4.1')
+    expect(fireEvent.keyDown(input, { key: 'Tab' })).toBe(false)
+    expect(update).toHaveBeenLastCalledWith(['gpt-4o', 'gpt-4.1'])
+    expect(input).toHaveValue('')
+    rerender(<ModelTagInput models={['gpt-4o', 'gpt-4.1']} onUpdateModels={update} />)
+    expect(fireEvent.keyDown(input, { key: 'Tab' })).toBe(true)
+  })
+
   it('handles batch paste, deduplicates and ignores empty input', async () => {
     const update = vi.fn()
     render(<ModelTagInput models={['a']} onUpdateModels={update} platform="openai" />)

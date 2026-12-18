@@ -236,19 +236,21 @@ describe('AccountTestModal', () => {
     await waitFor(() => expect(screen.getByRole('combobox')).toHaveTextContent('Previous account model'))
     view.rerender(<AccountTestModal show={false} account={account({ id: 74, platform: 'anthropic', type: 'oauth' })} />)
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     if (scenario === 'empty') getAvailableModels.mockResolvedValueOnce([])
     else {
-      vi.spyOn(console, 'error').mockImplementation(() => undefined)
       getAvailableModels.mockRejectedValueOnce(new Error('Catalog unavailable'))
     }
     view.rerender(<AccountTestModal show account={account({ id: 75, platform: 'deepseek', type: 'oauth' })} />)
     await waitFor(() => expect(getAvailableModels).toHaveBeenLastCalledWith(75))
     await waitFor(() => expect(screen.queryByText('Previous account model')).not.toBeInTheDocument())
+    if (scenario === 'error') expect(errorSpy).toHaveBeenCalled()
     fireEvent.click(screen.getByRole('combobox'))
     expect(screen.queryAllByRole('option')).toHaveLength(0)
     expect(startButton()).toBeDisabled()
     fireEvent.click(startButton())
     expect(fetch).not.toHaveBeenCalled()
+    errorSpy.mockRestore()
   })
 
   it('prevents duplicate starts while a request is connecting', async () => {
@@ -308,6 +310,42 @@ describe('AccountTestModal', () => {
     expect(await screen.findByText('upstream failed')).toBeInTheDocument()
     expect(screen.getByText('partial answer')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'admin.accounts.retry' })).toBeEnabled()
+    fireEvent.click(screen.getByTitle('admin.accounts.copyOutput'))
+    expect(copyToClipboard).toHaveBeenCalledWith(expect.stringContaining('partial answer'), 'admin.accounts.outputCopied')
+  })
+
+  it('renders Chat Completions path status from test SSE and clears state on reopen', async () => {
+    getAvailableModels.mockResolvedValue([{ id: 'gpt-5.4', display_name: 'GPT-5.4' }])
+    vi.mocked(fetch).mockResolvedValueOnce(sse(
+      { type: 'test_start', model: 'gpt-5.4' },
+      { type: 'content', text: 'streamed answer' },
+      { type: 'image', image_url: 'data:image/png;base64,AA==', mime_type: 'image/png' },
+      { type: 'status', text: 'Verified via /v1/chat/completions' },
+      { type: 'test_complete', success: true },
+    ))
+    const view = await openModal(account({ platform: 'openai', type: 'oauth' }))
+    fireEvent.click(startButton())
+    await screen.findByText('admin.accounts.testCompleted')
+    expect(screen.getByText('admin.accounts.usingModel')).toBeInTheDocument()
+    expect(screen.getByText('streamed answer')).toBeInTheDocument()
+    expect(screen.getByText('Verified via /v1/chat/completions')).toBeInTheDocument()
+    expect(screen.getByText('admin.accounts.imageReceived')).toBeInTheDocument()
+    expect(screen.getByAltText('admin.accounts.imagePreviewAlt')).toHaveAttribute('src', 'data:image/png;base64,AA==')
+    view.rerender(<AccountTestModal show={false} account={account({ platform: 'openai', type: 'oauth' })} />)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    view.rerender(<AccountTestModal show account={account({ platform: 'openai', type: 'oauth' })} />)
+    await waitFor(() => expect(getAvailableModels).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.getAllByRole('combobox')[0]).not.toHaveAttribute('aria-disabled', 'true'))
+    expect(screen.queryByText('streamed answer')).not.toBeInTheDocument()
+    expect(screen.queryByAltText('admin.accounts.imagePreviewAlt')).not.toBeInTheDocument()
+  })
+
+  it('returns to idle when the test fetch aborts', async () => {
+    vi.mocked(fetch).mockRejectedValueOnce(new DOMException('Aborted', 'AbortError'))
+    await openModal()
+    fireEvent.click(startButton())
+    expect(await screen.findByText('admin.accounts.readyToTest')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'admin.accounts.startTest' })).toBeEnabled()
   })
 
   it('surfaces an unsuccessful test completion and keeps its partial content', async () => {

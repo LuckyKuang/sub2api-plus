@@ -206,4 +206,89 @@ describe('PluginsPage request-only role configuration', () => {
     await waitFor(() => expect(api.toast).toHaveBeenCalledWith('error', 'save denied'))
     expect(screen.getByTestId('plugin-role-name')).toBeInTheDocument()
   })
+
+  it('selects a coding assistant group from the searchable list and saves its ID with the prompts', async () => {
+    api.list.mockResolvedValue([rolePlugin()])
+    api.all.mockResolvedValue([{ id: 7, name: 'Alpha' }, { id: 23, name: 'Beta' }])
+    api.getConfig.mockResolvedValue({ prompt: 'Common', platform_overrides: { stepfun: 'StepFun' } })
+    renderWithQuery(<PluginsPage />)
+    await screen.findByText('Role plugin')
+    await click(screen.getByRole('button', { name: 'admin.plugins.configure' }))
+    const whitelist = await screen.findByTestId('plugin-role-group-whitelist')
+    expect(whitelist).toHaveTextContent('admin.plugins.roleGroupWhitelistEmpty')
+    await click(whitelist.querySelector('button')!)
+    const panel = await screen.findByRole('dialog', { name: 'admin.plugins.roleSelectGroups' })
+    const search = panel.querySelector('input[type="search"]') as HTMLInputElement
+    await change(search, 'beta')
+    const choices = panel.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')
+    expect(choices).toHaveLength(1)
+    expect(choices[0]!.getAttribute('aria-label')).toBe('Beta')
+    await click(choices[0]!)
+    expect(whitelist).toHaveTextContent('admin.plugins.roleGroupWhitelistHint')
+    await click(screen.getByTestId('plugin-request-config-save'))
+    await waitFor(() => expect(api.saveConfig).toHaveBeenCalledWith(9, { prompt: 'Common', platform_overrides: { stepfun: 'StepFun' }, group_ids: [23] }))
+  })
+
+  it('loads and clears a saved coding assistant group without deleting the saved prompts', async () => {
+    api.list.mockResolvedValue([rolePlugin()])
+    api.all.mockResolvedValue([{ id: 7, name: 'Alpha' }])
+    api.getConfig.mockResolvedValue({ prompt: 'Common', platform_overrides: { stepfun: 'StepFun' }, group_ids: [7] })
+    renderWithQuery(<PluginsPage />)
+    await screen.findByText('Role plugin')
+    await click(screen.getByRole('button', { name: 'admin.plugins.configure' }))
+    const whitelist = await screen.findByTestId('plugin-role-group-whitelist')
+    expect(whitelist.querySelector('button')).toHaveTextContent('Alpha')
+    await click(whitelist.querySelector('button')!)
+    const panel = await screen.findByRole('dialog', { name: 'admin.plugins.roleSelectGroups' })
+    const option = panel.querySelector<HTMLInputElement>('input[type="checkbox"]')!
+    expect(option.checked).toBe(true)
+    await click(option)
+    expect(whitelist).toHaveTextContent('admin.plugins.roleGroupWhitelistEmpty')
+    await click(screen.getByTestId('plugin-request-config-save'))
+    await waitFor(() => expect(api.saveConfig).toHaveBeenCalledWith(9, { prompt: 'Common', platform_overrides: { stepfun: 'StepFun' }, group_ids: [] }))
+  })
+
+  it('lets a user remove an explicit empty account override and retain an untouched legacy prompt', async () => {
+    api.list.mockResolvedValue([{ ...rolePlugin(), manifest: { capabilities: [
+      { id: 'request.instructions.prepend.v1', platform: 'openai', account_type: 'oauth' },
+      { id: 'request.instructions.prepend.v1', platform: 'deepseek', account_type: 'oauth' },
+      { id: 'request.instructions.prepend.v1', platform: 'deepseek', account_type: 'api_key' },
+    ] } }])
+    api.getConfig.mockResolvedValue({ default_text: 'Legacy default', account_overrides: [{ platform: 'deepseek', account_type: 'api_key', text: '' }] })
+    renderWithQuery(<PluginsPage />)
+    await screen.findByText('Role plugin')
+    await click(screen.getByRole('button', { name: 'admin.plugins.configure' }))
+    const platformSelect = document.querySelector('#plugin-role-platform') as HTMLElement
+    await click(platformSelect)
+    await click(await screen.findByRole('option', { name: /DeepSeek/i }))
+    const scopeSelect = document.querySelector('#plugin-role-scope') as HTMLElement
+    await click(scopeSelect)
+    await click(await screen.findByRole('option', { name: 'admin.plugins.roleAccountTypes.api_key' }))
+    const override = screen.getByRole('checkbox') as HTMLInputElement
+    expect(override.checked).toBe(true)
+    expect(screen.getByTestId('plugin-role-scoped-prompt')).toHaveValue('')
+    await click(override)
+    expect(screen.queryByTestId('plugin-role-scoped-prompt')).not.toBeInTheDocument()
+    await click(screen.getByTestId('plugin-request-config-save'))
+    await waitFor(() => expect(api.saveConfig).toHaveBeenCalledWith(9, { default_text: 'Legacy default', account_overrides: [] }))
+  })
+
+  it('handles blocked and cancelled step-up on mutations without reporting success', async () => {
+    const { StepUpCancelledError } = await import('../stepUp')
+    renderWithQuery(<PluginsPage />)
+    await screen.findByText('Transport')
+    api.enable.mockRejectedValueOnce({ code: 'STEP_UP_TOTP_NOT_ENABLED' })
+    await click(screen.getByText('admin.plugins.enable'))
+    await waitFor(() => expect(api.toast).toHaveBeenCalledWith('error', 'stepUp.notEnabled'))
+    expect(api.toast).not.toHaveBeenCalledWith('success', 'admin.plugins.enableSuccess')
+    api.toast.mockClear()
+    api.enable.mockRejectedValueOnce({ code: 'STEP_UP_ADMIN_API_KEY_FORBIDDEN' })
+    await click(screen.getByText('admin.plugins.enable'))
+    await waitFor(() => expect(api.toast).toHaveBeenCalledWith('error', 'stepUp.adminApiKeyForbidden'))
+    api.toast.mockClear()
+    api.enable.mockRejectedValueOnce(new StepUpCancelledError())
+    await click(screen.getByText('admin.plugins.enable'))
+    await waitFor(() => expect(api.enable).toHaveBeenCalledTimes(3))
+    expect(api.toast).not.toHaveBeenCalled()
+  })
 })

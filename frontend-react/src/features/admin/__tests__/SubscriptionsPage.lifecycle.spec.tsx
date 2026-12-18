@@ -16,12 +16,13 @@ vi.mock('@/api/admin/users', () => ({ default: usersAPI }))
 vi.mock('@/api/admin/usage', () => ({ default: usageAPI }))
 vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: { getState: () => ({ user: { id: 99 } }) } }))
+const publicSettings = vi.hoisted(() => ({ server_timezone: 'UTC' as string | undefined }))
 vi.mock('@/stores/app', () => {
-  const state = { showToast: toast, cachedPublicSettings: { server_timezone: 'UTC' } }
+  const state = { showToast: toast, cachedPublicSettings: publicSettings }
   return { useAppStore: Object.assign((selector: (value: typeof state) => unknown) => selector(state), { getState: () => state }) }
 })
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))
-vi.mock('@/components/common/DateTimePicker', () => ({ DateTimePicker: ({ value, onChange, 'aria-label': label }: { value: string; onChange: (value: string) => void; 'aria-label': string }) => <input aria-label={label} value={value} onChange={event => onChange(event.target.value)} /> }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string; id?: number }) => key === 'admin.redeem.userPrefix' ? `User #${options?.id}` : options?.defaultValue ?? key }) }))
+vi.mock('@/components/common/DateTimePicker', () => ({ DateTimePicker: ({ value, onChange, 'aria-label': label, max }: { value: string; onChange: (value: string) => void; 'aria-label': string; max?: string }) => <input aria-label={label} value={value} max={max} onChange={event => onChange(event.target.value)} /> }))
 
 function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>{children}</QueryClientProvider>
@@ -52,6 +53,7 @@ function record(name: string) { return screen.getByText(name).closest('tr') as H
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
+  publicSettings.server_timezone = 'UTC'
   subscriptionsAPI.list.mockResolvedValue({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 })
   subscriptionsAPI.getById.mockResolvedValue(row)
   subscriptionsAPI.getProgress.mockResolvedValue({ five_hour: null, daily: null, weekly: null, monthly: null })
@@ -313,7 +315,7 @@ describe('subscription filters, guide, formatting and bulk controls', () => {
     expect(screen.getByText('admin.subscriptions.daysRemaining')).toBeInTheDocument()
     expect(screen.getAllByText('admin.subscriptions.hoursMinutesRemaining')).toHaveLength(2)
     expect(screen.getAllByText('admin.subscriptions.minutesRemaining')).toHaveLength(1)
-    expect(screen.getByText('admin.redeem.userPrefix')).toBeInTheDocument()
+    expect(screen.getByText('User #99')).toBeInTheDocument()
     expect(screen.getAllByText('admin.subscriptions.noExpiration').length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText('admin.subscriptions.windowNotActive').length).toBeGreaterThanOrEqual(1)
   })
@@ -441,5 +443,259 @@ describe('subscription filters, guide, formatting and bulk controls', () => {
     const removeButton = within(assignDialog).getByRole('button', { name: 'admin.subscriptions.batchAssign.removeUser' })
     await user.click(removeButton)
     expect(assignDialog.querySelector('[data-test="assign-users"]')).toBeNull()
+  })
+
+  async function openAdjust(overrides: Record<string, unknown> = {}) {
+    const planGroup = { ...group, five_hour_limit_usd: null, daily_limit_usd: 15, weekly_limit_usd: 75, monthly_limit_usd: 250 }
+    subscriptionsAPI.list.mockResolvedValue({ items: [{ ...row, group: planGroup, ...overrides }], total: 1, page: 1, page_size: 20, pages: 1 })
+    const user = userEvent.setup()
+    render(<SubscriptionsPage />, { wrapper })
+    await screen.findByText('user@example.com')
+    await user.click(document.querySelector<HTMLButtonElement>('[data-test="adjust-subscription"]')!)
+    await user.click(screen.getByRole('combobox', { name: 'admin.subscriptions.form.adjustMode' }))
+    await user.click(await screen.findByRole('option', { name: 'admin.subscriptions.expiryModeWindows' }))
+    return user
+  }
+  const pad = (value: number) => String(value).padStart(2, '0')
+  const toLocal = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+
+  // Boundary: only windows configured by the plan are offered, capped by the subscription expiry.
+  it('offers only the reset times the plan configures', async () => {
+    await openAdjust()
+    expect(document.querySelector('[aria-label="admin.subscriptions.form.fiveHourReset"]')).toBeNull()
+    for (const window of ['daily', 'weekly', 'monthly']) expect(document.querySelector(`[aria-label="admin.subscriptions.form.${window}Reset"]`)).not.toBeNull()
+    expect(document.querySelector('[aria-label="admin.subscriptions.form.weeklyReset"]')).toHaveAttribute('max')
+  })
+
+  // Boundary: a reset time at or beyond the subscription expiry is refused without writing.
+  it('refuses a reset time beyond the subscription expiry', async () => {
+    const user = await openAdjust({ expires_at: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString() })
+    const beyond = new Date(Date.now() + 300 * 24 * 60 * 60 * 1000)
+    fireEvent.change(document.querySelector('[aria-label="admin.subscriptions.form.weeklyReset"]')!, { target: { value: toLocal(beyond) } })
+    fireEvent.submit(document.querySelector<HTMLFormElement>('#extend-subscription-form')!)
+    expect(toast).toHaveBeenCalledWith('error', 'admin.subscriptions.resetAfterExpiry')
+    expect(subscriptionsAPI.extend).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(user).toBeDefined()
+  })
+
+  // Success: configured windows pre-fill only future reset anchors; stale/past anchors stay empty.
+  it('pre-fills the reset time each configured window already has', async () => {
+    const dailyReset = new Date(Date.now() + 6 * 60 * 60 * 1000); dailyReset.setMilliseconds(0)
+    const monthlyReset = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000); monthlyReset.setMilliseconds(0)
+    subscriptionsAPI.getProgress.mockResolvedValue({
+      daily: { resets_at: dailyReset.toISOString() }, weekly: null, monthly: { resets_at: monthlyReset.toISOString() }, five_hour: null,
+    })
+    await openAdjust()
+    const daily = document.querySelector<HTMLInputElement>('[aria-label="admin.subscriptions.form.dailyReset"]')!
+    const monthly = document.querySelector<HTMLInputElement>('[aria-label="admin.subscriptions.form.monthlyReset"]')!
+    const weekly = document.querySelector<HTMLInputElement>('[aria-label="admin.subscriptions.form.weeklyReset"]')!
+    expect(new Date(daily.value).getTime()).toBe(dailyReset.getTime())
+    expect(new Date(monthly.value).getTime()).toBe(monthlyReset.getTime())
+    expect(weekly.value).toBe('')
+  })
+
+  // Cancellation: unfilled reset times are not sent in the adjustment request.
+  it('keeps unfilled reset times untouched', async () => {
+    await openAdjust()
+    const monthlyReset = new Date(Date.now() + 5 * 60 * 60 * 1000); monthlyReset.setMilliseconds(0)
+    fireEvent.change(document.querySelector('[aria-label="admin.subscriptions.form.monthlyReset"]')!, { target: { value: toLocal(monthlyReset) } })
+    fireEvent.submit(document.querySelector<HTMLFormElement>('#extend-subscription-form')!)
+    await waitFor(() => expect(subscriptionsAPI.extend).toHaveBeenCalledExactlyOnceWith(1, { monthly_reset_at: monthlyReset.toISOString() }))
+  })
+
+  // Boundary: an unedited anchor beyond expiry or with finer precision is never resubmitted.
+  it('preserves unedited reset times even when they are beyond expiry or have finer precision', async () => {
+    const dailyReset = new Date(Date.now() + 6 * 60 * 60 * 1000); dailyReset.setMilliseconds(123)
+    const monthlyReset = new Date(Date.now() + 300 * 24 * 60 * 60 * 1000)
+    subscriptionsAPI.getProgress.mockResolvedValue({ daily: { resets_at: dailyReset.toISOString() }, monthly: { resets_at: monthlyReset.toISOString() } })
+    await openAdjust()
+    const weeklyReset = new Date(Date.now() + 3 * 60 * 60 * 1000); weeklyReset.setMilliseconds(0)
+    fireEvent.change(document.querySelector('[aria-label="admin.subscriptions.form.weeklyReset"]')!, { target: { value: toLocal(weeklyReset) } })
+    fireEvent.submit(document.querySelector<HTMLFormElement>('#extend-subscription-form')!)
+    await waitFor(() => expect(subscriptionsAPI.extend).toHaveBeenCalledExactlyOnceWith(1, { weekly_reset_at: weeklyReset.toISOString() }))
+    expect(toast).not.toHaveBeenCalledWith('error', expect.anything())
+  })
+
+  // Failure boundary: unknown or unsupported server timezones defer daily midnight validation to the API.
+  it.each([undefined, 'unsupported/timezone'])('defers daily midnight validation to the API when server timezone is %s', async timezone => {
+    publicSettings.server_timezone = timezone
+    await openAdjust()
+    const reset = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000)
+    reset.setUTCHours(18, 15, 0, 0)
+    fireEvent.change(document.querySelector('[aria-label="admin.subscriptions.form.dailyReset"]')!, { target: { value: toLocal(reset) } })
+    fireEvent.submit(document.querySelector<HTMLFormElement>('#extend-subscription-form')!)
+    await waitFor(() => expect(subscriptionsAPI.extend).toHaveBeenCalledExactlyOnceWith(1, { daily_reset_at: reset.toISOString() }))
+    expect(toast).not.toHaveBeenCalledWith('error', expect.anything())
+  })
+
+  // Side effect: each adjustment direction submits only its own fields.
+  it('keeps each adjustment direction from sending hidden fields', async () => {
+    const user = await openAdjust()
+    await user.click(screen.getByRole('combobox', { name: 'admin.subscriptions.form.adjustMode' }))
+    await user.click(await screen.findByRole('option', { name: 'admin.subscriptions.expiryModeDays' }))
+    fireEvent.change(document.querySelector<HTMLInputElement>('[data-test="extend-days"]')!, { target: { value: '5' } })
+    await user.click(screen.getByRole('combobox', { name: 'admin.subscriptions.form.adjustMode' }))
+    await user.click(await screen.findByRole('option', { name: 'admin.subscriptions.expiryModeWindows' }))
+    expect(document.querySelector('[data-test="extend-days"]')).toBeNull()
+    const weeklyReset = new Date(Date.now() + 3 * 60 * 60 * 1000); weeklyReset.setMilliseconds(0)
+    fireEvent.change(document.querySelector('[aria-label="admin.subscriptions.form.weeklyReset"]')!, { target: { value: toLocal(weeklyReset) } })
+    fireEvent.submit(document.querySelector<HTMLFormElement>('#extend-subscription-form')!)
+    await waitFor(() => expect(subscriptionsAPI.extend).toHaveBeenCalledExactlyOnceWith(1, { weekly_reset_at: weeklyReset.toISOString() }))
+  })
+
+  // Cancellation: filter user search debounces, selects a user and clears the active filter.
+  it('debounces filter user search, selects a user and clears the active filter', async () => {
+    usageAPI.searchUsers.mockResolvedValue([row.user])
+    render(<SubscriptionsPage />, { wrapper })
+    await screen.findByText('user@example.com')
+    const input = screen.getByPlaceholderText('admin.users.searchUsersShort')
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: '  user  ' } })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 250)) })
+    expect(usageAPI.searchUsers).not.toHaveBeenCalled()
+    await waitFor(() => expect(usageAPI.searchUsers).toHaveBeenCalledWith('user'), { timeout: 1500 })
+    const option = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-filter-user-search] button')).find(button => button.textContent?.includes('user@example.com'))!
+    await act(async () => { fireEvent.click(option); await Promise.resolve() })
+    await waitFor(() => expect(subscriptionsAPI.list.mock.calls.at(-1)?.[2]).toMatchObject({ user_id: 7 }))
+    expect(input).toHaveValue('user@example.com')
+    const clear = document.querySelector<HTMLButtonElement>('[data-filter-user-search] button')!
+    await act(async () => { fireEvent.click(clear); await Promise.resolve() })
+    expect(input).toHaveValue('')
+    await act(async () => { fireEvent.click(screen.getByTitle('common.refresh')); await Promise.resolve() })
+    await waitFor(() => expect(subscriptionsAPI.list.mock.calls.at(-1)?.[2]?.user_id).toBeUndefined())
+  })
+
+  // Bulk selection: obsolete list responses are ignored and selections outside the visible rows are dropped.
+  it('ignores an obsolete subscription list response without dropping the visible selection filter', async () => {
+    let resolveFirst!: (value: unknown) => void
+    let resolveSecond!: (value: unknown) => void
+    const first = new Promise(resolve => { resolveFirst = resolve })
+    const second = new Promise(resolve => { resolveSecond = resolve })
+    subscriptionsAPI.list.mockReset()
+    subscriptionsAPI.list.mockResolvedValueOnce({ items: [row, secondRow], total: 2, page: 1, page_size: 20, pages: 1 })
+      .mockReturnValueOnce(first)
+      .mockReturnValueOnce(second)
+    const user = userEvent.setup()
+    render(<SubscriptionsPage />, { wrapper })
+    await screen.findByText('user@example.com')
+    await user.click(screen.getAllByRole('checkbox', { name: 'admin.subscriptions.bulk.selectSubscription' })[0]!)
+    expect(document.querySelector('[data-test="subscription-bulk-actions"]')).not.toBeNull()
+    const refresh = screen.getByTitle('common.refresh')
+    await user.click(refresh)
+    await waitFor(() => expect(subscriptionsAPI.list).toHaveBeenCalledTimes(2))
+    await user.click(refresh)
+    await waitFor(() => expect(subscriptionsAPI.list).toHaveBeenCalledTimes(3))
+    expect(subscriptionsAPI.list.mock.calls[1]?.[3]?.signal.aborted).toBe(true)
+    resolveSecond({ items: [secondRow], total: 1, page: 1, page_size: 20, pages: 1 })
+    await waitFor(() => expect(screen.queryByText('user@example.com')).not.toBeInTheDocument())
+    expect(await screen.findByText('second@example.com')).toBeInTheDocument()
+    expect(document.querySelector('[data-test="subscription-bulk-actions"]')).toBeNull()
+    resolveFirst({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 })
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    expect(screen.getByText('second@example.com')).toBeInTheDocument()
+    expect(screen.queryByText('user@example.com')).not.toBeInTheDocument()
+    expect(toast).not.toHaveBeenCalledWith('error', expect.anything())
+  })
+
+  // Status gating: revoking only disables operations whose target status set is empty.
+  it('disables operations that do not apply to the selected status', async () => {
+    const revoked = { ...row, id: 3, status: 'revoked', user: { ...row.user, id: 9, email: 'revoked@example.com' } }
+    subscriptionsAPI.list.mockResolvedValue({ items: [revoked], total: 1, page: 1, page_size: 20, pages: 1 })
+    const user = userEvent.setup()
+    render(<SubscriptionsPage />, { wrapper })
+    await screen.findByText('revoked@example.com')
+    await user.click(screen.getAllByRole('checkbox', { name: 'admin.subscriptions.bulk.selectSubscription' })[0]!)
+    for (const action of ['extend', 'reset_quota', 'revoke']) {
+      expect(screen.getByRole('button', { name: new RegExp(`admin\\.subscriptions\\.bulk\\.${action}`) })).toBeDisabled()
+    }
+    expect(screen.getByRole('button', { name: /admin\.subscriptions\.bulk\.restore/ })).toBeEnabled()
+    await user.click(screen.getByRole('button', { name: /admin\.subscriptions\.bulk\.restore/ }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('button', { name: 'common.confirm' })).toBeEnabled()
+  })
+
+  // Filtering clears the selection as well as pagination and sorting.
+  it('clears selection when filters change', async () => {
+    const user = userEvent.setup()
+    render(<SubscriptionsPage />, { wrapper })
+    await screen.findByText('user@example.com')
+    await user.click(screen.getAllByRole('checkbox', { name: 'admin.subscriptions.bulk.selectSubscription' })[0]!)
+    expect(document.querySelector('[data-test="subscription-bulk-actions"]')).not.toBeNull()
+    const filterBar = document.querySelector('.filter-bar') as HTMLElement
+    await user.click(within(filterBar).getAllByRole('combobox')[0]!)
+    await user.click(await screen.findByRole('option', { name: 'admin.subscriptions.status.expired' }))
+    await waitFor(() => expect(subscriptionsAPI.list.mock.calls.at(-1)?.[2]).toMatchObject({ status: 'expired' }))
+    expect(document.querySelector('[data-test="subscription-bulk-actions"]')).toBeNull()
+  })
+
+  // Assignment search: current users are queried, trimmed and selected without using deleted-user history search.
+  it('searches current users when assigning a subscription', async () => {
+    usageAPI.searchUsers.mockResolvedValue([{ id: 14, email: 'deleted@example.com', deleted: true }])
+    usersAPI.list.mockResolvedValue({ items: [row.user], total: 1, page: 1, page_size: 30, pages: 1 })
+    const user = await openAssign()
+    const search = screen.getByPlaceholderText('admin.usage.searchUserPlaceholder')
+    fireEvent.focus(search)
+    fireEvent.change(search, { target: { value: '  example.com  ' } })
+    await waitFor(() => expect(usersAPI.list).toHaveBeenCalledWith(1, 30, { search: 'example.com', sort_by: 'email', sort_order: 'asc' }), { timeout: 1500 })
+    expect(usageAPI.searchUsers).not.toHaveBeenCalled()
+    expect(await screen.findByRole('button', { name: /user@example.com/ })).toBeInTheDocument()
+    expect(screen.queryByText(/deleted@example.com/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /user@example.com/ }))
+    expect(search).toHaveValue('user@example.com')
+  })
+
+  // Assignment cancellation: editing the selected user's email clears the selection immediately.
+  it.each(['another', ''])('clears the assignment user immediately when input changes to %j', async keyword => {
+    const user = await openAssign()
+    await searchAndSelectAssignUser(user)
+    await chooseGroup(user)
+    const search = screen.getByPlaceholderText('admin.usage.searchUserPlaceholder')
+    fireEvent.focus(search)
+    fireEvent.change(search, { target: { value: keyword } })
+    fireEvent.submit(document.querySelector<HTMLFormElement>('#assign-subscription-form')!)
+    expect(toast).toHaveBeenCalledWith('error', 'admin.subscriptions.pleaseSelectUser')
+    expect(subscriptionsAPI.assign).not.toHaveBeenCalled()
+    usersAPI.list.mockResolvedValue({ items: [secondRow.user], total: 1, page: 1, page_size: 30, pages: 1 })
+    fireEvent.focus(search)
+    fireEvent.change(search, { target: { value: 'second' } })
+    await user.click(await screen.findByRole('button', { name: /second@example.com/ }))
+    fireEvent.submit(document.querySelector<HTMLFormElement>('#assign-subscription-form')!)
+    await waitFor(() => expect(subscriptionsAPI.assign).toHaveBeenCalledExactlyOnceWith({ user_id: 8, group_id: 3, validity_days: 30 }))
+  })
+
+  // History filter: deleted users returned by usage search stay selectable.
+  it('keeps deleted users available when filtering subscription history', async () => {
+    usageAPI.searchUsers.mockResolvedValue([{ id: 14, email: 'deleted@example.com', deleted: true }])
+    render(<SubscriptionsPage />, { wrapper })
+    await screen.findByText('user@example.com')
+    const input = screen.getByPlaceholderText('admin.users.searchUsersShort')
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: 'deleted' } })
+    await waitFor(() => expect(usageAPI.searchUsers).toHaveBeenCalledWith('deleted'), { timeout: 1500 })
+    expect(usersAPI.list).not.toHaveBeenCalled()
+    const option = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-filter-user-search] button')).find(button => button.textContent?.includes('deleted@example.com'))!
+    fireEvent.click(option)
+    await waitFor(() => expect(subscriptionsAPI.list.mock.calls.at(-1)?.[2]).toMatchObject({ user_id: 14 }))
+  })
+
+  // User links: the email links to that user's filtered usage records.
+  it('renders the user email as a link to that user filtered usage records', async () => {
+    render(<SubscriptionsPage />, { wrapper })
+    await screen.findByText('user@example.com')
+    const link = screen.getByRole('link', { name: 'user@example.com' })
+    expect(link).toHaveAttribute('href', '/admin/usage?user_id=7')
+  })
+
+  // Username mode fallback: a missing username uses the user ID for the same filtered usage link.
+  it('uses the user ID label for the usage link when username mode has no username', async () => {
+    localStorage.setItem('subscription-user-column-mode', 'username')
+    subscriptionsAPI.list.mockResolvedValue({
+      items: [{ ...row, id: 9, user_id: 42, user: { id: 42, email: 'reader@example.com', username: '' } }],
+      total: 1, page: 1, page_size: 20, pages: 1,
+    })
+    render(<SubscriptionsPage />, { wrapper })
+    const link = await screen.findByRole('link', { name: 'User #42' })
+    expect(link).toHaveAttribute('href', '/admin/usage?user_id=42')
   })
 })

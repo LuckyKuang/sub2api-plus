@@ -18,13 +18,14 @@ describe('OpenAIQuotaResetCell parity', () => {
   })
   it('hydrates cached credits without probing and drops expired credits while clamping the count', () => {
     const view = render(<OpenAIQuotaResetCell account={cached(2, [later, future])} />)
-    expect(mocks.refresh).not.toHaveBeenCalled(); expect(screen.getByText('+1')).toBeInTheDocument(); expect(buttons()[1]).toBeEnabled()
-    view.rerender(<OpenAIQuotaResetCell account={cached(1, ['2020-01-01T00:00:00Z'])} />); view.rerender(<OpenAIQuotaResetCell account={cached(1, ['2020-01-01T00:00:00Z'])} key="expired" />); expect(buttons()[1]).toBeDisabled(); expect(screen.queryByText(/expiresAt:/)).not.toBeInTheDocument()
+    expect(mocks.refresh).not.toHaveBeenCalled(); expect(screen.getByText('2')).toBeInTheDocument(); expect(screen.getByText(/expiresAt:/)).toBeInTheDocument(); expect(screen.getByText('+1')).toBeInTheDocument(); expect(buttons()[1]).toBeEnabled()
+    view.rerender(<OpenAIQuotaResetCell account={cached(1, ['2020-01-01T00:00:00Z'])} />); view.rerender(<OpenAIQuotaResetCell account={cached(1, ['2020-01-01T00:00:00Z'])} key="expired" />); expect(buttons()[1]).toBeDisabled(); expect(buttons()[1]).toHaveAttribute('title', 'admin.accounts.openaiQuotaReset.resetTooltipNeedQuery'); expect(screen.queryByText(/expiresAt:/)).not.toBeInTheDocument()
     view.rerender(<OpenAIQuotaResetCell account={cached(3, ['2020-01-01T00:00:00Z', future])} />); expect(screen.getByText('1')).toBeInTheDocument(); expect(screen.queryByText('+1')).not.toBeInTheDocument()
   })
   it('collapses to the earliest expiry, expands all entries including invalid dates, and omits the toggle for one card', async () => {
     mocks.refresh.mockResolvedValue({ rate_limit_reset_credits: { available_count: 3, credits: [{ expires_at: later }, { expires_at: future }, { expires_at: 'not-a-date' }] }, fetched_at: 1, cache_persisted: true })
     const view = render(<OpenAIQuotaResetCell account={account()} />); fireEvent.click(buttons()[0]!); await waitFor(() => expect(screen.getByText('+2')).toBeInTheDocument())
+    expect(screen.getByText(/expiresAt:/)).toBeInTheDocument()
     expect(screen.queryByText('not-a-date')).not.toBeInTheDocument(); expect(screen.getByTestId('reset-credit-expiry-toggle')).toHaveAttribute('aria-expanded', 'false')
     fireEvent.click(screen.getByTestId('reset-credit-expiry-toggle')); expect(screen.getByTestId('reset-credit-expiry-details')).toHaveTextContent('not-a-date'); expect(document.body).not.toHaveTextContent('undefined')
     mocks.refresh.mockResolvedValue({ rate_limit_reset_credits: { available_count: 1, credits: [{ expires_at: future }] }, fetched_at: 1, cache_persisted: true }); view.unmount(); render(<OpenAIQuotaResetCell account={account()} />); fireEvent.click(buttons()[0]!); await waitFor(() => expect(screen.getByText(/expiresAt:/)).toBeInTheDocument()); expect(screen.queryByTestId('reset-credit-expiry-toggle')).not.toBeInTheDocument()
@@ -37,7 +38,13 @@ describe('OpenAIQuotaResetCell parity', () => {
     const recovered = account(); const updated = vi.fn(); mocks.reset.mockResolvedValue({ code: 'success', windows_reset: 1, cache_refreshed, quota: { rate_limit_reset_credits: { available_count: 0, credits: [] }, fetched_at: 1 }, account: recovered, warning_code: cache_refreshed ? undefined : 'reset_credit_cache_refresh_failed' })
     render(<OpenAIQuotaResetCell account={cached(1, [future])} onAccountUpdated={updated} />); await confirm()
     await waitFor(() => expect(mocks.reset).toHaveBeenCalledExactlyOnceWith(1)); expect(mocks.refresh).not.toHaveBeenCalled(); expect(screen.getByText(message)).toBeInTheDocument(); expect(updated).toHaveBeenCalledExactlyOnceWith(recovered)
-    if (cache_refreshed) expect(screen.queryByText(/expiresAt:/)).not.toBeInTheDocument(); else expect(screen.getByText(/expiresAt:/)).toBeInTheDocument()
+    if (cache_refreshed) expect(screen.queryByText(/expiresAt:/)).not.toBeInTheDocument()
+    else {
+      expect(screen.getByText(/expiresAt:/)).toBeInTheDocument()
+      expect(buttons()[1]).toBeDisabled()
+      expect(buttons()[1]).toHaveAttribute('title', 'admin.accounts.openaiQuotaReset.resetTooltipNeedQuery')
+      expect(buttons()[0]).not.toHaveTextContent('1')
+    }
   })
   it('stops after account recovery failure without returning an account', async () => {
     const updated = vi.fn(); mocks.reset.mockResolvedValue({ code: 'success', windows_reset: 1, cache_refreshed: false, account_state_recovered: false, warning_code: 'account_state_recovery_failed' })

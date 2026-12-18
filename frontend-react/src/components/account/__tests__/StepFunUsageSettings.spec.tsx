@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { getPlatformTagClass, getPlatformTextClass } from '@/components/admin/channel/types'
+import { platformAccentColor } from '@/utils/platformColors'
 import StepFunUsageSettings from '../StepFunUsageSettings'
 
 vi.mock('i18next', () => ({
@@ -54,5 +56,11 @@ describe('StepFunUsageSettings', () => {
     fireEvent.click(screen.getByRole('combobox'))
     fireEvent.click(screen.getByRole('option', { name: 'admin.accounts.cnProviders.stepfun.usageAuto' }))
     expect(screen.getByRole('combobox')).toBeVisible()
+  })
+
+  it('uses the same cyan platform identity in charts and channel pricing', () => {
+    expect(platformAccentColor('stepfun')).toBe('#06b6d4')
+    expect(getPlatformTagClass('stepfun')).toContain('bg-cyan-100')
+    expect(getPlatformTextClass('stepfun')).toContain('text-cyan-700')
   })
 })

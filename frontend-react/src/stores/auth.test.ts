@@ -58,6 +58,13 @@ describe('auth session store', () => {
     expect(localStorage.getItem('auth_token')).toBeNull()
   })
 
+  it('stays unauthenticated during checkAuth when localStorage is empty', () => {
+    useAuthStore.getState().checkAuth()
+    expect(useAuthStore.getState().token).toBeNull()
+    expect(useAuthStore.getState().user).toBeNull()
+    expect(useAuthStore.getState().isAuthenticated).toBe(false)
+  })
+
   it('clears local credentials even when server revocation fails', async () => {
     useAuthStore.getState().setAuthFromResponse(response)
     vi.mocked(authAPI.logout).mockRejectedValue(new Error('offline'))

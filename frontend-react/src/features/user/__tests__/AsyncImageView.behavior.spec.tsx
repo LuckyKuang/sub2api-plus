@@ -1,8 +1,9 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AsyncImageView from '../AsyncImageView'
 import type { ConsoleImageTask } from '@/api/imageTasks'
 import { useAppStore } from '@/stores/app'
+import { adminSupportContext } from '@/utils/adminSupportContext'
 import { deferred, renderUser, testKey } from './helpers'
 
 const mocks = vi.hoisted(() => ({
@@ -72,7 +73,7 @@ beforeEach(() => {
   mocks.download.mockResolvedValue(new Blob(['zip'], { type: 'application/zip' }))
   showError = vi.spyOn(useAppStore.getState(), 'showError')
 })
-afterEach(() => { vi.restoreAllMocks() })
+afterEach(() => { vi.restoreAllMocks(); adminSupportContext.value = null })
 
 function sizedFile(name: string, type: string, size: number) {
   const file = new File(['x'], name, { type })
@@ -415,4 +416,187 @@ describe('AsyncImageView create and edit form validation', () => {
     await waitFor(() => expect(within(dialog).getAllByRole('combobox')).toHaveLength(4))
     expect(dialog.textContent).toContain('1024 x 1024')
   })
+})
+
+describe('AsyncImageView parity lifecycle, thumbnails and read-only assistance', () => {
+  it('uses matching shared Select triggers for the platform and status filters', async () => {
+    await renderUser(<AsyncImageView />)
+    await screen.findByText('broken image')
+    const platform = screen.getByTestId('async-image-platform-filter').querySelector('.select-trigger') as HTMLElement
+    const status = screen.getByTestId('async-image-status-filter').querySelector('.select-trigger') as HTMLElement
+    expect(platform).toBeTruthy()
+    expect(status).toBeTruthy()
+    expect(platform.className).toBe(status.className)
+    expect(platform).toHaveAttribute('role', 'combobox')
+    expect(status).toHaveAttribute('role', 'combobox')
+    expect(platform.querySelector('[role="listbox"]')).toBeNull()
+    expect(platform).toHaveAttribute('aria-label', 'All platforms')
+    expect(status).toHaveAttribute('aria-label', 'All statuses')
+  })
+
+  it.each(['keys', 'filters'])('does not continue initial loading after unmount while %s are pending', async (dependency) => {
+    const pending = deferred<unknown>()
+    if (dependency === 'keys') mocks.keys.mockReturnValueOnce(pending.promise)
+    else mocks.filters.mockReturnValueOnce(pending.promise)
+    const view = await renderUser(<AsyncImageView />)
+    await waitFor(() => expect(dependency === 'keys' ? mocks.keys : mocks.filters).toHaveBeenCalled())
+    expect(mocks.tasks).not.toHaveBeenCalled()
+    view.unmount()
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+    adminSupportContext.value = { actorId: 1, userId: 42 } as never
+    await act(async () => pending.resolve(dependency === 'keys' ? { items: [{ id: 9 }], pages: 2 } : { platforms: ['openai'], models: [] }))
+    await act(async () => { await Promise.resolve() })
+    expect(mocks.keys).toHaveBeenCalledTimes(1)
+    expect(mocks.tasks).not.toHaveBeenCalled()
+    expect(mocks.detail).not.toHaveBeenCalled()
+    expect(showError).not.toHaveBeenCalled()
+  })
+
+  it('discards a pending poll when a newer task list replaces its generation', async () => {
+    const processing = { ...completedTask, id: 'proc', task_id: 'proc', status: 'processing', prompt_preview: 'processing poll' } as ConsoleImageTask
+    const finished = { ...completedTask, id: 'done', task_id: 'done', status: 'completed', prompt_preview: 'finished poll', thumbnail_urls: ['https://img/done'] } as ConsoleImageTask
+    const pending = deferred<ConsoleImageTask>()
+    mocks.tasks.mockResolvedValueOnce({ object: 'list', data: [processing], has_more: false }).mockResolvedValue({ object: 'list', data: [finished], has_more: false })
+    mocks.detail.mockReturnValueOnce(pending.promise)
+    const interval = vi.spyOn(window, 'setTimeout')
+    await renderUser(<AsyncImageView />)
+    await screen.findByText('processing poll')
+    const pollCall = interval.mock.calls.filter(([, delay]) => delay === 3000).at(-1)!
+    act(() => { void (pollCall[0] as () => Promise<void>)() })
+    await waitFor(() => expect(mocks.detail).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByTitle('Refresh'))
+    expect(await screen.findByText('finished poll')).toBeInTheDocument()
+    await act(async () => pending.resolve(processing))
+    expect(screen.getByText('finished poll')).toBeInTheDocument()
+    expect(screen.queryByText('processing poll')).not.toBeInTheDocument()
+    expect(mocks.detail).toHaveBeenCalledTimes(1)
+  }, 15_000)
+
+  it('polls small thumbnails for the list and large thumbnails for an open detail', async () => {
+    const processing = { ...completedTask, id: 'proc', task_id: 'proc', status: 'processing', prompt_preview: 'processing detail' } as ConsoleImageTask
+    const small = 'https://oss.example.test/small.jpg'
+    const large = 'https://oss.example.test/large.jpg'
+    mocks.tasks.mockResolvedValue({ object: 'list', data: [processing], has_more: false })
+    mocks.detail.mockResolvedValueOnce(processing)
+    const interval = vi.spyOn(window, 'setTimeout')
+    await renderUser(<AsyncImageView />)
+    await screen.findByText('processing detail')
+    fireEvent.click(screen.getByTestId('view-task-proc'))
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(mocks.detail).toHaveBeenCalledWith('proc'))
+    mocks.detail.mockImplementation(async (_id: string, variant?: string) => ({
+      ...completedTask, id: 'proc', task_id: 'proc', status: 'completed', prompt_preview: 'processing detail',
+      thumbnail_urls: [variant === 'small' ? small : large], thumbnail_pending: false,
+    }))
+    const pollCall = interval.mock.calls.filter(([, delay]) => delay === 3000).at(-1)!
+    await act(async () => { await (pollCall[0] as () => Promise<void>)() })
+    await waitFor(() => expect(mocks.detail).toHaveBeenCalledWith('proc', 'small'))
+    await waitFor(() => expect(document.querySelector('table img')?.getAttribute('src')).toBe(small))
+    const detailImage = dialog.querySelector('img') as HTMLImageElement
+    expect(detailImage?.getAttribute('src')).toBe(large)
+    fireEvent.error(detailImage)
+    expect(dialog.querySelector('img')).toBeNull()
+    expect(dialog.textContent).toContain('Preview unavailable')
+  }, 15_000)
+
+  it('disables creation while retaining history and failed-task management', async () => {
+    await renderUser(<AsyncImageView canSubmit={false} />)
+    await screen.findByText('broken image')
+    const create = screen.getByRole('button', { name: 'New Task' })
+    expect(create).toBeDisabled()
+    fireEvent.click(create)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByTestId('view-task-image-1')).toBeInTheDocument()
+    expect(screen.getByTestId('delete-task-image-1')).toBeInTheDocument()
+  })
+
+  it('offers the real Composite image key in the creation form', async () => {
+    const compositeKey = { ...imageKey, id: 1475, name: 'images', key: 'sk-composite-test', group: { ...imageKey.group, platform: 'composite', status: 'active', allow_image_generation: true } }
+    mocks.keys.mockResolvedValue({ items: [compositeKey], total: 1, pages: 1 })
+    await renderUser(<AsyncImageView canSubmit />)
+    await screen.findByText('broken image')
+    const dialog = await openCreate()
+    expect(dialog.textContent).not.toContain('No OpenAI or Grok API key with image-generation access is available.')
+    expect(dialog.textContent).toContain('images')
+    expect(mocks.models).toHaveBeenCalledWith('sk-composite-test')
+  })
+
+  it.each([1, 2, 3])('centers the actual result thumbnails for %i images under their heading', async (count) => {
+    const urls = Array.from({ length: count }, (_, index) => `https://images.example.test/${index}.png`)
+    const gridTask = { ...completedTask, id: 'grid', task_id: 'grid', status: 'completed', prompt_preview: 'grid task', thumbnail_urls: urls, thumbnail_pending: false, read_status: 'readable' } as ConsoleImageTask
+    mocks.tasks.mockResolvedValue({ object: 'list', data: [gridTask], has_more: false })
+    await renderUser(<AsyncImageView />)
+    await screen.findByText('grid task')
+    const headers = Array.from(document.querySelectorAll('thead th'))
+    const index = headers.findIndex(cell => cell.textContent?.trim() === 'Result')
+    expect(index).toBeGreaterThanOrEqual(0)
+    expect(headers[index].classList.contains('text-center')).toBe(true)
+    expect(headers[index].querySelector('div')?.classList.contains('justify-center')).toBe(true)
+    const cell = document.querySelectorAll('tbody tr')[0].querySelectorAll('td')[index]
+    expect(cell.classList.contains('text-center')).toBe(true)
+    const images = Array.from(cell.querySelectorAll('img'))
+    expect(images.map(image => image.getAttribute('src'))).toEqual(urls)
+    const gallery = images[0].parentElement!.parentElement!
+    expect(gallery.classList.contains('inline-grid')).toBe(true)
+    expect(gallery.classList.contains(count === 1 ? 'grid-cols-1' : 'grid-cols-2')).toBe(true)
+  })
+
+  it('renders the large thumbnail in details without using the list thumbnail or an original', async () => {
+    const stale = 'https://expired.example/image.png'
+    const fresh = 'https://fresh.example/image.png'
+    const original = 'https://original.example/image.png'
+    const listTask = { ...completedTask, id: 'detail', task_id: 'detail', status: 'completed', prompt_preview: 'detail task', thumbnail_urls: [stale], thumbnail_pending: false, read_status: 'readable' } as ConsoleImageTask
+    mocks.tasks.mockResolvedValue({ object: 'list', data: [listTask], has_more: false })
+    mocks.detail.mockResolvedValue({ ...listTask, archive_status: 'archived', read_status: 'readable', thumbnail_urls: [fresh], image_url: original })
+    await renderUser(<AsyncImageView />)
+    await screen.findByText('detail task')
+    fireEvent.click(screen.getByTestId('view-task-detail'))
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(dialog.querySelector('img')?.getAttribute('src')).toBe(fresh))
+    expect(Array.from(dialog.querySelectorAll('img')).map(image => image.getAttribute('src'))).toEqual([fresh])
+    expect(dialog.innerHTML).not.toContain(original)
+    expect(mocks.detail).toHaveBeenCalledWith('detail')
+  })
+
+  it('allows assistance ZIP downloads without a thumbnail and blocks target mutations', async () => {
+    const seed = await renderUser(<div />)
+    seed.unmount()
+    adminSupportContext.value = { actorId: 1, userId: 42 } as never
+    const assisted = {
+      ...completedTask, id: 'assist', task_id: 'assist', status: 'completed', prompt_preview: 'assisted task',
+      api_key_deleted: true, read_status: 'thumbnail_unavailable', thumbnail_urls: [''], download_available: true,
+      requested_images: 1, actual_images: 1, thumbnail_pending: false,
+    } as ConsoleImageTask
+    mocks.tasks.mockResolvedValue({ object: 'list', data: [assisted, failedTask], has_more: false })
+    mocks.detail.mockResolvedValue(assisted)
+    mocks.download.mockRejectedValueOnce(new Error('ZIP download failed')).mockResolvedValue(new Blob(['zip']))
+    const view = render(<AsyncImageView canSubmit />)
+    await screen.findByText('broken image')
+    expect(mocks.keys).not.toHaveBeenCalled()
+    expect(mocks.filters).toHaveBeenCalled()
+    expect(mocks.tasks).toHaveBeenCalledWith(expect.objectContaining({ offset: 0 }))
+    expect(screen.queryByTestId('async-image-api-key-filter')).not.toBeInTheDocument()
+    expect(screen.getByTestId('async-image-platform-filter')).toBeInTheDocument()
+    expect(screen.getByTestId('async-image-model-filter')).toBeInTheDocument()
+    const deleteButton = screen.getByTestId('delete-task-image-1')
+    expect(deleteButton).toBeDisabled()
+    fireEvent.click(deleteButton)
+    expect(mocks.delete).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'New Task' })).toBeDisabled()
+
+    fireEvent.click(screen.getByTestId('view-task-assist'))
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(mocks.detail).toHaveBeenCalledWith('assist'))
+    expect(dialog.textContent).toContain('Preview unavailable')
+    expect(dialog.querySelectorAll('img')).toHaveLength(0)
+    const download = within(dialog).getByRole('button', { name: 'Download originals' })
+    fireEvent.click(download)
+    await waitFor(() => expect(showError).toHaveBeenCalledWith('ZIP download failed'))
+    expect(mocks.download).toHaveBeenCalledWith('assist')
+    expect(download).toBeEnabled()
+    fireEvent.click(download)
+    await waitFor(() => expect(mocks.download).toHaveBeenCalledTimes(2))
+    expect(download).toBeEnabled()
+    view.unmount()
+  }, 15_000)
 })

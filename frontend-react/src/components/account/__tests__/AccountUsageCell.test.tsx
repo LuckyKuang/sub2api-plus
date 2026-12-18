@@ -220,6 +220,52 @@ describe('AccountUsageCell', () => {
     expect(getUsage).not.toHaveBeenCalled()
   })
 
+  describe('Gemini quota policy details', () => {
+    const geminiAccount = (overrides: Partial<Account>): Account => ({ ...keyAccount, platform: 'gemini', extra: {}, ...overrides } as Account)
+    async function openTooltip(container: HTMLElement) {
+      const trigger = container.querySelector<HTMLElement>('.help-tooltip-trigger')
+      expect(trigger).not.toBeNull()
+      await act(async () => { fireEvent.focus(trigger!) })
+      const tooltip = screen.getByRole('tooltip')
+      expect(tooltip).toBeVisible()
+      return tooltip
+    }
+
+    it.each([
+      [{ oauth_type: 'google_one', tier_id: 'google_ai_ultra' }, 'google one ultra', 'googleOne.channel', 'googleOne.limitsUltra', 'developers.google.com/gemini-code-assist/resources/quotas'],
+      [{ oauth_type: 'google_one', tier_id: 'AI_PREMIUM' }, 'google one pro', 'googleOne.channel', 'googleOne.limitsPro', 'developers.google.com/gemini-code-assist/resources/quotas'],
+      [{ oauth_type: 'code_assist', tier_id: 'gcp_enterprise' }, 'gcp enterprise', 'gcp.channel', 'gcp.limitsEnterprise', 'developers.google.com/gemini-code-assist/resources/quotas'],
+      [{ oauth_type: 'code_assist', tier_id: '' }, 'gcp standard', 'gcp.channel', 'gcp.limitsStandard', 'developers.google.com/gemini-code-assist/resources/quotas'],
+      [{ oauth_type: 'ai_studio', tier_id: 'aistudio_paid' }, 'client paid', 'aiStudio.channel', 'aiStudio.limitsPaid', 'ai.google.dev/pricing'],
+    ] as const)('renders Gemini OAuth %j badge and readable policy details', async (credentials, label, channelKey, limitKey, docsUrl) => {
+      getUsage.mockResolvedValue({ gemini_shared_daily: { utilization: 35, resets_at: '2026-12-19T00:00:00Z' } })
+      const { container } = render(<AccountUsageCell account={geminiAccount({ id: 6200 + label.length, type: 'oauth', credentials: credentials as Account['credentials'] })} />)
+      expect(await screen.findByText(label)).toBeVisible()
+      const tooltip = await openTooltip(container)
+      expect(tooltip).toHaveTextContent(`admin.accounts.gemini.quotaPolicy.rows.${channelKey}`)
+      expect(tooltip).toHaveTextContent(`admin.accounts.gemini.quotaPolicy.rows.${limitKey}`)
+      expect(tooltip.querySelector('a')?.getAttribute('href')).toContain(docsUrl)
+    })
+
+    it('Gemini 官方 API Key 保留 AI Studio 等级与模拟配额', async () => {
+      getUsage.mockResolvedValue({ gemini_pro_daily: { utilization: 20, resets_at: '2026-10-11T07:00:00Z', remaining_seconds: 3600 } })
+      const { container } = render(<AccountUsageCell account={geminiAccount({
+        id: 4003,
+        type: 'apikey',
+        credentials: { base_url: 'https://generativelanguage.googleapis.com', api_key: 'AIza-official', tier_id: 'aistudio_paid' },
+      })} />)
+      expect(await screen.findByText('ai studio paid')).toBeVisible()
+      const tooltip = await openTooltip(container)
+      expect(tooltip).toHaveTextContent('admin.accounts.gemini.quotaPolicy.title')
+      expect(tooltip).toHaveTextContent('admin.accounts.gemini.quotaPolicy.note')
+      expect(tooltip).toHaveTextContent('admin.accounts.gemini.quotaPolicy.rows.aiStudio.channel')
+      expect(tooltip).toHaveTextContent('admin.accounts.gemini.quotaPolicy.rows.aiStudio.limitsPaid')
+      expect(tooltip.querySelector('a')?.getAttribute('href')).toContain('ai.google.dev/pricing')
+      expect(document.body).toHaveTextContent('admin.accounts.gemini.quotaPolicy.simulatedNote')
+      expect(getUsage).toHaveBeenCalledWith(4003)
+    })
+  })
+
   describe('OpenAI quota freshness', () => {
     const openAI = { ...account, platform: 'openai' } as Account
     const observedAt = '2026-11-11T03:33:55Z'
@@ -277,5 +323,53 @@ describe('AccountUsageCell', () => {
       expect(screen.queryByText('0%')).toBeNull()
       expect(screen.queryByText('usage.resetNow')).toBeNull()
     })
+  })
+
+  // Vue AccountUsageCell refresh boundaries: snapshot updates reuse the
+  // passive/source contract and an unrelated prop change must not refetch.
+  it.each([
+    ['anthropic', 'oauth'],
+    ['anthropic', 'setup-token'],
+    ['gemini', 'oauth'],
+    ['gemini', 'apikey'],
+  ] as const)('refreshes %s %s snapshots without forcing upstream reads and reuses the new cache', async (platform, type) => {
+    const id = 98200 + (platform === 'gemini' ? 10 : 0) + (type === 'oauth' ? 1 : 2)
+    const initial = { five_hour: { utilization: 21 }, seven_day: { utilization: 31 }, gemini_shared_daily: { utilization: 31 } } as AccountUsageInfo
+    const refreshed = { five_hour: { utilization: 44 }, seven_day: { utilization: 54 }, gemini_shared_daily: { utilization: 54 } } as AccountUsageInfo
+    getUsage.mockResolvedValueOnce(initial).mockResolvedValueOnce(refreshed)
+    const value = { ...account, id, platform, type, last_used_at: null, extra: {} } as Account
+    const view = render(<AccountUsageCell account={value} />)
+    expect(await screen.findByText(platform === 'anthropic' ? '21%' : '31%')).toBeVisible()
+    expect(getUsage).toHaveBeenCalledTimes(1)
+    const next = { ...value, last_used_at: platform === 'gemini' ? '2026-11-16T10:00:00Z' : null, extra: { passive_usage_7d_utilization: 0.54 } }
+    view.rerender(<AccountUsageCell account={next} />)
+    expect(await screen.findByText('54%')).toBeVisible()
+    expect(getUsage).toHaveBeenCalledTimes(2)
+    expect(getUsage).toHaveBeenLastCalledWith(...(platform === 'anthropic' ? [id, 'passive', false] : [id]))
+    view.rerender(<AccountUsageCell account={{ ...next, updated_at: 'unrelated', current_concurrency: 3 }} />)
+    await act(async () => {})
+    expect(getUsage).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('54%')).toBeVisible()
+  })
+
+  // Vue AccountUsageCell stale active response: switching accounts while a
+  // Claude redemption probe is in flight must not publish its result.
+  it('discards an old account usage response triggered by Claude redemption', async () => {
+    const initial = { source: 'passive', five_hour: { utilization: 12 } } as AccountUsageInfo
+    const active = deferred()
+    const loaded = vi.fn()
+    getUsage.mockResolvedValueOnce(initial)
+    const value = { ...account, id: 9901, platform: 'anthropic', type: 'oauth', extra: {} } as Account
+    const view = render(<AccountUsageCell account={value} onUsageLoaded={loaded} />)
+    expect(await screen.findByText('12%')).toBeVisible()
+    getUsage.mockReturnValueOnce(active.promise)
+    fireEvent.click(screen.getByText('Redeemed'))
+    expect(getUsage).toHaveBeenLastCalledWith(9901, 'active', true)
+    expect(loaded).toHaveBeenCalledTimes(1)
+    getUsage.mockResolvedValueOnce({ source: 'passive', five_hour: { utilization: 5 } } as AccountUsageInfo)
+    view.rerender(<AccountUsageCell account={{ ...value, id: 9902 }} onUsageLoaded={loaded} />)
+    await act(async () => { active.resolve({ source: 'active', five_hour: { utilization: 99 } } as AccountUsageInfo) })
+    expect(loaded).not.toHaveBeenCalledWith(expect.objectContaining({ five_hour: expect.objectContaining({ utilization: 99 }) }))
+    expect(screen.queryByText('99%')).toBeNull()
   })
 })

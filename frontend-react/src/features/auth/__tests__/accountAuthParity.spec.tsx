@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { PublicSettings } from '@/types'
 import { useAppStore } from '@/stores/app'
@@ -108,6 +108,57 @@ describe('account/auth parity scenarios', () => {
     captcha.verify.mockClear(); await u.click(screen.getByRole('button', { name: /passkey/i })); await waitFor(() => expect(captcha.verify).toHaveBeenCalledOnce())
     if (valid) await waitFor(() => expect(mocks.passkey).toHaveBeenCalledWith({ tencent_captcha_ticket: 'ticket-1', tencent_captcha_randstr: '@rand-1' })); else expect(mocks.passkey).not.toHaveBeenCalled()
     await waitFor(() => expect(captcha.reset).toHaveBeenCalled())
+  })
+  it('uses injected public settings to show an enabled promo-code field on first render', () => {
+    mocks.settings.mockReturnValue(new Promise(() => {}))
+    useAppStore.setState({ cachedPublicSettings: { promo_code_enabled: true } as PublicSettings })
+    render(<MemoryRouter><RegisterPage /></MemoryRouter>)
+    expect(document.querySelector('#promo_code')).toBeInTheDocument()
+    useAppStore.getState().clearPublicSettingsCache()
+  })
+  it.each([
+    ['', 'Please confirm your password'],
+    ['different-password', 'Passwords do not match'],
+  ])('blocks invalid confirmation %j before captcha and allows correction', async (confirmation, error) => {
+    settings.turnstile_enabled = false; settings.tencent_captcha_enabled = true; settings.tencent_captcha_app_id = 'app'
+    const toast = toastSpy(); const u = userEvent.setup()
+    await renderWithLocale(<ToastProvider><RegisterPage /></ToastProvider>)
+    await u.type(await screen.findByLabelText(/^Email/), 'user@example.com')
+    await u.type(screen.getByLabelText('Password'), 'secret-123')
+    if (confirmation) await u.type(screen.getByLabelText('Confirm Password'), confirmation)
+    await u.click(screen.getByRole('button', { name: /create account/i }))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('error', error, 5000))
+    expect(screen.getByLabelText('Confirm Password')).toHaveClass('input-error')
+    expect(mocks.register).not.toHaveBeenCalled()
+    expect(captcha.verify).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem('register_data')).toBeNull()
+
+    await u.clear(screen.getByLabelText('Confirm Password'))
+    await u.type(screen.getByLabelText('Confirm Password'), 'secret-123')
+    captcha.verify.mockResolvedValueOnce(null)
+    await u.click(screen.getByRole('button', { name: /create account/i }))
+    await waitFor(() => expect(captcha.verify).toHaveBeenCalledTimes(1))
+    expect(mocks.register).not.toHaveBeenCalled()
+    await u.click(screen.getByRole('button', { name: /create account/i }))
+    await waitFor(() => expect(mocks.register).toHaveBeenCalledWith(expect.objectContaining({
+      email: 'user@example.com', password: 'secret-123',
+      tencent_captcha_ticket: 'ticket-1', tencent_captcha_randstr: '@rand-1',
+    })))
+    expect(screen.getByLabelText('Confirm Password')).not.toHaveClass('input-error')
+  })
+  it('cancels a two-factor challenge without verifying or bypassing verification', async () => {
+    mocks.login.mockResolvedValue({ requires_2fa: true, temp_token: 'temp', user_email_masked: 'u***@example.com' })
+    const login2FA = vi.fn()
+    useAuthStore.setState({ login2FA })
+    const u = userEvent.setup(); await renderWithLocale(<LoginPage />)
+    await u.type(await screen.findByLabelText(/^Email/), 'user@example.com'); await u.type(screen.getByLabelText('Password'), 'secret-123')
+    await u.click(screen.getByRole('button', { name: /^sign in$/i }))
+    const dialog = await screen.findByRole('dialog')
+    expect(useAuthStore.getState().token).toBeNull()
+    await u.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(login2FA).not.toHaveBeenCalled()
+    expect(useAuthStore.getState().token).toBeNull()
   })
 })
 function RegisterPageWrapper() { return <RegisterPage /> }

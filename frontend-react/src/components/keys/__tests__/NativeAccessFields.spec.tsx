@@ -123,6 +123,16 @@ describe('NativeAccessFields', () => {
     expect(screen.queryByTestId('aggregate-native-groups')).not.toBeInTheDocument()
   })
 
+  it('keeps previously saved display preferences native until explicitly enabled', async () => {
+    render(<Harness initialEnabled={false} initialClient="codex" initialEndpoint="/v1/responses" />)
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/groups/1/native-access', expect.objectContaining({ signal: expect.any(AbortSignal) })))
+    expect(screen.getByTestId('composite-conversion-toggle')).not.toBeChecked()
+    expect(screen.queryAllByRole('combobox')).toHaveLength(0)
+    expect(screen.getByTestId('composite-native-mode')).toHaveTextContent('nativeAccess.nativeMode')
+    expect(state()).toEqual({ enabled: false, client: 'codex', endpoint: '/v1/responses' })
+    expect(screen.getAllByText('gpt-6.1-sol').length).toBeGreaterThan(0)
+  })
+
   it('does not request capabilities without a group or aggregate key URL', async () => {
     render(<NativeAccessFields groupId={null} client="" endpoint="" editable={false} />)
 

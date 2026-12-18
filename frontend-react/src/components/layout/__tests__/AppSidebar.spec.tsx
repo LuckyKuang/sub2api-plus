@@ -2,6 +2,9 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { initI18n, setLocale } from '@/i18n'
 import { useAppStore } from '@/stores/app'
 import { useAdminSettingsStore } from '@/stores/adminSettings'
@@ -190,5 +193,53 @@ describe('administrator support account selector', () => {
     mount('/admin/support/users/42/profile')
     expect(screen.getByRole('combobox')).toHaveTextContent('TaylorRead-only assistance · #42')
     expect(screen.getByRole('combobox')).not.toHaveTextContent('You · #1')
+  })
+})
+
+describe('AppSidebar styles', () => {
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
+  const appCss = readFileSync(resolve(root, 'app/app.css'), 'utf8')
+  const consoleCss = readFileSync(resolve(root, 'styles/console.css'), 'utf8')
+
+  it('does not override uploaded SVG fill or stroke colors', () => {
+    const block = appCss.match(/\.sidebar-svg-icon[^{]*\{[^}]*\}/)?.[0] ?? ''
+    expect(appCss).toContain('.sidebar-svg-icon {')
+    expect(appCss).toContain('color: currentColor;')
+    expect(appCss).toContain('display: block;')
+    expect(block).not.toContain('stroke: currentColor;')
+    expect(block).not.toContain('fill: none;')
+  })
+
+  it('does not clip the version badge dropdown', () => {
+    const headerBlocks = [
+      ...(appCss.match(/\.sidebar-header\s*\{[^}]*\}/g) ?? []),
+      ...(consoleCss.match(/\.sidebar-header\s*\{[^}]*\}/g) ?? []),
+    ]
+    const brandBlock = appCss.match(/\.sidebar-brand\s*\{[^}]*\}/)?.[0] ?? ''
+    expect(headerBlocks.length).toBeGreaterThan(0)
+    expect(brandBlock).not.toBe('')
+    expect(headerBlocks.every(block => !/overflow\s*:\s*hidden/.test(block) && !block.includes('@apply overflow-hidden'))).toBe(true)
+    expect(brandBlock).not.toMatch(/overflow\s*:\s*hidden/)
+  })
+})
+
+describe('AppSidebar disabled feature groups and admin settings fetch', () => {
+  it('hides explicitly disabled feature groups and stops fetching admin settings for non-admins', async () => {
+    const fetch = vi.fn().mockResolvedValue(undefined)
+    configure({ channel_monitor_enabled: false, subscription_enabled: false })
+    useAdminSettingsStore.setState({ opsMonitoringEnabled: false, paymentEnabled: false, fetch, customMenuItems: [] })
+    mount('/admin/channels/pricing')
+    await waitFor(() => expect(fetch).toHaveBeenCalled())
+    expect(document.querySelector('a[href="/admin/ops"]')).toBeNull()
+    expect(document.querySelector('a[href="/admin/subscriptions"]')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Orders' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Channels' })).toBeInTheDocument()
+    expect(document.querySelector('a[href="/admin/channels/monitor"]')).toBeNull()
+    expect(document.querySelector('a[href="/admin/channels/pricing"]')).toBeInTheDocument()
+    const calls = fetch.mock.calls.length
+    act(() => { useAuthStore.setState({ isAdmin: false, user: profile as never }) })
+    await waitFor(() => expect(document.querySelector('a[href="/keys"]')).toBeInTheDocument())
+    expect(document.querySelector('a[href="/admin/ops"]')).toBeNull()
+    expect(fetch).toHaveBeenCalledTimes(calls)
   })
 })

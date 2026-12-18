@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import ImageUpload from '../ImageUpload'
+
+afterEach(() => vi.unstubAllGlobals())
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 // An image at the size limit is allowed, invalid or oversized images are
@@ -27,6 +29,24 @@ describe('image uploads', () => {
     fireEvent.click(screen.getByText('Clear'))
     expect(change).toHaveBeenCalledExactlyOnceWith('')
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+  it('reports reader failures without emitting a value and emits an empty value on removal', async () => {
+    class FailedReader {
+      onerror: (() => void) | null = null
+      onload: (() => void) | null = null
+      result: string | ArrayBuffer | null = null
+      abort() {}
+      readAsDataURL() { queueMicrotask(() => this.onerror?.()) }
+      readAsText() { queueMicrotask(() => this.onerror?.()) }
+    }
+    vi.stubGlobal('FileReader', FailedReader)
+    const change = vi.fn()
+    render(<ImageUpload uploadLabel="Upload" removeLabel="Clear" value="data:image/png;base64,b2xk" onChange={change} />)
+    select(new File(['x'], 'pixel.png', { type: 'image/png' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('common.fileReadFailed'))
+    expect(change).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('Clear'))
+    expect(change).toHaveBeenCalledExactlyOnceWith('')
   })
   it('reads SVG text, strips unsafe elements from the preview and retains the path', async () => {
     const value = '<svg><path d="M1 1"/><script>ignored</script></svg>'

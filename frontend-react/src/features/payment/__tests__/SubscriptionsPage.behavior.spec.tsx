@@ -146,4 +146,57 @@ describe('SubscriptionsPage history and pagination', () => {
     expect(screen.getByText('userSubscriptions.count:{"count":0}')).toBeInTheDocument()
     expect(notices.showError).not.toHaveBeenCalled()
   })
+
+  // Approved user review: exactly nine active subscriptions per page, in the
+  // existing order; the final partial page remains reachable and fixed chrome
+  // stays outside the scrolling activity area.
+  it('paginates 28 subscriptions as 9, 9, 9 and 1 with fixed header and footer', async () => {
+    api.list.mockResolvedValue(Array.from({ length: 28 }, (_, index) => makeSubscription({
+      id: index + 1, group_id: index + 1,
+      group: { id: index + 1, name: `Group #${index + 1}`, platform: 'openai', rate_multiplier: 1 } as UserSubscription['group'],
+    })))
+    mount()
+    const cards = await screen.findAllByTestId('subscription-card')
+    expect(cards).toHaveLength(9)
+    const heading = screen.getByTestId('subscriptions-heading')
+    const activity = screen.getByTestId('subscriptions-activity')
+    const pager = document.querySelector<HTMLElement>('.subscriptions-pagination')!
+    expect(activity.contains(heading)).toBe(false)
+    expect(activity.contains(pager)).toBe(false)
+    expect(Array.from(activity.querySelectorAll('[data-testid="subscription-card"] h3')).map(node => node.textContent)).toEqual([
+      'Group #1', 'Group #2', 'Group #3', 'Group #4', 'Group #5', 'Group #6', 'Group #7', 'Group #8', 'Group #9',
+    ])
+    for (const number of [2, 3]) {
+      fireEvent.click(within(pager.querySelector('.pagination-desktop')!).getByText(String(number)))
+      expect(screen.getAllByTestId('subscription-card')).toHaveLength(9)
+    }
+    fireEvent.click(within(pager.querySelector('.pagination-desktop')!).getByText('4'))
+    expect(screen.getAllByTestId('subscription-card')).toHaveLength(1)
+    expect(screen.getByTestId('subscription-card')).toHaveTextContent('Group #28')
+    expect(within(pager.querySelector('.pagination-desktop')!).getByRole('button', { name: /nextPage/ })).toBeDisabled()
+    expect(api.list).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('combobox')).toBeNull()
+  })
+
+  it('shows the current empty state alongside history and hides the history section when empty', async () => {
+    const now = Date.now()
+    const expired = makeSubscription({
+      id: 1, group_id: 1, status: 'expired', expires_at: new Date(now - 86400000).toISOString(),
+      group: { id: 1, name: 'Old plan', platform: 'openai', rate_multiplier: 1 } as UserSubscription['group'],
+    })
+    const active = makeSubscription({
+      id: 2, group_id: 2, status: 'active', expires_at: new Date(now + 86400000).toISOString(),
+      group: { id: 2, name: 'Active plan', platform: 'openai', rate_multiplier: 1 } as UserSubscription['group'],
+    })
+    api.list.mockResolvedValueOnce([expired]).mockResolvedValueOnce([active])
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+    render(<QueryClientProvider client={client}><MemoryRouter><SubscriptionsPage /></MemoryRouter></QueryClientProvider>)
+    expect(await screen.findByText('userSubscriptions.noActiveSubscriptions')).toBeInTheDocument()
+    expect(screen.queryByTestId('subscription-card')).not.toBeInTheDocument()
+    expect(await screen.findByTestId('subscription-history')).toHaveTextContent('Old plan')
+
+    await act(async () => { await client.invalidateQueries({ queryKey: ['user'] }) })
+    expect(await screen.findByText('Active plan')).toBeInTheDocument()
+    expect(screen.queryByTestId('subscription-history')).not.toBeInTheDocument()
+  })
 })

@@ -5,6 +5,11 @@ import { MemoryRouter } from 'react-router-dom'
 import SettingsPage from '../SettingsPage'
 import { renderWithQuery } from '../testUtils'
 import { StepUpCancelledError } from '@/lib/vueStepUp'
+import i18next from 'i18next'
+import enCommon from '@/i18n/locales/en/common'
+import zhCommon from '@/i18n/locales/zh/common'
+import enSettings from '@/i18n/locales/en/admin/settings'
+import zhSettings from '@/i18n/locales/zh/admin/settings'
 
 const api = vi.hoisted(() => ({ identity: vi.fn(), updateIdentity: vi.fn(), get: vi.fn(), update: vi.fn(), checkUpdates: vi.fn(), rollbackVersions: vi.fn(), list: vi.fn(), getS3: vi.fn(), getSchedule: vi.fn(), updateS3: vi.fn(), updateSchedule: vi.fn(), templates: vi.fn(), updateTemplate: vi.fn(), errorCatalog: vi.fn(), patchErrors: vi.fn(), panel: vi.fn(), updatePanel: vi.fn(), ollama: vi.fn(), updateOllama: vi.fn(), webGet: vi.fn(), webUpdate: vi.fn(), webTest: vi.fn(), webReset: vi.fn(), providers: vi.fn(), createProvider: vi.fn(), updateProvider: vi.fn(), deleteProvider: vi.fn(), affiliateUsers: vi.fn(), affiliateLookup: vi.fn(), affiliateUpdate: vi.fn(), affiliateClear: vi.fn(), affiliateBatch: vi.fn(), groups: vi.fn(), adminKey: vi.fn(), regenerateKey: vi.fn(), deleteKey: vi.fn(), smtpTest: vi.fn(), sendTestEmail: vi.fn(), overloadGet: vi.fn(), overloadUpdate: vi.fn(), rl429Get: vi.fn(), rl429Update: vi.fn(), streamGet: vi.fn(), streamUpdate: vi.fn(), rectifierGet: vi.fn(), rectifierUpdate: vi.fn(), betaGet: vi.fn(), betaUpdate: vi.fn() }))
 const setups = vi.hoisted(() => [] as Record<string, any>[])
@@ -2328,4 +2333,189 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     expect(state.form.dingtalk_connect_sync_dept).toBe(false)
   })
 
+
+  // Success/failure: optional gateway reads fail safe and a rejected stream write retries cleanly.
+  it('keeps fail-safe gateway defaults when optional reads fail and retries stream writes', async () => {
+    api.overloadGet.mockRejectedValue(new Error('offline'))
+    api.rl429Get.mockRejectedValue(new Error('offline'))
+    api.streamGet.mockRejectedValue(new Error('offline'))
+    api.streamUpdate.mockRejectedValueOnce(new Error('rejected'))
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('gateway')
+    const state = settingsState()
+    await waitFor(() => expect(state.streamTimeoutLoading.value).toBe(false))
+    expect(state.overloadCooldownLoading.value).toBe(false)
+    expect(state.rateLimit429CooldownLoading.value).toBe(false)
+    expect(state.overloadCooldownForm).toMatchObject({ enabled: true, cooldown_minutes: 10 })
+    expect(state.rateLimit429CooldownForm).toMatchObject({ enabled: true, cooldown_seconds: 5 })
+    expect(state.streamTimeoutForm).toMatchObject({ enabled: true, action: 'temp_unsched', temp_unsched_minutes: 5, threshold_count: 3, threshold_window_minutes: 10 })
+    const stream = screen.getByText('admin.settings.streamTimeout.title').closest('.card') as HTMLElement
+    fireEvent.click(within(stream).getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: 'admin.settings.streamTimeout.actionError' }))
+    fireEvent.click(within(stream).getByRole('button', { name: 'common.save' }))
+    await error('rejected')
+    expect(state.streamTimeoutForm.action).toBe('error')
+    expect(state.streamTimeoutSaving.value).toBe(false)
+    fireEvent.click(within(stream).getByRole('button', { name: 'common.save' }))
+    await waitFor(() => expect(api.streamUpdate).toHaveBeenLastCalledWith({ enabled: true, action: 'error', temp_unsched_minutes: 5, threshold_count: 3, threshold_window_minutes: 10 }))
+    await waitFor(() => expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'success', message: 'admin.settings.streamTimeout.saved' }))
+  })
+
+  // Failure/cancellation: legacy rectifier null patterns normalize and failed beta saves retain drafts.
+  it('normalizes legacy rectifier patterns and preserves beta drafts when saving fails', async () => {
+    api.rectifierGet.mockResolvedValue({ enabled: true, thinking_signature_enabled: true, thinking_budget_enabled: true, apikey_signature_enabled: true, apikey_signature_patterns: null })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('gateway')
+    const state = settingsState()
+    await waitFor(() => expect(state.rectifierForm.apikey_signature_patterns).toEqual([]))
+    state.rectifierForm.apikey_signature_patterns = [' sk-* ', '', '  ']
+    await act(async () => { await state.saveRectifierSettings() })
+    expect(api.rectifierUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ apikey_signature_patterns: [' sk-* '] }))
+    state.betaPolicyForm.rules = [{ beta_token: 'context-1m-2025-08-07', action: 'pass', scope: 'oauth', error_message: 'No', model_whitelist: [' claude-opus-4-6 ', ''], fallback_action: 'block', fallback_error_message: 'Fallback' }] as any
+    api.betaUpdate.mockRejectedValueOnce(new Error('rejected'))
+    await act(async () => { await state.saveBetaPolicySettings() })
+    expect(state.betaPolicyForm.rules[0].model_whitelist).toEqual([' claude-opus-4-6 ', ''])
+    expect(state.betaPolicySaving.value).toBe(false)
+    api.betaUpdate.mockResolvedValueOnce({ rules: [] })
+    await act(async () => { await state.saveBetaPolicySettings() })
+    expect(api.betaUpdate).toHaveBeenLastCalledWith({ rules: [expect.objectContaining({ model_whitelist: [' claude-opus-4-6 '] })] })
+    expect(state.betaPolicyForm.rules).toEqual([])
+  })
+
+  // Failure/boundary: failed web-search writes retain drafts and numeric quotas normalize on retry.
+  it('keeps web-search drafts after failed saves and normalizes numeric quotas on retry', async () => {
+    api.webGet.mockRejectedValueOnce(new Error('offline'))
+    api.webUpdate.mockRejectedValueOnce(new Error('rejected'))
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('features')
+    const state = settingsState()
+    await waitFor(() => expect(state.loading.value).toBe(false))
+    state.webSearchConfig.providers = [{ type: 'brave', api_key: ' key ', quota_limit: '100' as any, quota_used: 25, subscribed_at: '2026-01-02' as any, proxy_url: ' http://proxy.example.test:8080 ' }]
+    await act(async () => { submit() })
+    await error('rejected')
+    expect(state.webSearchConfig.providers[0].api_key).toBe(' key ')
+    expect(state.webSearchConfig.providers[0].quota_limit).toBe('100')
+    api.webUpdate.mockResolvedValueOnce({ enabled: true, providers: [] })
+    await act(async () => { submit() })
+    await waitFor(() => expect(api.webUpdate).toHaveBeenLastCalledWith({ enabled: false, providers: [expect.objectContaining({ type: 'brave', api_key: ' key ', quota_limit: 100, quota_used: 25, proxy_url: ' http://proxy.example.test:8080 ' })] }))
+  })
+
+  // Failure/side effect: provider reorder failures reload server order and empty deletion is forbidden.
+  it('surfaces provider reorder failures, reloads server order, and forbids an empty delete', async () => {
+    api.get.mockResolvedValue({ site_name: 'Sub2API', payment_enabled: true, payment_enabled_types: ['alipay'] })
+    api.providers.mockResolvedValue({ data: [{ id: 9, name: 'Provider', provider_key: 'alipay', enabled: true, refund_enabled: true, allow_user_refund: true, supported_types: ['alipay'], sort_order: 0 }] })
+    api.updateProvider.mockRejectedValueOnce(new Error('rejected'))
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('payment')
+    await screen.findByText('Provider')
+    const state = settingsState()
+    await act(async () => { state.handleReorderProviders([{ id: 9, sort_order: 4 }]) })
+    expect(state.providers.value[0].sort_order).toBe(4)
+    await act(async () => { submit() })
+    await error('rejected')
+    await waitFor(() => expect(api.updateProvider).toHaveBeenCalledWith(9, { sort_order: 4 }))
+    await waitFor(() => expect(api.providers).toHaveBeenCalledTimes(2))
+    expect(state.providers.value[0].sort_order).toBe(0)
+    await act(async () => { await state.handleDeleteProvider() })
+    expect(api.deleteProvider).not.toHaveBeenCalled()
+    state.confirmDeleteProvider(state.providers.value[0])
+    api.deleteProvider.mockRejectedValueOnce(new Error('rejected'))
+    await act(async () => { await state.handleDeleteProvider() })
+    expect(state.showDeleteProviderDialog.value).toBe(true)
+    api.deleteProvider.mockResolvedValueOnce({})
+    await act(async () => { await state.handleDeleteProvider() })
+    expect(state.showDeleteProviderDialog.value).toBe(false)
+  })
+
+  // Copy: email domain quota and empty-whitelist behavior are documented in both locales.
+  it('documents the email domain quota and empty-whitelist behavior in both locales', () => {
+    expect(zhCommon.auth.emailDomainRegistrationLimit).toContain('主流邮箱')
+    expect(zhCommon.auth.emailDomainRegistrationLimit).toContain('联系客服')
+    expect(enCommon.auth.emailDomainRegistrationLimit).toContain('mainstream email')
+    expect(enCommon.auth.emailDomainRegistrationLimit).toContain('contact support')
+    expect(zhSettings.settings.registration.emailSuffixWhitelistHint).toContain('留空则不限制')
+    expect(enSettings.settings.registration.emailSuffixWhitelistHint).toContain('leave empty for no restriction')
+    expect(zhSettings.settings.registration.emailDomainQuotaHint).toContain('其他可注册主域名各限注册一个账户')
+    expect(zhSettings.settings.registration.emailDomainQuotaHint).toContain('关闭时非白名单域名直接拒绝')
+    expect(enSettings.settings.registration.emailDomainQuotaHint).toContain('one account')
+    expect(enSettings.settings.registration.emailDomainQuotaHint).toContain('When disabled')
+  })
+
+  // Success/boundary: platform pricing fallbacks save without changing routing fallbacks.
+  it('loads and saves platform pricing fallbacks without changing routing fallbacks', async () => {
+    const saved = { openai: 'gpt-6.1-sol', command_code: 'gpt-6.1-terra' }
+    api.get.mockResolvedValue({ ...saved && { site_name: 'Sub2API' }, pricing_fallback_models: saved, enable_model_fallback: false, fallback_model_openai: 'gpt-4o' })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('gateway')
+    const state = settingsState()
+    await waitFor(() => expect(state.pricingFallbackLoaded.value).toBe(true))
+    expect(state.form.pricing_fallback_models).toEqual(saved)
+    const edited = { ...saved, openai: '', cline: 'claude-opus-4-8' }
+    await act(async () => { state.form.pricing_fallback_models = edited })
+    await act(async () => { submit() })
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({
+      pricing_fallback_models: edited,
+      enable_model_fallback: false,
+      fallback_model_openai: 'gpt-4o',
+    })))
+  })
+
+  // Forbidden side effect: legacy visible payment method controls remain absent.
+  it('does not render legacy visible payment method controls', async () => {
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('payment')
+    expect(screen.queryByText('可见方式')).toBeNull()
+    expect(screen.queryByText('支付来源')).toBeNull()
+  })
+
+  // Copy/success: payment guidance links point to current payment docs in both locales.
+  it('links payment guidance to README sections instead of removed payment docs', async () => {
+    api.get.mockResolvedValue({ site_name: 'Sub2API', payment_enabled: true, payment_enabled_types: ['alipay'] })
+    const originalLanguage = i18next.language
+    try {
+      i18next.language = 'zh'
+      const first = renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+      await tab('payment')
+      const zhLinks = screen.getAllByRole('link').filter(link => link.getAttribute('href')?.includes('docs/PAYMENT'))
+      expect(zhLinks.map(link => link.getAttribute('href'))).toEqual([
+        'https://github.com/luckykuang/sub2api-plus/blob/main/docs/PAYMENT_CN.md',
+        'https://github.com/luckykuang/sub2api-plus/blob/main/docs/PAYMENT_CN.md#支持的支付方式',
+      ])
+      first.unmount()
+
+      i18next.language = 'en'
+      renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+      await tab('payment')
+      const enLinks = screen.getAllByRole('link').filter(link => link.getAttribute('href')?.includes('docs/PAYMENT'))
+      expect(enLinks.map(link => link.getAttribute('href'))).toEqual([
+        'https://github.com/luckykuang/sub2api-plus/blob/main/docs/PAYMENT.md',
+        'https://github.com/luckykuang/sub2api-plus/blob/main/docs/PAYMENT.md#supported-payment-methods',
+      ])
+    } finally {
+      i18next.language = originalLanguage
+    }
+  })
+
+  // Forbidden side effect: legacy visible payment fields are never submitted.
+  it('does not submit legacy visible payment method settings', async () => {
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('payment')
+    await act(async () => { submit() })
+    await waitFor(() => expect(api.update).toHaveBeenCalledOnce())
+    const payload = api.update.mock.calls[0][0]
+    for (const field of ['payment_visible_method_alipay_source', 'payment_visible_method_wxpay_source', 'payment_visible_method_alipay_enabled', 'payment_visible_method_wxpay_enabled']) {
+      expect(payload).not.toHaveProperty(field)
+    }
+  })
+
+  // Success/copy: translated upload and remove labels reach the payment help image uploader.
+  it('passes translated upload and remove labels to the payment help image uploader', async () => {
+    api.get.mockResolvedValue({ site_name: 'Sub2API', payment_enabled: true, payment_help_image_url: 'https://example.test/help.png' })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('payment')
+    const label = await screen.findByText('admin.settings.payment.helpImage')
+    const container = label.parentElement as HTMLElement
+    expect(within(container).getByText('admin.settings.site.uploadImage')).toBeInTheDocument()
+    expect(within(container).getByText('admin.settings.site.remove')).toBeInTheDocument()
+  })
 })

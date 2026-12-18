@@ -4,7 +4,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ImageTasksPage from '../ImageTasksPage'
 import { usePolling } from '../hooks/useUserData'
-import { renderUser } from './helpers'
+import { deferred, renderUser } from './helpers'
 
 const mocks = vi.hoisted(() => ({
   modes: vi.fn(), tasks: vi.fn(), filters: vi.fn(), detail: vi.fn(), deleteTask: vi.fn(), downloadTask: vi.fn(),
@@ -115,6 +115,67 @@ describe('ImageTasksPage (1:1 Vue view)', () => {
     await waitFor(() => expect(container.querySelectorAll('tbody img')).toHaveLength(3))
     expect(mocks.submitImage).not.toHaveBeenCalled()
     expect(mocks.submitEdit).not.toHaveBeenCalled()
+  })
+
+  // Accepted proposal R1/R2/R5: each mode stays mounted while the other is
+  // shown, so switching modes and back preserves the ordinary filter state.
+  it('preserves the ordinary filter when switching modes and back', async () => {
+    mocks.modes.mockResolvedValue({ ordinary: ordinaryState, batch: { enabled: true, can_view: true, can_submit: false, reason: 'worker_disabled' } })
+    mocks.filters.mockResolvedValue({ platforms: ['openai'], models: [] })
+    const u = userEvent.setup()
+    await renderUser(<ImageTasksPage />)
+    await screen.findByTestId('image-tasks-header')
+    const ordinaryPanel = () => document.querySelector<HTMLElement>('[data-testid="image-task-panel"][data-mode="ordinary"]')!
+    const batchPanel = () => document.querySelector<HTMLElement>('[data-testid="image-task-panel"][data-mode="batch"]')!
+    expect(ordinaryPanel().hidden).toBe(false)
+    expect(batchPanel().hidden).toBe(true)
+    fireEvent.click(document.querySelector('[data-testid="async-image-platform-filter"] .select-trigger')!)
+    fireEvent.click(await screen.findByRole('option', { name: 'OpenAI' }))
+    expect(ordinaryPanel().querySelector('.select-value')?.textContent).toBe('OpenAI')
+    await u.click(screen.getByTestId('image-task-mode-batch'))
+    await waitFor(() => expect(screen.getByTestId('image-task-mode-batch')).toHaveAttribute('aria-pressed', 'true'))
+    expect(ordinaryPanel().hidden).toBe(true)
+    expect(batchPanel().hidden).toBe(false)
+    await u.click(screen.getByTestId('image-task-mode-ordinary'))
+    await waitFor(() => expect(screen.getByTestId('image-task-mode-ordinary')).toHaveAttribute('aria-pressed', 'true'))
+    expect(ordinaryPanel().hidden).toBe(false)
+    expect(ordinaryPanel().querySelector('.select-value')?.textContent).toBe('OpenAI')
+  })
+
+  it('renders no panel while capability is pending, even with stale cached permissions', async () => {
+    const pending = deferred<{ ordinary: typeof ordinaryState; batch: typeof ordinaryState }>()
+    mocks.modes.mockReturnValueOnce(pending.promise)
+    const view = await renderUser(<ImageTasksPage />)
+    expect(screen.getByTestId('image-tasks-loading')).toBeInTheDocument()
+    expect(document.querySelector('[data-testid="image-task-panel"]')).toBeNull()
+    await act(async () => pending.resolve({ ordinary: { enabled: false, can_view: false, can_submit: false, reason: 'disabled' }, batch: { enabled: false, can_view: false, can_submit: false, reason: 'not_configured' } }))
+    expect(await screen.findByTestId('image-tasks-unavailable')).toBeInTheDocument()
+    expect(document.querySelector('[data-testid="image-task-panel"]')).toBeNull()
+    view.unmount()
+  })
+
+  it.each([
+    ['ordinary', 'New Task', 'kept ordinary history'],
+    ['batch', 'Create batch job', 'Job Alpha'],
+  ] as const)('keeps %s history visible but forbids creation when disabled', async (mode, createLabel, historyLabel) => {
+    const unavailable = { enabled: false, can_view: false, can_submit: false, reason: 'disabled' }
+    const viewing = { enabled: false, can_view: true, can_submit: false, reason: 'disabled' }
+    mocks.modes.mockResolvedValue(mode === 'ordinary' ? { ordinary: viewing, batch: unavailable } : { ordinary: unavailable, batch: viewing })
+    if (mode === 'ordinary') {
+      mocks.tasks.mockResolvedValue({ data: [{ id: '1', task_id: 'task-1', object: 'task', status: 'completed', prompt_preview: historyLabel, created_at: 1, expires_at: 2, thumbnail_urls: [], download_available: false }], has_more: false })
+    } else {
+      mocks.keys.mockResolvedValue({ items: [{ id: 3, name: 'Gemini Key', key: 'sk-gemini', status: 'active', group: { platform: 'gemini', allow_batch_image_generation: true, status: 'active' } }], total: 1 })
+      mocks.jobs.mockResolvedValue({ data: [batchJob('job-a', historyLabel)], has_more: false })
+    }
+    await renderUser(<ImageTasksPage />)
+    const header = await screen.findByTestId('image-tasks-header')
+    expect(screen.queryByTestId('image-task-mode-switcher')).not.toBeInTheDocument()
+    expect(header.querySelector('h2')).toHaveTextContent(mode === 'ordinary' ? 'Standard' : 'Batch')
+    const panel = document.querySelector<HTMLElement>(`[data-testid="image-task-panel"][data-mode="${mode}"]`)!
+    expect(panel.hidden).toBe(false)
+    expect(await screen.findByText(historyLabel)).toBeVisible()
+    expect(screen.getByRole('button', { name: new RegExp(createLabel) })).toBeDisabled()
+    expect(screen.getByTestId('image-tasks-readonly')).toHaveTextContent('switched off')
   })
 })
 

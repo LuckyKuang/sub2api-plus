@@ -128,4 +128,39 @@ describe('PaymentResultPage resolution behavior', () => {
     expect(localStorage.getItem('payment.recovery.current')).toBeNull()
     expect(refreshUser).toHaveBeenCalledTimes(1)
   })
+
+  // Requirement: bare out_trade_no values without legacy return markers or a
+  // matching recovery snapshot must not trigger a public order lookup.
+  it('does not use public out_trade_no verification for bare order numbers without legacy return markers', async () => {
+    mount('/payment/result?out_trade_no=legacy-bare')
+    expect(await screen.findByText('payment.result.failed')).toBeInTheDocument()
+    expect(paymentAPI.verifyOrder).not.toHaveBeenCalled()
+    expect(paymentAPI.verifyOrderPublic).not.toHaveBeenCalled()
+    expect(paymentAPI.getOrder).not.toHaveBeenCalled()
+  })
+
+  // Requirement: a signed resume token resolves the order even when the local
+  // recovery snapshot is missing; no order write occurs.
+  it('resolves order by resume token when local recovery snapshot is missing', async () => {
+    vi.mocked(paymentAPI.resolveOrderPublicByResumeToken).mockResolvedValue({ data: { id: 7, status: 'PAID', order_type: 'balance', amount: 30, pay_amount: 30, currency: 'USD' } } as never)
+    mount('/payment/result?resume_token=resume-77')
+    expect(await screen.findByText('payment.result.success')).toBeInTheDocument()
+    expect(paymentAPI.resolveOrderPublicByResumeToken).toHaveBeenCalledWith('resume-77')
+    expect(paymentAPI.getOrder).not.toHaveBeenCalled()
+    expect(localStorage.getItem('payment.recovery.current')).toBeNull()
+  })
+
+  // Requirement: amounts use the currency returned by the order API, not the
+  // default payment currency.
+  it('uses the currency returned by the order API when rendering amounts', async () => {
+    vi.mocked(paymentAPI.resolveOrderPublicByResumeToken).mockResolvedValue({ data: {
+      id: 7, status: 'PAID', order_type: 'balance', amount: 100, pay_amount: 103, fee_rate: 3, currency: 'HKD', out_trade_no: 'trade',
+    } } as never)
+    mount('/payment/result?resume_token=resume-hkd')
+    expect(await screen.findByText('payment.result.success')).toBeInTheDocument()
+    expect(screen.getAllByText('$100.00').length).toBeGreaterThan(0)
+    expect(screen.getByText('$3.00')).toBeInTheDocument()
+    expect(screen.getByText('$103.00')).toBeInTheDocument()
+    expect(screen.queryByText('¥103.00')).not.toBeInTheDocument()
+  })
 })

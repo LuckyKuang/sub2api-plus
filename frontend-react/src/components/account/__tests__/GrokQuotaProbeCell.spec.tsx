@@ -130,4 +130,23 @@ describe('GrokQuotaProbeCell', () => {
     expect(mocks.queryQuota).toHaveBeenLastCalledWith(100)
     expect(screen.getByText('admin.accounts.usageWindow.grokWeeklyUsage:10')).toBeVisible()
   })
+
+  it('keeps billing data while exposing a failed Free quota fallback', async () => {
+    const onProbed = vi.fn()
+    mocks.queryQuota.mockResolvedValue({
+      source: 'hybrid_probe',
+      billing: { period_type: 'weekly', usage_percent: null },
+      headers_observed: false,
+      reset_supported: false,
+      fetched_at: 1,
+      probe_error: 'upstream returned 402 for probe model "grok-4.5"',
+    })
+    render(<GrokQuotaProbeCell account={account()} onProbed={onProbed} />)
+    await probe()
+    expect(screen.getByText('upstream returned 402 for probe model "grok-4.5"')).toBeVisible()
+    expect(onProbed).toHaveBeenCalledWith(expect.objectContaining({
+      billing: { period_type: 'weekly', usage_percent: null },
+      probe_error: 'upstream returned 402 for probe model "grok-4.5"',
+    }))
+  })
 })

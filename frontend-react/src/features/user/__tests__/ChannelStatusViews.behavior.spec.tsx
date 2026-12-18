@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ChannelStatusV1View from '../channelStatus/ChannelStatusV1View'
 import ChannelStatusV2View from '../channelStatus/ChannelStatusV2View'
@@ -121,6 +121,85 @@ describe('ChannelStatusV1View states and detail handling', () => {
     await renderUser(<ChannelStatusV1View />)
     await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2))
     expect(showError).not.toHaveBeenCalled()
+  })
+})
+
+describe('channel monitor automatic detail refresh', () => {
+  const v1Detail = (availability: number) => ({ id: 1, models: [{ model: 'm', latest_status: 'up', latest_latency_ms: 100, availability_7d: 0.99, availability_15d: availability, availability_30d: availability, avg_latency_7d_ms: 150, latest_first_byte_ms: 17, latest_first_text_ms: 0, avg_first_text_7d_ms: 80, first_text_samples_7d: 2, avg_first_byte_7d_ms: 40, first_byte_samples_7d: 3 }] })
+
+  it.each(['new', 'disabled'])('preserves disabled automatic refresh for a %s user', async (state) => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    if (state === 'disabled') localStorage.setItem('channel-status-auto-refresh', JSON.stringify({ enabled: false, interval_seconds: 30 }))
+    await renderUser(<ChannelStatusV1View />)
+    await act(async () => { await vi.advanceTimersByTimeAsync(60000) })
+    expect(mocks.list).toHaveBeenCalledTimes(1)
+    expect(mocks.detail).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['fifteen', '15 days'],
+    ['thirty', '30 days'],
+  ])('refreshes the cached %s-day availability on timer ticks', async (_label, tab) => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    localStorage.setItem('channel-status-auto-refresh', JSON.stringify({ enabled: true, interval_seconds: 30 }))
+    mocks.detail.mockResolvedValue(v1Detail(90))
+    await renderUser(<ChannelStatusV1View />)
+    await act(async () => { await Promise.resolve() })
+    fireEvent.click(screen.getByRole('tab', { name: tab }))
+    expect(await screen.findByText('90.00')).toBeInTheDocument()
+    mocks.detail.mockResolvedValue(v1Detail(98))
+    await act(async () => { await vi.advanceTimersByTimeAsync(30000) })
+    expect(await screen.findByText('98.00')).toBeInTheDocument()
+    expect(mocks.detail).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled()
+  })
+
+  it('keeps the seven-day view on the list endpoint without extra detail requests', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    localStorage.setItem('channel-status-auto-refresh', JSON.stringify({ enabled: true, interval_seconds: 30 }))
+    await renderUser(<ChannelStatusV1View />)
+    expect(await screen.findByText('99.00')).toBeInTheDocument()
+    await act(async () => { await vi.advanceTimersByTimeAsync(30000) })
+    expect(mocks.list).toHaveBeenCalledTimes(2)
+    expect(mocks.detail).not.toHaveBeenCalled()
+    expect(screen.getByText('99.00')).toBeInTheDocument()
+  })
+})
+
+describe('channel monitor refresh interval', () => {
+  async function enableInterval(seconds: number) {
+    fireEvent.click(screen.getByTitle('Auto Refresh'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Enable auto refresh' }))
+    fireEvent.click(screen.getByRole('button', { name: `${seconds} seconds` }))
+  }
+
+  it('refreshes at the selected interval on successive automatic refreshes', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    await renderUser(<ChannelStatusV1View />)
+    await act(async () => { await Promise.resolve() })
+    await act(async () => { await enableInterval(120) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(119000) })
+    expect(mocks.list).toHaveBeenCalledTimes(1)
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+    expect(mocks.list).toHaveBeenCalledTimes(2)
+    await act(async () => { await vi.advanceTimersByTimeAsync(119000) })
+    expect(mocks.list).toHaveBeenCalledTimes(2)
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+    expect(mocks.list).toHaveBeenCalledTimes(3)
+  })
+
+  it('preserves the selected interval after a manual refresh', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    await renderUser(<ChannelStatusV1View />)
+    await act(async () => { await Promise.resolve() })
+    await act(async () => { await enableInterval(120) })
+    fireEvent.click(screen.getByTitle('Refresh'))
+    await act(async () => { await Promise.resolve() })
+    expect(mocks.list).toHaveBeenCalledTimes(2)
+    await act(async () => { await vi.advanceTimersByTimeAsync(119000) })
+    expect(mocks.list).toHaveBeenCalledTimes(2)
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+    expect(mocks.list).toHaveBeenCalledTimes(3)
   })
 })
 
@@ -347,4 +426,113 @@ describe('ChannelStatusV3View observations, incidents and filters', () => {
     expect(await screen.findByText('The administrator has disabled service status monitoring for all platforms.')).toBeInTheDocument()
     expect(screen.getAllByText('No monitoring platforms enabled').length).toBeGreaterThan(0)
   }, 15_000)
+
+  // Approved layout: toolbar, summary and explanatory footer stay outside the
+  // platform/event scrollports, including when switching tabs.
+  it('keeps the fixed page cards outside both independently scrolling lists', async () => {
+    mocks.status.mockResolvedValue(v3Snapshot({
+      platforms: [platform('openai', 'partial', [observation('gpt-test', { status: 'partial' })])],
+      incidents: [{ id: 'event-1', platform: 'openai', group_id: 1, group_name: 'G', model: 'gpt-test', source_kind: 'request', severity: 'partial', phase: 'detected', started_at: '2026-01-01T00:30:00Z', updated_at: '2026-01-01T00:40:00Z', resolved_at: null, updates: [{ phase: 'detected', severity: 'partial', at: '2026-01-01T00:40:00Z' }] }],
+    }))
+    await renderUser(<ChannelStatusV3View />)
+    expect(await screen.findByRole('heading', { name: 'OpenAI' })).toBeInTheDocument()
+    const grid = document.querySelector('.status-card-grid')!
+    const footer = document.querySelector('.status-footer')!
+    for (const selector of ['.status-heading', '.overview', '.status-toolbar', '.status-footer']) {
+      const fixed = document.querySelector(selector)!
+      expect(fixed).not.toBeNull()
+      expect(fixed.classList.contains('workspace-fixed')).toBe(true)
+      expect(grid.contains(fixed)).toBe(false)
+    }
+    expect(footer.querySelectorAll('.legend-dot')).toHaveLength(5)
+    fireEvent.click(document.getElementById('v3-events-tab')!)
+    const events = document.querySelector('.status-event-list')!
+    await waitFor(() => expect(events.querySelectorAll('details')).toHaveLength(1))
+    expect(events.contains(footer)).toBe(false)
+    expect(document.querySelector('.status-footer')).toBe(footer)
+    expect(document.querySelector('.status-events-panel > .workspace-fixed')?.textContent).toContain('Last 30 days')
+  })
+
+  // Combined observations retain the latest instant across timestamp offsets.
+  it('selects the latest observation by instant across timestamp offsets', async () => {
+    mocks.status.mockResolvedValue(v3Snapshot({
+      platforms: [platform('openai', 'partial', [
+        observation('gpt-test', { status: 'partial', last_observed_at: '2026-10-01T20:00:09+08:00' }),
+        observation('gpt-test', { status: 'normal', source_kind: 'probe', group_id: null, group_name: '', last_observed_at: '2026-10-01T12:00:10Z' }),
+      ])],
+      incidents: [],
+    }))
+    await renderUser(<ChannelStatusV3View />)
+    fireEvent.click((await screen.findByRole('heading', { name: 'OpenAI' })).closest('button') as HTMLElement)
+    const dialog = await screen.findByRole('dialog', { name: 'OpenAI' })
+    await waitFor(() => expect(dialog.querySelectorAll('tbody tr')).toHaveLength(1))
+    const observed = dialog.querySelectorAll('tbody tr td')[2].textContent || ''
+    expect(observed).toContain(':10')
+    expect(observed).not.toContain(':09')
+  })
+
+  // docs/CHANNEL_MONITOR.md joint-observation rules: failed evidence must not
+  // be masked; all known failures mean outage; absent evidence is not recovery.
+  it.each([
+    ['normal', 'normal', 'Operational'],
+    ['normal', 'outage', 'Partial disruption'],
+    ['outage', 'normal', 'Partial disruption'],
+    ['outage', 'outage', 'Service disruption'],
+    ['outage', 'unknown', 'Service disruption'],
+    ['partial', 'normal', 'Partial disruption'],
+    ['degraded', 'normal', 'Degraded performance'],
+    ['degraded', 'recovering', 'Degraded performance'],
+    ['recovering', 'normal', 'Monitoring recovery'],
+    ['unknown', 'unknown', 'No recent data'],
+    ['insufficient', 'unknown', 'Insufficient samples'],
+    ['insufficient', 'insufficient', 'Insufficient samples'],
+    ['insufficient', 'normal', 'Operational'],
+  ])('shows %s requests and %s probes as one model with %s', async (request, probe, expected) => {
+    mocks.status.mockResolvedValue(v3Snapshot({
+      platforms: [platform('openai', 'partial', [
+        observation('gpt-test', { status: request }),
+        observation('gpt-test', { status: probe, source_kind: 'probe', group_id: null, group_name: 'probe name' }),
+      ])],
+      incidents: [],
+    }))
+    await renderUser(<ChannelStatusV3View />)
+    fireEvent.click((await screen.findByRole('heading', { name: 'OpenAI' })).closest('button') as HTMLElement)
+    const dialog = await screen.findByRole('dialog', { name: 'OpenAI' })
+    await waitFor(() => expect(dialog.querySelectorAll('tbody tr')).toHaveLength(1))
+    expect(dialog.querySelector('tbody .status-badge')?.textContent).toBe(expected)
+  })
+
+  it.each(['normal', 'recovering'])('shows recent %s independently from a historical incident awaiting evidence', async (healthyStatus) => {
+    mocks.status.mockResolvedValue(v3Snapshot({
+      platforms: [platform('openai', 'partial', [
+        observation('gpt-test', { status: 'unknown', incident_phase: 'awaiting_data' }),
+        observation('gpt-test', { status: healthyStatus, source_kind: 'probe', group_id: null, group_name: 'probe name' }),
+      ])],
+      incidents: [{ id: 'event-1', platform: 'openai', group_id: 1, group_name: 'G', model: 'gpt-test', source_kind: 'request', severity: 'partial', phase: 'awaiting_data', started_at: '2026-01-01T00:30:00Z', updated_at: '2026-01-01T00:40:00Z', resolved_at: null, updates: [] }],
+    }))
+    await renderUser(<ChannelStatusV3View />)
+    fireEvent.click((await screen.findByRole('heading', { name: 'OpenAI' })).closest('button') as HTMLElement)
+    const dialog = await screen.findByRole('dialog', { name: 'OpenAI' })
+    await waitFor(() => expect(dialog.querySelectorAll('tbody tr')).toHaveLength(1))
+    expect(dialog.querySelector('tbody .status-badge')?.textContent).toBe(healthyStatus === 'normal' ? 'Operational' : 'Monitoring recovery')
+    expect(dialog.textContent).toContain('Awaiting new observations')
+  })
+
+  it('does not let resolved incidents or incidents on another scope change a healthy model', async () => {
+    mocks.status.mockResolvedValue(v3Snapshot({
+      platforms: [platform('openai', 'partial', [
+        observation('gpt-test', { status: 'unknown' }),
+        observation('gpt-test', { status: 'normal', source_kind: 'probe', group_id: null, group_name: 'probe name' }),
+      ])],
+      incidents: [
+        { id: 'event-1', platform: 'openai', group_id: 1, group_name: 'G', model: 'gpt-test', source_kind: 'request', severity: 'partial', phase: 'resolved', started_at: '2026-01-01T00:30:00Z', updated_at: '2026-01-01T00:40:00Z', resolved_at: '2026-01-01T00:55:00Z', updates: [] },
+        { id: 'other-scope', platform: 'openai', group_id: 2, group_name: 'Other', model: 'gpt-test', source_kind: 'request', severity: 'outage', phase: 'ongoing', started_at: '2026-01-01T00:30:00Z', updated_at: '2026-01-01T00:40:00Z', resolved_at: null, updates: [] },
+      ],
+    }))
+    await renderUser(<ChannelStatusV3View />)
+    fireEvent.click((await screen.findByRole('heading', { name: 'OpenAI' })).closest('button') as HTMLElement)
+    const dialog = await screen.findByRole('dialog', { name: 'OpenAI' })
+    await waitFor(() => expect(dialog.querySelectorAll('tbody tr')).toHaveLength(1))
+    expect(dialog.querySelector('tbody .status-badge')?.textContent).toBe('Operational')
+  })
 })

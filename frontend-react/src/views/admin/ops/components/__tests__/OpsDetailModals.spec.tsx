@@ -150,6 +150,45 @@ describe('OpsRequestDetailsModal reads and actions', () => {
     expect(screen.queryByText('admin.ops.requestDetails.empty')).not.toBeInTheDocument()
     expect(clipboard.names).not.toHaveBeenCalled()
   })
+
+  it('keeps total duration for duration details', async () => {
+    api.listRequestDetails.mockResolvedValue({
+      items: [
+        { kind: 'success', created_at: '2026-12-17T10:00:00Z', account_id: 101, duration_ms: 12000, first_token_ms: 800 },
+        { kind: 'success', created_at: '2026-12-17T10:00:01Z', account_id: 102, duration_ms: 9000, first_token_ms: 0 },
+      ],
+      total: 2,
+    })
+    const modal = requestModal({ preset: { title: 'Duration details', sort: 'duration_desc' } })
+    modal.open()
+    expect(await screen.findByText('admin.ops.requestDetails.table.duration: 12000 ms')).toBeInTheDocument()
+    expect(screen.getByText('admin.ops.requestDetails.table.duration: 9000 ms')).toBeInTheDocument()
+    expect(screen.queryByText(/800 ms/)).not.toBeInTheDocument()
+    expect(api.listRequestDetails).toHaveBeenCalledWith(expect.objectContaining({ sort: 'duration_desc' }))
+  })
+
+  it('refreshes renamed and deleted account labels when reopening', async () => {
+    api.listRequestDetails.mockResolvedValue({
+      items: [
+        { kind: 'success', created_at: '2026-12-17T10:00:00Z', account_id: 101, duration_ms: 100, first_token_ms: 10 },
+        { kind: 'success', created_at: '2026-12-17T10:00:01Z', account_id: 102, duration_ms: 100, first_token_ms: 10 },
+      ],
+      total: 2,
+    })
+    clipboard.names.mockResolvedValueOnce(new Map([[101, 'acc-alpha'], [102, 'acc-beta']])).mockResolvedValueOnce(new Map([[101, 'renamed']]))
+    const props = { timeRange: '1h', preset: { title: 'Requests', sort: 'ttft_desc' as const }, onUpdateModelValue: vi.fn(), onOpenErrorDetail: vi.fn() }
+    const view = render(<OpsRequestDetailsModal {...props} modelValue={false} />)
+    view.rerender(<OpsRequestDetailsModal {...props} modelValue />)
+    expect(await screen.findByTitle('acc-alpha')).toBeInTheDocument()
+    expect(screen.getByTitle('acc-beta')).toBeInTheDocument()
+    view.rerender(<OpsRequestDetailsModal {...props} modelValue={false} />)
+    await act(async () => { await Promise.resolve() })
+    view.rerender(<OpsRequestDetailsModal {...props} modelValue />)
+    expect(await screen.findByTitle('renamed')).toBeInTheDocument()
+    expect(screen.getByTitle('#102')).toBeInTheDocument()
+    expect(screen.queryByTitle('acc-alpha')).not.toBeInTheDocument()
+    expect(screen.queryByTitle('acc-beta')).not.toBeInTheDocument()
+  })
 })
 
 describe('OpsErrorDetailsModal filtering and request boundaries', () => {

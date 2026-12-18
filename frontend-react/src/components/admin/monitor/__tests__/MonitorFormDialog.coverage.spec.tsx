@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ChannelMonitor } from '@/api/admin/channelMonitor'
 import MonitorFormDialog from '../MonitorFormDialog'
+import { DEFAULT_GROK_ENDPOINT, DEFAULT_GROK_MODEL, PROVIDERS } from '@/constants/channelMonitor'
 
 const api = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), templates: vi.fn(), accounts: vi.fn(), account: vi.fn(), keys: vi.fn(), rates: vi.fn() }))
 const notices = vi.hoisted(() => ({ showError: vi.fn(), showSuccess: vi.fn() }))
@@ -164,6 +165,48 @@ describe('MonitorFormDialog defaults, domains and payloads', () => {
     api.keys.mockRejectedValueOnce(new Error('keys down'))
     await click(screen.getByRole('button', { name: 'admin.channelMonitor.form.useMyKey' }))
     await waitFor(() => expect(notices.showError).toHaveBeenCalled())
+  })
+
+  it('offers Grok in the responsive provider grid and prefills its official defaults', async () => {
+    render(<MonitorFormDialog show monitor={null} />)
+    await waitFor(() => expect(api.templates).toHaveBeenCalled())
+    const providerButtons = screen.getAllByTestId(/^monitor-provider-/)
+    expect(providerButtons).toHaveLength(PROVIDERS.length)
+    expect(providerButtons[0]!.parentElement?.className).toContain('grid-cols-2')
+    expect(providerButtons[0]!.parentElement?.className).toContain('sm:grid-cols-4')
+    const grokButton = screen.getByTestId('monitor-provider-grok')
+    expect(grokButton.querySelector('svg')).not.toBeNull()
+    expect(grokButton).toHaveTextContent('monitorCommon.providers.grok')
+    await click(grokButton)
+    expect(grokButton.className).toContain('zinc')
+    expect(screen.getByTestId('monitor-endpoint')).toHaveValue(DEFAULT_GROK_ENDPOINT)
+    expect(screen.getByTestId('monitor-primary-model')).toHaveValue(DEFAULT_GROK_MODEL)
+    await click(screen.getByTestId('monitor-provider-anthropic'))
+    expect(screen.getByTestId('monitor-endpoint')).toHaveValue('')
+    expect(screen.getByTestId('monitor-primary-model')).toHaveValue('')
+    await click(grokButton)
+    await change(screen.getByTestId('monitor-endpoint'), 'https://gateway.example.com')
+    await change(screen.getByTestId('monitor-primary-model'), 'grok-custom')
+    await click(screen.getByTestId('monitor-provider-openai'))
+    expect(screen.getByTestId('monitor-endpoint')).toHaveValue('https://gateway.example.com')
+    expect(screen.getByTestId('monitor-primary-model')).toHaveValue('grok-custom')
+  })
+
+  it('prefills only empty Grok fields and preserves existing provider values', async () => {
+    render(<MonitorFormDialog show monitor={null} />)
+    await waitFor(() => expect(api.templates).toHaveBeenCalled())
+    await change(screen.getByTestId('monitor-endpoint'), 'https://gateway.example.com')
+    await click(screen.getByTestId('monitor-provider-grok'))
+    expect(screen.getByTestId('monitor-endpoint')).toHaveValue('https://gateway.example.com')
+    expect(screen.getByTestId('monitor-primary-model')).toHaveValue(DEFAULT_GROK_MODEL)
+    await click(screen.getByTestId('monitor-provider-anthropic'))
+    expect(screen.getByTestId('monitor-endpoint')).toHaveValue('https://gateway.example.com')
+    expect(screen.getByTestId('monitor-primary-model')).toHaveValue('')
+    await change(screen.getByTestId('monitor-endpoint'), '')
+    await change(screen.getByTestId('monitor-primary-model'), 'grok-custom')
+    await click(screen.getByTestId('monitor-provider-grok'))
+    expect(screen.getByTestId('monitor-endpoint')).toHaveValue(DEFAULT_GROK_ENDPOINT)
+    expect(screen.getByTestId('monitor-primary-model')).toHaveValue('grok-custom')
   })
 })
 

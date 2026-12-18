@@ -127,6 +127,33 @@ describe('Tencent CAPTCHA proof contract', () => {
     expect(destroy).toHaveBeenCalledTimes(1)
   })
 
+  it('refreshes a preloaded proof before the provider ticket expires', async () => {
+    let constructorCount = 0
+    window.TCaptchaGlobal = true
+    window.TencentCaptcha = class {
+      constructor(...received: unknown[]) {
+        constructorCount += 1
+        callback = received[2] as (result: Result) => void
+      }
+      show = show; destroy = destroy
+    } as never
+    const { ref } = await gate({ tencent_captcha_region: 'intl' })
+    act(() => callback!({ ret: 0, ticket: 'expired-ticket', randstr: 'expired-rand' }))
+    await act(async () => { await Promise.resolve() })
+    vi.useFakeTimers({ now: Date.now() })
+    try {
+      vi.advanceTimersByTime(4 * 60 * 1000)
+
+      const verification = ref.current!.verifyAction()
+      await act(async () => { await Promise.resolve(); await Promise.resolve() })
+      expect(constructorCount).toBe(2)
+      act(() => callback!({ ret: 0, ticket: 'fresh-ticket', randstr: 'fresh-rand' }))
+      await expect(verification).resolves.toEqual({ token: 'fresh-ticket', randstr: 'fresh-rand' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('loads the international script and rejects region changes without a second injection', async () => {
     delete window.TencentCaptcha
     const first = loadTencentCaptcha('cn')

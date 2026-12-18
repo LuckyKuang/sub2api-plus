@@ -81,6 +81,24 @@ describe('PaymentMethodSelector and ToggleSwitch', () => {
     buttons.forEach(button => expect(button.querySelector('img')).toBeInTheDocument())
   })
 
+  it('wraps large custom method collections without letting labels widen the selector', () => {
+    const methods = Array.from({ length: 12 }, (_, index) => ({
+      type: `custom_${index}`, display_name: `CUSTOM_PAYMENT_METHOD_${index}`, fee_rate: 0, available: true,
+    }))
+    render(<PaymentMethodSelector selected="custom_0" onSelect={vi.fn()} methods={methods} />)
+    const grid = screen.getByTestId('payment-method-grid')
+    expect(grid.className).toContain('grid')
+    expect(grid.className).toContain('sm:grid-cols-3')
+    expect(grid.className).toContain('lg:grid-cols-4')
+    expect(grid.className).not.toContain('sm:flex')
+    const buttons = Array.from(grid.querySelectorAll('button'))
+    expect(buttons).toHaveLength(methods.length)
+    expect(buttons.every(button => button.className.includes('min-w-0'))).toBe(true)
+    expect(buttons.every((button, index) => button.getAttribute('title') === methods[index]!.display_name)).toBe(true)
+    const labels = Array.from(grid.querySelectorAll('[data-testid="payment-method-label"]'))
+    expect(labels.every(label => label.className.includes('truncate'))).toBe(true)
+  })
+
   it('selects green, airwallex and fallback classes for each selected method', () => {
     const { rerender } = render(<PaymentMethodSelector selected="wxpay" onSelect={vi.fn()} methods={[{ type: 'wxpay', fee_rate: 0, available: true }]} />)
     expect(screen.getByRole('button').className).toContain('border-[#09BB07]')

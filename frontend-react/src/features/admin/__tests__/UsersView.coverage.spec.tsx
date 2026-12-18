@@ -4,6 +4,15 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import UsersView from '../UsersView'
+const setups = vi.hoisted(() => [] as Record<string, any>[])
+vi.mock('@/lib/vueCompat', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/vueCompat')>()
+  return { ...actual, useSetup: (setup: Parameters<typeof actual.useSetup>[0], props: unknown) => {
+    const state = actual.useSetup(setup, props)
+    setups.push(state)
+    return state
+  } }
+})
 
 const usersAPI = vi.hoisted(() => ({ list: vi.fn(), toggleStatus: vi.fn(), delete: vi.fn(), getPlatformQuotas: vi.fn() }))
 const groupsAPI = vi.hoisted(() => ({ getAll: vi.fn(), getAllIncludingInactive: vi.fn() }))
@@ -299,5 +308,55 @@ describe('UsersView requirement coverage', () => {
     expect(screen.getByText('user@example.com')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'admin.users.filterSettings' })).toBeInTheDocument()
     errorSpy.mockRestore()
+  })
+
+
+  // Boundary/success: search debounce, clamped pagination and page-size reset submit one request each.
+  it('debounces search, clamps pagination and resets the page on page-size changes', async () => {
+    usersAPI.list.mockResolvedValue({ items: [row], total: 45, page: 1, page_size: 20, pages: 3 })
+    render(<UsersView />, { wrapper })
+    await screen.findByText('user@example.com')
+    const state = () => setups.filter(candidate => typeof candidate.handlePageSizeChange === 'function').at(-1)!
+    const search = screen.getByRole('textbox', { name: 'admin.users.searchUsers' })
+    fireEvent.input(search, { target: { value: 'alice' } })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 250)) })
+    expect(usersAPI.list).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(usersAPI.list).toHaveBeenLastCalledWith(1, 20, expect.objectContaining({ search: 'alice' }), expect.anything()), { timeout: 1500 })
+    await act(async () => { state().handlePageChange(99); await Promise.resolve() })
+    await waitFor(() => expect(usersAPI.list).toHaveBeenLastCalledWith(3, 20, expect.anything(), expect.anything()))
+    await act(async () => { state().handlePageSizeChange(50); await Promise.resolve() })
+    await waitFor(() => expect(usersAPI.list).toHaveBeenLastCalledWith(1, 50, expect.anything(), expect.anything()))
+  })
+
+  // Failure/boundary/stale: quotas load in bounded chunks, drop rejected users and ignore superseded responses.
+  it('loads platform quotas in chunks, ignores rejected users and skips stale responses', async () => {
+    localStorage.setItem('user-column-settings-version', '3')
+    localStorage.setItem('user-hidden-columns', JSON.stringify([
+      'notes', 'groups', 'subscriptions', 'usage', 'concurrency',
+      'usage_anthropic', 'usage_openai', 'usage_gemini', 'usage_antigravity',
+    ]))
+    const many = Array.from({ length: 7 }, (_, index) => ({ ...row, id: index + 1, email: `u${index + 1}@example.com` }))
+    usersAPI.list.mockResolvedValue({ items: many, total: 7, page: 1, page_size: 20, pages: 1 })
+    usersAPI.getPlatformQuotas.mockImplementation(async (id: number) => {
+      if (id === 2) throw new Error('quota unavailable')
+      return { platform_quotas: [{ platform: 'openai', daily_limit_usd: id }] }
+    })
+    render(<UsersView />, { wrapper })
+    await screen.findByText('u1@example.com')
+    await waitFor(() => expect(usersAPI.getPlatformQuotas.mock.calls.map(call => call[0])).toEqual([1, 2, 3, 4, 5, 6, 7]), { timeout: 2000 })
+    const state = () => setups.filter(candidate => typeof candidate.handlePageSizeChange === 'function').at(-1)!
+    expect(state().platformQuotaStats.value[1]).toEqual([{ platform: 'openai', daily_limit_usd: 1 }])
+    expect(state().platformQuotaStats.value[2]).toBeUndefined()
+
+    let resolveOld!: (value: { platform_quotas: unknown[] }) => void
+    usersAPI.getPlatformQuotas.mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve })).mockResolvedValue({ platform_quotas: [{ platform: 'openai', daily_limit_usd: 99 }] })
+    usersAPI.list.mockResolvedValue({ items: [{ ...row, id: 99, email: 'fresh@example.com' }], total: 1, page: 1, page_size: 20, pages: 1 })
+    await act(async () => { await state().loadUsers() })
+    await screen.findByText('fresh@example.com')
+    await waitFor(() => expect(usersAPI.getPlatformQuotas).toHaveBeenCalledTimes(8), { timeout: 2000 })
+    await act(async () => { await state().loadUsers() })
+    await waitFor(() => expect(usersAPI.getPlatformQuotas).toHaveBeenCalledTimes(9), { timeout: 2000 })
+    await act(async () => { resolveOld({ platform_quotas: [{ platform: 'openai', daily_limit_usd: 77 }] }); await Promise.resolve() })
+    expect(state().platformQuotaStats.value[99]).toEqual([{ platform: 'openai', daily_limit_usd: 99 }])
   })
 })

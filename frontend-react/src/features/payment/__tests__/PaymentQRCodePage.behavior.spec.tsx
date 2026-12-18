@@ -99,4 +99,36 @@ describe('PaymentQRCodePage behavior', () => {
     await act(async () => { await Promise.resolve() })
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
+
+  // Cancellation: a poll response arriving after unmount must not navigate and
+  // polling must stop.
+  it('ignores a payment response that arrives after leaving the page', async () => {
+    let resolve!: (value: { data: { status: string } }) => void
+    vi.mocked(paymentAPI.getOrder).mockReturnValueOnce(new Promise(done => { resolve = done }) as never)
+    const view = show('?order_id=42')
+    await act(() => vi.advanceTimersByTimeAsync(3000))
+    expect(paymentAPI.getOrder).toHaveBeenCalledTimes(1)
+    view.unmount()
+    await act(async () => resolve({ data: { status: 'COMPLETED' } }))
+    await act(() => vi.advanceTimersByTimeAsync(9000))
+    expect(paymentAPI.getOrder).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('Result')).not.toBeInTheDocument()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('catches up after timers were suspended', async () => {
+    vi.setSystemTime(new Date('2026-09-30T12:00:00Z'))
+    show('?order_id=42&qr=code&expires_at=' + encodeURIComponent(new Date(Date.now() + 120_000).toISOString()))
+    expect(screen.getByText('02:00')).toBeInTheDocument()
+    vi.setSystemTime(Date.now() + 65_000)
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(screen.getByText('00:54')).toBeInTheDocument()
+  })
+
+  it('still counts down normally', async () => {
+    vi.setSystemTime(new Date('2026-09-30T12:00:00Z'))
+    show('?order_id=42&qr=code&expires_at=' + encodeURIComponent(new Date(Date.now() + 120_000).toISOString()))
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(screen.getByText('01:59')).toBeInTheDocument()
+  })
 })

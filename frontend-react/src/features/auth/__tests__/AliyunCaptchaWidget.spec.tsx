@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createRef } from 'react'
+import i18next from 'i18next'
 import { CaptchaWidget, type CaptchaHandle } from '../components/CaptchaWidget'
 import { initI18n } from '@/i18n'
 import type { PublicSettings } from '@/types'
@@ -19,7 +20,12 @@ beforeEach(() => {
   init = vi.fn(); window.initAliyunCaptcha = init
   delete window.AliyunCaptchaConfig
 })
-afterEach(() => { delete window.initAliyunCaptcha; delete window.AliyunCaptchaConfig })
+afterEach(() => {
+  delete window.initAliyunCaptcha; delete window.AliyunCaptchaConfig
+  document.getElementById('aliyunCaptcha-window-popup')?.remove()
+  document.getElementById('aliyunCaptcha-mask')?.remove()
+  vi.useRealTimers()
+})
 
 describe('Aliyun CAPTCHA proof contract', () => {
   it('configures the region and prefix and initializes popup mode for the scene', async () => {
@@ -77,5 +83,68 @@ describe('Aliyun CAPTCHA proof contract', () => {
     await pending
     act(() => ref.current!.reset())
     expect(ref.current!.getProof()).toBeNull()
+  })
+
+  it('renders a visible verification button and initializes popup mode with the global config in place', async () => {
+    await initI18n()
+    const view = render(<CaptchaWidget settings={settings()} />)
+    const button = screen.getByRole('button')
+    expect(button).toHaveTextContent(i18next.t('auth.captchaClickToVerify'))
+    await waitFor(() => expect(init).toHaveBeenCalledTimes(1))
+    expect(window.AliyunCaptchaConfig).toEqual({ region: 'cn', prefix: 'prefix-1' })
+    expect(init.mock.calls[0][0]).toMatchObject({ mode: 'popup', SceneId: 'scene-1', language: 'en' })
+    view.unmount()
+  })
+
+  it('transitions the button through verifying and verified states on click and callback', async () => {
+    const onVerify = vi.fn()
+    await initI18n()
+    render(<CaptchaWidget settings={settings()} onVerify={onVerify} />)
+    await waitFor(() => expect(init).toHaveBeenCalledTimes(1))
+    const button = screen.getByRole('button')
+    fireEvent.click(button)
+    await waitFor(() => expect(button).toHaveTextContent(i18next.t('auth.captchaVerifying')))
+    act(() => { expect((init.mock.calls[0][0] as InitOptions).captchaVerifyCallback('captcha-param-button')).toEqual({ captchaResult: true }) })
+    await waitFor(() => expect(button).toHaveTextContent(i18next.t('auth.captchaVerified')))
+    expect(button).toBeDisabled()
+    expect(onVerify).toHaveBeenCalledWith({ token: 'captcha-param-button', randstr: '' })
+  })
+
+  it('retries the trigger button on each tick while the popup has not appeared', async () => {
+    vi.useFakeTimers()
+    await initI18n()
+    const ref = createRef<CaptchaHandle>()
+    render(<CaptchaWidget ref={ref} settings={settings()} />)
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    expect(init).toHaveBeenCalledTimes(1)
+    const pending = ref.current!.verifyAction()
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    const button = screen.getByRole('button')
+    const clickSpy = vi.fn()
+    button.addEventListener('click', clickSpy)
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+    expect(clickSpy.mock.calls.length).toBeGreaterThanOrEqual(3)
+    act(() => { (init.mock.calls[0][0] as InitOptions).captchaVerifyCallback('captcha-param-tick') })
+    await expect(pending).resolves.toEqual({ token: 'captcha-param-tick', randstr: '' })
+  })
+
+  it('resolves null and returns to unverified when the popup is closed by the user', async () => {
+    vi.useFakeTimers()
+    await initI18n()
+    const ref = createRef<CaptchaHandle>()
+    render(<CaptchaWidget ref={ref} settings={settings()} />)
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    expect(init).toHaveBeenCalledTimes(1)
+    const pending = ref.current!.verifyAction()
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    const popup = document.createElement('div')
+    popup.id = 'aliyunCaptcha-window-popup'
+    popup.style.display = 'block'
+    document.body.appendChild(popup)
+    await act(async () => { await vi.advanceTimersByTimeAsync(400) })
+    popup.remove()
+    await act(async () => { await vi.advanceTimersByTimeAsync(400) })
+    await expect(pending).resolves.toBeNull()
+    expect(screen.getByRole('button')).toHaveTextContent(i18next.t('auth.captchaClickToVerify'))
   })
 })

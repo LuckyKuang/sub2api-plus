@@ -239,6 +239,19 @@ describe('admin DashboardPage', () => {
     expect(screen.getByText('1.20K TPM')).toBeVisible()
   })
 
+  it('shows cache token breakdown values and keeps the hidden cache tooltip out of the layout', async () => {
+    renderDashboard()
+    await screen.findByText('usage.totalRequests')
+    const popover = document.querySelector('.dashboard-cache-popover')
+    expect(popover).toHaveTextContent('usage.cacheBreakdown')
+    expect(popover).toHaveTextContent('usage.cacheCreationTokensLabel')
+    expect(popover).toHaveTextContent('usage.cacheReadTokensLabel')
+    expect(popover).toHaveTextContent('50')
+    expect(popover).not.toHaveTextContent(/cache hit rate/i)
+    expect(popover).toHaveClass('hidden')
+    expect(popover).not.toHaveClass('opacity-0')
+  })
+
   it('uses the last 24 hours and hourly granularity for the initial reads', async () => {
     // Boundary: the default range is a rolling day, not midnight-to-midnight.
     vi.useFakeTimers({ toFake: ['Date'] })

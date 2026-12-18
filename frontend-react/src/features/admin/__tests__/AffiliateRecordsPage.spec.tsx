@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AffiliateRecordsPage from '../AffiliateRecordsPage'
 import { deferred, renderUser } from '@/features/user/__tests__/helpers'
@@ -126,5 +126,89 @@ describe('AffiliateRecordsPage requirements', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'person@example.test' }))
     await waitFor(() => expect(error).toHaveBeenCalledWith(expect.stringContaining('overview offline')))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  // Cancellation: unmounting clears a pending debounce and suppresses a late failure.
+  it('cancels a pending debounce and ignores a late failure after unmount', async () => {
+    const pending = deferred<{ items: never[]; total: number }>()
+    mocks.invites.mockReturnValueOnce(pending.promise)
+    const error = vi.spyOn(useAppStore.getState(), 'showError')
+    const view = await renderUser(<AffiliateRecordsPage type="invites" />)
+    await waitFor(() => expect(mocks.invites).toHaveBeenCalledTimes(1))
+    vi.useFakeTimers()
+    try {
+      fireEvent.change(screen.getByPlaceholderText('Email, username, user ID, or order number'), { target: { value: 'later' } })
+      view.unmount()
+      pending.reject(new Error('late failure'))
+      await act(async () => { await vi.advanceTimersByTimeAsync(300); await Promise.resolve() })
+      expect(mocks.invites).toHaveBeenCalledTimes(1)
+      expect(error).not.toHaveBeenCalled()
+    } finally { vi.useRealTimers() }
+  })
+
+  // Stale request: an older failure neither reports an error nor clears the newer loading state.
+  it('does not show a stale error or clear loading for the newest request', async () => {
+    const first = deferred<{ items: never[]; total: number }>()
+    const second = deferred<{ items: Array<Record<string, unknown>>; total: number }>()
+    mocks.invites.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    const error = vi.spyOn(useAppStore.getState(), 'showError')
+    await renderUser(<AffiliateRecordsPage type="invites" />)
+    await waitFor(() => expect(mocks.invites).toHaveBeenCalledTimes(1))
+    fireEvent.change(screen.getByPlaceholderText('Email, username, user ID, or order number'), { target: { value: 'new' } })
+    await waitFor(() => expect(mocks.invites).toHaveBeenCalledTimes(2), { timeout: 1500 })
+    await act(async () => { first.reject(new Error('stale')); await Promise.resolve() })
+    expect(error).not.toHaveBeenCalled()
+    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull()
+    await act(async () => {
+      second.resolve({ items: [{
+        inviter_id: 1, inviter_email: 'inviter@example.test', inviter_username: 'inviter',
+        invitee_id: 7, invitee_email: 'person@example.test', invitee_username: 'person',
+        aff_code: 'AFF-NEW', successful: true, total_rebate: 4, created_at: '2026-01-02T03:04:05Z',
+      }], total: 1 })
+      await Promise.resolve()
+    })
+    expect(await screen.findByText('AFF-NEW')).toBeInTheDocument()
+    expect(document.querySelector('[aria-busy="true"]')).toBeNull()
+  })
+
+  // Overview race: an older response cannot overwrite the newer selected user.
+  it('ignores an older overview response after another user is selected', async () => {
+    mocks.invites.mockResolvedValue({ items: [{
+      inviter_id: 1, inviter_email: 'inviter@example.test', inviter_username: 'inviter',
+      invitee_id: 7, invitee_email: 'person@example.test', invitee_username: 'person',
+      aff_code: 'AFF', successful: true, total_rebate: 1, created_at: '2026-01-02T03:04:05Z',
+    }], total: 1 })
+    const first = deferred<typeof overview>()
+    const second = deferred<typeof overview>()
+    mocks.overview.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    await renderUser(<AffiliateRecordsPage type="invites" />)
+    await screen.findByText('inviter@example.test')
+    fireEvent.click(screen.getByRole('button', { name: 'inviter@example.test' }))
+    fireEvent.click(screen.getByRole('button', { name: 'person@example.test' }))
+    await act(async () => { second.resolve({ ...overview, user_id: 7, email: 'new@example.test', username: 'new' }); await Promise.resolve() })
+    expect(await screen.findByText('new@example.test')).toBeInTheDocument()
+    await act(async () => { first.resolve({ ...overview, user_id: 1, email: 'old@example.test', username: 'old' }); await Promise.resolve() })
+    expect(screen.queryByText('old@example.test')).not.toBeInTheDocument()
+    expect(screen.getByText('new@example.test')).toBeInTheDocument()
+  })
+
+  // Overview cancellation: closing the dialog invalidates an in-flight response.
+  it('invalidates an in-flight overview when the dialog is closed', async () => {
+    mocks.invites.mockResolvedValue({ items: [{
+      inviter_id: 1, inviter_email: 'inviter@example.test', inviter_username: 'inviter',
+      invitee_id: 7, invitee_email: 'person@example.test', invitee_username: 'person',
+      aff_code: 'AFF', successful: true, total_rebate: 1, created_at: '2026-01-02T03:04:05Z',
+    }], total: 1 })
+    const pending = deferred<typeof overview>()
+    mocks.overview.mockReturnValueOnce(pending.promise)
+    await renderUser(<AffiliateRecordsPage type="invites" />)
+    await screen.findByText('inviter@example.test')
+    fireEvent.click(screen.getByRole('button', { name: 'inviter@example.test' }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Close modal' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await act(async () => { pending.resolve({ ...overview, email: 'late@example.test' }); await Promise.resolve() })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('late@example.test')
   })
 })

@@ -170,6 +170,35 @@ describe('EditAccountModal credential preservation and validation', () => {
     await vi.waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1))
   })
 
+  it('ignores duplicate submits while the account update is pending', async () => {
+    const value = account()
+    const pending = deferred<typeof value>()
+    mocks.update.mockReturnValueOnce(pending.promise)
+    modal(value)
+    const form = document.getElementById('edit-account-form')!
+    fireEvent.submit(form)
+    await vi.waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1))
+    fireEvent.submit(form)
+    expect(mocks.update).toHaveBeenCalledTimes(1)
+    await act(async () => { pending.resolve(value) })
+    expect(mocks.update).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    [[{ name: 'Bad Header', value: 'x' }], 'admin.accounts.headerOverride.invalidName'],
+    [[{ name: 'X-Test', value: 'one' }, { name: 'x-test', value: 'two' }], 'admin.accounts.headerOverride.duplicateName'],
+  ] as const)('rejects invalid or duplicate header overrides before writing: %j', async (rows, errorKey) => {
+    modal(account())
+    const state = setups.filter(item => typeof item.normalizedGrokMapping === 'function').at(-1)!
+    await act(async () => {
+      state.headerOverrideEnabled.value = true
+      state.headerOverrideRows.value = rows.map(row => ({ ...row }))
+    })
+    await submit()
+    expect(mocks.error).toHaveBeenCalledWith(errorKey)
+    expect(mocks.update).not.toHaveBeenCalled()
+  })
+
   it.each(['redacted', 'legacy', 'missing'] as const)('handles %s API-key existence', async state => {
     const credentials: any = { base_url: 'https://api.openai.com' }
     if (state === 'legacy') credentials.api_key = 'sk-test'
@@ -257,6 +286,26 @@ describe('EditAccountModal OpenAI invariants', () => {
     const saved = mocks.update.mock.calls[0][1].extra
     expect(saved.openai_passthrough === true).toBe(enabled)
     expect(saved).not.toHaveProperty('openai_oauth_passthrough')
+  })
+
+  it('uses backend passthrough precedence and clears legacy fields for oauth', async () => {
+    for (const [extra, enabled] of [
+      [{ openai_passthrough: false, openai_oauth_passthrough: true }, false],
+      [{ openai_passthrough: true, openai_oauth_passthrough: false }, true],
+      [{ openai_oauth_passthrough: true }, true],
+      [{ openai_passthrough: 'invalid', openai_oauth_passthrough: true }, true],
+      [{ openai_passthrough: false }, false],
+      [{ openai_oauth_passthrough: 'true' }, false],
+      [{}, false],
+    ] as const) {
+      mocks.update.mockClear()
+      const view = modal(account({ type: 'oauth', credentials: { access_token: 'token' }, extra: { ...extra } }))
+      await submit()
+      const saved = mocks.update.mock.calls[0][1].extra
+      expect(saved.openai_passthrough === true).toBe(enabled)
+      expect(saved).not.toHaveProperty('openai_oauth_passthrough')
+      view.unmount()
+    }
   })
 
   it.each(['apikey', 'oauth'] as const)('opts passthrough %s into filtering without changing groups', async type => {
@@ -1029,6 +1078,32 @@ describe('EditAccountModal helper and provider boundary coverage', () => {
     await state.syncAntigravityUpstreamModels()
     expect(mocks.error).toHaveBeenCalledWith('admin.accounts.syncUpstreamModelsError')
     expect(state.isSyncingAntigravityUpstream.value).toBe(false)
+    view.unmount()
+  })
+
+  it('syncs Antigravity upstream models and manages temp-rule presets through rendered controls', async () => {
+    const view = modal(account({ id: 3, platform: 'antigravity', type: 'oauth', credentials: { access_token: 'token' }, extra: {} }))
+    const state = setup()
+    mocks.sync.mockResolvedValueOnce({ models: ['new-model'] })
+    const syncButton = screen.getAllByRole('button').find(button => button.textContent?.includes('admin.accounts.syncUpstreamModels'))!
+    await click(syncButton)
+    await vi.waitFor(() => expect(mocks.sync).toHaveBeenCalledWith(3))
+    expect(state.antigravityModelMappings.value).toContainEqual({ from: 'new-model', to: 'new-model' })
+    expect(mocks.success).toHaveBeenCalledWith('admin.accounts.syncUpstreamModelsSuccess')
+
+    mocks.sync.mockResolvedValueOnce({ models: [] })
+    await click(syncButton)
+    await vi.waitFor(() => expect(mocks.sync).toHaveBeenCalledTimes(2))
+    expect(mocks.success).toHaveBeenCalledTimes(1)
+
+    await act(async () => { state.tempUnschedEnabled.value = true })
+    const preset = screen.getAllByRole('button').find(button => button.textContent?.includes('admin.accounts.tempUnschedulable.presets.overloadLabel'))!
+    await click(preset)
+    await click(preset)
+    expect(state.tempUnschedRules.value).toHaveLength(2)
+    expect(state.tempUnschedRules.value[0]).toMatchObject({ error_code: 529, scope: 'model' })
+    await act(async () => { state.moveTempUnschedRule(1, 99); state.moveTempUnschedRule(0, -99) })
+    expect(state.tempUnschedRules.value).toHaveLength(2)
     view.unmount()
   })
 
