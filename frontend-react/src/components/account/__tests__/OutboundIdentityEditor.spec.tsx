@@ -132,6 +132,7 @@ describe('OutboundIdentityEditor policy parity', () => {
   })
 
   it('sets and clears account timezone while retaining its preset', async () => {
+    vi.mocked(previewOutboundIdentity).mockResolvedValue(resolved('minimax'))
     const { rerender } = render(view({ platform: 'minimax', accountType: 'oauth' }))
     const timezone = await screen.findByRole('combobox', { name: 'timezone' })
     await choose(/\) Asia\/Shanghai$/, timezone)
