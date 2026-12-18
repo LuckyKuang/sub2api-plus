@@ -1,4 +1,4 @@
-import { defineComponent, nextTick } from 'vue'
+import { defineComponent, nextTick, ref } from 'vue'
 import DateTimePicker from '@/components/common/DateTimePicker.vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -22,6 +22,13 @@ const {
   refreshOpenAITokenMock,
   startOpenAIDeviceCodeMock,
   pollOpenAIDeviceCodeMock,
+  checkMixedChannelRiskMock,
+  exchangeCodeMock,
+  generateAuthUrlMock,
+  showErrorMock,
+  showSuccessMock,
+  webSearchConfigMock,
+  tlsProfilesMock,
 } = vi.hoisted(() => ({
   createAccountMock: vi.fn(),
   syncUpstreamModelsMock: vi.fn(),
@@ -36,6 +43,13 @@ const {
   refreshOpenAITokenMock: vi.fn(),
   startOpenAIDeviceCodeMock: vi.fn(),
   pollOpenAIDeviceCodeMock: vi.fn(),
+  checkMixedChannelRiskMock: vi.fn().mockResolvedValue({ has_risk: false }),
+  exchangeCodeMock: vi.fn(),
+  generateAuthUrlMock: vi.fn(),
+  showErrorMock: vi.fn(),
+  showSuccessMock: vi.fn(),
+  webSearchConfigMock: vi.fn().mockResolvedValue({ enabled: false, providers: [] }),
+  tlsProfilesMock: vi.fn().mockResolvedValue([]),
 }))
 
 vi.mock('@/components/account/OutboundIdentityEditor.vue', () => ({ default: { template: '<div />' } }))
@@ -43,8 +57,8 @@ vi.mock('@/api/admin/codexCliRuntime', () => ({ getCodexCLIRuntime: codexRuntime
 
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
-    showError: vi.fn(),
-    showSuccess: vi.fn(),
+    showError: showErrorMock,
+    showSuccess: showSuccessMock,
     showWarning: showWarningMock,
     showInfo: vi.fn(),
   }),
@@ -63,7 +77,9 @@ vi.mock('@/api/admin', () => ({
     accounts: {
       create: createAccountMock,
       syncUpstreamModels: syncUpstreamModelsMock,
-      checkMixedChannelRisk: vi.fn().mockResolvedValue({ has_risk: false }),
+      checkMixedChannelRisk: checkMixedChannelRiskMock,
+      exchangeCode: exchangeCodeMock,
+      generateAuthUrl: generateAuthUrlMock,
       importCodexSession: importCodexSessionMock,
       createOpenAICodexPAT: createOpenAICodexPATMock,
       refreshOpenAIToken: refreshOpenAITokenMock,
@@ -71,11 +87,11 @@ vi.mock('@/api/admin', () => ({
       pollOpenAIDeviceCode: pollOpenAIDeviceCodeMock,
     },
     settings: {
-      getWebSearchEmulationConfig: vi.fn().mockResolvedValue({ enabled: false, providers: [] }),
+      getWebSearchEmulationConfig: webSearchConfigMock,
       getSettings: vi.fn().mockResolvedValue({}),
     },
     tlsFingerprintProfiles: {
-      list: vi.fn().mockResolvedValue([]),
+      list: tlsProfilesMock,
     },
   },
 }))
@@ -117,7 +133,15 @@ const OAuthAuthorizationFlowStub = defineComponent({
     showCodexPatOption: Boolean,
     initialInputMethod: String,
   },
-  data: () => ({ inputMethod: 'manual' }),
+  setup: (_props: unknown, { expose }: { expose: (methods: Record<string, unknown>) => void }) => {
+    const inputMethod = ref('manual')
+    expose({
+      reset: () => undefined,
+      get inputMethod() { return inputMethod.value },
+      set inputMethod(value: string) { inputMethod.value = value },
+    })
+    return { inputMethod }
+  },
   emits: ['import-codex-session', 'import-codex-pat', 'start-device-code', 'validate-refresh-token', 'validate-mobile-refresh-token'],
   template: `
     <div>
@@ -1920,5 +1944,533 @@ describe('CreateAccountModal credential parsing and cancellation boundaries', ()
     } finally {
       wrapper.unmount()
     }
+  })
+})
+
+describe('CreateAccountModal second wave: provider and credential partitions', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    authIsSimpleMode.value = true
+    createAccountMock.mockReset().mockResolvedValue({ id: 42 })
+    syncUpstreamModelsMock.mockReset().mockResolvedValue({ models: [], warnings: [] })
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+    exchangeCodeMock.mockReset()
+    generateAuthUrlMock.mockReset().mockResolvedValue({ auth_url: 'https://example.test/auth', session_id: 'session' })
+    showErrorMock.mockReset()
+    showSuccessMock.mockReset()
+    showWarningMock.mockReset()
+    webSearchConfigMock.mockReset().mockResolvedValue({ enabled: false, providers: [] })
+    tlsProfilesMock.mockReset().mockResolvedValue([])
+    importCodexSessionMock.mockReset()
+    createOpenAICodexPATMock.mockReset().mockResolvedValue({})
+    refreshOpenAITokenMock.mockReset()
+    startOpenAIDeviceCodeMock.mockReset()
+    pollOpenAIDeviceCodeMock.mockReset()
+    codexRuntimeMock.mockReset().mockResolvedValue({ execution_available: true, bridge_enabled: false })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  async function openOpenAIKey() {
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'OpenAI')
+    await selectButtonByText(wrapper, 'API Key')
+    await wrapper.get('form#create-account-form input[type="text"]').setValue('account')
+    await wrapper.get('form#create-account-form input[type="password"]').setValue('test-api-key')
+    return wrapper
+  }
+
+  async function openAnthropicKey() {
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'admin.accounts.claudeConsole')
+    await wrapper.get('form#create-account-form input[type="text"]').setValue('account')
+    await wrapper.get('form#create-account-form input[type="password"]').setValue('sk-ant-synthetic')
+    return wrapper
+  }
+
+  async function openBedrock() {
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'admin.accounts.bedrockLabel')
+    await wrapper.get('form#create-account-form input[type="text"]').setValue('bedrock account')
+    return wrapper
+  }
+
+  async function openVertexSA() {
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'Gemini')
+    await selectButtonByText(wrapper, 'admin.accounts.vertexLabel')
+    await wrapper.get('form#create-account-form input[type="text"]').setValue('vertex account')
+    return wrapper
+  }
+
+  it('persists Anthropic bearer auth, passthrough and web-search override without retired defaults', async () => {
+    webSearchConfigMock.mockResolvedValue({ enabled: true, providers: ['anthropic'] })
+    const wrapper = await openAnthropicKey()
+    const vm = wrapper.vm as any
+    vm.anthropicPassthroughEnabled = true
+    vm.anthropicAPIKeyAuthScheme = 'authorization_bearer'
+    vm.webSearchEmulationMode = 'disabled'
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(createAccountMock).toHaveBeenCalledOnce()
+    expect(createAccountMock.mock.calls[0]?.[0]?.credentials).toEqual({ base_url: 'https://api.anthropic.com', api_key: 'sk-ant-synthetic' })
+    expect(createAccountMock.mock.calls[0]?.[0]?.extra).toEqual({
+      anthropic_passthrough: true,
+      anthropic_apikey_auth_scheme: 'authorization_bearer',
+      web_search_emulation: 'disabled'
+    })
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['', '', 'admin.accounts.bedrockAccessKeyIdRequired'],
+    ['AKIA-SYNTHETIC', '', 'admin.accounts.bedrockSecretAccessKeyRequired'],
+  ])('rejects incomplete Bedrock SigV4 credentials (%s)', async (accessKeyId, secretAccessKey, errorKey) => {
+    const wrapper = await openBedrock()
+    await wrapper.get('input[placeholder="AKIA..."]').setValue(accessKeyId)
+    await wrapper.get('form#create-account-form input[type="password"]').setValue(secretAccessKey)
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(showErrorMock).toHaveBeenCalledWith(errorKey)
+    expect(createAccountMock).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('creates trimmed Bedrock SigV4 credentials and omits an empty session token', async () => {
+    const wrapper = await openBedrock()
+    await wrapper.get('input[placeholder="AKIA..."]').setValue(' AKIA-SYNTHETIC ')
+    await wrapper.get('form#create-account-form input[type="password"]').setValue(' synthetic-secret ')
+    const vm = wrapper.vm as any
+    vm.bedrockRegion = 'us-west-2'
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(createAccountMock.mock.calls[0]?.[0]?.credentials).toEqual({
+      auth_mode: 'sigv4',
+      aws_region: 'us-west-2',
+      aws_access_key_id: 'AKIA-SYNTHETIC',
+      aws_secret_access_key: 'synthetic-secret'
+    })
+    wrapper.unmount()
+  })
+
+  it('requires a Bedrock API key and creates it without SigV4 fields', async () => {
+    const wrapper = await openBedrock()
+    await wrapper.get('input[value="apikey"]').setValue(true)
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(showErrorMock).toHaveBeenCalledWith('admin.accounts.bedrockApiKeyRequired')
+    expect(createAccountMock).not.toHaveBeenCalled()
+
+    await wrapper.get('form#create-account-form input[type="password"]').setValue(' bedrock-key ')
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(createAccountMock.mock.calls[0]?.[0]?.credentials).toEqual({
+      auth_mode: 'apikey',
+      aws_region: 'us-east-1',
+      api_key: 'bedrock-key'
+    })
+    wrapper.unmount()
+  })
+
+  it.each(['{', '{}', JSON.stringify({ project_id: 'p', client_email: 'e', private_key: '' })])(
+    'rejects invalid Vertex JSON %j before creation',
+    async json => {
+      const wrapper = await openVertexSA()
+      const input = wrapper.get<HTMLInputElement>('input[type="file"]')
+      Object.defineProperty(input.element, 'files', { configurable: true, value: [{ text: async () => json }] })
+      await input.trigger('change')
+      await wrapper.get('form#create-account-form').trigger('submit.prevent')
+      await flushPromises()
+
+      expect(showErrorMock).toHaveBeenCalledWith(json === '{'
+        ? 'admin.accounts.vertexSaJsonInvalid'
+        : 'admin.accounts.vertexSaJsonMissingFields')
+      expect(createAccountMock).not.toHaveBeenCalled()
+      expect(wrapper.get<HTMLInputElement>('input[placeholder="admin.accounts.vertexProjectIdPlaceholder"]').element.value).toBe('')
+      wrapper.unmount()
+    }
+  )
+
+  it('creates Vertex SA credentials from an uploaded JSON and resets the file input', async () => {
+    const wrapper = await openVertexSA()
+    const json = JSON.stringify({ project_id: ' project-a ', client_email: ' sa@example.test ', private_key: ' private-key ' })
+    const input = wrapper.get<HTMLInputElement>('input[type="file"]')
+    Object.defineProperty(input.element, 'files', { configurable: true, value: [{ text: async () => json }] })
+    await input.trigger('change')
+    await flushPromises()
+    expect(wrapper.get<HTMLInputElement>('input[placeholder="admin.accounts.vertexProjectIdPlaceholder"]').element.value).toBe('project-a')
+
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(createAccountMock.mock.calls[0]?.[0]?.credentials).toEqual({
+      service_account_json: JSON.stringify(JSON.parse(json)),
+      project_id: 'project-a',
+      client_email: 'sa@example.test',
+      location: 'global',
+      tier_id: 'vertex'
+    })
+    expect(input.element.value).toBe('')
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['', '', 'admin.accounts.upstream.pleaseEnterBaseUrl'],
+    ['https://relay.example/v1', '', 'admin.accounts.upstream.pleaseEnterApiKey'],
+  ])('validates Antigravity upstream credentials before any write', async (baseUrl, apiKey, errorKey) => {
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'Antigravity')
+    await selectButtonByText(wrapper, 'API Key')
+    await wrapper.get('form#create-account-form input[type="text"]').setValue('antigravity upstream')
+    await wrapper.get('input[placeholder="https://cloudcode-pa.googleapis.com"]').setValue(baseUrl)
+    await wrapper.get('input[placeholder="sk-..."]').setValue(apiKey)
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(showErrorMock).toHaveBeenCalledWith(errorKey)
+    expect(createAccountMock).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('creates an Antigravity upstream account with trimmed URL and key', async () => {
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'Antigravity')
+    await selectButtonByText(wrapper, 'API Key')
+    await wrapper.get('form#create-account-form input[type="text"]').setValue('antigravity upstream')
+    await wrapper.get('input[placeholder="https://cloudcode-pa.googleapis.com"]').setValue(' https://relay.example/v1 ')
+    await wrapper.get('input[placeholder="sk-..."]').setValue(' upstream-key ')
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(createAccountMock.mock.calls[0]?.[0]).toMatchObject({
+      platform: 'antigravity',
+      type: 'apikey',
+      credentials: { base_url: 'https://relay.example/v1', api_key: 'upstream-key' }
+    })
+    wrapper.unmount()
+  })
+
+  it('persists scheduling, groups and auto-pause without implicit expiry', async () => {
+    const wrapper = await openOpenAIKey()
+    await wrapper.get('[data-testid="select-pricing-groups"]').trigger('click')
+    const vm = wrapper.vm as any
+    vm.form.concurrency = 12
+    vm.form.priority = 7
+    vm.form.rate_multiplier = 1.25
+    vm.autoPauseOnExpired = false
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(createAccountMock.mock.calls[0]?.[0]).toMatchObject({
+      group_ids: [1, 2],
+      concurrency: 12,
+      priority: 7,
+      rate_multiplier: 1.25,
+      auto_pause_on_expired: false,
+      expires_at: null
+    })
+    wrapper.unmount()
+  })
+})
+
+describe('CreateAccountModal second wave: advanced validation and cancellation', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    authIsSimpleMode.value = true
+    createAccountMock.mockReset().mockResolvedValue({ id: 42 })
+    syncUpstreamModelsMock.mockReset().mockResolvedValue({ models: [], warnings: [] })
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+    exchangeCodeMock.mockReset()
+    generateAuthUrlMock.mockReset().mockResolvedValue({ auth_url: 'https://example.test/auth', session_id: 'session' })
+    showErrorMock.mockReset()
+    showSuccessMock.mockReset()
+    showWarningMock.mockReset()
+    webSearchConfigMock.mockReset().mockResolvedValue({ enabled: false, providers: [] })
+    tlsProfilesMock.mockReset().mockResolvedValue([])
+    importCodexSessionMock.mockReset()
+    createOpenAICodexPATMock.mockReset().mockResolvedValue({})
+    refreshOpenAITokenMock.mockReset()
+    startOpenAIDeviceCodeMock.mockReset()
+    pollOpenAIDeviceCodeMock.mockReset()
+    codexRuntimeMock.mockReset().mockResolvedValue({ execution_available: true, bridge_enabled: false })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  async function openOpenAIKey() {
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'OpenAI')
+    await selectButtonByText(wrapper, 'API Key')
+    await wrapper.get('form#create-account-form input[type="text"]').setValue('account')
+    await wrapper.get('form#create-account-form input[type="password"]').setValue('test-api-key')
+    return wrapper
+  }
+
+  async function openAnthropicKey() {
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'admin.accounts.claudeConsole')
+    await wrapper.get('form#create-account-form input[type="text"]').setValue('account')
+    await wrapper.get('form#create-account-form input[type="password"]').setValue('sk-ant-synthetic')
+    return wrapper
+  }
+
+  it('prevents duplicate creation while the first submission is pending', async () => {
+    let resolveCreate!: (value: { id: number }) => void
+    createAccountMock.mockReturnValueOnce(new Promise(resolve => { resolveCreate = resolve }))
+    const wrapper = await openOpenAIKey()
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    const submit = wrapper.get('[data-tour="account-form-submit"]')
+    expect(submit.attributes('disabled')).toBeDefined()
+    await submit.trigger('click')
+    expect(createAccountMock).toHaveBeenCalledOnce()
+
+    resolveCreate({ id: 42 })
+    await flushPromises()
+    expect(wrapper.emitted('created')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('normalizes pool retries in the create payload and removes them when disabled', async () => {
+    const wrapper = await openOpenAIKey()
+    const vm = wrapper.vm as any
+    vm.poolModeEnabled = true
+    vm.poolModeRetryCount = 99
+    vm.poolModeRetryStatusCodesInput = '503,401,401,99,600,1.5,x'
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(createAccountMock.mock.calls[0]?.[0]?.credentials).toMatchObject({
+      pool_mode: true,
+      pool_mode_retry_count: 10,
+      pool_mode_retry_status_codes: [401, 503]
+    })
+
+    vm.poolModeEnabled = false
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(createAccountMock.mock.calls[1]?.[0]?.credentials).not.toHaveProperty('pool_mode')
+    expect(createAccountMock.mock.calls[1]?.[0]?.credentials).not.toHaveProperty('pool_mode_retry_count')
+    expect(createAccountMock.mock.calls[1]?.[0]?.credentials).not.toHaveProperty('pool_mode_retry_status_codes')
+    wrapper.unmount()
+  })
+
+  it('rejects an enabled temporary-unschedulable section without valid rules', async () => {
+    const wrapper = await openOpenAIKey()
+    const vm = wrapper.vm as any
+    vm.tempUnschedEnabled = true
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(showErrorMock).toHaveBeenCalledWith('admin.accounts.tempUnschedulable.rulesInvalid')
+    expect(createAccountMock).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('saves normalized temporary rules and strips them when disabled', async () => {
+    const wrapper = await openOpenAIKey()
+    const vm = wrapper.vm as any
+    vm.tempUnschedEnabled = true
+    vm.tempUnschedRules = [{
+      error_code: 529,
+      keywords: ' overloaded, too many; ',
+      duration_minutes: 60,
+      description: ' test ',
+      scope: 'model'
+    }]
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(createAccountMock.mock.calls[0]?.[0]?.credentials?.temp_unschedulable_rules).toEqual([{
+      error_code: 529,
+      keywords: ['overloaded', 'too many'],
+      duration_minutes: 60,
+      description: 'test',
+      scope: 'model'
+    }])
+
+    vm.tempUnschedEnabled = false
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(createAccountMock.mock.calls[1]?.[0]?.credentials).not.toHaveProperty('temp_unschedulable_enabled')
+    expect(createAccountMock.mock.calls[1]?.[0]?.credentials).not.toHaveProperty('temp_unschedulable_rules')
+    wrapper.unmount()
+  })
+
+  it('does not persist draft identity or user agent after cancellation and reopening', async () => {
+    const wrapper = await openOpenAIKey()
+    const vm = wrapper.vm as any
+    vm.openaiAccountUserAgent = 'draft-agent'
+    vm.outboundIdentitySelection = { id: 9, name: 'draft identity' }
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(createAccountMock.mock.calls[0]?.[0]?.credentials).toMatchObject({
+      user_agent: 'draft-agent',
+      outbound_identity: { id: 9, name: 'draft identity' }
+    })
+
+    await selectButtonByText(wrapper, 'common.cancel')
+    await wrapper.setProps({ show: false })
+    await wrapper.setProps({ show: true })
+    await selectButtonByText(wrapper, 'OpenAI')
+    await selectButtonByText(wrapper, 'API Key')
+    expect(wrapper.get<HTMLInputElement>('[data-testid="create-openai-account-user-agent"]').element.value).toBe('')
+    expect((wrapper.vm as any).outboundIdentitySelection).toBeNull()
+    expect(createAccountMock).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
+
+  it('ignores a create response that finishes after cancellation and reopening', async () => {
+    let resolveCreate!: (value: { id: number }) => void
+    createAccountMock.mockReturnValueOnce(new Promise(resolve => { resolveCreate = resolve }))
+    const wrapper = await openOpenAIKey()
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(createAccountMock).toHaveBeenCalledOnce()
+
+    await selectButtonByText(wrapper, 'common.cancel')
+    await wrapper.setProps({ show: false })
+    await wrapper.setProps({ show: true })
+    resolveCreate({ id: 42 })
+    await flushPromises()
+
+    expect(showSuccessMock).not.toHaveBeenCalled()
+    expect(wrapper.emitted('created')).toBeUndefined()
+    expect(syncUpstreamModelsMock).not.toHaveBeenCalled()
+    expect(wrapper.get<HTMLInputElement>('form#create-account-form input[type="text"]').element.value).toBe('')
+    wrapper.unmount()
+  })
+
+  it('creates an Anthropic OAuth account with quota controls and never treats back-navigation as a write', async () => {
+    exchangeCodeMock.mockResolvedValue({ access_token: 'synthetic-token' })
+    const wrapper = mountModal()
+    await wrapper.get('form#create-account-form input[type="text"]').setValue('Anthropic OAuth')
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    const vm = wrapper.vm as any
+    vm.oauth.sessionId.value = 'session'
+    vm.windowCostEnabled = true
+    vm.windowCostLimit = 25
+    vm.windowCostStickyReserve = 5
+    vm.goBackToBasicInfo()
+    expect(vm.step).toBe(1)
+    expect(vm.form.name).toBe('Anthropic OAuth')
+    expect(createAccountMock).not.toHaveBeenCalled()
+
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    vm.oauth.sessionId.value = 'session'
+    await vm.handleAnthropicExchange(' synthetic-code ')
+    await flushPromises()
+    expect(exchangeCodeMock).toHaveBeenCalledWith('/admin/accounts/exchange-code', { session_id: 'session', code: 'synthetic-code' })
+    expect(createAccountMock.mock.calls[0]?.[0]?.extra).toMatchObject({ window_cost_limit: 25, window_cost_sticky_reserve: 5 })
+    wrapper.unmount()
+  })
+
+  it('stops device authorization on denial without creating an account', async () => {
+    startOpenAIDeviceCodeMock.mockResolvedValue({ session_id: 'denied-session', user_code: 'code', verification_url: 'https://example.test/device', interval_seconds: 1 })
+    pollOpenAIDeviceCodeMock.mockRejectedValue({ response: { data: { error: 'access_denied' } } })
+    const wrapper = await openCodexImportStep()
+    wrapper.getComponent(OAuthAuthorizationFlowStub).vm.$emit('start-device-code')
+    await flushPromises()
+
+    expect(pollOpenAIDeviceCodeMock).toHaveBeenCalled()
+    expect(showErrorMock).toHaveBeenCalled()
+    expect(createAccountMock).not.toHaveBeenCalled()
+    expect(wrapper.emitted('created')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('rejects blank Codex session imports without calling the backend', async () => {
+    const wrapper = await openCodexImportStep()
+    await (wrapper.vm as any).handleOpenAIImportCodexSession('   ')
+    expect((wrapper.vm as any).openaiOAuth.error.value).toBe('admin.accounts.oauth.openai.codexSessionEmpty')
+    expect(importCodexSessionMock).not.toHaveBeenCalled()
+    expect(wrapper.emitted('created')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('reports partial Codex session import without claiming full success or closing the draft', async () => {
+    importCodexSessionMock.mockResolvedValue({
+      created: 1,
+      updated: 0,
+      skipped: 0,
+      failed: 1,
+      errors: [{ index: 2, message: 'synthetic import failure' }],
+      warnings: []
+    })
+    const wrapper = await openCodexImportStep()
+    await (wrapper.vm as any).handleOpenAIImportCodexSession('{"access_token":"synthetic-session"}')
+    await flushPromises()
+
+    expect(showWarningMock).toHaveBeenCalledWith('admin.accounts.oauth.openai.codexSessionImportPartial')
+    expect(showSuccessMock).not.toHaveBeenCalled()
+    expect(wrapper.emitted('created')).toHaveLength(1)
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect((wrapper.vm as any).openaiOAuth.error.value).toContain('#2: synthetic import failure')
+    wrapper.unmount()
+  })
+
+  it('retains a rejected Codex PAT draft and permits retry without duplicate success', async () => {
+    createOpenAICodexPATMock.mockRejectedValueOnce({ response: { data: { detail: 'PAT rejected' } } })
+    const wrapper = await openCodexImportStep()
+    await (wrapper.vm as any).handleOpenAIImportCodexPAT(' pat-token ')
+    await flushPromises()
+    expect(showErrorMock).toHaveBeenCalledWith('PAT rejected')
+    expect(wrapper.emitted('created')).toBeUndefined()
+
+    await (wrapper.vm as any).handleOpenAIImportCodexPAT(' pat-token ')
+    await flushPromises()
+    expect(createOpenAICodexPATMock).toHaveBeenCalledTimes(2)
+    expect(createOpenAICodexPATMock.mock.calls[1]?.[0]?.access_token).toBe('pat-token')
+    expect(wrapper.emitted('created')).toHaveLength(1)
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('cancels a mixed-channel warning without retrying the rejected write', async () => {
+    createAccountMock.mockRejectedValueOnce({ response: { status: 409, data: { error: 'mixed_channel_warning', message: 'Mixed channel warning' } } })
+    const wrapper = await openAnthropicKey()
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    const vm = wrapper.vm as any
+    expect(vm.showMixedChannelWarning).toBe(true)
+
+    vm.handleMixedChannelCancel()
+    expect(vm.showMixedChannelWarning).toBe(false)
+    expect(createAccountMock).toHaveBeenCalledOnce()
+    expect(createAccountMock.mock.calls[0]?.[0]).not.toHaveProperty('confirm_mixed_channel_risk')
+    wrapper.unmount()
+  })
+
+  it('retries a mixed-channel write exactly once only after explicit confirmation', async () => {
+    createAccountMock.mockRejectedValueOnce({ response: { status: 409, data: { error: 'mixed_channel_warning', message: 'Mixed channel warning' } } })
+    const wrapper = await openAnthropicKey()
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    await (wrapper.vm as any).handleMixedChannelConfirm()
+    await flushPromises()
+
+    expect(createAccountMock).toHaveBeenCalledTimes(2)
+    expect(createAccountMock.mock.calls[0]?.[0]).not.toHaveProperty('confirm_mixed_channel_risk')
+    expect(createAccountMock.mock.calls[1]?.[0]?.confirm_mixed_channel_risk).toBe(true)
+    expect(wrapper.emitted('created')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('fails closed when the mixed-channel preflight fails and preserves the draft', async () => {
+    checkMixedChannelRiskMock.mockRejectedValueOnce({ response: { data: { message: 'risk unavailable' } } })
+    const wrapper = await openAnthropicKey()
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(showErrorMock).toHaveBeenCalledWith('risk unavailable')
+    expect(createAccountMock).not.toHaveBeenCalled()
+    expect(wrapper.get<HTMLInputElement>('form#create-account-form input[type="text"]').element.value).toBe('account')
+    wrapper.unmount()
   })
 })

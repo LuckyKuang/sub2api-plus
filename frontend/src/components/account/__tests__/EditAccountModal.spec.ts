@@ -8,12 +8,13 @@ import {
   setPlatformCatalog
 } from '@/constants/platformCatalog'
 
-const { updateAccountMock, checkMixedChannelRiskMock, authIsSimpleMode, getAccountMock, syncModelsMock, showErrorMock } = vi.hoisted(() => ({
+const { updateAccountMock, checkMixedChannelRiskMock, authIsSimpleMode, getAccountMock, syncModelsMock, showErrorMock, showSuccessMock } = vi.hoisted(() => ({
   updateAccountMock: vi.fn(),
   checkMixedChannelRiskMock: vi.fn(),
   getAccountMock: vi.fn(),
   syncModelsMock: vi.fn(),
   showErrorMock: vi.fn(),
+  showSuccessMock: vi.fn(),
   authIsSimpleMode: { value: true }
 }))
 
@@ -28,7 +29,7 @@ vi.mock('@/components/account/CodexCLIEditor.vue', () => ({ default: {
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showError: showErrorMock,
-    showSuccess: vi.fn(),
+    showSuccess: showSuccessMock,
     showInfo: vi.fn()
   })
 }))
@@ -344,6 +345,24 @@ function mountModal(account = buildAccount(), renderGroupSelector = false) {
 }
 
 describe('EditAccountModal', () => {
+  it('ignores duplicate submits while the account update is pending', async () => {
+    const account = buildAccount()
+    let resolveUpdate!: (value: typeof account) => void
+    getAccountMock.mockReset().mockResolvedValue(account)
+    updateAccountMock.mockReset().mockReturnValueOnce(new Promise(resolve => { resolveUpdate = resolve }))
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+    const wrapper = mountModal(account)
+    await flushPromises()
+    await nextTick()
+    const first = (wrapper.vm as any).handleSubmit()
+    const duplicate = (wrapper.vm as any).handleSubmit()
+    await vi.waitFor(() => expect(updateAccountMock).toHaveBeenCalledTimes(1))
+    resolveUpdate(account)
+    await Promise.all([first, duplicate])
+    expect(updateAccountMock).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
   it.each(['oauth', 'apikey'])('edits and clears StepFun %s restrictions while preserving credentials', async type => {
     const account = buildAccount()
     account.platform = 'stepfun'
@@ -358,7 +377,10 @@ describe('EditAccountModal', () => {
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
     expect(updateAccountMock.mock.calls[0][1].credentials).toMatchObject({ oauth_region: 'global', model_mapping: { 'step-other-chat': 'step-other-chat' } })
     selector.vm.$emit('update:modelValue', [])
+    await nextTick()
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock).toHaveBeenCalledTimes(2)
     expect(updateAccountMock.mock.calls[1][1].credentials.model_mapping).toBeUndefined()
     updateAccountMock.mockRejectedValueOnce({ response: { data: { detail: 'save refused' } } })
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
@@ -2712,5 +2734,325 @@ describe('EditAccountModal parsing and stale diagnostics guards', () => {
     } finally {
       wrapper.unmount()
     }
+  })
+})
+
+describe('EditAccountModal second wave: provider and credential partitions', () => {
+  beforeEach(() => {
+    authIsSimpleMode.value = true
+    updateAccountMock.mockReset()
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+    getAccountMock.mockReset()
+    syncModelsMock.mockReset()
+    showErrorMock.mockReset()
+    showSuccessMock.mockReset()
+  })
+
+  function buildBedrockAccount(credentials: Record<string, unknown>, credentialsStatus?: Record<string, boolean>) {
+    return {
+      ...buildAccount(),
+      platform: 'anthropic',
+      type: 'bedrock',
+      credentials,
+      credentials_status: credentialsStatus
+    } as any
+  }
+
+  it.each([
+    [{ anthropic_passthrough: true, anthropic_apikey_auth_scheme: 'authorization_bearer', web_search_emulation: true }, { anthropic_passthrough: true, anthropic_apikey_auth_scheme: 'authorization_bearer', web_search_emulation: 'enabled' }],
+    [{ anthropic_passthrough: false, anthropic_apikey_auth_scheme: 'invalid', web_search_emulation: 'invalid' }, {}],
+  ] as const)('normalizes stored Anthropic settings and removes stale extras: %j', async (extra, expected) => {
+    const account = { ...buildAccount(), platform: 'anthropic', extra: { ...extra, keep: 'value' } }
+    updateAccountMock.mockResolvedValue(account)
+    const wrapper = mountModal(account)
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(updateAccountMock.mock.calls[0]?.[1]?.extra).toEqual({ ...expected, keep: 'value' })
+    wrapper.unmount()
+  })
+
+  it('persists Anthropic bearer and web-search settings and clears them on opt-out', async () => {
+    const account = { ...buildAccount(), platform: 'anthropic', extra: { keep: 'value' } }
+    updateAccountMock.mockResolvedValue(account)
+    const wrapper = mountModal(account)
+    const vm = wrapper.vm as any
+    vm.anthropicPassthroughEnabled = true
+    vm.anthropicAPIKeyAuthScheme = 'authorization_bearer'
+    vm.webSearchEmulationMode = 'disabled'
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock.mock.calls[0]?.[1]?.extra).toMatchObject({
+      keep: 'value',
+      anthropic_passthrough: true,
+      anthropic_apikey_auth_scheme: 'authorization_bearer',
+      web_search_emulation: 'disabled'
+    })
+
+    vm.anthropicPassthroughEnabled = false
+    vm.anthropicAPIKeyAuthScheme = 'x_api_key'
+    vm.webSearchEmulationMode = 'default'
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock.mock.calls[1]?.[1]?.extra).toEqual({ keep: 'value' })
+    wrapper.unmount()
+  })
+
+  it('preserves redacted Bedrock SigV4 secrets while updating region and session token', async () => {
+    const credentials = { auth_mode: 'sigv4', aws_region: 'us-east-1', aws_access_key_id: 'AKIA-SAVED', aws_force_global: 'true' }
+    const account = buildBedrockAccount(credentials, { has_aws_secret_access_key: true })
+    updateAccountMock.mockResolvedValue(account)
+    const wrapper = mountModal(account)
+    const vm = wrapper.vm as any
+    vm.editBedrockRegion = 'eu-west-1'
+    vm.editBedrockSessionToken = ' session-token '
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(updateAccountMock.mock.calls[0]?.[1]?.credentials).toEqual({
+      ...credentials,
+      aws_region: 'eu-west-1',
+      aws_session_token: 'session-token'
+    })
+    expect(account.credentials).toEqual(credentials)
+    wrapper.unmount()
+  })
+
+  it('rotates a redacted Bedrock API key with trimmed input', async () => {
+    const account = buildBedrockAccount({ auth_mode: 'apikey', aws_region: 'us-east-1' }, { has_api_key: true })
+    updateAccountMock.mockResolvedValue(account)
+    const wrapper = mountModal(account)
+    const vm = wrapper.vm as any
+    vm.editBedrockApiKeyValue = ' replacement '
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(updateAccountMock.mock.calls[0]?.[1]?.credentials.api_key).toBe('replacement')
+    wrapper.unmount()
+  })
+
+  it('clears Bedrock force-global and pool settings when disabled', async () => {
+    const account = buildBedrockAccount({
+      auth_mode: 'apikey',
+      aws_region: 'us-east-1',
+      aws_force_global: 'true',
+      pool_mode: true,
+      pool_mode_retry_count: 5,
+      pool_mode_retry_status_codes: [503]
+    }, { has_api_key: true })
+    updateAccountMock.mockResolvedValue(account)
+    const wrapper = mountModal(account)
+    const vm = wrapper.vm as any
+    vm.editBedrockForceGlobal = false
+    vm.poolModeEnabled = false
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+
+    const credentials = updateAccountMock.mock.calls[0]?.[1]?.credentials
+    expect(credentials).not.toHaveProperty('aws_force_global')
+    expect(credentials).not.toHaveProperty('pool_mode')
+    expect(credentials).not.toHaveProperty('pool_mode_retry_count')
+    expect(credentials).not.toHaveProperty('pool_mode_retry_status_codes')
+    wrapper.unmount()
+  })
+
+  it.each([
+    [{ project_id: '', client_email: 'sa@example.test', location: 'global' }, 'admin.accounts.vertexSaJsonMissingProjectId'],
+    [{ project_id: 'p', client_email: '', location: 'global' }, 'admin.accounts.vertexSaJsonMissingClientEmail'],
+  ] as const)('rejects incomplete Vertex SA metadata without writing: %j', async (credentials, errorKey) => {
+    const account = {
+      ...buildVertexAccount(),
+      credentials: { ...credentials, service_account_json: '{}' },
+      credentials_status: { has_service_account_json: true }
+    }
+    const wrapper = mountModal(account)
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(showErrorMock).toHaveBeenCalledWith(errorKey)
+    expect(updateAccountMock).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('uses the default Vertex location when the stored location is blank', async () => {
+    const account = {
+      ...buildVertexAccount(),
+      credentials: { project_id: 'p', client_email: 'sa@example.test', location: '', service_account_json: '{}' },
+      credentials_status: { has_service_account_json: true }
+    }
+    updateAccountMock.mockResolvedValue(account)
+    const wrapper = mountModal(account)
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(updateAccountMock.mock.calls[0]?.[1]?.credentials.location).toBe('us-central1')
+    wrapper.unmount()
+  })
+
+  it('normalizes pool retry counts and status codes and removes them when disabled', async () => {
+    const account = { ...buildAccount(), credentials: { api_key: 'sk', pool_mode: true, pool_mode_retry_count: 2, pool_mode_retry_status_codes: [503] } }
+    updateAccountMock.mockResolvedValue(account)
+    const wrapper = mountModal(account)
+    const vm = wrapper.vm as any
+    vm.poolModeRetryCount = 99
+    vm.poolModeRetryStatusCodesInput = '503,401,401,99,600,1.5,x'
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock.mock.calls[0]?.[1]?.credentials).toMatchObject({
+      pool_mode: true,
+      pool_mode_retry_count: 10,
+      pool_mode_retry_status_codes: [401, 503]
+    })
+
+    vm.poolModeEnabled = false
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock.mock.calls[1]?.[1]?.credentials).not.toHaveProperty('pool_mode')
+    expect(updateAccountMock.mock.calls[1]?.[1]?.credentials).not.toHaveProperty('pool_mode_retry_count')
+    expect(updateAccountMock.mock.calls[1]?.[1]?.credentials).not.toHaveProperty('pool_mode_retry_status_codes')
+    wrapper.unmount()
+  })
+
+  it('removes custom error codes when the feature is disabled', async () => {
+    const account = { ...buildAccount(), credentials: { api_key: 'sk', custom_error_codes_enabled: true, custom_error_codes: [401, 503] } }
+    updateAccountMock.mockResolvedValue(account)
+    const wrapper = mountModal(account)
+    const vm = wrapper.vm as any
+    vm.customErrorCodesEnabled = false
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(updateAccountMock.mock.calls[0]?.[1]?.credentials).not.toHaveProperty('custom_error_codes_enabled')
+    expect(updateAccountMock.mock.calls[0]?.[1]?.credentials).not.toHaveProperty('custom_error_codes')
+    wrapper.unmount()
+  })
+
+  it('rejects enabled temporary-unschedulable rules with no valid entries', async () => {
+    const account = { ...buildAccount(), credentials: { api_key: 'sk', temp_unschedulable_enabled: true, temp_unschedulable_rules: [{ error_code: 99, keywords: ['bad'], duration_minutes: 10 }] } }
+    const wrapper = mountModal(account)
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(showErrorMock).toHaveBeenCalledWith('admin.accounts.tempUnschedulable.rulesInvalid')
+    expect(updateAccountMock).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('saves normalized temporary rules and removes them when disabled', async () => {
+    const account = buildAccount()
+    updateAccountMock.mockResolvedValue(account)
+    const wrapper = mountModal(account)
+    const vm = wrapper.vm as any
+    vm.tempUnschedEnabled = true
+    vm.tempUnschedRules = [{ error_code: 429, keywords: ' rate limit, too many requests; ', duration_minutes: 10, description: ' retry ', scope: 'model' }]
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock.mock.calls[0]?.[1]?.credentials.temp_unschedulable_rules).toEqual([{
+      error_code: 429,
+      keywords: ['rate limit', 'too many requests'],
+      duration_minutes: 10,
+      description: 'retry',
+      scope: 'model'
+    }])
+
+    vm.tempUnschedEnabled = false
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock.mock.calls[1]?.[1]?.credentials).not.toHaveProperty('temp_unschedulable_enabled')
+    expect(updateAccountMock.mock.calls[1]?.[1]?.credentials).not.toHaveProperty('temp_unschedulable_rules')
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['0', 100],
+    ['101', 100],
+    ['84.9', 84],
+    ['', 100],
+  ] as const)('normalizes scheduling threshold %s', async (input, expected) => {
+    const account = { ...buildAccount(), platform: 'kimi', credentials: { api_key: 'sk' } }
+    updateAccountMock.mockResolvedValue(account)
+    const wrapper = mountModal(account)
+    const vm = wrapper.vm as any
+    vm.accountSchedulingThresholdOverrideEnabled = true
+    vm.accountSchedulingThresholdOverrideValue = input
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(updateAccountMock.mock.calls[0]?.[1]?.credentials.account_scheduling_threshold).toBe(expected)
+    wrapper.unmount()
+  })
+
+  it('preserves Antigravity legacy whitelist as mappings and toggles scheduling extras', async () => {
+    const account = {
+      ...buildAntigravityAccount(),
+      credentials: { access_token: 'token', model_whitelist: ['gemini-pro', ' gemini-flash '] },
+      extra: { mixed_scheduling: true, allow_overages: true, keep: 1 }
+    }
+    updateAccountMock.mockResolvedValue(account)
+    const wrapper = mountModal(account)
+    const vm = wrapper.vm as any
+    vm.mixedScheduling = false
+    vm.allowOverages = false
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(updateAccountMock.mock.calls[0]?.[1]?.credentials.model_mapping).toEqual({ 'gemini-pro': 'gemini-pro', 'gemini-flash': 'gemini-flash' })
+    expect(updateAccountMock.mock.calls[0]?.[1]?.credentials).not.toHaveProperty('model_whitelist')
+    expect(updateAccountMock.mock.calls[0]?.[1]?.extra).toEqual({ keep: 1 })
+    wrapper.unmount()
+  })
+
+  it('persists general scheduling edits and resets the draft on close and reopen', async () => {
+    const account = { ...buildAccount(), concurrency: 4, priority: 3, rate_multiplier: 1.5, proxy_id: null, load_factor: null }
+    updateAccountMock.mockResolvedValue(account)
+    const wrapper = mountModal(account)
+    const vm = wrapper.vm as any
+    vm.form.proxy_id = 9
+    vm.form.concurrency = 11
+    vm.form.priority = 8
+    vm.form.rate_multiplier = 2.25
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock.mock.calls[0]?.[1]).toMatchObject({ proxy_id: 9, concurrency: 11, priority: 8, rate_multiplier: 2.25, load_factor: 0 })
+
+    await wrapper.setProps({ show: false })
+    await wrapper.setProps({ show: true })
+    expect((wrapper.vm as any).form).toMatchObject({ proxy_id: null, concurrency: 4, priority: 3, rate_multiplier: 1.5, load_factor: null })
+    expect(updateAccountMock).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
+
+  it('drops a late update result after switching accounts without success or draft replacement', async () => {
+    let resolveUpdate!: (value: unknown) => void
+    updateAccountMock.mockReturnValueOnce(new Promise(resolve => { resolveUpdate = resolve }))
+    const wrapper = mountModal(buildAccount())
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock).toHaveBeenCalledOnce()
+
+    await wrapper.setProps({ account: { ...buildAccount(), id: 42, name: 'Other' } })
+    resolveUpdate(buildAccount())
+    await flushPromises()
+    expect(showSuccessMock).not.toHaveBeenCalled()
+    expect(wrapper.emitted('updated')).toBeUndefined()
+    expect(wrapper.get<HTMLInputElement>('form#edit-account-form input[type="text"]').element.value).toBe('Other')
+    wrapper.unmount()
+  })
+
+  it.each([
+    [[{ name: 'Bad Header', value: 'x' }], 'admin.accounts.headerOverride.invalidName'],
+    [[{ name: 'X-Test', value: 'one' }, { name: 'x-test', value: 'two' }], 'admin.accounts.headerOverride.duplicateName'],
+  ] as const)('rejects invalid or duplicate header overrides before writing: %j', async (rows, errorKey) => {
+    const account = buildAccount()
+    const wrapper = mountModal(account)
+    const vm = wrapper.vm as any
+    vm.headerOverrideEnabled = true
+    vm.headerOverrideRows = rows
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(showErrorMock).toHaveBeenCalledWith(errorKey)
+    expect(updateAccountMock).not.toHaveBeenCalled()
+    wrapper.unmount()
   })
 })
