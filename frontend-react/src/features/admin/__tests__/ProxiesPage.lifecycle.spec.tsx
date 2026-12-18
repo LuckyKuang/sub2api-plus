@@ -1,10 +1,12 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ProxiesPage from '../ProxiesPage'
 
 const api = vi.hoisted(() => ({
   list: vi.fn(), getAllWithCount: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(),
   batchDelete: vi.fn(), getProxyAccounts: vi.fn(), batchCreate: vi.fn(), exportData: vi.fn(),
+  testProxy: vi.fn(), checkProxyQuality: vi.fn(),
   showSuccess: vi.fn(), showError: vi.fn(), showInfo: vi.fn(),
 }))
 vi.mock('@/api/admin', () => ({ adminAPI: { proxies: api } }))
@@ -138,5 +140,112 @@ describe('ProxiesPage create, delete and accounts flows', () => {
     await click(screen.getByRole('button', { name: 'admin.proxies.batchDeleteAction' }))
     await click(within(screen.getByRole('dialog', { name: 'admin.proxies.batchDelete' })).getAllByRole('button').at(-1)!)
     await waitFor(() => expect(api.showError).toHaveBeenCalledWith('batch denied'))
+  })
+})
+
+describe('ProxiesPage export, batch import, copy and probe branches', () => {
+  it('copies full and host-only formats, exports filtered data, and reports export failures', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    api.list.mockResolvedValue({ items: [proxy({ username: 'user name', password: 'p@ss' })], total: 1, pages: 1 })
+    api.exportData.mockResolvedValueOnce({ proxies: [proxy()] }).mockRejectedValueOnce(new Error('export denied'))
+    const linkClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+    render(<ProxiesPage />)
+    await screen.findByText('Proxy A')
+    await click(screen.getByTitle('admin.proxies.copyProxyUrl'))
+    expect(writeText).toHaveBeenCalledWith('http://user%20name:p%40ss@proxy.example:8080')
+    expect(api.showSuccess).toHaveBeenCalledWith('admin.proxies.urlCopied')
+    fireEvent.contextMenu(screen.getByTitle('admin.proxies.copyProxyUrl'))
+    const formats = screen.getAllByRole('button').filter((button) => button.textContent?.includes('proxy.example:8080'))
+    await click(formats.at(-1)!)
+    expect(writeText).toHaveBeenLastCalledWith('proxy.example:8080')
+
+    await click(screen.getByRole('button', { name: 'admin.proxies.dataExport' }))
+    let dialog = screen.getByRole('dialog', { name: 'admin.proxies.dataExport' })
+    await click(within(dialog).getByRole('button', { name: 'admin.proxies.dataExportConfirm' }))
+    await waitFor(() => expect(api.exportData).toHaveBeenCalledWith({ filters: expect.objectContaining({ protocol: undefined, status: undefined, search: undefined }) }))
+    expect(api.showSuccess).toHaveBeenCalledWith('admin.proxies.dataExported')
+    expect(linkClick).toHaveBeenCalled()
+
+    await click(screen.getByRole('button', { name: 'admin.proxies.dataExport' }))
+    dialog = screen.getByRole('dialog', { name: 'admin.proxies.dataExport' })
+    await click(within(dialog).getByRole('button', { name: 'admin.proxies.dataExportConfirm' }))
+    await waitFor(() => expect(api.showError).toHaveBeenCalledWith('export denied'))
+    linkClick.mockRestore()
+  })
+
+  it('parses batch proxy lines, imports valid proxies and reports skipped/failed imports', async () => {
+    const user = userEvent.setup()
+    api.batchCreate.mockResolvedValueOnce({ created: 2, skipped: 1 }).mockResolvedValueOnce({ created: 0, skipped: 2 }).mockRejectedValueOnce({ response: { data: { detail: 'import denied' } } })
+    render(<ProxiesPage />)
+    await screen.findByText('Proxy A')
+    await user.click(screen.getAllByRole('button', { name: 'admin.proxies.createProxy' })[0]!)
+    await screen.findByRole('dialog', { name: 'admin.proxies.createProxy' })
+    await user.click(screen.getByRole('tab', { name: 'admin.proxies.batchAdd' }))
+    const input = screen.getByPlaceholderText('admin.proxies.batchInputPlaceholder')
+    await user.click(input)
+    await user.paste(['http://a.example:8080', 'https://u:p@b.example:8443', 'bad line', 'http://a.example:8080'].join('\n'))
+    fireEvent.input(input)
+    expect(await screen.findByText('admin.proxies.parsedCount')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'admin.proxies.importProxies' }))
+    await waitFor(() => expect(api.batchCreate).toHaveBeenCalledWith([expect.objectContaining({ host: 'a.example', port: 8080 }), expect.objectContaining({ host: 'b.example', username: 'u', password: 'p', port: 8443 })]))
+    expect(api.showSuccess).toHaveBeenCalledWith('admin.proxies.batchImportSuccess')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'admin.proxies.createProxy' })).toBeNull())
+
+    await user.click(screen.getAllByRole('button', { name: 'admin.proxies.createProxy' })[0]!)
+    await user.click(screen.getByRole('tab', { name: 'admin.proxies.batchAdd' }))
+    const input2 = screen.getByPlaceholderText('admin.proxies.batchInputPlaceholder')
+    await user.click(input2)
+    await user.paste('http://c.example:3128')
+    fireEvent.input(input2)
+    expect(await screen.findByText('admin.proxies.parsedCount')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'admin.proxies.importProxies' }))
+    await waitFor(() => expect(api.showInfo).toHaveBeenCalledWith('admin.proxies.batchImportAllSkipped'))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'admin.proxies.createProxy' })).toBeNull())
+
+    await user.click(screen.getAllByRole('button', { name: 'admin.proxies.createProxy' })[0]!)
+    await user.click(screen.getByRole('tab', { name: 'admin.proxies.batchAdd' }))
+    const input3 = screen.getByPlaceholderText('admin.proxies.batchInputPlaceholder')
+    await user.click(input3)
+    await user.paste('http://d.example:3128')
+    fireEvent.input(input3)
+    expect(await screen.findByText('admin.proxies.parsedCount')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'admin.proxies.importProxies' }))
+    await waitFor(() => expect(api.showError).toHaveBeenCalledWith('import denied'))
+    expect(screen.getByRole('dialog', { name: 'admin.proxies.createProxy' })).toBeInTheDocument()
+  })
+
+  it('runs connectivity and quality probes with report statuses and batch summaries', async () => {
+    api.list.mockResolvedValue({ items: [proxy(), proxy({ id: 6, name: 'Proxy B', host: 'proxy2.example' })], total: 2, pages: 1 })
+    api.testProxy.mockResolvedValue({ success: true, latency_ms: undefined, message: 'ok' })
+    api.checkProxyQuality.mockImplementation(async (id: number) => ({
+      success: true, message: 'checked', country: 'US', country_code: 'US', latency_ms: 23, base_latency_ms: 25,
+      score: 88, grade: 'B', summary: 'quality summary', checked_at: 100,
+      challenge_count: id === 5 ? 1 : 0, failed_count: 0, warn_count: id === 6 ? 1 : 0,
+      exit_ip: '1.2.3.4',
+      items: [
+        { target: 'base_connectivity', status: 'pass', latency_ms: 25, http_status: 204, message: 'ok', cf_ray: 'ray-1' },
+        { target: 'chat_completions', status: 'warn', latency_ms: 40, http_status: 200, message: 'slow' },
+      ],
+    }))
+    render(<ProxiesPage />)
+    await screen.findByText('Proxy A')
+    await click(within(screen.getByText('Proxy A').closest('tr')!).getByRole('button', { name: 'admin.proxies.testConnection' }))
+    await waitFor(() => expect(api.showSuccess).toHaveBeenCalledWith('admin.proxies.proxyWorking'))
+    await click(within(screen.getByText('Proxy A').closest('tr')!).getByRole('button', { name: 'common.more' }))
+    await click(await screen.findByRole('menuitem', { name: 'admin.proxies.qualityCheck' }))
+    const report = await screen.findByRole('dialog', { name: 'admin.proxies.qualityReportTitle' })
+    expect(within(report).getByText('quality summary')).toBeInTheDocument()
+    expect(within(report).getByText('admin.proxies.qualityStatusPass')).toBeInTheDocument()
+    expect(within(report).getByText('admin.proxies.qualityStatusWarn')).toBeInTheDocument()
+    expect(within(report).getByText(/cf-ray: ray-1/)).toBeInTheDocument()
+    await click(within(report).getByRole('button', { name: 'common.close' }))
+
+    await click(within(document.querySelector<HTMLElement>('thead')!).getByRole('checkbox'))
+    await click(screen.getAllByRole('button', { name: 'admin.proxies.testConnection' })[0]!)
+    await waitFor(() => expect(api.testProxy).toHaveBeenCalledTimes(3))
+    await click(screen.getAllByRole('button', { name: 'admin.proxies.batchQualityCheck' })[0]!)
+    await waitFor(() => expect(api.showSuccess).toHaveBeenCalledWith('admin.proxies.batchQualityDone'))
+    expect(screen.getByText('Proxy B')).toBeInTheDocument()
   })
 })

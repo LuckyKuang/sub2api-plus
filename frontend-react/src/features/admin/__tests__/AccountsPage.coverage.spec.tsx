@@ -376,3 +376,54 @@ describe('AccountsPage requirement coverage', () => {
     expect(await screen.findByRole('dialog', { name: 'Import result' })).toHaveTextContent('"imported": 2')
   })
 })
+
+describe('AccountsPage selection, scheduling, edit and load-error branches', () => {
+  it('selects rows via header/row checkboxes, toggles scheduling, and offers every auto-refresh interval', async () => {
+    const user = userEvent.setup()
+    accountsAPI.setSchedulable.mockResolvedValue({ ...row, schedulable: false })
+    render(<AccountsPage />, { wrapper })
+    await screen.findByText('Primary')
+    await user.click(screen.getByTitle('admin.accounts.autoRefresh'))
+    for (const interval of ['5s', '10s', '30s', '15s']) await user.click(screen.getByText(`admin.accounts.refreshInterval${interval}`))
+    expect(JSON.parse(localStorage.getItem('account-auto-refresh') || '{}')).toEqual({ enabled: false, interval_seconds: 15 })
+    await user.click(screen.getByText('admin.accounts.enableAutoRefresh'))
+    expect(JSON.parse(localStorage.getItem('account-auto-refresh') || '{}')).toEqual({ enabled: true, interval_seconds: 15 })
+    fireEvent.click(document.body)
+
+    const headerCheckbox = document.querySelector('thead input[type="checkbox"]') as HTMLInputElement
+    await user.click(headerCheckbox)
+    expect(screen.getByText('admin.accounts.bulkActions.selected')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'admin.accounts.bulkActions.enableScheduling' }))
+    await user.click(screen.getByRole('button', { name: 'admin.accounts.bulkActions.disableScheduling' }))
+    await user.click(screen.getByText('admin.accounts.bulkActions.selectCurrentPage'))
+    expect(screen.getByText('admin.accounts.bulkActions.selected')).toBeInTheDocument()
+    await user.click(headerCheckbox)
+    expect(screen.queryByText('admin.accounts.bulkActions.selected')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('switch', { name: 'admin.accounts.schedulableEnabled' }))
+    await waitFor(() => expect(accountsAPI.setSchedulable).toHaveBeenCalledExactlyOnceWith(1, false))
+  })
+
+  it('opens the edit modal, reports edit-detail failures and shows list errors without stale rows', async () => {
+    const user = userEvent.setup()
+    const view = render(<AccountsPage />, { wrapper })
+    await screen.findByText('Primary')
+    await user.click(screen.getByRole('button', { name: 'common.edit' }))
+    expect(await screen.findByTestId('edit-account-modal')).toHaveTextContent('Primary')
+    await user.click(within(screen.getByTestId('edit-account-modal')).getByRole('button', { name: 'close' }))
+
+    accountsAPI.getById.mockRejectedValueOnce(new Error('detail offline'))
+    await user.click(screen.getByRole('button', { name: 'common.edit' }))
+    await waitFor(() => expect(appState.showError).toHaveBeenCalledWith('detail offline'))
+    expect(screen.queryByTestId('edit-account-modal')).not.toBeInTheDocument()
+
+    accountsAPI.getById.mockRejectedValueOnce('not an error')
+    await user.click(screen.getByRole('button', { name: 'common.edit' }))
+    await waitFor(() => expect(appState.showError).toHaveBeenCalledWith('Could not load account'))
+    view.unmount()
+
+    accountsAPI.list.mockRejectedValueOnce(new Error('accounts offline'))
+    render(<AccountsPage />, { wrapper })
+    expect(await screen.findByRole('alert')).toHaveTextContent('accounts offline')
+  })
+})

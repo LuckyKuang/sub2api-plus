@@ -305,6 +305,105 @@ describe('structured channel editor', () => {
   })
 })
 
+describe('channel list controls and edit interactions', () => {
+  it('searches, filters, refreshes, sorts and paginates through the server query', async () => {
+    channelsAPI.list.mockResolvedValue({ items: [channel], total: 45 })
+    const user = userEvent.setup()
+    render(<ChannelsView />, { wrapper })
+    await screen.findByText('Existing')
+    const search = screen.getByPlaceholderText('admin.channels.searchChannels')
+    fireEvent.input(search, { target: { value: '  needle  ' } })
+    await waitFor(() => expect(channelsAPI.list.mock.calls.at(-1)?.[2]).toMatchObject({ search: '  needle  ' }), { timeout: 1500 })
+    fireEvent.click(screen.getAllByRole('combobox')[0]!)
+    fireEvent.click(await screen.findByRole('option', { name: 'admin.channels.statusDisabled' }))
+    await waitFor(() => expect(channelsAPI.list.mock.calls.at(-1)?.[2]).toMatchObject({ status: 'disabled' }))
+    fireEvent.click(screen.getByTitle('common.refresh'))
+    await waitFor(() => expect(channelsAPI.list.mock.calls.length).toBeGreaterThanOrEqual(3))
+    const pageTwo = (await screen.findAllByRole('button', { name: 'Go to page 2' }))[0]!
+    await user.click(pageTwo)
+    await waitFor(() => expect(channelsAPI.list.mock.calls.at(-1)?.[0]).toBe(2))
+    const sortHeader = screen.getByRole('columnheader', { name: /admin\.channels\.columns\.name/ })
+    fireEvent.click(sortHeader)
+    await waitFor(() => expect(channelsAPI.list.mock.calls.at(-1)?.[2]).toMatchObject({ sort_by: 'name' }))
+    expect(toast).not.toHaveBeenCalled()
+  })
+
+  it('edits channel details, toggles feature config, removes mappings and manages stats rules', async () => {
+    const rich = {
+      ...channel, description: 'Channel description', group_ids: [2, 4], model_mapping: { openai: { 'src-model': 'dst-model' } },
+      model_pricing: [{ platform: 'openai', models: ['gpt-5'], billing_mode: 'token', input_price: 1e-6, output_price: 2e-6 }],
+      features_config: { web_search_emulation: { openai: true }, codex_image_generation_bridge: { openai: true }, future: { enabled: true } },
+      account_stats_pricing_rules: [{ name: 'Rule A', group_ids: [2], account_ids: [999], pricing: [{ platform: 'openai', models: ['gpt-5'], billing_mode: 'token', input_price: 1e-6, output_price: 2e-6 }] }],
+      apply_pricing_to_account_stats: false,
+    }
+    channelsAPI.getById.mockResolvedValue(rich)
+    groupsAPI.getAll.mockResolvedValue([group, creatableGroup, { id: 4, name: 'Claude group', platform: 'anthropic' }])
+    groupsAPI.getAllIncludingInactive.mockResolvedValue([group, creatableGroup, { id: 4, name: 'Claude group', platform: 'anthropic' }])
+    const user = userEvent.setup()
+    render(<ChannelsView />, { wrapper })
+    await screen.findByText('Existing')
+    await user.click(screen.getByRole('button', { name: 'common.edit' }))
+    const name = await screen.findByRole('textbox', { name: 'admin.channels.form.name' })
+    await waitFor(() => expect(name).toHaveValue('Existing'))
+    const desc = screen.getByPlaceholderText('admin.channels.form.descriptionPlaceholder')
+    await user.clear(desc)
+    await user.type(desc, 'Updated description')
+    await user.click(screen.getByRole('tab', { name: 'admin.groups.platforms.anthropic' }))
+    const bedrockLabel = screen.getByText('admin.channels.form.bedrockCCCompat')
+    const bedrockSwitch = bedrockLabel.closest('div')!.parentElement!.querySelector('[role="switch"]') as HTMLElement
+    await user.click(bedrockSwitch)
+    await user.click(screen.getByRole('tab', { name: 'admin.groups.platforms.openai' }))
+    const codexLabel = screen.getByText('admin.channels.form.codexImageGenerationBridge')
+    const codexSwitch = codexLabel.closest('div')!.parentElement!.querySelector('[role="switch"]') as HTMLElement
+    await user.click(codexSwitch)
+    const source = screen.getByDisplayValue('src-model')
+    const mappingRow = source.closest('div') as HTMLElement
+    await user.click(within(mappingRow).getByRole('button'))
+    expect(screen.queryByDisplayValue('src-model')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'common.add admin.channels.form.modelMapping' }))
+    await user.type(screen.getByPlaceholderText('admin.channels.form.mappingTarget'), 'new-target')
+    const ruleName = screen.getByPlaceholderText('admin.channels.form.ruleName')
+    await user.type(ruleName, ' Updated')
+    const removeAccount = screen.getByText(/Remote stats account/).parentElement!.querySelector('button')!
+    await user.click(removeAccount)
+    expect(screen.queryByText(/Remote stats account/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'common.add admin.channels.form.accountStatsPricingRules' }))
+    const ruleContainer = ruleName.closest('.rounded-lg') as HTMLElement
+    await user.click(within(ruleContainer).getByRole('button', { name: 'common.delete' }))
+    await user.click(screen.getByRole('button', { name: 'common.update' }))
+    await waitFor(() => expect(channelsAPI.update).toHaveBeenCalled())
+    const payload = channelsAPI.update.mock.calls[0]![1]
+    expect(payload.description).toBe('Updated description')
+    expect(payload.model_mapping).toEqual({ openai: { 'model-1': 'new-target' } })
+    expect(payload.features_config).toMatchObject({ future: { enabled: true }, codex_image_generation_bridge: { openai: false }, bedrock_cc_compat: true })
+  })
+
+  it('adds a composite platform, selects a supplier and supports basic-form toggles', async () => {
+    const user = userEvent.setup()
+    render(<ChannelsView />, { wrapper })
+    await screen.findByText('Existing')
+    await user.click(screen.getByRole('button', { name: 'admin.channels.createChannel' }))
+    await user.type(screen.getByRole('textbox', { name: 'admin.channels.form.name' }), 'Composite channel')
+    const compositeCheckbox = screen.getAllByRole('checkbox').find((box) => box.closest('label')?.textContent?.includes('admin.groups.platforms.composite')) as HTMLElement
+    await user.click(compositeCheckbox)
+    await user.click(await screen.findByRole('tab', { name: 'admin.groups.platforms.composite' }))
+    expect(screen.getByText('admin.channels.form.groups')).toBeInTheDocument()
+    const dialog = screen.getByRole('dialog', { name: 'admin.channels.createChannel' })
+    const supplierLabel = within(dialog).getByText('billingRates.editor.choosePlatform')
+    const supplierCombobox = supplierLabel.parentElement!.querySelector('[role="combobox"]') as HTMLElement
+    await user.click(supplierCombobox)
+    const options = await screen.findAllByRole('option')
+    await user.click(options.find((option) => option.textContent?.includes('OpenAI')) ?? options[0]!)
+    const basics = within(dialog)
+    const applyText = basics.getByText('admin.channels.form.applyPricingToAccountStats')
+    const basicSwitch = applyText.closest('div')!.parentElement!.querySelector('[role="switch"]') as HTMLElement
+    await user.click(basicSwitch)
+    await user.click(screen.getByRole('button', { name: 'common.create' }))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining('admin.channels.noGroupsSelected')))
+    expect(channelsAPI.create).not.toHaveBeenCalled()
+  })
+})
+
 function deferredChannel() {
   let resolve!: (value: unknown) => void
   let reject!: (reason: unknown) => void

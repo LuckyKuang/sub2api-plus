@@ -530,3 +530,47 @@ describe('KeysPage group selector and CC-Switch import', () => {
     expect(screen.queryByRole('menuitem', { name: 'Import to CCS' })).not.toBeInTheDocument()
   }, 15_000)
 })
+
+describe('KeysPage use-key modal, custom dates, bulk selection and quote retry', () => {
+  it('opens and closes the use-key modal from a row and clears bulk selection', async () => {
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    const row = (await screen.findByText('Primary')).closest('tr') as HTMLElement
+    fireEvent.click(within(row).getByRole('button', { name: 'Use Key' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('Use API Key')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close modal' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select key Primary' }))
+    expect(screen.getByRole('button', { name: 'Bulk Edit' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }))
+    expect(screen.queryByRole('button', { name: 'Bulk Edit' })).not.toBeInTheDocument()
+  })
+
+  it('selects the first available provider when the default provider has no groups', async () => {
+    mocks.groups.mockResolvedValue([group({ id: 2, name: 'Standard', platform: 'openai' })])
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    fireEvent.click(screen.getByRole('button', { name: 'Create API Key' }))
+    const dialog = await screen.findByRole('dialog')
+    expect((dialog.querySelector('[data-tour="key-form-provider"] input[value="openai"]') as HTMLInputElement)).toBeChecked()
+    fireEvent.click(toggleFor('Expiration', dialog))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Custom' }))
+    expect(within(dialog).getByRole('button', { name: 'Expiration Date' })).toBeInTheDocument()
+  })
+
+  it('retries failed group rate quotes from the create form summary', async () => {
+    mocks.quotes.mockReset()
+    mocks.quotes.mockRejectedValueOnce(new Error('quotes offline')).mockResolvedValue({ user_rate_status: 'ok', groups: [] })
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    fireEvent.click(screen.getByRole('button', { name: 'Create API Key' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(dialog.querySelector('#key-form-group') as HTMLElement)
+    fireEvent.click(await screen.findByRole('option', { name: /Claude/ }))
+    const retry = await within(dialog).findByRole('button', { name: 'Retry quote' })
+    fireEvent.click(retry)
+    await waitFor(() => expect(mocks.quotes).toHaveBeenCalledTimes(2))
+  }, 15_000)
+})

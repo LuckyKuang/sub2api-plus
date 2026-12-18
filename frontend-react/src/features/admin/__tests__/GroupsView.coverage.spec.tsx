@@ -252,3 +252,116 @@ describe('GroupsView requirement coverage', () => {
     confirm.mockRestore()
   })
 })
+
+describe('GroupsView advanced create and edit controls', () => {
+  it('covers subscription limits, image pricing, allowlist actions, fast flags, dispatch mappings and filters', async () => {
+    const user = userEvent.setup()
+    groupsAPI.getModelAllowlistCandidates.mockResolvedValue(['gpt-*', 'gpt-5'])
+    groupsAPI.getAllIncludingInactive.mockResolvedValue([row, { ...row, id: 2, name: 'Source OpenAI', platform: 'openai', account_count: 1 }])
+    render(<GroupsView />, { wrapper })
+    await screen.findByText('Alpha')
+    await user.click(screen.getByRole('button', { name: 'admin.groups.createGroup' }))
+    const dialog = await screen.findByRole('dialog', { name: 'admin.groups.createGroup' })
+    await user.click(dialog.querySelector('[data-tour="group-form-platform"] [role="combobox"]')!)
+    await user.click(await screen.findByRole('option', { name: 'OpenAI' }))
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'admin.groups.form.name' }), { target: { value: 'OpenAI advanced' } })
+
+    await user.click(within(dialog).getByRole('combobox', { name: 'admin.groups.subscription.type' }))
+    await user.click(await screen.findByRole('option', { name: 'admin.groups.subscription.subscription' }))
+    fireEvent.change(within(dialog).getByLabelText('admin.groups.subscription.dailyLimit'), { target: { value: '10' } })
+    fireEvent.change(within(dialog).getByLabelText('admin.groups.subscription.weeklyLimit'), { target: { value: '20' } })
+    fireEvent.change(within(dialog).getByText('admin.groups.subscription.monthlyLimit').parentElement!.querySelector('input')!, { target: { value: '30' } })
+    fireEvent.change(within(dialog).getByText('admin.groups.subscription.fiveHourLimit').parentElement!.querySelector('input')!, { target: { value: '5' } })
+
+    const allowImageLabel = within(dialog).getByText('admin.groups.imagePricing.allowImageGeneration').closest('label')!
+    fireEvent.click(allowImageLabel.querySelector('input')!)
+    fireEvent.click(within(dialog).getByText('admin.groups.imagePricing.perImageBilling').closest('label')!.querySelector('input')!)
+    fireEvent.click(within(dialog).getByText('admin.groups.imagePricing.independentMultiplier').closest('label')!.querySelector('input')!)
+    fireEvent.change(within(dialog).getByText('admin.groups.imagePricing.imageMultiplier').parentElement!.querySelector('input')!, { target: { value: '0.5' } })
+    fireEvent.change(within(dialog).getByText('2K ($)').parentElement!.querySelector('input')!, { target: { value: '0.3' } })
+    fireEvent.change(within(dialog).getByText('4K ($)').parentElement!.querySelector('input')!, { target: { value: '0.4' } })
+
+    await user.click(within(dialog).getByRole('switch', { name: 'admin.groups.modelAllowlist.title' }))
+    await within(dialog).findByText('gpt-*')
+    await user.click(within(dialog).getByRole('button', { name: 'admin.groups.modelAllowlist.selectAll' }))
+    await user.click(within(dialog).getByRole('button', { name: 'admin.groups.modelAllowlist.invertSelection' }))
+    const allowlistItems = within(dialog).getByText('gpt-*').closest('.flex.items-center.gap-2')!
+    const moveButtons = allowlistItems.querySelectorAll('button')
+    await user.click(moveButtons[1]!)
+    const custom = within(dialog).getByPlaceholderText('admin.groups.modelAllowlist.customPlaceholder')
+    await user.type(custom, 'gpt-custom')
+    fireEvent.keyDown(custom, { key: 'Enter' })
+
+    await user.click(within(dialog).getByTestId('create-force-openai-fast'))
+    await user.click(within(dialog).getByTestId('create-force-openai-ultrafast'))
+    await user.click(within(dialog).getByTestId('create-free-openai-fast'))
+
+    const dispatchToggle = within(dialog).getByText('admin.groups.openaiMessages.allowDispatch').parentElement!.querySelector('[role="switch"]')!
+    await user.click(dispatchToggle)
+    await user.click(within(dialog).getByRole('button', { name: /admin\.groups\.openaiMessages\.addExactMapping/ }))
+    fireEvent.change(within(dialog).getByPlaceholderText('admin.groups.openaiMessages.claudeModelPlaceholder'), { target: { value: 'claude-x' } })
+    fireEvent.change(within(dialog).getByPlaceholderText('admin.groups.openaiMessages.targetModelPlaceholder'), { target: { value: 'gpt-x' } })
+    await user.click(within(dialog).getByTitle('admin.groups.openaiMessages.removeExactMapping'))
+    await user.click(within(dialog).getByRole('button', { name: /admin\.groups\.openaiMessages\.addExactMapping/ }))
+    await user.click(within(dialog).getByRole('switch', { name: 'admin.groups.accountFilters.oauthOnly' }))
+    await user.click(within(dialog).getByRole('switch', { name: 'admin.groups.accountFilters.privacySetOnly' }))
+    await user.click(within(dialog).getByRole('button', { name: 'common.create' }))
+    await waitFor(() => expect(groupsAPI.create).toHaveBeenCalledWith(expect.objectContaining({
+      platform: 'openai', subscription_type: 'subscription', daily_limit_usd: 10, weekly_limit_usd: 20, monthly_limit_usd: 30, five_hour_limit_usd: 5,
+      allow_image_generation: true, image_count_billing: true, image_rate_independent: true, image_rate_multiplier: 0.5, image_price_2k: 0.3, image_price_4k: 0.4,
+      force_openai_fast: true, force_openai_ultrafast: true, free_openai_fast: true,
+      allow_messages_dispatch: true, require_oauth_only: true, require_privacy_set: true,
+      model_allowlist: expect.objectContaining({ enabled: true }),
+    })))
+  }, 20_000)
+
+  it('covers anthropic routing rules creation with account search and rule management', async () => {
+    const user = userEvent.setup()
+    accountsAPI.getById.mockResolvedValue({ id: 99, name: 'Source' })
+    render(<GroupsView />, { wrapper })
+    await screen.findByText('Alpha')
+    await user.click(screen.getByRole('button', { name: 'admin.groups.createGroup' }))
+    const dialog = await screen.findByRole('dialog', { name: 'admin.groups.createGroup' })
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'admin.groups.form.name' }), { target: { value: 'Anthropic routing' } })
+    await user.click(within(dialog).getByRole('switch', { name: 'admin.groups.modelRouting.title' }))
+    await user.click(within(dialog).getByRole('button', { name: /admin\.groups\.modelRouting\.addRule/ }))
+    fireEvent.change(within(dialog).getByLabelText('admin.groups.modelRouting.modelPattern'), { target: { value: 'claude-*' } })
+    const accountSearch = within(dialog).getByLabelText('admin.groups.modelRouting.searchAccountPlaceholder')
+    fireEvent.focus(accountSearch)
+    fireEvent.input(accountSearch, { target: { value: 'source' } })
+    await user.click(await within(dialog).findByRole('button', { name: /Source/ }))
+    await user.click(within(dialog).getByRole('button', { name: /admin\.groups\.modelRouting\.addRule/ }))
+    await user.click(within(dialog).getAllByTitle('admin.groups.modelRouting.removeRule')[0]!)
+    await user.click(within(dialog).getByRole('button', { name: 'common.create' }))
+    await waitFor(() => expect(groupsAPI.create).toHaveBeenCalledWith(expect.objectContaining({ platform: 'anthropic', model_routing_enabled: true })))
+  }, 20_000)
+
+  it('edits antigravity allowlist ordering and supported-model scope toggles', async () => {
+    const user = userEvent.setup()
+    const detailed = {
+      ...row, id: 1, name: 'Alpha', platform: 'antigravity', status: 'active',
+      model_allowlist: { enabled: true, models: ['claude-a', 'claude-*'] }, supported_model_scopes: ['claude'],
+    }
+    groupsAPI.list.mockResolvedValue({ items: [detailed], total: 1, page: 1, page_size: 20, pages: 1 })
+    groupsAPI.getById.mockResolvedValue(detailed)
+    groupsAPI.getAllIncludingInactive.mockResolvedValue([detailed])
+    groupsAPI.getModelAllowlistCandidates.mockResolvedValue(['claude-a', 'claude-b'])
+    render(<GroupsView />, { wrapper })
+    await screen.findByText('Alpha')
+    await user.click(screen.getByRole('button', { name: 'common.edit' }))
+    const dialog = await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
+    await waitFor(() => expect(within(dialog).getByText('claude-a')).toBeInTheDocument())
+    await user.click(within(dialog).getByRole('button', { name: 'admin.groups.modelAllowlist.selectAll' }))
+    await user.click(within(dialog).getByRole('button', { name: 'admin.groups.modelAllowlist.invertSelection' }))
+    const custom = within(dialog).getByPlaceholderText('admin.groups.modelAllowlist.customPlaceholder')
+    await user.type(custom, 'claude-custom{Enter}')
+    const item = within(dialog).getByText('claude-custom').closest('.flex.items-center.gap-2')!
+    await user.click(item.querySelectorAll('button')[0]!)
+    await user.click(item.querySelectorAll('button')[1]!)
+    const scopeLabel = within(dialog).getByText('admin.groups.supportedScopes.geminiText').closest('label')!
+    fireEvent.click(scopeLabel.querySelector('input')!)
+    await user.click(within(dialog).getByRole('button', { name: 'common.update' }))
+    await waitFor(() => expect(groupsAPI.update).toHaveBeenCalled())
+    expect(groupsAPI.update.mock.calls[0]![1]).toMatchObject({ platform: 'antigravity', model_allowlist: expect.objectContaining({ enabled: true }) })
+  }, 20_000)
+})

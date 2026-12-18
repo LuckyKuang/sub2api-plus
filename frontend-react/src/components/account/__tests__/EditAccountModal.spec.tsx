@@ -1057,3 +1057,252 @@ describe('EditAccountModal helper and provider boundary coverage', () => {
     cn.unmount()
   })
 })
+
+describe('EditAccountModal remaining quota, flag and mixed-channel flows', () => {
+  const setup = () => setups.filter(state => typeof state.normalizedGrokMapping === 'function').at(-1)!
+
+  it('persists and clears Anthropic OAuth quota, TLS, cache and custom relay controls', async () => {
+    modal(account({ platform: 'anthropic', type: 'oauth', credentials: { access_token: 'token' }, extra: {} }))
+    const state = setup()
+    await act(async () => {
+      state.windowCostEnabled.value = true; state.windowCostLimit.value = 20; state.windowCostStickyReserve.value = null
+      state.sessionLimitEnabled.value = true; state.maxSessions.value = 3; state.sessionIdleTimeout.value = null
+      state.rpmLimitEnabled.value = true; state.baseRpm.value = 0; state.rpmStrategy.value = 'sticky_exempt'; state.rpmStickyBuffer.value = 0
+      state.userMsgQueueMode.value = 'serialize'
+      state.tlsFingerprintEnabled.value = true; state.tlsFingerprintProfileId.value = 9
+      state.sessionIdMaskingEnabled.value = true
+      state.cacheTTLOverrideEnabled.value = true; state.cacheTTLOverrideTarget.value = '1h'
+      state.customBaseUrlEnabled.value = true; state.customBaseUrl.value = ' https://relay.example '
+    })
+    await submit()
+    const extra = mocks.update.mock.calls[0][1].extra
+    expect(extra).toMatchObject({
+      window_cost_limit: 20, window_cost_sticky_reserve: 10,
+      max_sessions: 3, session_idle_timeout_minutes: 5,
+      base_rpm: 15, rpm_strategy: 'sticky_exempt',
+      user_msg_queue_mode: 'serialize',
+      enable_tls_fingerprint: true, tls_fingerprint_profile_id: 9,
+      session_id_masking_enabled: true,
+      cache_ttl_override_enabled: true, cache_ttl_override_target: '1h',
+      custom_base_url_enabled: true, custom_base_url: 'https://relay.example',
+    })
+    expect(extra).not.toHaveProperty('rpm_sticky_buffer')
+
+    await act(async () => {
+      state.windowCostEnabled.value = false
+      state.sessionLimitEnabled.value = false
+      state.rpmLimitEnabled.value = false
+      state.userMsgQueueMode.value = ''
+      state.tlsFingerprintEnabled.value = false
+      state.tlsFingerprintProfileId.value = null
+      state.sessionIdMaskingEnabled.value = false
+      state.cacheTTLOverrideEnabled.value = false
+      state.customBaseUrlEnabled.value = true
+      state.customBaseUrl.value = '   '
+      state.rpmStickyBuffer.value = 5
+    })
+    await submit()
+    const cleared = mocks.update.mock.calls[1][1].extra
+    for (const key of [
+      'window_cost_limit', 'window_cost_sticky_reserve', 'max_sessions', 'session_idle_timeout_minutes',
+      'base_rpm', 'rpm_strategy', 'rpm_sticky_buffer', 'user_msg_queue_mode', 'enable_tls_fingerprint',
+      'tls_fingerprint_profile_id', 'session_id_masking_enabled', 'cache_ttl_override_enabled',
+      'cache_ttl_override_target', 'custom_base_url_enabled', 'custom_base_url',
+    ]) {
+      expect(cleared).not.toHaveProperty(key)
+    }
+  })
+
+  it('persists OpenAI OAuth session, CLI, fingerprint, image and auto-pause flags', async () => {
+    modal(account({ platform: 'openai', type: 'oauth', credentials: { access_token: 'token' }, extra: { codex_cli_only: true, codex_image_generation_bridge: true, auto_pause_5h_threshold: 0.5 } }))
+    const state = setup()
+    await act(async () => {
+      state.openaiPassthroughEnabled.value = true
+      state.openaiPassthroughModelFilterEnabled.value = true
+      state.openaiOAuthSessionSharingEnabled.value = true
+      state.openaiFlattenNamespacesEnabled.value = true
+      state.codexCLIOnlyEnabled.value = false
+      state.codexCLITaskOnlyEnabled.value = true
+      state.codexImageToolMode.value = 'block'
+      state.codexFingerprintMode.value = 'full'
+      state.codexEnvironmentTimezone.value = ' Asia/Shanghai '
+      state.codexEgressCountry.value = ' us '
+      state.autoPauseOnExpired.value = true
+      state.autoPause5hDisabled.value = true
+      state.autoPause7dDisabled.value = true
+      state.autoPause5hThreshold.value = 85
+      state.autoPause7dThreshold.value = 0
+      state.openAILongContextBillingEnabled.value = true
+    })
+    await submit()
+    const extra = mocks.update.mock.calls[0][1].extra
+    expect(extra).toMatchObject({
+      openai_passthrough: true,
+      openai_passthrough_model_filter: true,
+      openai_oauth_session_policy: { enabled: true, allowed_group_ids: [] },
+      openai_responses_flatten_namespaces: true,
+      codex_cli_only: false,
+      codex_cli_task_only: true,
+      codex_image_generation_explicit_tool_policy: 'strip',
+      codex_fingerprint_mode: 'full',
+      codex_environment_timezone: 'Asia/Shanghai',
+      egress_country: 'US',
+      auto_pause_5h_disabled: true,
+      auto_pause_7d_disabled: true,
+      auto_pause_5h_threshold: 0.85,
+      openai_long_context_billing_enabled: true,
+    })
+    expect(extra).not.toHaveProperty('codex_image_generation_bridge')
+    expect(extra).not.toHaveProperty('auto_pause_7d_threshold')
+  })
+
+  it('persists API-key quota reset cycles and OpenAI API-key extras', async () => {
+    modal(account({ platform: 'openai', type: 'apikey', credentials: { api_key: 'sk', base_url: 'https://api.openai.com' }, extra: {} }))
+    const state = setup()
+    await act(async () => {
+      state.editQuotaLimit.value = 100
+      state.editQuotaDailyLimit.value = 50
+      state.editQuotaWeeklyLimit.value = 20
+      state.editDailyResetMode.value = 'fixed'
+      state.editDailyResetHour.value = null
+      state.editWeeklyResetMode.value = 'fixed'
+      state.editWeeklyResetDay.value = null
+      state.editWeeklyResetHour.value = null
+      state.editResetTimezone.value = ''
+      state.openAICompactMode.value = 'force_on'
+      state.openAIResponsesMode.value = 'force_responses'
+      state.openAIImagesUrlToB64JsonEnabled.value = true
+      state.openAIImageGenerationEnabled.value = false
+      state.webSearchEmulationMode.value = 'disabled'
+      state.autoPauseOnExpired.value = true
+      state.interceptWarmupRequests.value = true
+    })
+    await submit()
+    const saved = mocks.update.mock.calls[0][1]
+    expect(saved.extra).toMatchObject({
+      quota_limit: 100, quota_daily_limit: 50, quota_weekly_limit: 20,
+      quota_daily_reset_mode: 'fixed', quota_daily_reset_hour: 0,
+      quota_weekly_reset_mode: 'fixed', quota_weekly_reset_day: 1, quota_weekly_reset_hour: 0,
+      quota_reset_timezone: 'UTC',
+      openai_compact_mode: 'force_on',
+      openai_responses_mode: 'force_responses',
+      images_url_to_b64_json: true,
+      web_search_emulation: 'disabled',
+      openai_image_generation_enabled: false,
+    })
+    expect(saved.credentials).toMatchObject({ intercept_warmup_requests: true })
+  })
+
+  it('validates status and requires mixed-channel confirmation or cancellation before updating', async () => {
+    modal(account({ platform: 'antigravity', type: 'oauth', credentials: { access_token: 'token' }, extra: {} }))
+    const state = setup()
+    await act(async () => { state.form.status = 'bogus' })
+    await submit()
+    expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.pleaseSelectStatus')
+    expect(mocks.update).not.toHaveBeenCalled()
+
+    await act(async () => { state.form.status = 'active' })
+    mocks.risk.mockRejectedValueOnce(new Error('risk unavailable'))
+    await submit()
+    expect(mocks.error).toHaveBeenLastCalledWith('risk unavailable')
+    expect(mocks.update).not.toHaveBeenCalled()
+
+    mocks.risk.mockResolvedValueOnce({ has_risk: true, message: 'risk message', details: { group_name: 'G', current_platform: 'anthropic', other_platform: 'antigravity' } })
+    await submit()
+    expect(mocks.update).not.toHaveBeenCalled()
+    expect(state.showMixedChannelWarning.value).toBe(true)
+    expect(state.mixedChannelWarningMessageText.value).toContain('admin.accounts.mixedChannelWarning')
+    await act(async () => { state.handleMixedChannelCancel() })
+    expect(state.showMixedChannelWarning.value).toBe(false)
+
+    mocks.risk.mockResolvedValueOnce({ has_risk: true })
+    await submit()
+    expect(state.mixedChannelWarningMessageText.value).toContain('admin.accounts.failedToUpdate')
+    await act(async () => { await state.handleMixedChannelConfirm() })
+    await vi.waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1))
+    expect(mocks.update.mock.calls[0][1].confirm_mixed_channel_risk).toBe(true)
+
+    mocks.update.mockClear()
+    mocks.risk.mockResolvedValue({ has_risk: false })
+    mocks.update.mockRejectedValueOnce({ status: 409, error: 'mixed_channel_warning', message: 'conflict risk' })
+    await submit()
+    expect(mocks.update).toHaveBeenCalledTimes(1)
+    expect(state.showMixedChannelWarning.value).toBe(true)
+    expect(state.mixedChannelWarningMessageText.value).toContain('conflict risk')
+    await act(async () => { await state.handleMixedChannelConfirm() })
+    await vi.waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(2))
+    expect(mocks.update.mock.calls[1][1].confirm_mixed_channel_risk).toBe(true)
+  })
+
+  it('handles CN OAuth completion success, failure and stale account ids', async () => {
+    modal(account({ id: 7, platform: 'zhipu', type: 'apikey', credentials: { api_key: 'sk' } }))
+    const state = setup()
+    mocks.get.mockResolvedValueOnce(account({ id: 7, name: 'CN Updated', platform: 'zhipu', type: 'apikey', credentials: { api_key: 'sk' } }))
+    await act(async () => { await state.handleCNOAuthCompleted(7) })
+    expect(mocks.success).toHaveBeenCalledWith('admin.accounts.accountUpdated')
+
+    mocks.success.mockClear(); mocks.error.mockClear()
+    mocks.get.mockRejectedValueOnce(new Error('load failed'))
+    await act(async () => { await state.handleCNOAuthCompleted(7) })
+    expect(mocks.error).toHaveBeenCalledWith('admin.accounts.oauth.domestic.reload')
+
+    mocks.error.mockClear(); mocks.get.mockClear()
+    await act(async () => { await state.handleCNOAuthCompleted(999) })
+    expect(mocks.get).not.toHaveBeenCalled()
+    expect(mocks.error).not.toHaveBeenCalled()
+  })
+
+  it('edits model mappings and custom error codes through rendered controls', async () => {
+    const bedrockView = modal(account({
+      platform: 'anthropic', type: 'bedrock',
+      credentials: { auth_mode: 'sigv4', aws_region: 'us-east-1', aws_access_key_id: 'AKIA', base_url: 'https://bedrock.us-east-1.amazonaws.com' },
+      credentials_status: { has_aws_secret_access_key: true }, extra: {},
+    }))
+    const bedrockState = setup()
+    await click(text('admin.accounts.modelMapping'))
+    expect(bedrockState.modelRestrictionMode.value).toBe('mapping')
+    await click(screen.getByRole('button', { name: /admin\.accounts\.addMapping/ }))
+    const fromInputs = screen.getAllByPlaceholderText('admin.accounts.fromModel')
+    const toInputs = screen.getAllByPlaceholderText('admin.accounts.toModel')
+    change(fromInputs.at(-1)!, 'claude-old')
+    change(toInputs.at(-1)!, 'claude-new')
+    await click(screen.getByRole('button', { name: /Fable 5\.2/ }))
+    expect(bedrockState.modelMappings.value).toEqual(expect.arrayContaining([
+      { from: 'claude-old', to: 'claude-new' },
+      { from: 'claude-fable-5-2', to: 'anthropic.claude-fable-5-2' },
+    ]))
+    const mappingRows = screen.getAllByPlaceholderText('admin.accounts.fromModel').map(input => input.parentElement!)
+    await click(mappingRows.at(-1)!.querySelector('button')!)
+    expect(bedrockState.modelMappings.value).toEqual([{ from: 'claude-old', to: 'claude-new' }])
+    await click(text('admin.accounts.modelWhitelist'))
+    expect(bedrockState.modelRestrictionMode.value).toBe('whitelist')
+    await click(text('admin.accounts.modelMapping'))
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials.model_mapping).toEqual({ 'claude-old': 'claude-new' })
+    bedrockView.unmount()
+
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    try {
+      const apiKeyView = modal(account({ platform: 'openai', type: 'apikey', credentials: { api_key: 'sk', base_url: 'https://api.openai.com' }, extra: {} }))
+      const apiKeyState = setup()
+      const customToggle = text('admin.accounts.customErrorCodes').closest('div.flex.items-center.justify-between')!.querySelector<HTMLElement>('[role="switch"]')!
+      await click(customToggle)
+      expect(apiKeyState.customErrorCodesEnabled.value).toBe(true)
+      const rateLimitButton = screen.getAllByRole('button').find(button => button.textContent?.startsWith('429'))!
+      await click(rateLimitButton)
+      expect(apiKeyState.selectedErrorCodes.value).toEqual([429])
+      const customInput = screen.getByPlaceholderText('admin.accounts.enterErrorCode')
+      change(customInput, '503')
+      await act(async () => { fireEvent.keyUp(customInput, { key: 'Enter' }) })
+      expect(apiKeyState.selectedErrorCodes.value).toEqual(expect.arrayContaining([429, 503]))
+      const selectedBadge = screen.getAllByText('429').find(node => node.closest('span')?.querySelector('button'))
+      await click(selectedBadge!.closest('span')!.querySelector('button')!)
+      expect(apiKeyState.selectedErrorCodes.value).toEqual([503])
+      await submit()
+      expect(mocks.update.mock.calls[1][1].credentials).toMatchObject({ custom_error_codes_enabled: true, custom_error_codes: [503] })
+      apiKeyView.unmount()
+    } finally {
+      confirm.mockRestore()
+    }
+  })
+})

@@ -442,3 +442,69 @@ describe('BatchImageGuideView bulk actions and error mapping', () => {
     expect(mocks.submit).toHaveBeenCalledTimes(cases.length)
   }, 30_000)
 })
+
+describe('BatchImageGuideView modal cancellation, detail retry, prompt hover and preview cache', () => {
+  it('closes the create modal and retries failed items from the detail dialog', async () => {
+    mocks.jobs.mockResolvedValue({ data: [job('job-a', { status: 'completed', success_count: 1, fail_count: 1 })], has_more: false })
+    mocks.getJob.mockResolvedValue(job('job-a', { status: 'completed', success_count: 1, fail_count: 1 }))
+    mocks.items.mockResolvedValue({ data: [{ batch_id: 'job-a', custom_id: 'bad', status: 'failed', prompt_preview: 'retry prompt', image_count: 0 }], has_more: false })
+    mocks.submit.mockResolvedValueOnce(job('retry-job', { status: 'queued', parent_batch_id: 'job-a', success_count: 0, fail_count: 0 }))
+    await renderUser(<BatchImageGuideView canSubmit />)
+    await screen.findByText('Job job-a')
+    fireEvent.click(screen.getByRole('button', { name: 'Create batch job' }))
+    const createDialog = await screen.findByRole('dialog')
+    fireEvent.click(within(createDialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    fireEvent.click(screen.getByTitle('View details'))
+    const detail = await screen.findByRole('dialog')
+    await within(detail).findByText('bad')
+    fireEvent.click(within(detail).getByRole('button', { name: 'Retry failed items' }))
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledWith('sk-gemini', expect.objectContaining({ parent_batch_id: 'job-a', items: [{ custom_id: expect.stringMatching(/^bad_retry_/), prompt: 'retry prompt' }] }), expect.any(String)))
+  })
+
+  it('opens and closes the prompt popover on delayed hover', async () => {
+    mocks.jobs.mockResolvedValue({ data: [job('job-a', { status: 'completed', success_count: 1, fail_count: 0 })], has_more: false })
+    mocks.items.mockResolvedValue({ data: [{ batch_id: 'job-a', custom_id: 'ok', status: 'succeeded', prompt_preview: 'hover prompt', image_count: 1 }], has_more: false })
+    await renderUser(<BatchImageGuideView canSubmit />)
+    await screen.findByText('Job job-a')
+    fireEvent.click(screen.getByTitle('View details'))
+    const dialog = await screen.findByRole('dialog')
+    const prompt = await within(dialog).findByText('hover prompt')
+    vi.useFakeTimers()
+    fireEvent.pointerEnter(prompt)
+    expect(screen.queryByText('Full prompt')).not.toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(530) })
+    expect(screen.getByText('Full prompt')).toBeInTheDocument()
+    fireEvent.mouseLeave(document.querySelector('.batch-prompt-popover') as HTMLElement)
+    act(() => { vi.advanceTimersByTime(200) })
+    expect(screen.queryByText('Full prompt')).not.toBeInTheDocument()
+    vi.useRealTimers()
+  })
+
+  it('caches compressed previews through IndexedDB and hydrates cached previews', async () => {
+    const records = new Map<string, unknown>()
+    const store = {
+      put(record: { key: string }) { records.set(record.key, record); const req: any = {}; setTimeout(() => req.onsuccess?.({}), 0); return req },
+      get(key: string) { const req: any = {}; setTimeout(() => { req.result = records.get(key); req.onsuccess?.({}) }, 0); return req },
+      getAll() { const req: any = {}; setTimeout(() => { req.result = [...records.values()]; req.onsuccess?.({}) }, 0); return req },
+      delete(key: string) { records.delete(key); const req: any = {}; setTimeout(() => req.onsuccess?.({}), 0); return req },
+    }
+    const db = { objectStoreNames: { contains: () => false }, createObjectStore: () => ({ createIndex: () => undefined }), transaction: () => ({ objectStore: () => store }) }
+    Object.defineProperty(window, 'indexedDB', { configurable: true, value: { open: () => { const req: any = { result: db }; setTimeout(() => { req.onupgradeneeded?.({}); req.onsuccess?.({}) }, 0); return req } } })
+    Object.defineProperty(window, 'createImageBitmap', { configurable: true, value: vi.fn().mockResolvedValue({ width: 120, height: 80, close: vi.fn() }) })
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: vi.fn() } as never)
+    Object.defineProperty(HTMLCanvasElement.prototype, 'toBlob', { configurable: true, value: vi.fn((callback: (blob: Blob) => void) => callback(new Blob(['thumb'], { type: 'image/webp' }))) })
+    mocks.jobs.mockResolvedValue({ data: [job('job-a', { success_count: 1, fail_count: 0 })], has_more: false })
+    mocks.items.mockResolvedValue({ data: [{ batch_id: 'job-a', custom_id: 'ok', status: 'succeeded', prompt_preview: 'good', image_count: 1 }], has_more: false })
+    await renderUser(<BatchImageGuideView canSubmit />)
+    await screen.findByText('Job job-a')
+    fireEvent.click(screen.getByTitle('View details'))
+    const dialog = await screen.findByRole('dialog')
+    await within(dialog).findByText('ok')
+    fireEvent.click(within(dialog).getByTitle('Load compressed preview'))
+    await waitFor(() => expect(mocks.itemContent).toHaveBeenCalled())
+    await waitFor(() => expect(records.size).toBe(1))
+    expect(within(dialog).getByTitle('Zoom compressed preview ok')).toBeInTheDocument()
+  })
+})

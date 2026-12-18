@@ -14,6 +14,9 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(), startDevice: vi.fn(), pollDevice: vi.fn(), preview: vi.fn(),
   mixedRisk: vi.fn(), close: vi.fn(), created: vi.fn(), generateAuthUrl: vi.fn(),
   grokRefresh: vi.fn(), grokSSO: vi.fn(), exchangeCode: vi.fn(), webSearch: vi.fn(), tlsProfiles: vi.fn(),
+  grokGenerate: vi.fn(), grokExchange: vi.fn(), grokAuthorize: vi.fn(),
+  geminiGenerate: vi.fn(), geminiExchange: vi.fn(),
+  antigravityGenerate: vi.fn(), antigravityExchange: vi.fn(), antigravityRefresh: vi.fn(),
   simpleMode: { value: true },
   identity: { id: 7, name: 'Workspace identity' },
   setups: [] as Record<string, any>[],
@@ -43,7 +46,13 @@ vi.mock('@/api/admin', () => ({ adminAPI: {
   },
   settings: { getWebSearchEmulationConfig: mocks.webSearch, getSettings: vi.fn().mockResolvedValue({}) },
   tlsFingerprintProfiles: { list: mocks.tlsProfiles },
-  grok: { getCapabilities: vi.fn().mockResolvedValue({ password_auth_enabled: false }), createFromSSO: mocks.grokSSO, refreshGrokToken: mocks.grokRefresh },
+  grok: {
+    getCapabilities: vi.fn().mockResolvedValue({ password_auth_enabled: false }), createFromSSO: mocks.grokSSO,
+    refreshGrokToken: mocks.grokRefresh, generateAuthUrl: mocks.grokGenerate, exchangeCode: mocks.grokExchange,
+    authorizePassword: mocks.grokAuthorize,
+  },
+  gemini: { generateAuthUrl: mocks.geminiGenerate, exchangeCode: mocks.geminiExchange },
+  antigravity: { generateAuthUrl: mocks.antigravityGenerate, exchangeCode: mocks.antigravityExchange, refreshAntigravityToken: mocks.antigravityRefresh },
 } }))
 vi.mock('@/api/admin/codexCliRuntime', () => ({ getCodexCLIRuntime: mocks.runtime }))
 vi.mock('@/api/admin/accounts', () => ({
@@ -155,6 +164,14 @@ beforeEach(() => {
   mocks.grokRefresh.mockReset().mockResolvedValue({ access_token: 'grok-access', refresh_token: 'grok-refresh', email: 'grok@example.test' })
   mocks.grokSSO.mockReset().mockResolvedValue({ created: [{ id: 42 }], failed: [] })
   mocks.generateAuthUrl.mockReset().mockResolvedValue({ auth_url: 'https://example.test/auth?state=state', session_id: 'session', state: 'state' })
+  mocks.grokGenerate.mockReset().mockResolvedValue({ auth_url: 'https://grok.example/auth', session_id: 'grok-session', state: 'grok-state' })
+  mocks.grokExchange.mockReset().mockResolvedValue({ access_token: 'grok-exchange-access', refresh_token: 'grok-exchange-refresh', email: 'grok-exchange@example.test' })
+  mocks.grokAuthorize.mockReset().mockResolvedValue({ access_token: 'grok-password-access', email: 'grok-password@example.test' })
+  mocks.geminiGenerate.mockReset().mockResolvedValue({ auth_url: 'https://gemini.example/auth', session_id: 'gemini-session', state: 'gemini-state' })
+  mocks.geminiExchange.mockReset().mockResolvedValue({ access_token: 'gemini-access', refresh_token: 'gemini-refresh' })
+  mocks.antigravityGenerate.mockReset().mockResolvedValue({ auth_url: 'https://ag.example/auth', session_id: 'ag-session', state: 'ag-state' })
+  mocks.antigravityExchange.mockReset().mockResolvedValue({ access_token: 'ag-access', refresh_token: 'ag-refresh', email: 'ag@example.test' })
+  mocks.antigravityRefresh.mockReset().mockResolvedValue({ access_token: 'ag-access', refresh_token: 'ag-refresh', email: 'ag@example.test', expires_at: 123 })
 })
 afterEach(() => { cleanup(); resetPlatformCatalog() })
 
@@ -1468,5 +1485,471 @@ describe('CreateAccountModal provider presets, helpers and validation boundaries
     })
     expect(mocks.error).toHaveBeenCalledWith(expect.stringMatching(/^admin\.accounts\.headerOverride\./))
     expect(mocks.create).not.toHaveBeenCalled()
+  })
+})
+
+describe('CreateAccountModal OAuth, cookie and import boundary flows', () => {
+  const setup = () => mocks.setups.filter(state => typeof state.handleCookieAuth === 'function').at(-1)!
+  const openModal = async () => {
+    const view = render(<CreateAccountModal show={false} proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />)
+    await act(async () => {
+      view.rerender(<CreateAccountModal show proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />)
+      await Promise.resolve()
+    })
+    return { view, state: setup() }
+  }
+
+  it('batches Antigravity refresh tokens across partial, single and multi-token outcomes', async () => {
+    mocks.antigravityRefresh
+      .mockRejectedValueOnce({ response: { data: { detail: 'bad token' } } })
+      .mockResolvedValueOnce({ access_token: 'ag-access', refresh_token: 'ag-refresh', email: 'ag@example.test', expires_at: 123 })
+      .mockRejectedValueOnce({ response: { data: { detail: 'second bad' } } })
+      .mockResolvedValue({ access_token: 'ag-access', refresh_token: 'ag-refresh', email: 'ag@example.test' })
+    const { state } = await openModal()
+    await act(async () => {
+      state.form.platform = 'antigravity'
+      state.accountCategory.value = 'oauth-based'
+      state.form.name = 'Antigravity'
+      await Promise.resolve()
+    })
+    await act(async () => {
+      state.antigravityProjectId.value = 'proj-1'
+      state.handleValidateSessionToken('removed')
+      await state.handleValidateRefreshToken('   ')
+    })
+    expect(mocks.antigravityRefresh).not.toHaveBeenCalled()
+
+    await act(async () => { await state.handleValidateRefreshToken('bad') })
+    await waitFor(() => expect(mocks.error).toHaveBeenCalledWith('admin.accounts.oauth.batchFailed'))
+    expect(state.currentOAuthError.value).toContain('#1: bad token')
+    expect(mocks.create).not.toHaveBeenCalled()
+
+    mocks.error.mockClear(); mocks.warning.mockClear(); mocks.created.mockClear(); mocks.success.mockClear()
+    await act(async () => { await state.handleValidateRefreshToken('good\nbad') })
+    await waitFor(() => expect(mocks.warning).toHaveBeenCalledWith('admin.accounts.oauth.batchPartialSuccess'))
+    expect(mocks.create).toHaveBeenCalledTimes(1)
+    expect(payload()).toMatchObject({ name: 'Antigravity #1', platform: 'antigravity', type: 'oauth', credentials: { access_token: 'ag-access', antigravity_project_id: 'proj-1' } })
+    expect(mocks.created).toHaveBeenCalledTimes(1)
+    expect(mocks.close).not.toHaveBeenCalled()
+    expect(state.currentOAuthError.value).toContain('#2: second bad')
+
+    mocks.create.mockClear(); mocks.created.mockClear(); mocks.success.mockClear(); mocks.close.mockClear()
+    await act(async () => { await state.handleValidateRefreshToken('solo') })
+    await waitFor(() => expect(mocks.close).toHaveBeenCalledTimes(1))
+    expect(mocks.create).toHaveBeenCalledTimes(1)
+    expect(payload()).toMatchObject({ name: 'Antigravity', platform: 'antigravity', type: 'oauth' })
+    expect(mocks.success).toHaveBeenCalledWith('admin.accounts.accountCreated')
+    expect(mocks.created).toHaveBeenCalledTimes(1)
+    expect(mocks.close).toHaveBeenCalledTimes(1)
+
+    mocks.create.mockClear(); mocks.created.mockClear(); mocks.success.mockClear(); mocks.close.mockClear()
+    await act(async () => { await state.handleValidateRefreshToken('r1\nr2') })
+    await waitFor(() => expect(mocks.close).toHaveBeenCalledTimes(1))
+    expect(mocks.create).toHaveBeenCalledTimes(2)
+    expect(mocks.create.mock.calls.map(call => call[0].name)).toEqual(['Antigravity #1', 'Antigravity #2'])
+    expect(mocks.success).toHaveBeenCalledWith('admin.accounts.oauth.batchSuccess')
+    expect(mocks.created).toHaveBeenCalledTimes(1)
+    expect(mocks.close).toHaveBeenCalledTimes(1)
+  })
+
+  it('handles Gemini and Antigravity exchange success, missing state, provider errors and mixed-channel confirmation', async () => {
+    const { state } = await openModal()
+    await act(async () => {
+      state.form.platform = 'gemini'
+      state.accountCategory.value = 'oauth-based'
+      state.form.name = 'Gemini'
+      await Promise.resolve()
+    })
+    mocks.geminiGenerate.mockResolvedValueOnce({ auth_url: '', session_id: 'gem-session-1', state: '' })
+    await act(async () => { await state.handleGenerateUrl() })
+    await act(async () => {
+      state.oauthFlowRef.value = { authCode: 'gem-code-1', oauthState: '' } as never
+      await state.handleExchangeCode()
+    })
+    expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.oauth.authFailed')
+    expect(state.currentOAuthError.value).toBe('admin.accounts.oauth.authFailed')
+    expect(mocks.geminiExchange).not.toHaveBeenCalled()
+
+    mocks.geminiGenerate.mockResolvedValueOnce({ auth_url: 'https://gemini.example/auth', session_id: 'gem-session-2', state: 'gem-state-2' })
+    mocks.geminiExchange.mockResolvedValueOnce({ access_token: 'gem-access', refresh_token: 'gem-refresh', expires_at: 456, extra: { email: 'gem@example.test' } })
+    await act(async () => { await state.handleGenerateUrl() })
+    await act(async () => {
+      state.oauthFlowRef.value = { authCode: 'gem-code-2', oauthState: '' } as never
+      await state.handleExchangeCode()
+    })
+    expect(mocks.geminiExchange).toHaveBeenCalledWith(expect.objectContaining({ code: 'gem-code-2', session_id: 'gem-session-2', state: 'gem-state-2' }))
+    expect(payload()).toMatchObject({ name: 'Gemini', platform: 'gemini', type: 'oauth', credentials: { access_token: 'gem-access', refresh_token: 'gem-refresh' }, extra: { email: 'gem@example.test' } })
+    expect(mocks.success).toHaveBeenCalledWith('admin.accounts.accountCreated')
+    expect(mocks.created).toHaveBeenCalledTimes(1)
+    expect(mocks.close).toHaveBeenCalledTimes(1)
+
+    mocks.create.mockClear(); mocks.created.mockClear(); mocks.success.mockClear(); mocks.close.mockClear(); mocks.error.mockClear()
+    mocks.geminiGenerate.mockResolvedValueOnce({ auth_url: 'https://gemini.example/auth', session_id: 'gem-session-3', state: 'gem-state-3' })
+    mocks.geminiExchange.mockRejectedValueOnce({ response: { data: { message: 'gemini failure' } } })
+    await act(async () => { await state.handleGenerateUrl() })
+    await act(async () => {
+      state.oauthFlowRef.value = { authCode: 'gem-code-3', oauthState: '' } as never
+      await state.handleExchangeCode()
+    })
+    expect(mocks.error).toHaveBeenCalledWith('gemini failure')
+    expect(state.currentOAuthError.value).toBe('gemini failure')
+    expect(mocks.create).not.toHaveBeenCalled()
+
+    await act(async () => {
+      state.form.platform = 'antigravity'
+      state.accountCategory.value = 'oauth-based'
+      state.form.name = 'Antigravity'
+      await Promise.resolve()
+    })
+    await act(async () => {
+      await Promise.resolve()
+      state.antigravityProjectId.value = 'ag-proj'
+      state.antigravityModelMappings.value = [{ from: 'req', to: 'act' }]
+    })
+    mocks.antigravityGenerate.mockResolvedValueOnce({ auth_url: 'https://ag.example/auth', session_id: 'ag-session-1', state: 'ag-state-1' })
+    await act(async () => { await state.handleGenerateUrl() })
+    mocks.antigravityExchange.mockResolvedValueOnce({ access_token: 'ag-access', refresh_token: 'ag-refresh', email: 'ag@example.test' })
+    mocks.mixedRisk.mockResolvedValueOnce({ has_risk: true, message: 'mixed risk', details: { group_name: 'Group', current_platform: 'anthropic', other_platform: 'antigravity' } })
+    await act(async () => {
+      state.oauthFlowRef.value = { authCode: 'ag-code', oauthState: '' } as never
+      await state.handleExchangeCode()
+    })
+    expect(state.showMixedChannelWarning.value).toBe(true)
+    expect(state.mixedChannelWarningMessageText.value).toContain('admin.accounts.mixedChannelWarning')
+    expect(state.mixedChannelWarningDetails.value).toEqual({ groupName: 'Group', currentPlatform: 'anthropic', otherPlatform: 'antigravity' })
+    expect(mocks.create).not.toHaveBeenCalled()
+    await act(async () => { state.handleMixedChannelCancel() })
+    expect(state.showMixedChannelWarning.value).toBe(false)
+    expect(mocks.create).not.toHaveBeenCalled()
+
+    mocks.mixedRisk.mockResolvedValueOnce({ has_risk: true })
+    await act(async () => { await state.handleExchangeCode() })
+    await act(async () => { await state.handleMixedChannelConfirm() })
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    expect(payload()).toMatchObject({
+      name: 'Antigravity', platform: 'antigravity', type: 'oauth', confirm_mixed_channel_risk: true,
+      credentials: { access_token: 'ag-access', antigravity_project_id: 'ag-proj', model_mapping: { req: 'act' } },
+    })
+    expect(mocks.success).toHaveBeenCalledWith('admin.accounts.accountCreated')
+    expect(mocks.created).toHaveBeenCalled()
+    expect(mocks.close).toHaveBeenCalled()
+
+    await act(async () => { state.openMixedChannelDialog({ response: { has_risk: true, message: 'response message', details: {} } }) })
+    expect(state.mixedChannelWarningDetails.value).toEqual({ groupName: 'Unknown', currentPlatform: 'Unknown', otherPlatform: 'Unknown' })
+    expect(state.mixedChannelWarningMessageText.value).toContain('admin.accounts.mixedChannelWarning')
+    await act(async () => { state.openMixedChannelDialog({} as never) })
+    expect(state.mixedChannelWarningDetails.value).toBeNull()
+    expect(state.mixedChannelWarningMessageText.value).toContain('admin.accounts.failedToCreate')
+    await act(async () => { await state.handleMixedChannelConfirm() })
+    expect(state.showMixedChannelWarning.value).toBe(false)
+  })
+
+  it('validates cookie auth batches, applies quota controls and supports setup-token endpoint', async () => {
+    const cookieToken = { access_token: 'cookie-access', refresh_token: 'cookie-refresh', org_uuid: 'org-1', email_address: 'cookie@example.test' }
+    mocks.exchangeCode.mockResolvedValue(cookieToken)
+    const { state } = await openModal()
+    await act(async () => {
+      state.form.platform = 'anthropic'
+      state.accountCategory.value = 'oauth-based'
+      state.addMethod.value = 'oauth'
+      state.form.name = 'Cookie'
+      state.form.proxy_id = 3
+      await Promise.resolve()
+    })
+    await act(async () => { await state.handleCookieAuth('   ') })
+    expect(state.currentOAuthError.value).toBe('admin.accounts.oauth.pleaseEnterSessionKey')
+    expect(mocks.exchangeCode).not.toHaveBeenCalled()
+
+    await act(async () => {
+      state.tempUnschedEnabled.value = true
+      state.tempUnschedRules.value = []
+      await state.handleCookieAuth('cookie-key')
+    })
+    expect(mocks.error).toHaveBeenCalledWith('admin.accounts.tempUnschedulable.rulesInvalid')
+    expect(mocks.exchangeCode).not.toHaveBeenCalled()
+
+    await act(async () => {
+      state.tempUnschedEnabled.value = false
+      state.windowCostEnabled.value = true; state.windowCostLimit.value = 20; state.windowCostStickyReserve.value = null
+      state.sessionLimitEnabled.value = true; state.maxSessions.value = 4; state.sessionIdleTimeout.value = null
+      state.rpmLimitEnabled.value = true; state.baseRpm.value = 0; state.rpmStrategy.value = 'sticky_exempt'; state.rpmStickyBuffer.value = 7
+      state.userMsgQueueMode.value = 'throttle'
+      state.tlsFingerprintEnabled.value = true; state.tlsFingerprintProfileId.value = 9
+      state.codexCLITaskOnlyEnabled.value = true
+      state.sessionIdMaskingEnabled.value = true
+      state.cacheTTLOverrideEnabled.value = true; state.cacheTTLOverrideTarget.value = '1h'
+      state.customBaseUrlEnabled.value = true; state.customBaseUrl.value = ' https://relay.example '
+      state.interceptWarmupRequests.value = true
+    })
+    mocks.error.mockClear(); mocks.create.mockClear(); mocks.created.mockClear(); mocks.close.mockClear()
+    await act(async () => { await state.handleCookieAuth('key-1\nkey-2') })
+    expect(mocks.exchangeCode).toHaveBeenCalledTimes(2)
+    expect(mocks.exchangeCode).toHaveBeenNthCalledWith(1, '/admin/accounts/cookie-auth', { session_id: '', code: 'key-1', proxy_id: 3 })
+    expect(mocks.create).toHaveBeenCalledTimes(2)
+    expect(mocks.create.mock.calls.map(call => call[0].name)).toEqual(['Cookie #1', 'Cookie #2'])
+    expect(payload()).toMatchObject({
+      platform: 'anthropic', type: 'oauth',
+      credentials: { access_token: 'cookie-access', refresh_token: 'cookie-refresh', intercept_warmup_requests: true },
+      extra: {
+        org_uuid: 'org-1', email_address: 'cookie@example.test',
+        window_cost_limit: 20, window_cost_sticky_reserve: 10,
+        max_sessions: 4, session_idle_timeout_minutes: 5,
+        base_rpm: 15, rpm_strategy: 'sticky_exempt', rpm_sticky_buffer: 7,
+        user_msg_queue_mode: 'throttle',
+        enable_tls_fingerprint: true, tls_fingerprint_profile_id: 9,
+        codex_cli_task_only: true, session_id_masking_enabled: true,
+        cache_ttl_override_enabled: true, cache_ttl_override_target: '1h',
+        custom_base_url_enabled: true, custom_base_url: 'https://relay.example',
+      },
+    })
+    expect(mocks.success).toHaveBeenCalledWith('admin.accounts.oauth.successCreated')
+    expect(mocks.created).toHaveBeenCalledTimes(1)
+    expect(mocks.close).toHaveBeenCalledTimes(1)
+
+    mocks.error.mockClear(); mocks.create.mockClear(); mocks.created.mockClear(); mocks.close.mockClear(); mocks.exchangeCode.mockClear()
+    mocks.exchangeCode.mockResolvedValueOnce(cookieToken).mockRejectedValueOnce({ response: { data: { detail: 'bad cookie' } } })
+    await act(async () => { await state.handleCookieAuth('good-key\nbad-key') })
+    expect(mocks.create).toHaveBeenCalledTimes(1)
+    expect(mocks.created).toHaveBeenCalledTimes(1)
+    expect(mocks.close).not.toHaveBeenCalled()
+    expect(state.currentOAuthError.value).toContain('admin.accounts.oauth.keyAuthFailed')
+
+    mocks.create.mockClear(); mocks.close.mockClear(); mocks.exchangeCode.mockClear()
+    mocks.exchangeCode.mockResolvedValue(cookieToken)
+    await act(async () => {
+      state.addMethod.value = 'setup-token'
+      await state.handleCookieAuth('setup-key')
+    })
+    expect(mocks.exchangeCode).toHaveBeenCalledWith('/admin/accounts/setup-token-cookie-auth', expect.objectContaining({ code: 'setup-key' }))
+    expect(payload()).toMatchObject({ name: 'Cookie', platform: 'anthropic', type: 'setup-token' })
+  })
+
+  it('validates Codex session and PAT imports, agent identity payloads and warning-only outcomes', async () => {
+    const { state } = await openModal()
+    await act(async () => {
+      state.form.platform = 'openai'
+      state.accountCategory.value = 'oauth-based'
+      state.form.name = 'Codex'
+      await Promise.resolve()
+    })
+    await act(async () => { await state.handleOpenAIImportCodexSession('   ') })
+    expect(state.currentOAuthError.value).toBe('admin.accounts.oauth.openai.codexSessionEmpty')
+    expect(mocks.importSession).not.toHaveBeenCalled()
+
+    await act(async () => {
+      state.oauthInputMethod.value = 'agent_identity'
+      await state.handleOpenAIImportCodexSession('{}')
+    })
+    expect(state.currentOAuthError.value).toBe('admin.accounts.oauth.openai.agentIdentityInvalid')
+    expect(mocks.importSession).not.toHaveBeenCalled()
+
+    await act(async () => { await state.handleOpenAIImportCodexSession('[]') })
+    expect(state.currentOAuthError.value).toBe('admin.accounts.oauth.openai.agentIdentityInvalid')
+
+    await act(async () => { await state.handleOpenAIImportCodexSession('bad\nstill bad') })
+    expect(state.currentOAuthError.value).toBe('admin.accounts.oauth.openai.agentIdentityInvalid')
+
+    await act(async () => { await state.handleOpenAIImportCodexSession('{"auth_mode":"AgentIdentity"}') })
+    expect(mocks.importSession).toHaveBeenCalledWith(expect.objectContaining({ content: '{"auth_mode":"AgentIdentity"}', update_existing: true }))
+
+    mocks.importSession.mockClear(); mocks.created.mockClear(); mocks.close.mockClear()
+    await act(async () => { await state.handleOpenAIImportCodexSession('{"auth_mode":"agent_identity"}\n{"agent_identity":{"id":"second"}}') })
+    expect(mocks.importSession).toHaveBeenCalledWith(expect.objectContaining({ content: '{"auth_mode":"agent_identity"}\n{"agent_identity":{"id":"second"}}' }))
+    expect(mocks.created).toHaveBeenCalledTimes(1)
+    expect(mocks.close).toHaveBeenCalledTimes(1)
+
+    mocks.importSession.mockClear(); mocks.created.mockClear(); mocks.close.mockClear(); mocks.warning.mockClear(); mocks.success.mockClear()
+    mocks.importSession.mockResolvedValueOnce({ created: 0, updated: 0, skipped: 1, failed: 0, errors: [{ index: 1, name: 'row', message: 'bad row' }], warnings: [{ index: 2, message: 'warn row' }] })
+    await act(async () => {
+      state.oauthInputMethod.value = 'manual'
+      await state.handleOpenAIImportCodexSession('{}')
+    })
+    expect(state.currentOAuthError.value).toBe('#1 row: bad row\n#2: warn row')
+    expect(mocks.warning).toHaveBeenCalledWith('admin.accounts.oauth.openai.codexSessionImportSuccess')
+    expect(mocks.created).not.toHaveBeenCalled()
+
+    mocks.error.mockClear(); mocks.importPAT.mockClear()
+    await act(async () => { await state.handleOpenAIImportCodexPAT('   ') })
+    expect(state.currentOAuthError.value).toBe('admin.accounts.oauth.openai.codexPatEmpty')
+    expect(mocks.importPAT).not.toHaveBeenCalled()
+
+    await act(async () => {
+      state.tempUnschedEnabled.value = true
+      state.tempUnschedRules.value = []
+      await state.handleOpenAIImportCodexPAT('pat-token')
+    })
+    expect(mocks.error).toHaveBeenCalledWith('admin.accounts.tempUnschedulable.rulesInvalid')
+    expect(mocks.importPAT).not.toHaveBeenCalled()
+
+    await act(async () => {
+      state.tempUnschedEnabled.value = false
+      mocks.importPAT.mockRejectedValueOnce({ response: { data: { message: 'pat message' } } })
+      await state.handleOpenAIImportCodexPAT('pat-token')
+    })
+    expect(state.currentOAuthError.value).toBe('pat message')
+    expect(mocks.error).toHaveBeenCalledWith('pat message')
+    expect(mocks.importPAT).toHaveBeenCalledWith(expect.objectContaining({ access_token: 'pat-token' }))
+  })
+
+  it('validates Grok upstream config and reports partial or failed SSO, password and refresh batches', async () => {
+    const { state } = await openModal()
+    await act(async () => {
+      state.form.platform = 'grok'
+      state.form.name = 'Grok Batch'
+      await Promise.resolve()
+    })
+    await act(async () => {
+      state.grokOAuthCustomBaseUrlEnabled.value = true
+      state.grokOAuthBaseUrl.value = 'ftp://invalid.example'
+      await state.handleGrokImportSSO('token')
+    })
+    expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.grokCustomBaseUrl.invalid')
+    expect(mocks.grokSSO).not.toHaveBeenCalled()
+    await act(async () => {
+      state.grokOAuthCustomBaseUrlEnabled.value = false
+      state.grokOAuthBaseUrl.value = ''
+      state.headerOverrideEnabled.value = true
+      state.headerOverrideRows.value = [{ name: 'Bad Header', value: 'value' }]
+      await state.handleGrokAuthorizePassword('a@example.test----password')
+    })
+    expect(mocks.error).toHaveBeenLastCalledWith(expect.stringMatching(/^admin\.accounts\.headerOverride\./))
+    expect(mocks.grokAuthorize).not.toHaveBeenCalled()
+
+    await act(async () => {
+      state.headerOverrideEnabled.value = false
+      state.headerOverrideRows.value = []
+    })
+    await act(async () => { await state.handleGrokImportSSO('   ') })
+    expect(mocks.grokSSO).not.toHaveBeenCalled()
+
+    mocks.warning.mockClear(); mocks.created.mockClear(); mocks.close.mockClear()
+    mocks.grokSSO.mockResolvedValueOnce({ created: [{ id: 1 }], failed: [{ index: 2, error: '' }] })
+    await act(async () => { await state.handleGrokImportSSO('sso-1\nsso-2') })
+    expect(mocks.warning).toHaveBeenCalledWith('admin.accounts.oauth.batchPartialSuccess')
+    expect(state.currentOAuthError.value).toBe('#2: Unknown error')
+    expect(mocks.created).toHaveBeenCalledTimes(1)
+    expect(mocks.close).not.toHaveBeenCalled()
+
+    mocks.error.mockClear(); mocks.created.mockClear()
+    mocks.grokSSO.mockResolvedValueOnce({ created: [], failed: [] })
+    await act(async () => { await state.handleGrokImportSSO('sso-fail') })
+    expect(state.currentOAuthError.value).toBe('admin.accounts.oauth.grok.failedToConvertSSO')
+    expect(mocks.error).toHaveBeenCalledWith('admin.accounts.oauth.batchFailed')
+    expect(mocks.created).not.toHaveBeenCalled()
+
+    mocks.error.mockClear()
+    mocks.grokSSO.mockRejectedValueOnce(new Error('sso offline'))
+    await act(async () => { await state.handleGrokImportSSO('sso-error') })
+    expect(mocks.error).toHaveBeenCalledWith('sso offline')
+
+    mocks.grokRefresh.mockReset()
+    mocks.grokRefresh.mockResolvedValueOnce({ access_token: 'grok-access', refresh_token: 'grok-refresh', email: 'grok@example.test' }).mockRejectedValueOnce({})
+    mocks.create.mockClear(); mocks.warning.mockClear(); mocks.created.mockClear(); mocks.close.mockClear()
+    await act(async () => { state.handleValidateRefreshToken('rt-1\nrt-2') })
+    await waitFor(() => expect(mocks.warning).toHaveBeenCalledWith('admin.accounts.oauth.batchPartialSuccess'))
+    expect(mocks.create).toHaveBeenCalledTimes(1)
+    expect(payload()).toMatchObject({ name: 'Grok Batch #1', platform: 'grok', type: 'oauth', credentials: { access_token: 'grok-access' } })
+    expect(state.currentOAuthError.value).toContain('#2: admin.accounts.oauth.grok.failedToValidateRT')
+    expect(mocks.created).toHaveBeenCalledTimes(1)
+
+    mocks.error.mockClear(); mocks.created.mockClear()
+    mocks.grokRefresh.mockRejectedValueOnce({ response: { data: { detail: 'rt rejected' } } })
+    await act(async () => { state.handleValidateRefreshToken('rt-bad') })
+    await waitFor(() => expect(mocks.error).toHaveBeenCalledWith('admin.accounts.oauth.batchFailed'))
+    expect(state.currentOAuthError.value).toContain('#1: rt rejected')
+    expect(mocks.created).not.toHaveBeenCalled()
+
+    mocks.error.mockClear()
+    await act(async () => { await state.handleGrokAuthorizePassword('invalid-line') })
+    expect(state.currentOAuthError.value).toBe('admin.accounts.oauth.grok.pleaseEnterPassword')
+    expect(mocks.grokAuthorize).not.toHaveBeenCalled()
+
+    mocks.grokAuthorize.mockResolvedValueOnce({ access_token: 'pw-access', email: 'pw@example.test' }).mockRejectedValueOnce({ message: 'password denied' })
+    mocks.create.mockClear(); mocks.warning.mockClear(); mocks.created.mockClear(); mocks.close.mockClear()
+    await act(async () => { await state.handleGrokAuthorizePassword('a@example.test----pw1\nb@example.test----pw2') })
+    expect(mocks.grokAuthorize).toHaveBeenCalledTimes(2)
+    expect(mocks.create).toHaveBeenCalledTimes(1)
+    expect(payload()).toMatchObject({ name: 'Grok Batch #1', platform: 'grok', type: 'oauth', credentials: { access_token: 'pw-access' } })
+    expect(mocks.warning).toHaveBeenCalledWith('admin.accounts.oauth.batchPartialSuccess')
+    expect(state.currentOAuthError.value).toContain('#2: password denied')
+    expect(mocks.created).toHaveBeenCalledTimes(1)
+
+    mocks.create.mockClear(); mocks.success.mockClear(); mocks.created.mockClear(); mocks.close.mockClear()
+    await act(async () => {
+      state.form.name = ''
+      mocks.grokAuthorize.mockResolvedValueOnce({ access_token: 'pw-access', email: 'pw@example.test' })
+      await state.handleGrokAuthorizePassword('solo@example.test----pw')
+    })
+    expect(payload()).toMatchObject({ name: 'pw@example.test', platform: 'grok', type: 'oauth' })
+    expect(mocks.success).toHaveBeenCalledWith('admin.accounts.accountCreated')
+    expect(mocks.created).toHaveBeenCalledTimes(1)
+    expect(mocks.close).toHaveBeenCalledTimes(1)
+  })
+
+  it('completes Zhipu link creation and Grok/OpenAI OAuth code exchanges', async () => {
+    const { state } = await openModal()
+    await act(async () => { state.handleZhipuLinkCreated() })
+    expect(mocks.success).toHaveBeenCalledWith('admin.accounts.accountCreated')
+    expect(mocks.created).toHaveBeenCalledTimes(1)
+    expect(mocks.close).toHaveBeenCalledTimes(1)
+
+    mocks.error.mockClear(); mocks.create.mockClear(); mocks.success.mockClear(); mocks.created.mockClear(); mocks.close.mockClear()
+    await act(async () => {
+      state.form.platform = 'grok'
+      state.form.name = 'Grok OAuth'
+      await Promise.resolve()
+    })
+    mocks.grokGenerate.mockResolvedValueOnce({ auth_url: 'https://grok.example/auth', session_id: 'grok-sess', state: 'grok-state' })
+    await act(async () => { await state.handleGenerateUrl() })
+    await act(async () => {
+      state.oauthFlowRef.value = { authCode: 'grok-code', oauthState: '', reset: vi.fn() } as never
+      await state.handleExchangeCode()
+    })
+    expect(mocks.grokExchange).toHaveBeenCalledWith(expect.objectContaining({ code: 'grok-code', session_id: 'grok-sess', state: 'grok-state' }))
+    expect(payload()).toMatchObject({ name: 'Grok OAuth', platform: 'grok', type: 'oauth', credentials: { access_token: 'grok-exchange-access' } })
+    expect(mocks.success).toHaveBeenCalledWith('admin.accounts.accountCreated')
+    expect(mocks.created).toHaveBeenCalledTimes(1)
+    expect(mocks.close).toHaveBeenCalledTimes(1)
+
+    mocks.error.mockClear(); mocks.create.mockClear(); mocks.success.mockClear(); mocks.created.mockClear(); mocks.close.mockClear()
+    mocks.grokGenerate.mockResolvedValueOnce({ auth_url: '', session_id: 'grok-sess-2', state: '' })
+    await act(async () => { await state.handleGenerateUrl() })
+    await act(async () => {
+      state.oauthFlowRef.value = { authCode: 'grok-code-2', oauthState: '', reset: vi.fn() } as never
+      await state.handleExchangeCode()
+    })
+    expect(mocks.error).toHaveBeenCalledWith('admin.accounts.oauth.authFailed')
+    expect(mocks.create).not.toHaveBeenCalled()
+
+    mocks.error.mockClear()
+    mocks.grokGenerate.mockResolvedValueOnce({ auth_url: 'https://grok.example/auth', session_id: 'grok-sess-3', state: 'grok-state-3' })
+    mocks.grokExchange.mockRejectedValueOnce({ response: { data: { detail: 'grok failure' } } })
+    await act(async () => { await state.handleGenerateUrl() })
+    await act(async () => {
+      state.oauthFlowRef.value = { authCode: 'grok-code-3', oauthState: '', reset: vi.fn() } as never
+      await state.handleExchangeCode()
+    })
+    expect(mocks.error).toHaveBeenCalledWith('grok failure')
+    expect(state.currentOAuthError.value).toBe('grok failure')
+    expect(mocks.create).not.toHaveBeenCalled()
+
+    mocks.error.mockClear(); mocks.create.mockClear(); mocks.success.mockClear(); mocks.created.mockClear(); mocks.close.mockClear()
+    mocks.exchangeCode.mockResolvedValueOnce({ access_token: 'openai-access', refresh_token: 'openai-refresh', expires_at: 111, email: 'openai@example.test' })
+    await act(async () => {
+      state.form.platform = 'openai'
+      state.form.name = 'OpenAI OAuth'
+      await Promise.resolve()
+    })
+    mocks.generateAuthUrl.mockResolvedValueOnce({ auth_url: 'https://openai.example/auth?state=openai-state', session_id: 'openai-sess', state: 'openai-state' })
+    await act(async () => { await state.handleGenerateUrl() })
+    await act(async () => {
+      state.oauthFlowRef.value = { authCode: 'openai-code', oauthState: '', reset: vi.fn() } as never
+      await state.handleExchangeCode()
+    })
+    expect(mocks.exchangeCode).toHaveBeenCalledWith(expect.stringContaining('/exchange-code'), expect.objectContaining({ session_id: 'openai-sess', code: 'openai-code', state: 'openai-state' }))
+    expect(payload()).toMatchObject({ name: 'OpenAI OAuth', platform: 'openai', type: 'oauth', credentials: { access_token: 'openai-access', refresh_token: 'openai-refresh' } })
+    expect(mocks.success).toHaveBeenCalledWith('admin.accounts.accountCreated')
+    expect(mocks.created).toHaveBeenCalledTimes(1)
+    expect(mocks.close).toHaveBeenCalledTimes(1)
   })
 })

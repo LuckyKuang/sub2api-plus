@@ -466,3 +466,73 @@ describe('RiskControlPage requirements', () => {
     await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ clear_api_key: true })))
   })
 })
+
+describe('RiskControlPage remaining records and audit-test branches', () => {
+  beforeEach(() => {
+    vi.clearAllMocks(); api.config.mockResolvedValue(config); api.status.mockResolvedValue({ process_status: 'running', queue_length: 0, queue_size: 100, processed: 0 }); api.all.mockResolvedValue([])
+    api.logs.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 20, pages: 1 }); api.sessions.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 20, pages: 1 }); api.update.mockImplementation(async payload => ({ ...config, ...payload }))
+    api.deleteSession.mockResolvedValue({ deleted: true }); api.clearSessions.mockResolvedValue({ deleted: 2 }); api.unban.mockResolvedValue({ status: 'active' }); api.testKeys.mockResolvedValue({ items: [], audit_result: null }); api.deleteHash.mockResolvedValue({ deleted: true }); api.clearHashes.mockResolvedValue({ deleted: 3 }); api.pause.mockResolvedValue(config)
+  })
+  it('renders every moderation action/result branch and applies result, group and endpoint filters', async () => {
+    const base = { created_at: '2026-01-01T00:00:00Z', endpoint: '/v1/messages', provider: 'openai', model: 'm', highest_category: 'sexual', highest_score: 0.9, violation_count: 1, email_sent: false, auto_banned: false }
+    const rows = [
+      { ...base, id: 1, action: 'cyber_policy', flagged: false, email_sent: true, auto_banned: true },
+      { ...base, id: 2, action: 'keyword_block', flagged: true, matched_keyword: 'bad', user_id: 5, user_email: 'u@example.test' },
+      { ...base, id: 3, action: 'hash_block', flagged: true, user_id: null, violation_count: 0 },
+      { ...base, id: 4, action: 'session_block', flagged: true, user_status: 'disabled', auto_banned: true, user_id: 6 },
+      { ...base, id: 5, action: 'shadow', flagged: true },
+      { ...base, id: 6, action: 'block', flagged: true, user_status: 'active' },
+      { ...base, id: 7, action: 'error', error: 'moderation failed', flagged: false },
+      { ...base, id: 8, action: 'other', flagged: false, error: '' },
+    ]
+    api.logs.mockResolvedValue({ items: rows, total: 8, page: 1, page_size: 20, pages: 1 })
+    api.all.mockResolvedValue([{ id: 3, name: 'Alpha', platform: 'openai', status: 'active' }])
+    renderWithQuery(<RiskControlPage />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'workspace.auditRecords' }))
+    expect(await screen.findByText('admin.riskControl.action.cyberPolicy')).toBeInTheDocument()
+    expect(screen.getByText('admin.riskControl.action.keywordBlock')).toBeInTheDocument()
+    expect(screen.getByText('admin.riskControl.action.hashBlock')).toBeInTheDocument()
+    expect(screen.getByText('admin.riskControl.action.sessionBlock')).toBeInTheDocument()
+    expect(screen.getByText('admin.riskControl.action.shadow')).toBeInTheDocument()
+    expect(screen.getByText('admin.riskControl.action.block')).toBeInTheDocument()
+    expect(screen.getByText('admin.riskControl.action.error')).toBeInTheDocument()
+    expect(screen.getAllByText(/admin\.riskControl\.emailSent/).length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText(/admin\.riskControl\.autoBanned/).length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText('admin.riskControl.violationNotCounted')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'admin.riskControl.unbanUser' }).length).toBeGreaterThanOrEqual(1)
+
+    const filters = document.querySelector<HTMLElement>('[data-test="risk-records-filters"]')!
+    const combos = within(filters).getAllByRole('combobox')
+    fireEvent.click(combos[0]!)
+    fireEvent.click(await screen.findByRole('option', { name: 'admin.riskControl.result.blocked' }))
+    await waitFor(() => expect(api.logs).toHaveBeenLastCalledWith(expect.objectContaining({ result: 'blocked', page: 1 })))
+    fireEvent.click(combos[1]!)
+    fireEvent.click(await screen.findByRole('option', { name: 'Alpha (openai)' }))
+    await waitFor(() => expect(api.logs).toHaveBeenLastCalledWith(expect.objectContaining({ group_id: 3, page: 1 })))
+    fireEvent.click(combos[2]!)
+    fireEvent.click(await screen.findByRole('option', { name: '/v1/responses' }))
+    await waitFor(() => expect(api.logs).toHaveBeenLastCalledWith(expect.objectContaining({ endpoint: '/v1/responses', page: 1 })))
+    fireEvent.click(screen.getByRole('button', { name: 'admin.riskControl.refresh' }))
+    await waitFor(() => expect(api.logs.mock.calls.length).toBeGreaterThan(4))
+  })
+
+  it('handles pasted and dropped moderation test images, removal and clearing the audit draft', async () => {
+    renderWithQuery(<RiskControlPage />)
+    fireEvent.click(await screen.findByText('admin.riskControl.openSettings'))
+    const inputCard = screen.getByText('admin.riskControl.auditTestInput').closest('.surface-subcard') as HTMLElement
+    const image = new File(['png'], 'paste.png', { type: 'image/png' })
+    fireEvent.paste(inputCard, { clipboardData: { files: [image] } })
+    await waitFor(() => expect(document.querySelectorAll('img').length).toBe(1))
+    const dropZone = screen.getByText('admin.riskControl.auditTestImages').closest('.rounded-lg') as HTMLElement
+    const dropped = new File(['jpg'], 'drop.jpg', { type: 'image/jpeg' })
+    fireEvent.drop(dropZone, { dataTransfer: { files: [dropped] } })
+    await waitFor(() => expect(document.querySelectorAll('img').length).toBe(2))
+    const removeButton = document.querySelectorAll('img')[0]!.parentElement!.querySelector('button')!
+    fireEvent.click(removeButton)
+    expect(document.querySelectorAll('img').length).toBe(1)
+    fireEvent.change(screen.getByPlaceholderText('admin.riskControl.auditTestPromptPlaceholder'), { target: { value: 'draft prompt' } })
+    fireEvent.click(screen.getByRole('button', { name: 'admin.riskControl.clearAuditTest' }))
+    expect(screen.getByPlaceholderText('admin.riskControl.auditTestPromptPlaceholder')).toHaveValue('')
+    expect(document.querySelectorAll('img').length).toBe(0)
+  })
+})
