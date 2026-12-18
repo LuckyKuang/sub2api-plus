@@ -153,8 +153,9 @@ endpoint or authorize pre-audit provider writes. Scoped administrator Codex
 import parses credentials without creating a gateway inference exemption.
 
 Provider Files ingress uses the same boundary for authenticated
-`POST /v1/files`, `POST /v1/files/upload`, `GET /v1/files`, and
-`GET/DELETE /v1/files/:file_id`. Basic multipart/ID validation precedes audit;
+`POST /v1/files`, `POST /v1/files/upload`, `GET /v1/files`,
+`GET /v1/files/:file_id` and `DELETE /v1/files/:file_id`. Each route has exactly
+one unified handler registration. Basic multipart/ID validation precedes audit;
 account selection, user/account concurrency, ACL/mapping reads and writes, and
 provider traffic follow it. The canonical `provider_files` upload envelope
 contains only an operation and sanitized binary byte count. File bytes are
@@ -173,7 +174,9 @@ unsupported-bridge rejection; its ordinary extracted text remains auditable.
 Model allowlisting leaves the two exact Files upload routes' binary bodies
 unread so the owning handler can enforce bounded private spooling after basic
 validation. This exemption does not bypass authentication, audit, or inference
-model admission.
+model admission. The upstream video PRs' `/files` Prompt Audit exclusion is
+rejected; all five operations retain deny-before-side-effect coverage, and no
+OpenAI video staging or bridge is introduced.
 
 Gateway model discovery and usage metadata (`/v1/models`, model retrieval,
 Codex manifests and local quota, Antigravity models, Gemini native list/get,
@@ -294,12 +297,19 @@ generation in their detached worker after the submit request finishes.
 
 Forwarding-account outbound identity presets are resolved after this boundary
 and account selection. UA/SDK declarations are never audit inputs or an audit bypass.
-Claude billing-header version rewriting uses the selected outbound identity;
-the canonical inbound content shared by both audit engines stays unchanged.
+Claude billing-header version rewriting uses the selected outbound identity.
+Transport-specific `additional_tools`/`item_reference` ID compaction, GPT-6.2/6.3
+system-to-developer rewriting, default-prefix insertion, refusal/content-filter
+mapping and Anthropic server-tool filtering all operate on the outbound document
+after both engines consume the original inbound content. The canonical inbound
+content shared by both audit engines stays unchanged.
 OAuth, API-key, Bedrock, Vertex and compatible adapters retain the same ordering.
 Token-count forwarding captures its identity only after ingress audit and
 account selection, before token acquisition or request construction. Signature
 retries reuse that snapshot; they do not re-extract or change the audited input.
+Anthropic Vertex service-account `count_tokens` returns `404 not_found_error`
+after that audit and applicable Claude 5.5 validation, before token acquisition,
+dispatch, usage charge or account penalty.
 All Anthropic-shaped `POST /v1/messages/count_tokens` handlers, including the
 OpenAI bridge and Grok's local estimator, enter the same Anthropic Messages
 audit contract after authentication and basic validation. They retain the raw

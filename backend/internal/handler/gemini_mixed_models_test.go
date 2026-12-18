@@ -279,13 +279,21 @@ func TestGeminiNativeModelsOAuthTranslationAliasesStayUnavailable(t *testing.T) 
 }
 
 func TestGeminiNativeModelsOAuthAliasOnlyMappingKeepsNativeDiscovery(t *testing.T) {
-	f := newGeminiDeclaredModelsFixture(t, []service.Account{{
-		ID: 1, Platform: service.PlatformGemini, Type: service.AccountTypeOAuth,
-		Credentials: map[string]any{
-			"oauth_type": "ai_studio", "access_token": "oauth-discovery-token", "expires_at": "2099-01-01T00:00:00Z",
-			"model_mapping": map[string]any{"customer-alias": "gemini-2.5-flash"},
+	f := newGeminiDeclaredModelsFixture(t, []service.Account{
+		{
+			ID: 1, Platform: service.PlatformGemini, Type: service.AccountTypeOAuth,
+			Credentials: map[string]any{
+				"oauth_type": "ai_studio", "access_token": "oauth-discovery-token", "expires_at": "2099-01-01T00:00:00Z",
+				"model_mapping": map[string]any{"customer-alias": "gemini-2.5-flash"},
+			},
 		},
-	}})
+		{
+			ID: 2, Platform: service.PlatformGemini, Type: service.AccountTypeOAuth,
+			Credentials: map[string]any{
+				"oauth_type": "ai_studio", "access_token": "oauth-discovery-token", "expires_at": "2099-01-01T00:00:00Z",
+			},
+		},
+	})
 	const listBody = `{"models":[{"name":"models/gemini-2.5-flash","inputTokenLimit":123}],"nextPageToken":"native-page"}`
 	const nativeBody = `{"name":"models/gemini-2.5-flash","inputTokenLimit":123,"displayName":"Native Gemini"}`
 	const missingBody = `{"error":{"code":404,"message":"unknown native model","status":"NOT_FOUND"}}`

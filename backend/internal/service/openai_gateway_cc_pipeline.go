@@ -432,30 +432,30 @@ func (s *OpenAIGatewayService) scanCCStream(
 	var pendingBytes int64
 
 	scanner := s.newUpstreamSSEScanner(resp.Body)
-	for scanner.Scan() {
-		line := scanner.Text()
+	// handleLine processes one line and stops at a protocol terminal.
+	handleLine := func(line string) bool {
 		// Ollama Cloud DeepSeek 出站：在解析成 chunk 之前把 reasoning/thinking 归一化
 		// 成 reasoning_content，让协议转换器看到与官方 DeepSeek 完全一致的形态。
 		line = applyRawChatCompletionsReasoningCompatSSELine(account, upstreamModel, line)
 		payload, ok := extractOpenAISSEDataLine(line)
 		if !ok {
-			continue
+			return false
 		}
 		payload = strings.TrimSpace(payload)
 		if payload == "" {
-			continue
+			return false
 		}
 		if payload == "[DONE]" {
 			st.SawDone = true
 			if openAISessionTakeoverPending(c.Request.Context()) {
 				st.Err = ErrOpenAISessionRouteNotAccepted
 			}
-			break
+			return true
 		}
 		if gjson.Get(payload, "error").IsObject() {
 			st.SawError = true
 			st.ProtocolErr = ccExplicitUpstreamError([]byte(payload))
-			break
+			return true
 		}
 		// 观察上游 CC chunk 回显的 model / service_tier（计费以回显为准）。
 		// CC chunk 无 type 字段，按 untyped payload 观察（上游约束：只有终止
@@ -475,12 +475,12 @@ func (s *OpenAIGatewayService) scanCCStream(
 				zap.Error(err),
 				zap.String("request_id", requestID),
 			)
-			continue
+			return false
 		}
 		if !st.SawError && acceptance.observe(&chunk, st.Usage) {
 			if err := commitOpenAISessionTakeover(c.Request.Context()); err != nil {
 				st.Err = err
-				break
+				return true
 			}
 		}
 		// Preserve structural/finish chunks for conversion while withholding
@@ -489,10 +489,10 @@ func (s *OpenAIGatewayService) scanCCStream(
 			pendingBytes += int64(len(payload))
 			if pendingBytes > openAIFirstOutputStageMaxBytes {
 				st.Err = ErrOpenAISessionRouteNotAccepted
-				break
+				return true
 			}
 			pending = append(pending, &chunk)
-			continue
+			return false
 		}
 		for _, staged := range pending {
 			emit(staged)
@@ -500,9 +500,47 @@ func (s *OpenAIGatewayService) scanCCStream(
 		pending = nil
 		pendingBytes = 0
 		emit(&chunk)
+		return false
 	}
 
-	if err := scanner.Err(); err != nil && st.Err == nil {
+	streamInterval := anthropicNativeStreamInterval(s.cfg)
+	if streamInterval <= 0 {
+		for scanner.Scan() {
+			if handleLine(scanner.Text()) {
+				break
+			}
+		}
+		if scanErr := scanner.Err(); scanErr != nil && st.Err == nil {
+			st.Err = scanErr
+		}
+	} else {
+		pump := newAnthropicNativeLinePump(scanner, streamInterval, s.cfg)
+		defer pump.stop()
+		for {
+			line, readErr := pump.next()
+			if readErr != nil {
+				if !errors.Is(readErr, io.EOF) {
+					st.Err = readErr
+				}
+				break
+			}
+			if handleLine(line) {
+				break
+			}
+		}
+	}
+
+	if errors.Is(st.Err, errAnthropicNativeStreamIdle) {
+		_ = resp.Body.Close()
+		logger.L().Warn(logPrefix+": data interval timeout",
+			zap.String("request_id", requestID),
+			zap.String("model", upstreamModel),
+			zap.Duration("interval", streamInterval),
+		)
+		if s.rateLimitService != nil && c.Request != nil {
+			s.rateLimitService.HandleStreamTimeout(c.Request.Context(), account, upstreamModel)
+		}
+	} else if err := st.Err; err != nil {
 		if !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
 			logger.L().Warn(logPrefix+": stream read error",
 				zap.Error(err),

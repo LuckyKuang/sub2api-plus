@@ -65,6 +65,10 @@ func TestGatewayHandlerPreCancelledCompatibleRequestsDoNotSelectAccount(t *testi
 		call func(*gin.Context)
 	}{
 		{
+			name: "messages", path: "/v1/messages", body: `{"model":"claude-test","max_tokens":16,"messages":[{"role":"user","content":"hello"}],"stream":false}`,
+			call: h.Messages,
+		},
+		{
 			name: "responses", path: "/v1/responses", body: `{"model":"claude-test","input":"hello","stream":false}`,
 			call: h.Responses,
 		},

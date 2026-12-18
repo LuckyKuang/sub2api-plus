@@ -61,6 +61,20 @@ class FrontendCoverageTests(unittest.TestCase):
         }
         self.assertEqual(set(gate.REQUIRED["src/components/account/__tests__/ZhipuStartPlanCell.spec.ts"]), expected)
 
+    def test_v0230_console_cases_are_required(self) -> None:
+        self.assertIn(
+            "usage cleanup effective scope does not dispatch when the dialog or confirmation is cancelled",
+            gate.REQUIRED["src/components/admin/usage/__tests__/UsageCleanupPreview.spec.ts"],
+        )
+        self.assertIn(
+            "user KeysView column settings does not dispatch a cancelled Composite import or reuse its stale key for another row",
+            gate.REQUIRED["src/views/user/__tests__/KeysView.spec.ts"],
+        )
+        self.assertIn(
+            "PWA manifest contract links the manifest and keeps all same-site routes in standalone scope with Plus branding",
+            gate.REQUIRED["src/__tests__/pwaManifest.spec.ts"],
+        )
+
     def test_each_required_platform_and_lifecycle_case_must_execute(self) -> None:
         self.assertEqual(gate.coverage_errors(report(), frontend=FRONTEND), [])
         for index, titles in enumerate(gate.REQUIRED.values()):

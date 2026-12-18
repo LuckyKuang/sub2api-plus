@@ -86,7 +86,12 @@ lower ceiling. On this model, an object at
 `reasoning.experimental.persistent` also obeys an active group ceiling:
 deny mode rejects the request and cap mode removes the object. The gateway
 applies the policy to the final routed model, including passthrough, Chat
-adapters and subsequent WebSocket turns.
+adapters and subsequent WebSocket turns. Historical
+`configuration_update` items remain part of the prompt-cache prefix; only the
+latest recognized active effort is evaluated and rewritten. Empty or unknown
+trailing updates do not shadow it. Usage retains the original requested effort
+separately from the normalized effort actually forwarded, and Responses-to-Chat
+fallback reads the serialized Chat effort after policy application.
 
 The built-in `gpt-6.3-astra` card, including its dated snapshot, is distinct
 from `gpt-6-astra`. Per million tokens it charges $8 input, $40 output,
@@ -135,7 +140,18 @@ a trailing `compaction_trigger`. When the caller supplied no tools, the injected
 declaration keeps tool invocation disabled with `tool_choice=none`. Existing
 explicit choices and caller tools retain their semantics. The dedicated
 `/responses/compact` endpoint is excluded. HTTP normal/passthrough and WS use
-the same normalization after ingress audit.
+the same normalization after ingress audit, except that native upstream
+WebSocket keeps hyphenated `at_` UUIDs in `additional_tools` and matching
+`item_reference` items. OAuth HTTP and a WS turn bridged to HTTP compact both
+IDs together; API-key traffic and unrelated IDs keep their original spelling.
+Each retry starts from the immutable inbound body so an HTTP transform cannot
+leak into a later native-WS attempt.
+
+For GPT-6.2/6.3 Codex OAuth, system input is rewritten in place to `developer`.
+A synthesized default prefix is inserted once only for an eligible initial
+user-first request, after leading `additional_tools` and `configuration_update`
+items in their original order. Continuations, tool-only input, compact requests
+and requests with explicit instructions do not receive a duplicate prefix.
 
 A 400 `thinking_signature_invalid` response is eligible for the existing
 encrypted-reasoning recovery only when it identifies encrypted content that
@@ -145,12 +161,14 @@ not trigger this path.
 
 Chat compatibility preserves `developer` roles, named tool choices and legacy
 function-call/result pairing. Responses refusal output maps to Chat's
-`message.refusal`/`delta.refusal` field separately from ordinary content. Delta,
-done and terminal aggregates remain deduplicated. Aggregate-only output does
-not start or extend the token clock. Anthropic thinking blocks retain a
-`signature` field even when empty; an empty field does not represent a verified
-signature. Converted Chat streams retain SSE heartbeat comments without
-counting them as token output.
+`message.refusal`/`delta.refusal` field separately from ordinary content. Chat
+refusal deltas map back to Responses refusal parts and events, and a
+`content_filter` finish reason maps to `incomplete` with reason `content_filter`;
+reasoning is never promoted into a substitute answer. Delta, done and terminal
+aggregates remain deduplicated. Aggregate-only output does not start or extend
+the token clock. Anthropic thinking blocks retain a `signature` field even when
+empty; an empty field does not represent a verified signature. Converted Chat
+streams retain SSE heartbeat comments without counting them as token output.
 
 Responses WS refreshes the same API key's group pricing on later turns through
 the existing authentication cache. A valid snapshot must retain the same key,
@@ -375,6 +393,14 @@ owner. Existing opt-in OAuth session-sharing policy retains its separate
 account/user/policy authorization domain. Neither policy allows one tenant's
 raw session string to acquire another tenant's routing binding. Legacy
 tenant-less route bindings are not a fallback source.
+
+Responses WebSocket affinity is published only for the final account that passes
+transport eligibility after slot acquisition or wait planning. Rejected batch
+or non-batch candidates cannot create, replace or extend an HTTP fallback
+binding, and a stale completion cannot overwrite a concurrent rebind or its
+TTL. `native_compaction_v2` follows the current turn's `compaction_trigger` for
+both passthrough and pooled WS; retries and account switches reset the cached
+first body so a previous turn cannot leak into usage logs, filtering or totals.
 
 Execution session, thread and turn identities have a different scope: they are
 mapped for the selected credential owner, and therefore change on owner

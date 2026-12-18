@@ -6,12 +6,43 @@ publication status. Release naming and procedures live in
 
 ## Integrated Baseline
 
-Plus imports the reviewed v0.2.27 → [v0.2.28](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.28)
-→ [v0.2.29](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.29) delta
-(peeled commits `aa5d53fe81509314f371d53e3b3aa6495ac88b00` and
-`b0d97176144fddc6e860a011bb43e10397650165`) on Plus
-`2abff2a45d00890d05e39aa9dc7c54235b5024af`. The common ancestor remains
-v0.2.22, so this is a selective import.
+Plus selectively imports the reviewed
+[v0.2.29](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.29) →
+[v0.2.30](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.30) delta
+(peeled commits `b0d97176144fddc6e860a011bb43e10397650165` and
+`bbdd6de93857a7c3c1a678488f9a963ba4406896`) on Plus
+`3c51fde1d17d028e231238e012f19e01034b596b`. The common ancestor remains
+v0.2.22, so this is a selective import of 57 non-merge and 42 merge commits,
+not a tag merge.
+
+The import covers usage-cleanup scope previews, neutral payment-result titles,
+PWA standalone navigation, key-usage animation cleanup, Composite CC Switch
+client imports and Redis test readiness. Protocol and provider fixes cover
+official API-key connection probes, Cline recommended-model discovery,
+Gemini/Antigravity catalog and quota handling, Zhipu team quota resets, Kimi
+engine-overload classification, compact fallback eligibility, refusal and
+server-tool conversion, transport-specific Codex tool IDs, reasoning-effort
+projection, OAuth image/context metadata and Claude session/cache behavior.
+Streaming and settlement fixes preserve bounded non-stream disconnect draining,
+Chat idle handling, visible Messages stream interruptions, credential-fenced
+custom in-band failure rules, per-turn WS compaction markers, final-account cache
+billing, quantized low-water notifications and transport-aware session binding.
+
+Plus retains the manually reviewed Codex `rust-v0.177.4` identity, managed CLI
+and catalog bytes; canonical ingress audit before side effects; strict
+credential-owner proxy and identity snapshots; immediate external concurrency
+rejection; frozen prices; session isolation; Provider Files lifecycle; and Plus
+release tooling. Upstream automatic Codex version synchronization and the
+`0.177.3` fallback are excluded. Both video PRs (`#9496`, `#9516`) are deferred,
+including staging, bridges, scheduler projections, admin controls and per-turn
+video billing. The upstream release commit, branding, dependency changes and
+new non-stream disconnect configuration are not imported. No SQL migration,
+Ent/Wire regeneration or dependency-lock change is required.
+
+The embedded Plus version remains `0.2.29+custom.002`; release mapping rows and
+Docker version defaults are unchanged until a separate release-preparation PR.
+
+## Previous v0.2.29 baseline
 
 The delta includes GPT-6.3 Astra, reasoning and tier policy, per-window quota
 resets, image inputs on the unified generation endpoint, continuation and SSE

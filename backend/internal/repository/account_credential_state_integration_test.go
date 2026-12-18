@@ -91,6 +91,58 @@ func (s *AccountRepoSuite) TestCredentialStateMutationFencesSnapshotsAndCooldown
 	}
 }
 
+func TestCredentialModelRateLimitMutationFencesOwnerAndPublishesOutbox(t *testing.T) {
+	client := testEntClient(t)
+	ctx := context.Background()
+	repo := newAccountRepositoryWithSQL(client, integrationDB, nil)
+	account := mustCreateAccount(t, client, &service.Account{
+		Name: "credential-model-rate-limit", Platform: service.PlatformOpenAI, Type: service.AccountTypeAPIKey,
+		Status: service.StatusActive, Schedulable: true,
+		Credentials: map[string]any{"api_key": "sent"},
+		Extra: map[string]any{"model_rate_limits": map[string]any{
+			"other-model": map[string]any{"rate_limit_reset_at": time.Now().UTC().Add(time.Hour).Format(time.RFC3339)},
+		}},
+	})
+	t.Cleanup(func() {
+		_, _ = integrationDB.ExecContext(context.Background(), "DELETE FROM scheduler_outbox WHERE account_id=$1", account.ID)
+		_ = client.Account.DeleteOneID(account.ID).Exec(context.Background())
+	})
+	observed, err := repo.GetByID(ctx, account.ID)
+	require.NoError(t, err)
+	require.NoError(t, repo.UpdateCredentials(ctx, account.ID, map[string]any{"api_key": "rotated"}))
+	_, err = repo.sql.ExecContext(ctx, "TRUNCATE scheduler_outbox")
+	require.NoError(t, err)
+	cache := &schedulerCacheRecorder{}
+	repo.schedulerCache = cache
+	until := time.Now().UTC().Add(30 * time.Minute).Truncate(time.Second)
+
+	applied, err := repo.SetCredentialModelRateLimitIfUnchanged(ctx, observed, "gpt-5.4", until, "stream-503")
+	require.NoError(t, err)
+	require.False(t, applied)
+	require.Empty(t, cache.deleteIDs)
+	fresh, err := repo.GetByID(ctx, account.ID)
+	require.NoError(t, err)
+	limits, _ := fresh.Extra["model_rate_limits"].(map[string]any)
+	require.NotContains(t, limits, "gpt-5.4")
+	var count int
+	require.NoError(t, scanSingleRow(ctx, repo.sql, "SELECT count(*) FROM scheduler_outbox WHERE account_id=$1", []any{account.ID}, &count))
+	require.Zero(t, count)
+
+	applied, err = repo.SetCredentialModelRateLimitIfUnchanged(ctx, fresh, "gpt-5.4", until, "stream-503")
+	require.NoError(t, err)
+	require.True(t, applied)
+	final, err := repo.GetByID(ctx, account.ID)
+	require.NoError(t, err)
+	limits, _ = final.Extra["model_rate_limits"].(map[string]any)
+	require.Contains(t, limits, "other-model")
+	entry, _ := limits["gpt-5.4"].(map[string]any)
+	require.Equal(t, until.Format(time.RFC3339), entry["rate_limit_reset_at"])
+	require.Equal(t, "stream-503", entry["reason"])
+	require.NoError(t, scanSingleRow(ctx, repo.sql, "SELECT count(*) FROM scheduler_outbox WHERE account_id=$1", []any{account.ID}, &count))
+	require.Equal(t, 1, count)
+	require.Equal(t, []int64{account.ID}, cache.deleteIDs)
+}
+
 func TestCredentialStateCleanupRollsBackWhenOutboxInsertFails(t *testing.T) {
 	client := testEntClient(t)
 	ctx := context.Background()

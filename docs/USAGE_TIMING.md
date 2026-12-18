@@ -140,6 +140,12 @@ response cannot yield a measured token rate; it displays `—` for unavailable
 first token/TPS. A response that actually emits text-like deltas can be sampled
 normally. Compaction bytes are never counted as text tokens.
 
+Responses WebSocket usage marks `native_compaction_v2` from each current turn's
+`compaction_trigger`, independently of transport request type. Passthrough and
+pooled connections reset cached first bodies on every retry or account switch, so
+adjacent normal/compact turns, logs, filters and totals cannot inherit a previous
+turn's marker.
+
 ## Account and protocol coverage
 
 | Platform | Account variants | Timing path |

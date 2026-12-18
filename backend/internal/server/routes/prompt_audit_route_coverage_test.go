@@ -94,6 +94,24 @@ func TestEveryGatewayPOSTRouteIsClassifiedForPromptAuditCoverage(t *testing.T) {
 	}
 }
 
+func TestProviderFilesRoutesHaveOneUnifiedRegistration(t *testing.T) {
+	routeSource, err := os.ReadFile("gateway.go")
+	require.NoError(t, err)
+	for _, route := range []struct {
+		method string
+		path   string
+	}{
+		{method: "POST", path: "/files"},
+		{method: "POST", path: "/files/upload"},
+		{method: "GET", path: "/files"},
+		{method: "GET", path: "/files/:file_id"},
+		{method: "DELETE", path: "/files/:file_id"},
+	} {
+		registration := `.` + route.method + `("` + route.path + `", h.OpenAIGateway.ProviderFiles)`
+		require.Equal(t, 1, strings.Count(string(routeSource), registration), "%s %s must have exactly one unified registration", route.method, route.path)
+	}
+}
+
 func TestResponsesWebSocketHasFirstAndSubsequentTurnPromptGates(t *testing.T) {
 	routeSource, err := os.ReadFile("gateway.go")
 	require.NoError(t, err)

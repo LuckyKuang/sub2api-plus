@@ -235,6 +235,16 @@ continues to use the existing reset sources. The credential-owner write applies
 to OAuth and API Key, preserves a longer stored cooldown and rejects a late
 response after credential replacement.
 
+Team organization and project identifiers are normalized to canonical `org-`
+and `proj_` prefixes exactly once. Empty or prefix-only values cannot select the
+team endpoint or create bogus headers; personal, linked project-token and Start
+Plan authentication paths remain separate. Reviewed Coding Plan `1308`/`1310`
+quota responses, or equivalent plain-text quota messages, interpret their reset
+timestamp at UTC+08:00. A reset is honored only in `(now, now + 35 days]` and never
+shortens a longer active cooldown. Malformed, past or excessively distant times
+keep the existing fallback, `1305` keeps its independent overload policy, and a
+stale owner or failed conditional write publishes no success notification.
+
 ## Start Plan entitlement
 
 Linked Start accounts use their ZCode JWT for

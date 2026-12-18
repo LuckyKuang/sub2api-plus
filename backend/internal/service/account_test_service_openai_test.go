@@ -129,8 +129,8 @@ func (r *openAIAccountTestRepo) SetCredentialErrorIfUnchanged(ctx context.Contex
 }
 
 func TestAccountTestService_OpenAIResponsesProbeAdvertisesSessionCapability(t *testing.T) {
-	// Official 770ed6dcea40 advertises v2 on every Responses request, including
-	// synthesized probes using either native credential type.
+	// Codex-compatible probes advertise v2. Official Platform API-key standard
+	// probes intentionally use the ordinary Responses contract instead.
 	for _, kind := range []string{AccountTypeOAuth, AccountTypeAPIKey} {
 		t.Run(kind, func(t *testing.T) {
 			c, _ := newTestContext()
@@ -138,7 +138,7 @@ func TestAccountTestService_OpenAIResponsesProbeAdvertisesSessionCapability(t *t
 			upstream := &queuedHTTPUpstream{responses: []*http.Response{response}}
 			svc := &AccountTestService{settingService: openAIProbeNativeSettings(), httpUpstream: upstream, cfg: codexTransportTestConfig()}
 			account := &Account{ID: 71, Platform: PlatformOpenAI, Type: kind,
-				Credentials: map[string]any{"api_key": "fixture", "access_token": "fixture"},
+				Credentials: map[string]any{"api_key": "fixture", "access_token": "fixture", "base_url": "https://relay.example/v1"},
 				Extra:       map[string]any{openai_compat.ExtraKeyResponsesSupported: true},
 			}
 			require.NoError(t, svc.testOpenAIAccountConnection(c, account, "gpt-6.1-sol", "", ""))

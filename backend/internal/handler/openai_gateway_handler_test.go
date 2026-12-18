@@ -1540,6 +1540,39 @@ func TestOpenAIResponsesWebSocket_PassthroughUsageLogPersistsUserAgentAndReasoni
 	require.True(t, got.log.OpenAIWSMode)
 }
 
+func TestOpenAIResponsesWebSocket_NativeCompactionFollowsCurrentTurn(t *testing.T) {
+	for _, mode := range []string{service.OpenAIWSIngressModePassthrough, service.OpenAIWSIngressModeShared} {
+		t.Run(mode, func(t *testing.T) {
+			got := runOpenAIResponsesWebSocketUsageLogCase(t, openAIResponsesWSUsageLogCase{
+				ingressMode:   mode,
+				firstPayload:  `{"type":"response.create","model":"gpt-5.4","stream":true,"input":"normal"}`,
+				midPayload:    `{"type":"response.create","model":"gpt-5.4","stream":true,"input":[{"type":"compaction_trigger"}]}`,
+				secondPayload: `{"type":"response.create","model":"gpt-5.4","stream":true,"input":"normal again"}`,
+			})
+			require.Len(t, got.logs, 3)
+			compactionLogs := 0
+			for _, log := range got.logs {
+				if log.NativeCompactionV2 {
+					compactionLogs++
+				}
+			}
+			require.Equal(t, 1, compactionLogs, "only the compact turn may be counted as NativeCompactionV2")
+			require.Len(t, got.upstreamPayloads, 3)
+			for i, want := range []bool{false, true, false} {
+				require.Equal(t, want, service.HasCompactionTriggerInInput(got.upstreamPayloads[i]))
+			}
+		})
+	}
+}
+
+func TestOpenAIResponsesWebSocket_CompactFirstTurnIsNativeCompaction(t *testing.T) {
+	got := runOpenAIResponsesWebSocketUsageLogCase(t, openAIResponsesWSUsageLogCase{
+		firstPayload: `{"type":"response.create","model":"gpt-5.4","stream":true,"input":[{"type":"compaction_trigger"}]}`,
+	})
+	require.True(t, got.log.NativeCompactionV2)
+	require.True(t, service.HasCompactionTriggerInInput(got.upstreamFirstPayload))
+}
+
 func TestOpenAIResponsesWebSocket_PassthroughFailedTerminalRecordsIncompleteUsage(t *testing.T) {
 	got := runOpenAIResponsesWebSocketUsageLogCase(t, openAIResponsesWSUsageLogCase{
 		firstPayload:      `{"type":"response.create","model":"gpt-5.4","stream":false}`,

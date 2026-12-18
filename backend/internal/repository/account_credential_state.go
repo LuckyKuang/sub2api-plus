@@ -114,3 +114,68 @@ func (r *accountRepository) ApplyCredentialStateMutation(ctx context.Context, ow
 	r.deleteSchedulerAccountSnapshot(cleanupCtx, owner.ID)
 	return true, nil
 }
+
+func (r *accountRepository) SetCredentialModelRateLimitIfUnchanged(ctx context.Context, owner *service.Account, scope string, resetAt time.Time, reason string) (bool, error) {
+	if r == nil || r.sql == nil {
+		return false, errors.New("credential model rate-limit mutation requires an owner snapshot")
+	}
+	if err := validateCredentialMutationOwner(owner); err != nil {
+		return false, err
+	}
+	scope = strings.TrimSpace(scope)
+	if scope == "" || resetAt.IsZero() {
+		return false, errors.New("credential model rate-limit mutation requires a scope and reset time")
+	}
+	now := time.Now().UTC()
+	payload := map[string]string{
+		"rate_limited_at":     now.Format(time.RFC3339),
+		"rate_limit_reset_at": resetAt.UTC().Format(time.RFC3339),
+	}
+	if reason = strings.TrimSpace(reason); reason != "" {
+		payload["reason"] = reason
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return false, err
+	}
+	expected, err := json.Marshal(normalizeJSONMap(owner.Credentials))
+	if err != nil {
+		return false, err
+	}
+	args := []any{owner.ID, owner.Platform, owner.Type, string(expected), owner.ProxyID}
+	proxyPredicate, args, err := credentialMutationProxyPredicate(owner.ProxyID, owner.Proxy, 5, args)
+	if err != nil {
+		return false, err
+	}
+	arg := func(value any) string {
+		args = append(args, value)
+		return fmt.Sprintf("$%d", len(args))
+	}
+	predicates := []string{"a.id = $1", "a.platform = $2", "a.type = $3", "a.credentials = $4::jsonb", "a.proxy_id IS NOT DISTINCT FROM $5", "a.deleted_at IS NULL", "a.status = " + arg(owner.Status), proxyPredicate}
+	scopeArg, payloadArg := arg(scope), arg(string(raw))
+	event := arg(service.SchedulerOutboxEventAccountChanged)
+	query := `WITH updated AS (
+		UPDATE accounts AS a
+		SET extra = jsonb_set(
+			COALESCE(a.extra, '{}'::jsonb),
+			'{model_rate_limits}',
+			COALESCE(a.extra->'model_rate_limits', '{}'::jsonb) || jsonb_build_object(` + scopeArg + `::text, ` + payloadArg + `::jsonb),
+			true
+		), updated_at = NOW()
+		WHERE ` + strings.Join(predicates, " AND ") + `
+		RETURNING a.id
+	) INSERT INTO scheduler_outbox (event_type, account_id, group_id, payload)
+	SELECT ` + event + `, updated.id, NULL, NULL FROM updated`
+	result, err := r.sql.ExecContext(ctx, query, args...)
+	if err != nil {
+		return false, err
+	}
+	changed, err := result.RowsAffected()
+	if err != nil || changed == 0 {
+		return false, err
+	}
+	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+	defer cancel()
+	r.deleteSchedulerAccountSnapshot(cleanupCtx, owner.ID)
+	return true, nil
+}

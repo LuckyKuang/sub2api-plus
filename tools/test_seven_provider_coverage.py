@@ -124,6 +124,23 @@ class GoEventCoverageTests(unittest.TestCase):
                                              required_subtests=group.required_subtests)
                         self.assertIn(missing + ": missing run", errors)
 
+    def test_v0230_selected_sync_cases_are_required(self) -> None:
+        unit = {(group.package, test) for group in coverage.PROFILES["unit"] for test in group.tests}
+        for test in (
+            "TestOfficialAPIKeyProbesFinalWire",
+            "TestInbandModelTempRuleUsesCredentialFencedModelWrite",
+            "TestForwardAsAnthropicInterruptedAfterPartialOutputWritesOneSSEError",
+            "TestOpenAIWSCompatibilityKeepsAdditionalToolsIDs",
+            "TestGeminiCatalogSkipsMappedAccounts",
+            "TestZhipuStatedResetUsesConditionalOwnerWriteAndNotifyOrder",
+            "TestKimiOverloadShortCooldownAndForbiddenCases",
+            "TestClineRecommendedModelsMergeFailureAndCustomRelay",
+            "TestBalanceTransitionUsesCommittedQuantizedGeneralDeduction",
+        ):
+            self.assertIn(("./internal/service", test), unit)
+        integration = {(group.package, test) for group in coverage.PROFILES["integration"] for test in group.tests}
+        self.assertIn(("./internal/repository", "TestCredentialModelRateLimitMutationFencesOwnerAndPublishesOutbox"), integration)
+
     def test_manifest_has_unique_cases_and_every_child_has_a_required_parent(self) -> None:
         for profile, groups in coverage.PROFILES.items():
             for group in groups:

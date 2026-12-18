@@ -190,3 +190,72 @@ func TestForwardChatCompletionsViaNativeAnthropic_CarriesMetadataUserID(t *testi
 		})
 	}
 }
+
+func TestForwardAsChatCompletions_SessionFallbackRequiresMappedClaudeAPIKey(t *testing.T) {
+	for _, tc := range []struct {
+		name, model string
+		account     *Account
+	}{
+		{"mapped unrelated model", "gpt-5.4", &Account{ID: 1, Platform: PlatformAnthropic, Type: AccountTypeAPIKey, Credentials: map[string]any{"api_key": "sk-test"}}},
+		{"oauth", "claude-sonnet-4-5", &Account{ID: 1, Platform: PlatformAnthropic, Type: AccountTypeOAuth, Credentials: map[string]any{"access_token": "tok"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := []byte(`{"model":"` + tc.model + `","messages":[{"role":"user","content":"hi"}],"stream":true}`)
+			c := chatMetaContext(body)
+			c.Set("api_key", &APIKey{ID: 1})
+			c.Request.Header.Set("X-Conversation-ID", "conversation-a")
+			upstream := chatMetaStreamUpstream()
+			svc := &GatewayService{cfg: rawChatCompletionsTestConfig(), httpUpstream: upstream,
+				identityService: NewIdentityService(&stubIdentityCache{fingerprint: &Fingerprint{
+					UserAgent: "claude-cli/2.9.0 (external, cli)", ClientID: "test-client", UpdatedAt: time.Now().Unix(),
+				}}),
+			}
+			_, err := svc.ForwardAsChatCompletions(context.Background(), c, tc.account, body, nil)
+			require.NoError(t, err)
+			require.NotContains(t, string(upstream.lastBody), "conversation-a")
+			if tc.account.Type == AccountTypeAPIKey {
+				require.False(t, gjson.GetBytes(upstream.lastBody, "metadata.user_id").Exists())
+			}
+		})
+	}
+}
+
+func TestForwardAsChatCompletions_SessionHeaderFallback(t *testing.T) {
+	forward := func(keyID int64, conversation, claudeSession string, body []byte) string {
+		t.Helper()
+		c := chatMetaContext(body)
+		c.Set("api_key", &APIKey{ID: keyID})
+		c.Request.Header.Set("X-Conversation-ID", conversation)
+		c.Request.Header.Set("X-Claude-Code-Session-Id", claudeSession)
+		c.Request.Header.Set("X-Conversation-Request-ID", "request-only")
+		upstream := chatMetaStreamUpstream()
+		svc := &GatewayService{cfg: rawChatCompletionsTestConfig(), httpUpstream: upstream}
+		account := &Account{ID: 1, Platform: PlatformAnthropic, Type: AccountTypeAPIKey, Credentials: map[string]any{"api_key": "sk-test"}}
+		_, err := svc.ForwardAsChatCompletions(context.Background(), c, account, body, nil)
+		require.NoError(t, err)
+		return gjson.GetBytes(upstream.lastBody, "metadata.user_id").String()
+	}
+
+	body := []byte(`{"model":"claude-sonnet-4-5","messages":[{"role":"user","content":"hi"}],"stream":true}`)
+	first := forward(1, "conversation-a", "", body)
+	require.Equal(t, first, forward(1, "conversation-a", "", body))
+	require.NotContains(t, first, "conversation-a")
+	parsed := ParseMetadataUserID(first)
+	require.NotNil(t, parsed)
+	require.True(t, parsed.IsNewFormat)
+
+	next := ParseMetadataUserID(forward(1, "conversation-b", "", body))
+	require.NotNil(t, next)
+	require.Equal(t, parsed.DeviceID, next.DeviceID)
+	require.NotEqual(t, parsed.SessionID, next.SessionID)
+	other := ParseMetadataUserID(forward(2, "conversation-a", "", body))
+	require.NotNil(t, other)
+	require.NotEqual(t, parsed.DeviceID, other.DeviceID)
+	require.NotEqual(t, parsed.SessionID, other.SessionID)
+
+	require.Empty(t, forward(0, "conversation-a", "", body))
+	require.Empty(t, forward(1, "", "", body))
+	require.Empty(t, forward(1, "conversation-a", chatMetaSessionID, body))
+	client := chatMetaRequestBody(chatMetaQuote(t, chatMetaJSONUserID))
+	require.Equal(t, chatMetaJSONUserID, forward(1, "conversation-a", "", client))
+}

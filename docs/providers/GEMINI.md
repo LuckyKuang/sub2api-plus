@@ -12,11 +12,12 @@ list and detail endpoints use their union, including wildcard declarations.
 API Key and service accounts contribute mapping aliases because native generation
 applies their mapping targets. OAuth contributes only native self-mappings,
 including Google One's default model set; translated OAuth aliases are not advertised.
-If any Gemini account is unrestricted or an OAuth mapping has no native declarations,
-the selected account supplies discovery. Antigravity candidates and the group's
-model allowlist still apply. Built-in Gemini catalogs and account
-connection tests include the supported 3.x and 4.x models. Saved custom mappings can still
-declare older models explicitly.
+If any Gemini account is unrestricted, only an unmapped Gemini account may
+supply the upstream catalog; mapped-account priority cannot make it eligible.
+Declared-model unions and all-mapped groups do not leak undeclared upstream
+models. Antigravity candidates and the group's model allowlist still apply.
+Built-in Gemini catalogs and account connection tests include the supported 3.x
+and 4.x models. Saved custom mappings can still declare older models explicitly.
 
 For Vertex Gemini accounts, `credentials.vertex_model_locations` overrides
 the account location per model. Account locations `us` and `eu` use the
@@ -52,6 +53,14 @@ Vertex service accounts support total, daily and weekly account quota limits.
 Configured limits accumulate through the same billing transaction as API-key
 and Bedrock account limits, stop scheduling when exhausted, and drive threshold
 notifications. An unconfigured limit does not enable quota accumulation.
+
+For an official Gemini AI Studio API-key 429 with no higher-priority reset, a
+valid positive subsecond `Please retry in ...` hint is capped by the existing
+retry policy and its deadline is rounded up to whole Unix seconds. Fractional
+seconds below one second are accepted; ordinary second-scale hints, invalid
+values, daily quota signals, Vertex, Code Assist and third-party keys keep their
+existing handling. The resulting cooldown uses the acquired credential-generation
+conditional write and never falls back to an account-ID-only update.
 
 Gemini, Antigravity and composite groups enforce `allow_image_generation` on
 Messages, Chat Completions, Responses and native generation. The check recognizes
@@ -150,7 +159,10 @@ existing usage, identity, audit and billing rules are unchanged.
 
 Native Gemini conversion separates trailing content from the final
 tool-result turn so the upstream receives the tool results in their own
-content message. Antigravity streaming retains upstream SSE comments.
+content message. Direct Gemini conversion removes one recognized leading Claude
+billing-header line while preserving ordinary text and embedded lookalikes.
+Antigravity retains its existing filtering without a second destructive pass.
+Antigravity streaming retains upstream SSE comments.
 Antigravity quota observations use the same forward endpoint as the
 selected account, and an unclassified 429 can cool at most one account
 during a logical request.

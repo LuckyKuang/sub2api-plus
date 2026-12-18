@@ -73,6 +73,10 @@ metadata against `codex-rs/core/src/client.rs` and
 `codex-rs/http-client/src/openai_endpoints.rs`. See the
 [release source](https://github.com/openai/codex/releases/tag/rust-v0.177.4) and
 [model catalog](https://github.com/openai/codex/blob/50c90d2e9294930c2a5ee77eb106498f1e2a096e/codex-rs/models-manager/models.json).
+The v0.2.30 selective sync advances none of the seven selected agent versions.
+Its upstream automatic Codex version synchronization and `0.177.3` fallback are
+excluded; the compiled `0.177.4` version is instead checked against every pinned
+catalog `minimal_client_version` without clamping valid manual pins.
 
 ZCode's selected product version matches the published
 [`v3.17.2` release](https://github.com/zai-org/ZCode/releases/tag/v3.17.2) and

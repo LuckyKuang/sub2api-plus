@@ -942,6 +942,7 @@ func (s *AccountTestService) fetchUpstreamModelListWithRequest(ctx context.Conte
 	if len(models) == 0 {
 		return nil, nil, observedOwner, observedRequest, newUpstreamModelSyncUpstreamError("Upstream returned no supported models", nil)
 	}
+	models = s.appendClineRecommendedModels(req, account, models)
 
 	return models, body, observedOwner, observedRequest, nil
 }

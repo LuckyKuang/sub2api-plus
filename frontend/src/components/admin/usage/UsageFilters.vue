@@ -196,7 +196,7 @@
       </div>
 
       <!-- Native compaction is independent of the transport request type. -->
-      <div v-if="mode !== 'errors'" class="filter-field">
+      <div v-if="mode === 'usage' || mode === 'ranking'" class="filter-field">
         <label class="input-label">{{ t('usage.compactionFilter') }}</label>
         <Select v-model="filters.native_compaction_v2" :options="compactionOptions" @change="emitChange" />
       </div>
@@ -284,8 +284,9 @@ interface Props {
   /**
    * errors 模式:隐藏用量专属字段/按钮,显示错误类型+状态码(错误请求 tab 用)
    * ranking 模式:同 usage 但隐藏计费模式筛选与清理/导出按钮(用户排行 tab 用)
+   * cleanup 模式:只显示清理接口支持的筛选项(清理弹窗用)
   */
-  mode?: 'usage' | 'errors' | 'ranking'
+  mode?: 'usage' | 'errors' | 'ranking' | 'cleanup'
   /** Current Ops error record view; meaningful only in errors mode. */
   errorView?: 'errors' | 'excluded' | 'all'
   /** 嵌入统一卡片内使用：去掉自身卡片外观 */
@@ -324,10 +325,11 @@ const showAdvanced = ref(false)
 // Fields rendered inside the collapsed advanced block, keyed by the v-if that
 // gates them. A field the current mode never renders is not part of the query,
 // so counting it would make the badge lie.
-const ADVANCED_FILTER_FIELDS: Record<'usage' | 'errors' | 'ranking', readonly string[]> = {
+const ADVANCED_FILTER_FIELDS: Record<'usage' | 'errors' | 'ranking' | 'cleanup', readonly string[]> = {
   usage: ['request_type', 'native_compaction_v2', 'billing_type', 'billing_mode', 'upstream_model_mismatch', 'completion_status', 'usage_source', 'group_id'],
   ranking: ['request_type', 'native_compaction_v2', 'billing_type', 'group_id'],
   errors: ['error_phase', 'error_category', 'status_code', 'group_id'],
+  cleanup: ['request_type', 'billing_type', 'group_id'],
 }
 const activeAdvancedCount = computed(() => {
   const values = filters.value as Record<string, unknown>
