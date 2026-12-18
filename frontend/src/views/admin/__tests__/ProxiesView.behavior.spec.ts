@@ -670,3 +670,116 @@ describe('admin ProxiesView behavior', () => {
     consoleError.mockRestore()
   })
 })
+
+describe('admin ProxiesView helper and pagination coverage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+    list.mockResolvedValue({ items: [proxy()], total: 1, pages: 1 })
+    getAllWithCount.mockResolvedValue([proxy({ id: 5, name: 'Backup', host: 'backup.example', port: 1080 })])
+    showError.mockReset()
+  })
+  afterEach(() => {
+    wrapper?.unmount()
+    vi.restoreAllMocks()
+  })
+
+  it('covers filtering, pagination, sorting, import callbacks, abort handling and record helpers', async () => {
+    wrapper = mountView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+
+    expect(vm.isAbortError(null)).toBe(false)
+    expect(vm.isAbortError({ name: 'AbortError' })).toBe(true)
+    expect(vm.isAbortError({ code: 'ERR_CANCELED' })).toBe(true)
+    expect(vm.isAbortError(new Error('other'))).toBe(false)
+
+    list.mockClear()
+    vm.pagination.page = 3
+    vm.handlePageSizeChange(50)
+    expect(vm.pagination.page).toBe(1)
+    expect(vm.pagination.page_size).toBe(50)
+    await flushPromises()
+    expect(list).toHaveBeenCalled()
+    list.mockClear()
+    vm.handlePageChange(2)
+    expect(vm.pagination.page).toBe(2)
+    vm.handleSort('name', 'desc')
+    expect(vm.sortState).toEqual({ sort_by: 'name', sort_order: 'desc' })
+    expect(vm.pagination.page).toBe(1)
+    await flushPromises()
+    expect(list).toHaveBeenCalled()
+
+    vm.showImportData = true
+    list.mockClear()
+    vm.handleDataImported()
+    expect(vm.showImportData).toBe(false)
+    await flushPromises()
+    expect(list).toHaveBeenCalled()
+
+    expect(vm.formatLocation({ country: 'US', city: 'NYC' })).toBe('US · NYC')
+    expect(vm.formatLocation({ country: 'US' })).toBe('US')
+    expect(vm.formatLocation({})).toBe('')
+    expect(vm.flagUrl('US')).toBe('https://unpkg.com/flag-icons/flags/4x3/us.svg')
+    expect(vm.qualityStatusClass('pass')).toBe('badge-success')
+    expect(vm.qualityStatusClass('warn')).toBe('badge-warning')
+    expect(vm.qualityStatusClass('challenge')).toBe('badge-danger')
+    expect(vm.qualityStatusClass('unknown')).toBe('badge-danger')
+    expect(vm.qualityStatusLabel('pass')).toBe('admin.proxies.qualityStatusPass')
+    expect(vm.qualityStatusLabel('warn')).toBe('admin.proxies.qualityStatusWarn')
+    expect(vm.qualityStatusLabel('challenge')).toBe('admin.proxies.qualityStatusChallenge')
+    expect(vm.qualityStatusLabel('failed')).toBe('admin.proxies.qualityStatusFail')
+    expect(vm.qualityOverallClass('healthy')).toBe('badge-success')
+    expect(vm.qualityOverallClass('warn')).toBe('badge-warning')
+    expect(vm.qualityOverallClass('challenge')).toBe('badge-danger')
+    expect(vm.qualityOverallClass(undefined)).toBe('badge-danger')
+    expect(vm.qualityOverallLabel('healthy')).toBe('admin.proxies.qualityStatusHealthy')
+    expect(vm.qualityOverallLabel('warn')).toBe('admin.proxies.qualityStatusWarn')
+    expect(vm.qualityOverallLabel('challenge')).toBe('admin.proxies.qualityStatusChallenge')
+    expect(vm.qualityOverallLabel(undefined)).toBe('admin.proxies.qualityStatusFail')
+
+    const future = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10)
+    expect(vm.expiryLabel(proxy({ expires_at: future, status: 'active' }))).toContain('admin.proxies.')
+    expect(vm.expiryBadgeClass(proxy({ expires_at: future, status: 'active' }))).toContain('badge')
+    expect(vm.addDaysToBase('', null)).toBe('')
+    expect(vm.addDaysToBase('', 0)).toBe('')
+    expect(vm.addDaysToBase('2026-01-01', 7)).toBe('2026-01-08')
+    expect(vm.daysFromBase('2026-01-01', '')).toBeNull()
+    expect(vm.daysFromBase('2026-01-01', '2026-01-08')).toBe(7)
+    vm.createForm.expires_at = ''
+    vm.createExpiresDays = 30
+    expect(vm.createForm.expires_at).not.toBe('')
+    vm.createExpiresDays = null
+    expect(vm.createForm.expires_at).toBe('')
+    vm.editingProxy = { created_at: '2026-01-01T10:00:00Z' }
+    vm.editForm.expires_at = ''
+    vm.editExpiresDays = 30
+    expect(vm.editForm.expires_at).toBe('2026-01-31')
+
+    vm.showQualityReportDialog = true
+    vm.qualityReportProxy = proxy()
+    vm.qualityReport = { score: 100 }
+    vm.closeQualityReportDialog()
+    expect(vm.showQualityReportDialog).toBe(false)
+    expect(vm.qualityReportProxy).toBeNull()
+    expect(vm.qualityReport).toBeNull()
+
+    await vm.loadBackupProxyOptions()
+    expect(vm.backupProxyOptions(5)).toEqual([])
+    expect(vm.backupProxyOptions()).toEqual([{ label: 'Backup (backup.example:1080)', value: 5 }])
+    vm.applyQualityResult(999, { score: 100, grade: 'A', summary: 'ok', checked_at: 'now', items: [], challenge_count: 0, failed_count: 0, warn_count: 0 })
+    vm.proxies = [proxy({ id: 9 })]
+    vm.applyQualityResult(9, { score: 80, grade: 'B', summary: 'warn', checked_at: 'now', items: [], challenge_count: 0, failed_count: 0, warn_count: 1 } as never)
+    expect(vm.proxies[0].quality_status).toBe('warn')
+
+    showError.mockClear()
+    list.mockRejectedValueOnce({ name: 'AbortError' })
+    await vm.loadProxies()
+    expect(showError).not.toHaveBeenCalled()
+    list.mockRejectedValueOnce(new Error('proxy load failed'))
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await vm.loadProxies()
+    expect(showError).toHaveBeenCalledWith('admin.proxies.failedToLoad')
+    consoleError.mockRestore()
+  })
+})

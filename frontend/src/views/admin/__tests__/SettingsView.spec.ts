@@ -277,6 +277,7 @@ vi.mock("vue-i18n", async () => {
   const actual = await vi.importActual<typeof import("vue-i18n")>("vue-i18n");
   const translations: Record<string, string> = {
     "admin.settings.gatewayForwarding.openaiCodexVersionEffective": "Currently effective: {version} ({source})",
+    "admin.settings.features.affiliate.customUsers.resetMessage": "Reset {email}",
     "admin.settings.wechatConnect.title": "微信登录",
     "admin.settings.wechatConnect.description": "用于微信开放平台或公众号/小程序的第三方登录配置。",
     "admin.settings.wechatConnect.enabledLabel": "启用微信登录",
@@ -3171,6 +3172,224 @@ describe("admin SettingsView payment visible method controls", () => {
     expect(Array.isArray(receivedProviders[0].supported_types)).toBe(true);
     expect(receivedProviders[0].supported_types).toEqual([]);
   });
+
+  it("manages payment provider dialogs, conflicts, toggles, and type disabling", async () => {
+    getProviders.mockResolvedValue({ data: [] });
+    createProvider.mockResolvedValue({});
+    updateProvider.mockResolvedValue({});
+    updateSettings.mockImplementation(async (payload) => ({ ...baseSettingsResponse, ...payload }));
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      const alipay = { id: 1, provider_key: "alipay", name: "Alipay", enabled: true, refund_enabled: true, allow_user_refund: true, supported_types: ["alipay"] };
+      const wxpay = { id: 2, provider_key: "wxpay", name: "WxPay", enabled: true, refund_enabled: false, allow_user_refund: false, supported_types: ["wxpay"] };
+
+      vm.providers = [alipay, wxpay];
+      vm.form.payment_enabled_types = ["alipay", "wxpay"];
+      vm.togglePaymentType("alipay");
+      await flushPromises();
+      expect(vm.form.payment_enabled_types).toEqual(["wxpay"]);
+      expect(updateProvider).toHaveBeenCalledWith(1, { enabled: false });
+      expect(alipay.enabled).toBe(false);
+      vm.togglePaymentType("stripe");
+      expect(vm.form.payment_enabled_types).toEqual(["wxpay", "stripe"]);
+
+      vm.form.payment_enabled_types = ["wxpay"];
+      updateProvider.mockRejectedValueOnce(new Error("offline"));
+      vm.togglePaymentType("wxpay");
+      await flushPromises();
+      expect(vm.form.payment_enabled_types).toEqual([]);
+      expect(wxpay.enabled).toBe(true);
+
+      expect(vm.getProviderVisibleMethods({ ...alipay, enabled: false })).toEqual([]);
+      expect(vm.getProviderVisibleMethods({ ...alipay, enabled: true, supported_types: [] })).toEqual(["alipay"]);
+      expect(vm.getProviderVisibleMethods({ ...alipay, enabled: true, supported_types: ["wxpay", "alipay"] })).toEqual(["alipay"]);
+      expect(vm.getProviderVisibleMethods({ ...wxpay, enabled: true, supported_types: [] })).toEqual(["wxpay"]);
+      expect(vm.getProviderVisibleMethods({ ...wxpay, enabled: true, supported_types: ["wxpay"] })).toEqual(["wxpay"]);
+      expect(vm.getProviderVisibleMethods({ ...alipay, provider_key: "easypay", enabled: true, supported_types: ["alipay", "wxpay", "other"] })).toEqual(["alipay", "wxpay"]);
+
+      vm.providers = [{ ...alipay, enabled: true }, { ...wxpay, enabled: true }];
+      expect(vm.findProviderEnablementConflict({ ...alipay, id: 3, enabled: true, supported_types: ["alipay"] })).toMatchObject({ method: "alipay" });
+
+      const resetDialog = vi.fn();
+      const loadProvider = vi.fn();
+      vm.providerDialogRef = { reset: resetDialog, loadProvider };
+      vm.form.payment_enabled_types = [];
+      vm.openCreateProvider();
+      expect(resetDialog).toHaveBeenLastCalledWith("easypay");
+      expect(vm.editingProvider).toBeNull();
+      expect(vm.showProviderDialog).toBe(true);
+      vm.form.payment_enabled_types = ["stripe"];
+      vm.openCreateProvider();
+      expect(resetDialog).toHaveBeenLastCalledWith("stripe");
+      vm.openEditProvider(alipay);
+      expect(loadProvider).toHaveBeenCalledWith(alipay);
+      expect(vm.editingProvider).toEqual(alipay);
+
+      vm.providers = [{ ...alipay, enabled: true }];
+      vm.editingProvider = null;
+      vm.showProviderDialog = true;
+      createProvider.mockReset().mockResolvedValue({});
+      await vm.handleSaveProvider({ provider_key: "alipay", enabled: true, supported_types: ["alipay"], name: "Conflict" });
+      expect(showError).toHaveBeenCalledWith("admin.settings.payment.enableConflict");
+      expect(createProvider).not.toHaveBeenCalled();
+
+      vm.providers = [];
+      getProviders.mockResolvedValue({ data: [] });
+      await vm.handleSaveProvider({ provider_key: "easypay", enabled: true, supported_types: ["alipay"], name: "Easy" });
+      expect(createProvider).toHaveBeenCalledWith({ provider_key: "easypay", enabled: true, supported_types: ["alipay"], name: "Easy" });
+      expect(vm.showProviderDialog).toBe(false);
+      expect(vm.providerSaving).toBe(false);
+
+      vm.editingProvider = alipay;
+      updateProvider.mockReset().mockResolvedValue({});
+      await vm.handleSaveProvider({});
+      expect(updateProvider).toHaveBeenCalledWith(1, {});
+
+      vm.editingProvider = null;
+      vm.providers = [];
+      createProvider.mockRejectedValueOnce(new Error("rejected"));
+      await vm.handleSaveProvider({ provider_key: "easypay", enabled: false, supported_types: [], name: "Broken" });
+      expect(showError).toHaveBeenLastCalledWith("error");
+      expect(vm.providerSaving).toBe(false);
+
+      const toggleProvider = { id: 5, provider_key: "alipay", name: "Toggle", enabled: false, refund_enabled: true, allow_user_refund: true, supported_types: ["alipay"] };
+      vm.providers = [toggleProvider];
+      getProviders.mockResolvedValue({ data: [toggleProvider] });
+      updateProvider.mockReset().mockResolvedValue({});
+      await vm.handleToggleField(toggleProvider, "allow_user_refund");
+      expect(updateProvider).toHaveBeenLastCalledWith(5, { allow_user_refund: false });
+      await vm.handleToggleField(toggleProvider, "enabled");
+      expect(updateProvider).toHaveBeenLastCalledWith(5, { enabled: true });
+      updateProvider.mockRejectedValueOnce(new Error("rejected"));
+      await vm.handleToggleField(toggleProvider, "refund_enabled");
+      expect(showError).toHaveBeenLastCalledWith("error");
+
+      const typeProvider = { ...toggleProvider, id: 6, enabled: false, supported_types: undefined };
+      updateProvider.mockReset().mockResolvedValue({});
+      await vm.handleToggleType(typeProvider, "alipay");
+      expect(updateProvider).toHaveBeenLastCalledWith(6, { supported_types: ["alipay"] });
+      typeProvider.supported_types = ["alipay"];
+      await vm.handleToggleType(typeProvider, "alipay");
+      expect(updateProvider).toHaveBeenLastCalledWith(6, { supported_types: [] });
+      vm.providers = [{ ...alipay, enabled: true }];
+      typeProvider.enabled = true;
+      typeProvider.provider_key = "alipay";
+      updateProvider.mockClear();
+      await vm.handleToggleType(typeProvider, "wxpay");
+      expect(showError).toHaveBeenLastCalledWith("admin.settings.payment.enableConflict");
+      expect(updateProvider).not.toHaveBeenCalled();
+      typeProvider.provider_key = "easypay";
+      updateProvider.mockRejectedValueOnce(new Error("rejected"));
+      await vm.handleToggleType(typeProvider, "alipay");
+      expect(showError).toHaveBeenLastCalledWith("error");
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("covers settings helpers, computed setters, and fast-policy rule editing", async () => {
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      vm.wsTestResult = { ok: true };
+      vm.openTestDialog();
+      expect(vm.wsTestDialogOpen).toBe(true);
+      expect(vm.wsTestResult).toBeNull();
+
+      vm.form.account_quota_notify_emails = null;
+      vm.addQuotaNotifyEmail();
+      vm.addQuotaNotifyEmail();
+      expect(vm.form.account_quota_notify_emails).toHaveLength(2);
+      expect(vm.form.account_quota_notify_emails[0]).toMatchObject({ email: "", disabled: false, verified: true });
+
+      const endpointsBefore = vm.form.custom_endpoints.length;
+      vm.addEndpoint();
+      expect(vm.form.custom_endpoints).toHaveLength(endpointsBefore + 1);
+      vm.removeEndpoint(vm.form.custom_endpoints.length - 1);
+      expect(vm.form.custom_endpoints).toHaveLength(endpointsBefore);
+
+      const docsBefore = vm.form.login_agreement_documents.length;
+      vm.addLoginAgreementDocument();
+      expect(vm.form.login_agreement_documents).toHaveLength(docsBefore + 1);
+      vm.removeLoginAgreementDocument(vm.form.login_agreement_documents.length - 1);
+      expect(vm.form.login_agreement_documents).toHaveLength(docsBefore);
+
+      vm.openaiFastPolicyForm.rules = [];
+      vm.addOpenAIFastPolicyRule();
+      const rule = vm.openaiFastPolicyForm.rules[0];
+      expect(rule).toMatchObject({ service_tier: "priority", action: "filter", scope: "all" });
+      vm.addOpenAIFastPolicyModelPattern(rule);
+      rule.model_whitelist[0] = "gpt-*";
+      vm.addOpenAIFastPolicyModelPattern(rule);
+      vm.removeOpenAIFastPolicyModelPattern(rule, 1);
+      expect(rule.model_whitelist).toEqual(["gpt-*"]);
+      vm.removeOpenAIFastPolicyRule(0);
+      expect(vm.openaiFastPolicyForm.rules).toEqual([]);
+      const bareRule = { ...rule, model_whitelist: undefined };
+      vm.addOpenAIFastPolicyModelPattern(bareRule);
+      expect(bareRule.model_whitelist).toEqual([""]);
+
+      vm.riskControlAllowlistedUserIds = [2, 3];
+      expect(vm.form.cyber_policy_user_allowlist).toBe("2,3");
+      vm.captchaProviderSelection = "tencent";
+      vm.captchaMasterEnabled = true;
+      expect(vm.form.tencent_captcha_enabled).toBe(true);
+      vm.captchaMasterEnabled = false;
+      expect(vm.form.tencent_captcha_enabled).toBe(false);
+      expect(vm.form.turnstile_enabled).toBe(false);
+      expect(vm.form.aliyun_captcha_enabled).toBe(false);
+
+      vm.form.api_base_url = "https://example.test";
+      await vm.setAndCopyEmailOAuthRedirectUrl("github");
+      await vm.setAndCopyEmailOAuthRedirectUrl("google");
+      expect(vm.form.github_oauth_redirect_url).toBe("https://example.test/api/v1/auth/oauth/github/callback");
+      expect(vm.form.google_oauth_redirect_url).toBe("https://example.test/api/v1/auth/oauth/google/callback");
+      vm.form.api_base_url = "https://example.test/api/v1";
+      expect(vm.buildApiCallbackUrl("/custom")).toBe("https://example.test/api/v1/custom");
+      vm.form.api_base_url = "https://example.test/";
+      expect(vm.buildApiCallbackUrl("custom")).toBe("https://example.test/api/v1/custom");
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("debounces affiliate table search and clears selected or reset affiliate users", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    listAffiliateUsers.mockResolvedValue({ items: [], total: 0 });
+    clearAffiliateUser.mockResolvedValue({});
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      vm.affiliateModal.selectedUser = { id: 7, email: "user@example.test" };
+      vm.clearSelectedAffiliateUser();
+      expect(vm.affiliateModal.selectedUser).toBeNull();
+
+      vm.affiliateState.search = "alice";
+      vm.onAffiliateSearchInput();
+      await vi.advanceTimersByTimeAsync(300);
+      await flushPromises();
+      expect(listAffiliateUsers).toHaveBeenCalledWith(expect.objectContaining({ page: 1, search: "alice" }));
+
+      vm.askResetAffiliateUser({ user_id: 9, email: "reset@example.test" });
+      expect(vm.affiliateConfirmDialog.show).toBe(true);
+      expect(vm.affiliateConfirmDialog.message).toContain("reset@example.test");
+      await vm.handleAffiliateConfirm();
+      expect(clearAffiliateUser).toHaveBeenCalledWith(9);
+      expect(showSuccess).toHaveBeenCalledWith("common.saved");
+
+      vm.askResetAffiliateUser({ user_id: 10 });
+      expect(vm.affiliateConfirmDialog.message).toContain("#10");
+      vm.cancelAffiliateConfirm();
+      expect(vm.affiliateConfirmDialog.show).toBe(false);
+    } finally {
+      vi.useRealTimers();
+      wrapper.unmount();
+    }
+  });
 });
 
 describe("admin SettingsView wechat connect controls", () => {
@@ -3652,6 +3871,44 @@ describe("admin SettingsView wechat connect controls", () => {
           ],
         },
       }));
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("switches WeChat connect modes and writes redirect URLs", async () => {
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      vm.form.wechat_connect_open_enabled = false;
+      vm.form.wechat_connect_mp_enabled = true;
+      vm.form.wechat_connect_mobile_enabled = true;
+      vm.syncWeChatConnectMode("mobile");
+      expect(vm.form.wechat_connect_mp_enabled).toBe(false);
+      expect(vm.form.wechat_connect_mobile_enabled).toBe(true);
+
+      vm.form.wechat_connect_mp_enabled = true;
+      vm.form.wechat_connect_mobile_enabled = true;
+      vm.syncWeChatConnectMode("open");
+      expect(vm.form.wechat_connect_mobile_enabled).toBe(false);
+      expect(vm.form.wechat_connect_mp_enabled).toBe(true);
+
+      vm.handleWeChatMPEnabledChange(false);
+      expect(vm.form.wechat_connect_mp_enabled).toBe(false);
+      vm.handleWeChatMobileEnabledChange(true);
+      expect(vm.form.wechat_connect_mobile_enabled).toBe(true);
+      expect(vm.form.wechat_connect_mp_enabled).toBe(false);
+      vm.handleWeChatMPEnabledChange(true);
+      expect(vm.form.wechat_connect_mp_enabled).toBe(true);
+      expect(vm.form.wechat_connect_mobile_enabled).toBe(false);
+      vm.handleWeChatOpenEnabledChange(false);
+      vm.handleWeChatOpenEnabledChange(true);
+      expect(vm.form.wechat_connect_open_enabled).toBe(true);
+
+      vm.form.api_base_url = "https://admin.example.test";
+      await vm.setAndCopyWeChatRedirectUrl();
+      expect(vm.form.wechat_connect_redirect_url).toBe("https://admin.example.test/api/v1/auth/oauth/wechat/callback");
     } finally {
       wrapper.unmount();
     }

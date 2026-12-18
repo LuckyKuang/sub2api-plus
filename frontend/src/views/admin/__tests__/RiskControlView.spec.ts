@@ -879,4 +879,275 @@ describe('admin RiskControlView', () => {
     // docs/UI_INTERACTION.md: warnings retain amber with translucent paint.
     expect(pool.find('[class~="bg-amber-50/[0.15]"]').exists()).toBe(true)
   })
+
+  it('derives group filters, API key health rows, model filters and moderation score summaries', async () => {
+    getGroups.mockResolvedValue([{ id: 1, name: 'Alpha', platform: 'openai' }, { id: 2, name: 'Beta', platform: 'claude' }])
+    const config = baseConfig()
+    config.group_ids = [1]
+    config.api_key_configured = true
+    config.api_key_count = 3
+    config.api_key_statuses = [
+      { key_hash: 'hash-1', configured: true, status: 'ok', masked: 'sk-***1' },
+      { key_hash: 'hash-2', configured: true, status: 'error', masked: 'sk-***2' },
+      { key_hash: '', configured: false, status: 'unknown', masked: 'sk-***3' },
+    ] as never
+    getConfig.mockResolvedValue(config)
+    getStatus.mockResolvedValue({ ...runtimeStatus(), api_key_statuses: config.api_key_statuses as never })
+    const wrapper = mount(RiskControlView, {
+      global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ProxySelector: true, ModelWhitelistSelector: ModelWhitelistSelectorStub } },
+    })
+    await flushPromises()
+    const vm = wrapper.vm as any
+    expect(vm.groupFilterOptions).toEqual([
+      { value: 0, label: 'admin.riskControl.filters.allGroups' },
+      { value: 1, label: 'Alpha (openai)' },
+      { value: 2, label: 'Beta (claude)' },
+    ])
+    vm.groupSearch = 'alp'
+    expect(vm.filteredGroups).toEqual([{ id: 1, name: 'Alpha', platform: 'openai' }])
+    vm.groupSearch = 'CLAUDE'
+    expect(vm.filteredGroups).toEqual([{ id: 2, name: 'Beta', platform: 'claude' }])
+    vm.groupSearch = ''
+    expect(vm.filteredGroups).toHaveLength(2)
+    expect(vm.selectedGroupCount).toBe('1')
+    vm.toggleGroup(1)
+    vm.toggleGroup(2)
+    expect(vm.selectedGroupCount).toBe('1')
+    expect(vm.isGroupSelected(2)).toBe(true)
+    expect(vm.isGroupSelected(1)).toBe(false)
+
+    vm.configForm.model_filter_models = ['a', 'b', 'c', 'd', 'e', 'f', 'g']
+    vm.configForm.model_filter_type = 'include'
+    expect(vm.modelFilterSummary).toContain('admin.riskControl.modelFilterIncludeSummary')
+    expect(vm.modelFilterPreviewModels).toHaveLength(6)
+    expect(vm.hiddenModelFilterModelCount).toBe(1)
+    vm.configForm.model_filter_type = 'exclude'
+    expect(vm.modelFilterSummary).toContain('admin.riskControl.modelFilterExcludeSummary')
+    vm.configForm.model_filter_type = 'all'
+    expect(vm.modelFilterSummary).toBe('admin.riskControl.modelFilterAllSummary')
+    vm.setModelFilterType('all')
+    expect(vm.configForm.model_filter_models).toEqual([])
+
+    expect(vm.apiKeysPlaceholder).toBe('admin.riskControl.apiKeysPlaceholder')
+    expect(vm.apiKeysModeHint).toBe('admin.riskControl.apiKeysModeAppendHint')
+    vm.setAPIKeysMode('replace')
+    expect(vm.apiKeysPlaceholder).toBe('admin.riskControl.apiKeysPlaceholderReplace')
+    expect(vm.apiKeysModeHint).toBe('admin.riskControl.apiKeysModeReplaceHint')
+    vm.configForm.api_keys_text = 'k1\nk2'
+    expect(vm.inputApiKeyCount).toBe(2)
+    vm.pendingDeleteApiKeyHashes = []
+    expect(vm.activeSavedApiKeyRows).toHaveLength(3)
+    expect(vm.apiKeyHealthBadges).toEqual([
+      { status: 'ok', count: 1 },
+      { status: 'error', count: 1 },
+      { status: 'unknown', count: 1 },
+    ])
+    expect(vm.apiKeyHealthSummary).toContain('admin.riskControl.apiKeyStatusOk 1')
+    vm.pendingDeleteApiKeyHashes = ['hash-1']
+    expect(vm.pendingDeletedApiKeyCount).toBe(1)
+    expect(vm.effectiveStoredApiKeyCount).toBe(2)
+    expect(vm.activeSavedApiKeyRows).toHaveLength(2)
+    vm.pendingDeleteApiKeyHashes = []
+    vm.toggleDeleteStoredApiKey({ configured: false, key_hash: 'x' })
+    vm.toggleDeleteStoredApiKey({ configured: true, key_hash: '' })
+    vm.toggleDeleteStoredApiKey({ configured: true, key_hash: 'hash-1' })
+    vm.toggleDeleteStoredApiKey({ configured: true, key_hash: 'hash-1' })
+    expect(vm.pendingDeleteApiKeyHashes).toEqual([])
+    vm.toggleClearApiKey()
+    expect(vm.configForm.clear_api_key).toBe(true)
+    expect(vm.configForm.api_keys_text).toBe('')
+    expect(vm.configForm.api_keys_mode).toBe('append')
+    vm.toggleClearApiKey()
+    expect(vm.configForm.clear_api_key).toBe(false)
+
+    vm.status.api_key_statuses = []
+    vm.configForm.api_key_statuses = Array.from({ length: 13 }, (_, index) => ({
+      key_hash: `h-${index}`, configured: true, status: 'ok', masked: `***${index}`,
+    }))
+    expect(vm.apiKeyRows).toHaveLength(13)
+    expect(vm.visibleApiKeyRows).toHaveLength(3)
+    expect(vm.hiddenApiKeyRowCount).toBe(10)
+    expect(vm.canToggleApiKeyRows).toBe(true)
+    vm.apiKeyRowsExpanded = true
+    expect(vm.visibleApiKeyRows).toHaveLength(13)
+    expect(vm.apiKeyRowKey({ configured: true, key_hash: 'abc' }, 0)).toBe('saved-abc')
+    expect(vm.apiKeyRowKey({ configured: false, key_hash: '' }, 2)).toBe('test-2')
+    expect(vm.apiKeyStatusLabel('frozen')).toBe('admin.riskControl.apiKeyStatusFrozen')
+    expect(vm.apiKeyStatusLabel('mystery' as never)).toBe('admin.riskControl.apiKeyStatusUnknown')
+
+    vm.configForm.api_key_configured = false
+    expect(vm.apiKeyHealthSummary).toBe('')
+    vm.configForm.api_key_configured = true
+    vm.configForm.api_key_statuses = []
+    vm.status = { ...vm.status, api_key_statuses: [] }
+    vm.pendingDeleteApiKeyHashes = []
+    vm.configForm.api_key_count = 0
+    expect(vm.apiKeyHealthBadges).toEqual([])
+    expect(vm.apiKeyHealthSummary).toBe('admin.riskControl.apiKeyStatusUnknown')
+
+    vm.configForm.api_key_statuses = [
+      { key_hash: 'h-1', configured: true, status: 'ok', masked: '***1' },
+      { key_hash: 'h-2', configured: true, status: 'error', masked: '***2' },
+    ]
+    vm.moderationTestPrompt = 'hello'
+    vm.mergeConfiguredAPIKeyStatuses([
+      { key_hash: 'h-1', configured: true, status: 'frozen', masked: '***1' },
+      { key_hash: 'new', configured: true, status: 'ok', masked: '***3' },
+    ])
+    expect(vm.configForm.api_key_statuses).toEqual([
+      expect.objectContaining({ key_hash: 'h-1', status: 'frozen' }),
+      expect.objectContaining({ key_hash: 'h-2', status: 'error' }),
+    ])
+    vm.mergeConfiguredAPIKeyStatuses([{ key_hash: 'h-1', configured: true, status: 'ok', masked: '***1' }])
+    expect(vm.configForm.api_key_statuses).toHaveLength(2)
+
+    vm.moderationTestResult = {
+      category_scores: { harassment: 0.2, sexual: 0.9 }, thresholds: { harassment: 0.5 },
+    }
+    expect(vm.moderationScoreRows).toEqual([
+      { category: 'sexual', score: 0.9, threshold: 1, hit: false },
+      { category: 'harassment', score: 0.2, threshold: 0.5, hit: false },
+    ])
+    expect(vm.riskThresholdRows.length).toBeGreaterThan(0)
+    vm.inputDetailRow = { input_content: 'full', input_excerpt: 'short', error: 'err' }
+    expect(vm.inputDetailText).toBe('full')
+    vm.inputDetailRow = { input_content: '', input_excerpt: 'short', error: 'err' }
+    expect(vm.inputDetailText).toBe('short')
+    vm.inputDetailRow = { input_content: '', input_excerpt: '', error: 'err' }
+    expect(vm.inputDetailText).toBe('err')
+    vm.inputDetailRow = null
+    expect(vm.inputDetailText).toBe('-')
+    expect(vm.modeDescription('pre_block')).toBe('admin.riskControl.modePreBlockDesc')
+    expect(vm.modeDescription('observe')).toBe('admin.riskControl.modeObserveDesc')
+    expect(vm.modeDescription('off')).toBe('admin.riskControl.modeOffDesc')
+    expect(vm.modeDescription('mystery' as never)).toBe('')
+    expect(vm.violationCountText({ flagged: false })).toBe('-')
+    expect(vm.violationCountText({ flagged: true, violation_count: 0 })).toBe('admin.riskControl.violationNotCounted')
+    expect(vm.violationCountText({ flagged: true, violation_count: 3 })).toBe('admin.riskControl.violationCount')
+    expect(vm.normalizeDateTimeLocal('')).toBeUndefined()
+    expect(vm.normalizeDateTimeLocal('bad')).toBeUndefined()
+    expect(vm.normalizeDateTimeLocal('2026-12-18T00:00:00Z')).toBe('2026-12-18T00:00:00.000Z')
+    expect(vm.formatDateTime('bad')).toBe('-')
+    expect(vm.formatNumber(1234)).toBe('1,234')
+    expect(vm.percent(Number.NaN)).toBe('-')
+    expect(vm.percentWidth(Number.NaN)).toBe('0%')
+    expect(vm.percentWidth(1.5)).toBe('100.0%')
+    expect(vm.latencyText(null)).toBe('-')
+    expect(vm.latencyText(12)).toBe('12 ms')
+    expect(vm.workerDotClass('active')).toContain('sky')
+    expect(vm.workerDotClass('idle')).toContain('emerald')
+    expect(vm.workerDotClass('busy' as never)).toContain('gray')
+    wrapper.unmount()
+  })
+
+  it('validates moderation test inputs, API key tests, image uploads and pagination callbacks', async () => {
+    const risk = adminAPI.riskControl as any
+    risk.testAPIKeys = vi.fn().mockResolvedValue({
+      items: [
+        { key_hash: 'new-1', configured: true, status: 'ok', masked: '***1' },
+      ],
+      audit_result: { category_scores: { harassment: 0.1 }, thresholds: {} },
+    })
+    const wrapper = mount(RiskControlView, {
+      global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ProxySelector: true, ModelWhitelistSelector: ModelWhitelistSelectorStub } },
+    })
+    await flushPromises()
+    const vm = wrapper.vm as any
+
+    await vm.testApiKeys(true)
+    expect(showError).toHaveBeenCalledWith('admin.riskControl.apiKeyTestNoInput')
+    vm.configForm.api_keys_text = 'key-a\nkey-b'
+    vm.configForm.proxy_id = null
+    vm.moderationTestPrompt = 'audit prompt'
+    vm.moderationTestImages = ['data:image/png;base64,AAA']
+    await vm.testApiKeys(true)
+    expect(risk.testAPIKeys).toHaveBeenCalledWith(expect.objectContaining({
+      api_keys: ['key-a', 'key-b'],
+      proxy_id: 0,
+      prompt: 'audit prompt',
+      images: ['data:image/png;base64,AAA'],
+    }))
+    expect(vm.testedApiKeyStatuses).toEqual([expect.objectContaining({ key_hash: 'new-1', configured: false })])
+    expect(showSuccess).toHaveBeenCalledWith('admin.riskControl.apiKeyTestDone')
+    expect(vm.moderationTestResult).toEqual({ category_scores: { harassment: 0.1 }, thresholds: {} })
+    expect(vm.storedApiKeyTestButtonText).toBe('admin.riskControl.testContentWithStoredApiKey')
+    vm.apiKeyTesting = true
+    expect(vm.storedApiKeyTestButtonText).toBe('admin.riskControl.testingApiKeys')
+    vm.apiKeyTesting = false
+    vm.clearModerationTestInput()
+    expect(vm.moderationTestPrompt).toBe('')
+    expect(vm.moderationTestImages).toEqual([])
+    expect(vm.storedApiKeyTestButtonText).toBe('admin.riskControl.testStoredApiKeys')
+
+    getStatus.mockClear()
+    await vm.testApiKeys(false)
+    expect(risk.testAPIKeys).toHaveBeenLastCalledWith(expect.objectContaining({ api_keys: [] }))
+    expect(getStatus).toHaveBeenCalled()
+    risk.testAPIKeys.mockRejectedValueOnce(new Error('api key test failed'))
+    await vm.testApiKeys(false)
+    expect(showError).toHaveBeenLastCalledWith('admin.riskControl.apiKeyTestFailed')
+
+    class FakeFileReader {
+      result: string | ArrayBuffer | null = null
+      error: Error | null = null
+      onload: (() => void) | null = null
+      onerror: (() => void) | null = null
+      readAsDataURL(file: File) {
+        if (file.name === 'broken.png') {
+          this.error = new Error('read failed')
+          this.onerror?.()
+          return
+        }
+        this.result = `data:${file.type};base64,AAA`
+        this.onload?.()
+      }
+    }
+    vi.stubGlobal('FileReader', FakeFileReader)
+    await vm.addModerationTestFiles(null)
+    await vm.addModerationTestFiles([
+      new File(['x'], 'note.txt', { type: 'text/plain' }),
+      new File(['x'], 'ok.png', { type: 'image/png' }),
+      new File(['x'], 'wrong.png', { type: 'image/png' }),
+    ])
+    expect(vm.moderationTestImages).toEqual(['data:image/png;base64,AAA', 'data:image/png;base64,AAA'])
+    const broken = new File(['x'], 'broken.png', { type: 'image/png' })
+    await vm.addModerationTestFiles([broken])
+    expect(showError).toHaveBeenLastCalledWith('admin.riskControl.auditTestImageReadFailed')
+
+    vm.moderationTestImages = []
+    const big = new File(['x'], 'big.png', { type: 'image/png' })
+    Object.defineProperty(big, 'size', { value: 20 * 1024 * 1024 })
+    await vm.addModerationTestFiles([big])
+    expect(showError).toHaveBeenLastCalledWith('admin.riskControl.auditTestImageTooLarge')
+    vm.moderationTestImages = Array.from({ length: 16 }, () => 'img')
+    const small = new File(['x'], 'small.png', { type: 'image/png' })
+    await vm.addModerationTestFiles([small])
+    expect(showError).toHaveBeenLastCalledWith('admin.riskControl.auditTestImageLimit')
+
+    vm.moderationTestImages = ['a', 'b']
+    vm.removeModerationTestImage(0)
+    expect(vm.moderationTestImages).toEqual(['b'])
+    const uploadInput = { files: [new File(['x'], 'up.png', { type: 'image/png' })], value: 'selected' }
+    await vm.handleModerationImageUpload({ target: uploadInput })
+    expect(uploadInput.value).toBe('')
+    await vm.handleModerationImageDrop({ dataTransfer: null })
+    const preventDefault = vi.fn()
+    await vm.handleModerationImagePaste({ clipboardData: { files: [new File(['x'], 'a.txt', { type: 'text/plain' })] }, preventDefault })
+    expect(preventDefault).not.toHaveBeenCalled()
+    await vm.handleModerationImagePaste({ clipboardData: { files: [new File(['x'], 'p.png', { type: 'image/png' })] }, preventDefault })
+    expect(preventDefault).toHaveBeenCalled()
+
+    listLogs.mockClear()
+    vm.pagination.page = 2
+    vm.reloadLogsFromFirstPage()
+    expect(vm.pagination.page).toBe(1)
+    vm.onPageChange(3)
+    expect(vm.pagination.page).toBe(3)
+    vm.onPageSizeChange(50)
+    expect(vm.pagination.page).toBe(1)
+    expect(vm.pagination.page_size).toBe(50)
+    await flushPromises()
+    expect(listLogs).toHaveBeenCalled()
+    wrapper.unmount()
+  })
 })

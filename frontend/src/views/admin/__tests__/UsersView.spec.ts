@@ -1097,4 +1097,147 @@ describe('admin UsersView interactions', () => {
     await flushPromises()
     expect(wrapper.get('[data-test="row-order"]').text()).toBe('fresh@example.com')
   })
+
+  it('covers filter helpers, usage sort cycling, selection labels and modal open/close handlers', async () => {
+    const wrapper = mountBulkDeleteView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+
+    vm.attributeDefinitions = [
+      { id: 1, name: 'Team', type: 'text', enabled: true, options: [] },
+      { id: 2, name: 'Hidden', type: 'text', enabled: false, options: [] },
+    ]
+    expect(vm.filterableAttributes).toEqual([{ id: 1, name: 'Team', type: 'text', enabled: true, options: [] }])
+    expect(vm.builtInFilters.map((item: any) => item.key)).toEqual(['role', 'status', 'group', 'apiKeyGroup'])
+    expect(vm.getAttributeDefinition(1)).toMatchObject({ name: 'Team' })
+    expect(vm.getAttributeDefinitionName(1)).toBe('Team')
+    expect(vm.getAttributeDefinitionName(99)).toBe('99')
+    vm.usageStats = { 42: { by_platform: [{ platform: 'openai', requests: 5 }] } }
+    expect(vm.getPlatformUsage(42, 'openai')).toEqual({ platform: 'openai', requests: 5 })
+    expect(vm.getPlatformUsage(42, 'claude')).toBeUndefined()
+
+    listUsers.mockClear()
+    vm.toggleUsageSortMenu('today')
+    expect(vm.openUsageSortMenu).toBe('today')
+    vm.toggleUsageSortMenu('today')
+    expect(vm.openUsageSortMenu).toBeNull()
+    vm.toggleUsageSort('today', 'today')
+    expect(vm.usageSort).toEqual({ key: 'today', metric: 'today', order: 'desc' })
+    expect(vm.isUsageSortActive('today', 'today')).toBe(true)
+    expect(vm.getUsageSortOrder('today', 'today')).toBe('desc')
+    vm.toggleUsageSort('today', 'today')
+    expect(vm.usageSort).toEqual({ key: 'today', metric: 'today', order: 'asc' })
+    vm.toggleUsageSort('today', 'today')
+    expect(vm.usageSort).toBeNull()
+    expect(vm.getUsageSortOrder('today', 'today')).toBeNull()
+    vm.clearUsageSort()
+    await flushPromises()
+    expect(listUsers).toHaveBeenCalled()
+
+    vm.handleSelectedKeysUpdate([1, '2', 2, 3])
+    expect(vm.selectedIds).toEqual([1, 2, 3])
+    expect(vm.getUserSelectionLabel(createAdminUser({ email: 'a@b.com' }))).toBe('admin.users.bulkLimits.selectUser:a@b.com')
+
+    vm.expandedGroupUserId = null
+    vm.toggleExpandedGroup(42)
+    expect(vm.expandedGroupUserId).toBe(42)
+    vm.toggleExpandedGroup(42)
+    expect(vm.expandedGroupUserId).toBeNull()
+    expect(vm.getDaysRemaining(new Date(Date.now() + 86400000 * 2).toISOString())).toBe(2)
+
+    listEnabledDefinitions.mockResolvedValueOnce([{ id: 1, name: 'Team', type: 'text', enabled: true, options: [] }])
+    vm.showAttributesModal = true
+    listUsers.mockClear()
+    await vm.handleAttributesModalClose()
+    await flushPromises()
+    expect(vm.showAttributesModal).toBe(false)
+    expect(vm.attributeDefinitions).toHaveLength(1)
+    expect(listUsers).toHaveBeenCalled()
+
+    vm.showFilterDropdown = true
+    vm.showColumnDropdown = true
+    vm.openUsageSortMenu = 'today'
+    vm.expandedGroupUserId = 42
+    vm.handleClickOutside({ target: document.createElement('div') })
+    expect(vm.showFilterDropdown).toBe(false)
+    expect(vm.showColumnDropdown).toBe(false)
+    expect(vm.openUsageSortMenu).toBeNull()
+    expect(vm.expandedGroupUserId).toBeNull()
+
+    vm.toggleBuiltInFilter('role')
+    vm.filters.role = 'admin'
+    vm.toggleBuiltInFilter('role')
+    expect(vm.filters.role).toBe('')
+    vm.toggleBuiltInFilter('group')
+    expect(getAllGroups).toHaveBeenCalled()
+    vm.toggleBuiltInFilter('apiKeyGroup')
+    expect(getAllGroups).toHaveBeenCalled()
+    vm.toggleBuiltInFilter('apiKeyGroup')
+    expect(vm.filters.apiKeyGroup).toBeNull()
+    vm.toggleAttributeFilter({ id: 1, name: 'Team', type: 'text', enabled: true, options: [] })
+    expect(vm.visibleFilters.has('attr_1')).toBe(true)
+    vm.updateAttributeFilter(1, 'core')
+    expect(vm.activeAttributeFilters[1]).toBe('core')
+    vm.applyFilter()
+    await flushPromises()
+    vm.toggleAttributeFilter({ id: 1, name: 'Team', type: 'text', enabled: true, options: [] })
+    expect(vm.visibleFilters.has('attr_1')).toBe(false)
+
+    const user = createAdminUser({ id: 42, email: 'a@b.com' })
+    vm.handleEdit(user)
+    expect(vm.showEditModal).toBe(true)
+    vm.closeEditModal()
+    expect(vm.showEditModal).toBe(false)
+    vm.handleViewApiKeys(user)
+    expect(vm.showApiKeysModal).toBe(true)
+    vm.closeApiKeysModal()
+    expect(vm.showApiKeysModal).toBe(false)
+    vm.handleAllowedGroups(user)
+    expect(vm.showAllowedGroupsModal).toBe(true)
+    vm.closeAllowedGroupsModal()
+    expect(vm.showAllowedGroupsModal).toBe(false)
+    vm.expandedGroupUserId = 42
+    vm.openGroupReplace(user, { id: 1, name: 'G' })
+    expect(vm.showGroupReplaceModal).toBe(true)
+    expect(vm.expandedGroupUserId).toBeNull()
+    vm.closeGroupReplaceModal()
+    expect(vm.showGroupReplaceModal).toBe(false)
+    vm.handlePlatformQuota(user)
+    expect(vm.showPlatformQuotaModal).toBe(true)
+
+    vm.handleDeposit(user)
+    expect(vm.balanceOperation).toBe('add')
+    vm.closeBalanceModal()
+    vm.handleWithdraw(user)
+    expect(vm.balanceOperation).toBe('subtract')
+    vm.closeBalanceModal()
+    expect(vm.balanceUser).toBeNull()
+    vm.handleBalanceHistory(user)
+    expect(vm.showBalanceHistoryModal).toBe(true)
+    vm.handleDepositFromHistory()
+    expect(vm.showBalanceModal).toBe(true)
+    vm.closeBalanceModal()
+    vm.handleWithdrawFromHistory()
+    expect(vm.balanceOperation).toBe('subtract')
+    vm.closeBalanceModal()
+    vm.handleBalanceHistory(user)
+    vm.closeBalanceHistoryModal()
+    expect(vm.balanceHistoryUser).toBeNull()
+
+    vm.activeMenuId = 42
+    vm.handleScroll()
+    expect(vm.activeMenuId).toBeNull()
+
+    vm.handleDelete(user)
+    expect(vm.showDeleteDialog).toBe(true)
+    deleteUser.mockResolvedValueOnce(undefined)
+    await vm.confirmDelete()
+    expect(deleteUser).toHaveBeenCalledWith(42)
+    expect(vm.showDeleteDialog).toBe(false)
+    deleteUser.mockRejectedValueOnce({ response: { data: { detail: 'delete denied' } } })
+    vm.handleDelete(user)
+    await vm.confirmDelete()
+    expect(showError).toHaveBeenLastCalledWith('delete denied')
+    wrapper.unmount()
+  })
 })

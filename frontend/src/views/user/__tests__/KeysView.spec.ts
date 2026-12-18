@@ -1464,3 +1464,69 @@ describe('user KeysView column settings', () => {
     }
   })
 })
+
+describe('user KeysView modal and reset coverage', () => {
+  beforeEach(() => {
+    listKeys.mockResolvedValue({ items: [createApiKey()], total: 1, page: 1, page_size: 20, pages: 1 })
+    getKeyById.mockResolvedValue(createApiKey())
+    updateKey.mockReset().mockResolvedValue({ ...createApiKey(), status: 'active', quota_used: 0 })
+    getPublicSettings.mockResolvedValue({})
+    getDashboardApiKeysUsage.mockResolvedValue({ stats: {} })
+    getAvailableGroups.mockResolvedValue([])
+    getUserGroupRates.mockResolvedValue({})
+    showError.mockReset()
+    showSuccess.mockReset()
+    copyToClipboard.mockReset()
+  })
+
+  it('closes use/test dialogs, opens reset-rate-limit confirmation and handles reset outcomes', async () => {
+    const wrapper = await mountView()
+    const vm = wrapper.vm as any
+    const key = createApiKey()
+
+    vm.openUseKeyModal(key)
+    expect(vm.showUseKeyModal).toBe(true)
+    expect(vm.selectedKey).toEqual(key)
+    vm.closeUseKeyModal()
+    expect(vm.showUseKeyModal).toBe(false)
+    expect(vm.selectedKey).toBeNull()
+
+    vm.openTestModal(key)
+    expect(vm.showTestModal).toBe(true)
+    expect(vm.selectedTestKey).toEqual(key)
+    vm.closeTestModal()
+    expect(vm.showTestModal).toBe(false)
+    expect(vm.selectedTestKey).toBeNull()
+
+    vm.confirmResetRateLimit()
+    expect(vm.showResetRateLimitDialog).toBe(true)
+    vm.showResetRateLimitDialog = false
+    vm.confirmResetRateLimitFromTable(key)
+    expect(vm.selectedKey).toEqual(key)
+    expect(vm.showResetRateLimitDialog).toBe(true)
+    await vm.resetRateLimitUsage()
+    expect(updateKey).toHaveBeenCalledWith(key.id, { reset_rate_limit_usage: true })
+    expect(showSuccess).toHaveBeenCalledWith('keys.rateLimitResetSuccess')
+    expect(vm.showResetRateLimitDialog).toBe(false)
+
+    updateKey.mockRejectedValueOnce({ response: { data: { detail: 'reset denied' } } })
+    vm.selectedKey = key
+    await vm.resetRateLimitUsage()
+    expect(showError).toHaveBeenLastCalledWith('reset denied')
+    updateKey.mockRejectedValueOnce(new Error('reset failed'))
+    vm.selectedKey = key
+    await vm.resetRateLimitUsage()
+    expect(showError).toHaveBeenLastCalledWith('keys.failedToResetRateLimit')
+    vm.selectedKey = null
+    updateKey.mockClear()
+    await vm.resetRateLimitUsage()
+    expect(updateKey).not.toHaveBeenCalled()
+
+    expect(vm.formatResetTime(null)).toBe('')
+    expect(vm.formatResetTime(new Date(Date.now() - 1000).toISOString())).toBe('keys.resetNow')
+    expect(vm.formatResetTime(new Date(Date.now() + 2 * 86400000 + 3 * 3600000).toISOString())).toContain('d')
+    expect(vm.formatResetTime(new Date(Date.now() + 2 * 3600000 + 5 * 60000).toISOString())).toContain('h')
+    expect(vm.formatResetTime(new Date(Date.now() + 5 * 60000).toISOString())).toContain('m')
+    wrapper.unmount()
+  })
+})

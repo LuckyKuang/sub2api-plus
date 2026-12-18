@@ -29,6 +29,7 @@ const {
   showSuccessMock,
   webSearchConfigMock,
   tlsProfilesMock,
+  antigravityMappingMock,
 } = vi.hoisted(() => ({
   createAccountMock: vi.fn(),
   syncUpstreamModelsMock: vi.fn(),
@@ -50,6 +51,7 @@ const {
   showSuccessMock: vi.fn(),
   webSearchConfigMock: vi.fn().mockResolvedValue({ enabled: false, providers: [] }),
   tlsProfilesMock: vi.fn().mockResolvedValue([]),
+  antigravityMappingMock: vi.fn().mockResolvedValue({}),
 }))
 
 vi.mock('@/components/account/OutboundIdentityEditor.vue', () => ({ default: { template: '<div />' } }))
@@ -97,7 +99,7 @@ vi.mock('@/api/admin', () => ({
 }))
 
 vi.mock('@/api/admin/accounts', () => ({
-  getAntigravityDefaultModelMapping: vi.fn().mockResolvedValue([]),
+  getAntigravityDefaultModelMapping: antigravityMappingMock,
   accountsAPI: { syncUpstreamModelsPreview: previewModelsMock },
 }))
 vi.mock('@/api/admin/cnOAuth', async (importOriginal) => ({
@@ -2508,5 +2510,300 @@ describe('CreateAccountModal second wave: advanced validation and cancellation',
     vm.removeModelMapping(0)
     expect(vm.modelMappings).toEqual([{ from: 'a', to: 'b' }])
     wrapper.unmount()
+  })
+})
+
+describe('CreateAccountModal gap coverage: provider capabilities and batch auth', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    authIsSimpleMode.value = true
+    createAccountMock.mockReset().mockResolvedValue({ id: 42 })
+    syncUpstreamModelsMock.mockReset().mockResolvedValue({ models: [], warnings: [] })
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+    exchangeCodeMock.mockReset()
+    generateAuthUrlMock.mockReset().mockResolvedValue({ auth_url: 'https://example.test/auth', session_id: 'session' })
+    showErrorMock.mockReset()
+    showSuccessMock.mockReset()
+    showWarningMock.mockReset()
+    webSearchConfigMock.mockReset().mockResolvedValue({ enabled: false, providers: [] })
+    tlsProfilesMock.mockReset().mockResolvedValue([])
+    antigravityMappingMock.mockReset().mockResolvedValue({ 'default-model': 'mapped-model' })
+    importCodexSessionMock.mockReset()
+    createOpenAICodexPATMock.mockReset().mockResolvedValue({})
+    refreshOpenAITokenMock.mockReset()
+    startOpenAIDeviceCodeMock.mockReset()
+    pollOpenAIDeviceCodeMock.mockReset()
+    codexRuntimeMock.mockReset().mockResolvedValue({ execution_available: true, bridge_enabled: false })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('covers capability flags, tier selection, mapping helpers, and no-op handlers', async () => {
+    const wrapper = mountModal()
+    const vm = wrapper.vm as any
+    try {
+      expect(vm.headerOverrideAllowVariables).toBe(false)
+      vm.form.type = 'apikey'
+      expect(vm.headerOverrideAllowVariables).toBe(true)
+
+      vm.form.platform = 'openai'
+      vm.accountCategory = 'apikey'
+      vm.openaiResponsesWebSocketV2Mode = 'passthrough'
+      expect(vm.openaiAPIKeyResponsesWebSocketV2Mode).toBe('passthrough')
+      vm.accountCategory = 'oauth-based'
+      vm.form.type = 'oauth'
+      vm.openaiResponsesWebSocketV2Mode = 'http_bridge'
+      expect(vm.openaiOAuthResponsesWebSocketV2Mode).toBe('http_bridge')
+
+      vm.form.platform = 'gemini'
+      vm.accountCategory = 'apikey'
+      vm.geminiTierAIStudio = 'aistudio_paid'
+      expect(vm.geminiSelectedTier).toBe('aistudio_paid')
+      vm.accountCategory = 'oauth-based'
+      vm.geminiOAuthType = 'google_one'
+      vm.geminiTierGoogleOne = 'google_ai_pro'
+      expect(vm.geminiSelectedTier).toBe('google_ai_pro')
+      vm.geminiOAuthType = 'code_assist'
+      vm.geminiTierGcp = 'gcp_enterprise'
+      expect(vm.geminiSelectedTier).toBe('gcp_enterprise')
+      vm.geminiOAuthType = 'ai_studio'
+      expect(vm.geminiSelectedTier).toBe('aistudio_paid')
+      vm.form.platform = 'anthropic'
+      expect(vm.geminiSelectedTier).toBe('')
+
+      vm.geminiAIStudioOAuthEnabled = false
+      vm.geminiOAuthType = 'google_one'
+      vm.handleSelectGeminiOAuthType('ai_studio')
+      expect(showErrorMock).toHaveBeenCalledWith('admin.accounts.oauth.gemini.aiStudioNotConfigured')
+      expect(vm.geminiOAuthType).toBe('google_one')
+      vm.geminiAIStudioOAuthEnabled = true
+      vm.handleSelectGeminiOAuthType('ai_studio')
+      expect(vm.geminiOAuthType).toBe('ai_studio')
+
+      expect(vm.bedrockPresets.length).toBeGreaterThan(0)
+
+      vm.openAICompactModelMappings = []
+      vm.addOpenAICompactModelMapping()
+      vm.openAICompactModelMappings[0] = { from: 'compact-a', to: 'compact-b' }
+      vm.removeOpenAICompactModelMapping(0)
+      expect(vm.openAICompactModelMappings).toEqual([])
+
+      vm.antigravityModelMappings = []
+      vm.addAntigravityModelMapping()
+      vm.antigravityModelMappings[0] = { from: 'x-model', to: 'y-model' }
+      vm.addAntigravityPresetMapping('x-model', 'other')
+      expect(vm.antigravityModelMappings).toEqual([{ from: 'x-model', to: 'y-model' }])
+      vm.addAntigravityPresetMapping('m-model', 'n-model')
+      expect(vm.antigravityModelMappings).toHaveLength(2)
+      vm.removeAntigravityModelMapping(1)
+      expect(vm.antigravityModelMappings).toEqual([{ from: 'x-model', to: 'y-model' }])
+
+      vm.tempUnschedRules = []
+      vm.addTempUnschedRule({ error_code: 529, keywords: 'busy', duration_minutes: 10, description: '', scope: 'model' })
+      vm.addTempUnschedRule()
+      expect(vm.tempUnschedRules).toHaveLength(2)
+      expect(vm.tempUnschedRules[1]).toMatchObject({ error_code: null, scope: 'model', duration_minutes: 30 })
+
+      vm.handleValidateSessionToken('ignored-token')
+      expect(createAccountMock).not.toHaveBeenCalled()
+      vm.handleZhipuLinkCreated()
+      expect(showSuccessMock).toHaveBeenCalledWith('admin.accounts.accountCreated')
+      expect(wrapper.emitted('created')).toHaveLength(1)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('loads TLS profiles, falls back on config errors, and applies antigravity default mappings', async () => {
+    webSearchConfigMock.mockRejectedValueOnce(new Error('settings offline'))
+    tlsProfilesMock.mockResolvedValueOnce([{ id: 7, name: 'Chrome-120' }])
+    const wrapper = mountModal()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      expect(vm.webSearchGlobalEnabled).toBe(false)
+      await wrapper.setProps({ show: false })
+      vm.form.platform = 'antigravity'
+      await wrapper.setProps({ show: true })
+      await flushPromises()
+      expect(vm.tlsFingerprintProfiles).toEqual([{ id: 7, name: 'Chrome-120' }])
+      expect(Array.isArray(vm.antigravityModelMappings)).toBe(true)
+
+      tlsProfilesMock.mockRejectedValueOnce(new Error('profiles offline'))
+      await wrapper.setProps({ show: false })
+      vm.form.platform = 'antigravity'
+      await wrapper.setProps({ show: true })
+      await flushPromises()
+      expect(vm.tlsFingerprintProfiles).toEqual([])
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('warns for partial metadata and requires explicit antigravity mixed-channel confirmation', async () => {
+    syncUpstreamModelsMock.mockResolvedValue({
+      models: ['preview-model'],
+      warnings: [{ code: 'upstream_model_metadata_partial', message: 'metadata partial' }]
+    })
+    const wrapper = mountModal()
+    try {
+      await selectButtonByText(wrapper, 'OpenAI')
+      await selectButtonByText(wrapper, 'API Key')
+      await wrapper.get('form#create-account-form input[type="text"]').setValue('Partial account')
+      await wrapper.get('form#create-account-form input[type="password"]').setValue('test-api-key')
+      await wrapper.get('[data-testid="model-whitelist-selector"]').trigger('click')
+      await wrapper.get('form#create-account-form').trigger('submit.prevent')
+      await flushPromises()
+      expect(showWarningMock).toHaveBeenCalledWith('admin.accounts.syncUpstreamModelsMetadataPartial')
+    } finally {
+      wrapper.unmount()
+    }
+
+    createAccountMock.mockClear()
+    const mixedWrapper = mountModal()
+    const mixedVm = mixedWrapper.vm as any
+    try {
+      mixedVm.form.platform = 'antigravity'
+      mixedVm.accountCategory = 'oauth-based'
+      mixedVm.form.name = 'Antigravity OAuth'
+      await nextTick()
+      checkMixedChannelRiskMock.mockResolvedValueOnce({
+        has_risk: true,
+        details: { group_name: 'Mixed', current_platform: 'anthropic', other_platform: 'antigravity' }
+      })
+      await mixedWrapper.get('form#create-account-form').trigger('submit.prevent')
+      await flushPromises()
+      expect(mixedVm.showMixedChannelWarning).toBe(true)
+      expect(mixedVm.step).toBe(1)
+      await mixedVm.handleMixedChannelConfirm()
+      await flushPromises()
+      expect(mixedVm.step).toBe(2)
+
+      mixedVm.form.platform = 'antigravity'
+      mixedVm.antigravityMixedChannelConfirmed = false
+      checkMixedChannelRiskMock.mockResolvedValueOnce({ has_risk: true })
+      const payload = {
+        name: 'Direct antigravity',
+        platform: 'antigravity',
+        type: 'oauth',
+        credentials: {},
+        extra: {}
+      }
+      expect(await mixedVm.doCreateAccount(payload)).toBeUndefined()
+      expect(createAccountMock).not.toHaveBeenCalled()
+      await mixedVm.handleMixedChannelConfirm()
+      await flushPromises()
+      expect(createAccountMock).toHaveBeenCalledWith(expect.objectContaining({
+        name: 'Direct antigravity',
+        confirm_mixed_channel_risk: true
+      }))
+    } finally {
+      mixedWrapper.unmount()
+    }
+  })
+
+  it('handles cookie auth batch success, failure, validation, and advanced extras', async () => {
+    const wrapper = mountModal()
+    const vm = wrapper.vm as any
+    try {
+      vm.form.platform = 'anthropic'
+      vm.form.name = 'Cookie account'
+      vm.form.proxy_id = 3
+      vm.addMethod = 'oauth'
+
+      await vm.handleCookieAuth(' \n ')
+      expect(exchangeCodeMock).not.toHaveBeenCalled()
+      expect(vm.oauth.error.value).toBe('admin.accounts.oauth.pleaseEnterSessionKey')
+
+      vm.tempUnschedEnabled = true
+      vm.tempUnschedRules = []
+      await vm.handleCookieAuth('session-key')
+      expect(showErrorMock).toHaveBeenCalledWith('admin.accounts.tempUnschedulable.rulesInvalid')
+      expect(exchangeCodeMock).not.toHaveBeenCalled()
+
+      vm.addMethod = 'setup-token'
+      await nextTick()
+      vm.tempUnschedRules = [{ error_code: 529, keywords: 'busy', duration_minutes: 30, description: ' load ', scope: 'model' }]
+      vm.windowCostEnabled = true
+      vm.windowCostLimit = 5
+      vm.windowCostStickyReserve = 2
+      vm.sessionLimitEnabled = true
+      vm.maxSessions = 3
+      vm.sessionIdleTimeout = 7
+      vm.rpmLimitEnabled = true
+      vm.baseRpm = 0
+      vm.rpmStickyBuffer = 4
+      vm.userMsgQueueMode = 'fifo'
+      vm.tlsFingerprintEnabled = true
+      vm.tlsFingerprintProfileId = 9
+      vm.codexCLITaskOnlyEnabled = true
+      vm.sessionIdMaskingEnabled = true
+      vm.cacheTTLOverrideEnabled = true
+      vm.cacheTTLOverrideTarget = '1h'
+      vm.customBaseUrlEnabled = true
+      vm.customBaseUrl = ' https://custom.example.test '
+      vm.interceptWarmupRequests = true
+      exchangeCodeMock
+        .mockResolvedValueOnce({ access_token: 'token-1', org_uuid: 'org-1', account_uuid: 'acc-1', email_address: 'one@example.test' })
+        .mockRejectedValueOnce({ response: { data: { detail: 'batch boom' } } })
+
+      await vm.handleCookieAuth('key-one\nkey-two')
+      expect(exchangeCodeMock).toHaveBeenNthCalledWith(1, '/admin/accounts/setup-token-cookie-auth', {
+        session_id: '',
+        code: 'key-one',
+        proxy_id: 3
+      })
+      expect(createAccountMock).toHaveBeenCalledOnce()
+      const payload = createAccountMock.mock.calls[0]?.[0]
+      expect(payload).toMatchObject({
+        name: 'Cookie account #1',
+        platform: 'anthropic',
+        type: 'setup-token',
+        extra: {
+          org_uuid: 'org-1',
+          account_uuid: 'acc-1',
+          email_address: 'one@example.test',
+          window_cost_limit: 5,
+          window_cost_sticky_reserve: 2,
+          max_sessions: 3,
+          session_idle_timeout_minutes: 7,
+          base_rpm: 15,
+          rpm_strategy: expect.any(String),
+          rpm_sticky_buffer: 4,
+          user_msg_queue_mode: 'fifo',
+          enable_tls_fingerprint: true,
+          tls_fingerprint_profile_id: 9,
+          codex_cli_task_only: true,
+          session_id_masking_enabled: true,
+          cache_ttl_override_enabled: true,
+          cache_ttl_override_target: '1h',
+          custom_base_url_enabled: true,
+          custom_base_url: 'https://custom.example.test'
+        }
+      })
+      expect(payload.credentials).toMatchObject({ access_token: 'token-1', intercept_warmup_requests: true })
+      expect(payload.credentials.temp_unschedulable_enabled).toBe(true)
+      expect(showSuccessMock).toHaveBeenCalledWith('admin.accounts.oauth.successCreated')
+      expect(vm.oauth.error.value).toContain('admin.accounts.oauth.keyAuthFailed')
+      expect(wrapper.emitted('created')).toHaveLength(1)
+
+      exchangeCodeMock.mockResolvedValueOnce({ access_token: 'token-only' })
+      await vm.handleCookieAuth('single-key')
+      expect(createAccountMock).toHaveBeenCalledTimes(2)
+      expect(createAccountMock.mock.calls[1]?.[0]?.name).toBe('Cookie account')
+      expect(wrapper.emitted('created')).toHaveLength(2)
+
+      exchangeCodeMock.mockRejectedValueOnce({ response: { data: {} } })
+      const createdBeforeFailure = wrapper.emitted('created')?.length ?? 0
+      await vm.handleCookieAuth('failing-key')
+      expect(createAccountMock).toHaveBeenCalledTimes(2)
+      expect(wrapper.emitted('created')?.length ?? 0).toBe(createdBeforeFailure)
+      expect(vm.oauth.error.value).toBe('admin.accounts.oauth.keyAuthFailed')
+    } finally {
+      wrapper.unmount()
+    }
   })
 })

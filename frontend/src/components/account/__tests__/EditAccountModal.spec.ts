@@ -8,13 +8,16 @@ import {
   setPlatformCatalog
 } from '@/constants/platformCatalog'
 
-const { updateAccountMock, checkMixedChannelRiskMock, authIsSimpleMode, getAccountMock, syncModelsMock, showErrorMock, showSuccessMock } = vi.hoisted(() => ({
+const { updateAccountMock, checkMixedChannelRiskMock, authIsSimpleMode, getAccountMock, syncModelsMock, showErrorMock, showSuccessMock, showWarningMock, tlsProfilesListMock, webSearchConfigMock } = vi.hoisted(() => ({
   updateAccountMock: vi.fn(),
   checkMixedChannelRiskMock: vi.fn(),
   getAccountMock: vi.fn(),
   syncModelsMock: vi.fn(),
   showErrorMock: vi.fn(),
   showSuccessMock: vi.fn(),
+  showWarningMock: vi.fn(),
+  tlsProfilesListMock: vi.fn().mockResolvedValue([]),
+  webSearchConfigMock: vi.fn().mockResolvedValue({ enabled: false, providers: [] }),
   authIsSimpleMode: { value: true }
 }))
 
@@ -30,6 +33,7 @@ vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showError: showErrorMock,
     showSuccess: showSuccessMock,
+    showWarning: showWarningMock,
     showInfo: vi.fn()
   })
 }))
@@ -51,11 +55,11 @@ vi.mock('@/api/admin', () => ({
       syncUpstreamModels: syncModelsMock
     },
     settings: {
-      getWebSearchEmulationConfig: vi.fn().mockResolvedValue({ enabled: false, providers: [] }),
+      getWebSearchEmulationConfig: webSearchConfigMock,
       getSettings: vi.fn().mockResolvedValue({})
     },
     tlsFingerprintProfiles: {
-      list: vi.fn().mockResolvedValue([])
+      list: tlsProfilesListMock
     }
   }
 }))
@@ -3119,6 +3123,244 @@ describe('EditAccountModal second wave: provider and credential partitions', () 
     } finally {
       confirm.mockRestore()
       wrapper.unmount()
+    }
+  })
+})
+
+describe('EditAccountModal gap coverage: capability labels, guards, and mixed channels', () => {
+  beforeEach(() => {
+    authIsSimpleMode.value = true
+    updateAccountMock.mockReset()
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+    getAccountMock.mockReset()
+    syncModelsMock.mockReset()
+    showErrorMock.mockReset()
+    showSuccessMock.mockReset()
+    showWarningMock.mockReset()
+    tlsProfilesListMock.mockReset().mockResolvedValue([])
+    webSearchConfigMock.mockReset().mockResolvedValue({ enabled: false, providers: [] })
+  })
+
+  it('covers TLS profile options, OpenAI status labels, mappings, and validation guards', async () => {
+    webSearchConfigMock.mockRejectedValueOnce(new Error('settings offline'))
+    tlsProfilesListMock.mockResolvedValue([{ id: 11, name: 'Desktop' }])
+    const wrapper = mountModal(buildAccount())
+    const vm = wrapper.vm as any
+    const confirm = vi.spyOn(window, 'confirm')
+    try {
+      await flushPromises()
+      expect(vm.webSearchGlobalEnabled).toBe(false)
+      expect(vm.tlsFingerprintProfiles).toEqual([{ id: 11, name: 'Desktop' }])
+      expect(vm.tlsFingerprintProfileOptions.map((option: any) => option.value)).toEqual([null, 11])
+      expect(vm.tlsFingerprintProfileOptions[0].label).toBe('admin.accounts.quotaControl.tlsFingerprint.codexProfile')
+
+      await wrapper.setProps({ account: { ...buildAccount(), platform: 'anthropic', type: 'oauth', credentials: { access_token: 'token' } } })
+      await flushPromises()
+      expect(vm.tlsFingerprintProfileOptions.map((option: any) => option.value)).toEqual([null, -1, 11])
+      expect(vm.tlsFingerprintProfileOptions[0].label).toBe('admin.accounts.quotaControl.tlsFingerprint.defaultProfile')
+
+      await wrapper.setProps({ account: { ...buildAccount(), extra: { openai_compact_mode: 'force_on' } } })
+      expect(vm.openAICompactStatusKey).toBe('admin.accounts.openai.compactSupported')
+      await wrapper.setProps({ account: { ...buildAccount(), extra: { openai_compact_mode: 'force_off' } } })
+      expect(vm.openAICompactStatusKey).toBe('admin.accounts.openai.compactUnsupported')
+      await wrapper.setProps({ account: { ...buildAccount(), platform: 'anthropic', extra: {} } })
+      expect(vm.openAICompactStatusKey).toBe('')
+      await wrapper.setProps({ account: { ...buildAccount(), extra: { openai_compact_supported: true } } })
+      expect(vm.openAICompactStatusKey).toBe('admin.accounts.openai.compactSupported')
+      await wrapper.setProps({ account: { ...buildAccount(), extra: { openai_compact_supported: false } } })
+      expect(vm.openAICompactStatusKey).toBe('admin.accounts.openai.compactUnsupported')
+      await wrapper.setProps({ account: buildAccount() })
+      expect(vm.openAICompactStatusKey).toBe('admin.accounts.openai.compactAuto')
+
+      vm.openAIResponsesMode = 'force_responses'
+      expect(vm.openAIResponsesStatusKey).toBe('admin.accounts.openai.responsesStatusForcedResponses')
+      vm.openAIResponsesMode = 'force_chat_completions'
+      expect(vm.openAIResponsesStatusKey).toBe('admin.accounts.openai.responsesStatusForcedChatCompletions')
+      vm.openAIResponsesMode = 'auto'
+      await wrapper.setProps({ account: { ...buildAccount(), extra: { openai_responses_supported: true } } })
+      expect(vm.openAIResponsesStatusKey).toBe('admin.accounts.openai.responsesStatusAutoSupported')
+      expect(vm.openAITextEndpointCapabilityLabel).toBe('admin.accounts.openai.capabilityResponsesAuto')
+      await wrapper.setProps({ account: { ...buildAccount(), extra: { openai_responses_supported: false } } })
+      expect(vm.openAIResponsesStatusKey).toBe('admin.accounts.openai.responsesStatusAutoUnsupported')
+      expect(vm.openAITextEndpointCapabilityLabel).toBe('admin.accounts.openai.capabilityChatCompletionsAuto')
+      await wrapper.setProps({ account: buildAccount() })
+      expect(vm.openAIResponsesStatusKey).toBe('admin.accounts.openai.responsesStatusAutoUnknown')
+      expect(vm.openAITextEndpointCapabilityLabel).toBe('admin.accounts.openai.capabilityTextAuto')
+
+      vm.antigravityModelMappings = []
+      vm.addAntigravityModelMapping()
+      vm.antigravityModelMappings[0] = { from: 'a-model', to: 'b-model' }
+      vm.addAntigravityPresetMapping('a-model', 'other')
+      expect(vm.antigravityModelMappings).toEqual([{ from: 'a-model', to: 'b-model' }])
+      vm.addAntigravityPresetMapping('m-model', 'n-model')
+      expect(vm.antigravityModelMappings).toHaveLength(2)
+      vm.removeAntigravityModelMapping(1)
+      expect(vm.antigravityModelMappings).toEqual([{ from: 'a-model', to: 'b-model' }])
+
+      vm.openAICompactModelMappings = []
+      vm.addOpenAICompactModelMapping()
+      vm.openAICompactModelMappings[0] = { from: 'c-model', to: 'd-model' }
+      vm.removeOpenAICompactModelMapping(0)
+      expect(vm.openAICompactModelMappings).toEqual([])
+
+      vm.selectedErrorCodes = []
+      confirm.mockReturnValue(false)
+      vm.toggleErrorCode(429)
+      expect(vm.selectedErrorCodes).toEqual([])
+      confirm.mockReturnValue(true)
+      vm.toggleErrorCode(429)
+      vm.toggleErrorCode(429)
+      expect(vm.selectedErrorCodes).toEqual([])
+      confirm.mockReturnValue(false)
+      vm.toggleErrorCode(529)
+      expect(vm.selectedErrorCodes).toEqual([])
+      vm.customErrorCodeInput = 529
+      vm.addCustomErrorCode()
+      expect(vm.selectedErrorCodes).toEqual([])
+      confirm.mockReturnValue(true)
+      vm.addCustomErrorCode()
+      vm.addCustomErrorCode()
+      expect(vm.selectedErrorCodes).toEqual([529])
+      vm.removeErrorCode(999)
+      expect(vm.selectedErrorCodes).toEqual([529])
+      vm.removeErrorCode(529)
+      expect(vm.selectedErrorCodes).toEqual([])
+
+      expect(vm.buildTempUnschedRules([
+        { error_code: 99, keywords: 'busy', duration_minutes: 30, description: '', scope: 'model' },
+        { error_code: 529, keywords: ' , ; ', duration_minutes: 30, description: '', scope: 'model' },
+        { error_code: 529, keywords: 'busy', duration_minutes: 0, description: '', scope: 'model' },
+        { error_code: 529, keywords: 'busy', duration_minutes: 30.9, description: ' trimmed ', scope: 'model' }
+      ])).toEqual([{ error_code: 529, keywords: ['busy'], duration_minutes: 30, description: 'trimmed', scope: 'model' }])
+      vm.tempUnschedRules = []
+      vm.addTempUnschedRule({ error_code: 529, keywords: 'busy', duration_minutes: 10, description: '', scope: 'model' })
+      vm.addTempUnschedRule()
+      expect(vm.tempUnschedRules).toHaveLength(2)
+      expect(vm.tempUnschedRules[1]).toMatchObject({ error_code: null, scope: 'model' })
+      vm.moveTempUnschedRule(0, -1)
+      vm.moveTempUnschedRule(0, 5)
+      vm.removeTempUnschedRule(1)
+      expect(vm.tempUnschedRules).toHaveLength(1)
+    } finally {
+      confirm.mockRestore()
+      wrapper.unmount()
+    }
+  })
+
+  it('handles mixed-channel details, stale sync guards, and upstream sync warnings', async () => {
+    const wrapper = mountModal(buildAntigravityAccount())
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      expect(vm.buildMixedChannelDetails()).toBeNull()
+      expect(vm.buildMixedChannelDetails({ details: {} } as any)).toEqual({
+        groupName: 'Unknown',
+        currentPlatform: 'Unknown',
+        otherPlatform: 'Unknown'
+      })
+      expect(vm.buildMixedChannelDetails({
+        details: { group_name: 'Mixed', current_platform: 'anthropic', other_platform: 'antigravity' }
+      } as any)).toEqual({
+        groupName: 'Mixed',
+        currentPlatform: 'anthropic',
+        otherPlatform: 'antigravity'
+      })
+
+      await vm.handleMixedChannelConfirm()
+      expect(vm.showMixedChannelWarning).toBe(false)
+      vm.handleMixedChannelCancel()
+
+      const action = vi.fn().mockResolvedValue(undefined)
+      checkMixedChannelRiskMock.mockResolvedValueOnce({ has_risk: false })
+      expect(await vm.ensureAntigravityMixedChannelConfirmed(action)).toBe(true)
+      checkMixedChannelRiskMock.mockResolvedValueOnce({
+        has_risk: true,
+        details: { group_name: 'Mixed' }
+      })
+      expect(await vm.ensureAntigravityMixedChannelConfirmed(action)).toBe(false)
+      expect(vm.showMixedChannelWarning).toBe(true)
+      expect(vm.mixedChannelWarningDetails).toMatchObject({ groupName: 'Mixed' })
+      await vm.handleMixedChannelConfirm()
+      expect(action).toHaveBeenCalledTimes(1)
+      expect(vm.antigravityMixedChannelConfirmed).toBe(true)
+      expect(vm.showMixedChannelWarning).toBe(false)
+      expect(await vm.ensureAntigravityMixedChannelConfirmed(action)).toBe(true)
+
+      vm.antigravityMixedChannelConfirmed = false
+      checkMixedChannelRiskMock.mockRejectedValueOnce({ message: 'risk offline' })
+      expect(await vm.ensureAntigravityMixedChannelConfirmed(action)).toBe(false)
+      expect(showErrorMock).toHaveBeenLastCalledWith('risk offline')
+      checkMixedChannelRiskMock.mockRejectedValueOnce({})
+      expect(await vm.ensureAntigravityMixedChannelConfirmed(action)).toBe(false)
+      expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.failedToUpdate')
+      vm.handleMixedChannelCancel()
+
+      syncModelsMock.mockResolvedValueOnce({
+        models: [' fresh-model '],
+        warnings: [{ code: 'upstream_model_metadata_incomplete' }]
+      })
+      await vm.syncAntigravityUpstreamModels()
+      expect(showWarningMock).toHaveBeenCalledWith('admin.accounts.syncUpstreamModelsMetadataIncomplete')
+      expect(vm.antigravityModelMappings).toContainEqual({ from: 'fresh-model', to: 'fresh-model' })
+
+      const mappingsBefore = vm.antigravityModelMappings.length
+      syncModelsMock.mockResolvedValueOnce({ models: ['gemini-2.5-flash'] })
+      await vm.syncAntigravityUpstreamModels()
+      expect(vm.antigravityModelMappings).toHaveLength(mappingsBefore)
+
+      syncModelsMock.mockRejectedValueOnce(new Error('sync offline'))
+      await vm.syncAntigravityUpstreamModels()
+      expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.syncUpstreamModelsError')
+      expect(vm.isSyncingAntigravityUpstream).toBe(false)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('reads object endpoint capabilities, keeps the last capability checked, and rejects invalid saved status', async () => {
+    const account = buildAccount()
+    account.credentials.openai_capabilities = {
+      chat_completions: true,
+      embeddings: false,
+      seedance: true
+    }
+    updateAccountMock.mockResolvedValue(account)
+    const wrapper = mountModal(account)
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      expect(vm.openAIEndpointCapabilities).toEqual(['chat_completions', 'seedance'])
+      vm.form.status = 'invalid'
+      await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+      await flushPromises()
+      expect(showErrorMock).toHaveBeenCalledWith('admin.accounts.pleaseSelectStatus')
+      expect(updateAccountMock).not.toHaveBeenCalled()
+
+      vm.form.status = 'active'
+      vm.openAIEndpointCapabilities = ['chat_completions']
+      await nextTick()
+      const chat = wrapper.get('[data-testid="openai-endpoint-capability-chat_completions"]')
+      await chat.setValue(false)
+      expect(vm.openAIEndpointCapabilities).toEqual(['chat_completions'])
+      expect((chat.element as HTMLInputElement).checked).toBe(true)
+
+      await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+      await flushPromises()
+      expect(updateAccountMock).toHaveBeenCalledOnce()
+      expect(updateAccountMock.mock.calls[0]?.[1]?.credentials?.openai_capabilities).toEqual(['chat_completions'])
+    } finally {
+      wrapper.unmount()
+    }
+
+    const fallbackWrapper = mountModal({
+      ...buildAccount(),
+      credentials: { api_key: 'sk-test', openai_capabilities: { chat_completions: false } }
+    })
+    try {
+      await flushPromises()
+      expect((fallbackWrapper.vm as any).openAIEndpointCapabilities).toEqual(['chat_completions', 'embeddings'])
+    } finally {
+      fallbackWrapper.unmount()
     }
   })
 })

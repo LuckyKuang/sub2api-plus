@@ -768,4 +768,95 @@ describe('BatchImageGuideView', () => {
     expect(mocks.showError).toHaveBeenLastCalledWith('delete rejected')
     failedWrapper.unmount()
   })
+
+  it('covers prompt popovers, selection toggles, downloads, filter cleanup and error mappers', async () => {
+    vi.useFakeTimers()
+    const wrapper = mountView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+
+    expect(vm.isSuccessfulImageItem({ status: 'succeeded', image_count: 1 })).toBe(true)
+    expect(vm.isSuccessfulImageItem({ status: 'success', image_count: 2 })).toBe(true)
+    expect(vm.isSuccessfulImageItem({ status: 'failed', image_count: 1 })).toBe(false)
+    expect(vm.isSuccessfulImageItem({ status: 'succeeded', image_count: 0 })).toBe(false)
+    expect(vm.retrySourceCustomID('item_retry_abc_retry_def')).toBe('item')
+    expect(vm.retrySourceCustomID('')).toBe('')
+    expect(vm.batchImageErrorReference({ code: 'E1', requestId: 'r1' })).toBe('（batchImage.messages.errorCodeRef, batchImage.messages.requestIdRef）')
+    expect(vm.batchImageErrorReference({ status: 500 })).toBe('（batchImage.messages.httpStatusRef）')
+    expect(vm.batchImageErrorReference({})).toBe('')
+    expect(vm.batchImagePlainError('plain')).toBe('plain')
+    expect(vm.batchImageAdminError('base', {})).toBe('base batchImage.messages.adminReference')
+    expect(vm.batchImageErrorMessage({ code: 'API_KEY_REQUIRED' }, 'fallback')).toBe('batchImage.messages.authRequired')
+    expect(vm.batchImageErrorMessage({ code: '401' }, 'fallback')).toBe('batchImage.messages.authRequired')
+    expect(vm.batchImageErrorMessage({ code: 'BATCH_IMAGE_NO_ACCOUNT_AVAILABLE' }, 'fallback')).toContain('batchImage.messages.adminReference')
+    expect(vm.batchImageErrorMessage({ message: 'unsupported batch image provider' }, 'fallback')).toContain('batchImage.messages.adminReference')
+    expect(vm.batchImageErrorMessage({ code: 'BATCH_IMAGE_VERTEX_GCS_BUCKET_MISSING' }, 'fallback')).toContain('batchImage.messages.adminReference')
+    expect(vm.batchImageErrorMessage({ code: 'BATCH_IMAGE_PROVIDER_SUBMIT_FAILED' }, 'fallback')).toContain('batchImage.messages.adminReference')
+    expect(vm.batchImageErrorMessage({ code: 'BATCH_IMAGE_QUEUE_FAILED' }, 'fallback')).toContain('batchImage.messages.adminReference')
+    expect(vm.batchImageErrorMessage({ code: 'BATCH_IMAGE_BILLING_HOLD_FAILED' }, 'fallback')).toContain('batchImage.messages.adminReference')
+    expect(vm.batchImageErrorMessage({ code: 'BATCH_IMAGE_GROUP_DISABLED' }, 'fallback')).toBe('batchImage.messages.groupDisabled')
+    expect(vm.batchImageErrorMessage({ code: 'BATCH_IMAGE_SETTLEMENT_PRICING_MISSING' }, 'fallback')).toContain('batchImage.messages.adminReference')
+    expect(vm.batchImageErrorMessage({ code: 'BATCH_IMAGE_INSUFFICIENT_BALANCE' }, 'fallback')).toBe('batchImage.messages.insufficientBalance')
+    expect(vm.batchImageErrorMessage({ code: 'BATCH_IMAGE_INVALID_MODEL' }, 'fallback')).toBe('batchImage.messages.invalidModel')
+    expect(vm.batchImageErrorMessage({ code: 'BATCH_IMAGE_IDEMPOTENCY_CONFLICT' }, 'fallback')).toBe('batchImage.messages.idempotencyConflict')
+    expect(vm.batchImageErrorMessage({ code: 'BATCH_IMAGE_RESULT_MISSING' }, 'fallback')).toContain('batchImage.messages.adminReference')
+    expect(vm.batchImageErrorMessage({ code: 'BATCH_IMAGE_ITEM_FAILED' }, 'fallback')).toBe('batchImage.messages.itemFailed')
+    expect(vm.batchImageErrorMessage({ code: 'BATCH_IMAGE_DOWNLOAD_LIMITED' }, 'fallback')).toBe('batchImage.messages.downloadLimited')
+    expect(vm.batchImageErrorMessage({ message: 'other failure' }, 'fallback')).toContain('other failure')
+    expect(vm.batchImageErrorMessage({}, 'fallback')).toBe('fallback')
+
+    vm.promptRows = [
+      { localId: 'a', custom_id: 'c1', prompt: 'one', output_count: 1, reference_images: [] },
+      { localId: 'b', custom_id: 'c2', prompt: 'two', output_count: 1, reference_images: [] },
+    ]
+    vm.removePromptRow(0)
+    expect(vm.promptRows.map((row: any) => row.custom_id)).toEqual(['c2'])
+    vm.referenceImageDrafts = [{ id: 'r1' }, { id: 'r2' }]
+    vm.removeReferenceImageDraft(0)
+    expect(vm.referenceImageDrafts).toEqual([{ id: 'r2' }])
+
+    vm.batchJobs = [
+      { ...job({ id: 'p1' }), api_key_id: 1, is_child: false },
+      { ...job({ id: 'c1', parent_batch_id: 'p1' }), api_key_id: 1, is_child: true },
+      { ...job({ id: 'p2' }), api_key_id: 1, is_child: false },
+    ]
+    vm.expandedParentIds = new Set(['p1'])
+    vm.toggleAllVisible(true)
+    expect(vm.selectedJobIds).toEqual(new Set(['p1', 'c1', 'p2']))
+    vm.toggleAllVisible(false)
+    expect(vm.selectedJobIds).toEqual(new Set())
+
+    const target = document.createElement('button')
+    document.body.appendChild(target)
+    vm.schedulePromptPopoverOpen({ currentTarget: target }, 'prompt text')
+    vi.advanceTimersByTime(520)
+    expect(vm.promptPopover.visible).toBe(true)
+    expect(vm.promptPopover.text).toBe('prompt text')
+    vm.schedulePromptPopoverClose()
+    vi.advanceTimersByTime(180)
+    expect(vm.promptPopover.visible).toBe(false)
+    vm.schedulePromptPopoverOpen({ currentTarget: null }, 'text')
+    vm.schedulePromptPopoverOpen({ currentTarget: target }, '')
+    vm.closePromptPopover()
+    target.remove()
+
+    vm.currentJob = job({ id: 'p1', status: 'completed', success_count: 1 })
+    mocks.downloadJob.mockResolvedValueOnce(new Blob(['zip']))
+    await vm.downloadSelected()
+    expect(mocks.downloadJob).toHaveBeenCalledWith('key-1', 'p1')
+    expect(mocks.saveBlob).toHaveBeenCalled()
+
+    mocks.listKeys.mockResolvedValueOnce({ items: [apiKey(1)], total: 1 })
+    vm.filters.apiKeyId = '999'
+    await vm.loadApiKeys()
+    expect(vm.filters.apiKeyId).toBe('')
+
+    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    mocks.listKeys.mockRejectedValueOnce(new Error('keys failed'))
+    await vm.loadApiKeys()
+    expect(mocks.showError).toHaveBeenCalledWith('keys failed')
+    consoleWarn.mockRestore()
+    vi.useRealTimers()
+    wrapper.unmount()
+  })
 })

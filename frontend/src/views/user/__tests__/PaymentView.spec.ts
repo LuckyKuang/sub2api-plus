@@ -1595,4 +1595,29 @@ describe('PaymentView payment completion and checkout recovery', () => {
     expect(routerPush).toHaveBeenCalledWith(expect.objectContaining({ path: '/payment/result' }))
     ready.unmount()
   })
+
+  it('covers expiry helpers, peak-rate labels and renewal modal closing', async () => {
+    const wrapper = await mountSubscriptionConfirm()
+    try {
+      const vm = wrapper.vm as any
+      expect(vm.getDaysRemaining('2000-01-01T00:00:00Z')).toBe(0)
+      expect(vm.getDaysRemaining(new Date(Date.now() + 86400000 * 2).toISOString())).toBe(2)
+      expect(vm.subscriptionHasPeakRate({ group: null })).toBe(false)
+      expect(vm.subscriptionHasPeakRate({ group: { peak_rate_enabled: true, peak_start: '14:00', peak_end: '18:00', peak_rate_multiplier: 2 } })).toBe(true)
+      appStoreState.setPublicSettings({ server_utc_offset: '+08:00' })
+      await flushPromises()
+      expect(vm.subscriptionPeakRateLabel({ group: { peak_rate_enabled: true, peak_start: '14:00', peak_end: '18:00', peak_rate_multiplier: 2 } })).toBe('14:00-18:00 ×2 (UTC+08:00)')
+      expect(vm.subscriptionPeakRateLabel({ group: null })).toBe('')
+      expect(vm.planPeakRateLabel({ peak_rate_enabled: true, peak_start: '09:00', peak_end: '12:00' })).toBe('09:00-12:00 ×1 (UTC+08:00)')
+      expect(vm.planPeakRateLabel({})).toBe('')
+
+      vm.showRenewalModal = true
+      vm.renewGroupId = 7
+      vm.closeRenewalModal()
+      expect(vm.showRenewalModal).toBe(false)
+      expect(vm.renewGroupId).toBeNull()
+    } finally {
+      wrapper.unmount()
+    }
+  })
 })
