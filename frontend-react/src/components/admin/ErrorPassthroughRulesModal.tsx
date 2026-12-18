@@ -415,8 +415,8 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                             <input className="h-3.5 w-3.5 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                               type="checkbox"
                               value={platform.value}
-                              checked={chkChecked(form.platforms, platform.value, undefined)}
-                              onChange={($event: any) => { form.platforms = chkNext(form.platforms, platform.value, $event.target.checked, undefined, undefined) as any }} />
+                              checked={form.platforms.includes(platform.value)}
+                              onChange={($event: any) => { form.platforms = $event.target.checked ? [...form.platforms, platform.value] : form.platforms.filter((value: string) => value !== platform.value) }} />
                             <span className="text-xs surface-muted">{platform.label}</span>
                           </label>))}
                       </div>

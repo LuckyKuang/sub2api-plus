@@ -39,6 +39,11 @@ vi.mock('@/views/admin/ops/components/OpsDashboardHeader', () => ({ default: (pr
   <button onClick={props.onRefresh}>refresh dashboard</button>
   <button onClick={() => props.onOpenRequestDetails({ title: 'Requests', sort: 'ttft_desc' })}>open request list</button>
   <button onClick={() => props.onOpenErrorDetails('upstream')}>open upstream errors</button>
+  <button onClick={() => props.onUpdatePlatform('openai')}>platform openai</button>
+  <button onClick={props.onOpenSettings}>open settings</button>
+  <button onClick={props.onOpenAlertRules}>open alert rules</button>
+  <button onClick={props.onEnterFullscreen}>enter fullscreen</button>
+  <button onClick={props.onExitFullscreen}>exit fullscreen</button>
   {props.navigation}{props.panels}{props.children}
 </div> }))
 vi.mock('@/views/admin/ops/components/OpsConcurrencyCard', () => ({ default: () => null }))
@@ -50,8 +55,8 @@ vi.mock('@/views/admin/ops/components/OpsErrorTrendChart', () => ({ default: () 
 vi.mock('@/views/admin/ops/components/OpsOpenAITokenStatsCard', () => ({ default: () => null }))
 vi.mock('@/views/admin/ops/components/OpsAlertEventsCard', () => ({ default: () => null }))
 vi.mock('@/views/admin/ops/components/OpsSystemLogTable', () => ({ default: () => null }))
-vi.mock('@/views/admin/ops/components/OpsAlertRulesCard', () => ({ default: () => null }))
-vi.mock('@/views/admin/ops/components/OpsSettingsDialog', () => ({ default: () => null }))
+vi.mock('@/views/admin/ops/components/OpsAlertRulesCard', () => ({ default: () => <div>alert rules card</div> }))
+vi.mock('@/views/admin/ops/components/OpsSettingsDialog', () => ({ default: ({ show, onSaved }: { show: boolean; onSaved: () => void }) => show ? <div>settings dialog<button onClick={onSaved}>save settings</button></div> : null }))
 vi.mock('@/views/admin/ops/components/OpsErrorDetailsModal', () => ({ default: (props: { show: boolean; errorType: string; resumeState: boolean; onUpdateShow: (show: boolean) => void; onOpenErrorDetail: (id: number) => void }) => props.show ? <div>
   <div>error list:{props.errorType}:resume:{String(props.resumeState)}</div>
   <button onClick={() => props.onOpenErrorDetail(9)}>open selected error</button>
@@ -82,6 +87,8 @@ beforeEach(() => {
   api.thresholds.mockResolvedValue(null)
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
 })
+
+function mocksSettingsOnSaved() { return undefined }
 
 describe('OpsDashboardView lifecycle', () => {
   it('redirects to settings and performs no dashboard reads when Ops monitoring is disabled', async () => {
@@ -147,4 +154,60 @@ describe('OpsDashboardView lifecycle', () => {
     expect(params).not.toHaveProperty('start_time')
     expect(params).not.toHaveProperty('end_time')
   })
+
+  it('opens settings and alert rules, exits fullscreen on Escape and syncs filter changes to the route', async () => {
+    render(<OpsDashboardView />)
+    await screen.findByTestId('dashboard-header')
+    fireEvent.click(screen.getByRole('button', { name: 'open settings' }))
+    expect(screen.getByText('settings dialog')).toBeInTheDocument()
+    mocksSettingsOnSaved()
+    fireEvent.click(screen.getByRole('button', { name: 'save settings' }))
+    await waitFor(() => expect(api.snapshot.mock.calls.length).toBeGreaterThanOrEqual(2))
+    fireEvent.click(screen.getByRole('button', { name: 'open alert rules' }))
+    expect(await screen.findByText('alert rules card')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'enter fullscreen' }))
+    expect(runtime.replace).toHaveBeenCalledWith({ query: { fullscreen: '1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'exit fullscreen' }))
+    expect(runtime.replace).toHaveBeenLastCalledWith({ query: {} })
+
+    fireEvent.click(screen.getByRole('button', { name: 'platform openai' }))
+    await waitFor(() => expect(runtime.replace).toHaveBeenLastCalledWith({ query: { platform: 'openai' } }), { timeout: 1500 })
+    act(() => { routeQuery.value = { ...routeQuery.value, platform: 'gemini' } })
+    await waitFor(() => expect(api.snapshot).toHaveBeenLastCalledWith(expect.objectContaining({ platform: 'gemini' }), expect.anything()))
+  })
+
+  it('exits fullscreen with Escape, switches workspace tabs and reports deferred panel failures', async () => {
+    routeQuery.value = { fullscreen: '1' }
+    api.latency.mockRejectedValueOnce(new Error('latency down'))
+    api.distribution.mockRejectedValueOnce(new Error('distribution down'))
+    api.thresholds.mockRejectedValueOnce(new Error('thresholds down'))
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { container } = render(<OpsDashboardView />)
+    await screen.findByTestId('dashboard-header')
+    expect(container.querySelector('.min-h-screen')).not.toBeNull()
+    await waitFor(() => expect(notices.showError).toHaveBeenCalledWith('latency down'))
+    expect(notices.showError).toHaveBeenCalledWith('distribution down')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(runtime.replace).toHaveBeenCalledWith({ query: {} })
+    expect(screen.queryByText('settings dialog')).toBeNull()
+
+    const alertsTab = screen.getByRole('tab', { name: 'workspace.alerts' })
+    fireEvent.click(alertsTab)
+    expect(screen.getByTestId('ops-panel-alerts')).not.toHaveStyle({ display: 'none' })
+    fireEvent.click(screen.getByRole('tab', { name: 'workspace.systemLogs' }))
+    expect(screen.getByTestId('ops-panel-logs')).not.toHaveStyle({ display: 'none' })
+    fireEvent.click(screen.getByRole('tab', { name: 'workspace.opsMonitoring' }))
+  })
+
+  it('falls back when advanced settings fail and exposes open error details deep links', async () => {
+    api.advanced.mockRejectedValueOnce(new Error('advanced offline'))
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    render(<OpsDashboardView />)
+    await screen.findByTestId('dashboard-header')
+    expect(api.snapshot).toHaveBeenCalled()
+    expect(api.thresholds).toHaveBeenCalled()
+    routeQuery.value = { open_alert_rules: '1', open_error_details: 'true', error_type: 'upstream' }
+    await waitFor(() => expect(screen.getByText('error list:upstream:resume:false')).toBeInTheDocument())
+  })
+
 })
