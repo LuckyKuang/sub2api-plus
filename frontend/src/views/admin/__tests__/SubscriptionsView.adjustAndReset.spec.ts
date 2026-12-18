@@ -2,24 +2,29 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import SubscriptionsView from '../SubscriptionsView.vue'
 
-const { list, getById, getProgress, extend, resetQuota, showError, publicSettings } = vi.hoisted(() => ({
+const { list, getById, getProgress, extend, resetQuota, revoke, restore, searchUsers, showError, showSuccess, publicSettings } = vi.hoisted(() => ({
   list: vi.fn(),
   getById: vi.fn(),
   getProgress: vi.fn(),
   extend: vi.fn(),
   resetQuota: vi.fn(),
+  revoke: vi.fn(),
+  restore: vi.fn(),
+  searchUsers: vi.fn(),
   showError: vi.fn(),
+  showSuccess: vi.fn(),
   publicSettings: { server_timezone: 'UTC' as string | undefined }
 }))
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
-    subscriptions: { list, getById, getProgress, extend, resetQuota },
+    subscriptions: { list, getById, getProgress, extend, resetQuota, revoke, restore },
     groups: { getAll: vi.fn().mockResolvedValue([]) },
-    users: { list: vi.fn().mockResolvedValue({ items: [] }) }
+    users: { list: vi.fn().mockResolvedValue({ items: [] }) },
+    usage: { searchUsers }
   }
 }))
-vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError, showSuccess: vi.fn(), cachedPublicSettings: publicSettings }) }))
+vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError, showSuccess, cachedPublicSettings: publicSettings }) }))
 vi.mock('vue-i18n', async () => ({
   ...await vi.importActual<typeof import('vue-i18n')>('vue-i18n'),
   useI18n: () => ({ t: (key: string) => key })
@@ -91,6 +96,11 @@ beforeEach(async () => {
   getProgress.mockResolvedValue(null)
   extend.mockResolvedValue({})
   resetQuota.mockResolvedValue({})
+  revoke.mockReset().mockResolvedValue({})
+  restore.mockReset().mockResolvedValue({})
+  searchUsers.mockReset().mockResolvedValue([])
+  showError.mockReset()
+  showSuccess.mockReset()
   wrapper = mountView()
   await flushPromises()
 })
@@ -342,5 +352,129 @@ describe('subscription adjust and reset dialogs', () => {
     await wrapper.get('#extend-subscription-form').trigger('submit')
     await flushPromises()
     expect(extend).toHaveBeenCalledWith(1, { weekly_reset_at: weeklyReset.toISOString() })
+  })
+
+  it('revokes and restores subscriptions with failure retention and refresh', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const vm = wrapper.vm as any
+    await wrapper.findAll('button').find(button => button.text().includes('admin.subscriptions.revoke'))!.trigger('click')
+    expect(vm.showRevokeDialog).toBe(true)
+    expect(vm.revokingSubscription).toEqual(rows[0])
+
+    revoke.mockRejectedValueOnce({ response: { data: { detail: 'revoke denied' } } })
+    await vm.confirmRevoke()
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('revoke denied')
+    expect(vm.showRevokeDialog).toBe(true)
+    expect(vm.revokingSubscription).toEqual(rows[0])
+
+    const callsBefore = list.mock.calls.length
+    revoke.mockResolvedValueOnce({})
+    await vm.confirmRevoke()
+    await flushPromises()
+    expect(revoke).toHaveBeenLastCalledWith(1)
+    expect(showSuccess).toHaveBeenLastCalledWith('admin.subscriptions.subscriptionRevoked')
+    expect(vm.showRevokeDialog).toBe(false)
+    expect(vm.revokingSubscription).toBeNull()
+    expect(list.mock.calls.length).toBeGreaterThan(callsBefore)
+
+    list.mockResolvedValueOnce({ items: [{ ...rows[0], status: 'revoked' }], total: 1, pages: 1 })
+    await vm.loadSubscriptions()
+    await flushPromises()
+    await wrapper.findAll('button').find(button => button.text().includes('admin.subscriptions.restore'))!.trigger('click')
+    expect(vm.showRestoreDialog).toBe(true)
+    restore.mockRejectedValueOnce({ response: { data: { detail: 'restore denied' } } })
+    await vm.confirmRestore()
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('restore denied')
+    expect(vm.showRestoreDialog).toBe(true)
+    expect(vm.restoringSubscription?.id).toBe(1)
+
+    restore.mockResolvedValueOnce({})
+    await vm.confirmRestore()
+    await flushPromises()
+    expect(restore).toHaveBeenLastCalledWith(1)
+    expect(showSuccess).toHaveBeenLastCalledWith('admin.subscriptions.subscriptionRestored')
+    expect(vm.showRestoreDialog).toBe(false)
+    expect(vm.restoringSubscription).toBeNull()
+    consoleError.mockRestore()
+  })
+
+  it('persists column visibility and user display mode and opens the guide', async () => {
+    localStorage.clear()
+    const vm = wrapper.vm as any
+    await wrapper.get('button[title="admin.users.columnSettings"]').trigger('click')
+    const menu = wrapper.get('button[title="admin.users.columnSettings"]').element.parentElement!
+    const clickOption = async (label: string) => {
+      const button = Array.from(menu.querySelectorAll('button')).find(item => item.textContent?.includes(label))!
+      ;(button as HTMLButtonElement).click()
+      await flushPromises()
+    }
+    await clickOption('admin.users.columns.username')
+    expect(vm.userColumnMode).toBe('username')
+    expect(localStorage.getItem('subscription-user-column-mode')).toBe('username')
+    expect(vm.columns[0].label).toBe('admin.users.columns.username')
+
+    await clickOption('admin.subscriptions.columns.usage')
+    expect(JSON.parse(localStorage.getItem('subscription-hidden-columns')!)).toContain('usage')
+    expect(vm.columns.map((column: any) => column.key)).not.toContain('usage')
+
+    await wrapper.get('button[title="admin.subscriptions.guide.showGuide"]').trigger('click')
+    expect(vm.showGuideModal).toBe(true)
+    expect(vm.guideActionRows.map((row: any) => row.action)).toEqual([
+      'admin.subscriptions.guide.actions.adjust',
+      'admin.subscriptions.guide.actions.resetQuota',
+      'admin.subscriptions.guide.actions.revoke',
+    ])
+    vm.showGuideModal = false
+
+    wrapper.unmount()
+    wrapper = mountView()
+    await flushPromises()
+    const reloaded = wrapper.vm as any
+    expect(reloaded.userColumnMode).toBe('username')
+    expect(reloaded.columns.map((column: any) => column.key)).not.toContain('usage')
+  })
+
+  it('debounces filter user search, selects a user and clears the active filter', async () => {
+    vi.useFakeTimers()
+    try {
+      const vm = wrapper.vm as any
+      searchUsers.mockResolvedValue([{ id: 11, email: 'alice@example.com' }])
+      const input = wrapper.get('input[placeholder="admin.users.searchUsersShort"]')
+      await input.trigger('focus')
+      await input.setValue('  alice  ')
+      await vi.advanceTimersByTimeAsync(299)
+      expect(searchUsers).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      await flushPromises()
+      expect(searchUsers).toHaveBeenCalledWith('alice')
+      expect(vm.filterUserResults).toEqual([{ id: 11, email: 'alice@example.com' }])
+
+      await wrapper.findAll('button').find(button => button.text().includes('alice@example.com'))!.trigger('click')
+      await flushPromises()
+      expect(vm.selectedFilterUser).toEqual({ id: 11, email: 'alice@example.com' })
+      expect(vm.filters.user_id).toBe(11)
+      expect((input.element as HTMLInputElement).value).toBe('alice@example.com')
+      expect(list).toHaveBeenLastCalledWith(1, expect.any(Number), expect.objectContaining({ user_id: 11 }), expect.any(Object))
+
+      const callsBefore = list.mock.calls.length
+      await wrapper.get('button[title="common.clear"]').trigger('click')
+      await flushPromises()
+      expect(vm.selectedFilterUser).toBeNull()
+      expect(vm.filters.user_id).toBeNull()
+      expect((input.element as HTMLInputElement).value).toBe('')
+      expect(list.mock.calls.length).toBeGreaterThan(callsBefore)
+      expect(list).toHaveBeenLastCalledWith(1, expect.any(Number), expect.objectContaining({ user_id: undefined }), expect.any(Object))
+
+      searchUsers.mockResolvedValueOnce([])
+      await input.setValue('bob')
+      await vi.advanceTimersByTimeAsync(300)
+      await flushPromises()
+      expect(searchUsers).toHaveBeenLastCalledWith('bob')
+      expect(vm.filterUserResults).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

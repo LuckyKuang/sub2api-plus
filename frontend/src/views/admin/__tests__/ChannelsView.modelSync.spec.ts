@@ -182,4 +182,94 @@ describe('ChannelsView pricing model sync', () => {
     expect(showError).not.toHaveBeenCalled()
     wrapper.unmount()
   })
+
+  it('debounces search and resets pagination on page size, page and sort changes', async () => {
+    vi.useFakeTimers()
+    try {
+      const wrapper = mountView()
+      await flushPromises()
+      const vm = wrapper.vm as any
+      const search = wrapper.get('input[placeholder="admin.channels.searchChannels"]')
+      await search.setValue('  relay  ')
+      await vi.advanceTimersByTimeAsync(299)
+      expect(listChannels).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(1)
+      await flushPromises()
+      expect(listChannels).toHaveBeenLastCalledWith(
+        1,
+        expect.any(Number),
+        expect.objectContaining({ search: '  relay  ', sort_by: 'created_at', sort_order: 'desc' }),
+        { signal: expect.any(AbortSignal) }
+      )
+
+      vm.handlePageChange(3)
+      await flushPromises()
+      expect(listChannels.mock.lastCall[0]).toBe(3)
+      vm.handlePageSizeChange(50)
+      await flushPromises()
+      expect(listChannels.mock.lastCall[0]).toBe(1)
+      expect(listChannels.mock.lastCall[1]).toBe(50)
+      vm.handleSort('name', 'asc')
+      await flushPromises()
+      expect(listChannels).toHaveBeenLastCalledWith(
+        1,
+        50,
+        expect.objectContaining({ sort_by: 'name', sort_order: 'asc' }),
+        { signal: expect.any(AbortSignal) }
+      )
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('manages model mappings, pricing entries, account-stat rules and composite suppliers', async () => {
+    const wrapper = mountView()
+    try {
+      await openDialog(wrapper)
+      await enablePlatform(wrapper, 'anthropic')
+      const vm = wrapper.vm as any
+      const sectionIndex = vm.form.platforms.findIndex((section: any) => section.platform === 'anthropic')
+      const section = vm.form.platforms[sectionIndex]
+
+      vm.addMappingEntry(sectionIndex)
+      vm.addMappingEntry(sectionIndex)
+      expect(Object.keys(section.model_mapping)).toEqual(['model-1', 'model-2'])
+      vm.renameMappingKey(sectionIndex, 'model-1', '  gpt-4o  ')
+      expect(section.model_mapping).toEqual({ 'model-2': '', 'gpt-4o': '' })
+      vm.renameMappingKey(sectionIndex, 'gpt-4o', 'model-2')
+      vm.renameMappingKey(sectionIndex, 'gpt-4o', '   ')
+      expect(section.model_mapping).toEqual({ 'model-2': '', 'gpt-4o': '' })
+      vm.removeMappingEntry(sectionIndex, 'model-2')
+      expect(section.model_mapping).toEqual({ 'gpt-4o': '' })
+
+      vm.addPricingEntry(sectionIndex)
+      vm.addPricingEntry(sectionIndex)
+      expect(section.model_pricing).toHaveLength(2)
+      vm.removePricingEntry(sectionIndex, 0)
+      expect(section.model_pricing).toHaveLength(1)
+
+      vm.addAccountStatsRule(sectionIndex)
+      expect(section.account_stats_pricing_rules).toHaveLength(1)
+      vm.addRulePricingEntry(sectionIndex, 0)
+      expect(section.account_stats_pricing_rules[0].pricing).toHaveLength(1)
+      vm.removeRulePricingEntry(sectionIndex, 0, 0)
+      expect(section.account_stats_pricing_rules[0].pricing).toEqual([])
+      vm.removeAccountStatsRule(sectionIndex, 0)
+      expect(section.account_stats_pricing_rules).toEqual([])
+      expect(vm.getGroupNameById(999)).toBe('#999')
+
+      vm.togglePlatform('composite')
+      vm.selectCompositeSupplier('not-a-platform')
+      expect(vm.compositeSupplier).toBe('openai')
+      vm.selectCompositeSupplier('openai')
+      const composite = vm.form.platforms.find((item: any) => item.platform === 'composite')
+      composite.group_ids = [1, 2]
+      const openai = vm.form.platforms.find((item: any) => item.platform === 'openai')
+      openai.group_ids = [2, 3]
+      expect(vm.sectionGroupIds(openai)).toEqual([2, 3, 1])
+    } finally {
+      wrapper.unmount()
+    }
+  })
 })

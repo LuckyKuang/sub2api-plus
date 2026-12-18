@@ -3428,6 +3428,234 @@ describe("admin SettingsView wechat connect controls", () => {
       }),
     );
   });
+
+  it("normalizes registration email suffix tags through input, paste, keyboard and removal", async () => {
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await openSecurityTab(wrapper);
+      const input = wrapper.get(
+        'input[placeholder="admin.settings.registration.emailSuffixWhitelistPlaceholder"]',
+      );
+      await input.setValue(" @Example.COM ");
+      expect((input.element as HTMLInputElement).value).toBe("example.com");
+      await input.trigger("keydown", { key: "Enter" });
+      expect(vm.registrationEmailSuffixWhitelistTags).toEqual(["example.com"]);
+
+      await input.setValue("foo.com");
+      await input.trigger("blur");
+      expect(vm.registrationEmailSuffixWhitelistTags).toEqual(["example.com", "foo.com"]);
+
+      const paste = new Event("paste", { bubbles: true, cancelable: true });
+      Object.defineProperty(paste, "clipboardData", {
+        value: { getData: () => "bar.com, *.EDU.cn, bar.com, !!!" },
+      });
+      input.element.dispatchEvent(paste);
+      await nextTick();
+      expect(vm.registrationEmailSuffixWhitelistTags).toEqual([
+        "example.com",
+        "foo.com",
+        "bar.com",
+        "*.edu.cn",
+      ]);
+
+      const fooTag = wrapper.findAll("span").find(
+        span => span.text() === "foo.com" && span.find("button").exists(),
+      )!;
+      await fooTag.get("button").trigger("click");
+      expect(vm.registrationEmailSuffixWhitelistTags).toEqual([
+        "example.com",
+        "bar.com",
+        "*.edu.cn",
+      ]);
+
+      await input.setValue("EXAMPLE.com");
+      await input.trigger("keydown", { key: "Enter" });
+      expect(vm.registrationEmailSuffixWhitelistTags).toEqual([
+        "example.com",
+        "bar.com",
+        "*.edu.cn",
+      ]);
+
+      await input.setValue("compose.com");
+      const composing = new KeyboardEvent("keydown", { key: "Enter", bubbles: true });
+      Object.defineProperty(composing, "isComposing", { value: true });
+      input.element.dispatchEvent(composing);
+      await nextTick();
+      expect(vm.registrationEmailSuffixWhitelistTags).toHaveLength(3);
+      await input.setValue("");
+
+      await wrapper.get("form").trigger("submit.prevent");
+      await flushPromises();
+      expect(updateSettings).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          registration_email_suffix_whitelist: ["@example.com", "@bar.com", "*.edu.cn"],
+        }),
+      );
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("fills all OAuth redirect URLs from the configured API base URL", async () => {
+    getSettings.mockResolvedValueOnce({
+      ...baseSettingsResponse,
+      api_base_url: "https://api.example.com/",
+      linuxdo_connect_enabled: true,
+      github_oauth_enabled: true,
+      google_oauth_enabled: true,
+      oidc_connect_enabled: true,
+    });
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await openSecurityTab(wrapper);
+
+      await wrapper.findAll("button").find(button => button.text().includes("admin.settings.linuxdo.quickSetCopy"))!.trigger("click");
+      await wrapper.findAll("button").find(button => button.text().includes("使用当前站点生成并复制"))!.trigger("click");
+      await wrapper.findAll("button").find(button => button.text().includes("admin.settings.oidc.quickSetCopy"))!.trigger("click");
+      const emailButtons = wrapper.findAll("button").filter(button => button.text() === "Generate and copy" || button.text() === "生成并复制");
+      expect(emailButtons).toHaveLength(2);
+      await emailButtons[0].trigger("click");
+      await emailButtons[1].trigger("click");
+      await flushPromises();
+
+      expect(vm.form.linuxdo_connect_redirect_url).toBe("https://api.example.com/api/v1/auth/oauth/linuxdo/callback");
+      expect(vm.form.github_oauth_redirect_url).toBe("https://api.example.com/api/v1/auth/oauth/github/callback");
+      expect(vm.form.google_oauth_redirect_url).toBe("https://api.example.com/api/v1/auth/oauth/google/callback");
+      expect(vm.form.wechat_connect_redirect_url).toBe("https://api.example.com/api/v1/auth/oauth/wechat/callback");
+      expect(vm.form.oidc_connect_redirect_url).toBe("https://api.example.com/api/v1/auth/oauth/oidc/callback");
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("applies beta policy presets and quick patterns and saves cleaned rules", async () => {
+    getBetaPolicySettings.mockResolvedValueOnce({
+      rules: [{
+        beta_token: "context-1m-2025-08-07",
+        action: "filter",
+        scope: "all",
+        error_message: "",
+        model_whitelist: [],
+        fallback_action: "pass",
+      }],
+    });
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await openGatewayTab(wrapper);
+      await wrapper.findAll("button").find(button => button.text().includes("admin.settings.betaPolicy.presetOpusOnly"))!.trigger("click");
+      expect(vm.betaPolicyForm.rules[0]).toMatchObject({
+        action: "pass",
+        model_whitelist: ["claude-opus-4-6"],
+        fallback_action: "filter",
+      });
+      await wrapper.findAll("button").find(button => button.text() === "claude-sonnet-*")!.trigger("click");
+      const betaCard = wrapper.findAll("h2").find(h => h.text().includes("admin.settings.betaPolicy.title"))!.element.closest(".card")!;
+      Array.from(betaCard.querySelectorAll<HTMLButtonElement>("button"))
+        .find(button => button.textContent?.includes("admin.settings.betaPolicy.addModelPattern"))!
+        .click();
+      await nextTick();
+      expect(vm.betaPolicyForm.rules[0].model_whitelist).toEqual(["claude-opus-4-6", "claude-sonnet-*", ""]);
+      Array.from(betaCard.querySelectorAll<HTMLButtonElement>("button"))
+        .find(button => button.textContent?.includes("common.save"))!
+        .click();
+      await flushPromises();
+
+      expect(updateBetaPolicySettings).toHaveBeenCalledWith({
+        rules: [{
+          beta_token: "context-1m-2025-08-07",
+          action: "pass",
+          scope: "all",
+          error_message: "",
+          model_whitelist: ["claude-opus-4-6", "claude-sonnet-*"],
+          fallback_action: "filter",
+          fallback_error_message: undefined,
+        }],
+      });
+      expect(showSuccess).toHaveBeenCalledWith("admin.settings.betaPolicy.saved");
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("adds and saves normalized OpenAI fast policy rules with model patterns", async () => {
+    getSettings.mockResolvedValueOnce({
+      ...baseSettingsResponse,
+      openai_fast_policy_settings: {
+        rules: [{
+          service_tier: "priority",
+          action: "filter",
+          scope: "all",
+          user_ids: [1],
+          error_message: "",
+          model_whitelist: [],
+          fallback_action: "pass",
+          fallback_error_message: "",
+        }],
+      },
+    });
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await openGatewayTab(wrapper);
+      expect(wrapper.text()).toContain("全部模型");
+      expect(wrapper.text()).toContain("过滤");
+
+      await wrapper.findAll("button").find(button => button.text().includes("admin.settings.openaiFastPolicy.addRule"))!.trigger("click");
+      expect(vm.openaiFastPolicyForm.rules).toHaveLength(2);
+      await wrapper.findAll("button").find(button => button.text().includes("admin.settings.openaiFastPolicy.addModelPattern"))!.trigger("click");
+      const patternInput = wrapper.get('input[placeholder="admin.settings.openaiFastPolicy.modelPatternPlaceholder"]');
+      await patternInput.setValue(" gpt-5* ");
+      vm.addOpenAIFastPolicyModelPattern(vm.openaiFastPolicyForm.rules[0]);
+      await nextTick();
+
+      Object.assign(vm.openaiFastPolicyForm.rules[1], {
+        service_tier: "priority",
+        action: "block",
+        scope: "oauth",
+        user_ids: [7],
+        error_message: "fast blocked",
+        fallback_action: "pass",
+      });
+
+      await wrapper.get("form").trigger("submit.prevent");
+      await flushPromises();
+      expect(updateSettings).toHaveBeenLastCalledWith(expect.objectContaining({
+        openai_fast_policy_settings: {
+          rules: [
+            {
+              service_tier: "priority",
+              action: "filter",
+              scope: "all",
+              user_ids: [1],
+              error_message: undefined,
+              model_whitelist: ["gpt-5*"],
+              fallback_action: "pass",
+              fallback_error_message: undefined,
+            },
+            {
+              service_tier: "priority",
+              action: "block",
+              scope: "oauth",
+              user_ids: [7],
+              error_message: "fast blocked",
+              model_whitelist: undefined,
+              fallback_action: undefined,
+              fallback_error_message: undefined,
+            },
+          ],
+        },
+      }));
+    } finally {
+      wrapper.unmount();
+    }
+  });
 });
 
 describe("admin SettingsView platform quota matrix", () => {

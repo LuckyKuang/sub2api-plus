@@ -5,13 +5,17 @@ import { chooseSelect, openSelect } from '@/__tests__/helpers/select'
 
 import RedeemView from '../RedeemView.vue'
 
-const { listRedeemCodes, batchUpdateRedeemCodes, generateCodes, getPlans, getAllGroups, showSuccess, showError, showInfo } =
+const { listRedeemCodes, batchUpdateRedeemCodes, generateCodes, getPlans, getAllGroups, deleteRedeemCode, batchDeleteRedeemCodes, exportRedeemCodes, copyToClipboard, showSuccess, showError, showInfo } =
   vi.hoisted(() => ({
     listRedeemCodes: vi.fn(),
     batchUpdateRedeemCodes: vi.fn(),
     generateCodes: vi.fn(),
     getPlans: vi.fn(),
     getAllGroups: vi.fn(),
+    deleteRedeemCode: vi.fn(),
+    batchDeleteRedeemCodes: vi.fn(),
+    exportRedeemCodes: vi.fn(),
+    copyToClipboard: vi.fn(),
     showSuccess: vi.fn(),
     showError: vi.fn(),
     showInfo: vi.fn()
@@ -22,10 +26,10 @@ vi.mock('@/api/admin', () => ({
     redeem: {
       list: listRedeemCodes,
       generate: generateCodes,
-      delete: vi.fn(),
-      batchDelete: vi.fn(),
+      delete: deleteRedeemCode,
+      batchDelete: batchDeleteRedeemCodes,
       batchUpdate: batchUpdateRedeemCodes,
-      exportCodes: vi.fn()
+      exportCodes: exportRedeemCodes
     },
     groups: {
       getAll: getAllGroups
@@ -47,7 +51,7 @@ vi.mock('@/stores/app', () => ({
 
 vi.mock('@/composables/useClipboard', () => ({
   useClipboard: () => ({
-    copyToClipboard: vi.fn()
+    copyToClipboard
   })
 }))
 
@@ -141,6 +145,10 @@ describe('admin RedeemView', () => {
     showInfo.mockReset()
     generateCodes.mockReset()
     getPlans.mockReset()
+    deleteRedeemCode.mockReset().mockResolvedValue({})
+    batchDeleteRedeemCodes.mockReset().mockResolvedValue({ deleted: 2 })
+    exportRedeemCodes.mockReset().mockResolvedValue(new Blob(['code'], { type: 'text/csv' }))
+    copyToClipboard.mockReset().mockResolvedValue(true)
     generateCodes.mockResolvedValue([])
     getPlans.mockResolvedValue({ data: [{ id: 7, name: 'Frozen plan', price: 25, currency: 'USD', for_sale: false }] })
 
@@ -313,5 +321,276 @@ describe('admin RedeemView', () => {
     await flushPromises()
     expect(batchUpdateRedeemCodes).toHaveBeenCalledTimes(2)
     expect(showSuccess).toHaveBeenCalledWith('admin.redeem.batchUpdateSuccess')
+  })
+
+  it('requires a selected code and at least one batch field before submitting', async () => {
+    const wrapper = renderView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+    vm.openBatchUpdateDialog()
+    expect(showInfo).toHaveBeenLastCalledWith('admin.redeem.selectCodesFirst')
+    expect(vm.showBatchUpdateDialog).toBe(false)
+
+    await wrapper.findAll('[data-test="select-code"]')[0].setValue(true)
+    await wrapper.get('[data-test="batch-update-open"]').trigger('click')
+    await flushPromises()
+    expect(vm.showBatchUpdateDialog).toBe(true)
+    await wrapper.get('[data-test="batch-update-form"]').trigger('submit')
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('admin.redeem.noBatchFieldsSelected')
+    expect(batchUpdateRedeemCodes).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('submits cleared and custom expiry dates plus group assignments with validation', async () => {
+    const wrapper = renderView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+    await wrapper.findAll('[data-test="select-code"]')[0].setValue(true)
+    await wrapper.get('[data-test="batch-update-open"]').trigger('click')
+    await flushPromises()
+
+    vm.batchUpdateForm.update_expires_at = true
+    vm.batchUpdateForm.expires_mode = 'custom'
+    vm.batchUpdateForm.expires_at_local = 'not-a-date'
+    await wrapper.get('[data-test="batch-update-form"]').trigger('submit')
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('admin.redeem.expiryDateRequired')
+    expect(batchUpdateRedeemCodes).not.toHaveBeenCalled()
+
+    vm.batchUpdateForm.expires_at_local = '2026-08-09T12:30'
+    vm.batchUpdateForm.update_group_id = true
+    vm.batchUpdateForm.group_id = null
+    await wrapper.get('[data-test="batch-update-form"]').trigger('submit')
+    await flushPromises()
+    const fields = batchUpdateRedeemCodes.mock.calls[0][1]
+    expect(fields.group_id).toBeNull()
+    expect(new Date(fields.expires_at).getTime()).toBe(new Date('2026-08-09T12:30').getTime())
+    expect(vm.showBatchUpdateDialog).toBe(false)
+    expect(vm.selectedCodeIds.size).toBe(0)
+
+    await wrapper.findAll('[data-test="select-code"]')[0].setValue(true)
+    await wrapper.get('[data-test="batch-update-open"]').trigger('click')
+    await flushPromises()
+    vm.batchUpdateForm.update_expires_at = true
+    vm.batchUpdateForm.expires_mode = 'clear'
+    await wrapper.get('[data-test="batch-update-form"]').trigger('submit')
+    await flushPromises()
+    expect(batchUpdateRedeemCodes).toHaveBeenLastCalledWith([1], { expires_at: null })
+    wrapper.unmount()
+  })
+
+  it('validates group balance generation boundaries and sends group balance payloads', async () => {
+    const wrapper = renderView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+    vm.showGenerateDialog = true
+    vm.generateForm.type = 'subscription'
+    await vm.handleGenerateCodes()
+    expect(showError).toHaveBeenLastCalledWith('admin.redeem.groupRequired')
+
+    vm.generateForm.type = 'balance'
+    vm.generateForm.balance_purpose = 'group'
+    await vm.handleGenerateCodes()
+    expect(showError).toHaveBeenLastCalledWith('admin.redeem.groupBalanceGroupRequired')
+
+    vm.generateForm.group_id = 7
+    vm.generateForm.group_balance_validity_days = '36600'
+    await vm.handleGenerateCodes()
+    expect(showError).toHaveBeenLastCalledWith('admin.redeem.groupBalanceValidityInvalid')
+
+    vm.generateForm.group_balance_validity_days = '30'
+    vm.generateForm.expiry_option = 'custom'
+    vm.generateForm.custom_expiry_days = 0
+    await vm.handleGenerateCodes()
+    expect(showError).toHaveBeenLastCalledWith('admin.redeem.expiryDaysRequired')
+    expect(generateCodes).not.toHaveBeenCalled()
+
+    vm.generateForm.custom_expiry_days = 7
+    generateCodes.mockResolvedValueOnce([{ id: 1, code: 'GROUP-1' }])
+    await vm.handleGenerateCodes()
+    await flushPromises()
+    expect(generateCodes).toHaveBeenCalledWith(1, 'group_balance', 10, 7, 30, 7, {
+      generate_order: false,
+      affiliate_principal: undefined,
+      affiliate_currency: undefined,
+      order_currency: 'CNY',
+      order_plan_id: null
+    })
+    expect(vm.generatedCodesText).toContain('GROUP-1')
+    expect(vm.showResultDialog).toBe(true)
+    expect(vm.generateForm.expiry_option).toBe('never')
+    wrapper.unmount()
+  })
+
+  it('handles generation failures without losing the dialog or leaking pending state', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const wrapper = renderView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+    vm.showGenerateDialog = true
+    generateCodes.mockRejectedValueOnce({ response: { data: { detail: 'quota denied' } } })
+    await vm.handleGenerateCodes()
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('quota denied')
+    expect(vm.showGenerateDialog).toBe(true)
+    expect(vm.generating).toBe(false)
+
+    generateCodes.mockRejectedValueOnce(new Error('boom'))
+    await vm.handleGenerateCodes()
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('admin.redeem.failedToGenerate')
+    expect(vm.generating).toBe(false)
+    consoleError.mockRestore()
+    wrapper.unmount()
+  })
+
+  it('copies and downloads generated codes, resets copied state and closes the result dialog', async () => {
+    vi.useFakeTimers()
+    const originalCreate = URL.createObjectURL
+    const originalRevoke = URL.revokeObjectURL
+    URL.createObjectURL = vi.fn(() => 'blob:redeem')
+    URL.revokeObjectURL = vi.fn()
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    try {
+      const wrapper = renderView()
+      await flushPromises()
+      const vm = wrapper.vm as any
+      vm.showResultDialog = true
+      vm.generatedCodes = [{ id: 1, code: 'ONE' }, { id: 2, code: 'TWO' }]
+      await wrapper.vm.$nextTick()
+      expect(vm.generatedCodesText).toBe('ONE\nTWO')
+      expect(vm.textareaHeight).toBe('72px')
+
+      copyToClipboard.mockResolvedValueOnce(false)
+      await vm.copyGeneratedCodes()
+      expect(vm.copiedAll).toBe(false)
+      copyToClipboard.mockResolvedValueOnce(true)
+      await vm.copyGeneratedCodes()
+      expect(copyToClipboard).toHaveBeenLastCalledWith('ONE\nTWO', 'admin.redeem.copied')
+      expect(vm.copiedAll).toBe(true)
+      await vi.advanceTimersByTimeAsync(1999)
+      expect(vm.copiedAll).toBe(true)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(vm.copiedAll).toBe(false)
+
+      vm.downloadGeneratedCodes()
+      expect(clickSpy).toHaveBeenCalled()
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:redeem')
+
+      vm.copiedAll = true
+      vm.closeResultDialog()
+      expect(vm.showResultDialog).toBe(false)
+      expect(vm.generatedCodes).toEqual([])
+      expect(vm.copiedAll).toBe(false)
+      wrapper.unmount()
+    } finally {
+      URL.createObjectURL = originalCreate
+      URL.revokeObjectURL = originalRevoke
+      clickSpy.mockRestore()
+    }
+  })
+
+  it('exports filtered codes and reports export failures', async () => {
+    const originalCreate = URL.createObjectURL
+    const originalRevoke = URL.revokeObjectURL
+    URL.createObjectURL = vi.fn(() => 'blob:export')
+    URL.revokeObjectURL = vi.fn()
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    try {
+      const wrapper = renderView()
+      await flushPromises()
+      const vm = wrapper.vm as any
+      vm.filters.type = 'balance'
+      vm.filters.status = 'unused'
+      vm.searchQuery = 'CODE-1'
+      await wrapper.findAll('button').find(button => button.text() === 'admin.redeem.exportCsv')!.trigger('click')
+      await flushPromises()
+      expect(exportRedeemCodes).toHaveBeenCalledWith({
+        type: 'balance',
+        status: 'unused',
+        search: 'CODE-1',
+        sort_by: 'id',
+        sort_order: 'desc'
+      })
+      expect(clickSpy).toHaveBeenCalled()
+      expect(showSuccess).toHaveBeenLastCalledWith('admin.redeem.codesExported')
+
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+      exportRedeemCodes.mockRejectedValueOnce({ response: { data: { detail: 'export denied' } } })
+      await wrapper.findAll('button').find(button => button.text() === 'admin.redeem.exportCsv')!.trigger('click')
+      await flushPromises()
+      expect(showError).toHaveBeenLastCalledWith('export denied')
+      exportRedeemCodes.mockRejectedValueOnce(new Error('offline'))
+      await wrapper.findAll('button').find(button => button.text() === 'admin.redeem.exportCsv')!.trigger('click')
+      await flushPromises()
+      expect(showError).toHaveBeenLastCalledWith('admin.redeem.failedToExport')
+      consoleError.mockRestore()
+      wrapper.unmount()
+    } finally {
+      URL.createObjectURL = originalCreate
+      URL.revokeObjectURL = originalRevoke
+      clickSpy.mockRestore()
+    }
+  })
+
+  it('deletes a single unused code and handles failures', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const wrapper = renderView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+    await wrapper.findAll('button').find(button => button.text() === 'common.delete')!.trigger('click')
+    expect(vm.showDeleteDialog).toBe(true)
+    expect(vm.deletingCode.id).toBe(1)
+    await vm.confirmDelete()
+    await flushPromises()
+    expect(deleteRedeemCode).toHaveBeenCalledWith(1)
+    expect(showSuccess).toHaveBeenLastCalledWith('admin.redeem.codeDeleted')
+    expect(vm.showDeleteDialog).toBe(false)
+    expect(listRedeemCodes.mock.calls.length).toBeGreaterThan(1)
+
+    vm.handleDelete({ id: 2 })
+    deleteRedeemCode.mockRejectedValueOnce({ response: { data: { detail: 'delete denied' } } })
+    await vm.confirmDelete()
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('delete denied')
+    expect(vm.showDeleteDialog).toBe(true)
+    consoleError.mockRestore()
+    wrapper.unmount()
+  })
+
+  it('deletes all unused codes with empty and failure outcomes', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const wrapper = renderView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+    vm.filters.status = 'unused'
+    await wrapper.vm.$nextTick()
+    await wrapper.findAll('button').find(button => button.text() === 'admin.redeem.deleteAllUnused')!.trigger('click')
+    expect(vm.showDeleteUnusedDialog).toBe(true)
+    const callsBefore = listRedeemCodes.mock.calls.length
+    await vm.confirmDeleteUnused()
+    await flushPromises()
+    expect(listRedeemCodes).toHaveBeenCalledWith(1, 1000, { status: 'unused' })
+    expect(batchDeleteRedeemCodes).toHaveBeenCalledWith([1, 2])
+    expect(showSuccess).toHaveBeenLastCalledWith('admin.redeem.codesDeleted')
+    expect(vm.showDeleteUnusedDialog).toBe(false)
+    expect(listRedeemCodes.mock.calls.length).toBeGreaterThan(callsBefore)
+
+    vm.showDeleteUnusedDialog = true
+    listRedeemCodes.mockResolvedValueOnce({ items: [], total: 0, pages: 0 })
+    await vm.confirmDeleteUnused()
+    await flushPromises()
+    expect(showInfo).toHaveBeenLastCalledWith('admin.redeem.noUnusedCodes')
+    expect(vm.showDeleteUnusedDialog).toBe(false)
+
+    vm.showDeleteUnusedDialog = true
+    batchDeleteRedeemCodes.mockRejectedValueOnce({ response: { data: { detail: 'batch denied' } } })
+    await vm.confirmDeleteUnused()
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('batch denied')
+    expect(vm.showDeleteUnusedDialog).toBe(true)
+    consoleError.mockRestore()
+    wrapper.unmount()
   })
 })
