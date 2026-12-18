@@ -900,3 +900,160 @@ describe('EditAccountModal account rendering and parsing parity', () => {
     expect(mocks.update).not.toHaveBeenCalled()
   })
 })
+
+
+describe('EditAccountModal helper and provider boundary coverage', () => {
+  const setup = () => setups.filter(state => typeof state.normalizedGrokMapping === 'function').at(-1)!
+
+  it('reads capability maps, status keys, base URL hints and endpoint toggle guards', () => {
+    const view = modal(account({ platform: 'openai', type: 'apikey', credentials: { api_key: 'sk', openai_capabilities: { chat_completions: true, embeddings: false } } }))
+    const state = setup()
+    expect(state.openAIEndpointCapabilities.value).toEqual(['chat_completions'])
+    state.openAIEndpointCapabilities.value = ['chat_completions']
+    state.toggleOpenAIEndpointCapability('chat_completions', { target: { checked: false } } as never)
+    expect(state.openAIEndpointCapabilities.value).toEqual(['chat_completions'])
+    state.openAIEndpointCapabilities.value = ['chat_completions', 'embeddings']
+    state.openAIResponsesMode.value = 'force_responses'
+    state.toggleOpenAIEndpointCapability('chat_completions', { target: { checked: false } } as never)
+    expect(state.openAIResponsesMode.value).toBe('auto')
+    state.openAIEndpointCapabilities.value = ['chat_completions']
+    state.toggleOpenAIEndpointCapability('embeddings', { target: { checked: true } } as never)
+    expect(state.openAIEndpointCapabilities.value).toEqual(['chat_completions', 'embeddings'])
+    view.unmount()
+
+    const compact = modal(account({ platform: 'openai', extra: { openai_compact_mode: 'force_off', openai_responses_supported: false } }))
+    const compactState = setup()
+    expect(compactState.openAICompactStatusKey.value).toBe('admin.accounts.openai.compactUnsupported')
+    expect(compactState.openAIResponsesStatusKey.value).toBe('admin.accounts.openai.responsesStatusAutoUnsupported')
+    compact.unmount()
+
+    const supported = modal(account({ platform: 'openai', extra: { openai_compact_supported: true, openai_responses_supported: true } }))
+    const supportedState = setup()
+    expect(supportedState.openAICompactStatusKey.value).toBe('admin.accounts.openai.compactSupported')
+    expect(supportedState.openAIResponsesStatusKey.value).toBe('admin.accounts.openai.responsesStatusAutoSupported')
+    supported.unmount()
+
+    const anthropic = modal(account({ platform: 'anthropic', type: 'apikey', credentials: { api_key: 'sk' } }))
+    const anthropicState = setup()
+    expect(anthropicState.openAICompactStatusKey.value).toBe('')
+    expect(anthropicState.baseUrlHint.value).toBe('admin.accounts.baseUrlHint')
+    anthropic.unmount()
+
+    for (const [platform, key] of [
+      ['gemini', 'admin.accounts.gemini.baseUrlHint'],
+      ['grok', ''],
+      ['typesafe', 'admin.accounts.baseUrlHint'],
+      ['kimi', 'admin.accounts.baseUrlHint'],
+    ] as const) {
+      const current = modal(account({ platform, type: 'apikey', credentials: { api_key: 'sk' } }))
+      expect(setup().baseUrlHint.value).toBe(key)
+      current.unmount()
+    }
+  })
+
+  it('covers mapping, error-code and temporary-rule helpers', () => {
+    const view = modal(account())
+    const state = setup()
+    state.addPresetMapping('a', 'b')
+    state.addPresetMapping('a', 'c')
+    expect(state.modelMappings.value).toEqual([{ from: 'a', to: 'b' }])
+    state.addModelMapping()
+    state.removeModelMapping(1)
+    state.addOpenAICompactModelMapping()
+    state.removeOpenAICompactModelMapping(0)
+    state.addAntigravityModelMapping()
+    state.addAntigravityPresetMapping('x', 'y')
+    state.addAntigravityPresetMapping('x', 'z')
+    state.removeAntigravityModelMapping(0)
+    expect(state.antigravityModelMappings.value).toEqual([{ from: 'x', to: 'y' }])
+
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    try {
+      state.selectedErrorCodes.value = []
+      state.toggleErrorCode(529)
+      state.customErrorCodeInput.value = 429
+      state.addCustomErrorCode()
+      state.customErrorCodeInput.value = 529
+      state.addCustomErrorCode()
+      expect(state.selectedErrorCodes.value).toEqual([])
+      confirm.mockReturnValue(true)
+      state.toggleErrorCode(529)
+      state.customErrorCodeInput.value = 600
+      state.addCustomErrorCode()
+      state.customErrorCodeInput.value = 429
+      state.addCustomErrorCode()
+      state.customErrorCodeInput.value = 429
+      state.addCustomErrorCode()
+      state.removeErrorCode(999)
+      state.removeErrorCode(429)
+      expect(mocks.error).toHaveBeenCalledWith('admin.accounts.invalidErrorCode')
+      expect(state.selectedErrorCodes.value).toEqual([529])
+    } finally { confirm.mockRestore() }
+
+    state.addTempUnschedRule()
+    state.addTempUnschedRule({ error_code: 529, keywords: 'overloaded', duration_minutes: 30, description: 'd', scope: 'model' })
+    state.moveTempUnschedRule(0, -1)
+    state.moveTempUnschedRule(1, 1)
+    state.removeTempUnschedRule(1)
+    expect(state.tempUnschedRules.value).toHaveLength(1)
+    view.unmount()
+  })
+
+  it('syncs Antigravity upstream models with empty, complete, duplicate, warning and failure outcomes', async () => {
+    const view = modal(account({ id: 5, platform: 'antigravity', type: 'oauth', credentials: { access_token: 'token' } }))
+    const state = setup()
+    state.isSyncingAntigravityUpstream.value = true
+    await state.syncAntigravityUpstreamModels()
+    expect(mocks.sync).not.toHaveBeenCalled()
+    state.isSyncingAntigravityUpstream.value = false
+
+    mocks.sync.mockResolvedValueOnce({ models: [] })
+    await state.syncAntigravityUpstreamModels()
+    expect(mocks.success).not.toHaveBeenCalled()
+
+    mocks.sync.mockResolvedValueOnce({ models: [' m1 ', 'm1'] })
+    await state.syncAntigravityUpstreamModels()
+    expect(mocks.success).toHaveBeenCalledWith('admin.accounts.syncUpstreamModelsSuccess')
+    expect(state.antigravityModelMappings.value).toEqual([{ from: 'm1', to: 'm1' }])
+
+    mocks.sync.mockResolvedValueOnce({ models: ['m2'], warnings: [{ code: 'upstream_model_metadata_incomplete' }] })
+    await state.syncAntigravityUpstreamModels()
+    expect(mocks.warning).toHaveBeenCalledWith('admin.accounts.syncUpstreamModelsMetadataIncomplete')
+    expect(state.antigravityModelMappings.value).toEqual([{ from: 'm1', to: 'm1' }, { from: 'm2', to: 'm2' }])
+
+    mocks.sync.mockResolvedValueOnce({ models: ['m1'] })
+    await state.syncAntigravityUpstreamModels()
+    expect(mocks.success).toHaveBeenCalledTimes(1)
+
+    mocks.sync.mockRejectedValueOnce({ response: { data: { message: 'boom' } }, message: 'boom' })
+    await state.syncAntigravityUpstreamModels()
+    expect(mocks.error).toHaveBeenCalledWith('admin.accounts.syncUpstreamModelsError')
+    expect(state.isSyncingAntigravityUpstream.value).toBe(false)
+    view.unmount()
+  })
+
+  it('updates CN and OpenCode endpoints on mode, protocol and preset changes', async () => {
+    const openCode = modal(account({ platform: 'opencode_go', type: 'apikey', credentials: { api_key: 'sk', account_mode: 'zen', api_protocol: 'adaptive', base_url: 'https://opencode.ai/zen/v1' } }))
+    const openCodeState = setup()
+    await act(async () => { await Promise.resolve() })
+    await act(async () => { openCodeState.editOpenCodeAccountMode.value = 'go' })
+    expect(openCodeState.editBaseUrl.value).toBe('https://opencode.ai/zen/go/v1')
+    await act(async () => { openCodeState.editApiProtocol.value = 'chat_completions' })
+    await act(async () => { openCodeState.editOpenCodeAccountMode.value = 'zen' })
+    expect(openCodeState.editBaseUrl.value).toBe('https://opencode.ai/zen/v1')
+    openCode.unmount()
+
+    const cn = modal(account({ platform: 'zhipu', type: 'apikey', credentials: { api_key: 'sk', account_mode: 'payg', api_protocol: 'adaptive', base_url: 'https://open.bigmodel.cn/api/paas/v4' } }))
+    const cnState = setup()
+    await act(async () => { await Promise.resolve() })
+    await act(async () => { cnState.editApiProtocol.value = 'chat_completions' })
+    await act(async () => { cnState.editApiProtocol.value = 'adaptive' })
+    await act(async () => { cnState.editAccountMode.value = 'coding' })
+    await act(async () => { cnState.editOpenCodeAccountMode.value = 'go' })
+    await act(async () => { cnState.onCnPresetSelect({ mode: 'coding', protocol: 'adaptive', url: 'https://relay.example/v1' }) })
+    expect(cnState.editAccountMode.value).toBe('coding')
+    expect(cnState.editApiProtocol.value).toBe('adaptive')
+    expect(cnState.editBaseUrl.value).toBe('https://relay.example/v1')
+    cn.unmount()
+  })
+})

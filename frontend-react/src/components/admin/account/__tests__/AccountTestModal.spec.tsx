@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import i18next from 'i18next'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Account } from '@/types'
@@ -335,5 +335,299 @@ describe('AccountTestModal', () => {
     await screen.findByText('admin.accounts.testCompleted')
     fireEvent.click(screen.getByTitle('admin.accounts.copyOutput'))
     expect(copyToClipboard).toHaveBeenCalledWith(expect.any(String), 'admin.accounts.outputCopied')
+  })
+
+  async function chooseGrokMode(mode: string) {
+    fireEvent.click(screen.getAllByRole('combobox')[0]!)
+    fireEvent.click(screen.getByRole('option', { name: `admin.accounts.grok.testMode${mode}` }))
+    await act(async () => {})
+  }
+  function uploadFile(file: File) {
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
+    Object.defineProperty(input, 'files', { configurable: true, value: [file] })
+    fireEvent.change(input)
+    return input
+  }
+  const grokModels = [
+    { id: 'grok-4.3', display_name: 'Grok 4.3' },
+    { id: 'grok-imagine', display_name: 'Grok Imagine' },
+    { id: 'grok-imagine-edit', display_name: 'Grok Imagine Edit' },
+    { id: 'grok-imagine-image-1', display_name: 'Grok Imagine Image 1' },
+    { id: 'grok-imagine-video', display_name: 'Grok Imagine Video' },
+    { id: 'grok-video-1', display_name: 'Grok Video 1' },
+  ]
+  function selectedModelOptionText() {
+    return screen.getAllByRole('combobox')[1]!.textContent
+  }
+
+  it('filters Grok image and video catalogs and prefers grok-4.5 or exact grok in text mode', async () => {
+    getAvailableModels.mockResolvedValue([
+      { id: 'grok-4.3', display_name: 'Grok 4.3' },
+      { id: 'grok-4.5-beta', display_name: 'Grok 4.5 Beta' },
+      { id: 'grok', display_name: 'Grok' },
+      ...grokModels.slice(1),
+    ])
+    await openModal(account({ platform: 'grok', type: 'oauth' }))
+    await chooseGrokMode('Image')
+    fireEvent.click(screen.getAllByRole('combobox')[1]!)
+    expect(screen.getAllByRole('option').map(option => option.textContent?.replace('✓', ''))).toEqual([
+      'Grok Imagine', 'Grok Imagine Edit', 'Grok Imagine Image 1',
+    ])
+    expect(screen.getAllByRole('option')[0]!.textContent).toContain('✓')
+    fireEvent.click(screen.getAllByRole('combobox')[1]!)
+
+    await chooseGrokMode('Video')
+    fireEvent.click(screen.getAllByRole('combobox')[1]!)
+    expect(screen.getAllByRole('option').map(option => option.textContent?.replace('✓', ''))).toEqual([
+      'Grok Imagine Video', 'Grok Video 1',
+    ])
+    expect(selectedModelOptionText()).toContain('Grok Imagine Video')
+    fireEvent.click(screen.getAllByRole('combobox')[1]!)
+
+    await chooseGrokMode('Text')
+    await waitFor(() => expect(selectedModelOptionText()).toContain('Grok 4.5 Beta'))
+  })
+
+  it('defaults Grok text mode to the exact grok model when grok-4.5 is absent', async () => {
+    getAvailableModels.mockResolvedValue([
+      { id: 'grok-4.3', display_name: 'Grok 4.3' },
+      { id: 'grok', display_name: 'Grok' },
+      { id: 'grok-imagine', display_name: 'Grok Imagine' },
+    ])
+    await openModal(account({ platform: 'grok', type: 'oauth' }))
+    await chooseGrokMode('Image')
+    await chooseGrokMode('Text')
+    await waitFor(() => expect(selectedModelOptionText()).not.toContain('Grok 4.3'))
+    expect(selectedModelOptionText()).toContain('Grok')
+  })
+
+  it('submits a Grok image test with a default prompt and uploaded image data', async () => {
+    getAvailableModels.mockResolvedValue(grokModels)
+    await openModal(account({ platform: 'grok', type: 'oauth' }))
+    await chooseGrokMode('Image')
+    expect(screen.getByText('admin.accounts.imagePromptLabel')).toBeVisible()
+    expect(screen.getByText('admin.accounts.grok.imageUploadLabel')).toBeVisible()
+    expect(screen.getByText('admin.accounts.grok.imageUploadHint')).toBeVisible()
+    await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue(imagePrompt))
+
+    uploadFile(new File(['hello'], 'cat.png', { type: 'image/png' }))
+    const preview = await screen.findByAltText('admin.accounts.grok.uploadPreviewAlt')
+    expect(preview.getAttribute('src')).toMatch(/^data:image\/png;base64,/)
+
+    fireEvent.click(startButton())
+    await screen.findByText('admin.accounts.testCompleted')
+    expect(requestBody()).toEqual({
+      model_id: 'grok-imagine',
+      prompt: imagePrompt,
+      mode: 'image',
+      image_data_url: preview.getAttribute('src'),
+    })
+  })
+
+  it('submits a Grok video test using the first-frame upload and video prompt', async () => {
+    getAvailableModels.mockResolvedValue(grokModels)
+    await openModal(account({ platform: 'grok', type: 'oauth' }))
+    await chooseGrokMode('Video')
+    expect(screen.getByText('admin.accounts.videoPromptLabel')).toBeVisible()
+    expect(screen.getByText('admin.accounts.grok.videoFirstFrameLabel')).toBeVisible()
+    expect(screen.getByText('admin.accounts.grok.videoFirstFrameHint')).toBeVisible()
+    await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue('admin.accounts.videoPromptDefault'))
+    expect(screen.queryByText('admin.accounts.grok.audioUploadLabel')).not.toBeInTheDocument()
+
+    uploadFile(new File(['frame'], 'frame.webp', { type: 'image/webp' }))
+    const preview = await screen.findByAltText('admin.accounts.grok.uploadPreviewAlt')
+    fireEvent.click(startButton())
+    await screen.findByText('admin.accounts.testCompleted')
+    expect(requestBody()).toEqual({
+      model_id: 'grok-imagine-video',
+      prompt: 'admin.accounts.videoPromptDefault',
+      mode: 'video',
+      image_data_url: preview.getAttribute('src'),
+    })
+  })
+
+  it.each([
+    ['Search', 'admin.accounts.grok.searchTestMode', 'admin.accounts.grok.searchQueryLabel', 'admin.accounts.grok.searchQueryDefault', 'admin.accounts.grok.searchQueryPlaceholder', 'admin.accounts.grok.searchTestHint'],
+    ['TTS', 'admin.accounts.grok.ttsTestMode', 'admin.accounts.grok.ttsTextLabel', 'admin.accounts.grok.ttsTextDefault', 'admin.accounts.grok.ttsTextPlaceholder', 'admin.accounts.grok.ttsTestHint'],
+  ])('submits standalone Grok %s mode without a model selection', async (mode, summary, label, prompt, placeholder, hint) => {
+    getAvailableModels.mockResolvedValue([])
+    vi.mocked(fetch).mockResolvedValueOnce(sse({ type: 'test_complete', success: true }))
+    await openModal(account({ platform: 'grok', type: 'oauth' }))
+    await chooseGrokMode(mode)
+    expect(screen.getAllByRole('combobox')).toHaveLength(1)
+    expect(screen.getByText(label)).toBeVisible()
+    await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue(prompt))
+    expect(screen.getByRole('textbox')).toHaveAttribute('placeholder', placeholder)
+    expect(screen.getByText(hint)).toBeVisible()
+    expect(screen.getByText(summary)).toBeVisible()
+    fireEvent.click(startButton())
+    await screen.findByText('admin.accounts.testCompleted')
+    expect(requestBody()).toEqual({ model_id: '', prompt, mode: mode === 'Search' ? 'search' : 'tts' })
+  })
+
+  it('submits a Grok STT test with an uploaded audio file and no prompt', async () => {
+    getAvailableModels.mockResolvedValue(grokModels)
+    await openModal(account({ platform: 'grok', type: 'oauth' }))
+    await chooseGrokMode('STT')
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.getByText('admin.accounts.grok.sttTestHint')).toBeVisible()
+    expect(screen.getByText('admin.accounts.grok.audioUploadLabel')).toBeVisible()
+    expect(screen.getByText('admin.accounts.grok.sttTestMode')).toBeVisible()
+
+    uploadFile(new File(['audio'], 'sample.mp3', { type: 'audio/mpeg' }))
+    await screen.findByText(/common.selectedFile/)
+    fireEvent.click(startButton())
+    await screen.findByText('admin.accounts.testCompleted')
+    expect(requestBody()).toEqual({
+      model_id: '',
+      prompt: '',
+      mode: 'stt',
+      audio_data_url: expect.stringMatching(/^data:audio\/mpeg;base64,/),
+    })
+  })
+
+  it('submits a standalone Grok realtime test without model or prompt controls', async () => {
+    getAvailableModels.mockResolvedValue(grokModels)
+    await openModal(account({ platform: 'grok', type: 'oauth' }))
+    await chooseGrokMode('Realtime')
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.getByText('admin.accounts.grok.realtimeTestHint')).toBeVisible()
+    expect(screen.getByText('admin.accounts.grok.realtimeTestMode')).toBeVisible()
+    expect(screen.getAllByRole('combobox')).toHaveLength(1)
+    fireEvent.click(startButton())
+    await screen.findByText('admin.accounts.testCompleted')
+    expect(requestBody()).toEqual({ model_id: '', prompt: '', mode: 'realtime' })
+  })
+
+  it('rejects an oversized image upload and reports a file read failure', async () => {
+    getAvailableModels.mockResolvedValue(grokModels)
+    await openModal(account({ platform: 'grok', type: 'oauth' }))
+    await chooseGrokMode('Image')
+    const oversized = new File(['x'], 'huge.png', { type: 'image/png' })
+    Object.defineProperty(oversized, 'size', { value: 6 * 1024 * 1024 + 1 })
+    uploadFile(oversized)
+    expect(await screen.findByText('admin.accounts.grok.mediaTooLarge')).toBeInTheDocument()
+
+    vi.stubGlobal('FileReader', class {
+      onload: (() => void) | null = null
+      onerror: (() => void) | null = null
+      result: string | null = null
+      readAsDataURL() { this.onerror?.() }
+    })
+    uploadFile(new File(['x'], 'broken.png', { type: 'image/png' }))
+    expect(await screen.findByText('admin.accounts.grok.fileReadFailed')).toBeInTheDocument()
+    expect(screen.queryByAltText('admin.accounts.grok.uploadPreviewAlt')).not.toBeInTheDocument()
+  })
+
+  it('rejects an oversized audio upload and reports an audio read failure', async () => {
+    getAvailableModels.mockResolvedValue(grokModels)
+    await openModal(account({ platform: 'grok', type: 'oauth' }))
+    await chooseGrokMode('STT')
+    const oversized = new File(['x'], 'huge.mp3', { type: 'audio/mpeg' })
+    Object.defineProperty(oversized, 'size', { value: 6 * 1024 * 1024 + 1 })
+    uploadFile(oversized)
+    expect(await screen.findByText('admin.accounts.grok.mediaTooLarge')).toBeInTheDocument()
+
+    vi.stubGlobal('FileReader', class {
+      onload: (() => void) | null = null
+      onerror: (() => void) | null = null
+      result: string | null = null
+      readAsDataURL() { this.onerror?.() }
+    })
+    uploadFile(new File(['x'], 'broken.mp3', { type: 'audio/mpeg' }))
+    expect(await screen.findByText('admin.accounts.grok.fileReadFailed')).toBeInTheDocument()
+  })
+
+  it('renders audio, video, status and multiple image events with lightbox preview and safe fallbacks', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(sse(
+      { type: 'test_start' },
+      { type: 'audio', audio_url: 'data:audio/mpeg;base64,AAA' },
+      { type: 'video', video_url: 'data:video/mp4;base64,BBB' },
+      { type: 'status', text: 'queued-upstream' },
+      { type: 'image', image_url: 'data:image/png;base64,ONE' },
+      { type: 'image', image_url: 'data:image/png;base64,TWO', mime_type: 'image/jpeg' },
+      { type: 'test_complete', success: true },
+    ))
+    await openModal()
+    fireEvent.click(startButton())
+    await screen.findByText('admin.accounts.testCompleted')
+
+    expect(screen.getByText('queued-upstream')).toBeVisible()
+    expect(document.querySelector('audio')).toHaveAttribute('src', 'data:audio/mpeg;base64,AAA')
+    expect(document.querySelector('video')).toHaveAttribute('src', 'data:video/mp4;base64,BBB')
+    expect(screen.getByText('audio/*')).toBeVisible()
+    expect(screen.getByText('video/*')).toBeVisible()
+    const images = screen.getAllByAltText('admin.accounts.imagePreviewAlt')
+    expect(images).toHaveLength(2)
+    expect(screen.getByText('image/*')).toBeVisible()
+    expect(screen.getByText('image/jpeg')).toBeVisible()
+
+    fireEvent.click(images[0]!)
+    const lightbox = screen.getByAltText('admin.accounts.imageLightboxAlt')
+    const overlay = lightbox.parentElement!
+    fireEvent.click(lightbox)
+    expect(screen.getByAltText('admin.accounts.imageLightboxAlt')).toBeVisible()
+    fireEvent.click(overlay)
+    expect(screen.queryByAltText('admin.accounts.imageLightboxAlt')).not.toBeInTheDocument()
+
+    fireEvent.click(images[0]!)
+    const reopened = screen.getByAltText('admin.accounts.imageLightboxAlt').parentElement!
+    fireEvent.click(reopened.querySelector('button')!)
+    expect(screen.queryByAltText('admin.accounts.imageLightboxAlt')).not.toBeInTheDocument()
+  })
+
+  it('handles unknown error events and non-Error fetch rejections without leaking internals', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(sse({ type: 'error' }))
+    const view = await openModal()
+    fireEvent.click(startButton())
+    expect(await screen.findByText('common.unknownError')).toBeVisible()
+
+    view.rerender(<AccountTestModal show={false} account={account()} />)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    view.rerender(<AccountTestModal show account={account()} />)
+    await waitFor(() => expect(getAvailableModels).toHaveBeenCalled())
+    await waitFor(() => expect(screen.getAllByRole('combobox')[0]).not.toHaveAttribute('aria-disabled', 'true'))
+    vi.mocked(fetch).mockRejectedValueOnce('private-non-error')
+    fireEvent.click(startButton())
+    expect(await screen.findByText('common.unknownError')).toBeVisible()
+    expect(document.body).not.toHaveTextContent('private-non-error')
+  })
+
+  it('marks an unsuccessful completion without an error message as a failed test', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(sse({ type: 'test_complete', success: false }))
+    await openModal()
+    fireEvent.click(startButton())
+    expect(await screen.findByText('admin.accounts.testFailed')).toBeVisible()
+  })
+
+  it('reports a missing response body and ignores malformed SSE JSON events', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, body: null } as unknown as Response)
+    const view = await openModal()
+    fireEvent.click(startButton())
+    expect(await screen.findByText('admin.accounts.grok.noResponseBody')).toBeVisible()
+
+    view.rerender(<AccountTestModal show={false} account={account()} />)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    view.rerender(<AccountTestModal show account={account()} />)
+    await waitFor(() => expect(screen.getAllByRole('combobox')[0]).not.toHaveAttribute('aria-disabled', 'true'))
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.mocked(fetch).mockResolvedValueOnce(encoderStream([
+      'data: {not-json}\n\n',
+      'data: {"type":"test_complete","success":true}\n\n',
+    ]))
+    fireEvent.click(startButton())
+    expect(await screen.findByText('admin.accounts.testCompleted')).toBeVisible()
+    expect(errorSpy).toHaveBeenCalledWith('Failed to parse SSE event:', expect.any(SyntaxError))
+  })
+
+  it('supports OpenAI image-model tests with the default image prompt', async () => {
+    getAvailableModels.mockResolvedValue([{ id: 'gpt-image-1', display_name: 'GPT Image 1' }])
+    await openModal(account({ platform: 'openai', type: 'oauth' }))
+    expect(screen.getByText('admin.accounts.imagePromptLabel')).toBeVisible()
+    expect(screen.getByRole('textbox')).toHaveValue(imagePrompt)
+    vi.mocked(fetch).mockResolvedValueOnce(sse({ type: 'test_complete', success: true }))
+    fireEvent.click(startButton())
+    await screen.findByText('admin.accounts.testCompleted')
+    expect(requestBody()).toEqual({ model_id: 'gpt-image-1', prompt: imagePrompt, mode: 'default' })
   })
 })

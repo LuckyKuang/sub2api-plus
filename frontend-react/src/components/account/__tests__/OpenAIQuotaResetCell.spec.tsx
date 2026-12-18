@@ -49,4 +49,112 @@ describe('OpenAIQuotaResetCell parity', () => {
     const state = screen.getByTestId('auto-reset-credit-state'); expect(state).toHaveTextContent(`admin.accounts.openaiQuotaReset.autoStatus.${label}`); expect(state).toHaveTextContent('5h'); expect(state).not.toHaveTextContent('credit_id')
   })
   it('hides historical automatic state when the switch is disabled', () => { render(<OpenAIQuotaResetCell account={account({ auto_reset_credit_enabled: false, codex_auto_reset_credit_state: { status: 'success', available_count: 1 } })} />); expect(screen.queryByTestId('auto-reset-credit-state')).not.toBeInTheDocument() })
+  it('renders nothing for a non-OpenAI OAuth account', () => {
+    const view = render(<OpenAIQuotaResetCell account={{ ...account(), platform: 'anthropic' }} />)
+    expect(view.container).toBeEmptyDOMElement()
+  })
+  it.each([
+    { label: 'string count', snapshot: { available_count: '2', credits: [] } },
+    { label: 'array snapshot', snapshot: [] },
+    { label: 'missing snapshot fields', snapshot: {} },
+  ])('ignores an invalid persisted snapshot ($label)', ({ snapshot }) => {
+    render(<OpenAIQuotaResetCell account={account({ codex_reset_credit_snapshot: snapshot })} />)
+    expect(buttons()[0]).toHaveAttribute('title', 'admin.accounts.openaiQuotaReset.countTooltipLoad')
+    expect(buttons()[1]).toBeDisabled()
+  })
+  it('drops malformed cached credits and keeps valid future entries sorted before invalid dates', () => {
+    render(<OpenAIQuotaResetCell account={account({ codex_reset_credit_snapshot: {
+      available_count: 5,
+      credits: [null, 'string', {}, { expires_at: '   ' }, { expires_at: future }, { expires_at: later }, { expires_at: 'not-a-date' }],
+    } })} />)
+    expect(screen.getByText('3')).toBeInTheDocument()
+    expect(screen.getByText('+2')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('reset-credit-expiry-toggle'))
+    expect(screen.getByTestId('reset-credit-expiry-details')).toHaveTextContent('not-a-date')
+  })
+  it('ignores an unsupported automatic-reset status or malformed state', () => {
+    const view = render(<OpenAIQuotaResetCell account={account({ auto_reset_credit_enabled: true, codex_auto_reset_credit_state: { status: 'unknown', checked_at: '2026-01-01T00:00:00Z' } })} />)
+    expect(screen.queryByTestId('auto-reset-credit-state')).not.toBeInTheDocument()
+    view.rerender(<OpenAIQuotaResetCell account={account({ auto_reset_credit_enabled: true, codex_auto_reset_credit_state: 'broken' as never })} />)
+    expect(screen.queryByTestId('auto-reset-credit-state')).not.toBeInTheDocument()
+  })
+  it('shows automatic-reset diagnostics with checked time and error code', () => {
+    render(<OpenAIQuotaResetCell account={account({ auto_reset_credit_enabled: true, codex_auto_reset_credit_state: { status: 'failed', trigger_window: '7d', checked_at: '2026-01-02T03:04:05Z', error_code: 'upstream_403', available_count: 1 } })} />)
+    const state = screen.getByTestId('auto-reset-credit-state')
+    expect(state).toHaveTextContent('admin.accounts.openaiQuotaReset.autoStatus.failed')
+    expect(state).toHaveTextContent('upstream_403')
+    expect(state).toHaveTextContent(/01\/02/)
+    expect(state.querySelector('.text-red-600')).toHaveAttribute('title', 'upstream_403')
+  })
+  it.each([
+    { label: 'message', failure: new Error('network-down'), expected: 'network-down' },
+    { label: 'reason', failure: { reason: 'reason-down' }, expected: 'reason-down' },
+    { label: 'data message', failure: { response: { data: { message: 'data-message' } } }, expected: 'data-message' },
+    { label: 'data error', failure: { response: { data: { error: 'data-error' } } }, expected: 'data-error' },
+    { label: 'fallback', failure: {}, expected: 'common.error' },
+  ])('extracts a query failure from $label and truncates long errors', async ({ failure, expected }) => {
+    mocks.refresh.mockRejectedValueOnce(failure)
+    render(<OpenAIQuotaResetCell account={account()} />)
+    fireEvent.click(buttons()[0]!)
+    expect(await screen.findByText(expected)).toBeVisible()
+    expect(buttons()[0]).toBeEnabled()
+  })
+  it('truncates a long query failure while preserving the full title', async () => {
+    mocks.refresh.mockRejectedValueOnce(new Error('q'.repeat(100)))
+    render(<OpenAIQuotaResetCell account={account()} />)
+    fireEvent.click(buttons()[0]!)
+    const error = await screen.findByText(`${'q'.repeat(80)}\u2026`)
+    expect(error).toHaveAttribute('title', 'q'.repeat(100))
+  })
+  it('prevents duplicate query writes while a refresh is pending', async () => {
+    let resolve!: (value: unknown) => void
+    mocks.refresh.mockReturnValue(new Promise(yes => { resolve = yes }))
+    render(<OpenAIQuotaResetCell account={account()} />)
+    const button = buttons()[0]!
+    fireEvent.click(button)
+    fireEvent.click(button)
+    expect(mocks.refresh).toHaveBeenCalledTimes(1)
+    expect(button).toBeDisabled()
+    resolve({ rate_limit_reset_credits: { available_count: 1, credits: [{ expires_at: future }] }, fetched_at: 1, cache_persisted: true })
+    await waitFor(() => expect(button).toBeEnabled())
+    expect(screen.getByText('1')).toBeInTheDocument()
+  })
+  it('reports account-state refresh warning after a reset without a fresh quota', async () => {
+    mocks.reset.mockResolvedValue({ code: 'success', windows_reset: 2, cache_refreshed: false, warning_code: 'account_state_refresh_failed' })
+    render(<OpenAIQuotaResetCell account={cached(1, [future])} />)
+    await confirm()
+    expect(await screen.findByText('admin.accounts.openaiQuotaReset.resetAccountRefreshFailed')).toBeVisible()
+    expect(buttons()[1]).toBeDisabled()
+  })
+  it.each([
+    { label: 'message', failure: new Error('reset-denied'), expected: 'reset-denied' },
+    { label: 'reason', failure: { reason: 'reason-denied' }, expected: 'reason-denied' },
+    { label: 'data message', failure: { response: { data: { message: 'data-message' } } }, expected: 'data-message' },
+    { label: 'data error', failure: { response: { data: { error: 'data-error' } } }, expected: 'data-error' },
+    { label: 'fallback', failure: {}, expected: 'common.error' },
+  ])('extracts a reset failure from $label and keeps cached credits available', async ({ failure, expected }) => {
+    const updated = vi.fn()
+    mocks.reset.mockRejectedValueOnce(failure)
+    render(<OpenAIQuotaResetCell account={cached(1, [future])} onAccountUpdated={updated} />)
+    await confirm()
+    expect(await screen.findByText(expected)).toBeVisible()
+    expect(updated).not.toHaveBeenCalled()
+    expect(buttons()[1]).toBeEnabled()
+    expect(screen.getByText(/expiresAt:/)).toBeVisible()
+  })
+  it('clears prior refresh results and cached credits when switching accounts', async () => {
+    mocks.refresh.mockRejectedValueOnce(new Error('old-account-error'))
+    const view = render(<OpenAIQuotaResetCell account={cached(2, [future, later])} />)
+    fireEvent.click(screen.getByTestId('reset-credit-expiry-toggle'))
+    fireEvent.click(buttons()[0]!)
+    expect(await screen.findByText('old-account-error')).toBeVisible()
+    view.rerender(<OpenAIQuotaResetCell account={{ ...account({}, null), id: 2 }} />)
+    await waitFor(() => expect(screen.queryByText('old-account-error')).not.toBeInTheDocument())
+    expect(screen.queryByText(/expiresAt:/)).not.toBeInTheDocument()
+    expect(screen.queryByTestId('reset-credit-expiry-details')).not.toBeInTheDocument()
+    expect(buttons()[0]).toHaveAttribute('title', 'admin.accounts.openaiQuotaReset.countTooltipLoad')
+    view.rerender(<OpenAIQuotaResetCell account={{ ...cached(1, [future]), id: 3 }} />)
+    await waitFor(() => expect(screen.getByText('1')).toBeInTheDocument())
+    expect(screen.getByText(/expiresAt:/)).toBeVisible()
+  })
 })

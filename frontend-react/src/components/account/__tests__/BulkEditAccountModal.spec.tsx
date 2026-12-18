@@ -358,3 +358,271 @@ describe('BulkEditAccountModal provider and model-filter parity', () => {
     expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith({ filters: { platform: 'openai', type: 'apikey' }, status: 'active' })
   })
 })
+
+describe('BulkEditAccountModal validation, scalar fields and confirmations', () => {
+  it('rejects an empty selected target, empty update and invalid or blank base URL before writing', async () => {
+    const empty = render(modal([], [], { accountIds: [] }))
+    await submit()
+    expect(notices.showError).toHaveBeenLastCalledWith('admin.accounts.bulkEdit.noSelection')
+    expect(api.bulkUpdate).not.toHaveBeenCalled()
+    empty.unmount()
+
+    render(modal())
+    await submit()
+    expect(notices.showError).toHaveBeenLastCalledWith('admin.accounts.bulkEdit.noFieldsSelected')
+    await check('bulk-edit-base-url-enabled')
+    await act(async () => { fireEvent.change(byId('bulk-edit-base-url'), { target: { value: 'ftp://relay.example' } }) })
+    await submit()
+    expect(notices.showError).toHaveBeenLastCalledWith('admin.accounts.grokCustomBaseUrl.invalid')
+    await act(async () => { fireEvent.change(byId('bulk-edit-base-url'), { target: { value: '   ' } }) })
+    await submit()
+    expect(notices.showError).toHaveBeenLastCalledWith('admin.accounts.bulkEdit.noFieldsSelected')
+    expect(api.bulkUpdate).not.toHaveBeenCalled()
+  })
+
+  it('submits scalar fields, clearing proxy to zero and selecting groups', async () => {
+    const user = userEvent.setup()
+    const groups = [{ id: 7, name: 'Group 7', platform: 'openai', rate_multiplier: 1 }] as never
+    render(modal(['openai'], ['apikey'], { groups }))
+    await check('bulk-edit-proxy-enabled')
+    await check('bulk-edit-concurrency-enabled')
+    await check('bulk-edit-load-factor-enabled')
+    await check('bulk-edit-priority-enabled')
+    await check('bulk-edit-rate-multiplier-enabled')
+    await check('bulk-edit-status-enabled')
+    await check('bulk-edit-groups-enabled')
+    await act(async () => {
+      fireEvent.change(byId('bulk-edit-concurrency'), { target: { value: '4' } })
+      fireEvent.input(byId('bulk-edit-concurrency'))
+      fireEvent.change(byId('bulk-edit-load-factor'), { target: { value: '2' } })
+      fireEvent.input(byId('bulk-edit-load-factor'))
+      fireEvent.change(byId('bulk-edit-priority'), { target: { value: '5' } })
+      fireEvent.change(byId('bulk-edit-rate-multiplier'), { target: { value: '1.5' } })
+    })
+    const statusTrigger = document.querySelector<HTMLElement>('#bulk-edit-status [role="combobox"]')!
+    await user.click(statusTrigger)
+    await user.click(screen.getByRole('option', { name: 'common.inactive' }))
+    fireEvent.click(document.querySelector<HTMLInputElement>('#bulk-edit-groups input[type="checkbox"]')!)
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith([1, 2], {
+      proxy_id: 0,
+      concurrency: 4,
+      load_factor: 2,
+      priority: 5,
+      rate_multiplier: 1.5,
+      status: 'inactive',
+      group_ids: [7],
+    })
+  })
+
+  it('normalizes an invalid load factor to zero', async () => {
+    render(modal())
+    await check('bulk-edit-load-factor-enabled')
+    await act(async () => { fireEvent.change(byId('bulk-edit-load-factor'), { target: { value: '0' } }) })
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith([1, 2], { load_factor: 0 })
+  })
+
+  it('derives Ollama base URL variants and rejects an empty mapping submission', async () => {
+    render(modal(['ollama_cloud'], ['apikey']))
+    await check('bulk-edit-base-url-enabled')
+    await act(async () => { fireEvent.change(byId('bulk-edit-base-url'), { target: { value: 'https://ollama.example/v1/' } }) })
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith([1, 2], { credentials: {
+      base_url: 'https://ollama.example/v1/',
+      api_base_urls: { chat_completions: 'https://ollama.example/v1/', responses: 'https://ollama.example/v1/', anthropic: 'https://ollama.example' },
+    } })
+  })
+
+  it('validates and removes custom error codes including 429/529 confirmation', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    render(modal())
+    await check('bulk-edit-custom-error-codes-enabled')
+    fireEvent.click(screen.getByRole('button', { name: '429 Rate Limit' }))
+    expect(confirm).toHaveBeenCalledWith('admin.accounts.customErrorCodes429Warning')
+    fireEvent.click(screen.getByRole('button', { name: '529 Overloaded' }))
+    expect(confirm).toHaveBeenCalledWith('admin.accounts.customErrorCodes529Warning')
+
+    const input = byId('bulk-edit-custom-error-code-input') as HTMLInputElement
+    const add = input.nextElementSibling as HTMLButtonElement
+    await act(async () => { fireEvent.change(input, { target: { value: '99' } }) })
+    fireEvent.click(add)
+    expect(notices.showError).toHaveBeenLastCalledWith('admin.accounts.invalidErrorCode')
+    await act(async () => { fireEvent.change(input, { target: { value: '429' } }) })
+    fireEvent.click(add)
+    expect(notices.showInfo).not.toHaveBeenCalled()
+    confirm.mockReturnValue(true)
+    fireEvent.click(add)
+    await act(async () => { fireEvent.change(input, { target: { value: '530' } }) })
+    fireEvent.keyUp(input, { key: 'Enter' })
+    fireEvent.click(screen.getByRole('button', { name: '401 Unauthorized' }))
+    await act(async () => { fireEvent.change(input, { target: { value: '401' } }) })
+    fireEvent.click(add)
+    expect(notices.showInfo).toHaveBeenLastCalledWith('admin.accounts.errorCodeExists')
+    fireEvent.click(screen.getByRole('button', { name: '529 Overloaded' }))
+    const selected = Array.from(document.querySelectorAll<HTMLElement>('#bulk-edit-custom-error-codes-body span'))
+      .find(span => span.textContent?.trim().startsWith('401'))!
+    fireEvent.click(selected.querySelector('button')!)
+    await submit()
+    const payload = api.bulkUpdate.mock.calls[0]![1] as { credentials: { custom_error_codes_enabled: boolean; custom_error_codes: number[] } }
+    expect(payload.credentials.custom_error_codes_enabled).toBe(true)
+    expect(payload.credentials.custom_error_codes).toEqual(expect.arrayContaining([429, 529, 530]))
+    expect(payload.credentials.custom_error_codes).toHaveLength(3)
+  })
+
+  it('supports mapping mode presets, duplicate notices, row removal and Ollama whitelist clearing', async () => {
+    render(modal(['ollama_cloud'], ['apikey']))
+    await check('bulk-edit-model-restriction-enabled')
+    fireEvent.click(screen.getByRole('button', { name: /admin\.accounts\.modelMapping/ }))
+    fireEvent.click(screen.getByRole('button', { name: /admin\.accounts\.addMapping/ }))
+    const fromInputs = Array.from(document.querySelectorAll<HTMLInputElement>('input[placeholder="admin.accounts.requestModel"]'))
+    const toInputs = Array.from(document.querySelectorAll<HTMLInputElement>('input[placeholder="admin.accounts.actualModel"]'))
+    await act(async () => {
+      fireEvent.change(fromInputs[0]!, { target: { value: 'req-model' } })
+      fireEvent.change(toInputs[0]!, { target: { value: 'actual-model' } })
+    })
+    const presetButton = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent?.trim().startsWith('+'))!
+    fireEvent.click(presetButton)
+    fireEvent.click(presetButton)
+    expect(notices.showInfo).toHaveBeenCalledWith(expect.stringContaining('admin.accounts.mappingExists'))
+    const row = fromInputs[0]!.closest('.flex')!
+    fireEvent.click(row.querySelector('button')!)
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledWith([1, 2], {
+      credentials: { model_mapping: expect.not.objectContaining({ 'req-model': 'actual-model' }) },
+      extra: { allowed_models: null },
+    })
+  })
+
+  it('removes an OpenAI compact mapping row and submits an empty mapping', async () => {
+    render(modal(['openai'], ['apikey']))
+    await check('bulk-edit-openai-compact-model-mapping-enabled')
+    await act(async () => { fireEvent.click(byTestId('bulk-edit-openai-compact-model-mapping-add')) })
+    const inputs = document.querySelectorAll<HTMLInputElement>('[data-testid="bulk-edit-openai-compact-model-mapping-input"]')
+    const row = inputs[0]!.closest('.flex')!
+    fireEvent.click(row.querySelector('button')!)
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith([1, 2], { credentials: { compact_model_mapping: {} } })
+  })
+
+  it('submits flatten namespaces, warmup interception and image-size tier updates together', async () => {
+    render(modal())
+    await check('bulk-edit-openai-flatten-namespaces-enabled')
+    const flattenToggle = document.querySelector<HTMLElement>('#bulk-edit-openai-flatten-namespaces-body [role="switch"]')!
+    fireEvent.click(flattenToggle)
+    await check('bulk-edit-intercept-warmup-enabled')
+    const warmupToggle = document.querySelector<HTMLElement>('#bulk-edit-intercept-warmup-body [role="switch"]')!
+    fireEvent.click(warmupToggle)
+    await check('bulk-edit-openai-image-size-tiers-enabled')
+    const tierInput = document.querySelector<HTMLInputElement>('[data-testid^="bulk-edit-openai-image-size-tier-"]')!
+    fireEvent.click(tierInput)
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledWith([1, 2], {
+      credentials: { intercept_warmup_requests: true },
+      extra: expect.objectContaining({ openai_responses_flatten_namespaces: true, openai_image_size_tiers: expect.any(Array) }),
+    })
+  })
+
+  it('blocks enabled header overrides without rows and persists the disabled clearing state', async () => {
+    const empty = render(modal(['kimi'], ['apikey']))
+    await check('bulk-edit-header-override-enabled')
+    const headerToggle = document.querySelector<HTMLElement>('#bulk-edit-header-override-body [role="switch"]')!
+    fireEvent.click(headerToggle)
+    await submit()
+    expect(notices.showError).toHaveBeenLastCalledWith('admin.accounts.headerOverride.bulkEmptyRows')
+    expect(api.bulkUpdate).not.toHaveBeenCalled()
+    empty.unmount()
+
+    render(modal(['kimi'], ['apikey']))
+    await check('bulk-edit-header-override-enabled')
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith([1, 2], { credentials: { header_override_enabled: false, header_overrides: {} } })
+  })
+
+  it('submits RPM strategy/buffer and clears or sets the user message queue mode', async () => {
+    render(modal(['anthropic'], ['oauth']))
+    await check('bulk-edit-rpm-limit-enabled')
+    const rpmToggle = document.querySelector<HTMLElement>('#bulk-edit-rpm-limit-body [role="switch"]')!
+    fireEvent.click(rpmToggle)
+    const rpmInputs = document.querySelectorAll<HTMLInputElement>('#bulk-edit-rpm-limit-body input[type="number"]')
+    await act(async () => {
+      fireEvent.change(rpmInputs[0]!, { target: { value: '120' } })
+      fireEvent.change(rpmInputs[1]!, { target: { value: '10' } })
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'admin.accounts.quotaControl.rpmLimit.strategyStickyExempt' }))
+    fireEvent.click(screen.getByRole('button', { name: 'admin.accounts.quotaControl.rpmLimit.strategyTiered' }))
+    const throttle = screen.getByRole('button', { name: 'admin.accounts.quotaControl.rpmLimit.umqModeThrottle' })
+    fireEvent.click(throttle)
+    fireEvent.click(throttle)
+    fireEvent.click(screen.getByRole('button', { name: 'admin.accounts.quotaControl.rpmLimit.umqModeOff' }))
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith([1, 2], { extra: {
+      base_rpm: 120,
+      rpm_strategy: 'tiered',
+      rpm_sticky_buffer: 10,
+      user_msg_queue_mode: '',
+      user_msg_queue_enabled: false,
+    } })
+  })
+
+  it('writes RPM reset sentinels when the RPM limit is disabled', async () => {
+    render(modal(['anthropic'], ['oauth']))
+    await check('bulk-edit-rpm-limit-enabled')
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith([1, 2], { extra: { base_rpm: 0, rpm_strategy: '', rpm_sticky_buffer: 0 } })
+  })
+
+  it('confirms a 409 mixed-channel warning and resubmits with the confirmation flag', async () => {
+    api.bulkUpdate.mockRejectedValueOnce({ status: 409, error: 'mixed_channel_warning', message: 'mixed risk' }).mockResolvedValueOnce({ success: 2, failed: 0, results: [] })
+    const close = vi.fn()
+    render(modal(['openai'], ['apikey'], { onClose: close }))
+    await check('bulk-edit-status-enabled')
+    await submit()
+    const confirmDialog = (await screen.findByText('mixed risk')).closest('[role="dialog"]')!
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: 'common.confirm' }))
+    await waitFor(() => expect(api.bulkUpdate).toHaveBeenCalledTimes(2))
+    expect(api.bulkUpdate).toHaveBeenLastCalledWith([1, 2], { status: 'active', confirm_mixed_channel_risk: true })
+    expect(notices.showSuccess).toHaveBeenCalledWith('admin.accounts.bulkEdit.success')
+    expect(close).toHaveBeenCalled()
+  })
+
+  it('cancels a 409 mixed-channel warning without another write and reports generic failures', async () => {
+    api.bulkUpdate.mockRejectedValueOnce({ status: 409, error: 'mixed_channel_warning', message: 'mixed risk' })
+    render(modal(['openai'], ['apikey']))
+    await check('bulk-edit-status-enabled')
+    await submit()
+    const confirmDialog = (await screen.findByText('mixed risk')).closest('[role="dialog"]')!
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: 'common.cancel' }))
+    expect(api.bulkUpdate).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('mixed risk')).not.toBeInTheDocument()
+
+    api.bulkUpdate.mockRejectedValueOnce({ status: 500, message: 'server exploded' })
+    await submit()
+    expect(notices.showError).toHaveBeenLastCalledWith('server exploded')
+    expect(api.bulkUpdate).toHaveBeenCalledTimes(2)
+  })
+
+  it('pre-checks mixed-channel risk for group changes and blocks on risk or request failure', async () => {
+    const groups = [{ id: 9, name: 'Anthropic Group', platform: 'anthropic', rate_multiplier: 1 }] as never
+    api.checkMixedChannelRisk.mockResolvedValueOnce({ has_risk: true, message: 'precheck risk' })
+    api.bulkUpdate.mockResolvedValueOnce({ success: 2, failed: 0, results: [] })
+    const view = render(modal(['anthropic'], ['oauth'], { groups }))
+    await check('bulk-edit-groups-enabled')
+    fireEvent.click(document.querySelector<HTMLInputElement>('#bulk-edit-groups input[type="checkbox"]')!)
+    await submit()
+    await waitFor(() => expect(api.checkMixedChannelRisk).toHaveBeenCalledWith({ platform: 'anthropic', group_ids: [9] }))
+    expect(api.bulkUpdate).not.toHaveBeenCalled()
+    const dialog = (await screen.findByText('precheck risk')).closest('[role="dialog"]')!
+    fireEvent.click(within(dialog).getByRole('button', { name: 'common.confirm' }))
+    await waitFor(() => expect(api.bulkUpdate).toHaveBeenCalledWith([1, 2], { group_ids: [9], confirm_mixed_channel_risk: true }))
+    view.unmount()
+
+    api.checkMixedChannelRisk.mockRejectedValueOnce({ message: 'precheck down' })
+    render(modal(['anthropic'], ['oauth'], { groups }))
+    await check('bulk-edit-groups-enabled')
+    fireEvent.click(document.querySelector<HTMLInputElement>('#bulk-edit-groups input[type="checkbox"]')!)
+    await submit()
+    await waitFor(() => expect(notices.showError).toHaveBeenLastCalledWith('precheck down'))
+    expect(api.bulkUpdate).toHaveBeenCalledTimes(1)
+  })
+})

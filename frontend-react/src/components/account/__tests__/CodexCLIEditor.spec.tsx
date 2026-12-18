@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createRef } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import CodexCLIEditor from '../CodexCLIEditor'
 import type { Account } from '@/types'
 import type { CodexCLIAccountView } from '@/api/admin/codexCli'
@@ -222,5 +222,53 @@ describe('Codex CLI account editor', () => {
     await waitFor(() => expect(screen.getByTestId('codex-cli-config')).toHaveValue('b-saved'))
     await act(async () => { pending.resolve(view({ config_toml: 'a-late-result' })); await saving })
     expect(screen.getByTestId('codex-cli-config')).toHaveValue('b-saved')
+  })
+
+  it('exposes the current enabled and runtime state without leaking extra secrets', async () => {
+    const { ref } = editor(); await loaded()
+    expect(ref.current!.enabled).toBe(false)
+    expect(ref.current!.runtime).toEqual({ execution_available: false, bridge_enabled: true })
+  })
+
+  it('shows the runtime-unavailable notice and keeps unsaved edits local when execution is unavailable', async () => {
+    const { ref } = editor(); await loaded()
+    const statuses = screen.getAllByRole('status')
+    expect(statuses.some(node => node.textContent === 'codexCli.account.runtimeUnavailable')).toBe(true)
+    change(screen.getByTestId('codex-cli-config'), 'offline-draft')
+    expect(ref.current!.prepareSave()!.payload).toEqual({ expected_owner: ownerA, config_toml: 'offline-draft' })
+    expect(mocks.update).not.toHaveBeenCalled()
+  })
+
+  it('does not report a late load failure after the editor is closed', async () => {
+    const { ref, rerender } = editor(); await loaded()
+    const pending = deferred<CodexCLIAccountView>()
+    mocks.get.mockReturnValueOnce(pending.promise)
+    rerender(<CodexCLIEditor ref={ref} account={account()} active={false} />)
+    await waitFor(() => expect(screen.queryByTestId('codex-cli-editor')).not.toBeInTheDocument())
+    rerender(<CodexCLIEditor ref={ref} account={account()} active />)
+    await waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(2))
+    rerender(<CodexCLIEditor ref={ref} account={account()} active={false} />)
+    await act(async () => pending.reject(new Error('late-load-secret')))
+    await act(async () => {})
+    expect(document.body).not.toHaveTextContent('late-load-secret')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(ref.current!.prepareSave()).toBeNull()
+  })
+
+  it('keeps a late save failure off the replacement account editor', async () => {
+    const pending = deferred<CodexCLIAccountView>(); const { ref, rerender } = editor(); await loaded()
+    change(screen.getByTestId('codex-cli-config'), 'a-draft')
+    mocks.update.mockReturnValueOnce(pending.promise)
+    let saving!: Promise<unknown>; act(() => { saving = ref.current!.save(ref.current!.prepareSave()!) })
+    mocks.get.mockResolvedValueOnce(view({ expected_owner: ownerB, config_toml: 'b-saved' }))
+    rerender(<CodexCLIEditor ref={ref} account={account(25)} />)
+    await waitFor(() => expect(screen.getByTestId('codex-cli-config')).toHaveValue('b-saved'))
+    await act(async () => {
+      const caught = Promise.resolve(saving).catch(error => error as Error)
+      pending.reject(new Error('private-late-save-error'))
+      expect((await caught).message).toBe('codexCli.account.saveFailed')
+    })
+    expect(screen.getByTestId('codex-cli-config')).toHaveValue('b-saved')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

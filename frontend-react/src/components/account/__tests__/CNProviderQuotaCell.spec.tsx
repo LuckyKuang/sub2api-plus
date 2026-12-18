@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import CNProviderQuotaCell from '../CNProviderQuotaCell'
 import type { Account } from '@/types'
@@ -7,7 +7,7 @@ vi.mock('@/api/admin/cnProviders', () => ({ default: { queryQuota: mocks.queryQu
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, values?: Record<string, unknown>) => values ? `${key} ${Object.values(values).join(' ')}` : key, i18n: { language: 'en-US' } }) }))
 const account = { id: 7, platform: 'zhipu', type: 'apikey', credentials: { account_mode: 'coding' }, extra: { zhipu_5h_used_percent: 0, zhipu_weekly_used_percent: 27, zhipu_5h_reset_at: '2026-08-18T12:30:00+08:00', zhipu_weekly_reset_at: '2026-08-22T00:00:00+08:00', zhipu_usage_updated_at: new Date().toISOString() } } as Account
 const step: Account = { ...account, id: 42, type: 'oauth', platform: 'stepfun', credentials: { account_mode: 'payg', oauth_provider: 'stepfun' }, oauth_credential_owner: 'first', extra: { stepfun_usage_updated_at: new Date().toISOString(), stepfun_5h_unlimited: true, stepfun_weekly_used_percent: 28 } }
-beforeEach(() => mocks.queryQuota.mockReset())
+beforeEach(() => { mocks.queryQuota.mockReset() })
 const queryByTest = (id: string) => document.querySelector<HTMLElement>(`[data-test="${id}"]`)
 const getByTest = (id: string) => {
   const element = queryByTest(id)
@@ -102,5 +102,83 @@ describe('CNProviderQuotaCell', () => {
     resolve({ success: true, tiers: [{ window: '5h', used_percent: 44 }] })
     await waitFor(() => expect(getByTest('cn-provider-quota-probe')).toBeEnabled())
     expect(tiers()[0]).toHaveTextContent('91%')
+  })
+  it('renders nothing for an account without a quota cell', () => {
+    const view = render(<CNProviderQuotaCell account={{ ...account, platform: 'anthropic', type: 'oauth', extra: {} }} />)
+    expect(view.container).toBeEmptyDOMElement()
+    expect(mocks.queryQuota).not.toHaveBeenCalled()
+  })
+  it('labels monthly-code and Kimi monthly-total persisted windows', () => {
+    const view = render(<CNProviderQuotaCell account={{ ...account, extra: { zhipu_monthly_code_used_percent: 12, zhipu_usage_updated_at: new Date().toISOString() } }} />)
+    expect(tiers()).toHaveLength(1)
+    expect(tiers()[0]).toHaveTextContent('admin.accounts.cnProviders.windowMonthlyCode')
+    expect(tiers()[0]).toHaveTextContent('12%')
+    view.unmount()
+    render(<CNProviderQuotaCell account={{ ...account, platform: 'kimi', extra: { kimi_monthly_used_percent: 33, kimi_usage_updated_at: new Date().toISOString() } }} />)
+    expect(tiers()).toHaveLength(1)
+    expect(tiers()[0]).toHaveTextContent('admin.accounts.cnProviders.windowMonthlyTotal')
+    expect(tiers()[0]).toHaveTextContent('33%')
+  })
+  it.each([
+    { label: 'message', failure: new Error('network denied'), expected: 'network denied' },
+    { label: 'reason', failure: { reason: 'reason-denied' }, expected: 'reason-denied' },
+    { label: 'data message', failure: { response: { data: { message: 'data-message' } } }, expected: 'data-message' },
+    { label: 'data error', failure: { response: { data: { error: 'data-error' } } }, expected: 'data-error' },
+    { label: 'fallback', failure: {}, expected: 'common.error' },
+  ])('extracts a rejected manual probe error from $label', async ({ failure, expected }) => {
+    mocks.queryQuota.mockRejectedValueOnce(failure)
+    render(<CNProviderQuotaCell account={account} />)
+    await probe()
+    expect(screen.getByText(expected)).toBeVisible()
+  })
+  it('truncates long probe errors and replaces an empty failure with the generic error', async () => {
+    mocks.queryQuota.mockRejectedValueOnce(new Error('e'.repeat(100)))
+    render(<CNProviderQuotaCell account={account} />)
+    await probe()
+    const error = screen.getByText(`${'e'.repeat(80)}...`)
+    expect(error).toHaveAttribute('title', 'e'.repeat(100))
+    mocks.queryQuota.mockResolvedValueOnce({ success: false })
+    await probe()
+    expect(screen.getByText('common.error')).toBeVisible()
+  })
+  it('ignores duplicate probe clicks while a request is pending', async () => {
+    let resolve!: (value: unknown) => void
+    mocks.queryQuota.mockReturnValue(new Promise(yes => { resolve = yes }))
+    render(<CNProviderQuotaCell account={account} />)
+    const button = getByTest('cn-provider-quota-probe')
+    fireEvent.click(button)
+    fireEvent.click(button)
+    expect(mocks.queryQuota).toHaveBeenCalledTimes(1)
+    expect(button).toBeDisabled()
+    resolve({ success: true, tiers: [{ window: '5h', used_percent: 18 }] })
+    await waitFor(() => expect(button).toBeEnabled())
+    expect(tiers()[0]).toHaveTextContent('18%')
+  })
+  it('auto-probes missing, invalid and stale snapshots once per account within the debounce window', async () => {
+    mocks.queryQuota.mockResolvedValue({ success: true, tiers: [{ window: '5h', used_percent: 10 }] })
+    const stale = { ...account, id: 93101, extra: {} }
+    const first = render(<CNProviderQuotaCell account={stale} />)
+    await waitFor(() => expect(mocks.queryQuota).toHaveBeenCalledExactlyOnceWith(93101))
+    expect(await screen.findByText('10%')).toBeVisible()
+    first.unmount()
+    const second = render(<CNProviderQuotaCell account={stale} />)
+    await act(async () => {})
+    expect(mocks.queryQuota).toHaveBeenCalledTimes(1)
+    second.unmount()
+    const invalid = { ...account, id: 93102, extra: { zhipu_usage_updated_at: 'not-a-date' } }
+    const third = render(<CNProviderQuotaCell account={invalid} />)
+    await waitFor(() => expect(mocks.queryQuota).toHaveBeenCalledWith(93102))
+    third.unmount()
+    const expired = { ...account, id: 93103, extra: { zhipu_usage_updated_at: '2020-01-01T00:00:00Z' } }
+    render(<CNProviderQuotaCell account={expired} />)
+    await waitFor(() => expect(mocks.queryQuota).toHaveBeenCalledWith(93103))
+  })
+  it('renders Step Plan metadata without inventing credits for a coding-family plan', async () => {
+    mocks.queryQuota.mockResolvedValue({ success: true, stepfun_plan: { family: 'coding', quota_state: 'known', name: 'Coding Plan', expires_at_ms: 1793000000000 } })
+    render(<CNProviderQuotaCell account={step} />)
+    await probe()
+    expect(screen.getByText('Coding Plan')).toBeVisible()
+    expect(screen.getByText(/admin.accounts.cnProviders.stepfun.expiresAt/)).toBeVisible()
+    expect(queryByTest('stepfun-credit')).toBeNull()
   })
 })

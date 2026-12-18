@@ -1221,3 +1221,252 @@ describe('CreateAccountModal provider and credential parity boundaries', () => {
     expect(mocks.importSession.mock.calls[0][0].credential_extras?.codex_cli).toBeUndefined()
   })
 })
+
+
+describe('CreateAccountModal provider presets, helpers and validation boundaries', () => {
+  const setup = () => mocks.setups.filter(state => typeof state.buildOpenAIExtra === 'function').at(-1)!
+  const openModal = async () => {
+    const view = render(<CreateAccountModal show={false} proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />)
+    await act(async () => {
+      view.rerender(<CreateAccountModal show proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />)
+      await Promise.resolve()
+    })
+    return { view, state: setup() }
+  }
+
+  it('applies TypeSafe, CN, OpenCode, Ollama and preset selections to form defaults', async () => {
+    const { state } = await openModal()
+    await act(async () => { state.selectTypeSafePlatform() })
+    expect(state.form.platform).toBe('typesafe')
+    expect(state.form.type).toBe('apikey')
+    expect(state.accountCategory.value).toBe('apikey')
+    expect(state.apiKeyBaseUrl.value).toBe('https://api.typesafe.ai')
+    expect(state.allowedModels.value).toEqual(['jev-latest'])
+
+    await act(async () => {
+      state.accountMode.value = 'coding'
+      state.selectCNPlatform('deepseek')
+    })
+    expect(state.form.platform).toBe('deepseek')
+    expect(state.accountMode.value).toBe('payg')
+    expect(state.apiProtocol.value).toBe('adaptive')
+    expect(state.apiKeyBaseUrl.value).toBe('https://api.deepseek.com')
+    expect(state.adaptiveBaseUrls.value.chat_completions).toBe('https://api.deepseek.com')
+
+    await act(async () => { state.selectOpenCodeGoPlatform() })
+    expect(state.form.platform).toBe('opencode_go')
+    expect(state.openCodeAccountMode.value).toBe('zen')
+    await act(async () => { state.openCodeAccountMode.value = 'go' })
+    expect(state.apiKeyBaseUrl.value).toBe('https://opencode.ai/zen/go/v1')
+    await act(async () => { state.apiProtocol.value = 'chat_completions' })
+    await act(async () => { state.openCodeAccountMode.value = 'zen' })
+    expect(state.apiKeyBaseUrl.value).toBe('https://opencode.ai/zen/v1')
+
+    await act(async () => {
+      state.form.platform = 'openai'; state.form.type = 'apikey'; state.accountMode.value = 'payg'
+      state.apiProtocol.value = 'chat_completions'
+    })
+    await act(async () => {
+      state.selectCNPlatform('kimi')
+      state.adaptiveBaseUrls.value = { chat_completions: '', anthropic: '', responses: '' }
+      state.apiProtocol.value = 'chat_completions'
+    })
+    await act(async () => { state.apiProtocol.value = 'adaptive' })
+    expect(state.adaptiveBaseUrls.value.chat_completions).toBe('https://api.moonshot.cn/v1')
+    expect(state.apiKeyBaseUrl.value).toBe('https://api.moonshot.cn/v1')
+
+    await act(async () => { state.accountMode.value = 'coding' })
+    await act(async () => { state.onCnPresetSelect({ mode: 'coding', protocol: 'adaptive', url: 'https://relay.example/v1' }) })
+    expect(state.accountMode.value).toBe('coding')
+    expect(state.apiProtocol.value).toBe('adaptive')
+    expect(state.apiKeyBaseUrl.value).toBe('https://relay.example/v1')
+  })
+
+  it('guards Gemini AI Studio OAuth, mapping helpers, error codes and temporary rules', async () => {
+    const { state } = await openModal()
+    await act(async () => { state.handleSelectGeminiOAuthType('ai_studio') })
+    expect(mocks.error).toHaveBeenCalledWith('admin.accounts.oauth.gemini.aiStudioNotConfigured')
+    expect(state.geminiOAuthType.value).toBe('google_one')
+    state.geminiAIStudioOAuthEnabled.value = true
+    await act(async () => { state.handleSelectGeminiOAuthType('ai_studio') })
+    expect(state.geminiOAuthType.value).toBe('ai_studio')
+    await act(async () => { state.handleSelectGeminiOAuthType('code_assist') })
+    expect(state.geminiOAuthType.value).toBe('code_assist')
+    await act(async () => {
+      state.geminiOAuthType.value = 'ai_studio'
+      state.form.platform = 'gemini'; state.accountCategory.value = 'oauth-based'
+    })
+    await waitFor(() => expect(state.geminiOAuthType.value).toBe('code_assist'))
+
+    await act(async () => {
+      state.addModelMapping()
+      state.addPresetMapping('m1', 'm2')
+      state.addPresetMapping('m1', 'm3')
+      state.removeModelMapping(0)
+    })
+    expect(mocks.error).toHaveBeenCalledWith('admin.accounts.oauth.gemini.aiStudioNotConfigured')
+    expect(state.modelMappings.value).toEqual([{ from: 'm1', to: 'm2' }])
+    await act(async () => {
+      state.addAntigravityModelMapping()
+      state.addAntigravityPresetMapping('a1', 'a2')
+      state.addAntigravityPresetMapping('a1', 'a3')
+      state.removeAntigravityModelMapping(0)
+      state.addOpenAICompactModelMapping()
+      state.removeOpenAICompactModelMapping(0)
+    })
+    expect(state.antigravityModelMappings.value).toEqual([{ from: 'a1', to: 'a2' }])
+    expect(state.openAICompactModelMappings.value).toEqual([])
+
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    try {
+      state.selectedErrorCodes.value = []
+      await act(async () => {
+        state.toggleErrorCode(529)
+        state.customErrorCodeInput.value = 529
+        state.addCustomErrorCode()
+      })
+      expect(state.selectedErrorCodes.value).toEqual([])
+      confirm.mockReturnValue(true)
+      await act(async () => {
+        state.toggleErrorCode(529)
+        state.customErrorCodeInput.value = 600
+        state.addCustomErrorCode()
+        state.customErrorCodeInput.value = 529
+        state.addCustomErrorCode()
+        state.removeErrorCode(999)
+      })
+      expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.invalidErrorCode')
+      expect(mocks.success).not.toHaveBeenCalled()
+      expect(state.selectedErrorCodes.value).toEqual([529])
+    } finally { confirm.mockRestore() }
+
+    await act(async () => {
+      state.addTempUnschedRule()
+      state.addTempUnschedRule({ error_code: 529, keywords: 'overload', duration_minutes: 30, description: 'd', scope: 'model' })
+      state.moveTempUnschedRule(0, -1)
+      state.moveTempUnschedRule(1, 1)
+      state.removeTempUnschedRule(1)
+    })
+    expect(state.tempUnschedRules.value).toHaveLength(1)
+    expect(state.tempUnschedRules.value[0]).toMatchObject({ duration_minutes: 30, scope: 'model' })
+  })
+
+  it('loads valid TLS profiles, flags invalid profile payloads and toggles endpoint capabilities', async () => {
+    mocks.tlsProfiles.mockResolvedValueOnce([{ id: 9, name: 'Chrome' }])
+    const { state } = await openModal()
+    await waitFor(() => expect(state.tlsFingerprintProfileOptions.value).toContainEqual({ value: 9, label: 'Chrome' }))
+    expect(state.tlsFingerprintProfileOptions.value).toContainEqual({ value: -1, label: 'admin.accounts.quotaControl.tlsFingerprint.randomProfile' })
+
+    await act(async () => {
+      state.openAIEndpointCapabilities.value = ['chat_completions']
+      state.toggleOpenAIEndpointCapability('chat_completions', { target: { checked: false } } as never)
+    })
+    expect(state.openAIEndpointCapabilities.value).toEqual(['chat_completions'])
+    await act(async () => {
+      state.openAIEndpointCapabilities.value = ['chat_completions', 'embeddings', 'seedance']
+      state.openAIResponsesMode.value = 'force_responses'
+      state.toggleOpenAIEndpointCapability('chat_completions', { target: { checked: false } } as never)
+    })
+    expect(state.openAIEndpointCapabilities.value).toEqual(['embeddings', 'seedance'])
+    expect(state.openAIResponsesMode.value).toBe('auto')
+    await act(async () => {
+      state.openAIEndpointCapabilities.value = ['chat_completions']
+      state.toggleOpenAIEndpointCapability('embeddings', { target: { checked: true } } as never)
+    })
+    expect(state.openAIEndpointCapabilities.value).toEqual(['chat_completions', 'embeddings'])
+    await act(async () => { state.toggleOpenAIEndpointCapability('embeddings', { target: { checked: false } } as never) })
+    expect(state.openAIEndpointCapabilities.value).toEqual(['chat_completions'])
+
+    mocks.tlsProfiles.mockResolvedValueOnce({ not: 'an array' })
+    const view = render(<CreateAccountModal show={false} proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />)
+    await act(async () => {
+      view.rerender(<CreateAccountModal show proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />)
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(setup().tlsFingerprintLoadFailed.value).toBe(true))
+  })
+
+  it('submits Bedrock session/global/pool/mapping options and validates Antigravity upstream and Vertex keys', async () => {
+    const { state } = await openModal()
+    await act(async () => {
+      state.form.platform = 'anthropic'; state.accountCategory.value = 'bedrock'; state.form.type = 'apikey'; state.form.name = 'Bedrock'
+      state.bedrockAuthMode.value = 'sigv4'; state.bedrockAccessKeyId.value = ' AKIA '; state.bedrockSecretAccessKey.value = ' secret '
+      state.bedrockSessionToken.value = ' session '; state.bedrockForceGlobal.value = true
+      state.poolModeEnabled.value = true; state.poolModeRetryCount.value = 2; state.poolModeRetryStatusCodesInput.value = '401,429'
+      state.modelRestrictionMode.value = 'mapping'; state.modelMappings.value = [{ from: 'm', to: 'n' }]
+      await state.handleSubmit()
+    })
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    expect(payload().credentials).toMatchObject({
+      auth_mode: 'sigv4', aws_region: 'us-east-1', aws_access_key_id: 'AKIA', aws_secret_access_key: 'secret',
+      aws_session_token: 'session', aws_force_global: 'true', pool_mode: true, pool_mode_retry_count: 2,
+      pool_mode_retry_status_codes: [401, 429], model_mapping: { m: 'n' },
+    })
+
+    mocks.error.mockClear()
+    await act(async () => {
+      state.form.platform = 'antigravity'; state.accountCategory.value = 'oauth-based'
+      await Promise.resolve()
+    })
+    await act(async () => {
+      state.antigravityAccountType.value = 'upstream'; state.form.name = ''
+      await state.handleSubmit()
+    })
+    expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.pleaseEnterAccountName')
+    await act(async () => {
+      state.form.name = 'Antigravity upstream'; state.upstreamBaseUrl.value = 'https://ag.example'; state.upstreamApiKey.value = ' ag-key '
+      state.antigravityModelMappings.value = [{ from: 'req', to: 'act' }]
+      await state.handleSubmit()
+    })
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(2))
+    expect(payload(1)).toMatchObject({ platform: 'antigravity', type: 'apikey', credentials: { base_url: 'https://ag.example', api_key: 'ag-key', model_mapping: { req: 'act' } } })
+
+    mocks.error.mockClear()
+    await act(async () => {
+      state.form.platform = 'gemini'; state.accountCategory.value = 'service_account'; state.form.name = 'Vertex'
+      await Promise.resolve()
+    })
+    await act(async () => { state.vertexAuthMode.value = 'apikey' })
+    await act(async () => {
+      state.vertexApiKey.value = ''; state.vertexProjectId.value = 'proj'; state.vertexLocation.value = ''
+      await state.handleSubmit()
+    })
+    expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.vertexApiKeyRequired')
+    await act(async () => {
+      state.vertexApiKey.value = ' key '; state.vertexLocation.value = ''
+      await state.handleSubmit()
+    })
+    expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.vertexLocationRequired')
+    await act(async () => {
+      state.vertexProjectId.value = ''
+      state.vertexLocation.value = ''
+      await state.handleSubmit()
+    })
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(3))
+    expect(payload(2)).toMatchObject({ platform: 'gemini', type: 'service_account', credentials: { auth_mode: 'apikey', api_key: 'key', location: 'global', tier_id: 'vertex' } })
+    expect(payload(2).credentials).not.toHaveProperty('project_id')
+
+    await act(async () => { state.vertexAuthMode.value = 'service_account' })
+    await act(async () => {
+      state.applyVertexServiceAccountJson(JSON.stringify({ project_id: 'p', client_email: 'e', private_key: 'k' }))
+      state.vertexLocation.value = ''
+      await state.handleSubmit()
+    })
+    expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.vertexLocationRequired')
+    expect(mocks.create).toHaveBeenCalledTimes(3)
+  })
+
+  it('rejects invalid API-key header overrides before creating an account', async () => {
+    const { state } = await openModal()
+    mocks.error.mockClear()
+    await act(async () => {
+      state.form.platform = 'kimi'; state.form.type = 'apikey'; state.accountCategory.value = 'apikey'; state.form.name = 'Kimi'
+      state.apiKeyValue.value = 'sk-key'
+      state.headerOverrideEnabled.value = true
+      state.headerOverrideRows.value = [{ name: 'Bad Header', value: 'x' }]
+      await state.handleSubmit()
+    })
+    expect(mocks.error).toHaveBeenCalledWith(expect.stringMatching(/^admin\.accounts\.headerOverride\./))
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+})
