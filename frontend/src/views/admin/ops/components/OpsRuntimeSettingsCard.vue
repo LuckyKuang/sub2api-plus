@@ -208,7 +208,8 @@ function updateSilenceEntrySeverities(index: number, raw: string) {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean)
-  ;(entries[index] as any).severities = normalizeSeverities(parts)
+  const normalized = normalizeSeverities(parts)
+  ;(entries[index] as any).severities = normalized.length > 0 ? normalized : parts
 }
 
 async function saveAlertSettings() {
@@ -286,15 +287,15 @@ onMounted(() => {
             <div class="mt-2 grid grid-cols-1 gap-3 rounded-lg border border-[var(--surface-edge)] surface-field p-3 md:grid-cols-2">
               <div class="text-xs surface-muted">
                 {{ t('admin.ops.runtime.lockEnabled') }}:
-                <span class="ml-1 font-mono surface-muted">{{ alertSettings.distributed_lock.enabled }}</span>
+                <span class="ml-1 font-mono surface-muted">{{ alertSettings.distributed_lock?.enabled }}</span>
               </div>
               <div class="text-xs surface-muted">
                 {{ t('admin.ops.runtime.lockKey') }}:
-                <span class="ml-1 font-mono surface-muted">{{ alertSettings.distributed_lock.key }}</span>
+                <span class="ml-1 font-mono surface-muted">{{ alertSettings.distributed_lock?.key }}</span>
               </div>
               <div class="text-xs surface-muted">
                 {{ t('admin.ops.runtime.lockTTLSeconds') }}:
-                <span class="ml-1 font-mono surface-muted">{{ alertSettings.distributed_lock.ttl_seconds }}s</span>
+                <span class="ml-1 font-mono surface-muted">{{ alertSettings.distributed_lock?.ttl_seconds }}s</span>
               </div>
             </div>
           </details>

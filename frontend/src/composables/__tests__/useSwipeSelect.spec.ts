@@ -2,7 +2,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
 
-import { findRowIndexByDomPosition, useSwipeSelect, type SwipeSelectAdapter } from '../useSwipeSelect'
+import { findRowIndexByDomPosition, useSwipeSelect, type SwipeSelectAdapter, type SwipeSelectVirtualContext } from '../useSwipeSelect'
 
 /**
  * Build a fake scroll element whose `tbody tr[data-index]` rows expose stubbed
@@ -75,7 +75,7 @@ describe('findRowIndexByDomPosition (swipe-select full-render fallback)', () => 
   })
 })
 
-function mountSwipe(initialSelected: number[] = [], batch = false) {
+function mountSwipe(initialSelected: number[] = [], batch = false, virtual = false) {
   const containerRef = ref<HTMLElement | null>(null)
   const selected = new Set(initialSelected)
   const adapter: SwipeSelectAdapter = {
@@ -89,9 +89,24 @@ function mountSwipe(initialSelected: number[] = [], batch = false) {
       draft.forEach(id => selected.add(id))
     } } : {}),
   }
+  const data = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }]
+  const virtualContext: SwipeSelectVirtualContext | undefined = virtual ? {
+    getVirtualizer: () => ({
+      scrollElement: containerRef.value,
+      getVirtualItems: () => [
+        { index: 0, start: 0, end: 150 },
+        { index: 1, start: 150, end: 250 },
+        { index: 2, start: 250, end: 350 },
+        { index: 3, start: 350, end: 450 },
+      ],
+      options: { estimateSize: () => 100 },
+    }) as never,
+    getSortedData: () => data,
+    getRowId: row => row.id,
+  } : undefined
   const Harness = defineComponent({
     setup() {
-      const { isDragging } = useSwipeSelect(containerRef, adapter)
+      const { isDragging } = useSwipeSelect(containerRef, adapter, virtualContext)
       return { containerRef, isDragging, adapter }
     },
     template: `<div class="table-page-layout"><p>copyable</p><div ref="containerRef"><table><tbody>
@@ -102,6 +117,11 @@ function mountSwipe(initialSelected: number[] = [], batch = false) {
   const host = document.createElement('div')
   document.body.appendChild(host)
   const wrapper = mount(Harness, { attachTo: host })
+  if (virtual) {
+    Object.defineProperty(containerRef.value, 'getBoundingClientRect', {
+      value: () => new DOMRect(0, 0, 500, 1000),
+    })
+  }
   const rows = wrapper.findAll('tbody tr')
   rows.forEach((row, index) => {
     Object.defineProperty(row.element, 'getBoundingClientRect', {
@@ -115,6 +135,8 @@ function mouse(target: Element, type: string, clientY: number, clientX = 100) {
   target.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0, clientY, clientX }))
 }
 
+// Requirement: the documented 5px threshold, native-control/scrollbar exclusions,
+// snapshot restoration, and blur/unmount cleanup apply in DOM and virtual modes.
 describe('useSwipeSelect drag lifecycle', () => {
   beforeEach(() => {
     vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1000)
@@ -123,7 +145,7 @@ describe('useSwipeSelect drag lifecycle', () => {
   afterEach(() => {
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
-    document.querySelectorAll('body > div').forEach(element => element.remove())
+    document.body.replaceChildren()
   })
 
   it('ignores sub-threshold clicks and native controls without selecting or leaving a marquee', async () => {
@@ -173,6 +195,73 @@ describe('useSwipeSelect drag lifecycle', () => {
       mouse(document, 'mouseup', 110)
       expect(wrapper.vm.isDragging).toBe(false)
       expect(document.querySelector('[style*="position: fixed"]')).toBeNull()
+    } finally {
+      wrapper.unmount()
+      host.remove()
+    }
+  })
+
+  it('uses virtual data for batched ranges and restores rows outside the contracted range', async () => {
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { callback(0); return 1 })
+    vi.stubGlobal('cancelAnimationFrame', vi.fn())
+    const { wrapper, host, rows, selected } = mountSwipe([4], true, true)
+    try {
+      mouse(rows[0].get('td').element, 'mousedown', 100)
+      mouse(document, 'mousemove', 400)
+      expect([...selected].sort()).toEqual([1, 2, 3, 4])
+      mouse(document, 'mousemove', 100)
+      expect([...selected].sort()).toEqual([1, 4])
+      mouse(document, 'mouseup', 110)
+      expect(wrapper.vm.isDragging).toBe(false)
+    } finally {
+      wrapper.unmount()
+      host.remove()
+    }
+  })
+
+  it('does not begin a drag on scrollbars or non-primary buttons', async () => {
+    const { wrapper, host, rows, selected } = mountSwipe()
+    try {
+      Object.defineProperty(rows[0].element.parentElement!.parentElement!, 'scrollHeight', { value: 500 })
+      Object.defineProperty(rows[0].element.parentElement!.parentElement!, 'clientHeight', { value: 100 })
+      const table = rows[0].element.parentElement!.parentElement!
+      Object.defineProperty(table, 'getBoundingClientRect', {
+        value: () => new DOMRect(0, 100, 400, 100),
+      })
+      mouse(rows[0].get('td').element, 'mousedown', 110, 450)
+      mouse(document, 'mousemove', 310)
+      expect(selected.size).toBe(0)
+      expect(wrapper.vm.isDragging).toBe(false)
+
+      rows[0].get('td').element.dispatchEvent(new MouseEvent('mousedown', {
+        bubbles: true, button: 2, clientY: 110, clientX: 100,
+      }))
+      mouse(document, 'mousemove', 310)
+      expect(selected.size).toBe(0)
+      expect(document.querySelector('[style*="position: fixed"]')).toBeNull()
+    } finally {
+      wrapper.unmount()
+      host.remove()
+    }
+  })
+
+  it.each(['threshold', 'drag'] as const)('cleans up the %s phase when the window loses focus', async phase => {
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { callback(0); return 1 })
+    vi.stubGlobal('cancelAnimationFrame', vi.fn())
+    const { wrapper, host, rows, selected } = mountSwipe()
+    try {
+      mouse(rows[0].get('td').element, 'mousedown', 110)
+      if (phase === 'drag') mouse(document, 'mousemove', 210)
+      window.dispatchEvent(new Event('blur'))
+      const selectedAtBlur = [...selected]
+      mouse(document, 'mousemove', 310)
+      mouse(document, 'mouseup', 310)
+      expect([...selected]).toEqual(selectedAtBlur)
+      expect(wrapper.vm.isDragging).toBe(false)
+      expect(document.querySelector('[style*="position: fixed"]')).toBeNull()
+      const selectStart = new Event('selectstart', { cancelable: true })
+      document.dispatchEvent(selectStart)
+      expect(selectStart.defaultPrevented).toBe(false)
     } finally {
       wrapper.unmount()
       host.remove()
