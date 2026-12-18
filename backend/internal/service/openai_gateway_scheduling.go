@@ -1514,8 +1514,9 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 							} else {
 								return markStickySessionHit(selection, true), nil
 							}
+						} else {
+							stickySpillover = true
 						}
-						stickySpillover = true
 					}
 				}
 			}

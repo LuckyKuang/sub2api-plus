@@ -51,9 +51,11 @@ runtime instructions or proof for a changed source tree.
   `TestForceCacheBillingForFinalBoundAccount` verify exact-threshold/replay
   behavior and A→B→A cache classification. WS per-turn compaction and
   transport-aware binding use the existing snapshot/session suites plus the
-  current-turn replay regression. `TestLegacySchedulingSnapshotLossDuringAcquisitionReleasesWithoutRebind`
-  and `TestLegacySchedulingStickyWaitPlanRejectsHydratedTransportLoss` cover
-  batch/non-batch acquisition and sticky wait-plan transport loss.
+  current-turn replay regression.
+  `TestLegacySchedulingSnapshotLossDuringAcquisitionReleasesWithoutRebind`,
+  `TestLegacySchedulingStickyWaitPlanRejectsHydratedTransportLoss` and
+  `TestLegacySchedulingStickyWaitTransportLossAllowsEligibleRebind` cover
+  batch/non-batch acquisition, sticky wait-plan transport loss and eligible rebind.
   `TestChatToResponsesStreamTerminalOutputPreservesRefusalToolOrder` keeps
   terminal output positions aligned with streamed item indexes.
 - `TestProviderFilesBlockingAuditPreventsAllDownstreamSideEffects` and the route

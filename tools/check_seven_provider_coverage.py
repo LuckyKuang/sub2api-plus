@@ -622,6 +622,7 @@ PROFILES = {
             "TestInbandTempRuleNeverFallsBackToUnfencedWrites",
             "TestLegacySchedulingSnapshotLossDuringAcquisitionReleasesWithoutRebind",
             "TestLegacySchedulingStickyWaitPlanRejectsHydratedTransportLoss",
+            "TestLegacySchedulingStickyWaitTransportLossAllowsEligibleRebind",
             "TestForwardAsAnthropicInterruptedAfterPartialOutputWritesOneSSEError",
             "TestOpenAIWSCompatibilityKeepsAdditionalToolsIDs",
             "TestOpenAIWSHTTPBridgeCompactsAdditionalToolsIDsForOAuth",

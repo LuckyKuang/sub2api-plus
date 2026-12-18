@@ -193,6 +193,32 @@ func TestLegacySchedulingStickyWaitPlanRejectsHydratedTransportLoss(t *testing.T
 	require.Zero(t, bound, "a transport-incompatible sticky owner is a hard invalidation")
 }
 
+func TestLegacySchedulingStickyWaitTransportLossAllowsEligibleRebind(t *testing.T) {
+	accounts := legacyContractAccounts()
+	accounts[0].Extra["openai_oauth_responses_websockets_v2_mode"] = OpenAIWSIngressModeHTTPBridge
+	accounts = append(accounts, Account{ID: 38103, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Status: StatusActive, Schedulable: true, Concurrency: 1, GroupIDs: []int64{38100},
+		Extra: map[string]any{"openai_oauth_responses_websockets_v2_mode": OpenAIWSIngressModeHTTPBridge}})
+	cache := legacyAcquireMutationCache{schedulerTestConcurrencyCache: schedulerTestConcurrencyCache{
+		acquireResults: map[int64]bool{accounts[0].ID: false},
+	}, onWait: func(int64) {
+		accounts[0].Extra["openai_oauth_responses_websockets_v2_mode"] = OpenAIWSIngressModeOff
+	}}
+	svc := legacyContractServiceWithSnapshot(t, accounts, true, cache)
+	svc.cfg.Gateway.Scheduling.StickySessionMaxWaiting = 1
+	ctx := context.Background()
+	groupID := int64(38100)
+	const session = "sticky-wait-transport-rebind"
+	require.NoError(t, svc.BindStickySession(ctx, &groupID, session, accounts[0].ID))
+
+	selection, err := svc.selectAccountWithLoadAwareness(ctx, &groupID, PlatformOpenAI, session, "gpt-6.3-astra", nil, false, "", true, OpenAIUpstreamTransportResponsesWebsocketV2Ingress)
+	require.NoError(t, err)
+	require.NotNil(t, selection)
+	require.Equal(t, accounts[2].ID, selection.Account.ID)
+	bound, err := svc.getStickySessionAccountID(ctx, &groupID, session)
+	require.NoError(t, err)
+	require.Equal(t, accounts[2].ID, bound, "an eligible final account may replace a hard-invalidated owner")
+}
+
 func TestLegacySchedulingFinalTransportCheckProtectsExistingBinding(t *testing.T) {
 	ctx := context.Background()
 	groupID := int64(38100)
