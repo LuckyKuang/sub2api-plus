@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 	"time"
 
@@ -26,6 +27,15 @@ type workerLeaseContextStore struct {
 	finishTerminal  <-chan struct{}
 }
 
+func (s workerLeaseContextStore) CompareAndSwap(ctx context.Context, before, after *service.ImageTaskRecord, ttl time.Duration) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	if !reflect.DeepEqual(s.asyncImageMemoryStore.tasks[before.ID], before) {
+		return false, nil
+	}
+	return true, s.Save(ctx, after, ttl)
+}
 func (s workerLeaseContextStore) Get(ctx context.Context, id string) (*service.ImageTaskRecord, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
