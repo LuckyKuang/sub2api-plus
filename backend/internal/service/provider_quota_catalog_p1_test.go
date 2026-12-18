@@ -56,6 +56,10 @@ func (r *p1ZhipuQuotaRepo) UpdateExtra(context.Context, int64, map[string]any) e
 	return nil
 }
 
+func (r *p1ZhipuQuotaRepo) UpdateCNControlExtraIfUnchanged(context.Context, *Account, map[string]any) (bool, error) {
+	return true, nil
+}
+
 func TestZhipuQuotaTeamAndPersonalWireAuthentication(t *testing.T) {
 	const responseBody = `{"code":200,"success":true,"data":{"level":"max","limits":[{"type":"CREDIT_LIMIT","unit":3,"number":5,"usage":100,"currentValue":5,"remaining":400,"percentage":1}]}}`
 	for _, tc := range []struct {
@@ -75,6 +79,7 @@ func TestZhipuQuotaTeamAndPersonalWireAuthentication(t *testing.T) {
 			result, err := svc.QueryUsage(context.Background(), account.ID)
 			require.NoError(t, err)
 			require.True(t, result.Success)
+			require.True(t, result.Persisted)
 			require.NotNil(t, upstream.lastReq)
 			require.Equal(t, tc.wantURL, upstream.lastReq.URL.String())
 			require.Equal(t, "raw-key", upstream.lastReq.Header.Get("Authorization"), "Zhipu quota auth must remain the raw key")
@@ -89,7 +94,9 @@ func TestParseZhipuQuotaResetTimeBoundaries(t *testing.T) {
 	body := func(stamp string) []byte {
 		return []byte(`{"error":{"code":"1310","message":"您的限额将在 ` + stamp + ` 重置。"}}`)
 	}
-	require.Equal(t, time.Date(2026, 12, 7, 10, 5, 4, 0, time.UTC), *parseZhipuQuotaResetTime(body("2026-12-07 18:05:04"), now))
+	got := parseZhipuQuotaResetTime(body("2026-12-07 18:05:04"), now)
+	require.NotNil(t, got)
+	require.True(t, time.Date(2026, 12, 7, 10, 5, 4, 0, time.UTC).Equal(*got))
 	require.NotNil(t, parseZhipuQuotaResetTime(body(now.Add(35*24*time.Hour).In(zhipuQuotaResetZone).Format("2006-01-02 15:04:05")), now))
 	for _, invalid := range [][]byte{
 		body(now.Add(-time.Second).In(zhipuQuotaResetZone).Format("2006-01-02 15:04:05")),

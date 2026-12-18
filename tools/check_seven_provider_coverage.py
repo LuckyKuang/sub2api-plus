@@ -641,6 +641,8 @@ PROFILES = {
             "TestGeminiTierAuditEquivalenceIsExact",
             "TestClaudeBillingMarkerRemovalIsLeadingAndSinglePass",
             "TestNormalizeZhipuTeamIDs",
+            "TestZhipuQuotaTeamAndPersonalWireAuthentication",
+            "TestParseZhipuQuotaResetTimeBoundaries",
             "TestZhipuStatedResetUsesConditionalOwnerWriteAndNotifyOrder",
             "TestKimiOverloadShortCooldownAndForbiddenCases",
             "TestClineRecommendedModelsMergeFailureAndCustomRelay",

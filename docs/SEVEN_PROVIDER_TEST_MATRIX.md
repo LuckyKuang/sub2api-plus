@@ -44,7 +44,9 @@ runtime instructions or proof for a changed source tree.
   `TestGeminiTierAuditEquivalenceIsExact` pin catalog eligibility, scoped retry
   hints and their credential-fenced dispatch, single-pass marker removal and
   exact tier/base audit equivalence.
-- `TestZhipuStatedResetUsesConditionalOwnerWriteAndNotifyOrder`,
+- `TestZhipuQuotaTeamAndPersonalWireAuthentication`,
+  `TestParseZhipuQuotaResetTimeBoundaries`,
+  `TestZhipuStatedResetUsesConditionalOwnerWriteAndNotifyOrder`,
   `TestKimiOverloadShortCooldownAndForbiddenCases` and
   `TestClineRecommendedModelsMergeFailureAndCustomRelay` cover provider-specific
   quota/overload handling, owner fencing, notification order, supplemental
