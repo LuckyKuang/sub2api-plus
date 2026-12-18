@@ -2473,4 +2473,40 @@ describe('CreateAccountModal second wave: advanced validation and cancellation',
     expect(wrapper.get<HTMLInputElement>('form#create-account-form input[type="text"]').element.value).toBe('account')
     wrapper.unmount()
   })
+
+  it('guards OpenAI endpoint capabilities, resets responses mode, and deduplicates mapping presets', async () => {
+    const wrapper = await openOpenAIKey()
+    const vm = wrapper.vm as any
+    vm.openAIEndpointCapabilities = ['chat_completions']
+    await nextTick()
+    const chat = wrapper.get('[data-testid="openai-endpoint-capability-chat_completions"]')
+    const embeddings = wrapper.get('[data-testid="openai-endpoint-capability-embeddings"]')
+    await chat.setValue(false)
+    expect(vm.openAIEndpointCapabilities).toEqual(['chat_completions'])
+    expect((chat.element as HTMLInputElement).checked).toBe(true)
+
+    await embeddings.setValue(true)
+    expect(vm.openAIEndpointCapabilities).toEqual(['chat_completions', 'embeddings'])
+    vm.openAIResponsesMode = 'force_responses'
+    await nextTick()
+    expect(vm.openAITextEndpointCapabilityLabel).toBe('admin.accounts.openai.capabilityResponses')
+    vm.openAIResponsesMode = 'force_chat_completions'
+    await nextTick()
+    expect(vm.openAITextEndpointCapabilityLabel).toBe('admin.accounts.openai.capabilityChatCompletions')
+    vm.openAIResponsesMode = 'force_responses'
+    await nextTick()
+    await chat.setValue(false)
+    expect(vm.openAIEndpointCapabilities).toEqual(['embeddings'])
+    expect(vm.openAIResponsesMode).toBe('auto')
+
+    vm.addPresetMapping('gpt-5.4', 'gpt-5.4')
+    vm.addPresetMapping('gpt-5.4', 'gpt-5.4')
+    expect(vm.modelMappings).toEqual([{ from: 'gpt-5.4', to: 'gpt-5.4' }])
+    vm.addModelMapping()
+    vm.modelMappings[1].from = 'a'
+    vm.modelMappings[1].to = 'b'
+    vm.removeModelMapping(0)
+    expect(vm.modelMappings).toEqual([{ from: 'a', to: 'b' }])
+    wrapper.unmount()
+  })
 })

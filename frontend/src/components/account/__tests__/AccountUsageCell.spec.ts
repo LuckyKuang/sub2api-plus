@@ -2730,4 +2730,84 @@ describe('AccountUsageCell', () => {
     expect(wrapper.text()).not.toContain('7d S')
     expect(wrapper.text()).not.toContain('7d F')
   })
+
+  it.each([
+    [{ oauth_type: 'google_one', tier_id: 'google_ai_ultra' }, 'google one ultra', 'googleOne.channel', 'googleOne.limitsUltra', 'developers.google.com/gemini-code-assist/resources/quotas'],
+    [{ oauth_type: 'google_one', tier_id: 'AI_PREMIUM' }, 'google one pro', 'googleOne.channel', 'googleOne.limitsPro', 'developers.google.com/gemini-code-assist/resources/quotas'],
+    [{ oauth_type: 'code_assist', tier_id: 'gcp_enterprise' }, 'gcp enterprise', 'gcp.channel', 'gcp.limitsEnterprise', 'developers.google.com/gemini-code-assist/resources/quotas'],
+    [{ oauth_type: 'code_assist', tier_id: '' }, 'gcp standard', 'gcp.channel', 'gcp.limitsStandard', 'developers.google.com/gemini-code-assist/resources/quotas'],
+    [{ oauth_type: 'ai_studio', tier_id: 'aistudio_paid' }, 'client paid', 'aiStudio.channel', 'aiStudio.limitsPaid', 'ai.google.dev/pricing'],
+  ] as const)('renders Gemini OAuth %j badge and readable policy details', async (credentials, label, channelKey, limitKey, docsUrl) => {
+    const account = makeAccount({
+      id: 6200 + label.length,
+      platform: 'gemini',
+      type: 'oauth',
+      credentials: credentials as any,
+      extra: {},
+    })
+    getUsage.mockResolvedValue({ gemini_shared_daily: { utilization: 35, resets_at: '2026-12-19T00:00:00Z' } })
+    const wrapper = mount(AccountUsageCell, {
+      props: { account },
+      global: { stubs: { UsageProgressBar: true, AccountQuotaInfo: true } }
+    })
+    await flushPromises()
+    expect(wrapper.text()).toContain(label)
+    await wrapper.find('.help-tooltip-trigger').trigger('focusin')
+    await flushPromises()
+    const tooltip = document.body.querySelector('[role="tooltip"]')
+    expect(tooltip?.textContent).toContain(`admin.accounts.gemini.quotaPolicy.rows.${channelKey}`)
+    expect(tooltip?.textContent).toContain(`admin.accounts.gemini.quotaPolicy.rows.${limitKey}`)
+    expect(tooltip?.querySelector('a')?.getAttribute('href')).toContain(docsUrl)
+    wrapper.unmount()
+  })
+
+  it('renders API key local quota bars with fixed and rolling reset times', async () => {
+    const dailyResetAt = '2026-12-20T03:00:00Z'
+    const weeklyStart = '2026-12-15T00:00:00Z'
+    const bars: Array<Record<string, unknown>> = []
+    const wrapper = mount(AccountUsageCell, {
+      props: {
+        account: makeAccount({
+          id: 9300,
+          platform: 'openai',
+          type: 'apikey',
+          quota_daily_limit: 10,
+          quota_daily_used: 5,
+          quota_weekly_limit: 20,
+          quota_weekly_used: 10,
+          quota_limit: 100,
+          quota_used: 40,
+          extra: {
+            quota_daily_reset_mode: 'fixed',
+            quota_daily_reset_at: dailyResetAt,
+            quota_weekly_start: weeklyStart,
+          },
+        })
+      },
+      global: {
+        stubs: {
+          UsageProgressBar: {
+            props: ['label', 'utilization', 'resetsAt', 'color'],
+            setup(props) { bars.push({ ...props }); return {} },
+            template: '<div>{{ label }}|{{ utilization }}</div>'
+          },
+          AccountQuotaInfo: true,
+          OllamaCloudUsageCell: true,
+        }
+      }
+    })
+    await flushPromises()
+    const byLabel = Object.fromEntries(bars.map(bar => [bar.label, bar]))
+    expect(byLabel['1d']).toMatchObject({ utilization: 50, resetsAt: dailyResetAt, color: 'indigo' })
+    expect(byLabel['7d']).toMatchObject({
+      utilization: 50,
+      resetsAt: new Date(new Date(weeklyStart).getTime() + 7 * 24 * 3600 * 1000).toISOString(),
+      color: 'emerald',
+    })
+    expect(byLabel.total).toMatchObject({ utilization: 40, resetsAt: null, color: 'purple' })
+    expect(wrapper.text()).toContain('1d|50')
+    expect(wrapper.text()).toContain('7d|50')
+    expect(wrapper.text()).toContain('total|40')
+    wrapper.unmount()
+  })
 })

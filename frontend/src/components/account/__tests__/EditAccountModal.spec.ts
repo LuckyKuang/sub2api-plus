@@ -3055,4 +3055,70 @@ describe('EditAccountModal second wave: provider and credential partitions', () 
     expect(updateAccountMock).not.toHaveBeenCalled()
     wrapper.unmount()
   })
+
+  it('syncs Antigravity upstream models and manages temp-rule presets and custom error codes', async () => {
+    const wrapper = mountModal(buildAntigravityAccount())
+    const vm = wrapper.vm as any
+    syncModelsMock.mockResolvedValueOnce({ models: ['new-model'] })
+    const syncButton = wrapper.findAll('button').find(button => button.text().includes('admin.accounts.syncUpstreamModels'))!
+    await syncButton.trigger('click')
+    await flushPromises()
+    expect(syncModelsMock).toHaveBeenCalledWith(3)
+    expect(vm.antigravityModelMappings).toContainEqual({ from: 'new-model', to: 'new-model' })
+    expect(showSuccessMock).toHaveBeenCalledWith('admin.accounts.syncUpstreamModelsSuccess')
+
+    syncModelsMock.mockResolvedValueOnce({ models: [] })
+    await syncButton.trigger('click')
+    await flushPromises()
+
+    vm.tempUnschedEnabled = true
+    await nextTick()
+    const preset = wrapper.findAll('button')
+      .find(button => button.text().includes('admin.accounts.tempUnschedulable.presets.overloadLabel'))!
+    await preset.trigger('click')
+    await preset.trigger('click')
+    expect(vm.tempUnschedRules).toHaveLength(2)
+    expect(vm.tempUnschedRules[0]).toMatchObject({ error_code: 529, scope: 'model' })
+    vm.moveTempUnschedRule(1, 99)
+    vm.moveTempUnschedRule(0, -99)
+    expect(vm.tempUnschedRules).toHaveLength(2)
+
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    try {
+      const apiWrapper = mountModal(buildAccount())
+      const apiVm = apiWrapper.vm as any
+      apiVm.customErrorCodesEnabled = true
+      await nextTick()
+      const input = apiWrapper.get('input[placeholder="admin.accounts.enterErrorCode"]')
+      const addButton = input.element.parentElement!.querySelector('button')!
+      await input.setValue('99')
+      addButton.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await flushPromises()
+      expect(showErrorMock).toHaveBeenLastCalledWith('admin.accounts.invalidErrorCode')
+
+      await input.setValue('401')
+      addButton.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await flushPromises()
+      expect(apiVm.selectedErrorCodes).toContain(401)
+
+      await input.setValue('429')
+      confirm.mockReturnValue(false)
+      addButton.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await flushPromises()
+      expect(apiVm.selectedErrorCodes).not.toContain(429)
+      confirm.mockReturnValue(true)
+      addButton.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await flushPromises()
+      expect(apiVm.selectedErrorCodes).toContain(429)
+
+      await input.setValue('429')
+      addButton.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await flushPromises()
+      expect(apiVm.selectedErrorCodes.filter((code: number) => code === 429)).toHaveLength(1)
+      apiWrapper.unmount()
+    } finally {
+      confirm.mockRestore()
+      wrapper.unmount()
+    }
+  })
 })

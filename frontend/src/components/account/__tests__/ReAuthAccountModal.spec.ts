@@ -44,7 +44,7 @@ const stubs = {
   Icon: true,
   OAuthAuthorizationFlow: {
     setup(_props: unknown, { expose }: { expose: (value: Record<string, unknown>) => void }) {
-      const flow = { authCode: ' authorization-code ', oauthState: 'flow-state', sessionKey: 'session-key', inputMethod: 'manual', projectId: 'project' }
+      const flow = { authCode: ' authorization-code ', oauthState: 'flow-state', sessionKey: 'session-key', inputMethod: 'manual', projectId: 'project', reset: () => undefined }
       expose(flow)
       return flow
     },
@@ -160,5 +160,109 @@ describe('ReAuthAccountModal provider exchanges', () => {
     expect(gemini.emitted('close')).toHaveLength(1)
     expect(gemini.emitted('reauthorized')).toBeUndefined()
     gemini.unmount()
+  })
+
+  it('generates provider URLs with saved proxy, project, tier, and method and resets on hide', async () => {
+    const openai = await modal(account('openai'))
+    await openai.get('[data-test="generate"]').trigger('click')
+    expect(mocks.openaiGenerate).toHaveBeenCalledWith(3, undefined, 7)
+    openai.unmount()
+
+    const gemini = await modal(account('gemini', { credentials: { oauth_type: 'code_assist', tier_id: 'gcp_standard' } }))
+    await gemini.get('[data-test="generate"]').trigger('click')
+    expect(mocks.geminiGenerate).toHaveBeenCalledWith(3, 'project', 'code_assist', 'gcp_standard')
+    await gemini.setProps({ show: false })
+    expect(mocks.geminiReset).toHaveBeenCalled()
+    expect((gemini.vm as any).geminiOAuthType).toBe('code_assist')
+    gemini.unmount()
+
+    const googleOne = await modal(account('gemini', { credentials: { oauth_type: 'google_one' } }))
+    expect((googleOne.vm as any).geminiOAuthType).toBe('google_one')
+    await googleOne.get('[data-test="generate"]').trigger('click')
+    expect(mocks.geminiGenerate).toHaveBeenLastCalledWith(3, undefined, 'google_one', undefined)
+    googleOne.unmount()
+
+    const antigravity = await modal(account('antigravity'))
+    await antigravity.get('[data-test="generate"]').trigger('click')
+    expect(mocks.antigravityGenerate).toHaveBeenCalledWith(3)
+    antigravity.unmount()
+
+    const claude = await modal(account('anthropic'))
+    const setupTokenRadio = claude.findAll('input[type="radio"]')[1]!
+    await setupTokenRadio.setValue()
+    await claude.get('[data-test="generate"]').trigger('click')
+    expect(mocks.claudeGenerate).toHaveBeenCalledWith('setup-token', 3)
+    await claude.setProps({ show: false })
+    expect((claude.vm as any).addMethod).toBe('oauth')
+    expect(mocks.claudeReset).toHaveBeenCalled()
+    expect(mocks.openaiReset).toHaveBeenCalled()
+    expect(mocks.antigravityReset).toHaveBeenCalled()
+    claude.unmount()
+  })
+
+  it('guards incomplete exchange state and reports Gemini, Antigravity, and cookie failures', async () => {
+    const openai = await modal(account('openai'))
+    ;(openai.vm as any).oauthFlowRef = { authCode: 'code', oauthState: '', sessionKey: '', inputMethod: 'manual', projectId: '' }
+    await nextTick()
+    await openai.get('[data-test="generate"]').trigger('click')
+    const openaiComplete = openai.findAll('button').find(button => button.text() === 'admin.accounts.oauth.completeAuth')!
+    await openaiComplete.trigger('click')
+    await flushPromises()
+    expect(mocks.openaiExchange).not.toHaveBeenCalled()
+    expect(mocks.error).toHaveBeenCalledWith('admin.accounts.oauth.authFailed')
+    openai.unmount()
+
+    const gemini = await modal(account('gemini'))
+    ;(gemini.vm as any).oauthFlowRef = { authCode: 'code', oauthState: '', sessionKey: '', inputMethod: 'manual', projectId: '' }
+    await nextTick()
+    await gemini.findAll('button').find(button => button.text() === 'admin.accounts.oauth.completeAuth')!.trigger('click')
+    await flushPromises()
+    expect(mocks.geminiExchange).not.toHaveBeenCalled()
+    gemini.unmount()
+
+    const geminiFail = await modal(account('gemini'))
+    ;(geminiFail.vm as any).oauthFlowRef = { authCode: 'code', oauthState: 'state', sessionKey: '', inputMethod: 'manual', projectId: '' }
+    await nextTick()
+    mocks.update.mockRejectedValueOnce({ response: { data: { detail: 'gemini write refused' } } })
+    await geminiFail.findAll('button').find(button => button.text() === 'admin.accounts.oauth.completeAuth')!.trigger('click')
+    await flushPromises()
+    expect(mocks.error).toHaveBeenCalledWith('gemini write refused')
+    expect(geminiFail.emitted('reauthorized')).toBeUndefined()
+    mocks.update.mockRejectedValueOnce({})
+    await geminiFail.findAll('button').find(button => button.text() === 'admin.accounts.oauth.completeAuth')!.trigger('click')
+    await flushPromises()
+    expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.oauth.authFailed')
+    geminiFail.unmount()
+
+    const antigravity = await modal(account('antigravity'))
+    ;(antigravity.vm as any).oauthFlowRef = { authCode: 'code', oauthState: 'state', sessionKey: '', inputMethod: 'manual', projectId: '' }
+    await nextTick()
+    const updatesBeforeAntigravity = mocks.update.mock.calls.length
+    mocks.antigravityExchange.mockResolvedValueOnce(null)
+    await antigravity.findAll('button').find(button => button.text() === 'admin.accounts.oauth.completeAuth')!.trigger('click')
+    await flushPromises()
+    expect(mocks.update).toHaveBeenCalledTimes(updatesBeforeAntigravity)
+    mocks.antigravityExchange.mockResolvedValueOnce({ refresh_token: 'antigravity-token' })
+    mocks.update.mockRejectedValueOnce({ response: { data: { detail: 'antigravity write refused' } } })
+    await antigravity.findAll('button').find(button => button.text() === 'admin.accounts.oauth.completeAuth')!.trigger('click')
+    await flushPromises()
+    expect(mocks.error).toHaveBeenCalledWith('antigravity write refused')
+    antigravity.unmount()
+
+    const openaiCookie = await modal(account('openai'))
+    const exchangeCalls = mocks.exchangeCode.mock.calls.length
+    await openaiCookie.get('[data-test="cookie"]').trigger('click')
+    await flushPromises()
+    expect(mocks.exchangeCode).toHaveBeenCalledTimes(exchangeCalls)
+    openaiCookie.unmount()
+
+    const cookieFail = await modal(account('anthropic'))
+    mocks.update.mockRejectedValueOnce({ response: { data: { detail: 'cookie write refused' } } })
+    await cookieFail.get('[data-test="cookie"]').trigger('click')
+    await flushPromises()
+    expect((cookieFail.vm as any).claudeOAuth.error.value).toBe('cookie write refused')
+    expect(cookieFail.emitted('reauthorized')).toBeUndefined()
+    expect(mocks.error).not.toHaveBeenCalledWith('cookie write refused')
+    cookieFail.unmount()
   })
 })

@@ -5,9 +5,10 @@ import BulkEditAccountModal from '../BulkEditAccountModal.vue'
 import ModelWhitelistSelector from '../ModelWhitelistSelector.vue'
 import { adminAPI } from '@/api/admin'
 
-const { showError, showSuccess, translate } = vi.hoisted(() => ({
+const { showError, showSuccess, showInfo, translate } = vi.hoisted(() => ({
   showError: vi.fn(),
   showSuccess: vi.fn(),
+  showInfo: vi.fn(),
   translate: vi.fn((key: string) => key)
 }))
 
@@ -15,7 +16,7 @@ vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showError,
     showSuccess,
-    showInfo: vi.fn()
+    showInfo
   })
 }))
 
@@ -86,6 +87,7 @@ describe('BulkEditAccountModal', () => {
     vi.mocked(adminAPI.accounts.checkMixedChannelRisk).mockReset()
     showError.mockReset()
     showSuccess.mockReset()
+    showInfo.mockReset()
     translate.mockClear()
 
     vi.mocked(adminAPI.accounts.bulkUpdate).mockResolvedValue({
@@ -1250,5 +1252,351 @@ describe('BulkEditAccountModal', () => {
       status: 'active'
     })
     filteredWrapper.unmount()
+  })
+
+  it('adds, deduplicates, removes and submits model mapping rows and presets', async () => {
+    const wrapper = mountModal()
+    await wrapper.get('#bulk-edit-model-restriction-enabled').setValue(true)
+    const mappingTab = wrapper.findAll('button').find(button => button.text().includes('admin.accounts.modelMapping'))
+    await mappingTab!.trigger('click')
+
+    const addButton = wrapper.findAll('button').find(button => button.text().includes('admin.accounts.addMapping'))
+    await addButton!.trigger('click')
+    expect(wrapper.findAll('input[placeholder="admin.accounts.requestModel"]')).toHaveLength(1)
+    await wrapper.get('input[placeholder="admin.accounts.requestModel"]').setValue('manual-from')
+    await wrapper.get('input[placeholder="admin.accounts.actualModel"]').setValue('manual-to')
+
+    // Remove the manual row before testing preset add/duplicate guards.
+    const row = wrapper.get('input[placeholder="admin.accounts.requestModel"]').element.parentElement!
+    row.querySelector('button')!.dispatchEvent(new Event('click'))
+    await flushPromises()
+    expect(wrapper.findAll('input[placeholder="admin.accounts.requestModel"]')).toHaveLength(0)
+
+    const preset = wrapper.findAll('button').find(button => button.text().includes('3.1-Flash-Image透传'))!
+    await preset.trigger('click')
+    await preset.trigger('click')
+    expect(showInfo).toHaveBeenCalledWith('admin.accounts.mappingExists')
+    expect(wrapper.findAll('input[placeholder="admin.accounts.requestModel"]')).toHaveLength(1)
+
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledWith([1, 2], {
+      credentials: {
+        model_mapping: { 'gemini-3.1-flash-image': 'gemini-3.1-flash-image' }
+      }
+    })
+    wrapper.unmount()
+  })
+
+  it('validates, warns, deduplicates and removes custom error codes before submitting them', async () => {
+    const confirmMock = vi.fn()
+    vi.stubGlobal('confirm', confirmMock)
+    try {
+      const wrapper = mountModal()
+      await wrapper.get('#bulk-edit-custom-error-codes-enabled').setValue(true)
+      const input = wrapper.get('#bulk-edit-custom-error-code-input')
+      const addButton = input.element.parentElement!.querySelector('button')!
+
+      await input.setValue('99')
+      addButton.dispatchEvent(new Event('click'))
+      await flushPromises()
+      expect(showError).toHaveBeenLastCalledWith('admin.accounts.invalidErrorCode')
+
+      confirmMock.mockReturnValueOnce(false)
+      await input.setValue('429')
+      addButton.dispatchEvent(new Event('click'))
+      await flushPromises()
+      expect(confirmMock).toHaveBeenCalledWith('admin.accounts.customErrorCodes429Warning')
+      const selectedChip = (code: string) => wrapper.findAll('span').filter(span =>
+        span.text().trim().startsWith(code) && span.find('button').exists()
+      )
+      expect(selectedChip('429')).toHaveLength(0)
+
+      confirmMock.mockReturnValueOnce(true)
+      addButton.dispatchEvent(new Event('click'))
+      await flushPromises()
+      expect(selectedChip('429')).toHaveLength(1)
+
+      // Manual duplicate must not add twice.
+      await input.setValue('429')
+      addButton.dispatchEvent(new Event('click'))
+      await flushPromises()
+      expect(showInfo).toHaveBeenCalledWith('admin.accounts.errorCodeExists')
+
+      // 529 confirmation gate also rejects when declined.
+      confirmMock.mockReturnValueOnce(false)
+      await input.setValue('529')
+      addButton.dispatchEvent(new Event('click'))
+      await flushPromises()
+      expect(confirmMock).toHaveBeenLastCalledWith('admin.accounts.customErrorCodes529Warning')
+
+      // Common code button toggles on and off, and the selected chip removes rows.
+      const common401 = wrapper.findAll('button').find(button => button.text().startsWith('401'))!
+      await common401.trigger('click')
+      await common401.trigger('click')
+      expect(selectedChip('401')).toHaveLength(0)
+
+      // Remove the selected 429 chip.
+      const chip = selectedChip('429')[0]!
+      await chip.get('button').trigger('click')
+      expect(selectedChip('429')).toHaveLength(0)
+
+      // Add a remaining code and intercept-warmup so the submit payload covers both flags.
+      await input.setValue('502')
+      addButton.dispatchEvent(new Event('click'))
+      await wrapper.get('#bulk-edit-intercept-warmup-enabled').setValue(true)
+      await wrapper.get('#bulk-edit-intercept-warmup-body .toggle-track').trigger('click')
+      await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+      await flushPromises()
+
+      expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledWith([1, 2], {
+        credentials: {
+          custom_error_codes_enabled: true,
+          custom_error_codes: [502],
+          intercept_warmup_requests: true
+        }
+      })
+      wrapper.unmount()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('validates and submits header override rows, including clearing via disable toggle', async () => {
+    const wrapper = mountModal({
+      selectedPlatforms: ['kimi'],
+      selectedTypes: ['apikey']
+    })
+    await wrapper.get('#bulk-edit-header-override-enabled').setValue(true)
+    const body = wrapper.get('#bulk-edit-header-override-body')
+    await body.get('.toggle-track').trigger('click')
+
+    // Enabled without rows must be rejected instead of silently clearing existing overrides.
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('admin.accounts.headerOverride.bulkEmptyRows')
+    expect(adminAPI.accounts.bulkUpdate).not.toHaveBeenCalled()
+
+    await wrapper.findAll('button').find(button => button.text().includes('admin.accounts.headerOverride.addRow'))!.trigger('click')
+    const nameInput = wrapper.get('input[placeholder="admin.accounts.headerOverride.namePlaceholder"]')
+    const valueInput = wrapper.get('input[placeholder="admin.accounts.headerOverride.valuePlaceholder"]')
+    await nameInput.setValue('User-Agent')
+    await valueInput.setValue('bad')
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('admin.accounts.headerOverride.blockedName')
+    expect(adminAPI.accounts.bulkUpdate).not.toHaveBeenCalled()
+
+    await nameInput.setValue('X-Custom-Header')
+    await valueInput.setValue('allowed')
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledWith([1, 2], {
+      credentials: {
+        header_override_enabled: true,
+        header_overrides: { 'x-custom-header': 'allowed' }
+      }
+    })
+
+    // Disabling the toggle writes explicit false + empty object to clear stored overrides.
+    vi.mocked(adminAPI.accounts.bulkUpdate).mockClear()
+    await body.get('.toggle-track').trigger('click')
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledWith([1, 2], {
+      credentials: {
+        header_override_enabled: false,
+        header_overrides: {}
+      }
+    })
+    wrapper.unmount()
+  })
+
+  it('submits generic account fields, rejects invalid base URLs, and clears proxy/load factor', async () => {
+    const wrapper = mountModal({
+      selectedPlatforms: ['anthropic'],
+      selectedTypes: ['oauth']
+    })
+    await wrapper.get('#bulk-edit-base-url-enabled').setValue(true)
+    await wrapper.get('#bulk-edit-base-url').setValue('ftp://bad.example')
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('admin.accounts.grokCustomBaseUrl.invalid')
+    expect(adminAPI.accounts.bulkUpdate).not.toHaveBeenCalled()
+
+    await wrapper.get('#bulk-edit-base-url').setValue('  https://gateway.example/v1  ')
+    await wrapper.get('#bulk-edit-proxy-enabled').setValue(true)
+    await wrapper.get('#bulk-edit-concurrency-enabled').setValue(true)
+    await wrapper.get('#bulk-edit-concurrency').setValue('4')
+    await wrapper.get('#bulk-edit-load-factor-enabled').setValue(true)
+    await wrapper.get('#bulk-edit-load-factor').setValue('')
+    await wrapper.get('#bulk-edit-priority-enabled').setValue(true)
+    await wrapper.get('#bulk-edit-priority').setValue('7')
+    await wrapper.get('#bulk-edit-rate-multiplier-enabled').setValue(true)
+    await wrapper.get('#bulk-edit-rate-multiplier').setValue('0.5')
+    await wrapper.get('#bulk-edit-status-enabled').setValue(true)
+    await wrapper.get('#bulk-edit-status select').setValue('inactive')
+    await wrapper.get('#bulk-edit-groups-enabled').setValue(true)
+    wrapper.findComponent({ name: 'GroupSelector' }).vm.$emit('update:modelValue', [3])
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledWith([1, 2], {
+      proxy_id: 0,
+      concurrency: 4,
+      load_factor: 0,
+      priority: 7,
+      rate_multiplier: 0.5,
+      status: 'inactive',
+      group_ids: [3],
+      credentials: {
+        base_url: 'https://gateway.example/v1'
+      }
+    })
+    wrapper.unmount()
+  })
+
+  it('maps Ollama Cloud base URLs and clears allowed_models when applying model restriction', async () => {
+    const wrapper = mountModal({
+      selectedPlatforms: ['ollama_cloud'],
+      selectedTypes: ['apikey']
+    })
+    await wrapper.get('#bulk-edit-base-url-enabled').setValue(true)
+    await wrapper.get('#bulk-edit-base-url').setValue('https://ollama.example/v1')
+    await wrapper.get('#bulk-edit-model-restriction-enabled').setValue(true)
+    const mappingTab = wrapper.findAll('button').find(button => button.text().includes('admin.accounts.modelMapping'))
+    await mappingTab!.trigger('click')
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledWith([1, 2], {
+      extra: { allowed_models: null },
+      credentials: {
+        base_url: 'https://ollama.example/v1',
+        api_base_urls: {
+          chat_completions: 'https://ollama.example/v1',
+          responses: 'https://ollama.example/v1',
+          anthropic: 'https://ollama.example'
+        },
+        model_mapping: {}
+      }
+    })
+    wrapper.unmount()
+  })
+
+  it('persists RPM tier settings, resets them when disabled, and handles user message queue mode toggles', async () => {
+    const wrapper = mountModal({
+      selectedPlatforms: ['anthropic'],
+      selectedTypes: ['oauth']
+    })
+    await wrapper.get('#bulk-edit-rpm-limit-enabled').setValue(true)
+    const body = wrapper.get('#bulk-edit-rpm-limit-body')
+    await body.get('.toggle-track').trigger('click')
+    const baseInput = body.get('input[type="number"]')
+    await baseInput.setValue('120')
+    const stickyInput = body.findAll('input[type="number"]')[1]
+    await stickyInput.setValue('30')
+    await wrapper.findAll('button').find(button => button.text().includes('admin.accounts.quotaControl.rpmLimit.strategyStickyExempt'))!.trigger('click')
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledWith([1, 2], {
+      extra: {
+        base_rpm: 120,
+        rpm_strategy: 'sticky_exempt',
+        rpm_sticky_buffer: 30
+      }
+    })
+
+    vi.mocked(adminAPI.accounts.bulkUpdate).mockClear()
+    await body.get('.toggle-track').trigger('click')
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledWith([1, 2], {
+      extra: {
+        base_rpm: 0,
+        rpm_strategy: '',
+        rpm_sticky_buffer: 0
+      }
+    })
+
+    vi.mocked(adminAPI.accounts.bulkUpdate).mockClear()
+    await wrapper.get('#bulk-edit-rpm-limit-enabled').setValue(false)
+    const throttle = wrapper.findAll('button').find(button => button.text().includes('admin.accounts.quotaControl.rpmLimit.umqModeThrottle'))!
+    await throttle.trigger('click')
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledWith([1, 2], {
+      extra: {
+        user_msg_queue_mode: 'throttle',
+        user_msg_queue_enabled: false
+      }
+    })
+
+    vi.mocked(adminAPI.accounts.bulkUpdate).mockClear()
+    await throttle.trigger('click')
+    const off = wrapper.findAll('button').find(button => button.text().includes('admin.accounts.quotaControl.rpmLimit.umqModeOff'))!
+    await off.trigger('click')
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledWith([1, 2], {
+      extra: {
+        user_msg_queue_mode: '',
+        user_msg_queue_enabled: false
+      }
+    })
+    wrapper.unmount()
+  })
+
+  it('reports mixed-channel precheck failure, handles 409 confirmation and generic update failures', async () => {
+    const wrapper = mountModal({
+      selectedPlatforms: ['anthropic'],
+      selectedTypes: ['oauth']
+    })
+    await wrapper.get('#bulk-edit-status-enabled').setValue(true)
+    vi.mocked(adminAPI.accounts.checkMixedChannelRisk).mockRejectedValueOnce(new Error('risk check failed'))
+    await wrapper.get('#bulk-edit-groups-enabled').setValue(true)
+    wrapper.findComponent({ name: 'GroupSelector' }).vm.$emit('update:modelValue', [9])
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('risk check failed')
+    expect(adminAPI.accounts.bulkUpdate).not.toHaveBeenCalled()
+
+    await wrapper.get('#bulk-edit-groups-enabled').setValue(false)
+    vi.mocked(adminAPI.accounts.bulkUpdate).mockRejectedValueOnce({
+      status: 409,
+      error: 'mixed_channel_warning',
+      message: 'mixed route'
+    })
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(wrapper.findComponent({ name: 'ConfirmDialog' }).exists()).toBe(true)
+    const confirmation = wrapper.findComponent({ name: 'ConfirmDialog' })
+    confirmation.vm.$emit('cancel')
+    expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledTimes(1)
+
+    vi.mocked(adminAPI.accounts.bulkUpdate).mockRejectedValueOnce({
+      status: 409,
+      error: 'mixed_channel_warning',
+      message: 'mixed route'
+    })
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    wrapper.findComponent({ name: 'ConfirmDialog' }).vm.$emit('confirm')
+    await flushPromises()
+    expect(adminAPI.accounts.bulkUpdate).toHaveBeenLastCalledWith([1, 2], {
+      status: 'active',
+      confirm_mixed_channel_risk: true
+    })
+
+    vi.mocked(adminAPI.accounts.bulkUpdate).mockRejectedValueOnce(new Error('update refused'))
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('update refused')
+
+    vi.mocked(adminAPI.accounts.bulkUpdate).mockResolvedValueOnce({ success: 0, failed: 2, results: [] } as any)
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('admin.accounts.bulkEdit.failed')
+    wrapper.unmount()
   })
 })
