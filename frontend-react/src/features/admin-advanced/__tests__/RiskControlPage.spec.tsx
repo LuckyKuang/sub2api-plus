@@ -1,12 +1,12 @@
 import en from '@/i18n/locales/en'
 import zh from '@/i18n/locales/zh'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import RiskControlPage from '../RiskControlPage'
 import { useAppStore } from '@/stores/app'
 import { renderWithQuery } from '../testUtils'
 
-const api = vi.hoisted(() => ({ config: vi.fn(), update: vi.fn(), status: vi.fn(), logs: vi.fn(), unban: vi.fn(), pause: vi.fn(), clearHashes: vi.fn(), clearSessions: vi.fn(), deleteSession: vi.fn(), testKeys: vi.fn(), all: vi.fn(), sessions: vi.fn() }))
+const api = vi.hoisted(() => ({ config: vi.fn(), update: vi.fn(), status: vi.fn(), logs: vi.fn(), unban: vi.fn(), pause: vi.fn(), clearHashes: vi.fn(), deleteHash: vi.fn(), clearSessions: vi.fn(), deleteSession: vi.fn(), testKeys: vi.fn(), all: vi.fn(), sessions: vi.fn() }))
 const riskAPI = vi.hoisted(() => ({
   getConfig: api.config,
   updateConfig: api.update,
@@ -15,6 +15,7 @@ const riskAPI = vi.hoisted(() => ({
   unbanUser: api.unban,
   setEndpointPaused: api.pause,
   clearFlaggedHashes: api.clearHashes,
+  deleteFlaggedHash: api.deleteHash,
   clearSessionBlocks: api.clearSessions,
   deleteSessionBlock: api.deleteSession,
   testAPIKeys: api.testKeys,
@@ -32,7 +33,7 @@ describe('RiskControlPage requirements', () => {
   beforeEach(() => {
     vi.clearAllMocks(); api.config.mockResolvedValue(config); api.status.mockResolvedValue({ process_status: 'running', queue_length: 0, queue_size: 100, processed: 0 }); api.all.mockResolvedValue([])
     api.logs.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 20, pages: 1 }); api.sessions.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 20, pages: 1 }); api.update.mockImplementation(async payload => ({ ...config, ...payload }))
-    api.deleteSession.mockResolvedValue({ deleted: true }); api.clearSessions.mockResolvedValue({ deleted: 2 }); api.unban.mockResolvedValue({ status: 'active' }); api.testKeys.mockResolvedValue({ items: [], audit_result: null })
+    api.deleteSession.mockResolvedValue({ deleted: true }); api.clearSessions.mockResolvedValue({ deleted: 2 }); api.unban.mockResolvedValue({ status: 'active' }); api.testKeys.mockResolvedValue({ items: [], audit_result: null }); api.deleteHash.mockResolvedValue({ deleted: true }); api.clearHashes.mockResolvedValue({ deleted: 3 }); api.pause.mockResolvedValue(config)
   })
   // Boundary: incomplete list payloads must render an empty workspace, not crash the route.
   it('keeps the workspace usable when list payloads omit collections', async () => {
@@ -228,5 +229,240 @@ describe('RiskControlPage requirements', () => {
     fireEvent.click(screen.getByRole('button', { name: 'admin.riskControl.testInputApiKeys' }))
     await waitFor(() => expect(api.testKeys).toHaveBeenCalledWith(expect.objectContaining({ images: ['data:image/png;base64,cG5n'] })))
     expect(api.update).not.toHaveBeenCalled()
+  })
+
+  // Boundary: keyword strategy notices, group filtering and model exclusion must round-trip together.
+  it('applies keyword strategy, group filtering and excluded model scope on save', async () => {
+    api.all.mockResolvedValue([
+      { id: 1, name: 'Alpha Group', platform: 'openai', status: 'active' },
+      { id: 2, name: 'Beta Group', platform: 'anthropic', status: 'active' },
+    ])
+    renderWithQuery(<RiskControlPage />)
+    fireEvent.click(await screen.findByText('admin.riskControl.openSettings'))
+    fireEvent.click(screen.getByRole('tab', { name: 'admin.riskControl.tabs.keywords' }))
+    expect(screen.getByText('admin.riskControl.blockedKeywordsPreBlockHint')).toBeVisible()
+    fireEvent.click(screen.getByText('admin.riskControl.keywordModeApiOnly'))
+    expect(screen.getByText('admin.riskControl.keywordModeApiOnlyNotice')).toBeVisible()
+    expect(screen.getByPlaceholderText('admin.riskControl.blockedKeywordsPlaceholder')).toBeDisabled()
+    fireEvent.click(screen.getByText('admin.riskControl.keywordModeKeywordOnly'))
+    expect(screen.getByText('admin.riskControl.keywordModeKeywordOnlyNotice')).toBeVisible()
+    fireEvent.change(screen.getByPlaceholderText('admin.riskControl.blockedKeywordsPlaceholder'), { target: { value: 'bad\nworse' } })
+
+    fireEvent.click(screen.getByRole('tab', { name: 'admin.riskControl.tabs.scope' }))
+    fireEvent.click(screen.getByRole('button', { name: 'admin.riskControl.selectedGroups' }))
+    const search = screen.getByPlaceholderText('admin.riskControl.searchGroups')
+    fireEvent.change(search, { target: { value: 'beta' } })
+    expect(screen.getByText('Beta Group')).toBeVisible()
+    expect(screen.queryByText('Alpha Group')).not.toBeInTheDocument()
+    fireEvent.change(search, { target: { value: 'missing' } })
+    expect(screen.getByText('admin.riskControl.noGroups')).toBeVisible()
+    fireEvent.change(search, { target: { value: '' } })
+    fireEvent.click(screen.getByText('Beta Group'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'admin.riskControl.modelFilterExclude' }))
+    const modelInput = screen.getByPlaceholderText('admin.accounts.enterCustomModelName')
+    for (const model of ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7']) {
+      fireEvent.change(modelInput, { target: { value: model } })
+      fireEvent.click(screen.getByRole('button', { name: 'admin.accounts.addModel' }))
+    }
+    expect(screen.getAllByText('admin.riskControl.modelFilterExcludeSummary').length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByTestId('risk-save-config'))
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({
+      all_groups: false,
+      group_ids: [2],
+      keyword_blocking_mode: 'keyword_only',
+      blocked_keywords: ['bad', 'worse'],
+      model_filter: { type: 'exclude', models: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7'] },
+    })))
+  })
+
+  // Boundary: observe mode warns about keyword blocking and the policy help dialog is read-only.
+  it('shows the observe-mode keyword warning and policy help matrix without writing', async () => {
+    api.config.mockResolvedValue({ ...config, mode: 'observe' })
+    renderWithQuery(<RiskControlPage />)
+    fireEvent.click(await screen.findByText('admin.riskControl.openSettings'))
+    fireEvent.click(screen.getByRole('tab', { name: 'admin.riskControl.tabs.keywords' }))
+    expect(screen.getByText('admin.riskControl.blockedKeywordsModeWarning')).toBeVisible()
+    fireEvent.click(screen.getByRole('tab', { name: 'admin.riskControl.tabs.basic' }))
+    fireEvent.click(screen.getByRole('button', { name: 'admin.riskControl.policyHelp.open' }))
+    const dialog = await screen.findByRole('dialog', { name: 'admin.riskControl.policyHelp.title' })
+    expect(within(dialog).getByText('admin.riskControl.policyHelp.summary')).toBeVisible()
+    expect(within(dialog).getByText('admin.riskControl.policyHelp.globalMode')).toBeVisible()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'common.close' }))
+    expect(screen.queryByRole('dialog', { name: 'admin.riskControl.policyHelp.title' })).not.toBeInTheDocument()
+    expect(api.update).not.toHaveBeenCalled()
+  })
+
+  // Validation/cancellation/failure: only a 64-hex hash deletes; cancel and failures never claim success.
+  it('validates, deletes and clears flagged hashes with cancel and failure handling', async () => {
+    api.status.mockResolvedValue({ process_status: 'running', queue_length: 0, queue_size: 100, processed: 0, flagged_hash_count: 2 })
+    const confirm = vi.spyOn(window, 'confirm')
+    renderWithQuery(<RiskControlPage />)
+    fireEvent.click(await screen.findByText('admin.riskControl.openSettings'))
+    fireEvent.click(screen.getByRole('tab', { name: 'admin.riskControl.tabs.runtime' }))
+    const input = screen.getByPlaceholderText('admin.riskControl.flaggedHashPlaceholder')
+    const deleteButton = screen.getByRole('button', { name: 'admin.riskControl.deleteFlaggedHash' })
+    fireEvent.change(input, { target: { value: 'not-a-hash' } })
+    expect(deleteButton).toBeDisabled()
+    fireEvent.click(deleteButton)
+    expect(api.deleteHash).not.toHaveBeenCalled()
+    const validHash = 'a'.repeat(64)
+    fireEvent.change(input, { target: { value: validHash } })
+    fireEvent.click(deleteButton)
+    await waitFor(() => expect(api.deleteHash).toHaveBeenCalledExactlyOnceWith(validHash))
+    expect(input).toHaveValue('')
+    expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'success', message: 'admin.riskControl.flaggedHashDeleted' })
+    api.deleteHash.mockResolvedValueOnce({ deleted: false })
+    fireEvent.change(input, { target: { value: validHash } })
+    await waitFor(() => expect(deleteButton).toBeEnabled())
+    fireEvent.click(deleteButton)
+    await waitFor(() => expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ message: 'admin.riskControl.flaggedHashNotFound' }))
+    api.deleteHash.mockRejectedValueOnce(new Error('delete unavailable'))
+    fireEvent.change(input, { target: { value: validHash } })
+    await waitFor(() => expect(deleteButton).toBeEnabled())
+    fireEvent.click(deleteButton)
+    await waitFor(() => expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'error', message: 'delete unavailable' }))
+
+    const clearButton = screen.getByRole('button', { name: 'admin.riskControl.clearFlaggedHashes' })
+    await waitFor(() => expect(clearButton).toBeEnabled())
+    confirm.mockReturnValueOnce(false)
+    fireEvent.click(clearButton)
+    expect(api.clearHashes).not.toHaveBeenCalled()
+    confirm.mockReturnValue(true)
+    fireEvent.click(clearButton)
+    await waitFor(() => expect(api.clearHashes).toHaveBeenCalledTimes(1))
+    expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'success', message: 'admin.riskControl.flaggedHashesCleared' })
+    api.clearHashes.mockRejectedValueOnce(new Error('clear unavailable'))
+    await waitFor(() => expect(clearButton).toBeEnabled())
+    fireEvent.click(clearButton)
+    await waitFor(() => expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'error', message: 'clear unavailable' }))
+    confirm.mockRestore()
+  })
+
+  // Boundary/side effect: session search, pagination, deletion and confirmed clearing refresh only on success.
+  it('searches, paginates and clears session blocks with failure handling', async () => {
+    const block = { id: 1, block_key: 'session-key', session_id: 'session-1', user_email: 'user@example.com', api_key_name: 'key', created_at: '2026-01-01T00:00:00Z', expires_at: '2027-01-01T00:00:00Z' }
+    api.sessions.mockResolvedValue({ items: [block], total: 45, page: 1, page_size: 20, pages: 3 })
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    renderWithQuery(<RiskControlPage />)
+    fireEvent.click(await screen.findByText('admin.riskControl.openSettings'))
+    fireEvent.click(screen.getByRole('tab', { name: 'admin.riskControl.tabs.sessionBlocks' }))
+    const search = await screen.findByPlaceholderText('admin.riskControl.sessionBlockSearch')
+    fireEvent.change(search, { target: { value: 'session-1' } })
+    fireEvent.keyUp(search, { key: 'Enter' })
+    await waitFor(() => expect(api.sessions).toHaveBeenLastCalledWith({ page: 1, page_size: 20, search: 'session-1' }))
+    fireEvent.click(within(screen.getByRole('dialog').querySelector('.pagination-pages') as HTMLElement).getByText('2'))
+    await waitFor(() => expect(api.sessions).toHaveBeenLastCalledWith({ page: 2, page_size: 20, search: 'session-1' }))
+
+    api.deleteSession.mockRejectedValueOnce(new Error('delete failed'))
+    fireEvent.click(screen.getAllByRole('button', { name: 'admin.riskControl.deleteSessionBlock' })[0]!)
+    await waitFor(() => expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'error', message: 'delete failed' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'admin.riskControl.clearSessionBlocks' }))
+    await waitFor(() => expect(api.clearSessions).toHaveBeenCalledTimes(1))
+    expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'success', message: 'admin.riskControl.sessionBlocksCleared' })
+    api.clearSessions.mockRejectedValueOnce(new Error('clear denied'))
+    fireEvent.click(screen.getByRole('button', { name: 'admin.riskControl.clearSessionBlocks' }))
+    await waitFor(() => expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'error', message: 'clear denied' }))
+    expect(api.update).not.toHaveBeenCalled()
+    confirm.mockRestore()
+  })
+
+  // Records: filters, pagination and detail views are read-only; unban failures surface server messages.
+  it('reloads filtered records, paginates, opens input detail and reports unban failure', async () => {
+    const log = { id: 1, created_at: '2026-01-01T00:00:00Z', group_name: 'g', user_email: 'u@example.test', user_id: 5, api_key_name: 'k', moderation_endpoint_name: 'ep', endpoint: '/v1/messages', provider: 'openai', model: 'm', action: 'block', flagged: true, highest_category: 'sexual', highest_score: 0.9, matched_keyword: 'bad', violation_count: 1, email_sent: false, auto_banned: true, user_status: 'disabled', upstream_latency_ms: 12, queue_delay_ms: 3, input_excerpt: 'full input', input_content: 'full input detail' }
+    api.logs.mockResolvedValue({ items: [log], total: 41, page: 1, page_size: 20, pages: 3 })
+    api.unban.mockRejectedValueOnce(new Error('unban denied'))
+    renderWithQuery(<RiskControlPage />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'workspace.auditRecords' }))
+    const records = document.querySelector<HTMLElement>('[data-test="risk-records"]')!
+    const search = within(records).getByLabelText('admin.riskControl.filters.search')
+    fireEvent.change(search, { target: { value: 'req-1' } })
+    fireEvent.keyUp(search, { key: 'Enter' })
+    await waitFor(() => expect(api.logs).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'req-1', page: 1 })))
+    fireEvent.click(within(records.querySelector('.pagination-pages') as HTMLElement).getByText('2'))
+    await waitFor(() => expect(api.logs).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 })))
+
+    fireEvent.click(await screen.findByTitle('full input'))
+    const dialog = await screen.findByRole('dialog', { name: 'admin.riskControl.inputDetailTitle' })
+    expect(within(dialog).getByText('full input detail')).toBeVisible()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'common.close' }))
+    expect(screen.queryByRole('dialog', { name: 'admin.riskControl.inputDetailTitle' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'admin.riskControl.unbanUser' }))
+    await waitFor(() => expect(api.unban).toHaveBeenCalledExactlyOnceWith(5))
+    expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'error', message: 'unban denied' })
+    expect(api.update).not.toHaveBeenCalled()
+  })
+
+  // Endpoint pool: add/move/remove/pause/test stay draft-only until save; persisted pause writes directly.
+  it('manages moderation endpoints and distinguishes draft from persisted pauses', async () => {
+    const endpoint = { id: 'saved', name: 'Primary', enabled: true, priority: 1, base_url: 'https://example.test', model: 'moderation', proxy_id: null, api_key_configured: true, api_key_count: 1, timeout_ms: 3000, cooldown_seconds: 60, failure_threshold: 1, manual_paused: false, runtime: { status: 'healthy', failure_count: 0, last_error: '', half_open: false } }
+    api.config.mockResolvedValue({ ...config, endpoints: [endpoint] })
+    api.status.mockResolvedValue({ process_status: 'running', queue_length: 0, queue_size: 100, processed: 0, blocked_session_count: 0, api_key_statuses: [], endpoints: [endpoint] })
+    api.pause.mockResolvedValue({ ...config, endpoints: [{ ...endpoint, manual_paused: true }] })
+    renderWithQuery(<RiskControlPage />)
+    fireEvent.click(await screen.findByText('admin.riskControl.openSettings'))
+    const pool = document.querySelector<HTMLElement>('[data-test="moderation-endpoint-pool"]')!
+    fireEvent.click(within(pool).getByRole('button', { name: 'admin.riskControl.endpointPool.add' }))
+    expect(within(pool).getByDisplayValue('moderation')).toBeVisible()
+    expect(within(pool).getByDisplayValue('omni-moderation-latest')).toBeVisible()
+    fireEvent.click(within(pool).getAllByRole('button', { name: 'admin.riskControl.endpointPool.moveUp' })[1]!)
+    expect(within(pool).getAllByDisplayValue('omni-moderation-latest')).toHaveLength(1)
+    fireEvent.click(within(pool).getAllByRole('button', { name: 'admin.riskControl.endpointPool.delete' })[0]!)
+    expect(within(pool).getByDisplayValue('moderation')).toBeVisible()
+    expect(within(pool).queryByDisplayValue('omni-moderation-latest')).not.toBeInTheDocument()
+
+    fireEvent.click(within(pool).getAllByRole('button', { name: 'admin.riskControl.endpointPool.test' })[0]!)
+    await waitFor(() => expect(api.testKeys).toHaveBeenCalledWith(expect.objectContaining({ endpoint_id: 'saved', api_keys: [] })))
+    expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'success', message: 'admin.riskControl.endpointPool.testSuccess' })
+
+    fireEvent.click(within(pool).getAllByRole('button', { name: 'admin.riskControl.endpointPool.pause' })[0]!)
+    await waitFor(() => expect(api.pause).toHaveBeenCalledExactlyOnceWith('saved', true))
+    expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'success', message: 'admin.riskControl.endpointPool.paused' })
+
+    fireEvent.click(screen.getByTestId('risk-save-config'))
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ endpoints: [expect.objectContaining({ id: 'saved', priority: 1 })] })))
+  })
+
+  // API key pool: expand/delete/clear and stored-key test merging never overwrite unrelated status entries.
+  it('expands API key rows, toggles deletion, clears keys and tests stored keys', async () => {
+    const statuses = [
+      { index: 0, key_hash: 'hash-0', masked: 'sk-***0', status: 'ok', failure_count: 0, success_count: 2, configured: true },
+      { index: 1, key_hash: 'hash-1', masked: 'sk-***1', status: 'frozen', failure_count: 1, success_count: 0, configured: true },
+      { index: 2, key_hash: 'hash-2', masked: 'sk-***2', status: 'error', failure_count: 2, success_count: 0, configured: true, last_error: 'rate limited' },
+      { index: 3, key_hash: 'hash-3', masked: 'sk-***3', status: 'ok', failure_count: 0, success_count: 1, configured: true },
+    ]
+    api.config.mockResolvedValue({ ...config, api_key_configured: true, api_key_count: 4, api_key_statuses: statuses })
+    renderWithQuery(<RiskControlPage />)
+    fireEvent.click(await screen.findByText('admin.riskControl.openSettings'))
+    expect(screen.getByText('admin.riskControl.apiKeyHealth')).toBeVisible()
+    expect(screen.getAllByText('sk-***0').length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole('button', { name: 'admin.riskControl.expandApiKeyRows' }))
+    expect(screen.getByRole('button', { name: 'admin.riskControl.collapseApiKeyRows' })).toBeVisible()
+    expect(screen.getByText('sk-***3')).toBeVisible()
+    fireEvent.click(screen.getAllByRole('button', { name: 'admin.riskControl.deleteApiKey' })[0]!)
+    expect(screen.getAllByRole('button', { name: 'admin.riskControl.undoDeleteApiKey' })).toHaveLength(1)
+    fireEvent.click(screen.getAllByRole('button', { name: 'admin.riskControl.undoDeleteApiKey' })[0]!)
+    expect(screen.queryByRole('button', { name: 'admin.riskControl.undoDeleteApiKey' })).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('admin.riskControl.apiKeys'), { target: { value: 'sk-input' } })
+    api.testKeys.mockRejectedValueOnce(new Error('key check failed'))
+    fireEvent.click(screen.getByRole('button', { name: 'admin.riskControl.testInputApiKeys' }))
+    await waitFor(() => expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'error', message: 'key check failed' }))
+    expect(screen.getByLabelText('admin.riskControl.apiKeys')).toHaveValue('sk-input')
+
+    fireEvent.change(screen.getByPlaceholderText('admin.riskControl.auditTestPromptPlaceholder'), { target: { value: 'probe' } })
+    api.testKeys.mockResolvedValueOnce({ items: [{ ...statuses[0], success_count: 5 }], audit_result: { flagged: true, highest_category: 'sexual', highest_score: 0.9, category_scores: { sexual: 0.9 }, thresholds: { sexual: 0.65 } } })
+    fireEvent.click(screen.getByRole('button', { name: 'admin.riskControl.testContentWithStoredApiKey' }))
+    await waitFor(() => expect(api.testKeys).toHaveBeenLastCalledWith(expect.objectContaining({ api_keys: [], prompt: 'probe' })))
+    expect(await screen.findByText('admin.riskControl.auditTestResult')).toBeVisible()
+    expect(await screen.findByText('admin.riskControl.auditTestFlagged')).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'admin.riskControl.clearApiKey' }))
+    expect(screen.getByRole('button', { name: 'admin.riskControl.keepApiKey' })).toBeVisible()
+    expect(screen.getByLabelText('admin.riskControl.apiKeys')).toBeDisabled()
+    fireEvent.click(screen.getByTestId('risk-save-config'))
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ clear_api_key: true })))
   })
 })

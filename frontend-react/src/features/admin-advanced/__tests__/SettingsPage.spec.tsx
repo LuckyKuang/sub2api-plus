@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import SettingsPage from '../SettingsPage'
 import { renderWithQuery } from '../testUtils'
 
-const api = vi.hoisted(() => ({ identity: vi.fn(), updateIdentity: vi.fn(), get: vi.fn(), update: vi.fn(), checkUpdates: vi.fn(), rollbackVersions: vi.fn(), list: vi.fn(), getS3: vi.fn(), getSchedule: vi.fn(), updateS3: vi.fn(), updateSchedule: vi.fn(), templates: vi.fn(), updateTemplate: vi.fn(), errorCatalog: vi.fn(), patchErrors: vi.fn(), panel: vi.fn(), updatePanel: vi.fn(), ollama: vi.fn(), updateOllama: vi.fn(), webGet: vi.fn(), webUpdate: vi.fn(), webTest: vi.fn(), webReset: vi.fn(), providers: vi.fn(), createProvider: vi.fn(), updateProvider: vi.fn(), deleteProvider: vi.fn(), affiliateUsers: vi.fn(), affiliateLookup: vi.fn(), affiliateUpdate: vi.fn(), affiliateClear: vi.fn(), affiliateBatch: vi.fn(), groups: vi.fn() }))
+const api = vi.hoisted(() => ({ identity: vi.fn(), updateIdentity: vi.fn(), get: vi.fn(), update: vi.fn(), checkUpdates: vi.fn(), rollbackVersions: vi.fn(), list: vi.fn(), getS3: vi.fn(), getSchedule: vi.fn(), updateS3: vi.fn(), updateSchedule: vi.fn(), templates: vi.fn(), updateTemplate: vi.fn(), errorCatalog: vi.fn(), patchErrors: vi.fn(), panel: vi.fn(), updatePanel: vi.fn(), ollama: vi.fn(), updateOllama: vi.fn(), webGet: vi.fn(), webUpdate: vi.fn(), webTest: vi.fn(), webReset: vi.fn(), providers: vi.fn(), createProvider: vi.fn(), updateProvider: vi.fn(), deleteProvider: vi.fn(), affiliateUsers: vi.fn(), affiliateLookup: vi.fn(), affiliateUpdate: vi.fn(), affiliateClear: vi.fn(), affiliateBatch: vi.fn(), groups: vi.fn(), adminKey: vi.fn(), regenerateKey: vi.fn(), deleteKey: vi.fn(), smtpTest: vi.fn(), sendTestEmail: vi.fn(), overloadGet: vi.fn(), overloadUpdate: vi.fn(), rl429Get: vi.fn(), rl429Update: vi.fn(), streamGet: vi.fn(), streamUpdate: vi.fn(), rectifierGet: vi.fn(), rectifierUpdate: vi.fn(), betaGet: vi.fn(), betaUpdate: vi.fn() }))
 vi.mock('@/api/admin/settings', async original => ({ ...await original<typeof import('@/api/admin/settings')>(), getCodexErrorMessages: api.errorCatalog, patchCodexErrorMessages: api.patchErrors }))
 vi.mock('@/api/admin/outboundIdentity', async original => ({
   ...await original<typeof import('@/api/admin/outboundIdentity')>(),
@@ -20,6 +20,13 @@ vi.mock('@/api', async importOriginal => {
       getWebSearchEmulationConfig: api.webGet, updateWebSearchEmulationConfig: api.webUpdate,
       testWebSearchEmulation: api.webTest, resetWebSearchUsage: api.webReset,
       getPanelRateLimitSettings: api.panel, updatePanelRateLimitSettings: api.updatePanel,
+      getAdminApiKey: api.adminKey, regenerateAdminApiKey: api.regenerateKey, deleteAdminApiKey: api.deleteKey,
+      testSmtpConnection: api.smtpTest, sendTestEmail: api.sendTestEmail,
+      getOverloadCooldownSettings: api.overloadGet, updateOverloadCooldownSettings: api.overloadUpdate,
+      getRateLimit429CooldownSettings: api.rl429Get, updateRateLimit429CooldownSettings: api.rl429Update,
+      getStreamTimeoutSettings: api.streamGet, updateStreamTimeoutSettings: api.streamUpdate,
+      getRectifierSettings: api.rectifierGet, updateRectifierSettings: api.rectifierUpdate,
+      getBetaPolicySettings: api.betaGet, updateBetaPolicySettings: api.betaUpdate,
       getEmailTemplates: api.templates,
       getEmailTemplate: vi.fn().mockResolvedValue({ subject: 'Verify', html: '<p>Code</p>', placeholders: ['verification_code'] }),
       previewEmailTemplate: vi.fn().mockResolvedValue({ subject: 'Preview', html: '<p>Preview</p>' }),
@@ -92,6 +99,21 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     api.providers.mockResolvedValue({ data: [] })
     api.affiliateUsers.mockResolvedValue({ items: [], total: 0 })
     api.groups.mockResolvedValue([])
+    api.adminKey.mockResolvedValue({ exists: false, masked_key: '' })
+    api.regenerateKey.mockResolvedValue({ key: 'generated-admin-key-123456' })
+    api.deleteKey.mockResolvedValue({ message: 'deleted' })
+    api.smtpTest.mockResolvedValue({ message: 'smtp ok' })
+    api.sendTestEmail.mockResolvedValue({ message: 'sent ok' })
+    api.overloadGet.mockResolvedValue({ enabled: true, cooldown_minutes: 10 })
+    api.overloadUpdate.mockImplementation(async payload => payload)
+    api.rl429Get.mockResolvedValue({ enabled: true, cooldown_seconds: 5 })
+    api.rl429Update.mockImplementation(async payload => payload)
+    api.streamGet.mockResolvedValue({ enabled: true, action: 'temp_unsched', temp_unsched_minutes: 5, threshold_count: 3, threshold_window_minutes: 10 })
+    api.streamUpdate.mockImplementation(async payload => payload)
+    api.rectifierGet.mockResolvedValue({ enabled: true, thinking_signature_enabled: true, thinking_budget_enabled: true, apikey_signature_enabled: false, apikey_signature_patterns: [] })
+    api.rectifierUpdate.mockImplementation(async payload => payload)
+    api.betaGet.mockResolvedValue({ rules: [] })
+    api.betaUpdate.mockImplementation(async payload => payload)
   })
   afterEach(() => useAppStore.getState().clearAllToasts())
   // Round-trip unknown fields and other tabs. Unchanged gateway rules must be omitted to avoid replacing a concurrent edit.
@@ -1383,4 +1405,218 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     await act(async () => submit())
     await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ account_quota_notify_emails: [{ email: 'ops@example.test', disabled: true, verified: true }] })))
   })
+  // Success/failure/cancellation: SMTP and legacy admin key actions stay independent of global settings.
+  it('manages the legacy admin API key and SMTP test flows without saving global settings', async () => {
+    api.adminKey.mockResolvedValue({ exists: true, masked_key: 'sk-***1234' })
+    api.get.mockResolvedValue({ email_verify_enabled: true, smtp_host: 'smtp.example.test', smtp_port: 587, smtp_username: 'smtp-user', smtp_from_email: 'from@example.test', smtp_from_name: 'Sender', smtp_use_tls: true, smtp_password_configured: true })
+    const confirm = vi.spyOn(window, 'confirm')
+    const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('denied'))
+    const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    try {
+      renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+      await tab('security')
+      fireEvent.click(await screen.findByText('adminAccessKeys.legacy'))
+      expect(await screen.findByText('sk-***1234')).toBeVisible()
+      confirm.mockReturnValueOnce(false)
+      fireEvent.click(screen.getByRole('button', { name: 'admin.settings.adminApiKey.regenerate' }))
+      expect(api.regenerateKey).not.toHaveBeenCalled()
+      confirm.mockReturnValue(true)
+      fireEvent.click(screen.getByRole('button', { name: 'admin.settings.adminApiKey.regenerate' }))
+      await waitFor(() => expect(api.regenerateKey).toHaveBeenCalledOnce())
+      expect(await screen.findByText('generated-admin-key-123456')).toBeVisible()
+      expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'success', message: 'admin.settings.adminApiKey.keyGenerated' })
+      fireEvent.click(screen.getByRole('button', { name: 'admin.settings.adminApiKey.copyKey' }))
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith('generated-admin-key-123456'))
+      await waitFor(() => expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ message: 'admin.settings.adminApiKey.keyCopied' }))
+      fireEvent.click(screen.getByRole('button', { name: 'admin.settings.adminApiKey.copyKey' }))
+      await waitFor(() => expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'error', message: 'common.copyFailed' }))
+
+      api.deleteKey.mockRejectedValueOnce(new Error('delete failed'))
+      fireEvent.click(screen.getByRole('button', { name: 'admin.settings.adminApiKey.delete' }))
+      await error('delete failed')
+      expect(screen.getByText('generated-admin-key-123456')).toBeVisible()
+      fireEvent.click(screen.getByRole('button', { name: 'admin.settings.adminApiKey.delete' }))
+      await waitFor(() => expect(api.deleteKey).toHaveBeenCalledTimes(2))
+      await waitFor(() => expect(screen.queryByText('admin.settings.adminApiKey.title')).not.toBeInTheDocument())
+
+      await tab('email')
+      const smtpButton = screen.getByRole('button', { name: 'admin.settings.smtp.testConnection' })
+      fireEvent.click(smtpButton)
+      await waitFor(() => expect(api.smtpTest).toHaveBeenCalledWith({
+        smtp_host: 'smtp.example.test', smtp_port: 587, smtp_username: 'smtp-user', smtp_password: '', smtp_use_tls: true,
+      }))
+      expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'success', message: 'smtp ok' })
+      const password = screen.getByPlaceholderText('admin.settings.smtp.passwordConfiguredPlaceholder')
+      fireEvent.keyDown(password, { key: 'a' })
+      fireEvent.change(password, { target: { value: 'secret-pass' } })
+      fireEvent.click(smtpButton)
+      await waitFor(() => expect(api.smtpTest).toHaveBeenLastCalledWith(expect.objectContaining({ smtp_password: 'secret-pass' })))
+      api.smtpTest.mockRejectedValueOnce(new Error('smtp down'))
+      fireEvent.click(smtpButton)
+      await waitFor(() => expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'error', message: 'smtp down' }))
+
+      const send = screen.getByRole('button', { name: 'admin.settings.testEmail.sendTestEmail' })
+      expect(send).toBeDisabled()
+      fireEvent.change(screen.getByPlaceholderText('admin.settings.testEmail.recipientEmailPlaceholder'), { target: { value: 'ops@example.test' } })
+      expect(send).toBeEnabled()
+      fireEvent.click(send)
+      await waitFor(() => expect(api.sendTestEmail).toHaveBeenCalledWith({
+        email: 'ops@example.test', smtp_host: 'smtp.example.test', smtp_port: 587, smtp_username: 'smtp-user',
+        smtp_password: 'secret-pass', smtp_from_email: 'from@example.test', smtp_from_name: 'Sender', smtp_use_tls: true,
+      }))
+      expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'success', message: 'sent ok' })
+      api.sendTestEmail.mockRejectedValueOnce(new Error('mail down'))
+      fireEvent.click(send)
+      await waitFor(() => expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'error', message: 'mail down' }))
+      expect(api.update).not.toHaveBeenCalled()
+    } finally {
+      confirm.mockRestore()
+      if (clipboardDescriptor) Object.defineProperty(navigator, 'clipboard', clipboardDescriptor)
+      else Reflect.deleteProperty(navigator, 'clipboard')
+    }
+  })
+
+  // Success/boundary: cooldown, stream timeout, rectifier and Ollama owners persist independently.
+  it('saves cooldown, stream timeout, rectifier and Ollama owner settings independently', async () => {
+    api.ollama.mockResolvedValue({ enabled: true, interval_minutes: 60, debounce_minutes: 1 })
+    api.updateOllama.mockImplementation(async payload => payload)
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('gateway')
+    const card = (title: string) => screen.getByText(title).closest('.card') as HTMLElement
+
+    const overload = card('admin.settings.overloadCooldown.title')
+    await waitFor(() => expect(within(overload).getByText('common.save')).toBeEnabled())
+    const overloadInput = overload.querySelector('input[type="number"]') as HTMLInputElement
+    fireEvent.change(overloadInput, { target: { value: '15' } })
+    fireEvent.click(within(overload).getByRole('button', { name: 'common.save' }))
+    await waitFor(() => expect(api.overloadUpdate).toHaveBeenCalledWith({ enabled: true, cooldown_minutes: 15 }))
+    expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ message: 'admin.settings.overloadCooldown.saved' })
+
+    const cooldown429 = card('admin.settings.rateLimit429Cooldown.title')
+    const cooldown429Input = cooldown429.querySelector('input[type="number"]') as HTMLInputElement
+    fireEvent.change(cooldown429Input, { target: { value: '8' } })
+    fireEvent.click(within(cooldown429).getByRole('button', { name: 'common.save' }))
+    await waitFor(() => expect(api.rl429Update).toHaveBeenCalledWith({ enabled: true, cooldown_seconds: 8 }))
+    expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ message: 'admin.settings.rateLimit429Cooldown.saved' })
+
+    const stream = card('admin.settings.streamTimeout.title')
+    const streamInputs = stream.querySelectorAll<HTMLInputElement>('input[type="number"]')
+    fireEvent.change(streamInputs[1]!, { target: { value: '4' } })
+    fireEvent.change(streamInputs[2]!, { target: { value: '15' } })
+    fireEvent.click(within(stream).getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: 'admin.settings.streamTimeout.actionError' }))
+    expect(within(stream).queryByText('admin.settings.streamTimeout.tempUnschedMinutes')).not.toBeInTheDocument()
+    fireEvent.click(within(stream).getByRole('button', { name: 'common.save' }))
+    await waitFor(() => expect(api.streamUpdate).toHaveBeenCalledWith({ enabled: true, action: 'error', temp_unsched_minutes: 5, threshold_count: 4, threshold_window_minutes: 15 }))
+    expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ message: 'admin.settings.streamTimeout.saved' })
+
+    const rectifier = card('admin.settings.rectifier.title')
+    fireEvent.click(within(rectifier).getByText('admin.settings.rectifier.apikeySignature').parentElement!.parentElement!.querySelector('[role="switch"]') as HTMLElement)
+    expect(await within(rectifier).findByText(/admin.settings.rectifier.addPattern/)).toBeVisible()
+    fireEvent.click(within(rectifier).getByText(/admin.settings.rectifier.addPattern/))
+    const patternInput = within(rectifier).getByPlaceholderText('admin.settings.rectifier.apikeyPatternPlaceholder')
+    fireEvent.change(patternInput, { target: { value: 'sk-*' } })
+    fireEvent.click(within(rectifier).getByText(/admin.settings.rectifier.addPattern/))
+    fireEvent.click(within(rectifier).getByRole('button', { name: 'common.save' }))
+    await waitFor(() => expect(api.rectifierUpdate).toHaveBeenCalledWith({ enabled: true, thinking_signature_enabled: true, thinking_budget_enabled: true, apikey_signature_enabled: true, apikey_signature_patterns: ['sk-*'] }))
+    expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ message: 'admin.settings.rectifier.saved' })
+
+    const ollama = screen.getByTestId('ollama-cloud-usage-global-settings')
+    const ollamaInputs = ollama.querySelectorAll<HTMLInputElement>('input[type="number"]')
+    fireEvent.change(ollamaInputs[0]!, { target: { value: '2' } })
+    fireEvent.change(ollamaInputs[1]!, { target: { value: '30' } })
+    fireEvent.click(within(ollama).getByTestId('ollama-cloud-usage-global-save'))
+    await waitFor(() => expect(api.updateOllama).toHaveBeenCalledWith({ enabled: true, interval_minutes: 30, debounce_minutes: 2 }))
+    expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ message: 'admin.settings.ollamaCloudUsage.saved' })
+    expect(api.update).not.toHaveBeenCalled()
+  })
+
+  // Success/cleanup: beta policy save sends only non-empty whitelist patterns and block fallback metadata.
+  it('cleans beta policy rules before saving and preserves block fallback details', async () => {
+    api.betaGet.mockResolvedValue({ rules: [{ beta_token: 'context-1m-2025-08-07', action: 'pass', scope: 'all', model_whitelist: ['claude-opus-4-6'], fallback_action: 'filter' }] })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('gateway')
+    const beta = screen.getByText('admin.settings.betaPolicy.title').closest('.card') as HTMLElement
+    expect(await within(beta).findByText('context-1m-2025-08-07')).toBeVisible()
+    const selects = within(beta).getAllByRole('combobox')
+    fireEvent.click(selects[0]!)
+    fireEvent.click(await screen.findByRole('option', { name: 'admin.settings.betaPolicy.actionBlock' }))
+    fireEvent.change(within(beta).getByPlaceholderText('admin.settings.betaPolicy.errorMessagePlaceholder'), { target: { value: 'Blocked beta' } })
+    fireEvent.click(within(beta).getByText('admin.settings.betaPolicy.addModelPattern'))
+    const patterns = within(beta).getAllByPlaceholderText('admin.settings.betaPolicy.modelPatternPlaceholder')
+    fireEvent.change(patterns[patterns.length - 1]!, { target: { value: 'claude-*' } })
+    fireEvent.click(within(beta).getByRole('button', { name: 'claude-sonnet-4-6' }))
+    const allSelects = within(beta).getAllByRole('combobox')
+    fireEvent.click(allSelects[allSelects.length - 1]!)
+    fireEvent.click(await screen.findByRole('option', { name: 'admin.settings.betaPolicy.actionBlock' }))
+    fireEvent.change(within(beta).getByPlaceholderText('admin.settings.betaPolicy.fallbackErrorMessagePlaceholder'), { target: { value: 'Fallback blocked' } })
+    fireEvent.click(within(beta).getByRole('button', { name: 'common.save' }))
+    await waitFor(() => expect(api.betaUpdate).toHaveBeenCalledWith({ rules: [{
+      beta_token: 'context-1m-2025-08-07', action: 'block', scope: 'all', error_message: 'Blocked beta',
+      model_whitelist: ['claude-opus-4-6', 'claude-*', 'claude-sonnet-4-6'], fallback_action: 'block', fallback_error_message: 'Fallback blocked',
+    }] }))
+    expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ message: 'admin.settings.betaPolicy.saved' })
+    expect(api.update).not.toHaveBeenCalled()
+  })
+
+  // Success/boundary: custom menu ordering, custom endpoints, redirect copy and WeChat mode exclusivity round-trip.
+  it('manages custom menu items, endpoints, redirect URLs and WeChat mode toggles', async () => {
+    api.get.mockResolvedValue({
+      site_name: 'Sub2API', api_base_url: 'https://api.example.test', future_field: 1,
+      custom_menu_items: [{ id: 'a', label: 'First', visibility: 'user', url: '/one', sort_order: 0, icon_svg: '', hide_open_button: false }],
+      custom_endpoints: [{ name: 'Docs', endpoint: 'https://docs.example.test', description: 'Docs' }],
+      linuxdo_connect_enabled: true, wechat_connect_enabled: true, wechat_connect_open_enabled: true,
+    })
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    try {
+      renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+      fireEvent.click(await screen.findByText('admin.settings.site.customEndpoints.add'))
+      const endpointNames = screen.getAllByPlaceholderText('admin.settings.site.customEndpoints.namePlaceholder')
+      fireEvent.change(endpointNames[endpointNames.length - 1]!, { target: { value: 'Status' } })
+      const endpointUrls = screen.getAllByPlaceholderText('admin.settings.site.customEndpoints.endpointUrlPlaceholder')
+      fireEvent.change(endpointUrls[endpointUrls.length - 1]!, { target: { value: 'https://status.example.test' } })
+      const endpointDescriptions = screen.getAllByPlaceholderText('admin.settings.site.customEndpoints.descriptionPlaceholder')
+      fireEvent.change(endpointDescriptions[endpointDescriptions.length - 1]!, { target: { value: 'Status page' } })
+
+      fireEvent.click(screen.getByText('admin.settings.customMenu.add'))
+      const names = screen.getAllByPlaceholderText('admin.settings.customMenu.namePlaceholder')
+      fireEvent.change(names[names.length - 1]!, { target: { value: 'Second' } })
+      const urls = screen.getAllByPlaceholderText('admin.settings.customMenu.urlPlaceholder')
+      fireEvent.change(urls[urls.length - 1]!, { target: { value: '/two' } })
+      fireEvent.click(screen.getByTitle('admin.settings.customMenu.moveUp'))
+      fireEvent.click(screen.getByTitle('admin.settings.customMenu.moveDown'))
+      submit()
+      await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({
+        custom_endpoints: [
+          { name: 'Docs', endpoint: 'https://docs.example.test', description: 'Docs' },
+          { name: 'Status', endpoint: 'https://status.example.test', description: 'Status page' },
+        ],
+        custom_menu_items: [
+          expect.objectContaining({ label: 'First', url: '/one', sort_order: 0 }),
+          expect.objectContaining({ label: 'Second', url: '/two', sort_order: 1 }),
+        ],
+      })))
+
+      await tab('security')
+      fireEvent.click(screen.getByText('admin.settings.linuxdo.quickSetCopy'))
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith('https://api.example.test/api/v1/auth/oauth/linuxdo/callback'))
+      fireEvent.click(screen.getByText('admin.settings.wechatConnect.generateAndCopy'))
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith('https://api.example.test/api/v1/auth/oauth/wechat/callback'))
+      expect(screen.getByTestId('wechat-connect-redirect-url')).toHaveValue('https://api.example.test/api/v1/auth/oauth/wechat/callback')
+      fireEvent.click(screen.getByTestId('wechat-connect-mp-enabled'))
+      expect(screen.getByTestId('wechat-connect-mp-enabled')).toHaveAttribute('aria-checked', 'true')
+      fireEvent.click(screen.getByTestId('wechat-connect-mobile-enabled'))
+      expect(screen.getByTestId('wechat-connect-mp-enabled')).toHaveAttribute('aria-checked', 'false')
+      expect(screen.getByTestId('wechat-connect-mobile-enabled')).toHaveAttribute('aria-checked', 'true')
+      fireEvent.click(screen.getByTestId('wechat-connect-open-enabled'))
+      expect(screen.getByTestId('wechat-connect-open-enabled')).toHaveAttribute('aria-checked', 'false')
+    } finally {
+      if (clipboardDescriptor) Object.defineProperty(navigator, 'clipboard', clipboardDescriptor)
+      else Reflect.deleteProperty(navigator, 'clipboard')
+    }
+  })
+
 })

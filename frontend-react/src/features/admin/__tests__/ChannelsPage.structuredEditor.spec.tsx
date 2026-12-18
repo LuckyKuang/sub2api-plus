@@ -15,7 +15,7 @@ vi.mock('@/api/admin/accounts', () => ({ default: accountsAPI }))
 vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: { getState: () => ({ user: { id: 99 } }) } }))
 const toast = vi.hoisted(() => vi.fn())
-vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: { showToast: ReturnType<typeof vi.fn>; showError: ReturnType<typeof vi.fn>; showSuccess: ReturnType<typeof vi.fn> }) => unknown) => selector({ showToast: toast, showError: toast, showSuccess: toast }), { getState: () => ({ showToast: toast, showError: toast, showSuccess: toast }) }) }))
+vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: { showToast: ReturnType<typeof vi.fn>; showError: ReturnType<typeof vi.fn>; showSuccess: ReturnType<typeof vi.fn>; showWarning: ReturnType<typeof vi.fn> }) => unknown) => selector({ showToast: toast, showError: toast, showSuccess: toast, showWarning: toast }), { getState: () => ({ showToast: toast, showError: toast, showSuccess: toast, showWarning: toast }) }) }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -272,6 +272,36 @@ describe('structured channel editor', () => {
     expect(screen.getByText('Existing')).toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: 'admin.channels.deleteChannel' })).toBeInTheDocument()
     expect(channelsAPI.list).toHaveBeenCalledTimes(1)
+  })
+
+  it('syncs latest models, reports already-covered models and surfaces sync failures without duplicating cards', async () => {
+    const user = userEvent.setup()
+    const reference = {
+      model: 'gpt-6', matched_model: 'gpt-6', platform: 'openai', status: 'priced', source: 'release_catalog', reason_code: '',
+      pricing: {
+        platform: 'openai', models: ['gpt-6'], billing_mode: 'token', input_price: 2e-6, output_price: 10e-6,
+        cache_write_price: 2.5e-6, cache_write_1h_price: null, cache_read_price: 2e-7, fast_multiplier: null,
+        flex_multiplier: null, reasoning_effort_multipliers: null, image_input_price: null, image_output_price: null,
+        per_request_price: null, intervals: [],
+      },
+    }
+    channelsAPI.syncPricingModels.mockResolvedValueOnce({ platform: 'openai', refresh_status: 'stale', catalog_version: 'v1', warning_code: 'CATALOG_REFRESH_FAILED', models: [reference] })
+    channelsAPI.syncPricingModels.mockResolvedValueOnce({ platform: 'openai', refresh_status: 'fresh', catalog_version: 'v1', warning_code: '', models: [reference] })
+    render(<ChannelsView />, { wrapper })
+    await screen.findByText('Existing')
+    await user.click(screen.getByRole('button', { name: 'admin.channels.createChannel' }))
+    await user.type(screen.getByRole('textbox', { name: 'admin.channels.form.name' }), 'Sync channel')
+    await chooseOpenAIGroup(user)
+    await user.click(screen.getByRole('button', { name: 'admin.channels.form.syncLatestModels' }))
+    await waitFor(() => expect(channelsAPI.syncPricingModels).toHaveBeenCalledWith('openai'))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('admin.channels.form.syncModelsSuccess'))
+    expect(toast).toHaveBeenCalledWith('admin.channels.form.syncModelsStaleCatalog')
+    expect(screen.getAllByText('gpt-6').length).toBeGreaterThan(0)
+    await user.click(screen.getByRole('button', { name: 'admin.channels.form.syncLatestModels' }))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('admin.channels.form.syncModelsAlreadyUpToDate'))
+    channelsAPI.syncPricingModels.mockRejectedValueOnce({ response: { data: { detail: 'sync denied' } } })
+    await user.click(screen.getByRole('button', { name: 'admin.channels.form.syncLatestModels' }))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('sync denied'))
   })
 })
 
