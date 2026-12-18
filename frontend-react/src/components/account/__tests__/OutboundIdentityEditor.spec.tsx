@@ -137,6 +137,7 @@ describe('OutboundIdentityEditor policy parity', () => {
     await choose(/\) Asia\/Shanghai$/, timezone)
     expect(update).toHaveBeenLastCalledWith({ preset: 'minimax', timezone: 'Asia/Shanghai' })
     rerender(view({ platform: 'minimax', accountType: 'oauth', modelValue: { preset: 'minimax', timezone: 'Asia/Shanghai' } }))
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'timezone' })).toHaveTextContent('Asia/Shanghai'))
     await choose(/admin.settings.outboundIdentity.inherit/, screen.getByRole('combobox', { name: 'timezone' }))
     expect(update).toHaveBeenLastCalledWith({ preset: 'minimax' })
   })
