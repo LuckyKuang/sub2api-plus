@@ -114,7 +114,7 @@ describe('ProxiesPage create, delete and accounts flows', () => {
     api.getProxyAccounts.mockRejectedValueOnce({ response: { data: { detail: 'accounts unavailable' } } })
     render(<ProxiesPage />)
     await screen.findByText('Proxy A')
-    await click(screen.getByText(/admin.groups.accountsCount/))
+    await click(screen.getAllByText(/admin.groups.accountsCount/)[0]!)
     await waitFor(() => expect(api.getProxyAccounts).toHaveBeenCalledWith(5))
     expect(api.showError).toHaveBeenCalledWith('accounts unavailable')
     expect(api.getProxyAccounts).toHaveBeenCalledTimes(1)
@@ -247,5 +247,82 @@ describe('ProxiesPage export, batch import, copy and probe branches', () => {
     await click(screen.getAllByRole('button', { name: 'admin.proxies.batchQualityCheck' })[0]!)
     await waitFor(() => expect(api.showSuccess).toHaveBeenCalledWith('admin.proxies.batchQualityDone'))
     expect(screen.getByText('Proxy B')).toBeInTheDocument()
+  })
+
+  it('persists expiry presets, backup proxy and egress settings when creating a proxy', async () => {
+    api.list.mockResolvedValue({ items: [proxy()], total: 1, pages: 1 })
+    api.getAllWithCount.mockResolvedValue([proxy()])
+    render(<ProxiesPage />)
+    await screen.findByText('Proxy A')
+    await click(screen.getAllByRole('button', { name: 'admin.proxies.createProxy' })[0]!)
+    const dialog = screen.getByRole('dialog', { name: 'admin.proxies.createProxy' })
+    await change(within(dialog).getByPlaceholderText('admin.proxies.enterProxyName'), 'Backup proxy')
+    await change(within(dialog).getByPlaceholderText('admin.proxies.form.hostPlaceholder'), 'new.example')
+    await change(within(dialog).getByPlaceholderText('admin.proxies.form.portPlaceholder'), '3128')
+    const presets = within(dialog).getAllByRole('button', { name: 'admin.proxies.nDays' })
+    await click(presets[1]!)
+    const expiryDays = within(dialog).getByPlaceholderText('admin.proxies.expiryDaysPlaceholder')
+    expect(expiryDays).toHaveValue(30)
+    await change(expiryDays, '5')
+    expect(expiryDays).toHaveValue(5)
+
+    let combos = within(dialog).getAllByRole('combobox')
+    await click(combos[1]!)
+    await click(await screen.findByRole('option', { name: 'admin.proxies.fallbackProxy' }))
+    combos = within(dialog).getAllByRole('combobox')
+    await click(combos[2]!)
+    await click(await screen.findByRole('option', { name: /Proxy A \(proxy\.example:8080\)/ }))
+    await click(within(dialog).getAllByRole('combobox')[3]!)
+    const tzOptions = Array.from(document.querySelectorAll('.select-option'))
+    await click(tzOptions.find(option => option.textContent?.includes(') UTC'))!)
+    await click(within(dialog).getAllByRole('combobox')[4]!)
+    const countryOptions = Array.from(document.querySelectorAll('.select-option'))
+    await click(countryOptions.find(option => option.textContent?.includes('China'))!)
+    fireEvent.submit(document.getElementById('create-proxy-form')!)
+    await waitFor(() => expect(api.create).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Backup proxy', host: 'new.example', port: 3128,
+      expires_at: expect.any(Number),
+      fallback_mode: 'proxy', backup_proxy_id: 5, egress_timezone: 'UTC', egress_country: 'CN',
+    })))
+  })
+
+  it('changes page size, closes the accounts modal and edits expiry/backup settings', async () => {
+    api.list.mockResolvedValue({ items: [
+      proxy({ id: 5, account_count: 2, fallback_mode: 'proxy', backup_proxy_id: 6, expires_at: '2030-01-01T00:00:00Z' }),
+      proxy({ id: 6, name: 'Proxy B', host: 'proxy2.example' }),
+    ], total: 45, pages: 5 })
+    api.getAllWithCount.mockResolvedValue([proxy({ id: 5 }), proxy({ id: 6, name: 'Proxy B', host: 'proxy2.example' })])
+    api.update.mockResolvedValue(proxy())
+    render(<ProxiesPage />)
+    await screen.findByText('Proxy A')
+    await click(screen.getByRole('combobox', { name: 'pagination.perPage' }))
+    await click(await screen.findByRole('option', { name: '50' }))
+    await waitFor(() => expect(api.list).toHaveBeenLastCalledWith(1, 50, expect.any(Object), expect.anything()))
+
+    await click(screen.getAllByText(/admin.groups.accountsCount/)[0]!)
+    await waitFor(() => expect(api.getProxyAccounts).toHaveBeenCalledWith(5))
+    const accountsDialog = await screen.findByRole('dialog', { name: 'admin.proxies.accountsTitle' })
+    expect(within(accountsDialog).getByText('Account')).toBeInTheDocument()
+    await click(within(accountsDialog).getByRole('button', { name: 'common.close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'admin.proxies.accountsTitle' })).not.toBeInTheDocument())
+
+    const row = screen.getByText('Proxy A').closest('tr')!
+    await click(within(row).getByRole('button', { name: 'common.edit' }))
+    const dialog = screen.getByRole('dialog', { name: 'admin.proxies.editProxy' })
+    const combos = within(dialog).getAllByRole('combobox')
+    await click(combos[combos.length - 3]!)
+    const backupOptions = await screen.findAllByRole('option')
+    expect(backupOptions.some(option => option.textContent?.includes('Proxy A'))).toBe(false)
+    await click(backupOptions.find(option => option.textContent?.includes('Proxy B'))!)
+    const presets = within(dialog).getAllByRole('button', { name: 'admin.proxies.nDays' })
+    await click(presets[0]!)
+    const expiryDays = within(dialog).getByPlaceholderText('admin.proxies.expiryDaysPlaceholder')
+    expect(expiryDays).toHaveValue(7)
+    await change(expiryDays, '15')
+    expect(expiryDays).toHaveValue(15)
+    fireEvent.submit(document.getElementById('edit-proxy-form')!)
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(5, expect.objectContaining({
+      fallback_mode: 'proxy', backup_proxy_id: 6, expires_at: expect.any(Number),
+    })))
   })
 })

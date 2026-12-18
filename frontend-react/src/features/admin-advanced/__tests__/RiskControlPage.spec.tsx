@@ -535,4 +535,80 @@ describe('RiskControlPage remaining records and audit-test branches', () => {
     expect(screen.getByPlaceholderText('admin.riskControl.auditTestPromptPlaceholder')).toHaveValue('')
     expect(document.querySelectorAll('img').length).toBe(0)
   })
+
+  it('renders pre-block key load bars sorted by index and observe-mode worker slots', async () => {
+    api.status.mockResolvedValue({
+      process_status: 'running', queue_length: 0, queue_size: 100, processed: 0, mode: 'pre_block',
+      pre_block_active: 2, pre_block_checked: 10, pre_block_allowed: 8, pre_block_blocked: 2, pre_block_errors: 1,
+      pre_block_avg_latency_ms: 15, pre_block_api_key_active: 1, pre_block_api_key_available_count: 2,
+      pre_block_api_key_total_calls: 10, active_workers: 1, worker_count: 2,
+      pre_block_api_key_loads: [
+        { index: 1, key_hash: 'b', masked: 'sk-***2', status: 'frozen', total: 5, success: 4, errors: 1 },
+        { index: 0, key_hash: 'a', masked: 'sk-***1', status: 'ok', total: 10, success: 10, errors: 0 },
+      ],
+    })
+    const first = renderWithQuery(<RiskControlPage />)
+    await waitFor(() => expect(document.querySelector('[data-test="pre-block-runtime-cards"]')).not.toBeNull())
+    const loadCard = document.querySelector<HTMLElement>('[data-test="pre-block-runtime-cards"]')!
+    const rows = Array.from(loadCard.querySelectorAll('[data-test="pre-block-api-key-load-list"] > div'))
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toHaveTextContent('#1')
+    expect(rows[0]).toHaveTextContent('sk-***1')
+    expect(rows[1]).toHaveTextContent('#2')
+    const widths = Array.from(loadCard.querySelectorAll<HTMLElement>('[style*="width:"]')).map(element => element.style.width)
+    expect(widths).toEqual(expect.arrayContaining(['100%', '50%']))
+    first.unmount()
+
+    api.status.mockResolvedValue({ process_status: 'running', queue_length: 0, queue_size: 100, processed: 0, mode: 'observe', risk_control_enabled: true, enabled: true, worker_count: 3, active_workers: 1 })
+    const second = renderWithQuery(<RiskControlPage />)
+    await waitFor(() => expect(screen.getAllByTitle('admin.riskControl.workerActive').length).toBe(1))
+    expect(screen.getAllByTitle('admin.riskControl.workerIdle').length).toBe(2)
+    second.unmount()
+
+    api.status.mockResolvedValue({ process_status: 'running', queue_length: 0, queue_size: 100, processed: 0, mode: 'observe', risk_control_enabled: false, enabled: true, worker_count: 1, active_workers: 0 })
+    renderWithQuery(<RiskControlPage />)
+    expect(await screen.findByTitle('admin.riskControl.workerDisabled')).toBeInTheDocument()
+  })
+
+  it('resets threshold edits, changes page sizes and sorts multi-category moderation scores', async () => {
+    api.logs.mockResolvedValue({ items: [{ id: 1, created_at: '2026-01-01T00:00:00Z', action: 'block', flagged: true, user_id: 1 }], total: 45, page: 1, page_size: 20, pages: 3 })
+    api.sessions.mockResolvedValue({ items: [{ id: 1, block_key: 'session-key', session_id: 'session-1', created_at: '2026-01-01T00:00:00Z', expires_at: '2027-01-01T00:00:00Z' }], total: 45, page: 1, page_size: 20, pages: 3 })
+    renderWithQuery(<RiskControlPage />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'workspace.auditRecords' }))
+    await waitFor(() => expect(document.querySelector('[data-test="risk-records"]')).not.toBeNull())
+    const records = document.querySelector<HTMLElement>('[data-test="risk-records"]')!
+    await waitFor(() => expect(within(records.querySelector('.pagination-pages') as HTMLElement).getByText('2')).toBeInTheDocument())
+    fireEvent.click(within(records).getByRole('combobox', { name: 'pagination.perPage' }))
+    fireEvent.click(await screen.findByRole('option', { name: '50' }))
+    await waitFor(() => expect(api.logs).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, page_size: 50 })))
+
+    fireEvent.click(screen.getByText('admin.riskControl.openSettings'))
+    fireEvent.click(screen.getByRole('tab', { name: 'admin.riskControl.tabs.riskThresholds' }))
+    const threshold = document.querySelector<HTMLInputElement>('[data-test="risk-threshold-sexual"]')!
+    const original = threshold.value
+    fireEvent.change(threshold, { target: { value: '72' } })
+    expect(threshold).toHaveValue(72)
+    fireEvent.click(screen.getByRole('button', { name: 'admin.riskControl.riskThresholdReset' }))
+    expect(threshold).toHaveValue(Number(original))
+
+    fireEvent.click(screen.getByRole('tab', { name: 'admin.riskControl.tabs.sessionBlocks' }))
+    const settingsDialog = screen.getByRole('dialog')
+    await waitFor(() => expect(within(settingsDialog).getByRole('combobox', { name: 'pagination.perPage' })).toBeInTheDocument())
+    fireEvent.click(within(settingsDialog).getByRole('combobox', { name: 'pagination.perPage' }))
+    fireEvent.click(await screen.findByRole('option', { name: '50' }))
+    await waitFor(() => expect(api.sessions).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, page_size: 50 })))
+
+    api.testKeys.mockResolvedValueOnce({
+      items: [{ index: 0, key_hash: 'h1', masked: 'sk-***1', status: 'ok', failure_count: 0, success_count: 1, configured: false }],
+      audit_result: { flagged: true, highest_category: 'sexual', highest_score: 0.9, category_scores: { sexual: 0.9, violence: 0.2 }, thresholds: { sexual: 0.65, violence: 0.5 } },
+    })
+    fireEvent.click(screen.getByRole('tab', { name: 'admin.riskControl.tabs.basic' }))
+    fireEvent.change(screen.getByLabelText('admin.riskControl.apiKeys'), { target: { value: 'sk-input' } })
+    fireEvent.click(screen.getByRole('button', { name: 'admin.riskControl.testInputApiKeys' }))
+    expect(await screen.findByText('admin.riskControl.auditTestResult')).toBeInTheDocument()
+    const scoreSection = screen.getByText('admin.riskControl.auditTestResult').closest('.surface-subcard') as HTMLElement
+    expect(scoreSection).toHaveTextContent('sexual')
+    expect(scoreSection).toHaveTextContent('violence')
+    expect(within(scoreSection).getAllByText('admin.riskControl.auditTestFlagged').length).toBeGreaterThanOrEqual(1)
+  })
 })

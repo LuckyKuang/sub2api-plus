@@ -1953,3 +1953,396 @@ describe('CreateAccountModal OAuth, cookie and import boundary flows', () => {
     expect(mocks.close).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('CreateAccountModal additional branch coverage', () => {
+  const setup = () => mocks.setups.filter(state => typeof state.buildOpenAIExtra === 'function').at(-1)!
+  const openModal = async () => {
+    const view = render(<CreateAccountModal show={false} proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />)
+    await act(async () => {
+      view.rerender(<CreateAccountModal show proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />)
+      await Promise.resolve()
+    })
+    return { view, state: setup() }
+  }
+  const settle = async () => { await act(async () => { await Promise.resolve(); await Promise.resolve() }) }
+
+  it('requires 429 and 529 confirmation for toggle and custom error codes', async () => {
+    const { state } = await openModal()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    try {
+      await act(async () => {
+        state.toggleErrorCode(429)
+        state.toggleErrorCode(529)
+        state.customErrorCodeInput.value = 429
+        state.addCustomErrorCode()
+        state.customErrorCodeInput.value = 529
+        state.addCustomErrorCode()
+      })
+      expect(state.selectedErrorCodes.value).toEqual([])
+      confirm.mockReturnValue(true)
+      await act(async () => {
+        state.toggleErrorCode(529)
+        state.customErrorCodeInput.value = 429
+        state.addCustomErrorCode()
+        state.customErrorCodeInput.value = 429
+        state.addCustomErrorCode()
+      })
+      expect(state.selectedErrorCodes.value).toEqual([529, 429])
+      await act(async () => { state.toggleErrorCode(429) })
+      expect(state.selectedErrorCodes.value).toEqual([529])
+      await act(async () => { state.toggleErrorCode(529) })
+      expect(state.selectedErrorCodes.value).toEqual([])
+      await act(async () => {
+        state.customErrorCodeInput.value = 99
+        state.addCustomErrorCode()
+      })
+      expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.invalidErrorCode')
+    } finally {
+      confirm.mockRestore()
+    }
+  })
+
+  it('covers OpenAI capability labels, empty capability normalization and Antigravity extra flags', async () => {
+    const { view, state } = await openModal()
+    expect(state.openAIEndpointCapabilityOptions.value[0].label).toBe('admin.accounts.openai.capabilityTextAuto')
+    state.openAIResponsesMode.value = 'force_responses'
+    expect(state.openAIEndpointCapabilityOptions.value[0].label).toBe('admin.accounts.openai.capabilityResponses')
+    state.openAIResponsesMode.value = 'force_chat_completions'
+    expect(state.openAIEndpointCapabilityOptions.value[0].label).toBe('admin.accounts.openai.capabilityChatCompletions')
+    expect(state.buildAntigravityExtra()).toBeUndefined()
+    state.mixedScheduling.value = true
+    expect(state.buildAntigravityExtra()).toEqual({ mixed_scheduling: true })
+    state.allowOverages.value = true
+    expect(state.buildAntigravityExtra()).toEqual({ mixed_scheduling: true, allow_overages: true })
+
+    await act(async () => { state.form.platform = 'openai' })
+    await settle()
+    await act(async () => {
+      state.accountCategory.value = 'apikey'
+      state.form.type = 'apikey'
+      state.form.name = 'Caps'
+      state.apiKeyValue.value = 'sk-caps'
+      state.apiKeyBaseUrl.value = 'https://api.openai.com'
+      state.openAIEndpointCapabilities.value = [] as any
+    })
+    await settle()
+    await act(async () => { await state.handleSubmit() })
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    expect(payload(0).credentials).not.toHaveProperty('openai_capabilities')
+    view.unmount()
+
+    mocks.create.mockClear()
+    const second = await openModal()
+    await act(async () => { second.state.form.platform = 'openai' })
+    await settle()
+    await act(async () => {
+      second.state.accountCategory.value = 'apikey'
+      second.state.form.type = 'apikey'
+      second.state.form.name = 'Caps seeded'
+      second.state.apiKeyValue.value = 'sk-caps'
+      second.state.apiKeyBaseUrl.value = 'https://api.openai.com'
+      second.state.openAIEndpointCapabilities.value = ['chat_completions', 'embeddings', 'seedance']
+    })
+    await settle()
+    await act(async () => { await second.state.handleSubmit() })
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    expect(payload(0).credentials).toMatchObject({ openai_capabilities: ['chat_completions', 'embeddings', 'seedance'] })
+  })
+
+  it('validates direct Bedrock creation and quota extras while rejecting invalid temporary rules', async () => {
+    const { state } = await openModal()
+    await act(async () => {
+      state.form.platform = 'anthropic'
+      state.accountCategory.value = 'bedrock'
+      state.form.type = 'apikey'
+      state.bedrockAuthMode.value = 'sigv4'
+      state.bedrockAccessKeyId.value = 'AKIA'
+      state.bedrockSecretAccessKey.value = 'secret'
+      state.bedrockRegion.value = ''
+      state.form.name = ''
+      await state.handleSubmit()
+    })
+    await waitFor(() => expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.pleaseEnterAccountName'))
+    expect(mocks.create).not.toHaveBeenCalled()
+
+    await act(async () => {
+      state.form.name = 'Bedrock direct'
+      state.poolModeEnabled.value = true
+      state.poolModeRetryStatusCodesInput.value = '401, oops, 429'
+      state.tempUnschedEnabled.value = true
+      state.tempUnschedRules.value = [{ error_code: 529, keywords: 'overload', duration_minutes: 0, description: '', scope: 'model' } as any]
+      await state.handleSubmit()
+    })
+    await waitFor(() => expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.tempUnschedulable.rulesInvalid'))
+    expect(mocks.create).not.toHaveBeenCalled()
+
+    await act(async () => {
+      state.tempUnschedRules.value = [{ error_code: 529, keywords: ' overload ', duration_minutes: 30, description: 'd', scope: 'model' } as any]
+      state.poolModeRetryCount.value = 2
+      state.editQuotaLimit.value = 100
+      state.editQuotaDailyLimit.value = 50
+      state.editQuotaWeeklyLimit.value = 25
+      state.editDailyResetMode.value = 'fixed'
+      state.editDailyResetHour.value = null
+      state.editWeeklyResetMode.value = 'fixed'
+      state.editWeeklyResetDay.value = null
+      state.editWeeklyResetHour.value = null
+      state.editResetTimezone.value = ''
+      await state.handleSubmit()
+    })
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    expect(payload(0)).toMatchObject({
+      name: 'Bedrock direct',
+      platform: 'anthropic',
+      type: 'bedrock',
+      credentials: {
+        aws_region: 'us-east-1',
+        pool_mode: true,
+        pool_mode_retry_count: 2,
+        pool_mode_retry_status_codes: [401, 429],
+        temp_unschedulable_enabled: true,
+        temp_unschedulable_rules: [{ error_code: 529, keywords: ['overload'], duration_minutes: 30, description: 'd', scope: 'model' }],
+      },
+      extra: expect.objectContaining({
+        quota_limit: 100,
+        quota_daily_limit: 50,
+        quota_weekly_limit: 25,
+        quota_daily_reset_mode: 'fixed',
+        quota_daily_reset_hour: 0,
+        quota_weekly_reset_mode: 'fixed',
+        quota_weekly_reset_day: 1,
+        quota_weekly_reset_hour: 0,
+        quota_reset_timezone: 'UTC',
+      }),
+    })
+  })
+
+  it('validates Antigravity upstream and Vertex API-key creation paths', async () => {
+    const { state } = await openModal()
+    await act(async () => { state.form.platform = 'antigravity' })
+    await settle()
+    await act(async () => {
+      state.antigravityAccountType.value = 'upstream'
+      state.form.name = ''
+    })
+    await settle()
+    await act(async () => { await state.handleSubmit() })
+    await waitFor(() => expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.pleaseEnterAccountName'))
+    await act(async () => {
+      state.form.name = 'Antigravity upstream'
+      state.upstreamBaseUrl.value = ''
+      await state.handleSubmit()
+    })
+    await waitFor(() => expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.upstream.pleaseEnterBaseUrl'))
+    await act(async () => {
+      state.upstreamBaseUrl.value = ' https://relay.example '
+      state.upstreamApiKey.value = ''
+      await state.handleSubmit()
+    })
+    await waitFor(() => expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.upstream.pleaseEnterApiKey'))
+    await act(async () => {
+      state.upstreamApiKey.value = ' sk-upstream '
+      state.interceptWarmupRequests.value = true
+      await state.handleSubmit()
+    })
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    expect(payload(0)).toMatchObject({
+      platform: 'antigravity',
+      type: 'apikey',
+      credentials: { base_url: 'https://relay.example', api_key: 'sk-upstream', intercept_warmup_requests: true },
+    })
+
+    mocks.create.mockClear(); mocks.error.mockClear()
+    await act(async () => { state.form.platform = 'gemini' })
+    await settle()
+    await act(async () => {
+      state.accountCategory.value = 'service_account'
+      state.vertexAuthMode.value = 'apikey'
+      state.form.name = 'Vertex key'
+    })
+    await settle()
+    await act(async () => {
+      state.vertexProjectId.value = 'project-1'
+      state.vertexLocation.value = ''
+      state.vertexApiKey.value = 'vertex-key'
+    })
+    await settle()
+    await act(async () => { await state.handleSubmit() })
+    await waitFor(() => expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.vertexLocationRequired'))
+    await act(async () => {
+      state.vertexLocation.value = 'us-central1'
+      state.vertexApiKey.value = ''
+      await state.handleSubmit()
+    })
+    await waitFor(() => expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.vertexApiKeyRequired'))
+    await act(async () => {
+      state.vertexApiKey.value = ' vertex-key '
+      await state.handleSubmit()
+    })
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    expect(payload(0)).toMatchObject({
+      platform: 'gemini',
+      type: 'service_account',
+      credentials: { auth_mode: 'apikey', api_key: 'vertex-key', project_id: 'project-1', location: 'us-central1', tier_id: 'vertex' },
+    })
+  })
+
+  it('builds CN provider credentials for StepFun, Zhipu and TypeSafe with header override validation', async () => {
+    const { state } = await openModal()
+    await act(async () => { state.form.platform = 'stepfun' })
+    await settle()
+    await act(async () => {
+      state.accountCategory.value = 'apikey'
+      state.form.type = 'apikey'
+      state.form.name = 'Step'
+      state.apiKeyValue.value = 'sk-step'
+      state.accountMode.value = 'coding'
+      state.apiProtocol.value = 'chat_completions'
+    })
+    await settle()
+    await act(async () => {
+      state.apiKeyBaseUrl.value = 'https://api.stepfun.ai/step_plan/v1'
+      state.stepFunUsageQuery.value = 'coding'
+    })
+    await act(async () => { await state.handleSubmit() })
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    expect(payload(0).credentials).toMatchObject({
+      region: 'global',
+      base_url: 'https://api.stepfun.ai/step_plan/v1',
+    })
+    expect(payload(0).credentials).not.toHaveProperty('stepfun_usage_query')
+
+    mocks.create.mockClear()
+    await act(async () => {
+      state.apiKeyBaseUrl.value = 'https://api.stepfun.com/step_plan/v1'
+      await state.handleSubmit()
+    })
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    expect(payload(0).credentials).toMatchObject({
+      region: 'cn',
+      stepfun_usage_query: 'coding',
+      base_url: 'https://api.stepfun.com/step_plan/v1',
+    })
+
+    mocks.create.mockClear()
+    await act(async () => {
+      state.apiKeyBaseUrl.value = 'https://cn.relay.example/v1'
+      await state.handleSubmit()
+    })
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    expect(payload(0).credentials).toMatchObject({ region: 'cn' })
+    expect(payload(0).credentials).not.toHaveProperty('stepfun_usage_query')
+
+    mocks.create.mockClear()
+    await act(async () => { state.form.platform = 'zhipu' })
+    await settle()
+    await act(async () => {
+      state.accountCategory.value = 'apikey'
+      state.form.type = 'apikey'
+      state.form.name = 'Zhipu'
+      state.apiKeyValue.value = 'sk-zhipu'
+      state.accountMode.value = 'coding'
+      state.apiProtocol.value = 'chat_completions'
+    })
+    await settle()
+    await act(async () => {
+      state.apiKeyBaseUrl.value = ''
+      state.zhipuOrganization.value = ' org '
+      state.zhipuProject.value = ' proj '
+    })
+    await act(async () => { await state.handleSubmit() })
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    expect(payload(0).credentials).toMatchObject({
+      account_mode: 'coding',
+      base_url: 'https://open.bigmodel.cn/api/coding/paas/v4',
+      zhipu_organization: 'org',
+      zhipu_project: 'proj',
+    })
+
+    mocks.create.mockClear(); mocks.error.mockClear()
+    await act(async () => { state.form.platform = 'openai' })
+    await settle()
+    await act(async () => {
+      state.accountCategory.value = 'apikey'
+      state.form.type = 'apikey'
+      state.form.name = 'Header'
+      state.apiKeyValue.value = 'sk-header'
+      state.apiKeyBaseUrl.value = ''
+      state.headerOverrideEnabled.value = true
+      state.headerOverrideRows.value = [{ name: 'X-Bad', value: 'bad\nvalue' }]
+    })
+    await settle()
+    await act(async () => { await state.handleSubmit() })
+    await waitFor(() => expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.headerOverride.invalidValue'))
+    expect(mocks.create).not.toHaveBeenCalled()
+    await act(async () => {
+      state.headerOverrideEnabled.value = false
+      await state.handleSubmit()
+    })
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    expect(payload(0).credentials).toMatchObject({ base_url: 'https://api.openai.com', api_key: 'sk-header' })
+
+    mocks.create.mockClear()
+    await act(async () => { state.form.platform = 'typesafe' })
+    await settle()
+    await act(async () => {
+      state.form.type = 'apikey'
+      state.form.name = 'TypeSafe'
+      state.apiKeyValue.value = 'sk-typesafe'
+      state.apiKeyBaseUrl.value = ''
+    })
+    await settle()
+    await act(async () => { await state.handleSubmit() })
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    expect(payload(0).credentials).toMatchObject({ base_url: 'https://api.typesafe.ai', api_key: 'sk-typesafe' })
+  })
+
+  it('covers quick platform buttons, category switches and general account fields through rendered controls', async () => {
+    const view = mountModal()
+    await clickText('Anthropic')
+    expect(setup().form.platform).toBe('anthropic')
+    await clickText('Zhipu GLM')
+    expect(setup().form.platform).toBe('zhipu')
+    await clickText('DeepSeek')
+    expect(setup().form.platform).toBe('deepseek')
+    await clickText('StepFun')
+    expect(setup().form.platform).toBe('stepfun')
+    await clickText('OpenCode')
+    expect(setup().form.platform).toBe('opencode_go')
+    await clickText('Ollama')
+    expect(setup().form.platform).toBe('ollama_cloud')
+    await clickText('OpenAI')
+    expect(setup().form.platform).toBe('openai')
+    await chooseType('API Key')
+    expect(setup().accountCategory.value).toBe('apikey')
+
+    await changeElement(screen.getByPlaceholderText('admin.accounts.notesPlaceholder'), 'notes')
+    expect(setup().form.notes).toBe('notes')
+    const concurrency = screen.getByText('admin.accounts.concurrency').parentElement!.querySelector('input')!
+    await inputElement(concurrency, '5')
+    await changeElement(concurrency, '6')
+    expect(setup().form.concurrency).toBe(6)
+    const loadFactor = screen.getByText('admin.accounts.loadFactor').parentElement!.querySelector('input')!
+    await inputElement(loadFactor, '2')
+    await changeElement(loadFactor, '3')
+    expect(setup().form.load_factor).toBe(3)
+
+    await clickElement(byTestId('openai-endpoint-capability-embeddings'))
+    expect(setup().openAIEndpointCapabilities.value).toEqual(['chat_completions'])
+    await clickElement(byTestId('openai-endpoint-capability-seedance'))
+    expect(setup().openAIEndpointCapabilities.value).toEqual(['chat_completions', 'seedance'])
+    await clickElement(byTestId('openai-endpoint-capability-embeddings'))
+    await clickElement(byTestId('create-openai-passthrough-toggle'))
+    expect(setup().openaiPassthroughEnabled.value).toBe(true)
+
+    await clickText('Antigravity')
+    expect(setup().form.platform).toBe('antigravity')
+    const mixed = screen.getByText('admin.accounts.mixedScheduling').closest('label')!.querySelector('input')!
+    fireEvent.click(mixed)
+    expect(setup().mixedScheduling.value).toBe(true)
+    const overages = screen.getByText('admin.accounts.allowOverages').closest('label')!.querySelector('input')!
+    fireEvent.click(overages)
+    expect(setup().allowOverages.value).toBe(true)
+    view.unmount()
+  }, 20_000)
+})

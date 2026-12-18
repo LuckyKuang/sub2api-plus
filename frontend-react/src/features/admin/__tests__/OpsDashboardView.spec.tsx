@@ -34,12 +34,26 @@ vi.mock('@/lib/vueCompatServices', async importOriginal => ({
   useIntervalFn: () => ({ pause: vi.fn(), resume: vi.fn() }),
 }))
 vi.mock('@/views/admin/ops/components/OpsDashboardSkeleton', () => ({ default: () => <div>dashboard skeleton</div> }))
-vi.mock('@/views/admin/ops/components/OpsDashboardHeader', () => ({ default: (props: { loading: boolean; overview?: { health_score?: number }; onRefresh: () => void; onOpenRequestDetails: () => void; onOpenErrorDetails: (kind: string) => void; children?: React.ReactNode; navigation?: React.ReactNode; panels?: React.ReactNode }) => <div data-testid="dashboard-header">
+vi.mock('@/views/admin/ops/components/OpsDashboardHeader', () => ({ default: (props: { loading: boolean; overview?: { health_score?: number }; onRefresh: () => void; onOpenRequestDetails: (preset?: Record<string, unknown>) => void; onOpenErrorDetails: (kind: string) => void; onUpdatePlatform: (v: unknown) => void; onUpdateTimeRange: (v: unknown) => void; onUpdateGroup: (v: unknown) => void; onUpdateQueryMode: (v: unknown) => void; onUpdateCustomTimeRange: (start: string, end: string) => void; onOpenSettings: () => void; onOpenAlertRules: () => void; onEnterFullscreen: () => void; onExitFullscreen: () => void; children?: React.ReactNode; navigation?: React.ReactNode; panels?: React.ReactNode }) => <div data-testid="dashboard-header">
   <div>header loading:{String(props.loading)} health:{props.overview?.health_score ?? 'none'}</div>
   <button onClick={props.onRefresh}>refresh dashboard</button>
   <button onClick={() => props.onOpenRequestDetails({ title: 'Requests', sort: 'ttft_desc' })}>open request list</button>
   <button onClick={() => props.onOpenErrorDetails('upstream')}>open upstream errors</button>
   <button onClick={() => props.onUpdatePlatform('openai')}>platform openai</button>
+  <button onClick={() => props.onUpdatePlatform(null)}>platform null</button>
+  <button onClick={() => props.onUpdateTimeRange('6h')}>time 6h</button>
+  <button onClick={() => props.onUpdateTimeRange('bad')}>time bad</button>
+  <button onClick={() => props.onUpdateTimeRange(null)}>time null</button>
+  <button onClick={() => props.onUpdateTimeRange('custom')}>time custom</button>
+  <button onClick={() => props.onUpdateCustomTimeRange('2026-01-01T00:00:00Z', '2026-01-01T01:00:00Z')}>custom range</button>
+  <button onClick={() => props.onUpdateGroup(7)}>group 7</button>
+  <button onClick={() => props.onUpdateGroup(null)}>group null</button>
+  <button onClick={() => props.onUpdateGroup(0)}>group zero</button>
+  <button onClick={() => props.onUpdateGroup('9')}>group nine</button>
+  <button onClick={() => props.onUpdateGroup('bad')}>group bad</button>
+  <button onClick={() => props.onUpdateQueryMode('raw')}>mode raw</button>
+  <button onClick={() => props.onUpdateQueryMode('bad')}>mode bad</button>
+  <button onClick={() => props.onUpdateQueryMode(null)}>mode null</button>
   <button onClick={props.onOpenSettings}>open settings</button>
   <button onClick={props.onOpenAlertRules}>open alert rules</button>
   <button onClick={props.onEnterFullscreen}>enter fullscreen</button>
@@ -48,12 +62,19 @@ vi.mock('@/views/admin/ops/components/OpsDashboardHeader', () => ({ default: (pr
 </div> }))
 vi.mock('@/views/admin/ops/components/OpsConcurrencyCard', () => ({ default: () => null }))
 vi.mock('@/views/admin/ops/components/OpsSwitchRateTrendChart', () => ({ default: () => null }))
-vi.mock('@/views/admin/ops/components/OpsThroughputTrendChart', () => ({ default: () => null }))
+vi.mock('@/views/admin/ops/components/OpsThroughputTrendChart', () => ({ default: (props: { onSelectPlatform: (value: string) => void; onSelectGroup: (value: number) => void; onOpenDetails: (preset: Record<string, unknown>) => void }) => <div>
+  <button onClick={() => props.onSelectPlatform('anthropic')}>throughput platform</button>
+  <button onClick={() => props.onSelectPlatform('')}>throughput platform empty</button>
+  <button onClick={() => props.onSelectGroup(5)}>throughput group</button>
+  <button onClick={() => props.onSelectGroup(0)}>throughput group zero</button>
+  <button onClick={() => props.onSelectGroup(Number.NaN)}>throughput group nan</button>
+  <button onClick={() => props.onOpenDetails({ title: '', kind: 'error', sort: 'duration_desc' })}>throughput details</button>
+</div> }))
 vi.mock('@/views/admin/ops/components/OpsLatencyChart', () => ({ default: () => null }))
 vi.mock('@/views/admin/ops/components/OpsErrorDistributionChart', () => ({ default: () => null }))
 vi.mock('@/views/admin/ops/components/OpsErrorTrendChart', () => ({ default: () => null }))
-vi.mock('@/views/admin/ops/components/OpsOpenAITokenStatsCard', () => ({ default: () => null }))
-vi.mock('@/views/admin/ops/components/OpsAlertEventsCard', () => ({ default: () => null }))
+vi.mock('@/views/admin/ops/components/OpsOpenAITokenStatsCard', () => ({ default: () => <div data-testid="openai-token-stats" /> }))
+vi.mock('@/views/admin/ops/components/OpsAlertEventsCard', () => ({ default: () => <div data-testid="alert-events-card" /> }))
 vi.mock('@/views/admin/ops/components/OpsSystemLogTable', () => ({ default: () => null }))
 vi.mock('@/views/admin/ops/components/OpsAlertRulesCard', () => ({ default: () => <div>alert rules card</div> }))
 vi.mock('@/views/admin/ops/components/OpsSettingsDialog', () => ({ default: ({ show, onSaved }: { show: boolean; onSaved: () => void }) => show ? <div>settings dialog<button onClick={onSaved}>save settings</button></div> : null }))
@@ -62,8 +83,9 @@ vi.mock('@/views/admin/ops/components/OpsErrorDetailsModal', () => ({ default: (
   <button onClick={() => props.onOpenErrorDetail(9)}>open selected error</button>
   <button onClick={() => props.onUpdateShow(false)}>close error list</button>
 </div> : null }))
-vi.mock('@/views/admin/ops/components/OpsRequestDetailsModal', () => ({ default: (props: { modelValue: boolean; resumeState: boolean; onUpdateModelValue: (show: boolean) => void; onOpenErrorDetail: (id: number) => void }) => props.modelValue ? <div>
+vi.mock('@/views/admin/ops/components/OpsRequestDetailsModal', () => ({ default: (props: { modelValue: boolean; resumeState: boolean; preset?: { title?: string; kind?: string; sort?: string }; onUpdateModelValue: (show: boolean) => void; onOpenErrorDetail: (id: number) => void }) => props.modelValue ? <div>
   <div>request list:resume:{String(props.resumeState)}</div>
+  <div>request preset:{props.preset?.title}:{props.preset?.kind}:{props.preset?.sort}</div>
   <button onClick={() => props.onOpenErrorDetail(9)}>open request error</button>
 </div> : null }))
 vi.mock('@/views/admin/ops/components/OpsErrorDetailModal', () => ({ default: (props: { show: boolean; errorId: number | null; backToList: boolean; onUpdateShow: (show: boolean) => void; onBack: () => void }) => props.show ? <div>
@@ -208,6 +230,70 @@ describe('OpsDashboardView lifecycle', () => {
     expect(api.thresholds).toHaveBeenCalled()
     routeQuery.value = { open_alert_rules: '1', open_error_details: 'true', error_type: 'upstream' }
     await waitFor(() => expect(screen.getByText('error list:upstream:resume:false')).toBeInTheDocument())
+  })
+
+  it('handles time, custom range, group, mode, platform and throughput callbacks with validation', async () => {
+    render(<OpsDashboardView />)
+    await screen.findByTestId('dashboard-header')
+    fireEvent.click(screen.getByRole('button', { name: 'time 6h' }))
+    await waitFor(() => expect(api.snapshot).toHaveBeenLastCalledWith(expect.objectContaining({ time_range: '6h' }), expect.anything()))
+    const after6h = api.snapshot.mock.calls.length
+    fireEvent.click(screen.getByRole('button', { name: 'time bad' }))
+    fireEvent.click(screen.getByRole('button', { name: 'time null' }))
+    await act(async () => {})
+    expect(api.snapshot.mock.calls.length).toBe(after6h)
+
+    fireEvent.click(screen.getByRole('button', { name: 'custom range' }))
+    fireEvent.click(screen.getByRole('button', { name: 'time custom' }))
+    await waitFor(() => expect(api.snapshot).toHaveBeenLastCalledWith(expect.objectContaining({
+      start_time: '2026-01-01T00:00:00Z', end_time: '2026-01-01T01:00:00Z',
+    }), expect.anything()))
+    expect(api.snapshot.mock.lastCall?.[0]).not.toHaveProperty('time_range')
+
+    fireEvent.click(screen.getByRole('button', { name: 'group 7' }))
+    await waitFor(() => expect(api.snapshot).toHaveBeenLastCalledWith(expect.objectContaining({ group_id: 7 }), expect.anything()))
+    fireEvent.click(screen.getByRole('button', { name: 'group null' }))
+    await waitFor(() => expect(api.snapshot).toHaveBeenLastCalledWith(expect.not.objectContaining({ group_id: expect.anything() }), expect.anything()))
+    fireEvent.click(screen.getByRole('button', { name: 'group nine' }))
+    await waitFor(() => expect(api.snapshot).toHaveBeenLastCalledWith(expect.objectContaining({ group_id: 9 }), expect.anything()))
+    fireEvent.click(screen.getByRole('button', { name: 'group zero' }))
+    await waitFor(() => expect(api.snapshot).toHaveBeenLastCalledWith(expect.not.objectContaining({ group_id: expect.anything() }), expect.anything()))
+    fireEvent.click(screen.getByRole('button', { name: 'group bad' }))
+    await act(async () => {})
+
+    fireEvent.click(screen.getByRole('button', { name: 'mode raw' }))
+    await waitFor(() => expect(api.snapshot).toHaveBeenLastCalledWith(expect.objectContaining({ mode: 'raw' }), expect.anything()))
+    const beforeBadMode = api.snapshot.mock.calls.length
+    fireEvent.click(screen.getByRole('button', { name: 'mode bad' }))
+    fireEvent.click(screen.getByRole('button', { name: 'mode null' }))
+    await act(async () => {})
+    expect(api.snapshot.mock.calls.length).toBe(beforeBadMode)
+
+    fireEvent.click(screen.getByRole('button', { name: 'platform null' }))
+    await waitFor(() => expect(api.snapshot).toHaveBeenLastCalledWith(expect.not.objectContaining({ platform: expect.anything() }), expect.anything()))
+
+    fireEvent.click(screen.getByRole('button', { name: 'throughput platform' }))
+    await waitFor(() => expect(api.snapshot).toHaveBeenLastCalledWith(expect.objectContaining({ platform: 'anthropic' }), expect.anything()))
+    fireEvent.click(screen.getByRole('button', { name: 'throughput group' }))
+    await waitFor(() => expect(api.snapshot).toHaveBeenLastCalledWith(expect.objectContaining({ platform: 'anthropic', group_id: 5 }), expect.anything()))
+    fireEvent.click(screen.getByRole('button', { name: 'throughput group zero' }))
+    await waitFor(() => expect(api.snapshot.mock.lastCall?.[0]).not.toEqual(expect.objectContaining({ group_id: expect.anything() })))
+    fireEvent.click(screen.getByRole('button', { name: 'throughput group nan' }))
+    await act(async () => {})
+    fireEvent.click(screen.getByRole('button', { name: 'throughput platform empty' }))
+    await waitFor(() => expect(api.snapshot.mock.lastCall?.[0]).not.toEqual(expect.objectContaining({ platform: expect.anything() })))
+
+    fireEvent.click(screen.getByRole('button', { name: 'throughput details' }))
+    expect(screen.getByText('request preset:admin.ops.requestDetails.title:error:duration_desc')).toBeInTheDocument()
+  })
+
+  it('hides alert events and shows OpenAI token stats according to advanced settings', async () => {
+    api.advanced.mockResolvedValueOnce({ display_alert_events: false, display_openai_token_stats: true, auto_refresh_enabled: true, auto_refresh_interval_seconds: 45 })
+    render(<OpsDashboardView />)
+    await screen.findByTestId('dashboard-header')
+    expect(await screen.findByText('workspace.alerts · common.disabled')).toBeInTheDocument()
+    expect(screen.queryByTestId('alert-events-card')).not.toBeInTheDocument()
+    expect(screen.getByTestId('openai-token-stats')).toBeInTheDocument()
   })
 
 })

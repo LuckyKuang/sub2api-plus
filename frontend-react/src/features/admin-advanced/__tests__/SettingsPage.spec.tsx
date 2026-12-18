@@ -4,6 +4,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import SettingsPage from '../SettingsPage'
 import { renderWithQuery } from '../testUtils'
+import { StepUpCancelledError } from '@/lib/vueStepUp'
 
 const api = vi.hoisted(() => ({ identity: vi.fn(), updateIdentity: vi.fn(), get: vi.fn(), update: vi.fn(), checkUpdates: vi.fn(), rollbackVersions: vi.fn(), list: vi.fn(), getS3: vi.fn(), getSchedule: vi.fn(), updateS3: vi.fn(), updateSchedule: vi.fn(), templates: vi.fn(), updateTemplate: vi.fn(), errorCatalog: vi.fn(), patchErrors: vi.fn(), panel: vi.fn(), updatePanel: vi.fn(), ollama: vi.fn(), updateOllama: vi.fn(), webGet: vi.fn(), webUpdate: vi.fn(), webTest: vi.fn(), webReset: vi.fn(), providers: vi.fn(), createProvider: vi.fn(), updateProvider: vi.fn(), deleteProvider: vi.fn(), affiliateUsers: vi.fn(), affiliateLookup: vi.fn(), affiliateUpdate: vi.fn(), affiliateClear: vi.fn(), affiliateBatch: vi.fn(), groups: vi.fn(), adminKey: vi.fn(), regenerateKey: vi.fn(), deleteKey: vi.fn(), smtpTest: vi.fn(), sendTestEmail: vi.fn(), overloadGet: vi.fn(), overloadUpdate: vi.fn(), rl429Get: vi.fn(), rl429Update: vi.fn(), streamGet: vi.fn(), streamUpdate: vi.fn(), rectifierGet: vi.fn(), rectifierUpdate: vi.fn(), betaGet: vi.fn(), betaUpdate: vi.fn() }))
 const setups = vi.hoisted(() => [] as Record<string, any>[])
@@ -1960,6 +1961,371 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
       state.changeAffiliatePage(0)
       expect(state.affiliateState.page).toBe(originalPage)
     })
+  })
+
+  it('validates subscriptions, page sizes, WeChat mode, URLs, suffix wildcards and audit retention', async () => {
+    api.groups.mockResolvedValue([
+      { id: 5, name: 'Pro Monthly', platform: 'openai', status: 'active', subscription_type: 'subscription' },
+      { id: 8, name: 'Pro Yearly', platform: 'openai', status: 'active', subscription_type: 'subscription' },
+    ])
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await screen.findByDisplayValue('Sub2API')
+    const state = settingsState()
+    const submitAndSettle = async () => {
+      await act(async () => { submit(); await Promise.resolve() })
+      await waitFor(() => expect(state.saving.value).toBe(false))
+    }
+    await act(async () => {
+      state.form.default_subscriptions = [{ group_id: 5, validity_days: 30 }, { group_id: 5, validity_days: 7 }]
+    })
+    await submitAndSettle()
+    await error('admin.settings.defaults.defaultSubscriptionsDuplicate')
+    expect(api.update).not.toHaveBeenCalled()
+
+    await act(async () => {
+      state.form.default_subscriptions = []
+      state.authSourceDefaults.email.subscriptions = [{ group_id: 8, validity_days: 1 }, { group_id: 8, validity_days: 2 }]
+    })
+    await submitAndSettle()
+    await waitFor(() => expect(useAppStore.getState().toasts.at(-1)?.message).toContain('admin.settings.defaults.defaultSubscriptionsDuplicate'))
+
+    await act(async () => {
+      state.authSourceDefaults.email.subscriptions = []
+      state.form.table_default_page_size = 2
+    })
+    await submitAndSettle()
+    await error('admin.settings.site.tableDefaultPageSizeRangeError')
+
+    await act(async () => {
+      state.form.table_default_page_size = 20
+      state.tablePageSizeOptionsInput.value = '10, nope'
+    })
+    await submitAndSettle()
+    await error('admin.settings.site.tablePageSizeOptionsFormatError')
+
+    await act(async () => {
+      state.tablePageSizeOptionsInput.value = '10, 20'
+      state.form.channel_monitor_enabled = true
+      state.form.channel_monitor_mode = 'v1'
+      state.form.channel_monitor_probe_response_header_timeout_seconds = 120
+      state.form.channel_monitor_probe_total_timeout_seconds = 30
+    })
+    await submitAndSettle()
+    await error('admin.settings.features.channelMonitor.probeTimeoutsError')
+
+    await act(async () => {
+      state.form.channel_monitor_enabled = false
+      state.form.wechat_connect_mp_enabled = true
+      state.form.wechat_connect_mobile_enabled = true
+    })
+    await submitAndSettle()
+    await waitFor(() => {
+      const message = useAppStore.getState().toasts.at(-1)?.message ?? ''
+      expect(message === '公众号和移动应用不能同时启用。' || message.includes('Official Account and Mobile App cannot be enabled at the same time.')).toBe(true)
+    })
+
+    await act(async () => {
+      state.form.wechat_connect_mp_enabled = false
+      state.form.wechat_connect_mobile_enabled = false
+      state.form.frontend_url = 'javascript:alert(1)'
+      state.form.doc_url = 'not-a-url'
+      state.form.audit_log_retention_days = Number.NaN
+      state.registrationEmailSuffixWhitelistTags.value = ['*.example.edu', 'plain.example']
+    })
+    await submitAndSettle()
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({
+      frontend_url: '',
+      doc_url: '',
+      registration_email_suffix_whitelist: ['*.example.edu', '@plain.example'],
+      audit_log_retention_days: 180,
+    })))
+  })
+
+  it('classifies save step-up cancellation, blocking reasons and failures', async () => {
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await screen.findByDisplayValue('Sub2API')
+    const toastCount = useAppStore.getState().toasts.length
+
+    api.update.mockRejectedValueOnce(new StepUpCancelledError())
+    await act(async () => { submit() })
+    await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(settingsState().saving.value).toBe(false))
+    expect(useAppStore.getState().toasts).toHaveLength(toastCount)
+
+    api.update.mockRejectedValueOnce({ code: 'STEP_UP_ADMIN_API_KEY_FORBIDDEN' })
+    await act(async () => { submit() })
+    await error('stepUp.adminApiKeyForbidden')
+
+    api.update.mockRejectedValueOnce({ reason: 'STEP_UP_TOTP_NOT_ENABLED' })
+    await act(async () => { submit() })
+    await error('stepUp.notEnabled')
+
+    api.update.mockRejectedValueOnce({ reason: 'STEP_UP_ENABLE_REQUIRES_TOTP' })
+    await act(async () => { submit() })
+    await error('admin.settings.security.stepUpEnableRequiresTotp')
+
+    api.update.mockRejectedValueOnce(new Error('boom'))
+    await act(async () => { submit() })
+    await waitFor(() => expect(useAppStore.getState().toasts.at(-1)?.message).toContain('boom'))
+  })
+
+  it('covers SMTP test, test email and admin API key step-up boundaries', async () => {
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await screen.findByDisplayValue('Sub2API')
+    const state = settingsState()
+    await waitFor(() => expect(api.adminKey).toHaveBeenCalled())
+
+    api.smtpTest.mockResolvedValueOnce({ message: '' })
+    await act(async () => { await state.testSmtpConnection() })
+    await waitFor(() => expect(useAppStore.getState().toasts.at(-1)?.message).toContain('admin.settings.smtpConnectionSuccess'))
+    api.smtpTest.mockRejectedValueOnce(new Error('smtp down'))
+    await act(async () => { await state.testSmtpConnection() })
+    await waitFor(() => expect(useAppStore.getState().toasts.at(-1)?.message).toContain('smtp down'))
+
+    state.testEmailAddress.value = ''
+    await act(async () => { await state.sendTestEmail() })
+    await error('admin.settings.testEmail.enterRecipientHint')
+    state.testEmailAddress.value = 'admin@example.test'
+    state.form.smtp_password = 'smtp-secret'
+    state.smtpPasswordManuallyEdited.value = true
+    api.sendTestEmail.mockResolvedValueOnce({ message: '' })
+    await act(async () => { await state.sendTestEmail() })
+    expect(api.sendTestEmail).toHaveBeenCalledWith(expect.objectContaining({ email: 'admin@example.test', smtp_password: 'smtp-secret' }))
+    await waitFor(() => expect(useAppStore.getState().toasts.at(-1)?.message).toContain('admin.settings.testEmailSent'))
+    api.sendTestEmail.mockRejectedValueOnce(new Error('mail down'))
+    await act(async () => { await state.sendTestEmail() })
+    await waitFor(() => expect(useAppStore.getState().toasts.at(-1)?.message).toContain('mail down'))
+
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    try {
+      expect(state.adminApiKeyExists.value).toBe(false)
+      await act(async () => { await state.regenerateAdminApiKey() })
+      expect(api.regenerateKey).not.toHaveBeenCalled()
+      confirm.mockReturnValue(true)
+      await act(async () => { await state.regenerateAdminApiKey() })
+      expect(api.regenerateKey).not.toHaveBeenCalled()
+
+      state.adminApiKeyExists.value = true
+      api.regenerateKey.mockRejectedValueOnce(new StepUpCancelledError())
+      await act(async () => { await state.regenerateAdminApiKey() })
+      expect(api.regenerateKey).toHaveBeenCalledTimes(1)
+      api.regenerateKey.mockRejectedValueOnce(new Error('regen failed'))
+      await act(async () => { await state.regenerateAdminApiKey() })
+      await waitFor(() => expect(useAppStore.getState().toasts.at(-1)?.message).toContain('regen failed'))
+
+      confirm.mockReturnValue(false)
+      await act(async () => { await state.deleteAdminApiKey() })
+      expect(api.deleteKey).not.toHaveBeenCalled()
+      confirm.mockReturnValue(true)
+      api.deleteKey.mockRejectedValueOnce(new StepUpCancelledError())
+      await act(async () => { await state.deleteAdminApiKey() })
+      api.deleteKey.mockRejectedValueOnce(new Error('delete failed'))
+      await act(async () => { await state.deleteAdminApiKey() })
+      await waitFor(() => expect(useAppStore.getState().toasts.at(-1)?.message).toContain('delete failed'))
+    } finally {
+      confirm.mockRestore()
+    }
+  })
+
+  it('serializes loaded fast-policy rules, beta rules and rectifier pattern fallbacks', async () => {
+    api.get.mockResolvedValue({
+      site_name: 'Sub2API',
+      openai_fast_policy_settings: {
+        future_policy: true,
+        rules: [
+          { service_tier: 'priority', action: 'block', scope: 'all', user_ids: [5, 6], error_message: 'no fast', model_whitelist: [' gpt-* ', '', ' '], fallback_action: 'block', fallback_error_message: 'fb' },
+          { service_tier: 'flex', action: 'pass', scope: 'oauth', error_message: 'ignored', model_whitelist: ['  '], fallback_action: '', fallback_error_message: 'never' },
+          { service_tier: 'missing', action: 'filter', scope: 'apikey' },
+        ],
+      },
+    })
+    api.rectifierGet.mockResolvedValue({ enabled: true, thinking_signature_enabled: true, thinking_budget_enabled: true, apikey_signature_enabled: true, apikey_signature_patterns: null })
+    api.rectifierUpdate.mockResolvedValue({ enabled: true, thinking_signature_enabled: true, thinking_budget_enabled: true, apikey_signature_enabled: false, apikey_signature_patterns: null })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await screen.findByDisplayValue('Sub2API')
+    const state = settingsState()
+    await waitFor(() => expect(state.openaiFastPolicyForm.rules).toHaveLength(3))
+    await waitFor(() => expect(state.rectifierForm.apikey_signature_patterns).toEqual([]))
+
+    state.openaiFastPolicyForm.rules[2].model_whitelist = undefined as any
+    state.addOpenAIFastPolicyModelPattern(state.openaiFastPolicyForm.rules[2])
+    expect(state.openaiFastPolicyForm.rules[2].model_whitelist).toEqual([''])
+    state.openaiFastPolicyForm.rules[2].model_whitelist = undefined as any
+
+    state.betaPolicyForm.rules = [
+      { beta_token: 'context-1m-2025-08-07', action: 'pass', scope: 'all', error_message: '', model_whitelist: undefined as any, fallback_action: 'pass', fallback_error_message: '' },
+      { beta_token: 'fast-mode-2026-02-01', action: 'block', scope: 'oauth', error_message: 'blocked', model_whitelist: ['claude-*', ' '], fallback_action: 'block', fallback_error_message: 'fb' },
+      { beta_token: 'custom', action: 'pass', scope: 'all', error_message: '', model_whitelist: ['m'], fallback_action: '', fallback_error_message: 'never' },
+      { beta_token: 'empty', action: 'pass', scope: 'all', error_message: '', model_whitelist: ['  '], fallback_action: 'block', fallback_error_message: 'ignored' },
+    ] as any
+    state.addQuickPattern(state.betaPolicyForm.rules[0], 'claude-opus-4-6')
+    expect(state.betaPolicyForm.rules[0].model_whitelist).toEqual(['claude-opus-4-6'])
+    api.betaUpdate.mockImplementation(async payload => ({ rules: payload.rules }))
+    await act(async () => { await state.saveBetaPolicySettings() })
+    expect(api.betaUpdate).toHaveBeenCalledWith({
+      rules: [
+        expect.objectContaining({ beta_token: 'context-1m-2025-08-07', model_whitelist: ['claude-opus-4-6'], fallback_action: 'pass', fallback_error_message: undefined }),
+        expect.objectContaining({ beta_token: 'fast-mode-2026-02-01', model_whitelist: ['claude-*'], fallback_action: 'block', fallback_error_message: 'fb' }),
+        expect.objectContaining({ beta_token: 'custom', model_whitelist: ['m'], fallback_action: 'pass', fallback_error_message: undefined }),
+        expect.objectContaining({ beta_token: 'empty', model_whitelist: undefined, fallback_action: undefined, fallback_error_message: undefined }),
+      ],
+    })
+
+    state.rectifierForm.apikey_signature_patterns = [' a ', '', 'b']
+    await act(async () => { await state.saveRectifierSettings() })
+    expect(api.rectifierUpdate).toHaveBeenCalledWith(expect.objectContaining({ apikey_signature_patterns: [' a ', 'b'] }))
+    expect(state.rectifierForm.apikey_signature_patterns).toEqual([])
+
+    state.openaiFastPolicyForm.rules = [
+      { service_tier: 'priority', action: 'block', scope: 'all', user_ids: [5, 6], error_message: 'no', model_whitelist: [' gpt-* ', ' '], fallback_action: 'block', fallback_error_message: 'fb' },
+      { service_tier: 'flex', action: 'pass', scope: 'oauth', user_ids: [], error_message: 'ignored', model_whitelist: [' '], fallback_action: '', fallback_error_message: 'never' },
+      { service_tier: 'missing', action: 'filter', scope: 'apikey', model_whitelist: undefined as any },
+    ] as any
+    await act(async () => { submit() })
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({
+      openai_fast_policy_settings: {
+        future_policy: true,
+        rules: [
+          expect.objectContaining({ user_ids: [5, 6], error_message: 'no', model_whitelist: ['gpt-*'], fallback_action: 'block', fallback_error_message: 'fb' }),
+          expect.objectContaining({ user_ids: undefined, error_message: undefined, model_whitelist: undefined, fallback_action: undefined, fallback_error_message: undefined }),
+          expect.objectContaining({ service_tier: 'missing', user_ids: undefined, error_message: undefined, model_whitelist: undefined, fallback_action: undefined, fallback_error_message: undefined }),
+        ],
+      },
+    })))
+  })
+
+  it('covers payment provider defaults, deletion failures, affiliate confirmations and DingTalk policy flags', async () => {
+    const providers = [
+      { id: 1, name: 'Alipay', provider_key: 'alipay', supported_types: ['alipay'], enabled: true, refund_enabled: true, allow_user_refund: true, sort_order: 0 },
+      { id: 2, name: 'WeChat', provider_key: 'wxpay', supported_types: null as any, enabled: false, refund_enabled: false, allow_user_refund: false, sort_order: undefined },
+    ]
+    api.get.mockResolvedValue({
+      site_name: 'Sub2API',
+      payment_enabled: true,
+      payment_enabled_types: ['alipay', 'wxpay'],
+      affiliate_enabled: false,
+      dingtalk_connect_corp_restriction_policy: 'internal_only',
+      dingtalk_connect_bypass_registration: true,
+      dingtalk_connect_sync_corp_email: true,
+      dingtalk_connect_sync_display_name: true,
+      dingtalk_connect_sync_dept: true,
+    })
+    api.providers.mockResolvedValue({ data: providers })
+    api.createProvider.mockResolvedValue({})
+    api.updateProvider.mockResolvedValue({})
+    api.deleteProvider.mockResolvedValue({})
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await screen.findByDisplayValue('Sub2API')
+    await tab('payment')
+    await screen.findByText('Alipay')
+    const state = settingsState()
+    await waitFor(() => expect(state.providers.value).toHaveLength(2))
+    expect(state.providers.value[1].supported_types).toEqual([])
+
+    await act(async () => { await state.handleSaveProvider({ provider_key: 'wxpay', enabled: true, name: 'WeChat New' }) })
+    expect(api.createProvider).toHaveBeenCalledWith({ provider_key: 'wxpay', enabled: true, name: 'WeChat New' })
+
+    await act(async () => {
+      state.providers.value[1].supported_types = undefined as any
+      state.handleToggleField(state.providers.value[1], 'enabled')
+      state.handleToggleType(state.providers.value[1], 'stripe')
+    })
+    expect(state.providers.value[1]).toMatchObject({ enabled: true, supported_types: ['stripe'] })
+
+    api.createProvider.mockClear()
+    await act(async () => { await state.handleSaveProvider({ provider_key: 'alipay', supported_types: ['alipay'], enabled: true, name: 'Conflict2' }) })
+    await waitFor(() => expect(useAppStore.getState().toasts.at(-1)?.message).toContain('admin.settings.payment.enableConflict'))
+    expect(api.createProvider).not.toHaveBeenCalled()
+
+    state.providers.value = [
+      { ...state.providers.value[0], enabled: false },
+      { ...state.providers.value[1], sort_order: undefined },
+    ]
+    await act(async () => { submit() })
+    await waitFor(() => expect(api.updateProvider).toHaveBeenCalledWith(1, { enabled: false }))
+
+    api.updateProvider.mockRejectedValueOnce(new Error('update provider failed'))
+    state.providers.value = [{ ...state.providers.value[0], refund_enabled: false }]
+    await act(async () => { submit() })
+    await waitFor(() => expect(useAppStore.getState().toasts.at(-1)?.message).toContain('update provider failed'))
+
+    await act(async () => { await state.handleDeleteProvider() })
+    expect(api.deleteProvider).not.toHaveBeenCalled()
+    state.confirmDeleteProvider(state.providers.value[0])
+    api.deleteProvider.mockRejectedValueOnce(new Error('delete provider failed'))
+    await act(async () => { await state.handleDeleteProvider() })
+    await waitFor(() => expect(useAppStore.getState().toasts.at(-1)?.message).toContain('delete provider failed'))
+    state.confirmDeleteProvider(state.providers.value[0])
+    await act(async () => { await state.handleDeleteProvider() })
+    await waitFor(() => expect(api.deleteProvider).toHaveBeenCalled())
+
+    state.providers.value = [{ ...state.providers.value[0], provider_key: 'alipay', enabled: true }]
+    await act(async () => { state.togglePaymentType('alipay') })
+    expect(state.form.payment_enabled_types).not.toContain('alipay')
+    expect(state.providers.value[0].enabled).toBe(false)
+
+    await act(async () => {
+      state.affiliateState.selected = []
+      state.openAffiliateBatchModal()
+      expect(state.affiliateBatchModal.open).toBe(false)
+      state.affiliateState.selected = [1, 2]
+      state.openAffiliateBatchModal()
+      state.affiliateBatchModal.rate = 'bad'
+      await state.submitAffiliateBatchModal()
+    })
+    await error('admin.settings.features.affiliate.modal.errorBadRate')
+    await act(async () => {
+      state.affiliateBatchModal.rate = ''
+      api.affiliateBatch.mockRejectedValueOnce(new Error('batch failed'))
+      await state.submitAffiliateBatchModal()
+    })
+    await waitFor(() => expect(useAppStore.getState().toasts.at(-1)?.message).toContain('batch failed'))
+    await act(async () => {
+      api.affiliateBatch.mockResolvedValueOnce({})
+      state.affiliateBatchModal.rate = 15
+      await state.submitAffiliateBatchModal()
+    })
+    expect(api.affiliateBatch).toHaveBeenLastCalledWith({ user_ids: [1, 2], aff_rebate_rate_percent: 15 })
+
+    await act(async () => {
+      state.affiliateModal.mode = 'add'
+      state.affiliateModal.selectedUser = null
+      state.affiliateModal.code = ''
+      state.affiliateModal.rate = ''
+      await state.submitAffiliateModal()
+    })
+    await error('admin.settings.features.affiliate.modal.errorEmpty')
+    api.affiliateUpdate.mockResolvedValue({})
+    await act(async () => {
+      state.affiliateModal.mode = 'add'
+      state.affiliateModal.selectedUser = { id: 5, email: 'u@example.test', username: 'u' }
+      state.affiliateModal.code = ' abcd '
+      state.affiliateModal.rate = '20'
+      await state.submitAffiliateModal()
+    })
+    expect(api.affiliateUpdate).toHaveBeenLastCalledWith(5, { aff_code: 'ABCD', aff_rebate_rate_percent: 20 })
+    await act(async () => {
+      state.affiliateModal.mode = 'edit'
+      state.affiliateModal.editingEntry = { user_id: 6, email: 'e@example.test', username: 'u', aff_code_custom: true, aff_code: 'OLD', aff_rebate_rate_percent: 10, aff_count: 0 } as any
+      state.affiliateModal.code = ''
+      state.affiliateModal.rate = ''
+      await state.submitAffiliateModal()
+    })
+    expect(api.affiliateUpdate).toHaveBeenLastCalledWith(6, { clear_rebate_rate: true })
+
+    await act(async () => { await state.handleAffiliateConfirm() })
+    api.affiliateClear.mockResolvedValue({})
+    await act(async () => {
+      state.askResetAffiliateUser({ user_id: 9, email: '', username: 'x', aff_code_custom: false, aff_code: '', aff_rebate_rate_percent: null, aff_count: 0 } as any)
+      await state.handleAffiliateConfirm()
+    })
+    expect(api.affiliateClear).toHaveBeenCalledWith(9)
+
+    await act(async () => { state.form.dingtalk_connect_corp_restriction_policy = 'none' })
+    await waitFor(() => expect(state.form.dingtalk_connect_bypass_registration).toBe(false))
+    expect(state.form.dingtalk_connect_sync_corp_email).toBe(false)
+    expect(state.form.dingtalk_connect_sync_display_name).toBe(false)
+    expect(state.form.dingtalk_connect_sync_dept).toBe(false)
   })
 
 })

@@ -1306,3 +1306,315 @@ describe('EditAccountModal remaining quota, flag and mixed-channel flows', () =>
     }
   })
 })
+
+describe('EditAccountModal additional branch coverage', () => {
+  const setup = () => setups.filter(state => typeof state.normalizedGrokMapping === 'function').at(-1)!
+
+  it('covers provider URL defaults, Zhipu team credentials, status fallbacks and assigned groups', async () => {
+    for (const [platform, expected] of [
+      ['gemini', 'https://generativelanguage.googleapis.com'],
+      ['grok', 'https://api.x.ai/v1'],
+      ['typesafe', 'https://api.typesafe.ai'],
+      ['kimi', 'https://api.moonshot.cn/v1'],
+    ] as const) {
+      const view = modal(account({
+        platform,
+        type: 'apikey',
+        credentials: { api_key: 'sk', base_url: '' },
+        rate_multiplier: undefined as any,
+        status: 'bogus' as any,
+      }))
+      const state = setup()
+      expect(state.form.rate_multiplier).toBe(1)
+      expect(state.form.status).toBe('active')
+      await submit()
+      expect(mocks.update).toHaveBeenLastCalledWith(1, expect.objectContaining({
+        credentials: expect.objectContaining({ base_url: expected }),
+      }))
+      view.unmount()
+    }
+
+    const errorStatus = modal(account({ status: 'error' }))
+    expect(setup().statusOptions.value).toContainEqual({ value: 'error', label: 'admin.accounts.status.error' })
+    errorStatus.unmount()
+
+    const grouped = modal(
+      account({ group_ids: [9], groups: [{ id: 9, name: 'Assigned missing', platform: 'openai', status: 'active' } as any] }),
+      [{ id: 1, name: 'Active', platform: 'openai', status: 'active' } as any],
+    )
+    expect(setup().selectableGroups.value.map((group: any) => group.id).sort()).toEqual([1, 9])
+    expect(setup().handleOllamaCloudUsageUpdated({ mode: 'auto', eligible: false, reason: 'x' } as any)).toBeUndefined()
+    grouped.unmount()
+
+    mocks.update.mockClear()
+    const zhipuView = modal(account({
+      platform: 'zhipu',
+      type: 'apikey',
+      credentials: {
+        api_key: 'sk',
+        account_mode: 'coding',
+        api_protocol: 'chat_completions',
+        base_url: 'https://open.bigmodel.cn/api/coding/paas/v4',
+        zhipu_organization: 'org',
+        zhipu_project: 'proj',
+      },
+    }))
+    const zhipu = setup()
+    expect(zhipu.editZhipuOrganization.value).toBe('org')
+    expect(zhipu.editZhipuProject.value).toBe('proj')
+    await submit()
+    expect(mocks.update.mock.calls.at(-1)![1].credentials).toMatchObject({ zhipu_organization: 'org', zhipu_project: 'proj' })
+    await act(async () => { zhipu.editZhipuProject.value = '  ' })
+    await submit()
+    expect(mocks.update.mock.calls.at(-1)![1].credentials).toMatchObject({ zhipu_organization: 'org' })
+    expect(mocks.update.mock.calls.at(-1)![1].credentials).not.toHaveProperty('zhipu_project')
+    await act(async () => {
+      zhipu.editZhipuOrganization.value = ''
+      zhipu.editZhipuProject.value = 'ignored'
+    })
+    await submit()
+    expect(mocks.update.mock.calls.at(-1)![1].credentials).not.toHaveProperty('zhipu_organization')
+    expect(mocks.update.mock.calls.at(-1)![1].credentials).not.toHaveProperty('zhipu_project')
+    zhipuView.unmount()
+  })
+
+  it('loads quota DTO defaults, parses temporary rules and clears scheduling thresholds', async () => {
+    const view = modal(account({
+      platform: 'anthropic',
+      type: 'oauth',
+      credentials: {
+        access_token: 'token',
+        temp_unschedulable_enabled: true,
+        temp_unschedulable_rules: [
+          { error_code: 529, keywords: ' a, b ', duration_minutes: 10, description: 12, scope: 'weird' },
+          { error_code: 503, keywords: [' x ', 3, ''], duration_minutes: 0, description: 'ok', scope: 'account' },
+          { error_code: 401, keywords: ['unauth'], duration_minutes: 20, description: '', scope: ' Account ' },
+        ],
+        account_scheduling_threshold: 85,
+      },
+      window_cost_limit: 20,
+      max_sessions: 3,
+      base_rpm: 60,
+      session_id_masking_enabled: true,
+      cache_ttl_override_enabled: true,
+      custom_base_url_enabled: true,
+      extra: {},
+    } as any))
+    const state = setup()
+    expect(state.windowCostEnabled.value).toBe(true)
+    expect(state.windowCostStickyReserve.value).toBe(10)
+    expect(state.sessionLimitEnabled.value).toBe(true)
+    expect(state.sessionIdleTimeout.value).toBe(5)
+    expect(state.rpmLimitEnabled.value).toBe(true)
+    expect(state.rpmStrategy.value).toBe('tiered')
+    expect(state.sessionIdMaskingEnabled.value).toBe(true)
+    expect(state.cacheTTLOverrideEnabled.value).toBe(true)
+    expect(state.cacheTTLOverrideTarget.value).toBe('5m')
+    expect(state.customBaseUrlEnabled.value).toBe(true)
+    expect(state.customBaseUrl.value).toBe('')
+    expect(state.accountSchedulingThresholdOverrideEnabled.value).toBe(true)
+    expect(state.accountSchedulingThresholdOverrideValue.value).toBe(85)
+    expect(state.tempUnschedEnabled.value).toBe(true)
+    expect(state.tempUnschedRules.value).toHaveLength(3)
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials.temp_unschedulable_rules).toEqual([
+      expect.objectContaining({ error_code: 529, keywords: ['a', 'b'], duration_minutes: 10 }),
+      expect.objectContaining({ error_code: 401, keywords: ['unauth'], duration_minutes: 20, scope: 'account' }),
+    ])
+    expect(mocks.update.mock.calls[0][1].extra).toMatchObject({
+      window_cost_limit: 20,
+      max_sessions: 3,
+      base_rpm: 60,
+      session_id_masking_enabled: true,
+      cache_ttl_override_enabled: true,
+    })
+    expect(mocks.update.mock.calls[0][1].extra).not.toHaveProperty('custom_base_url_enabled')
+    expect(mocks.update.mock.calls[0][1].extra).not.toHaveProperty('custom_base_url')
+    await act(async () => { state.accountSchedulingThresholdOverrideValue.value = 150 })
+    await submit()
+    expect(mocks.update.mock.calls.at(-1)![1].credentials.account_scheduling_threshold).toBe(100)
+    await act(async () => { state.accountSchedulingThresholdOverrideEnabled.value = false })
+    await submit()
+    expect(mocks.update.mock.calls.at(-1)![1].credentials.account_scheduling_threshold).toBeNull()
+    view.unmount()
+
+    const invalidThreshold = modal(account({
+      platform: 'anthropic',
+      type: 'apikey',
+      credentials: { api_key: 'sk', account_scheduling_threshold: 150 },
+    }))
+    expect(setup().accountSchedulingThresholdOverrideEnabled.value).toBe(false)
+    expect(setup().accountSchedulingThresholdOverrideValue.value).toBe(100)
+    invalidThreshold.unmount()
+
+    mocks.update.mockClear()
+    const invalidRules = modal(account({
+      credentials: {
+        api_key: 'sk',
+        temp_unschedulable_enabled: true,
+        temp_unschedulable_rules: [
+          { error_code: 529, keywords: '', duration_minutes: 30, description: '' },
+          { error_code: 529, keywords: 'ok', duration_minutes: 0, description: '' },
+        ],
+      },
+    }))
+    await submit()
+    expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.tempUnschedulable.rulesInvalid')
+    expect(mocks.update).not.toHaveBeenCalled()
+    invalidRules.unmount()
+  })
+
+  it('edits upstream accounts, rotates Bedrock secrets and validates Vertex and Grok eligibility boundaries', async () => {
+    const upstream = modal(account({
+      type: 'upstream',
+      platform: 'openai',
+      credentials: { base_url: 'https://old.example', api_key: 'old-key' },
+    }))
+    const upstreamState = setup()
+    expect(upstreamState.editBaseUrl.value).toBe('https://old.example')
+    await act(async () => {
+      upstreamState.editBaseUrl.value = ' https://new.example '
+      upstreamState.editApiKey.value = ' new-key '
+    })
+    await submit()
+    expect(mocks.update.mock.calls.at(-1)![1].credentials).toMatchObject({ base_url: 'https://new.example', api_key: 'new-key' })
+    upstream.unmount()
+
+    mocks.update.mockClear()
+    const bedrock = modal(account({
+      platform: 'anthropic',
+      type: 'bedrock',
+      credentials: { auth_mode: 'sigv4', aws_region: 'us-east-1', aws_access_key_id: 'AKIA', base_url: 'https://bedrock.us-east-1.amazonaws.com' },
+      credentials_status: { has_aws_secret_access_key: true },
+      extra: {},
+    } as any))
+    const bedrockState = setup()
+    await act(async () => {
+      bedrockState.editBedrockSecretAccessKey.value = ' new-secret '
+      bedrockState.editBedrockSessionToken.value = ' session '
+      bedrockState.poolModeEnabled.value = true
+      bedrockState.poolModeRetryCount.value = 2
+      bedrockState.poolModeRetryStatusCodesInput.value = '401, 429, bad'
+    })
+    await submit()
+    expect(mocks.update.mock.calls.at(-1)![1].credentials).toMatchObject({
+      aws_access_key_id: 'AKIA',
+      aws_secret_access_key: 'new-secret',
+      aws_session_token: 'session',
+      pool_mode: true,
+      pool_mode_retry_count: 2,
+      pool_mode_retry_status_codes: [401, 429],
+    })
+    bedrock.unmount()
+
+    mocks.error.mockClear(); mocks.update.mockClear()
+    const vertex = modal(account({
+      platform: 'gemini',
+      type: 'service_account',
+      credentials: { project_id: 'p', client_email: 'e', location: 'us-central1', service_account_json: '{}' },
+    } as any))
+    await act(async () => { setup().editVertexLocation.value = '' })
+    await submit()
+    expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.vertexLocationRequired')
+    expect(mocks.update).not.toHaveBeenCalled()
+    vertex.unmount()
+
+    mocks.error.mockClear(); mocks.update.mockClear()
+    const vertexKey = modal(account({
+      platform: 'gemini',
+      type: 'service_account',
+      credentials: { auth_mode: 'apikey', api_key: 'key', project_id: 'p', location: 'us-central1' },
+    } as any))
+    const vertexKeyState = setup()
+    await act(async () => {
+      vertexKeyState.editVertexLocation.value = ''
+      vertexKeyState.editVertexProjectId.value = 'p'
+    })
+    await submit()
+    expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.vertexLocationRequired')
+    await act(async () => { vertexKeyState.editVertexProjectId.value = '' })
+    await submit()
+    expect(mocks.update.mock.calls.at(-1)![1].credentials).toMatchObject({ location: 'global' })
+    expect(mocks.update.mock.calls.at(-1)![1].credentials).not.toHaveProperty('project_id')
+    vertexKey.unmount()
+
+    mocks.update.mockClear()
+    const mixed = modal(account({
+      platform: 'antigravity',
+      type: 'oauth',
+      credentials: { access_token: 'token' },
+      extra: { mixed_scheduling: true, allow_overages: true },
+    }))
+    expect(setup().mixedScheduling.value).toBe(true)
+    expect(setup().allowOverages.value).toBe(true)
+    await act(async () => {
+      setup().mixedScheduling.value = false
+      setup().allowOverages.value = false
+    })
+    await submit()
+    expect(mocks.update.mock.calls.at(-1)![1].extra).not.toHaveProperty('mixed_scheduling')
+    expect(mocks.update.mock.calls.at(-1)![1].extra).not.toHaveProperty('allow_overages')
+    mixed.unmount()
+
+    mocks.eligibilityGet.mockRejectedValueOnce({})
+    const grok = modal(account({ platform: 'grok', type: 'oauth', credentials: { access_token: 'token' } }))
+    await vi.waitFor(() => expect(setup().grokMediaEligibilityError.value).toBe('admin.accounts.grokMediaEligibility.loadFailed'))
+    grok.unmount()
+    mocks.eligibilityGet.mockRejectedValueOnce(new Error('eligibility offline'))
+    const grok2 = modal(account({ platform: 'grok', type: 'oauth', credentials: { access_token: 'token' } }))
+    await vi.waitFor(() => expect(setup().grokMediaEligibilityError.value).toBe('eligibility offline'))
+    grok2.unmount()
+  })
+
+  it('requires confirmation for 429 and 529 custom error codes and validates Antigravity mappings', async () => {
+    const view = modal(account())
+    const state = setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    try {
+      await act(async () => {
+        state.toggleErrorCode(429)
+        state.toggleErrorCode(529)
+        state.customErrorCodeInput.value = 429
+        state.addCustomErrorCode()
+        state.customErrorCodeInput.value = 529
+        state.addCustomErrorCode()
+      })
+      expect(state.selectedErrorCodes.value).toEqual([])
+      confirm.mockReturnValue(true)
+      await act(async () => { state.toggleErrorCode(429) })
+      expect(state.selectedErrorCodes.value).toEqual([429])
+      await act(async () => { state.toggleErrorCode(429) })
+      expect(state.selectedErrorCodes.value).toEqual([])
+      await act(async () => {
+        state.customErrorCodeInput.value = 600
+        state.addCustomErrorCode()
+      })
+      expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.invalidErrorCode')
+    } finally {
+      confirm.mockRestore()
+    }
+    view.unmount()
+
+    const antigravity = modal(account({
+      platform: 'antigravity',
+      type: 'oauth',
+      credentials: { access_token: 'token', model_mapping: { 'claude-*': 'claude-x' } },
+    }))
+    const agState = setup()
+    expect(agState.antigravityModelMappings.value).toEqual([{ from: 'claude-*', to: 'claude-x' }])
+    const fromInput = screen.getByDisplayValue('claude-*')
+    const row = fromInput.closest('.space-y-1')!
+    change(fromInput, 'bad*mid')
+    const toInput = row.querySelectorAll('input')[1]!
+    change(toInput, 'claude-x*')
+    expect(await screen.findByText('admin.accounts.wildcardOnlyAtEnd')).toBeVisible()
+    expect(screen.getByText('admin.accounts.targetNoWildcard')).toBeVisible()
+    await click(row.querySelector('button')!)
+    expect(agState.antigravityModelMappings.value).toEqual([])
+    await click(screen.getByRole('button', { name: /admin\.accounts\.addMapping/ }))
+    expect(agState.antigravityModelMappings.value).toEqual([{ from: '', to: '' }])
+    await submit()
+    expect(mocks.update.mock.calls.at(-1)![1].credentials).not.toHaveProperty('model_mapping')
+    antigravity.unmount()
+  })
+})

@@ -152,6 +152,80 @@ describe('OpsConcurrencyCard', () => {
     expect(screen.getByText('admin.ops.accountAvailability.unavailable')).toBeInTheDocument()
     expect(screen.queryByText('Claude group')).toBeNull()
   })
+
+  it('handles sparse stats, fallback labels, load thresholds and generic load failures', async () => {
+    api.concurrency.mockResolvedValueOnce({
+      enabled: true,
+      platform: { sparse: { current_in_use: 'invalid', max_capacity: 0, waiting_in_queue: 1 } },
+      group: {}, account: {},
+    })
+    api.availability.mockResolvedValueOnce({
+      enabled: true,
+      platform: { sparse: { total_accounts: 0, available_count: 2 } },
+      group: {}, account: {},
+    })
+    const first = render(<OpsConcurrencyCard refreshToken={0} />)
+    expect(await screen.findByText('SPARSE')).toBeInTheDocument()
+    expect(screen.getAllByText('0%').length).toBeGreaterThan(0)
+    first.unmount()
+
+    api.concurrency.mockResolvedValueOnce({
+      enabled: true, platform: {},
+      group: { 5: { current_in_use: 6, max_capacity: 10, platform: 'sparse' } }, account: {},
+    })
+    api.availability.mockResolvedValueOnce({
+      enabled: true, platform: {}, group: { 5: { platform: 'sparse', total_accounts: 3, available_count: 1 } }, account: {},
+    })
+    const groupView = render(<OpsConcurrencyCard platformFilter="sparse" refreshToken={0} />)
+    expect(await screen.findByText('Group 5')).toBeInTheDocument()
+    expect(screen.getByText('admin.ops.concurrency.byGroup')).toBeInTheDocument()
+    groupView.unmount()
+
+    api.concurrency.mockResolvedValueOnce({
+      enabled: true, platform: {}, group: {},
+      account: {
+        9: { current_in_use: 2, max_capacity: 4, load_percentage: 120, group_id: 7 },
+        8: { current_in_use: 3, max_capacity: 4, load_percentage: 55, group_id: 7 },
+      },
+    })
+    api.availability.mockResolvedValueOnce({
+      enabled: true, platform: {}, group: {},
+      account: {
+        8: { is_available: true, group_id: 7 },
+        9: { is_rate_limited: true, rate_limit_remaining_sec: 45, group_id: 7 },
+      },
+    })
+    const second = render(<OpsConcurrencyCard groupIdFilter={7} refreshToken={0} />)
+    expect(await screen.findByText('Account 8')).toBeInTheDocument()
+    expect(screen.getByText('Account 9')).toBeInTheDocument()
+    expect(screen.getByText('45s')).toBeInTheDocument()
+    expect(document.querySelector('[style*="width: 100%"]')).not.toBeNull()
+    second.unmount()
+
+    api.concurrency.mockRejectedValueOnce(new Error('offline'))
+    render(<OpsConcurrencyCard refreshToken={0} />)
+    expect(await screen.findByText('admin.ops.concurrency.loadFailed')).toBeInTheDocument()
+  })
+
+  it('renders fallback user names, sorts by usage and handles unavailable realtime stats', async () => {
+    api.concurrency.mockResolvedValueOnce({ enabled: true, platform: {}, group: {}, account: {} })
+    api.availability.mockResolvedValueOnce({ enabled: true, platform: {}, group: {}, account: {} })
+    api.userConcurrency.mockResolvedValueOnce({
+      enabled: true,
+      user: {
+        3: { current_in_use: 'bad', max_capacity: 10, load_percentage: 75, waiting_in_queue: 0 },
+        4: { user_id: 4, user_email: 'bob@example.test', username: '', current_in_use: 5, max_capacity: 10, load_percentage: 55, waiting_in_queue: 2 },
+      },
+    })
+    render(<OpsConcurrencyCard refreshToken={0} />)
+    await waitFor(() => expect(api.concurrency).toHaveBeenCalled())
+    await click(screen.getByTitle('admin.ops.concurrency.switchToUser'))
+    expect(await screen.findByText('User 3')).toBeInTheDocument()
+    expect(screen.getByText('bob@example.test')).toBeInTheDocument()
+    expect(screen.getByText('0/10')).toBeInTheDocument()
+    expect(screen.getByText('5/10')).toBeInTheDocument()
+    expect(screen.getByText('admin.ops.concurrency.byUser')).toBeInTheDocument()
+  })
 })
 
 describe('OpsAlertRulesCard', () => {

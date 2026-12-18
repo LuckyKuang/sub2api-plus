@@ -507,4 +507,112 @@ describe('BatchImageGuideView modal cancellation, detail retry, prompt hover and
     await waitFor(() => expect(records.size).toBe(1))
     expect(within(dialog).getByTitle('Zoom compressed preview ok')).toBeInTheDocument()
   })
+
+  it('hydrates fresh cache entries, deletes expired ones, trims old records and falls back when bitmap decoding fails', async () => {
+    const OriginalImage = window.Image
+    let imageShouldError = false
+    class MockImage {
+      onload: (() => void) | null = null
+      onerror: (() => void) | null = null
+      naturalWidth = 120
+      naturalHeight = 80
+      width = 120
+      height = 80
+      set src(_value: string) { setTimeout(() => { if (imageShouldError) this.onerror?.(); else this.onload?.() }, 0) }
+    }
+    Object.defineProperty(window, 'Image', { configurable: true, value: MockImage })
+    Reflect.deleteProperty(window, 'createImageBitmap')
+    const now = Date.now()
+    const records = new Map<string, { key: string; blob: Blob; size: number; createdAt: number; lastAccessedAt: number }>()
+    const cachedBlob = new Blob(['cached'], { type: 'image/webp' })
+    records.set('job-a:ok:0', { key: 'job-a:ok:0', blob: cachedBlob, size: cachedBlob.size, createdAt: now, lastAccessedAt: now - 1000 })
+    records.set('job-a:stale:0', { key: 'job-a:stale:0', blob: cachedBlob, size: cachedBlob.size, createdAt: now - 4 * 86400000, lastAccessedAt: now - 4 * 86400000 })
+    for (let i = 0; i < 122; i += 1) records.set(`bulk:${i}:0`, { key: `bulk:${i}:0`, blob: cachedBlob, size: 1, createdAt: now, lastAccessedAt: i })
+    const store = {
+      put(record: { key: string }) { records.set(record.key, record as never); const req: Record<string, unknown> = {}; setTimeout(() => (req.onsuccess as (() => void) | undefined)?.(), 0); return req },
+      get(key: string) { const req: { result?: unknown; onsuccess?: () => void } = {}; setTimeout(() => { req.result = records.get(key); req.onsuccess?.() }, 0); return req },
+      getAll() { const req: { result?: unknown[]; onsuccess?: () => void } = {}; setTimeout(() => { req.result = [...records.values()]; req.onsuccess?.() }, 0); return req },
+      delete(key: string) { records.delete(key); const req: Record<string, unknown> = {}; setTimeout(() => (req.onsuccess as (() => void) | undefined)?.(), 0); return req },
+    }
+    const db = { objectStoreNames: { contains: () => false }, createObjectStore: () => ({ createIndex: () => undefined }), transaction: () => ({ objectStore: () => store }) }
+    Object.defineProperty(window, 'indexedDB', { configurable: true, value: { open: () => { const req: Record<string, unknown> = { result: db }; setTimeout(() => { (req.onupgradeneeded as (() => void) | undefined)?.(); (req.onsuccess as (() => void) | undefined)?.() }, 0); return req } } })
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: vi.fn() } as never)
+    Object.defineProperty(HTMLCanvasElement.prototype, 'toBlob', { configurable: true, value: vi.fn((callback: (blob: Blob) => void) => callback(new Blob(['thumb'], { type: 'image/webp' }))) })
+    mocks.jobs.mockResolvedValue({ data: [job('job-a', { success_count: 3, fail_count: 0 })], has_more: false })
+    mocks.items.mockResolvedValue({ data: [
+      { batch_id: 'job-a', custom_id: 'ok', status: 'succeeded', prompt_preview: 'cached prompt', image_count: 1 },
+      { batch_id: 'job-a', custom_id: 'stale', status: 'succeeded', prompt_preview: 'stale prompt', image_count: 1 },
+      { batch_id: 'job-a', custom_id: 'fallback', status: 'succeeded', prompt_preview: 'fallback prompt', image_count: 1 },
+      { batch_id: 'job-a', custom_id: 'errored', status: 'succeeded', prompt_preview: 'errored prompt', image_count: 1 },
+    ], has_more: false })
+    await renderUser(<BatchImageGuideView canSubmit />)
+    await screen.findByText('Job job-a')
+    fireEvent.click(screen.getByTitle('View details'))
+    const dialog = await screen.findByRole('dialog')
+    await within(dialog).findByText('ok')
+    expect(await within(dialog).findByTitle('Zoom compressed preview ok')).toBeInTheDocument()
+    await waitFor(() => expect(records.get('job-a:ok:0')?.lastAccessedAt).toBeGreaterThan(now - 1000))
+    await waitFor(() => expect(records.has('job-a:stale:0')).toBe(false))
+    await waitFor(() => expect(records.size).toBeLessThanOrEqual(120))
+    expect(mocks.itemContent).not.toHaveBeenCalled()
+
+    const loadRow = (customId: string) => {
+      const row = within(dialog).getByText(customId).closest('tr')!
+      fireEvent.click(within(row).getByTitle('Load compressed preview'))
+    }
+    loadRow('fallback')
+    await waitFor(() => expect(mocks.itemContent).toHaveBeenCalledWith('sk-gemini', 'job-a', 'fallback', 0))
+    expect(await within(dialog).findByTitle('Zoom compressed preview fallback')).toBeInTheDocument()
+    await waitFor(() => expect(records.has('job-a:fallback:0')).toBe(true))
+
+    imageShouldError = true
+    loadRow('errored')
+    await waitFor(() => expect(mocks.itemContent).toHaveBeenCalledWith('sk-gemini', 'job-a', 'errored', 0))
+    expect(await within(dialog).findByTitle('Zoom compressed preview errored')).toBeInTheDocument()
+    Object.defineProperty(window, 'Image', { configurable: true, value: OriginalImage })
+  })
+
+  it('reloads models when switching API key, supports keyboard focus popovers and retries missing prompts', async () => {
+    mocks.keys.mockResolvedValue({ items: [eligibleKey, eligibleKey2], total: 2 })
+    mocks.models.mockImplementation(async (key: string) => ({ object: 'list', data: key === 'sk-gemini-2' ? [{ id: 'model-b' }, { id: 'model-b' }] : [{ id: 'model-a' }] }))
+    await renderUser(<BatchImageGuideView canSubmit />)
+    await waitFor(() => expect(mocks.models).toHaveBeenCalledWith('sk-gemini'))
+    fireEvent.click(screen.getByRole('button', { name: 'Create batch job' }))
+    const dialog = await screen.findByRole('dialog')
+    await within(dialog).findByText('model-a')
+    const combos = within(dialog).getAllByRole('combobox')
+    fireEvent.click(combos[0]!)
+    fireEvent.click(await screen.findByRole('option', { name: 'Second Key · Gemini' }))
+    await waitFor(() => expect(mocks.models).toHaveBeenCalledWith('sk-gemini-2'))
+    expect(await within(dialog).findByText('model-b')).toBeInTheDocument()
+    fireEvent.click(within(dialog).getAllByRole('combobox')[1]!)
+    fireEvent.click(await screen.findByRole('option', { name: 'model-b' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    mocks.jobs.mockResolvedValue({ data: [job('job-a', { status: 'failed', success_count: 0, fail_count: 1 })], has_more: false })
+    mocks.items.mockResolvedValue({ data: [
+      { batch_id: 'job-a', custom_id: 'bad', status: 'failed', prompt_preview: '', image_count: 0 },
+      { batch_id: 'job-a', custom_id: 'good', status: 'succeeded', prompt_preview: 'focus prompt', image_count: 0 },
+    ], has_more: false })
+    renderUser(<BatchImageGuideView canSubmit />)
+    await screen.findAllByText('Job job-a')
+    const views = screen.getAllByTitle('View details')
+    fireEvent.click(views.at(-1)!)
+    const detail = (await screen.findAllByRole('dialog')).at(-1)!
+    await within(detail).findByText('bad')
+    const row = within(detail).getByText('focus prompt').closest('tr')!
+    const prompt = within(row).getByText('focus prompt')
+    vi.useFakeTimers()
+    fireEvent.mouseEnter(prompt)
+    act(() => { vi.advanceTimersByTime(530) })
+    expect(screen.getByText('Full prompt')).toBeInTheDocument()
+    fireEvent.focus(prompt)
+    fireEvent.blur(prompt)
+    act(() => { vi.advanceTimersByTime(200) })
+    expect(screen.queryByText('Full prompt')).not.toBeInTheDocument()
+    vi.useRealTimers()
+    fireEvent.click(within(detail).getByRole('button', { name: 'Retry failed items' }))
+    await waitFor(() => expect(showError).toHaveBeenCalledWith(expect.stringContaining('does not have saved prompts')))
+  })
 })

@@ -26,7 +26,7 @@ vi.mock('@/api/admin/dashboard', () => ({ getUserBreakdown: mocks.breakdown }))
 vi.mock('@/stores/app', () => ({ useAppStore: Object.assign(() => ({ showError: mocks.showError, showSuccess: mocks.showSuccess }), { getState: () => ({ showError: mocks.showError, showSuccess: mocks.showSuccess }) }) }))
 vi.mock('@/lib/vueCompatServices', () => ({ useAppStore: () => ({ showError: mocks.showError, showSuccess: mocks.showSuccess }) }))
 vi.mock('@/components/admin/user/UserBalanceHistoryModal', () => ({ default: ({ show, user }: { show: boolean; user: { email: string } | null }) => show ? <div role="dialog" aria-label="Balance history">{user?.email}</div> : null }))
-vi.mock('@/views/admin/ops/components/OpsErrorDetailModal', () => ({ default: () => null }))
+vi.mock('@/views/admin/ops/components/OpsErrorDetailModal', () => ({ default: ({ show, errorId }: { show: boolean; errorId: number | null }) => show ? <div role="dialog" aria-label="Error detail">error detail {errorId}</div> : null }))
 vi.mock('xlsx', () => ({ default: { utils: { aoa_to_sheet: mocks.aoaToSheet, book_new: mocks.bookNew, book_append_sheet: mocks.bookAppendSheet }, write: { writeFile: mocks.writeFile } }, writeFile: mocks.writeFile, utils: { aoa_to_sheet: mocks.aoaToSheet, book_new: mocks.bookNew, book_append_sheet: mocks.bookAppendSheet }, write: { writeFile: mocks.writeFile } }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key, i18n: { language: 'en' } }) }))
 
@@ -553,5 +553,35 @@ describe('admin UsagePage cleanup dialog', () => {
     expect(screen.getByText('admin.usage.cleanup.status.running')).toBeInTheDocument()
     await act(async () => stale.resolve({ items: [], total: 0 }))
     expect(screen.getByText('admin.usage.cleanup.status.running')).toBeInTheDocument()
+  })
+
+  it('renders error rows with details, independent column preferences and pagination', async () => {
+    mocks.listErrors.mockResolvedValue({ items: [{
+      id: 5, user_id: 42, user: { email: 'err@test.com' }, status_code: 500, created_at: '2026-08-01T00:00:00Z',
+      message: 'boom', model: 'gpt-5', request_id: 'r-1', client_ip: '1.2.3.4',
+    }], total: 40, page: 1, page_size: 20 })
+    await settlePage()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('tab', { name: 'usage.tabs.errors' }))
+    expect(await screen.findByText('boom')).toBeInTheDocument()
+    expect(screen.getByText('err@test.com')).toBeInTheDocument()
+    await user.click(screen.getByTestId('usage-column-settings'))
+    let menu = screen.getByTestId('usage-column-menu')
+    await user.click(within(menu).getByTestId('usage-column-toggle-actions'))
+    await user.click(screen.getByRole('button', { name: 'admin.ops.errorLog.details' }))
+    expect(await screen.findByRole('dialog', { name: 'Error detail' })).toHaveTextContent('error detail 5')
+
+    await user.click(screen.getByTestId('usage-column-settings'))
+    menu = screen.getByTestId('usage-column-menu')
+    expect(within(menu).getByTestId('usage-column-toggle-message')).toBeInTheDocument()
+    await user.click(within(menu).getByTestId('usage-column-toggle-message'))
+    expect(screen.getByRole('button', { name: 'admin.ops.errorLog.details' })).toBeInTheDocument()
+    await user.click(within(menu).getByRole('button', { name: 'inspection.resetColumns' }))
+    const errorPanel = document.querySelector('.usage-errors-workspace') as HTMLElement
+    await user.click(within(errorPanel).getAllByRole('button', { name: 'Go to page 2' })[0]!)
+    await waitFor(() => expect(mocks.listErrors).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 })))
+    await user.click(within(errorPanel).getByRole('combobox', { name: 'Rows per page' }))
+    await user.click(await screen.findByRole('option', { name: '10' }))
+    await waitFor(() => expect(mocks.listErrors).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, page_size: 10 })))
   })
 })

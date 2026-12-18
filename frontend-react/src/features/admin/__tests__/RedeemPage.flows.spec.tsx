@@ -173,6 +173,25 @@ describe('RedeemPage generation flows', () => {
     await waitFor(() => expect(api.generate).toHaveBeenLastCalledWith(1, 'subscription', 10, 1, 30, undefined, expect.objectContaining({ generate_order: false, order_plan_id: null })))
   })
 
+  it('uses the selected affiliate and order currencies for ordered codes', async () => {
+    render(<RedeemPage />)
+    await screen.findByText('CODE-1')
+    await openGenerate()
+    await choose(triggerWithValue(form(), 'featureExtensions.noOrder'), 'featureExtensions.withOrder')
+    const selectForLabel = (text: string) => {
+      const label = Array.from(form().querySelectorAll('label')).find(item => item.textContent?.includes(text))!
+      return label.parentElement!.querySelector('.select-trigger') as HTMLElement
+    }
+    await choose(selectForLabel('featureExtensions.orderCurrency'), 'USD')
+    await choose(selectForLabel('admin.redeem.affiliatePrincipalCurrency'), 'USD')
+    fireEvent.change(document.querySelector<HTMLInputElement>('#redeem-affiliate-principal')!, { target: { value: '5' } })
+    fireEvent.submit(form())
+    await waitFor(() => expect(api.generate).toHaveBeenCalledWith(
+      1, 'balance', 10, undefined, undefined, undefined,
+      expect.objectContaining({ generate_order: true, order_currency: 'USD', affiliate_currency: 'USD', affiliate_principal: 5 }),
+    ))
+  })
+
   it('shows generated codes in the result dialog, copies/downloads them and resets on close', async () => {
     render(<RedeemPage />)
     await screen.findByText('CODE-1')
@@ -239,6 +258,31 @@ describe('RedeemPage generation flows', () => {
     await waitFor(() => expect(api.showError).toHaveBeenCalledWith('batch denied'))
     const dialog = screen.getByRole('dialog', { name: 'admin.redeem.batchUpdateTitle' })
     expect(dialog).toBeInTheDocument()
+  })
+
+  it('batch-updates notes and groups and closes dialogs through the overlay close control', async () => {
+    render(<RedeemPage />)
+    await screen.findByText('CODE-1')
+    const boxes = document.querySelectorAll<HTMLInputElement>('[data-test="select-code"]')
+    fireEvent.click(boxes[0]!)
+    await click(document.querySelector<HTMLElement>('[data-test="batch-update-open"]')!)
+    const labels = Array.from(document.querySelectorAll<HTMLLabelElement>('[data-test="batch-update-form"] label'))
+    const notesCheckbox = labels.find(label => label.textContent?.includes('admin.redeem.batchFields.notes'))!.querySelector('input')!
+    await click(notesCheckbox)
+    const notes = document.querySelector<HTMLTextAreaElement>('[data-test="batch-notes-input"]')!
+    fireEvent.change(notes, { target: { value: 'bulk note' } })
+    const groupCheckbox = labels.find(label => label.textContent?.includes('admin.redeem.batchFields.group'))!.querySelector('input')!
+    await click(groupCheckbox)
+    const groupSelect = document.querySelector<HTMLElement>('[data-test="batch-update-form"] .select-trigger')!
+    await choose(groupSelect, /Subscription group/)
+    fireEvent.submit(document.querySelector<HTMLFormElement>('[data-test="batch-update-form"]')!)
+    await waitFor(() => expect(api.batchUpdate).toHaveBeenCalledWith([1], expect.objectContaining({ notes: 'bulk note', group_id: 1 })))
+    expect(api.showSuccess).toHaveBeenCalledWith(expect.stringContaining('admin.redeem.batchUpdateSuccess'))
+
+    await click(screen.getByRole('button', { name: 'admin.redeem.generateCodes' }))
+    const generateDialog = await screen.findByRole('dialog', { name: 'admin.redeem.generateCodesTitle' })
+    fireEvent.click(within(generateDialog).getByRole('button', { name: 'Close modal' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'admin.redeem.generateCodesTitle' })).toBeNull())
   })
 })
 

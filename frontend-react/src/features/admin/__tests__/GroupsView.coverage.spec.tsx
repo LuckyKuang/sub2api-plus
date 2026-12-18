@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -15,6 +15,15 @@ const groupsAPI = vi.hoisted(() => ({
 }))
 const accountsAPI = vi.hoisted(() => ({ list: vi.fn(), getById: vi.fn() }))
 const appState = vi.hoisted(() => ({ showToast: vi.fn(), showError: vi.fn(), showSuccess: vi.fn(), showInfo: vi.fn(), showWarning: vi.fn() }))
+const setups = vi.hoisted(() => [] as Record<string, any>[])
+vi.mock('@/lib/vueCompat', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/vueCompat')>()
+  return { ...actual, useSetup: (setup: Parameters<typeof actual.useSetup>[0], props: unknown) => {
+    const state = actual.useSetup(setup, props)
+    setups.push(state)
+    return state
+  } }
+})
 vi.mock('@/api/admin/groups', () => ({ default: groupsAPI }))
 vi.mock('@/api/admin/accounts', () => ({ default: accountsAPI }))
 vi.mock('@/i18n', () => ({ getLocale: () => 'en', availableLocales: [{ code: 'en', name: 'English' }, { code: 'zh', name: '中文' }] }))
@@ -363,5 +372,340 @@ describe('GroupsView advanced create and edit controls', () => {
     await user.click(within(dialog).getByRole('button', { name: 'common.update' }))
     await waitFor(() => expect(groupsAPI.update).toHaveBeenCalled())
     expect(groupsAPI.update.mock.calls[0]![1]).toMatchObject({ platform: 'antigravity', model_allowlist: expect.objectContaining({ enabled: true }) })
+  }, 20_000)
+})
+
+describe('GroupsView additional requirement coverage', () => {
+  const state = () => setups.filter(candidate => typeof candidate.handleCreateGroup === 'function').at(-1)!
+
+  it('creates Grok groups with video pricing, peak pricing and profit control validation', async () => {
+    const user = userEvent.setup()
+    render(<GroupsView />, { wrapper })
+    await screen.findByText('Alpha')
+    await user.click(screen.getByRole('button', { name: 'admin.groups.createGroup' }))
+    const dialog = await screen.findByRole('dialog', { name: 'admin.groups.createGroup' })
+    await user.click(dialog.querySelector('[data-tour="group-form-platform"] [role="combobox"]')!)
+    await user.click(await screen.findByRole('option', { name: 'Grok' }))
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'admin.groups.form.name' }), { target: { value: 'Grok video' } })
+
+    await user.click(within(dialog).getByRole('combobox', { name: 'admin.groups.subscription.type' }))
+    await user.click(await screen.findByRole('option', { name: 'admin.groups.subscription.subscription' }))
+
+    fireEvent.click(within(dialog).getByText('admin.groups.videoPricing.independentMultiplier').closest('label')!.querySelector('input')!)
+    fireEvent.change(within(dialog).getByText('admin.groups.videoPricing.videoMultiplier').parentElement!.querySelector('input')!, { target: { value: '0.5' } })
+    fireEvent.change(within(dialog).getAllByText('480p ($/s)')[0]!.parentElement!.querySelector('input')!, { target: { value: '0.1' } })
+    fireEvent.change(within(dialog).getAllByText('720p ($/s)')[0]!.parentElement!.querySelector('input')!, { target: { value: '0.2' } })
+    fireEvent.change(within(dialog).getAllByText('1080p ($/s)')[0]!.parentElement!.querySelector('input')!, { target: { value: '0.3' } })
+    fireEvent.change(within(dialog).getByTestId('create-grok-video-price-grok-imagine-video-480p'), { target: { value: '0.15' } })
+    const clearedPrice = within(dialog).getByTestId('create-grok-video-price-grok-imagine-video-1.5-720p')
+    fireEvent.change(clearedPrice, { target: { value: '0.25' } })
+    fireEvent.change(clearedPrice, { target: { value: '' } })
+
+    fireEvent.click(within(dialog).getByText('admin.groups.peakRate.enable').closest('label')!.querySelector('input')!)
+    fireEvent.change(within(dialog).getByTitle('admin.groups.peakRate.multiplierHint'), { target: { value: '1.5' } })
+    await act(async () => {
+      state().createForm.peak_start = '08:00'
+      state().createForm.peak_end = '22:00'
+    })
+
+    fireEvent.click(within(dialog).getByText('admin.groups.profitControl.enable').closest('label')!.querySelector('input')!)
+    const minMargin = within(dialog).getByTitle('admin.groups.profitControl.minMarginHint')
+    const safetyBuffer = within(dialog).getByTitle('admin.groups.profitControl.safetyBufferHint')
+    fireEvent.change(minMargin, { target: { value: '60' } })
+    fireEvent.change(safetyBuffer, { target: { value: '50' } })
+    await user.click(within(dialog).getByRole('button', { name: 'common.create' }))
+    await waitFor(() => expect(appState.showError).toHaveBeenLastCalledWith('admin.groups.profitControl.sumTooHigh'))
+    expect(groupsAPI.create).not.toHaveBeenCalled()
+    fireEvent.change(minMargin, { target: { value: '20' } })
+    fireEvent.change(safetyBuffer, { target: { value: '10' } })
+    await user.click(within(dialog).getByRole('button', { name: 'common.create' }))
+    await waitFor(() => expect(groupsAPI.create).toHaveBeenCalledWith(expect.objectContaining({
+      platform: 'grok',
+      name: 'Grok video',
+      video_rate_independent: true,
+      video_rate_multiplier: 0.5,
+      video_price_480p: 0.1,
+      video_price_720p: 0.2,
+      video_price_1080p: 0.3,
+      video_model_prices: { 'grok-imagine-video': { '480p': 0.15 } },
+      peak_rate_enabled: true,
+      peak_start: '08:00',
+      peak_end: '22:00',
+      peak_rate_multiplier: 1.5,
+      profit_control_enabled: true,
+      profit_min_margin: 0.2,
+      profit_safety_buffer: 0.1,
+    })))
+  }, 20_000)
+
+  it('round-trips model pricing entries, removes stale card rates and reports edit conflicts', async () => {
+    const user = userEvent.setup()
+    const detailed = {
+      ...row,
+      id: 4,
+      name: 'Priced',
+      platform: 'composite',
+      model_pricing: [
+        { platform: 'openai', models: ['gpt-x'], billing_mode: 'token', input_price: 0.000001, reasoning_effort_multipliers: { high: 2 }, intervals: [] },
+        { platform: 'anthropic', models: ['claude-x'], billing_mode: 'request', per_request_price: 0.5, intervals: [{ min_tokens: 0, max_tokens: 1000, price: 0.1 }] },
+      ],
+      i18n: { en: { name: 'Priced EN' }, zh: { name: 'Priced ZH' } },
+    }
+    groupsAPI.list.mockResolvedValue({ items: [detailed], total: 1, page: 1, page_size: 20, pages: 1 })
+    groupsAPI.getById.mockResolvedValue(detailed)
+    groupsAPI.getAllIncludingInactive.mockResolvedValue([detailed])
+    groupsAPI.update.mockRejectedValueOnce({ reason: 'GROUP_CONFIGURATION_CHANGED' })
+    render(<GroupsView />, { wrapper })
+    await screen.findByText('Priced')
+    await user.click(screen.getByRole('button', { name: 'common.edit' }))
+    await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
+    await waitFor(() => expect(state().editForm.model_pricing).toHaveLength(2))
+    expect(state().editForm.model_pricing[0]).toMatchObject({
+      platform: 'openai', models: ['gpt-x'], billing_mode: 'token', input_price: 1,
+      reasoning_effort_multipliers: { high: 2 },
+    })
+    expect(state().editForm.model_pricing[1]).toMatchObject({ platform: 'anthropic', models: ['claude-x'], billing_mode: 'request', per_request_price: 0.5 })
+
+    await act(async () => {
+      state().addGroupPricing(state().editForm.model_pricing)
+      const added = state().editForm.model_pricing[2]
+      added.models = ['temp-model']
+      added.input_price = 3
+      added.platform = 'openai'
+      state().removeGroupPricing(state().editForm, 2)
+      state().updateGroupPricing(state().editForm, 0, {
+        ...state().editForm.model_pricing[0],
+        models: ['gpt-y'],
+        per_request_price: 2,
+      })
+    })
+    expect(state().editForm.model_pricing).toHaveLength(2)
+    expect(state().editForm.model_pricing[0].models).toEqual(['gpt-y'])
+
+    const temporary = { model_pricing: [] as any[], billing_rate_policy: state().editForm.billing_rate_policy, platform: 'openai' }
+    await act(async () => {
+      state().updateGroupPricing(temporary, 0, state().editForm.model_pricing[0])
+      state().removeGroupPricing(temporary, 5)
+    })
+    expect(temporary.model_pricing).toHaveLength(1)
+
+    await user.click(screen.getByRole('button', { name: 'common.update' }))
+    await waitFor(() => expect(appState.showError).toHaveBeenLastCalledWith('billingRates.editConflict'))
+    expect(groupsAPI.update).toHaveBeenCalledWith(4, expect.objectContaining({
+      model_pricing: [
+        expect.objectContaining({ platform: 'openai', models: ['gpt-y'], billing_mode: 'token', input_price: 0.000001, per_request_price: 2, intervals: [] }),
+        expect.objectContaining({ platform: 'anthropic', models: ['claude-x'], billing_mode: 'request', per_request_price: 0.5 }),
+      ],
+    }))
+  }, 20_000)
+
+  it('covers composite route ordering, validation, previews, source labels and failures', async () => {
+    const user = userEvent.setup()
+    const routeA = { id: 9, group_id: 3, public_model: 'p2', match_type: 'regex', target_platform: '', upstream_model: '', endpoint: 'chat', priority: 100, enabled: false, notes: '' }
+    const routeB = { id: 4, group_id: 3, public_model: 'p1', match_type: 'exact', target_platform: 'openai', upstream_model: 'gpt-5', endpoint: 'any', priority: 100, enabled: true, notes: '' }
+    const routeC = { id: 2, group_id: 3, public_model: 'p0', match_type: 'exact', target_platform: 'kimi', upstream_model: '', endpoint: 'any', priority: 50, enabled: true, notes: '' }
+    groupsAPI.list.mockResolvedValue({ items: [compositeRow], total: 1, page: 1, page_size: 20, pages: 1 })
+    groupsAPI.getAllIncludingInactive.mockResolvedValue([compositeRow])
+    groupsAPI.listCompositeRoutes.mockResolvedValue([routeA as any, routeB, routeC])
+    groupsAPI.createCompositeRoute.mockResolvedValue({ id: 10 })
+    groupsAPI.deleteCompositeRoute.mockResolvedValue({ message: 'deleted' })
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    try {
+      render(<GroupsView />, { wrapper })
+      await screen.findByText('Composite')
+      await user.click(screen.getByRole('button', { name: 'common.more' }))
+      await user.click(await screen.findByRole('menuitem', { name: 'admin.groups.compositeRoutes.action' }))
+      const dialog = await screen.findByRole('dialog', { name: /admin.groups.compositeRoutes/ })
+      await screen.findAllByText('p2')
+      const st = state()
+      expect(st.compositeRoutes.value.map((route: any) => route.id)).toEqual([2, 4, 9])
+      expect(st.formatCompositePlatform('')).toBe('—')
+      expect(st.formatCompositePlatform('unknown-platform')).toContain('unknown-platform')
+      expect(st.compositeRouteMatchLabel('regex' as any)).toBe('regex')
+      expect(st.formatCompositeEndpoint('chat' as any)).toBe('chat')
+      expect(st.compositeRouteSourceLabel('route')).toBe('admin.groups.compositeRoutes.sources.route')
+      expect(st.compositeRouteSourceLabel('account_model')).toBe('admin.groups.compositeRoutes.sources.accountModel')
+      expect(st.compositeRouteSourceLabel('account_pool')).toBe('admin.groups.compositeRoutes.sources.accountPool')
+      expect(st.compositeRouteSourceLabel('detector')).toBe('admin.groups.compositeRoutes.sources.detector')
+      expect(st.compositeRouteSourceLabel('custom')).toBe('custom')
+      expect(st.compositeRouteSourceLabel('')).toBe('—')
+      expect(within(dialog).getByText('admin.accounts.status.inactive')).toBeVisible()
+      expect(within(dialog).getAllByText('p2').length).toBeGreaterThan(0)
+
+      await act(async () => {
+        st.compositeRouteForm.public_model = ''
+        await st.saveCompositeRoute()
+      })
+      expect(appState.showError).toHaveBeenLastCalledWith('admin.groups.compositeRoutes.publicModelRequired')
+      await act(async () => {
+        st.compositeRouteForm.public_model = 'new-model'
+        st.compositeRouteForm.priority = '' as any
+        st.compositeRouteForm.notes = ' n '
+        await st.saveCompositeRoute()
+      })
+      expect(groupsAPI.createCompositeRoute).toHaveBeenCalledWith(3, expect.objectContaining({ public_model: 'new-model', priority: 100, notes: 'n' }))
+
+      await act(async () => { st.editCompositeRoute({ ...routeB, priority: 0 }) })
+      expect(st.compositeRouteForm.priority).toBe(100)
+
+      for (const [rejection, expected] of [
+        [{ response: { data: { detail: 'create detail' } } }, 'create detail'],
+        [{ response: { data: { message: 'create message' } } }, 'create message'],
+        [new Error('boom'), 'admin.groups.compositeRoutes.failedToSave'],
+      ] as const) {
+        groupsAPI.createCompositeRoute.mockRejectedValueOnce(rejection)
+        await act(async () => {
+          st.compositeRouteForm.public_model = 'bad-model'
+          st.resetCompositeRouteForm()
+          st.compositeRouteForm.public_model = 'bad-model'
+          await st.saveCompositeRoute()
+        })
+        expect(appState.showError).toHaveBeenLastCalledWith(expected)
+      }
+
+      groupsAPI.previewCompositeRoute.mockResolvedValueOnce({ matched: true, source: 'route', candidate_platforms: ['openai', 'kimi'], target_platform: 'openai', upstream_model: '', public_model: 'fallback-model' })
+      await act(async () => {
+        st.compositePreviewModel.value = 'fallback'
+        await st.previewCompositeRoute()
+      })
+      expect(await within(dialog).findByText(/fallback-model/)).toBeVisible()
+      groupsAPI.previewCompositeRoute.mockResolvedValueOnce({ matched: true, source: 'account_pool', target_platform: 'openai', upstream_model: 'gpt-5', public_model: 'ignored' })
+      await act(async () => { await st.previewCompositeRoute() })
+      expect(await within(dialog).findByText(/admin\.groups\.compositeRoutes\.sources\.accountPool/)).toBeVisible()
+      groupsAPI.previewCompositeRoute.mockResolvedValueOnce({ matched: true, source: 'account_model', target_platform: 'openai', upstream_model: 'gpt-6', public_model: 'ignored' })
+      await act(async () => { await st.previewCompositeRoute() })
+      expect(await within(dialog).findByText(/admin\.groups\.compositeRoutes\.sources\.accountModel/)).toBeVisible()
+
+      for (const [rejection, expected] of [
+        [{ response: { data: { detail: 'preview detail' } } }, 'preview detail'],
+        [{ response: { data: { message: 'preview message' } } }, 'preview message'],
+        [new Error('preview boom'), 'admin.groups.compositeRoutes.failedToPreview'],
+      ] as const) {
+        groupsAPI.previewCompositeRoute.mockRejectedValueOnce(rejection)
+        await act(async () => { await st.previewCompositeRoute() })
+        expect(appState.showError).toHaveBeenLastCalledWith(expected)
+      }
+
+      confirm.mockReturnValue(false)
+      await act(async () => { await st.deleteCompositeRoute(st.compositeRoutes.value[0]) })
+      expect(groupsAPI.deleteCompositeRoute).not.toHaveBeenCalled()
+      confirm.mockReturnValue(true)
+      groupsAPI.deleteCompositeRoute.mockRejectedValueOnce({ response: { data: { detail: 'delete detail' } } })
+      await act(async () => { await st.deleteCompositeRoute(st.compositeRoutes.value[0]) })
+      expect(appState.showError).toHaveBeenLastCalledWith('delete detail')
+      groupsAPI.deleteCompositeRoute.mockRejectedValueOnce({ response: { data: { message: 'delete message' } } })
+      await act(async () => { await st.deleteCompositeRoute(st.compositeRoutes.value[0]) })
+      expect(appState.showError).toHaveBeenLastCalledWith('delete message')
+      groupsAPI.deleteCompositeRoute.mockRejectedValueOnce(new Error('delete boom'))
+      await act(async () => { await st.deleteCompositeRoute(st.compositeRoutes.value[0]) })
+      expect(appState.showError).toHaveBeenLastCalledWith('admin.groups.compositeRoutes.failedToDelete')
+
+      await act(async () => { st.editCompositeRoute(routeB) })
+      await act(async () => { await st.deleteCompositeRoute(routeB) })
+      expect(st.compositeRouteEditingId.value).toBeNull()
+
+      for (const [rejection, expected] of [
+        [{ response: { data: { detail: 'load detail' } } }, 'load detail'],
+        [{ response: { data: { message: 'load message' } } }, 'load message'],
+        [new Error('load boom'), 'admin.groups.compositeRoutes.failedToLoad'],
+      ] as const) {
+        groupsAPI.listCompositeRoutes.mockRejectedValueOnce(rejection)
+        await act(async () => { await st.loadCompositeRoutes() })
+        expect(appState.showError).toHaveBeenLastCalledWith(expected)
+      }
+      await act(async () => { st.closeCompositeRoutesModal() })
+      expect(st.compositeRoutesGroup.value).toBeNull()
+    } finally {
+      confirm.mockRestore()
+    }
+  }, 20_000)
+
+  it('validates allowlists, manifests, profit control, live capability and edit guards', async () => {
+    const user = userEvent.setup()
+    const openaiDetail = {
+      ...row,
+      id: 2,
+      name: 'OpenAI',
+      platform: 'openai',
+      account_count: 1,
+      subscription_type: 'standard',
+      codex_models_manifest_config: { enabled: false, account_ids: [], fallback_to_scheduler: false },
+      allow_messages_dispatch: false,
+      exact_model_mappings: [],
+    }
+    groupsAPI.getLiveCapability.mockResolvedValue({ supported: true })
+    groupsAPI.list.mockResolvedValue({ items: [openaiDetail], total: 1, page: 1, page_size: 20, pages: 1 })
+    groupsAPI.getById.mockResolvedValue(openaiDetail)
+    groupsAPI.getAllIncludingInactive.mockResolvedValue([openaiDetail])
+    render(<GroupsView />, { wrapper })
+    await screen.findByText('OpenAI')
+    await user.click(screen.getByRole('button', { name: 'admin.groups.createGroup' }))
+    const dialog = await screen.findByRole('dialog', { name: 'admin.groups.createGroup' })
+    const st = state()
+
+    await act(async () => {
+      st.createForm.name = '   '
+      await st.handleCreateGroup()
+    })
+    expect(appState.showError).toHaveBeenLastCalledWith('admin.groups.nameRequired')
+    await act(async () => {
+      st.createForm.name = 'G'
+      st.createForm.platform = 'openai'
+      st.createForm.profit_control_enabled = true
+      st.createForm.profit_min_margin_percent = 80
+      st.createForm.profit_safety_buffer_percent = 30
+      await st.handleCreateGroup()
+    })
+    expect(appState.showError).toHaveBeenLastCalledWith('admin.groups.profitControl.sumTooHigh')
+    await act(async () => {
+      st.createForm.profit_control_enabled = false
+      st.createForm.profit_min_margin_percent = 0
+      st.createForm.profit_safety_buffer_percent = 0
+      st.createModelAllowlistState.enabled = true
+      await st.handleCreateGroup()
+    })
+    expect(appState.showError).toHaveBeenLastCalledWith('admin.groups.modelAllowlist.emptySelectionError')
+    expect(groupsAPI.create).not.toHaveBeenCalled()
+
+    await act(async () => { await st.toggleLive('create') })
+    expect(st.createForm.allow_live).toBe(true)
+    await act(async () => { await st.toggleLive('create') })
+    expect(st.createForm.allow_live).toBe(false)
+
+    await user.click(within(dialog).getByRole('button', { name: 'common.cancel' }))
+    await user.click(screen.getByRole('button', { name: 'common.edit' }))
+    await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
+    await waitFor(() => expect(st.editForm.name).toBe('OpenAI'))
+    await act(async () => {
+      st.editForm.name = '   '
+      await st.handleUpdateGroup()
+    })
+    expect(appState.showError).toHaveBeenLastCalledWith('admin.groups.nameRequired')
+    await act(async () => {
+      st.editForm.name = 'OpenAI'
+      st.editForm.platform = 'openai'
+      st.editCodexManifestConfig.value = { enabled: true, account_ids: [], fallback_to_scheduler: false }
+      await st.handleUpdateGroup()
+    })
+    expect(appState.showError).toHaveBeenLastCalledWith('admin.groups.codexModelsManifest.selectAtLeastOne')
+    await act(async () => {
+      st.editCodexManifestConfig.value = { enabled: false, account_ids: [], fallback_to_scheduler: false }
+      st.editForm.profit_control_enabled = true
+      st.editForm.profit_min_margin_percent = -1
+      await st.handleUpdateGroup()
+    })
+    expect(appState.showError).toHaveBeenLastCalledWith('admin.groups.profitControl.marginRangeError')
+    groupsAPI.update.mockRejectedValueOnce({ reason: 'GROUP_CONFIGURATION_CHANGED' })
+    await act(async () => {
+      st.editForm.profit_control_enabled = false
+      st.editForm.profit_min_margin_percent = 0
+      await st.handleUpdateGroup()
+    })
+    expect(appState.showError).toHaveBeenLastCalledWith('billingRates.editConflict')
+    expect(groupsAPI.update).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      st.editingGroup.value = null
+      await st.handleUpdateGroup()
+    })
   }, 20_000)
 })

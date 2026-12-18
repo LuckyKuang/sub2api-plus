@@ -402,6 +402,58 @@ describe('channel list controls and edit interactions', () => {
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining('admin.channels.noGroupsSelected')))
     expect(channelsAPI.create).not.toHaveBeenCalled()
   })
+
+  it('splits multi-model pricing rules, resolves references after failures and removes card rules', async () => {
+    const priced = (model: string) => ({
+      model, matched_model: model, platform: 'openai', status: 'priced', source: 'release_catalog', reason_code: '',
+      pricing: {
+        platform: 'openai', models: [model], billing_mode: 'token', input_price: 1e-6, output_price: 2e-6,
+        cache_write_price: null, cache_write_1h_price: null, cache_write_12h_price: null, cache_read_price: null,
+        fast_multiplier: null, flex_multiplier: null, reasoning_effort_multipliers: null, image_input_price: null,
+        image_output_price: null, per_request_price: null, intervals: [],
+      },
+    })
+    channelsAPI.getModelDefaultPricing.mockImplementation(async (platform: string, model: string) => {
+      if (model === 'm3') throw new Error('lookup unavailable')
+      return priced(model)
+    })
+    const user = userEvent.setup()
+    render(<ChannelsView />, { wrapper })
+    await screen.findByText('Existing')
+    await user.click(screen.getByRole('button', { name: 'admin.channels.createChannel' }))
+    await user.type(screen.getByRole('textbox', { name: 'admin.channels.form.name' }), 'Split channel')
+    await chooseOpenAIGroup(user)
+    await user.click(screen.getByRole('button', { name: 'common.add admin.channels.form.modelPricing' }))
+    const modelsInput = await screen.findByPlaceholderText('admin.channels.form.modelsPlaceholder')
+    fireEvent.paste(modelsInput, { clipboardData: { getData: () => 'm1\nm2\nm3' } })
+    await waitFor(() => expect(channelsAPI.getModelDefaultPricing).toHaveBeenCalledWith('openai', 'm2'))
+    expect(channelsAPI.getModelDefaultPricing).toHaveBeenCalledWith('openai', 'm3')
+    expect(await screen.findAllByText('m2')).not.toHaveLength(0)
+    expect(screen.getAllByText('m3').length).toBeGreaterThan(0)
+    const m3Card = screen.getAllByText('m3').map(element => element.closest('.rounded-lg.border')).find(Boolean) as HTMLElement
+    fireEvent.click(within(m3Card).getAllByRole('button')[0]!)
+    await waitFor(() => expect(screen.queryByText('m3')).not.toBeInTheDocument())
+
+    await user.click(screen.getByRole('button', { name: 'common.add admin.channels.form.accountStatsPricingRules' }))
+    await user.click(screen.getByRole('button', { name: 'common.add admin.channels.form.ruleModelPricing' }))
+    const ruleInputs = screen.getAllByPlaceholderText('admin.channels.form.modelsPlaceholder')
+    const ruleModelsInput = ruleInputs[ruleInputs.length - 1]!
+    fireEvent.paste(ruleModelsInput, { clipboardData: { getData: () => 'r1\nr2' } })
+    await waitFor(() => expect(channelsAPI.getModelDefaultPricing).toHaveBeenCalledWith('openai', 'r2'))
+    expect(await screen.findAllByText('r2')).not.toHaveLength(0)
+    const r2Card = screen.getAllByText('r2').map(element => element.closest('.rounded-lg.border')).find(Boolean) as HTMLElement
+    fireEvent.click(within(r2Card).getAllByRole('button')[0]!)
+    await waitFor(() => expect(screen.queryByText('r2')).not.toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'common.create' }))
+    await waitFor(() => expect(channelsAPI.create).toHaveBeenCalled())
+    expect(channelsAPI.create.mock.calls[0]![0].model_pricing).toEqual(expect.arrayContaining([
+      expect.objectContaining({ models: ['m1'] }),
+      expect.objectContaining({ models: ['m2'], input_price: 1e-6 }),
+    ]))
+    expect(channelsAPI.create.mock.calls[0]![0].account_stats_pricing_rules[0].pricing).toEqual(expect.arrayContaining([
+      expect.objectContaining({ models: ['r1'] }),
+    ]))
+  })
 })
 
 function deferredChannel() {

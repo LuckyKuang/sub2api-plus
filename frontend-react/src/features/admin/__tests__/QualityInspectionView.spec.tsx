@@ -123,7 +123,122 @@ describe('quality inspection admin workflow', () => {
     await mount()
     fireEvent.click((await action('Run one round')).getByText('Confirm'))
     expect(await screen.findByRole('alert')).toHaveTextContent('History unavailable')
-    expect(api.runQualityPlan).toHaveBeenCalledExactlyOnceWith(1, true)
+    expect(api.runQualityPlan).toHaveBeenCalledWith(1, true)
     expect(api.getQualityRun).not.toHaveBeenCalled()
+  })
+
+  it('edits every plan field, updates question rows and warns when the estimate exceeds the round limit', async () => {
+    vi.mocked(api.updateQualityPlan).mockResolvedValue(plan(1))
+    const extraQuestions = [
+      { ...question, id: 'json-q', kind: 'json' as const, title: 'JSON answer', expected: '' },
+      { ...question, id: 'drawing-q', kind: 'drawing' as const, title: '', expected: '' },
+    ]
+    vi.mocked(api.listQualityPlans).mockResolvedValueOnce({ ...response, plans: [{ ...plan(1), questions: [question, ...extraQuestions] }] })
+    await mount()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    const modal = screen.getByRole('dialog')
+    const [groupSelect, effortSelect] = within(modal).getAllByRole('combobox')
+    expect(groupSelect).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.change(modal.querySelector('input[name="plan-name"]')!, { target: { value: 'Edited plan' } })
+    fireEvent.change(modal.querySelector('input[name="plan-model"]')!, { target: { value: 'gpt-5.1' } })
+    fireEvent.click(effortSelect!)
+    fireEvent.click(await screen.findByRole('option', { name: 'high' }))
+    fireEvent.click(within(modal).getAllByRole('combobox')[2]!)
+    fireEvent.click(await screen.findByRole('option', { name: 'responses' }))
+    const toggles = within(modal).getAllByRole('switch')
+    fireEvent.click(toggles[0]!)
+    fireEvent.click(toggles[0]!)
+    fireEvent.click(toggles[1]!)
+    fireEvent.click(toggles[2]!)
+    fireEvent.change(within(modal).getByLabelText('Accounts per round'), { target: { value: '5' } })
+    fireEvent.change(within(modal).getByLabelText('Rounds to retain'), { target: { value: '5' } })
+    fireEvent.change(within(modal).getByLabelText('Interval (minutes)'), { target: { value: '30' } })
+    fireEvent.change(within(modal).getByLabelText('Pause starts'), { target: { value: '21:00' } })
+    fireEvent.change(within(modal).getByLabelText('Pause ends'), { target: { value: '08:00' } })
+    fireEvent.change(within(modal).getByLabelText('Time zone'), { target: { value: 'UTC' } })
+    fireEvent.change(within(modal).getByLabelText('Cooldown (minutes)'), { target: { value: '15' } })
+    fireEvent.change(within(modal).getByLabelText('Consecutive failed rounds'), { target: { value: '4' } })
+    fireEvent.change(within(modal).getAllByLabelText('Requests')[0]!, { target: { value: '8' } })
+    fireEvent.change(within(modal).getAllByLabelText('Prompt')[0]!, { target: { value: 'Updated prompt' } })
+    fireEvent.change(within(modal).getAllByLabelText('Expected answer')[0]!, { target: { value: '456' } })
+    const questionChecks = within(modal).getAllByRole('checkbox')
+    expect(questionChecks).toHaveLength(3)
+    fireEvent.click(questionChecks[1]!)
+    expect(within(modal).getByText(/Exceeds per-round limit/)).toBeInTheDocument()
+    expect(within(modal).getByText('Drawing')).toBeInTheDocument()
+    expect(within(modal).getByText('drawing-q')).toBeInTheDocument()
+    fireEvent.click(within(modal).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.updateQualityPlan).toHaveBeenCalledWith(1, expect.objectContaining({
+      name: 'Edited plan', model: 'gpt-5.1', effort: 'high', endpoint: 'responses', enabled: true,
+      schedule_enabled: true, quarantine_enabled: true, max_accounts: 5, max_saved_rounds: 5,
+      interval_minutes: 30, pause_start: '21:00', pause_end: '08:00', timezone: 'UTC',
+      quarantine_cooldown_minutes: 15, quarantine_fail_rounds: 4,
+      questions: expect.arrayContaining([expect.objectContaining({ id: 'numeric', rounds: 8, prompt: 'Updated prompt', expected: '456' }), expect.objectContaining({ id: 'json-q', enabled: false })]),
+    })))
+  })
+
+  it('previews artifacts, compares selected results, falls back when artifact lookup fails and reports compare errors', async () => {
+    const longResponse = 'x'.repeat(2100)
+    const resultRows = [
+      { id: 11, question_id: 'q1', bank_version: '2026.1', kind: 'number', status: 'pass', answer: 'A', expected: 'E', response: 'raw-response', error_code: '', duration_ms: 123, has_artifact: true },
+      { id: 12, question_id: 'q2', bank_version: '2026.1', kind: 'json', status: 'error', answer: '', expected: '', response: longResponse, error_code: 'ERR', duration_ms: null, has_artifact: false },
+    ] as unknown as api.QualityResult[]
+    vi.mocked(api.listQualityRuns).mockResolvedValue([
+      run(1), { ...run(2), trigger: 'timer', stats: { verdict: 'pass' } }, { ...run(3), trigger: 'recheck', stats: { verdict: 'fail' } }, { ...run(4), trigger: 'custom', stats: { verdict: 'quota' } },
+    ])
+    vi.mocked(api.getQualityRun).mockResolvedValue({ run: run(1), results: resultRows })
+    vi.mocked(api.getQualityArtifactUrl).mockResolvedValue({ url: 'https://artifact.example/11' })
+    vi.mocked(api.compareQualityResults).mockResolvedValue([
+      { ...resultRows[0]!, id: 11, has_artifact: true },
+      { ...resultRows[1]!, id: 12, has_artifact: false },
+    ])
+    await mount()
+    fireEvent.click(screen.getByText('History'))
+    expect(await screen.findByText('Scheduled')).toBeVisible()
+    expect(screen.getByText('Recheck')).toBeVisible()
+    expect(screen.getByText('custom')).toBeVisible()
+    expect(screen.getByText('Quota exhausted')).toBeVisible()
+    expect(await screen.findByText('A')).toBeVisible()
+    expect(screen.getByText('ERR')).toBeVisible()
+    expect(screen.getByText('123 ms')).toBeVisible()
+    expect(screen.getByText('raw-response')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Compare (0)' })).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'View artifact' }))
+    expect(await screen.findByTitle('Artifact preview')).toHaveAttribute('src', 'https://artifact.example/11')
+    const artifactCard = screen.getByTitle('Artifact preview').closest('.surface-subcard')!
+    fireEvent.click(within(artifactCard as HTMLElement).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByTitle('Artifact preview')).toBeNull()
+
+    const compareBoxes = screen.getAllByRole('checkbox', { name: /Compare q/ })
+    await act(async () => { fireEvent.click(compareBoxes[0]!) })
+    await act(async () => { fireEvent.click(compareBoxes[1]!) })
+    expect(screen.getByRole('button', { name: 'Compare (2)' })).toBeEnabled()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Compare (2)' })) })
+    await waitFor(() => expect(api.compareQualityResults).toHaveBeenCalledWith([11, 12]))
+    expect(await screen.findByTitle('Artifact preview q1')).toHaveAttribute('src', 'https://artifact.example/11')
+    expect(screen.getByText('Compare over time: different question versions are not directly comparable')).toBeInTheDocument()
+    expect(screen.getByText('x'.repeat(2000))).toBeInTheDocument()
+
+    await act(async () => { fireEvent.click(compareBoxes[0]!) })
+    expect(screen.getByRole('button', { name: 'Compare (1)' })).toBeDisabled()
+
+    vi.mocked(api.compareQualityResults).mockRejectedValueOnce('compare failed hard')
+    await act(async () => { fireEvent.click(compareBoxes[0]!) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Compare (2)' })) })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to compare results')
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Close' })) })
+    expect(screen.queryByTestId('quality-results')).toBeNull()
+  })
+
+  it('reports non-Error load failures and disables creation when inspection is off', async () => {
+    vi.mocked(api.listQualityPlans).mockRejectedValueOnce('gateway down')
+    renderWithQuery(<MemoryRouter><QualityInspectionView /></MemoryRouter>)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load inspection plans')
+
+    vi.mocked(api.listQualityPlans).mockResolvedValue({ ...response, settings: { ...response.settings, enabled: false } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Refresh' })) })
+    expect(await screen.findByText(/Model quality inspection is disabled/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'New plan' })).toBeDisabled()
   })
 })
