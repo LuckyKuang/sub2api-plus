@@ -805,12 +805,17 @@ func ProvideImageTaskHistoryRetryService(history ImageTaskHistoryRepository, ret
 	return svc
 }
 
-func ProvideImageTaskService(store ImageTaskStore, history ImageTaskHistoryRepository, settings *ImageStorageSettingService, retry *ImageTaskHistoryRetryService) *ImageTaskService {
-	svc := NewImageTaskServiceWithResolver(store, settings.Resolver(), defaultImageTaskTTL, defaultImageTaskExecutionTimeout)
+func ProvideImageTaskService(store ImageTaskStore, history ImageTaskHistoryRepository, settings *ImageStorageSettingService, retry *ImageTaskHistoryRetryService, cfg *config.Config) *ImageTaskService {
+	resultTTL := defaultImageTaskTTL
+	if cfg != nil && cfg.ImageTaskResultTTLSeconds > 0 {
+		resultTTL = time.Duration(cfg.ImageTaskResultTTLSeconds) * time.Second
+	}
+	svc := NewImageTaskServiceWithResolverAndResultTTL(store, settings.Resolver(), defaultImageTaskTTL, defaultImageTaskExecutionTimeout, resultTTL)
 	svc.SetHistoryRepository(history)
 	svc.SetHistoryRetryQueue(retry)
 	svc.StartThumbnailWorker()
 	return svc
+
 }
 
 // ProvideBackupService creates and starts BackupService
