@@ -480,6 +480,7 @@ describe('KeysPage group selector and CC-Switch import', () => {
 
   it('redirects aggregate keys to the editor and imports native keys through CC-Switch with client selection', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false)
     const claudeKey = { ...testKey, key: 'sk-claude-secret', group: { id: 3, name: 'Claude', platform: 'anthropic', rate_multiplier: 2 } }
     const openaiKey = { ...testKey, id: 2, name: 'OpenAI Key', key: 'sk-openai-secret', group: { id: 2, name: 'Standard', platform: 'openai', rate_multiplier: 1 } }
     const aggregate = { ...testKey, id: 3, name: 'Aggregate Key', group_id: null, group: undefined, group_binding_mode: 'all' }
@@ -506,6 +507,7 @@ describe('KeysPage group selector and CC-Switch import', () => {
     await openRowAction('Import to CCS', 'Aggregate Key')
     expect(await screen.findByRole('dialog')).toHaveTextContent('Use API Key')
     expect(open).toHaveBeenCalledTimes(2)
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 120)) })
   })
 
   it('reports a missing protocol handler after focus probing and hides the import action when configured', async () => {
@@ -519,7 +521,7 @@ describe('KeysPage group selector and CC-Switch import', () => {
     first.unmount()
     showError.mockClear()
 
-    open.mockReturnValue(null)
+    open.mockReset().mockImplementation(() => null as Window | null)
     hasFocus.mockReturnValue(true)
     const second = await renderUser(<KeysPage />)
     await screen.findByText('Primary')
