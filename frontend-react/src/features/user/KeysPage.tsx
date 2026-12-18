@@ -1424,9 +1424,12 @@ export default function KeysView() {
                   </div>}
                 {formData.value.group_binding_mode === 'single' && groups.value.find(group => group.id === formData.value.group_id)?.platform === 'composite' ? <NativeAccessFields groupId={formData.value.group_id}
                     baseUrl={publicSettings.value?.api_base_url}
-                    endpoint={formData.value.default_endpoint}
-                    onChange={v => { formData.value.default_endpoint = String(v) }}
+                    conversionEnabled={formData.value.conversion_enabled}
+                    onUpdateConversionEnabled={v => { formData.value.conversion_enabled = !!v }}
                     client={formData.value.default_client}
+                    onUpdateClient={v => { formData.value.default_client = String(v) }}
+                    endpoint={formData.value.default_endpoint}
+                    onUpdateEndpoint={v => { formData.value.default_endpoint = String(v) }}
                     ref={__refSetter(nativeAccessFields)} /> : null}
                 {!showEditModal.value ? <div className="space-y-3">
                     <div className="flex items-center justify-between">

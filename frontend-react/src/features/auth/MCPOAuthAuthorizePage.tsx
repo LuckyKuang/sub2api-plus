@@ -19,7 +19,7 @@ export default function MCPOAuthAuthorizePage() {
   const parse = useCallback((): MCPAuthorization => {
     const allowed = [...REQUIRED, 'scope', 'state']; const values: Record<string, string> = {}
     for (const [key, value] of params) {
-      if (!allowed.includes(key) || value.length > 4096) throw new Error(t('mcp.invalidRequest'))
+      if (!allowed.includes(key) || typeof value !== 'string' || key in values || value.length > 4096) throw new Error(t('mcp.invalidRequest'))
       values[key] = value
     }
     if (REQUIRED.some(key => !values[key]) || values.response_type !== 'code' || values.code_challenge_method !== 'S256' || !/^[A-Za-z0-9_-]{43}$/.test(values.code_challenge) || (values.scope !== undefined && values.scope !== '' && values.scope !== 'mcp')) throw new Error(t('mcp.invalidRequest'))

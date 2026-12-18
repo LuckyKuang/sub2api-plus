@@ -63,7 +63,7 @@ export default function PluginsPage() {
   const configPluginRef = useRef<PluginInstallation | null>(null)
   const sessionRef = useRef<typeof session>(null)
   configPluginRef.current = configPlugin; sessionRef.current = session
-  const bridgeRef = useRef(createPluginBridge(() => {}))
+  const bridgeRef = useRef(createPluginBridge(message => { frameRef.current?.contentWindow?.postMessage(message, '*') }))
   const bridge = bridgeRef.current
   const query = useQuery({ queryKey: ['admin-plugins'], queryFn: pluginsAPI.list })
   const groupsQuery = useQuery({ queryKey: ['admin-plugin-groups'], queryFn: groupsAPI.all, enabled: configPlugin?.plugin_key === 'local.coding-assistant' })

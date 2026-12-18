@@ -42,7 +42,8 @@ export default function RelayPulseMatrix({ rows, coverage, healthMode, showThrou
   const tableRef = useRef<HTMLDivElement>(null)
   const [viewport, setViewport] = useState(() => ({ width: typeof window === 'undefined' ? 1024 : window.innerWidth, height: 0 }))
   const [scrollTop, setScrollTop] = useState(0)
-  const [pendingFocus, setPendingFocus] = useState<{ row: number; column: number } | null>(null)
+  const [pendingFocus, setPendingFocus] = useState<{ row: number; column: number; key: string; start: string } | null>(null)
+  const [focusedCell, setFocusedCell] = useState<{ key: string; row: number; column: number } | null>(null)
   const [headerHeight, setHeaderHeight] = useState(36)
   const [headerWidth, setHeaderWidth] = useState<number | null>(null)
   const [scrollbarWidth, setScrollbarWidth] = useState(0)
@@ -191,23 +192,50 @@ export default function RelayPulseMatrix({ rows, coverage, healthMode, showThrou
   const rowHeight = viewport.width <= 640 ? 48 : 36
   const overscan = 4
   const bodyHeight = alignedRows.length * rowHeight
+  const focusedIndex = focusedCell ? alignedRows.findIndex(entry => entry.key === focusedCell.key) : -1
+  const resolvedFocused = useMemo(() => {
+    if (!focusedCell || !alignedRows.length || !bucketStarts.length) return null
+    const rowIndex = focusedIndex >= 0 ? focusedIndex : Math.min(focusedCell.row, alignedRows.length - 1)
+    const column = Math.min(focusedCell.column, bucketStarts.length - 1)
+    return { rowIndex, column, key: alignedRows[rowIndex]!.key }
+  }, [focusedCell, focusedIndex, alignedRows, bucketStarts.length])
+  const pendingRowIndex = pendingFocus ? alignedRows.findIndex(entry => entry.key === pendingFocus.key) : -1
+  const resolvedPending = useMemo(() => {
+    if (!pendingFocus || pendingRowIndex < 0 || !bucketStarts.length) return null
+    const exactColumn = bucketStarts.indexOf(pendingFocus.start)
+    const column = exactColumn >= 0 ? exactColumn : Math.min(pendingFocus.column, bucketStarts.length - 1)
+    return { rowIndex: pendingRowIndex, column, key: pendingFocus.key, start: bucketStarts[column]! }
+  }, [pendingFocus, pendingRowIndex, bucketStarts])
   const visibleStart = Math.max(0, Math.floor(scrollTop / rowHeight) - overscan)
   const visibleCount = Math.max(1, Math.ceil(Math.max(viewport.height, rowHeight) / rowHeight)) + overscan * 2 + 1
   const visibleEnd = Math.min(alignedRows.length, visibleStart + visibleCount)
   const renderedIndexes = new Set<number>()
   for (let index = visibleStart; index < visibleEnd; index += 1) renderedIndexes.add(index)
-  if (pendingFocus && pendingFocus.row >= 0 && pendingFocus.row < alignedRows.length) renderedIndexes.add(pendingFocus.row)
+  if (resolvedPending) renderedIndexes.add(resolvedPending.rowIndex)
+  if (resolvedFocused) renderedIndexes.add(resolvedFocused.rowIndex)
   const visibleRows = [...renderedIndexes].sort((left, right) => left - right).map(index => ({
     index, entry: alignedRows[index]!, start: index * rowHeight,
   }))
   useLayoutEffect(() => {
     if (!pendingFocus) return
-    if (pendingFocus.row >= rows.length) { setPendingFocus(null); return }
-    const cell = scrollRef.current?.querySelector<HTMLElement>(`[data-index="${pendingFocus.row}"] [data-column="${pendingFocus.column}"]`)
+    if (!resolvedPending) { setPendingFocus(null); return }
+    const cell = scrollRef.current?.querySelector<HTMLElement>(`[data-index="${resolvedPending.rowIndex}"] [data-column="${resolvedPending.column}"]`)
     if (!cell) return
     cell.focus({ preventScroll: true })
+    if (document.activeElement !== cell) return
+    setFocusedCell({ key: resolvedPending.key, row: resolvedPending.rowIndex, column: resolvedPending.column })
     setPendingFocus(null)
-  }, [pendingFocus, scrollTop, viewport.width, viewport.height, rows.length, bucketStarts.length])
+  }, [pendingFocus, resolvedPending, rows.length, viewport.width, viewport.height, scrollTop])
+  useLayoutEffect(() => {
+    if (!focusedCell || pendingFocus) return
+    if (!resolvedFocused) { setFocusedCell(null); return }
+    const cell = scrollRef.current?.querySelector<HTMLElement>(`[data-index="${resolvedFocused.rowIndex}"] [data-column="${resolvedFocused.column}"]`)
+    if (!cell) return
+    if (document.activeElement !== cell) cell.focus({ preventScroll: true })
+    if (resolvedFocused.key !== focusedCell.key || resolvedFocused.rowIndex !== focusedCell.row || resolvedFocused.column !== focusedCell.column) {
+      setFocusedCell({ key: resolvedFocused.key, row: resolvedFocused.rowIndex, column: resolvedFocused.column })
+    }
+  }, [focusedCell, resolvedFocused, pendingFocus])
   const intensity = zoomed ? Math.min(12, Math.round((1 - zoom.span) / 0.08)) : 0
   const pulseMinWidth = useMemo(() => {
     const count = Math.max(1, bucketStarts.length)
@@ -272,6 +300,16 @@ export default function RelayPulseMatrix({ rows, coverage, healthMode, showThrou
     setZoom(viewState?.zoom || resetZoom())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [domainKey])
+  useLayoutEffect(() => {
+    const element = scrollRef.current
+    if (!element || !hasRows) return
+    const maximum = Math.max(0, alignedRows.length * rowHeight - (viewport.height || rowHeight))
+    if (element.scrollTop > maximum) {
+      element.scrollTop = maximum
+      setScrollTop(maximum)
+      saveViewport()
+    }
+  }, [alignedRows.length, rowHeight, viewport.height, hasRows, saveViewport])
   const onMatrixWheel = (event: WheelEvent) => {
     if (!event.ctrlKey) return
     event.preventDefault()
@@ -329,7 +367,7 @@ export default function RelayPulseMatrix({ rows, coverage, healthMode, showThrou
         setScrollTop(nextTop)
       }
     }
-    setPendingFocus({ row: nextRow, column: nextColumn })
+    setPendingFocus({ row: nextRow, column: nextColumn, key: alignedRows[nextRow]!.key, start: bucketStarts[nextColumn]! })
   }
   const onCellKeydown = (event: React.KeyboardEvent, rowIndex: number, column: number) => {
     const columns = bucketStarts.length
@@ -341,11 +379,12 @@ export default function RelayPulseMatrix({ rows, coverage, healthMode, showThrou
     else if (event.key === 'ArrowLeft') nextColumn--
     else if (event.key === 'Home') { nextColumn = 0; if (event.ctrlKey) nextRow = 0 }
     else if (event.key === 'End') { nextColumn = columns - 1; if (event.ctrlKey) nextRow = rows.length - 1 }
-    else if (event.key === 'PageDown') nextRow += Math.max(0, Math.floor((scrollRef.current?.clientHeight || 360) / 36) - 1)
-    else if (event.key === 'PageUp') nextRow -= Math.max(0, Math.floor((scrollRef.current?.clientHeight || 360) / 36) - 1)
-    else if (event.key === 'Tab') {
+    else if (event.key === 'PageDown' || event.key === 'PageUp') {
+      const page = Math.max(1, Math.floor((scrollRef.current?.clientHeight || 360) / (viewport.width <= 640 ? 48 : 36)) - 1)
+      nextRow += event.key === 'PageDown' ? page : -page
+    } else if (event.key === 'Tab') {
       const flat = rowIndex * columns + column + (event.shiftKey ? -1 : 1)
-      if (flat < 0 || flat >= rows.length * columns) return
+      if (flat < 0 || flat >= rows.length * columns) { setFocusedCell(null); return }
       nextRow = Math.floor(flat / columns); nextColumn = flat % columns
     } else if (event.key === 'Escape') { hideTooltip(); return } else return
     event.preventDefault()
@@ -379,7 +418,7 @@ export default function RelayPulseMatrix({ rows, coverage, healthMode, showThrou
             <span className="pulse-axis flex justify-between gap-3"><i className="not-italic">{axisStart}</i><i className="not-italic">{axisEnd}</i></span>
           </div>
         </div>
-        <div ref={scrollRef} className="matrix-scroll max-w-full overflow-auto" style={scrollStyle} onScroll={onScroll}  onBlur={event => { if (!scrollRef.current?.contains(event.relatedTarget as Node | null)) hideTooltip() }}>
+        <div ref={scrollRef} className="matrix-scroll max-w-full overflow-auto" style={scrollStyle} onScroll={onScroll}  onBlur={event => { if (!scrollRef.current?.contains(event.relatedTarget as Node | null)) { setFocusedCell(null); setPendingFocus(null); hideTooltip() } }}>
           <div ref={tableRef} className="matrix-table w-full" style={tableStyle}>
             <div className="matrix-virtual-body relative" style={{ height: `${bodyHeight}px` }}>
               {visibleRows.map(({ entry, index: rowIndex, start }) => <div key={entry.key} data-index={rowIndex} data-row-key={entry.key}
@@ -401,7 +440,7 @@ export default function RelayPulseMatrix({ rows, coverage, healthMode, showThrou
                     onMouseEnter={event => showTooltip(event, slot)}
                     onMouseMove={moveTooltip}
                     onMouseLeave={hideTooltip}
-                    onFocus={event => showTooltip(event, slot)}
+                    onFocus={event => { setFocusedCell({ key: entry.key, row: rowIndex, column }); showTooltip(event, slot) }}
                     onKeyDown={event => onCellKeydown(event, rowIndex, column)}
                     onBlur={hideTooltip} />)}
                 </div>

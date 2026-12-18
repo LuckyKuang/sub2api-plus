@@ -11,7 +11,7 @@ import { useAppStore as useReactAppStore, availableChannelsLayout } from '@/stor
 import { useAuthStore, useUserView } from '@/lib/vueCompatServices'
 import { getLocale } from '@/i18n'
 import { adminSupportContext } from '@/utils/adminSupportContext'
-import { availableChannelCatalogGeneration, cacheAvailableChannelCatalog, invalidateAvailableChannelCatalog, readAvailableChannelCatalog } from '@/utils/availableChannelCatalogCache'
+import { availableChannelCatalogGeneration, cacheAvailableChannelCatalog, invalidateAvailableChannelCatalog, readAvailableChannelCatalog, sessionGeneration } from '@/utils/availableChannelCatalogCache'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { Icon } from '@/components/common/Icon'
 import { PlatformIcon } from '@/components/common/PlatformIcon'
@@ -32,8 +32,14 @@ export default function AvailableChannelsPage({ className }: { className?: strin
     const app = useAppStore()
     const userView = useUserView()
     const SKELETON_COUNT = 9
+    const supportVersion = ref(0)
+    const cacheVersion = ref(0)
+    const stopSupport = adminSupportContext.subscribe(() => { supportVersion.value += 1 })
+    const stopCache = sessionGeneration.subscribe(() => { cacheVersion.value += 1 })
 
     const catalogIdentity = computed(() => {
+      void supportVersion.value
+      void cacheVersion.value
       const actorId = auth.user?.id
       const userId = userView.user?.id
       const support = adminSupportContext.value
@@ -201,6 +207,8 @@ export default function AvailableChannelsPage({ className }: { className?: strin
     }, { immediate: true })
 
     onUnmounted(() => {
+      stopSupport()
+      stopCache()
       ++requestId
       controller?.abort()
       detailController?.abort()

@@ -3151,6 +3151,7 @@ export default function SettingsView(props: any) {
             appStore.showError(
               extractI18nErrorMessage(err, t, "payment.errors", t("common.error")),
             );
+            await loadProviders();
             return;
           }
         }
@@ -4096,6 +4097,7 @@ export default function SettingsView(props: any) {
       if (!deletingProviderId.value) return;
       try {
         await adminAPI.payment.deleteProvider(deletingProviderId.value);
+        deletingProviderId.value = null;
         appStore.showSuccess(t("common.deleted"));
         showDeleteProviderDialog.value = false;
         loadProviders();

@@ -209,7 +209,7 @@ export default function BulkEditKeysModal(props: Props) {
                     {enabled.group_id && groupId.value ? <GroupRateSummary group={quoteFor(groupId.value)}
                         loading={props.quotesLoading}
                         failed={props.quotesFailed}
-                        onClick={() => emit('retryQuotes')} /> : null}
+                        onRetry={() => emit('retryQuotes')} /> : null}
                   </div>
                   <div className="space-y-2">
                     <label className="flex items-center gap-2 text-sm font-medium">
@@ -247,7 +247,7 @@ export default function BulkEditKeysModal(props: Props) {
                             aria-label={t(field.label)}
                             data-test={`${field.key}-input`}
                             value={limits[field.key] === '' ? '' : Number(limits[field.key])}
-                            onChange={($event: any) => { limits[field.key] = toNumber($event.target.value) }} />
+                            onChange={($event: any) => { const raw = ($event.target as HTMLInputElement).value; limits[field.key] = raw === '' ? '' : toNumber(raw) }} />
                           <p className="input-hint">{t('keys.bulkEdit.limitHint')}</p>
                         </div> : null}
                     </div>))}

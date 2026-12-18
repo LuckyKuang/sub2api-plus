@@ -2,6 +2,7 @@
 import { useAdminSettingsStore as useAdminSettingsStoreBase } from '@/stores/adminSettings'
 import { useAppStore as useAppStoreBase } from '@/stores/app'
 import { useAuthStore as useAuthStoreBase } from '@/stores/auth'
+import { useOnboardingStore as useOnboardingStoreBase } from '@/stores/onboarding'
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from '@/lib/vueCompat'
 import i18next from 'i18next'
 import { adminSupportContext } from '@/utils/adminSupportContext'
@@ -105,7 +106,33 @@ export function useIntervalFn(fn: () => void, interval = 1000, immediate = true)
   return { pause, resume, isActive: () => active }
 }
 
-export function useProductAppearance() { /* palette is owned by the React app shell */ }
+// The root owns the palette so body-portalled controls share the page theme.
+// Reference counting also covers overlapping layouts during route transitions.
+const appearanceOwners = new WeakMap<HTMLElement, number>()
+export function useProductAppearance(enabled: () => boolean = () => true) {
+  let owned = false
+  const release = () => {
+    if (!owned) return
+    owned = false
+    const root = document.documentElement
+    const remaining = (appearanceOwners.get(root) ?? 1) - 1
+    if (remaining > 0) appearanceOwners.set(root, remaining)
+    else {
+      appearanceOwners.delete(root)
+      root.removeAttribute('data-product-ui')
+    }
+  }
+  const apply = (value: boolean) => {
+    if (!value) { release(); return }
+    if (owned) return
+    owned = true
+    const root = document.documentElement
+    appearanceOwners.set(root, (appearanceOwners.get(root) ?? 0) + 1)
+    root.setAttribute('data-product-ui', '')
+  }
+  watch(enabled, apply, { immediate: true })
+  onUnmounted(release)
+}
 export function useRouteQuery() { return {} }
 function isClipboardSupported(): boolean {
   return !!navigator.clipboard
@@ -246,8 +273,8 @@ export { getModelsByPlatform } from '@/composables/useModelWhitelist'
 
 export function useOnboardingStore() {
   return {
-    isCurrentStep: (_selector: string) => false,
-    nextStep: (_delay?: number) => {},
+    isCurrentStep: (selector: string) => useOnboardingStoreBase.getState().isCurrentStep(selector),
+    nextStep: (delay?: number) => useOnboardingStoreBase.getState().nextStep(delay),
   }
 }
 
@@ -270,5 +297,5 @@ export function useTableSelection<T>({ rows, getId }: { rows: any; getId: (row: 
   const selectVisible = () => toggleVisible(true)
   return { selectedSet, selectedIds, selectedCount, isSelected, setSelectedIds, select, deselect, toggle, clear, removeMany, allVisibleSelected, toggleVisible, batchUpdate, selectVisible }
 }
-export function useSwipeSelect(_containerRef: any, _adapter: any, _virtualContext?: any) { /* drag selection is a pointer enhancement; React keeps click selection */ }
+export { useSwipeSelect } from '@/composables/useSwipeSelect'
 export { getPersistedPageSize } from '@/composables/usePersistedPageSize'

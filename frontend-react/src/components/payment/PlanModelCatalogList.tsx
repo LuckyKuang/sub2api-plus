@@ -4,6 +4,7 @@ import type { SaleModelCatalog } from '@/types/billingRate'
 import { formatBillingRate } from '@/utils/billingRate'
 import { platformLabel } from '@/utils/platformColors'
 import { formatDateTime } from '@/utils/format'
+import CatalogQuoteDetails from '@/components/channels/CatalogQuoteDetails'
 
 /**
  * The sale model rows shared by the inline and dialog presentations of
@@ -34,6 +35,7 @@ export function PlanModelCatalogList({ catalog }: { catalog: SaleModelCatalog })
           {model.rate_quote && <p className="mt-1 surface-muted">{t(`billingRates.source.${model.rate_quote.source}`)}</p>}
         </div>
       </summary>
+      {openModels.has(model.offer_key) ? <CatalogQuoteDetails className="mt-3" offer={model as never} rateUnavailable={!model.rate_quote} /> : null}
     </details>)}
     {catalog.as_of && <p className="surface-muted">{t('billingRates.asOf', { time: formatDateTime(catalog.as_of) })}</p>}
   </>

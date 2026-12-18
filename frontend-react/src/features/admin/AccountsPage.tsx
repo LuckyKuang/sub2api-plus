@@ -7,6 +7,7 @@ import { AccountStatusIndicator } from '@/components/account/AccountStatusIndica
 import { AccountTodayStatsCell } from '@/components/account/AccountTodayStatsCell'
 import AccountUsageCell from '@/components/account/AccountUsageCell'
 import { fetchAllAccountIds } from '@/utils/accountSelection'
+import { buildAccountUsageRefreshKey, buildGrokUsageRefreshKey } from '@/utils/accountUsageRefresh'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { Icon } from '@/components/common/Icon'
@@ -30,7 +31,8 @@ import { Dialog, ConfirmDialog } from '@/components/common/overlay'
 import { Button, Checkbox, Input, Switch, Textarea } from '@/components/common/primitives'
 import { formatDate, formatDateTime, formatRelativeTime } from '@/utils/format'
 import { ChoiceField, StringMapField } from './formControls'
-import { downloadBlob, JsonBlock, useAdminListCache, useAdminMutation, useAdminQuery, usePageState } from './hooks'
+import { adminQueryKey, downloadBlob, JsonBlock, useAdminListCache, useAdminMutation, useAdminQuery, usePageState } from './hooks'
+import { useQueryClient } from '@tanstack/react-query'
 import type { Column } from './AdminUI'
 import { ProviderOAuthSetup } from './ProviderOAuthSetup'
 import { ADMIN_PROVIDERS, assertCredentialOwner, assertSupportGeneration } from './safety'
@@ -136,6 +138,53 @@ function CompactBadge({ account }: { account: Account }) {
   </div>
 }
 
+function formatSchedulerScore(value: unknown): string {
+  const num = Number(value)
+  if (!Number.isFinite(num)) return '-'
+  return num.toFixed(6).replace(/\.?0+$/, '')
+}
+function formatStickySchedulerScore(score: { sticky_score?: number; sticky_score_infinity?: boolean }): string {
+  if (score.sticky_score_infinity) return '+∞'
+  return formatSchedulerScore(score.sticky_score)
+}
+function shouldReplaceAutoRefreshRow(current: any, next: any) {
+  return current.updated_at !== next.updated_at ||
+    current.oauth_credential_owner !== next.oauth_credential_owner ||
+    current.current_concurrency !== next.current_concurrency ||
+    current.current_window_cost !== next.current_window_cost ||
+    current.active_sessions !== next.active_sessions ||
+    current.schedulable !== next.schedulable ||
+    current.status !== next.status ||
+    current.rate_limit_reset_at !== next.rate_limit_reset_at ||
+    current.overload_until !== next.overload_until ||
+    current.temp_unschedulable_until !== next.temp_unschedulable_until ||
+    buildAccountUsageRefreshKey(current) !== buildAccountUsageRefreshKey(next) ||
+    buildGrokUsageRefreshKey(current) !== buildGrokUsageRefreshKey(next)
+}
+function SchedulerScoreCell({ account }: { account: Account }) {
+  const { t } = useTranslation()
+  const groupRows = Array.isArray(account.scheduler_scores)
+    ? account.scheduler_scores.filter(score => score.group_id != null)
+    : []
+  const rows = groupRows.length ? groupRows : account.scheduler_score ? [{ group_id: null, ...account.scheduler_score }] : []
+  if (!rows.length) return <span className="text-sm surface-muted">-</span>
+  return <div className="flex min-w-[7rem] flex-col gap-0.5 font-mono text-[11px] leading-4">
+    {rows.map((score: any) => {
+      const group = 'group_name' in score && score.group_name
+        ? score.group_name
+        : 'group_id' in score && score.group_id != null ? `#${score.group_id}` : t('admin.accounts.schedulerScore.ungrouped')
+      return <div key={String(score.group_id)} className="flex items-center gap-1 whitespace-nowrap surface-muted"
+        title={`${group} / ${formatSchedulerScore(score.base_score)} / ${formatStickySchedulerScore(score)}`}>
+        <span className="max-w-[4.75rem] truncate surface-muted">{group}</span>
+        <span className="text-gray-300 dark:text-gray-600">/</span>
+        <span>{formatSchedulerScore(score.base_score)}</span>
+        <span className="text-gray-300 dark:text-gray-600">/</span>
+        <span className="text-primary-700 dark:text-primary-300">{formatStickySchedulerScore(score)}</span>
+      </div>
+    })}
+  </div>
+}
+
 export default function AccountsPage() {
   const { t } = useTranslation()
   const pagination = usePageState()
@@ -156,6 +205,8 @@ export default function AccountsPage() {
   const [hiddenColumns, setHiddenColumns] = useState(loadAccountHidden)
   const [autoRefresh, setAutoRefresh] = useState(loadAutoRefresh)
   const [selected, setSelected] = useState<number[]>([])
+  const [selectedAllIds, setSelectedAllIds] = useState<number[] | null>(null)
+  const allResultsSelected = !!selectedAllIds?.length && selectedAllIds.length === selected.length && selectedAllIds.every(id => selected.includes(id))
   const [draft, setDraft] = useState<AccountDraft | null>(null)
   const [editAcc, setEditAcc] = useState<Account | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
@@ -196,7 +247,35 @@ export default function AccountsPage() {
   const filters = { search:appliedSearch, platform, type, status, group, privacy_mode:privacy, sort_by:sort.key, sort_order:sort.order }
   const queryKey = ['admin-accounts', pagination.page, pagination.pageSize, filters, hiddenColumns.has('scheduler_score')] as const
   const accounts = useAdminQuery(queryKey, signal => accountsAPI.list(pagination.page, pagination.pageSize, { ...filters, lite:'1', include_scheduler_score: hiddenColumns.has('scheduler_score') ? '0' : '1' }, { signal }))
-  usePolling(() => accounts.refetch(), autoRefresh.interval_seconds * 1000, autoRefresh.enabled)
+  const queryClient = useQueryClient()
+  const bulkMutationPending = useRef(false)
+  const autoRefreshEtag = useRef<string | null>(null)
+  const autoRefreshFetching = useRef(false)
+  const querySignature = JSON.stringify(queryKey)
+  useEffect(() => { autoRefreshEtag.current = null }, [querySignature])
+  const refreshAccountsIncrementally = async () => {
+    if (autoRefreshFetching.current) return
+    autoRefreshFetching.current = true
+    try {
+      const result = await accountsAPI.listWithEtag(pagination.page, pagination.pageSize, { ...filters, lite: '1', include_scheduler_score: hiddenColumns.has('scheduler_score') ? '0' : '1' }, { etag: autoRefreshEtag.current })
+      if (result.etag) autoRefreshEtag.current = result.etag
+      if (!result.notModified && result.data) {
+        queryClient.setQueryData(adminQueryKey(queryKey), (old: any) => {
+          const currentRows: Account[] = old?.items ?? []
+          const currentByID = new Map(currentRows.map(item => [item.id, item]))
+          const nextRows = result.data!.items ?? []
+          const mergedRows = nextRows.map(nextRow => {
+            const currentRow = currentByID.get(nextRow.id)
+            return !currentRow || shouldReplaceAutoRefreshRow(currentRow, nextRow) ? nextRow : currentRow
+          })
+          return { ...(old ?? {}), ...result.data, items: mergedRows }
+        })
+      }
+    } catch { /* Manual refresh and the next poll report availability. */ } finally {
+      autoRefreshFetching.current = false
+    }
+  }
+  usePolling(() => refreshAccountsIncrementally(), autoRefresh.interval_seconds * 1000, autoRefresh.enabled)
   useEffect(() => { try { localStorage.setItem('account-table-sort', JSON.stringify(sort)) } catch { /* Preferences are optional. */ } }, [sort])
   useEffect(() => { try { localStorage.setItem('account-filter-values', JSON.stringify({ platform, status })) } catch { /* Preferences are optional. */ } }, [platform, status])
   useEffect(() => { try { localStorage.setItem('account-hidden-columns', JSON.stringify([...hiddenColumns])); localStorage.setItem('account-hidden-columns-version', 'scheduler-score-hidden-by-default') } catch { /* Preferences are optional. */ } }, [hiddenColumns])
@@ -206,6 +285,16 @@ export default function AccountsPage() {
     return () => window.clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchInput])
+  useEffect(() => {
+    if (!menu.show) return
+    const onScroll = (event: Event) => {
+      const target = event.target as Element | null
+      if (target?.closest?.('.action-menu-content')) return
+      setMenu({ show: false, acc: null, rect: null })
+    }
+    window.addEventListener('scroll', onScroll, true)
+    return () => window.removeEventListener('scroll', onScroll, true)
+  }, [menu.show])
   useEffect(() => {
     const outside = (event: MouseEvent) => {
       const target = event.target as Node
@@ -242,11 +331,32 @@ export default function AccountsPage() {
   const resetQuotaMutation = useAdminMutation({ mutate: (account: Account) => accountsAPI.resetAccountQuota(account.id), successMessage: t('common.success'), onSuccess: () => void refresh() })
   const setPrivacyMutation = useAdminMutation({ mutate: (account: Account) => accountsAPI.setPrivacy(account.id), onSuccess: (updated: Account) => { const mode = typeof updated.extra?.privacy_mode === 'string' ? updated.extra.privacy_mode : ''; if (updated.platform === 'openai' && mode === 'training_off') useAppStore.getState().showSuccess(t('admin.accounts.privacyTrainingOff')); else if (updated.platform === 'antigravity' && mode === 'privacy_set') useAppStore.getState().showSuccess(t('admin.accounts.privacyAntigravitySet')); else useAppStore.getState().showError(t('admin.accounts.privacyFailed')); void refresh() }, onError: (err: any) => { useAppStore.getState().showError(err?.message || t('admin.accounts.privacyFailed')) } })
   const createSparkShadowMutation = useAdminMutation({ mutate: (account: Account) => accountsAPI.createSparkShadow(account.id, { name: `${account.name} (Spark)` }), successMessage: t('admin.accounts.createSparkShadowSuccess'), onSuccess: () => { setShowSparkShadow(false); setSparkShadowAcc(null); void refresh() } })
-  const refreshCredentials = useAdminMutation({ mutate: (account: Account) => accountsAPI.refreshCredentials(account.id), successMessage: t('adminConsole.credentialsRefreshed', { defaultValue: 'Credentials refreshed' }), onSuccess: () => void refresh() })
+  const refreshCredentials = useAdminMutation({ mutate: (account: Account) => accountsAPI.refreshCredentials(account.id), successMessage: t('adminConsole.credentialsRefreshed', { defaultValue: 'Credentials refreshed' }), onSuccess: result => {
+    if (result && 'warning' in result && result.warning) useAppStore.getState().showWarning(result.message)
+    if (result?.account) {
+      queryClient.setQueryData(adminQueryKey(queryKey), (old: any) => old ? { ...old, items: (old.items || []).map((item: Account) => item.id === result.account.id ? { ...item, ...result.account } : item) } : old)
+    } else void refresh()
+  } })
   const schedulable = useAdminMutation({ mutate: (account: Account) => accountsAPI.setSchedulable(account.id, !account.schedulable), successMessage: t('adminConsole.schedulingUpdated', { defaultValue: 'Scheduling updated' }), onSuccess: () => void refresh() })
   const batchDelete = useAdminMutation({ mutate: (ids: number[]) => accountsAPI.batchDelete(ids), onSuccess: result => { setBatchResult(result); setSelected([]); void refresh() } })
   const batchClear = useAdminMutation({ mutate: (ids: number[]) => accountsAPI.batchClearError(ids), onSuccess: result => { setBatchResult(result); setSelected([]); void refresh() } })
-  const batchRefresh = useAdminMutation({ mutate: (ids: number[]) => accountsAPI.batchRefresh(ids), onSuccess: result => { setBatchResult(result); setSelected([]); void refresh() } })
+  const batchRefresh = useAdminMutation({ mutate: (ids: number[]) => accountsAPI.batchRefresh(ids), onSuccess: (result: any, accountIds: number[]) => {
+    setBatchResult(result)
+    void refresh()
+    if (result.failed > 0) {
+      useAppStore.getState().showToast('error', t('admin.accounts.bulkActions.partialSuccess', { success: result.success, failed: result.failed }))
+      const failedIds: number[] = Array.isArray(result.errors) ? result.errors.map((error: any) => error.account_id).filter((id: unknown) => typeof id === 'number') : []
+      setSelected(failedIds.length ? failedIds : accountIds)
+    } else {
+      useAppStore.getState().showToast('success', t('admin.accounts.bulkActions.refreshTokenSuccess', { count: result.success }))
+      setSelected([]); setSelectedAllIds(null)
+    }
+  } })
+  const runBulkMutation = async (action: () => Promise<unknown>) => {
+    if (bulkMutationPending.current) return
+    bulkMutationPending.current = true
+    try { await action() } catch { /* mutation hook reports failures */ } finally { bulkMutationPending.current = false }
+  }
   const importData = useAdminMutation({ mutate: (data: unknown) => accountsAPI.importData({ data: data as Parameters<typeof accountsAPI.importData>[0]['data'] }), successMessage: t('adminConsole.accountImportCompleted', { defaultValue: 'Account import completed' }), onSuccess: setImportResult })
   const exportData = useAdminMutation({ mutate: (input: { password: string; totp: string }) => accountsAPI.exportData({ password: input.password, totpCode: input.totp || undefined, ...(selected.length ? { ids: selected } : { filters: { search: appliedSearch || undefined, platform: platform || undefined, type: type || undefined, status: status || undefined, sort_by: sort.key, sort_order: sort.order } }), includeProxies: includeProxyOnExport }), successMessage: t('adminConsole.exportDownloaded', { defaultValue: 'Export downloaded' }), onSuccess: payload => { downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), `accounts-export-${Date.now()}.json`); setExporting(false); setPassword(''); setTotp('') } })
   const openExportDialog = async () => {
@@ -385,7 +495,7 @@ export default function AccountsPage() {
     { key:'proxy', header:labels.proxy, render:row => row.proxy?.name ?? proxyList.find(proxy => proxy.id === row.proxy_id)?.name ?? '-' },
     { key:'priority', header:heading('priority'), render:row => save.readOnly ? row.priority :
       <AccountPriorityCell account={row} onUpdated={() => void refresh()} onError={message => useAppStore.getState().showToast('error', message)} /> },
-    { key:'scheduler_score', header:labels.scheduler_score, render:row => row.scheduler_score?.base_score ?? '-' },
+    { key:'scheduler_score', header:labels.scheduler_score, render:row => <SchedulerScoreCell account={row} /> },
     { key:'rate_multiplier', header:heading('rate_multiplier'), render:row => row.rate_multiplier ?? 1 },
     { key:'last_used_at', header:heading('last_used_at'), render:row => row.last_used_at ? formatRelativeTime(row.last_used_at) : t('common.time.never') },
     { key:'created_at', header:heading('created_at'), render:row => formatDateTime(row.created_at) },
@@ -425,14 +535,23 @@ export default function AccountsPage() {
   }
   const [selecting, setSelecting] = useState(false)
   const selectionVersion = useRef(0)
-  useEffect(() => { selectionVersion.current++; setSelecting(false) }, [appliedSearch,platform,type,status,group,privacy,sort])
+  useEffect(() => {
+    selectionVersion.current++
+    setSelecting(false)
+    setSelected([])
+    setSelectedAllIds(null)
+  }, [appliedSearch,platform,type,status,group,privacy,sort,pagination.page,pagination.pageSize])
   const selectAll = async () => {
+    if (selecting || !(accounts.data?.total ?? 0)) return
     const version = ++selectionVersion.current
     const generation = supportRequestGeneration()
     setSelecting(true)
     try {
       const all = await fetchAllAccountIds((page,size,request) => accountsAPI.list(page,size,request), filters)
-      if (version === selectionVersion.current && generation === supportRequestGeneration()) setSelected(all)
+      if (version === selectionVersion.current && generation === supportRequestGeneration()) {
+        setSelected(all)
+        setSelectedAllIds(all)
+      }
     } catch {
       if (version === selectionVersion.current) useAppStore.getState().showToast('error',t('admin.accounts.bulkActions.selectAllFailed'))
     } finally { if (version === selectionVersion.current) setSelecting(false) }
@@ -537,20 +656,20 @@ export default function AccountsPage() {
       <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={async event => { const file = event.target.files?.[0]; event.target.value = ''; if (!file) return; try { const data = JSON.parse(await file.text()); setImportResult(await importData.mutateAsync(data)) } catch (err) { setImportResult({ error: err instanceof Error ? err.message : 'Import failed' }) } }} />
     </>}
     bulkActions={<>
-      <AccountBulkActionsBar selectedIds={selected} totalResults={accounts.data?.total ?? 0} selectingAll={selecting} allResultsSelected={false}
-        onDelete={() => batchDelete.mutate(selected)}
-        onResetStatus={() => batchClear.mutate(selected)}
-        onRefreshToken={() => batchRefresh.mutate(selected)}
+      <AccountBulkActionsBar selectedIds={selected} totalResults={accounts.data?.total ?? 0} selectingAll={selecting} allResultsSelected={allResultsSelected}
+        onDelete={() => void runBulkMutation(() => batchDelete.mutateAsync(selected))}
+        onResetStatus={() => void runBulkMutation(() => batchClear.mutateAsync(selected))}
+        onRefreshToken={() => void runBulkMutation(() => batchRefresh.mutateAsync(selected))}
         onEditSelected={openBulkEditSelected}
         onEditFiltered={() => { void openBulkEditFiltered() }}
-        onClear={() => setSelected([])}
+        onClear={() => { setSelected([]); setSelectedAllIds(null) }}
         onSelectPage={() => setSelected(current => [...new Set([...current, ...rows.map(row => row.id)])])}
         onSelectAllResults={() => void selectAll()}
         onToggleSchedulable={() => { /* bulk scheduling is handled by the bulk editor */ }}
       />
     </>}
     table={<>
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden" aria-busy={accounts.isLoading}>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden" aria-busy={accounts.isLoading || (accounts.isFetching && rows.length > 0)} inert={accounts.isLoading || (accounts.isFetching && rows.length > 0) || undefined}>
           <RecordDataTable<Account>
             columns={visibleRecordColumns as any}
             data={rows}

@@ -1,12 +1,41 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { adminAPI } from '@/api/admin'
 import { useAuthStore } from '@/stores/auth'
 import { Select, type SelectOption } from '@/components/common/Select'
 import { Icon } from '@/components/common/Icon'
+import { Portal } from '@/components/common/overlay'
 import { COMMON_ERROR_STATUS_CODES } from '@/utils/errorBadges'
 import type { SimpleApiKey, SimpleUser } from '@/api/admin/usage'
 import './usageFilters.css'
+
+function useFixedDropdownStyle(anchor: RefObject<HTMLDivElement | null>, open: boolean) {
+  const [style, setStyle] = useState<CSSProperties | undefined>(undefined)
+  useEffect(() => {
+    if (!open) { setStyle(undefined); return }
+    const update = () => {
+      const rect = anchor.current?.getBoundingClientRect()
+      if (!rect) return
+      const gutter = 12
+      const gap = 6
+      const width = Math.min(Math.max(rect.width, 240), window.innerWidth - gutter * 2)
+      const below = Math.max(0, window.innerHeight - rect.bottom - gap - gutter)
+      const above = Math.max(0, rect.top - gap - gutter)
+      const upward = below < 160 && above > below
+      setStyle({
+        position: 'fixed', margin: 0, width: `${width}px`, right: 'auto',
+        left: `${Math.max(gutter, Math.min(rect.left, window.innerWidth - width - gutter))}px`,
+        ...(upward ? { bottom: `${window.innerHeight - rect.top + gap}px` } : { top: `${rect.bottom + gap}px` }),
+        maxHeight: `${Math.min(240, upward ? above : below)}px`,
+      })
+    }
+    update()
+    window.addEventListener('resize', update)
+    window.addEventListener('scroll', update, true)
+    return () => { window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true) }
+  }, [anchor, open])
+  return style
+}
 
 type UsageFilterMode = 'usage' | 'errors' | 'ranking'
 type Filters = Record<string, any>
@@ -237,6 +266,7 @@ export function UsageFilters({
     const onDocumentClick = (event: MouseEvent) => {
       const target = event.target as Node | null
       if (!target) return
+      if (target instanceof Element && target.closest('[data-testid="usage-user-options"], [data-testid="usage-api-key-options"], [data-testid="usage-account-options"]')) return
       if (!(userSearchRef.current?.contains(target))) setShowUserDropdown(false)
       if (!(apiKeySearchRef.current?.contains(target))) setShowApiKeyDropdown(false)
       if (!(accountSearchRef.current?.contains(target))) setShowAccountDropdown(false)
@@ -244,6 +274,9 @@ export function UsageFilters({
     document.addEventListener('click', onDocumentClick)
     return () => { document.removeEventListener('click', onDocumentClick); clearPendingUserSearch() }
   }, [])
+  const userDropdownStyle = useFixedDropdownStyle(userSearchRef, workspace && showUserDropdown)
+  const apiKeyDropdownStyle = useFixedDropdownStyle(apiKeySearchRef, workspace && showApiKeyDropdown)
+  const accountDropdownStyle = useFixedDropdownStyle(accountSearchRef, workspace && showAccountDropdown)
 
   useEffect(() => {
     void adminAPI.groups.list(1, 1000).then(res => {
@@ -268,6 +301,37 @@ export function UsageFilters({
 
   const selectField = (key: string) => (value: unknown) => patch({ [key]: value === null ? undefined : value })
 
+  const userOptions = showUserDropdown && (userResults.length > 0 || userKeyword) ? <div
+    className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-lg border shadow-lg surface-panel"
+    style={workspace ? userDropdownStyle : undefined}
+    data-testid="usage-user-options" onClick={event => event.stopPropagation()}>
+    {userResults.map(user => <button key={user.id} type="button" onClick={() => void selectUser(user)}
+      className="w-full px-4 py-2 text-left hover:surface-hover surface-control">
+      <span>{user.email}{user.deleted ? <span className="ml-1 text-xs surface-muted">（{t('admin.usage.userDeletedBadge')}）</span> : null}</span>
+      <span className="ml-2 text-xs surface-muted">#{user.id}</span>
+    </button>)}
+  </div> : null
+  const apiKeyOptions = showApiKeyDropdown && apiKeyResults.length > 0 ? <div
+    className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-lg border shadow-lg surface-panel"
+    style={workspace ? apiKeyDropdownStyle : undefined}
+    data-testid="usage-api-key-options" onClick={event => event.stopPropagation()}>
+    {apiKeyResults.map(key => <button key={key.id} type="button" onClick={() => selectApiKey(key)}
+      className="w-full px-4 py-2 text-left hover:surface-hover surface-control">
+      <span className="truncate">{key.name || `#${key.id}`}</span>
+      <span className="ml-2 text-xs surface-muted">#{key.id}</span>
+    </button>)}
+  </div> : null
+  const accountOptions = showAccountDropdown && (accountResults.length > 0 || accountKeyword) ? <div
+    className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-lg border shadow-lg surface-panel"
+    style={workspace ? accountDropdownStyle : undefined}
+    data-testid="usage-account-options" onClick={event => event.stopPropagation()}>
+    {accountResults.map(account => <button key={account.id} type="button" onClick={() => selectAccount(account)}
+      className="w-full px-4 py-2 text-left hover:surface-hover surface-control">
+      <span className="truncate">{account.name}</span>
+      <span className="ml-2 text-xs surface-muted">#{account.id}</span>
+    </button>)}
+  </div> : null
+
   return <div className={[workspace ? 'usage-workspace-filters' : '', className].filter(Boolean).join(' ')}>
     <div className="usage-filter-layout filter-bar">
       <div className="usage-filter-fields filter-bar--inline">
@@ -281,15 +345,7 @@ export function UsageFilters({
             {filters.user_id ? <button type="button" onClick={clearUser}
               className="absolute right-2 top-1/2 -translate-y-1/2 surface-control surface-muted" aria-label="Clear user filter">✕</button> : null}
           </div>
-          {showUserDropdown && (userResults.length > 0 || userKeyword) ? <div
-            className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-lg border shadow-lg surface-panel"
-            data-testid="usage-user-options" onClick={event => event.stopPropagation()}>
-            {userResults.map(user => <button key={user.id} type="button" onClick={() => void selectUser(user)}
-              className="w-full px-4 py-2 text-left hover:surface-hover surface-control">
-              <span>{user.email}{user.deleted ? <span className="ml-1 text-xs surface-muted">（{t('admin.usage.userDeletedBadge')}）</span> : null}</span>
-              <span className="ml-2 text-xs surface-muted">#{user.id}</span>
-            </button>)}
-          </div> : null}
+          {workspace && userOptions ? <Portal>{userOptions}</Portal> : userOptions}
         </div>
 
         <div ref={apiKeySearchRef} className="usage-filter-dropdown filter-field relative">
@@ -302,15 +358,7 @@ export function UsageFilters({
             {filters.api_key_id ? <button type="button" onClick={onClearApiKey}
               className="absolute right-2 top-1/2 -translate-y-1/2 surface-control surface-muted" aria-label="Clear API key filter">✕</button> : null}
           </div>
-          {showApiKeyDropdown && apiKeyResults.length > 0 ? <div
-            className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-lg border shadow-lg surface-panel"
-            data-testid="usage-api-key-options" onClick={event => event.stopPropagation()}>
-            {apiKeyResults.map(key => <button key={key.id} type="button" onClick={() => selectApiKey(key)}
-              className="w-full px-4 py-2 text-left hover:surface-hover surface-control">
-              <span className="truncate">{key.name || `#${key.id}`}</span>
-              <span className="ml-2 text-xs surface-muted">#{key.id}</span>
-            </button>)}
-          </div> : null}
+          {workspace && apiKeyOptions ? <Portal>{apiKeyOptions}</Portal> : apiKeyOptions}
         </div>
 
         <div className="filter-field">
@@ -329,15 +377,7 @@ export function UsageFilters({
             {filters.account_id ? <button type="button" onClick={clearAccount}
               className="absolute right-2 top-1/2 -translate-y-1/2 surface-control surface-muted" aria-label="Clear account filter">✕</button> : null}
           </div>
-          {showAccountDropdown && (accountResults.length > 0 || accountKeyword) ? <div
-            className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-lg border shadow-lg surface-panel"
-            data-testid="usage-account-options" onClick={event => event.stopPropagation()}>
-            {accountResults.map(account => <button key={account.id} type="button" onClick={() => selectAccount(account)}
-              className="w-full px-4 py-2 text-left hover:surface-hover surface-control">
-              <span className="truncate">{account.name}</span>
-              <span className="ml-2 text-xs surface-muted">#{account.id}</span>
-            </button>)}
-          </div> : null}
+          {workspace && accountOptions ? <Portal>{accountOptions}</Portal> : accountOptions}
         </div>
 
         <button type="button"

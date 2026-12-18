@@ -630,13 +630,13 @@ export default function AsyncImageView(rawProps: Props) {
                             disabled={loadingTasks.value}
                             searchable={false}
                             data-testid="async-image-platform-filter"
-                            aria-label={t('asyncImage.filters.allPlatforms')}
+                            ariaLabel={t('asyncImage.filters.allPlatforms')}
                                                         value={filters.platform}
                             onChange={(v: any) => { filters.platform = v; applyFilters() }} />
                         </div>
                         <div className="filter-field">
                           <Select options={modelFilterOptions.value}
-                            aria-label={t('asyncImage.filters.modelPlaceholder')}
+                            ariaLabel={t('asyncImage.filters.modelPlaceholder')}
                             data-testid="async-image-model-filter"
                                                         value={filters.model}
                             onChange={(v: any) => { filters.model = v; applyFilters() }} />
@@ -646,7 +646,7 @@ export default function AsyncImageView(rawProps: Props) {
                             disabled={loadingTasks.value}
                             searchable={false}
                             data-testid="async-image-status-filter"
-                            aria-label={t('asyncImage.filters.allStatuses')}
+                            ariaLabel={t('asyncImage.filters.allStatuses')}
                                                         value={filters.status}
                             onChange={(v: any) => { filters.status = v; applyFilters() }} />
                         </div>
@@ -700,10 +700,10 @@ export default function AsyncImageView(rawProps: Props) {
                           onClick={() => openTask(row)}><Icon name="eye" size="sm" /></button>
                         {canDeleteTask(row) ? <button className="icon-button icon-button-danger"
                             type="button"
-                            disabled={deletingTaskId.value === row.task_id}
+                            disabled={deletingTaskId.value === row.task_id || supportMode.value}
                             title={t('asyncImage.actions.delete')}
                             data-testid={`delete-task-${row.task_id}`}
-                            onClick={() => deleteTarget.value = row}>
+                            onClick={() => { if (!supportMode.value) deleteTarget.value = row }}>
                             <Icon className={cls(deletingTaskId.value === row.task_id ? 'animate-spin' : '')}
                               name={deletingTaskId.value === row.task_id ? 'refresh' : 'trash'}
                               size="sm" />

@@ -310,7 +310,10 @@ export function useSetup<T extends Record<string, any>>(setupFn: (props: any) =>
       activeWatcher = previousWatcher
     }
 
-    const languageChanged = () => ctx.schedule()
+    const languageChanged = () => {
+      for (const watcher of ctx.watchers) scheduleWatcher(watcher)
+      ctx.schedule()
+    }
     i18next.on?.('languageChanged' as any, languageChanged)
     ctx.unmounted.push(() => i18next.off?.('languageChanged' as any, languageChanged))
     const prevProps: Record<string, unknown> = { ...(props || {}) }

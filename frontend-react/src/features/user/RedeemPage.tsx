@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { redeemAPI, type RedeemHistoryItem } from '@/api/redeem'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
+import { useSubscriptionStore } from '@/stores/subscriptions'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { formatDateTime } from '@/utils/format'
 import { Icon } from '@/components/common/Icon'
@@ -46,20 +47,51 @@ export default function RedeemPage() {
   const [errorMessage, setErrorMessage] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
+  const [items, setItems] = useState<RedeemHistoryItem[]>([])
+  const [total, setTotal] = useState(0)
+  const [loadingHistory, setLoadingHistory] = useState(true)
   const contactInfo = useAppStore(state => state.cachedPublicSettings?.contact_info)
   const viewport = useRef<HTMLDivElement>(null)
-  const history = useQuery({
-    queryKey: userQueryKey('redeem-history', page, pageSize),
-    queryFn: () => redeemAPI.getHistory(page, pageSize),
-    placeholderData: previous => previous,
-  })
+  const historyRequest = useRef(0)
+  const loadedPage = useRef(1)
+  const loadedPageSize = useRef(20)
+  const pageRef = useRef(page)
+  const pageSizeRef = useRef(pageSize)
+  const mounted = useRef(true)
+  pageRef.current = page
+  pageSizeRef.current = pageSize
   const balances = useQuery({ queryKey: userQueryKey('redeem-group-balances'), queryFn: () => redeemAPI.getGroupBalances() })
-  const loadingHistory = history.isFetching && history.isPlaceholderData || history.isPending
-  const items = history.data?.items ?? []
   const groupBalances = balances.data ?? []
 
-  useEffect(() => { if (history.isError) showToast('error', t('redeem.historyLoadFailed')) }, [history.isError, history.errorUpdatedAt]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!loadingHistory && viewport.current) viewport.current.scrollTop = 0 }, [loadingHistory, page])
+  const fetchHistory = useCallback(async (nextPage: number, nextSize: number) => {
+    const request = ++historyRequest.current
+    setLoadingHistory(true)
+    try {
+      const result = await redeemAPI.getHistory(nextPage, nextSize)
+      if (!mounted.current || request !== historyRequest.current) return
+      setItems(result.items ?? [])
+      setTotal(result.total ?? 0)
+      setPage(nextPage)
+      setPageSize(nextSize)
+      loadedPage.current = nextPage
+      loadedPageSize.current = nextSize
+      if (viewport.current) viewport.current.scrollTop = 0
+    } catch (error) {
+      if (!mounted.current || request !== historyRequest.current) return
+      setPageSize(loadedPageSize.current)
+      setPage(loadedPage.current)
+      showToast('error', t('redeem.historyLoadFailed'))
+      console.error('Failed to fetch history:', error)
+    } finally {
+      if (mounted.current && request === historyRequest.current) setLoadingHistory(false)
+    }
+  }, [showToast, t])
+
+  useEffect(() => {
+    mounted.current = true
+    void fetchHistory(1, 20)
+    return () => { mounted.current = false; historyRequest.current += 1 }
+  }, [fetchHistory])
 
   const redeem = useMutation({
     mutationFn: (value: string) => redeemAPI.redeem(value),
@@ -69,8 +101,16 @@ export default function RedeemPage() {
         console.error('Failed to refresh user after redeem:', error)
         showToast('warning', t('redeem.userRefreshFailed'))
       }
+      if (data.type === 'subscription') {
+        try {
+          await useSubscriptionStore.getState().fetchActiveSubscriptions(true)
+        } catch (error) {
+          console.error('Failed to refresh subscriptions after redeem:', error)
+          showToast('warning', t('redeem.subscriptionRefreshFailed'))
+        }
+      }
       setCode('')
-      setPage(1)
+      await fetchHistory(1, pageSizeRef.current)
       await client.invalidateQueries({ queryKey: ['user'] })
       showToast('success', t('redeem.codeRedeemSuccess'))
     },
@@ -279,7 +319,8 @@ export default function RedeemPage() {
       </div>
     </div>
 
-    <ConsolePagination className="workspace-fixed redeem-history-pagination" total={history.data?.total ?? 0} page={page} pageSize={pageSize}
-      disabled={loadingHistory || submitting} onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(1) }} />
+    <ConsolePagination className="workspace-fixed redeem-history-pagination" total={total} page={page} pageSize={pageSize}
+      disabled={loadingHistory || submitting} onPageChange={next => { void fetchHistory(next, pageSizeRef.current) }}
+      onPageSizeChange={size => { void fetchHistory(1, size) }} />
   </div>
 }

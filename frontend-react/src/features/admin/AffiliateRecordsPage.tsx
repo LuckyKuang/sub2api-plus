@@ -117,6 +117,7 @@ export default function AffiliateRecordsPage({ type }: { type: RecordType }) {
   const state = useRef<{ filters: typeof filters; page: number; pageSize: number; sort: { sort_by: string; sort_order: SortOrder } }>({ filters, page: 1, pageSize: 20, sort: loadInitialSortState() })
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const requestSeq = useRef(0)
+  const overviewSeq = useRef(0)
 
   const loadRecords = useCallback(async () => {
     const { filters: f, page, pageSize, sort } = state.current
@@ -138,7 +139,11 @@ export default function AffiliateRecordsPage({ type }: { type: RecordType }) {
   }, [showError, t, type])
 
   useEffect(() => { void loadRecords() }, [loadRecords])
-  useEffect(() => () => { if (debounceTimer.current) clearTimeout(debounceTimer.current) }, [])
+  useEffect(() => () => {
+    if (debounceTimer.current) clearTimeout(debounceTimer.current)
+    requestSeq.current++
+    overviewSeq.current++
+  }, [])
 
   const reloadFromFirstPage = () => { state.current.page = 1; setPagination(current => ({ ...current, page: 1 })); void loadRecords() }
   const setFilter = (patch: Partial<typeof filters>) => { const next = { ...state.current.filters, ...patch }; state.current.filters = next; setFilters(next) }
@@ -149,11 +154,18 @@ export default function AffiliateRecordsPage({ type }: { type: RecordType }) {
 
   async function openUserOverview(userId: number) {
     if (!userId) return
+    const seq = ++overviewSeq.current
     setOverviewDialog(true); setOverviewLoading(true); setSelectedOverview(null)
-    try { setSelectedOverview(await affiliatesAPI.getUserOverview(userId)) }
-    catch (error) { setOverviewDialog(false); showError(extractI18nErrorMessage(error, t, 'admin.affiliates.errors', t('common.error'))) }
-    finally { setOverviewLoading(false) }
+    try {
+      const data = await affiliatesAPI.getUserOverview(userId)
+      if (seq !== overviewSeq.current) return
+      setSelectedOverview(data)
+    } catch (error) {
+      if (seq !== overviewSeq.current) return
+      setOverviewDialog(false); showError(extractI18nErrorMessage(error, t, 'admin.affiliates.errors', t('common.error')))
+    } finally { if (seq === overviewSeq.current) setOverviewLoading(false) }
   }
+  const closeOverview = () => { overviewSeq.current++; setOverviewDialog(false); setOverviewLoading(false); setSelectedOverview(null) }
 
   const initialSort = useMemo(() => state.current.sort, [])
   return <>
@@ -177,7 +189,7 @@ export default function AffiliateRecordsPage({ type }: { type: RecordType }) {
         sortStorageKey={sortStorageKey} onSortChange={handleSort} />}
       pagination={pagination.total > 0 ? <Pagination total={pagination.total} page={pagination.page} pageSize={pagination.page_size} onPageChange={handlePageChange} onPageSizeChange={handlePageSizeChange} /> : undefined} />
 
-    <Dialog open={overviewDialog} title={t('admin.affiliates.overview.title')} width="normal" onClose={() => setOverviewDialog(false)}>
+    <Dialog open={overviewDialog} title={t('admin.affiliates.overview.title')} width="normal" onClose={closeOverview}>
       {overviewLoading ? <div className="flex justify-center py-8"><div className="h-6 w-6 animate-spin rounded-full border-2 border-primary-500 border-t-transparent" /></div>
         : selectedOverview && <div className="space-y-4">
           <div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-4">

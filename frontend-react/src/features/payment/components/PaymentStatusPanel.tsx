@@ -87,7 +87,7 @@ export function PaymentStatusPanel(props: PaymentStatusPanelProps) {
     const countdownTimer = window.setInterval(() => {
       const value = Math.max(0, Math.floor((deadline - Date.now()) / 1000))
       setRemaining(value)
-      if (value <= 0) { active.current = false; settle('expired'); window.clearInterval(pollTimer) }
+      if (value <= 0) { active.current = false; settle('expired'); window.clearInterval(pollTimer); window.clearInterval(countdownTimer) }
     }, 1000)
     const poll = async () => {
       if (!active.current || pollInFlight || !callbackRef.current.orderId) return

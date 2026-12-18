@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { HelpTooltip } from '@/components/common/HelpTooltip'
@@ -42,9 +42,13 @@ export function BackupConfiguration({ openR2, openEncryption }: { openR2: () => 
   const storageQuery = useQuery({ queryKey: ['admin-backup-s3'], queryFn: async () => storageFields(await backupAPI.getS3Config()) })
   const scheduleQuery = useQuery({ queryKey: ['admin-backup-schedule'], queryFn: async () => scheduleFields(await backupAPI.getSchedule()) })
   const s3 = storageDraft ?? storageQuery.data
-  const schedule = scheduleDraft ?? scheduleQuery.data
+  const schedule = scheduleDraft ?? scheduleQuery.data ?? (scheduleQuery.isError ? scheduleFields({} as BackupScheduleConfig) : undefined)
 
   const report = (error: unknown) => showToast('error', errorMessage(error, t('errors.networkError')))
+  useEffect(() => {
+    if (scheduleQuery.isError) showToast('error', errorMessage(scheduleQuery.error, t('errors.networkError')))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scheduleQuery.isError])
   const test = useMutation({
     mutationFn: (draft: BackupS3Config) => backupAPI.testS3Connection(draft),
     onSuccess: ({ ok, message }) => showToast(ok ? 'success' : 'error', message || t(ok ? 'admin.backup.s3.testSuccess' : 'admin.backup.s3.testFailed')),

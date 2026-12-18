@@ -762,10 +762,13 @@ export default function RiskControlView(props: any) {
       }
     }
 
+    let statusRequestSeq = 0
     async function loadStatus(silent = true) {
+      const seq = ++statusRequestSeq
       statusLoading.value = true
       try {
         const runtimeStatus = await adminAPI.riskControl.getStatus()
+        if (seq !== statusRequestSeq) return
         status.value = runtimeStatus
         if (Array.isArray(runtimeStatus.api_key_statuses)) {
           configForm.api_key_statuses = [...runtimeStatus.api_key_statuses]
@@ -773,11 +776,12 @@ export default function RiskControlView(props: any) {
         }
         mergeEndpointRuntime(runtimeStatus.endpoints)
       } catch (err: unknown) {
+        if (seq !== statusRequestSeq) return
         if (!silent) {
           appStore.showError(extractApiErrorMessage(err, t('admin.riskControl.statusFailed')))
         }
       } finally {
-        statusLoading.value = false
+        if (seq === statusRequestSeq) statusLoading.value = false
       }
     }
 

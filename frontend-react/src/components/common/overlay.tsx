@@ -246,13 +246,15 @@ export function useFloatingPanel({ open, anchorRef, panelRef, align = 'start', m
     const preferredWidth = Math.min(maxWidth, Math.max(minWidth, naturalWidth))
     const width = Math.min(preferredWidth, Math.max(0, right - leftInset))
     const left = align === 'end' ? Math.max(leftInset, Math.min(anchorRight - width, right - width)) : Math.max(leftInset, Math.min(anchorLeft, right - width))
+    const availableWidth = Math.max(0, right - left)
+    const cappedWidth = Math.min(maxWidth, availableWidth)
     const belowTop = anchorTop + anchorRect.height + 4
     const spaceAbove = Math.max(0, anchorTop - topInset - 4)
     const spaceBelow = Math.max(0, bottom - belowTop)
     const placeBelow = panel.offsetHeight <= spaceBelow || spaceBelow >= spaceAbove
     const maxHeight = placeBelow ? spaceBelow : spaceAbove
     const top = placeBelow ? belowTop : anchorTop - 4 - Math.min(panel.offsetHeight, maxHeight)
-    setStyle({ position: 'fixed', left, top, minWidth: width, maxWidth: width, maxHeight, zIndex: 100000020 })
+    setStyle({ position: 'fixed', left, top, minWidth: width, maxWidth: cappedWidth, maxHeight, zIndex: 100000020 })
   }, [open, anchorRef, panelRef, align, minWidth, maxWidth])
   useLayoutEffect(() => {
     if (!open) return

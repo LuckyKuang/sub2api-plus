@@ -103,6 +103,14 @@ export default function SubscriptionsPage() {
 
   useEffect(() => { try { localStorage.setItem('subscription-user-column-mode', userColumnMode) } catch { /* Preferences are optional. */ } }, [userColumnMode])
   useEffect(() => { try { localStorage.setItem('subscription-hidden-columns', JSON.stringify([...hiddenColumns])) } catch { /* Preferences are optional. */ } }, [hiddenColumns])
+  useEffect(() => {
+    const visible = new Set((subscriptions.data?.items ?? []).map(subscription => subscription.id))
+    setSelectedIds(current => {
+      if (current.length === 0) return current
+      const next = current.filter(id => visible.has(id))
+      return next.length === current.length ? current : next
+    })
+  }, [subscriptions.data])
 
   // Filter user search
   const [filterUserKeyword, setFilterUserKeyword] = useState('')

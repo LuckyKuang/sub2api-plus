@@ -6,6 +6,7 @@ import { Portal } from '@/components/common/overlay'
 import { useClipboard } from '@/lib/vueCompatServices'
 import { getPersistedPageSize, setPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { useAppStore } from '@/lib/vueCompatServices'
+import { adminSupportContext } from '@/utils/adminSupportContext'
 import { keysAPI } from '@/api'
 import {
   cancelBatchImageJob,
@@ -227,6 +228,7 @@ export default function BatchImageGuideView(rawProps: Props) {
     const loadingModels = ref(false)
     const showCreateModal = ref(false)
     const showGuideModal = ref(false)
+    const supportMode = computed(() => adminSupportContext.value !== null)
     const currentJob = ref<BatchImageJob | null>(null)
     const selectedBatchId = ref('')
     const selectedBatchApiKeyId = ref(0)
@@ -876,7 +878,7 @@ API 调用规范：
     }
 
     function openCreateModal() {
-      if (!props.canSubmit) return
+      if (!props.canSubmit || supportMode.value) return
       showCreateModal.value = true
       if (!apiKeys.value.length) {
         void loadApiKeys()
@@ -947,7 +949,7 @@ API 调用规范：
     }
 
     async function submitJob() {
-      if (!props.canSubmit || submitting.value) return
+      if (!props.canSubmit || submitting.value || supportMode.value) return
       if (promptDraft.value.trim()) addPromptRow()
       if (!validateForm()) return
       const key = requireApiKey()
@@ -1049,7 +1051,7 @@ API 调用规范：
 
     function canRetry(job: Pick<BatchImageJob, 'status' | 'fail_count'>) {
       const display = 'id' in job ? displayJob(job as BatchImageJob) : job
-      return props.canSubmit && TERMINAL_STATUSES.has(display.status) && display.fail_count > 0
+      return props.canSubmit && !supportMode.value && TERMINAL_STATUSES.has(display.status) && display.fail_count > 0
     }
 
     function isDownloadingJob(batchId: string) {
@@ -1086,11 +1088,11 @@ API 调用规范：
     }
 
     function canDeleteRecord(job: Pick<BatchImageJob, 'status'>) {
-      return TERMINAL_STATUSES.has(job.status)
+      return TERMINAL_STATUSES.has(job.status) && !supportMode.value
     }
 
     async function cancelSelected() {
-      if (!currentJob.value) return
+      if (!currentJob.value || supportMode.value) return
       const key = keyForSelectedBatch() || requireApiKey()
       if (!key) return
       if (!window.confirm(batchImageText('cancelConfirm'))) return
@@ -1225,7 +1227,7 @@ API 调用规范：
     }
 
     async function deleteJob(job: BatchImageJobRow) {
-      if (!canDeleteRecord(job) || deletingBatchId.value) return
+      if (!canDeleteRecord(job) || deletingBatchId.value || supportMode.value) return
       closeMoreMenu()
       const key = apiKeyForJob(job)
       if (!key) return
@@ -1244,7 +1246,7 @@ API 调用规范：
 
     async function deleteSelectedJobs() {
       const rows = selectedRows.value.filter(job => canDeleteRecord(job))
-      if (bulkDeleting.value || rows.length === 0) return
+      if (bulkDeleting.value || rows.length === 0 || supportMode.value) return
       if (!window.confirm(batchImageText('deleteSelectedConfirm'))) return
       bulkDeleting.value = true
       try {
@@ -1910,9 +1912,9 @@ API 调用规范：
       window.removeEventListener('scroll', closePromptPopover, true)
     })
 
-    return { t, applyFilters, filters, resetFilters, refreshPage, openCreateModal, downloadSelectedJobs, deleteSelectedJobs, toggleAllVisible, toggleJobSelection, toggleChildRows, selectJob, defaultTaskName, formatDate, statusBadgeClass, displayJob, statusLabel, costLabel, canDownload, downloadJob, isDownloadingJob, toggleMoreMenu, canRetry, canDeleteRecord, pagination, handlePageChange, handlePageSizeChange, retryFailedJob, deleteJob, promptPopover, cancelPromptPopoverClose, schedulePromptPopoverClose, copyPromptPopover, closeDetail, canCancel, cancelSelected, retrySelected, downloadSelected, hasChildJobs, refreshDetail, itemPreviewKey, detailItemRowClass, isRecoveredOriginalFailure, schedulePromptPopoverOpen, showPromptPopover, itemDisplayStatusBadgeClass, itemDisplayStatusLabel, openImagePreview, itemPreviewUrls, handlePreviewError, loadItemPreview, canLoadItemPreview, itemResultClass, itemResultLabel, closeImagePreview, closeCreateModal, form, submitJob, batchImageText, outputCountOptions, handleReferenceImageFiles, addPromptRow, removeReferenceImageDraft, BATCH_IMAGE_MAX_OUTPUTS_PER_ITEM, BATCH_IMAGE_MAX_OUTPUTS_PER_JOB, removePromptRow, copyInstruction, apiKeyFilterOptions, statusFilterOptions, downloadFilterOptions, loadingJobs, loadingKeys, showGuideModal, selectedJobIds, bulkDownloading, selectedDownloadableRows, bulkDeleting, columns, visibleBatchJobs, allVisibleSelected, someVisibleSelected, expandedParentIds, downloading, openMoreJobId, moreMenuStyle, batchJobs, retryingBatchId, deletingBatchId, currentJob, cancelling, currentDisplayJob, refreshing, loadingItems, items, previewErrorIds, previewLoadingIds, previewImageItem, previewImageUrl, showCreateModal, submitting, loadingModels, parsedItems, promptDraft, selectedApiKey, geminiApiKeys, availableBatchImageModels, modelLoadError, estimatedOutputCount, promptRows, customIdDraft, outputCountDraft, referenceImageDrafts, selectedModelReferenceLimit, agentInstruction }
+    return { t, supportMode, applyFilters, filters, resetFilters, refreshPage, openCreateModal, downloadSelectedJobs, deleteSelectedJobs, toggleAllVisible, toggleJobSelection, toggleChildRows, selectJob, defaultTaskName, formatDate, statusBadgeClass, displayJob, statusLabel, costLabel, canDownload, downloadJob, isDownloadingJob, toggleMoreMenu, canRetry, canDeleteRecord, pagination, handlePageChange, handlePageSizeChange, retryFailedJob, deleteJob, promptPopover, cancelPromptPopoverClose, schedulePromptPopoverClose, copyPromptPopover, closeDetail, canCancel, cancelSelected, retrySelected, downloadSelected, hasChildJobs, refreshDetail, itemPreviewKey, detailItemRowClass, isRecoveredOriginalFailure, schedulePromptPopoverOpen, showPromptPopover, itemDisplayStatusBadgeClass, itemDisplayStatusLabel, openImagePreview, itemPreviewUrls, handlePreviewError, loadItemPreview, canLoadItemPreview, itemResultClass, itemResultLabel, closeImagePreview, closeCreateModal, form, submitJob, batchImageText, outputCountOptions, handleReferenceImageFiles, addPromptRow, removeReferenceImageDraft, BATCH_IMAGE_MAX_OUTPUTS_PER_ITEM, BATCH_IMAGE_MAX_OUTPUTS_PER_JOB, removePromptRow, copyInstruction, apiKeyFilterOptions, statusFilterOptions, downloadFilterOptions, loadingJobs, loadingKeys, showGuideModal, selectedJobIds, bulkDownloading, selectedDownloadableRows, bulkDeleting, columns, visibleBatchJobs, allVisibleSelected, someVisibleSelected, expandedParentIds, downloading, openMoreJobId, moreMenuStyle, batchJobs, retryingBatchId, deletingBatchId, currentJob, cancelling, currentDisplayJob, refreshing, loadingItems, items, previewErrorIds, previewLoadingIds, previewImageItem, previewImageUrl, showCreateModal, submitting, loadingModels, parsedItems, promptDraft, selectedApiKey, geminiApiKeys, availableBatchImageModels, modelLoadError, estimatedOutputCount, promptRows, customIdDraft, outputCountDraft, referenceImageDrafts, selectedModelReferenceLimit, agentInstruction }
   }, props)
-  const { t, applyFilters, filters, resetFilters, refreshPage, openCreateModal, downloadSelectedJobs, deleteSelectedJobs, toggleAllVisible, toggleJobSelection, toggleChildRows, selectJob, defaultTaskName, formatDate, statusBadgeClass, displayJob, statusLabel, costLabel, canDownload, downloadJob, isDownloadingJob, toggleMoreMenu, canRetry, canDeleteRecord, pagination, handlePageChange, handlePageSizeChange, retryFailedJob, deleteJob, promptPopover, cancelPromptPopoverClose, schedulePromptPopoverClose, copyPromptPopover, closeDetail, canCancel, cancelSelected, retrySelected, downloadSelected, hasChildJobs, refreshDetail, itemPreviewKey, detailItemRowClass, isRecoveredOriginalFailure, schedulePromptPopoverOpen, showPromptPopover, itemDisplayStatusBadgeClass, itemDisplayStatusLabel, openImagePreview, itemPreviewUrls, handlePreviewError, loadItemPreview, canLoadItemPreview, itemResultClass, itemResultLabel, closeImagePreview, closeCreateModal, form, submitJob, batchImageText, outputCountOptions, handleReferenceImageFiles, addPromptRow, removeReferenceImageDraft, BATCH_IMAGE_MAX_OUTPUTS_PER_ITEM, BATCH_IMAGE_MAX_OUTPUTS_PER_JOB, removePromptRow, copyInstruction, apiKeyFilterOptions, statusFilterOptions, downloadFilterOptions, loadingJobs, loadingKeys, showGuideModal, selectedJobIds, bulkDownloading, selectedDownloadableRows, bulkDeleting, columns, visibleBatchJobs, allVisibleSelected, someVisibleSelected, expandedParentIds, downloading, openMoreJobId, moreMenuStyle, batchJobs, retryingBatchId, deletingBatchId, currentJob, cancelling, currentDisplayJob, refreshing, loadingItems, items, previewErrorIds, previewLoadingIds, previewImageItem, previewImageUrl, showCreateModal, submitting, loadingModels, parsedItems, promptDraft, selectedApiKey, geminiApiKeys, availableBatchImageModels, modelLoadError, estimatedOutputCount, promptRows, customIdDraft, outputCountDraft, referenceImageDrafts, selectedModelReferenceLimit, agentInstruction } = $s
+  const { t, supportMode, applyFilters, filters, resetFilters, refreshPage, openCreateModal, downloadSelectedJobs, deleteSelectedJobs, toggleAllVisible, toggleJobSelection, toggleChildRows, selectJob, defaultTaskName, formatDate, statusBadgeClass, displayJob, statusLabel, costLabel, canDownload, downloadJob, isDownloadingJob, toggleMoreMenu, canRetry, canDeleteRecord, pagination, handlePageChange, handlePageSizeChange, retryFailedJob, deleteJob, promptPopover, cancelPromptPopoverClose, schedulePromptPopoverClose, copyPromptPopover, closeDetail, canCancel, cancelSelected, retrySelected, downloadSelected, hasChildJobs, refreshDetail, itemPreviewKey, detailItemRowClass, isRecoveredOriginalFailure, schedulePromptPopoverOpen, showPromptPopover, itemDisplayStatusBadgeClass, itemDisplayStatusLabel, openImagePreview, itemPreviewUrls, handlePreviewError, loadItemPreview, canLoadItemPreview, itemResultClass, itemResultLabel, closeImagePreview, closeCreateModal, form, submitJob, batchImageText, outputCountOptions, handleReferenceImageFiles, addPromptRow, removeReferenceImageDraft, BATCH_IMAGE_MAX_OUTPUTS_PER_ITEM, BATCH_IMAGE_MAX_OUTPUTS_PER_JOB, removePromptRow, copyInstruction, apiKeyFilterOptions, statusFilterOptions, downloadFilterOptions, loadingJobs, loadingKeys, showGuideModal, selectedJobIds, bulkDownloading, selectedDownloadableRows, bulkDeleting, columns, visibleBatchJobs, allVisibleSelected, someVisibleSelected, expandedParentIds, downloading, openMoreJobId, moreMenuStyle, batchJobs, retryingBatchId, deletingBatchId, currentJob, cancelling, currentDisplayJob, refreshing, loadingItems, items, previewErrorIds, previewLoadingIds, previewImageItem, previewImageUrl, showCreateModal, submitting, loadingModels, parsedItems, promptDraft, selectedApiKey, geminiApiKeys, availableBatchImageModels, modelLoadError, estimatedOutputCount, promptRows, customIdDraft, outputCountDraft, referenceImageDrafts, selectedModelReferenceLimit, agentInstruction } = $s
   return (
     <>
       <div className={cls("image-task-embedded", props.className)}>
@@ -1951,7 +1953,7 @@ API 调用规范：
                           <Icon className={cls(loadingKeys.value || loadingJobs.value ? 'animate-spin' : '')} name="refresh" size="md" />
                         </button>
                         <button className="btn btn-secondary" type="button" onClick={() => showGuideModal.value = true}><Icon className="mr-2" name="book" size="md" />{" "}{t('batchImage.actions.usageGuide')}</button>
-                        <button className="btn btn-primary" type="button" disabled={!props.canSubmit} onClick={openCreateModal}><Icon className="mr-2" name="plus" size="md" />{" "}{t('batchImage.actions.createJob')}</button>
+                        <button className="btn btn-primary" type="button" disabled={!props.canSubmit || supportMode.value} onClick={openCreateModal}><Icon className="mr-2" name="plus" size="md" />{" "}{t('batchImage.actions.createJob')}</button>
                       </div>
                     </div>
                     {selectedJobIds.value.size ? <div className="surface-subcard flex flex-wrap items-center justify-between gap-3 px-3 py-2">
@@ -1974,7 +1976,7 @@ API 调用规范：
                           </button>
                           <button className="btn btn-secondary btn-sm text-red-600 hover:text-red-700 dark:text-red-400"
                             type="button"
-                            disabled={bulkDeleting.value}
+                            disabled={bulkDeleting.value || supportMode.value}
                             onClick={deleteSelectedJobs}>
                             <Icon className={cls("mr-1.5", bulkDeleting.value ? 'animate-spin' : '')}
                               name={bulkDeleting.value ? 'refresh' : 'trash'}
@@ -2103,7 +2105,7 @@ API 调用规范：
                 footer={<Fragment><div className="flex flex-wrap justify-end gap-3">
                     <button className="btn btn-secondary"
                       type="button"
-                      disabled={!currentJob.value || !canCancel(currentJob.value) || cancelling.value}
+                      disabled={!currentJob.value || !canCancel(currentJob.value) || cancelling.value || supportMode.value}
                       onClick={cancelSelected}>
                       {cancelling.value ? <Icon className="mr-2 animate-spin" name="refresh" size="sm" /> : null}
                       {t('batchImage.actions.cancelJob')}
@@ -2270,7 +2272,7 @@ API 调用规范：
                     <button className="btn btn-secondary" type="button" disabled={submitting.value} onClick={closeCreateModal}>{t('common.cancel')}</button>
                     <button className="btn btn-primary inline-flex min-w-[120px] justify-center"
                       type="button"
-                      disabled={!props.canSubmit || submitting.value || loadingModels.value || (parsedItems.value.length === 0 && !promptDraft.value.trim()) || !selectedApiKey.value || !form.model}
+                      disabled={!props.canSubmit || supportMode.value || submitting.value || loadingModels.value || (parsedItems.value.length === 0 && !promptDraft.value.trim()) || !selectedApiKey.value || !form.model}
                       onClick={submitJob}>
                       {submitting.value ? <Icon className="mr-2 animate-spin" name="refresh" size="sm" /> : null}
                       {submitting.value ? t('common.submitting') : t('batchImage.actions.submitJob')}

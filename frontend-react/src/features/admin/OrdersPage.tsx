@@ -228,8 +228,11 @@ export default function OrdersPage() {
           {field(t('payment.orders.orderId'), '#' + order.id, undefined, 'font-mono text-sm font-medium text-gray-900 dark:text-white')}
           {field(t('payment.orders.orderNo'), order.out_trade_no, 'min-w-0', 'break-all text-sm font-medium text-gray-900 dark:text-white')}
           <div><p className="text-xs surface-muted">{t('payment.orders.status')}</p><OrderStatusBadge status={order.status} /></div>
-          {field(t('payment.orders.amount'), <>{order.order_source === 'redeem' && order.order_type === 'subscription' ? paymentAmountSymbol(order) : creditedAmountSymbol}{order.amount.toFixed(2)}</>, undefined, strong)}
+          {field(t('payment.orders.baseAmount'), <>{paymentAmountSymbol(order)}{(() => { const rate = Number(order.fee_rate) || 0; return (rate > 0 ? order.pay_amount / (1 + rate / 100) : order.pay_amount).toFixed(2) })()}</>, undefined, strong)}
+          {(Number(order.fee_rate) || 0) > 0 && field(t('payment.orders.fee') + ` (${order.fee_rate}%)`, <>{paymentAmountSymbol(order)}{(() => { const rate = Number(order.fee_rate) || 0; return (order.pay_amount - order.pay_amount / (1 + rate / 100)).toFixed(2) })()}</>, undefined, strong)}
           {field(t('payment.orders.payAmount'), <>{paymentAmountSymbol(order)}{order.pay_amount.toFixed(2)}</>, undefined, strong)}
+          {(order.bonus_amount ?? 0) > 0 && field(t('payment.orders.bonusAmount'), <>+{creditedAmountSymbol}{(order.bonus_amount ?? 0).toFixed(2)}</>, undefined, 'text-sm font-medium text-amber-600 dark:text-amber-400')}
+          {((order.order_source === 'redeem' && order.order_type === 'balance') || order.amount !== order.pay_amount || (order.bonus_amount ?? 0) > 0) && field(t('payment.orders.creditedAmount'), <>{creditedAmountSymbol}{order.amount.toFixed(2)}</>, undefined, strong)}
           {field(t('payment.orders.paymentMethod'), t('payment.methods.' + order.payment_type, { defaultValue: order.payment_type }))}
           {field(t('payment.admin.feeRate'), `${order.fee_rate}%`)}
           {field(t('payment.orders.createdAt'), formatOrderDateTime(order.created_at))}

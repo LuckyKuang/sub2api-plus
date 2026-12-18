@@ -23,6 +23,7 @@ export default function BackupPage() {
   const [expireDays, setExpireDays] = useState(14)
   const [records, setRecords] = useState<BackupRecord[]>([])
   const [creating, setCreating] = useState(false)
+  const creatingRef = useRef(false)
   const [restoringId, setRestoringId] = useState('')
   const [parts, setParts] = useState<BackupDownloadResponse['parts']>()
   const [restoreTarget, setRestoreTarget] = useState<BackupRecord | null>(null)
@@ -48,7 +49,7 @@ export default function BackupPage() {
     const timer = setInterval(async () => {
       if (!mounted.current || count++ >= MAX_POLL_COUNT) {
         stopThis()
-        if (mounted.current) { setCreating(false); setRestoringId(''); showToast('warning', t(kind === 'backup' ? 'admin.backup.operations.backupRunning' : 'admin.backup.operations.restoreRunning')) }
+        if (mounted.current) { creatingRef.current = false; setCreating(false); setRestoringId(''); showToast('warning', t(kind === 'backup' ? 'admin.backup.operations.backupRunning' : 'admin.backup.operations.restoreRunning')) }
         return
       }
       try {
@@ -57,7 +58,7 @@ export default function BackupPage() {
         setRecords(previous => previous.map(item => item.id === id ? record : item))
         const done = kind === 'backup' ? record.status === 'completed' || record.status === 'failed' : record.restore_status === 'completed' || record.restore_status === 'failed'
         if (done) {
-          stopThis(); setCreating(false); setRestoringId('')
+          stopThis(); creatingRef.current = false; setCreating(false); setRestoringId('')
           if (kind === 'backup') showToast(record.status === 'completed' ? 'success' : 'error', record.status === 'completed' ? t('admin.backup.operations.backupCreated') : record.error_message || t('admin.backup.operations.backupFailed'))
           else showToast(record.restore_status === 'completed' ? 'success' : 'error', record.restore_status === 'completed' ? t('admin.backup.actions.restoreSuccess') : record.restore_error || t('admin.backup.operations.restoreFailed'))
           void loadBackups()
@@ -94,9 +95,11 @@ export default function BackupPage() {
   }, [pollOperation, replaceRecords, stopPoll, stopRestorePoll])
 
   const create = async () => {
+    if (creatingRef.current) return
+    creatingRef.current = true
     setCreating(true)
     try { const record = await stepUp.run(() => backupAPI.createBackup({ expire_days: expireDays })); if (!mounted.current) return; setRecords(previous => [record, ...previous.filter(item => item.id !== record.id)]); pollOperation('backup', record.id) }
-    catch (error) { setCreating(false); if (!reportStepUpError(error, t, showToast)) showToast(error && typeof error === 'object' && 'status' in error && error.status === 409 ? 'warning' : 'error', errorMessage(error, t('admin.backup.operations.backupFailed'))) }
+    catch (error) { creatingRef.current = false; setCreating(false); if (!reportStepUpError(error, t, showToast)) showToast(error && typeof error === 'object' && 'status' in error && error.status === 409 ? 'warning' : 'error', errorMessage(error, t('admin.backup.operations.backupFailed'))) }
   }
   const download = async (id: string) => {
     try {

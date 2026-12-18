@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useContext, useEffect } from 'react'
+import { UNSAFE_LocationContext } from 'react-router-dom'
 import { prefetchRoute, resetPrefetchState } from '@/app/prefetch'
 
 const adjacency: Record<string, string[]> = {
@@ -15,17 +15,28 @@ const adjacency: Record<string, string[]> = {
   '/profile': ['/dashboard', '/keys'],
 }
 
+function safePrefetch(path: string): void {
+  try {
+    const result = prefetchRoute(path) as unknown
+    if (result && typeof (result as Promise<unknown>).catch === 'function') {
+      void (result as Promise<unknown>).catch(() => undefined)
+    }
+  } catch { /* Prefetch failures must never break navigation. */ }
+}
+
 export function useRoutePrefetch() {
-  const { pathname } = useLocation()
+  const locationContext = useContext(UNSAFE_LocationContext)
+  const pathname = locationContext?.location.pathname ?? ''
   useEffect(() => {
+    if (!locationContext) return
     const paths = adjacency[pathname] ?? []
     if (!paths.length) return
     const idle = (window as Partial<Window>).requestIdleCallback
     const cancel = (window as Partial<Window>).cancelIdleCallback
     let handle: number | undefined
-    if (idle && cancel) handle = idle(() => { for (const path of paths) prefetchRoute(path) }, { timeout: 2000 })
-    else for (const path of paths) prefetchRoute(path)
+    if (idle && cancel) handle = idle(() => { for (const path of paths) safePrefetch(path) }, { timeout: 2000 })
+    else for (const path of paths) safePrefetch(path)
     return () => { if (handle != null) cancel?.(handle) }
-  }, [pathname])
+  }, [locationContext, pathname])
   return { resetPrefetchState }
 }

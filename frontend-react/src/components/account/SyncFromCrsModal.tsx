@@ -101,6 +101,7 @@ export default function SyncFromCrsModal(props: Props) {
     }
 
     const handlePreview = async () => {
+      if (previewing.value) return
       if (!form.base_url.trim() || !form.username.trim() || !form.password.trim()) {
         appStore.showError(t('admin.accounts.syncMissingFields'))
         return
@@ -125,6 +126,7 @@ export default function SyncFromCrsModal(props: Props) {
     }
 
     const handleSync = async () => {
+      if (syncing.value) return
       if (!form.base_url.trim() || !form.username.trim() || !form.password.trim()) {
         appStore.showError(t('admin.accounts.syncMissingFields'))
         return

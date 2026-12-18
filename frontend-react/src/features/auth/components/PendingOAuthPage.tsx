@@ -27,6 +27,7 @@ export function PendingOAuthPage({ provider }: PendingOAuthPageProps) {
   const [password, setPassword] = useState('')
   const [invitationCode, setInvitationCode] = useState('')
   const [needsInvitation, setNeedsInvitation] = useState(false); const [needsAdoption, setNeedsAdoption] = useState(false)
+  const [adoptionRequired, setAdoptionRequired] = useState(false)
   const [adoptName, setAdoptName] = useState(false); const [adoptAvatar, setAdoptAvatar] = useState(false)
   const [suggestedName, setSuggestedName] = useState(''); const [suggestedAvatar, setSuggestedAvatar] = useState('')
   const [totpToken, setTotpToken] = useState(''); const [totpCode, setTotpCode] = useState(''); const [totpError, setTotpError] = useState('')
@@ -40,6 +41,7 @@ export function PendingOAuthPage({ provider }: PendingOAuthPageProps) {
   }
   const clearPending = () => useAuthStore.getState().setPendingAuthSession(null)
   const applyProfile = (result: Completion) => {
+    setAdoptionRequired(!!result.adoption_required)
     setSuggestedName(result.suggested_display_name || ''); setSuggestedAvatar(result.suggested_avatar_url || '')
     setAdoptName(!!result.suggested_display_name); setAdoptAvatar(!!result.suggested_avatar_url)
   }
@@ -75,13 +77,17 @@ export function PendingOAuthPage({ provider }: PendingOAuthPageProps) {
     if (next !== 'none') { setMode(next); setNeedsInvitation(false); setNeedsAdoption(false); setProcessing(false); persist(nextRedirect); return }
     if (result.auth_result === 'pending_session') { setAction('none'); setNeedsInvitation(false); setNeedsAdoption(false); setProcessing(false); persist(nextRedirect); return }
     if (result.adoption_required && (result.suggested_display_name || result.suggested_avatar_url)) { setNeedsAdoption(true); setProcessing(false); persist(nextRedirect); return }
+    if (getOAuthCompletionKind(result) === 'bind') {
+      await finish(result as unknown as Parameters<typeof finish>[0], sanitizeRedirectPath(result.redirect, '/profile'), true)
+      return
+    }
     if (!isOAuthLoginCompletion(result)) throw new Error(t(provider === 'wechat' ? 'auth.oidc.callbackMissingToken' : `auth.${provider}.callbackMissingToken`))
-    await finish(result, nextRedirect, getOAuthCompletionKind(result) === 'bind')
+    await finish(result, nextRedirect, false)
   }
   const load = useCallback(async () => {
     if (!active.current) return
     const current = ++requestId.current
-    setBusy(false); setProcessing(true); setError(''); setAction('none'); setNeedsInvitation(false); setNeedsAdoption(false); setTotpToken('')
+    setBusy(false); setProcessing(true); setError(''); setAction('none'); setNeedsInvitation(false); setNeedsAdoption(false); setAdoptionRequired(false); setSuggestedName(''); setSuggestedAvatar(''); setTotpToken('')
     try {
       const fragment = readFragment(); const tokens = fragmentTokens(fragment); const fragmentError = fragment.get('error')
       const target = sanitizeRedirectPath(fragment.get('redirect') || params.get('redirect')); setRedirect(target)
@@ -187,7 +193,12 @@ export function PendingOAuthPage({ provider }: PendingOAuthPageProps) {
   }
   const bindCurrent = async () => {
     try { await prepareOAuthBindAccessTokenCookie(); if (!active.current) return; window.location.assign(`${(import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '')}/auth/oauth/wechat/bind/start?${new URLSearchParams({ mode: resolveRequestedMode(), redirect, intent: 'bind_current_user' })}`) }
-    catch (err) { if (active.current) setError(requestMessage(err, t('auth.loginFailed'))) }
+    catch (err) {
+      if (!active.current) return
+      const message = requestMessage(err, t('auth.loginFailed'))
+      setError(message)
+      useAppStore.getState().showError(message)
+    }
   }
   const resolveRequestedMode = () => {
     const cached = useAppStore.getState().cachedPublicSettings
@@ -196,8 +207,9 @@ export function PendingOAuthPage({ provider }: PendingOAuthPageProps) {
   }
   const bindExisting = async () => {
     if (useAuthStore.getState().token) { await bindCurrent(); return }
-    const path = `/auth/wechat/callback?${new URLSearchParams({ wechat_bind_existing: '1', redirect, mode: resolveRequestedMode(), ...(existingEmail ? { email: existingEmail } : {}) })}`
-    await navigate(`/login?${new URLSearchParams({ redirect: path, ...(existingEmail ? { email: existingEmail } : {}) })}`)
+    const email = existingEmail.trim()
+    const path = `/auth/wechat/callback?${new URLSearchParams({ wechat_bind_existing: '1', redirect, mode: resolveRequestedMode(), ...(email ? { email } : {}) })}`
+    await navigate(`/login?${new URLSearchParams({ redirect: path, ...(email ? { email } : {}) })}`)
   }
   const providerName = provider === 'oidc' ? settings?.oidc_oauth_provider_name || 'OIDC' : provider === 'wechat' ? t('auth.wechatProviderName') : provider === 'dingtalk' ? t('auth.dingtalkProviderName') : 'LinuxDo'
   const providerKey = provider === 'wechat' ? 'oidc' : provider
@@ -210,8 +222,23 @@ export function PendingOAuthPage({ provider }: PendingOAuthPageProps) {
   return <AuthLayout spacious title={title} subtitle={hint}>
     {error && hasForm && action !== 'create_account' && <p role="alert" className="mb-4 text-sm text-red-600">{error}</p>}
     {!processing && <>
-      {needsInvitation && <form className="space-y-4" onSubmit={submitInvitation}><Input label={t('auth.invitationCodeLabel')} value={invitationCode} onChange={setInvitationCode} required /><Button type="submit" className="w-full" loading={busy}>{t('auth.oidc.completeRegistration')}</Button></form>}
-      {needsAdoption && <div className="space-y-4"><p>{t('auth.oauthFlow.profileDetailsDescription', { providerName })}</p>{suggestedName && <Checkbox checked={adoptName} onChange={setAdoptName} label={suggestedName} />}{suggestedAvatar && <Checkbox checked={adoptAvatar} onChange={setAdoptAvatar} label={t('auth.oauthFlow.useAvatar')} />}<Button className="w-full" loading={busy} onClick={() => void continueLogin()}>{t('common.continue')}</Button></div>}
+      {adoptionRequired && (suggestedName || suggestedAvatar) && <div className="space-y-3 rounded-lg surface-subcard p-4">
+        <p className="text-sm surface-muted">{t('auth.oauthFlow.profileDetailsDescription', { providerName })}</p>
+        {suggestedName && <Checkbox checked={adoptName} onChange={setAdoptName} label={suggestedName} />}
+        {suggestedAvatar && <Checkbox checked={adoptAvatar} onChange={setAdoptAvatar} label={t('auth.oauthFlow.useAvatar')} />}
+      </div>}
+      {needsInvitation && <>
+        <form className="space-y-4" onSubmit={submitInvitation}><Input label={t('auth.invitationCodeLabel')} value={invitationCode} onChange={setInvitationCode} required /><Button type="submit" className="w-full" loading={busy}>{t('auth.oidc.completeRegistration')}</Button></form>
+        {provider === 'wechat' && <div className="space-y-3 rounded-lg surface-subcard p-4">
+          <p className="text-sm font-medium text-gray-900 dark:text-white">{t('auth.alreadyHaveAccount')}</p>
+          {!useAuthStore.getState().token && <Input label={t('auth.emailLabel')} type="email" value={existingEmail} onChange={setExistingEmail} data-testid="existing-account-email" />}
+          <Button type="button" variant="secondary" className="w-full" disabled={busy} data-testid="existing-account-submit"
+            onClick={() => { if (useAuthStore.getState().token) void bindCurrent(); else void bindExisting() }}>
+            {useAuthStore.getState().token ? t('auth.oauthFlow.bindCurrentAccount') : t('auth.signIn')}
+          </Button>
+        </div>}
+      </>}
+      {needsAdoption && <div className="space-y-4"><p>{t('auth.oauthFlow.profileDetailsDescription', { providerName })}</p><Button className="w-full" loading={busy} onClick={() => void continueLogin()}>{t('common.continue')}</Button></div>}
       {totpToken && <form className="space-y-4" onSubmit={submitTotp}><Input label={t('profile.totp.enterCode')} value={totpCode} onChange={value => setTotpCode(value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" maxLength={6} required />{totpError && <p role="alert" className="text-sm text-red-600">{totpError}</p>}<Button type="submit" className="w-full" loading={busy}>{t('common.confirm')}</Button></form>}
       {!needsInvitation && !needsAdoption && !totpToken && (action === 'choice' || action === 'none' && provider === 'wechat' && !error) && <div className="space-y-3">
         <Button className="w-full" onClick={() => setMode('create_account')}>{t('auth.oidc.completeRegistration')}</Button>

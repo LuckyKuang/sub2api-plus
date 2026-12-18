@@ -22,9 +22,11 @@ import { RegistrationCode, useRegistrationCode } from './components/Registration
 export default function RegisterPage() {
   const { t, i18n } = useTranslation(); const navigate = useNavigate(); const [params] = useSearchParams()
   const [settings, setSettings] = useState<PublicSettings | null>(null); const [loaded, setLoaded] = useState(false)
+  const [previewPromoEnabled] = useState(() => useAppStore.getState().cachedPublicSettings?.promo_code_enabled === true)
   const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [confirm, setConfirm] = useState('')
   const [promo, setPromo] = useState(''); const [invitation, setInvitation] = useState(''); const [aff, setAff] = useState(() => resolveAffiliateReferralCode(params.get('aff'), params.get('aff_code')))
-  const promoState = useRegistrationCode('promo', promo, !!settings?.promo_code_enabled)
+  const promoEnabled = settings ? settings.promo_code_enabled === true : previewPromoEnabled
+  const promoState = useRegistrationCode('promo', promo, promoEnabled)
   const invitationState = useRegistrationCode('invitation', invitation, !!settings?.invitation_code_enabled)
   const [busy, setBusy] = useState(false)
   const [fields, setFields] = useState({ email: '', password: '', confirm: '', invitation: '' })
@@ -134,7 +136,7 @@ export default function RegisterPage() {
         onChange={value => { setInvitation(value); setFields(old => ({ ...old, invitation: '' })) }}
         requiredError={!!fields.invitation} disabled={actionDisabled} state={invitationState} /> :
         settings?.affiliate_enabled && <RegistrationCode kind="affiliate" value={aff} onChange={setAff} disabled={actionDisabled} />}
-      {settings?.promo_code_enabled && <RegistrationCode kind="promo" value={promo} onChange={setPromo} disabled={actionDisabled} state={promoState} />}
+      {promoEnabled && <RegistrationCode kind="promo" value={promo} onChange={setPromo} disabled={actionDisabled} state={promoState} />}
       {settings && <CaptchaWidget ref={captcha} settings={settings} onVerify={() => { setVerified(true); setCaptchaError('') }}
         onError={() => { setVerified(false); setCaptchaError(t('auth.turnstileFailed')) }}
         onExpire={() => { setVerified(false); setCaptchaError(t('auth.turnstileExpired')) }} />}

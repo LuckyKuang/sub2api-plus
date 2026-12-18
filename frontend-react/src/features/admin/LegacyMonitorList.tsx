@@ -35,6 +35,7 @@ export default function LegacyMonitorList() {
   const [enabled, setEnabled] = useState('')
   const [runningId, setRunningId] = useState<number | null>(null)
   const [duplicatingIds, setDuplicatingIds] = useState<Set<number>>(() => new Set())
+  const duplicatingRef = useRef<Set<number>>(new Set())
   const [deleting, setDeleting] = useState<ChannelMonitor | null>(null)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [showRunResult, setShowRunResult] = useState(false)
@@ -54,6 +55,9 @@ export default function LegacyMonitorList() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchInput])
   useEffect(() => () => { if (searchTimer.current) clearTimeout(searchTimer.current) }, [])
+  useEffect(() => {
+    if (monitors.isError) useAppStore.getState().showError(extractApiErrorMessage(monitors.error, t('common.error')))
+  }, [monitors.isError, monitors.error, t])
   const reload = () => { void monitors.refetch() }
   const toggleEnabled = async (row: ChannelMonitor) => {
     try {
@@ -79,8 +83,9 @@ export default function LegacyMonitorList() {
   }
   const handleDuplicate = async (row: ChannelMonitor) => {
     if (row.api_key_decrypt_failed) { useAppStore.getState().showError(t('admin.channelMonitor.duplicateKeyUnavailable')); return }
-    if (duplicatingIds.has(row.id)) return
-    setDuplicatingIds(current => new Set(current).add(row.id))
+    if (duplicatingRef.current.has(row.id)) return
+    duplicatingRef.current.add(row.id)
+    setDuplicatingIds(new Set(duplicatingRef.current))
     try {
       const duplicate = await channelMonitorAPI.duplicate(row.id)
       useAppStore.getState().showSuccess(t('admin.channelMonitor.duplicateSuccess', { name: duplicate.name }))
@@ -88,7 +93,8 @@ export default function LegacyMonitorList() {
     } catch (err) {
       useAppStore.getState().showError(extractApiErrorMessage(err, t('admin.channelMonitor.duplicateFailed')))
     } finally {
-      setDuplicatingIds(current => { const next = new Set(current); next.delete(row.id); return next })
+      duplicatingRef.current.delete(row.id)
+      setDuplicatingIds(new Set(duplicatingRef.current))
     }
   }
   const handleDelete = (row: ChannelMonitor) => { setDeleting(row); setShowDeleteDialog(true) }

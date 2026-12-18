@@ -48,6 +48,8 @@ function ImageTasksShell() {
 
   const showSwitcher = ordinaryAvailable && batchAvailable
   const canSubmit = modes?.[mode]?.can_submit === true
+  const canSubmitOrdinary = modes?.ordinary?.can_submit === true
+  const canSubmitBatch = modes?.batch?.can_submit === true
   const modeCards: Array<{ key: Mode; icon: 'sparkles' | 'grid'; title: string }> = [
     { key: 'ordinary', icon: 'sparkles', title: t('imageTasks.modes.ordinary.title') },
     { key: 'batch', icon: 'grid', title: t('imageTasks.modes.batch.title') },
@@ -109,10 +111,13 @@ function ImageTasksShell() {
         </ul>
       </div>
     </div>}
-    {!loading && anyAvailable && <div data-testid="image-task-panel" data-mode={mode}>
-      {mode === 'ordinary'
-        ? <AsyncImageView key="ordinary" embedded canSubmit={canSubmit} />
-        : <BatchImageGuideView key="batch" embedded canSubmit={canSubmit} />}
-    </div>}
+    {!loading && anyAvailable && <>
+      {ordinaryAvailable && <div data-testid="image-task-panel" data-mode="ordinary" hidden={mode !== 'ordinary'}>
+        <AsyncImageView key="ordinary" embedded canSubmit={canSubmitOrdinary} />
+      </div>}
+      {batchAvailable && <div data-testid="image-task-panel" data-mode="batch" hidden={mode !== 'batch'}>
+        <BatchImageGuideView key="batch" embedded canSubmit={canSubmitBatch} />
+      </div>}
+    </>}
   </div>
 }
