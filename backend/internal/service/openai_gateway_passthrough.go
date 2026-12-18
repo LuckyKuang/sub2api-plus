@@ -2060,52 +2060,53 @@ func (s *OpenAIGatewayService) applyOpenAIStreamFailureTempUnschedRules(ctx cont
 	stateCtx, cancel := openAIAccountStateContext(ctx)
 	defer cancel()
 	matches := matchTempUnschedulableRules(account, statusCode, ruleBody)
-	for _, match := range matches {
-		now := time.Now()
-		state := TempUnschedState{
-			UntilUnix:       now.Add(time.Duration(match.rule.DurationMinutes) * time.Minute).Unix(),
-			TriggeredAtUnix: now.Unix(),
-			StatusCode:      statusCode,
-			MatchedKeyword:  match.matchedKeyword,
-			RuleIndex:       match.ruleIndex,
-			ErrorMessage:    truncateTempUnschedMessage(ruleBody, tempUnschedMessageMaxBytes),
-			Scope:           TempUnschedScopeAccount,
-		}
-		modelScoped := tempUnschedHitUsesModelScope(account, match.rule, model, statusCode, ruleBody)
-		if modelScoped {
-			state.Scope = TempUnschedScopeModel
-			state.Model = model
-		}
-		reason, err := json.Marshal(state)
-		if err != nil {
-			return false
-		}
-		until := time.Unix(state.UntilUnix, 0)
-		if modelScoped {
-			fence, ok := s.rateLimitService.accountRepo.(openAIStreamModelTempUnschedFence)
-			if !ok {
-				return false
-			}
-			updated, err := fence.SetCredentialModelRateLimitIfUnchanged(stateCtx, account, model, until, string(reason))
-			return err == nil && updated
-		}
-		fence, ok := s.rateLimitService.accountRepo.(openAIStreamTempUnschedFence)
+	if len(matches) == 0 {
+		return false
+	}
+	match := matches[0]
+	now := time.Now()
+	state := TempUnschedState{
+		UntilUnix:       now.Add(time.Duration(match.rule.DurationMinutes) * time.Minute).Unix(),
+		TriggeredAtUnix: now.Unix(),
+		StatusCode:      statusCode,
+		MatchedKeyword:  match.matchedKeyword,
+		RuleIndex:       match.ruleIndex,
+		ErrorMessage:    truncateTempUnschedMessage(ruleBody, tempUnschedMessageMaxBytes),
+		Scope:           TempUnschedScopeAccount,
+	}
+	modelScoped := tempUnschedHitUsesModelScope(account, match.rule, model, statusCode, ruleBody)
+	if modelScoped {
+		state.Scope = TempUnschedScopeModel
+		state.Model = model
+	}
+	reason, err := json.Marshal(state)
+	if err != nil {
+		return false
+	}
+	until := time.Unix(state.UntilUnix, 0)
+	if modelScoped {
+		fence, ok := s.rateLimitService.accountRepo.(openAIStreamModelTempUnschedFence)
 		if !ok {
 			return false
 		}
-		updated, err := fence.SetCredentialTempUnschedulableIfUnchanged(stateCtx, account, until, string(reason))
-		if err != nil || !updated {
-			return false
-		}
-		s.rateLimitService.notifyAccountSchedulingBlocked(account, until, "temp_unschedulable")
-		if s.rateLimitService.tempUnschedCache != nil {
-			if err := s.rateLimitService.tempUnschedCache.SetTempUnsched(stateCtx, account.ID, &state); err != nil {
-				slog.Warn("temp_unsched_cache_set_failed", "account_id", account.ID, "reason", "cache_write_failed")
-			}
-		}
-		return true
+		updated, err := fence.SetCredentialModelRateLimitIfUnchanged(stateCtx, account, model, until, string(reason))
+		return err == nil && updated
 	}
-	return false
+	fence, ok := s.rateLimitService.accountRepo.(openAIStreamTempUnschedFence)
+	if !ok {
+		return false
+	}
+	updated, err := fence.SetCredentialTempUnschedulableIfUnchanged(stateCtx, account, until, string(reason))
+	if err != nil || !updated {
+		return false
+	}
+	s.rateLimitService.notifyAccountSchedulingBlocked(account, until, "temp_unschedulable")
+	if s.rateLimitService.tempUnschedCache != nil {
+		if err := s.rateLimitService.tempUnschedCache.SetTempUnsched(stateCtx, account.ID, &state); err != nil {
+			slog.Warn("temp_unsched_cache_set_failed", "account_id", account.ID, "reason", "cache_write_failed")
+		}
+	}
+	return true
 }
 
 func openAIStreamFailedEventRetryableOnSameAccount(account *Account, payload []byte, message string) bool {
