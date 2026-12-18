@@ -1,8 +1,13 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/stores/app'
+import { notifyLocaleChanged } from '@/lib/vueLocaleRefresh'
 import type { Group } from '@/types'
 import { authAPI } from '@/api/auth'
+import { apiClient } from '@/api/client'
+import { setLocale } from '@/i18n'
+import { group as catalogGroup, offer as catalogOffer, pricing as catalogPricing, rateQuote } from '@/components/channels/__tests__/catalogFixtures'
 import KeysPage from '../KeysPage'
 import { deferred, renderUser, testKey, testSettings } from './helpers'
 
@@ -38,6 +43,9 @@ beforeEach(() => {
   vi.clearAllMocks()
   Object.values(mocks).forEach(mock => mock.mockReset())
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  vi.spyOn(apiClient, 'get').mockResolvedValue({ data: {
+    endpoints: ['/v1/responses'], conversion_endpoints: ['/v1/responses'], models: [],
+  } } as never)
   mocks.list.mockResolvedValue({ items: [testKey], total: 1, page: 1, page_size: 20, pages: 1 })
   mocks.create.mockResolvedValue({ ...testKey, id: 2, key: 'sk-new' })
   mocks.update.mockResolvedValue(testKey)
@@ -515,10 +523,18 @@ describe('KeysPage group selector and CC-Switch import', () => {
     hasFocus.mockReturnValue(true)
     const second = await renderUser(<KeysPage />)
     await screen.findByText('Primary')
+    const originalSetTimeout = globalThis.setTimeout
+    let probe: (() => void) | undefined
+    const timeoutSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((handler: TimerHandler, delay?: number, ...args: unknown[]) => {
+      if (delay === 100) { probe = () => (handler as (...rest: unknown[]) => void)(...args); return 0 as unknown as ReturnType<typeof setTimeout> }
+      return originalSetTimeout(handler, delay, ...args)
+    }) as typeof setTimeout)
     await openRowAction('Import to CCS')
     expect(showError).not.toHaveBeenCalled()
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 120)) })
+    expect(probe).toBeTypeOf('function')
+    await act(async () => { probe!() })
     expect(showError).toHaveBeenCalledWith('CC-Switch is not installed or the protocol handler is not registered. Please install CC-Switch first or manually copy the API key.')
+    timeoutSpy.mockRestore()
     second.unmount()
 
     mocks.settings.mockResolvedValue({ ...testSettings, site_name: 'Sub2API Test', hide_ccs_import_button: true })
@@ -625,4 +641,569 @@ describe('KeysPage use-key modal, custom dates, bulk selection and quote retry',
     await waitFor(() => expect(mocks.quotes).toHaveBeenCalledTimes(2))
     expect(document.querySelector('[data-test="key-inline-group-selector"]')).not.toBeNull()
   }, 15_000)
+})
+
+describe('user KeysView locale refresh', () => {
+  it('refreshes translated groups and keys while preserving an open create draft', async () => {
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    fireEvent.click(screen.getByRole('button', { name: 'Create API Key' }))
+    const nameInput = document.querySelector('[data-tour="key-form-name"]') as HTMLInputElement
+    fireEvent.change(nameInput, { target: { value: 'Unsubmitted key' } })
+    const beforeKeys = mocks.list.mock.calls.length
+    const beforeGroups = mocks.groups.mock.calls.length
+    await act(async () => { notifyLocaleChanged(); await Promise.resolve(); await Promise.resolve() })
+    await waitFor(() => expect(mocks.list.mock.calls.length).toBe(beforeKeys + 1))
+    expect(mocks.groups.mock.calls.length).toBe(beforeGroups + 1)
+    expect(document.querySelector('[data-tour="key-form-name"]')).toBe(nameInput)
+    expect(nameInput.value).toBe('Unsubmitted key')
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+})
+
+async function openColumnMenu() {
+  fireEvent.click(screen.getByTitle('Column Settings'))
+  return screen.getByTitle('Column Settings').parentElement!.querySelector('div.absolute') as HTMLElement
+}
+
+describe('KeysPage default columns, toggles and sort boundaries', () => {
+  it('uses the default API key columns with low-frequency columns hidden', async () => {
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    const fields = Array.from(document.querySelectorAll('thead th[data-field]')).map(th => th.getAttribute('data-field'))
+    expect(fields).toEqual(['name', 'key', 'group', 'current_concurrency', 'usage', 'expires_at', 'status', 'created_at', 'actions'])
+    expect(fields).not.toContain('rate_limit')
+    expect(fields).not.toContain('last_used_at')
+    expect(fields).not.toContain('last_used_ip')
+    expect(fields).not.toContain('id')
+  })
+
+  it('shows the API key ID column when toggled', async () => {
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    const menu = await openColumnMenu()
+    fireEvent.click(within(menu).getByRole('button', { name: 'ID' }))
+    const header = document.querySelector('th[data-field="id"]')!
+    expect(header).toBeTruthy()
+    expect(header).toHaveAttribute('aria-sort')
+    expect(screen.getByText('#1')).toBeInTheDocument()
+  })
+
+  it('shows the last used IP column when toggled', async () => {
+    mocks.list.mockResolvedValueOnce({ items: [{ ...testKey, last_used_ip: '203.0.113.10' }], total: 1, page: 1, page_size: 20, pages: 1 })
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    const menu = await openColumnMenu()
+    fireEvent.click(within(menu).getByRole('button', { name: 'Last Used IP' }))
+    expect(document.querySelector('th[data-field="last_used_ip"]')).toBeTruthy()
+    expect(screen.getByText('203.0.113.10')).toBeInTheDocument()
+  })
+
+  it('does not include always-visible columns in the toggleable menu', async () => {
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    const menu = await openColumnMenu()
+    expect(menu).toHaveTextContent('API Key')
+    expect(menu).toHaveTextContent('ID')
+    expect(menu).toHaveTextContent('Current Concurrency')
+    expect(menu).toHaveTextContent('Rate Limit')
+    expect(menu).toHaveTextContent('Last Used IP')
+    expect(menu).not.toHaveTextContent('Name')
+    expect(menu).not.toHaveTextContent('Actions')
+  })
+
+  it('marks current concurrency as sortable', async () => {
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    const header = document.querySelector('th[data-field="current_concurrency"]')!
+    expect(header).toHaveAttribute('aria-sort')
+    fireEvent.click(header)
+    await waitFor(() => expect(mocks.list.mock.calls.at(-1)?.[2]).toMatchObject({ sort_by: 'current_concurrency', sort_order: 'asc' }))
+  })
+
+  it.each([
+    { key: 'current_concurrency', order: 'asc' },
+    { key: 'group', order: 'asc' },
+    { key: 'group', order: 'desc' },
+  ] as const)('keeps filters and resets pagination and selection when sorting $key $order', async ({ key, order }) => {
+    mocks.groups.mockResolvedValue([group({ id: 42, name: 'OpenAI group', platform: 'openai' })])
+    mocks.list.mockResolvedValue({ items: [testKey], total: 95, page: 1, page_size: 20, pages: 5 })
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    fireEvent.click(screen.getByRole('combobox', { name: 'Per page' }))
+    fireEvent.click(await screen.findByRole('option', { name: '50' }))
+    await waitFor(() => expect(mocks.list.mock.calls.at(-1)?.[1]).toBe(50))
+    fireEvent.change(document.querySelector('.keys-search-field input') as HTMLInputElement, { target: { value: 'target' } })
+    await waitFor(() => expect(mocks.list.mock.calls.at(-1)?.[2]).toMatchObject({ search: 'target' }), { timeout: 2000 })
+    const filterBar = document.querySelector('.filter-bar') as HTMLElement
+    const combos = within(filterBar).getAllByRole('combobox')
+    fireEvent.click(combos[0])
+    fireEvent.click(await screen.findByRole('option', { name: 'OpenAI group' }))
+    await waitFor(() => expect(mocks.list.mock.calls.at(-1)?.[2]).toMatchObject({ group_id: 42 }))
+    fireEvent.click(combos[1])
+    fireEvent.click(await screen.findByRole('option', { name: 'Active' }))
+    await waitFor(() => expect(mocks.list.mock.calls.at(-1)?.[2]).toMatchObject({ status: 'active' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Go to page 2' })[0])
+    await waitFor(() => expect(mocks.list.mock.calls.at(-1)?.[0]).toBe(2))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select key Primary' }))
+    expect(screen.getByRole('button', { name: 'Bulk Edit' })).toBeInTheDocument()
+    mocks.list.mockClear()
+    const header = document.querySelector(`th[data-field="${key}"]`)!
+    fireEvent.click(header)
+    if (order === 'desc') fireEvent.click(header)
+    await waitFor(() => expect(mocks.list).toHaveBeenLastCalledWith(1, 50, {
+      search: 'target',
+      status: 'active',
+      group_id: 42,
+      sort_by: key,
+      sort_order: order,
+    }, expect.objectContaining({ signal: expect.any(AbortSignal) })))
+    expect(screen.queryByRole('button', { name: 'Bulk Edit' })).not.toBeInTheDocument()
+  }, 15_000)
+
+  it('removes successful keys from the selection and refreshes the table', async () => {
+    const second = { ...testKey, id: 2, name: 'Second' }
+    mocks.list.mockResolvedValue({ items: [testKey, second], total: 2, page: 1, page_size: 20, pages: 1 })
+    mocks.bulkUpdate.mockResolvedValueOnce({ succeededIds: [1], failures: [{ id: 2, error: new Error('locked') }] })
+    const u = userEvent.setup()
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    await u.click(screen.getByRole('checkbox', { name: 'Select key Primary' }))
+    await u.click(screen.getByRole('checkbox', { name: 'Select key Second' }))
+    expect(screen.getByText('2 keys selected')).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Bulk Edit' }))
+    const dialog = within(screen.getByRole('dialog'))
+    await u.click(dialog.getByRole('checkbox', { name: 'Status' }))
+    await u.click(dialog.getByRole('button', { name: 'Apply to 2 keys' }))
+    await waitFor(() => expect(mocks.bulkUpdate).toHaveBeenCalledWith([1, 2], expect.objectContaining({ status: 'active' })))
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Select key Second' })).toBeChecked())
+    expect(screen.getByRole('checkbox', { name: 'Select key Primary' })).not.toBeChecked()
+  }, 15_000)
+
+  it('drops keys that are no longer visible after a refresh', async () => {
+    mocks.list.mockResolvedValueOnce({ items: [testKey, { ...testKey, id: 2, name: 'Second' }], total: 2, page: 1, page_size: 20, pages: 1 })
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select key Primary' }))
+    expect(screen.getByRole('button', { name: 'Bulk Edit' })).toBeInTheDocument()
+    mocks.list.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 20, pages: 0 })
+    fireEvent.click(screen.getByTitle('Refresh'))
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Bulk Edit' })).not.toBeInTheDocument())
+    expect(screen.queryByText('Primary')).not.toBeInTheDocument()
+  })
+})
+
+describe('KeysPage quota reset synchronization', () => {
+  it.each([
+    { initialStatus: 'inactive', status: 'inactive', formStatus: 'inactive' },
+    { initialStatus: 'active', status: 'active', formStatus: 'inactive' },
+  ] as const)('syncs quota reset from $initialStatus to $status with form status $formStatus', async ({ initialStatus, status, formStatus }) => {
+    const key = { ...testKey, status: initialStatus, quota: 10, quota_used: 10 }
+    mocks.list.mockResolvedValue({ items: [key], total: 1, page: 1, page_size: 20, pages: 1 })
+    mocks.update.mockResolvedValueOnce({ ...key, status, quota_used: 0 })
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    await openRowAction('Edit')
+    const dialog = await screen.findByRole('dialog', { name: 'Edit API Key' })
+    const nameInput = dialog.querySelector('[data-tour="key-form-name"]') as HTMLInputElement
+    fireEvent.change(nameInput, { target: { value: 'Unsaved name' } })
+    const combos = within(dialog).getAllByRole('combobox')
+    fireEvent.click(combos[1])
+    fireEvent.click(await screen.findByRole('option', { name: 'Inactive' }))
+    fireEvent.click(within(dialog).getByTitle('Reset used quota to 0'))
+    const confirmation = screen.getByRole('dialog', { name: 'Confirm Reset Quota' })
+    fireEvent.click(within(confirmation).getByRole('button', { name: 'Reset' }))
+    await waitFor(() => expect(mocks.update).toHaveBeenNthCalledWith(1, 1, { reset_quota: true }))
+    await waitFor(() => expect(showSuccess).toHaveBeenCalledWith('Quota reset successfully'))
+    await waitFor(() => expect(within(dialog).getAllByRole('combobox')[1].querySelector('.select-value')?.textContent)
+      .toBe(formStatus === 'active' ? 'Active' : 'Inactive'))
+    expect(nameInput.value).toBe('Unsaved name')
+    const row = screen.getByText('Primary').closest('tr') as HTMLElement
+    expect(within(row).getByText(status === 'active' ? 'Active' : 'Inactive')).toBeInTheDocument()
+    fireEvent.submit(dialog.querySelector('#key-form') as HTMLFormElement)
+    await waitFor(() => expect(mocks.update).toHaveBeenNthCalledWith(2, 1, expect.objectContaining({ name: 'Unsaved name', status: formStatus })))
+  })
+})
+
+describe('KeysPage aggregate provider selection and late detail ownership', () => {
+  const platforms = ['anthropic', 'openai', 'kimi', 'zhipu', 'deepseek', 'minimax', 'gemini', 'grok', 'antigravity', 'composite', 'opencode_go', 'typesafe']
+  const availableGroups = platforms.map((platform, index) => group({
+    id: index + 1, name: `Shared group ${index + 1}`, platform, rate_multiplier: 1, subscription_type: 'standard',
+  }))
+  const providerIds = () => {
+    const dialog = screen.getByRole('dialog')
+    return dialog.querySelector('#key-form-group')?.textContent ?? ''
+  }
+  async function openCreate() {
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    fireEvent.click(document.querySelector('[data-tour="keys-create-btn"]') as HTMLElement)
+    return await screen.findByRole('dialog')
+  }
+
+  it('requires a custom selection and excludes Composite and subscription groups', async () => {
+    mocks.groups.mockResolvedValue([...availableGroups, group({ id: 99, name: 'Subscription', platform: 'openai', subscription_type: 'subscription' })])
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    fireEvent.click(screen.getByTestId('create-aggregate-key'))
+    await screen.findByRole('dialog')
+    fireEvent.click(document.querySelector('#key-aggregate-mode') as HTMLElement)
+    fireEvent.click(await screen.findByRole('option', { name: 'Custom groups' }))
+    fireEvent.change(document.querySelector('[data-tour="key-form-name"]') as HTMLInputElement, { target: { value: 'Chosen suppliers' } })
+    fireEvent.submit(document.querySelector('#key-form') as HTMLFormElement)
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(showError).toHaveBeenCalledWith('Select at least one pay-as-you-go group')
+    fireEvent.click(screen.getByRole('button', { name: 'Select pay-as-you-go groups' }))
+    const panel = screen.getByRole('dialog', { name: 'Select pay-as-you-go groups' })
+    const names = Array.from(panel.querySelectorAll('input[type="checkbox"]')).map(input => input.getAttribute('aria-label')?.split(' · ')[0])
+    expect(names).toContain('Shared group 1')
+    expect(names).toContain('Shared group 2')
+    expect(names).not.toContain('Shared group 10')
+    expect(names).not.toContain('Subscription')
+    fireEvent.click(within(panel).getByRole('checkbox', { name: /^Shared group 1 ·/ }))
+    fireEvent.click(within(panel).getByRole('checkbox', { name: /^Shared group 2 ·/ }))
+    fireEvent.keyDown(panel, { key: 'Escape' })
+    mocks.create.mockResolvedValue({ ...testKey, group_binding_mode: 'custom', aggregate_group_ids: [1, 2], group_id: null })
+    fireEvent.submit(document.querySelector('#key-form') as HTMLFormElement)
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    expect(mocks.create.mock.calls[0][9]).toEqual({ group_binding_mode: 'custom', aggregate_group_ids: [1, 2] })
+  }, 15_000)
+
+  it('edits aggregate scope without introducing Composite conversion or a single binding', async () => {
+    const custom = { ...testKey, group_id: null, group: undefined, group_binding_mode: 'custom', aggregate_group_ids: [2] }
+    mocks.list.mockResolvedValue({ items: [custom], total: 1, page: 1, page_size: 20, pages: 1 })
+    mocks.getById.mockResolvedValue({ ...custom, aggregate_group_ids: [2, 3] })
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    await openRowAction('Edit')
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog.querySelector('[data-testid="native-access"]')).toBeNull()
+    expect(dialog).toHaveTextContent('Standard')
+    expect(dialog).toHaveTextContent('Claude')
+    fireEvent.click(document.querySelector('#key-aggregate-mode') as HTMLElement)
+    fireEvent.click(await screen.findByRole('option', { name: 'All groups (default)' }))
+    fireEvent.submit(dialog.querySelector('#key-form') as HTMLFormElement)
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1))
+    const payload = mocks.update.mock.calls[0][1]
+    expect(payload).toMatchObject({ group_binding_mode: 'all', aggregate_group_ids: [], conversion_enabled: false })
+    expect(payload.group_id).toBeUndefined()
+  }, 15_000)
+
+  it('keeps a late detail response for another key out of the active edit', async () => {
+    const first = { ...testKey, group_id: null, group: undefined, group_binding_mode: 'custom', aggregate_group_ids: [2] }
+    const second = { ...first, id: 2, name: 'Second key', aggregate_group_ids: [3] }
+    let resolveFirst!: (key: typeof first) => void
+    const pendingFirst = new Promise<typeof first>(resolve => { resolveFirst = resolve })
+    mocks.getById.mockImplementation((id: number) => id === 1 ? pendingFirst : Promise.resolve(second))
+    mocks.list.mockResolvedValue({ items: [first, second], total: 2, page: 1, page_size: 20, pages: 1 })
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    await openRowAction('Edit', 'Primary')
+    await openRowAction('Edit', 'Second key')
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(dialog).toHaveTextContent('Claude'))
+    const nameInput = dialog.querySelector('[data-tour="key-form-name"]') as HTMLInputElement
+    fireEvent.change(nameInput, { target: { value: 'Second key draft' } })
+    await act(async () => resolveFirst(first))
+    expect(nameInput.value).toBe('Second key draft')
+    expect(dialog).toHaveTextContent('Claude')
+    expect(dialog).not.toHaveTextContent('Standard')
+    fireEvent.submit(dialog.querySelector('#key-form') as HTMLFormElement)
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(2, expect.objectContaining({ name: 'Second key draft' })))
+    const payload = mocks.update.mock.calls[0][1]
+    expect(payload).not.toHaveProperty('aggregate_group_ids')
+    expect(payload).not.toHaveProperty('group_binding_mode')
+  }, 15_000)
+
+  it.each([
+    { locale: 'en', reason: 'API_KEY_COUNT_EXCEEDED', status: 403, expected: 'API key count limit reached. Delete unused keys before creating another.' },
+    { locale: 'zh', reason: 'API_KEY_COUNT_EXCEEDED', status: 403, expected: 'API 密钥数量已达上限，请先删除不用的密钥再创建。' },
+    { locale: 'zh', reason: 'API_KEY_CREATE_RATE_LIMITED', status: 429, expected: '近期创建 API 密钥过于频繁，请稍后再试。' },
+  ] as const)('shows the $reason save rejection in $locale and preserves the draft', async ({ locale, reason, status, expected }) => {
+    mocks.create.mockRejectedValue({ status, code: status, reason, message: 'Backend rejection' })
+    try {
+      await renderUser(<KeysPage />)
+      await screen.findByText('Primary')
+      if (locale !== 'en') { await setLocale(locale); await act(async () => { await Promise.resolve() }) }
+      fireEvent.click(document.querySelector('[data-tour="keys-create-btn"]') as HTMLElement)
+      const dialog = await screen.findByRole('dialog')
+      const nameInput = dialog.querySelector('[data-tour="key-form-name"]') as HTMLInputElement
+      fireEvent.change(nameInput, { target: { value: 'New key' } })
+      fireEvent.click(dialog.querySelector('[data-tour="key-form-provider"] input[value="openai"]') as HTMLElement)
+      fireEvent.click(dialog.querySelector('#key-form-group') as HTMLElement)
+      fireEvent.click(await screen.findByRole('option', { name: /Standard/ }))
+      fireEvent.submit(dialog.querySelector('#key-form') as HTMLFormElement)
+      await waitFor(() => expect(mocks.create).toHaveBeenCalledOnce())
+      await waitFor(() => expect(showError).toHaveBeenCalledWith(expected))
+      expect(showSuccess).not.toHaveBeenCalled()
+      expect(nameInput.value).toBe('New key')
+    } finally {
+      if (locale !== 'en') await setLocale('en')
+    }
+  }, 15_000)
+
+  it('persists Composite native defaults and only saves conversion after explicit opt-in', async () => {
+    const composite = group({ id: 10, name: 'Composite', platform: 'composite' })
+    mocks.groups.mockResolvedValue([group(), composite])
+    vi.spyOn(apiClient, 'get').mockResolvedValue({ data: {
+      endpoints: ['/v1/responses'], conversion_endpoints: ['/v1/responses'],
+      models: [{ name: 'public-model', platform: 'openai', endpoints: ['/v1/responses'], conversion_endpoints: ['/v1/responses'] }],
+    } } as never)
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    fireEvent.click(screen.getByRole('button', { name: 'Create API Key' }))
+    let dialog = await screen.findByRole('dialog')
+    fireEvent.change(dialog.querySelector('[data-tour="key-form-name"]') as HTMLInputElement, { target: { value: 'Composite key' } })
+    fireEvent.click(dialog.querySelector('[data-tour="key-form-provider"] input[value="other"]') as HTMLElement)
+    fireEvent.click(dialog.querySelector('#key-form-group') as HTMLElement)
+    fireEvent.click(await screen.findByRole('option', { name: /Composite/ }))
+    const native = await screen.findByTestId('native-access')
+    const toggle = native.querySelector('[data-testid="composite-conversion-toggle"]') as HTMLInputElement
+    expect(toggle).not.toBeChecked()
+    fireEvent.submit(dialog.querySelector('#key-form') as HTMLFormElement)
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    expect(mocks.create.mock.calls[0][8]).toEqual({ conversion_enabled: false, default_client: '', default_endpoint: '' })
+    expect(await screen.findByRole('dialog')).toHaveTextContent('sk-new')
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    const stored = { ...testKey, group_id: 10, group: composite, default_client: 'codex', default_endpoint: '/v1/responses' }
+    mocks.list.mockResolvedValue({ items: [stored], total: 1, page: 1, page_size: 20, pages: 1 })
+    fireEvent.click(screen.getByTitle('Refresh'))
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(3))
+    await waitFor(() => expect(screen.getByText('Composite')).toBeInTheDocument())
+    await openRowAction('Edit')
+    dialog = await screen.findByRole('dialog')
+    const editToggle = (await within(dialog).findByTestId('composite-conversion-toggle')) as HTMLInputElement
+    expect(editToggle).not.toBeChecked()
+    await waitFor(() => expect(within(dialog).getByText('Composite')).toBeInTheDocument())
+    fireEvent.click(editToggle)
+    fireEvent.submit(dialog.querySelector('#key-form') as HTMLFormElement)
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(1, expect.objectContaining({
+      conversion_enabled: true, default_client: 'codex', default_endpoint: '/v1/responses',
+    })))
+  }, 15_000)
+
+  it('classifies all configured platforms and retains the complete table filter', async () => {
+    mocks.groups.mockResolvedValue(availableGroups)
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    const filterBar = document.querySelector('.filter-bar') as HTMLElement
+    fireEvent.click(within(filterBar).getAllByRole('combobox')[0])
+    expect(screen.getAllByRole('option')).toHaveLength(14)
+    fireEvent.click(within(filterBar).getAllByRole('combobox')[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Create API Key' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog.querySelectorAll('input[name="key-provider"]')).toHaveLength(4)
+    const openOptions = async (provider: string) => {
+      fireEvent.click(dialog.querySelector(`[data-tour="key-form-provider"] input[value="${provider}"]`) as HTMLElement)
+      fireEvent.click(dialog.querySelector('#key-form-group') as HTMLElement)
+      const options = screen.getAllByRole('option').map(option => option.textContent ?? '')
+      fireEvent.click(dialog.querySelector('#key-form-group') as HTMLElement)
+      return options
+    }
+    expect((await openOptions('anthropic')).some(text => text.includes('Shared group 1'))).toBe(true)
+    expect((await openOptions('openai')).some(text => text.includes('Shared group 2'))).toBe(true)
+    const domestic = await openOptions('domestic')
+    expect(domestic).toHaveLength(4)
+    expect(domestic.map(text => text.match(/Shared group \d+/)?.[0])).toEqual(['Shared group 3', 'Shared group 4', 'Shared group 5', 'Shared group 6'])
+    const other = await openOptions('other')
+    expect(other).toHaveLength(6)
+    expect(other.map(text => text.match(/Shared group \d+/)?.[0])).toEqual([
+      'Shared group 7', 'Shared group 8', 'Shared group 9', 'Shared group 10', 'Shared group 11', 'Shared group 12',
+    ])
+  }, 15_000)
+
+  it('clears the previous group on provider change and submits only the newly selected group', async () => {
+    mocks.groups.mockResolvedValue(availableGroups)
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    fireEvent.click(screen.getByRole('button', { name: 'Create API Key' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(dialog.querySelector('[data-tour="key-form-name"]') as HTMLInputElement, { target: { value: 'My key' } })
+    fireEvent.click(dialog.querySelector('#key-form-group') as HTMLElement)
+    fireEvent.click(await screen.findByRole('option', { name: /Shared group 1/ }))
+    fireEvent.click(dialog.querySelector('[data-tour="key-form-provider"] input[value="domestic"]') as HTMLElement)
+    expect(dialog.querySelector('#key-form-group .select-value')?.textContent).toBe('Select a group')
+    fireEvent.submit(dialog.querySelector('#key-form') as HTMLFormElement)
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(showError).toHaveBeenCalledWith('Please select a group')
+    fireEvent.click(dialog.querySelector('#key-form-group') as HTMLElement)
+    fireEvent.click(await screen.findByRole('option', { name: /Shared group 5/ }))
+    mocks.create.mockResolvedValue({ ...testKey, group_id: 5 })
+    fireEvent.submit(dialog.querySelector('#key-form') as HTMLFormElement)
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    expect(mocks.create.mock.calls[0].slice(0, 2)).toEqual(['My key', 5])
+  }, 15_000)
+
+  it('shows the empty state when no groups are available', async () => {
+    mocks.groups.mockResolvedValue([])
+    const dialog = await openCreate()
+    expect(dialog.querySelector('[data-tour="key-form-provider"]')).toHaveTextContent('No groups available')
+    const providers = Array.from(dialog.querySelectorAll<HTMLInputElement>('input[name="key-provider"]'))
+    expect(providers.every(input => input.disabled)).toBe(true)
+    fireEvent.click(dialog.querySelector('#key-form-group') as HTMLElement)
+    expect(screen.queryAllByRole('option')).toHaveLength(0)
+    void providerIds()
+  })
+
+  it('selects an available provider when groups arrive after opening', async () => {
+    let resolveGroups!: (value: typeof availableGroups) => void
+    mocks.groups.mockReturnValue(new Promise(resolve => { resolveGroups = resolve }))
+    const dialog = await openCreate()
+    await act(async () => resolveGroups([availableGroups[1]]))
+    await waitFor(() => expect((dialog.querySelector('[data-tour="key-form-provider"] input[value="openai"]') as HTMLInputElement)).toBeChecked())
+    expect((dialog.querySelector('[data-tour="key-form-provider"] input[value="anthropic"]') as HTMLInputElement)).toBeDisabled()
+    fireEvent.click(dialog.querySelector('#key-form-group') as HTMLElement)
+    expect(screen.getAllByRole('option').some(option => option.textContent?.includes('Shared group 2'))).toBe(true)
+  })
+
+  it('resets provider and group when reopening create, and preserves edit options', async () => {
+    mocks.groups.mockResolvedValue(availableGroups)
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    fireEvent.click(screen.getByRole('button', { name: 'Create API Key' }))
+    let dialog = await screen.findByRole('dialog')
+    fireEvent.click(dialog.querySelector('[data-tour="key-form-provider"] input[value="domestic"]') as HTMLElement)
+    fireEvent.click(dialog.querySelector('#key-form-group') as HTMLElement)
+    fireEvent.click(await screen.findByRole('option', { name: /Shared group 5/ }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close modal' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: 'Create API Key' }))
+    dialog = await screen.findByRole('dialog')
+    expect(dialog.querySelector('[data-tour="key-form-provider"] input[value="anthropic"]')).toBeChecked()
+    expect(dialog.querySelector('#key-form-group .select-value')?.textContent).toBe('Select a group')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close modal' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await openRowAction('Edit')
+    dialog = await screen.findByRole('dialog')
+    expect(dialog.querySelector('[data-tour="key-form-provider"]')).toBeNull()
+    fireEvent.click(dialog.querySelector('#key-form-group') as HTMLElement)
+    expect(screen.getAllByRole('option')).toHaveLength(12)
+  }, 15_000)
+
+  const quotedGroup = () => catalogGroup(10, [catalogOffer('public-model')], {
+    platform: 'composite',
+    rate_summary: {
+      status: 'available', policy_version: 2, as_of: 'now', entries: [
+        { platform: 'openai', billing_unit: 'token', default_quote: rateQuote(1.2), rate_min: 1.2, rate_max: 1.8, model_count: 1, has_model_exceptions: true },
+        { platform: 'stepfun', billing_unit: 'token', default_quote: rateQuote(0), rate_min: 0, rate_max: 0, model_count: 1, has_model_exceptions: false },
+      ],
+    },
+  })
+
+  it('shows supplier and model quote details for the selected mixed group and on editing a key', async () => {
+    const quoted = quotedGroup()
+    mocks.groups.mockResolvedValue([group({ id: 10, name: 'Composite', platform: 'composite' })])
+    mocks.quotes.mockResolvedValue({ groups: [quoted], user_rate_status: 'loaded' })
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    fireEvent.click(screen.getByRole('button', { name: 'Create API Key' }))
+    let dialog = await screen.findByRole('dialog')
+    fireEvent.click(dialog.querySelector('[data-tour="key-form-provider"] input[value="other"]') as HTMLElement)
+    fireEvent.click(dialog.querySelector('#key-form-group') as HTMLElement)
+    fireEvent.click(await screen.findByRole('option', { name: /Composite/ }))
+    await waitFor(() => expect(document.querySelector('[data-rate-entry="openai:token"]')).toBeTruthy())
+    expect(document.querySelector('[data-rate-entry="openai:token"]')?.textContent).toContain('×1.2')
+    expect(document.querySelector('[data-rate-entry="openai:token"]')?.textContent).toContain('×1.2–×1.8')
+    expect(document.querySelector('[data-rate-entry="stepfun:token"]')?.textContent).toContain('×0')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close modal' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    mocks.list.mockResolvedValue({ items: [{ ...testKey, group_id: 10, group: quoted }], total: 1, page: 1, page_size: 20, pages: 1 })
+    fireEvent.click(screen.getByTitle('Refresh'))
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2))
+    await openRowAction('Edit')
+    dialog = await screen.findByRole('dialog')
+    expect(dialog.querySelector('[data-rate-entry="openai:token"]')?.textContent).toContain('×1.2–×1.8')
+  }, 15_000)
+
+  it('expands same-named supplier models with independent rates and charges when creating and editing a mixed-group key', async () => {
+    const asOf = '2026-10-26T08:00:00Z'
+    const requestPrice = { ...catalogPricing(), billing_mode: 'per_request' as const, input_price: null, output_price: null, per_request_price: 2 }
+    const quoted = catalogGroup(10, [
+      catalogOffer('model001', { offer_key: 'openai-model001', platform: 'openai', billing_mode: 'per_request', billing_unit: 'request', pricing: requestPrice, rate_quote: rateQuote(6, { platform: 'openai', model: 'model001', billing_unit: 'request', effective_multiplier: 6, as_of: asOf }) }),
+      catalogOffer('model001', { offer_key: 'stepfun-model001', platform: 'stepfun', billing_mode: 'per_request', billing_unit: 'request', pricing: requestPrice, rate_quote: rateQuote(2, { platform: 'stepfun', model: 'model001', billing_unit: 'request', effective_multiplier: 2, as_of: asOf }) }),
+    ], {
+      platform: 'composite',
+      rate_summary: {
+        status: 'available', policy_version: 2, as_of: asOf, entries: [
+          { platform: 'openai', billing_unit: 'request', default_quote: rateQuote(2), rate_min: 6, rate_max: 6, model_count: 1, has_model_exceptions: true },
+          { platform: 'stepfun', billing_unit: 'request', default_quote: rateQuote(0.5), rate_min: 2, rate_max: 2, model_count: 1, has_model_exceptions: true },
+        ],
+      },
+    })
+    mocks.groups.mockResolvedValue([group({ id: 10, name: 'Composite', platform: 'composite' })])
+    mocks.quotes.mockResolvedValue({ groups: [quoted], user_rate_status: 'loaded' })
+    const expectIndependentModelQuotes = async () => {
+      await waitFor(() => expect(Array.from(document.querySelectorAll('summary')).filter(summary => summary.textContent?.includes('model001'))).toHaveLength(2))
+      const summaries = Array.from(document.querySelectorAll('summary')).filter(summary => summary.textContent?.includes('model001'))
+      expect(summaries[0].textContent).toContain('OpenAI')
+      expect(summaries[0].textContent).toContain('model001')
+      expect(summaries[0].textContent).toContain('×6')
+      expect(summaries[1].textContent).toContain('StepFun')
+      expect(summaries[1].textContent).toContain('model001')
+      expect(summaries[1].textContent).toContain('×2')
+      const firstDetails = summaries[0].parentElement as HTMLElement
+      const secondDetails = summaries[1].parentElement as HTMLElement
+      fireEvent.click(summaries[0])
+      await waitFor(() => expect(Array.from(firstDetails.querySelectorAll('tbody td')).map(cell => cell.textContent)).toEqual(['$12']))
+      expect(secondDetails.querySelector('table')).toBeNull()
+      fireEvent.click(summaries[1])
+      await waitFor(() => expect(Array.from(secondDetails.querySelectorAll('tbody td')).map(cell => cell.textContent)).toEqual(['$4']))
+      expect(Array.from(firstDetails.querySelectorAll('tbody td')).map(cell => cell.textContent)).toEqual(['$12'])
+    }
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    fireEvent.click(screen.getByRole('button', { name: 'Create API Key' }))
+    let dialog = await screen.findByRole('dialog')
+    fireEvent.click(dialog.querySelector('[data-tour="key-form-provider"] input[value="other"]') as HTMLElement)
+    fireEvent.click(dialog.querySelector('#key-form-group') as HTMLElement)
+    fireEvent.click(await screen.findByRole('option', { name: /Composite/ }))
+    await expectIndependentModelQuotes()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close modal' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    mocks.list.mockResolvedValue({ items: [{ ...testKey, group_id: 10, group: quoted }], total: 1, page: 1, page_size: 20, pages: 1 })
+    fireEvent.click(screen.getByTitle('Refresh'))
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2))
+    await openRowAction('Edit')
+    dialog = await screen.findByRole('dialog')
+    await expectIndependentModelQuotes()
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.update).not.toHaveBeenCalled()
+  }, 15_000)
+})
+
+describe('KeysPage usage stats loading', () => {
+  it('renders the key list without waiting for slow usage stats', async () => {
+    const pending = deferred<{ stats: Record<string, unknown> }>()
+    mocks.usage.mockReturnValue(pending.promise)
+    await renderUser(<KeysPage />)
+    expect(await screen.findByText('Primary')).toBeInTheDocument()
+    expect(document.querySelector('[data-test="usage-pending"]')).toBeTruthy()
+    await act(async () => pending.resolve({ stats: { 1: { api_key_id: 1, today_actual_cost: 0.5, total_actual_cost: 12.25 } } }))
+    await waitFor(() => expect(document.querySelector('[data-test="usage-pending"]')).toBeNull())
+    expect(screen.getByText(/\$12\.2500/)).toBeInTheDocument()
+  })
+
+  it('stops showing usage placeholders when the usage request fails', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    mocks.usage.mockRejectedValue(new Error('timeout'))
+    await renderUser(<KeysPage />)
+    expect(await screen.findByText('Primary')).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('[data-test="usage-pending"]')).toBeNull())
+    expect(screen.getAllByText(/\$0\.0000/).length).toBeGreaterThan(0)
+    expect(error).toHaveBeenCalledWith('Failed to load usage stats:', expect.any(Error))
+  })
+
+  it('ignores aborted usage requests without logging or surfacing an error', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    mocks.usage.mockRejectedValue({ name: 'AbortError' })
+    await renderUser(<KeysPage />)
+    expect(await screen.findByText('Primary')).toBeInTheDocument()
+    await waitFor(() => expect(error.mock.calls.some(call => String(call[0]).includes('Failed to load usage stats'))).toBe(false))
+    expect(showError).not.toHaveBeenCalledWith('Failed to load API keys')
+    await waitFor(() => expect(document.querySelector('[data-test="usage-pending"]')).toBeNull())
+  })
 })
