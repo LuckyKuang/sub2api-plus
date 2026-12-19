@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AdminGroup, CodexModelsManifestConfig } from "@/types";
 import GroupsView from "@/views/admin/GroupsView.vue";
 import { getModelsByPlatform } from "@/composables/useModelWhitelist";
+import { useGroupDefaultsFixture } from "./groupDefaultsFixture";
+
+useGroupDefaultsFixture();
 
 const {
   listGroups,

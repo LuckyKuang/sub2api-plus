@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AdminGroup } from "@/types";
 import GroupsView from "@/views/admin/GroupsView.vue";
+import { useGroupDefaultsFixture } from "./groupDefaultsFixture";
+
+useGroupDefaultsFixture();
 
 const {
   listGroups,
@@ -43,7 +46,7 @@ vi.mock("@/api/admin", () => ({
       updateSortOrder: vi.fn(),
     },
     accounts: {
-      list: vi.fn(),
+      list: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, page_size: 100, pages: 0 }),
       getById: vi.fn(),
     },
   },
