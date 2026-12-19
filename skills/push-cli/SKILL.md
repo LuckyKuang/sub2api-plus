@@ -72,7 +72,9 @@ inputs; do not use them to accelerate an ordinary or release-candidate PR.
 `check` defaults to the same auto classification without pushing or creating a
 PR. `--profile full` explicitly selects the complete matrix. Both `check` and
 `submit-pr` execute every full matrix serially, including automatic escalation
-and release candidates. Focused runs may overlap light checks by default.
+and release candidates. Policy and packaging checks precede the Go and
+frontend application suites. Revalidate an interrupted candidate to obtain
+proof. Focused runs may overlap light checks by default.
 `--serial` also serializes focused runs without changing their scope.
 `ensure` only prepares the runtime and image. `watch` observes
 pull-request Actions for the current branch and SHA when a PR exists; there are

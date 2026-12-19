@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 
@@ -185,6 +186,7 @@ describe('admin AccountsView lite account list', () => {
   // UI_INTERACTION.md: a direct active probe publishes the current quota;
   // an earlier batch must neither overwrite it nor report a stale error.
   it.each(['success', 'failure'] as const)('retains an active quota read after an older batch %s', async (outcome) => {
+    if (outcome === 'failure') expectConsoleDiagnostic('error', 'Failed to load account usage batch:')
     vi.useFakeTimers()
     vi.spyOn(window, 'matchMedia').mockImplementation(() => ({
       matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn()
@@ -218,6 +220,7 @@ describe('admin AccountsView lite account list', () => {
   })
 
   it('ignores an earlier batch that completes during an active probe, including a failed probe', async () => {
+    expectConsoleDiagnostic('error', 'Failed to load active usage:')
     vi.useFakeTimers()
     vi.spyOn(window, 'matchMedia').mockImplementation(() => ({
       matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn()
@@ -452,7 +455,7 @@ describe('admin AccountsView lite account list', () => {
   })
 
   it('shows an error and keeps the modal closed when detail loading fails', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Failed to load account details:')
     getById.mockRejectedValueOnce(new Error('detail failed'))
     const wrapper = mountView()
     await flushPromises()
@@ -463,7 +466,6 @@ describe('admin AccountsView lite account list', () => {
 
     expect(showError).toHaveBeenCalledWith('detail failed')
     expect(wrapper.get('[data-test="edit-account"]').text()).toBe('')
-    consoleError.mockRestore()
     wrapper.unmount()
   })
 })

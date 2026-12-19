@@ -129,10 +129,11 @@ ordinary source binding.
 Parallel checks stream output as it arrives and emit a twenty-second heartbeat
 while quiet. Their bounded in-memory tail does not accumulate the full suite log.
 The full and focused local matrices and CI lanes write atomic JSON summaries
-after each step, and finish with success/failure/interruption status. Summaries
-include exact Git metadata, profile/scope digest, image/cache generation,
-dependency-cache initial state, step duration,
-heavy-slot waiting, exit code and whole-container cgroup peak/limit/CPU counters.
+after each step. A normal exit records success, failure or interruption.
+An abrupt termination can leave a running summary until the next invocation.
+Summaries include exact Git metadata, profile/scope digest, image/cache
+generation, dependency-cache initial state, step duration, heavy-slot waiting,
+exit code and whole-container cgroup peak/limit/CPU counters.
 Container counters are aggregate, not per-step RSS or CPU measurements.
 
 The seven-provider Python gates execute Go tests and acquire the same memory
@@ -145,8 +146,34 @@ is the selected WSL user's home. They mount at `/tmp/sub2api-validation-report`.
 These private files contain no command arguments, environment values, raw test
 output, credentials or user payloads. They are diagnostic evidence, never a
 substitute for the typed PR proof. Dependency-cache cleanup deliberately retains
-them. GitHub run/job logs remain the remote evidence for runner preparation and
-cache restore times; a cache-generation match does not prove a cache hit.
+them. [Release summaries](../.github/release-tools/README.md#read-only-rehearsals)
+show observed stage times and cache results. Use the job logs for runner
+preparation, exact restore times and ambiguous cache results.
+
+Each new summary includes a random 128-bit report ID in its filename and record
+and owns a matching advisory-lock sidecar for the lifetime of its validation
+process. The report and sidecar are created with private `0600` permissions
+without following symlinks. From the first atomic publication until summary
+completion or failure, the runtime keeps the currently published report open as
+a descriptor. An earlier path metadata snapshot cannot prove identity across
+long validation steps. Each update must confirm that the live path entry matches
+the retained descriptor before replacement and that the installed replacement's
+live path entry matches its open descriptor after replacement. The replacement
+file remains open through atomic installation and post-write verification. The
+previous descriptor is closed only after verified handoff succeeds. Normal
+completion, failure and interruption paths, including explicit lease release
+after a failed step, close retained descriptors before releasing the advisory
+lock. Real path replacement remains rejected, including a new byte-identical
+file at the same path. Symlinks, non-regular files, ownership mismatches and
+matching content alone never establish ownership. Before writing a new summary,
+the runtime recovers only regular report/lock pairs whose ownership marker
+matches that ID and whose lock is free. A `running` summary becomes
+`interrupted` with `termination: owner-exited-without-summary`. Completed steps
+are retained, including CI steps with a null lane. Total duration is omitted
+because the stop time is unknown. If the owner exits before writing the first
+summary, the next invocation removes its unlocked sidecar. Recovery leaves
+active runs, unrelated files, symlinks, malformed or mismatched pairs and legacy
+summaries without a matching lock untouched.
 
 Layout browser traces are disabled by default. For disposable fixture diagnosis,
 pass `--trace retain-on-failure` to `pnpm --dir frontend run test:layout` inside
@@ -219,7 +246,7 @@ The launcher explicitly sets
 `npm_config_store_dir` to the mounted `$PNPM_HOME/store`; otherwise pnpm can select
 the Windows source disk and copy packages across filesystems. Cache identity
 includes the layout version as well as toolchain and dependency inputs.
-The pinned pnpm 9 frozen installation runs with
+The pinned pnpm frozen installation runs with
 `--config.confirmModulesPurge=false` so an incompatible mounted/symlinked
 modules directory is actually rebuilt without a closed-stdin confirmation prompt.
 Frozen lockfile enforcement remains mandatory and is exercised against a changed

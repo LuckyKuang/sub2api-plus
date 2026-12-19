@@ -318,9 +318,11 @@ Do not add a skip marker to the branch commit or ignore `UPSTREAM.md` globally.
 
 ## Distributed Packaging and Read-only Rehearsal
 
-The Release workflow captures one application SHA, builds the frontend once,
-and compiles five targets on separate runners. The sole image script packages
-the verified Linux binaries; the publishing runner never recompiles the app.
+The Release workflow captures one application SHA and verifies release provenance.
+It builds the frontend once on the prepared runner, using the loaded validation
+image in a distinct disposable container, then compiles five targets on separate
+runners. The sole image script packages the verified Linux binaries;
+the publishing runner never recompiles the app.
 Only the real publisher has write permissions and enters the release Environment.
 Pricing comparisons run before external writes; immutable pricing uploads run
 last. Partial publication remains subject to the recovery rules below.
@@ -330,10 +332,38 @@ OCI exports and no publication. Tag rehearsal retains the formal provenance
 gate; branch rehearsal cannot authorize publication. Real manual publication
 must execute from the same eligible tag workflow ref. See the maintained
 [packaging contract and commands](../.github/release-tools/README.md) for artifact,
-image, cache and report details. The Release-only 9-minute target is a budget,
-not a measured or guaranteed runtime; report observed publication and rehearsal
-times separately. It excludes local checks, PR CI, and finalization; there is no
-post-merge main matrix.
+image, cache and report details. The Release-only 9-minute target remains a
+budget. Each Release job summary records the observed duration for that stage
+and the validation cache step outputs. `cache-hit=true` is an exact primary-key
+hit, an empty successful output is a miss, and `false` is reported as
+`fallback-or-unavailable` because it does not prove the cache state. Failed and
+skipped restores are labeled separately. The terminal packaging job also reports
+observed workflow time from the prepare stage start. Summary helpers come only
+from immutable workflow tooling and cannot change a release job result.
+Publication and rehearsal runs carry explicit mode labels and are reported
+separately. Local checks, PR CI and finalization remain outside this measurement,
+and there is no post-merge main matrix.
+
+Trusted dependency caches use primary keys containing OS, runner architecture,
+lane, the exact image/toolchain/lock generation and `github.sha`. Same-generation
+restore keys can reuse an entry from another commit but never cross an image,
+toolchain or lock generation. On the default branch, dependency-cache restore
+and save are disabled when a checkout differs from the triggered `github.sha`.
+Each release job runs `prepare-validation` directly as its own step after source
+and context staging. This keeps restore and save bound to the exact generation
+directory. The [packaging contract](../.github/release-tools/README.md) requires
+checking the saved and restored cache version and the actual restore result,
+since matching key names alone do not establish reusable entries.
+The read-only cache-warm workflow is manual only and restricted to the default
+branch at the triggered commit. It restores or builds the pinned validation image
+for amd64 and arm64, then warms only the frontend and five Go binary-target
+dependency lanes. It has no schedule, never warms publisher or rehearsal
+packaging lanes, runs no validation or packaging, uploads no artifacts, forwards
+no credentials to warm tasks and publishes nothing. Publication uses the
+`release-publisher` cache lane and read-only rehearsal uses `release-rehearsal`,
+never a shared package lane. GitHub ref visibility still applies. The warm
+workflow supplies cache contents only. Every release still performs frozen
+installation, compilation, packaging verification and provenance checks.
 
 ## Pricing Assets
 

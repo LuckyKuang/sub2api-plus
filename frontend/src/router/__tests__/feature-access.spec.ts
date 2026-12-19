@@ -1,5 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RouteRecordRaw } from 'vue-router'
+import { i18n } from '@/i18n'
+import en from '@/i18n/locales/en'
 
 type NavigationGuard = (
   to: Record<string, any>,
@@ -126,6 +128,8 @@ function runGuard(meta: Record<string, unknown>, path: string) {
 
 describe('feature route guard', () => {
   beforeAll(async () => {
+    i18n.global.locale.value = 'en'
+    i18n.global.setLocaleMessage('en', en)
     await import('@/router')
   })
 

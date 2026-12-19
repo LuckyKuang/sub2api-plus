@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { createPinia, setActivePinia } from 'pinia'
 import { usePaymentStore } from '../payment'
 import type { PaymentConfig } from '@/types/payment'
@@ -17,7 +18,6 @@ function deferred() {
 beforeEach(() => {
   setActivePinia(createPinia())
   getConfig.mockReset()
-  vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 afterEach(() => vi.restoreAllMocks())
 
@@ -54,6 +54,7 @@ describe('payment configuration requests', () => {
   })
 
   it('releases the shared request after failure so a later call can retry', async () => {
+    expectConsoleDiagnostic('error', '[payment] Failed to fetch config:')
     const pending = deferred()
     getConfig.mockReturnValueOnce(pending.promise)
     const store = usePaymentStore()

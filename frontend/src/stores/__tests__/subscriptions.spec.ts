@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { setActivePinia, createPinia } from 'pinia'
 import { useSubscriptionStore } from '@/stores/subscriptions'
 
@@ -138,6 +139,7 @@ describe('useSubscriptionStore', () => {
     })
 
     it('API 错误时抛出异常', async () => {
+      expectConsoleDiagnostic('error', 'Failed to fetch active subscriptions:')
       mockGetActiveSubscriptions.mockRejectedValue(new Error('Network error'))
       const store = useSubscriptionStore()
 

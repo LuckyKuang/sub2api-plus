@@ -5,6 +5,7 @@ import { ref } from 'vue'
 import BillingRatePolicyFields from '../BillingRatePolicyFields.vue'
 import Select from '@/components/common/Select.vue'
 import { billingRatePolicyError, cloneBillingRatePolicy } from '@/utils/billingRate'
+import en from '@/i18n/locales/en'
 
 describe('group billing rate policy', () => {
   it('preserves explicit free rates and copies policies without mutating the loaded group', () => {
@@ -41,7 +42,7 @@ describe('group billing rate policy', () => {
   it('offers every registered platform and removes a platform override to inherit the group rate', async () => {
     const wrapper = mount(BillingRatePolicyFields, {
       props: { modelValue: { platform_multipliers: { stepfun: 0 }, model_multipliers: [] }, platform: 'composite', idPrefix: 'test' },
-      global: { plugins: [createI18n({ legacy: false, locale: 'en', messages: {} })] },
+      global: { plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })] },
     })
     expect(wrapper.find('[data-platform="stepfun"]').exists()).toBe(true)
     expect(wrapper.find('[data-platform="cline"]').exists()).toBe(true)
@@ -55,7 +56,7 @@ describe('group billing rate policy', () => {
       { platform: 'openai', model: 'a', billing_unit: 'image', multiplier: 3 },
       { platform: 'openai', model: 'a*', multiplier: 4 }
     ] }
-    const w = mount(BillingRatePolicyFields, { props: { modelValue: policy, platform: 'composite', idPrefix: 'test', showPlatforms: false, cardModelKeys: ['openai:a'] }, global: { plugins: [createI18n({ legacy: false, locale: 'en', messages: {} })] } })
+    const w = mount(BillingRatePolicyFields, { props: { modelValue: policy, platform: 'composite', idPrefix: 'test', showPlatforms: false, cardModelKeys: ['openai:a'] }, global: { plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })] } })
     expect(w.find('#test-model-0-name').exists()).toBe(false)
     expect(w.find('#test-model-1-name').exists()).toBe(true)
     expect(w.find('#test-model-2-name').exists()).toBe(true)
@@ -69,7 +70,7 @@ describe('group billing rate policy', () => {
       components: { Fields: BillingRatePolicyFields },
       setup() { return { policy: ref({ platform_multipliers: { openai: 1 }, model_multipliers: [] }) } },
       template: '<Fields v-model="policy" platform="openai" id-prefix="platform" :show-models="false" /><Fields v-model="policy" platform="openai" id-prefix="model" :show-platforms="false" />'
-    }, { global: { plugins: [createI18n({ legacy: false, locale: 'en', messages: {} })] } })
+    }, { global: { plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })] } })
     const editors = w.findAllComponents(BillingRatePolicyFields)
     await editors[1]!.get('button').trigger('click')
     await w.get('#platform-openai-rate').setValue('1.2')
@@ -93,7 +94,7 @@ describe('group billing rate policy', () => {
       components: { Fields: BillingRatePolicyFields },
       setup() { return { policy: ref({ platform_multipliers: { openai: 1 }, model_multipliers: [] }) } },
       template: '<Fields v-model="policy" platform="openai" id-prefix="platform" :show-models="false" /><Fields v-model="policy" platform="openai" id-prefix="advanced" :show-platforms="false" :card-model-keys="[\'openai:model-a\']" />'
-    }, { global: { plugins: [createI18n({ legacy: false, locale: 'en', messages: {} })] } })
+    }, { global: { plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })] } })
     const editors = w.findAllComponents(BillingRatePolicyFields)
     await editors[1]!.get('button').trigger('click')
     await w.get('#advanced-model-0-name').setValue('model-a')

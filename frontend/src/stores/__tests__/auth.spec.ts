@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { setActivePinia, createPinia } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
@@ -225,6 +226,7 @@ describe('useAuthStore', () => {
     })
 
     it('localStorage 中用户数据损坏时清除状态', () => {
+      expectConsoleDiagnostic('error', 'Failed to parse saved user data:')
       localStorage.setItem('auth_token', 'saved-token')
       localStorage.setItem('auth_user', 'invalid-json{{{')
 

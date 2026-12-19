@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -17,15 +18,6 @@ import zh from '@/i18n/locales/zh'
 import { notifyLocaleChanged } from '@/utils/localeRefresh'
 
 let statusLocale: 'en' | 'zh' = 'en'
-
-beforeEach(() => { vi.spyOn(console, 'warn') })
-afterEach(() => {
-  try {
-    expect(vi.mocked(console.warn).mock.calls.filter(([message]) =>
-      /injection.*Symbol\(router\).*not found/.test(String(message)),
-    )).toEqual([])
-  } finally { vi.mocked(console.warn).mockRestore() }
-})
 
 const {
   listKeys,
@@ -960,6 +952,7 @@ describe('user KeysView column settings', () => {
     })
 
     it('blocks editing custom keys if the stored scope cannot be loaded', async () => {
+      expectConsoleDiagnostic('error', 'Error loading API key detail:')
       // List membership is redacted for display. Falling back to [1] would
       // replace persisted [1, 2] when saving an unrelated name change.
       listKeys.mockResolvedValue({ items: [{ ...createApiKey(), group_binding_mode: 'custom', aggregate_group_ids: [1], group_id: null }], total: 1, page: 1, page_size: 20, pages: 1 })
@@ -1270,13 +1263,12 @@ describe('user KeysView column settings', () => {
     })
 
     it('stops showing usage placeholders when the usage request fails', async () => {
-      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+      expectConsoleDiagnostic('error', 'Failed to load usage stats:')
       getDashboardApiKeysUsage.mockRejectedValue(new Error('timeout'))
       const wrapper = await mountView()
 
       expect(wrapper.find('[data-test="usage-pending"]').exists()).toBe(false)
       expect(wrapper.get('[data-test="usage"]').text()).toContain('$0.0000')
-      consoleError.mockRestore()
     })
   })
 })

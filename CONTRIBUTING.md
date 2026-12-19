@@ -339,6 +339,23 @@ CGO_ENABLED=1 go test -C backend -race -tags=integration ./internal/repository -
 Run the focused tests for the changed package or component inside the same
 platform validation container while iterating.
 
+Vitest unit and component suites run with the shared
+[test setup](frontend/src/__tests__/setup.ts). Declare request fixtures before
+mounting a component. Undeclared `fetch`, `XMLHttpRequest` and `WebSocket`
+calls fail the test even when the component handles the error. Use
+[`useApiReadFixtures`](frontend/src/__tests__/apiReadFixtures.ts) for suites
+that need a fixed set of auxiliary GET responses. Keep real browser flows
+with their own isolated services outside this suite. Unexpected `console.warn`
+and `console.error` calls fail at teardown, including calls during module
+initialization and suite hooks. For a deliberate error path, use
+[`expectConsoleDiagnostic`](frontend/src/__tests__/networkGuard.ts) in the
+triggering case and assert the resulting UI or state. The helper matches the
+first message and expects one call by default. Specify `count` for repeated
+calls and use a specific prefix only for a variable suffix. Keep sensitive
+values out of these declarations.
+Supply the translations used by the fixture. Avoid suite-wide console or
+locale warning suppression.
+
 For Vue component suites affected by guest clock corrections, freeze `Date`
 before mounting with `vi.useFakeTimers({ toFake: ['Date'] })` and restore it
 after each test. A backward correction can otherwise make Vue reject
@@ -443,7 +460,8 @@ impact-scoped matrix for an ordinary branch or the complete matrix for a
 `release/*` candidate. All checks run inside Colima Docker containers on macOS,
 Docker inside WSL2 Debian or Ubuntu on Windows, and Docker on Linux.
 Every full local matrix runs serially in inventory order, including automatic
-escalation and release candidates. The frontend audit runs last. A failed
+escalation and release candidates. Repository policy, packaging and deployment
+checks precede the application suites. The frontend audit runs last. A failed
 step stops the run. Only focused runs may overlap light frontend checks with
 Go work, with heavy steps sharing one memory slot.
 The launcher fixes `GOMEMLIMIT=6GiB` for Go processes inside the 8-GiB VM,

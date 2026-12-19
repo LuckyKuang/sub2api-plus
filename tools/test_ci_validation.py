@@ -132,6 +132,29 @@ class FullCoverageTests(unittest.TestCase):
                           ("python3", "tools/check_seven_provider_coverage.py", "--profile", "integration")])
         self.assertEqual(self.commands("golangci-lint"), [("golangci-lint", "run", "./...")])
 
+    def test_full_inventory_runs_policy_gates_before_costly_work(self) -> None:
+        # Requirement: inexpensive policy and deployment gates must fail before
+        # costly Go or frontend work without dropping any full-matrix step.
+        steps = validation_checks.full_steps(ROOT, python="python3", migration_base=BASE)
+        names = [step.name for step in steps]
+        self.assertEqual(len(names), len(set(names)))
+        first_go_step = names.index("Backend unit tests")
+        policy_names = [
+            step.name for step in steps
+            if step.lane == "backend-lint-policy" and step.name != "Backend lint"
+        ]
+        for required in (
+            "Release policy tests", "Release metadata sources", "Release packaging tests",
+            "Migration policy", "CI validation regressions", "Linux installer syntax",
+        ):
+            self.assertIn(required, policy_names)
+        self.assertTrue(policy_names)
+        for name in policy_names:
+            self.assertLess(names.index(name), first_go_step, name)
+        self.assertLess(names.index("Go module tidiness"), names.index("Backend unit tests"))
+        self.assertLess(names.index("Backend integration tests"), names.index("Backend lint"))
+        self.assertLess(names.index("Backend lint"), names.index("Frontend frozen install"))
+
     def test_binary_install_resource_behavior_is_required_before_promotion(self) -> None:
         expected = ("bash", "deploy/tests/install-runtime-resources-test.sh")
         local = {tuple(step.command) for step in validation_checks.full_steps(ROOT, python="python3")}
@@ -405,6 +428,79 @@ class WorkflowCoverageTests(unittest.TestCase):
             if "run" in step:
                 self.assertEqual(step["shell"], "bash")
 
+    def test_selected_lane_jobs_prepare_directly_only_when_selected(self) -> None:
+        # Success: each of the seven lane jobs checks out the verified source,
+        # prepares the exact literal cache lane directly, and then invokes the
+        # selected-lane action without an intervening step.
+        # Failure: missing or duplicate preparation, a different lane or owner,
+        # an unconditional condition, or an ignored preparation failure can
+        # restore another path or proceed against stale source.
+        # Boundary: full runs prepare, focused runs prepare only an included
+        # lane, and an excluded no-op lane never prepares dependencies.
+        # Side effects: preparation is a direct job step before validation, and
+        # run-validation-lane itself performs no nested preparation.
+        cases = [
+            ('backend-ci.yml', 'repository-policy', 'deployment-config',
+             '${{ github.event.pull_request.head.sha }}'),
+            ('backend-ci.yml', 'repository-policy', 'test-unit',
+             '${{ github.event.pull_request.head.sha }}'),
+            ('backend-ci.yml', 'repository-policy', 'test-integration',
+             '${{ github.event.pull_request.head.sha }}'),
+            ('backend-ci.yml', 'repository-policy', 'frontend',
+             '${{ github.event.pull_request.head.sha }}'),
+            ('backend-ci.yml', 'repository-policy', 'golangci-lint',
+             '${{ github.event.pull_request.head.sha }}'),
+            ('backend-ci.yml', 'repository-policy', 'goreleaser-config',
+             '${{ github.event.pull_request.head.sha }}'),
+            ('security-scan.yml', 'backend-security', 'frontend-security',
+             '${{ github.event.pull_request.head.sha || github.sha }}'),
+        ]
+        self.assertEqual(7, len(cases))
+        for filename, owner, lane, checkout_ref in cases:
+            with self.subTest(workflow=filename, lane=lane):
+                jobs = yaml.safe_load(
+                    (ROOT / '.github/workflows' / filename).read_text()
+                )['jobs']
+                steps = jobs[lane]['steps']
+                checkouts = [
+                    index for index, step in enumerate(steps)
+                    if step.get('uses', '').startswith('actions/checkout@')
+                ]
+                prepared = [
+                    index for index, step in enumerate(steps)
+                    if step.get('uses') == './.github/actions/prepare-validation'
+                ]
+                runners = [
+                    index for index, step in enumerate(steps)
+                    if step.get('uses') == './.github/actions/run-validation-lane'
+                ]
+                self.assertEqual(1, len(checkouts))
+                self.assertEqual(1, len(prepared))
+                self.assertEqual(1, len(runners))
+                checkout = checkouts[0]
+                preparation = prepared[0]
+                runner = runners[0]
+                self.assertEqual(steps[checkout]['with']['ref'], checkout_ref)
+                self.assertEqual(preparation, checkout + 1)
+                self.assertEqual(runner, preparation + 1)
+                prepare_step = steps[preparation]
+                self.assertEqual(prepare_step['with'], {'lane': lane})
+                self.assertEqual(
+                    prepare_step['if'],
+                    f"needs.{owner}.outputs.profile == 'full' || "
+                    f"contains(fromJSON(needs.{owner}.outputs.scope).lanes, '{lane}')",
+                )
+                self.assertFalse(prepare_step.get('continue-on-error', False))
+                self.assertEqual(steps[runner]['with']['lane'], lane)
+
+        action = yaml.safe_load(
+            (ROOT / '.github/actions/run-validation-lane/action.yml').read_text()
+        )
+        self.assertFalse(any(
+            'prepare-validation' in step.get('uses', '')
+            for step in action['runs']['steps']
+        ))
+
     def test_required_test_gate_rejects_failures_and_unverified_skips(self) -> None:
         # Execute the actual Actions guard, using expected outcomes derived from
         # the full/finalization contracts rather than from its implementation.
@@ -445,12 +541,30 @@ class WorkflowCoverageTests(unittest.TestCase):
 
     def test_image_and_dependency_caches_use_exact_identities(self) -> None:
         action = (ROOT / ".github/actions/prepare-validation/action.yml").read_text()
+        restore = next(
+            step for step in yaml.safe_load(action)["runs"]["steps"]
+            if step.get("name") == "Restore current dependency generation"
+        )
+        self.assertEqual(
+            restore["with"]["path"],
+            "~/.cache/sub2api-validation/${{ steps.identity.outputs.cache_generation }}",
+        )
         self.assertIn("steps.identity.outputs.image_generation", action)
         self.assertIn("steps.identity.outputs.cache_generation", action)
+        generation = (
+            "validation-deps-${{ runner.os }}-${{ runner.arch }}-${{ inputs.lane }}-"
+            "${{ steps.identity.outputs.cache_generation }}-"
+        )
+        self.assertIn(generation + "${{ github.sha }}", action)
+        self.assertIn(f"restore-keys: |\n          {generation}", action)
         self.assertIn("runner.arch", action.lower())
         self.assertNotIn("ghcr.io/", action)
         self.assertNotIn("docker push", action)
         self.assertIn("default: tools/ci_validation.py", action)
+        self.assertIn("github.event.repository.default_branch", action)
+        self.assertIn('git -C "$GITHUB_WORKSPACE" rev-parse HEAD', action)
+        self.assertIn("if: steps.cache-policy.outputs.dependency_cache == 'true'", action)
+        self.assertNotIn("if: inputs.dependency_cache == 'true'", action)
         self.assertIn('python3 "$VALIDATION_LAUNCHER" ensure', action)
 
 

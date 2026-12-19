@@ -19,7 +19,7 @@ class ValidationStep:
 
 
 def frontend_install_command() -> list[str]:
-    # pnpm 9 otherwise exits zero at a closed-stdin modules-purge prompt.
+    # pnpm otherwise exits zero at a closed-stdin modules-purge prompt.
     # Only the validation-owned dependency mount may be rebuilt this way.
     return ["pnpm", "--dir", "frontend", "install", "--frozen-lockfile",
             "--config.confirmModulesPurge=false"]
@@ -29,18 +29,15 @@ def full_steps(
     root: Path, *, python: str, frontend_workers: int = 2, migration_base: str | None = None,
 ) -> list[ValidationStep]:
     backend = root / "backend"
-    steps = [
+    # Run inexpensive policy and deployment gates before Go compilation or
+    # frontend work so a deterministic failure stops the serial full matrix
+    # early. The complete inventory below remains authoritative.
+    policy_steps = [
         ValidationStep(
             "Redis health regressions",
             [python, "deploy/tests/test_redis_health.py"],
             root,
             "backend-lint-policy",
-        ),
-        ValidationStep(
-            "Go module tidiness",
-            ["go", "mod", "tidy", "-diff"],
-            backend,
-            "backend-tests",
         ),
         ValidationStep(
             "Compress CLI self-tests",
@@ -65,79 +62,6 @@ def full_steps(
             ["node", "--test", "skills/sub2api-admin/tests/test_sub2api_admin.cjs"],
             root,
             "backend-lint-policy",
-        ),
-        ValidationStep(
-            "Backend unit tests",
-            ["go", "test", "-tags=unit", "./..."],
-            backend,
-            "backend-tests",
-        ),
-        ValidationStep(
-            "Backend integration tests",
-            ["go", "test", "-count=1", "-tags=integration", "./..."],
-            backend,
-            "backend-tests",
-        ),
-        ValidationStep(
-            "Seven-provider required unit regressions",
-            [python, "tools/check_seven_provider_coverage.py", "--profile", "unit"],
-            root,
-            "backend-tests",
-        ),
-        ValidationStep(
-            "Seven-provider required integration regressions",
-            [python, "tools/check_seven_provider_coverage.py", "--profile", "integration"],
-            root,
-            "backend-tests",
-        ),
-        ValidationStep(
-            "Backend lint",
-            ["golangci-lint", "run", "./..."],
-            backend,
-            "backend-lint-policy",
-        ),
-        ValidationStep(
-            "Frontend frozen install",
-            frontend_install_command(),
-            root,
-            "frontend",
-        ),
-        ValidationStep(
-            "Frontend lint",
-            ["pnpm", "--dir", "frontend", "run", "lint:check"],
-            root,
-            "frontend",
-        ),
-        ValidationStep(
-            "Frontend typecheck",
-            ["pnpm", "--dir", "frontend", "run", "typecheck"],
-            root,
-            "frontend",
-        ),
-        ValidationStep(
-            "Frontend tests",
-            [
-                "pnpm",
-                "--dir",
-                "frontend",
-                "run",
-                "test:run",
-                f"--maxWorkers={frontend_workers}",
-            ],
-            root,
-            "frontend",
-        ),
-        ValidationStep(
-            "Seven-provider required frontend regressions",
-            [python, "tools/check_seven_provider_frontend.py"],
-            root,
-            "frontend",
-        ),
-        ValidationStep(
-            "Frontend production build",
-            ["pnpm", "--dir", "frontend", "run", "build"],
-            root,
-            "frontend",
         ),
         ValidationStep(
             "Release policy tests",
@@ -166,6 +90,12 @@ def full_steps(
         ValidationStep(
             "Go test build tags",
             [python, "tools/check_test_build_tags.py"],
+            root,
+            "backend-lint-policy",
+        ),
+        ValidationStep(
+            "Go test build-tag regressions",
+            [python, "tools/test_test_build_tags.py"],
             root,
             "backend-lint-policy",
         ),
@@ -217,39 +147,161 @@ def full_steps(
             root,
             "backend-lint-policy",
         ),
+        ValidationStep(
+            "Docker Compose gateway environment",
+            ["sh", "deploy/tests/docker-compose-gateway-env-test.sh"],
+            root,
+            "backend-lint-policy",
+        ),
+        ValidationStep(
+            "CI validation regressions",
+            [python, "tools/test_ci_validation.py"],
+            root,
+            "backend-lint-policy",
+        ),
+        ValidationStep(
+            "Validation scope regressions",
+            [python, "tools/test_validation_scope.py"],
+            root,
+            "backend-lint-policy",
+        ),
+        ValidationStep(
+            "Validation operations regressions",
+            [python, "tools/test_validation_operations.py"],
+            root,
+            "backend-lint-policy",
+        ),
+        ValidationStep(
+            "Validation workspace regressions",
+            [python, "tools/test_validation_workspace.py"],
+            root,
+            "backend-lint-policy",
+        ),
+        ValidationStep(
+            "Seven-provider coverage gate regressions",
+            [python, "tools/test_seven_provider_coverage.py"],
+            root,
+            "backend-lint-policy",
+        ),
+        ValidationStep(
+            "Seven-provider browser runner regressions",
+            [python, "tools/test_run_seven_provider_browser.py"],
+            root,
+            "backend-lint-policy",
+        ),
+        ValidationStep(
+            "Seven-provider frontend gate regressions",
+            [python, "tools/test_seven_provider_frontend.py"],
+            root,
+            "backend-lint-policy",
+        ),
+        ValidationStep(
+            "Release packaging tests",
+            [python, "-m", "unittest", "discover", "-s", ".github/release-tools",
+             "-p", "test_release_*.py"],
+            root,
+            "backend-lint-policy",
+        ),
+        ValidationStep(
+            "Release image script syntax",
+            ["bash", "-n", ".github/release-tools/release-images.sh"],
+            root,
+            "backend-lint-policy",
+        ),
     ]
-    steps.extend([
-        ValidationStep("Docker Compose gateway environment",
-                       ["sh", "deploy/tests/docker-compose-gateway-env-test.sh"], root,
-                       "backend-lint-policy"),
-        ValidationStep("Go test build-tag regressions",
-                       [python, "tools/test_test_build_tags.py"], root, "backend-lint-policy"),
-        ValidationStep("CI validation regressions",
-                       [python, "tools/test_ci_validation.py"], root, "backend-lint-policy"),
-        ValidationStep("Validation scope regressions",
-                       [python, "tools/test_validation_scope.py"], root, "backend-lint-policy"),
-        ValidationStep("Validation operations regressions",
-                       [python, "tools/test_validation_operations.py"], root, "backend-lint-policy"),
-        ValidationStep("Validation workspace regressions",
-                       [python, "tools/test_validation_workspace.py"], root, "backend-lint-policy"),
-        ValidationStep("Seven-provider coverage gate regressions",
-                       [python, "tools/test_seven_provider_coverage.py"], root, "backend-lint-policy"),
-        ValidationStep("Seven-provider browser runner regressions",
-                       [python, "tools/test_run_seven_provider_browser.py"], root, "backend-lint-policy"),
-        ValidationStep("Seven-provider frontend gate regressions",
-                       [python, "tools/test_seven_provider_frontend.py"], root, "backend-lint-policy"),
-        ValidationStep("Release packaging tests", [python, "-m", "unittest", "discover", "-s",
-                       ".github/release-tools", "-p", "test_release_*.py"], root, "backend-lint-policy"),
-        ValidationStep("Release image script syntax", ["bash", "-n", ".github/release-tools/release-images.sh"],
-                       root, "backend-lint-policy"),
-    ])
     if migration_base is not None:
-        steps.append(ValidationStep(
-            "Migration policy",
-            [python, "tools/check_new_migrations.py", "--base", migration_base],
-            root, "backend-lint-policy",
-        ))
-    return steps
+        policy_steps.append(
+            ValidationStep(
+                "Migration policy",
+                [python, "tools/check_new_migrations.py", "--base", migration_base],
+                root,
+                "backend-lint-policy",
+            )
+        )
+    backend_steps = [
+        ValidationStep(
+            "Go module tidiness",
+            ["go", "mod", "tidy", "-diff"],
+            backend,
+            "backend-tests",
+        ),
+        ValidationStep(
+            "Backend unit tests",
+            ["go", "test", "-tags=unit", "./..."],
+            backend,
+            "backend-tests",
+        ),
+        ValidationStep(
+            "Backend integration tests",
+            ["go", "test", "-count=1", "-tags=integration", "./..."],
+            backend,
+            "backend-tests",
+        ),
+        ValidationStep(
+            "Seven-provider required unit regressions",
+            [python, "tools/check_seven_provider_coverage.py", "--profile", "unit"],
+            root,
+            "backend-tests",
+        ),
+        ValidationStep(
+            "Seven-provider required integration regressions",
+            [python, "tools/check_seven_provider_coverage.py", "--profile", "integration"],
+            root,
+            "backend-tests",
+        ),
+        ValidationStep(
+            "Backend lint",
+            ["golangci-lint", "run", "./..."],
+            backend,
+            "backend-lint-policy",
+        ),
+    ]
+    frontend_steps = [
+        ValidationStep(
+            "Frontend frozen install",
+            frontend_install_command(),
+            root,
+            "frontend",
+        ),
+        ValidationStep(
+            "Frontend lint",
+            ["pnpm", "--dir", "frontend", "run", "lint:check"],
+            root,
+            "frontend",
+        ),
+        ValidationStep(
+            "Frontend typecheck",
+            ["pnpm", "--dir", "frontend", "run", "typecheck"],
+            root,
+            "frontend",
+        ),
+        ValidationStep(
+            "Frontend tests",
+            [
+                "pnpm",
+                "--dir",
+                "frontend",
+                "run",
+                "test:run",
+                f"--maxWorkers={frontend_workers}",
+            ],
+            root,
+            "frontend",
+        ),
+        ValidationStep(
+            "Seven-provider required frontend regressions",
+            [python, "tools/check_seven_provider_frontend.py"],
+            root,
+            "frontend",
+        ),
+        ValidationStep(
+            "Frontend production build",
+            ["pnpm", "--dir", "frontend", "run", "build"],
+            root,
+            "frontend",
+        ),
+    ]
+    return [*policy_steps, *backend_steps, *frontend_steps]
 
 
 # CI adds security/workflow/config coverage; it does not remove any local step.

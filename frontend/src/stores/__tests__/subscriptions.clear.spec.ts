@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { createPinia, setActivePinia } from 'pinia'
 import { useSubscriptionStore } from '../subscriptions'
 import type { UserSubscription } from '@/types'
@@ -16,7 +17,6 @@ function deferred() {
 beforeEach(() => {
   setActivePinia(createPinia())
   getActive.mockReset()
-  vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 afterEach(() => vi.restoreAllMocks())
 
@@ -30,7 +30,10 @@ describe('clearing in-flight subscriptions', () => {
     store.clear()
     expect(store.loading).toBe(false)
     if (outcome === 'resolve') pending.resolve([{ id: 1 } as UserSubscription])
-    else pending.reject(new Error('offline'))
+    else {
+      expectConsoleDiagnostic('error', 'Failed to fetch active subscriptions:')
+      pending.reject(new Error('offline'))
+    }
     await request
     expect(store.loading).toBe(false)
     expect(store.activeSubscriptions).toEqual([])

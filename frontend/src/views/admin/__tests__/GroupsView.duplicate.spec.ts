@@ -1,4 +1,5 @@
 import { defineComponent } from 'vue'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -201,7 +202,6 @@ describe('GroupsView duplicate action', () => {
     authState.isSimpleMode = false
     translationState.translate = key => key
     localStorage.clear()
-    vi.spyOn(console, 'error').mockImplementation(() => {})
     for (const fn of [
       listGroups,
       duplicateGroup,
@@ -580,6 +580,7 @@ describe('GroupsView duplicate action', () => {
   })
 
   it('clears the saved reset source when replacement members exclude it', async () => {
+    expectConsoleDiagnostic('error', 'Error loading OpenAI OAuth quota reset sources:')
     listGroups.mockResolvedValue({ items: [{ ...sourceGroup, subscription_type: 'subscription', quota_reset_source_account_id: 501 }], total: 1 })
     listAccounts.mockResolvedValue({ items: [{ id: 501, name: 'Original', platform: 'openai', type: 'oauth' }], total: 1 })
     const wrapper = mountView()
@@ -768,6 +769,7 @@ describe('GroupsView duplicate action', () => {
   })
 
   it('does not report a successful duplicate as failed when the refresh fails', async () => {
+    expectConsoleDiagnostic('error', 'Error loading groups:')
     listGroups
       .mockResolvedValueOnce({
         items: [sourceGroup],
@@ -812,6 +814,7 @@ describe('GroupsView duplicate action', () => {
   })
 
   it('sends the billing version originally loaded in the editor and keeps stale drafts on conflict', async () => {
+    expectConsoleDiagnostic('error', 'Error updating group:')
     getGroupById.mockResolvedValue({ ...sourceGroup, billing_policy_version: 7, billing_rate_policy: { platform_multipliers: { openai: 1 }, model_multipliers: [] } })
     updateGroup.mockRejectedValueOnce({ status: 409, reason: 'GROUP_CONFIGURATION_CHANGED', message: 'reload group' })
     const wrapper = mountView()
@@ -833,6 +836,7 @@ describe('GroupsView duplicate action', () => {
   })
 
   it('shows the standardized API message when updating a group fails', async () => {
+    expectConsoleDiagnostic('error', 'Error updating group:')
     updateGroup.mockRejectedValueOnce({
       status: 409,
       code: 409,

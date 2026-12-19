@@ -64,6 +64,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: ./.github/actions/prepare-validation
+        if: needs.backend-security.outputs.profile == 'full' || contains(fromJSON(needs.backend-security.outputs.scope).lanes, 'frontend-security')
+        with:
+          lane: frontend-security
       - uses: ./.github/actions/run-validation-lane
         with:
           lane: frontend-security

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import ErrorPassthroughRulesModal from '../ErrorPassthroughRulesModal.vue'
 
@@ -59,7 +60,7 @@ describe('error passthrough enabled state', () => {
   })
 
   it('keeps the original state when saving fails', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Error toggling rule:')
     mocks.toggleEnabled.mockRejectedValue(new Error('offline'))
     const wrapper = await openRules()
     const toggle = wrapper.get('tbody button.relative')

@@ -87,7 +87,11 @@ export default defineConfig(({ mode }) => {
     plugins: [
       vue(),
       checker({
-        vueTsc: true
+        vueTsc: true,
+        // The production build script already runs vue-tsc -b --force.
+        // Keep the checker for development feedback without spawning a
+        // second build-time typecheck process.
+        enableBuild: false
       }),
       injectPublicSettings(backendUrl)
     ],

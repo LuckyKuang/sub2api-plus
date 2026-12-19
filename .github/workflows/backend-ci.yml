@@ -24,6 +24,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/prepare-validation
+        if: needs.repository-policy.outputs.profile == 'full' || contains(fromJSON(needs.repository-policy.outputs.scope).lanes, 'deployment-config')
+        with:
+          lane: deployment-config
       - uses: ./.github/actions/run-validation-lane
         with:
           lane: deployment-config
@@ -47,6 +51,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/prepare-validation
+        if: needs.repository-policy.outputs.profile == 'full' || contains(fromJSON(needs.repository-policy.outputs.scope).lanes, 'test-unit')
+        with:
+          lane: test-unit
       - uses: ./.github/actions/run-validation-lane
         with:
           lane: test-unit
@@ -65,6 +73,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/prepare-validation
+        if: needs.repository-policy.outputs.profile == 'full' || contains(fromJSON(needs.repository-policy.outputs.scope).lanes, 'test-integration')
+        with:
+          lane: test-integration
       - uses: ./.github/actions/run-validation-lane
         with:
           lane: test-integration
@@ -106,6 +118,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/prepare-validation
+        if: needs.repository-policy.outputs.profile == 'full' || contains(fromJSON(needs.repository-policy.outputs.scope).lanes, 'frontend')
+        with:
+          lane: frontend
       - uses: ./.github/actions/run-validation-lane
         with:
           lane: frontend
@@ -124,6 +140,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/prepare-validation
+        if: needs.repository-policy.outputs.profile == 'full' || contains(fromJSON(needs.repository-policy.outputs.scope).lanes, 'golangci-lint')
+        with:
+          lane: golangci-lint
       - uses: ./.github/actions/run-validation-lane
         with:
           lane: golangci-lint
@@ -142,6 +162,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/prepare-validation
+        if: needs.repository-policy.outputs.profile == 'full' || contains(fromJSON(needs.repository-policy.outputs.scope).lanes, 'goreleaser-config')
+        with:
+          lane: goreleaser-config
       - uses: ./.github/actions/run-validation-lane
         with:
           lane: goreleaser-config

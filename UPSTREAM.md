@@ -446,9 +446,9 @@ These identifiers describe the current source revision. The release mapping
 below records its publication status.
 
 ```text
-Git/GitHub: v0.2.30+custom.001
-Application: 0.2.30+custom.001
-GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.30-custom.001
+Git/GitHub: v0.2.30+custom.002
+Application: 0.2.30+custom.002
+GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.30-custom.002
 ```
 
 ## Release Mapping
@@ -549,6 +549,7 @@ GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.30-custom.001
 | `v0.2.29+custom.001` | `v0.2.29` | `b0d97176144fddc6e860a011bb43e10397650165` | published |
 | `v0.2.29+custom.002` | `v0.2.29` | `b0d97176144fddc6e860a011bb43e10397650165` | published |
 | `v0.2.30+custom.001` | `v0.2.30` | `bbdd6de93857a7c3c1a678488f9a963ba4406896` | published |
+| `v0.2.30+custom.002` | `v0.2.30` | `bbdd6de93857a7c3c1a678488f9a963ba4406896` | planned |
 
 `v0.2.15+custom.003` records the integrated official main snapshot in the
 Official Commit column. Its tagged official baseline remains

@@ -87,6 +87,19 @@ runtime instructions or proof for a changed source tree.
   manifest, key animation teardown and Composite CC Switch clients. The independent
   Chromium layout suite remains required for shared dialog/dropdown changes.
 
+### iOS Home Screen navigation
+
+`frontend/src/__tests__/pwaManifest.spec.ts` checks the linked manifest, scope,
+launch URL and display mode. Only a physical-device run can establish the iOS
+Home Screen behavior. Use an isolated HTTPS test deployment with a synthetic
+user. Add the site to the Home Screen, launch from the icon, sign in, and
+navigate between `/dashboard` and `/keys` using the in-app menu. Confirm that
+both views stay in the standalone window and that backgrounding and resuming
+the app keeps navigation usable. Relaunch from the icon and verify that the
+start route is reachable. Record the tested commit, device model, iOS version,
+and results for each transition without session data. Mark the device check
+as unverified when only the manifest or desktop browser tests ran.
+
 ## v0.2.29 import and subsequent Codex patch requirements
 
 - Manually selected Codex `rust-v0.177.4`: owner/global/default precedence,

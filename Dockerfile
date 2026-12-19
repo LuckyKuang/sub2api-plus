@@ -26,8 +26,8 @@ ARG NPM_CONFIG_REGISTRY
 WORKDIR /app/frontend
 ENV NODE_OPTIONS=--max-old-space-size=3072
 
-# Install pnpm (pinned to v9 to match CI and keep builds reproducible)
-RUN corepack enable && corepack prepare pnpm@9 --activate
+# Install the exact pnpm version used by CI and validation.
+RUN corepack enable && corepack prepare pnpm@10.34.10 --activate
 
 # Vendored third-party archives required by the `file:` dependency below.
 # Must be copied before the install layer, otherwise `xlsx` cannot resolve.
@@ -58,7 +58,7 @@ RUN pnpm run build
 FROM --platform=${BUILDPLATFORM} ${GOLANG_IMAGE} AS backend-builder
 
 # Build arguments for version info (set by CI)
-ARG VERSION=0.2.30+custom.001
+ARG VERSION=0.2.30+custom.002
 ARG COMMIT=docker
 ARG DATE
 ARG GOPROXY
@@ -112,7 +112,7 @@ FROM ${POSTGRES_IMAGE} AS pg-client
 # -----------------------------------------------------------------------------
 FROM ${ALPINE_IMAGE}
 
-ARG VERSION=0.2.30+custom.001
+ARG VERSION=0.2.30+custom.002
 
 # Labels
 LABEL maintainer="LuckyKuang <https://github.com/luckykuang>"

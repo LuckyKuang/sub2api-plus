@@ -1,0 +1,103 @@
+name: Warm trusted release caches
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: release-cache-warm
+  cancel-in-progress: false
+
+jobs:
+  prepare-image:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    name: Prepare validation image for ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Restore or build the validation image
+        uses: ./.github/actions/prepare-validation
+        with:
+          lane: cache-warm-image-${{ matrix.arch }}
+          dependency_cache: 'false'
+
+  warm:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    needs: prepare-image
+    name: Warm ${{ matrix.lane }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kind: frontend
+            lane: frontend
+            runner: ubuntu-24.04
+          - kind: binary
+            lane: release-linux-amd64
+            runner: ubuntu-24.04
+            goos: linux
+            goarch: amd64
+          - kind: binary
+            lane: release-windows-amd64
+            runner: ubuntu-24.04
+            goos: windows
+            goarch: amd64
+          - kind: binary
+            lane: release-darwin-amd64
+            runner: ubuntu-24.04
+            goos: darwin
+            goarch: amd64
+          - kind: binary
+            lane: release-linux-arm64
+            runner: ubuntu-24.04-arm
+            goos: linux
+            goarch: arm64
+          - kind: binary
+            lane: release-darwin-arm64
+            runner: ubuntu-24.04-arm
+            goos: darwin
+            goarch: arm64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Restore trusted cache inputs
+        id: prepare
+        uses: ./.github/actions/prepare-validation
+        with:
+          lane: ${{ matrix.lane }}
+      - name: Populate missing release dependency cache
+        if: steps.prepare.outputs.dependency_cache_hit != 'true'
+        shell: bash
+        env:
+          CACHE_KIND: ${{ matrix.kind }}
+          TARGET_GOOS: ${{ matrix.goos }}
+          TARGET_GOARCH: ${{ matrix.goarch }}
+        run: |
+          set -euo pipefail
+          args=("$CACHE_KIND")
+          if [ "$CACHE_KIND" = binary ]; then
+            args+=(--goos "$TARGET_GOOS" --goarch "$TARGET_GOARCH")
+          fi
+          python3 tools/ci_validation.py exec -- \
+            python3 .github/release-tools/release_cache_warm.py "${args[@]}"

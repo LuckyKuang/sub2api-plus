@@ -105,8 +105,11 @@ suites do not produce local success.
 - Installer syntax, pinned Compose configuration parsing, Docker deployment security/resources, Caddy cache policy,
   and the Colima runtime/deployment regressions.
 
-In a full run, module tidiness precedes unit and integration tests. Both
-seven-provider Go gates finish before lint and frontend work. Only focused
+In a full run, the CLI, policy, deployment and packaging checks run first.
+Each step runs once. A failure stops the sequence before the remaining
+commands and produces no submission proof. Module tidiness precedes unit
+and integration tests. Both seven-provider Go gates finish before lint and
+frontend work. Only focused
 runs may overlap lighter frontend checks with backend checks. Their backend
 tests precede lint, and Go tests, lint and the production build share a memory
 slot. Pass `--serial` to serialize focused checks without adding more steps.

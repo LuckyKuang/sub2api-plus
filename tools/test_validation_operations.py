@@ -5,6 +5,7 @@ import io
 import json
 import os
 from pathlib import Path
+import stat
 import subprocess
 import sys
 import tempfile
@@ -261,7 +262,7 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual([stale], runtime.validation_build_cache_ids(records))
 
     def test_frozen_install_really_rebuilds_an_incompatible_symlinked_modules_directory(self):
-        # pnpm 9 can exit zero at a prompt with closed stdin, leaving the old
+        # pnpm can exit zero at a prompt with closed stdin, leaving the old
         # dependency layout intact. Use a local package, with no network.
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -361,6 +362,29 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(("HTTP_PROXY", "http_proxy"), dropped)
         self.assertNotIn("secret", " ".join(dropped))
 
+    @staticmethod
+    def _proc_fd_targets():
+        targets = []
+        for entry in os.listdir("/proc/self/fd"):
+            try:
+                targets.append((int(entry), os.readlink(f"/proc/self/fd/{entry}")))
+            except (OSError, ValueError):
+                continue
+        return targets
+
+    def _report_descriptors(self, path):
+        expected = os.path.abspath(os.fspath(path))
+        directory = os.path.dirname(expected)
+        lease = f"{expected}.lock"
+        descriptors = []
+        for descriptor, target in self._proc_fd_targets():
+            suffix = " (deleted)"
+            if target.endswith(suffix):
+                target = target[:-len(suffix)]
+            if os.path.dirname(target) == directory and target != lease:
+                descriptors.append(descriptor)
+        return descriptors
+
     def test_failed_run_keeps_a_content_free_durable_summary(self):
         import json
         with tempfile.TemporaryDirectory() as directory:
@@ -380,12 +404,638 @@ class OperationsTests(unittest.TestCase):
             self.assertNotIn("stdout", report)
             self.assertFalse(list(Path(directory).glob("*.tmp")))
 
+    def test_an_active_report_is_not_recovered_by_a_later_run(self):
+        with tempfile.TemporaryDirectory() as directory:
+            active = validation_output.Report(directory, {"profile": "full"})
+            try:
+                self.assertTrue(active.lease_path.is_file())
+                with mock.patch.dict(os.environ, {"SUB2API_VALIDATION_REPORT_DIR": directory}):
+                    with validation_output.report_scope(ROOT, base="HEAD"):
+                        pass
+                report = json.loads(active.path.read_text())
+                self.assertEqual("running", report["status"])
+            finally:
+                active.finish("success")
+            self.assertEqual("success", json.loads(active.path.read_text())["status"])
+            self.assertFalse(list(Path(directory).glob("*.lock")))
+
+    def test_reports_use_unique_random_ids_when_the_clock_matches(self):
+        class FixedDateTime(validation_output.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls(2026, 12, 19, 8, 0, 0, 123456, tzinfo=tz)
+
+        with tempfile.TemporaryDirectory() as directory:
+            with mock.patch.object(validation_output, "datetime", FixedDateTime):
+                first = validation_output.Report(directory, {"profile": "full"})
+                try:
+                    second = validation_output.Report(directory, {"profile": "full"})
+                    try:
+                        self.assertNotEqual(first.path, second.path)
+                        self.assertNotEqual(
+                            first.data["report_id"], second.data["report_id"]
+                        )
+                        self.assertIn(first.data["report_id"], first.path.name)
+                        self.assertIn(second.data["report_id"], second.path.name)
+                        self.assertEqual(32, len(first.data["report_id"]))
+                    finally:
+                        second.finish("success")
+                finally:
+                    first.finish("success")
+
+    def test_reports_are_private_from_creation_and_ignore_fixed_temp_symlinks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            victim = root / "victim.txt"
+            victim.write_text("preserve")
+            previous_umask = os.umask(0)
+            active = None
+            try:
+                active = validation_output.Report(directory, {"profile": "full"})
+                self.assertEqual(0o600, stat.S_IMODE(os.lstat(active.path).st_mode))
+                self.assertEqual(0o600, stat.S_IMODE(os.lstat(active.lease_path).st_mode))
+                fixed_temp = Path(str(active.path) + ".tmp")
+                fixed_temp.symlink_to(victim)
+                active.step("Step", "lane", 1.0, 0)
+                self.assertEqual("preserve", victim.read_text())
+                self.assertTrue(fixed_temp.is_symlink())
+                self.assertTrue(stat.S_ISREG(os.lstat(active.path).st_mode))
+                self.assertEqual(0o600, stat.S_IMODE(os.lstat(active.path).st_mode))
+            finally:
+                if active is not None:
+                    active.finish("success")
+                os.umask(previous_umask)
+
+    def test_report_updates_refuse_a_replaced_symlink(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            victim = root / "victim.txt"
+            victim.write_text("preserve")
+            active = validation_output.Report(directory, {"profile": "full"})
+            try:
+                active.path.unlink()
+                active.path.symlink_to(victim)
+                with self.assertRaises(RuntimeError):
+                    active.step("Step", "lane", 1.0, 0)
+                self.assertEqual("preserve", victim.read_text())
+                self.assertTrue(active.path.is_symlink())
+            finally:
+                active.release_lease()
+
+    @unittest.skipUnless(Path("/proc/self/fd").is_dir(), "requires procfs descriptor inspection")
+    def test_report_update_accepts_consistent_inode_remapping_over_a_long_gap(self):
+        # Success: a published report whose dev/inode is remapped consistently
+        # for the path and held descriptor still admits the next atomic save.
+        # Failure: comparing the path against a closed descriptor's cached
+        # pre-gap stat rejects the identical file, which is the regression here.
+        # Boundary: the new temporary inode is never remapped and is verified
+        # against the path after replacement.
+        # Side effects: the step persists, one descriptor tracks the current
+        # generation, and finish removes it without leaving temporary files.
+        with tempfile.TemporaryDirectory() as directory:
+            active = validation_output.Report(directory, {"profile": "full"})
+            finished = False
+            try:
+                original = os.lstat(active.path)
+                offset = 1_000_003
+                real_stat = os.stat
+                real_lstat = os.lstat
+                real_fstat = os.fstat
+
+                def remap(info):
+                    if info.st_dev != original.st_dev or info.st_ino != original.st_ino:
+                        return info
+                    fields = list(info)
+                    fields[stat.ST_INO] = info.st_ino + offset
+                    return type(info)(fields)
+
+                def stat_remapped(path, *args, **kwargs):
+                    return remap(real_stat(path, *args, **kwargs))
+
+                def lstat_remapped(path, *args, **kwargs):
+                    return remap(real_lstat(path, *args, **kwargs))
+
+                def fstat_remapped(descriptor, *args, **kwargs):
+                    return remap(real_fstat(descriptor, *args, **kwargs))
+
+                with mock.patch.object(os, "stat", stat_remapped), \
+                        mock.patch.object(os, "lstat", lstat_remapped), \
+                        mock.patch.object(os, "fstat", fstat_remapped):
+                    active.step("Long validation", "backend", 825.0, 0)
+
+                descriptors = self._report_descriptors(active.path)
+                self.assertEqual(1, len(descriptors))
+                self.assertTrue(os.path.samestat(
+                    os.fstat(descriptors[0]), os.lstat(active.path)
+                ))
+                active.finish("success")
+                finished = True
+                report = json.loads(active.path.read_text())
+                self.assertEqual("success", report["status"])
+                self.assertEqual(
+                    ["Long validation"], [step["name"] for step in report["steps"]]
+                )
+                self.assertEqual([], self._report_descriptors(active.path))
+                self.assertEqual(
+                    [], [entry for entry in Path(directory).iterdir()
+                         if entry.name.endswith(".tmp")]
+                )
+                self.assertFalse(active.lease_path.exists())
+            finally:
+                if not finished and active.lease is not None:
+                    try:
+                        active.finish("failed")
+                    except (OSError, RuntimeError):
+                        pass
+
+    @unittest.skipUnless(Path("/proc/self/fd").is_dir(), "requires procfs descriptor inspection")
+    def test_report_retains_one_descriptor_per_generation_and_closes_it_on_finish(self):
+        # Success: each atomic step leaves exactly one live descriptor whose
+        # identity matches the published report, and finish closes it.
+        # Failure: retaining an old generation or an unpublished temporary
+        # descriptor increases the count and fails the per-step check.
+        # Boundary: the initial descriptor may still reference the unlinked
+        # temporary alias of the same report inode.
+        # Side effects: finished status persists and the lease is removed.
+        with tempfile.TemporaryDirectory() as directory:
+            active = validation_output.Report(directory, {"profile": "full"})
+            finished = False
+            try:
+                for index in range(4):
+                    active.step(f"Step {index}", "backend", index + 1.0, 0)
+                    descriptors = self._report_descriptors(active.path)
+                    self.assertEqual(1, len(descriptors))
+                    self.assertTrue(os.path.samestat(
+                        os.fstat(descriptors[0]), os.lstat(active.path)
+                    ))
+                active.finish("success")
+                finished = True
+                self.assertEqual([], self._report_descriptors(active.path))
+                report = json.loads(active.path.read_text())
+                self.assertEqual("success", report["status"])
+                self.assertEqual(4, len(report["steps"]))
+                self.assertFalse(active.lease_path.exists())
+                self.assertEqual(
+                    [], [entry for entry in Path(directory).iterdir()
+                         if entry.name.endswith(".tmp")]
+                )
+            finally:
+                if not finished and active.lease is not None:
+                    try:
+                        active.finish("failed")
+                    except (OSError, RuntimeError):
+                        pass
+
+    @unittest.skipUnless(Path("/proc/self/fd").is_dir(), "requires procfs descriptor inspection")
+    def test_report_refuses_same_content_replacement_during_step_and_finish(self):
+        # Success: the replacement remains byte-for-byte unchanged through both
+        # update paths while the original report descriptor is still pinned.
+        # Failure: overwriting the replacement or deleting the recovery sidecar
+        # fails, including when finish is the first operation after replacement.
+        # Boundary: the replacement has the same bytes and mode but a different
+        # dev/inode while coexisting with the original file.
+        # Side effects: no temporary file or report descriptor remains after
+        # finish refuses the update, and the sidecar stays for recovery.
+        for operation in ("step", "finish"):
+            with self.subTest(operation=operation), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                active = validation_output.Report(directory, {"profile": "full"})
+                try:
+                    payload = active.path.read_bytes()
+                    original = os.lstat(active.path)
+                    lease = active.lease_path.read_bytes()
+                    replacement = root / "replacement"
+                    replacement.write_bytes(payload)
+                    replacement.chmod(0o600)
+                    replacement_stat = os.lstat(replacement)
+                    self.assertFalse(os.path.samestat(original, replacement_stat))
+                    os.replace(replacement, active.path)
+                    self.assertEqual(1, len(self._report_descriptors(active.path)))
+
+                    with self.assertRaises(RuntimeError):
+                        if operation == "step":
+                            active.step("Replaced", "backend", 1.0, 0)
+                        else:
+                            active.finish("failed")
+
+                    if operation == "step":
+                        try:
+                            active.finish("failed")
+                        except (OSError, RuntimeError):
+                            pass
+
+                    self.assertEqual(payload, active.path.read_bytes())
+                    self.assertTrue(os.path.samestat(
+                        replacement_stat, os.lstat(active.path)
+                    ))
+                    self.assertEqual(0o600, stat.S_IMODE(os.lstat(active.path).st_mode))
+                    self.assertEqual(lease, active.lease_path.read_bytes())
+                    self.assertEqual([], self._report_descriptors(active.path))
+                    self.assertEqual(
+                        [], [entry for entry in root.iterdir()
+                             if entry.name.endswith(".tmp")]
+                    )
+                finally:
+                    if active.lease is not None:
+                        try:
+                            active.finish("failed")
+                        except (OSError, RuntimeError):
+                            pass
+
+    @unittest.skipUnless(Path("/proc/self/fd").is_dir(), "requires procfs descriptor inspection")
+    def test_report_save_failure_cleans_temporary_descriptor_and_allows_retry(self):
+        # Success: after atomic replacement raises, the last published report
+        # and its live descriptor remain intact and a later save succeeds.
+        # Failure: an unclosed temporary descriptor or leftover temp file fails.
+        # Boundary: the failed update is retried in the same Report instance.
+        # Side effects: disk content is unchanged before retry, the retried step
+        # persists, and finish removes the descriptor and recovery sidecar.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active = validation_output.Report(directory, {"profile": "full"})
+            finished = False
+            try:
+                before = active.path.read_bytes()
+                before_stat = os.lstat(active.path)
+                with mock.patch.object(
+                    validation_output.os, "replace",
+                    side_effect=OSError("fixture replace failure"),
+                ):
+                    with self.assertRaisesRegex(OSError, "fixture replace failure"):
+                        active.step("Failed write", "backend", 1.0, 0)
+
+                self.assertEqual(before, active.path.read_bytes())
+                self.assertTrue(os.path.samestat(before_stat, os.lstat(active.path)))
+                descriptors = self._report_descriptors(active.path)
+                self.assertEqual(1, len(descriptors))
+                self.assertTrue(os.path.samestat(
+                    os.fstat(descriptors[0]), os.lstat(active.path)
+                ))
+                self.assertEqual(
+                    [], [entry for entry in root.iterdir()
+                         if entry.name.endswith(".tmp")]
+                )
+
+                active.step("Retried write", "backend", 2.0, 0)
+                self.assertEqual(1, len(self._report_descriptors(active.path)))
+                active.finish("success")
+                finished = True
+                report = json.loads(active.path.read_text())
+                self.assertEqual("success", report["status"])
+                self.assertIn("Retried write", [step["name"] for step in report["steps"]])
+                self.assertEqual([], self._report_descriptors(active.path))
+                self.assertEqual(
+                    [], [entry for entry in root.iterdir()
+                         if entry.name.endswith(".tmp")]
+                )
+                self.assertFalse(active.lease_path.exists())
+            finally:
+                if not finished and active.lease is not None:
+                    try:
+                        active.finish("failed")
+                    except (OSError, RuntimeError):
+                        pass
+
+    def test_report_scope_restores_previous_report_when_finish_fails(self):
+        # Success: the inner report is finalized before its simulated finish
+        # exception propagates out of the scope.
+        # Failure: leaving ACTIVE_REPORT pointed at the completed inner report
+        # after finish raises breaks the previous report context.
+        # Boundary: an outer running report already holds its advisory lock, so
+        # inner recovery must leave it untouched.
+        # Side effects: the inner lease is removed, the outer report remains
+        # running, and the outer report can still finish normally afterwards.
+        with tempfile.TemporaryDirectory() as directory:
+            previous = validation_output.Report(directory, {"profile": "previous"})
+            original_finish = validation_output.Report.finish
+            finished_statuses = []
+
+            def finish_then_fail(report, status):
+                original_finish(report, status)
+                finished_statuses.append(status)
+                raise RuntimeError("fixture finish failure")
+
+            try:
+                with mock.patch.dict(
+                    os.environ, {"SUB2API_VALIDATION_REPORT_DIR": directory}
+                ), mock.patch.object(
+                    validation_output, "ACTIVE_REPORT", previous
+                ), mock.patch.object(
+                    validation_output.Report, "finish", finish_then_fail
+                ):
+                    with self.assertRaisesRegex(RuntimeError, "fixture finish failure"):
+                        with validation_output.report_scope(ROOT, base="HEAD"):
+                            inner = validation_output.ACTIVE_REPORT
+                            self.assertIsNot(previous, inner)
+                    self.assertIs(previous, validation_output.ACTIVE_REPORT)
+                    self.assertEqual(["success"], finished_statuses)
+                    self.assertEqual(
+                        "running", json.loads(previous.path.read_text())["status"]
+                    )
+                    self.assertEqual(
+                        "success", json.loads(inner.path.read_text())["status"]
+                    )
+                    self.assertFalse(Path(str(inner.path) + ".lock").exists())
+                self.assertEqual(
+                    "running", json.loads(previous.path.read_text())["status"]
+                )
+            finally:
+                previous.finish("success")
+            self.assertEqual("success", json.loads(previous.path.read_text())["status"])
+            self.assertFalse(previous.lease_path.exists())
+
+    @unittest.skipUnless(Path("/proc/self/fd").is_dir(), "requires procfs descriptor inspection")
+    def test_abandoned_report_recovery_is_not_blocked_by_an_open_reader(self):
+        # Success: an unlocked owned running report is recovered even while
+        # another descriptor keeps the pre-recovery inode readable.
+        # Failure: treating an open report descriptor as a live owner would skip
+        # recovery and leave the stale running summary and sidecar behind.
+        # Boundary: the existing reader continues to see the old bytes after the
+        # report path is atomically replaced with the interrupted summary.
+        # Side effects: the recovered summary and lease removal persist, and no
+        # recovery descriptor remains after the external reader closes.
+        with tempfile.TemporaryDirectory() as directory:
+            environment = dict(os.environ, SUB2API_VALIDATION_REPORT_DIR=directory)
+            child = subprocess.run([
+                sys.executable, "-c",
+                "import os; from tools import validation_output as output; "
+                "scope=output.report_scope('.', base='HEAD'); scope.__enter__(); os._exit(73)",
+            ], cwd=ROOT, env=environment)
+            self.assertEqual(73, child.returncode)
+            report_path, = Path(directory).glob("*.json")
+            running_bytes = report_path.read_bytes()
+            with report_path.open("rb") as reader:
+                with mock.patch.dict(
+                    os.environ, {"SUB2API_VALIDATION_REPORT_DIR": directory}
+                ):
+                    with validation_output.report_scope(ROOT, base="HEAD"):
+                        pass
+                report = json.loads(report_path.read_text())
+                self.assertEqual("interrupted", report["status"])
+                self.assertEqual("owner-exited-without-summary", report["termination"])
+                self.assertFalse(Path(str(report_path) + ".lock").exists())
+                self.assertEqual(running_bytes, reader.read())
+            self.assertEqual([], self._report_descriptors(report_path))
+
+    def test_recovery_ignores_unrelated_reports_locks_and_symlinks(self):
+        def report(report_id):
+            return {
+                "schema": 1,
+                "report_id": report_id,
+                "status": "running",
+                "metadata": {},
+                "steps": [],
+            }
+
+        def lock_message(report_id):
+            return b"sub2api-validation-report-v1\n" + report_id.encode() + b"\n"
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            unrelated = root / "foreign.json"
+            unrelated_data = json.dumps(report("f" * 32))
+            unrelated.write_text(unrelated_data)
+            unrelated_lock = root / "foreign.json.lock"
+            unrelated_lock.write_text("foreign")
+
+            bad_id = "a" * 32
+            bad_name = f"20261219T000000.000000Z-{bad_id}.json"
+            bad_report = root / bad_name
+            bad_report.write_text(json.dumps(report(bad_id)))
+            bad_lock = root / f"{bad_name}.lock"
+            bad_lock.write_text("not an owned lease")
+
+            link_id = "b" * 32
+            link_name = f"20261219T000000.000000Z-{link_id}.json"
+            external = root / "external.json"
+            external_data = json.dumps(report(link_id))
+            external.write_text(external_data)
+            linked_report = root / link_name
+            linked_report.symlink_to(external)
+            linked_lock = root / f"{link_name}.lock"
+            linked_lock.write_bytes(lock_message(link_id))
+
+            lock_id = "c" * 32
+            lock_name = f"20261219T000000.000000Z-{lock_id}.json"
+            locked_report = root / lock_name
+            locked_report.write_text(json.dumps(report(lock_id)))
+            target_lock = root / "target.lock"
+            target_lock.write_bytes(lock_message(lock_id))
+            target_lock.chmod(0o640)
+            symlink_lock = root / f"{lock_name}.lock"
+            symlink_lock.symlink_to(target_lock)
+
+            orphan_id = "d" * 32
+            orphan_name = f"20261219T000000.000000Z-{orphan_id}.json"
+            foreign_orphan = root / f"{orphan_name}.lock"
+            foreign_orphan.write_text("foreign")
+            owned_orphan = root / f"20261219T000000.000000Z-{'e' * 32}.json.lock"
+            owned_orphan.write_bytes(lock_message("e" * 32))
+
+            with mock.patch.dict(os.environ, {"SUB2API_VALIDATION_REPORT_DIR": directory}):
+                with validation_output.report_scope(ROOT, base="HEAD"):
+                    pass
+
+            self.assertEqual(unrelated_data, unrelated.read_text())
+            self.assertEqual("foreign", unrelated_lock.read_text())
+            self.assertEqual("running", json.loads(bad_report.read_text())["status"])
+            self.assertEqual("not an owned lease", bad_lock.read_text())
+            self.assertTrue(linked_report.is_symlink())
+            self.assertEqual(external_data, external.read_text())
+            self.assertEqual(lock_message(link_id), linked_lock.read_bytes())
+            self.assertTrue(symlink_lock.is_symlink())
+            self.assertEqual(lock_message(lock_id), target_lock.read_bytes())
+            self.assertEqual(0o640, stat.S_IMODE(os.lstat(target_lock).st_mode))
+            self.assertEqual("running", json.loads(locked_report.read_text())["status"])
+            self.assertEqual("foreign", foreign_orphan.read_text())
+            self.assertFalse(owned_orphan.exists())
+
+    def test_finish_does_not_remove_a_lock_replaced_by_another_owner(self):
+        with tempfile.TemporaryDirectory() as directory:
+            active = validation_output.Report(directory, {"profile": "full"})
+            active.lease_path.unlink()
+            replacement = os.open(
+                active.lease_path,
+                os.O_WRONLY | os.O_CREAT | os.O_EXCL,
+                0o600,
+            )
+            try:
+                os.write(replacement, b"another owner\n")
+            finally:
+                os.close(replacement)
+            active.finish("success")
+            self.assertEqual(b"another owner\n", active.lease_path.read_bytes())
+            self.assertEqual("success", json.loads(active.path.read_text())["status"])
+
+    def test_an_abruptly_stopped_validation_is_marked_interrupted_before_the_next_run(self):
+        with tempfile.TemporaryDirectory() as directory:
+            environment = dict(os.environ, SUB2API_VALIDATION_REPORT_DIR=directory)
+            child = subprocess.run([
+                sys.executable, "-c",
+                "import os; from tools import validation_output as output; "
+                "scope=output.report_scope('.', base='HEAD'); scope.__enter__(); os._exit(73)",
+            ], cwd=ROOT, env=environment)
+            self.assertEqual(73, child.returncode)
+            paths = list(Path(directory).glob("*.json"))
+            self.assertEqual(1, len(paths))
+            self.assertEqual("running", json.loads(paths[0].read_text())["status"])
+            with mock.patch.dict(os.environ, {"SUB2API_VALIDATION_REPORT_DIR": directory}):
+                with validation_output.report_scope(ROOT, base="HEAD"):
+                    pass
+            report = json.loads(paths[0].read_text())
+            self.assertEqual("interrupted", report["status"])
+            self.assertEqual("owner-exited-without-summary", report["termination"])
+            self.assertNotIn("seconds", report)
+            self.assertFalse(list(Path(directory).glob("*.lock")))
+
+    def test_an_abruptly_stopped_ci_report_with_a_null_lane_is_recovered(self):
+        with tempfile.TemporaryDirectory() as directory:
+            environment = dict(os.environ, SUB2API_VALIDATION_REPORT_DIR=directory)
+            child = subprocess.run([
+                sys.executable, "-c",
+                "import os; from tools import validation_output as output; "
+                "report=output.Report(os.environ['SUB2API_VALIDATION_REPORT_DIR'], "
+                "{'profile':'full'}); "
+                "report.step('CI step', None, 0.25, 0); os._exit(73)",
+            ], cwd=ROOT, env=environment)
+            self.assertEqual(73, child.returncode)
+            report_path, = Path(directory).glob("*.json")
+            running = json.loads(report_path.read_text())
+            self.assertEqual("running", running["status"])
+            self.assertIsNone(running["steps"][0]["lane"])
+            with mock.patch.dict(
+                os.environ, {"SUB2API_VALIDATION_REPORT_DIR": directory}
+            ):
+                with validation_output.report_scope(ROOT, base="HEAD"):
+                    pass
+            report = json.loads(report_path.read_text())
+            self.assertEqual("interrupted", report["status"])
+            self.assertEqual("owner-exited-without-summary", report["termination"])
+            self.assertEqual(running["steps"], report["steps"])
+            self.assertNotIn("seconds", report)
+            self.assertFalse(Path(str(report_path) + ".lock").exists())
+
+    def test_malformed_reports_are_preserved_during_recovery(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "foreign.json"
+            content = "{not a validation summary\n"
+            path.write_text(content)
+            with mock.patch.dict(os.environ, {"SUB2API_VALIDATION_REPORT_DIR": directory}):
+                with validation_output.report_scope(ROOT, base="HEAD"):
+                    pass
+            self.assertEqual(content, path.read_text())
+
+    def test_malformed_owned_report_pairs_are_preserved_during_recovery(self):
+        report_id = "a" * 32
+        report_name = f"20261219T000000.000000Z-{report_id}.json"
+        lease = b"sub2api-validation-report-v1\n" + report_id.encode() + b"\n"
+        base = {
+            "schema": 1,
+            "report_id": report_id,
+            "status": "running",
+            "metadata": {"profile": "full"},
+            "steps": [],
+        }
+        cases = [
+            ("malformed-json", b'{"schema": 1,'),
+            ("missing-metadata", json.dumps({k: v for k, v in base.items() if k != "metadata"}).encode()),
+            ("broken-metadata", json.dumps({**base, "metadata": []}).encode()),
+            ("missing-steps", json.dumps({k: v for k, v in base.items() if k != "steps"}).encode()),
+            ("broken-steps", json.dumps({**base, "steps": "not a list"}).encode()),
+            ("broken-step", json.dumps({**base, "steps": [{"name": "incomplete"}]}).encode()),
+            ("missing-lane", json.dumps({**base, "steps": [{
+                "name": "step", "seconds": 0, "queued_seconds": 0, "returncode": 0,
+            }]}).encode()),
+            ("invalid-lane", json.dumps({**base, "steps": [{
+                "name": "step", "lane": ["frontend"], "seconds": 0,
+                "queued_seconds": 0, "returncode": 0,
+            }]}).encode()),
+            ("non-finite-nested-metadata",
+             json.dumps({**base, "metadata": {"nested": {"ratio": 0}}})
+             .replace('"ratio": 0', '"ratio": 1e500').encode()),
+            ("invalid-duration", json.dumps({**base, "steps": [{
+                "name": "step", "lane": "frontend", "seconds": -1,
+                "queued_seconds": 0, "returncode": 0,
+            }]}).encode()),
+            ("invalid-status", json.dumps({**base, "status": "unknown"}).encode()),
+            ("unhashable-status", json.dumps({**base, "status": ["running"]}).encode()),
+        ]
+        for name, content in cases:
+            with self.subTest(name), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                report_path = root / report_name
+                lease_path = root / f"{report_name}.lock"
+                report_path.write_bytes(content)
+                lease_path.write_bytes(lease)
+                lease_path.chmod(0o600)
+                active = validation_output.Report(directory, {"profile": "full"})
+                try:
+                    self.assertEqual(content, report_path.read_bytes())
+                    self.assertEqual(lease, lease_path.read_bytes())
+                    self.assertEqual(0o600, stat.S_IMODE(os.lstat(lease_path).st_mode))
+                finally:
+                    active.finish("success")
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "requires FIFO support")
+    def test_non_regular_report_does_not_block_recovery(self):
+        report_id = "b" * 32
+        report_name = f"20261219T000000.000000Z-{report_id}.json"
+        lease = b"sub2api-validation-report-v1\n" + report_id.encode() + b"\n"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            report_path = root / report_name
+            lease_path = root / f"{report_name}.lock"
+            os.mkfifo(report_path)
+            lease_path.write_bytes(lease)
+            lease_path.chmod(0o600)
+            child = subprocess.run([
+                sys.executable, "-c",
+                "import os; from tools import validation_output as output; "
+                "report=output.Report(os.environ['SUB2API_VALIDATION_REPORT_DIR'], {'profile':'full'}); "
+                "report.finish('success')",
+            ], cwd=ROOT, env=dict(os.environ, SUB2API_VALIDATION_REPORT_DIR=directory),
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=5)
+            self.assertEqual(0, child.returncode, child.stderr.decode("utf-8", "replace"))
+            self.assertTrue(stat.S_ISFIFO(os.lstat(report_path).st_mode))
+            self.assertEqual(lease, lease_path.read_bytes())
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "requires FIFO support")
+    def test_report_open_remains_nonblocking_after_a_file_type_race(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            regular = root / "regular"
+            regular.write_bytes(b"")
+            fifo = root / "fifo"
+            os.mkfifo(fifo)
+            # Simulate the checked file being replaced by a FIFO before open.
+            probe = """\
+import os, sys
+from pathlib import Path
+from unittest import mock
+from tools import validation_output as output
+with mock.patch.object(output, '_lstat_regular', return_value=os.stat(sys.argv[1])):
+    assert output._read_regular_file(Path(sys.argv[2])) is None
+"""
+            child = subprocess.run([
+                sys.executable, "-c", probe, str(regular), str(fifo),
+            ], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=5)
+            self.assertEqual(0, child.returncode, child.stderr.decode("utf-8", "replace"))
+            self.assertTrue(stat.S_ISFIFO(os.lstat(fifo).st_mode))
+
     def test_production_build_forces_fresh_compiler_state(self):
         # The release audit reproduced an OOM hidden by an incremental build.
         # Dependency caches may survive; the production compiler must run again.
         import json
         package = json.loads((ROOT / "frontend/package.json").read_text())
         self.assertIn("vue-tsc -b --force", package["scripts"]["build"])
+
+    def test_pnpm_allows_only_required_dependency_build_scripts(self):
+        # pnpm 10 blocks dependency lifecycle scripts unless explicitly allowed.
+        package = json.loads((ROOT / "frontend/package.json").read_text())
+        self.assertCountEqual(
+            ["esbuild", "vue-demi"],
+            package["pnpm"]["onlyBuiltDependencies"],
+        )
 
     def test_changed_pr_inputs_cannot_publish_verified_proof(self):
         import json

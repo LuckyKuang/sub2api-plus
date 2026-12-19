@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import SubscriptionsView from '../SubscriptionsView.vue'
 import type { UserSubscription } from '@/types'
@@ -72,6 +73,7 @@ describe('user subscription cards', () => {
   })
 
   it('reports a failed load without adding a footer or navigating', async () => {
+    expectConsoleDiagnostic('error', 'Failed to load subscriptions:')
     getSubscriptions.mockRejectedValueOnce(new Error('offline'))
     const wrapper = render(); await flushPromises()
     expect(showError).toHaveBeenCalledWith('userSubscriptions.failedToLoad')

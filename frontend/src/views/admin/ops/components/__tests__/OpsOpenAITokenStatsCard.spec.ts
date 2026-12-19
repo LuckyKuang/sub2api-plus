@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { defineComponent } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import OpsOpenAITokenStatsCard from '../OpsOpenAITokenStatsCard.vue'
@@ -294,6 +295,7 @@ describe('OpsOpenAITokenStatsCard', () => {
   })
 
   it('接口异常时显示错误提示', async () => {
+    expectConsoleDiagnostic('error', '[OpsOpenAITokenStatsCard] Failed to load data')
     mockGetOpenAITokenStats.mockRejectedValue(new Error('加载失败'))
 
     const wrapper = mount(OpsOpenAITokenStatsCard, {

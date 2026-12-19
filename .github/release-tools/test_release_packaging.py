@@ -1,4 +1,5 @@
 """Independent publication-boundary, immutable pricing and OCI integrity regressions."""
+from contextlib import redirect_stderr
 import hashlib
 import io
 import json
@@ -9,6 +10,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 import yaml
@@ -17,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import release_job as worker
 import release_oci as oci
 import release_pricing as pricing
+import release_summary as summary
 
 ROOT = Path(__file__).resolve().parents[2]
 TAG = 'v9.8.7+custom.009'
@@ -171,6 +174,181 @@ class OciTests(unittest.TestCase):
                     oci.inspect_image(path, context, 'arm64', PLAN, 'owner/repo')
 
 
+class ReleaseSummaryTests(unittest.TestCase):
+    def test_cache_outcomes_distinguish_exact_ambiguous_and_miss(self):
+        cases = (
+            ("true", "success", "exact"),
+            ("false", "success", "fallback-or-unavailable"),
+            ("", "success", "miss"),
+            ("true", "skipped", "not-run"),
+            ("", "skipped", "not-run"),
+            ("true", "failure", "failed"),
+            ("unexpected", "success", "unknown"),
+            ("", "", "unknown"),
+        )
+        for hit, outcome, expected in cases:
+            with self.subTest(hit=hit, outcome=outcome):
+                self.assertEqual(
+                    summary.classify_cache_hit(hit, outcome),
+                    expected,
+                )
+
+    def test_cache_summary_appends_bounded_results_without_secrets(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            report = Path(temporary) / 'summary.md'
+            report.write_text('# Existing summary\n', encoding='utf-8')
+            first = {
+                'GH_TOKEN': 'secret-token',
+                'GITHUB_STEP_SUMMARY': str(report),
+                'SUB2API_IMAGE_CACHE_HIT': 'true',
+                'SUB2API_IMAGE_CACHE_OUTCOME': 'success',
+                'SUB2API_IMAGE_GENERATION': 'a' * 16,
+                'SUB2API_DEPENDENCY_CACHE_HIT': 'false',
+                'SUB2API_DEPENDENCY_CACHE_OUTCOME': 'success',
+                'SUB2API_DEPENDENCY_GENERATION': 'b' * 16,
+            }
+            with patch.dict(os.environ, first, clear=True):
+                self.assertEqual(summary.main(['cache']), 0)
+            second = {
+                'GH_TOKEN': 'secret-token',
+                'GITHUB_STEP_SUMMARY': str(report),
+                'SUB2API_IMAGE_CACHE_HIT': '',
+                'SUB2API_IMAGE_CACHE_OUTCOME': 'success',
+                'SUB2API_DEPENDENCY_CACHE_HIT': '',
+                'SUB2API_DEPENDENCY_CACHE_OUTCOME': 'success',
+            }
+            with patch.dict(os.environ, second, clear=True):
+                self.assertEqual(summary.main(['cache']), 0)
+            rendered = report.read_text(encoding='utf-8')
+            self.assertTrue(rendered.startswith('# Existing summary\n'))
+            self.assertIn('| Validation image | `exact` | `' + 'a' * 16 + '` |', rendered)
+            self.assertIn(
+                '| Dependency generation | `fallback-or-unavailable` | `' + 'b' * 16 + '` |',
+                rendered,
+            )
+            self.assertIn('| Validation image | `miss` | - |', rendered)
+            self.assertIn('| Dependency generation | `miss` | - |', rendered)
+            self.assertNotIn('secret-token', rendered)
+            self.assertNotIn('GH_TOKEN', rendered)
+
+    def test_cache_summary_keeps_failed_and_unrun_steps_out_of_miss_counts(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            report = Path(temporary) / 'summary.md'
+            environment = {
+                'GITHUB_STEP_SUMMARY': str(report),
+                'SUB2API_IMAGE_CACHE_HIT': '',
+                'SUB2API_IMAGE_CACHE_OUTCOME': 'failure',
+                'SUB2API_DEPENDENCY_CACHE_HIT': 'true',
+                'SUB2API_DEPENDENCY_CACHE_OUTCOME': 'skipped',
+            }
+            with patch.dict(os.environ, environment, clear=True):
+                self.assertEqual(summary.main(['cache']), 0)
+            rendered = report.read_text(encoding='utf-8')
+            self.assertIn('| Validation image | `failed` | - |', rendered)
+            self.assertIn('| Dependency generation | `not-run` | - |', rendered)
+            self.assertNotIn('`miss`', rendered)
+
+    def test_cache_summary_does_not_echo_untrusted_generation_values(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            report = Path(temporary) / 'summary.md'
+            environment = {
+                'GITHUB_STEP_SUMMARY': str(report),
+                'SUB2API_IMAGE_CACHE_HIT': 'true',
+                'SUB2API_IMAGE_CACHE_OUTCOME': 'success',
+                'SUB2API_IMAGE_GENERATION': 'secret-generation',
+                'SUB2API_DEPENDENCY_CACHE_HIT': '',
+                'SUB2API_DEPENDENCY_CACHE_OUTCOME': 'success',
+                'SUB2API_DEPENDENCY_GENERATION': '../../../other',
+            }
+            with patch.dict(os.environ, environment, clear=True):
+                self.assertEqual(summary.main(['cache']), 0)
+            rendered = report.read_text(encoding='utf-8')
+            self.assertIn('| Validation image | `exact` | unrecorded |', rendered)
+            self.assertIn('| Dependency generation | `miss` | unrecorded |', rendered)
+            self.assertNotIn('secret-generation', rendered)
+            self.assertNotIn('../other', rendered)
+
+    def test_stage_summary_uses_observed_duration_and_separates_modes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            report = Path(temporary) / 'summary.md'
+            report.write_text('# Existing summary\n', encoding='utf-8')
+            first = {
+                'SUB2API_STAGE_NAME': 'Build and publish',
+                'SUB2API_RELEASE_MODE': 'publish',
+                'SUB2API_STAGE_STARTED_AT': '1000',
+                'SUB2API_WORKFLOW_STARTED_AT': '200',
+                'GH_TOKEN': 'secret-token',
+                'GITHUB_STEP_SUMMARY': str(report),
+            }
+            with patch.dict(os.environ, first, clear=True), \
+                 patch.object(summary.time, 'time', return_value=1180):
+                self.assertEqual(summary.main(['stage']), 0)
+            second = {
+                'SUB2API_STAGE_NAME': 'Read-only packaging rehearsal',
+                'SUB2API_RELEASE_MODE': 'branch-rehearsal',
+                'SUB2API_STAGE_STARTED_AT': '2000',
+                'GH_TOKEN': 'secret-token',
+                'GITHUB_STEP_SUMMARY': str(report),
+            }
+            with patch.dict(os.environ, second, clear=True), \
+                 patch.object(summary.time, 'time', return_value=2060):
+                self.assertEqual(summary.main(['stage']), 0)
+            rendered = report.read_text(encoding='utf-8')
+            self.assertIn('| `Build and publish` | `publish` | 3m 0s |', rendered)
+            self.assertIn('| `Read-only packaging rehearsal` | `branch-rehearsal` | 1m 0s |', rendered)
+            self.assertIn('16m 20s', rendered)
+            self.assertIn('9-minute Release target remains a budget', rendered)
+            self.assertNotIn('secret-token', rendered)
+
+    def test_stage_summary_tolerates_cross_runner_clock_skew(self):
+        markdown = summary.render_stage_summary(
+            stage='Build and publish',
+            mode='publish',
+            started_at=990,
+            ended_at=1000,
+            workflow_started_at=1005,
+        )
+        self.assertIn('10s', markdown)
+        self.assertIn('runner clocks disagree', markdown)
+        self.assertIn('9-minute Release target remains a budget', markdown)
+
+    def test_stage_summary_rejects_invalid_fields_without_echoing_them(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            report = Path(temporary) / 'summary.md'
+            environment = {
+                'SUB2API_STAGE_NAME': 'prepare|secret-value',
+                'SUB2API_RELEASE_MODE': 'publish',
+                'SUB2API_STAGE_STARTED_AT': '10',
+                'GITHUB_STEP_SUMMARY': str(report),
+            }
+            errors = io.StringIO()
+            with patch.dict(os.environ, environment, clear=True), \
+                 patch.object(summary.time, 'time', return_value=20), \
+                 redirect_stderr(errors):
+                code = summary.main(['stage'])
+            self.assertEqual(code, 2)
+            self.assertFalse(report.exists())
+            self.assertNotIn('secret-value', errors.getvalue())
+            with self.assertRaisesRegex(ValueError, 'precedes its start'):
+                summary.render_stage_summary(
+                    stage='prepare',
+                    mode='publish',
+                    started_at=20,
+                    ended_at=10,
+                )
+
+    def test_summary_accepts_only_its_single_mode_and_bounded_environment_inputs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            report = Path(temporary) / 'summary.md'
+            errors = io.StringIO()
+            with patch.dict(os.environ, {'GITHUB_STEP_SUMMARY': str(report)}, clear=True), \
+                 redirect_stderr(errors):
+                code = summary.main(['cache', '--image-hit', 'true'])
+            self.assertEqual(code, 2)
+            self.assertFalse(report.exists())
+            self.assertNotIn('--image-hit', errors.getvalue())
+
+
 class WorkflowTests(unittest.TestCase):
     def test_preparation_verifies_the_selected_mode_before_exposing_the_plan(self):
         # Contract: preparation owns provenance; a failed gate cannot leave a
@@ -200,7 +378,47 @@ class WorkflowTests(unittest.TestCase):
         for i in (strict, branch):
             self.assertIn('ci_validation.py exec', steps[i]['run'])
         self.assertEqual(jobs['prepare']['permissions'], {'actions': 'read', 'contents': 'read'})
-        self.assertEqual(jobs['build-frontend']['needs'], 'prepare')
+        self.assertNotIn('build-frontend', jobs)
+        self.assertEqual(jobs['build-binaries']['needs'], 'prepare')
+        frontend = next(i for i, step in enumerate(steps)
+                        if step.get('name') == 'Build shared frontend once')
+        self.assertGreater(frontend, branch)
+        self.assertLess(upload, frontend)
+
+    def test_prepare_timing_precedes_a_separately_gated_frontend_build(self):
+        # The shared runner measures preparation through the verified plan
+        # upload, then measures the frontend independently. A frontend build
+        # or distribution upload failure must block every downstream job.
+        jobs = yaml.safe_load((ROOT / '.github/workflows/release.yml').read_text())['jobs']
+        steps = jobs['prepare']['steps']
+        upload = next(i for i, step in enumerate(steps)
+                      if step.get('with', {}).get('name') == 'version-file')
+        prepare_summary = next(i for i, step in enumerate(steps)
+                               if step.get('env', {}).get('SUB2API_STAGE_NAME') == 'prepare')
+        frontend_start = next(i for i, step in enumerate(steps)
+                              if step.get('id') == 'frontend-start')
+        build = next(i for i, step in enumerate(steps)
+                     if step.get('name') == 'Build shared frontend once')
+        frontend_upload = next(i for i, step in enumerate(steps)
+                               if step.get('with', {}).get('name') == 'frontend-dist')
+        frontend_summary = next(i for i, step in enumerate(steps)
+                                if step.get('env', {}).get('SUB2API_STAGE_NAME') == 'build-frontend')
+        self.assertLess(upload, prepare_summary)
+        self.assertLess(prepare_summary, frontend_start)
+        self.assertLess(frontend_start, build)
+        self.assertLess(build, frontend_upload)
+        self.assertLess(frontend_upload, frontend_summary)
+        self.assertEqual(steps[frontend_upload]['with']['if-no-files-found'], 'error')
+        self.assertNotIn('build-frontend', jobs)
+        self.assertEqual(jobs['build-binaries']['needs'], 'prepare')
+        for name in ('Build shared frontend once', 'frontend-dist'):
+            step = next(step for step in steps
+                        if step.get('name') == name or
+                        step.get('with', {}).get('name') == name)
+            self.assertNotIn('continue-on-error', step)
+            self.assertIn(step.get('if', ''), ('', 'success()'))
+        self.assertNotIn('continue-on-error', steps[frontend_start])
+        self.assertIn(steps[frontend_start].get('if', ''), ('', 'success()'))
 
     def test_job_conditions_preserve_failure_cancellation_and_mode_boundaries(self):
         # Independent acceptance table: no failed/skipped/neutral upstream
@@ -218,43 +436,179 @@ class WorkflowTests(unittest.TestCase):
             expression = re.sub(r'!(?!=)', ' not ', expression)
             return eval(expression, {'__builtins__': {}}, {})
 
-        for name in ('build-frontend', 'build-binaries', 'release', 'rehearse'):
+        for name in ('build-binaries', 'release', 'rehearse'):
             for mode in ('publish', 'tag-rehearsal', 'branch-rehearsal'):
                 with self.subTest(job=name, mode=mode):
                     for result in ('failure', 'cancelled', 'skipped', 'neutral'):
                         self.assertFalse(allowed(name, mode=mode, result=result))
                     self.assertFalse(allowed(name, mode=mode, cancelled=True))
                     self.assertFalse(allowed(name, mode=mode, failed='prepare'))
-        self.assertFalse(allowed('build-binaries', failed='build-frontend'))
         for mode in ('publish', 'tag-rehearsal', 'branch-rehearsal'):
-            self.assertTrue(allowed('build-frontend', mode=mode))
             self.assertTrue(allowed('build-binaries', mode=mode))
             self.assertEqual(allowed('release', mode=mode), mode == 'publish')
             self.assertEqual(allowed('rehearse', mode=mode), mode != 'publish')
             for name in ('release', 'rehearse'):
                 self.assertFalse(allowed(name, mode=mode, failed='build-binaries'))
 
-    def test_release_frontend_uses_ci_cache_keys_without_cross_generation_fallback(self):
-        # Ref visibility is controlled by GitHub. Both use the same lane and
-        # require matching architecture and lock/toolchain inputs.
+    def test_prepare_validation_reports_actual_cache_outcomes(self):
+        action = yaml.safe_load(
+            (ROOT / '.github/actions/prepare-validation/action.yml').read_text()
+        )
+        steps = action['runs']['steps']
+        by_name = {step.get('name'): step for step in steps}
+        dependency = by_name['Restore current dependency generation']
+        self.assertEqual(dependency['id'], 'dependency-cache')
+        report = by_name['Record validation cache outcomes']
+        self.assertEqual(report['if'], 'always()')
+        self.assertIs(report['continue-on-error'], True)
+        self.assertEqual(
+            report['run'],
+            'python3 "$ACTION_PATH/../../release-tools/release_summary.py" cache',
+        )
+        self.assertEqual(report['env'], {
+            'ACTION_PATH': '${{ github.action_path }}',
+            'SUB2API_IMAGE_CACHE_HIT': '${{ steps.image-cache.outputs.cache-hit }}',
+            'SUB2API_IMAGE_CACHE_OUTCOME': '${{ steps.image-cache.outcome }}',
+            'SUB2API_IMAGE_GENERATION': '${{ steps.identity.outputs.image_generation }}',
+            'SUB2API_DEPENDENCY_CACHE_HIT': '${{ steps.dependency-cache.outputs.cache-hit }}',
+            'SUB2API_DEPENDENCY_CACHE_OUTCOME': '${{ steps.dependency-cache.outcome }}',
+            'SUB2API_DEPENDENCY_GENERATION': '${{ steps.identity.outputs.cache_generation }}',
+        })
+        self.assertNotIn('--image-hit', report['run'])
+        self.assertNotIn('.github/release-tools', report['run'])
+        names = [step.get('name') for step in steps]
+        self.assertLess(
+            names.index('Restore current dependency generation'),
+            names.index('Record validation cache outcomes'),
+        )
+        self.assertLess(
+            names.index('Record validation cache outcomes'),
+            names.index('Ensure current toolchain and scoped cleanup'),
+        )
+
+    def test_release_jobs_record_observed_stage_durations(self):
+        jobs = yaml.safe_load(
+            (ROOT / '.github/workflows/release.yml').read_text()
+        )['jobs']
+        expected = {
+            'build-binaries': (
+                'build-binaries (${{ matrix.goos }}/${{ matrix.goarch }})',
+                '${{ needs.prepare.outputs.mode }}',
+                None,
+                'python3 .release-tooling/release-tools/release_summary.py stage',
+            ),
+            'release': (
+                'Build and publish',
+                '${{ needs.prepare.outputs.mode }}',
+                '${{ needs.prepare.outputs.started_at }}',
+                'python3 .release-tooling/release-tools/release_summary.py stage',
+            ),
+            'rehearse': (
+                'Read-only packaging rehearsal',
+                '${{ needs.prepare.outputs.mode }}',
+                '${{ needs.prepare.outputs.started_at }}',
+                'python3 .release-tooling/release-tools/release_summary.py stage',
+            ),
+        }
+        for name, (stage, mode, workflow_started, run) in expected.items():
+            with self.subTest(job=name):
+                steps = jobs[name]['steps']
+                self.assertEqual(steps[0]['name'], 'Record stage start')
+                self.assertEqual(steps[0]['id'], 'stage-start')
+                self.assertEqual(
+                    steps[0]['run'],
+                    'printf \'started_at=%s\\n\' "$(date -u +%s)" >> "$GITHUB_OUTPUT"',
+                )
+                tooling = [index for index, step in enumerate(steps)
+                           if step.get('id') == 'tooling']
+                self.assertEqual(len(tooling), 1)
+                setup = steps[tooling[0]]
+                self.assertTrue(setup['uses'].startswith('actions/download-artifact@'))
+                self.assertEqual(setup['with']['name'], 'release-tooling')
+                self.assertLess(tooling[0], len(steps) - 1)
+                summary = steps[-1]
+                self.assertEqual(summary['name'], 'Record stage duration')
+                self.assertEqual(
+                    summary['if'],
+                    "always() && steps.stage-start.outcome == 'success' && "
+                    "steps.tooling.outcome == 'success'",
+                )
+                self.assertIs(summary['continue-on-error'], True)
+                self.assertEqual(summary['run'], run)
+                self.assertEqual(
+                    [index for index, step in enumerate(steps)
+                     if 'release_summary.py' in step.get('run', '')],
+                    [len(steps) - 1],
+                )
+                self.assertNotIn('.github/release-tools/release_summary.py', summary['run'])
+                expected_environment = {
+                    'SUB2API_STAGE_NAME': stage,
+                    'SUB2API_RELEASE_MODE': mode,
+                    'SUB2API_STAGE_STARTED_AT': '${{ steps.stage-start.outputs.started_at }}',
+                }
+                if workflow_started is not None:
+                    expected_environment['SUB2API_WORKFLOW_STARTED_AT'] = workflow_started
+                self.assertEqual(summary['env'], expected_environment)
+        prepare_steps = jobs['prepare']['steps']
+        frontend_summary = next(step for step in prepare_steps
+                                if step.get('name') == 'Record frontend stage duration')
+        self.assertEqual(frontend_summary['env'], {
+            'SUB2API_STAGE_NAME': 'build-frontend',
+            'SUB2API_RELEASE_MODE': "${{ steps.plan.outputs.mode || 'unknown' }}",
+            'SUB2API_STAGE_STARTED_AT': '${{ steps.frontend-start.outputs.started_at }}',
+        })
+        self.assertEqual(frontend_summary['run'],
+                         'python3 "$RUNNER_TEMP/release-tooling/release-tools/release_summary.py" stage')
+        prepare_summary = next(step for step in prepare_steps
+                               if step.get('name') == 'Record stage duration')
+        self.assertEqual(prepare_summary['env'], {
+            'SUB2API_STAGE_NAME': 'prepare',
+            'SUB2API_RELEASE_MODE': "${{ steps.plan.outputs.mode || 'unknown' }}",
+            'SUB2API_STAGE_STARTED_AT': '${{ steps.stage-start.outputs.started_at }}',
+        })
+        self.assertEqual(prepare_summary['run'],
+                         'python3 "$RUNNER_TEMP/release-tooling/release-tools/release_summary.py" stage')
+        self.assertEqual(
+            jobs['prepare']['outputs']['started_at'],
+            '${{ steps.stage-start.outputs.started_at }}',
+        )
+
+    def test_failed_tooling_setup_cannot_start_summary_helper(self):
+        jobs = yaml.safe_load(
+            (ROOT / '.github/workflows/release.yml').read_text()
+        )['jobs']
+        workflow = (ROOT / '.github/workflows/release.yml').read_text()
+        self.assertNotIn('.github/release-tools/release_summary.py', workflow)
+        for name, job in jobs.items():
+            with self.subTest(job=name):
+                summaries = [step for step in job['steps']
+                             if step.get('name') in
+                             ('Record stage duration', 'Record frontend stage duration')]
+                self.assertTrue(summaries)
+                for summary in summaries:
+                    start = ('frontend-start' if summary['name'] == 'Record frontend stage duration'
+                             else 'stage-start')
+                    self.assertEqual(
+                        summary['if'],
+                        f"always() && steps.{start}.outcome == 'success' && "
+                        "steps.tooling.outcome == 'success'",
+                    )
+                    self.assertNotIn('||', summary['if'])
+                    self.assertIs(summary['continue-on-error'], True)
+
+    def test_release_caches_use_commit_scoped_generation_keys_and_isolated_package_lanes(self):
+        # Ref visibility is controlled by GitHub. The manual default-branch warm
+        # workflow can populate exact keys later restored from a tag, while the
+        # same-generation restore key cannot cross an image or lock generation.
         jobs = yaml.safe_load((ROOT / '.github/workflows/release.yml').read_text())['jobs']
         ci = yaml.safe_load((ROOT / '.github/workflows/backend-ci.yml').read_text())['jobs']
-        source = next(s for s in jobs['build-frontend']['steps']
-                      if s.get('uses', '').endswith('/actions/release-source'))
-        ci_source = next(s for s in ci['frontend']['steps']
-                         if s.get('uses', '').endswith('/actions/run-validation-lane'))
-        self.assertEqual(source['with']['lane'], 'frontend')
-        self.assertEqual(source['with']['lane'], ci_source['with']['lane'])
-        lane_action = yaml.safe_load((ROOT / '.github/actions/run-validation-lane/action.yml').read_text())
-        prepared = next(s for s in lane_action['runs']['steps']
+        self.assertNotIn('build-frontend', jobs)
+        prepared = next(s for s in jobs['prepare']['steps']
                         if s.get('uses', '').endswith('/actions/prepare-validation'))
-        self.assertEqual(prepared['with']['lane'], '${{ inputs.lane }}')
-        action = yaml.safe_load((ROOT / '.github/actions/release-source/action.yml').read_text())
-        self.assertEqual(action['runs']['steps'][-1]['with']['lane'], '${{ inputs.lane }}')
-        for name in ('build-binaries', 'release', 'rehearse'):
-            step = next(s for s in jobs[name]['steps']
-                        if s.get('uses', '').endswith('/actions/release-source'))
-            self.assertTrue(step['with']['lane'].startswith('release-'))
+        ci_prepare = next(s for s in ci['frontend']['steps']
+                          if s.get('uses') == './.github/actions/prepare-validation')
+        self.assertEqual(prepared['with']['lane'], 'frontend')
+        self.assertEqual(prepared['with']['lane'], ci_prepare['with']['lane'])
         cache_action = yaml.safe_load((ROOT / '.github/actions/prepare-validation/action.yml').read_text())
         cache = next(s for s in cache_action['runs']['steps']
                      if s.get('name') == 'Restore current dependency generation')['with']
@@ -262,6 +616,74 @@ class WorkflowTests(unittest.TestCase):
                   '${{ steps.identity.outputs.cache_generation }}-')
         self.assertEqual(cache['key'], prefix + '${{ github.sha }}')
         self.assertEqual(cache['restore-keys'].strip(), prefix)
+        self.assertEqual(
+            cache_action['outputs']['dependency_cache_hit']['value'],
+            '${{ steps.dependency-cache.outputs.cache-hit }}',
+        )
+        self.assertEqual(
+            cache_action['outputs']['image_cache_hit']['value'],
+            '${{ steps.image-cache.outputs.cache-hit }}',
+        )
+
+    def test_release_jobs_prepare_the_exact_cache_path_after_restoring_source(self):
+        # Success: every downstream release job runs prepare-validation directly
+        # in the job, immediately after the separate source/context action, with
+        # the lane and immutable launcher that own that job's cache path.
+        # Failure: nesting prepare-validation inside release-source or forwarding
+        # a lane through that action restores from a different path even when the
+        # rendered cache key looks correct, so no cache entry can be reused.
+        # Boundary: binary lanes retain their matrix target and publisher and
+        # rehearsal retain distinct package lanes while source still pins its SHA.
+        # Side effects: the source action neither invokes preparation nor accepts
+        # a cache lane, and compilation or packaging cannot precede preparation.
+        jobs = yaml.safe_load((ROOT / '.github/workflows/release.yml').read_text())['jobs']
+        source_action = yaml.safe_load(
+            (ROOT / '.github/actions/release-source/action.yml').read_text()
+        )
+        self.assertNotIn('lane', source_action['inputs'])
+        self.assertFalse(any(
+            'prepare-validation' in step.get('uses', '')
+            for step in source_action['runs']['steps']
+        ))
+
+        expected_lanes = {
+            'build-binaries': 'release-${{ matrix.goos }}-${{ matrix.goarch }}',
+            'release': 'release-publisher',
+            'rehearse': 'release-rehearsal',
+        }
+        for name, lane in expected_lanes.items():
+            with self.subTest(job=name):
+                steps = jobs[name]['steps']
+                sources = [
+                    index for index, step in enumerate(steps)
+                    if step.get('uses', '').endswith('/actions/release-source')
+                ]
+                prepared = [
+                    index for index, step in enumerate(steps)
+                    if step.get('uses', '').endswith('/actions/prepare-validation')
+                ]
+                self.assertEqual(1, len(sources))
+                self.assertEqual(1, len(prepared))
+                source = sources[0]
+                preparation = prepared[0]
+                self.assertEqual(preparation, source + 1)
+                self.assertEqual(
+                    steps[source]['uses'],
+                    './.release-tooling/actions/release-source',
+                )
+                self.assertEqual(
+                    steps[source]['with']['sha'],
+                    '${{ needs.prepare.outputs.sha }}',
+                )
+                self.assertNotIn('lane', steps[source].get('with', {}))
+                self.assertEqual(
+                    steps[preparation]['uses'],
+                    './.release-tooling/actions/prepare-validation',
+                )
+                self.assertEqual(steps[preparation]['with'], {
+                    'lane': lane,
+                    'launcher': '.release-tooling/tools/ci_validation.py',
+                })
 
     def test_historical_checkout_preserves_the_executing_action_and_post_hooks(self):
         # Git checkout removes tracked actions absent from older tags. Execute
@@ -277,6 +699,24 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(steps[source - 1]['with']['name'], 'release-tooling')
         action = yaml.safe_load((ROOT / '.github/actions/release-source/action.yml').read_text())
         self.assertFalse(action['runs']['steps'][0]['with']['clean'])
+
+    def test_build_jobs_do_not_fetch_unneeded_release_history(self):
+        action = yaml.safe_load((ROOT / '.github/actions/release-source/action.yml').read_text())
+        checkout = action['runs']['steps'][0]
+        self.assertEqual(checkout['with']['fetch-depth'], '${{ inputs.fetch_depth }}')
+        self.assertEqual(action['inputs']['fetch_depth']['default'], '1')
+        jobs = yaml.safe_load((ROOT / '.github/workflows/release.yml').read_text())['jobs']
+        prepare_checkout = next(s for s in jobs['prepare']['steps']
+                                if s.get('uses', '').startswith('actions/checkout@')
+                                and s.get('with', {}).get('ref') == '${{ inputs.tag || github.sha }}')
+        self.assertEqual(prepare_checkout['with']['fetch-depth'], 0)
+        binary = next(s for s in jobs['build-binaries']['steps']
+                      if s.get('uses', '').endswith('/actions/release-source'))
+        self.assertNotIn('fetch_depth', binary.get('with', {}))
+        for name in ('release', 'rehearse'):
+            step = next(s for s in jobs[name]['steps']
+                        if s.get('uses', '').endswith('/actions/release-source'))
+            self.assertEqual(step['with']['fetch_depth'], '0')
 
     def test_buildx_staging_uses_the_client_reported_plugin_location(self):
         action = yaml.safe_load((ROOT / '.github/actions/release-package/action.yml').read_text())
@@ -322,9 +762,8 @@ class WorkflowTests(unittest.TestCase):
                 self.assertNotIn('environment', job)
                 self.assertNotIn('write', job.get('permissions', {}).values())
                 self.assertFalse(any('login-action' in step.get('uses', '') for step in job['steps']))
-        self.assertIn("needs.prepare.result == 'success'", jobs['build-frontend']['if'])
         self.assertEqual(jobs['build-binaries']['strategy']['fail-fast'], False)
-        for name in ('build-frontend', 'build-binaries', 'release', 'rehearse'):
+        for name in ('build-binaries', 'release', 'rehearse'):
             self.assertIn('!cancelled()', jobs[name]['if'], 'cancelled runs must not start builds/publication')
 
     def test_failed_pricing_preflight_cannot_build_or_publish_images(self):
@@ -359,6 +798,187 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(args[:2], ('goreleaser', 'release'))
         self.assertIn('--snapshot', args)
         self.assertIn('--skip=validate,before,docker,publish,announce', args)
+
+
+class ReleaseImagesTests(unittest.TestCase):
+    SCRIPT = ROOT / '.github/release-tools/release-images.sh'
+
+    def prepare_fixture(self, root, *, fail_arch='', dry_run=False, hold_arch=''):
+        bin_dir = root / 'bin'
+        stub_dir = root / 'stub'
+        runner_temp = root / 'runner-temp'
+        for directory in (bin_dir, stub_dir, runner_temp,
+                          root / '.release-context/amd64',
+                          root / '.release-context/arm64'):
+            directory.mkdir(parents=True, exist_ok=True)
+        log = root / 'docker.log'
+        docker = bin_dir / 'docker'
+        docker.write_text('''#!/usr/bin/env bash
+set -euo pipefail
+printf 'buildx|%s\\n' "$*" >> "$STUB_LOG"
+if [[ "${1:-}" == buildx && "${2:-}" == build ]]; then
+  shift 2
+  platform=
+  while (( $# )); do
+    case "$1" in
+      --platform) platform=$2; shift 2 ;;
+      *) shift ;;
+    esac
+  done
+  arch=${platform#linux/}
+  printf 'start|%s\\n' "$arch" >> "$STUB_LOG"
+  : > "$STUB_DIR/started-$arch"
+  deadline=$((SECONDS + 10))
+  until [[ -e "$STUB_DIR/started-amd64" && -e "$STUB_DIR/started-arm64" ]]; do
+    (( SECONDS < deadline )) || exit 97
+    sleep 0.02
+  done
+  if [[ "${STUB_FAIL_ARCH:-}" == "$arch" ]]; then
+    printf 'fail|%s\\n' "$arch" >> "$STUB_LOG"
+    exit 23
+  fi
+  if [[ "${STUB_HOLD_ARCH:-}" == "$arch" ]]; then
+    deadline=$((SECONDS + 10))
+    until [[ -e "$STUB_DIR/release-$arch" ]]; do
+      (( SECONDS < deadline )) || exit 96
+      sleep 0.02
+    done
+  fi
+  printf 'end|%s\\n' "$arch" >> "$STUB_LOG"
+elif [[ "${1:-}" == buildx && "${2:-}" == imagetools && "${3:-}" == create ]]; then
+  printf 'index\\n' >> "$STUB_LOG"
+else
+  exit 98
+fi
+''')
+        docker.chmod(0o755)
+        environment = os.environ.copy()
+        environment.update({
+            'PATH': f'{bin_dir}:{environment["PATH"]}',
+            'STUB_LOG': str(log),
+            'STUB_DIR': str(stub_dir),
+            'STUB_FAIL_ARCH': fail_arch,
+            'STUB_HOLD_ARCH': hold_arch,
+            'RELEASE_VERSION': '9.8.7+custom.009',
+            'RELEASE_SHA': 'a' * 40,
+            'GITHUB_REPOSITORY': 'Owner/Repo',
+            'RUNNER_TEMP': str(runner_temp),
+            'DRY_RUN': 'true' if dry_run else 'false',
+            'RELEASE_MODE': 'publish',
+        })
+        return environment, runner_temp, log, stub_dir
+
+    def run_images(self, *, fail_arch='', dry_run=False):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            environment, runner_temp, log, _ = self.prepare_fixture(
+                root, fail_arch=fail_arch, dry_run=dry_run,
+            )
+            process = subprocess.run(
+                ['/bin/bash', str(self.SCRIPT)],
+                cwd=root,
+                env=environment,
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+            lines = log.read_text().splitlines()
+            return process, lines, runner_temp
+
+    def test_publish_builds_both_arches_concurrently_before_indexing(self):
+        process, lines, _ = self.run_images()
+        self.assertEqual(process.returncode, 0, process.stderr)
+        builds = [line for line in lines if line.startswith('buildx|buildx build')]
+        indexes = [line for line in lines if line.startswith('buildx|buildx imagetools create')]
+        self.assertEqual(len(builds), 2)
+        self.assertEqual(len(indexes), 1)
+        for arch in ('amd64', 'arm64'):
+            build = next(line for line in builds if f'--platform linux/{arch}' in line)
+            self.assertIn(f'--file .release-context/{arch}/Dockerfile', build)
+            self.assertIn('--provenance=false --sbom=false', build)
+            self.assertIn('--label org.opencontainers.image.version=9.8.7+custom.009', build)
+            self.assertIn('--label org.opencontainers.image.revision=' + 'a' * 40, build)
+            self.assertIn(
+                '--label org.opencontainers.image.source=https://github.com/Owner/Repo',
+                build,
+            )
+            self.assertIn(f'--tag ghcr.io/owner/sub2api-plus:v9.8.7-custom.009-{arch}', build)
+            self.assertIn(' --push', build)
+            self.assertIn(f'start|{arch}', lines)
+            self.assertIn(f'end|{arch}', lines)
+        index = lines.index(indexes[0])
+        self.assertLess(lines.index('end|amd64'), index)
+        self.assertLess(lines.index('end|arm64'), index)
+        self.assertIn('--tag ghcr.io/owner/sub2api-plus:v9.8.7-custom.009', indexes[0])
+        self.assertIn('--tag ghcr.io/owner/sub2api-plus:latest', indexes[0])
+        self.assertIn('--tag ghcr.io/owner/sub2api-plus:v9.8', indexes[0])
+        self.assertIn('--tag ghcr.io/owner/sub2api-plus:v9', indexes[0])
+        self.assertIn('ghcr.io/owner/sub2api-plus:v9.8.7-custom.009-amd64', indexes[0])
+        self.assertIn('ghcr.io/owner/sub2api-plus:v9.8.7-custom.009-arm64', indexes[0])
+
+    def test_either_arch_failure_waits_for_the_other_build_and_skips_index(self):
+        for failed in ('amd64', 'arm64'):
+            with self.subTest(arch=failed):
+                other = 'arm64' if failed == 'amd64' else 'amd64'
+                with tempfile.TemporaryDirectory() as temporary:
+                    root = Path(temporary)
+                    environment, _, log, stub_dir = self.prepare_fixture(
+                        root, fail_arch=failed, hold_arch=other,
+                    )
+                    process = subprocess.Popen(
+                        ['/bin/bash', str(self.SCRIPT)],
+                        cwd=root,
+                        env=environment,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                    )
+                    try:
+                        deadline = time.monotonic() + 10
+                        ready = False
+                        while time.monotonic() < deadline:
+                            lines = log.read_text().splitlines() if log.exists() else []
+                            if f'fail|{failed}' in lines and f'start|{other}' in lines:
+                                ready = True
+                                break
+                            self.assertIsNone(
+                                process.poll(),
+                                'release script exited without waiting for the other build',
+                            )
+                            time.sleep(0.02)
+                        self.assertTrue(ready, 'stub builds did not reach the expected failure point')
+                        time.sleep(0.05)
+                        self.assertIsNone(
+                            process.poll(),
+                            'release script exited before the remaining architecture finished',
+                        )
+                        (stub_dir / f'release-{other}').touch()
+                        self.assertEqual(process.wait(timeout=10), 1)
+                    finally:
+                        if process.poll() is None:
+                            process.kill()
+                            process.wait()
+                    lines = log.read_text().splitlines()
+                    self.assertEqual(
+                        sum(line.startswith('buildx|buildx build') for line in lines),
+                        2,
+                    )
+                    self.assertFalse(any('imagetools create' in line for line in lines))
+                    self.assertIn(f'fail|{failed}', lines)
+                    self.assertIn(f'end|{other}', lines)
+
+    def test_dry_run_exports_both_archives_without_publishing_or_indexing(self):
+        process, lines, runner_temp = self.run_images(dry_run=True)
+        self.assertEqual(process.returncode, 0, process.stderr)
+        builds = [line for line in lines if line.startswith('buildx|buildx build')]
+        self.assertEqual(len(builds), 2)
+        for arch in ('amd64', 'arm64'):
+            build = next(line for line in builds if f'--platform linux/{arch}' in line)
+            self.assertIn(
+                f'--output type=oci,compression=gzip,dest={runner_temp}/sub2api-{arch}.oci.tar',
+                build,
+            )
+            self.assertNotIn(' --push', build)
+        self.assertFalse(any('imagetools create' in line for line in lines))
 
 
 if __name__ == '__main__':

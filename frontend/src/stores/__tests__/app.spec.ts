@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { setActivePinia, createPinia } from 'pinia'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
@@ -479,7 +480,7 @@ describe('useAppStore', () => {
     it('并发请求失败时所有调用得到 null，且不会标记设置已加载', async () => {
       const deferred = createDeferred<PublicSettings>()
       vi.mocked(getPublicSettings).mockReturnValue(deferred.promise)
-      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      expectConsoleDiagnostic('error', 'Failed to fetch public settings:')
       const store = useAppStore()
 
       const first = store.fetchPublicSettings()
@@ -490,7 +491,6 @@ describe('useAppStore', () => {
       expect(getPublicSettings).toHaveBeenCalledTimes(1)
       expect(store.publicSettingsLoaded).toBe(false)
       expect(store.cachedPublicSettings).toBeNull()
-      consoleError.mockRestore()
     })
 
     it('从 window.__APP_CONFIG__ 初始化', () => {

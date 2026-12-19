@@ -3,7 +3,13 @@
  * 提供全局 mock 和测试工具
  */
 import { config } from '@vue/test-utils'
-import { vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, vi } from 'vitest'
+import {
+  beginNetworkGuardTest,
+  installNetworkGuard,
+  takeNetworkGuardFailures,
+  uninstallNetworkGuard
+} from './networkGuard'
 
 function createMemoryStorage(): Storage {
   const values = new Map<string, string>()
@@ -116,3 +122,23 @@ config.global.stubs = {
 
 // 设置全局测试超时
 vi.setConfig({ testTimeout: 10000 })
+
+// Unit tests and component tests must declare every external interaction.
+// The guard records caught errors as well as thrown ones, so a component that
+// renders a fallback cannot silently hide an unintended request or warning.
+installNetworkGuard()
+beforeEach(() => beginNetworkGuardTest())
+function assertNoTestSideEffects(): void {
+  const violations = takeNetworkGuardFailures()
+  if (violations.length > 0) {
+    throw new Error(`Unexpected test side effects:\n${violations.map(error => error.stack ?? error.message).join('\n')}`)
+  }
+}
+afterEach(assertNoTestSideEffects)
+afterAll(() => {
+  try {
+    assertNoTestSideEffects()
+  } finally {
+    uninstallNetworkGuard()
+  }
+})

@@ -51,7 +51,6 @@ describe('group RPM override request ownership', () => {
   })
 
   it('does not end the new load or report an error when an old request fails', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
     const old = deferred()
     const current = deferred()
     mocks.getGroupRPMOverrides.mockReturnValueOnce(old.promise).mockReturnValueOnce(current.promise)
@@ -88,7 +87,6 @@ describe('group RPM override request ownership', () => {
   })
 
   it('ignores a request failure after unmounting', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
     const request = deferred()
     mocks.getGroupRPMOverrides.mockReturnValue(request.promise)
     const wrapper = await openGroup()
