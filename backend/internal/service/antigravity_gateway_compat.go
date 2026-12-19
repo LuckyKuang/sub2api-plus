@@ -620,6 +620,7 @@ func (s *AntigravityGatewayService) writeMappedAntigravityCompatError(
 	body []byte,
 ) error {
 	MarkResponseCommitted(c)
+	MarkClaudeSafeguardErrorForAccount(c, account, upstreamStatus, body, nil)
 	message := sanitizeUpstreamErrorMessage(strings.TrimSpace(extractAntigravityErrorMessage(body)))
 	setOpsUpstreamError(c, upstreamStatus, message, s.getUpstreamErrorDetail(body))
 	appendOpsUpstreamError(c, OpsUpstreamErrorEvent{
@@ -658,6 +659,13 @@ func (s *AntigravityGatewayService) handleChatCompletionsNonStreamingFromAntigra
 	if err != nil {
 		return result, s.mapAntigravityCompatCollectionError(c, err)
 	}
+	if isClaudeModelName(originalModel) {
+		var usage *ClaudeUsage
+		if result != nil {
+			usage = result.usage
+		}
+		MarkClaudeRefusalPayload(c, PlatformAntigravity, claudeResponse, usage)
+	}
 	var anthropicResponse apicompat.AnthropicResponse
 	if json.Unmarshal(claudeResponse, &anthropicResponse) != nil {
 		return nil, s.writeAntigravityCompatError(c, http.StatusBadGateway, "upstream_error", "Failed to parse upstream response")
@@ -676,6 +684,13 @@ func (s *AntigravityGatewayService) handleResponsesNonStreamingFromAntigravity(
 	claudeResponse, result, err := s.collectClaudeStreamResponse(c, resp, startTime, originalModel)
 	if err != nil {
 		return result, s.mapAntigravityCompatCollectionError(c, err)
+	}
+	if isClaudeModelName(originalModel) {
+		var usage *ClaudeUsage
+		if result != nil {
+			usage = result.usage
+		}
+		MarkClaudeRefusalPayload(c, PlatformAntigravity, claudeResponse, usage)
 	}
 	var anthropicResponse apicompat.AnthropicResponse
 	if json.Unmarshal(claudeResponse, &anthropicResponse) != nil {
