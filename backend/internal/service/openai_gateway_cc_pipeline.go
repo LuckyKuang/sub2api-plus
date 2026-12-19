@@ -362,8 +362,7 @@ type ccStreamScanState struct {
 	SawDone  bool
 	SawError bool
 	// Err 为 scanner 读错误（客户端 context 取消不属于此类，会原样带出）。
-	// 非 nil 时调用方必须跳过 finalize 并返回 usage-incomplete 错误，避免
-	// 把上游截断伪装成正常收尾。
+	// 非 nil 时跳过 finalize。客户端已断开时保留部分用量，不将排水超时归因于上游。
 	Err error
 	// ProtocolErr records an explicit upstream error independently of read I/O.
 	ProtocolErr  error
@@ -411,6 +410,36 @@ func (s ccStreamScanState) completionError() error {
 	return nil
 }
 
+// readChatStreamLines keeps the upstream meter alive after a downstream
+// disconnect. An idle drain closes the body without penalizing the provider.
+func (s *OpenAIGatewayService) readChatStreamLines(ctx context.Context, scanner *bufio.Scanner, disconnected *bool, handle func(string) bool) error {
+	pump := newAnthropicNativeLinePump(scanner, anthropicNativeStreamInterval(s.cfg), s.cfg)
+	defer pump.stop()
+	gone := ctx.Done()
+	for {
+		if *disconnected || ctx.Err() != nil {
+			*disconnected = true
+			gone = nil
+			pump.enableInterval(anthropicCompatDisconnectDrainInterval)
+		}
+		line, err := pump.nextOrClientGone(gone)
+		// Both the client and a buffered line (or the timer) can be ready.
+		if ctx.Err() != nil {
+			*disconnected = true
+		}
+		switch {
+		case errors.Is(err, errAnthropicNativeClientGone):
+			continue
+		case errors.Is(err, io.EOF):
+			return nil
+		case err != nil:
+			return err
+		case handle(line):
+			return nil
+		}
+	}
+}
+
 // scanCCStream 驱动两条 CC 回退路径共享的 SSE 读循环：提取 data 行、在 [DONE]
 // 哨兵处停止、保留最新 usage，并把每个解析成功的 chunk 交给
 // emit 回调做各自的协议转换与写出。读错误按既有约定过滤 context 取消类噪声后
@@ -424,6 +453,7 @@ func (s *OpenAIGatewayService) scanCCStream(
 	logPrefix string,
 	requestID string,
 	startTime time.Time,
+	clientDisconnected *bool,
 	emit func(*apicompat.ChatCompletionsChunk),
 ) ccStreamScanState {
 	var st ccStreamScanState
@@ -503,35 +533,15 @@ func (s *OpenAIGatewayService) scanCCStream(
 		return false
 	}
 
-	streamInterval := anthropicNativeStreamInterval(s.cfg)
-	if streamInterval <= 0 {
-		for scanner.Scan() {
-			if handleLine(scanner.Text()) {
-				break
-			}
-		}
-		if scanErr := scanner.Err(); scanErr != nil && st.Err == nil {
-			st.Err = scanErr
-		}
-	} else {
-		pump := newAnthropicNativeLinePump(scanner, streamInterval, s.cfg)
-		defer pump.stop()
-		for {
-			line, readErr := pump.next()
-			if readErr != nil {
-				if !errors.Is(readErr, io.EOF) {
-					st.Err = readErr
-				}
-				break
-			}
-			if handleLine(line) {
-				break
-			}
-		}
+	if readErr := s.readChatStreamLines(c.Request.Context(), scanner, clientDisconnected, handleLine); readErr != nil {
+		st.Err = readErr
 	}
-
 	if errors.Is(st.Err, errAnthropicNativeStreamIdle) {
 		_ = resp.Body.Close()
+		if *clientDisconnected {
+			return st
+		}
+		streamInterval := anthropicNativeStreamInterval(s.cfg)
 		logger.L().Warn(logPrefix+": data interval timeout",
 			zap.String("request_id", requestID),
 			zap.String("model", upstreamModel),

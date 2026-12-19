@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -25,6 +26,7 @@ type inbandRuleRepo struct {
 	fenceCalls      int
 	modelFenceCalls int
 	fenceOK         bool
+	fencedKey       string
 	reason          string
 }
 
@@ -37,12 +39,14 @@ func (r *inbandRuleRepo) SetModelRateLimit(_ context.Context, _ int64, scope str
 	r.modelScopes = append(r.modelScopes, scope)
 	return nil
 }
-func (r *inbandRuleRepo) SetCredentialTempUnschedulableIfUnchanged(_ context.Context, _ *Account, _ time.Time, reason string) (bool, error) {
+func (r *inbandRuleRepo) SetCredentialTempUnschedulableIfUnchanged(_ context.Context, owner *Account, _ time.Time, reason string) (bool, error) {
+	r.fencedKey = owner.GetCredential("api_key")
 	r.fenceCalls++
 	r.reason = reason
 	return r.fenceOK, nil
 }
-func (r *inbandRuleRepo) SetCredentialModelRateLimitIfUnchanged(_ context.Context, _ *Account, scope string, _ time.Time, reason string) (bool, error) {
+func (r *inbandRuleRepo) SetCredentialModelRateLimitIfUnchanged(_ context.Context, owner *Account, scope string, _ time.Time, reason string) (bool, error) {
+	r.fencedKey = owner.GetCredential("api_key")
 	r.modelFenceCalls++
 	r.modelScopes = append(r.modelScopes, scope)
 	r.reason = reason
@@ -207,4 +211,94 @@ func TestInbandTempRuleAppliesThroughHTTP200StreamReader(t *testing.T) {
 	var failover *UpstreamFailoverError
 	require.True(t, errors.As(err, &failover))
 	require.Equal(t, 1, repo.fenceCalls)
+}
+
+// Both fresh and rotated credentials can finish a stream. A matched built-in
+// status may mutate only the original owner, once. A failed comparison must
+// never fall through to a generic account or model write.
+func TestInbandBuiltInStatusRulesFenceServingCredential(t *testing.T) {
+	for _, tc := range []struct {
+		status  int
+		scope   string
+		payload string
+	}{
+		{401, TempUnschedScopeModel, `{"type":"error","error":{"status_code":401,"message":"blocked model"}}`},
+		{429, TempUnschedScopeAccount, `{"type":"error","error":{"status_code":429,"message":"blocked model"}}`},
+		{529, TempUnschedScopeModel, `{"type":"response.failed","response":{"error":{"status_code":529,"message":"blocked model"}}}`},
+		{503, TempUnschedScopeModel, `{"type":"error","error":{"code":"server_is_overloaded","status_code":503,"message":"blocked model"}}`},
+	} {
+		for _, fresh := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%d/fresh=%t", tc.status, fresh), func(t *testing.T) {
+				svc, repo := inbandService()
+				repo.fenceOK = fresh
+				rule := inbandRule(tc.status, "blocked model")
+				rule["scope"] = tc.scope
+				account := inbandAccount(rule)
+				account.Credentials["api_key"] = "old-grant"
+				ctx := withRequestCredentialOwner(context.Background(), account, "old-grant")
+				if !fresh {
+					account.Credentials["api_key"] = "replacement"
+				}
+				status, handled := svc.handleOpenAIStreamTerminalAccountSideEffectsContext(ctx, account, []byte(tc.payload), "", nil, "gpt-5.4")
+				require.Equal(t, tc.status, status)
+				require.Equal(t, fresh, handled)
+				require.Zero(t, repo.tempCalls)
+				require.Equal(t, 1, repo.fenceCalls+repo.modelFenceCalls)
+				require.Equal(t, "old-grant", repo.fencedKey)
+				if tc.scope == TempUnschedScopeModel {
+					require.Equal(t, 1, repo.modelFenceCalls)
+					require.Equal(t, []string{"gpt-5.4"}, repo.modelScopes)
+				} else {
+					require.Equal(t, 1, repo.fenceCalls)
+					require.Empty(t, repo.modelScopes)
+				}
+			})
+		}
+	}
+}
+
+// A keyword outside the error cannot promote a built-in overload to a
+// custom pause, even when the full event contains the matching text.
+func TestInbandBuiltInStatusIgnoresOutputKeywords(t *testing.T) {
+	svc, repo := inbandService()
+	account := inbandAccount(inbandRule(529, "user keyword"))
+	payload := []byte(`{"type":"response.failed","response":{"output":[{"text":"user keyword"}],"error":{"status_code":529,"message":"busy"}}}`)
+	status, _ := svc.handleOpenAIStreamTerminalAccountSideEffects(nil, account, payload, "", nil, "gpt-5.4")
+	require.Equal(t, 529, status)
+	require.Zero(t, repo.tempCalls)
+	require.Zero(t, repo.fenceCalls+repo.modelFenceCalls)
+	require.Empty(t, repo.modelScopes)
+}
+
+// A WS error, a terminal failure, routed 429 and semantic quota feedback all
+// belong to the same sent grant. A stale grant permits one conditional attempt
+// and zero unconditional writes, even for custom rules on transient statuses.
+func TestInbandWSRulePathsRejectRotatedGrant(t *testing.T) {
+	for _, path := range []string{"error", "terminal", "routed", "quota"} {
+		t.Run(path, func(t *testing.T) {
+			svc, repo := inbandService()
+			repo.fenceOK = false
+			account := inbandAccount(inbandRule(500, "failure"), inbandRule(429, "failure"))
+			account.Credentials["api_key"] = "old-grant"
+			ctx := withRequestCredentialOwner(context.Background(), account, "old-grant")
+			account.Credentials["api_key"] = "replacement"
+			quota := []byte(`{"type":"error","error":{"status_code":429,"code":"rate_limit_exceeded","message":"failure"}}`)
+			const model = "gpt-5.4"
+			switch path {
+			case "error":
+				svc.handleOpenAIWSErrorEventTransientFailure(ctx, account, model, nil, []byte(`{"type":"error","error":{"status_code":500,"message":"failure"}}`))
+			case "terminal":
+				svc.handleOpenAIWSTerminalTransientFailure(ctx, account, model, nil, []byte(`{"type":"response.failed","response":{"error":{"status_code":500,"message":"failure"}}}`))
+			case "routed":
+				ctx = context.WithValue(ctx, openAISessionRouteAttemptKey{}, &openAISessionRouteAttempt{})
+				require.True(t, svc.handleOpenAIWSFailureAccountSideEffects(ctx, account, model, nil, quota))
+			case "quota":
+				svc.persistOpenAIWSRateLimitSignal(ctx, account, nil, quota, "rate_limit_exceeded", "", "failure", model)
+			}
+			require.Zero(t, repo.tempCalls)
+			require.Equal(t, 1, repo.fenceCalls)
+			require.Equal(t, "old-grant", repo.fencedKey)
+			require.Empty(t, repo.modelScopes)
+		})
+	}
 }

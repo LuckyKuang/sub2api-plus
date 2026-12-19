@@ -57,7 +57,7 @@ func TestChatIdleContractCCFallbackRetainsUsageAndSkipsSyntheticTerminal(t *test
 	var st ccStreamScanState
 	emitted := 0
 	waitStreamIdleContract(t, func() {
-		st = svc.scanCCStream(c, resp, rawChatCompletionsTestAccount(), "gpt-5.4", "idle contract", "rid_idle", time.Now(), func(*apicompat.ChatCompletionsChunk) { emitted++ })
+		st = svc.scanCCStream(c, resp, rawChatCompletionsTestAccount(), "gpt-5.4", "idle contract", "rid_idle", time.Now(), new(bool), func(*apicompat.ChatCompletionsChunk) { emitted++ })
 	})
 	require.ErrorIs(t, st.Err, errAnthropicNativeStreamIdle)
 	require.False(t, st.SawDone)
@@ -156,5 +156,77 @@ func TestChatIdleContractDisabledPassesThroughAndTerminalWins(t *testing.T) {
 			require.True(t, strings.Contains(rec.Body.String(), "data: [DONE]"))
 			require.Equal(t, tc.wantInput, result.Usage.InputTokens)
 		})
+	}
+}
+
+// After acceptance a client can leave before the next write. All three
+// adapters must drain late usage without sending output, applying an upstream
+// timeout penalty or asking for replay. A connected idle peer still times out.
+func TestChatIdleDisconnectDrainsWithoutUpstreamPenalty(t *testing.T) {
+	original := anthropicCompatDisconnectDrainInterval
+	anthropicCompatDisconnectDrainInterval = 200 * time.Millisecond
+	t.Cleanup(func() { anthropicCompatDisconnectDrainInterval = original })
+	for _, path := range []string{"/v1/chat/completions", "/v1/messages", "/v1/responses"} {
+		for _, tc := range []struct {
+			name      string
+			interval  int
+			frames    string
+			connected bool
+		}{
+			{"disconnected_before_output", 1, "", false},
+			{"disconnected_late_usage", 1, idleChatContent + idleChatUsage, false},
+			{"disabled_idle_disconnected_stall", 0, idleChatUsage, false},
+			{"disabled_idle_late_done", 0, idleChatContent + idleChatUsage + "data: [DONE]\n\n", false},
+			{"connected_timeout", 1, "", true},
+		} {
+			t.Run(strings.TrimPrefix(path, "/v1/")+"/"+tc.name, func(t *testing.T) {
+				rec := httptest.NewRecorder()
+				c, _ := gin.CreateTestContext(rec)
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				c.Request = httptest.NewRequestWithContext(ctx, http.MethodPost, path, nil)
+				repo := &inbandRuleRepo{}
+				settings := NewSettingService(&settingRepoStub{values: map[string]string{
+					SettingKeyStreamTimeoutSettings: `{"enabled":true,"action":"temp_unsched","temp_unsched_minutes":1,"threshold_count":1,"threshold_window_minutes":1}`,
+				}}, nil)
+				svc := &OpenAIGatewayService{cfg: streamIdleConfig(tc.interval), rateLimitService: &RateLimitService{accountRepo: repo, settingService: settings}}
+				account := rawChatCompletionsTestAccount()
+				resp := &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: hangingStreamIdleBody(t, tc.frames)}
+				defer resp.Body.Close()
+				if !tc.connected {
+					cancel()
+				}
+				var result *OpenAIForwardResult
+				var err error
+				const model = "gpt-5.4"
+				waitStreamIdleContract(t, func() {
+					switch path {
+					case "/v1/chat/completions":
+						result, err = svc.streamRawChatCompletions(c, resp, account, model, model, model, nil, nil, time.Now(), 1)
+					case "/v1/messages":
+						result, err = svc.streamChatCompletionsAsAnthropic(c, resp, account, model, model, model, nil, nil, time.Now())
+					case "/v1/responses":
+						result, err = svc.streamChatCompletionsAsResponses(c, resp, account, model, nil, nil, false, nil, model, model, nil, nil, time.Now())
+					}
+				})
+				if tc.connected {
+					require.Error(t, err)
+					require.Equal(t, 1, repo.tempCalls)
+					return
+				}
+				require.NoError(t, err)
+				require.NotNil(t, result)
+				require.True(t, result.ClientDisconnect)
+				require.Empty(t, rec.Body.String())
+				require.Zero(t, repo.tempCalls)
+				if tc.frames != "" {
+					require.Equal(t, 4, result.Usage.InputTokens)
+					require.Equal(t, 1, result.Usage.OutputTokens)
+					require.Equal(t, UsageSourcePartial, result.UsageSource)
+				} else {
+					require.Equal(t, UsageSourceUnknown, result.UsageSource)
+				}
+			})
+		}
 	}
 }

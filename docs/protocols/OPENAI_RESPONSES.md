@@ -1006,6 +1006,22 @@ The complete protocol/source matrix is maintained in
 
 ## Request Replay and Upstream Failures
 
+Custom temporary scheduling rules for HTTP 200 and WebSocket errors inspect only the
+event's error fields, using its explicit 400–599 status before the mapped
+status. Built-in classification and credential-level authentication handling
+retain priority. This includes model-scoped 401 and capacity-shed 503 exceptions
+where eligible, plus 429 and 529 handling. A matching account or model rule
+can write only against the credential generation that sent the request.
+Failure to verify that owner cannot trigger a second, unconditional write.
+Output and instructions cannot supply a matching keyword. WebSocket semantic
+quota signals and transient errors use this same rule. HTTP handshake failures
+retain their original HTTP policy.
+
+Raw Chat and Chat-backed Responses and Messages use the
+[stream idle and client disconnect rules](../GATEWAY_INGRESS_TIMEOUTS.md).
+Losing the downstream during a silent interval stops output while preserving
+observed usage. A drain timeout cannot trigger failover or an upstream penalty.
+
 When a Responses request replays a previous tool call, the gateway preserves an
 item `id` only when its prefix matches the item type. In particular,
 `custom_tool_call` uses `ctc...`; a mismatched item ID is removed rather than

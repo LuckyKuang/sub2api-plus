@@ -29,6 +29,9 @@ runtime instructions or proof for a changed source tree.
   reasoning-policy suite verify latest recognized `configuration_update`
   handling, requested-versus-actual effort and serialized Chat fallback.
 - `TestInbandTempRuleUsesExplicitStatusErrorFieldsAndCredentialFence`,
+  `TestInbandBuiltInStatusRulesFenceServingCredential`,
+  `TestInbandBuiltInStatusIgnoresOutputKeywords`,
+  `TestInbandWSRulePathsRejectRotatedGrant`,
   `TestInbandModelTempRuleUsesCredentialFencedModelWrite`,
   `TestInbandTempRuleNeverFallsBackToUnfencedWrites` and
   `TestInbandTempRulePoolModeRequiresCustomErrorCodes` require explicit 400–599
@@ -36,6 +39,9 @@ runtime instructions or proof for a changed source tree.
   existing pool-mode guard for account- and model-scoped rules. The PostgreSQL
   `TestCredentialModelRateLimitMutationFencesOwnerAndPublishesOutbox` verifies
   stale-owner rejection, atomic outbox publication and snapshot eviction.
+- `TestChatIdleDisconnectDrainsWithoutUpstreamPenalty` covers raw Chat and
+  both Chat-backed adapters before output, with late usage, and with an idle
+  timer disabled. Only connected stalls may penalize the provider.
 - `TestForwardAsAnthropicInterruptedAfterPartialOutputWritesOneSSEError` and the
   client-cancel/idle cases require one visible Anthropic SSE error after partial
   output, no replay, no synthetic success and no write after client disconnect.
@@ -52,7 +58,8 @@ runtime instructions or proof for a changed source tree.
 - `TestZhipuQuotaTeamAndPersonalWireAuthentication`,
   `TestParseZhipuQuotaResetTimeBoundaries`,
   `TestZhipuStatedResetUsesConditionalOwnerWriteAndNotifyOrder`,
-  `TestKimiOverloadShortCooldownAndForbiddenCases` and
+  `TestKimiOverloadShortCooldownAndForbiddenCases`,
+  `TestClineDiscoveryEmptyPrimaryCatalog` and
   `TestClineRecommendedModelsMergeFailureAndCustomRelay` cover provider-specific
   quota/overload handling, owner fencing, notification order, supplemental
   discovery failure and custom-relay zero-call behavior.

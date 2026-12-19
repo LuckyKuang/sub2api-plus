@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -368,6 +367,7 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 	var pendingRouteBytes int64
 	var routeErr error
 	var providerErr error
+	var sawDone bool
 	usageIncomplete := false
 	refusalDetector := newOpenAIChatSilentRefusalDetector(requestBodyLen)
 	var terminal openAIRawStreamTerminalState
@@ -416,6 +416,7 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 		refusalDetector.ObserveSSELine(line)
 		if payload, ok := extractOpenAISSEDataLine(line); ok {
 			trimmedPayload := strings.TrimSpace(payload)
+			sawDone = trimmedPayload == "[DONE]"
 			if trimmedPayload != "[DONE]" {
 				if err := ccExplicitUpstreamError([]byte(trimmedPayload)); err != nil {
 					providerErr = err
@@ -460,37 +461,10 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 		}
 	}
 
-	var scanErr error
-	streamInterval := anthropicNativeStreamInterval(s.cfg)
-	if streamInterval <= 0 {
-		for scanner.Scan() {
-			handleLine(scanner.Text())
-			if routeErr != nil || providerErr != nil {
-				break
-			}
-		}
-		scanErr = scanner.Err()
-	} else {
-		pump := newAnthropicNativeLinePump(scanner, streamInterval, s.cfg)
-		defer pump.stop()
-		for {
-			line, readErr := pump.next()
-			if readErr != nil {
-				if !errors.Is(readErr, io.EOF) {
-					scanErr = readErr
-				}
-				break
-			}
-			handleLine(line)
-			if routeErr != nil || providerErr != nil {
-				break
-			}
-			// Flush at the same boundary as the disabled-timer scanner path.
-			if !clientDisconnected && clientOutputStarted {
-				c.Writer.Flush()
-			}
-		}
-	}
+	scanErr := s.readChatStreamLines(c.Request.Context(), scanner, &clientDisconnected, func(line string) bool {
+		handleLine(line)
+		return routeErr != nil || providerErr != nil || (clientDisconnected && sawDone)
+	})
 	if errors.Is(scanErr, errAnthropicNativeStreamIdle) {
 		_ = resp.Body.Close()
 		if terminal.Terminated() {
@@ -500,7 +474,7 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 			logger.L().Warn("openai chat_completions raw: data interval timeout",
 				zap.String("request_id", requestID),
 				zap.String("model", originalModel),
-				zap.Duration("interval", streamInterval),
+				zap.Duration("interval", anthropicNativeStreamInterval(s.cfg)),
 			)
 			if s.rateLimitService != nil && c.Request != nil {
 				s.rateLimitService.HandleStreamTimeout(c.Request.Context(), account, originalModel)

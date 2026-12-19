@@ -33,7 +33,7 @@ func TestCCScanRequiresActualCompletionForUsage(t *testing.T) {
 			c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
 			resp := &http.Response{Body: io.NopCloser(strings.NewReader(prefix + tc.tail))}
 			emitted := ""
-			scan := svc.scanCCStream(c, resp, nil, "synthetic", "test", "synthetic", time.Now(), func(chunk *apicompat.ChatCompletionsChunk) {
+			scan := svc.scanCCStream(c, resp, nil, "synthetic", "test", "synthetic", time.Now(), new(bool), func(chunk *apicompat.ChatCompletionsChunk) {
 				for _, choice := range chunk.Choices {
 					if choice.Delta.Content != nil {
 						emitted += *choice.Delta.Content

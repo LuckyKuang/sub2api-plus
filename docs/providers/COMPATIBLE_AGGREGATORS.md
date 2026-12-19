@@ -32,7 +32,9 @@ never sent to the official control API.
 
 Official `api.cline.bot` API-key model discovery supplements the primary list with
 `/api/v1/ai/cline/recommended-models`, merging unique ClinePass and free model
-IDs. The supplemental request reuses the acquired owner's authentication,
+IDs. A successfully parsed empty primary list can be populated entirely by
+recommendations. Malformed primary JSON stops discovery. A merged list with
+no supported models still fails. The supplemental request reuses the acquired owner's authentication,
 trusted identity, strict proxy and response-size limit. Failure preserves the
 primary list, and a custom relay makes no supplemental call.
 

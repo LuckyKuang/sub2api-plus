@@ -293,7 +293,7 @@ func (s *OpenAIGatewayService) streamChatCompletionsAsResponses(
 		c.Writer.Flush()
 	}
 
-	scan := s.scanCCStream(c, resp, account, upstreamModel, "openai responses chat fallback", requestID, startTime, func(chunk *apicompat.ChatCompletionsChunk) {
+	scan := s.scanCCStream(c, resp, account, upstreamModel, "openai responses chat fallback", requestID, startTime, &clientDisconnected, func(chunk *apicompat.ChatCompletionsChunk) {
 		events := apicompat.ChatCompletionsChunkToResponsesEvents(chunk, state)
 		s.cacheReasoningItemsFromEvents(events)
 		writeEvents(events)
@@ -308,7 +308,7 @@ func (s *OpenAIGatewayService) streamChatCompletionsAsResponses(
 
 	if streamErr := scan.completionError(); streamErr != nil {
 		var rejected *UpstreamFailoverError
-		if errors.As(streamErr, &rejected) && !c.Writer.Written() {
+		if !clientDisconnected && errors.As(streamErr, &rejected) && !c.Writer.Written() {
 			return nil, rejected
 		}
 		result := &OpenAIForwardResult{
@@ -332,6 +332,9 @@ func (s *OpenAIGatewayService) streamChatCompletionsAsResponses(
 			ClientDisconnect:              clientDisconnected,
 		}
 		timing.ApplyOpenAIResult(result)
+		if clientDisconnected && scan.ProtocolErr == nil && !errors.Is(streamErr, ErrOpenAISessionRouteNotAccepted) {
+			return result, nil
+		}
 		if rejected != nil {
 			return result, errors.New("stream usage incomplete: upstream error envelope")
 		}

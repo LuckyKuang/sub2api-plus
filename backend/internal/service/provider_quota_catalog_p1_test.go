@@ -491,3 +491,41 @@ func TestClineRecommendedModelsMergeFailureAndCustomRelay(t *testing.T) {
 	require.Equal(t, []string{"primary"}, svc.appendClineRecommendedModels(newRequest("https://relay.example/api/v1/models"), account, []string{"primary"}))
 	require.Empty(t, upstream.requests, "custom relays must make zero supplemental calls")
 }
+
+// The official catalog can be empty before a successful supplement. Invalid
+// primary JSON must stop discovery, and an empty merged catalog must still fail.
+func TestClineDiscoveryEmptyPrimaryCatalog(t *testing.T) {
+	for _, tc := range []struct {
+		name, primary, supplement string
+		calls                     int
+		success                   bool
+	}{
+		{"recommended only", `{"data":[]}`, `{"free":[{"id":"free/new"}]}`, 2, true},
+		{"empty merged", `{"data":[]}`, `{"free":[]}`, 2, false},
+		{"primary error envelope", `{"error":{"message":"failed"}}`, `{"free":[{"id":"free/new"}]}`, 1, false},
+		{"invalid primary", `{"data":`, `{"free":[{"id":"free/new"}]}`, 1, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			account := &Account{ID: 41, Platform: PlatformCline, Type: AccountTypeAPIKey, Credentials: map[string]any{"api_key": "test-key"}}
+			upstream := &httpUpstreamRecorder{responses: []*http.Response{
+				{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(tc.primary))},
+				{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(tc.supplement))},
+			}}
+			svc := &AccountTestService{httpUpstream: upstream, cfg: upstreamModelSyncTestConfig()}
+			models, _, _, err := svc.fetchUpstreamModelList(context.Background(), account)
+			require.Len(t, upstream.requests, tc.calls)
+			if !tc.success {
+				require.Error(t, err)
+				require.Empty(t, models)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, []string{"free/new"}, models)
+			require.Equal(t, clineRecommendedModelsURL, upstream.requests[1].URL.String())
+			for _, header := range []string{"Authorization", "User-Agent"} {
+				require.NotEmpty(t, upstream.requests[0].Header.Get(header))
+				require.Equal(t, upstream.requests[0].Header.Get(header), upstream.requests[1].Header.Get(header))
+			}
+		})
+	}
+}
