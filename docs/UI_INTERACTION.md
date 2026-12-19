@@ -103,6 +103,8 @@ settings and other page actions remain reachable in the same query row.
 The usage cleanup dialog exposes only filters accepted by the cleanup API. Its
 preview and confirmation show the same effective dates, timezone, model/all-models
 and active user, key, account, group, request-type and billing-type constraints.
+An inherited legacy stream flag initializes the request type only when no
+explicit type is set. Selecting all types clears both constraints.
 List-only filters such as billing mode, native compaction, upstream-model audit,
 completion status and usage source are excluded from cleanup controls, counts,
 preview and submission. Missing dates or cancellation never create a task.

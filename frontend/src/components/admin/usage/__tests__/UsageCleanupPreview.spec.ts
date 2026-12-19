@@ -157,6 +157,37 @@ describe('usage cleanup effective scope', () => {
     expect(wrapper.get('[data-testid="usage-advanced-filter-count"]').text()).toBe('1')
   })
 
+  // docs/UI_INTERACTION.md requires one effective scope. Clearing either legacy
+  // value or a conflicting explicit type must remove both constraints from
+  // the badge, previews and request. Keep the model and wait for confirmation.
+  it.each<AdminUsageQueryParams>([
+    { stream: false },
+    { stream: true },
+    { request_type: 'sync', stream: true },
+  ])('clears inherited request filters when all types is selected: %j', async (filters) => {
+    const wrapper = await openDialog({ ...filters, model: 'selected-model' })
+    await wrapper.get('.usage-filter-more').trigger('click')
+    await wrapper.get('[data-testid="usage-advanced-filters"] .select-trigger').trigger('click')
+    await wrapper.findAll('[role="option"]').find(option => option.text() === 'admin.usage.allTypes')!.trigger('click')
+    await wrapper.get('.usage-filter-more').trigger('click')
+    expect(wrapper.find('[data-testid="usage-advanced-filter-count"]').exists()).toBe(false)
+    const scope = wrapper.get('p.break-words').text()
+    expect(scope).toContain('usage.model: selected-model')
+    expect(scope).not.toContain('usage.type')
+    await wrapper.get('button.btn-danger').trigger('click')
+    const confirmation = confirmDialog(wrapper)
+    expect(confirmation.get('p.break-words').text()).toBe(scope)
+    expect(createCleanupTask).not.toHaveBeenCalled()
+    await clickConfirm(confirmation)
+    expect(createCleanupTask).toHaveBeenCalledTimes(1)
+    expect(createCleanupTask).toHaveBeenCalledWith({
+      start_date: '2026-09-01',
+      end_date: '2026-09-02',
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      model: 'selected-model',
+    })
+  })
+
   it.each([
     { startDate: '', endDate: '2026-09-02' },
     { startDate: '2026-09-01', endDate: '' },

@@ -147,7 +147,7 @@ const emit = defineEmits(['close'])
 const { t } = useI18n()
 const appStore = useAppStore()
 
-const localFilters = ref<Partial<CreateUsageCleanupTaskRequest>>({})
+const localFilters = ref<Partial<Omit<CreateUsageCleanupTaskRequest, 'stream'>>>({})
 const localStartDate = ref('')
 const localEndDate = ref('')
 const cleanupModelOptions = computed(() => {
@@ -186,7 +186,6 @@ const resetFilters = () => {
     group_id: props.filters.group_id,
     model: props.filters.model,
     request_type: requestType,
-    stream: props.filters.stream,
     billing_type: props.filters.billing_type
   }
   tasksPage.value = 1
@@ -343,8 +342,6 @@ const cleanupPayload = computed<CreateUsageCleanupTaskRequest | null>(() => {
     if (legacyStream !== null && legacyStream !== undefined) {
       payload.stream = legacyStream
     }
-  } else if (localFilters.value.stream !== null && localFilters.value.stream !== undefined) {
-    payload.stream = localFilters.value.stream
   }
   if (localFilters.value.billing_type !== null && localFilters.value.billing_type !== undefined) {
     payload.billing_type = localFilters.value.billing_type
@@ -356,7 +353,6 @@ const cleanupPayload = computed<CreateUsageCleanupTaskRequest | null>(() => {
 const cleanupScope = computed(() => {
   const payload = cleanupPayload.value
   if (!payload) return t('admin.usage.cleanup.missingRange')
-  const hasRequestType = payload.request_type != null || payload.stream != null
   const billingTypes = [t('admin.usage.billingTypeBalance'), t('admin.usage.billingTypeSubscription')]
   return [
     `${t('admin.usage.cleanup.range')}: ${payload.start_date} – ${payload.end_date} (${payload.timezone})`,
@@ -365,7 +361,7 @@ const cleanupScope = computed(() => {
     payload.api_key_id && `${t('usage.apiKeyFilter')} #${payload.api_key_id}`,
     payload.account_id && `${t('admin.usage.account')} #${payload.account_id}`,
     payload.group_id && `${t('admin.usage.group')} #${payload.group_id}`,
-    hasRequestType && `${t('usage.type')}: ${t(requestTypeLabelKey(resolveUsageRequestType(payload)))}`,
+    payload.request_type && `${t('usage.type')}: ${t(requestTypeLabelKey(payload.request_type))}`,
     payload.billing_type != null && `${t('admin.usage.billingType')}: ${billingTypes[payload.billing_type] ?? payload.billing_type}`
   ].filter(Boolean).join(' · ')
 })
