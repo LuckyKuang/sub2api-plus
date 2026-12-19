@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises } from '@vue/test-utils'
 import { useAnnouncementStore } from '../announcements'
@@ -15,12 +16,12 @@ const announcement = (id: number): UserAnnouncement => ({
 beforeEach(() => {
   setActivePinia(createPinia())
   vi.resetAllMocks()
-  vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('mark all announcements read', () => {
   it('keeps successful results and retries only failed announcements', async () => {
+    expectConsoleDiagnostic('error', 'Failed to mark all as read:')
     const store = useAnnouncementStore()
     store.announcements = [announcement(1), announcement(2)]
     const error = new Error('offline')
@@ -36,6 +37,7 @@ describe('mark all announcements read', () => {
   })
 
   it('keeps loading until all submitted requests finish, even after a rejection', async () => {
+    expectConsoleDiagnostic('error', 'Failed to mark all as read:')
     const store = useAnnouncementStore()
     store.announcements = [announcement(1), announcement(2)]
     let finish!: () => void

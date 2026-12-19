@@ -68,6 +68,7 @@ function installAdapter(failure: RedeemFailure) {
     if (url === '/redeem/history') {
       return success(config, { items: [], total: 0, page: 1, page_size: 20, pages: 0 })
     }
+    if (url === '/redeem/group-balances' && config.method === 'get') return success(config, [])
     if (url === '/settings/public') {
       return success(config, {})
     }
@@ -99,7 +100,6 @@ describe('RedeemView redemption failures through the API client', () => {
     originalAdapter = apiClient.defaults.adapter
     refreshUser.mockResolvedValue({ balance: 10, concurrency: 2 })
     fetchActiveSubscriptions.mockResolvedValue([])
-    vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
   afterEach(() => {
@@ -154,6 +154,7 @@ describe('RedeemView redemption failures through the API client', () => {
       if (url === '/redeem/history') {
         return success(config, { items: [], total: 0, page: 1, page_size: 20, pages: 0 })
       }
+      if (url === '/redeem/group-balances' && config.method === 'get') return success(config, [])
       if (url === '/settings/public') return success(config, {})
       return Promise.reject(new Error(`unexpected request ${config.method} ${url}`))
     })

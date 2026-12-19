@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, ref } from "vue";
 import { flushPromises, mount, RouterLinkStub } from "@vue/test-utils";
 
@@ -133,15 +133,6 @@ const {
 }));
 
 const localeRef = ref("zh-CN");
-
-beforeEach(() => { vi.spyOn(console, "warn"); });
-afterEach(() => {
-  try {
-    expect(vi.mocked(console.warn).mock.calls.filter(([message]) =>
-      /Invalid watch source|Failed to resolve component: (?:RouterLink|router-link)/.test(String(message)),
-    )).toEqual([]);
-  } finally { vi.mocked(console.warn).mockRestore(); }
-});
 
 vi.mock("@/api", () => ({
   adminAPI: {

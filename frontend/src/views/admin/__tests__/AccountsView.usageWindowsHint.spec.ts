@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { flushPromises, mount } from '@vue/test-utils'
 
 import AccountsView from '../AccountsView.vue'
@@ -155,6 +156,7 @@ describe('admin AccountsView usage windows hint', () => {
   })
 
   it('keeps groups available when loading proxies fails', async () => {
+    expectConsoleDiagnostic('error', 'Failed to load proxies:')
     getAllProxies.mockRejectedValue(new Error('proxy service unavailable'))
     getAllGroups.mockResolvedValue([
       { id: 7, name: 'production', status: 'active' },

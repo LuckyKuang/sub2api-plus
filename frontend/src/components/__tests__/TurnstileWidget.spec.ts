@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import TurnstileWidget from '../TurnstileWidget.vue'
 
@@ -55,7 +56,7 @@ describe('TurnstileWidget', () => {
   })
 
   it('ends loading and reports a script load failure', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Failed to initialize Turnstile:')
     wrapper = mount(TurnstileWidget, { props: { siteKey: 'site-key' } })
 
     document.querySelector(scriptSelector)!.dispatchEvent(new Event('error'))

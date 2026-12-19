@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { enableAutoUnmount, flushPromises, shallowMount } from '@vue/test-utils'
 
 vi.mock('vue-i18n', async (importOriginal) => ({
@@ -37,7 +38,6 @@ type View = { saveAllSettings: () => Promise<void> }
 describe('ops settings load guard', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    vi.spyOn(console, 'error').mockImplementation(() => {})
     opsAPI.getAlertRuntimeSettings.mockResolvedValue({ evaluation_interval_seconds: 30 })
     opsAPI.getEmailNotificationConfig.mockResolvedValue({ alert: { enabled: false }, report: { enabled: false } })
     opsAPI.getAdvancedSettings.mockResolvedValue({ data_retention: { error_log_retention_days: 7, minute_metrics_retention_days: 7, hourly_metrics_retention_days: 7 } })
@@ -60,6 +60,7 @@ describe('ops settings load guard', () => {
     expect(wrapper.emitted('saved')).toHaveLength(1)
   })
   it('does not save default thresholds after a failed initial load', async () => {
+    expectConsoleDiagnostic('error', '[OpsSettingsDialog] Failed to load settings')
     opsAPI.getMetricThresholds.mockRejectedValueOnce(new Error('load failed'))
     const wrapper = await openDialog()
     await flushPromises()
@@ -72,6 +73,7 @@ describe('ops settings load guard', () => {
     const wrapper = await openDialog()
     await flushPromises()
     await wrapper.setProps({ show: false })
+    expectConsoleDiagnostic('error', '[OpsSettingsDialog] Failed to load settings')
     opsAPI.getMetricThresholds.mockRejectedValueOnce(new Error('refresh failed'))
     await wrapper.setProps({ show: true })
     await flushPromises()

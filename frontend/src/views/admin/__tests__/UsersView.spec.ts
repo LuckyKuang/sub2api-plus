@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { flushPromises, mount } from '@vue/test-utils'
 
 import type { AdminUser } from '@/types'
@@ -217,6 +218,7 @@ describe('admin UsersView', () => {
     { failedIds: [43], remaining: '43', deleted: 1 },
     { failedIds: [42, 43], remaining: '42,43', deleted: 0 }
   ])('deletes across pages and retains failures: $remaining', async ({ failedIds, remaining, deleted }) => {
+    if (failedIds.length) expectConsoleDiagnostic('error', 'Error deleting user:', { count: failedIds.length })
     listUsers.mockImplementation(async (page: number) => ({
       items: [createAdminUser({ id: page === 2 ? 43 : 42 })],
       total: 2, page, page_size: 20, pages: 2

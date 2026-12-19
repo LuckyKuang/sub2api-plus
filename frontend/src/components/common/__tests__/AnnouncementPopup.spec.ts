@@ -6,6 +6,8 @@ import { resolve } from 'node:path'
 
 import AnnouncementPopup from '../AnnouncementPopup.vue'
 import { useAnnouncementStore } from '@/stores/announcements'
+import { i18n } from '@/i18n'
+import en from '@/i18n/locales/en'
 
 const announcementMarkdownStyles = readFileSync(
   resolve(process.cwd(), 'src/styles/announcement-markdown.css'),
@@ -35,6 +37,8 @@ const announcement = {
 
 describe('AnnouncementPopup', () => {
   beforeEach(() => {
+    i18n.global.locale.value = 'en'
+    i18n.global.setLocaleMessage('en', en)
     setActivePinia(createPinia())
   })
 

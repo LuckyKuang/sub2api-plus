@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { flushPromises, mount } from '@vue/test-utils'
 
 import AccountsView from '../AccountsView.vue'
@@ -154,7 +155,7 @@ describe('admin AccountsView — 外审 F2:spark 影子创建接线', () => {
   })
 
   it('复制失败时显示后端错误', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Failed to duplicate account:')
     duplicateAccount.mockRejectedValueOnce(new Error('duplicate failed'))
     const wrapper = mountView()
     await flushPromises()
@@ -163,7 +164,6 @@ describe('admin AccountsView — 外审 F2:spark 影子创建接线', () => {
     await flushPromises()
 
     expect(showError).toHaveBeenCalledWith('duplicate failed')
-    consoleError.mockRestore()
     wrapper.unmount()
   })
 

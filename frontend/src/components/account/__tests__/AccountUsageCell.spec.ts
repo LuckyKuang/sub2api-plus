@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { flushPromises, mount } from '@vue/test-utils'
 import AccountUsageCell from '../AccountUsageCell.vue'
 import type { Account, AccountUsageInfo } from '@/types'
@@ -205,6 +206,7 @@ describe('AccountUsageCell', () => {
   })
 
   it('shows Antigravity local usage and separate account/user costs when the upstream query fails', async () => {
+    expectConsoleDiagnostic('error', 'Failed to load usage:')
     getUsage.mockRejectedValue(new Error('upstream quota unavailable'))
     const wrapper = mount(AccountUsageCell, {
       props: {
@@ -935,6 +937,7 @@ describe('AccountUsageCell', () => {
     })
 
     it('shows a failed manual refresh and clears the warning only after a successful retry', async () => {
+      expectConsoleDiagnostic('error', 'Failed to load active usage:')
       getUsage.mockResolvedValueOnce(snapshot()).mockRejectedValueOnce(new Error('401'))
       const wrapper = mount(AccountUsageCell, {
         props: { account: makeAccount({ id: 8102, platform: 'openai', type: 'oauth' }) },

@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import AccountTestModal from '../AccountTestModal.vue'
 
 const { getAvailableModels, copyToClipboard } = vi.hoisted(() => ({
@@ -290,7 +291,7 @@ describe('AccountTestModal', () => {
     await wrapper.setProps({ show: false })
     if (scenario === 'empty') getAvailableModels.mockResolvedValueOnce([])
     else {
-      vi.spyOn(console, 'error').mockImplementation(() => {})
+      expectConsoleDiagnostic('error', 'Failed to load available models:')
       getAvailableModels.mockRejectedValueOnce(new Error('Catalog unavailable'))
     }
     await wrapper.setProps({ account: { id: 75, name: 'Native account', platform: 'deepseek', type: 'oauth', status: 'active' } as any, show: true })

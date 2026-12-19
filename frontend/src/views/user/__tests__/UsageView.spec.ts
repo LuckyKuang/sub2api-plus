@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 7 } }) }))
@@ -746,7 +747,7 @@ describe('user UsageView', () => {
     query.mockClear()
     query.mockRejectedValue({ status: 429, code: 'RATE_LIMITED', retry_after_seconds: 1 })
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'CSV Export failed:')
     vi.useFakeTimers()
 
     try {
@@ -759,7 +760,6 @@ describe('user UsageView', () => {
       expect((wrapper.vm as any).exporting).toBe(false)
     } finally {
       vi.useRealTimers()
-      vi.mocked(console.error).mockRestore()
       clickSpy.mockRestore()
       wrapper.unmount()
     }

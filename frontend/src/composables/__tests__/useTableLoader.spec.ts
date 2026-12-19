@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { useTableLoader } from '@/composables/useTableLoader'
 
 // Mock @vueuse/core 的 useDebounceFn
@@ -252,6 +253,7 @@ describe('useTableLoader', () => {
 
   describe('错误处理', () => {
     it('非取消错误会被抛出', async () => {
+      expectConsoleDiagnostic('error', 'Table load error:')
       const fetchFn = vi.fn().mockRejectedValue(new Error('Server error'))
       const { load } = useTableLoader({ fetchFn })
 

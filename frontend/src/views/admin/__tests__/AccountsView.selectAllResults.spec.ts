@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 
 import AccountsView from '../AccountsView.vue'
@@ -235,6 +236,7 @@ describe('admin AccountsView select all filtered results', () => {
   })
 
   it('keeps the original page selection when loading all results fails', async () => {
+    expectConsoleDiagnostic('error', 'Failed to select all account results:')
     const currentPage = makeAccounts(20)
     listAccounts.mockImplementation(async (_page: number, pageSize: number) => {
       if (pageSize === 1000) {

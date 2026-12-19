@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 import { i18n, loadLocaleMessages } from '../index'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 
 // Vitest and the application use the same compiler-inclusive bundler alias.
 // Verify rendered translation contracts in addition to locale syntax compilation.
@@ -73,9 +74,9 @@ describe('runtime locale messages', () => {
   })
 
   it('neutralizes srcdoc in translated HTML with escaped parameters', () => {
+    expectConsoleDiagnostic('warn', '[intlify] Potentially dangerous srcdoc attribute detected in translation.', { match: 'prefix', count: 2 })
     // GHSA-83rm-6c8r-g728: escaping the attribute value alone is insufficient,
     // since the browser decodes it before parsing an iframe document.
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const { global } = createI18n({
       legacy: false,
       locale: 'en',
