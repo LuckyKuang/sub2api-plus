@@ -131,10 +131,9 @@ while quiet. Their bounded in-memory tail does not accumulate the full suite log
 The full and focused local matrices and CI lanes write atomic JSON summaries
 after each step. A normal exit records success, failure or interruption.
 An abrupt termination can leave a running summary until the next invocation.
-Summaries
-include exact Git metadata, profile/scope digest, image/cache generation,
-dependency-cache initial state, step duration,
-heavy-slot waiting, exit code and whole-container cgroup peak/limit/CPU counters.
+Summaries include exact Git metadata, profile/scope digest, image/cache
+generation, dependency-cache initial state, step duration, heavy-slot waiting,
+exit code and whole-container cgroup peak/limit/CPU counters.
 Container counters are aggregate, not per-step RSS or CPU measurements.
 
 The seven-provider Python gates execute Go tests and acquire the same memory
@@ -147,8 +146,9 @@ is the selected WSL user's home. They mount at `/tmp/sub2api-validation-report`.
 These private files contain no command arguments, environment values, raw test
 output, credentials or user payloads. They are diagnostic evidence, never a
 substitute for the typed PR proof. Dependency-cache cleanup deliberately retains
-them. GitHub run/job logs remain the remote evidence for runner preparation and
-cache restore times; a cache-generation match does not prove a cache hit.
+them. [Release summaries](../.github/release-tools/README.md#read-only-rehearsals)
+show observed stage times and cache results. Use the job logs for runner
+preparation, exact restore times and ambiguous cache results.
 
 Each new summary includes a random 128-bit report ID in its filename and record
 and owns a matching advisory-lock sidecar for the lifetime of its validation

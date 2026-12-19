@@ -23,7 +23,7 @@ runs:
       run: python3 "$VALIDATION_LAUNCHER" identity --github-output "$GITHUB_OUTPUT"
     - name: Restore validation image
       id: image-cache
-      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
       with:
         path: ${{ runner.temp }}/sub2api-validation-image.tar
         key: validation-image-${{ runner.os }}-${{ runner.arch }}-${{ steps.identity.outputs.image_generation }}
@@ -34,12 +34,26 @@ runs:
         IMAGE_ARCHIVE: ${{ runner.temp }}/sub2api-validation-image.tar
       run: docker load --input "$IMAGE_ARCHIVE"
     - name: Restore current dependency generation
-      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      id: dependency-cache
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
       with:
         path: ~/.cache/sub2api-validation/${{ steps.identity.outputs.cache_generation }}
         key: validation-deps-${{ runner.os }}-${{ runner.arch }}-${{ inputs.lane }}-${{ steps.identity.outputs.cache_generation }}-${{ github.sha }}
         restore-keys: |
           validation-deps-${{ runner.os }}-${{ runner.arch }}-${{ inputs.lane }}-${{ steps.identity.outputs.cache_generation }}-
+    - name: Record validation cache outcomes
+      if: always()
+      continue-on-error: true
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        SUB2API_IMAGE_CACHE_HIT: ${{ steps.image-cache.outputs.cache-hit }}
+        SUB2API_IMAGE_CACHE_OUTCOME: ${{ steps.image-cache.outcome }}
+        SUB2API_IMAGE_GENERATION: ${{ steps.identity.outputs.image_generation }}
+        SUB2API_DEPENDENCY_CACHE_HIT: ${{ steps.dependency-cache.outputs.cache-hit }}
+        SUB2API_DEPENDENCY_CACHE_OUTCOME: ${{ steps.dependency-cache.outcome }}
+        SUB2API_DEPENDENCY_GENERATION: ${{ steps.identity.outputs.cache_generation }}
+      run: python3 "$ACTION_PATH/../../release-tools/release_summary.py" cache
     - name: Ensure current toolchain and scoped cleanup
       shell: bash
       env:

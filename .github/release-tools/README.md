@@ -14,9 +14,23 @@ in the same job and prepared container environment. The selected strict tag
 gate or branch-metadata gate must succeed before preparation completes or
 the source plan is uploaded. Builds depend on that successful job; provenance
 failure or cancellation cannot start a build or authorize publication.
+External Actions use full commit SHAs with their upstream release labels.
+The reviewed allowlist in `tools/test_release_policy.py` records each pinned
+commit's upstream release label and declared Node runtime. Its offline policy
+test parses every `.github` workflow and action with PyYAML source locations,
+handles quoted values and `- uses:` sequence syntax, and rejects missing
+revisions, floating refs, unknown or drifted pins, missing or mismatched
+release annotations, and runtimes outside the reviewed set. Update the SHA,
+label and runtime together only after inspecting the upstream `action.yml` at
+that exact commit, then run the release policy and packaging checks. A pinned
+SHA alone does not establish that an old action runtime remains supported by
+GitHub.
 
 The frontend builds once. Five independent runners compile Linux amd64/arm64,
 Darwin amd64/arm64 and Windows amd64 using GoReleaser OSS snapshot builds.
+Frontend and binary build checkouts fetch only the captured commit. Preparation
+and packaging or rehearsal retain full history for provenance, tag validation
+and tag notes. Shallow build checkouts never substitute for those checks.
 Linux arm64 runners own arm64 targets. The target set and packaging flags come
 from the selected source's `.goreleaser.yaml`. Each archive has a manifest bound
 to the captured SHA, version, date, target, name and SHA256. Producers verify HEAD;
@@ -95,17 +109,30 @@ Historical tags require both assets. Absence on branch rehearsal is recorded as
 The `release-packaging-evidence` run artifact retains OCI archives, checksums,
 GoReleaser artifacts/metadata, pricing outcomes and `report.json` for three days.
 The report records source/tooling SHAs, version/date, targets and OCI digests.
-Use Actions job timestamps and cache restore logs for wall time and runner-minute
-audits. Target caches include architecture and exact toolchain/lock identities.
+Each Release job summary records its observed stage duration. The cache summary
+reads pinned `actions/cache` step outputs. A successful `cache-hit=true` is an
+exact primary-key hit, an empty successful output is a miss, and `cache-hit=false`
+is reported as `fallback-or-unavailable` because the output alone does not show
+which condition occurred. Failed and skipped restores are labeled separately.
+The terminal packaging job also records observed workflow time from the prepare
+stage start. Summary entries contain bounded stage names, run mode, durations,
+cache results and validated generation identifiers. They omit credentials, raw
+requests and raw logs. Summary steps use only the immutable workflow tooling
+after it has been staged or downloaded, never application source, and summary
+failures cannot change a release job result. Publication and rehearsal runs
+remain labeled by mode. The 9-minute Release target remains a budget. Local
+validation or rehearsal timing does not measure publication time. Rehearsal
+cannot verify upload permissions or registry reliability.
+
+Target caches include architecture and exact toolchain/lock identities.
 GitHub ref visibility applies: separate tags do not share each other's caches.
 The release frontend uses the same `frontend` cache key prefix as CI. A branch
 or tag can restore only caches visible from its ref, including matching
-historical default-branch caches. PR merge-ref caches stay scoped to the PR. OS, runner
-architecture, toolchain and both dependency-lock identities must still match;
-there is no fallback across generations. Binary and publisher lanes remain
-separate. Cache reuse never replaces the frozen install or production build.
-Do not report rehearsal time as publication time or the 9-minute budget as a
-measurement. Rehearsal cannot verify upload permissions or registry reliability.
+historical default-branch caches. PR merge-ref caches stay scoped to the PR. OS,
+runner architecture, toolchain and both dependency-lock identities must still
+match. There is no fallback across generations. Binary and publisher lanes
+remain separate. Cache reuse never replaces the frozen install or production
+build.
 
 Helper regressions and shell syntax are included in the maintained full local
 and CI profiles. Run focused checks through the prescribed local container:

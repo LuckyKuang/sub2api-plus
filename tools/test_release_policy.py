@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 from contextlib import redirect_stderr, redirect_stdout
+from dataclasses import dataclass
 import io
 import json
 import re
@@ -14,6 +15,9 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+
+import yaml
+from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
 
 import check_release
 import check_new_migrations
@@ -960,20 +964,323 @@ class PublishedReleaseCheckTests(unittest.TestCase):
         release.assert_called_once_with("LuckyKuang/sub2api-plus", TAG)
         github_gate.assert_not_called()
 
+@dataclass(frozen=True)
+class ReviewedExternalAction:
+    version: str
+    runtime: str
+
+
+SUPPORTED_EXTERNAL_ACTION_RUNTIMES = frozenset({"node24"})
+REVIEWED_EXTERNAL_ACTIONS = {
+    ("actions/cache", "caa296126883cff596d87d8935842f9db880ef25"): ReviewedExternalAction(
+        "v5.1.0", "node24"
+    ),
+    ("actions/checkout", "3d3c42e5aac5ba805825da76410c181273ba90b1"): ReviewedExternalAction(
+        "v7.0.1", "node24"
+    ),
+    ("actions/download-artifact", "9000827ccba6bdab643e8b6fd33ac0654aef8333"): ReviewedExternalAction(
+        "v8.0.2", "node24"
+    ),
+    ("actions/upload-artifact", "cf430e030ddbb5b0abf93d22962f4752f3646cd9"): ReviewedExternalAction(
+        "v7.0.2", "node24"
+    ),
+    ("docker/login-action", "8aa5831fb8d48d8f76594c7ddde61ae58019f550"): ReviewedExternalAction(
+        "v4.8.0", "node24"
+    ),
+    ("docker/setup-buildx-action", "f87e5991a6d7451dcb8d9637bfbc97413f497069"): ReviewedExternalAction(
+        "v4.4.1", "node24"
+    ),
+    ("docker/setup-qemu-action", "99012661954931238ded8c8b007157a8430204e1"): ReviewedExternalAction(
+        "v4.4.0", "node24"
+    ),
+}
+_EXTERNAL_ACTION_SHA_RE = re.compile(r"[0-9a-f]{40}")
+_ACTION_RELEASE_COMMENT_RE = re.compile(r"\s+#\s*(\S+)\s*")
+
+
+def _iter_uses_nodes(node: Node, seen: set[int] | None = None):
+    if seen is None:
+        seen = set()
+    identity = id(node)
+    if identity in seen:
+        return
+    seen.add(identity)
+    if isinstance(node, MappingNode):
+        for key, value in node.value:
+            if isinstance(key, ScalarNode) and key.value == "uses":
+                yield value
+            yield from _iter_uses_nodes(value, seen)
+    elif isinstance(node, SequenceNode):
+        for value in node.value:
+            yield from _iter_uses_nodes(value, seen)
+
+
+def _release_annotation(node: ScalarNode, lines: list[str]) -> str | None:
+    if node.start_mark.line != node.end_mark.line:
+        return None
+    if node.start_mark.line >= len(lines):
+        return None
+    suffix = lines[node.start_mark.line][node.end_mark.column:]
+    match = _ACTION_RELEASE_COMMENT_RE.fullmatch(suffix)
+    return match.group(1) if match else None
+
+
+def external_action_policy_findings(
+    text: str,
+    *,
+    label: str | Path = "<yaml>",
+    reviewed: dict[tuple[str, str], ReviewedExternalAction] = REVIEWED_EXTERNAL_ACTIONS,
+    supported_runtimes: frozenset[str] = SUPPORTED_EXTERNAL_ACTION_RUNTIMES,
+) -> list[str]:
+    """Return offline pin, review, annotation and runtime policy violations."""
+    name = str(label)
+    try:
+        root = yaml.compose(text, Loader=yaml.SafeLoader)
+    except yaml.YAMLError as error:
+        mark = getattr(error, "problem_mark", None)
+        if mark is not None:
+            return [
+                f"{name}:{mark.line + 1}:{mark.column + 1}: invalid YAML for Action policy"
+            ]
+        return [f"{name}: invalid YAML for Action policy"]
+    if root is None:
+        return []
+
+    lines = text.splitlines()
+    findings: list[str] = []
+    for node in _iter_uses_nodes(root):
+        location = (
+            f"{name}:{node.start_mark.line + 1}:{node.start_mark.column + 1}"
+        )
+        if not isinstance(node, ScalarNode):
+            findings.append(f"{location}: uses must be a scalar Action reference")
+            continue
+        value = node.value
+        if value.startswith("./"):
+            continue
+        if value.startswith("docker://"):
+            findings.append(
+                f"{location}: Docker Action references are outside the reviewed Node runtime policy"
+            )
+            continue
+        action, separator, revision = value.rpartition("@")
+        if not separator or not action or not revision:
+            findings.append(
+                f"{location}: external Action {value!r} is missing @<commit> revision"
+            )
+            continue
+        if _EXTERNAL_ACTION_SHA_RE.fullmatch(revision) is None:
+            findings.append(
+                f"{location}: {action} revision must be a 40-character lowercase commit SHA"
+            )
+
+        entry = reviewed.get((action, revision))
+        if entry is None:
+            findings.append(
+                f"{location}: {action}@{revision} is not an approved pinned Action revision"
+            )
+        elif entry.runtime not in supported_runtimes:
+            findings.append(
+                f"{location}: {action}@{revision} uses unreviewed or unsupported runtime "
+                f"{entry.runtime!r}"
+            )
+
+        annotation = _release_annotation(node, lines)
+        if annotation is None:
+            findings.append(
+                f"{location}: external Action lacks an inline '# <version>' release annotation"
+            )
+        elif entry is not None and annotation != entry.version:
+            findings.append(
+                f"{location}: {action} release annotation {annotation!r} does not match "
+                f"reviewed {entry.version!r}"
+            )
+    return findings
+
+
 class WorkflowPolicyTests(unittest.TestCase):
-    def test_external_actions_are_pinned_to_commits(self) -> None:
-        action_re = re.compile(r"^\s*uses:\s*([^@\s]+)@([^\s#]+)", re.MULTILINE)
-        for path in sorted(ROOT.joinpath(".github").rglob("*.yml")):
-            with self.subTest(path=path.name):
+    def test_external_actions_are_pinned_reviewed_and_annotated(self) -> None:
+        paths = sorted(
+            path
+            for path in ROOT.joinpath(".github").rglob("*")
+            if path.is_file() and path.suffix in {".yml", ".yaml"}
+        )
+        self.assertTrue(paths)
+        for path in paths:
+            with self.subTest(path=path.relative_to(ROOT)):
                 text = path.read_text(encoding="utf-8")
-                floating = [
-                    f"{action}@{revision}"
-                    for action, revision in action_re.findall(text)
-                    if not action.startswith("./")
-                    and re.fullmatch(r"[0-9a-f]{40}", revision) is None
-                ]
-                self.assertEqual(floating, [])
                 self.assertNotIn("@latest", text)
+                findings = external_action_policy_findings(
+                    text,
+                    label=path.relative_to(ROOT),
+                )
+                self.assertEqual(findings, [])
+
+    def test_reviewed_action_allowlist_uses_supported_node_runtime(self) -> None:
+        self.assertEqual(SUPPORTED_EXTERNAL_ACTION_RUNTIMES, frozenset({"node24"}))
+        expected = {
+            (
+                "actions/cache",
+                "caa296126883cff596d87d8935842f9db880ef25",
+                "v5.1.0",
+                "node24",
+            ),
+            (
+                "actions/checkout",
+                "3d3c42e5aac5ba805825da76410c181273ba90b1",
+                "v7.0.1",
+                "node24",
+            ),
+            (
+                "actions/download-artifact",
+                "9000827ccba6bdab643e8b6fd33ac0654aef8333",
+                "v8.0.2",
+                "node24",
+            ),
+            (
+                "actions/upload-artifact",
+                "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+                "v7.0.2",
+                "node24",
+            ),
+            (
+                "docker/login-action",
+                "8aa5831fb8d48d8f76594c7ddde61ae58019f550",
+                "v4.8.0",
+                "node24",
+            ),
+            (
+                "docker/setup-buildx-action",
+                "f87e5991a6d7451dcb8d9637bfbc97413f497069",
+                "v4.4.1",
+                "node24",
+            ),
+            (
+                "docker/setup-qemu-action",
+                "99012661954931238ded8c8b007157a8430204e1",
+                "v4.4.0",
+                "node24",
+            ),
+        }
+        actual = {
+            (action, revision, reviewed.version, reviewed.runtime)
+            for (action, revision), reviewed in REVIEWED_EXTERNAL_ACTIONS.items()
+        }
+        self.assertEqual(actual, expected)
+        for action, revision, version, runtime in actual:
+            with self.subTest(action=action):
+                self.assertRegex(revision, r"^[0-9a-f]{40}$")
+                self.assertRegex(version, r"^v\d+\.\d+\.\d+$")
+                self.assertIn(runtime, SUPPORTED_EXTERNAL_ACTION_RUNTIMES)
+
+    def test_action_policy_accepts_quoted_and_sequence_uses(self) -> None:
+        checkout = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        cache = "actions/cache@caa296126883cff596d87d8935842f9db880ef25"
+        text = (
+            "jobs:\n"
+            "  test:\n"
+            "    steps:\n"
+            f"      - uses: \"{checkout}\" # v7.0.1\n"
+            "      - name: restore\n"
+            f"        uses: '{cache}' # v5.1.0\n"
+            "      - uses: ./.github/actions/local\n"
+        )
+        self.assertEqual(
+            external_action_policy_findings(text, label="valid.yml"),
+            [],
+        )
+
+    def test_action_policy_rejects_missing_or_floating_revisions(self) -> None:
+        text = (
+            "jobs:\n"
+            "  test:\n"
+            "    steps:\n"
+            "      - uses: actions/checkout\n"
+            "      - uses: actions/cache@v5.1.0 # v5.1.0\n"
+            "      - uses: actions/checkout@latest # v7.0.1\n"
+            "      - uses: actions/checkout@ # v7.0.1\n"
+        )
+        findings = external_action_policy_findings(text, label="floating.yml")
+        self.assertEqual(
+            sum("missing @<commit> revision" in item for item in findings),
+            2,
+        )
+        self.assertGreaterEqual(
+            sum("40-character lowercase commit SHA" in item for item in findings),
+            2,
+        )
+        for item in findings:
+            self.assertTrue(item.startswith("floating.yml:"), item)
+
+    def test_action_policy_uses_yaml_source_location_for_quoted_uses(self) -> None:
+        checkout = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        text = (
+            "jobs:\n"
+            "  test:\n"
+            "    steps:\n"
+            f"      - uses: \"{checkout}\"\n"
+        )
+        findings = external_action_policy_findings(text, label="location.yml")
+        self.assertEqual(len(findings), 1)
+        self.assertTrue(findings[0].startswith("location.yml:4:15:"), findings)
+
+    def test_action_policy_rejects_unknown_or_drifted_actions(self) -> None:
+        unknown_revision = "a" * 40
+        drifted_checkout = "f" * 40
+        text = (
+            "jobs:\n"
+            "  test:\n"
+            "    steps:\n"
+            f"      - uses: example/unknown@{unknown_revision} # v1.0.0\n"
+            f"      - uses: actions/checkout@{drifted_checkout} # v7.0.1\n"
+        )
+        findings = external_action_policy_findings(text, label="drift.yml")
+        self.assertTrue(any("example/unknown" in item and "not an approved" in item for item in findings))
+        self.assertTrue(any("actions/checkout" in item and "not an approved" in item for item in findings))
+
+    def test_action_policy_rejects_missing_or_mismatched_release_annotation(self) -> None:
+        checkout = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        text = (
+            "jobs:\n"
+            "  test:\n"
+            "    steps:\n"
+            f"      - uses: {checkout}\n"
+            f"      - uses: {checkout} # v7.0.0\n"
+            f"      - uses: {checkout} # v7.0.1 extra\n"
+        )
+        findings = external_action_policy_findings(text, label="comments.yml")
+        self.assertGreaterEqual(
+            sum("lacks an inline '# <version>' release annotation" in item for item in findings),
+            2,
+        )
+        self.assertTrue(any("does not match reviewed 'v7.0.1'" in item for item in findings))
+
+    def test_action_policy_rejects_obsolete_runtime_without_network(self) -> None:
+        action = "actions/cache"
+        revision = "caa296126883cff596d87d8935842f9db880ef25"
+        text = f"jobs:\n  test:\n    steps:\n      - uses: {action}@{revision} # v5.1.0\n"
+        for runtime in ("node20", "node18", "node24-preview"):
+            reviewed = {(action, revision): ReviewedExternalAction("v5.1.0", runtime)}
+            with self.subTest(runtime=runtime), \
+                 mock.patch.object(subprocess, "run", side_effect=AssertionError("offline test")):
+                findings = external_action_policy_findings(
+                    text,
+                    label="runtime.yml",
+                    reviewed=reviewed,
+                    supported_runtimes=SUPPORTED_EXTERNAL_ACTION_RUNTIMES,
+                )
+            self.assertTrue(
+                any("unreviewed or unsupported runtime" in item for item in findings),
+                findings,
+            )
+
+    def test_action_policy_reports_invalid_yaml_with_source_location(self) -> None:
+        findings = external_action_policy_findings(
+            "jobs:\n  test:\n    steps: [\n",
+            label="broken.yml",
+        )
+        self.assertEqual(len(findings), 1)
+        self.assertRegex(findings[0], r"^broken\.yml:\d+:\d+: invalid YAML")
 
     def test_release_checkout_does_not_persist_credentials(self) -> None:
         workflow = ROOT.joinpath(".github/workflows/release.yml").read_text(

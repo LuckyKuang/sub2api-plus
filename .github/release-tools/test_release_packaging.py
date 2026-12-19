@@ -1,4 +1,5 @@
 """Independent publication-boundary, immutable pricing and OCI integrity regressions."""
+from contextlib import redirect_stderr
 import hashlib
 import io
 import json
@@ -17,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import release_job as worker
 import release_oci as oci
 import release_pricing as pricing
+import release_summary as summary
 
 ROOT = Path(__file__).resolve().parents[2]
 TAG = 'v9.8.7+custom.009'
@@ -171,6 +173,181 @@ class OciTests(unittest.TestCase):
                     oci.inspect_image(path, context, 'arm64', PLAN, 'owner/repo')
 
 
+class ReleaseSummaryTests(unittest.TestCase):
+    def test_cache_outcomes_distinguish_exact_ambiguous_and_miss(self):
+        cases = (
+            ("true", "success", "exact"),
+            ("false", "success", "fallback-or-unavailable"),
+            ("", "success", "miss"),
+            ("true", "skipped", "not-run"),
+            ("", "skipped", "not-run"),
+            ("true", "failure", "failed"),
+            ("unexpected", "success", "unknown"),
+            ("", "", "unknown"),
+        )
+        for hit, outcome, expected in cases:
+            with self.subTest(hit=hit, outcome=outcome):
+                self.assertEqual(
+                    summary.classify_cache_hit(hit, outcome),
+                    expected,
+                )
+
+    def test_cache_summary_appends_bounded_results_without_secrets(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            report = Path(temporary) / 'summary.md'
+            report.write_text('# Existing summary\n', encoding='utf-8')
+            first = {
+                'GH_TOKEN': 'secret-token',
+                'GITHUB_STEP_SUMMARY': str(report),
+                'SUB2API_IMAGE_CACHE_HIT': 'true',
+                'SUB2API_IMAGE_CACHE_OUTCOME': 'success',
+                'SUB2API_IMAGE_GENERATION': 'a' * 16,
+                'SUB2API_DEPENDENCY_CACHE_HIT': 'false',
+                'SUB2API_DEPENDENCY_CACHE_OUTCOME': 'success',
+                'SUB2API_DEPENDENCY_GENERATION': 'b' * 16,
+            }
+            with patch.dict(os.environ, first, clear=True):
+                self.assertEqual(summary.main(['cache']), 0)
+            second = {
+                'GH_TOKEN': 'secret-token',
+                'GITHUB_STEP_SUMMARY': str(report),
+                'SUB2API_IMAGE_CACHE_HIT': '',
+                'SUB2API_IMAGE_CACHE_OUTCOME': 'success',
+                'SUB2API_DEPENDENCY_CACHE_HIT': '',
+                'SUB2API_DEPENDENCY_CACHE_OUTCOME': 'success',
+            }
+            with patch.dict(os.environ, second, clear=True):
+                self.assertEqual(summary.main(['cache']), 0)
+            rendered = report.read_text(encoding='utf-8')
+            self.assertTrue(rendered.startswith('# Existing summary\n'))
+            self.assertIn('| Validation image | `exact` | `' + 'a' * 16 + '` |', rendered)
+            self.assertIn(
+                '| Dependency generation | `fallback-or-unavailable` | `' + 'b' * 16 + '` |',
+                rendered,
+            )
+            self.assertIn('| Validation image | `miss` | - |', rendered)
+            self.assertIn('| Dependency generation | `miss` | - |', rendered)
+            self.assertNotIn('secret-token', rendered)
+            self.assertNotIn('GH_TOKEN', rendered)
+
+    def test_cache_summary_keeps_failed_and_unrun_steps_out_of_miss_counts(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            report = Path(temporary) / 'summary.md'
+            environment = {
+                'GITHUB_STEP_SUMMARY': str(report),
+                'SUB2API_IMAGE_CACHE_HIT': '',
+                'SUB2API_IMAGE_CACHE_OUTCOME': 'failure',
+                'SUB2API_DEPENDENCY_CACHE_HIT': 'true',
+                'SUB2API_DEPENDENCY_CACHE_OUTCOME': 'skipped',
+            }
+            with patch.dict(os.environ, environment, clear=True):
+                self.assertEqual(summary.main(['cache']), 0)
+            rendered = report.read_text(encoding='utf-8')
+            self.assertIn('| Validation image | `failed` | - |', rendered)
+            self.assertIn('| Dependency generation | `not-run` | - |', rendered)
+            self.assertNotIn('`miss`', rendered)
+
+    def test_cache_summary_does_not_echo_untrusted_generation_values(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            report = Path(temporary) / 'summary.md'
+            environment = {
+                'GITHUB_STEP_SUMMARY': str(report),
+                'SUB2API_IMAGE_CACHE_HIT': 'true',
+                'SUB2API_IMAGE_CACHE_OUTCOME': 'success',
+                'SUB2API_IMAGE_GENERATION': 'secret-generation',
+                'SUB2API_DEPENDENCY_CACHE_HIT': '',
+                'SUB2API_DEPENDENCY_CACHE_OUTCOME': 'success',
+                'SUB2API_DEPENDENCY_GENERATION': '../../../other',
+            }
+            with patch.dict(os.environ, environment, clear=True):
+                self.assertEqual(summary.main(['cache']), 0)
+            rendered = report.read_text(encoding='utf-8')
+            self.assertIn('| Validation image | `exact` | unrecorded |', rendered)
+            self.assertIn('| Dependency generation | `miss` | unrecorded |', rendered)
+            self.assertNotIn('secret-generation', rendered)
+            self.assertNotIn('../other', rendered)
+
+    def test_stage_summary_uses_observed_duration_and_separates_modes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            report = Path(temporary) / 'summary.md'
+            report.write_text('# Existing summary\n', encoding='utf-8')
+            first = {
+                'SUB2API_STAGE_NAME': 'Build and publish',
+                'SUB2API_RELEASE_MODE': 'publish',
+                'SUB2API_STAGE_STARTED_AT': '1000',
+                'SUB2API_WORKFLOW_STARTED_AT': '200',
+                'GH_TOKEN': 'secret-token',
+                'GITHUB_STEP_SUMMARY': str(report),
+            }
+            with patch.dict(os.environ, first, clear=True), \
+                 patch.object(summary.time, 'time', return_value=1180):
+                self.assertEqual(summary.main(['stage']), 0)
+            second = {
+                'SUB2API_STAGE_NAME': 'Read-only packaging rehearsal',
+                'SUB2API_RELEASE_MODE': 'branch-rehearsal',
+                'SUB2API_STAGE_STARTED_AT': '2000',
+                'GH_TOKEN': 'secret-token',
+                'GITHUB_STEP_SUMMARY': str(report),
+            }
+            with patch.dict(os.environ, second, clear=True), \
+                 patch.object(summary.time, 'time', return_value=2060):
+                self.assertEqual(summary.main(['stage']), 0)
+            rendered = report.read_text(encoding='utf-8')
+            self.assertIn('| `Build and publish` | `publish` | 3m 0s |', rendered)
+            self.assertIn('| `Read-only packaging rehearsal` | `branch-rehearsal` | 1m 0s |', rendered)
+            self.assertIn('16m 20s', rendered)
+            self.assertIn('9-minute Release target remains a budget', rendered)
+            self.assertNotIn('secret-token', rendered)
+
+    def test_stage_summary_tolerates_cross_runner_clock_skew(self):
+        markdown = summary.render_stage_summary(
+            stage='Build and publish',
+            mode='publish',
+            started_at=990,
+            ended_at=1000,
+            workflow_started_at=1005,
+        )
+        self.assertIn('10s', markdown)
+        self.assertIn('runner clocks disagree', markdown)
+        self.assertIn('9-minute Release target remains a budget', markdown)
+
+    def test_stage_summary_rejects_invalid_fields_without_echoing_them(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            report = Path(temporary) / 'summary.md'
+            environment = {
+                'SUB2API_STAGE_NAME': 'prepare|secret-value',
+                'SUB2API_RELEASE_MODE': 'publish',
+                'SUB2API_STAGE_STARTED_AT': '10',
+                'GITHUB_STEP_SUMMARY': str(report),
+            }
+            errors = io.StringIO()
+            with patch.dict(os.environ, environment, clear=True), \
+                 patch.object(summary.time, 'time', return_value=20), \
+                 redirect_stderr(errors):
+                code = summary.main(['stage'])
+            self.assertEqual(code, 2)
+            self.assertFalse(report.exists())
+            self.assertNotIn('secret-value', errors.getvalue())
+            with self.assertRaisesRegex(ValueError, 'precedes its start'):
+                summary.render_stage_summary(
+                    stage='prepare',
+                    mode='publish',
+                    started_at=20,
+                    ended_at=10,
+                )
+
+    def test_summary_accepts_only_its_single_mode_and_bounded_environment_inputs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            report = Path(temporary) / 'summary.md'
+            errors = io.StringIO()
+            with patch.dict(os.environ, {'GITHUB_STEP_SUMMARY': str(report)}, clear=True), \
+                 redirect_stderr(errors):
+                code = summary.main(['cache', '--image-hit', 'true'])
+            self.assertEqual(code, 2)
+            self.assertFalse(report.exists())
+            self.assertNotIn('--image-hit', errors.getvalue())
+
+
 class WorkflowTests(unittest.TestCase):
     def test_preparation_verifies_the_selected_mode_before_exposing_the_plan(self):
         # Contract: preparation owns provenance; a failed gate cannot leave a
@@ -234,6 +411,142 @@ class WorkflowTests(unittest.TestCase):
             for name in ('release', 'rehearse'):
                 self.assertFalse(allowed(name, mode=mode, failed='build-binaries'))
 
+    def test_prepare_validation_reports_actual_cache_outcomes(self):
+        action = yaml.safe_load(
+            (ROOT / '.github/actions/prepare-validation/action.yml').read_text()
+        )
+        steps = action['runs']['steps']
+        by_name = {step.get('name'): step for step in steps}
+        dependency = by_name['Restore current dependency generation']
+        self.assertEqual(dependency['id'], 'dependency-cache')
+        report = by_name['Record validation cache outcomes']
+        self.assertEqual(report['if'], 'always()')
+        self.assertIs(report['continue-on-error'], True)
+        self.assertEqual(
+            report['run'],
+            'python3 "$ACTION_PATH/../../release-tools/release_summary.py" cache',
+        )
+        self.assertEqual(report['env'], {
+            'ACTION_PATH': '${{ github.action_path }}',
+            'SUB2API_IMAGE_CACHE_HIT': '${{ steps.image-cache.outputs.cache-hit }}',
+            'SUB2API_IMAGE_CACHE_OUTCOME': '${{ steps.image-cache.outcome }}',
+            'SUB2API_IMAGE_GENERATION': '${{ steps.identity.outputs.image_generation }}',
+            'SUB2API_DEPENDENCY_CACHE_HIT': '${{ steps.dependency-cache.outputs.cache-hit }}',
+            'SUB2API_DEPENDENCY_CACHE_OUTCOME': '${{ steps.dependency-cache.outcome }}',
+            'SUB2API_DEPENDENCY_GENERATION': '${{ steps.identity.outputs.cache_generation }}',
+        })
+        self.assertNotIn('--image-hit', report['run'])
+        self.assertNotIn('.github/release-tools', report['run'])
+        names = [step.get('name') for step in steps]
+        self.assertLess(
+            names.index('Restore current dependency generation'),
+            names.index('Record validation cache outcomes'),
+        )
+        self.assertLess(
+            names.index('Record validation cache outcomes'),
+            names.index('Ensure current toolchain and scoped cleanup'),
+        )
+
+    def test_release_jobs_record_observed_stage_durations(self):
+        jobs = yaml.safe_load(
+            (ROOT / '.github/workflows/release.yml').read_text()
+        )['jobs']
+        expected = {
+            'prepare': (
+                'prepare',
+                "${{ steps.plan.outputs.mode || 'unknown' }}",
+                None,
+                'python3 "$RUNNER_TEMP/release-tooling/release-tools/release_summary.py" stage',
+            ),
+            'build-frontend': (
+                'build-frontend',
+                '${{ needs.prepare.outputs.mode }}',
+                None,
+                'python3 .release-tooling/release-tools/release_summary.py stage',
+            ),
+            'build-binaries': (
+                'build-binaries (${{ matrix.goos }}/${{ matrix.goarch }})',
+                '${{ needs.prepare.outputs.mode }}',
+                None,
+                'python3 .release-tooling/release-tools/release_summary.py stage',
+            ),
+            'release': (
+                'Build and publish',
+                '${{ needs.prepare.outputs.mode }}',
+                '${{ needs.prepare.outputs.started_at }}',
+                'python3 .release-tooling/release-tools/release_summary.py stage',
+            ),
+            'rehearse': (
+                'Read-only packaging rehearsal',
+                '${{ needs.prepare.outputs.mode }}',
+                '${{ needs.prepare.outputs.started_at }}',
+                'python3 .release-tooling/release-tools/release_summary.py stage',
+            ),
+        }
+        for name, (stage, mode, workflow_started, run) in expected.items():
+            with self.subTest(job=name):
+                steps = jobs[name]['steps']
+                self.assertEqual(steps[0]['name'], 'Record stage start')
+                self.assertEqual(steps[0]['id'], 'stage-start')
+                self.assertEqual(
+                    steps[0]['run'],
+                    'printf \'started_at=%s\\n\' "$(date -u +%s)" >> "$GITHUB_OUTPUT"',
+                )
+                tooling = [index for index, step in enumerate(steps)
+                           if step.get('id') == 'tooling']
+                self.assertEqual(len(tooling), 1)
+                setup = steps[tooling[0]]
+                if name == 'prepare':
+                    self.assertEqual(setup['name'], 'Stage immutable workflow tooling')
+                else:
+                    self.assertTrue(setup['uses'].startswith('actions/download-artifact@'))
+                    self.assertEqual(setup['with']['name'], 'release-tooling')
+                self.assertLess(tooling[0], len(steps) - 1)
+                summary = steps[-1]
+                self.assertEqual(summary['name'], 'Record stage duration')
+                self.assertEqual(
+                    summary['if'],
+                    "always() && steps.stage-start.outcome == 'success' && "
+                    "steps.tooling.outcome == 'success'",
+                )
+                self.assertIs(summary['continue-on-error'], True)
+                self.assertEqual(summary['run'], run)
+                self.assertEqual(
+                    [index for index, step in enumerate(steps)
+                     if 'release_summary.py' in step.get('run', '')],
+                    [len(steps) - 1],
+                )
+                self.assertNotIn('.github/release-tools/release_summary.py', summary['run'])
+                expected_environment = {
+                    'SUB2API_STAGE_NAME': stage,
+                    'SUB2API_RELEASE_MODE': mode,
+                    'SUB2API_STAGE_STARTED_AT': '${{ steps.stage-start.outputs.started_at }}',
+                }
+                if workflow_started is not None:
+                    expected_environment['SUB2API_WORKFLOW_STARTED_AT'] = workflow_started
+                self.assertEqual(summary['env'], expected_environment)
+        self.assertEqual(
+            jobs['prepare']['outputs']['started_at'],
+            '${{ steps.stage-start.outputs.started_at }}',
+        )
+
+    def test_failed_tooling_setup_cannot_start_summary_helper(self):
+        jobs = yaml.safe_load(
+            (ROOT / '.github/workflows/release.yml').read_text()
+        )['jobs']
+        workflow = (ROOT / '.github/workflows/release.yml').read_text()
+        self.assertNotIn('.github/release-tools/release_summary.py', workflow)
+        for name, job in jobs.items():
+            with self.subTest(job=name):
+                summary = job['steps'][-1]
+                self.assertIn(
+                    "steps.stage-start.outcome == 'success'",
+                    summary['if'],
+                )
+                self.assertIn("steps.tooling.outcome == 'success'", summary['if'])
+                self.assertNotIn('||', summary['if'])
+                self.assertIs(summary['continue-on-error'], True)
+
     def test_release_frontend_uses_ci_cache_keys_without_cross_generation_fallback(self):
         # Ref visibility is controlled by GitHub. Both use the same lane and
         # require matching architecture and lock/toolchain inputs.
@@ -277,6 +590,25 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(steps[source - 1]['with']['name'], 'release-tooling')
         action = yaml.safe_load((ROOT / '.github/actions/release-source/action.yml').read_text())
         self.assertFalse(action['runs']['steps'][0]['with']['clean'])
+
+    def test_build_jobs_do_not_fetch_unneeded_release_history(self):
+        action = yaml.safe_load((ROOT / '.github/actions/release-source/action.yml').read_text())
+        checkout = action['runs']['steps'][0]
+        self.assertEqual(checkout['with']['fetch-depth'], '${{ inputs.fetch_depth }}')
+        self.assertEqual(action['inputs']['fetch_depth']['default'], '1')
+        jobs = yaml.safe_load((ROOT / '.github/workflows/release.yml').read_text())['jobs']
+        prepare_checkout = next(s for s in jobs['prepare']['steps']
+                                if s.get('uses', '').startswith('actions/checkout@')
+                                and s.get('with', {}).get('ref') == '${{ inputs.tag || github.sha }}')
+        self.assertEqual(prepare_checkout['with']['fetch-depth'], 0)
+        for name in ('build-frontend', 'build-binaries'):
+            step = next(s for s in jobs[name]['steps']
+                        if s.get('uses', '').endswith('/actions/release-source'))
+            self.assertNotIn('fetch_depth', step.get('with', {}))
+        for name in ('release', 'rehearse'):
+            step = next(s for s in jobs[name]['steps']
+                        if s.get('uses', '').endswith('/actions/release-source'))
+            self.assertEqual(step['with']['fetch_depth'], '0')
 
     def test_buildx_staging_uses_the_client_reported_plugin_location(self):
         action = yaml.safe_load((ROOT / '.github/actions/release-package/action.yml').read_text())

@@ -330,10 +330,17 @@ OCI exports and no publication. Tag rehearsal retains the formal provenance
 gate; branch rehearsal cannot authorize publication. Real manual publication
 must execute from the same eligible tag workflow ref. See the maintained
 [packaging contract and commands](../.github/release-tools/README.md) for artifact,
-image, cache and report details. The Release-only 9-minute target is a budget,
-not a measured or guaranteed runtime; report observed publication and rehearsal
-times separately. It excludes local checks, PR CI, and finalization; there is no
-post-merge main matrix.
+image, cache and report details. The Release-only 9-minute target remains a
+budget. Each Release job summary records the observed duration for that stage
+and the validation cache step outputs. `cache-hit=true` is an exact primary-key
+hit, an empty successful output is a miss, and `false` is reported as
+`fallback-or-unavailable` because it does not prove the cache state. Failed and
+skipped restores are labeled separately. The terminal packaging job also reports
+observed workflow time from the prepare stage start. Summary helpers come only
+from immutable workflow tooling and cannot change a release job result.
+Publication and rehearsal runs carry explicit mode labels and are reported
+separately. Local checks, PR CI and finalization remain outside this measurement,
+and there is no post-merge main matrix.
 
 ## Pricing Assets
 
