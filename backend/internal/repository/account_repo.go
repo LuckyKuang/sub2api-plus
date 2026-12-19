@@ -1599,7 +1599,29 @@ func (r *accountRepository) SetGrokOAuthRefreshErrorIfCredentialsUnchanged(ctx c
 	if err := validateGrokOAuthCredentialMutationOwner(expectedOwner); err != nil {
 		return false, err
 	}
+	return r.setOAuthErrorIfCredentialsUnchanged(ctx, expectedOwner, service.PlatformGrok, errorMsg)
+}
 
+func validateOpenAIOAuthCredentialMutationOwner(owner *service.Account) error {
+	if err := validateCredentialMutationOwner(owner); err != nil {
+		return err
+	}
+	if owner.Platform != service.PlatformOpenAI || owner.Type != service.AccountTypeOAuth {
+		return errors.New("openai credential mutation requires an OpenAI OAuth owner")
+	}
+	return nil
+}
+
+// SetOpenAIOAuthErrorIfCredentialsUnchanged applies a quota rejection only to
+// the active credentials used by the request, even if reauthorization races it.
+func (r *accountRepository) SetOpenAIOAuthErrorIfCredentialsUnchanged(ctx context.Context, expectedOwner *service.Account, errorMsg string) (bool, error) {
+	if err := validateOpenAIOAuthCredentialMutationOwner(expectedOwner); err != nil {
+		return false, err
+	}
+	return r.setOAuthErrorIfCredentialsUnchanged(ctx, expectedOwner, service.PlatformOpenAI, errorMsg)
+}
+
+func (r *accountRepository) setOAuthErrorIfCredentialsUnchanged(ctx context.Context, expectedOwner *service.Account, platform, errorMsg string) (bool, error) {
 	id := expectedOwner.ID
 	expectedCredentials := expectedOwner.Credentials
 	expectedProxyID := expectedOwner.ProxyID
@@ -1613,7 +1635,7 @@ func (r *accountRepository) SetGrokOAuthRefreshErrorIfCredentialsUnchanged(ctx c
 	args := []any{service.StatusError,
 		errorMsg,
 		id,
-		service.PlatformGrok,
+		platform,
 		service.AccountTypeOAuth,
 		service.StatusActive,
 		string(expectedJSON),
