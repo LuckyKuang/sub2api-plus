@@ -9,8 +9,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/LuckyKuang/sub2api-plus/internal/pkg/ctxkey"
 	"io"
+	"log/slog"
 	"net/http"
 	"sort"
 	"strconv"
@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/apicompat"
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/ctxkey"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/logger"
 	"github.com/LuckyKuang/sub2api-plus/internal/util/responseheaders"
 	"github.com/gin-gonic/gin"
@@ -180,9 +181,10 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 	if account != nil && account.IsOpenAI() {
 		responsesLite := isOpenAIResponsesLiteHeader(c.GetHeader(responsesLiteHeader)) || isOpenAIResponsesLiteWebSocketPayload(body)
 		normalizedBody, normalized, normalizeErr := normalizeOpenAIResponsesCompatibilityBodyWithOptions(body, account, openAIResponsesCompatibilityOptions{
-			Config:        s.cfg,
-			ResponsesLite: responsesLite,
-			Compact:       isOpenAIResponsesCompactPath(c),
+			Config:                     s.cfg,
+			ResponsesLite:              responsesLite,
+			Compact:                    isOpenAIResponsesCompactPath(c),
+			PreserveAdditionalToolsIDs: true,
 		})
 		if normalizeErr != nil {
 			return nil, fmt.Errorf("normalize passthrough Responses compatibility: %w", normalizeErr)
@@ -359,6 +361,10 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 			}
 		}
 		return result, wsErr
+	}
+
+	if body, err = compactOpenAIHTTPAdditionalToolsIDs(account, body); err != nil {
+		return nil, fmt.Errorf("normalize passthrough HTTP additional_tools ids: %w", err)
 	}
 
 	if c != nil {
@@ -1976,33 +1982,161 @@ func (s *OpenAIGatewayService) handleOpenAIStreamTerminalAccountSideEffectsConte
 	canonicalModel ...string,
 ) (int, bool) {
 	statusCode := openAIStreamFailureStatus(payload, message)
+	model := firstNonEmpty(canonicalModel...)
+	if model == "" {
+		model = firstNonEmpty(gjson.GetBytes(payload, "model").String(), gjson.GetBytes(payload, "response.model").String())
+	}
 	if _, ok := openAIModelNotFoundEventStatus(payload); ok {
 		return statusCode, false
 	}
 	if statusCode == http.StatusServiceUnavailable && (account == nil || account.Platform != PlatformOpenAI) {
 		return statusCode, false
 	}
+	// Built-in policy owns the ordering of authentication, team and quota
+	// handling. Its custom-rule step must use the stream's fenced writer too.
 	switch statusCode {
 	case http.StatusForbidden:
 		if !openAIStream403AccountFailure(payload, message) {
-			return statusCode, false
+			_, updated := s.applyOpenAIStreamFailureTempUnschedRules(ctx, account, statusCode, payload, model)
+			return statusCode, updated
 		}
 		fallthrough
 	case http.StatusUnauthorized, http.StatusTooManyRequests, http.StatusServiceUnavailable, 529:
-		model := firstNonEmpty(canonicalModel...)
-		if model == "" {
-			model = firstNonEmpty(gjson.GetBytes(payload, "model").String(), gjson.GetBytes(payload, "response.model").String())
-		}
 		accountHeaders := headers
 		if statusCode == http.StatusTooManyRequests {
 			// 普通模型的流式 429 不能继承外层 HTTP 200 的全局 quota 快照；
 			// 只有 OAuth/SetupToken 的 Spark 配额 429 才需要保留 headers 读取明确的 5h/7d reset。
 			accountHeaders = openAIWSSemantic429Headers(account, model, headers)
 		}
-		return statusCode, s.handleOpenAIAccountUpstreamError(ctx, account, statusCode, accountHeaders, payload, model)
+		return statusCode, s.handleOpenAIInbandAccountError(ctx, account, statusCode, accountHeaders, payload, model)
 	default:
-		return statusCode, false
+		_, updated := s.applyOpenAIStreamFailureTempUnschedRules(ctx, account, statusCode, payload, model)
+		return statusCode, updated
 	}
+}
+
+// openAIStreamUpstreamErrorStatus returns only an explicit status carried by
+// an in-band error event; response output and metadata never supply a status.
+func openAIStreamUpstreamErrorStatus(payload []byte) int {
+	for _, path := range []string{"response.error.status_code", "response.error.status", "error.status_code", "error.status", "status_code", "status"} {
+		if status := int(gjson.GetBytes(payload, path).Int()); status >= 400 && status <= 599 {
+			return status
+		}
+	}
+	return 0
+}
+
+func openAIStreamRequestScopedFailure(payload []byte) bool {
+	for _, path := range []string{"response.error.type", "error.type", "type"} {
+		switch strings.ToLower(strings.TrimSpace(gjson.GetBytes(payload, path).String())) {
+		case "invalid_request_error", "permission_error", "not_found_error":
+			return true
+		}
+	}
+	return false
+}
+
+type openAIStreamTempUnschedFence interface {
+	SetCredentialTempUnschedulableIfUnchanged(context.Context, *Account, time.Time, string) (bool, error)
+}
+
+type openAIStreamModelTempUnschedFence interface {
+	SetCredentialModelRateLimitIfUnchanged(context.Context, *Account, string, time.Time, string) (bool, error)
+}
+
+type openAIStreamRuleKey struct{}
+
+func (s *OpenAIGatewayService) handleOpenAIInbandAccountError(ctx context.Context, account *Account, status int, headers http.Header, payload []byte, model string) bool {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	ctx = context.WithValue(ctx, openAIStreamRuleKey{}, true)
+	return s.handleOpenAIAccountUpstreamError(ctx, account, status, headers, payload, model)
+}
+
+// A matched rule owns the decision even when the grant changed or a fenced
+// write failed. Falling through would retry an unconditional mutation.
+func (s *OpenAIGatewayService) applyOpenAIStreamFailureTempUnschedRules(ctx context.Context, account *Account, mappedStatus int, payload []byte, model string) (matched, updated bool) {
+	if s == nil || s.rateLimitService == nil || account == nil || !account.IsTempUnschedulableEnabled() {
+		return false, false
+	}
+	if account.IsPoolMode() && !account.IsCustomErrorCodesEnabled() {
+		return false, false
+	}
+	if isOpenAIContextWindowError("", payload) ||
+		openAIInputTerminalCode(0, payload) != "" || openAIStreamRequestScopedFailure(payload) {
+		return false, false
+	}
+	statusCode := openAIStreamUpstreamErrorStatus(payload)
+	if statusCode == 0 {
+		statusCode = mappedStatus
+	}
+	ruleBody := openAICapacityShedRuleBody(payload)
+	if !account.ShouldHandleErrorCode(statusCode) || !tempUnschedRulesApply(account, statusCode, ruleBody, model) ||
+		(statusCode == http.StatusUnauthorized && unauthorizedRequiresCredentialHandling(account, payload)) {
+		return false, false
+	}
+	matches := matchTempUnschedulableRules(account, statusCode, ruleBody)
+	if len(matches) == 0 {
+		return false, false
+	}
+	match := matches[0]
+	if isOpenAIRequestScopedCapacityShed("", payload) && (model == "" || match.rule.Scope != TempUnschedScopeModel || mappedStatus != http.StatusServiceUnavailable) {
+		return false, false
+	}
+	owner, err := requestCredentialAccount(ctx, account)
+	if err != nil || owner == nil {
+		return true, false
+	}
+	return true, s.persistOpenAIStreamRule(ctx, owner, statusCode, ruleBody, model, match)
+}
+
+func (s *OpenAIGatewayService) persistOpenAIStreamRule(ctx context.Context, account *Account, statusCode int, ruleBody []byte, model string, match tempUnschedulableRuleMatch) bool {
+	stateCtx, cancel := openAIAccountStateContext(ctx)
+	defer cancel()
+	now := time.Now()
+	state := TempUnschedState{
+		UntilUnix:       now.Add(time.Duration(match.rule.DurationMinutes) * time.Minute).Unix(),
+		TriggeredAtUnix: now.Unix(),
+		StatusCode:      statusCode,
+		MatchedKeyword:  match.matchedKeyword,
+		RuleIndex:       match.ruleIndex,
+		ErrorMessage:    truncateTempUnschedMessage(ruleBody, tempUnschedMessageMaxBytes),
+		Scope:           TempUnschedScopeAccount,
+	}
+	modelScoped := tempUnschedHitUsesModelScope(account, match.rule, model, statusCode, ruleBody)
+	if modelScoped {
+		state.Scope = TempUnschedScopeModel
+		state.Model = model
+	}
+	reason, err := json.Marshal(state)
+	if err != nil {
+		return false
+	}
+	until := time.Unix(state.UntilUnix, 0)
+	if modelScoped {
+		fence, ok := s.rateLimitService.accountRepo.(openAIStreamModelTempUnschedFence)
+		if !ok {
+			return false
+		}
+		updated, err := fence.SetCredentialModelRateLimitIfUnchanged(stateCtx, account, model, until, string(reason))
+		return err == nil && updated
+	}
+	fence, ok := s.rateLimitService.accountRepo.(openAIStreamTempUnschedFence)
+	if !ok {
+		return false
+	}
+	updated, err := fence.SetCredentialTempUnschedulableIfUnchanged(stateCtx, account, until, string(reason))
+	if err != nil || !updated {
+		return false
+	}
+	s.rateLimitService.notifyAccountSchedulingBlocked(account, until, "temp_unschedulable")
+	if s.rateLimitService.tempUnschedCache != nil {
+		if err := s.rateLimitService.tempUnschedCache.SetTempUnsched(stateCtx, account.ID, &state); err != nil {
+			slog.Warn("temp_unsched_cache_set_failed", "account_id", account.ID, "reason", "cache_write_failed")
+		}
+	}
+	return true
 }
 
 func openAIStreamFailedEventRetryableOnSameAccount(account *Account, payload []byte, message string) bool {

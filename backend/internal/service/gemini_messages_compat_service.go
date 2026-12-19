@@ -1988,6 +1988,7 @@ func sleepGeminiBackoff(attempt int) {
 var (
 	sensitiveQueryParamRegex = regexp.MustCompile(`(?i)([?&](?:key|client_secret|access_token|refresh_token)=)[^&"\s]+`)
 	retryInRegex             = regexp.MustCompile(`Please retry in ([0-9.]+)s`)
+	geminiSubsecondRetryRE   = regexp.MustCompile(`Please retry in ([0-9.]+)(ms|us|µs|μs|ns|s)[.,]?(?:\s|$)`)
 )
 
 func sanitizeUpstreamErrorMessage(msg string) string {
@@ -3633,7 +3634,16 @@ func (s *GeminiMessagesCompatService) handleGeminiUpstreamError(ctx context.Cont
 	projectID := strings.TrimSpace(account.GetCredential("project_id"))
 	isCodeAssist := account.IsGeminiCodeAssist()
 
-	resetAt := ParseGeminiRateLimitResetTime(body)
+	resetAt := parseGeminiPrimaryRateLimitResetTime(body)
+	if resetAt == nil && account.IsGeminiAIStudioAPIKey() {
+		if hint := parseGeminiSubsecondRetryResetTime(body); hint != nil {
+			s.applyGeminiCredentialRateLimit(ctx, account, time.Unix(*hint, 0), "gemini_subsecond_retry_hint")
+			return
+		}
+	}
+	if resetAt == nil {
+		resetAt = parseGeminiRetryInResetTime(body)
+	}
 	if resetAt == nil {
 		// 根据账号类型使用不同的默认重置时间
 		var ra time.Time
@@ -3721,19 +3731,86 @@ func (s *GeminiMessagesCompatService) handleGeminiThirdParty429(ctx context.Cont
 	_ = s.accountRepo.SetRateLimited(ctx, account.ID, time.Now().Add(defaultRateLimit429CooldownSeconds*time.Second))
 }
 
+func (a *Account) IsGeminiAIStudioAPIKey() bool {
+	return a != nil && a.IsGemini() && a.Type == AccountTypeAPIKey && !a.IsGeminiThirdPartyAPIKey() && !a.IsGeminiCodeAssist()
+}
+
+// applyGeminiCredentialRateLimit fences response-derived Gemini cooldowns to
+// the credential generation that produced the response. No unconditional
+// account-ID fallback is allowed.
+func (s *GeminiMessagesCompatService) applyGeminiCredentialRateLimit(ctx context.Context, account *Account, until time.Time, reason string) bool {
+	owner, ok := credentialStateMutationOwner(ctx, account)
+	if !ok {
+		logger.LegacyPrintf("service.gemini_messages_compat", "[Gemini 429] credential owner unavailable for account %d", account.ID)
+		return false
+	}
+	repo, ok := s.accountRepo.(CredentialStateMutationRepository)
+	if !ok {
+		logger.LegacyPrintf("service.gemini_messages_compat", "[Gemini 429] credential state writer unavailable for account %d", account.ID)
+		return false
+	}
+	applied, err := repo.ApplyCredentialStateMutation(ctx, owner, CredentialStateMutation{
+		RateLimitUntil: &until, ExtendRateLimitOnly: true,
+	})
+	if err != nil || !applied {
+		logger.LegacyPrintf("service.gemini_messages_compat", "[Gemini 429] credential rate limit write failed account=%d applied=%t error=%v", account.ID, applied, err)
+		return false
+	}
+	if s.rateLimitService != nil {
+		s.rateLimitService.notifyAccountSchedulingBlocked(owner, until, reason)
+	}
+	return true
+}
+
 // ParseGeminiRateLimitResetTime 解析 Gemini 格式的 429 响应，返回重置时间的 Unix 时间戳
 func ParseGeminiRateLimitResetTime(body []byte) *int64 {
+	if resetAt := parseGeminiPrimaryRateLimitResetTime(body); resetAt != nil {
+		return resetAt
+	}
+	return parseGeminiRetryInResetTime(body)
+}
+
+func parseGeminiPrimaryRateLimitResetTime(body []byte) *int64 {
 	errMsg := gjson.GetBytes(body, "error.message").String()
 	if looksLikeGeminiDailyQuota(errMsg) {
 		if ts := nextGeminiDailyResetUnix(); ts != nil {
 			return ts
 		}
 	}
-	return parseGeminiRetryDelayResetTime(body)
+	return parseGeminiStructuredRetryDelayResetTime(body)
+}
+
+func parseGeminiSubsecondRetryResetTime(body []byte) *int64 {
+	return parseGeminiSubsecondRetryResetTimeAt(body, time.Now())
+}
+
+func parseGeminiSubsecondRetryResetTimeAt(body []byte, now time.Time) *int64 {
+	msg := gjson.GetBytes(body, "error.message")
+	match := geminiSubsecondRetryRE.FindStringSubmatch(msg.Str)
+	if match == nil {
+		return nil
+	}
+	duration, err := time.ParseDuration(match[1] + match[2])
+	if err != nil || duration <= 0 || (match[2] == "s" && duration >= time.Second) {
+		return nil
+	}
+	deadline := now.Add(min(duration, geminiRetryInfoMaxDelay))
+	seconds := deadline.Unix()
+	if deadline.Nanosecond() != 0 {
+		seconds++
+	}
+	return &seconds
 }
 
 // parseGeminiRetryDelayResetTime 只解析响应里显式给出的重试时长，返回重置时间的 Unix 时间戳。
 func parseGeminiRetryDelayResetTime(body []byte) *int64 {
+	if resetAt := parseGeminiStructuredRetryDelayResetTime(body); resetAt != nil {
+		return resetAt
+	}
+	return parseGeminiRetryInResetTime(body)
+}
+
+func parseGeminiStructuredRetryDelayResetTime(body []byte) *int64 {
 	// 第一阶段：gjson 结构化提取
 	// 遍历 error.details 查找 quotaResetDelay（AI Studio）或 RetryInfo.retryDelay（Vertex）
 	var found *int64
@@ -3764,7 +3841,10 @@ func parseGeminiRetryDelayResetTime(body []byte) *int64 {
 	if found != nil {
 		return found
 	}
+	return nil
+}
 
+func parseGeminiRetryInResetTime(body []byte) *int64 {
 	// 第二阶段：regex 回退匹配 "Please retry in Xs"
 	matches := retryInRegex.FindStringSubmatch(string(body))
 	if len(matches) == 2 {
@@ -3932,6 +4012,10 @@ func convertClaudeMessagesToGeminiGenerateContent(body []byte, model string) ([]
 // convertClaudeMessagesToGeminiRequest 同 convertClaudeMessagesToGeminiGenerateContent；
 // markedThinkingSignatures 见 convertClaudeMessagesToGeminiContents。
 func convertClaudeMessagesToGeminiRequest(body []byte, model string, markedThinkingSignatures bool) ([]byte, error) {
+	return convertClaudeMessagesToGeminiWithSystemFilter(body, model, markedThinkingSignatures, stripClaudeBillingHeaderLine)
+}
+
+func convertClaudeMessagesToGeminiWithSystemFilter(body []byte, model string, markedThinkingSignatures bool, filter func(string) string) ([]byte, error) {
 	var req map[string]any
 	if err := json.Unmarshal(body, &req); err != nil {
 		return nil, err
@@ -3939,7 +4023,7 @@ func convertClaudeMessagesToGeminiRequest(body []byte, model string, markedThink
 
 	toolUseIDToName := make(map[string]string)
 
-	systemText := extractClaudeSystemText(req["system"])
+	systemText := extractClaudeSystemText(req["system"], filter)
 	contents, err := convertClaudeMessagesToGeminiContents(req["messages"], toolUseIDToName, gemini.SupportsMultimodalFunctionResponses(model), markedThinkingSignatures)
 	if err != nil {
 		return nil, err
@@ -3996,9 +4080,29 @@ func stripGeminiFunctionIDs(req map[string]any) {
 	}
 }
 
-func extractClaudeSystemText(system any) string {
+// stripClaudeBillingHeaderLine removes exactly one recognized leading billing
+// marker line. Embedded or repeated lookalikes remain ordinary system text.
+func stripClaudeBillingHeaderLine(text string) string {
+	prefix := claudeCodeBillingHeaderPrefix + ": "
+	if !strings.HasPrefix(text, prefix) {
+		return text
+	}
+	end := strings.IndexAny(text, "\r\n")
+	if end < 0 {
+		return ""
+	}
+	if strings.HasPrefix(text[end:], "\r\n") {
+		end++
+	}
+	return text[end+1:]
+}
+
+func extractClaudeSystemText(system any, filter func(string) string) string {
 	switch v := system.(type) {
 	case string:
+		if filter != nil {
+			v = filter(v)
+		}
 		return strings.TrimSpace(v)
 	case []any:
 		var parts []string
@@ -4010,7 +4114,11 @@ func extractClaudeSystemText(system any) string {
 			if t, _ := pm["type"].(string); t != "text" {
 				continue
 			}
-			if text, ok := pm["text"].(string); ok && strings.TrimSpace(text) != "" {
+			text, _ := pm["text"].(string)
+			if filter != nil {
+				text = filter(text)
+			}
+			if strings.TrimSpace(text) != "" {
 				parts = append(parts, text)
 			}
 		}

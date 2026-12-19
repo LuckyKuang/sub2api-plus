@@ -358,6 +358,19 @@ the API's 1050000 context window, 922000 maximum input and 128000 maximum output
 These API limits are separate from the reviewed Codex client descriptor and do
 not change its pinned metadata, request behavior or identity.
 
+When a session bound to account A fails over through B and ultimately returns to
+A, Messages, Gemini and passthrough usage keep A's reported cache classification.
+The gateway does not force cache reads solely because a switch occurred. No
+binding, same-account retries and a different final account retain their existing
+rules, and all settlement still uses the frozen price snapshot.
+
+Low-water notifications use the committed post-deduction balance and the actual
+eight-decimal general-balance deduction. Group-balance coverage is excluded from
+the user's general balance. A crossing from exactly the threshold to below it
+alerts once per deduction key; landing exactly on the threshold, remaining below
+or replaying the deduction stays silent. Replenishment permits a later distinct
+crossing.
+
 ## 3. Status and reason codes
 
 OpenAI OAuth/setup-token requests whose final sent model is GPT-6.1 Sol do not

@@ -282,7 +282,7 @@ func (s *OpenAIGatewayService) streamChatCompletionsAsAnthropic(
 		}
 	}
 
-	scan := s.scanCCStream(c, resp, account, upstreamModel, "openai messages chat fallback", requestID, startTime, emitChunk)
+	scan := s.scanCCStream(c, resp, account, upstreamModel, "openai messages chat fallback", requestID, startTime, &clientDisconnected, emitChunk)
 	usage := scan.Usage
 	if scan.completionError() == nil {
 		if err := anthropicState.ValidateToolCallArguments(); err != nil {
@@ -296,7 +296,7 @@ func (s *OpenAIGatewayService) streamChatCompletionsAsAnthropic(
 
 	if streamErr := scan.completionError(); streamErr != nil {
 		var rejected *UpstreamFailoverError
-		if errors.As(streamErr, &rejected) && !c.Writer.Written() {
+		if !clientDisconnected && errors.As(streamErr, &rejected) && !c.Writer.Written() {
 			return nil, rejected
 		}
 		// Broken upstream read: skip finalization so no synthetic message_stop
@@ -323,6 +323,9 @@ func (s *OpenAIGatewayService) streamChatCompletionsAsAnthropic(
 			ClientDisconnect:              clientDisconnected,
 		}
 		timing.ApplyOpenAIResult(result)
+		if clientDisconnected && scan.ProtocolErr == nil && !errors.Is(streamErr, ErrOpenAISessionRouteNotAccepted) {
+			return result, nil
+		}
 		// Once client output is committed this request cannot be replayed,
 		// including an explicit error that arrived after successful deltas.
 		if rejected != nil {

@@ -23,6 +23,14 @@ v0.2.21 导入增加 OpenAI 已观测的 30m/12h 缓存写入明细、独立 12h
 [导入回归要求](SEVEN_PROVIDER_TEST_MATRIX.md#v0221-import-requirements)。
 Anthropic/Gemini/Antigravity、支付和控制台认证专项不作为新增七平台能力声明。
 
+v0.2.30 选择性同步在既有七平台范围内补充：官方 API Key 连接测试、Cline 推荐模型发现、
+Gemini 未映射账号目录来源与亚秒重试提示、Antigravity schema/tier 兼容、Zhipu 团队配额重置、
+Kimi 引擎过载分类、跨平台 compact 回退、Chat/Responses refusal 与工具转换、WS 逐轮压缩标记、
+Claude 会话与压缩缓存、Vertex count_tokens 拒绝、绑定账号回切缓存计费和量化低水位通知。
+七平台官方 agent 版本不变；Codex 仍固定 `rust-v0.177.4`。`#9496`/`#9516` 的 OpenAI
+`video_read` 暂存、桥接、抽帧、调度投影、管理端开关和按轮计费全部延期，既有 MiniMax
+`video_understanding` Files 上传不属于该视频功能。
+
 | 平台 | 已实现的账号与授权 | 已实现的推理和控制业务 | 必须保留的边界 |
 | --- | --- | --- | --- |
 | OpenAI / Codex | API Key、既有 OAuth 账号；授权码、设备授权、刷新与撤销等独立操作 | Responses HTTP/WS、Chat/Messages 适配、图像兼容与异步任务/S3 结果存储、模型目录、用量与配额重置、已有 Alpha Search 和 Live 创建/sideband 路径；可选 OAuth 传输插件宿主；普通凭据所有者 OAuth 账号的独立固定版 Codex CLI 单轮任务 | HTTP、WS、图像任务/存储、插件进程、CLI 任务、模型发现、预检、登录和控制请求分别验收；各账号类型不自动共享授权能力。Codex 身份优先级及字段省略规则保持不变。 |

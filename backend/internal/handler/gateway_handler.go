@@ -598,7 +598,7 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 
 			// 使用量记录通过有界 worker 池提交，避免请求热路径创建无界 goroutine。
 			// ForceCacheBilling 提前拍成标量，避免 worker 闭包保活 failover 状态里的响应体。
-			forceCacheBilling := fs.ForceCacheBilling
+			forceCacheBilling := fs.ForceCacheBillingFor(account.ID)
 			quotaPlatform := service.QuotaPlatform(c.Request.Context(), apiKey)
 			sessionID := service.ExtractClientSessionID(c)
 			isComplete := err == nil && result.UsageComplete()
@@ -1039,7 +1039,7 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 			if fs.SwitchCount > 0 {
 				requestCtx = service.WithAccountSwitchCount(requestCtx, fs.SwitchCount, h.metadataBridgeEnabled())
 			}
-			if fs.ForceCacheBilling {
+			if fs.ForceCacheBillingFor(account.ID) {
 				requestCtx = service.WithForceCacheBilling(requestCtx)
 			}
 			// 池请求的 attempt 局部 ctx 携带选中平台（不写回 c.Request）：forward 内的
@@ -1123,7 +1123,7 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 
 				// 使用量记录通过有界 worker 池提交，避免请求热路径创建无界 goroutine。
 				// ForceCacheBilling 提前拍成标量，避免 worker 闭包保活 failover 状态里的响应体。
-				forceCacheBilling := fs.ForceCacheBilling
+				forceCacheBilling := fs.ForceCacheBillingFor(account.ID)
 				// 池请求按选中平台计量 user×platform 配额（attempt ctx 携带 resolved
 				// 平台）；非池保持准入语义不变。
 				quotaPlatform := service.QuotaPlatform(c.Request.Context(), currentAPIKey)

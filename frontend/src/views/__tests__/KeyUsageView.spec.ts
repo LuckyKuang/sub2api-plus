@@ -4,6 +4,16 @@ import { nextTick } from 'vue'
 
 import KeyUsageView from '../KeyUsageView.vue'
 
+const actualVue = await vi.importActual<typeof import('vue')>('vue')
+vi.mock('vue', async () => {
+  const actual = await vi.importActual<typeof import('vue')>('vue')
+  return { ...actual, nextTick: vi.fn(actual.nextTick) }
+})
+
+beforeEach(() => {
+  vi.mocked(nextTick).mockReset().mockImplementation(actualVue.nextTick)
+})
+
 const { showInfo, showSuccess, showError, fetchPublicSettings } = vi.hoisted(() => ({
   showInfo: vi.fn(),
   showSuccess: vi.fn(),
@@ -171,6 +181,88 @@ describe('KeyUsageView daily detail', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
+  })
+
+  it.each([
+    { phase: 'before the first frame', elapsed: 0, percentage: '0' },
+    { phase: 'during the start delay', elapsed: 16, percentage: '0' },
+    { phase: 'during the animation', elapsed: 250, percentage: 'partial' },
+    { phase: 'after completion', elapsed: 1200, percentage: '10' },
+  ])('stops scheduling frames on unmount $phase', async ({ elapsed, percentage }) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+    const requestFrame = vi.fn((callback: FrameRequestCallback) =>
+      setTimeout(() => callback(performance.now()), 16),
+    )
+    vi.stubGlobal('requestAnimationFrame', requestFrame)
+    const wrapper = mount(KeyUsageView, {
+      global: {
+        stubs: {
+          RouterLink: { template: '<a><slot /></a>' },
+          LocaleSwitcher: true,
+          Icon: true,
+        },
+      },
+    })
+
+    await wrapper.find('input').setValue('sk-test-key')
+    await wrapper.find('input').trigger('keydown.enter')
+    await flushPromises()
+    vi.advanceTimersByTime(elapsed)
+    await nextTick()
+    const displayed = wrapper.text().match(/(\d+)%/)?.[1]
+    if (percentage === 'partial') {
+      expect(Number(displayed)).toBeGreaterThan(0)
+      expect(Number(displayed)).toBeLessThan(10)
+    } else {
+      expect(displayed).toBe(percentage)
+    }
+
+    expect(requestFrame).toHaveBeenCalled()
+    requestFrame.mockClear()
+    wrapper.unmount()
+    vi.advanceTimersByTime(1200)
+    expect(requestFrame).not.toHaveBeenCalled()
+  })
+
+  it('does not schedule a frame when unmounted after the outer tick but before the inner tick', async () => {
+    vi.useFakeTimers()
+    const wrapper = mount(KeyUsageView, {
+      global: {
+        stubs: {
+          RouterLink: { template: '<a><slot /></a>' },
+          LocaleSwitcher: true,
+          Icon: true,
+        },
+      },
+    })
+    await wrapper.find('input').setValue('sk-test-key')
+    await wrapper.find('input').trigger('keydown.enter')
+    await flushPromises()
+    vi.advanceTimersByTime(2000)
+    expect(wrapper.text()).toContain('Daily Detail')
+
+    const pendingTicks: Array<() => void> = []
+    vi.mocked(nextTick).mockImplementation(((callback?: () => void) => {
+      if (callback) pendingTicks.push(callback)
+      return Promise.resolve()
+    }) as typeof nextTick)
+    const requestFrame = vi.fn()
+    vi.stubGlobal('requestAnimationFrame', requestFrame)
+
+    try {
+      await wrapper.find('input').trigger('keydown.enter')
+      await flushPromises()
+      expect(pendingTicks).toHaveLength(1)
+      pendingTicks[0]!()
+      expect(pendingTicks).toHaveLength(2)
+      expect(requestFrame).not.toHaveBeenCalled()
+
+      wrapper.unmount()
+      pendingTicks[1]!()
+      expect(requestFrame).not.toHaveBeenCalled()
+    } finally {
+      vi.mocked(nextTick).mockImplementation(actualVue.nextTick)
+    }
   })
 
   it('renders daily usage detail rows after a successful query', async () => {

@@ -199,12 +199,17 @@ func (s *OpenAIGatewayService) handleOpenAIAccountUpstreamError(ctx context.Cont
 	if account != nil && account.Platform == PlatformOpenAI && openAIInputTerminalCode(statusCode, responseBody) != "" {
 		return false
 	}
+	streamRule := ctx != nil && ctx.Value(openAIStreamRuleKey{}) == true
 	// Capacity shedding describes this request, not account health. Keep the
 	// account healthy; Plus returns the response without retry or failover.
 	if account != nil && account.Platform == PlatformOpenAI && isOpenAIHTTPCapacityShed(statusCode, "", responseBody) {
 		// An explicit model-scoped rule may park the mapped model without
 		// turning this request-level overload into an account-wide health failure.
 		model := firstRequestedModel(canonicalModel)
+		if streamRule {
+			_, updated := s.applyOpenAIStreamFailureTempUnschedRules(ctx, account, statusCode, responseBody, model)
+			return updated
+		}
 		if s != nil && s.rateLimitService != nil && model != "" && account.IsTempUnschedulableEnabled() {
 			ruleBody := openAICapacityShedRuleBody(responseBody)
 			matches := matchTempUnschedulableRules(account, statusCode, ruleBody)
@@ -277,7 +282,11 @@ func (s *OpenAIGatewayService) handleOpenAIAccountUpstreamError(ctx context.Cont
 	// Isolate a custom temporary-unschedulable match to the known upstream
 	// model before entering the generic account error path. This keeps the
 	// account available to other models and avoids the account runtime blocker.
-	if s.rateLimitService != nil && len(canonicalModel) > 0 && strings.TrimSpace(canonicalModel[0]) != "" &&
+	if streamRule {
+		if matched, updated := s.applyOpenAIStreamFailureTempUnschedRules(stateCtx, account, statusCode, responseBody, firstRequestedModel(canonicalModel)); matched {
+			return updated
+		}
+	} else if s.rateLimitService != nil && len(canonicalModel) > 0 && strings.TrimSpace(canonicalModel[0]) != "" &&
 		tempUnschedRulesApply(account, statusCode, responseBody, canonicalModel[0]) &&
 		s.rateLimitService.HandleTempUnschedulable(stateCtx, account, statusCode, responseBody, canonicalModel[0]) {
 		return true
@@ -303,7 +312,7 @@ func (s *OpenAIGatewayService) handleOpenAIAccountUpstreamError(ctx context.Cont
 	}
 	shouldDisable := s.rateLimitService.HandleUpstreamError(stateCtx, account, statusCode, headers, responseBody)
 	tempModel := tempUnschedulableModel(stateCtx, nil)
-	modelTempMatched := tempModel != "" && tempUnschedRulesApply(account, statusCode, responseBody, tempModel) &&
+	modelTempMatched := !streamRule && tempModel != "" && tempUnschedRulesApply(account, statusCode, responseBody, tempModel) &&
 		len(matchTempUnschedulableRules(account, statusCode, responseBody)) > 0
 	// The mapped-provider 401 handler owns the exact-grant CAS and its
 	// notification. Repeating an unconditional block here would bypass it.

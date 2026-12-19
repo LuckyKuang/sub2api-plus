@@ -34,7 +34,7 @@ function openView() {
   return shallowMount(ProxiesView, { global: { stubs: {
     AppLayout: { template: '<div><slot /></div>' },
     TablePageLayout: { template: '<div><header><slot name="filters" /></header><slot name="table" /></div>' },
-    DataTable: { props: ['data'], template: '<div v-for="row in data" :key="row.id" :data-row="row.id"><span data-result>{{ row.country }} {{ row.quality_summary }}</span><slot name="cell-actions" :row="row" /></div>' },
+    DataTable: { props: ['data', 'columns', 'loading', 'serverSideSort', 'defaultSortKey', 'defaultSortOrder'], emits: ['sort'], template: '<div v-for="row in data" :key="row.id" :data-row="row.id"><span data-result>{{ row.country }} {{ row.quality_summary }}</span><slot name="cell-actions" :row="row" /></div>' },
     BaseDialog: { props: ['show', 'title'], template: '<section v-if="show" :data-dialog="title"><slot /><slot name="footer" /></section>' },
     Icon: true,
     ActionMenu: false,

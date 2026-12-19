@@ -71,6 +71,19 @@ explicitly unsupported; the managed patcher's Anthropic-shaped payload is not
 evidence for BYOK Anthropic authorization. Existing external references retain
 their existing forwarding path.
 
+## Audit and video boundary
+
+The five Files routes have exactly one platform-aware registration each and
+enter the canonical audit boundary after basic multipart, cursor or ID validation
+but before ACL reads, mappings, scheduling, slots or provider traffic. Uploads
+send only the operation and sanitized binary byte count to both engines;
+filename, purpose, credentials and file bytes never become prompt text or logs.
+A blocking decision performs no downstream Files side effect. The upstream video
+PRs' `/files` audit exemption is not imported. OpenAI `video_read` staging,
+bridges, frame extraction, scheduler projections and per-turn video billing remain
+deferred to a separate OpenSpec; existing MiniMax `video_understanding` uploads
+are unchanged.
+
 ## Gateway authorization and ownership
 
 Files belong to the exact authenticated `(user ID, API-key row ID, group ID)`.

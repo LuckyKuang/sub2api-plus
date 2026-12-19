@@ -156,6 +156,17 @@ authorizes persistent/runtime changes. A failed or stale update cannot block a
 new credential generation. This does not enable broad keyword-based quota
 classification or replace known quota-reset windows.
 
+## Engine-overload responses
+
+A reviewed Kimi Coding Plan `engine_overloaded_error` 429 uses the configured
+short frequency cooldown only when the current credential-generation usage
+snapshot contains at least one known window and every observed window is below
+90%. A missing snapshot, any window at or above 90%, actual quota exhaustion,
+explicit reset, balance signal or concurrency 403 keeps its existing
+classification. An isolated overload keyword on another platform is not enough.
+Credential replacement or a failed conditional write cannot publish the cooldown
+or invalidate the replacement grant.
+
 ## K3.1 Pro and Highspeed
 
 The bare `k3.1-pro` and `k3.1-pro-highspeed` IDs and their published

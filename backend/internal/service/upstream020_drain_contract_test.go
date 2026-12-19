@@ -14,6 +14,25 @@ import (
 // EDGE_SECURITY.md: a client disconnect starts a finite per-attempt drain;
 // healthy streams have no whole-response deadline. This exercises the actual
 // Plus context composition, not only the upstream utility in isolation.
+func TestPlusNonStreamDrainKeepsTotalAndPerAttemptBudgets(t *testing.T) {
+	client, disconnect := context.WithCancel(context.Background())
+	defer disconnect()
+	detached, release := detachStreamUpstreamContext(client, false)
+	defer release()
+	deadline, ok := detached.Deadline()
+	require.True(t, ok, "non-stream settlement retains the Plus 15-minute total bound")
+	require.InDelta(t, 15*time.Minute.Seconds(), time.Until(deadline).Seconds(), 2)
+
+	// Even a drain that keeps receiving bytes cannot restart its per-attempt
+	// budget: the parent total deadline remains the earlier bound.
+	attempt, closeAttempt := pkghttputil.NewUpstreamAttemptContext(detached, time.Hour)
+	defer closeAttempt()
+	require.NoError(t, attempt.Err())
+	attemptDeadline, ok := attempt.Deadline()
+	require.True(t, ok)
+	require.True(t, attemptDeadline.Equal(deadline), "the total bound must win over a longer drain interval")
+}
+
 func TestPlusDetachedAttemptsKeepFiniteClientDrain(t *testing.T) {
 	for _, path := range []string{"stream", "nonstream", "explicit"} {
 		t.Run(path, func(t *testing.T) {

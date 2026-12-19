@@ -367,6 +367,7 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 	var pendingRouteBytes int64
 	var routeErr error
 	var providerErr error
+	var sawDone bool
 	usageIncomplete := false
 	refusalDetector := newOpenAIChatSilentRefusalDetector(requestBodyLen)
 	var terminal openAIRawStreamTerminalState
@@ -411,15 +412,15 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 	}
 
 	var acceptance openAIChatTakeoverAcceptance
-	for scanner.Scan() {
-		line := scanner.Text()
+	handleLine := func(line string) {
 		refusalDetector.ObserveSSELine(line)
 		if payload, ok := extractOpenAISSEDataLine(line); ok {
 			trimmedPayload := strings.TrimSpace(payload)
+			sawDone = trimmedPayload == "[DONE]"
 			if trimmedPayload != "[DONE]" {
 				if err := ccExplicitUpstreamError([]byte(trimmedPayload)); err != nil {
 					providerErr = err
-					break
+					return
 				}
 			}
 			terminal.ObserveDataLine(trimmedPayload)
@@ -436,7 +437,7 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 					if !gjson.Get(payload, "error").Exists() && acceptance.observe(&chunk, usage) {
 						routeErr = commitOpenAISessionTakeover(c.Request.Context())
 						if routeErr != nil {
-							break
+							return
 						}
 					}
 				}
@@ -447,16 +448,37 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 
 		writeLine(line)
 		if routeErr != nil {
-			break
+			return
 		}
 		if line == "" {
 			if !clientDisconnected && clientOutputStarted {
 				c.Writer.Flush()
 			}
-			continue
+			return
 		}
 		if !clientDisconnected && clientOutputStarted {
 			c.Writer.Flush()
+		}
+	}
+
+	scanErr := s.readChatStreamLines(c.Request.Context(), scanner, &clientDisconnected, func(line string) bool {
+		handleLine(line)
+		return routeErr != nil || providerErr != nil || (clientDisconnected && sawDone)
+	})
+	if errors.Is(scanErr, errAnthropicNativeStreamIdle) {
+		_ = resp.Body.Close()
+		if terminal.Terminated() {
+			// A terminal arrived before the upstream kept the connection open.
+			scanErr = nil
+		} else if !clientDisconnected {
+			logger.L().Warn("openai chat_completions raw: data interval timeout",
+				zap.String("request_id", requestID),
+				zap.String("model", originalModel),
+				zap.Duration("interval", anthropicNativeStreamInterval(s.cfg)),
+			)
+			if s.rateLimitService != nil && c.Request != nil {
+				s.rateLimitService.HandleStreamTimeout(c.Request.Context(), account, originalModel)
+			}
 		}
 	}
 
@@ -499,8 +521,8 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 		}
 		return resultWithUsage(), errors.New("stream usage incomplete: upstream error envelope")
 	}
-	scanErr := scanner.Err()
-	if scanErr != nil && !errors.Is(scanErr, context.Canceled) && !errors.Is(scanErr, context.DeadlineExceeded) {
+	if scanErr != nil && !errors.Is(scanErr, context.Canceled) && !errors.Is(scanErr, context.DeadlineExceeded) &&
+		!errors.Is(scanErr, errAnthropicNativeStreamIdle) {
 		logger.L().Warn("openai chat_completions raw: stream read error",
 			zap.Error(scanErr),
 			zap.String("request_id", requestID),

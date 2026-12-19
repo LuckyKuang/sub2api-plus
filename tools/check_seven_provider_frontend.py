@@ -178,6 +178,35 @@ REQUIRED = {
           for kind in ("connectivity", "quality") for mode in ("single", "batch")
           for outcome in ("success", "failure")),
     ),
+    "src/components/admin/usage/__tests__/UsageCleanupPreview.spec.ts": (
+        "usage cleanup effective scope previews and submits the same edited supported scope while retaining an absent model suggestion",
+        "usage cleanup effective scope does not dispatch when the dialog or confirmation is cancelled",
+    ),
+    "src/components/admin/usage/__tests__/UsageFilters.spec.ts": (
+        "UsageFilters — collapsed advanced filters disclose their count counts only cleanup-supported advanced fields, including zero billing type",
+    ),
+    "src/components/admin/usage/__tests__/UsageTable.spec.ts": (
+        "admin UsageTable tooltip classifies legacy Gemini tier audit rows 'gemini-4-neon-high' -> 'gemini-4-neon-low'",
+        "admin UsageTable tooltip classifies legacy Gemini tier audit rows 'gemini-4-neon-xhigh' -> 'gemini-4-neon'",
+    ),
+    "src/views/__tests__/KeyUsageView.spec.ts": (
+        "KeyUsageView daily detail stops scheduling frames on unmount 'before the first frame'",
+        "KeyUsageView daily detail does not schedule a frame when unmounted after the outer tick but before the inner tick",
+    ),
+    "src/views/user/__tests__/KeysView.spec.ts": (
+        *(f"user KeysView column settings imports a Composite key as '{app}' after choosing '{choice}'"
+          for choice, app in (("claudeCode", "claude"), ("codexHttp", "codex"), ("geminiCli", "gemini"))),
+        "user KeysView column settings does not dispatch a cancelled Composite import or reuse its stale key for another row",
+    ),
+    "src/utils/__tests__/ccswitchImport.spec.ts": (
+        "ccswitchImport utils maps a Composite key selected as 'codex-http' to 'codex' without enabling WebSocket",
+    ),
+    "src/__tests__/pwaManifest.spec.ts": (
+        "PWA manifest contract links the manifest and keeps all same-site routes in standalone scope with Plus branding",
+    ),
+    "src/router/__tests__/payment-result-title.spec.ts": (
+        "/payment/result browser title uses a neutral title key while preserving the public result route",
+    ),
 }
 
 

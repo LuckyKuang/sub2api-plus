@@ -1206,7 +1206,7 @@ func groupCodexModelSupportsImageInput(
 			return false
 		}
 	}
-	if platform != PlatformOllamaCloud && platform != PlatformOpenAI && platform != PlatformGrok && platform != PlatformDeepseek {
+	if platform != PlatformOllamaCloud && platform != PlatformOpenAI && platform != PlatformGrok && platform != PlatformDeepseek && platform != PlatformAnthropic {
 		return false
 	}
 
@@ -1376,6 +1376,20 @@ func accountCodexModelSupportsImageInput(account *Account, upstreamModel string)
 		// Compatible model lists often omit modalities. Preserve the known GPT
 		// fallback unless a synced snapshot above explicitly narrows it.
 		return true
+	case PlatformAnthropic:
+		// Explicit declarations and synced modalities outrank name inference.
+		// Anthropic-compatible hosts may serve non-Claude models, so only a
+		// strict Claude name (including Bedrock cross-region profiles) falls
+		// back to image support. This does not alter general model detection.
+		if accountDeclaresImageInputModel(account, upstreamModel) {
+			return true
+		}
+		if metadata, ok := account.GetUpstreamModelMetadata(upstreamModel); ok {
+			if modalities := normalizeCodexInputModalities(metadata.InputModalities); len(modalities) > 0 {
+				return stringSliceContains(modalities, "image")
+			}
+		}
+		return isClaudeCodexImageInputFallbackModel(upstreamModel)
 	case PlatformGrok:
 		if !isOfficialGrokCodexBaseURL(account.GetGrokBaseURL()) {
 			return false
@@ -1385,6 +1399,29 @@ func accountCodexModelSupportsImageInput(account *Account, upstreamModel string)
 	default:
 		return false
 	}
+}
+
+func isClaudeCodexImageInputFallbackModel(modelID string) bool {
+	normalized := strings.ToLower(strings.TrimSpace(modelID))
+	for {
+		previous := normalized
+		for _, prefix := range []string{"models/", "anthropic/", "claude/", "anthropic."} {
+			if strings.HasPrefix(normalized, prefix) {
+				normalized = strings.TrimPrefix(normalized, prefix)
+				break
+			}
+		}
+		for _, prefix := range bedrockCrossRegionPrefixes {
+			if strings.HasPrefix(normalized, prefix) {
+				normalized = strings.TrimPrefix(normalized, prefix)
+				break
+			}
+		}
+		if normalized == previous {
+			break
+		}
+	}
+	return strings.HasPrefix(normalized, "claude-") && len(normalized) > len("claude-")
 }
 
 func isOfficialOpenAICodexAccount(account *Account) bool {

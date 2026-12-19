@@ -2932,7 +2932,13 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 	cyberBlockedThisConn := false
 	cyberBlockPendingAfterFailover := false
 	var cyberTurnBodiesMu sync.Mutex
-	cyberTurnBodies := map[int][]byte{1: append([]byte(nil), firstMessage...)}
+	cyberTurnBodies := make(map[int][]byte)
+	resetCyberTurnBodies := func(firstPayload []byte) {
+		cyberTurnBodiesMu.Lock()
+		clear(cyberTurnBodies)
+		cyberTurnBodies[1] = append([]byte(nil), firstPayload...)
+		cyberTurnBodiesMu.Unlock()
+	}
 	setCyberTurnBody := func(turn int, payload []byte) {
 		cyberTurnBodiesMu.Lock()
 		cyberTurnBodies[turn] = append([]byte(nil), payload...)
@@ -3937,6 +3943,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				turnBillingAPIKey := turnBillingAPIKeys.forTurn(turn, apiKey)
 				turnPricingSnapshot := turnPricing.snapshotForTurn(turn)
 				cyberBlocked := service.GetOpsCyberPolicy(c) != nil
+				nativeV2 := service.HasCompactionTriggerInInput(cyberBlockBody)
 				h.submitOpenAIUsageRecordTask(usageObservationCtx, result, func(taskCtx context.Context) {
 					if err := h.gatewayService.RecordUsage(taskCtx, &service.OpenAIRecordUsageInput{
 						PricingSnapshot:    turnPricingSnapshot,
@@ -3955,6 +3962,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 						QuotaPlatform:      quotaPlatform,
 						SessionID:          sessionID,
 						ChannelUsageFields: turnUsageFields,
+						NativeCompactionV2: nativeV2,
 						PricingAt:          turnRecordPricingAt,
 						CyberBlocked:       cyberBlocked,
 					}); err != nil {
@@ -3976,6 +3984,9 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		}
 
 		for {
+			// Every proxy attempt starts again at turn 1. A failover continuation
+			// must not inherit bodies or compaction markers from the prior attempt.
+			resetCyberTurnBodies(wsFirstMessage)
 			if err := prepareAttemptInflight(account, wsFirstMessage); err != nil {
 				reqLog.Info("openai.websocket_retry_inflight_reservation_rejected", zap.Int64("account_id", account.ID), zap.Error(err))
 				closeOpenAIClientWS(wsConn, coderws.StatusPolicyViolation, "billing check failed")
@@ -5414,6 +5425,11 @@ func (h *OpenAIGatewayHandler) recordCyberPolicyIfMarked(c *gin.Context, apiKey 
 	// 提前拍成标量，避免在下方 goroutine 内访问 gin.Context。
 	sessionID := service.ExtractClientSessionID(c)
 	nativeCompactionV2 := service.IsOpenAINativeCompactionV2(c)
+	if len(cyberBlockBody) > 0 {
+		// WS reuses one gin context across turns; the current body, not the
+		// first turn's marker, defines native compaction for logging and billing.
+		nativeCompactionV2 = service.HasCompactionTriggerInInput(cyberBlockBody)
+	}
 	upstreamModel := strings.TrimSpace(c.GetString(service.OpsUpstreamModelKey))
 	pricingAt := service.RequestPricingAtFromContext(requestCtx)
 	apiKeyPrefix := ""

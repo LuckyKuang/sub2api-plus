@@ -19,6 +19,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
 	"github.com/stretchr/testify/require"
+	"github.com/tidwall/gjson"
 )
 
 // Requirements: official Codex 1b6e0d8145 default_client::default_headers and
@@ -363,5 +364,68 @@ func TestCodexTransportDisabledBridgeRejectsOpaqueContinuation(t *testing.T) {
 			require.Equal(t, want, audits.Load(), "follow-up ingress is audited before the transport decision")
 			require.Nil(t, svc.openaiWSPool, "must not even create a WS pool")
 		})
+	}
+}
+
+// docs/protocols/OPENAI_RESPONSES.md requires both IDs to follow the actual
+// outbound transport. Exercise each HTTP ingress path with a successful upgrade,
+// a rejected dial (one HTTP fallback), and HTTP alone. Never replay a WS send,
+// rewrite an unrelated ID, or mutate the source used by another attempt.
+func TestCodexAdditionalToolsIDsFollowOutboundTransport(t *testing.T) {
+	const input = `{"model":"gpt-5.5","stream":true,"instructions":"test","input":[{"type":"additional_tools","id":"` + testCodexAdditionalToolsUUIDID + `","tools":[{"type":"function","name":"lookup","parameters":{"type":"object"}}]},{"type":"item_reference","id":"` + testCodexAdditionalToolsUUIDID + `"},{"type":"item_reference","id":"opaque"},{"role":"user","content":"hi"}]}`
+	const done = `{"type":"response.completed","response":{"id":"resp_ok","status":"completed","output":[],"usage":{"input_tokens":1,"output_tokens":1}}}`
+	for _, mode := range []string{"transform", "passthrough"} {
+		for _, route := range []string{"upgrade", "fallback", "http"} {
+			t.Run(mode+"/"+route, func(t *testing.T) {
+				cfg := codexTransportTestConfig()
+				settings := &SettingService{settingRepo: &openAIIdentitySettingRepoStub{values: map[string]string{}}}
+				settings.storeCodexTransportSettings(CodexTransportSettings{WSEnabled: true, HTTPWSEnabled: route != "http"})
+				conn := &openAIWSCaptureConn{events: [][]byte{[]byte(done)}}
+				dialer := &openAIWSCaptureDialer{conn: conn}
+				rejected := &openAIWSAlwaysFailDialer{}
+				pool := newOpenAIWSConnPool(cfg)
+				t.Cleanup(pool.Close)
+				if route == "fallback" {
+					pool.setClientDialerForTest(rejected)
+				} else {
+					pool.setClientDialerForTest(dialer)
+				}
+				httpUpstream := &httpUpstreamRecorder{resp: &http.Response{
+					StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"text/event-stream"}},
+					Body: io.NopCloser(strings.NewReader("data: " + done + "\n\n")),
+				}}
+				svc := &OpenAIGatewayService{
+					cfg: cfg, settingService: settings, httpUpstream: httpUpstream, cache: &stubGatewayCache{},
+					openaiWSResolver: NewOpenAIWSProtocolResolver(cfg), openaiWSPool: pool, toolCorrector: NewCodexToolCorrector(),
+				}
+				account := newOpenAIOAuthNamespaceTestAccount()
+				account.Extra = map[string]any{"openai_oauth_responses_websockets_v2_enabled": true, "openai_passthrough": mode == "passthrough"}
+				body := []byte(input)
+				c := newOpenAIRejectedFieldTestContext(body)
+				SetOpenAIClientTransport(c, OpenAIClientTransportHTTP)
+				_, err := svc.Forward(context.Background(), c, account, body)
+				require.NoError(t, err)
+				require.Equal(t, input, string(body))
+				wantID, sent := testCodexAdditionalToolsCompactID, httpUpstream.lastBody
+				if route == "upgrade" {
+					require.Empty(t, httpUpstream.requests)
+					require.Len(t, conn.writes, 1)
+					wantID = testCodexAdditionalToolsUUIDID
+					sent, err = json.Marshal(conn.writes[0])
+					require.NoError(t, err)
+				} else {
+					require.Empty(t, conn.writes)
+					require.Len(t, httpUpstream.requests, 1)
+					if route == "fallback" {
+						require.Positive(t, rejected.DialCount())
+					} else {
+						require.Zero(t, dialer.DialCount())
+					}
+				}
+				require.Equal(t, wantID, gjson.GetBytes(sent, "input.0.id").String())
+				require.Equal(t, wantID, gjson.GetBytes(sent, "input.1.id").String())
+				require.Equal(t, "opaque", gjson.GetBytes(sent, "input.2.id").String())
+			})
+		}
 	}
 }

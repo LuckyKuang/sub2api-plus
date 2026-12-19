@@ -27,6 +27,23 @@ for each `response.create` turn. Retries reuse the active turn's deadline.
 A timed-out turn closes the Responses WebSocket. A Live sideband connection is
 one gateway request and uses the total request deadline.
 
+Accepted Anthropic non-stream Messages, Chat Completions and Responses attempts
+use an independent settlement context after client disconnect. The existing
+15-minute total bound and the per-attempt drain budget both apply; the latter
+uses the positive `gateway.stream_data_interval_timeout` or 180 seconds when
+idle detection is disabled. Traffic cannot restart either budget. The v0.2.30
+sync does not add `gateway.non_stream_client_disconnect_timeout`. A gateway
+ingress deadline remains neutral for disconnect-risk accounting while observed
+usage on an already sent attempt remains eligible for settlement.
+
+Raw Chat streams and Responses or Messages backed by Chat observe client
+cancellation even when the upstream is silent. The gateway stops writing to
+the client and continues to collect usage on the accepted attempt. The
+configured positive stream data interval still limits the gap between reads.
+With the idle timer disabled, a 180-second read interval applies only after
+disconnect. A stalled drain releases the upstream and retains partial usage
+without counting an upstream timeout or starting a new attempt.
+
 Preserve the public authority in the upstream `Host`, as shown in
 [Edge and HTTP Ingress Security](../deploy/EDGE_SECURITY.md). For requests whose
 `Host` does not yield a DNS name, the gateway can use a single

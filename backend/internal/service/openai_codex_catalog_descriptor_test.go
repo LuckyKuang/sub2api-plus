@@ -55,6 +55,24 @@ func TestConfiguredCodexDescriptorsFollowOfficialCatalog(t *testing.T) {
 	}
 }
 
+func TestCompiledCodexVersionSatisfiesEveryCatalogMinimum(t *testing.T) {
+	for _, slug := range openai.CodexModelCatalogSlugs() {
+		t.Run(slug, func(t *testing.T) {
+			official, ok := openai.CodexModelCatalogMetadata(slug)
+			require.True(t, ok)
+			var metadata struct {
+				MinimalClient string `json:"minimal_client_version"`
+			}
+			require.NoError(t, json.Unmarshal(official, &metadata))
+			if metadata.MinimalClient == "" {
+				return
+			}
+			require.GreaterOrEqual(t, CompareVersions(codexCLIVersion, metadata.MinimalClient), 0,
+				"compiled Codex %s must satisfy the official %s minimum %s", codexCLIVersion, slug, metadata.MinimalClient)
+		})
+	}
+}
+
 // The reviewed descriptor must win over the historical Plus override: sol moved
 // from 272k to 500k upstream, so a stale local constant would silently downgrade
 // the window the client negotiates.

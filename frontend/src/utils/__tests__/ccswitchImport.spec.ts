@@ -116,6 +116,37 @@ describe('ccswitchImport utils', () => {
     expect(params.has('config')).toBe(false)
   })
 
+  it.each([
+    { clientType: 'claude' as const, app: 'claude', endpoint: 'https://api.example.com/' },
+    { clientType: 'codex-http' as const, app: 'codex', endpoint: 'https://api.example.com' },
+    { clientType: 'codex-websocket' as const, app: 'codex', endpoint: 'https://api.example.com' },
+    { clientType: 'gemini' as const, app: 'gemini', endpoint: 'https://api.example.com/' },
+  ])('maps a Composite key selected as $clientType to $app without enabling WebSocket', ({ clientType, app, endpoint }) => {
+    const params = paramsFromDeeplink(
+      buildCcSwitchImportDeeplink({
+        ...baseInput,
+        baseUrl: 'https://api.example.com/',
+        platform: 'composite',
+        clientType,
+      }),
+    )
+
+    expect(params.get('app')).toBe(app)
+    expect(params.get('endpoint')).toBe(endpoint)
+    if (app === 'codex') {
+      expect(params.get('model')).toBe(OPENAI_CC_SWITCH_CODEX_MODEL)
+      const { config } = JSON.parse(atob(params.get('config') || '')) as { config: string }
+      expect(config).toContain('base_url = "https://api.example.com"')
+      expect(config).toContain(`model = "${OPENAI_CC_SWITCH_CODEX_MODEL}"`)
+      expect(config).toContain('wire_api = "responses"')
+      expect(config).toContain('\nsupports_websockets = false\n')
+      expect(config).toContain('experimental_bearer_token = "sk-test"')
+    } else {
+      expect(params.has('model')).toBe(false)
+      expect(params.has('config')).toBe(false)
+    }
+  })
+
   it('keeps Antigravity imports on the selected client endpoint without a model parameter', () => {
     const params = paramsFromDeeplink(
       buildCcSwitchImportDeeplink({
@@ -151,7 +182,7 @@ describe('CC Switch usage script', () => {
   })
 
   it('works against the endpoint every platform import stores', () => {
-    for (const platform of ['anthropic', 'openai', 'grok', 'gemini'] as GroupPlatform[]) {
+    for (const platform of ['anthropic', 'openai', 'grok', 'gemini', 'composite'] as GroupPlatform[]) {
       const endpoint = paramsFromDeeplink(
         buildCcSwitchImportDeeplink({
           baseUrl: 'https://api.example.com',

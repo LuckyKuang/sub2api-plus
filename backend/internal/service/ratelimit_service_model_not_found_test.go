@@ -28,6 +28,11 @@ type modelNotFoundAccountRepoStub struct {
 	modelRateLimitErr   error
 }
 
+func (r *modelNotFoundAccountRepoStub) SetCredentialModelRateLimitIfUnchanged(ctx context.Context, owner *Account, scope string, resetAt time.Time, reason string) (bool, error) {
+	err := r.SetModelRateLimit(ctx, owner.ID, scope, resetAt, reason)
+	return err == nil, err
+}
+
 func (r *modelNotFoundAccountRepoStub) SetTempUnschedulable(ctx context.Context, id int64, until time.Time, reason string) error {
 	r.tempCalls++
 	return nil

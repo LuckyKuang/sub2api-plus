@@ -203,6 +203,7 @@ type FailoverState struct {
 	LastFailoverErr       *service.UpstreamFailoverError
 	ForceCacheBilling     bool
 	hasBoundSession       bool
+	boundAccountID        int64
 
 	// profitVetoedAccountIDs 记录被分组利润门终检否决的账号，是 FailedAccountIDs
 	// 的子集。之所以单独维护：HandleSelectionExhausted 的 503 退避分支会清空
@@ -223,6 +224,24 @@ func NewFailoverState(maxSwitches int, hasBoundSession bool) *FailoverState {
 		hasBoundSession:        hasBoundSession,
 		profitVetoedAccountIDs: make(map[int64]struct{}),
 	}
+}
+
+// SetBoundAccountID snapshots the request's original sticky owner before the
+// failover loop replaces its local bound-account variable.
+func (s *FailoverState) SetBoundAccountID(accountID int64) {
+	if s != nil && s.hasBoundSession && accountID > 0 && s.boundAccountID == 0 {
+		s.boundAccountID = accountID
+	}
+}
+
+// ForceCacheBillingFor preserves cache forcing for different final accounts,
+// but not when A -> B -> A returns to the original bound owner whose upstream
+// usage already reflects its own cache classification.
+func (s *FailoverState) ForceCacheBillingFor(accountID int64) bool {
+	if s == nil || !s.ForceCacheBilling {
+		return false
+	}
+	return s.boundAccountID == 0 || accountID != s.boundAccountID
 }
 
 // RecordProfitVeto 记录一次分组利润门终检否决：把账号加入排除列表（同时登记到
@@ -285,6 +304,9 @@ func (s *FailoverState) HandleFailoverError(
 	retryCount := s.SameAccountRetryCount[accountID]
 	sameAccountRetry := sameAccountRetryAllowed(failoverErr, retryCount, retryLimit)
 	if needForceCacheBilling(s.hasBoundSession, failoverErr, sameAccountRetry) {
+		if boundID, ok := service.PrefetchedStickyAccountIDFromContext(ctx); ok {
+			s.SetBoundAccountID(boundID)
+		}
 		s.ForceCacheBilling = true
 	}
 

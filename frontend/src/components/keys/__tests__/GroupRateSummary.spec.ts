@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { routerKey } from 'vue-router'
 import { mount } from '@vue/test-utils'
 import GroupRateSummary from '../GroupRateSummary.vue'
 import { group, offer, rateQuote } from '@/components/channels/__tests__/catalogFixtures'
@@ -15,7 +16,10 @@ describe('API key group rates', () => {
         { platform: 'grok', billing_unit: 'image', default_quote: rateQuote(0), rate_min: 0, rate_max: 0, model_count: 1, has_model_exceptions: false }
       ]
     } })
-    const w = mount(GroupRateSummary, { props: { group: catalog } })
+    const w = mount(GroupRateSummary, {
+      props: { group: catalog },
+      global: { provide: { [routerKey as symbol]: { push: vi.fn() } } }
+    })
     expect(w.get('[data-rate-entry="openai:token"]').text()).toContain('×7')
     expect(w.get('[data-rate-entry="openai:token"]').text()).toContain('×0–×9')
     expect(w.get('[data-rate-entry="grok:image"]').text()).toContain('×0')

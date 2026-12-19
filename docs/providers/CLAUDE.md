@@ -55,6 +55,16 @@ through, and recognized sibling content remains auditable under the shared
 In standard Messages and token-counting forwarding, the billing attribution
 block uses the selected Claude User-Agent's version and declared entrypoint.
 See [Outbound Identity](../OUTBOUND_IDENTITY.md#outbound-paths-and-invariants).
+Anthropic Vertex service-account `count_tokens` requests return
+`404 not_found_error` after the original audit and applicable Claude 5.5
+validation, before token acquisition or dispatch. Invalid Claude 5.5 parameters
+still return `400`; Gemini service accounts keep their existing path.
+
+For Chat Completions forwarded to a mapped Claude model through an Anthropic API
+key, a valid session header and gateway key ID derive a stable fallback
+`metadata.user_id`. Explicit `X-Claude-Code-Session-Id` or valid
+`metadata.user_id` takes precedence. Missing session/key values, OAuth accounts
+and unrelated models receive no synthesized identifier.
 
 ## Interrupted compatibility streams
 
@@ -65,10 +75,13 @@ disconnected drain uses a 180-second read-interval bound. Plus retains semantic
 first/last-token timing and marks client-disconnected usage incomplete.
 
 For a connected client, upstream timeout, read error or missing terminal event
-returns a protocol error instead of a fabricated successful completion. Observed
-partial usage remains billable through the existing idempotent Plus path. An
-upstream SSE error can trigger account failover only before downstream output is
-committed, retaining the existing trusted identity and ingress audit contracts.
+returns a protocol error instead of a fabricated successful completion. An
+OpenAI-backed `/v1/messages` stream that has already emitted partial output
+receives exactly one Anthropic SSE `error`; a disconnected client receives no
+further writes. Observed partial usage remains billable through the existing
+idempotent Plus path. An upstream SSE error can trigger account failover only
+before downstream output is committed, retaining the existing trusted identity
+and ingress audit contracts.
 
 ## Native reset-credit status
 
@@ -187,8 +200,12 @@ the same operation instead of creating another claim.
 ## Compaction cache and search compatibility
 
 Claude Code compaction keeps matching ephemeral cache breakpoints in the
-5-minute class. The account usage view can estimate OAuth and setup-token
-window cost from recorded demand. In the Claude Messages bridge, a Codex
-model with native search-tool support receives ToolSearch declarations in
+5-minute class when the recognized prompt is in the final user message,
+alongside tool results, or in a subsequent system message as text or a top-level
+text block. An older prompt before a later user turn and unrelated system text
+keep the ordinary one-hour policy. The account usage view can estimate OAuth and
+setup-token window cost from recorded demand. In the Claude Messages bridge,
+a Codex model with native search-tool support receives ToolSearch declarations in
 the provider's native format, and web search result blocks carry available
-source links.
+source links. Anthropic-to-Chat conversion omits reviewed server-tool types
+while preserving client tools, including client tools without an input schema.

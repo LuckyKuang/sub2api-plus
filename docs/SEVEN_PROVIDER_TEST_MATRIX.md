@@ -5,6 +5,88 @@ Current macOS validation and deployment use Colima Docker under
 Containers results below describe their historical runs and are not current
 runtime instructions or proof for a changed source tree.
 
+## v0.2.30 selective import requirements
+
+- Preserve all seven official-agent baselines and the Codex `rust-v0.177.4`
+  source/identity/catalog contract. `TestCompiledCodexVersionSatisfiesEveryCatalogMinimum`
+  checks the compiled version against every pinned descriptor without clamping a
+  valid manual pin; retired synchronization settings remain inert.
+- Official Anthropic/OpenAI API-key connection tests use standard probe payloads
+  only on exact official hosts. `TestOfficialAPIKeyProbesFinalWire`,
+  `TestOfficialOpenAIProbeRejectsCodexIdentityCandidatesAtomically` and
+  `TestOfficialOpenAIChatProbeRejectsCodexIdentity` verify final authentication
+  and identity declarations for Responses and Chat probes while OAuth, relay and
+  lookalike paths retain their existing behavior.
+- Protocol conversion keeps native WS `additional_tools` IDs stable and compacts
+  OAuth HTTP/WS-to-HTTP requests together. `TestOpenAIWSCompatibilityKeepsAdditionalToolsIDs`
+  and `TestOpenAIWSHTTPBridgeCompactsAdditionalToolsIDsForOAuth` cover native
+  frames, the bridge and API-key controls. `TestCodexAdditionalToolsIDsFollowOutboundTransport`
+  captures upgraded requests, direct HTTP and pre-submit fallback for both
+  passthrough and transformed requests. `TestCodex62SystemAndDefaultPrefixFinalWire`
+  and `TestCodexUserFirstHistoryWithGuidance` pin in-place system rewriting,
+  ordered prefix insertion and suppression with later guidance.
+- `TestForwardResponses_ChatFallbackRecordsSerializedReasoningEffort` and the
+  reasoning-policy suite verify latest recognized `configuration_update`
+  handling, requested-versus-actual effort and serialized Chat fallback.
+- `TestInbandTempRuleUsesExplicitStatusErrorFieldsAndCredentialFence`,
+  `TestInbandBuiltInStatusRulesFenceServingCredential`,
+  `TestInbandBuiltInStatusIgnoresOutputKeywords`,
+  `TestInbandWSRulePathsRejectRotatedGrant`,
+  `TestInbandModelTempRuleUsesCredentialFencedModelWrite`,
+  `TestInbandTempRuleNeverFallsBackToUnfencedWrites` and
+  `TestInbandTempRulePoolModeRequiresCustomErrorCodes` require explicit 400–599
+  status/error-field matching, credential-generation conditional writes and the
+  existing pool-mode guard for account- and model-scoped rules. The PostgreSQL
+  `TestCredentialModelRateLimitMutationFencesOwnerAndPublishesOutbox` verifies
+  stale-owner rejection, atomic outbox publication and snapshot eviction.
+- `TestChatIdleDisconnectDrainsWithoutUpstreamPenalty` covers raw Chat and
+  both Chat-backed adapters before output, with late usage, and with an idle
+  timer disabled. Only connected stalls may penalize the provider.
+- `TestForwardAsAnthropicInterruptedAfterPartialOutputWritesOneSSEError` and the
+  client-cancel/idle cases require one visible Anthropic SSE error after partial
+  output, no replay, no synthetic success and no write after client disconnect.
+  The existing drain contract retains the 15-minute total and per-attempt budgets.
+- `TestGeminiCatalogSkipsMappedAccounts`, `TestGeminiSubsecondRetryHints`,
+  `TestGeminiSubsecondHintDispatchUsesCredentialFenceBeforeLegacySecondsParser`,
+  `TestGeminiAIStudioHintScopeAndOwnerWrite`,
+  `TestClaudeBillingMarkerRemovalIsLeadingAndSinglePass`,
+  `TestAntigravityGeminiBillingMarkerSinglePass`,
+  `TestAntigravityRepeatedBillingMarkerOnResponsesWire` and
+  `TestGeminiTierAuditEquivalenceIsExact` pin catalog eligibility, scoped retry
+  hints and their credential-fenced dispatch, single-pass marker removal and
+  exact tier/base audit equivalence.
+- `TestZhipuQuotaTeamAndPersonalWireAuthentication`,
+  `TestParseZhipuQuotaResetTimeBoundaries`,
+  `TestZhipuStatedResetUsesConditionalOwnerWriteAndNotifyOrder`,
+  `TestKimiOverloadShortCooldownAndForbiddenCases`,
+  `TestClineDiscoveryEmptyPrimaryCatalog` and
+  `TestClineRecommendedModelsMergeFailureAndCustomRelay` cover provider-specific
+  quota/overload handling, owner fencing, notification order, supplemental
+  discovery failure and custom-relay zero-call behavior.
+- `TestCleanJSONSchemaStableAllOfRequired` checks ordered schema merging
+  with and without a parent `required` list.
+- `TestBalanceTransitionUsesCommittedQuantizedGeneralDeduction` and
+  `TestForceCacheBillingForFinalBoundAccount` verify exact-threshold/replay
+  behavior and A→B→A cache classification. WS per-turn compaction and
+  transport-aware binding use the existing snapshot/session suites plus the
+  current-turn replay regression.
+  `TestLegacySchedulingRejectedWSKeepsHTTPBindingAndTTL`,
+  `TestLegacySchedulingSnapshotLossDuringAcquisitionReleasesWithoutRebind`,
+  `TestLegacySchedulingStickyWaitPlanRejectsHydratedTransportLoss`,
+  `TestLegacySchedulingStickyWaitTransportLossAllowsEligibleRebind`,
+  `TestLegacySchedulingStickyAcquireTransportLossAllowsEligibleRebind` and
+  `TestLegacySchedulingFallbackWaitSkipsTransportLostCandidate` cover
+  batch/non-batch acquisition, sticky wait/acquire transport loss, preservation
+  of HTTP affinity and TTL, eligible rebind and fallback-wait candidate skipping.
+  `TestChatToResponsesStreamTerminalOutputPreservesRefusalToolOrder` keeps
+  terminal output positions aligned with streamed item indexes.
+- `TestProviderFilesBlockingAuditPreventsAllDownstreamSideEffects` and the route
+  uniqueness regression cover all five Files operations. Both deferred video PRs
+  remain absent, including the upstream `/files` audit exemption.
+- Frontend Vitest covers cleanup scope/cancellation, neutral payment title, PWA
+  manifest, key animation teardown and Composite CC Switch clients. The independent
+  Chromium layout suite remains required for shared dialog/dropdown changes.
+
 ## v0.2.29 import and subsequent Codex patch requirements
 
 - Manually selected Codex `rust-v0.177.4`: owner/global/default precedence,

@@ -457,6 +457,15 @@ Live controller renewal-failure paths and actual close frames/socket termination
 are exercised by
 `backend/internal/service/openai_live_lease_loss_wire_test.go`.
 
+## CC Switch client import
+
+A Composite key can be imported into CC Switch as Claude Code, Codex over HTTP
+or Gemini CLI. The selected client determines the CC Switch app and endpoint
+format; Composite Codex always uses HTTP and sets `supports_websockets=false`.
+Native OpenAI keys retain their separate HTTP/WebSocket transport choices.
+Cancelling the client dialog or switching rows dispatches no import and cannot
+reuse a stale key. Aggregate-key binding modes keep the existing Use Key guide.
+
 ## Admin Workflows
 
 - Group create/update accepts `billing_rate_policy`; omission on update preserves

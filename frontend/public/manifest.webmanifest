@@ -1,0 +1,14 @@
+{
+  "name": "Sub2API Plus",
+  "short_name": "Sub2API Plus",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

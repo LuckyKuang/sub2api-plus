@@ -4,7 +4,10 @@ Validation is tiered by exact candidate scope. Ordinary pull requests classify
 the impact and run the selected container checks. Release-candidate branches
 (`release/*`, excluding `release/finalize-*`) run the complete matrix, and
 pushes to `main` do not repeat either matrix. The local `submit-pr` proof remains
-required; CI success is not local proof.
+required even when CI passes. The proof binds the validated base and head. If GitHub still
+reports the previous head after a push, the [submission tool](../skills/push-cli/references/push-cli.md)
+can briefly recheck the same open PR. A mismatch never authorizes proof or
+status publication.
 
 ## Maintained check definitions
 

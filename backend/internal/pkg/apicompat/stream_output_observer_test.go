@@ -205,7 +205,7 @@ func TestChatCompatibilityStreamsPreserveRefusalAndLegacyFunctionCall(t *testing
 			&ChatCompletionsChunk{Choices: []ChatChunkChoice{{Delta: ChatDelta{Refusal: &refusal}}}},
 			NewChatCompletionsToResponsesStreamState("model"),
 		)
-		require.True(t, responsesEventsContain(events, "response.output_text.delta", refusal))
+		require.True(t, responsesEventsContain(events, "response.refusal.delta", refusal))
 	})
 
 	t.Run("responses legacy function call", func(t *testing.T) {

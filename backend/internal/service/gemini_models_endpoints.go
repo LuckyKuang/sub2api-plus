@@ -167,6 +167,12 @@ func (s *GeminiMessagesCompatService) SelectAccountForModelsEndpoints(ctx contex
 	var selected *Account
 	for i := range accounts {
 		acc := &accounts[i]
+		// A mapped account's upstream catalog may contain models that its
+		// mapping intentionally does not publish. Only unmapped Gemini owners
+		// can supply the group's upstream catalog, regardless of priority.
+		if acc.Platform != PlatformGemini || len(acc.GetModelMapping()) != 0 {
+			continue
+		}
 		if selected == nil {
 			selected = acc
 			continue

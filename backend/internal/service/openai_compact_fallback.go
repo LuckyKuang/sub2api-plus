@@ -71,11 +71,24 @@ func (s *OpenAIGatewayService) resolveOpenAICompactFallbackModel(account *Accoun
 	if fallback == "" {
 		return ""
 	}
+	if !accountServesGlobalOpenAICompactModel(account, fallback) {
+		return ""
+	}
 	resolved := strings.TrimSpace(resolveOpenAIAccountUpstreamModelForRequest(account, fallback, false))
 	if isRetiredOpenAISubscriptionModel(account, resolved) {
 		return ""
 	}
 	return resolved
+}
+
+// A global OpenAI model may be sent to a foreign-platform account only when
+// that account explicitly declares support for it. An empty mapping is an
+// allow-all client routing rule, not evidence that the upstream serves it.
+func accountServesGlobalOpenAICompactModel(account *Account, model string) bool {
+	if account == nil || account.IsOpenAI() {
+		return true
+	}
+	return len(account.GetModelMapping()) > 0 && account.IsModelSupported(model)
 }
 
 func isOpenAICompactModelFailure(statusCode int, upstreamMsg string, upstreamBody []byte) bool {

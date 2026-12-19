@@ -74,6 +74,26 @@ export function resolveCcSwitchImportConfig(
         endpoint: withoutTrailingSlashes(baseUrl),
         model: OPENAI_CC_SWITCH_CODEX_MODEL
       }
+    case 'composite':
+      // Composite serves Messages, Responses and Gemini routes; the selected
+      // client decides which CC Switch app receives the key.
+      if (clientType === 'gemini') {
+        return {
+          app: 'gemini',
+          endpoint: baseUrl
+        }
+      }
+      if (clientType === 'codex-http' || clientType === 'codex-websocket') {
+        return {
+          app: 'codex',
+          endpoint: withoutTrailingSlashes(baseUrl),
+          model: OPENAI_CC_SWITCH_CODEX_MODEL
+        }
+      }
+      return {
+        app: 'claude',
+        endpoint: baseUrl
+      }
     case 'gemini':
       return {
         app: 'gemini',
@@ -115,9 +135,12 @@ export function buildCcSwitchImportDeeplink(input: CcSwitchImportDeeplinkInput):
   if (config.app === 'codex') {
     // CC Switch's embedded-config import preserves provider auth and headers.
     // It deliberately leaves global [features] settings to the user.
-    const transport = input.clientType === 'codex-http' || input.clientType === 'codex-websocket'
-      ? `supports_websockets = ${input.clientType === 'codex-websocket'}\n`
-      : ''
+    let transport = ''
+    if (input.platform === 'composite') {
+      transport = 'supports_websockets = false\n'
+    } else if (input.clientType === 'codex-http' || input.clientType === 'codex-websocket') {
+      transport = `supports_websockets = ${input.clientType === 'codex-websocket'}\n`
+    }
     const codexConfig = `model_provider = "sub2api"
 model = ${JSON.stringify(config.model)}
 web_search = "live"

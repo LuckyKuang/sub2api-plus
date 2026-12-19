@@ -454,6 +454,113 @@ describe('user KeysView column settings', () => {
     }
   })
 
+  it.each([
+    { choice: 'claudeCode', app: 'claude' },
+    { choice: 'codexHttp', app: 'codex' },
+    { choice: 'geminiCli', app: 'gemini' },
+  ])('imports a Composite key as $app after choosing $choice', async ({ choice, app }) => {
+    listKeys.mockResolvedValueOnce({
+      items: [{ ...createApiKey(), group_id: 1, group: { id: 1, name: 'Composite group', platform: 'composite' } }],
+      total: 1,
+      page: 1,
+      page_size: 20,
+      pages: 1,
+    })
+    const wrapper = await mountView()
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+
+    try {
+      await openRowMenu(wrapper)
+      await getButtonByText(wrapper, 'keys.importToCcSwitch').trigger('click')
+      const dialog = wrapper.get('[role="dialog"]')
+      expect(dialog.text()).toContain('keys.ccsClientSelect.claudeCode')
+      expect(dialog.text()).toContain('keys.ccsClientSelect.codexHttp')
+      expect(dialog.text()).toContain('keys.ccsClientSelect.geminiCli')
+      expect(dialog.text()).not.toContain('keys.ccsClientSelect.codexWebSocket')
+      expect(open).not.toHaveBeenCalled()
+
+      await getButtonByText(wrapper, `keys.ccsClientSelect.${choice}`).trigger('click')
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+      expect(open).toHaveBeenCalledTimes(1)
+      expect(open).toHaveBeenCalledWith(expect.stringMatching(/^ccswitch:\/\/v1\/import\?/), '_self')
+      const params = new URL(open.mock.calls[0][0] as string).searchParams
+      expect(params.get('app')).toBe(app)
+      expect(params.get('endpoint')).toBe(window.location.origin)
+      expect(params.get('apiKey')).toBe('sk-test-key')
+      if (app === 'codex') {
+        expect(params.get('model')).toBe('gpt-6.1-sol')
+        const { config } = JSON.parse(atob(params.get('config') || '')) as { config: string }
+        expect(config).toContain('\nsupports_websockets = false\n')
+        expect(config).toContain(`base_url = "${window.location.origin}"`)
+        expect(config).toContain('wire_api = "responses"')
+      } else {
+        expect(params.has('config')).toBe(false)
+      }
+    } finally {
+      open.mockRestore()
+      wrapper.unmount()
+    }
+  })
+
+  it('does not dispatch a cancelled Composite import or reuse its stale key for another row', async () => {
+    const group = { id: 1, name: 'Composite group', platform: 'composite' as const }
+    listKeys.mockResolvedValueOnce({
+      items: [
+        { ...createApiKey(), id: 1, key: 'sk-first', group_id: 1, group },
+        { ...createApiKey(), id: 2, key: 'sk-second', group_id: 1, group },
+      ],
+      total: 2,
+      page: 1,
+      page_size: 20,
+      pages: 1,
+    })
+    const wrapper = await mountView()
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+
+    try {
+      await openRowMenu(wrapper, 0)
+      await getButtonByText(wrapper, 'keys.importToCcSwitch').trigger('click')
+      await wrapper.get('[data-test="close-dialog"]').trigger('click')
+      expect(open).not.toHaveBeenCalled()
+
+      await openRowMenu(wrapper, 1)
+      await getButtonByText(wrapper, 'keys.importToCcSwitch').trigger('click')
+      await getButtonByText(wrapper, 'keys.ccsClientSelect.claudeCode').trigger('click')
+      expect(open).toHaveBeenCalledTimes(1)
+      const params = new URL(open.mock.calls[0][0] as string).searchParams
+      expect(params.get('apiKey')).toBe('sk-second')
+    } finally {
+      open.mockRestore()
+      wrapper.unmount()
+    }
+  })
+
+  it.each(['all', 'custom'] as const)('preserves the Plus aggregate-key guide early return for %s binding', async (mode) => {
+    listKeys.mockResolvedValueOnce({
+      items: [{ ...createApiKey(), group_binding_mode: mode, group_id: null }],
+      total: 1,
+      page: 1,
+      page_size: 20,
+      pages: 1,
+    })
+    const wrapper = await mountView()
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+
+    try {
+      await openRowMenu(wrapper)
+      await getButtonByText(wrapper, 'keys.importToCcSwitch').trigger('click')
+      await flushPromises()
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+      const guide = wrapper.findComponent({ name: 'UseKeyModal' })
+      expect(guide.props('show')).toBe(true)
+      expect(guide.props('apiKey')).toBe('sk-test-key')
+      expect(open).not.toHaveBeenCalled()
+    } finally {
+      open.mockRestore()
+      wrapper.unmount()
+    }
+  })
+
   it('shows Test and Use Key before one more menu and opens the row test dialog', async () => {
     const wrapper = await mountView()
     const actions = wrapper.get('.table-actions').findAll('button')

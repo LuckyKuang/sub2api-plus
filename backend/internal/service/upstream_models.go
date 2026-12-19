@@ -20,6 +20,7 @@ import (
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/geminicli"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/outboundidentity"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/zcode"
+	"github.com/tidwall/gjson"
 )
 
 const (
@@ -939,6 +940,14 @@ func (s *AccountTestService) fetchUpstreamModelListWithRequest(ctx context.Conte
 		}
 		return nil, nil, observedOwner, observedRequest, newUpstreamModelSyncUpstreamError("Upstream model list response was not valid JSON", err)
 	}
+	if account.IsCline() && len(models) == 0 {
+		// A 200 error envelope is not a successful empty catalog.
+		catalog := gjson.ParseBytes(body)
+		if !catalog.IsArray() && !catalog.Get("data").IsArray() && !catalog.Get("models").IsArray() {
+			return nil, nil, observedOwner, observedRequest, newUpstreamModelSyncUpstreamError("Upstream returned no supported models", nil)
+		}
+	}
+	models = s.appendClineRecommendedModels(req, account, models)
 	if len(models) == 0 {
 		return nil, nil, observedOwner, observedRequest, newUpstreamModelSyncUpstreamError("Upstream returned no supported models", nil)
 	}

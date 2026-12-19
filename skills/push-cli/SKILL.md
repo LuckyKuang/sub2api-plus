@@ -55,7 +55,11 @@ head to be unchanged. It then pushes the exact head, creates or reuses one pull
 request to the default branch, reads back its exact base/head/profile/scope
 marker, and finally publishes the profile-specific
 `sub2api/local-validation=success`. Auto-merge may act immediately after
-success; no open-PR lookup follows that final mutation.
+success. No open-PR lookup follows that final mutation.
+
+An existing PR may briefly show the previous head after a push. Before
+updating its marker the CLI retries that read up to five times at three-second
+intervals. The same unique PR and validated base must remain in place.
 
 `release-cli finalize` alone invokes `submit-pr --profile
 release-finalization --tag <tag>`. That path requires the deterministic branch,

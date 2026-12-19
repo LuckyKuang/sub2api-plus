@@ -419,11 +419,31 @@ func upstreamModelsMatchForAudit(sentModel, responseModel string) bool {
 		return true
 	}
 
+	// Antigravity may report the exact base model for a Gemini tier variant.
+	// This equivalence is audit-only: raw declarations and response-model
+	// billing safeguards continue to use the unmodified names.
+	if isGeminiThinkingTierBaseResponse(sentModel, responseModel) {
+		return true
+	}
+
 	// xAI reports the runtime build ID for these supported public aliases.
 	// Canonicalize only for mismatch auditing; keep the raw response model for
 	// observability and for the separate response-model billing safeguards.
 	sentGrokModel := canonicalGrokBuildRuntimeModel(sentModel)
 	return sentGrokModel != "" && sentGrokModel == canonicalGrokBuildRuntimeModel(responseModel)
+}
+
+func isGeminiThinkingTierBaseResponse(sentModel, responseModel string) bool {
+	sent := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(sentModel)), "models/")
+	if !strings.HasPrefix(sent, "gemini-") {
+		return false
+	}
+	base, ok := trimGeminiThinkingTierSuffix(sent)
+	if !ok || base == "gemini" {
+		return false
+	}
+	response := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(responseModel)), "models/")
+	return response == base
 }
 
 func canonicalGrokBuildRuntimeModel(model string) string {

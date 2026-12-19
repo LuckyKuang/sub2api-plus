@@ -100,6 +100,14 @@ search results stay portalled outside that row so scrolling cannot clip them.
 Below 1024px, TablePageLayout initially folds query rows with at least three
 filter fields. The toggle hides only those fields; refresh, creation, column
 settings and other page actions remain reachable in the same query row.
+The usage cleanup dialog exposes only filters accepted by the cleanup API. Its
+preview and confirmation show the same effective dates, timezone, model/all-models
+and active user, key, account, group, request-type and billing-type constraints.
+An inherited legacy stream flag initializes the request type only when no
+explicit type is set. Selecting all types clears both constraints.
+List-only filters such as billing mode, native compaction, upstream-model audit,
+completion status and usage source are excluded from cleanup controls, counts,
+preview and submission. Missing dates or cancellation never create a task.
 
 Plugin management and channel monitoring keep their heading/control cards fixed.
 Prompt Audit keeps its title, events/configuration navigation, event filters and

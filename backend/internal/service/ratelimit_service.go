@@ -2891,6 +2891,11 @@ func matchTempUnschedulableRules(account *Account, statusCode int, responseBody 
 }
 
 func (s *RateLimitService) tryTempUnschedulable(ctx context.Context, account *Account, statusCode int, responseBody []byte, requestedModel ...string) bool {
+	// In-band custom rules were evaluated against error fields and the acquired
+	// grant. Never re-match the entire stream event through the HTTP writer.
+	if ctx != nil && ctx.Value(openAIStreamRuleKey{}) == true {
+		return false
+	}
 	if account == nil {
 		return false
 	}

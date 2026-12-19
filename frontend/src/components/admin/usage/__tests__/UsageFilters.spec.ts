@@ -398,7 +398,7 @@ describe('security audit error filter', () => {
 // advanced filters are applied, and must not count a field the current mode
 // never renders (a stale value would otherwise be reported as a live filter).
 describe('UsageFilters — collapsed advanced filters disclose their count', () => {
-  const mountWith = (filters: Record<string, unknown>, mode: 'usage' | 'errors' | 'ranking' = 'usage') =>
+  const mountWith = (filters: Record<string, unknown>, mode: 'usage' | 'errors' | 'ranking' | 'cleanup' = 'usage') =>
     mount(UsageFilters, {
       props: {
         modelValue: { ...defaultFilters(), ...filters } as never,
@@ -450,8 +450,49 @@ describe('UsageFilters — collapsed advanced filters disclose their count', () 
     expect(badge(wrapper).text()).toBe('1')
   })
 
+  it('counts only cleanup-supported advanced fields, including zero billing type', () => {
+    const wrapper = mountWith({
+      request_type: 'stream',
+      billing_type: 0,
+      group_id: 7,
+      native_compaction_v2: true,
+      billing_mode: 'image',
+      upstream_model_mismatch: false,
+      completion_status: 'completed',
+      usage_source: 'partial',
+    }, 'cleanup')
+    expect(badge(wrapper).text()).toBe('3')
+  })
+
+  it('keeps completion status and usage source available only on the ordinary usage list', () => {
+    const cleanup = mountWith({
+      completion_status: 'completed',
+      usage_source: 'partial',
+      native_compaction_v2: true,
+      billing_mode: 'image',
+      upstream_model_mismatch: true,
+    }, 'cleanup')
+    const cleanupLabels = cleanup.findAll('label').map(label => label.text())
+    expect(cleanupLabels).not.toEqual(expect.arrayContaining([
+      'admin.usage.completionStatus',
+      'admin.usage.usageSource',
+      'usage.compactionFilter',
+      'admin.usage.billingMode',
+      'admin.usage.upstreamModelAudit',
+    ]))
+    expect(badge(cleanup).exists()).toBe(false)
+
+    const usage = mountWith({ completion_status: 'completed', usage_source: 'partial' })
+    const usageLabels = usage.findAll('label').map(label => label.text())
+    expect(usageLabels).toEqual(expect.arrayContaining([
+      'admin.usage.completionStatus',
+      'admin.usage.usageSource',
+    ]))
+    expect(badge(usage).text()).toBe('2')
+  })
+
   it('uses a wrapping bar for advanced rows in every mode while keeping primary fields inline', () => {
-    for (const mode of ['usage', 'errors', 'ranking'] as const) {
+    for (const mode of ['usage', 'errors', 'ranking', 'cleanup'] as const) {
       const wrapper = mountWith({}, mode)
       const advanced = wrapper.get('[data-testid="usage-advanced-filters"]')
       expect(advanced.classes()).toContain('filter-bar')

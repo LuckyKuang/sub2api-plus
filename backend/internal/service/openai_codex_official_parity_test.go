@@ -203,8 +203,9 @@ func TestCodexOfficialRetiredSynchronizationCannotChangeVersion(t *testing.T) {
 	}}
 	settings := &SettingService{settingRepo: repo}
 	require.Equal(t, "0.177.4", settings.GetOpenAICodexClientVersion(context.Background()))
+	// Valid manual pins remain authoritative even below official catalog model minimums.
 	for _, tc := range []struct{ candidate, want string }{
-		{"", "0.177.4"}, {"0.200.1", "0.200.1"}, {"bad", "0.177.4"}, {"0.1.0", "0.177.4"},
+		{"", "0.177.4"}, {"0.200.1", "0.200.1"}, {"bad", "0.177.4"}, {"0.1.0", "0.177.4"}, {"0.150.0", "0.150.0"},
 	} {
 		repo.values[SettingKeyOpenAICodexClientVersion] = tc.candidate
 		settings.InvalidateOpenAICodexClientVersionCache()

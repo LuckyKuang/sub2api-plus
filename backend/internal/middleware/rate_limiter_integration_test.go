@@ -123,7 +123,7 @@ func startRedis(t *testing.T, ctx context.Context) *redis.Client {
 		Addr: fmt.Sprintf("%s:%s", redisHost, redisPort.Port()),
 		DB:   0,
 	})
-	require.NoError(t, rdb.Ping(ctx).Err())
+	require.Eventually(t, func() bool { return rdb.Ping(ctx).Err() == nil }, 10*time.Second, 100*time.Millisecond, "Redis did not become ready")
 
 	t.Cleanup(func() {
 		_ = rdb.Close()

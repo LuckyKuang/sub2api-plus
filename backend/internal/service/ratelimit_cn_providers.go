@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -33,6 +34,122 @@ const cnBalanceLowReasonPrefix = "cn_balance_low"
 const kimiConcurrentRequestLimitMessage = "You've reached your concurrent request limit. Please wait for your ongoing requests to finish and try again."
 
 const cnConcurrencyLimitReasonPrefix = "cn_concurrency_limit"
+
+const (
+	zhipuQuotaResetMaxAhead = 35 * 24 * time.Hour
+	kimiOverloadGuardPct    = 90.0
+)
+
+var (
+	zhipuQuotaResetPattern = regexp.MustCompile(`将在\s*(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2})\s*重置`)
+	zhipuQuotaResetZone    = time.FixedZone("UTC+08:00", 8*60*60)
+)
+
+// parseZhipuQuotaResetTime accepts reviewed quota-exhaustion codes 1308/1310
+// and the equivalent plain-text quota message. Zhipu writes Beijing wall time
+// without an offset; the valid interval is (now, now+35d].
+func parseZhipuQuotaResetTime(responseBody []byte, now time.Time) *time.Time {
+	message := extractUpstreamErrorMessage(responseBody)
+	code := strings.TrimSpace(gjson.GetBytes(responseBody, "error.code").String())
+	if code != "" {
+		if code != "1308" && code != "1310" {
+			return nil
+		}
+	} else {
+		message = string(responseBody)
+		lower := strings.ToLower(message)
+		if !strings.Contains(lower, "使用上限") && !strings.Contains(lower, "usage limit") {
+			return nil
+		}
+	}
+	match := zhipuQuotaResetPattern.FindStringSubmatch(message)
+	if match == nil {
+		return nil
+	}
+	resetAt, err := time.ParseInLocation("2006-01-02 15:04:05", match[1]+" "+match[2], zhipuQuotaResetZone)
+	if err != nil || !resetAt.After(now) || resetAt.Sub(now) > zhipuQuotaResetMaxAhead {
+		return nil
+	}
+	return &resetAt
+}
+
+// cooldownZhipuQuotaToStatedReset publishes only through the acquired
+// credential-generation writer. ExtendRateLimitOnly preserves a longer active
+// cooldown, and the scheduling notification follows a successful write.
+func (s *RateLimitService) cooldownZhipuQuotaToStatedReset(ctx context.Context, account *Account, responseBody []byte) bool {
+	if account == nil || !account.IsZhipu() || !account.IsCodingPlan() {
+		return false
+	}
+	resetAt := parseZhipuQuotaResetTime(responseBody, time.Now())
+	if resetAt == nil {
+		return false
+	}
+	return s.applyCNProviderCredentialState(ctx, account, CredentialStateMutation{
+		RateLimitUntil: resetAt, ExtendRateLimitOnly: true,
+	}, *resetAt, "zhipu_coding_plan_quota_reset")
+}
+
+// isReviewedKimiEngineOverload requires both the provider's structured error
+// type and its engine-overload wording. A shared keyword alone is not evidence.
+func isReviewedKimiEngineOverload(account *Account, responseBody []byte, headers http.Header) bool {
+	if account == nil || account.Platform != PlatformKimi || !account.IsCodingPlan() ||
+		!strings.EqualFold(strings.TrimSpace(gjson.GetBytes(responseBody, "error.type").String()), "engine_overloaded_error") {
+		return false
+	}
+	message := strings.ToLower(extractUpstreamErrorMessage(responseBody))
+	if !strings.Contains(message, "engine is currently overloaded") {
+		return false
+	}
+	if calculateAnthropic429ResetTime(headers) != nil || headers.Get("anthropic-ratelimit-unified-reset") != "" {
+		return false
+	}
+	lowerBody := strings.ToLower(string(responseBody))
+	return !strings.Contains(lowerBody, "quota") && !strings.Contains(lowerBody, "usage limit") &&
+		!strings.Contains(lowerBody, "insufficient balance") && !strings.Contains(lowerBody, "余额不足")
+}
+
+// kimiOverloadUsageBelowGuard uses only the current credential-generation
+// snapshot. Unknown windows do not count as observations, but at least one
+// finite percentage must be known and every observed percentage must be <90%.
+func kimiOverloadUsageBelowGuard(account *Account) bool {
+	if account == nil || len(account.Extra) == 0 || !cnQuotaSnapshotMatches(account) {
+		return false
+	}
+	observed := 0
+	for _, suffix := range []string{cnExtraSuffix5hUsed, cnExtraSuffixWeeklyUsed, cnExtraSuffixMonthlyUsed, cnExtraSuffixMonthlyCodeUsed} {
+		value, exists := account.Extra[cnExtraKey(PlatformKimi, suffix)]
+		if !exists || value == nil {
+			continue
+		}
+		used, ok := cnParseF64(value)
+		if !ok {
+			return false
+		}
+		observed++
+		if used >= kimiOverloadGuardPct {
+			return false
+		}
+	}
+	return observed > 0
+}
+
+func (s *RateLimitService) cooldownKimiEngineOverload(ctx context.Context, account *Account, responseBody []byte, headers http.Header) bool {
+	if !isReviewedKimiEngineOverload(account, responseBody, headers) {
+		return false
+	}
+	owner, ok := credentialStateMutationOwner(ctx, account)
+	if !ok || !kimiOverloadUsageBelowGuard(owner) {
+		return false
+	}
+	cooldown, enabled := s.get429FallbackCooldown(ctx, owner)
+	if !enabled {
+		return false
+	}
+	until := time.Now().Add(cooldown)
+	return s.applyCNProviderCredentialState(ctx, account, CredentialStateMutation{
+		RateLimitUntil: &until, ExtendRateLimitOnly: true,
+	}, until, "kimi_engine_overloaded")
+}
 
 func isCNProviderConcurrencyLimit403(account *Account, upstreamMsg string) bool {
 	return account != nil && account.Platform == PlatformKimi &&
@@ -368,6 +485,12 @@ func (s *RateLimitService) applyCNProviderReactive429(
 	// 1) 余额不足文案：可恢复临时停调（含智谱 payg 这类无余额端点的场景）。
 	if cnProviderResponseIndicatesInsufficientBalance(responseBody) {
 		s.handleCNProviderInsufficientBalance(ctx, account, extractUpstreamErrorMessage(responseBody))
+		return true
+	}
+	if s.cooldownKimiEngineOverload(ctx, account, responseBody, headers) {
+		return true
+	}
+	if s.cooldownZhipuQuotaToStatedReset(ctx, account, responseBody) {
 		return true
 	}
 	// Zhipu distinguishes platform overload (1305) from account quota

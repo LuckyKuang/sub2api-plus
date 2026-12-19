@@ -169,7 +169,9 @@ the key stable. Explicit OAuth sharing retains its authorized scope.
 The Codex source-priority matrix below is unchanged. Its manually reviewed
 compiled version is `0.177.4`; the client family and environment stay fixed.
 The manual December 13 upgrade retains the account/global/default source matrix
-and administrator version pins. Government endpoint selection for recognized
+and administrator version pins. The compiled `0.177.4` identity is independently
+checked against every `minimal_client_version` in the pinned catalog; that check
+does not clamp a valid manual pin. Government endpoint selection for recognized
 native OpenAI API-key issuance prefixes and `X-OpenAI-Fedramp` comes from the
 acquired credential owner, never from the inbound client or a generic header
 override. Explicit base URLs remain authoritative. See
@@ -263,6 +265,17 @@ MiniMax API keys use `minimax_apikey`, whereas OAuth uses `minimax`. Bedrock and
 Vertex Claude retain `claude`; Vertex Gemini retains `gemini`. Valid account
 parameters can override global declarations within that family. A custom base
 URL or proxy does not change this rule.
+
+Official `api.anthropic.com` and `api.openai.com` API-key connection tests use
+standard Messages, Responses or Chat Completions probe payloads. They remain provider-bound
+requests: authentication, strict proxy binding and account → global → compiled
+identity precedence still apply. Codex is not a valid identity candidate for the
+standard OpenAI Platform probe, so an absent or invalid non-Codex account/global
+candidate falls through to the probe-only compiled
+[`OpenAI/JS 6.34.0`](https://www.npmjs.com/package/openai/v/6.34.0) SDK identity
+with matching Stainless declarations. OAuth, custom relays, lookalike hosts,
+automatic capability detection and special test modes retain their existing
+payload, identity and transport paths.
 
 Cline and Command Code use the existing compatible-supplier Codex preset by
 default. Their API-key forwarding, model discovery, model protocol catalogs,

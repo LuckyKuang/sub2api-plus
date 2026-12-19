@@ -5,10 +5,12 @@ package handler
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/LuckyKuang/sub2api-plus/internal/config"
@@ -121,6 +123,73 @@ func TestProviderFilesAuditPrecedesACLRead(t *testing.T) {
 			h := &OpenAIGatewayHandler{concurrencyHelper: newGatewayAdmissionForTest().concurrencyHelper, providerFilesService: service.NewProviderFilesService(repo, nil), securityAuditCoordinator: securityaudit.NewCoordinator(nil, nil)}
 			h.ProviderFiles(c)
 			require.Equal(t, 1, touched)
+		})
+	}
+}
+
+func TestProviderFilesBlockingAuditPreventsAllDownstreamSideEffects(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	fileID := "file-s2a-11111111-1111-4111-8111-111111111111"
+	for _, operation := range []string{"upload", "upload-alternate", "list", "metadata", "delete"} {
+		t.Run(operation, func(t *testing.T) {
+			method, path := http.MethodGet, "/v1/files"
+			platform := service.PlatformDeepseek
+			fileData := append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 100)...)
+			purpose := "user_data"
+			var body *bytes.Buffer
+			var contentType string
+			switch operation {
+			case "upload", "upload-alternate":
+				method = http.MethodPost
+				path = "/v1/files"
+				if operation == "upload-alternate" {
+					path = "/v1/files/upload"
+					platform = service.PlatformMiniMax
+					fileData = []byte{0, 0, 0, 16, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm', 0, 0, 0, 0}
+					purpose = "video_understanding"
+				}
+				body, contentType = providerFilesMultipart(t, map[string]string{"purpose": purpose}, "secret-filename", fileData)
+			case "metadata":
+				path += "/" + fileID
+			case "delete":
+				method, path = http.MethodDelete, "/v1/files/"+fileID
+			}
+			engine := blockingHandlerPromptEngine()
+			h := &OpenAIGatewayHandler{
+				securityAuditCoordinator: securityaudit.NewCoordinator(nil, engine),
+				providerFilesService:     service.NewProviderFilesService(nil, nil),
+			}
+			groupID := int64(4)
+			key := &service.APIKey{ID: 3, UserID: 2, GroupID: &groupID, Group: &service.Group{ID: 4, Platform: platform}}
+			recorder := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(recorder)
+			request := httptest.NewRequest(method, path, nil)
+			if body != nil {
+				request = httptest.NewRequest(method, path, body)
+				request.Header.Set("Content-Type", contentType)
+			}
+			c.Request = request
+			if operation == "metadata" || operation == "delete" {
+				c.Params = gin.Params{{Key: "file_id", Value: fileID}}
+			}
+			c.Set(string(middleware.ContextKeyAPIKey), key)
+			c.Set(string(middleware.ContextKeyUser), middleware.AuthSubject{UserID: 2, Concurrency: 1})
+
+			h.ProviderFiles(c)
+
+			require.Equalf(t, http.StatusForbidden, recorder.Code, "audit denial response: %s", recorder.Body.String())
+			require.Contains(t, recorder.Body.String(), securityaudit.ErrorCodeBlocked)
+			evaluated, _, requests := engine.snapshot()
+			require.Equal(t, 1, evaluated)
+			require.Len(t, requests, 1)
+			require.Equal(t, service.ContentModerationProtocolProviderFiles, requests[0].Protocol)
+			expected := `{"operation":"` + strings.TrimSuffix(operation, "-alternate") + `"}`
+			if operation == "upload" || operation == "upload-alternate" {
+				expected = `{"operation":"upload","file":{"bytes":` + fmt.Sprintf("%d", len(fileData)) + `}}`
+			}
+			require.JSONEq(t, expected, string(requests[0].Body), "audit sees only operation and sanitized binary byte count")
+			require.NotContains(t, string(requests[0].Body), "secret-filename")
+			require.NotContains(t, string(requests[0].Body), purpose)
 		})
 	}
 }

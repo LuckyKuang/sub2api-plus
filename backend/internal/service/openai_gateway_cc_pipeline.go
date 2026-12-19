@@ -362,8 +362,7 @@ type ccStreamScanState struct {
 	SawDone  bool
 	SawError bool
 	// Err 为 scanner 读错误（客户端 context 取消不属于此类，会原样带出）。
-	// 非 nil 时调用方必须跳过 finalize 并返回 usage-incomplete 错误，避免
-	// 把上游截断伪装成正常收尾。
+	// 非 nil 时跳过 finalize。客户端已断开时保留部分用量，不将排水超时归因于上游。
 	Err error
 	// ProtocolErr records an explicit upstream error independently of read I/O.
 	ProtocolErr  error
@@ -411,6 +410,36 @@ func (s ccStreamScanState) completionError() error {
 	return nil
 }
 
+// readChatStreamLines keeps the upstream meter alive after a downstream
+// disconnect. An idle drain closes the body without penalizing the provider.
+func (s *OpenAIGatewayService) readChatStreamLines(ctx context.Context, scanner *bufio.Scanner, disconnected *bool, handle func(string) bool) error {
+	pump := newAnthropicNativeLinePump(scanner, anthropicNativeStreamInterval(s.cfg), s.cfg)
+	defer pump.stop()
+	gone := ctx.Done()
+	for {
+		if *disconnected || ctx.Err() != nil {
+			*disconnected = true
+			gone = nil
+			pump.enableInterval(anthropicCompatDisconnectDrainInterval)
+		}
+		line, err := pump.nextOrClientGone(gone)
+		// Both the client and a buffered line (or the timer) can be ready.
+		if ctx.Err() != nil {
+			*disconnected = true
+		}
+		switch {
+		case errors.Is(err, errAnthropicNativeClientGone):
+			continue
+		case errors.Is(err, io.EOF):
+			return nil
+		case err != nil:
+			return err
+		case handle(line):
+			return nil
+		}
+	}
+}
+
 // scanCCStream 驱动两条 CC 回退路径共享的 SSE 读循环：提取 data 行、在 [DONE]
 // 哨兵处停止、保留最新 usage，并把每个解析成功的 chunk 交给
 // emit 回调做各自的协议转换与写出。读错误按既有约定过滤 context 取消类噪声后
@@ -424,6 +453,7 @@ func (s *OpenAIGatewayService) scanCCStream(
 	logPrefix string,
 	requestID string,
 	startTime time.Time,
+	clientDisconnected *bool,
 	emit func(*apicompat.ChatCompletionsChunk),
 ) ccStreamScanState {
 	var st ccStreamScanState
@@ -432,30 +462,30 @@ func (s *OpenAIGatewayService) scanCCStream(
 	var pendingBytes int64
 
 	scanner := s.newUpstreamSSEScanner(resp.Body)
-	for scanner.Scan() {
-		line := scanner.Text()
+	// handleLine processes one line and stops at a protocol terminal.
+	handleLine := func(line string) bool {
 		// Ollama Cloud DeepSeek 出站：在解析成 chunk 之前把 reasoning/thinking 归一化
 		// 成 reasoning_content，让协议转换器看到与官方 DeepSeek 完全一致的形态。
 		line = applyRawChatCompletionsReasoningCompatSSELine(account, upstreamModel, line)
 		payload, ok := extractOpenAISSEDataLine(line)
 		if !ok {
-			continue
+			return false
 		}
 		payload = strings.TrimSpace(payload)
 		if payload == "" {
-			continue
+			return false
 		}
 		if payload == "[DONE]" {
 			st.SawDone = true
 			if openAISessionTakeoverPending(c.Request.Context()) {
 				st.Err = ErrOpenAISessionRouteNotAccepted
 			}
-			break
+			return true
 		}
 		if gjson.Get(payload, "error").IsObject() {
 			st.SawError = true
 			st.ProtocolErr = ccExplicitUpstreamError([]byte(payload))
-			break
+			return true
 		}
 		// 观察上游 CC chunk 回显的 model / service_tier（计费以回显为准）。
 		// CC chunk 无 type 字段，按 untyped payload 观察（上游约束：只有终止
@@ -475,12 +505,12 @@ func (s *OpenAIGatewayService) scanCCStream(
 				zap.Error(err),
 				zap.String("request_id", requestID),
 			)
-			continue
+			return false
 		}
 		if !st.SawError && acceptance.observe(&chunk, st.Usage) {
 			if err := commitOpenAISessionTakeover(c.Request.Context()); err != nil {
 				st.Err = err
-				break
+				return true
 			}
 		}
 		// Preserve structural/finish chunks for conversion while withholding
@@ -489,10 +519,10 @@ func (s *OpenAIGatewayService) scanCCStream(
 			pendingBytes += int64(len(payload))
 			if pendingBytes > openAIFirstOutputStageMaxBytes {
 				st.Err = ErrOpenAISessionRouteNotAccepted
-				break
+				return true
 			}
 			pending = append(pending, &chunk)
-			continue
+			return false
 		}
 		for _, staged := range pending {
 			emit(staged)
@@ -500,9 +530,27 @@ func (s *OpenAIGatewayService) scanCCStream(
 		pending = nil
 		pendingBytes = 0
 		emit(&chunk)
+		return false
 	}
 
-	if err := scanner.Err(); err != nil && st.Err == nil {
+	if readErr := s.readChatStreamLines(c.Request.Context(), scanner, clientDisconnected, handleLine); readErr != nil {
+		st.Err = readErr
+	}
+	if errors.Is(st.Err, errAnthropicNativeStreamIdle) {
+		_ = resp.Body.Close()
+		if *clientDisconnected {
+			return st
+		}
+		streamInterval := anthropicNativeStreamInterval(s.cfg)
+		logger.L().Warn(logPrefix+": data interval timeout",
+			zap.String("request_id", requestID),
+			zap.String("model", upstreamModel),
+			zap.Duration("interval", streamInterval),
+		)
+		if s.rateLimitService != nil && c.Request != nil {
+			s.rateLimitService.HandleStreamTimeout(c.Request.Context(), account, upstreamModel)
+		}
+	} else if err := st.Err; err != nil {
 		if !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
 			logger.L().Warn(logPrefix+": stream read error",
 				zap.Error(err),
