@@ -105,7 +105,19 @@ validation image for amd64 and arm64 before warming only the frontend and five
 Go binary-target dependency lanes. It does not warm publication or rehearsal
 packaging lanes, run validation or packaging, upload artifacts, forward
 credentials to warm tasks or publish anything. No validation image is pushed to
-a registry.
+a registry. Every Release job invokes `prepare-validation` directly. The
+preparation job calls it after source checkout and toolchain-input staging,
+while binary and packaging jobs call it after `release-source` stages their
+source and context inputs. Restore and save then address the exact
+dependency-generation directory. The [release packaging
+contract](../.github/release-tools/README.md) explains why matching cache keys
+alone do not establish reusable entries.
+Pull-request CI and security scans use the same direct-step contract. For every
+lane selected by the `repository-policy` or `backend-security` classifier in a
+full profile or verified focused scope, `prepare-validation` runs directly
+before `run-validation-lane` with the same lane condition. Excluded focused
+lanes skip preparation and retain only the required no-op check. The classifier
+outputs, lane selection and validation coverage remain unchanged.
 Go security patch updates synchronize `backend/go.mod`, all application
 Dockerfiles and the validation Dockerfile default. The backend security lane
 scans the pinned compiler's standard library as well as application modules;

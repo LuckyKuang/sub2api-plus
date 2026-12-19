@@ -18,6 +18,14 @@ and distribution upload must both succeed; neither is failure-tolerant. Binary
 jobs depend on the complete successful preparation job, so provenance, frontend
 or upload failure and cancellation cannot start a downstream build or authorize
 publication.
+Every Release job invokes `prepare-validation` once as a direct workflow step. The prepare
+job calls it after source checkout and toolchain-input staging, while binary and
+packaging jobs call it after `release-source` stages their source and context inputs.
+This keeps cache restore and post-save bound to the exact generation directory.
+When nested, restore uses the exact generation directory under
+`~/.cache/sub2api-validation/`, while post-save derives its version from the parent
+directory. The key text still matches while those cache versions differ, so later
+restores miss. Compare saved and restored versions, not only key names.
 External Actions use full commit SHAs with their upstream release labels.
 The reviewed allowlist in `tools/test_release_policy.py` records each pinned
 commit's upstream release label and declared Node runtime. Its offline policy

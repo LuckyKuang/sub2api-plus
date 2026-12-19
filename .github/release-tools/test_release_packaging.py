@@ -605,33 +605,10 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotIn('build-frontend', jobs)
         prepared = next(s for s in jobs['prepare']['steps']
                         if s.get('uses', '').endswith('/actions/prepare-validation'))
-        ci_source = next(s for s in ci['frontend']['steps']
-                         if s.get('uses', '').endswith('/actions/run-validation-lane'))
+        ci_prepare = next(s for s in ci['frontend']['steps']
+                          if s.get('uses') == './.github/actions/prepare-validation')
         self.assertEqual(prepared['with']['lane'], 'frontend')
-        self.assertEqual(prepared['with']['lane'], ci_source['with']['lane'])
-        lane_action = yaml.safe_load((ROOT / '.github/actions/run-validation-lane/action.yml').read_text())
-        prepared = next(s for s in lane_action['runs']['steps']
-                        if s.get('uses', '').endswith('/actions/prepare-validation'))
-        self.assertEqual(prepared['with']['lane'], '${{ inputs.lane }}')
-        action = yaml.safe_load((ROOT / '.github/actions/release-source/action.yml').read_text())
-        self.assertEqual(action['runs']['steps'][-1]['with']['lane'], '${{ inputs.lane }}')
-        for name in ('build-binaries', 'release', 'rehearse'):
-            step = next(s for s in jobs[name]['steps']
-                        if s.get('uses', '').endswith('/actions/release-source'))
-            self.assertTrue(step['with']['lane'].startswith('release-'))
-        binary = next(s for s in jobs['build-binaries']['steps']
-                      if s.get('uses', '').endswith('/actions/release-source'))
-        self.assertEqual(binary['with']['lane'],
-                         'release-${{ matrix.goos }}-${{ matrix.goarch }}')
-        package_lanes = {}
-        for name in ('release', 'rehearse'):
-            step = next(s for s in jobs[name]['steps']
-                        if s.get('uses', '').endswith('/actions/release-source'))
-            package_lanes[name] = step['with']['lane']
-        self.assertEqual(package_lanes, {
-            'release': 'release-publisher',
-            'rehearse': 'release-rehearsal',
-        })
+        self.assertEqual(prepared['with']['lane'], ci_prepare['with']['lane'])
         cache_action = yaml.safe_load((ROOT / '.github/actions/prepare-validation/action.yml').read_text())
         cache = next(s for s in cache_action['runs']['steps']
                      if s.get('name') == 'Restore current dependency generation')['with']
@@ -647,6 +624,66 @@ class WorkflowTests(unittest.TestCase):
             cache_action['outputs']['image_cache_hit']['value'],
             '${{ steps.image-cache.outputs.cache-hit }}',
         )
+
+    def test_release_jobs_prepare_the_exact_cache_path_after_restoring_source(self):
+        # Success: every downstream release job runs prepare-validation directly
+        # in the job, immediately after the separate source/context action, with
+        # the lane and immutable launcher that own that job's cache path.
+        # Failure: nesting prepare-validation inside release-source or forwarding
+        # a lane through that action restores from a different path even when the
+        # rendered cache key looks correct, so no cache entry can be reused.
+        # Boundary: binary lanes retain their matrix target and publisher and
+        # rehearsal retain distinct package lanes while source still pins its SHA.
+        # Side effects: the source action neither invokes preparation nor accepts
+        # a cache lane, and compilation or packaging cannot precede preparation.
+        jobs = yaml.safe_load((ROOT / '.github/workflows/release.yml').read_text())['jobs']
+        source_action = yaml.safe_load(
+            (ROOT / '.github/actions/release-source/action.yml').read_text()
+        )
+        self.assertNotIn('lane', source_action['inputs'])
+        self.assertFalse(any(
+            'prepare-validation' in step.get('uses', '')
+            for step in source_action['runs']['steps']
+        ))
+
+        expected_lanes = {
+            'build-binaries': 'release-${{ matrix.goos }}-${{ matrix.goarch }}',
+            'release': 'release-publisher',
+            'rehearse': 'release-rehearsal',
+        }
+        for name, lane in expected_lanes.items():
+            with self.subTest(job=name):
+                steps = jobs[name]['steps']
+                sources = [
+                    index for index, step in enumerate(steps)
+                    if step.get('uses', '').endswith('/actions/release-source')
+                ]
+                prepared = [
+                    index for index, step in enumerate(steps)
+                    if step.get('uses', '').endswith('/actions/prepare-validation')
+                ]
+                self.assertEqual(1, len(sources))
+                self.assertEqual(1, len(prepared))
+                source = sources[0]
+                preparation = prepared[0]
+                self.assertEqual(preparation, source + 1)
+                self.assertEqual(
+                    steps[source]['uses'],
+                    './.release-tooling/actions/release-source',
+                )
+                self.assertEqual(
+                    steps[source]['with']['sha'],
+                    '${{ needs.prepare.outputs.sha }}',
+                )
+                self.assertNotIn('lane', steps[source].get('with', {}))
+                self.assertEqual(
+                    steps[preparation]['uses'],
+                    './.release-tooling/actions/prepare-validation',
+                )
+                self.assertEqual(steps[preparation]['with'], {
+                    'lane': lane,
+                    'launcher': '.release-tooling/tools/ci_validation.py',
+                })
 
     def test_historical_checkout_preserves_the_executing_action_and_post_hooks(self):
         # Git checkout removes tracked actions absent from older tags. Execute

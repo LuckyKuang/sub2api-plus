@@ -349,6 +349,11 @@ lane, the exact image/toolchain/lock generation and `github.sha`. Same-generatio
 restore keys can reuse an entry from another commit but never cross an image,
 toolchain or lock generation. On the default branch, dependency-cache restore
 and save are disabled when a checkout differs from the triggered `github.sha`.
+Each release job runs `prepare-validation` directly as its own step after source
+and context staging. This keeps restore and save bound to the exact generation
+directory. The [packaging contract](../.github/release-tools/README.md) requires
+checking the saved and restored cache version and the actual restore result,
+since matching key names alone do not establish reusable entries.
 The read-only cache-warm workflow is manual only and restricted to the default
 branch at the triggered commit. It restores or builds the pinned validation image
 for amd64 and arm64, then warms only the frontend and five Go binary-target

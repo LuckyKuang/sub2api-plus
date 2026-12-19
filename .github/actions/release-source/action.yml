@@ -4,9 +4,6 @@ inputs:
   sha:
     required: true
     description: Captured application commit
-  lane:
-    required: true
-    description: Dependency cache lane, subject to GitHub Actions ref visibility.
   fetch_depth:
     required: false
     default: '1'
@@ -27,7 +24,3 @@ runs:
     - name: Stage selected source toolchain inputs
       shell: bash
       run: python3 .release-tooling/tools/release_context.py --tooling .release-tooling --output .release-tooling/validation-inputs
-    - uses: ./.release-tooling/actions/prepare-validation
-      with:
-        lane: ${{ inputs.lane }}
-        launcher: .release-tooling/tools/ci_validation.py
