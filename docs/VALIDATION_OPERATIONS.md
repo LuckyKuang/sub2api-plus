@@ -129,7 +129,9 @@ ordinary source binding.
 Parallel checks stream output as it arrives and emit a twenty-second heartbeat
 while quiet. Their bounded in-memory tail does not accumulate the full suite log.
 The full and focused local matrices and CI lanes write atomic JSON summaries
-after each step, and finish with success/failure/interruption status. Summaries
+after each step. A normal exit records success, failure or interruption.
+An abrupt termination can leave a running summary until the next invocation.
+Summaries
 include exact Git metadata, profile/scope digest, image/cache generation,
 dependency-cache initial state, step duration,
 heavy-slot waiting, exit code and whole-container cgroup peak/limit/CPU counters.
@@ -147,6 +149,19 @@ output, credentials or user payloads. They are diagnostic evidence, never a
 substitute for the typed PR proof. Dependency-cache cleanup deliberately retains
 them. GitHub run/job logs remain the remote evidence for runner preparation and
 cache restore times; a cache-generation match does not prove a cache hit.
+
+Each new summary includes a random 128-bit report ID in its filename and record
+and owns a matching advisory-lock sidecar for the lifetime of its validation
+process. The report and sidecar are created with private `0600` permissions
+without following symlinks. Before writing a new summary, the runtime recovers
+only regular report/lock pairs whose ownership marker matches that ID and whose
+lock is free. A `running` summary becomes `interrupted` with
+`termination: owner-exited-without-summary`. Completed steps are retained,
+including CI steps with a null lane. Total duration is omitted because the
+stop time is unknown. If the owner exits before writing the first summary,
+the next invocation removes its unlocked sidecar. Recovery leaves active
+runs, unrelated files, symlinks, malformed or mismatched pairs and legacy
+summaries without a matching lock untouched.
 
 Layout browser traces are disabled by default. For disposable fixture diagnosis,
 pass `--trace retain-on-failure` to `pnpm --dir frontend run test:layout` inside
