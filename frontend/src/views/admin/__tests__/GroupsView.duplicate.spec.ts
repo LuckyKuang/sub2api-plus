@@ -8,7 +8,7 @@ import Select from '@/components/common/Select.vue'
 import PricingEntryCard from '@/components/admin/channel/PricingEntryCard.vue'
 import GroupModelRateFields from '@/components/admin/group/GroupModelRateFields.vue'
 import { adminAPI } from '@/api/admin'
-import { useGroupDefaultsFixture } from './groupDefaultsFixture'
+import { useApiReadFixtures } from '@/__tests__/apiReadFixtures'
 import en from '@/i18n/locales/en/admin/overview'
 import zh from '@/i18n/locales/zh/admin/overview'
 import type { BillingRatePolicy } from '@/types/billingRate'
@@ -48,7 +48,7 @@ const translationState = vi.hoisted(() => ({
   translate: (key: string, _params?: Record<string, unknown>): string => key
 }))
 
-useGroupDefaultsFixture()
+useApiReadFixtures({ '/admin/channels/long-context-defaults': {} })
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {

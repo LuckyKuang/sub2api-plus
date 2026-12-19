@@ -12,6 +12,10 @@ import { identityPresets, type OutboundIdentityView } from "@/api/admin/outbound
 import { identityPolicyFixture } from "@/components/account/__tests__/identityPolicyFixture";
 import { cssPixels, installAppStyles } from "@/__tests__/appStyles";
 
+import { useApiReadFixtures } from "@/__tests__/apiReadFixtures";
+
+useApiReadFixtures({ "/admin/affiliates/users": { items: [], total: 0 } });
+
 // Runtime detection and installation have their own component suite. These
 // settings workflow tests must not call the local runtime management API.
 vi.mock("@/views/admin/settings/CodexCLIRuntimeSettings.vue", () => ({

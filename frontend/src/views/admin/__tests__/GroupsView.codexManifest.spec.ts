@@ -6,9 +6,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AdminGroup, CodexModelsManifestConfig } from "@/types";
 import GroupsView from "@/views/admin/GroupsView.vue";
 import { getModelsByPlatform } from "@/composables/useModelWhitelist";
-import { useGroupDefaultsFixture } from "./groupDefaultsFixture";
+import { useApiReadFixtures } from "@/__tests__/apiReadFixtures";
 
-useGroupDefaultsFixture();
+useApiReadFixtures({ "/admin/channels/long-context-defaults": {} });
 
 const {
   listGroups,

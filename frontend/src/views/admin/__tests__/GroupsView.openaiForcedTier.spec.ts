@@ -5,9 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AdminGroup } from "@/types";
 import GroupsView from "@/views/admin/GroupsView.vue";
-import { useGroupDefaultsFixture } from "./groupDefaultsFixture";
+import { useApiReadFixtures } from "@/__tests__/apiReadFixtures";
 
-useGroupDefaultsFixture();
+useApiReadFixtures({ "/admin/channels/long-context-defaults": {} });
 
 const {
   listGroups,

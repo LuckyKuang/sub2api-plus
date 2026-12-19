@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { mount } from '@vue/test-utils'
+import { useCodexCliReadFixture } from './codexCliReadFixture'
+
+useCodexCliReadFixture(12)
 
 const {
   updateAccountMock,
