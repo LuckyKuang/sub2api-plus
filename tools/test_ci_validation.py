@@ -470,10 +470,20 @@ class WorkflowCoverageTests(unittest.TestCase):
         action = (ROOT / ".github/actions/prepare-validation/action.yml").read_text()
         self.assertIn("steps.identity.outputs.image_generation", action)
         self.assertIn("steps.identity.outputs.cache_generation", action)
+        generation = (
+            "validation-deps-${{ runner.os }}-${{ runner.arch }}-${{ inputs.lane }}-"
+            "${{ steps.identity.outputs.cache_generation }}-"
+        )
+        self.assertIn(generation + "${{ github.sha }}", action)
+        self.assertIn(f"restore-keys: |\n          {generation}", action)
         self.assertIn("runner.arch", action.lower())
         self.assertNotIn("ghcr.io/", action)
         self.assertNotIn("docker push", action)
         self.assertIn("default: tools/ci_validation.py", action)
+        self.assertIn("github.event.repository.default_branch", action)
+        self.assertIn('git -C "$GITHUB_WORKSPACE" rev-parse HEAD', action)
+        self.assertIn("if: steps.cache-policy.outputs.dependency_cache == 'true'", action)
+        self.assertNotIn("if: inputs.dependency_cache == 'true'", action)
         self.assertIn('python3 "$VALIDATION_LAUNCHER" ensure', action)
 
 

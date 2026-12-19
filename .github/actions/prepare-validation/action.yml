@@ -8,10 +8,20 @@ inputs:
     description: Validation launcher from the approved workflow tooling
     required: false
     default: tools/ci_validation.py
+  dependency_cache:
+    description: Restore and populate the content-addressed dependency cache
+    required: false
+    default: 'true'
 outputs:
   image:
     description: Current deterministic validation image
     value: ${{ steps.identity.outputs.image }}
+  image_cache_hit:
+    description: Whether the exact content-addressed validation image was restored
+    value: ${{ steps.image-cache.outputs.cache-hit }}
+  dependency_cache_hit:
+    description: Whether the exact dependency cache key was restored
+    value: ${{ steps.dependency-cache.outputs.cache-hit }}
 runs:
   using: composite
   steps:
@@ -33,8 +43,30 @@ runs:
       env:
         IMAGE_ARCHIVE: ${{ runner.temp }}/sub2api-validation-image.tar
       run: docker load --input "$IMAGE_ARCHIVE"
+    - name: Resolve dependency cache eligibility
+      id: cache-policy
+      shell: bash
+      env:
+        REQUESTED_DEPENDENCY_CACHE: ${{ inputs.dependency_cache }}
+        CURRENT_REF: ${{ github.ref }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        WORKFLOW_SHA: ${{ github.sha }}
+      run: |
+        set -euo pipefail
+        enabled=false
+        if [[ "$REQUESTED_DEPENDENCY_CACHE" == true ]]; then
+          enabled=true
+        fi
+        if [[ "$enabled" == true && "$CURRENT_REF" == "refs/heads/${DEFAULT_BRANCH}" ]]; then
+          checked_out_sha=$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)
+          if [[ "$checked_out_sha" != "$WORKFLOW_SHA" ]]; then
+            enabled=false
+          fi
+        fi
+        printf 'dependency_cache=%s\n' "$enabled" >> "$GITHUB_OUTPUT"
     - name: Restore current dependency generation
       id: dependency-cache
+      if: steps.cache-policy.outputs.dependency_cache == 'true'
       uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
       with:
         path: ~/.cache/sub2api-validation/${{ steps.identity.outputs.cache_generation }}
