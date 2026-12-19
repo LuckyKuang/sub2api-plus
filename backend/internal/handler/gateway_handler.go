@@ -1408,8 +1408,10 @@ func (h *GatewayHandler) Models(c *gin.Context) {
 		groupID = &apiKey.Group.ID
 		platform = apiKey.Group.Platform
 	}
+	ctx := c.Request.Context()
 	if forcedPlatform, ok := middleware2.GetForcePlatformFromContext(c); ok && strings.TrimSpace(forcedPlatform) != "" {
-		platform = forcedPlatform
+		platform = strings.TrimSpace(forcedPlatform)
+		ctx = context.WithValue(ctx, ctxkey.ForcePlatform, platform)
 	}
 
 	if platform == service.PlatformOpenAI && apiKey != nil && apiKey.Group != nil &&
@@ -1418,7 +1420,7 @@ func (h *GatewayHandler) Models(c *gin.Context) {
 		return
 	}
 
-	filter := h.gatewayService.ChannelModelFilter(c.Request.Context(), groupID)
+	filter := h.gatewayService.ChannelModelFilter(ctx, groupID)
 	if platform == service.PlatformComposite {
 		availableModels, authoritative := h.compositeAvailableModels(c.Request.Context(), groupID, "", true)
 		authoritativeEmpty := len(availableModels) == 0 && authoritative
@@ -1531,18 +1533,23 @@ func (h *GatewayHandler) CodexModels(c *gin.Context) {
 	}
 	defer userRelease()
 
+	ctx := c.Request.Context()
 	forcedPlatform := ""
 	if value, exists := middleware2.GetForcePlatformFromContext(c); exists {
 		forcedPlatform = strings.TrimSpace(value)
+		if forcedPlatform != "" {
+			ctx = context.WithValue(ctx, ctxkey.ForcePlatform, forcedPlatform)
+		}
 	}
 	modelIDs := apiKey.AggregateModelIDs
 	if !apiKey.IsAggregate() {
-		modelIDs = h.codexModelIDsForGroup(c.Request.Context(), apiKey.Group, forcedPlatform)
+		modelIDs = h.codexModelIDsForGroup(ctx, apiKey.Group, forcedPlatform)
 	}
+
 	modelIDs = service.FilterCodexModelIDsForGroup(modelIDs, apiKey.Group)
-	modelIDs = h.gatewayService.ChannelModelFilter(c.Request.Context(), &apiKey.Group.ID).FilterIDs(modelIDs)
+	modelIDs = h.gatewayService.CodexChannelModelFilter(ctx, &apiKey.Group.ID).FilterIDs(modelIDs)
 	body, err := h.gatewayService.BuildCodexModelsManifestForGroup(
-		c.Request.Context(),
+		ctx,
 		apiKey.Group,
 		forcedPlatform,
 		modelIDs,
