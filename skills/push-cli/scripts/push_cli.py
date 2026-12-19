@@ -950,12 +950,25 @@ def create_or_update_pull_request(
             raise PushCliError(f"cannot read pull-request body {body_file}: {error}") from error
     if prs:
         pr = prs[0]
-        if pr.get("headRefOid") != proof.head:
-            raise PushCliError("existing pull request head does not match validated HEAD")
-        if pr.get("baseRefOid") != proof.base:
-            raise PushCliError(
-                "existing pull request base does not match the validated default branch"
-            )
+        # GitHub can briefly return the pre-push head. Wait only for this
+        # same PR and base, and use the fresh body for the marker update.
+        retries = 5
+        while True:
+            if pr.get("baseRefOid") != proof.base:
+                raise PushCliError(
+                    "existing pull request base does not match the validated default branch"
+                )
+            if pr.get("headRefOid") == proof.head:
+                break
+            if not retries:
+                raise PushCliError("existing pull request head does not match validated HEAD")
+            retries -= 1
+            print(f"Waiting for pull request #{pr['number']} to reflect the pushed HEAD")
+            time.sleep(3)
+            current = open_pull_requests(repository, branch, default_branch)
+            if len(current) != 1 or current[0]["number"] != pr["number"]:
+                raise PushCliError("open pull request changed while waiting for the pushed HEAD")
+            pr = current[0]
         body = with_validation_marker(str(pr.get("body") or supplied_body), proof)
         number = str(pr.get("number"))
         with tempfile.TemporaryDirectory(prefix="sub2api-pr-") as directory:

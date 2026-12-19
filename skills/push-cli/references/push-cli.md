@@ -48,6 +48,11 @@ The default `auto` `submit-pr` performs this fail-closed sequence:
 7. Refetch the default branch and require the same base SHA.
 8. Push exactly `HEAD:<current-branch>`.
 9. Create or update one PR and read back its exact base/head and unique typed marker.
+   If an existing PR still shows a different head immediately after push,
+   re-read it up to five times at three-second intervals. Require the same
+   unique open PR number and validated base throughout. Use its refreshed
+   body only after the head matches. A persistent mismatch, a changed PR or
+   base, or an API error stops submission before marker and status writes.
 10. Publish commit status context `sub2api/local-validation` for the head as the
     final GitHub mutation. Auto-merge may act immediately; no open-PR query follows.
 

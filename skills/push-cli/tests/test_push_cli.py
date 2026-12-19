@@ -881,6 +881,57 @@ class PullRequestQueryTest(unittest.TestCase):
 
 
 class PullRequestUpdateTest(unittest.TestCase):
+    # A branch push can precede GitHub's PR head update. Only the same open
+    # PR on the validated base may catch up. Bound stale reads and reject
+    # replacement, disappearance, duplicates or base drift without writing.
+    def test_waits_for_exact_pr_head_before_updating_latest_body(self) -> None:
+        proof = push_cli.ValidationProof("a" * 40, "b" * 40)
+        old = {"number": 22, "baseRefOid": proof.base, "headRefOid": "c" * 40,
+               "body": "Original", "url": "https://github.com/LuckyKuang/sub2api-plus/pull/22"}
+        fresh = {**old, "headRefOid": proof.head, "body": "Updated by reviewer"}
+        with (
+            mock.patch.object(push_cli, "open_pull_requests", side_effect=[[old], [fresh]]) as read,
+            mock.patch.object(push_cli.time, "sleep") as pause,
+            mock.patch.object(push_cli, "verify_pull_request_proof") as verify,
+            mock.patch.object(push_cli, "run_step") as write,
+        ):
+            def check_update(name, command):
+                self.assertEqual(read.call_count, 2)
+                body = json.loads(Path(command[-1]).read_text())["body"]
+                self.assertIn("Updated by reviewer", body)
+                self.assertIn(proof.head, body)
+                self.assertIn(proof.base, body)
+            write.side_effect = check_update
+            push_cli.create_or_update_pull_request("LuckyKuang/sub2api-plus", "feature", "main",
+                                                  proof, title=None, body_file=None)
+            write.assert_called_once()
+            pause.assert_called_once()
+            verify.assert_called_once_with("LuckyKuang/sub2api-plus", fresh["url"], proof)
+
+    def test_stale_pr_recheck_fails_closed(self) -> None:
+        proof = push_cli.ValidationProof("a" * 40, "b" * 40)
+        old = {"number": 22, "baseRefOid": proof.base, "headRefOid": "c" * 40}
+        fresh = {**old, "headRefOid": proof.head}
+        for scenario, second in (
+            ("disappeared", []), ("duplicate", [old, fresh]),
+            ("replaced", [{**fresh, "number": 23}]),
+            ("base moved", [{**fresh, "baseRefOid": "d" * 40}]),
+            ("head stayed stale", [old]),
+        ):
+            with (
+                self.subTest(scenario=scenario),
+                mock.patch.object(push_cli, "open_pull_requests", side_effect=[[old]] + [second] * 6) as read,
+                mock.patch.object(push_cli.time, "sleep"),
+                mock.patch.object(push_cli, "run_step") as write,
+                mock.patch.object(push_cli, "capture") as create,
+            ):
+                with self.assertRaises(push_cli.PushCliError):
+                    push_cli.create_or_update_pull_request("LuckyKuang/sub2api-plus", "feature",
+                                                          "main", proof, title=None, body_file=None)
+                self.assertEqual(read.call_count, 6 if second == [old] else 2)
+                write.assert_not_called()
+                create.assert_not_called()
+
     def test_updates_validation_marker_through_rest_api(self) -> None:
         repository = "LuckyKuang/sub2api-plus"
         proof = push_cli.ValidationProof("a" * 40, "b" * 40)
