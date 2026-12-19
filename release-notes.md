@@ -1,29 +1,33 @@
-Sub2API Plus v0.2.30+custom.001
+Sub2API Plus v0.2.30+custom.002
 
 ## Highlights
 
-- Administrators can review the effective scope of usage cleanup before confirming. Selecting all request types clears inherited stream filters.
-- Composite keys can be imported into CC Switch for Claude Code, Codex over HTTP and Gemini CLI.
-- Provider discovery and quota handling improve for Cline, Gemini, Antigravity, Kimi and Zhipu. OpenAI and Anthropic API-key connection tests use their official request formats on the official hosts.
+- Release validation runs policy and packaging gates before application suites, stops on the first failed step, and records per-step timing plus cache restore and save results.
+- Release builds run the shared frontend build once on the prepared runner. The amd64 and arm64 OCI images compile concurrently, and moving multi-architecture tags are published only after both succeed. Trusted dependency caches can be warmed manually on the default branch for the frontend and five binary targets.
+- Validation reports recover interrupted runs and keep their published identity stable across long checks. Frontend tests reject undeclared browser requests and require explicit assertions for expected diagnostics.
+
+## Changed
+
+- Build and validation now pin pnpm 10.34.10. The frontend enables only its required native build dependencies and keeps one forced production type check.
+- Release workflows verify action pins to immutable commits and report observed preparation, frontend, packaging, and cache timings.
+- Cache restores and post-job saves use the exact dependency generation directory. Publisher and read-only rehearsal lanes remain separate and are not warmed.
 
 ## Fixed
 
-- Codex now keeps tool declaration and reference IDs intact over WebSocket, including HTTP upgrades. HTTP fallback converts both IDs together. Existing developer guidance prevents duplicate default prompts.
-- Chat and Responses conversion preserves refusals and filtering outcomes. Interrupted Messages streams report an error to connected clients. Client disconnects preserve late usage without penalizing the upstream for a stalled drain.
-- In-band scheduling rules check the credential that served the request before applying a cooldown. Official Cline discovery can use recommended models when the primary list is empty.
-- Account selection preserves sticky sessions when a candidate loses transport support. Cache billing follows the final serving account and balance notifications use the committed deduction.
-- Antigravity preserves repeated billing markers after the first and orders merged schema requirements consistently.
-- Payment result titles stay neutral while the outcome loads. Leaving the key usage page cancels pending animations.
+- Validation now updates reports atomically while retaining the live file descriptor, rejects real replacement and symlinks, and cleans up descriptors before releasing report locks.
+- Interrupted validation recovery marks abandoned owner runs as interrupted without disturbing active runs, completed steps, or unrelated files.
+- Release cache preparation runs as a direct workflow step after source staging, preserving the exact generation path used by post-job saves.
 
 ## Compatibility and migration
 
-- Application `0.2.30+custom.001`, Git tag `v0.2.30+custom.001`, GHCR image `ghcr.io/luckykuang/sub2api-plus:v0.2.30-custom.001`.
-- No database migration or deployment configuration change is required. Existing disconnect limits and the manually pinned Codex 0.177.4 identity remain in place.
+- Application `0.2.30+custom.002`, Git tag `v0.2.30+custom.002`, GHCR image `ghcr.io/luckykuang/sub2api-plus:v0.2.30-custom.002`.
+- No database migration or runtime API change is included. Existing deployment configuration and the manually pinned Codex 0.177.4 identity remain in place.
 
 ## Known issues
 
-- The upstream video features are deferred. Composite Codex imports support HTTP only.
-- Standalone navigation is covered by manifest tests. iOS home-screen navigation has not been verified on a physical device.
+- The upstream video features remain deferred. Composite Codex imports support HTTP only.
+- Standalone PWA navigation is covered by manifest tests. iOS home-screen navigation has not been verified on a physical device.
+- GitHub Actions emits a Node.js `DEP0005` warning for `actions/download-artifact` v8.0.2. The warning does not fail the affected checks.
 
 ## Upstream baseline
 
