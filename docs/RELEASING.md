@@ -318,9 +318,11 @@ Do not add a skip marker to the branch commit or ignore `UPSTREAM.md` globally.
 
 ## Distributed Packaging and Read-only Rehearsal
 
-The Release workflow captures one application SHA, builds the frontend once,
-and compiles five targets on separate runners. The sole image script packages
-the verified Linux binaries; the publishing runner never recompiles the app.
+The Release workflow captures one application SHA and verifies release provenance.
+It builds the frontend once on the prepared runner, using the loaded validation
+image in a distinct disposable container, then compiles five targets on separate
+runners. The sole image script packages the verified Linux binaries;
+the publishing runner never recompiles the app.
 Only the real publisher has write permissions and enters the release Environment.
 Pricing comparisons run before external writes; immutable pricing uploads run
 last. Partial publication remains subject to the recovery rules below.
@@ -341,6 +343,22 @@ from immutable workflow tooling and cannot change a release job result.
 Publication and rehearsal runs carry explicit mode labels and are reported
 separately. Local checks, PR CI and finalization remain outside this measurement,
 and there is no post-merge main matrix.
+
+Trusted dependency caches use primary keys containing OS, runner architecture,
+lane, the exact image/toolchain/lock generation and `github.sha`. Same-generation
+restore keys can reuse an entry from another commit but never cross an image,
+toolchain or lock generation. On the default branch, dependency-cache restore
+and save are disabled when a checkout differs from the triggered `github.sha`.
+The read-only cache-warm workflow is manual only and restricted to the default
+branch at the triggered commit. It restores or builds the pinned validation image
+for amd64 and arm64, then warms only the frontend and five Go binary-target
+dependency lanes. It has no schedule, never warms publisher or rehearsal
+packaging lanes, runs no validation or packaging, uploads no artifacts, forwards
+no credentials to warm tasks and publishes nothing. Publication uses the
+`release-publisher` cache lane and read-only rehearsal uses `release-rehearsal`,
+never a shared package lane. GitHub ref visibility still applies. The warm
+workflow supplies cache contents only. Every release still performs frozen
+installation, compilation, packaging verification and provenance checks.
 
 ## Pricing Assets
 

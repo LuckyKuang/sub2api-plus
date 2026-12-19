@@ -16,6 +16,7 @@ if not TOOLS.is_dir():
     TOOLS = HERE.parents[1] / 'tools'
 sys.path.insert(0, str(TOOLS))
 import validation_runtime
+import validation_checks
 import release_matrix as matrix
 import release_pricing as pricing
 
@@ -161,7 +162,7 @@ def main():
     if args.action == 'verify':
         verify(plan, args.strict)
     elif args.action == 'frontend':
-        run('pnpm', '--dir', 'frontend', 'install', '--frozen-lockfile')
+        run(*validation_checks.frontend_install_command())
         run('pnpm', '--dir', 'frontend', 'run', 'build')
     elif args.action == 'binary':
         build_binary(plan, args)

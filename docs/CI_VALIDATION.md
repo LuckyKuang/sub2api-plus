@@ -89,13 +89,23 @@ the frontend's declared minimum engine version. The image identity includes
 these pins and the Dockerfile. Dependency generation additionally includes Go
 and pnpm lock inputs and the cache layout version. The pnpm store is explicitly
 bound to the mounted Linux dependency generation rather than the source disk.
-Frozen installation explicitly disables pnpm 9's modules-purge confirmation;
+Frozen installation explicitly disables pnpm's modules-purge confirmation;
 an offline regression checks actual dependency reconstruction and lockfile refusal,
 rather than accepting a zero exit at an unanswered prompt.
-Remote caches are
-separated by architecture and lane; fallback preserves the exact generation.
-GitHub ref visibility still applies: prefixes do not guarantee cross-tag reuse
-or warm compilation. No validation image is pushed to a registry.
+Remote dependency caches use a primary key that includes OS, runner
+architecture, lane, the exact toolchain/dependency generation and the triggering
+commit SHA. Restore keys repeat the same OS, architecture, lane and generation
+prefix, so another commit in that exact generation may be reused while a
+different image, toolchain or lock generation never matches. When the default
+branch checks out source whose HEAD differs from `github.sha`, dependency-cache
+restore and save are disabled. GitHub ref visibility still applies. A separate
+read-only manual `workflow_dispatch` cache-warm workflow, restricted to the
+repository default branch at the triggered commit, restores or builds the
+validation image for amd64 and arm64 before warming only the frontend and five
+Go binary-target dependency lanes. It does not warm publication or rehearsal
+packaging lanes, run validation or packaging, upload artifacts, forward
+credentials to warm tasks or publish anything. No validation image is pushed to
+a registry.
 Go security patch updates synchronize `backend/go.mod`, all application
 Dockerfiles and the validation Dockerfile default. The backend security lane
 scans the pinned compiler's standard library as well as application modules;
@@ -117,8 +127,11 @@ browser management tests use a separate root-owned disposable-service runner;
 the full frontend lane's critical Vue/API tests do not imply browser execution.
 Release frontend builds share the `frontend` cache lane with pull-request CI
 under the same exact OS, architecture, toolchain and lock generation. They still
-run frozen installation and the complete production build; other release lanes
-retain their separate cache ownership.
+run frozen installation and the complete production build. The frontend builds
+once after release provenance on the same prepared runner, using the loaded
+validation image in a distinct disposable container to avoid a second restore.
+Binary targets retain separate cache lanes, while publication and read-only
+rehearsal use distinct `release-publisher` and `release-rehearsal` package lanes.
 Production builds force `vue-tsc -b --force` so restored incremental compiler
 state cannot bypass the full compiler or conceal heap exhaustion. Lane execution
 writes private JSON summaries with exact head/base/toolchain/cache identity,

@@ -10,10 +10,14 @@ source checkout and post hooks. Buildx is staged from Docker's reported plugin
 path rather than a runner-specific home directory.
 
 Preparation resolves the application once and verifies its release provenance
-in the same job and prepared container environment. The selected strict tag
-gate or branch-metadata gate must succeed before preparation completes or
-the source plan is uploaded. Builds depend on that successful job; provenance
-failure or cancellation cannot start a build or authorize publication.
+in one job using the loaded validation image. After the selected strict tag gate
+or branch-metadata gate succeeds, it uploads the verified source plan and
+records the preparation stage. The frontend then builds in a fresh disposable
+validation container on the same runner and image, timed separately. Its build
+and distribution upload must both succeed; neither is failure-tolerant. Binary
+jobs depend on the complete successful preparation job, so provenance, frontend
+or upload failure and cancellation cannot start a downstream build or authorize
+publication.
 External Actions use full commit SHAs with their upstream release labels.
 The reviewed allowlist in `tools/test_release_policy.py` records each pinned
 commit's upstream release label and declared Node runtime. Its offline policy
@@ -26,11 +30,11 @@ that exact commit, then run the release policy and packaging checks. A pinned
 SHA alone does not establish that an old action runtime remains supported by
 GitHub.
 
-The frontend builds once. Five independent runners compile Linux amd64/arm64,
-Darwin amd64/arm64 and Windows amd64 using GoReleaser OSS snapshot builds.
-Frontend and binary build checkouts fetch only the captured commit. Preparation
-and packaging or rehearsal retain full history for provenance, tag validation
-and tag notes. Shallow build checkouts never substitute for those checks.
+Five independent runners compile Linux amd64/arm64, Darwin amd64/arm64 and
+Windows amd64 using GoReleaser OSS snapshot builds. Preparation and packaging or
+rehearsal retain full history for provenance, tag validation and tag notes;
+binary build checkouts fetch only the captured commit. Shallow build checkouts
+never substitute for those checks.
 Linux arm64 runners own arm64 targets. The target set and packaging flags come
 from the selected source's `.goreleaser.yaml`. Each archive has a manifest bound
 to the captured SHA, version, date, target, name and SHA256. Producers verify HEAD;
@@ -59,7 +63,10 @@ are disabled; only `release-images.sh` publishes images to
 `v0.2.14-custom.002`, architecture suffixes, and numeric `latest`, `0.2`, `0`
 moving tags. Context binaries live at `<arch>/linux/<arch>/sub2api`, matching
 `COPY ${TARGETPLATFORM}/sub2api`, and retain executable permission. Runtime
-files come from the same captured application source.
+files come from the same captured application source. The amd64 and arm64 image
+builds run concurrently. Publication creates moving multi-architecture tags only
+after both architecture pushes succeed. Rehearsal exports both OCI archives
+without publishing an index or moving tags.
 
 The publisher alone has write permissions and enters the `release` Environment.
 Build and packaging gates handle skipped verification branches explicitly and
@@ -71,6 +78,33 @@ source's Go command, compared before external writes, and uploaded last without
 `--clobber`. Existing bytes must match; API/download errors fail closed.
 Publication of GHCR images and GitHub Release assets is not atomic. A partial publication needs inspection
 under [the recovery policy](../../docs/RELEASING.md), never retagging.
+
+## Trusted cache warming
+
+The `Warm trusted release caches` workflow is manual only. A `workflow_dispatch`
+on the default branch uses the fixed triggered commit, has no schedule, push or
+pull-request trigger and accepts no source input. Both job groups require the
+repository default branch, have read-only repository permissions, enter no
+Environment, forward no repository or publication credentials to validation
+commands and make no registry, Release or publication-image writes. The warm
+workflow produces no test, package or publication evidence.
+
+Two image-preparation jobs first restore or build the pinned validation image
+for amd64 and arm64. They disable dependency-cache restore so image preparation
+does not create dependency cache entries. Dependent jobs then populate exact
+dependency caches only for the frontend and the five binary release targets,
+using matching runner architectures. Publisher and read-only rehearsal packaging
+lanes are never warmed. A warm job skips its build command when its exact cache
+already exists. To warm a new generation after it reaches `main`, run:
+
+```bash
+gh workflow run cache-warm.yml --ref main
+```
+
+Cache entries from feature, pull-request and tag refs remain isolated by
+GitHub's ref visibility. The warm workflow does not replace the frozen
+installation, compilation, production build, archive packaging or provenance
+checks performed by a release.
 
 ## Read-only rehearsals
 
@@ -109,7 +143,9 @@ Historical tags require both assets. Absence on branch rehearsal is recorded as
 The `release-packaging-evidence` run artifact retains OCI archives, checksums,
 GoReleaser artifacts/metadata, pricing outcomes and `report.json` for three days.
 The report records source/tooling SHAs, version/date, targets and OCI digests.
-Each Release job summary records its observed stage duration. The cache summary
+Each Release stage summary records its observed duration. The preparation
+stage ends after the verified plan is uploaded and before the frontend stage
+starts, so preparation and frontend time do not overlap. The cache summary
 reads pinned `actions/cache` step outputs. A successful `cache-hit=true` is an
 exact primary-key hit, an empty successful output is a miss, and `cache-hit=false`
 is reported as `fallback-or-unavailable` because the output alone does not show
@@ -126,13 +162,18 @@ cannot verify upload permissions or registry reliability.
 
 Target caches include architecture and exact toolchain/lock identities.
 GitHub ref visibility applies: separate tags do not share each other's caches.
-The release frontend uses the same `frontend` cache key prefix as CI. A branch
-or tag can restore only caches visible from its ref, including matching
-historical default-branch caches. PR merge-ref caches stay scoped to the PR. OS,
-runner architecture, toolchain and both dependency-lock identities must still
-match. There is no fallback across generations. Binary and publisher lanes
-remain separate. Cache reuse never replaces the frozen install or production
-build.
+Dependency cache primary keys include OS, runner architecture, lane, the exact
+image/toolchain/lock generation and the commit SHA. Restore keys may reuse an
+entry only within that exact generation, so another commit in the same
+generation may be reused while a different image, toolchain or lock generation
+never matches. The release frontend uses the same `frontend` lane as CI. Binary
+targets retain separate lanes, and publication and read-only rehearsal use
+distinct `release-publisher` and `release-rehearsal` package lanes. A branch or
+tag can restore only caches visible from its ref. PR merge-ref caches stay scoped
+to the PR. A default-branch release dispatch that selects a different source
+SHA disables dependency-cache restore to avoid using mismatched source
+contexts. Cache reuse never replaces the frozen install, production build,
+packaging verification or provenance checks.
 
 Helper regressions and shell syntax are included in the maintained full local
 and CI profiles. Run focused checks through the prescribed local container:
