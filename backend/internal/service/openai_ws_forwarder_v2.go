@@ -726,7 +726,8 @@ readLoop:
 		}
 		imageCounter.AddSSEData(message)
 
-		if eventType == "error" || eventType == "response.failed" {
+		switch eventType {
+		case "error", "response.failed":
 			if !markOpenAICyberPolicyEvent(c, message, http.StatusOK, usage) {
 				MarkOpenAIUpstreamSafetyEvent(c, http.StatusOK, message, "")
 			}
@@ -735,7 +736,7 @@ readLoop:
 				lease.MarkBroken()
 				return nil, s.newOpenAIStreamFailoverErrorWithModel(c, account, false, "", message, extractOpenAISSEErrorMessage(message), mappedModel, lease.HandshakeHeaders())
 			}
-		} else if eventType == "response.incomplete" {
+		case "response.incomplete":
 			MarkOpenAIUpstreamSafetyEvent(c, http.StatusOK, message, "")
 		}
 
