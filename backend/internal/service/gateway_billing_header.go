@@ -1,12 +1,10 @@
 package service
 
 import (
-	"fmt"
 	"regexp"
 	"strings"
 
 	"github.com/tidwall/gjson"
-	"github.com/tidwall/sjson"
 )
 
 // ccVersionInBillingRe matches the semver part of cc_version (X.Y.Z).
@@ -26,12 +24,12 @@ var ccEntrypointInBillingRe = regexp.MustCompile(`(^` + claudeBillingHeaderField
 // fingerprint suffix is recomputed because its input includes the version.
 func syncClaudeBillingIdentity(body []byte, userAgent string) []byte {
 	version := ExtractCLIVersion(userAgent)
-	if version == "" {
+	if version == "" || len(body) == 0 {
 		return body
 	}
 
-	systemResult := gjson.GetBytes(body, "system")
-	if !systemResult.Exists() || !systemResult.IsArray() {
+	systemResult := parseRawJSONView(body).Get("system")
+	if !systemResult.IsArray() {
 		return body
 	}
 
@@ -40,7 +38,7 @@ func syncClaudeBillingIdentity(body []byte, userAgent string) []byte {
 	// The fingerprint depends only on the original messages and version, so it
 	// is the same for every billing block. Compute it lazily, at most once.
 	fingerprintedReplacement := ""
-	idx := 0
+	var edits []jsonSpanEdit
 	systemResult.ForEach(func(_, item gjson.Result) bool {
 		text := item.Get("text")
 		if text.Type == gjson.String && strings.HasPrefix(text.String(), claudeBillingHeaderFieldPrefix) &&
@@ -54,14 +52,15 @@ func syncClaudeBillingIdentity(body []byte, userAgent string) []byte {
 				newText = ccEntrypointInBillingRe.ReplaceAllString(newText, "${1}cc_entrypoint="+entrypoint[1])
 			}
 			if newText != text.String() {
-				if updated, err := sjson.SetBytes(body, fmt.Sprintf("system.%d.text", idx), newText); err == nil {
-					body = updated
+				if edit, ok := newJSONSpanEdit(text, string(appendSJSONString(nil, newText))); ok {
+					edits = append(edits, edit)
 				}
 			}
 		}
-		idx++
 		return true
 	})
-
+	if out, ok := applyJSONSpanEdits(body, edits); ok {
+		return out
+	}
 	return body
 }

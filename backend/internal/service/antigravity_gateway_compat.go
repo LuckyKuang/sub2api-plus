@@ -14,7 +14,6 @@ import (
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/apicompat"
 	"github.com/gin-gonic/gin"
 	"github.com/tidwall/gjson"
-	"github.com/tidwall/sjson"
 )
 
 type antigravityCompatProtocol uint8
@@ -167,45 +166,50 @@ func convertAntigravityCompatResponsesToAnthropic(request *apicompat.ResponsesRe
 	// Process only later blocks here, before Responses joins them and their
 	// individual boundaries disappear. Each block loses at most one marker.
 	haveLeadingText := strings.TrimSpace(request.Instructions) != ""
-	neutralizeText := func(path string, text gjson.Result) error {
+	var edits []jsonSpanEdit
+	neutralizeText := func(text gjson.Result) {
 		if text.Type != gjson.String || strings.TrimSpace(text.Str) == "" {
-			return nil
+			return
 		}
 		if !haveLeadingText {
 			haveLeadingText = true
-			return nil
+			return
 		}
 		neutral := antigravity.NeutralizeSystemIdentity(text.String())
 		if neutral == text.String() {
-			return nil
+			return
 		}
-		var err error
-		request.Input, err = sjson.SetBytes(request.Input, path, neutral)
-		return err
+		if edit, ok := newJSONSpanEdit(text, string(appendSJSONString(nil, neutral))); ok {
+			edits = append(edits, edit)
+		}
 	}
-	for itemIndex, item := range gjson.ParseBytes(request.Input).Array() {
-		role := item.Get("role").String()
-		if role != "system" && role != "developer" {
-			continue
-		}
-		content := item.Get("content")
-		path := fmt.Sprintf("%d.content", itemIndex)
-		if content.Type == gjson.String {
-			if err := neutralizeText(path, content); err != nil {
-				return nil, err
+	if root := parseRawJSONView(request.Input); root.IsArray() {
+		root.ForEach(func(_, item gjson.Result) bool {
+			role := item.Get("role").String()
+			if role != "system" && role != "developer" {
+				return true
 			}
-			continue
-		}
-		if !content.IsArray() {
-			continue
-		}
-		for partIndex, part := range content.Array() {
-			switch part.Get("type").String() {
-			case "text", "input_text", "output_text":
-				if err := neutralizeText(fmt.Sprintf("%s.%d.text", path, partIndex), part.Get("text")); err != nil {
-					return nil, err
+			content := item.Get("content")
+			if content.Type == gjson.String {
+				neutralizeText(content)
+				return true
+			}
+			if !content.IsArray() {
+				return true
+			}
+			content.ForEach(func(_, part gjson.Result) bool {
+				switch part.Get("type").String() {
+				case "text", "input_text", "output_text":
+					neutralizeText(part.Get("text"))
 				}
-			}
+				return true
+			})
+			return true
+		})
+	}
+	if len(edits) > 0 {
+		if rewritten, ok := applyJSONSpanEdits(request.Input, edits); ok {
+			request.Input = rewritten
 		}
 	}
 	return apicompat.ResponsesToAnthropicRequest(request)

@@ -94,7 +94,6 @@ func (s *OpenAIGatewayService) forwardAnthropicViaRawChatCompletions(
 	if account.Platform == PlatformOpenAI && containsBetaToken(c.GetHeader("anthropic-beta"), claude.BetaFastMode) {
 		chatReq.ServiceTier = OpenAIFastTierPriority
 	}
-
 	chatBody, err := json.Marshal(chatReq)
 	if err != nil {
 		return nil, fmt.Errorf("marshal chat completions request: %w", err)
@@ -135,14 +134,15 @@ func (s *OpenAIGatewayService) forwardAnthropicViaRawChatCompletions(
 		}
 		return nil, policyErr
 	}
-	serviceTier := extractOpenAIServiceTierFromBody(chatBody)
-
 	// Ollama Cloud → DeepSeek 出站（chatReq.Model 已是模型映射后的 upstreamModel）：
 	// 与 raw 路径同序——先归一化 request（历史 assistant 消息
 	// reasoning_content → reasoning）、再 clamp max_tokens（>65535 → 65535）。
 	// 官方 DeepSeek/glm 等未命中时字节级透传。
 	chatBody = applyRawChatCompletionsReasoningCompatRequest(account, upstreamModel, chatBody)
 	chatBody = clampOllamaCloudUpstreamMaxTokens(account, chatBody)
+	// Keep the final outbound tier for usage-time reconciliation, matching
+	// forwardResponsesViaRawChatCompletions.
+	serviceTier := extractOpenAIServiceTierFromBody(chatBody)
 
 	logger.L().Debug("openai messages: forwarding via raw chat completions",
 		zap.Int64("account_id", account.ID),
