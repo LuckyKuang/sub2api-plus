@@ -2,19 +2,19 @@ Sub2API Plus v0.2.30+custom.002
 
 ## Highlights
 
-- Release validation runs policy and packaging gates before application suites, stops on the first failed step, and records per-step timing plus cache restore and save results.
-- Release builds run the shared frontend build once on the prepared runner. The amd64 and arm64 OCI images compile concurrently, and moving multi-architecture tags are published only after both succeed. Trusted dependency caches can be warmed manually on the default branch for the frontend and five binary targets.
-- Validation reports recover interrupted runs and keep their published identity stable across long checks. Frontend tests reject undeclared browser requests and require explicit assertions for expected diagnostics.
+- Release validation runs policy and packaging gates before application suites, stops on the first failed step, and reports per-step timing and cache restore outcomes.
+- Release builds compile the frontend once and package the verified binaries into amd64 and arm64 OCI images concurrently. Moving multi-architecture tags are published only after both images succeed. The frontend and five binary-target dependency caches can be warmed manually from the default branch.
+- Validation reports recover interrupted runs and remain safe to update across long checks. Frontend tests now reject undeclared browser requests and require explicit assertions for expected diagnostics.
 
 ## Changed
 
-- Build and validation now pin pnpm 10.34.10. The frontend enables only its required native build dependencies and keeps one forced production type check.
-- Release workflows verify action pins to immutable commits and report observed preparation, frontend, packaging, and cache timings.
-- Cache restores and post-job saves use the exact dependency generation directory. Publisher and read-only rehearsal lanes remain separate and are not warmed.
+- Build and validation pin pnpm 10.34.10. The frontend allows only its required native build dependencies and keeps one forced production type check.
+- Release workflows verify action pins to immutable commits and report observed preparation, frontend, packaging, and cache restore results.
+- Dependency cache restores and post-job saves use the exact generation directory. Publisher and read-only rehearsal lanes remain separate and excluded from manual warming.
 
 ## Fixed
 
-- Validation now updates reports atomically while retaining the live file descriptor, rejects real replacement and symlinks, and cleans up descriptors before releasing report locks.
+- Validation updates reports atomically while retaining the live file descriptor, rejects real replacement and symlinks, and releases descriptors before report locks.
 - Interrupted validation recovery marks abandoned owner runs as interrupted without disturbing active runs, completed steps, or unrelated files.
 - Release cache preparation runs as a direct workflow step after source staging, preserving the exact generation path used by post-job saves.
 
