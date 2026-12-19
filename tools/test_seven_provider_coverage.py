@@ -131,6 +131,8 @@ class GoEventCoverageTests(unittest.TestCase):
             "TestInbandModelTempRuleUsesCredentialFencedModelWrite",
             "TestForwardAsAnthropicInterruptedAfterPartialOutputWritesOneSSEError",
             "TestOpenAIWSCompatibilityKeepsAdditionalToolsIDs",
+            "TestCodexAdditionalToolsIDsFollowOutboundTransport",
+            "TestCodexUserFirstHistoryWithGuidance",
             "TestGeminiCatalogSkipsMappedAccounts",
             "TestZhipuStatedResetUsesConditionalOwnerWriteAndNotifyOrder",
             "TestKimiOverloadShortCooldownAndForbiddenCases",

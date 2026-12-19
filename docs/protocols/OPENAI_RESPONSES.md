@@ -143,7 +143,9 @@ explicit choices and caller tools retain their semantics. The dedicated
 the same normalization after ingress audit, except that native upstream
 WebSocket keeps hyphenated `at_` UUIDs in `additional_tools` and matching
 `item_reference` items. OAuth HTTP and a WS turn bridged to HTTP compact both
-IDs together; API-key traffic and unrelated IDs keep their original spelling.
+IDs together. An HTTP request upgraded to WebSocket retains the original IDs.
+If the upgrade fails before submission, the HTTP fallback compacts the pair.
+API-key traffic and unrelated IDs keep their original spelling.
 Each retry starts from the immutable inbound body so an HTTP transform cannot
 leak into a later native-WS attempt.
 
@@ -152,6 +154,8 @@ A synthesized default prefix is inserted once only for an eligible initial
 user-first request, after leading `additional_tools` and `configuration_update`
 items in their original order. Continuations, tool-only input, compact requests
 and requests with explicit instructions do not receive a duplicate prefix.
+System or developer guidance anywhere in the input, including after an earlier
+user turn, also suppresses the synthesized prefix.
 
 A 400 `thinking_signature_invalid` response is eligible for the existing
 encrypted-reasoning recovery only when it identifies encrypted content that
@@ -1466,9 +1470,8 @@ first meaningful output remain separate. The obsolete TTFT setting stays removed
 ## v0.2.22 compatibility
 
 Codex `additional_tools` declarations retain their IDs when history storage is
-disabled. UUID-shaped `at_` IDs are compacted consistently with matching
-`item_reference` IDs. Other provider IDs retain their spelling. The raw HTTP/WS
-compatibility path patches the same declarations and references.
+disabled. The transport rules above govern the spelling of UUID-shaped `at_`
+IDs and their matching `item_reference` IDs.
 
 The OpenAI tool-schema adapter removes unsupported regex constraints from
 `pattern` and `patternProperties` while retaining ordinary patterns. JSON

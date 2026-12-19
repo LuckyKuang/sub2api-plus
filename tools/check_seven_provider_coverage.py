@@ -631,6 +631,8 @@ PROFILES = {
             "TestLegacySchedulingFinalTransportCheckProtectsExistingBinding",
             "TestForwardAsAnthropicInterruptedAfterPartialOutputWritesOneSSEError",
             "TestOpenAIWSCompatibilityKeepsAdditionalToolsIDs",
+            "TestCodexAdditionalToolsIDsFollowOutboundTransport",
+            "TestCodexUserFirstHistoryWithGuidance",
             "TestOpenAIWSHTTPBridgeCompactsAdditionalToolsIDsForOAuth",
             "TestCodex62SystemAndDefaultPrefixFinalWire",
             "TestForwardResponses_ChatFallbackRecordsSerializedReasoningEffort",

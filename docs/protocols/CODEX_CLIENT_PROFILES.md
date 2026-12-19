@@ -624,13 +624,15 @@ client feature, body, OS fingerprint or transport is identical.
   catalog text, remove unknown siblings or select an outbound identity.
 - Native upstream Responses WebSocket keeps hyphenated `at_` UUIDs in
   `additional_tools` and matching `item_reference` items, including the first
-  turn after prewarm and reconnects. OAuth HTTP and a WS turn bridged to HTTP
-  compact both IDs together; API-key and unrelated IDs remain unchanged.
+  turn after prewarm, reconnects and HTTP requests upgraded to WebSocket.
+  OAuth HTTP, including a failed upgrade falling back to HTTP and a WS turn
+  bridged to HTTP, compacts both IDs together. API-key and unrelated IDs remain
+  unchanged.
 - GPT-6.2/6.3 Codex OAuth rewrites system input in place to `developer`. A
   synthesized default prefix is inserted once for an eligible initial user-first
-  request after leading `additional_tools` and `configuration_update` items;
-  continuations, tool-only input, compact requests and explicit instructions do
-  not receive a duplicate.
+  request after leading `additional_tools` and `configuration_update` items.
+  Continuations, tool-only input, compact requests and explicit guidance at
+  any position do not receive a duplicate.
 - `response.metadata` answer moderation display instructions remain opaque
   producer metadata, including unknown display actions. The independent Plus
   safety-buffering display setting cannot remove them or change ingress audit.

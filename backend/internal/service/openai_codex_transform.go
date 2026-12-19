@@ -103,6 +103,7 @@ type codexOAuthTransformOptions struct {
 	IsCompact                           bool
 	SkipDefaultInstructions             bool
 	PreserveToolCallIDs                 bool
+	PreserveAdditionalToolsIDs          bool
 	OmitPromotedSystemMessagesFromInput bool
 	// ResponsesLite selects where an injected hosted tool is declared.
 	ResponsesLite bool
@@ -345,8 +346,9 @@ func applyCodexOAuthTransformWithOptions(reqBody map[string]any, opts codexOAuth
 			result.Modified = true
 		}
 		input = filterCodexInputWithOptions(input, codexInputFilterOptions{
-			PreserveReferences: needsToolContinuation,
-			PreserveCallIDs:    opts.PreserveToolCallIDs,
+			PreserveReferences:         needsToolContinuation,
+			PreserveCallIDs:            opts.PreserveToolCallIDs,
+			PreserveAdditionalToolsIDs: opts.PreserveAdditionalToolsIDs,
 		})
 		reqBody["input"] = input
 		result.Modified = true
@@ -1472,7 +1474,7 @@ func applyCacheableCodexDefault(body map[string]any, model string) bool {
 		body["instructions"] = ""
 		modified = true
 	}
-	if strings.TrimSpace(firstNonEmptyString(body["previous_response_id"])) != "" {
+	if strings.TrimSpace(firstNonEmptyString(body["previous_response_id"])) != "" || inputItemsCarryInstructionContent(body) {
 		return modified
 	}
 	var input []any
@@ -1622,8 +1624,9 @@ func isInstructionsEmpty(reqBody map[string]any) bool {
 }
 
 type codexInputFilterOptions struct {
-	PreserveReferences bool
-	PreserveCallIDs    bool
+	PreserveReferences         bool
+	PreserveCallIDs            bool
+	PreserveAdditionalToolsIDs bool
 }
 
 // filterCodexInput 按需过滤 item_reference 与 id。
@@ -1777,7 +1780,10 @@ func normalizeCodexAdditionalToolsIDsBody(body []byte) ([]byte, bool, error) {
 func filterCodexInputWithOptions(input []any, opts codexInputFilterOptions) []any {
 	filtered := make([]any, 0, len(input))
 	referenceIDMappings := codexItemReferenceIDMappings(input, opts.PreserveCallIDs)
-	additionalToolsIDMappings := codexAdditionalToolsIDMappings(input)
+	var additionalToolsIDMappings map[string]string
+	if !opts.PreserveAdditionalToolsIDs {
+		additionalToolsIDMappings = codexAdditionalToolsIDMappings(input)
+	}
 	inputItemIDs := codexInputItemIDs(input)
 	inputCallIDs := codexInputCallIDs(input)
 	for _, item := range input {

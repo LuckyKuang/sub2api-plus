@@ -19,9 +19,12 @@ runtime instructions or proof for a changed source tree.
   lookalike paths retain their existing behavior.
 - Protocol conversion keeps native WS `additional_tools` IDs stable and compacts
   OAuth HTTP/WS-to-HTTP requests together. `TestOpenAIWSCompatibilityKeepsAdditionalToolsIDs`
-  and `TestOpenAIWSHTTPBridgeCompactsAdditionalToolsIDsForOAuth` cover prewarm,
-  reconnect, bridge and API-key controls. `TestCodex62SystemAndDefaultPrefixFinalWire`
-  pins in-place system rewriting and ordered default-prefix insertion.
+  and `TestOpenAIWSHTTPBridgeCompactsAdditionalToolsIDsForOAuth` cover native
+  frames, the bridge and API-key controls. `TestCodexAdditionalToolsIDsFollowOutboundTransport`
+  captures upgraded requests, direct HTTP and pre-submit fallback for both
+  passthrough and transformed requests. `TestCodex62SystemAndDefaultPrefixFinalWire`
+  and `TestCodexUserFirstHistoryWithGuidance` pin in-place system rewriting,
+  ordered prefix insertion and suppression with later guidance.
 - `TestForwardResponses_ChatFallbackRecordsSerializedReasoningEffort` and the
   reasoning-policy suite verify latest recognized `configuration_update`
   handling, requested-versus-actual effort and serialized Chat fallback.

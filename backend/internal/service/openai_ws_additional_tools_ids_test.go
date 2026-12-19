@@ -51,7 +51,7 @@ func TestOpenAIWSCompatibilityKeepsAdditionalToolsIDs(t *testing.T) {
 
 	t.Run("apikey_ws_and_http_unchanged", func(t *testing.T) {
 		apiKeyAccount := &Account{Platform: PlatformOpenAI, Type: AccountTypeAPIKey}
-		for _, opts := range []openAIResponsesCompatibilityOptions{{WebSocket: true, ResponsesLite: true}, {}} {
+		for _, opts := range []openAIResponsesCompatibilityOptions{{PreserveAdditionalToolsIDs: true, ResponsesLite: true}, {}} {
 			out, _, err := normalizeOpenAIResponsesCompatibilityBodyWithOptions(body, apiKeyAccount, opts)
 			require.NoError(t, err)
 			require.Equal(t, testCodexAdditionalToolsUUIDID, gjson.GetBytes(out, "input.0.id").String())

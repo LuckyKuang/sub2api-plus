@@ -1957,11 +1957,11 @@ func normalizeOpenAIResponseFormatSchemasBody(body []byte) ([]byte, bool, error)
 }
 
 func normalizeOpenAIResponsesWebSocketCompatibilityBody(body []byte, account *Account, responsesLite bool) ([]byte, bool, error) {
-	return normalizeOpenAIResponsesCompatibilityBodyWithOptions(body, account, openAIResponsesCompatibilityOptions{ResponsesLite: responsesLite, WebSocket: true})
+	return normalizeOpenAIResponsesCompatibilityBodyWithOptions(body, account, openAIResponsesCompatibilityOptions{ResponsesLite: responsesLite, PreserveAdditionalToolsIDs: true})
 }
 
 func normalizeOpenAIResponsesWebSocketCompatibilityBodyWithConfig(cfg *config.Config, body []byte, account *Account, responsesLite bool) ([]byte, bool, error) {
-	return normalizeOpenAIResponsesCompatibilityBodyWithOptions(body, account, openAIResponsesCompatibilityOptions{Config: cfg, ResponsesLite: responsesLite, WebSocket: true})
+	return normalizeOpenAIResponsesCompatibilityBodyWithOptions(body, account, openAIResponsesCompatibilityOptions{Config: cfg, ResponsesLite: responsesLite, PreserveAdditionalToolsIDs: true})
 }
 
 type openAIResponsesCompatibilityOptions struct {
@@ -1970,13 +1970,25 @@ type openAIResponsesCompatibilityOptions struct {
 	// Compact marks the /responses/compact wire shape, which is left as-is
 	// by request-shape compatibility rewrites such as web_search history.
 	Compact bool
-	// WebSocket marks a response.create frame forwarded on an upstream
-	// Responses WebSocket. additional_tools declaration ids are kept exactly as
-	// the client sent them there: after a generate:false prewarm on the same
-	// socket, the upstream closes the turn whose ids were compacted. Frames the
-	// HTTP bridge sends over HTTP get the HTTP compaction again (see
-	// compactOpenAIWSHTTPBridgeAdditionalToolsIDs).
-	WebSocket bool
+	// Keep the original declarations and references until the outbound
+	// transport is known. HTTP ingress can still upgrade to WebSocket.
+	PreserveAdditionalToolsIDs bool
+}
+
+// Only the final HTTP leg compacts OAuth declaration IDs and matching references.
+// Keeping this outside the WS attempt also covers a failed upgrade and HTTP retry.
+func compactOpenAIHTTPAdditionalToolsIDs(account *Account, body []byte) ([]byte, error) {
+	if !account.IsOpenAIOAuthLike() || (!bytes.Contains(body, []byte("additional_tools")) && !JSONMayEscapePlainASCII(body)) {
+		return body, nil
+	}
+	next, changed, err := normalizeCodexAdditionalToolsIDsBody(body)
+	if err != nil {
+		return body, err
+	}
+	if !changed {
+		return body, nil
+	}
+	return next, nil
 }
 
 func normalizeOpenAIResponsesCompatibilityBodyWithOptions(body []byte, account *Account, opts openAIResponsesCompatibilityOptions) ([]byte, bool, error) {
@@ -1992,7 +2004,7 @@ func normalizeOpenAIResponsesCompatibilityBodyWithOptions(body []byte, account *
 		if err != nil {
 			return body, false, err
 		}
-		if !opts.WebSocket {
+		if !opts.PreserveAdditionalToolsIDs {
 			if next, idsChanged, err := normalizeCodexAdditionalToolsIDsBody(normalized); err != nil {
 				return body, false, err
 			} else if idsChanged {

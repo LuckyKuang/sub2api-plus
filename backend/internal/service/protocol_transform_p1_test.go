@@ -238,3 +238,20 @@ func TestWSAdditionalToolsIDsStayStableAcrossPrewarmAndReconnect(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, strings.Contains(string(again), id), "a bridged HTTP attempt cannot mutate the source frame")
 }
+
+// docs/protocols/OPENAI_RESPONSES.md permits a synthesized prefix only without
+// guidance. A later developer or system message must survive the rewrite once,
+// in place, without a new prefix or a copy in instructions.
+func TestCodexUserFirstHistoryWithGuidance(t *testing.T) {
+	for _, role := range []string{"developer", "system"} {
+		t.Run(role, func(t *testing.T) {
+			body := decodeOpenAIJSONTestMap(t, []byte(`{"model":"gpt-6.3-astra","input":[{"role":"user","content":"earlier"},{"role":"`+role+`","content":"explicit"},{"role":"user","content":"now"}]}`))
+			result := applyCodexOAuthTransformWithOptions(body, codexOAuthTransformOptions{})
+			require.NoError(t, result.Error)
+			require.Empty(t, body["instructions"])
+			raw, err := json.Marshal(body["input"])
+			require.NoError(t, err)
+			require.JSONEq(t, `[{"role":"user","content":"earlier"},{"role":"developer","content":"explicit"},{"role":"user","content":"now"}]`, string(raw))
+		})
+	}
+}

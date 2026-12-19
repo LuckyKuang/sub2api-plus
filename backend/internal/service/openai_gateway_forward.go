@@ -656,6 +656,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 				SkipDefaultInstructions:             true,
 				PreserveToolCallIDs:                 true,
 				OmitPromotedSystemMessagesFromInput: omitPromotedSystemMessages,
+				PreserveAdditionalToolsIDs:          account.IsOpenAIOAuthLike(),
 				ResponsesLite:                       responsesLite,
 			})
 			ensureCodexOAuthInstructionsField(decoded)
@@ -666,6 +667,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 				IsCompact:                           isCompactRequest,
 				SkipDefaultInstructions:             cacheableDefault,
 				OmitPromotedSystemMessagesFromInput: omitPromotedSystemMessages,
+				PreserveAdditionalToolsIDs:          account.IsOpenAIOAuthLike(),
 				ResponsesLite:                       responsesLite,
 			})
 		}
@@ -1260,6 +1262,10 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			s.writeOpenAIWSFallbackErrorResponse(c, account, wsErr)
 			return nil, wsErr
 		}
+	}
+
+	if body, err = compactOpenAIHTTPAdditionalToolsIDs(account, body); err != nil {
+		return nil, fmt.Errorf("normalize HTTP additional_tools ids: %w", err)
 	}
 
 	reasoningEffort := extractOpenAIReasoningEffortFromView(requestView, upstreamModel, billingModel, originalModel)
