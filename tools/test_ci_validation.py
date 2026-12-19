@@ -132,6 +132,29 @@ class FullCoverageTests(unittest.TestCase):
                           ("python3", "tools/check_seven_provider_coverage.py", "--profile", "integration")])
         self.assertEqual(self.commands("golangci-lint"), [("golangci-lint", "run", "./...")])
 
+    def test_full_inventory_runs_policy_gates_before_costly_work(self) -> None:
+        # Requirement: inexpensive policy and deployment gates must fail before
+        # costly Go or frontend work without dropping any full-matrix step.
+        steps = validation_checks.full_steps(ROOT, python="python3", migration_base=BASE)
+        names = [step.name for step in steps]
+        self.assertEqual(len(names), len(set(names)))
+        first_go_step = names.index("Backend unit tests")
+        policy_names = [
+            step.name for step in steps
+            if step.lane == "backend-lint-policy" and step.name != "Backend lint"
+        ]
+        for required in (
+            "Release policy tests", "Release metadata sources", "Release packaging tests",
+            "Migration policy", "CI validation regressions", "Linux installer syntax",
+        ):
+            self.assertIn(required, policy_names)
+        self.assertTrue(policy_names)
+        for name in policy_names:
+            self.assertLess(names.index(name), first_go_step, name)
+        self.assertLess(names.index("Go module tidiness"), names.index("Backend unit tests"))
+        self.assertLess(names.index("Backend integration tests"), names.index("Backend lint"))
+        self.assertLess(names.index("Backend lint"), names.index("Frontend frozen install"))
+
     def test_binary_install_resource_behavior_is_required_before_promotion(self) -> None:
         expected = ("bash", "deploy/tests/install-runtime-resources-test.sh")
         local = {tuple(step.command) for step in validation_checks.full_steps(ROOT, python="python3")}

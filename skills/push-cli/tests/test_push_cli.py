@@ -572,6 +572,33 @@ class LocalChecksTest(unittest.TestCase):
         ]
         self.assertEqual(required, [name for name in names if name in required])
 
+    def test_full_policy_failure_stops_before_costly_work_and_audit(self) -> None:
+        executed: list[str] = []
+
+        def execute(name, *args, **kwargs):
+            executed.append(name)
+            if name == "Release policy tests":
+                raise push_cli.PushCliError("policy failure")
+
+        with (
+            mock.patch.object(push_cli, "ROOT", Path("/repo")),
+            mock.patch.object(push_cli, "run_command",
+                              return_value=subprocess.CompletedProcess([], 1, "")),
+            mock.patch.object(push_cli, "run_step", side_effect=execute),
+            mock.patch.object(push_cli, "run_frontend_security_check") as audit,
+        ):
+            with self.assertRaisesRegex(push_cli.PushCliError, "policy failure"):
+                push_cli.run_local_checks(
+                    "origin", "feature", push_cli.Runtime("docker"),
+                )
+        self.assertEqual("Release policy tests", executed[-1])
+        for name in (
+            "Backend unit tests", "Backend integration tests", "Backend lint",
+            "Frontend frozen install", "Frontend tests", "Frontend production build",
+        ):
+            self.assertNotIn(name, executed)
+        audit.assert_not_called()
+
     def run_mixed_focused_checks(self):
         # Focused checks still allow light work to overlap within the VM budget.
         push_cli.run_local_checks(

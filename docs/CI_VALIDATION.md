@@ -29,9 +29,13 @@ empty diffs fail closed to the complete matrix. A focused proof binds the exact
 base/head and canonical scope digest.
 
 The local launcher runs every resolved full matrix one step at a time,
-including escalations from ordinary PRs and all release candidates. Focused
-local checks can opt into serial scheduling without expanding their scope.
-Separate CI jobs retain their own scheduling and required status checks.
+including escalations from ordinary PRs and all release candidates. It runs
+repository policy, deployment, release packaging and tooling regressions
+before the Go application suites. A failure there stops the run before Go
+module checks, unit and integration suites, lint and frontend work. The
+frontend production audit runs last. Focused local checks can opt into
+serial scheduling without expanding their scope. Separate CI jobs retain
+their own scheduling and required status checks.
 
 The full integration command uses `go test -count=1 -tags=integration ./...` in
 both local submission and CI. PostgreSQL/Redis availability and fixture state
@@ -130,8 +134,8 @@ The required contexts of the `Protect main release promotion` ruleset include
 `test`. `.github/workflows/backend-ci.yml` produces that context only after its
 matrix jobs finish, because the job re-checks the results selected by the
 verified profile. Its absence early in a run is expected, and `BLOCKED` is the
-normal state until it appears. Matrix legs still running — including the
-emulated `test-unit-arm64` leg — keep the aggregate from existing at all.
+normal state until it appears. The aggregate waits for both native unit runners,
+including `test-unit-arm64` on `ubuntu-24.04-arm`, and the integration job.
 
 Distinguish waiting from a real fault with `gh pr checks <number>` plus a
 job-level query:
@@ -274,11 +278,18 @@ candidate jobs as a workaround.
 
 ## Focused checks
 
+While editing, check the affected behavior first. For example, run the
+release policy suite after editing a workflow, the operations suite after
+changing report recovery, or the relevant Vitest files after changing a
+component. These checks accept a working tree with pending edits and issue
+no submission proof. Resolve failures before starting a full matrix.
+
 Inside the prescribed validation container:
 
 ```bash
 python3 tools/test_validation_scope.py
 python3 tools/test_ci_validation.py
+python3 tools/test_validation_operations.py
 python3 tools/test_release_policy.py
 python3 skills/push-cli/tests/test_push_cli.py
 python3 skills/release-cli/tests/test_release_cli.py
