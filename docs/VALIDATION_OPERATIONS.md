@@ -153,14 +153,26 @@ preparation, exact restore times and ambiguous cache results.
 Each new summary includes a random 128-bit report ID in its filename and record
 and owns a matching advisory-lock sidecar for the lifetime of its validation
 process. The report and sidecar are created with private `0600` permissions
-without following symlinks. Before writing a new summary, the runtime recovers
-only regular report/lock pairs whose ownership marker matches that ID and whose
-lock is free. A `running` summary becomes `interrupted` with
-`termination: owner-exited-without-summary`. Completed steps are retained,
-including CI steps with a null lane. Total duration is omitted because the
-stop time is unknown. If the owner exits before writing the first summary,
-the next invocation removes its unlocked sidecar. Recovery leaves active
-runs, unrelated files, symlinks, malformed or mismatched pairs and legacy
+without following symlinks. From the first atomic publication until summary
+completion or failure, the runtime keeps the currently published report open as
+a descriptor. An earlier path metadata snapshot cannot prove identity across
+long validation steps. Each update must confirm that the live path entry matches
+the retained descriptor before replacement and that the installed replacement's
+live path entry matches its open descriptor after replacement. The replacement
+file remains open through atomic installation and post-write verification. The
+previous descriptor is closed only after verified handoff succeeds. Normal
+completion, failure and interruption paths, including explicit lease release
+after a failed step, close retained descriptors before releasing the advisory
+lock. Real path replacement remains rejected, including a new byte-identical
+file at the same path. Symlinks, non-regular files, ownership mismatches and
+matching content alone never establish ownership. Before writing a new summary,
+the runtime recovers only regular report/lock pairs whose ownership marker
+matches that ID and whose lock is free. A `running` summary becomes
+`interrupted` with `termination: owner-exited-without-summary`. Completed steps
+are retained, including CI steps with a null lane. Total duration is omitted
+because the stop time is unknown. If the owner exits before writing the first
+summary, the next invocation removes its unlocked sidecar. Recovery leaves
+active runs, unrelated files, symlinks, malformed or mismatched pairs and legacy
 summaries without a matching lock untouched.
 
 Layout browser traces are disabled by default. For disposable fixture diagnosis,

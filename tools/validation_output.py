@@ -46,6 +46,25 @@ class _Lease:
             self.stream.close()
 
 
+class _ReportHandle:
+    """Keep a published report inode open for live identity checks."""
+
+    def __init__(self, stream):
+        self.stream = stream
+        self.fd = stream.fileno()
+
+    def stat(self):
+        return os.fstat(self.fd)
+
+    def close(self):
+        stream, self.stream = self.stream, None
+        if stream is not None:
+            try:
+                stream.close()
+            except OSError:
+                pass
+
+
 def configure_console():
     # Windows pipes can default to a legacy code page. Live Unicode tool
     # output must not abort an otherwise successful validation action.
@@ -122,7 +141,7 @@ class Report:
         self.path = path
         self.lease_path = lease.path
         self.lease = lease
-        self.report_stat = None
+        self.report_handle = None
         self.data = {"schema": 1, "report_id": report_id, "status": "running",
                      "metadata": metadata, "steps": []}
         try:
@@ -132,12 +151,23 @@ class Report:
             raise
 
     def save(self):
-        self.report_stat = _save_report(self.path, self.data, self.report_stat)
+        previous = self.report_handle
+        self.report_handle = _save_report(self.path, self.data, previous)
+        if previous is not None:
+            previous.close()
+
+    def _close_report(self):
+        handle, self.report_handle = self.report_handle, None
+        if handle is not None:
+            handle.close()
 
     def release_lease(self, unlink=True):
-        lease, self.lease = self.lease, None
-        if lease is not None:
-            lease.release(unlink=unlink)
+        try:
+            self._close_report()
+        finally:
+            lease, self.lease = self.lease, None
+            if lease is not None:
+                lease.release(unlink=unlink)
 
     def step(self, name, lane, seconds, returncode, queued_seconds=0):
         # Deliberately exclude argv, stdout/stderr, env values and payloads.
@@ -172,7 +202,8 @@ def _prepare_directory(directory):
 
 
 def _same_file(left, right):
-    return stat.S_ISREG(left.st_mode) and os.path.samestat(left, right)
+    return (stat.S_ISREG(left.st_mode) and stat.S_ISREG(right.st_mode)
+            and os.path.samestat(left, right))
 
 
 def _lstat_regular(path):
@@ -253,43 +284,60 @@ def _read_regular_file(path):
     expected = _lstat_regular(path)
     if expected is None:
         return None
+    handle = None
     try:
-        with _open_nofollow(path, "rb", os.O_RDONLY) as stream:
-            opened = os.fstat(stream.fileno())
-            if not _same_file(opened, expected):
-                return None
-            payload = stream.read(_MAX_REPORT_BYTES + 1)
+        handle = _ReportHandle(_open_nofollow(path, "rb", os.O_RDONLY))
+        if not _same_file(handle.stat(), expected):
+            handle.close()
+            return None
+        payload = handle.stream.read(_MAX_REPORT_BYTES + 1)
     except OSError:
+        if handle is not None:
+            handle.close()
         return None
-    return (payload, opened) if len(payload) <= _MAX_REPORT_BYTES else None
+    if len(payload) > _MAX_REPORT_BYTES:
+        handle.close()
+        return None
+    return payload, handle
 
 
-def _save_report(path, data, expected_stat=None):
+def _save_report(path, data, previous_handle=None):
     payload = (json.dumps(data, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
     temporary = None
+    stream = None
+    handle = None
     try:
-        with tempfile.NamedTemporaryFile(
+        stream = tempfile.NamedTemporaryFile(
             mode="wb", prefix=f".{path.name}.", suffix=".tmp",
             dir=path.parent, delete=False,
-        ) as stream:
-            temporary = Path(stream.name)
-            os.fchmod(stream.fileno(), _REPORT_MODE)
-            stream.write(payload)
-            stream.flush()
-            os.fsync(stream.fileno())
-            temporary_stat = os.fstat(stream.fileno())
-        if expected_stat is None:
+        )
+        temporary = Path(stream.name)
+        handle = _ReportHandle(stream)
+        os.fchmod(handle.fd, _REPORT_MODE)
+        stream.write(payload)
+        stream.flush()
+        os.fsync(handle.fd)
+        if previous_handle is None:
             os.link(temporary, path)
         else:
             current = _lstat_regular(path)
-            if current is None or not _same_file(current, expected_stat):
+            if current is None or not _same_file(current, previous_handle.stat()):
                 raise RuntimeError("validation report changed before update")
             os.replace(temporary, path)
             temporary = None
         published = _lstat_regular(path)
-        if published is None or not _same_file(published, temporary_stat):
+        if published is None or not _same_file(published, handle.stat()):
             raise RuntimeError("validation report changed while saving")
-        return published
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+            temporary = None
+        return handle
+    except BaseException:
+        if handle is not None:
+            handle.close()
+        elif stream is not None:
+            stream.close()
+        raise
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
@@ -378,18 +426,26 @@ def _recover_abandoned_reports(directory):
             loaded = _read_regular_file(path)
             if loaded is None:
                 continue
-            payload, report_stat = loaded
-            report = _parse_report(payload, report_id)
-            if report is None:
-                continue
-            if report["status"] != "running":
+            payload, report_handle = loaded
+            replacement_handle = None
+            try:
+                report = _parse_report(payload, report_id)
+                if report is None:
+                    continue
+                if report["status"] != "running":
+                    remove_lease = True
+                    continue
+                report["status"] = "interrupted"
+                report["termination"] = "owner-exited-without-summary"
+                report.pop("seconds", None)
+                replacement_handle = _save_report(path, report, report_handle)
                 remove_lease = True
-                continue
-            report["status"] = "interrupted"
-            report["termination"] = "owner-exited-without-summary"
-            report.pop("seconds", None)
-            _save_report(path, report, report_stat)
-            remove_lease = True
+            finally:
+                try:
+                    if replacement_handle is not None:
+                        replacement_handle.close()
+                finally:
+                    report_handle.close()
         except (OSError, RuntimeError):
             pass
         finally:
@@ -429,5 +485,7 @@ def report_scope(root, *, base, profile="full", scope_digest=None):
         status = "interrupted" if isinstance(error, KeyboardInterrupt) else "failed"
         raise
     finally:
-        ACTIVE_REPORT.finish(status)
-        ACTIVE_REPORT = previous
+        try:
+            ACTIVE_REPORT.finish(status)
+        finally:
+            ACTIVE_REPORT = previous
