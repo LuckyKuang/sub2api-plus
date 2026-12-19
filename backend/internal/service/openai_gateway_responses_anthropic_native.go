@@ -272,8 +272,10 @@ func (s *OpenAIGatewayService) handleResponsesBufferedFromNativeAnthropic(
 			break
 		}
 
+		MarkClaudeRefusalPayload(c, "", []byte(payload), &usage)
 		streamStatus.observe(&event, payload)
 		if streamStatus.upstreamErrType != "" {
+			MarkClaudeSafeguardError(c, "", http.StatusOK, []byte(streamStatus.upstreamErrPayload), &usage)
 			break
 		}
 
@@ -591,7 +593,11 @@ func (s *OpenAIGatewayService) handleResponsesStreamingFromNativeAnthropic(
 			accountSideEffectsApplied = disabled || status == http.StatusUnauthorized || status == http.StatusTooManyRequests || status == 529
 		}
 		sawUsage = sawUsage || anthropicChatStreamHasUsage(&event, payload)
+		MarkClaudeRefusalPayload(c, "", []byte(payload), &usage)
 		streamStatus.observe(&event, payload)
+		if streamStatus.upstreamErrType != "" {
+			MarkClaudeSafeguardError(c, "", http.StatusOK, []byte(streamStatus.upstreamErrPayload), &usage)
+		}
 		processAnthropicEvent(&event)
 		if sawMessageStop {
 			break

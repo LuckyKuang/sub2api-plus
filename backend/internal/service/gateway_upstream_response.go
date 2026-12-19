@@ -428,6 +428,7 @@ func (s *GatewayService) handleErrorResponse(ctx context.Context, resp *http.Res
 		return nil, &UpstreamFailoverError{StatusCode: resp.StatusCode, ResponseBody: body}
 	}
 
+	MarkClaudeSafeguardError(c, claudeAccountPlatform(account), resp.StatusCode, body, nil)
 	MarkResponseCommitted(c)
 
 	// 记录上游错误响应体摘要便于排障（可选：由配置控制；不回显到客户端）
@@ -970,6 +971,7 @@ func (s *GatewayService) handleStreamingResponse(ctx context.Context, resp *http
 			if bytes.Contains(dataLineBytes, sseModelFieldBytes) {
 				observer.ObserveAnthropic(dataLineBytes)
 			}
+			MarkClaudeRefusalPayload(c, claudeAccountPlatform(account), dataLineBytes, usage)
 			if strings.EqualFold(eventName, "message_stop") || bytes.Contains(dataLineBytes, sseMessageStopValueBytes) {
 				if anthropicStreamEventIsTerminal(eventName, dataLine) {
 					sawTerminalEvent = true
@@ -996,6 +998,7 @@ func (s *GatewayService) handleStreamingResponse(ctx context.Context, resp *http
 
 		eventType, _ := event["type"].(string)
 		observer.ObserveAnthropic([]byte(dataLine))
+		MarkClaudeRefusalPayload(c, claudeAccountPlatform(account), dataLineBytes, usage)
 		if eventName == "" {
 			eventName = eventType
 		}
@@ -1575,6 +1578,7 @@ func (s *GatewayService) handleNonStreamingResponse(ctx context.Context, resp *h
 		}
 	}
 	mergeAnthropicUsageJSON(usageNode, &response.Usage)
+	MarkClaudeRefusalPayload(c, claudeAccountPlatform(account), body, &response.Usage)
 
 	// Cache TTL Override: 重写 non-streaming 响应中的 cache_creation 分类。
 	// 账号级设置优先；全局 1h 请求注入开启时，默认把 usage 计费归回 5m。

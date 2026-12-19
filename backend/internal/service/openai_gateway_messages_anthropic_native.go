@@ -318,6 +318,7 @@ func (s *OpenAIGatewayService) handleNativeAnthropicBufferedResponse(
 	}
 
 	usage := parseClaudeUsageFromResponseBody(body)
+	MarkClaudeRefusalPayload(c, claudeAccountPlatform(account), body, usage)
 	if IsForceCacheBilling(ctx) && usage.InputTokens > 0 {
 		body, err = classifyAnthropicResponseInputAsCacheRead(body, usage)
 		if err != nil {
@@ -546,6 +547,9 @@ func (s *OpenAIGatewayService) handleNativeAnthropicStreamingResponse(
 				}
 				timing.Observe(startTime, observeAnthropicSSEOutput([]byte("data: "+trimmed)))
 				parseSSEUsagePassthrough(data, usage)
+				if MarkClaudeRefusalPayload(c, claudeAccountPlatform(account), []byte(trimmed), usage) {
+					UpdateOpsCyberPolicyUsage(c, usage.InputTokens+usage.CacheCreationInputTokens+usage.CacheReadInputTokens, usage.OutputTokens)
+				}
 			}
 
 			if !clientDisconnected {

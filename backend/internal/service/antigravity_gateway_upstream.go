@@ -150,6 +150,7 @@ func (s *AntigravityGatewayService) ForwardUpstream(ctx context.Context, c *gin.
 		// 提取 usage
 		upstreamResponseModelObserverFromContext(c).ObserveAnthropic(respBody)
 		usage = s.extractClaudeUsage(respBody)
+		MarkClaudeRefusalPayload(c, claudeAccountPlatform(account), respBody, usage)
 
 		c.Header("Content-Type", resp.Header.Get("Content-Type"))
 		c.Status(http.StatusOK)
@@ -310,6 +311,11 @@ func (s *AntigravityGatewayService) streamUpstreamResponse(c *gin.Context, resp 
 
 			// 尝试从 message_delta 或 message_stop 事件提取 usage
 			s.extractSSEUsage(line, usage)
+			if data, ok := extractAnthropicSSEDataLine(line); ok {
+				if MarkClaudeRefusalPayload(c, PlatformAntigravity, []byte(strings.TrimSpace(data)), usage) {
+					UpdateOpsCyberPolicyUsage(c, usage.InputTokens+usage.CacheCreationInputTokens+usage.CacheReadInputTokens, usage.OutputTokens)
+				}
+			}
 
 			// 终态必须成功写入客户端才能使该流被视为完整。只有 event
 			// 标记不足以构成完整 SSE 事件，实际的 data 行才是终态交付点。

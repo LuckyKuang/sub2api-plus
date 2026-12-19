@@ -1420,11 +1420,15 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 				parseOpenAIWSResponseUsageFromCompletedEvent(upstreamMessage, &usage)
 			}
 			if eventType == "error" || eventType == "response.failed" {
-				markOpenAICyberPolicyEvent(c, upstreamMessage, http.StatusOK, &usage)
+				if !markOpenAICyberPolicyEvent(c, upstreamMessage, http.StatusOK, &usage) {
+					MarkOpenAIUpstreamSafetyEvent(c, http.StatusOK, upstreamMessage, "")
+				}
 				if turn == 1 && !wroteDownstream && turnPreviousResponseID == "" && s.codexAutoSwitch(account, 0, upstreamMessage) {
 					lease.MarkBroken()
 					return nil, s.newOpenAIStreamFailoverErrorWithModel(c, account, false, "", upstreamMessage, extractOpenAISSEErrorMessage(upstreamMessage), mappedModel, lease.HandshakeHeaders())
 				}
+			} else if eventType == "response.incomplete" {
+				MarkOpenAIUpstreamSafetyEvent(c, http.StatusOK, upstreamMessage, "")
 			}
 			terminateOnRelayedError := false
 			if eventType == "error" {

@@ -1,5 +1,15 @@
 # Security Audit Content Coverage
 
+Risk-control prompt evidence recorded after an upstream `cyber_policy`,
+`claude_safeguard` or ordinary OpenAI safety rejection uses the same canonical
+`backend/internal/auditcontent` extraction view with the request's protocol.
+Only canonical current user prompts and current tool outputs become evidence;
+historical turns, instructions, unknown items and incomplete structures are not
+recovered by walking backwards. Unknown-only or malformed payloads return empty
+evidence and pass through without creating an audit block, changing ingress
+audit order, or bypassing the pre-side-effect boundary. Stored excerpts and
+upstream rejection details are redacted before persistence; structured
+exception logs never include raw prompt content or credentials.
 The [gateway ingress domain deadline](GATEWAY_INGRESS_TIMEOUTS.md) starts at
 HTTP ingress or when a Responses WebSocket turn starts. The deadline only
 controls request lifetime. Every accepted request and turn crosses canonical
