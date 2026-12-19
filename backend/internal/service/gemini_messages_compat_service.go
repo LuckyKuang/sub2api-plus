@@ -4012,6 +4012,10 @@ func convertClaudeMessagesToGeminiGenerateContent(body []byte, model string) ([]
 // convertClaudeMessagesToGeminiRequest 同 convertClaudeMessagesToGeminiGenerateContent；
 // markedThinkingSignatures 见 convertClaudeMessagesToGeminiContents。
 func convertClaudeMessagesToGeminiRequest(body []byte, model string, markedThinkingSignatures bool) ([]byte, error) {
+	return convertClaudeMessagesToGeminiWithSystemFilter(body, model, markedThinkingSignatures, stripClaudeBillingHeaderLine)
+}
+
+func convertClaudeMessagesToGeminiWithSystemFilter(body []byte, model string, markedThinkingSignatures bool, filter func(string) string) ([]byte, error) {
 	var req map[string]any
 	if err := json.Unmarshal(body, &req); err != nil {
 		return nil, err
@@ -4019,7 +4023,7 @@ func convertClaudeMessagesToGeminiRequest(body []byte, model string, markedThink
 
 	toolUseIDToName := make(map[string]string)
 
-	systemText := extractClaudeSystemText(req["system"], stripClaudeBillingHeaderLine)
+	systemText := extractClaudeSystemText(req["system"], filter)
 	contents, err := convertClaudeMessagesToGeminiContents(req["messages"], toolUseIDToName, gemini.SupportsMultimodalFunctionResponses(model), markedThinkingSignatures)
 	if err != nil {
 		return nil, err

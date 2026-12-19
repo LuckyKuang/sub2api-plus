@@ -163,9 +163,16 @@ func (s *AntigravityGatewayService) validateAntigravityCompatAccount(c *gin.Cont
 }
 
 func convertAntigravityCompatResponsesToAnthropic(request *apicompat.ResponsesRequest) (*apicompat.AnthropicRequest, error) {
-	request.Instructions = antigravity.NeutralizeSystemIdentity(request.Instructions)
+	// Both Antigravity request builders neutralize the leading system text.
+	// Process only later blocks here, before Responses joins them and their
+	// individual boundaries disappear. Each block loses at most one marker.
+	haveLeadingText := strings.TrimSpace(request.Instructions) != ""
 	neutralizeText := func(path string, text gjson.Result) error {
-		if text.Type != gjson.String {
+		if text.Type != gjson.String || strings.TrimSpace(text.Str) == "" {
+			return nil
+		}
+		if !haveLeadingText {
+			haveLeadingText = true
 			return nil
 		}
 		neutral := antigravity.NeutralizeSystemIdentity(text.String())
@@ -330,7 +337,8 @@ func (s *AntigravityGatewayService) buildAntigravityCompatGeminiBody(
 	role string,
 ) ([]byte, error) {
 	if strings.HasPrefix(strings.ToLower(mappedModel), "gemini-") {
-		body, err := convertClaudeMessagesToGeminiGenerateContent(claudeBody, mappedModel)
+		// injectIdentityPatchToGeminiRequest owns Antigravity attribution.
+		body, err := convertClaudeMessagesToGeminiWithSystemFilter(claudeBody, mappedModel, false, nil)
 		if err != nil {
 			return nil, err
 		}

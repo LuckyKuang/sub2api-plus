@@ -401,9 +401,10 @@ tenant-less route bindings are not a fallback source.
 Responses WebSocket affinity is published only for a final account that passes
 transport eligibility after slot acquisition. A batch fallback wait plan does
 not bind the session; sequential eager binding retains its existing behavior.
-Rejected batch or non-batch candidates cannot create, replace or extend an HTTP
-fallback binding, and a stale completion cannot overwrite a concurrent rebind or
-its TTL. `native_compaction_v2` follows the current turn's `compaction_trigger` for
+Rejected batch or non-batch WS candidates cannot create, delete, replace or
+extend a valid HTTP fallback binding. This includes losing WS support during
+acquisition or wait planning. A stale completion cannot overwrite a concurrent
+rebind or its TTL. `native_compaction_v2` follows the current turn's `compaction_trigger` for
 both passthrough and pooled WS; retries and account switches reset the cached
 first body so a previous turn cannot leak into usage logs, filtering or totals.
 
@@ -479,8 +480,8 @@ temporarily bypasses a degraded account, a movable Responses continuation does
 not fall back to that account through its older response ID; the temporary
 candidate order is derived from the shared session identity, while the
 canonical sticky binding remains unchanged. Removing an account from the
-requesting group, disabling it, or making it incompatible is always a hard
-invalidation: both ordinary sticky routing and `previous_response_id` routing
+requesting group, disabling it, or making it incompatible with the session
+invalidates the binding. Both ordinary sticky routing and `previous_response_id` routing
 recheck the current account before reuse. Long-lived Responses WebSocket
 connections also run current billing and reload the selected account before
 every turn in `ctx_pool`, `http_bridge`, and `passthrough` modes. The refreshed

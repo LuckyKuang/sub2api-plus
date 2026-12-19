@@ -161,7 +161,9 @@ Native Gemini conversion separates trailing content from the final
 tool-result turn so the upstream receives the tool results in their own
 content message. Direct Gemini conversion removes one recognized leading Claude
 billing-header line while preserving ordinary text and embedded lookalikes.
-Antigravity retains its existing filtering without a second destructive pass.
+Antigravity applies its own identity filter once per system block, including
+Responses instructions and developer messages. Both paths preserve the
+second of two consecutive markers in a single block.
 Antigravity streaming retains upstream SSE comments.
 Antigravity quota observations use the same forward endpoint as the
 selected account, and an unclassified 429 can cool at most one account

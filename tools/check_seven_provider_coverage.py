@@ -522,6 +522,9 @@ PROFILES = {
             for scenario in ("default_remains_explicitly_process_local", "missing-key", "wrong-length", "bad-json",
                              "missing-active", "retention", "stable_env_keyring_and_retention")
         )),
+        RegressionGroup("./internal/pkg/antigravity", (
+            "TestCleanJSONSchemaStableAllOfRequired",
+        )),
         RegressionGroup("./internal/pkg/claude", (
             "TestIsSupportedCLIVersion",
             "TestResolveCLIVersion",
@@ -623,6 +626,7 @@ PROFILES = {
             "TestInbandTempRuleNeverFallsBackToUnfencedWrites",
             "TestInbandTempRulePoolModeRequiresCustomErrorCodes",
             "TestLegacySchedulingRejectedWSCandidatesNeverBindHTTPFallback",
+            "TestLegacySchedulingRejectedWSKeepsHTTPBindingAndTTL",
             "TestLegacySchedulingSnapshotLossDuringAcquisitionReleasesWithoutRebind",
             "TestLegacySchedulingStickyWaitPlanRejectsHydratedTransportLoss",
             "TestLegacySchedulingStickyWaitTransportLossAllowsEligibleRebind",
@@ -642,6 +646,8 @@ PROFILES = {
             "TestGeminiAIStudioHintScopeAndOwnerWrite",
             "TestGeminiTierAuditEquivalenceIsExact",
             "TestClaudeBillingMarkerRemovalIsLeadingAndSinglePass",
+            "TestAntigravityGeminiBillingMarkerSinglePass",
+            "TestAntigravityRepeatedBillingMarkerOnResponsesWire",
             "TestNormalizeZhipuTeamIDs",
             "TestZhipuQuotaTeamAndPersonalWireAuthentication",
             "TestParseZhipuQuotaResetTimeBoundaries",

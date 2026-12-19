@@ -242,3 +242,39 @@ func TestCleanJSONSchema_EmptyPrefixItems(t *testing.T) {
 	require.True(t, ok, "empty_tuple.items must be an object")
 	assert.Equal(t, "string", emptyTupleItems["type"])
 }
+
+// docs/providers/ANTIGRAVITY.md requires stable tool declarations. Keep the
+// original prefix, ignore overlaps, and append distinct branch names sorted,
+// even with no base requirements. Re-cleaning must not reorder the result.
+func TestCleanJSONSchemaStableAllOfRequired(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		base, want []any
+	}{
+		{"existing", []any{"z", "b"}, []any{"z", "b", "a", "m", "y"}},
+		{"absent", nil, []any{"a", "b", "m", "y"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for range 64 {
+				properties := map[string]any{}
+				for _, name := range []string{"a", "b", "m", "y", "z"} {
+					properties[name] = map[string]any{"type": "string"}
+				}
+				schema := map[string]any{
+					"type": "object", "properties": properties,
+					"allOf": []any{
+						map[string]any{"required": []any{"y", "m", "b"}},
+						map[string]any{"required": []any{"m", "a", "y"}},
+					},
+				}
+				if tc.base != nil {
+					schema["required"] = tc.base
+				}
+				cleaned := CleanJSONSchema(schema)
+				require.Equal(t, tc.want, cleaned["required"])
+				require.NotContains(t, cleaned, "allOf")
+				require.Equal(t, tc.want, CleanJSONSchema(cleaned)["required"])
+			}
+		})
+	}
+}

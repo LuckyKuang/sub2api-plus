@@ -126,7 +126,11 @@ class GoEventCoverageTests(unittest.TestCase):
 
     def test_v0230_selected_sync_cases_are_required(self) -> None:
         unit = {(group.package, test) for group in coverage.PROFILES["unit"] for test in group.tests}
+        self.assertIn(("./internal/pkg/antigravity", "TestCleanJSONSchemaStableAllOfRequired"), unit)
         for test in (
+            "TestLegacySchedulingRejectedWSKeepsHTTPBindingAndTTL",
+            "TestAntigravityGeminiBillingMarkerSinglePass",
+            "TestAntigravityRepeatedBillingMarkerOnResponsesWire",
             "TestOfficialAPIKeyProbesFinalWire",
             "TestInbandModelTempRuleUsesCredentialFencedModelWrite",
             "TestForwardAsAnthropicInterruptedAfterPartialOutputWritesOneSSEError",

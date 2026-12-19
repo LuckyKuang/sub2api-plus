@@ -303,7 +303,8 @@ system-to-developer rewriting, default-prefix insertion, refusal/content-filter
 mapping and Anthropic server-tool filtering all operate on the outbound document
 after both engines consume the original inbound content. HTTP upgrades keep
 the original tool IDs on WebSocket. A pre-submit fallback compacts IDs only
-on the outgoing HTTP request. The canonical inbound
+on the outgoing HTTP request. Gemini and Antigravity billing-marker filtering
+and Antigravity schema ordering also run only after both audits. The canonical inbound
 content shared by both audit engines stays unchanged.
 OAuth, API-key, Bedrock, Vertex and compatible adapters retain the same ordering.
 Token-count forwarding captures its identity only after ingress audit and

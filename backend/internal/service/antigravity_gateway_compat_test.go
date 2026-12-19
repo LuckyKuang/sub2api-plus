@@ -1716,3 +1716,66 @@ func TestAntigravityCompatInterleavedThoughtChunksResetIdleTimeout(t *testing.T)
 	require.Contains(t, out, "event: response.completed")
 	require.NotContains(t, out, "stream_timeout")
 }
+
+// docs/providers/GEMINI.md requires one billing-header removal per path.
+// Check each outgoing request for an ordinary line, an embedded lookalike,
+// and consecutive markers. The second marker and the audited input must survive.
+func TestAntigravityGeminiBillingMarkerSinglePass(t *testing.T) {
+	const marker = "x-anthropic-billing-header: cc_entrypoint=cli;"
+	for _, tc := range []struct{ name, system, want string }{
+		{"ordinary", "keep", "keep"},
+		{"embedded", "keep\n" + marker, "keep\n" + marker},
+		{"single", marker + "\nkeep", "keep"},
+		{"repeated", marker + "\r\n" + marker + "\nkeep", marker + "\nkeep"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			encoded, err := json.Marshal(tc.system)
+			require.NoError(t, err)
+			source := `{"system":` + string(encoded) + `,"messages":[{"role":"user","content":"hi"}]}`
+			body := []byte(source)
+			direct, err := convertClaudeMessagesToGeminiGenerateContent(body, "gemini-2.5-flash")
+			require.NoError(t, err)
+			require.Equal(t, tc.want, gjson.GetBytes(direct, "systemInstruction.parts.0.text").String())
+			svc := &AntigravityGatewayService{}
+			wrapped, err := svc.buildAntigravityCompatGeminiBody(context.Background(), body, nil, "project-1", "gemini-2.5-flash", "")
+			require.NoError(t, err)
+			parts := gjson.GetBytes(wrapped, "request.systemInstruction.parts").Array()
+			require.Len(t, parts, 2)
+			require.Equal(t, tc.want, parts[1].Get("text").String())
+			require.Equal(t, source, string(body))
+		})
+	}
+}
+
+// docs/providers/GEMINI.md applies through the Responses adapter as well.
+// Both instructions and a leading developer block receive one pass. Preserve
+// the second marker and the same literal text in user input on the final wire.
+func TestAntigravityRepeatedBillingMarkerOnResponsesWire(t *testing.T) {
+	const once = "x-anthropic-billing-header: cc_entrypoint=cli;\nkeep"
+	const twice = "x-anthropic-billing-header: cc_version=example;\n" + once
+	for _, placement := range []string{"instructions", "developer"} {
+		t.Run(placement, func(t *testing.T) {
+			request := map[string]any{"model": "gemini-3.1-pro-high", "instructions": twice, "input": twice}
+			if placement == "developer" {
+				delete(request, "instructions")
+				request["input"] = []map[string]string{{"role": "developer", "content": twice}, {"role": "user", "content": twice}}
+			}
+			body, err := json.Marshal(request)
+			require.NoError(t, err)
+			var sent []byte
+			upstream := &queuedHTTPUpstreamStub{
+				responses: []*http.Response{antigravityCompatSuccessResponse()},
+				onCall: func(req *http.Request, _ *queuedHTTPUpstreamStub) {
+					sent, err = io.ReadAll(req.Body)
+					require.NoError(t, err)
+				},
+			}
+			svc := newAntigravityCompatService(config.GatewayConfig{MaxLineSize: defaultMaxLineSize}, upstream)
+			c, _ := newAntigravityCompatContext(http.MethodPost, "/v1/responses", body)
+			_, err = svc.ForwardAsResponses(context.Background(), c, newAntigravityCompatAccount(AccountTypeOAuth), body, nil)
+			require.NoError(t, err)
+			require.Equal(t, once, gjson.GetBytes(sent, "request.systemInstruction.parts.1.text").String())
+			require.Equal(t, twice, gjson.GetBytes(sent, "request.contents.0.parts.0.text").String())
+		})
+	}
+}

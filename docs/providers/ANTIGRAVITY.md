@@ -73,7 +73,9 @@ credential owner, proxy binding, configured limits and canonical ingress audit.
 Forced quota refresh remains scoped to the authorized target account.
 
 Gemini schema composition preserves existing `required` names in their original
-order and appends only new names from `allOf` once in sorted order. Tier suffixes
+order and appends only new names from `allOf` once in sorted order, including
+when the parent has no `required` list. Antigravity removes at most one leading
+Claude billing marker per system block during identity handling. Tier suffixes
 `-minimal`, `-low`, `-medium`, `-high`, `-xhigh`, `-max` and `-tiered` are recognized
 case-insensitively for variant handling. A response that reports the exact base
 model for a sent tier variant is not a model mismatch; a different tier, family

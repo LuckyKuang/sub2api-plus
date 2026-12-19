@@ -43,7 +43,9 @@ runtime instructions or proof for a changed source tree.
 - `TestGeminiCatalogSkipsMappedAccounts`, `TestGeminiSubsecondRetryHints`,
   `TestGeminiSubsecondHintDispatchUsesCredentialFenceBeforeLegacySecondsParser`,
   `TestGeminiAIStudioHintScopeAndOwnerWrite`,
-  `TestClaudeBillingMarkerRemovalIsLeadingAndSinglePass` and
+  `TestClaudeBillingMarkerRemovalIsLeadingAndSinglePass`,
+  `TestAntigravityGeminiBillingMarkerSinglePass`,
+  `TestAntigravityRepeatedBillingMarkerOnResponsesWire` and
   `TestGeminiTierAuditEquivalenceIsExact` pin catalog eligibility, scoped retry
   hints and their credential-fenced dispatch, single-pass marker removal and
   exact tier/base audit equivalence.
@@ -54,18 +56,21 @@ runtime instructions or proof for a changed source tree.
   `TestClineRecommendedModelsMergeFailureAndCustomRelay` cover provider-specific
   quota/overload handling, owner fencing, notification order, supplemental
   discovery failure and custom-relay zero-call behavior.
+- `TestCleanJSONSchemaStableAllOfRequired` checks ordered schema merging
+  with and without a parent `required` list.
 - `TestBalanceTransitionUsesCommittedQuantizedGeneralDeduction` and
   `TestForceCacheBillingForFinalBoundAccount` verify exact-threshold/replay
   behavior and A→B→A cache classification. WS per-turn compaction and
   transport-aware binding use the existing snapshot/session suites plus the
   current-turn replay regression.
+  `TestLegacySchedulingRejectedWSKeepsHTTPBindingAndTTL`,
   `TestLegacySchedulingSnapshotLossDuringAcquisitionReleasesWithoutRebind`,
   `TestLegacySchedulingStickyWaitPlanRejectsHydratedTransportLoss`,
   `TestLegacySchedulingStickyWaitTransportLossAllowsEligibleRebind`,
   `TestLegacySchedulingStickyAcquireTransportLossAllowsEligibleRebind` and
   `TestLegacySchedulingFallbackWaitSkipsTransportLostCandidate` cover
-  batch/non-batch acquisition, sticky wait/acquire transport loss, eligible rebind
-  and fallback-wait candidate skipping.
+  batch/non-batch acquisition, sticky wait/acquire transport loss, preservation
+  of HTTP affinity and TTL, eligible rebind and fallback-wait candidate skipping.
   `TestChatToResponsesStreamTerminalOutputPreservesRefusalToolOrder` keeps
   terminal output positions aligned with streamed item indexes.
 - `TestProviderFilesBlockingAuditPreventsAllDownstreamSideEffects` and the route

@@ -1061,7 +1061,9 @@ func resolveOpenAIErrorSchedulingModel(billingModel, upstreamModel string) strin
 
 func (s *OpenAIGatewayService) selectAccountForModelWithExclusions(ctx context.Context, groupID *int64, platform string, sessionHash string, requestedModel string, excludedIDs map[int64]struct{}, requireCompact bool, stickyAccountID int64, requiredCapability OpenAIEndpointCapability, preferLowUpstreamRate bool) (*Account, error) {
 	account, stickyHit, err := s.selectAccountForModelWithExclusionsStickyHit(ctx, groupID, platform, sessionHash, requestedModel, excludedIDs, requireCompact, stickyAccountID, requiredCapability, preferLowUpstreamRate)
-	if err == nil && !stickyHit {
+	if err == nil && stickyHit {
+		_ = s.refreshStickySessionTTL(ctx, groupID, sessionHash, openaiStickySessionTTL)
+	} else if err == nil {
 		if err = s.bindLegacyStickyCandidate(ctx, groupID, sessionHash, account, OpenAIUpstreamTransportAny); err != nil {
 			return nil, err
 		}
@@ -1201,9 +1203,7 @@ func (s *OpenAIGatewayService) tryStickySessionHit(ctx context.Context, groupID 
 		return nil
 	}
 
-	// 刷新会话 TTL 并返回账号
-	// Refresh session TTL and return account
-	_ = s.refreshStickySessionTTL(ctx, groupID, sessionHash, openaiStickySessionTTL)
+	// The caller refreshes TTL only after the final transport check.
 	return account
 }
 
@@ -1389,7 +1389,9 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 				}
 				return nil, ErrNoAvailableAccounts
 			}
-			if !stickyHit {
+			if stickyHit {
+				_ = s.refreshStickySessionTTL(ctx, groupID, sessionHash, openaiStickySessionTTL)
+			} else {
 				if err := s.bindLegacyStickyCandidate(ctx, groupID, sessionHash, selection.Account, requiredTransport); err != nil {
 					if selection.ReleaseFunc != nil {
 						selection.ReleaseFunc()
@@ -1493,7 +1495,8 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 								if selection.ReleaseFunc != nil {
 									selection.ReleaseFunc()
 								}
-								_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
+								// WS loss alone leaves HTTP affinity valid, including
+								// a concurrent rebind while acquisition was pending.
 								transportLost = true
 							} else {
 								_ = s.refreshStickySessionTTL(ctx, groupID, sessionHash, openaiStickySessionTTL)
@@ -1513,9 +1516,7 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 								if selectErr != nil {
 									return nil, selectErr
 								}
-								if !s.isOpenAIAccountTransportCompatible(selection.Account, requiredTransport) {
-									_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
-								} else {
+								if s.isOpenAIAccountTransportCompatible(selection.Account, requiredTransport) {
 									return markStickySessionHit(selection, true), nil
 								}
 							} else {

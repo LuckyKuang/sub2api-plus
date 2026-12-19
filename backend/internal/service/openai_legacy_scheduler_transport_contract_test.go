@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -201,8 +202,9 @@ func TestLegacySchedulingStickyWaitPlanRejectsHydratedTransportLoss(t *testing.T
 	require.ErrorIs(t, err, ErrNoAvailableAccounts)
 	require.Nil(t, selection)
 	bound, err := svc.getStickySessionAccountID(ctx, &groupID, session)
-	require.True(t, err == nil || errors.Is(err, ErrStickySessionNotFound))
-	require.Zero(t, bound, "a transport-incompatible sticky owner is a hard invalidation")
+	require.NoError(t, err)
+	require.Equal(t, accounts[0].ID, bound, "WS wait rejection must preserve the eligible HTTP owner")
+	require.Empty(t, svc.cache.(*schedulerTestGatewayCache).deletedSessions)
 }
 
 func TestLegacySchedulingStickyWaitTransportLossAllowsEligibleRebind(t *testing.T) {
@@ -228,7 +230,8 @@ func TestLegacySchedulingStickyWaitTransportLossAllowsEligibleRebind(t *testing.
 	require.Equal(t, accounts[2].ID, selection.Account.ID)
 	bound, err := svc.getStickySessionAccountID(ctx, &groupID, session)
 	require.NoError(t, err)
-	require.Equal(t, accounts[2].ID, bound, "an eligible final account may replace a hard-invalidated owner")
+	require.Equal(t, accounts[2].ID, bound, "an eligible final account may bind through the eager selector")
+	require.Empty(t, svc.cache.(*schedulerTestGatewayCache).deletedSessions)
 }
 
 func TestLegacySchedulingStickyAcquireTransportLossAllowsEligibleRebind(t *testing.T) {
@@ -256,6 +259,7 @@ func TestLegacySchedulingStickyAcquireTransportLossAllowsEligibleRebind(t *testi
 	bound, err := svc.getStickySessionAccountID(ctx, &groupID, session)
 	require.NoError(t, err)
 	require.Equal(t, accounts[2].ID, bound)
+	require.Empty(t, svc.cache.(*schedulerTestGatewayCache).deletedSessions)
 }
 
 func TestLegacySchedulingFallbackWaitSkipsTransportLostCandidate(t *testing.T) {
@@ -315,4 +319,81 @@ func TestLegacySchedulingFinalTransportCheckProtectsExistingBinding(t *testing.T
 	bound, err = svc.getStickySessionAccountID(ctx, &groupID, "accepted")
 	require.NoError(t, err)
 	require.Equal(t, account.ID, bound)
+}
+
+type legacyTransportTTLCache struct {
+	schedulerTestGatewayCache
+	refreshes int
+}
+
+func (c *legacyTransportTTLCache) RefreshSessionTTL(context.Context, int64, string, time.Duration) error {
+	c.refreshes++
+	return nil
+}
+
+// docs/protocols/OPENAI_RESPONSES.md requires rejected WS candidates to
+// preserve the HTTP owner and TTL, even after a concurrent rebind. A rejected
+// acquired slot must be released. A subsequent HTTP hit still refreshes TTL.
+func TestLegacySchedulingRejectedWSKeepsHTTPBindingAndTTL(t *testing.T) {
+	for _, batch := range []bool{false, true} {
+		for _, stage := range []string{"initial", "acquire", "wait", "concurrent"} {
+			t.Run(fmt.Sprintf("batch=%t/%s", batch, stage), func(t *testing.T) {
+				ctx := context.Background()
+				groupID := int64(38100)
+				const session = "transport-race"
+				accounts := legacyContractAccounts()
+				const mode = "openai_oauth_responses_websockets_v2_mode"
+				if stage != "initial" {
+					accounts[0].Extra[mode] = OpenAIWSIngressModeHTTPBridge
+				}
+				var svc *OpenAIGatewayService
+				var released []int64
+				expected := accounts[0].ID
+				cache := legacyAcquireMutationCache{schedulerTestConcurrencyCache: schedulerTestConcurrencyCache{
+					acquireResults: map[int64]bool{accounts[0].ID: stage != "wait"}, releasedIDs: &released,
+				}}
+				loseTransport := func(id int64) {
+					if id != accounts[0].ID || accounts[0].Extra[mode] == OpenAIWSIngressModeOff {
+						return
+					}
+					accounts[0].Extra[mode] = OpenAIWSIngressModeOff
+					if stage == "concurrent" {
+						expected = accounts[1].ID
+						require.NoError(t, svc.BindStickySession(ctx, &groupID, session, expected))
+					}
+				}
+				if stage == "wait" {
+					cache.onWait = loseTransport
+				} else {
+					cache.onAcquire = loseTransport
+				}
+				svc = legacyContractServiceWithSnapshot(t, accounts, batch, cache)
+				svc.cfg.Gateway.Scheduling.StickySessionMaxWaiting = 1
+				bindings := &legacyTransportTTLCache{}
+				svc.cache = bindings
+				require.NoError(t, svc.BindStickySession(ctx, &groupID, session, accounts[0].ID))
+				selection, _, err := svc.SelectAccountWithScheduler(ctx, &groupID, "", session, "gpt-6.3-astra", nil, OpenAIUpstreamTransportResponsesWebsocketV2Ingress, false)
+				require.ErrorIs(t, err, ErrNoAvailableAccounts)
+				require.Nil(t, selection)
+				require.Empty(t, bindings.deletedSessions)
+				require.Zero(t, bindings.refreshes)
+				bound, err := svc.getStickySessionAccountID(ctx, &groupID, session)
+				require.NoError(t, err)
+				require.Equal(t, expected, bound)
+				if stage == "acquire" || stage == "concurrent" {
+					require.Equal(t, []int64{accounts[0].ID}, released)
+				} else {
+					require.Empty(t, released)
+				}
+				cache.acquireResults[expected] = true
+				httpSelection, _, err := svc.SelectAccountWithScheduler(ctx, &groupID, "", session, "gpt-6.3-astra", nil, OpenAIUpstreamTransportHTTPSSE, false)
+				require.NoError(t, err)
+				require.Equal(t, expected, httpSelection.Account.ID)
+				require.Positive(t, bindings.refreshes)
+				if httpSelection.ReleaseFunc != nil {
+					httpSelection.ReleaseFunc()
+				}
+			})
+		}
+	}
 }
