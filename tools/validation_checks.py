@@ -19,7 +19,7 @@ class ValidationStep:
 
 
 def frontend_install_command() -> list[str]:
-    # pnpm 9 otherwise exits zero at a closed-stdin modules-purge prompt.
+    # pnpm otherwise exits zero at a closed-stdin modules-purge prompt.
     # Only the validation-owned dependency mount may be rebuilt this way.
     return ["pnpm", "--dir", "frontend", "install", "--frozen-lockfile",
             "--config.confirmModulesPurge=false"]

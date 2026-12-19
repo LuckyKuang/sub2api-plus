@@ -262,7 +262,7 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual([stale], runtime.validation_build_cache_ids(records))
 
     def test_frozen_install_really_rebuilds_an_incompatible_symlinked_modules_directory(self):
-        # pnpm 9 can exit zero at a prompt with closed stdin, leaving the old
+        # pnpm can exit zero at a prompt with closed stdin, leaving the old
         # dependency layout intact. Use a local package, with no network.
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -710,6 +710,14 @@ with mock.patch.object(output, '_lstat_regular', return_value=os.stat(sys.argv[1
         import json
         package = json.loads((ROOT / "frontend/package.json").read_text())
         self.assertIn("vue-tsc -b --force", package["scripts"]["build"])
+
+    def test_pnpm_allows_only_required_dependency_build_scripts(self):
+        # pnpm 10 blocks dependency lifecycle scripts unless explicitly allowed.
+        package = json.loads((ROOT / "frontend/package.json").read_text())
+        self.assertCountEqual(
+            ["esbuild", "vue-demi"],
+            package["pnpm"]["onlyBuiltDependencies"],
+        )
 
     def test_changed_pr_inputs_cannot_publish_verified_proof(self):
         import json

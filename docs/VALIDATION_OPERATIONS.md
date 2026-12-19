@@ -234,7 +234,7 @@ The launcher explicitly sets
 `npm_config_store_dir` to the mounted `$PNPM_HOME/store`; otherwise pnpm can select
 the Windows source disk and copy packages across filesystems. Cache identity
 includes the layout version as well as toolchain and dependency inputs.
-The pinned pnpm 9 frozen installation runs with
+The pinned pnpm frozen installation runs with
 `--config.confirmModulesPurge=false` so an incompatible mounted/symlinked
 modules directory is actually rebuilt without a closed-stdin confirmation prompt.
 Frozen lockfile enforcement remains mandatory and is exercised against a changed

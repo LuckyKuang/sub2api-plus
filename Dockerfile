@@ -26,8 +26,8 @@ ARG NPM_CONFIG_REGISTRY
 WORKDIR /app/frontend
 ENV NODE_OPTIONS=--max-old-space-size=3072
 
-# Install pnpm (pinned to v9 to match CI and keep builds reproducible)
-RUN corepack enable && corepack prepare pnpm@9 --activate
+# Install the exact pnpm version used by CI and validation.
+RUN corepack enable && corepack prepare pnpm@10.34.10 --activate
 
 # Vendored third-party archives required by the `file:` dependency below.
 # Must be copied before the install layer, otherwise `xlsx` cannot resolve.

@@ -4,6 +4,7 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -783,6 +784,50 @@ class DeclaredToolchainsTest(unittest.TestCase):
             [line for line in dockerfile.splitlines() if line.startswith("ARG NODE_VERSION=")],
         )
 
+    def test_pnpm_pin_matches_validation_and_container_builds(self) -> None:
+        declared = push_cli.declared_toolchains().pnpm
+        package = json.loads(
+            (push_cli.ROOT / "frontend/package.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(f"pnpm@{declared}", package["packageManager"])
+        dockerfile = (push_cli.ROOT / "deploy/Dockerfile.validation").read_text(encoding="utf-8")
+        self.assertEqual(
+            [f"ARG PNPM_VERSION={declared}"],
+            [line for line in dockerfile.splitlines() if line.startswith("ARG PNPM_VERSION=")],
+        )
+        for relative in ("Dockerfile", "deploy/Dockerfile"):
+            content = (push_cli.ROOT / relative).read_text(encoding="utf-8")
+            self.assertIn(f"corepack prepare pnpm@{declared} --activate", content)
+
+    def test_container_frontend_installs_local_archives_before_dependencies(self) -> None:
+        for relative in ("Dockerfile", "deploy/Dockerfile"):
+            with self.subTest(dockerfile=relative):
+                content = (push_cli.ROOT / relative).read_text(encoding="utf-8")
+                stage = content.split(" AS frontend-builder", 1)[1].split("\nFROM ", 1)[0]
+                copy = stage.index("COPY frontend/third-party/ ./third-party/")
+                install = stage.index("pnpm install --frozen-lockfile")
+                self.assertLess(copy, install)
+
+    def test_frontend_production_build_keeps_dev_checker_and_forced_typecheck(self) -> None:
+        package = json.loads(
+            (push_cli.ROOT / "frontend/package.json").read_text(encoding="utf-8")
+        )
+        self.assertIn("vite-plugin-checker", package["devDependencies"])
+        self.assertNotIn("vite-plugin-checker", package["dependencies"])
+        commands = [part.strip() for part in package["scripts"]["build"].split("&&")]
+        self.assertIn("vue-tsc -b --force", commands)
+        self.assertIn("vite build", commands)
+        self.assertLess(
+            commands.index("vue-tsc -b --force"),
+            commands.index("vite build"),
+        )
+        config = (push_cli.ROOT / "frontend/vite.config.ts").read_text(encoding="utf-8")
+        config_without_comments = re.sub(r"//[^\n]*", "", config)
+        self.assertRegex(
+            config_without_comments,
+            r"checker\(\s*\{\s*vueTsc:\s*true,\s*enableBuild:\s*false\s*\}\s*\)",
+        )
+
 
 class BranchAndProofTest(unittest.TestCase):
     def test_default_branch_is_never_pushable(self) -> None:
@@ -1036,7 +1081,7 @@ class ValidationGenerationTest(unittest.TestCase):
         )
         (root / "backend" / "go.sum").write_text("module-checksum\n", encoding="utf-8")
         (root / "frontend" / "package.json").write_text(
-            json.dumps({"packageManager": "pnpm@9.15.9"}), encoding="utf-8"
+            json.dumps({"packageManager": "pnpm@10.34.10"}), encoding="utf-8"
         )
         (root / "frontend" / "pnpm-lock.yaml").write_text(
             "lockfileVersion: '9.0'\n", encoding="utf-8"

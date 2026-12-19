@@ -20,10 +20,13 @@ FROM ${NODE_IMAGE} AS frontend-builder
 WORKDIR /app/frontend
 ENV NODE_OPTIONS=--max-old-space-size=4096
 
-# Install pnpm. Keep this pinned to the lockfile-compatible major version so
-# Docker builds remain reproducible when pnpm changes config validation rules.
-RUN corepack enable && corepack prepare pnpm@9.15.9 --activate
+# Install pnpm. Keep this pinned to the exact version declared by
+# frontend/package.json so Docker builds remain reproducible.
+RUN corepack enable && corepack prepare pnpm@10.34.10 --activate
 
+# Vendored third-party archives required by the `file:` dependency below.
+# Must be copied before the install layer, otherwise `xlsx` cannot resolve.
+COPY frontend/third-party/ ./third-party/
 # Install dependencies first (better caching)
 COPY frontend/package.json frontend/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
