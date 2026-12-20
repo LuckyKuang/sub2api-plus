@@ -129,7 +129,7 @@ func (s *GatewayService) buildUpstreamRequest(ctx context.Context, c *gin.Contex
 
 	// The billing block follows the credential owner's outbound identity snapshot.
 	if billingUA := accountOutboundUserAgent(ctx, account); billingUA != "" {
-		body = syncClaudeBillingIdentity(body, billingUA)
+		body = syncClaudeBillingIdentity(body, billingUA, tokenType == "oauth")
 	}
 
 	// === 在清理请求体之前计算最终 anthropic-beta header ===
@@ -208,7 +208,7 @@ func (s *GatewayService) buildUpstreamRequest(ctx context.Context, c *gin.Contex
 		setHeaderRaw(req.Header, "anthropic-version", "2023-06-01")
 	}
 	if tokenType == "oauth" {
-		applyClaudeOAuthHeaderDefaults(req)
+		applyClaudeOAuthHeaderDefaults(req, accountOutboundUserAgent(ctx, account))
 	}
 
 	// OAuth + mimic Claude Code：强制注入 CLI 指纹相关 header
@@ -522,9 +522,13 @@ func filterSonnet55ToolsetBetaHeader(headers http.Header, body []byte, modelID s
 	}
 }
 
-func applyClaudeOAuthHeaderDefaults(req *http.Request) {
+func applyClaudeOAuthHeaderDefaults(req *http.Request, fallbackUA string) {
 	if req == nil {
 		return
+	}
+	if ua := getHeaderRaw(req.Header, "User-Agent"); hasClaudeCLIThirdPartyMarker(ua) {
+		sanitized, _ := sanitizeClaudeOAuthUserAgentWithFallback(ua, fallbackUA)
+		setHeaderRaw(req.Header, "User-Agent", sanitized)
 	}
 	if getHeaderRaw(req.Header, "Accept") == "" {
 		setHeaderRaw(req.Header, "Accept", "application/json")
@@ -982,7 +986,7 @@ func applyClaudeCodeMimicHeaders(req *http.Request, isStream bool) {
 		return
 	}
 	// Start with the standard defaults (fill missing).
-	applyClaudeOAuthHeaderDefaults(req)
+	applyClaudeOAuthHeaderDefaults(req, claude.DefaultUserAgent())
 	// Then force key headers to match Claude Code fingerprint regardless of what the client sent.
 	// 使用 resolveWireCasing 确保 key 与真实 wire format 一致（如 "x-app" 而非 "X-App"）
 	for key, value := range claude.DefaultHeaders() {
