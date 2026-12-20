@@ -257,12 +257,13 @@ func TestAdminService_ModelsListCandidatesRejectUnknownPlatform(t *testing.T) {
 	require.Contains(t, defaults, "claude-opus-4-6")
 }
 
-unc TestAdminService_OllamaCloudAllowedModelsListCandidates(t *testing.T) {
+func TestAdminService_OllamaCloudAllowedModelsListCandidates(t *testing.T) {
 	accountRepo := &accountRepoStubForCompositeModelsList{
 		accounts: []Account{
 			{
 				ID:       1,
 				Platform: PlatformOllamaCloud,
+				Type:     AccountTypeAPIKey,
 				Extra: map[string]any{
 					OllamaCloudAllowedModelsExtraKey: []any{"clef-2"},
 				},
@@ -292,4 +293,41 @@ unc TestAdminService_OllamaCloudAllowedModelsListCandidates(t *testing.T) {
 		})
 	}
 
+}
+
+func TestAdminService_TypeSafeAllowedModelsListCandidates(t *testing.T) {
+	accountRepo := &accountRepoStubForCompositeModelsList{
+		accounts: []Account{
+			{
+				ID:       1,
+				Platform: PlatformTypeSafe,
+				Type:     AccountTypeAPIKey,
+				Extra: map[string]any{
+					OllamaCloudAllowedModelsExtraKey: []any{"clef-2"},
+				},
+			},
+		},
+	}
+	groupRepo := &groupRepoStubForAdmin{
+		getByIDByID: map[int64]*Group{
+			6:  {ID: 6, Platform: PlatformTypeSafe},
+			99: {ID: 99, Platform: PlatformComposite},
+		},
+	}
+	svc := &adminServiceImpl{accountRepo: accountRepo, groupRepo: groupRepo}
+
+	for _, tc := range []struct {
+		name     string
+		groupID  int64
+		platform string
+	}{
+		{name: "concrete typesafe group", groupID: 6},
+		{name: "composite group", groupID: 99, platform: PlatformComposite},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			candidates, err := svc.GetGroupModelsListCandidates(context.Background(), tc.groupID, tc.platform)
+			require.NoError(t, err)
+			require.Contains(t, candidates, "clef-2")
+		})
+	}
 }
