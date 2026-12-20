@@ -130,7 +130,9 @@ func (s *adminServiceImpl) GetGroupModelsListCandidates(ctx context.Context, id 
 		} else if acc.Platform != platform {
 			continue
 		}
+		mapping := acc.GetModelMapping()
 		for _, model := range AccountPublicModels(acc, listingPlatform) {
+
 			model = strings.TrimSpace(model)
 			if model == "" {
 				continue
@@ -140,6 +142,22 @@ func (s *adminServiceImpl) GetGroupModelsListCandidates(ctx context.Context, id 
 			}
 			seen[model] = struct{}{}
 			candidates = append(candidates, model)
+		}
+		// Ollama Cloud accounts may declare outbound models via extra.allowed_models
+		// when model_mapping is empty; expose those configured models too. Mapping
+		// targets are not public names, so this only applies to empty mappings.
+		if len(mapping) == 0 {
+			for _, model := range acc.GetOllamaCloudOutboundModels() {
+				model = strings.TrimSpace(model)
+				if model == "" {
+					continue
+				}
+				if _, ok := seen[model]; ok {
+					continue
+				}
+				seen[model] = struct{}{}
+				candidates = append(candidates, model)
+			}
 		}
 	}
 	if len(candidates) == 0 {
