@@ -3,7 +3,7 @@
 - `frontend/src/api/` 生产模块：74
 - `frontend/src/features/` API 模块：1
 - API 模块合计：75（含聚合导出，非 endpoint 数）
-- API 测试文件：38
+- API 测试文件：53
 
 ## 模块之外的直接请求（另计）
 

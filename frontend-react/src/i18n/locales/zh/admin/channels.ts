@@ -253,10 +253,6 @@ export default {
     },
 
     riskControl: {
-      category: '类别',
-      clearConfirm: '确认清空此列表的所有记录？此操作无法撤销。',
-      requestId: '请求 ID',
-      search: '搜索记录',
       title: '风控中心',
       description: '配置内容审计策略并查看审核记录',
       loadFailed: '加载风控中心失败',
@@ -326,7 +322,6 @@ export default {
         },
       },
       endpointPool: {
-        priority: '优先级',
         title: 'Moderation 审计池',
         hint: '按列表优先级调用。平台异常后自动冷却并立即切换到下一平台；冷却结束不会主动探测，下一笔真实审核请求负责恢复验证。',
         add: '添加平台',

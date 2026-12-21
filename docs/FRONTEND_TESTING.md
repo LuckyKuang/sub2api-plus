@@ -51,10 +51,8 @@ pnpm --dir frontend-react run test:layout
 ```
 
 Full validation runs V8 coverage for both trees. Focused source changes keep
-using `vitest related` without coverage. The configured thresholds are executable
-bootstrap floors (Vue 70/61/60/72, React 60/52/52/64 for
-statements/branches/functions/lines); the migration target remains 80% for all
-four metrics.
+using `vitest related` without coverage. Both trees enforce the migration 80%
+target for statements, branches, functions and lines.
 
 Local Playwright home and routing checks provide a public configuration fixture
 when there is no external server. Separate cases exercise a failed configuration

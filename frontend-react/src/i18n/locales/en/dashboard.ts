@@ -66,7 +66,6 @@ export default {
 
   // API Keys
   keys: {
-    nameRequired: 'Enter a key name',
     aggregateGroupHeaders: "Available group headers (choose one supporting your native endpoint)",
     aggregateUsageHint: "Use each model’s advertised native endpoint. Pin X-Composite-Group-ID for continuations, WebSocket and resource operations; successful responses return the selected group ID. Existing account affinity and resource permissions still apply.",
     createAggregate: "Create aggregate API key",

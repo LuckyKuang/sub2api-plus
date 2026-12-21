@@ -253,10 +253,6 @@ export default {
      },
 
     riskControl: {
-      category: 'Category',
-      clearConfirm: 'Clear all records in this list? This action cannot be undone.',
-      requestId: 'Request ID',
-      search: 'Search records',
       title: 'Risk Control',
       description: 'Configure content moderation and review audit records',
       loadFailed: 'Failed to load risk control',
@@ -326,7 +322,6 @@ export default {
         },
       },
       endpointPool: {
-        priority: 'Priority',
         title: 'Moderation endpoint pool',
         hint: 'Endpoints are called in list order. A platform failure starts cooldown and immediately fails over. Cooldown expiry sends no probe; the next real moderation request verifies recovery.',
         add: 'Add endpoint',

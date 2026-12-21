@@ -338,7 +338,7 @@ test('mobile keys and read-only image modes remain usable with partial data', as
   await expect(page.locator('main')).toContainText('Mobile example')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
   await page.goto('/batch-image')
-  await expect(page.getByTestId('image-task-panel')).toHaveAttribute('data-mode', 'batch')
+  await expect(page.locator('[data-testid="image-task-panel"]:visible')).toHaveAttribute('data-mode', 'batch')
   await expect(page.getByTestId('image-tasks-readonly')).toContainText('temporarily unavailable')
   for (const width of [375, 768, 1023, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 })
@@ -346,7 +346,7 @@ test('mobile keys and read-only image modes remain usable with partial data', as
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
   }
   await page.getByTestId('image-task-mode-ordinary').click()
-  await expect(page.getByTestId('image-task-panel')).toHaveAttribute('data-mode', 'ordinary')
+  await expect(page.locator('[data-testid="image-task-panel"]:visible')).toHaveAttribute('data-mode', 'ordinary')
   await expect(page.getByRole('button', { name: 'New Task' })).toBeDisabled()
   expect(writes).toEqual([])
 })

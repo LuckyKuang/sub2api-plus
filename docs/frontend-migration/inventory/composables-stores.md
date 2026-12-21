@@ -1,6 +1,6 @@
 # Composable 与 Store 清单
 
-## Composable（40）
+## Composable（38）
 
 - `frontend/src/composables/useAccountOAuth.ts`
 - `frontend/src/composables/useAdminAccessKeyPermissions.ts`
@@ -15,7 +15,6 @@
 - `frontend/src/composables/useConsoleAppearance.ts`
 - `frontend/src/composables/useDialogFocus.ts`
 - `frontend/src/composables/useDocumentDarkMode.ts`
-- `frontend/src/composables/useForm.ts`
 - `frontend/src/composables/useGeminiOAuth.ts`
 - `frontend/src/composables/useGrokOAuth.ts`
 - `frontend/src/composables/useGroupRateQuotes.ts`
@@ -26,7 +25,6 @@
 - `frontend/src/composables/useOnboardingTour.ts`
 - `frontend/src/composables/useOpenAIOAuth.ts`
 - `frontend/src/composables/usePersistedPageSize.ts`
-- `frontend/src/composables/usePollingBudget.ts`
 - `frontend/src/composables/usePortalArea.ts`
 - `frontend/src/composables/useProductAppearance.ts`
 - `frontend/src/composables/useQuotaNotifyState.ts`

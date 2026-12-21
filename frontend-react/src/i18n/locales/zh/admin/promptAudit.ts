@@ -1,11 +1,5 @@
 export default {
   promptAudit: {
-    allDecisions: '全部判定',
-    allGroups: '全部分组',
-    allRiskLevels: '全部风险等级',
-    deleteByFilter: '按筛选条件删除',
-    matchedCount: '匹配 {count} 条事件',
-    previewDelete: '预览删除范围',
     title: '提示词审计',
     description: '通过 OpenAI 兼容 Qwen3Guard 节点异步复核或同步阻止用户输入；事件会按上限留存审计内容，供管理员复核。',
     configVersion: '配置版本 v{version}',
@@ -39,7 +33,6 @@ export default {
       jailbreak: '提示注入或越狱尝试',
     },
     runtime: {
-      processed: '已处理事件',
       title: '运行概览',
       description: '显示服务端当前生效状态；未保存的草稿不会改变这些数值。',
       process: '进程状态', mode: '生效模式', version: '生效 / 期望版本', workers: '活动 / 总 Worker',
@@ -71,16 +64,7 @@ export default {
       message: '适用请求会在账号选择、计费和访问上游之前等待 Guard。命中 Block、Guard 不可用或响应非法时，请求都不会访问上游。',
       confirm: '理解风险并开启',
     },
-    filters: {
-      changed: '筛选条件已更改，请重新预览删除范围。',
-      endAt: '结束时间',
-      keyword: '关键词',
-      requestId: '请求 ID',
-      startAt: '开始时间',
-      userId: '用户 ID',
-    },
     events: {
-      action: '操作',
       title: '审计事件', description: '按身份、IP、入口、风险、Hash 和时间复核事件，详情中可查看已留存的审计内容。', decision: '判定', risk: '风险等级', endpoint: '入口', clientIp: '客户端 IP', filterByIp: '筛选 IP {ip}', groupId: '分组 ID', userId: '用户 ID', apiKeyId: 'API Key ID', keyword: '关键词',
       startAt: '开始时间', endAt: '结束时间', deleteSelected: '删除选中项（{count}）', deleteByFilter: '按筛选删除',
       filterDeleteDialogTitle: '按筛选删除审计事件', filterDeleteDialogDesc: '选择删除的时间范围与风险条件后即可执行删除；删除不可恢复。如需提前查看匹配数量，可先获取删除预览。',

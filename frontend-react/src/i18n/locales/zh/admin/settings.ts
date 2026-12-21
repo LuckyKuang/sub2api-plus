@@ -15,10 +15,6 @@ export default {
         emptyTitle: '登录条款文档名称不能为空。',
         duplicate: '登录条款文档路由不能重复：/legal/{id}',
       },
-      fields: {
-        agreementDocuments: '协议文档', apiEndpoint: 'API 端点', homeUrl: '首页地址',
-        version: '版本', wechatLogin: '微信登录', subscriptions: '订阅功能', invalidValue: '输入值无效',
-      },
       appearance: {
         title: '外观与背景',
         description: '统一管理端和用户端的强调色、卡片透明度与页面背景。点击「保存外观」后全局生效。',

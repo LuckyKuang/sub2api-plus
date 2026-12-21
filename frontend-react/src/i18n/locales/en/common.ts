@@ -1,14 +1,8 @@
 export default {
   common: {
-    compare: 'Compare',
     continue: 'Continue',
-    discard: 'Discard changes',
     off: 'Off',
-    pause: 'Pause',
     platform: 'Platform',
-    resume: 'Resume',
-    set: 'Set',
-    subtract: 'Subtract',
     test: 'Test',
     user: 'User',
     loading: 'Loading...',

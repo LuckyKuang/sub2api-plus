@@ -66,7 +66,6 @@ export default {
 
   // API Keys
   keys: {
-    nameRequired: '请输入密钥名称',
     aggregateGroupHeaders: "可选分组请求头（任选一个，仍需匹配该组原生端点）",
     aggregateUsageHint: "请使用模型列出的原生端点。续会话、WebSocket 和资源操作请固定 X-Composite-Group-ID 请求头；成功响应会返回实际分组 ID。分组内账号亲和性和资源权限保持不变。",
     createAggregate: "创建聚合 API Key",

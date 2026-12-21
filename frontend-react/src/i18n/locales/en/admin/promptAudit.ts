@@ -1,11 +1,5 @@
 export default {
   promptAudit: {
-    allDecisions: 'All decisions',
-    allGroups: 'All groups',
-    allRiskLevels: 'All risk levels',
-    deleteByFilter: 'Delete by filter',
-    matchedCount: 'Matching events {count}',
-    previewDelete: 'Preview deletion',
     title: 'Prompt Audit',
     description: 'Review user input asynchronously or block it synchronously through OpenAI-compatible Qwen3Guard nodes. Bounded retained content is available for admin review.',
     configVersion: 'Config version v{version}',
@@ -39,7 +33,6 @@ export default {
       jailbreak: 'Prompt injection or jailbreak attempt',
     },
     runtime: {
-      processed: 'Processed events',
       title: 'Runtime overview',
       description: 'Shows the configuration currently active on the server. Unsaved draft changes do not affect these values.',
       process: 'Process status', mode: 'Effective mode', version: 'Active / expected version', workers: 'Active / total workers',
@@ -71,16 +64,7 @@ export default {
       message: 'Applicable requests wait for Guard before account selection, billing, or upstream access. Block, unavailable Guard, and invalid responses all prevent upstream access.',
       confirm: 'I understand; enable it',
     },
-    filters: {
-      changed: 'Filters changed. Preview again before deleting.',
-      endAt: 'End time',
-      keyword: 'Keyword',
-      requestId: 'Request ID',
-      startAt: 'Start time',
-      userId: 'User ID',
-    },
     events: {
-      action: 'Action',
       title: 'Audit events', description: 'Review events by identity, IP, route, risk, hash, and time; the detail view shows the retained audit content.', decision: 'Decision', risk: 'Risk level', endpoint: 'Endpoint', clientIp: 'Client IP', filterByIp: 'Filter by IP {ip}', groupId: 'Group ID', userId: 'User ID', apiKeyId: 'API Key ID', keyword: 'Keyword',
       startAt: 'Start time', endAt: 'End time', deleteSelected: 'Delete selected ({count})', deleteByFilter: 'Delete by filter',
       filterDeleteDialogTitle: 'Delete audit events by filter', filterDeleteDialogDesc: 'Choose the time range and risk criteria, then delete directly. Deletion is permanent. Generate a preview first if you want to see the match count.',

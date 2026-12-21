@@ -1,9 +1,9 @@
 # 全部 Vue 文件清单
 
-总计：380 个 `.vue` 文件。
+总计：376 个 `.vue` 文件。
 
-- `frontend/src/views/`：98
-- `frontend/src/components/`：260
+- `frontend/src/views/`：96
+- `frontend/src/components/`：258
 - `frontend/src/features/`：17
 - `frontend/layout-tests/`：4
 - 其他：1
@@ -144,7 +144,6 @@
 - `frontend/src/components/auth/TotpLoginModal.vue`
 - `frontend/src/components/auth/TotpStepUpDialog.vue`
 - `frontend/src/components/auth/WechatOAuthSection.vue`
-- `frontend/src/components/channels/AvailableChannelsTable.vue`
 - `frontend/src/components/channels/CatalogModelCard.vue`
 - `frontend/src/components/channels/CatalogModelList.vue`
 - `frontend/src/components/channels/CatalogPriceDetails.vue`
@@ -152,7 +151,6 @@
 - `frontend/src/components/channels/CatalogQuoteDetails.vue`
 - `frontend/src/components/channels/CatalogRateBadge.vue`
 - `frontend/src/components/channels/PricingRow.vue`
-- `frontend/src/components/channels/SupportedModelChip.vue`
 - `frontend/src/components/charts/DistributionBreakdownCard.vue`
 - `frontend/src/components/charts/EndpointDistributionChart.vue`
 - `frontend/src/components/charts/GroupDistributionChart.vue`
@@ -323,7 +321,6 @@
 - `frontend/src/views/admin/ops/components/OpsConcurrencyCard.vue`
 - `frontend/src/views/admin/ops/components/OpsDashboardHeader.vue`
 - `frontend/src/views/admin/ops/components/OpsDashboardSkeleton.vue`
-- `frontend/src/views/admin/ops/components/OpsEmailNotificationCard.vue`
 - `frontend/src/views/admin/ops/components/OpsErrorDetailModal.vue`
 - `frontend/src/views/admin/ops/components/OpsErrorDetailsModal.vue`
 - `frontend/src/views/admin/ops/components/OpsErrorDistributionChart.vue`
@@ -332,7 +329,6 @@
 - `frontend/src/views/admin/ops/components/OpsLatencyChart.vue`
 - `frontend/src/views/admin/ops/components/OpsOpenAITokenStatsCard.vue`
 - `frontend/src/views/admin/ops/components/OpsRequestDetailsModal.vue`
-- `frontend/src/views/admin/ops/components/OpsRuntimeSettingsCard.vue`
 - `frontend/src/views/admin/ops/components/OpsSettingsDialog.vue`
 - `frontend/src/views/admin/ops/components/OpsSwitchRateTrendChart.vue`
 - `frontend/src/views/admin/ops/components/OpsSystemLogTable.vue`

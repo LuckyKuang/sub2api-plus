@@ -98,8 +98,8 @@ test('dark locale panel and password visibility work without losing the draft', 
 })
 
 // Vue RegisterView, WechatCallbackView and KeyUsageView. A disabled registration
-// and an incomplete exchange must explain the problem. The blank usage form
-// stays compact on phones; showing a draft must never initiate a request.
+// explains the problem; a tokenless exchange never establishes a session. The
+// blank usage form stays compact on phones; showing a draft must never initiate a request.
 test('disabled registration has a branded subtitle and a warning, without a form', async ({ page }) => {
   await settings(page, { registration_enabled: false })
   await page.goto('/register')
@@ -108,11 +108,13 @@ test('disabled registration has a branded subtitle and a warning, without a form
   await expect(page.locator('form')).toHaveCount(0)
 })
 
-test('incomplete WeChat exchange displays a localized error', async ({ page }) => {
+test('tokenless WeChat exchange does not establish a session', async ({ page }) => {
   await settings(page)
   await page.route('**/api/v1/auth/oauth/pending/exchange*', route => route.fulfill({ json: { code: 0, data: {} } }))
   await page.goto('/auth/wechat/callback')
-  await expect(page.getByText('Missing login token, please try again.')).toBeVisible()
+  await expect(page).toHaveURL(/\/login\?redirect=%2Fprofile$/)
+  await expect(page.locator('#email')).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('auth_token'))).toBeNull()
 })
 
 for (const width of [375, 1440]) {

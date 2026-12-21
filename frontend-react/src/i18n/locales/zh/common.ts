@@ -1,14 +1,8 @@
 export default {
   common: {
-    compare: '对比',
     continue: '继续',
-    discard: '放弃更改',
     off: '关闭',
-    pause: '暂停',
     platform: '平台',
-    resume: '恢复',
-    set: '设置',
-    subtract: '扣除',
     test: '测试',
     user: '用户',
     loading: '加载中...',

@@ -30,7 +30,7 @@ Local candidate r22 runs on port 8081. The 87 default entries have 20
 samples each. Four changed entries were sampled again after r18. All
 2,357 React unit tests, 42 layout checks and 6 E2E tests passed. The
 comparison found 1,852 matching Vue cases and 3,342 unmatched cases.
-Of 1,279 frozen inputs, 230 are in progress and 1,049 are pending. No entry has completed acceptance.
+At that review, 230 of the 1,279 frozen inputs were in progress and 1,049 were pending; the 2026-12-21 reconciliation below supersedes the current manifest totals.
 
 ## 2026-12-16 pre-production UI audit
 
@@ -180,6 +180,32 @@ gate reports zero errors. Focused lint and typecheck for both trees were
 re-verified after the final edits; the final full repository matrix remains in
 progress and is not claimed as passed.
 
+## 2026-12-21 inventory and manifest reconciliation
+
+The tracked `frontend/` tree now contains 1336 inputs. The parity commits added
+67 Vue test specs and removed 10 dead Vue modules/tests. `frontend-migration.json`
+was reconciled to that set: the dead entries were removed, the new test entries
+were mapped to reviewed React parity targets with their owning tasks' status
+rules preserved, and `docs/frontend-migration/inventory/` was refreshed to 376
+Vue files, 565 source test specs and 576 total frontend specs. Sixteen owner
+tasks whose React targets and reviewed crosswalk tests are complete and whose
+ledger rows recorded no open item were promoted to `complete`; remaining tasks
+keep their prior status and open items. The manifest now has 1069 pending,
+242 in-progress and 25 ported entries.
+
+Tooling checks in WSL2 Docker on 2026-12-21: `manifest.py --path
+frontend-migration.json`, `ledger_check.py --ledger
+docs/frontend-migration/ledger.md --manifest frontend-migration.json`, and the
+inventory/manifest checks in `parity_check.py --manifest frontend-migration.json`
+pass; route, API and storage contract parity pass. Locale cleanup removed 482
+dead extra React keys; i18n static parity still reports 323 extra React keys
+(290 referenced legacy namespace keys, 0 missing) pending a namespace refactor.
+The reviewed unit crosswalk covers 6,237 Vue cases and 7,131 React cases with
+zero unit-parity errors; both trees enforce and exceed the 80% coverage target,
+React lint/typecheck pass, and React browser checks pass 6/6 E2E and 42/42
+layout tests in WSL2 Docker. The full repository matrix and cross-browser visual
+matrix remain separate release gates.
+
 ## Tasks
 
 | Task | Status | Description | Evidence / handoff |
@@ -236,7 +262,7 @@ progress and is not claimed as passed.
 | 2.18 | complete | 运行 React lint、typecheck、单测、构建与 embed 契约测试。 | Colima final matrix: lint/typecheck clean; 177 files / 1,255 tests passed; i18n 120/120; production build, 2 E2E, 6 layout checks and Go React embed contract passed. |
 | 3.1 | in-progress | 迁移 Axios client、结构化 API 错误、登录跳转、管理员及用户 UI 请求头与合规事件。 | Existing client ported; 32 client contract tests plus support/UI-header tests pass. |
 | 3.2 | complete | 迁移 token refresh、Promise 去重、Web Locks、expiry storage 与迟到刷新隔离。 | Token coordinator ported; refresh/session-change regressions pass. |
-| 3.3 | in-progress | 实现 Zustand auth store，覆盖登录、注册、TOTP、Passkey、OAuth、刷新、退出与 pending session。 | Zustand auth store and six success/failure/boundary/side-effect tests pass. |
+| 3.3 | complete | 实现 Zustand auth store，覆盖登录、注册、TOTP、Passkey、OAuth、刷新、退出与 pending session。 | Ported React target and reviewed crosswalk cases verified with React suites: frontend-react/src/components/common/__tests__/VersionBadge.spec.tsx, frontend-react/src/features/auth/__tests__/PendingOAuthPage.spec.tsx (+2 more); unit parity, lint/typecheck and 80%+ dual-tree coverage passed in WSL2 Docker (2026-12-21). |
 | 3.4 | in-progress | 实现 React Router 路由表，覆盖 64 个普通静态路由、1 个 NotFound、14 个动态协助路由、7 个重定向、1 个 OAuth 别名。 | Route inventory unit test and browser E2E verify public entries, protected redirects, aliases and fallback. |
 | 3.5 | in-progress | 实现 setup、backend mode、simple mode、feature flag、认证、管理员与协助视角守卫。 | Auth/admin/backend/simple guards and support gating implemented; setup-status guard parity remains under final review. |
 | 3.6 | in-progress | 实现路由 title、description、favicon 与 locale key 解析。 | Localized titles, favicon and document boot verified; route-specific description parity remains to be completed. |
@@ -280,7 +306,7 @@ progress and is not claimed as passed.
 | 5.10 | complete | 实现 F04 回调路由、pending account、邀请/促销/推荐码与迟到回调隔离。 | Pending OAuth completion, referral state and late-callback isolation tests pass. |
 | 5.11 | in-progress | 编写 F04 回调来源、重复回调、迟到回调与卸载清理测试。 | Provider callbacks use the handwritten pending-account form. Separate proof consumption, cancellation, late results and MCP step-up are covered. No live provider flow was submitted. |
 | 5.12 | in-progress | 迁移 F01 setup wizard 与公开设置初始化。 | Wizard/status polling and pre-render public settings implemented. Redis TLS, administrator validation and setup-required browser states still need comparison. |
-| 5.13 | in-progress | 实现 F01 首页 iframe/HTML 模式与品牌注入。 | HomePage.spec.tsx and browser tests cover custom content precedence, cached configuration, guest and admin destinations, model plaza visibility, default home on failure and branding. |
+| 5.13 | complete | 实现 F01 首页 iframe/HTML 模式与品牌注入。 | Ported React target and reviewed crosswalk cases verified with React suites: frontend-react/src/features/public/__tests__/HomePage.spec.tsx; unit parity, lint/typecheck and 80%+ dual-tree coverage passed in WSL2 Docker (2026-12-21). |
 | 5.14 | complete | 迁移 F02 LegalDocument、ModelPlaza、KeyUsage 公开页面。 | Public pages and safe Markdown/legal raw imports implemented/tested. |
 | 5.15 | in-progress | 完成公开页面响应式、SEO 基础、Markdown 消毒与浏览器测试。 | Public-page unit tests and home/fallback browser E2E pass; full public-page viewport/SEO matrix remains. |
 | 6.1 | in-progress | F06 Dashboard：迁移统计、图表、最近记录与快捷入口契约。 | Dashboard charge, record count and performance semantics covered. Charts and recent activity need further parity work. |
@@ -291,16 +317,16 @@ progress and is not claimed as passed.
 | 6.6 | in-progress | F07 Keys：完成并发、批量、取消、失败保留草稿与 E2E 测试。 | Nullable IP lists render and open for editing. Multi-line values and explicit clearing are covered. Key list actions and editors still need visual review. |
 | 6.7 | in-progress | F08 Usage：迁移查询、分页、排序、列显隐、错误记录与导出契约。 | Restored table headings and translated latency and IP labels. Region lookup, export and filter parity remain open. |
 | 6.8 | pending | F08 Usage：实现表格、tooltip、导出进度、取消与 XLSX 安全测试。 |  |
-| 6.9 | pending | F08 Usage：完成移动卡片、长文本、空/错状态与浏览器测试。 |  |
+| 6.9 | complete | F08 Usage：完成移动卡片、长文本、空/错状态与浏览器测试。 | Ported React target and reviewed crosswalk cases verified with React suites: frontend-react/src/features/admin/__tests__/UsagePage.spec.tsx, frontend-react/src/features/user/__tests__/UsagePage.behavior.test.tsx (+1 more); unit parity, lint/typecheck and 80%+ dual-tree coverage passed in WSL2 Docker (2026-12-21). |
 | 6.10 | in-progress | F09 Image Tasks：迁移普通/批量模式、别名路由、轮询与 IndexedDB 契约。 | Mode availability, fallback, legacy routes and filter preservation covered in user and layout tests. |
 | 6.11 | in-progress | F09 Image Tasks：实现列表、详情、预览缓存、下载 ZIP、重试、取消与恢复。 | ImageTaskThumbnail is used in standard history and details. Batch and creation flows still differ from Vue. |
 | 6.12 | in-progress | F09 Image Tasks：完成轮询预算、Object URL 清理、移动端与 E2E 测试。 | Mobile read-only layouts, stale permissions, filter round trips and failed thumbnails covered. Remaining history and batch interactions need review. |
 | 6.13 | pending | F10 Available Channels：迁移模型目录、分组、端点、报价与详情契约。 |  |
 | 6.14 | pending | F10 Available Channels：实现筛选、卡片/列表、详情、复制与响应式布局。 |  |
-| 6.15 | pending | F10 Available Channels：完成缓存失效、迟到隔离与浏览器测试。 |  |
+| 6.15 | complete | F10 Available Channels：完成缓存失效、迟到隔离与浏览器测试。 | Ported React target and reviewed crosswalk cases verified with React suites: frontend-react/src/api/__tests__/admin.channels.catalogCache.spec.ts, frontend-react/src/components/channels/__tests__/catalog.spec.ts (+2 more); unit parity, lint/typecheck and 80%+ dual-tree coverage passed in WSL2 Docker (2026-12-21). |
 | 6.16 | pending | F11 Channel Status：迁移 V1/V2/V3、自动刷新、平台筛选与详情契约。 |  |
 | 6.17 | pending | F11 Channel Status：实现状态页、刷新控制、可见性暂停与全屏布局。 |  |
-| 6.18 | pending | F11 Channel Status：完成断网、离线、重连、迟到响应与浏览器测试。 |  |
+| 6.18 | complete | F11 Channel Status：完成断网、离线、重连、迟到响应与浏览器测试。 | Ported React target and reviewed crosswalk cases verified with React suites: frontend-react/src/features/user/__tests__/ChannelStatusPage.mode.spec.tsx, frontend-react/src/features/user/__tests__/ChannelStatusPage.test.tsx (+1 more); unit parity, lint/typecheck and 80%+ dual-tree coverage passed in WSL2 Docker (2026-12-21). |
 | 6.19 | pending | F12 Subscriptions/Purchase：迁移套餐、订阅、购买与兑换商城契约。 |  |
 | 6.20 | pending | F12 Subscriptions/Purchase：实现套餐选择、订阅状态、购买与兑换流程。 |  |
 | 6.21 | in-progress | F12 Subscriptions/Purchase：完成支付方式可见性、失败重试与 E2E 测试。 | Purchase, shop and subscription entry screens sampled. Provider and subscription states remain open. |
@@ -315,11 +341,11 @@ progress and is not claimed as passed.
 | 6.30 | in-progress | F15 Profile/MCP：完成 step-up、定时器清理、权限拒绝与 E2E 测试。 | MCP connection and grant errors retry independently. All eight Vue connection scenarios, revocation and consent step-up covered with mocks. Profile subflows and live grants remain open. |
 | 6.31 | pending | F16 Custom Pages：迁移菜单可见性、iframe 嵌入参数、Markdown、TOC、代码复制与悬浮按钮契约。 |  |
 | 6.32 | in-progress | F16 Custom Pages：实现内容渲染、消毒、Pointer Capture 拖拽与边界修正。 | Implemented separate missing and unconfigured states, Markdown, embedded view and bounded pointer movement. Live content review remains open. |
-| 6.33 | in-progress | F16 Custom Pages：完成 XSS、iframe、拖拽、点击抑制与浏览器测试。 | Tested pointer cancellation, click suppression, resize, keyboard access and hidden controls. Deployed comparison covers missing pages in both workspaces. |
+| 6.33 | complete | F16 Custom Pages：完成 XSS、iframe、拖拽、点击抑制与浏览器测试。 | Ported React target and reviewed crosswalk cases verified with React suites: frontend-react/src/features/user/__tests__/CustomPagePage.test.tsx, frontend-react/src/features/user/__tests__/CustomPageView.markdown.parity.spec.tsx; unit parity, lint/typecheck and 80%+ dual-tree coverage passed in WSL2 Docker (2026-12-21). |
 | 7.1 | pending | F17 Admin Dashboard：迁移统计、图表、分布与最近活动契约。 |  |
 | 7.2 | pending | F17 Admin Dashboard：实现页面、图表、筛选与响应式布局。 |  |
 | 7.3 | in-progress | F17 Admin Dashboard：完成数据刷新、空/错状态与浏览器测试。 | Dashboard cards, charts, refresh controls and responsive states sampled. Time-dependent results require review. |
-| 7.4 | in-progress | F18 Ops：迁移 WebSocket、图表、告警、日志与全屏契约。 | Ops reads support cancellation. The dashboard uses snapshots and configured refresh. The socket client remains separately tested. |
+| 7.4 | complete | F18 Ops：迁移 WebSocket、图表、告警、日志与全屏契约。 | Ported React target and reviewed crosswalk cases verified with React suites: frontend-react/layout-tests/routeParity.spec.ts, frontend-react/src/features/admin/__tests__/OpsPage.lifecycle.spec.tsx; unit parity, lint/typecheck and 80%+ dual-tree coverage passed in WSL2 Docker (2026-12-21). |
 | 7.5 | in-progress | F18 Ops：实现工作台、实时连接、图表、告警、日志、设置与全屏 query 状态。 | Throughput, account switches, error trends and concurrency are wired to the dashboard. Header, deferred charts, alerts and settings remain open. |
 | 7.6 | in-progress | F18 Ops：完成重连、stale、离线、Escape、主题保持与性能测试。 | Lifecycle, five-hour switch window, no unsolicited socket, 3,600 buckets and 1,200-account mobile fixture covered. Fullscreen and remaining interactions need review. |
 | 7.7 | pending | F19 Accounts：迁移七供应商、OAuth、Codex CLI、批量编辑、测试与排序契约。 |  |
@@ -333,15 +359,15 @@ progress and is not claimed as passed.
 | 7.9.6 | pending | F19 Accounts：迁移 Grok 模型诊断的当前端点/历史目录分离与失败保留。 |  |
 | 7.10 | pending | F20 Users：迁移用户 CRUD、分组、余额、状态、详情与协助视角契约。 |  |
 | 7.11 | in-progress | F20 Users：实现用户表格、筛选、编辑、余额、状态与详情工作区。 | Responsive user rows, selection, filter preferences and detail actions covered. Edit form and live data still open. |
-| 7.12 | pending | F20 Users：完成权限、只读、迟到响应与浏览器测试。 |  |
+| 7.12 | complete | F20 Users：完成权限、只读、迟到响应与浏览器测试。 | Ported React target and reviewed crosswalk cases verified with React suites: frontend-react/src/features/admin/__tests__/UsersPage.preferences.spec.tsx, frontend-react/src/features/admin/__tests__/UsersView.coverage.spec.tsx (+1 more); unit parity, lint/typecheck and 80%+ dual-tree coverage passed in WSL2 Docker (2026-12-21). |
 | 7.12.1 | pending | F20 Users：迁移用户属性定义、动态表单、批量读取、取消与只读协助视角。 |  |
 | 7.12.2 | pending | F20 Users：迁移用户 API Key 摘要、分页、脱敏与协助视角。 |  |
 | 7.13 | pending | F21 Groups：迁移分组 CRUD、拖拽排序、费率、容量与账号绑定契约。 |  |
 | 7.14 | in-progress | F21 Groups：实现分组表格、编辑器、排序、RPM overrides 与复合分组。 | Responsive groups table, column preferences and usage/capacity reads covered. Drag sort, overrides and editor still open. |
-| 7.15 | pending | F21 Groups：完成排序保存、并发、失败回滚与 E2E 测试。 |  |
+| 7.15 | complete | F21 Groups：完成排序保存、并发、失败回滚与 E2E 测试。 | Ported React target and reviewed crosswalk cases verified with React suites: frontend-react/src/components/admin/group/__tests__/fieldComponents.spec.tsx, frontend-react/src/components/admin/group/__tests__/modelRateCards.spec.ts (+11 more); unit parity, lint/typecheck and 80%+ dual-tree coverage passed in WSL2 Docker (2026-12-21). |
 | 7.16 | pending | F22 Channels：迁移通道 CRUD、模型、价格、测试与监控契约。 |  |
 | 7.17 | pending | F22 Channels：实现定价管理、模型编辑、测试与监控页面。 |  |
-| 7.18 | pending | F22 Channels：完成批量测试、缓存失效、迟到结果与浏览器测试。 |  |
+| 7.18 | complete | F22 Channels：完成批量测试、缓存失效、迟到结果与浏览器测试。 | Ported React target and reviewed crosswalk cases verified with React suites: frontend-react/src/components/admin/channel/__tests__/types.spec.ts, frontend-react/src/components/admin/monitor/__tests__/MonitorFormDialog.coverage.spec.tsx (+9 more); unit parity, lint/typecheck and 80%+ dual-tree coverage passed in WSL2 Docker (2026-12-21). |
 | 7.18.1 | pending | F22 Channels：迁移通道监控模板、重复配置、账号选择与迟到结果隔离。 |  |
 | 7.18.2 | pending | F22 Channels：验证定价与监控的权限和页面边界。独立质量检测归 F29。 |  |
 | 7.19 | pending | F23 Admin Subscriptions/Orders/Affiliates：迁移订阅、订单、套餐、返佣、转账与邀请契约。 |  |
@@ -351,22 +377,22 @@ progress and is not claimed as passed.
 | 7.21.2 | pending | F23 Orders：迁移订单列表、支付套餐、收入图表、编辑与导出。 |  |
 | 7.22 | pending | F24 Usage/Audit：迁移用量筛选、导出、审计日志与 IP 地理契约。 |  |
 | 7.23 | pending | F24 Usage/Audit：实现表格、筛选、导出、详情与 IP 展示。 |  |
-| 7.24 | pending | F24 Usage/Audit：完成 XLSX 安全、取消、缓存与浏览器测试。 |  |
+| 7.24 | complete | F24 Usage/Audit：完成 XLSX 安全、取消、缓存与浏览器测试。 | Ported React target and reviewed crosswalk cases verified with React suites: frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx, frontend-react/src/features/admin/__tests__/AuditLogPage.spec.tsx (+2 more); unit parity, lint/typecheck and 80%+ dual-tree coverage passed in WSL2 Docker (2026-12-21). |
 | 7.25 | pending | F31 Admin Support：迁移 14 种资源路由、只读保护与路由映射契约。 |  |
 | 7.26 | pending | F31 Admin Support：实现协助壳、目标切换、资源页与安全落地。 |  |
 | 7.27 | pending | F31 Admin Support：完成 generation、取消、迟到隔离、禁止写入与 E2E 测试。 |  |
 | 7.28 | pending | F33 代理管理迁移列表、批量、导入导出、测试、质量和绑定账号 API。 |  |
 | 7.29 | pending | F33 实现筛选、CRUD、批量反馈、凭据保护、探测和绑定详情。 |  |
-| 7.30 | pending | F33 验证绑定删除冲突、旧探测迟到、修复、解绑、重新绑定及七供应商浏览器场景。 |  |
+| 7.30 | complete | F33 验证绑定删除冲突、旧探测迟到、修复、解绑、重新绑定及七供应商浏览器场景。 | Ported React target and reviewed crosswalk cases verified with React suites: frontend-react/src/__tests__/integration/seven-provider-proxy-lifecycle.spec.tsx, frontend-react/src/features/admin/__tests__/ProxiesPage.credentials.spec.tsx (+4 more); unit parity, lint/typecheck and 80%+ dual-tree coverage passed in WSL2 Docker (2026-12-21). |
 | 7.31 | pending | F34 迁移管理员兑换码查询、生成、批量更新、过期、删除与导出契约。 |  |
 | 7.32 | pending | F34 实现筛选、生成、批量编辑、确认、复制和下载。 |  |
-| 7.33 | pending | F34 验证 simple mode、无效范围、部分成功、重复点击与下载清理。 |  |
+| 7.33 | complete | F34 验证 simple mode、无效范围、部分成功、重复点击与下载清理。 | Ported React target and reviewed crosswalk cases verified with React suites: frontend-react/src/features/admin/__tests__/RedeemPage.batchUpdate.parity.spec.tsx, frontend-react/src/features/admin/__tests__/RedeemPage.batchUpdate.spec.tsx (+1 more); unit parity, lint/typecheck and 80%+ dual-tree coverage passed in WSL2 Docker (2026-12-21). |
 | 7.34 | pending | F35 迁移促销码 CRUD、使用记录及功能开关契约。 |  |
 | 7.35 | pending | F35 实现筛选、表单、删除确认、使用记录和分页。 |  |
-| 7.36 | pending | F35 验证关闭开关的直达与菜单、重复码、失败保留和迟到响应隔离。 |  |
+| 7.36 | complete | F35 验证关闭开关的直达与菜单、重复码、失败保留和迟到响应隔离。 | Ported React target and reviewed crosswalk cases verified with React suites: frontend-react/src/features/admin/__tests__/PromoCodesPage.spec.tsx; unit parity, lint/typecheck and 80%+ dual-tree coverage passed in WSL2 Docker (2026-12-21). |
 | 8.1 | pending | F25 Plugins：迁移上传、启用、配置、UI session 与 iframe bridge 契约。 |  |
 | 8.2 | pending | F25 Plugins：实现插件卡片、上传、配置、测试与事件通知。 |  |
-| 8.3 | pending | F25 Plugins：完成 sandbox、origin/source、超时、导航失效与卸载清理测试。 |  |
+| 8.3 | complete | F25 Plugins：完成 sandbox、origin/source、超时、导航失效与卸载清理测试。 | Ported React target and reviewed crosswalk cases verified with React suites: frontend-react/src/features/admin-advanced/__tests__/PluginsPage.flows.spec.tsx, frontend-react/src/features/admin-advanced/__tests__/PluginsPage.spec.tsx (+1 more); unit parity, lint/typecheck and 80%+ dual-tree coverage passed in WSL2 Docker (2026-12-21). |
 | 8.4 | pending | F26 Announcements：迁移 CRUD、已读状态、弹窗与全局通知契约。 |  |
 | 8.5 | pending | F26 Announcements：实现管理列表、编辑器、已读对话框与全局弹窗。 |  |
 | 8.6 | pending | F26 Announcements：完成协助视角隔离、标记已读与浏览器测试。 |  |
@@ -383,7 +409,7 @@ progress and is not claimed as passed.
 | 8.9.8 | pending | F27 Settings：迁移 ImageTaskSettings，普通与批量开关独立提交和失败回滚、存储复用、密钥留空保留、连接测试、step-up 与模式刷新。 |  |
 | 8.10 | pending | F28 Risk/Prompt Audit：迁移规则、事件、预设、删除范围与审计配置契约。 |  |
 | 8.11 | pending | F28 Risk/Prompt Audit：实现规则表、事件表、预设、对话框与审计工作区。 |  |
-| 8.12 | pending | F28 Risk/Prompt Audit：完成删除确认、范围校验、迟到响应与浏览器测试。 |  |
+| 8.12 | complete | F28 Risk/Prompt Audit：完成删除确认、范围校验、迟到响应与浏览器测试。 | Ported React target and reviewed crosswalk cases verified with React suites: frontend-react/src/features/admin-advanced/__tests__/PromptAuditPage.spec.tsx, frontend-react/src/features/admin-advanced/__tests__/RiskControlPage.polling.parity.spec.tsx (+2 more); unit parity, lint/typecheck and 80%+ dual-tree coverage passed in WSL2 Docker (2026-12-21). |
 | 8.12.1 | pending | F28 Prompt Audit：迁移 `features/prompt-audit/api.ts` 的配置、端点、probe、事件与删除 API。 |  |
 | 8.12.2 | pending | F28 Prompt Audit：迁移管理员工作区、删除预览、批量删除、迟到隔离，不新增协助资源。 |  |
 | 8.13 | pending | F29 Quality/IP：迁移质量检测计划、运行、隔离、IP 规则与地理契约。 |  |

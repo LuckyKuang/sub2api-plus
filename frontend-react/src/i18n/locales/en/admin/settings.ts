@@ -15,10 +15,6 @@ export default {
         emptyTitle: 'Login agreement document title cannot be empty.',
         duplicate: 'Login agreement document routes cannot be duplicated: /legal/{id}',
       },
-      fields: {
-        agreementDocuments: 'Agreement documents', apiEndpoint: 'API endpoint', homeUrl: 'Homepage URL',
-        version: 'Version', wechatLogin: 'WeChat login', subscriptions: 'Subscriptions', invalidValue: 'Invalid value',
-      },
       title: 'System Settings',
       description: 'Manage registration, email verification, default values, and SMTP settings',
       appearance: {

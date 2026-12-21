@@ -1,8 +1,6 @@
 export default {
   "qualityInspection": {
-    choices: 'Choices',
     revision: 'Revision',
-    runs: 'Run history',
     "title": "Model quality inspection",
     "subtitle": "Run scheduled checks for one model per group. Review multiple rounds for stability.",
     "refresh": "Refresh",

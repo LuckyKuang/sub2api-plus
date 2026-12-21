@@ -9,7 +9,7 @@ const origin = new URL(process.argv[2]).origin
 const inventory = readFileSync(new URL('../../docs/frontend-migration/inventory/routes.md', import.meta.url), 'utf8')
 const routes = []
 let redirects = false
-for (const line of inventory.split('\n')) {
+for (const line of inventory.split(/\r?\n/)) {
   if (line.startsWith('## ')) redirects = line === '## 重定向'
   if (!line.startsWith('|')) continue
   const [source, destination] = line.split('`').filter(cell => cell.startsWith('/'))

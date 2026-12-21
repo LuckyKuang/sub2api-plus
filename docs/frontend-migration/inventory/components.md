@@ -1,6 +1,6 @@
 # Vue 组件清单
 
-`frontend/src/components/` 下总计：260 个 `.vue` 组件文件。全部 380 个 Vue 文件见 `vue-files.md`。
+`frontend/src/components/` 下总计：258 个 `.vue` 组件文件。全部 376 个 Vue 文件见 `vue-files.md`。
 
 ## (root)
 
@@ -155,9 +155,8 @@
 
 ## channels
 
-数量：9
+数量：7
 
-- `channels/AvailableChannelsTable.vue`
 - `channels/CatalogModelCard.vue`
 - `channels/CatalogModelList.vue`
 - `channels/CatalogPriceDetails.vue`
@@ -165,7 +164,6 @@
 - `channels/CatalogQuoteDetails.vue`
 - `channels/CatalogRateBadge.vue`
 - `channels/PricingRow.vue`
-- `channels/SupportedModelChip.vue`
 
 ## charts
 

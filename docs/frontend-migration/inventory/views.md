@@ -1,6 +1,6 @@
 # Vue 页面与视图文件清单
 
-`frontend/src/views/` 下总计：98 个 `.vue` 视图文件。全部 380 个 Vue 文件见 `vue-files.md`。
+`frontend/src/views/` 下总计：96 个 `.vue` 视图文件。全部 376 个 Vue 文件见 `vue-files.md`。
 
 ## (root)
 
@@ -13,7 +13,7 @@
 
 ## admin
 
-数量：53
+数量：51
 
 - `admin/AccountsView.vue`
 - `admin/AnnouncementsView.vue`
@@ -44,7 +44,6 @@
 - `admin/ops/components/OpsConcurrencyCard.vue`
 - `admin/ops/components/OpsDashboardHeader.vue`
 - `admin/ops/components/OpsDashboardSkeleton.vue`
-- `admin/ops/components/OpsEmailNotificationCard.vue`
 - `admin/ops/components/OpsErrorDetailModal.vue`
 - `admin/ops/components/OpsErrorDetailsModal.vue`
 - `admin/ops/components/OpsErrorDistributionChart.vue`
@@ -53,7 +52,6 @@
 - `admin/ops/components/OpsLatencyChart.vue`
 - `admin/ops/components/OpsOpenAITokenStatsCard.vue`
 - `admin/ops/components/OpsRequestDetailsModal.vue`
-- `admin/ops/components/OpsRuntimeSettingsCard.vue`
 - `admin/ops/components/OpsSettingsDialog.vue`
 - `admin/ops/components/OpsSwitchRateTrendChart.vue`
 - `admin/ops/components/OpsSystemLogTable.vue`
