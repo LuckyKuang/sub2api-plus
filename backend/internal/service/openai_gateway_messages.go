@@ -429,51 +429,55 @@ func (s *OpenAIGatewayService) ForwardAsAnthropic(
 		// 既有 body/session/conversation 行为。身份头在 post-build 阶段统一恢复。
 		setOpenAICompatMessagesBridgeContext(c, true)
 	}
-	upstreamCtx, releaseUpstreamCtx := detachUpstreamContext(ctx)
-	var upstreamReq *http.Request
-	if credentialAccount.Platform == PlatformGrok {
-		upstreamReq, err = s.buildGrokResponsesRequest(upstreamCtx, c, credentialAccount, responsesBody, token, grokCacheIdentity, s.cfg, s.settingService)
-	} else {
-		upstreamReq, err = s.buildUpstreamRequest(upstreamCtx, c, account, responsesBody, token, isStream, promptCacheKey, false)
-	}
-	releaseUpstreamCtx()
-	if err != nil {
-		return nil, fmt.Errorf("build upstream request: %w", err)
-	}
+	buildMessagesUpstreamReq := func(payload []byte) (*http.Request, error) {
+		upstreamCtx, releaseUpstreamCtx := detachUpstreamContext(ctx)
+		var req *http.Request
+		var buildErr error
+		if credentialAccount.Platform == PlatformGrok {
+			req, buildErr = s.buildGrokResponsesRequest(upstreamCtx, c, credentialAccount, payload, token, grokCacheIdentity, s.cfg, s.settingService)
+		} else {
+			req, buildErr = s.buildUpstreamRequest(upstreamCtx, c, account, payload, token, isStream, promptCacheKey, false)
+		}
+		releaseUpstreamCtx()
+		if buildErr != nil {
+			return nil, fmt.Errorf("build upstream request: %w", buildErr)
+		}
 
-	// Restore the Plus cache identity after fingerprinting. Both session header
-	// spellings must remain coherent, and the account-aware resolver preserves
-	// either API-key isolation or the configured OAuth sharing scope.
-	if credentialAccount.Platform != PlatformGrok && promptCacheKey != "" {
-		cacheSessionIdentity, identityErr := s.resolveOpenAIUpstreamPromptCacheHeaderIdentity(c, credentialAccount, promptCacheKey)
-		if identityErr != nil {
-			return nil, fmt.Errorf("resolve messages cache session identity: %w", identityErr)
+		// Restore the Plus cache identity after fingerprinting. Both session header
+		// spellings must remain coherent, and the account-aware resolver preserves
+		// either API-key isolation or the configured OAuth sharing scope.
+		if credentialAccount.Platform != PlatformGrok && promptCacheKey != "" {
+			cacheSessionIdentity, identityErr := s.resolveOpenAIUpstreamPromptCacheHeaderIdentity(c, credentialAccount, promptCacheKey)
+			if identityErr != nil {
+				return nil, fmt.Errorf("resolve messages cache session identity: %w", identityErr)
+			}
+			setOpenAIUpstreamSessionIdentityForAccount(req.Header, credentialAccount, cacheSessionIdentity)
+			// conversation_id 不是官方 Codex 头：Codex 账号由下方别名清理统一剥离，
+			// 仅非 Codex（API-key）账号保留既有改写行为。
+			if !credentialAccount.UsesOpenAICodexProtocol() && req.Header.Get("conversation_id") != "" {
+				req.Header.Set("conversation_id", cacheSessionIdentity)
+			}
 		}
-		setOpenAIUpstreamSessionIdentityForAccount(upstreamReq.Header, credentialAccount, cacheSessionIdentity)
-		// conversation_id 不是官方 Codex 头：Codex 账号由下方别名清理统一剥离，
-		// 仅非 Codex（API-key）账号保留既有改写行为。
-		if !credentialAccount.UsesOpenAICodexProtocol() && upstreamReq.Header.Get("conversation_id") != "" {
-			upstreamReq.Header.Set("conversation_id", cacheSessionIdentity)
+		if credentialAccount.UsesOpenAICodexProtocol() && credentialAccount.Platform != PlatformGrok {
+			// buildUpstreamRequest 保留 Messages bridge 的 body/session 兼容行为，并会先
+			// 清除身份头。真正发送前恢复完整 Codex 身份，避免 ChatGPT Codex 上游因缺失
+			// originator/OpenAI-Beta 返回 404（issue #3901）。
+			ensureCodexIdentityHeaders(req.Header)
+			identity := s.applyOpenAIOutboundIdentity(ctx, account, req.Header, true)
+			clearOpenAICodexLegacySessionAliases(req.Header, credentialAccount)
+			SetOpsRoutingDiagnostics(c, &OpsRoutingDiagnostics{OutboundIdentitySource: identity.Source})
+			logger.L().Debug("openai messages: upstream identity restored",
+				zap.Int64("account_id", account.ID),
+				zap.String("upstream_model", upstreamModel),
+				zap.Bool("compat_identity_restored", true),
+			)
 		}
-	}
-	if credentialAccount.UsesOpenAICodexProtocol() && credentialAccount.Platform != PlatformGrok {
-		// buildUpstreamRequest 保留 Messages bridge 的 body/session 兼容行为，并会先
-		// 清除身份头。真正发送前恢复完整 Codex 身份，避免 ChatGPT Codex 上游因缺失
-		// originator/OpenAI-Beta 返回 404（issue #3901）。
-		ensureCodexIdentityHeaders(upstreamReq.Header)
-		identity := s.applyOpenAIOutboundIdentity(ctx, account, upstreamReq.Header, true)
-		clearOpenAICodexLegacySessionAliases(upstreamReq.Header, credentialAccount)
-		SetOpsRoutingDiagnostics(c, &OpsRoutingDiagnostics{OutboundIdentitySource: identity.Source})
-		logger.L().Debug("openai messages: upstream identity restored",
-			zap.Int64("account_id", account.ID),
-			zap.String("upstream_model", upstreamModel),
-			zap.Bool("compat_identity_restored", true),
-		)
-	}
-	if compatTurnState != "" && upstreamReq.Header.Get("x-codex-turn-state") == "" {
-		// This cache entry is scoped to the acquired principal, unlike an
-		// untrusted client echo which the request builder already guarded.
-		upstreamReq.Header.Set("x-codex-turn-state", compatTurnState)
+		if compatTurnState != "" && req.Header.Get("x-codex-turn-state") == "" {
+			// This cache entry is scoped to the acquired principal, unlike an
+			// untrusted client echo which the request builder already guarded.
+			req.Header.Set("x-codex-turn-state", compatTurnState)
+		}
+		return req, nil
 	}
 
 	// 7. Send request
@@ -487,53 +491,72 @@ func (s *OpenAIGatewayService) ForwardAsAnthropic(
 	// Grok may reject encrypted reasoning replayed under a different OAuth
 	// account/cache identity. Match forwardGrokResponses: one strip+retry before
 	// treating the 400 as a hard failure / failover trigger.
+	// Non-Grok Responses upstreams may also explicitly reject optional fields
+	// (such as max_output_tokens on legacy upstreams); strip and retry boundedly.
+	rejectedFieldRetryState := openAIResponsesRejectedFieldRetryStateForRequest(c, responsesBody)
 	var resp *http.Response
 	for attempt := 0; ; attempt++ {
-		if attempt > 0 {
-			if credentialAccount.Platform != PlatformGrok {
-				break
-			}
-			upstreamCtxRetry, releaseRetry := detachUpstreamContext(ctx)
-			upstreamReq, err = s.buildGrokResponsesRequest(upstreamCtxRetry, c, credentialAccount, responsesBody, token, grokCacheIdentity, s.cfg, s.settingService)
-			releaseRetry()
-			if err != nil {
-				return nil, fmt.Errorf("build grok retry request: %w", err)
-			}
+		upstreamReq, buildErr := buildMessagesUpstreamReq(responsesBody)
+		if buildErr != nil {
+			return nil, buildErr
 		}
 		resp, err = s.doOpenAIUpstream(upstreamReq, proxyURL, account)
 		if err != nil {
+			if resp != nil && resp.Body != nil {
+				_ = resp.Body.Close()
+			}
 			return nil, s.handleOpenAIUpstreamTransportError(ctx, c, account, err, false)
 		}
-		if credentialAccount.Platform != PlatformGrok || attempt > 0 || resp.StatusCode != http.StatusBadRequest {
+		if resp.StatusCode != http.StatusBadRequest {
 			break
+		}
+		if account.Platform == PlatformGrok {
+			if attempt > 0 {
+				break
+			}
+			respBody := s.readUpstreamErrorBody(resp)
+			if resp.Body != nil {
+				_ = resp.Body.Close()
+			}
+			// Prefer explicit decrypt errors; also strip once on any 400 when the
+			// outbound body still carries reasoning.encrypted_content (account
+			// switch often returns opaque "Upstream error: 400").
+			shouldStrip := isGrokInvalidEncryptedContentResponse(resp.StatusCode, respBody) ||
+				requestHasGrokEncryptedReasoning(responsesBody)
+			if !shouldStrip {
+				resp.Body = io.NopCloser(bytes.NewReader(respBody))
+				break
+			}
+			retryBody, changed, trimErr := trimGrokInvalidEncryptedContentRetryBody(responsesBody)
+			if trimErr != nil {
+				return nil, fmt.Errorf("prepare Grok invalid encrypted_content retry: %w", trimErr)
+			}
+			if !changed {
+				resp.Body = io.NopCloser(bytes.NewReader(respBody))
+				break
+			}
+			responsesBody = retryBody
+			logger.L().Info("openai messages: retrying after stripping invalid Grok encrypted_content",
+				zap.Int64("account_id", account.ID),
+				zap.Bool("cache_identity_present", strings.TrimSpace(grokCacheIdentity) != ""),
+				zap.String("upstream_error_preview", truncateOpenAIWSLogValue(string(respBody), 240)),
+			)
+			continue
 		}
 		respBody := s.readUpstreamErrorBody(resp)
 		if resp.Body != nil {
 			_ = resp.Body.Close()
 		}
-		// Prefer explicit decrypt errors; also strip once on any 400 when the
-		// outbound body still carries reasoning.encrypted_content (account
-		// switch often returns opaque "Upstream error: 400").
-		shouldStrip := isGrokInvalidEncryptedContentResponse(resp.StatusCode, respBody) ||
-			requestHasGrokEncryptedReasoning(responsesBody)
-		if !shouldStrip {
-			resp.Body = io.NopCloser(bytes.NewReader(respBody))
-			break
+		retryBody, reason, changed, retryErr := normalizeOpenAIResponsesRejectedFieldRetryBody(resp.StatusCode, responsesBody, respBody)
+		if retryErr != nil {
+			return nil, fmt.Errorf("normalize messages rejected Responses field retry body: %w", retryErr)
 		}
-		retryBody, changed, trimErr := trimGrokInvalidEncryptedContentRetryBody(responsesBody)
-		if trimErr != nil {
-			return nil, fmt.Errorf("prepare Grok invalid encrypted_content retry: %w", trimErr)
-		}
-		if !changed {
+		if !changed || !rejectedFieldRetryState.Allow(retryBody) {
 			resp.Body = io.NopCloser(bytes.NewReader(respBody))
 			break
 		}
 		responsesBody = retryBody
-		logger.L().Info("openai messages: retrying after stripping invalid Grok encrypted_content",
-			zap.Int64("account_id", account.ID),
-			zap.Bool("cache_identity_present", strings.TrimSpace(grokCacheIdentity) != ""),
-			zap.String("upstream_error_preview", truncateOpenAIWSLogValue(string(respBody), 240)),
-		)
+		logger.LegacyPrintf("service.openai_gateway", "[OpenAI] Retrying messages Responses request after %s (account: %s)", reason, account.Name)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
