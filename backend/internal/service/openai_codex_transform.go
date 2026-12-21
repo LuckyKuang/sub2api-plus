@@ -169,6 +169,7 @@ var openAIChatGPTInternalUnsupportedFields = []string{
 	"safety_identifier",
 	"truncation",
 	"stop_sequences",
+	"max_tool_calls",
 }
 
 var openAICodexOAuthUnsupportedFields = append([]string{
