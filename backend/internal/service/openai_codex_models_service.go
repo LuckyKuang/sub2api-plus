@@ -1210,7 +1210,7 @@ func groupCodexModelSupportsImageInput(
 			return false
 		}
 	}
-switch platform {
+	switch platform {
 	case PlatformOpenAI, PlatformGrok, PlatformDeepseek, PlatformMiniMax, PlatformOpenCodeGo, PlatformCommandCode, PlatformOllamaCloud,
 		PlatformAnthropic:
 	default:
@@ -1348,7 +1348,7 @@ func codexExplicitModelMappingClaims(account Account, modelID string) bool {
 	return mapped != ""
 }
 
-/ ImageInputModelsExtraKey is an optional account extra key, set through the
+// ImageInputModelsExtraKey is an optional account extra key, set through the
 // admin account API, that lists upstream model IDs accepting image input.
 // It covers models that neither the upstream model list nor models.dev
 // describes, such as multimodal models served by vLLM or SGLang. Declared
@@ -1426,7 +1426,6 @@ func officialMiniMaxCodexImageInput(account *Account, upstreamModel string) bool
 	return false
 }
 
-
 func accountCodexModelSupportsImageInput(account *Account, upstreamModel string) bool {
 	if account == nil {
 		return false
@@ -1448,7 +1447,7 @@ func accountCodexModelSupportsImageInput(account *Account, upstreamModel string)
 				return stringSliceContains(modalities, "image")
 			}
 		}
-	if officialMiniMaxCodexImageInput(account, upstreamModel) {
+		if officialMiniMaxCodexImageInput(account, upstreamModel) {
 			return true
 		}
 		if account.IsCommandCode() {

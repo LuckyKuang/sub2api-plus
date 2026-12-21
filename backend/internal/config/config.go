@@ -2200,7 +2200,9 @@ func setDefaults() {
 		"api.minimaxi.com", // MiniMax CN quota + inference
 		"api.stepfun.com",
 		"api.stepfun.ai",
+		"api.minimax.cn", // MiniMax mainland M Plan
 		"api.minimax.io", // MiniMax intl; frozen allowlists must add this host to use the intl site
+
 		"opencode.ai",
 		"api.typesafe.ai", // TypeSafe native System One (Jev) endpoint
 		"ollama.com",

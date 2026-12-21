@@ -1925,6 +1925,17 @@ func (a *Account) GetCodingPlanProvider() string {
 	}
 }
 
+// Match the official mainland API origin before selecting the M Plan probe.
+// A relay may contain the provider name in its path or query.
+func isMiniMaxCNBaseURL(baseURL string) bool {
+	parsed, err := url.Parse(strings.TrimSpace(baseURL))
+	if err != nil || parsed.Scheme != "https" || parsed.User != nil {
+		return false
+	}
+	host := strings.ToLower(parsed.Host)
+	return host == "api.minimax.cn" || host == "api.minimax.cn:443"
+}
+
 func isKimiCodingBaseURL(baseURL string) bool {
 	parsed, err := url.Parse(baseURL)
 	if err != nil || parsed.Scheme != "https" || parsed.User != nil || parsed.Opaque != "" ||

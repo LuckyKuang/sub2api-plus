@@ -195,7 +195,9 @@ security:
       - "api.minimaxi.com"
       - "api.stepfun.com"
       - "api.stepfun.ai"
+      - "api.minimax.cn"
       - "api.minimax.io"
+
       - "opencode.ai"
       - "api.typesafe.ai"
       - "ollama.com"
