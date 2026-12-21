@@ -1191,16 +1191,20 @@ func TestExtractGeminiUsage(t *testing.T) {
 			wantNil: true,
 		},
 		{
-			// gjson 对 null 返回 Exists()=true，因此函数不会返回 nil，
-			// 而是返回全零的 ClaudeUsage。
-			name:    "null usageMetadata — gjson Exists 为 true",
+			// JSON null usage is not an object and must not fabricate a usage row.
+			name:    "null usageMetadata is absent",
 			input:   `{"usageMetadata":null}`,
-			wantNil: false,
-			wantUsage: &ClaudeUsage{
-				InputTokens:          0,
-				OutputTokens:         0,
-				CacheReadInputTokens: 0,
-			},
+			wantNil: true,
+		},
+		{
+			name:      "mixed casing with an incomplete image detail",
+			input:     `{"usageMetadata":{"candidatesTokenCount":45,"candidatesTokensDetails":[{"modality":"IMAGE"},{"modality":" Image ","token_count":42}]}}`,
+			wantUsage: &ClaudeUsage{OutputTokens: 45, ImageOutputTokens: 42},
+		},
+		{
+			name:      "canonical zero counters take precedence over aliases",
+			input:     `{"usageMetadata":{"promptTokenCount":0,"prompt_token_count":79,"candidates_tokens_details":[{"modality":"IMAGE","tokenCount":0,"token_count":59}]},"usage_metadata":{"candidates_token_count":99}}`,
+			wantUsage: &ClaudeUsage{},
 		},
 		{
 			name:    "零值字段",
