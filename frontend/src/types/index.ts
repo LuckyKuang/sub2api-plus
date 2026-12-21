@@ -505,6 +505,7 @@ export interface PaginatedResponse<T> {
   snapshot_max_id?: number
   items: T[]
   total: number
+  total_is_lower_bound?: boolean
   page: number
   page_size: number
   pages: number

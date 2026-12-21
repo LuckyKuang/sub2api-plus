@@ -350,10 +350,12 @@ func (h *UsageHandler) List(c *gin.Context) {
 		return
 	}
 
+	data := response.NewPaginatedData(adminUsageLogResponses(c, records), result.Total, page, pageSize)
+	data.TotalIsLowerBound = result.TotalIsLowerBound
 	response.Success(c, struct {
 		response.PaginatedData
 		SnapshotMaxID *int64 `json:"snapshot_max_id,omitempty"`
-	}{response.PaginatedData{Items: adminUsageLogResponses(c, records), Total: result.Total, Page: page, PageSize: pageSize, Pages: max(1, result.Pages)}, result.SnapshotMaxID})
+	}{data, result.SnapshotMaxID})
 }
 
 func parseUsageCompletionFilters(c *gin.Context) (string, string, bool) {
