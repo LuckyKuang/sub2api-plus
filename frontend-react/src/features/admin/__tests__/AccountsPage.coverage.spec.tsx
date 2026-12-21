@@ -307,15 +307,24 @@ describe('AccountsPage requirement coverage', () => {
     await user.click(screen.getByText('admin.accounts.bulkActions.selectAllResults'))
     await waitFor(() => expect(accountsAPI.list).toHaveBeenCalledWith(1, 1000, expect.objectContaining({ lite: '1' })))
     await waitFor(() => expect(screen.getByText('admin.accounts.bulkActions.selectedAll')).toBeInTheDocument())
-    await user.click(screen.getByText('admin.accounts.bulkActions.clear'))
-    expect(screen.queryByText('admin.accounts.bulkActions.selected')).not.toBeInTheDocument()
+    await user.click(document.querySelectorAll<HTMLElement>('.filter-bar [role="combobox"]')[0]!)
+    await user.click(await screen.findByRole('option', { name: 'OpenAI' }))
+    await waitFor(() => expect(accountsAPI.list).toHaveBeenLastCalledWith(1, 20, expect.objectContaining({ platform: 'openai' }), expect.anything()))
+    await waitFor(() => expect(screen.queryByText('admin.accounts.bulkActions.selectedAll')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText('admin.accounts.bulkActions.selected')).not.toBeInTheDocument())
 
     accountsAPI.list.mockImplementation(async (_page: number, size: number) => {
       if (size === 1000) throw new Error('select all failed')
       return { items: [row], total: 205, page: 1, page_size: size, pages: 11 }
     })
+    const headerCheckbox = document.querySelector('thead input[type="checkbox"]') as HTMLInputElement
+    await user.click(headerCheckbox)
+    await waitFor(() => expect(screen.getByText('admin.accounts.bulkActions.selected')).toBeInTheDocument())
     await user.click(screen.getByText('admin.accounts.bulkActions.selectAllResults'))
     await waitFor(() => expect(appState.showToast).toHaveBeenCalledWith('error', 'admin.accounts.bulkActions.selectAllFailed'))
+    expect(screen.getByText('admin.accounts.bulkActions.selected')).toBeInTheDocument()
+    expect(screen.queryByText('admin.accounts.bulkActions.selectedAll')).not.toBeInTheDocument()
+    expect((document.querySelector('tbody input[type="checkbox"]') as HTMLInputElement).checked).toBe(true)
   })
 
   // Bulk side effects: reset/refresh only update results after success; filtered preview failure keeps modal usable.

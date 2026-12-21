@@ -372,10 +372,19 @@ describe('UsageTable rows, badges and callbacks', () => {
 
   it('emits user ID and email on click and renders a dash when user data is absent', async () => {
     const onUserClick = vi.fn()
-    renderTable([row(), row({ user: null, user_id: 2 }, 2)], columns('user'), { onUserClick })
+    renderTable([
+      row({ api_key: { name: 'Key A' }, account: { name: 'Account A' }, group: { name: 'Group A' } }),
+      row({ user: null, user_id: 2, api_key: null, account: null, group: null }, 2),
+    ], columns('user', 'api_key', 'account', 'group'), { onUserClick })
     await userEvent.setup().click(screen.getByRole('button', { name: 'user@test.com' }))
     expect(onUserClick).toHaveBeenCalledWith(42, 'user@test.com')
+    expect(cell(1, 'api_key')).toHaveTextContent('Key A')
+    expect(cell(1, 'account')).toHaveTextContent('Account A')
+    expect(cell(1, 'group')).toHaveTextContent('Group A')
     expect(cell(2, 'user')).toHaveTextContent('-#2')
+    expect(cell(2, 'api_key')).toHaveTextContent('-')
+    expect(cell(2, 'account')).toHaveTextContent('-')
+    expect(cell(2, 'group')).toHaveTextContent('-')
   })
 
   it('keeps user through account pinned when API key visibility changes', async () => {
@@ -417,10 +426,10 @@ describe('UsageTable rows, badges and callbacks', () => {
   })
 
   it.each(['native', 'codex_cli_bridge', 'codex_cli_task'])('labels %s outbound evidence without leaking unrelated metadata', outbound_transport => {
-    renderTable([row({ user_agent: 'codex-tui/0.177.3', outbound_transport, outbound_metadata: { transport: outbound_transport, evidence: 'gateway_send', cli_version: '0.177.3', user_agent: 'codex-tui/0.177.3', originator: 'codex_cli_rs', client_version: '0.177.3', service_tier: 'priority' } })], columns('outbound'))
+    renderTable([row({ user_agent: 'codex-tui/0.177.3', outbound_transport, outbound_metadata: { transport: outbound_transport, evidence: 'gateway_send', cli_version: '0.177.3', user_agent: 'native-agent', originator: 'codex_cli_rs', client_version: '0.177.3', service_tier: 'priority' } })], columns('outbound'))
     const outbound = screen.getByTestId('outbound-cell')
     expect(outbound).toHaveTextContent('admin.usage.inboundEvidence: codex-tui/0.177.3')
-    expect(outbound).toHaveTextContent(`${outbound_transport === 'native' ? 'admin.usage.outboundNativeEvidence' : 'admin.usage.outboundEvidence'}: codex-tui/0.177.3`)
+    expect(outbound).toHaveTextContent(`${outbound_transport === 'native' ? 'admin.usage.outboundNativeEvidence' : 'admin.usage.outboundEvidence'}: native-agent`)
     expect(outbound).not.toHaveTextContent(/CLI|Originator|Version|0\.177\.3.*发送档位/)
   })
 
@@ -491,6 +500,57 @@ describe('UsageTable latency boundaries', () => {
     expect(detail).toHaveTextContent('usage.latencyMixedModalityHint')
   })
 
+  it('renders latency details tooltip variants and reacts to focus, click, keyboard and blur events', () => {
+    renderTable([
+      row({ first_byte_ms: 0, first_output_kind: 'image', first_output_ms: 80, first_token_ms: 120, last_token_ms: 200, duration_ms: 500, output_tokens: 50 }, 1),
+      row({ first_byte_ms: null, first_output_kind: 'audio', first_output_ms: 70, first_token_ms: null, last_token_ms: null, duration_ms: 400, output_tokens: 0, image_output_tokens: 0 }, 2),
+      row({ first_output_kind: 'reasoning', first_output_ms: 85, first_token_ms: 85, last_token_ms: 95, duration_ms: 300, output_tokens: 30 }, 3),
+      row({ first_output_kind: 'tool', first_output_ms: null, first_token_ms: 80, last_token_ms: 90, duration_ms: 300, output_tokens: 30 }, 4),
+      row({ first_output_kind: 'text', first_output_ms: 120, first_token_ms: 100, last_token_ms: 200, duration_ms: 300, output_tokens: 30 }, 5),
+      row({ first_output_kind: 'compaction', first_output_ms: null, first_token_ms: null, last_token_ms: null, duration_ms: 300, output_tokens: 30, is_complete: false }, 6),
+      row({ first_output_kind: 'custom', first_output_ms: 60, first_token_ms: 60, last_token_ms: 70, duration_ms: 300, output_tokens: 30, first_byte_ms: 20 }, 7),
+    ], columns('latency'))
+    const triggers = screen.getAllByTestId('latency-details-trigger')
+    expect(triggers).toHaveLength(7)
+
+    fireEvent.focus(triggers[0])
+    const focusedText = screen.getByTestId('latency-details-tooltip').textContent ?? ''
+    for (const expected of [
+      'usage.latencyDetails', 'usage.latencyFirstOutputKind', 'usage.latencyFirstImage',
+      'usage.latencyFirstToken', 'usage.latencyLastToken', 'usage.latencyDuration', 'usage.latencyMixedModalityHint',
+    ]) expect(focusedText).toContain(expected)
+    fireEvent.blur(triggers[0])
+    expect(screen.queryByTestId('latency-details-tooltip')).not.toBeInTheDocument()
+
+    fireEvent.click(triggers[1])
+    const audioText = screen.getByTestId('latency-details-tooltip').textContent ?? ''
+    expect(audioText).toContain('usage.latencyFirstByteUnavailable')
+    expect(audioText).toContain('usage.latencyFirstAudio')
+    expect(audioText).toContain('usage.timingUnavailableNoTokens')
+    fireEvent.keyDown(triggers[1], { key: 'Escape' })
+    expect(screen.queryByTestId('latency-details-tooltip')).not.toBeInTheDocument()
+
+    for (const [index, expected] of [
+      [2, 'usage.latencyFirstReasoning'], [3, 'usage.latencyFirstTool'], [4, 'usage.latencyMixedModalityHint'],
+      [5, 'usage.latencyCompaction'], [6, 'custom'],
+    ] as const) {
+      fireEvent.click(triggers[index])
+      expect(screen.getByTestId('latency-details-tooltip')).toHaveTextContent(expected)
+      fireEvent.mouseLeave(triggers[index])
+      expect(screen.queryByTestId('latency-details-tooltip')).not.toBeInTheDocument()
+    }
+
+    fireEvent.keyDown(triggers[2], { key: 'Enter' })
+    expect(screen.getByTestId('latency-details-tooltip')).toBeInTheDocument()
+    fireEvent.mouseLeave(triggers[2])
+    expect(screen.queryByTestId('latency-details-tooltip')).not.toBeInTheDocument()
+
+    fireEvent.click(triggers[5])
+    expect(screen.getByTestId('latency-details-tooltip')).toHaveTextContent('usage.timingUnavailableCompaction')
+    fireEvent.mouseLeave(triggers[5])
+    expect(screen.queryByTestId('latency-details-tooltip')).not.toBeInTheDocument()
+  })
+
   it.each([
     ['stream', true, 'token', 0, 375, 0, 0, 721, 10_860, 10_860, '34.5 tok/s'],
     ['ws_v2', true, 'token', 0, 50, 0, 0, 1000, 2000, 2000, '25 tok/s'],
@@ -557,8 +617,12 @@ describe('UsageTable sorting and loading', () => {
 
   it('does not locally reorder server-sorted rows and emits each requested order', async () => {
     const onSort = vi.fn()
-    renderTable([row({ model: 'Beta' }), row({ model: 'Alpha' }, 2)], sortableColumns(), { serverSideSort: true, defaultSortKey: 'created_at', defaultSortOrder: 'desc', onSort })
+    renderTable([row({ model: 'Beta' }), row({ model: 'Alpha' }, 2)], columns('model', 'created_at'), { serverSideSort: true, defaultSortKey: 'created_at', defaultSortOrder: 'desc', onSort })
     expect(document.querySelector('tbody tr [data-field="model"]')).toHaveTextContent('Beta')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'created_at' }))
+    expect(onSort).toHaveBeenLastCalledWith('created_at', 'asc')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'created_at' }))
+    expect(onSort).toHaveBeenLastCalledWith('created_at', 'desc')
     await userEvent.setup().click(screen.getByRole('button', { name: 'model' }))
     expect(onSort).toHaveBeenLastCalledWith('model', 'asc')
     await userEvent.setup().click(screen.getByRole('button', { name: 'model' }))

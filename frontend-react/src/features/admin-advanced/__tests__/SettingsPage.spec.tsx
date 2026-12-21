@@ -1055,6 +1055,41 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     expect(api.update).not.toHaveBeenCalled()
   })
 
+  it('covers web-search helper branches, provider expansion state, trimmed test queries and missing-key copy fallback', async () => {
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('features')
+    const state = settingsState()
+    await waitFor(() => expect(state.loading.value).toBe(false))
+    await act(async () => {
+      state.webSearchConfig.providers = [{ type: 'brave', api_key: 'key', quota_limit: 100, quota_used: 25, subscribed_at: null, proxy_id: null, expires_at: null }]
+    })
+    expect(state.formatSubscribedAt(null)).toBe('')
+    expect(state.parseSubscribedAt('')).toBeNull()
+    expect(state.parseSubscribedAt('2026-01-02')).toBe(1767312000)
+    expect(state.quotaPercentage(state.webSearchConfig.providers[0])).toBe(25)
+    expect(state.quotaPercentage({ quota_limit: 0 })).toBe(0)
+    await act(async () => {
+      state.toggleProviderExpand(0)
+      state.apiKeyVisible[0] = true
+      state.addWebSearchProvider()
+    })
+    expect(state.webSearchConfig.providers).toHaveLength(2)
+    await act(async () => {
+      state.webSearchConfig.providers[1].quota_used = 25
+      state.removeWebSearchProvider(0)
+    })
+    expect(state.expandedProviders[0]).toBe(true)
+    api.webTest.mockResolvedValueOnce({ success: true })
+    await act(async () => { state.wsTestQuery.value = ' query ' })
+    await act(async () => { await state.testWebSearchProvider() })
+    expect(api.webTest).toHaveBeenCalledWith('query')
+    expect(state.wsTestResult.value).toEqual({ success: true })
+    await act(async () => { await state.copyApiKey(99) })
+    await error('admin.settings.webSearchEmulation.apiKeyPlaceholder')
+    expect(api.webUpdate).not.toHaveBeenCalled()
+    expect(api.update).not.toHaveBeenCalled()
+  })
+
   // Second-wave requirements are the matching panels and handlers in
   // frontend/src/views/admin/SettingsView.vue (prompt blocks, tag editors,
   // web search, affiliate users, payment providers, defaults and notifications).

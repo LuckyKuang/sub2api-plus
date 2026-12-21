@@ -202,7 +202,9 @@ describe('PendingOAuthPage requirement scenarios', () => {
     vi.mocked(apiClient.post).mockRejectedValueOnce(new Error('Registration refused'))
     await userEvent.setup().click(createSubmit())
     // Vue callback account-action failures use the shared toast, not a form alert.
-    expect(await screen.findByText('Registration refused')).toBeVisible()
+    await waitFor(() => expect(useAppStore.getState().toasts).toMatchObject([{ type: 'error', message: 'Registration refused' }]))
+    expect(screen.getByText('Registration refused').closest('[data-toast-id]')).not.toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
     expect(password).toHaveValue('secret-123')
     expect(screen.getByTestId('linuxdo-create-account-email')).toHaveValue('person@example.test')
     expect(createSubmit()).toBeEnabled()

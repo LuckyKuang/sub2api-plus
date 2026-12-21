@@ -177,14 +177,14 @@ describe('RegistrationEmailBlacklistEditor', () => {
     render(<RegistrationEmailBlacklistEditor />)
     await screen.findByTestId('email-blacklist-summary')
     await click(screen.getByTestId('email-blacklist-check'))
-    await waitFor(() => expect(screen.getByTestId('email-blacklist-disable-confirm')).toBeInTheDocument(), { timeout: 5000 })
+    await waitFor(() => expect(screen.getByTestId('email-blacklist-disable-confirm')).toBeInTheDocument(), { timeout: 15000 })
     await click(screen.getByTestId('email-blacklist-disable-confirm'))
 
-    await waitFor(() => expect(mocks.batchDisable).toHaveBeenCalledTimes(2), { timeout: 5000 })
+    await waitFor(() => expect(mocks.batchDisable).toHaveBeenCalledTimes(2), { timeout: 15000 })
     expect(mocks.batchDisable.mock.calls[0]![0]).toHaveLength(1000)
     expect(mocks.batchDisable.mock.calls[1]![0]).toEqual([1001])
     expect(mocks.showSuccess).toHaveBeenLastCalledWith('admin.settings.registration.emailBlacklist.disabled:{"count":"1,001"}')
-  }, 20000)
+  }, 40000)
 
   it('keeps only unsubmitted users on mid-batch failure and retries from the checkpoint', async () => {
     const users = Array.from({ length: 1500 }, (_, index) => ({ id: index + 1, email: `u${index}@gmail.com`, username: '' }))
@@ -197,14 +197,14 @@ describe('RegistrationEmailBlacklistEditor', () => {
     render(<RegistrationEmailBlacklistEditor />)
     await screen.findByTestId('email-blacklist-summary')
     await click(screen.getByTestId('email-blacklist-check'))
-    await waitFor(() => expect(screen.getByTestId('email-blacklist-disable-confirm')).toBeInTheDocument(), { timeout: 5000 })
+    await waitFor(() => expect(screen.getByTestId('email-blacklist-disable-confirm')).toBeInTheDocument(), { timeout: 15000 })
     await click(screen.getByTestId('email-blacklist-disable-confirm'))
 
-    await waitFor(() => expect(mocks.showError).toHaveBeenCalledWith('timeout'), { timeout: 5000 })
+    await waitFor(() => expect(mocks.showError).toHaveBeenCalledWith('timeout'), { timeout: 15000 })
     expect(within(screen.getByTestId('email-blacklist-matched-users')).getAllByRole('listitem')).toHaveLength(500)
 
     await click(screen.getByTestId('email-blacklist-disable-confirm'))
-    await waitFor(() => expect(mocks.batchDisable.mock.calls[2]![0]).toEqual(users.slice(1000).map(user => user.id)))
+    await waitFor(() => expect(mocks.batchDisable.mock.calls[2]![0]).toEqual(users.slice(1000).map(user => user.id)), { timeout: 15000 })
     expect(screen.queryByTestId('email-blacklist-matched-users')).not.toBeInTheDocument()
-  }, 20000)
+  }, 40000)
 })

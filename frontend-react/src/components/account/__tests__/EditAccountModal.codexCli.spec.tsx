@@ -1,6 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
 import { account, change, click, cliView, deferred, modal, mocks, oauthAccount, owner, ready, rerenderModal, submit, testId, text } from './EditAccountModal.testUtils'
 
+const setups = vi.hoisted(() => [] as Record<string, any>[])
+vi.mock('@/lib/vueCompat', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/vueCompat')>()
+  return { ...actual, useSetup: (setup: Parameters<typeof actual.useSetup>[0], props: unknown) => {
+    const state = actual.useSetup(setup, props)
+    setups.push(state)
+    return state
+  } }
+})
+const modalState = () => setups.filter(state => typeof state.handleSubmit === 'function').at(-1)!
+
 // Save order and both write barriers follow docs/OUTBOUND_IDENTITY.md and the
 // Codex CLI owner CAS: general credentials must land before the CLI grant.
 describe('EditAccountModal Codex CLI saves', () => {
@@ -11,6 +22,8 @@ describe('EditAccountModal Codex CLI saves', () => {
     modal(oauthAccount())
     await vi.waitFor(() => expect(mocks.runtime).toHaveBeenCalled())
     expect(testId('codex-cli-editor')).toBeNull()
+    expect(modalState().codexCLIEditor.value).not.toBeNull()
+    expect(modalState().codexCLIEditor.value!.prepareSave()).toBeNull()
     await submit()
     expect(mocks.update).toHaveBeenCalledTimes(1)
     expect(mocks.cliUpdate).not.toHaveBeenCalled()

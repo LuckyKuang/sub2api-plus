@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AccountsPage from '../AccountsPage'
 import { setAdminSupportContext } from '@/utils/adminSupportContext'
+import { proxyExpiryBadgeClass, proxyExpiryLabelKey } from '@/utils/proxyExpiry'
 
 const accountsAPI = vi.hoisted(() => ({
   list: vi.fn(), listWithEtag: vi.fn(), getUsage: vi.fn(), getBatchUsage: vi.fn(), getBatchTodayStats: vi.fn(), getById: vi.fn(),
@@ -278,5 +279,77 @@ describe('admin AccountsView behavior coverage', () => {
     await user.click(screen.getByRole('button', { name: 'common.more' }))
     const actionMenu = await waitFor(() => document.querySelector<HTMLElement>('.action-menu-content')!)
     expect(actionMenu).toBeInTheDocument()
+  })
+
+  it('covers auto-refresh labels, column toggles, antigravity tiers, expiry badges, and proxy badges', async () => {
+    const user = userEvent.setup()
+    const now = Date.now()
+    const futureExpires = 1900000000
+    const soonProxyAt = new Date(now + 2 * 86400000).toISOString()
+    localStorage.setItem('account-hidden-columns', JSON.stringify(['today_stats', 'usage', 'scheduler_score']))
+    localStorage.setItem('account-hidden-columns-version', 'scheduler-score-hidden-by-default')
+    const rows = [
+      { ...row, id: 101, name: 'Tier Free', platform: 'antigravity', type: 'oauth', extra: { load_code_assist: { paidTier: { id: 'free-tier' } } }, expires_at: null, auto_pause_on_expired: false },
+      { ...row, id: 102, name: 'Tier Pro', platform: 'antigravity', type: 'oauth', extra: { load_code_assist: { paidTier: { id: 'g1-pro-tier' } } }, expires_at: 0, auto_pause_on_expired: false },
+      { ...row, id: 103, name: 'Tier Ultra', platform: 'antigravity', type: 'oauth', extra: { load_code_assist: { paidTier: { id: 'g1-ultra-tier' } } }, expires_at: Math.floor(now / 1000) + 3600, auto_pause_on_expired: false },
+      { ...row, id: 104, name: 'Tier None', platform: 'antigravity', type: 'oauth', extra: {}, expires_at: Math.floor(now / 1000) - 10, auto_pause_on_expired: false },
+      { ...row, id: 105, name: 'Expires Future', platform: 'openai', type: 'oauth', extra: {}, expires_at: futureExpires, auto_pause_on_expired: true },
+      { ...row, id: 106, name: 'Proxy Row', platform: 'openai', type: 'apikey', extra: {}, expires_at: null, auto_pause_on_expired: false, proxy_id: 9, proxy: { id: 9, name: 'proxy-soon', country_code: 'US', expires_at: soonProxyAt, status: 'active' } },
+    ]
+    accountsAPI.list.mockResolvedValue({ items: rows, total: rows.length, page: 1, page_size: 20, pages: 1 })
+    render(<AccountsPage />, { wrapper })
+    await screen.findByText('Tier Free')
+    expect(accountsAPI.getBatchTodayStats).not.toHaveBeenCalled()
+    const record = (name: string) => screen.getByText(name).closest('tr') as HTMLElement
+
+    expect(within(record('Tier Free')).getByText('admin.accounts.tier.free').className).toContain('surface-inset')
+    expect(within(record('Tier Pro')).getByText('admin.accounts.tier.pro').className).toContain('blue')
+    expect(within(record('Tier Ultra')).getByText('admin.accounts.tier.ultra').className).toContain('purple')
+    expect(within(record('Tier None')).queryByText(/admin\.accounts\.tier\./)).toBeNull()
+
+    const expiresCell = (name: string) => record(name).querySelector<HTMLElement>('td[data-field="expires_at"]')!
+    expect(expiresCell('Tier Free').textContent?.trim()).toBe('-')
+    expect(expiresCell('Tier Pro').textContent?.trim()).toBe('-')
+    expect(expiresCell('Expires Future').textContent).toContain('2030')
+    expect(within(expiresCell('Expires Future')).queryByText('admin.accounts.expired')).toBeNull()
+    expect(within(expiresCell('Expires Future')).getByText('admin.accounts.autoPauseOnExpired')).toBeInTheDocument()
+    expect(within(expiresCell('Tier None')).getByText('admin.accounts.expired')).toBeInTheDocument()
+    expect(within(expiresCell('Tier Ultra')).queryByText('admin.accounts.expired')).toBeNull()
+
+    const proxyCell = record('Proxy Row').querySelector<HTMLElement>('td[data-field="proxy"]')!
+    expect(proxyCell.textContent).toContain('proxy-soon')
+    expect(proxyCell.textContent).toContain('(US)')
+    expect(within(proxyCell).getByText('admin.proxies.expiringInDays').className).toContain('badge badge-danger')
+    expect(proxyExpiryBadgeClass(soonProxyAt, 'active')).toBe('badge badge-danger')
+    expect(proxyExpiryLabelKey(soonProxyAt, 'active')).toEqual({ key: 'admin.proxies.expiringInDays', params: { days: 2 } })
+
+    await user.click(screen.getByTitle('admin.accounts.moreActions'))
+    const menu = await waitFor(() => document.querySelector<HTMLElement>('.account-tools-menu-item')!.closest('.absolute') as HTMLElement)
+    const menuTexts = Array.from(menu.querySelectorAll('button')).map(button => button.textContent?.trim() ?? '')
+    expect(menuTexts).toEqual(expect.arrayContaining([
+      'admin.accounts.columns.id', 'admin.accounts.columns.todayStats', 'admin.accounts.columns.schedulerScore',
+    ]))
+    expect(menuTexts).not.toContain('admin.accounts.columns.name')
+    expect(menuTexts).not.toContain('admin.accounts.columns.actions')
+    expect(menuTexts).not.toContain('admin.accounts.columns.select')
+
+    await user.click(within(menu).getByText('admin.accounts.columns.todayStats'))
+    await waitFor(() => expect(accountsAPI.getBatchTodayStats).toHaveBeenCalledWith(rows.map(item => item.id)))
+    expect(JSON.parse(localStorage.getItem('account-hidden-columns') || '[]')).not.toContain('today_stats')
+    await user.click(within(menu).getByText('admin.accounts.columns.schedulerScore'))
+    await waitFor(() => expect(accountsAPI.list).toHaveBeenLastCalledWith(1, 20, expect.objectContaining({ include_scheduler_score: '1' }), expect.anything()))
+    expect(JSON.parse(localStorage.getItem('account-hidden-columns') || '[]')).not.toContain('scheduler_score')
+    expect(JSON.parse(localStorage.getItem('account-hidden-columns') || '[]')).toContain('usage')
+
+    await user.click(screen.getByTitle('admin.accounts.autoRefresh'))
+    for (const key of ['admin.accounts.refreshInterval5s', 'admin.accounts.refreshInterval10s', 'admin.accounts.refreshInterval15s', 'admin.accounts.refreshInterval30s']) {
+      expect(screen.getByText(key)).toBeInTheDocument()
+    }
+    for (const [key, seconds] of [['5s', 5], ['10s', 10], ['15s', 15], ['30s', 30]] as const) {
+      await user.click(screen.getByText(`admin.accounts.refreshInterval${key}`))
+      expect(JSON.parse(localStorage.getItem('account-auto-refresh') || '{}')).toEqual({ enabled: false, interval_seconds: seconds })
+    }
+    await user.click(screen.getByText('admin.accounts.enableAutoRefresh'))
+    expect(JSON.parse(localStorage.getItem('account-auto-refresh') || '{}')).toEqual({ enabled: true, interval_seconds: 30 })
   })
 })

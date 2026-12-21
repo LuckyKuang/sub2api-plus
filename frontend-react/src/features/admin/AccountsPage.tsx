@@ -30,6 +30,7 @@ import type { Account, AccountPlatform, AccountType } from '@/types'
 import { Dialog, ConfirmDialog } from '@/components/common/overlay'
 import { Button, Checkbox, Input, Switch, Textarea } from '@/components/common/primitives'
 import { formatDate, formatDateTime, formatRelativeTime } from '@/utils/format'
+import { proxyExpiryBadgeClass, proxyExpiryLabelKey } from '@/utils/proxyExpiry'
 import { ChoiceField, StringMapField } from './formControls'
 import { adminQueryKey, downloadBlob, JsonBlock, useAdminListCache, useAdminMutation, useAdminQuery, usePageState } from './hooks'
 import { useQueryClient } from '@tanstack/react-query'
@@ -492,14 +493,40 @@ export default function AccountsPage() {
       {labels.usage}<HelpTooltip content={t('admin.accounts.usageWindowsHint')} widthClass="w-72" />
     </div>, render:row => save.readOnly ? '-' : <AccountUsageCell account={row} todayStats={dailyStats(row.id)}
       todayStatsLoading={stats.isLoading} {...usage.props(row)} onAccountUpdated={() => void refresh()} /> },
-    { key:'proxy', header:labels.proxy, render:row => row.proxy?.name ?? proxyList.find(proxy => proxy.id === row.proxy_id)?.name ?? '-' },
+    { key:'proxy', header:labels.proxy, render:row => {
+      const proxy = row.proxy ?? proxyList.find(item => item.id === row.proxy_id)
+      return <div className="flex flex-col gap-1">
+        {proxy ? <div className="flex items-center gap-2">
+          <span className="text-sm surface-muted">{proxy.name}</span>
+          {proxy.country_code && <span className="text-xs surface-muted">({proxy.country_code})</span>}
+        </div> : <span className="text-sm surface-muted">-</span>}
+        {proxy?.expires_at && <div className="flex items-center gap-2 text-xs">
+          <span className="surface-muted">{formatDateTime(proxy.expires_at)}</span>
+          <span className={proxyExpiryBadgeClass(proxy.expires_at, proxy.status)}>{(() => {
+            const label = proxyExpiryLabelKey(proxy.expires_at, proxy.status)
+            return label.params ? t(label.key, label.params) : t(label.key)
+          })()}</span>
+        </div>}
+      </div>
+    } },
     { key:'priority', header:heading('priority'), render:row => save.readOnly ? row.priority :
       <AccountPriorityCell account={row} onUpdated={() => void refresh()} onError={message => useAppStore.getState().showToast('error', message)} /> },
     { key:'scheduler_score', header:labels.scheduler_score, render:row => <SchedulerScoreCell account={row} /> },
     { key:'rate_multiplier', header:heading('rate_multiplier'), render:row => row.rate_multiplier ?? 1 },
     { key:'last_used_at', header:heading('last_used_at'), render:row => row.last_used_at ? formatRelativeTime(row.last_used_at) : t('common.time.never') },
     { key:'created_at', header:heading('created_at'), render:row => formatDateTime(row.created_at) },
-    { key:'expires_at', header:heading('expires_at'), render:row => row.expires_at ? formatDate(new Date(row.expires_at*1000)) : '-' },
+    { key:'expires_at', header:heading('expires_at'), render:row => {
+      const expiresAt = typeof row.expires_at === 'number' && Number.isFinite(row.expires_at) ? row.expires_at : null
+      const expired = !!expiresAt && expiresAt * 1000 <= Date.now()
+      const autoPauseOnExpired = !!row.auto_pause_on_expired && !!expiresAt
+      return <div className="flex flex-col items-start gap-1">
+        <span className="text-sm surface-muted">{expiresAt ? formatDate(new Date(expiresAt * 1000)) : '-'}</span>
+        {(expired || autoPauseOnExpired) && <div className="flex items-center gap-1">
+          {expired && <span className="inline-flex items-center rounded-md bg-amber-100/[0.15] px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">{t('admin.accounts.expired')}</span>}
+          {autoPauseOnExpired && <span className="inline-flex items-center rounded-md bg-emerald-100/[0.15] px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">{t('admin.accounts.autoPauseOnExpired')}</span>}
+        </div>}
+      </div>
+    } },
     { key:'notes', header:labels.notes, render:row => row.notes || '-' },
     { key:'actions', header:t('admin.accounts.columns.actions'), render:row => <div className="table-actions">
       <button onClick={() => void openEditAccount(row)} className="table-action">

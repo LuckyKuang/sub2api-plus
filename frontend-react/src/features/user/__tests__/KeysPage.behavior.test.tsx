@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/stores/app'
+import { useOnboardingStore } from '@/stores/onboarding'
 import { notifyLocaleChanged } from '@/lib/vueLocaleRefresh'
 import type { Group } from '@/types'
 import { authAPI } from '@/api/auth'
@@ -65,7 +66,7 @@ beforeEach(() => {
   showError = vi.spyOn(useAppStore.getState(), 'showError')
   showSuccess = vi.spyOn(useAppStore.getState(), 'showSuccess')
 })
-afterEach(() => { vi.restoreAllMocks() })
+afterEach(() => { useOnboardingStore.getState().clearControlMethods(); vi.restoreAllMocks() })
 
 async function openRowAction(action: string, name = 'Primary') {
   const row = (await screen.findByText(name)).closest('tr') as HTMLElement
@@ -333,6 +334,9 @@ describe('KeysPage edit form', () => {
 
 describe('KeysPage create, aggregate and custom key validation', () => {
   it('validates custom keys, rate limits, quota, IP lists and expiration before create', async () => {
+    const nextStep = vi.fn().mockResolvedValue(undefined)
+    const isCurrentStep = vi.fn().mockReturnValue(true)
+    useOnboardingStore.getState().setControlMethods({ nextStep, isCurrentStep })
     await renderUser(<KeysPage />)
     await screen.findByText('Primary')
     fireEvent.click(screen.getByRole('button', { name: 'Create API Key' }))
@@ -388,6 +392,11 @@ describe('KeysPage create, aggregate and custom key validation', () => {
     expect(args[8]).toMatchObject({ conversion_enabled: false, default_client: '', default_endpoint: '' })
     expect(args[9]).toBeUndefined()
     expect(numberInputs.length).toBeGreaterThanOrEqual(4)
+    expect(showSuccess).toHaveBeenCalledWith('API key created successfully')
+    expect(isCurrentStep).toHaveBeenCalledWith('[data-tour="key-form-submit"]')
+    expect(nextStep).toHaveBeenCalledWith(500)
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2))
+    expect(document.querySelector('[data-tour="key-form-name"]')).toBeNull()
   }, 15_000)
 
   it('creates aggregate custom and all keys with exact scope metadata', async () => {

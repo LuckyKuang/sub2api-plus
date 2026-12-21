@@ -350,6 +350,12 @@ describe('PricingEntryCard', () => {
     expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ time_pricing: { ...model.time_pricing, periods: [{ start_time: '', end_time: '', multiplier: '1.00' }] } }))
   })
 
+  it.each(['token', 'per_request', 'image', 'video'] as const)('supports every reasoning level for %s pricing and account statistics', billingMode => {
+    const { container } = render(<PricingEntryCard entry={entry({ billing_mode: billingMode })} />)
+    expect(Array.from(container.querySelectorAll('[data-reasoning-effort]')).map(input => input.getAttribute('data-reasoning-effort')))
+      .toEqual(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'])
+  })
+
   it('updates reasoning effort multipliers, clears them and reports invalid values', async () => {
     const update = vi.fn()
     const { container } = render(<CardHarness initial={entry({ models: ['gpt-5'], reasoning_effort_multipliers: { high: '2' } })} onChange={update} />)

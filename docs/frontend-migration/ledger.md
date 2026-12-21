@@ -169,13 +169,13 @@ validation tests, 17 scope tests, and the parity-runner Node test). The migratio
 tool suite is restored with 58 passing unittest cases. Full React ESLint and
 TypeScript now pass after removing `@ts-nocheck` from the compatibility sources
 and repairing the exposed contracts; no blanket suppression was restored.
-The latest React V8 report measures 89.40% statements, 82.50% branches, 86.35%
-functions and 92.56% lines across 7,131/7,131 passing cases in WSL2 Docker. Vue
+The latest React V8 report measures 89.46% statements, 82.59% branches, 86.40%
+functions and 92.61% lines across 7,143/7,143 passing cases in WSL2 Docker. Vue
 passes 6,237/6,237 cases at 88.81% statements, 81.82% branches, 83.63% functions
 and 90.70% lines, also measured in WSL2 Docker. Both trees now exceed the 80%
 target on all four metrics. The reviewed crosswalk (`frontend-unit-crosswalk.json`)
-accounts for all 6,237 Vue sources and all 7,131 React targets (6,237
-source-backed mappings and 1,377 reviewed React-only cases), and the unit-parity
+accounts for all 6,237 Vue sources and all 7,143 React targets (6,237
+source-backed mappings and 1,389 reviewed React-only cases), and the unit-parity
 gate reports zero errors. Focused lint and typecheck for both trees were
 re-verified after the final edits; the final full repository matrix remains in
 progress and is not claimed as passed.
@@ -200,7 +200,7 @@ inventory/manifest checks in `parity_check.py --manifest frontend-migration.json
 pass; route, API and storage contract parity pass. Locale cleanup removed 482
 dead extra React keys; i18n static parity still reports 323 extra React keys
 (290 referenced legacy namespace keys, 0 missing) pending a namespace refactor.
-The reviewed unit crosswalk covers 6,237 Vue cases and 7,131 React cases with
+The reviewed unit crosswalk covers 6,237 Vue cases and 7,143 React cases with
 zero unit-parity errors; both trees enforce and exceed the 80% coverage target,
 React lint/typecheck pass, and React browser checks pass 6/6 E2E and 42/42
 layout tests in WSL2 Docker. The full repository matrix and cross-browser visual

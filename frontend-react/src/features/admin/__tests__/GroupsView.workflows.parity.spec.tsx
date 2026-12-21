@@ -168,6 +168,74 @@ describe('GroupsView workflow coverage: composite routes and helpers', () => {
     const option = st.editQuotaResetSourceOptions.value.find((item: any) => item.value === 501)
     expect(option?.label).toBe('admin.groups.subscription.quotaFollowReset.invalidSourceOption')
   })
+
+  it('covers query helpers, formatters, delete confirmations, and disabled batch image pricing', async () => {
+    render(<GroupsView />, { wrapper })
+    await screen.findByText('Alpha')
+    const st = state()
+
+    expect(st.formatCost(1200)).toBe('1200')
+    expect(st.formatCost(123.456)).toBe('123.5')
+    expect(st.formatCost(12.3)).toBe('12.30')
+    expect(st.formatUsd(null)).toBe('$0.00')
+    expect(st.formatUsd(1200)).toBe('$1200')
+    expect(st.getQuotaUsageClass(0, 0)).toBe('font-medium surface-muted')
+    expect(st.getQuotaUsageClass(10, 5)).toContain('text-red-600')
+    expect(st.getQuotaUsageClass(8, 10)).toContain('text-amber-600')
+    expect(st.getQuotaUsageClass(2, 10)).toBe('font-medium surface-muted')
+    expect(st.quotaResetStatusLabel({ ...baseRow, quota_reset_source_account_id: 7 })).toBe('admin.groups.subscription.quotaFollowReset.status.waiting')
+    expect(st.quotaResetStatusLabel({ ...baseRow, quota_reset_source_account_name: 'Source', quota_reset_source_status: 'running' })).toBe('admin.groups.subscription.quotaFollowReset.status.running')
+
+    expect(st.deleteConfirmMessage.value).toBe('')
+    act(() => { st.handleGroupRowAction({ ...baseRow, subscription_type: 'subscription' }, 'delete') })
+    expect(st.deleteConfirmMessage.value).toBe('admin.groups.deleteConfirmSubscription')
+    act(() => { st.handleGroupRowAction(baseRow, 'delete') })
+    expect(st.deleteConfirmMessage.value).toBe('admin.groups.deleteConfirm')
+    act(() => { st.showDeleteDialog.value = false })
+
+    act(() => { st.createForm.platform = 'gemini' })
+    await flush()
+    act(() => {
+      st.createForm.subscription_type = 'standard'
+      st.createForm.allow_image_generation = true
+      st.createForm.allow_batch_image_generation = true
+      st.createForm.image_count_billing = true
+      st.createForm.batch_image_discount_multiplier = 0.9
+      st.createForm.batch_image_hold_multiplier = 0.8
+    })
+    await flush()
+    act(() => { st.createForm.subscription_type = 'subscription' })
+    await flush()
+    expect(st.createForm.allow_batch_image_generation).toBe(false)
+    expect(st.createForm.batch_image_discount_multiplier).toBe(0.5)
+    expect(st.createForm.batch_image_hold_multiplier).toBe(0.6)
+    expect(st.createForm.image_count_billing).toBe(false)
+
+    act(() => { st.createForm.platform = 'openai' })
+    await flush()
+    act(() => {
+      st.createForm.subscription_type = 'standard'
+      st.createForm.allow_image_generation = true
+      st.createForm.allow_batch_image_generation = true
+      st.createForm.image_count_billing = true
+      st.createForm.batch_image_discount_multiplier = 0.9
+      st.createForm.batch_image_hold_multiplier = 0.8
+    })
+    await flush()
+    expect(st.createForm.allow_batch_image_generation).toBe(false)
+    expect(st.createForm.image_count_billing).toBe(true)
+
+    act(() => { st.createForm.platform = 'composite' })
+    await flush()
+    act(() => {
+      st.createForm.subscription_type = 'standard'
+      st.createForm.allow_image_generation = false
+      st.createForm.allow_batch_image_generation = true
+      st.createForm.image_count_billing = true
+    })
+    await flush()
+    expect(st.createForm.image_count_billing).toBe(false)
+  })
 })
 
 describe('GroupsView interactive forms and table cells', () => {

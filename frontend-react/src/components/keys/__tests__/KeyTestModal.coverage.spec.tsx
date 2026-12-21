@@ -66,6 +66,10 @@ describe('KeyTestModal coverage', () => {
     fireEvent.click(screen.getByTestId('key-test-start'))
     await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1))
     expect(vi.mocked(fetch).mock.calls[0]![0]).toBe('https://api.example.com/v1/responses')
+    expect(await screen.findByTestId('key-test-result')).toHaveTextContent('Test passed')
+    const detail = screen.getByTestId('key-test-success-detail')
+    expect(detail).toHaveTextContent('response-model')
+    expect(detail).toHaveTextContent('ms')
   })
 
   it('keeps remaining images when one fails, ignores duplicate errors and falls back to noImage for unknown envelopes', async () => {

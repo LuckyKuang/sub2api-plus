@@ -113,6 +113,17 @@ describe('BulkEditAccountModal payload boundaries', () => {
     await submit()
     expect(api.bulkUpdate).toHaveBeenCalledWith([1, 2], { extra: { openai_long_context_billing_enabled: true, openai_image_size_tiers: [] } })
   })
+  it('shows long-context controls for every supported OpenAI type and hides them for mixed platforms', () => {
+    for (const selectedTypes of [['oauth'], ['setup-token'], ['apikey'], ['oauth', 'setup-token', 'apikey']]) {
+      const view = render(modal(['openai'], selectedTypes))
+      expect(byId('bulk-edit-openai-long-context-billing-enabled')).not.toBeNull()
+      view.unmount()
+    }
+    render(modal(['openai', 'anthropic'], ['apikey']))
+    expect(byId('bulk-edit-openai-long-context-billing-enabled')).toBeNull()
+    expect(byId('bulk-edit-openai-endpoint-capabilities-enabled')).toBeNull()
+    expect(byId('bulk-edit-openai-responses-mode-enabled')).toBeNull()
+  })
   it('defaults unchanged endpoint capabilities to null', async () => {
     render(modal(['openai'], ['apikey']))
     await check('bulk-edit-openai-endpoint-capabilities-enabled')
@@ -421,6 +432,19 @@ describe('BulkEditAccountModal validation, scalar fields and confirmations', () 
     await act(async () => { fireEvent.change(byId('bulk-edit-load-factor'), { target: { value: '0' } }) })
     await submit()
     expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith([1, 2], { load_factor: 0 })
+  })
+
+  it('trims base URLs and normalizes a blank load factor to zero', async () => {
+    render(modal(['anthropic'], ['oauth']))
+    await check('bulk-edit-base-url-enabled')
+    await act(async () => { fireEvent.change(byId('bulk-edit-base-url'), { target: { value: '  https://gateway.example/v1  ' } }) })
+    await check('bulk-edit-load-factor-enabled')
+    await act(async () => { fireEvent.change(byId('bulk-edit-load-factor'), { target: { value: '' } }) })
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledExactlyOnceWith([1, 2], {
+      load_factor: 0,
+      credentials: { base_url: 'https://gateway.example/v1' },
+    })
   })
 
   it('derives Ollama base URL variants and rejects an empty mapping submission', async () => {
