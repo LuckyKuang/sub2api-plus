@@ -9,6 +9,7 @@ vi.mock('@stripe/stripe-js/pure', () => ({ loadStripe }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }))
 vi.mock('@/api/payment', () => ({ paymentAPI: { getOrder: vi.fn(), getConfig: vi.fn() } }))
 import { paymentAPI } from '@/api/payment'
+import { usePaymentStore } from '@/stores/payment'
 
 // Success/failure/boundary/cancellation: client secrets come only from a matching
 // recovery snapshot; confirmPayment runs once with if_required; late completion
@@ -21,6 +22,7 @@ function mountPage(search = '/payment/stripe?order_id=7') {
 describe('StripePaymentPage confirmation lifecycle', () => {
   beforeEach(() => {
     localStorage.clear(); vi.clearAllMocks()
+    usePaymentStore.setState({ config: null, configLoading: false, configLoaded: false })
     localStorage.setItem('payment.recovery.current', JSON.stringify(snapshot))
     vi.mocked(paymentAPI.getOrder).mockResolvedValue({ data: { id: 7, pay_amount: 20, currency: 'CNY' } } as never)
     vi.mocked(paymentAPI.getConfig).mockResolvedValue({ data: { stripe_publishable_key: 'pk_test' } } as never)
@@ -111,6 +113,7 @@ describe('StripePaymentView', () => {
   }
   beforeEach(() => {
     vi.clearAllMocks()
+    usePaymentStore.setState({ config: null, configLoading: false, configLoaded: false })
     localStorage.setItem('payment.recovery.current', JSON.stringify(snapshot))
     vi.mocked(paymentAPI.getOrder).mockResolvedValue(order as never)
     vi.mocked(paymentAPI.getConfig).mockResolvedValue({ data: { stripe_publishable_key: 'pk_test' } } as never)

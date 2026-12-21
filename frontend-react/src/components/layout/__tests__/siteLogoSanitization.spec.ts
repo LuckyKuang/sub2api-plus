@@ -19,7 +19,7 @@ describe('site_logo sanitization', () => {
     expect(home).toContain("const siteLogo = sanitizeUrl(settings?.site_logo || defaultLogo || '',")
   })
   it('KeyUsageView applies sanitizeUrl to siteLogo', () => {
-    expect(usage).toContain("const siteLogo = sanitizeUrl(settings?.site_logo || defaultLogo || '',")
+    expect(usage).toContain("const siteLogo = sanitizeUrl(settings?.site_logo || storeSiteLogo || '',")
   })
   it('all three pass allowRelative and allowDataUrl options', () => {
     for (const text of [sidebar, home, usage]) {

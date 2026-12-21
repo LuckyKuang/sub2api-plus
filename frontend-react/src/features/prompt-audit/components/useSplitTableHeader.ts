@@ -41,14 +41,15 @@ export function useSplitTableHeader(
       if (!height || !tableWidth) return previous
       const paddingLeft = parseFloat(css.paddingLeft) || 0
       const paddingRight = parseFloat(css.paddingRight) || 0
+      const authoredMaxHeight = viewport.style.maxHeight || css.getPropertyValue('--record-table-max-height').trim()
       const layout: CSSProperties = {
         flex: css.flex,
-        maxHeight: css.getPropertyValue('--record-table-max-height').trim() || css.maxHeight,
+        maxHeight: authoredMaxHeight || css.maxHeight,
         margin: css.margin,
         paddingTop: css.paddingTop,
       }
       const next: SplitHeaderGeometry = {
-        frame: previous?.frame ?? layout,
+        frame: previous ? { ...previous.frame, maxHeight: authoredMaxHeight || previous.frame.maxHeight } : layout,
         left: viewport.clientLeft + paddingLeft,
         width: viewport.clientWidth - paddingLeft - paddingRight,
         tableWidth,

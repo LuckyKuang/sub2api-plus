@@ -16,6 +16,8 @@ import type { AdminUsageLog, AdminUser } from '@/types'
 import { useAppStore } from '@/stores/app'
 import UserBalanceHistoryModal from '@/components/admin/user/UserBalanceHistoryModal'
 import UsageCleanupDialog from '@/components/admin/usage/UsageCleanupDialog'
+import UsageExportProgress from '@/components/admin/usage/UsageExportProgress'
+import ClientDisconnectEventsPanel from '@/components/admin/usage/ClientDisconnectEventsPanel'
 import OpsErrorDetailModal from '@/views/admin/ops/components/OpsErrorDetailModal'
 import { formatDateLocalInput, formatReasoningEffort } from '@/utils/format'
 import { requestTypeToLegacyStream, resolveUsageRequestType } from '@/utils/usageRequestType'
@@ -74,6 +76,9 @@ export default function UsagePage() {
   const [activeTab, setActiveTab] = useState<DetailTab>('usage')
   const [showColumnMenu, setShowColumnMenu] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [exportProgress, setExportProgress] = useState({ show: false, progress: 0, current: 0, total: 0, estimatedTime: '' })
+  const [disconnectFiltersHost, setDisconnectFiltersHost] = useState<HTMLElement | null>(null)
+  const setDisconnectHost = useCallback((node: HTMLDivElement | null) => { setDisconnectFiltersHost(node) }, [])
   const [cleanupOpen, setCleanupOpen] = useState(false)
   const [balanceOpen, setBalanceOpen] = useState(false)
   const [balanceUser, setBalanceUser] = useState<AdminUser | null>(null)
@@ -404,6 +409,7 @@ export default function UsagePage() {
     if (exportLockRef.current) return
     exportLockRef.current = true
     setExporting(true)
+    setExportProgress({ show: true, progress: 0, current: 0, total: 0, estimatedTime: '' })
     const controller = new AbortController()
     exportAbortRef.current = controller
     const exportParams = buildListParams(1, 100, true)
@@ -412,14 +418,17 @@ export default function UsagePage() {
       const headers = [t('usage.time'), t('admin.usage.user'), t('usage.apiKeyFilter'), t('admin.usage.account'), t('usage.requestedModel'), t('usage.sentUpstreamModel'), t('usage.upstreamResponseModel'), t('usage.upstreamModelMismatch'), t('usage.requestedReasoningEffort'), t('usage.reasoningEffort'), t('admin.usage.group'), t('usage.inboundEndpoint'), t('usage.upstreamEndpoint'), t('usage.type'), t('admin.usage.inputTokens'), t('admin.usage.outputTokens'), t('admin.usage.cacheReadTokens'), t('admin.usage.cacheCreationTokens'), t('admin.usage.inputCost'), t('admin.usage.outputCost'), t('usage.imageInputCost'), t('usage.imageOutputCost'), t('admin.usage.cacheReadCost'), t('admin.usage.cacheCreationCost'), t('usage.rate'), t('usage.accountMultiplier'), t('usage.original'), t('usage.userBilled'), t('usage.accountBilled'), t('usage.latencyFirstByte'), t('usage.latencyFirstToken'), t('usage.latencyFirstOutput'), t('usage.latencyFirstOutputKind'), t('usage.duration'), t('usage.averageTps'), t('usage.averageTpsNote'), t('admin.usage.requestId'), t('usage.sessionId'), t('usage.userAgent'), t('admin.usage.ipAddress')]
       const rows: unknown[][] = []
       let total = pagination.total
+      let exportedCount = 0
       for (let page = 1; ; page += 1) {
         const res = await usageAPI.list({ ...exportParams, page }, { signal: controller.signal })
         if (controller.signal.aborted) return
         if (page === 1) {
           total = res.total
+          setExportProgress(current => ({ ...current, total }))
           if (res.snapshot_max_id != null) exportParams.snapshot_max_id = res.snapshot_max_id
         }
-        rows.push(...(res.items || []).map((log: AdminUsageLog) => [
+        const pageItems = res.items || []
+        rows.push(...pageItems.map((log: AdminUsageLog) => [
           log.created_at, log.user?.email || '', log.api_key?.name || '', log.account?.name || '', log.model,
           log.upstream_model || log.model, log.upstream_response_model || '', log.upstream_model_mismatch == null ? '' : t(log.upstream_model_mismatch ? 'common.yes' : 'common.no'), formatReasoningEffort(log.reasoning_effort), formatReasoningEffort(log.upstream_reasoning_effort || log.reasoning_effort), log.group?.name || '',
           log.inbound_endpoint || '', log.upstream_endpoint || '', getRequestTypeLabel(log),
@@ -432,7 +441,13 @@ export default function UsagePage() {
           firstByteMs(log) ?? '', strictFirstTokenMs(log) ?? '', log.first_output_ms ?? '', log.first_output_kind ?? '', log.duration_ms ?? '', averageTps(log) ?? '', tpsNote(log) ? t(tpsNote(log)!) : '',
           log.request_id || '', log.session_id || '', log.user_agent || '', log.ip_address || '',
         ]))
-        if (rows.length >= total || (res.items || []).length < 100) break
+        exportedCount += pageItems.length
+        setExportProgress(current => ({
+          ...current,
+          current: exportedCount,
+          progress: total > 0 ? Math.min(100, Math.round(exportedCount / total * 100)) : 0,
+        }))
+        if (exportedCount >= total || pageItems.length < 100) break
       }
       const ws = XLSX.utils.aoa_to_sheet([headers, ...rows])
       const wb = XLSX.utils.book_new()
@@ -449,6 +464,7 @@ export default function UsagePage() {
         exportAbortRef.current = null
         exportLockRef.current = false
         setExporting(false)
+        setExportProgress(current => ({ ...current, show: false }))
       }
     }
   }
@@ -518,7 +534,7 @@ export default function UsagePage() {
                 <button type="button" className="w-full rounded-[var(--surface-radius-item)] border-t border-[var(--surface-edge)] px-3 py-2 text-left text-sm text-primary-600 hover:surface-hover surface-control" onClick={restoreRecommendedColumns}>{t('inspection.resetColumns')}</button>
               </div> : null}
             </div> : null}
-          /> : <div data-testid="usage-disconnect-filters-host" />}
+          /> : <div ref={setDisconnectHost} data-testid="usage-disconnect-filters-host" />}
         </div>
       </div>
 
@@ -573,11 +589,19 @@ export default function UsagePage() {
         </div> : null}
 
         {disconnectMounted ? <div style={{ display: activeTab === 'disconnects' ? undefined : 'none' }} className="card workspace-table-card workspace-shell workspace-body !gap-0">
-          <EmptyState title={t('admin.usage.disconnectEvents.empty')} description={t('admin.usage.disconnectEvents.conciseHint')} />
+          <ClientDisconnectEventsPanel workspace filtersTarget={disconnectFiltersHost} />
         </div> : null}
       </div>
     </div>
 
+    <UsageExportProgress
+      show={exportProgress.show}
+      progress={exportProgress.progress}
+      current={exportProgress.current}
+      total={exportProgress.total}
+      estimatedTime={exportProgress.estimatedTime}
+      onCancel={() => exportAbortRef.current?.abort()}
+    />
     <UsageCleanupDialog show={cleanupOpen} filters={filters} startDate={startDate} endDate={endDate} onClose={() => setCleanupOpen(false)} />
     <UserBalanceHistoryModal show={balanceOpen} user={balanceUser} hideActions onClose={() => { setBalanceOpen(false); setBalanceUser(null) }} />
     <OpsErrorDetailModal show={errorDetailShow} errorId={errorDetailId} errorType="request" onUpdateShow={(value: boolean) => setErrorDetailShow(value)} onBack={() => setErrorDetailShow(false)} />

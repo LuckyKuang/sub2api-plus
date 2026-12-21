@@ -198,15 +198,17 @@ describe('subscription mutation requirements', () => {
     await screen.findByText('second@example.com')
     for (const checkbox of screen.getAllByRole('checkbox', { name: 'admin.subscriptions.bulk.selectSubscription' })) await user.click(checkbox)
     await user.click(document.querySelector<HTMLButtonElement>('[data-test="bulk-revoke"]')!)
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'common.confirm' }))
-    await waitFor(() => expect(toast).toHaveBeenCalledWith('error', 'temporary failure'))
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'common.confirm' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'admin.subscriptions.bulk.confirm' }))
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveTextContent('temporary failure'))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'admin.subscriptions.bulk.retry' }))
     await waitFor(() => expect(subscriptionsAPI.bulkAction).toHaveBeenCalledTimes(2))
     const first = subscriptionsAPI.bulkAction.mock.calls[0]!
     const retry = subscriptionsAPI.bulkAction.mock.calls[1]!
-    expect(first[0]).toEqual({ subscription_ids: [1, 2], action: 'revoke', five_hour: true, daily: true, weekly: true, monthly: true })
+    expect(first[0]).toEqual({ subscription_ids: [1, 2], action: 'revoke' })
     expect(retry[0]).toEqual(first[0])
     expect(retry[1]).toBe(first[1])
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'common.close' })).toBeEnabled())
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'common.close' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(document.querySelector<HTMLElement>('[data-test="subscription-bulk-actions"]')!).toHaveTextContent('admin.subscriptions.bulk.selected')
     expect(within(record('second@example.com')).getByRole('checkbox')).toBeChecked()
@@ -400,9 +402,9 @@ describe('subscription filters, guide, formatting and bulk controls', () => {
     await user.click(screen.getByRole('button', { name: /admin\.subscriptions\.bulk\.extend/ }))
     const bulkDialog = await screen.findByRole('dialog', { name: /extend/ })
     fireEvent.change(within(bulkDialog).getByRole('spinbutton'), { target: { value: '45' } })
-    await user.click(within(bulkDialog).getByRole('button', { name: 'common.confirm' }))
+    await user.click(within(bulkDialog).getByRole('button', { name: 'admin.subscriptions.bulk.confirm' }))
     await waitFor(() => expect(subscriptionsAPI.bulkAction).toHaveBeenLastCalledWith(expect.objectContaining({ action: 'extend', days: 45, subscription_ids: [1] }), expect.any(String)))
-    expect(toast).toHaveBeenCalledWith('success', 'Bulk subscription action completed')
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('success', 'Bulk subscription action completed'))
   })
 
   it('clears selection on sort and pagination, removes batch users and runs bulk quota resets', async () => {
@@ -427,10 +429,12 @@ describe('subscription filters, guide, formatting and bulk controls', () => {
     await user.click(screen.getByRole('button', { name: /admin\.subscriptions\.bulk\.reset_quota/ }))
     const bulkDialog = await screen.findByRole('dialog', { name: /reset_quota/ })
     await user.click(within(bulkDialog).getByRole('checkbox', { name: 'admin.subscriptions.daily' }))
-    await user.click(within(bulkDialog).getByRole('button', { name: 'common.confirm' }))
+    await user.click(within(bulkDialog).getByRole('button', { name: 'admin.subscriptions.bulk.confirm' }))
     await waitFor(() => expect(subscriptionsAPI.bulkAction).toHaveBeenLastCalledWith(expect.objectContaining({
       action: 'reset_quota', subscription_ids: [1], five_hour: true, daily: false, weekly: true, monthly: true,
     }), expect.any(String)))
+    await waitFor(() => expect(within(bulkDialog).getByRole('button', { name: 'common.close' })).toBeEnabled())
+    await user.click(within(bulkDialog).getByRole('button', { name: 'common.close' }))
 
     await user.click(screen.getByRole('button', { name: 'admin.subscriptions.assignSubscription' }))
     const assignDialog = await screen.findByRole('dialog', { name: 'admin.subscriptions.assignSubscription' })
@@ -612,7 +616,7 @@ describe('subscription filters, guide, formatting and bulk controls', () => {
     expect(screen.getByRole('button', { name: /admin\.subscriptions\.bulk\.restore/ })).toBeEnabled()
     await user.click(screen.getByRole('button', { name: /admin\.subscriptions\.bulk\.restore/ }))
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByRole('button', { name: 'common.confirm' })).toBeEnabled()
+    expect(within(dialog).getByRole('button', { name: 'admin.subscriptions.bulk.confirm' })).toBeEnabled()
   })
 
   // Filtering clears the selection as well as pagination and sorting.

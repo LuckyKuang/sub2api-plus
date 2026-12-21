@@ -169,12 +169,16 @@ validation tests, 17 scope tests, and the parity-runner Node test). The migratio
 tool suite is restored with 58 passing unittest cases. Full React ESLint and
 TypeScript now pass after removing `@ts-nocheck` from the compatibility sources
 and repairing the exposed contracts; no blanket suppression was restored.
-The latest React V8 report measures 61.13% statements, 52.44% branches, 53.11%
-functions and 64.56% lines. Its 3,708/3,709 cases passed; the single timeout case
-passed when rerun alone. Vue passes 5,263/5,263 cases at 72.18% statements, 62.84%
-branches, 61.46% functions and 73.99% lines. Crosswalk population and semantic
-review, dual-tree 80% coverage, and the final full matrix remain in progress and
-are not claimed as passed.
+The latest React V8 report measures 89.40% statements, 82.50% branches, 86.35%
+functions and 92.56% lines across 7,131/7,131 passing cases in WSL2 Docker. Vue
+passes 6,237/6,237 cases at 88.81% statements, 81.82% branches, 83.63% functions
+and 90.70% lines, also measured in WSL2 Docker. Both trees now exceed the 80%
+target on all four metrics. The reviewed crosswalk (`frontend-unit-crosswalk.json`)
+accounts for all 6,237 Vue sources and all 7,131 React targets (6,237
+source-backed mappings and 1,377 reviewed React-only cases), and the unit-parity
+gate reports zero errors. Focused lint and typecheck for both trees were
+re-verified after the final edits; the final full repository matrix remains in
+progress and is not claimed as passed.
 
 ## Tasks
 

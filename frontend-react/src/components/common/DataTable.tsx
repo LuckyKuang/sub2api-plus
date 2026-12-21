@@ -200,8 +200,12 @@ export function DataTable<T = Record<string, unknown>>({
     const query = window.matchMedia(mobileQuery)
     setIsDesktop(!query.matches)
     const change = (event: MediaQueryListEvent) => setIsDesktop(!event.matches)
-    query.addEventListener?.('change', change)
-    return () => query.removeEventListener?.('change', change)
+    if (typeof query.addEventListener === 'function') query.addEventListener('change', change)
+    else query.addListener?.(change)
+    return () => {
+      if (typeof query.removeEventListener === 'function') query.removeEventListener('change', change)
+      else query.removeListener?.(change)
+    }
   }, [forceMobile])
 
   // Keep the active sort consistent with the current columns (Vue columnsSignature watcher).

@@ -194,8 +194,12 @@ function AccountUsageContent({ account, todayStats = null, todayStatsLoading = f
     const query = window.matchMedia('(min-width: 768px)')
     const listener = (event: MediaQueryListEvent) => setDesktop(event.matches)
     setDesktop(query.matches)
-    query.addEventListener('change', listener)
-    return () => query.removeEventListener('change', listener)
+    if (typeof query.addEventListener === 'function') {
+      query.addEventListener('change', listener)
+      return () => query.removeEventListener('change', listener)
+    }
+    query.addListener?.(listener)
+    return () => query.removeListener?.(listener)
   }, [])
   useEffect(() => { setHasEnteredViewport(desktop) }, [desktop])
   useEffect(() => {

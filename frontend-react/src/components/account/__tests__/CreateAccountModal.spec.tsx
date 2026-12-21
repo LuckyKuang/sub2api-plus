@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   grokGenerate: vi.fn(), grokExchange: vi.fn(), grokAuthorize: vi.fn(),
   geminiGenerate: vi.fn(), geminiExchange: vi.fn(),
   antigravityGenerate: vi.fn(), antigravityExchange: vi.fn(), antigravityRefresh: vi.fn(),
+  antigravityMapping: vi.fn(),
   simpleMode: { value: true },
   identity: { id: 7, name: 'Workspace identity' },
   setups: [] as Record<string, any>[],
@@ -57,7 +58,7 @@ vi.mock('@/api/admin', () => ({ adminAPI: {
 vi.mock('@/api/admin/codexCliRuntime', () => ({ getCodexCLIRuntime: mocks.runtime }))
 vi.mock('@/api/admin/accounts', () => ({
   default: { syncUpstreamModelsPreview: mocks.preview },
-  getAntigravityDefaultModelMapping: vi.fn().mockResolvedValue([]),
+  getAntigravityDefaultModelMapping: mocks.antigravityMapping,
   accountsAPI: { syncUpstreamModelsPreview: mocks.preview },
 }))
 vi.mock('@/components/common/Select', () => ({ Select: ({ value, options, onChange, 'data-testid': testId }: {
@@ -172,8 +173,221 @@ beforeEach(() => {
   mocks.antigravityGenerate.mockReset().mockResolvedValue({ auth_url: 'https://ag.example/auth', session_id: 'ag-session', state: 'ag-state' })
   mocks.antigravityExchange.mockReset().mockResolvedValue({ access_token: 'ag-access', refresh_token: 'ag-refresh', email: 'ag@example.test' })
   mocks.antigravityRefresh.mockReset().mockResolvedValue({ access_token: 'ag-access', refresh_token: 'ag-refresh', email: 'ag@example.test', expires_at: 123 })
+  mocks.antigravityMapping.mockReset().mockResolvedValue({ 'gemini-2.5-flash': 'gemini-2.5-flash' })
 })
 afterEach(() => { cleanup(); resetPlatformCatalog() })
+
+describe('CreateAccountModal gap coverage: provider capabilities and batch auth', () => {
+  const setup = () => mocks.setups.filter(state => typeof state.handleCookieAuth === 'function').at(-1)!
+  const openModal = async () => {
+    const view = render(<CreateAccountModal show={false} proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />)
+    await act(async () => {
+      view.rerender(<CreateAccountModal show proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />)
+      await Promise.resolve()
+    })
+    return { view, state: setup() }
+  }
+  const settle = async () => { await act(async () => { await Promise.resolve(); await Promise.resolve() }) }
+
+  it('covers capability flags, tier selection, mapping helpers, and no-op handlers', async () => {
+    const { view, state } = await openModal()
+    try {
+      expect(state.headerOverrideAllowVariables.value).toBe(false)
+      await act(async () => { state.form.type = 'apikey' })
+      expect(state.headerOverrideAllowVariables.value).toBe(true)
+
+      await act(async () => { state.form.platform = 'openai'; state.accountCategory.value = 'apikey' })
+      await settle()
+      await act(async () => { state.openaiResponsesWebSocketV2Mode.value = 'passthrough' })
+      expect(state.openaiResponsesWebSocketV2Mode.value).toBe('passthrough')
+      await act(async () => { state.accountCategory.value = 'oauth-based'; state.form.type = 'oauth' })
+      await settle()
+      expect(state.openaiResponsesWebSocketV2Mode.value).toBe('off')
+      await act(async () => { state.openaiResponsesWebSocketV2Mode.value = 'http_bridge'; state.accountCategory.value = 'apikey'; state.form.type = 'apikey' })
+      await settle()
+      expect(state.openaiResponsesWebSocketV2Mode.value).toBe('passthrough')
+
+      await act(async () => { state.form.platform = 'gemini' })
+      await settle()
+      state.accountCategory.value = 'apikey'
+      state.geminiTierAIStudio.value = 'aistudio_paid'
+      expect(state.geminiSelectedTier.value).toBe('aistudio_paid')
+      state.accountCategory.value = 'oauth-based'
+      state.geminiOAuthType.value = 'google_one'
+      state.geminiTierGoogleOne.value = 'google_ai_pro'
+      expect(state.geminiSelectedTier.value).toBe('google_ai_pro')
+      state.geminiOAuthType.value = 'code_assist'
+      state.geminiTierGcp.value = 'gcp_enterprise'
+      expect(state.geminiSelectedTier.value).toBe('gcp_enterprise')
+      state.geminiOAuthType.value = 'ai_studio'
+      expect(state.geminiSelectedTier.value).toBe('aistudio_paid')
+      state.form.platform = 'anthropic'
+      expect(state.geminiSelectedTier.value).toBe('')
+
+      await act(async () => {
+        state.geminiAIStudioOAuthEnabled.value = false
+        state.geminiOAuthType.value = 'google_one'
+        state.handleSelectGeminiOAuthType('ai_studio')
+      })
+      expect(mocks.error).toHaveBeenCalledWith('admin.accounts.oauth.gemini.aiStudioNotConfigured')
+      expect(state.geminiOAuthType.value).toBe('google_one')
+      await act(async () => {
+        state.geminiAIStudioOAuthEnabled.value = true
+        state.handleSelectGeminiOAuthType('ai_studio')
+      })
+      expect(state.geminiOAuthType.value).toBe('ai_studio')
+
+      expect(state.bedrockPresets.value.length).toBeGreaterThan(0)
+
+      await act(async () => {
+        state.openAICompactModelMappings.value = []
+        state.addOpenAICompactModelMapping()
+        state.openAICompactModelMappings.value[0] = { from: 'compact-a', to: 'compact-b' }
+        state.removeOpenAICompactModelMapping(0)
+      })
+      expect(state.openAICompactModelMappings.value).toEqual([])
+
+      await act(async () => {
+        state.antigravityModelMappings.value = []
+        state.addAntigravityModelMapping()
+        state.antigravityModelMappings.value[0] = { from: 'x-model', to: 'y-model' }
+        state.addAntigravityPresetMapping('x-model', 'other')
+      })
+      expect(state.antigravityModelMappings.value).toEqual([{ from: 'x-model', to: 'y-model' }])
+      state.addAntigravityPresetMapping('m-model', 'n-model')
+      expect(state.antigravityModelMappings.value).toHaveLength(2)
+      state.removeAntigravityModelMapping(1)
+      expect(state.antigravityModelMappings.value).toEqual([{ from: 'x-model', to: 'y-model' }])
+
+      await act(async () => {
+        state.tempUnschedRules.value = []
+        state.addTempUnschedRule({ error_code: 529, keywords: 'busy', duration_minutes: 10, description: '', scope: 'model' } as any)
+        state.addTempUnschedRule()
+      })
+      expect(state.tempUnschedRules.value).toHaveLength(2)
+      expect(state.tempUnschedRules.value[1]).toMatchObject({ error_code: null, scope: 'model', duration_minutes: 30 })
+
+      state.handleValidateSessionToken('ignored-token')
+      expect(mocks.create).not.toHaveBeenCalled()
+      await act(async () => { state.handleZhipuLinkCreated() })
+      expect(mocks.success).toHaveBeenCalledWith('admin.accounts.accountCreated')
+      expect(mocks.created).toHaveBeenCalledTimes(1)
+    } finally {
+      view.unmount()
+    }
+  })
+
+  it('loads TLS profiles, falls back on config errors, and applies antigravity default mappings', async () => {
+    mocks.webSearch.mockRejectedValueOnce(new Error('settings offline'))
+    mocks.tlsProfiles.mockResolvedValueOnce([{ id: 7, name: 'Chrome-120' }])
+    const view = mountModal()
+    const state = setup()
+    try {
+      await vi.waitFor(() => expect(mocks.webSearch).toHaveBeenCalled())
+      await act(async () => { await Promise.resolve() })
+      expect(state.webSearchGlobalEnabled.value).toBe(false)
+      await act(async () => {
+        view.rerender(<CreateAccountModal show={false} proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />)
+        await Promise.resolve()
+      })
+      await act(async () => { state.form.platform = 'antigravity'; await Promise.resolve() })
+      await act(async () => {
+        view.rerender(<CreateAccountModal show proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />)
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      await vi.waitFor(() => expect(state.tlsFingerprintProfiles.value).toEqual([{ id: 7, name: 'Chrome-120' }]))
+      expect(state.tlsFingerprintProfileOptions.value).toContainEqual({ value: 7, label: 'Chrome-120' })
+      expect(Array.isArray(state.antigravityModelMappings.value)).toBe(true)
+      expect(state.antigravityModelMappings.value).toEqual([{ from: 'gemini-2.5-flash', to: 'gemini-2.5-flash' }])
+      expect(mocks.antigravityMapping).toHaveBeenCalled()
+
+      mocks.tlsProfiles.mockRejectedValueOnce(new Error('profiles offline'))
+      await act(async () => {
+        view.rerender(<CreateAccountModal show={false} proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />)
+        await Promise.resolve()
+      })
+      await act(async () => { state.form.platform = 'antigravity'; await Promise.resolve() })
+      await act(async () => {
+        view.rerender(<CreateAccountModal show proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />)
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      await vi.waitFor(() => expect(state.tlsFingerprintProfiles.value).toEqual([]))
+      expect(state.tlsFingerprintLoadFailed.value).toBe(true)
+    } finally {
+      view.unmount()
+    }
+  })
+
+  it('warns for partial metadata and requires explicit antigravity mixed-channel confirmation', async () => {
+    mocks.sync.mockResolvedValueOnce({
+      models: ['preview-model'],
+      warnings: [{ code: 'upstream_model_metadata_partial', message: 'metadata partial' }],
+    })
+    const { view, state } = await openModal()
+    try {
+      await act(async () => { state.form.platform = 'openai'; await Promise.resolve() })
+      await settle()
+      await act(async () => {
+        state.accountCategory.value = 'apikey'
+        state.form.type = 'apikey'
+        state.form.name = 'Partial account'
+        state.apiKeyValue.value = 'test-api-key'
+        state.apiKeyBaseUrl.value = 'https://api.openai.com'
+      })
+      await settle()
+      await clickElement(byTestId('model-whitelist-selector'))
+      await act(async () => { await state.handleSubmit() })
+      await waitFor(() => expect(mocks.warning).toHaveBeenCalledWith('admin.accounts.syncUpstreamModelsMetadataPartial'))
+    } finally {
+      view.unmount()
+    }
+
+    mocks.create.mockClear()
+    const mixed = await openModal()
+    const mixedState = mixed.state
+    try {
+      await act(async () => {
+        mixedState.form.platform = 'antigravity'
+        mixedState.accountCategory.value = 'oauth-based'
+        mixedState.form.name = 'Antigravity OAuth'
+        await Promise.resolve()
+      })
+      await settle()
+      mocks.mixedRisk.mockResolvedValueOnce({
+        has_risk: true,
+        details: { group_name: 'Mixed', current_platform: 'anthropic', other_platform: 'antigravity' },
+      })
+      await act(async () => { await mixedState.handleSubmit() })
+      expect(mixedState.showMixedChannelWarning.value).toBe(true)
+      expect(mixedState.step.value).toBe(1)
+      await act(async () => { await mixedState.handleMixedChannelConfirm(); await Promise.resolve() })
+      expect(mixedState.step.value).toBe(2)
+
+      mixedState.antigravityMixedChannelConfirmed.value = false
+      mocks.mixedRisk.mockResolvedValueOnce({ has_risk: true })
+      mixedState.oauthFlowRef.value = null
+      await act(async () => { await mixedState.handleGenerateUrl() })
+      await act(async () => {
+        mixedState.oauthFlowRef.value = { authCode: 'code', oauthState: '' } as never
+        await mixedState.handleExchangeCode()
+      })
+      expect(mocks.create).not.toHaveBeenCalled()
+      expect(mixedState.showMixedChannelWarning.value).toBe(true)
+      await act(async () => { await mixedState.handleMixedChannelConfirm(); await Promise.resolve(); await Promise.resolve() })
+      await waitFor(() => expect(mocks.create).toHaveBeenCalled())
+      expect(mocks.create.mock.calls.at(-1)![0]).toMatchObject({
+        name: 'Antigravity OAuth',
+        platform: 'antigravity',
+        type: 'oauth',
+        confirm_mixed_channel_risk: true,
+      })
+    } finally {
+      mixed.view.unmount()
+    }
+  })
+})
 
 describe('OpenAI API-key creation and exact optional payloads', async () => {
   it('creates an API-key account when the wall clock moves backwards', async () => {
@@ -2345,4 +2559,1346 @@ describe('CreateAccountModal additional branch coverage', () => {
     expect(setup().allowOverages.value).toBe(true)
     view.unmount()
   }, 20_000)
+})
+
+describe('CreateAccountModal remaining OAuth batch and exchange paths', () => {
+  const setup = () => mocks.setups.filter(state => typeof state.handleCookieAuth === 'function').at(-1)!
+  const openModal = async () => {
+    const view = render(<CreateAccountModal show={false} proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />)
+    await act(async () => {
+      view.rerender(<CreateAccountModal show proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />)
+      await Promise.resolve()
+    })
+    return { view, state: setup() }
+  }
+  const settle = async () => { await act(async () => { await Promise.resolve(); await Promise.resolve() }) }
+
+  it('imports Grok SSO batches with partial-failure diagnostics and closes only on full success', async () => {
+    const { view, state } = await openModal()
+    try {
+      await act(async () => { state.form.platform = 'grok'; await Promise.resolve() })
+      await settle()
+      await act(async () => { await state.handleGrokImportSSO(' \n ') })
+      expect(mocks.grokSSO).not.toHaveBeenCalled()
+
+      await act(async () => {
+        state.grokOAuthCustomBaseUrlEnabled.value = true
+        state.grokOAuthBaseUrl.value = 'file:///tmp'
+        await state.handleGrokImportSSO('sso-one')
+      })
+      expect(mocks.grokSSO).not.toHaveBeenCalled()
+      await act(async () => {
+        state.grokOAuthCustomBaseUrlEnabled.value = false
+        state.grokOAuthBaseUrl.value = ''
+      })
+
+      await act(async () => {
+        state.tempUnschedEnabled.value = true
+        state.tempUnschedRules.value = []
+        await state.handleGrokImportSSO('sso-one')
+      })
+      expect(mocks.grokSSO).not.toHaveBeenCalled()
+      expect(state.grokOAuth.loading.value).toBe(false)
+      await act(async () => { state.tempUnschedEnabled.value = false })
+
+      mocks.grokSSO.mockResolvedValueOnce({ created: [{ index: 1, name: 'one' }], failed: [{ index: 2, error: 'token rejected' }] })
+      await act(async () => { await state.handleGrokImportSSO(' sso-one \n\n sso-two ') })
+      expect(mocks.grokSSO).toHaveBeenCalledTimes(1)
+      expect(mocks.grokSSO.mock.calls[0][0].sso_tokens).toEqual(['sso-one', 'sso-two'])
+      expect(mocks.grokSSO.mock.calls[0][0].name).toBeUndefined()
+      expect(mocks.warning).toHaveBeenCalledWith('admin.accounts.oauth.batchPartialSuccess')
+      expect(state.currentOAuthError.value).toBe('#2: token rejected')
+      expect(mocks.created).toHaveBeenCalledTimes(1)
+      expect(mocks.close).not.toHaveBeenCalled()
+
+      mocks.grokSSO.mockResolvedValueOnce({ created: [], failed: [] })
+      await act(async () => { await state.handleGrokImportSSO('sso-three') })
+      expect(state.currentOAuthError.value).toBe('admin.accounts.oauth.grok.failedToConvertSSO')
+      expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.oauth.batchFailed')
+
+      mocks.grokSSO.mockRejectedValueOnce({})
+      await act(async () => { await state.handleGrokImportSSO('sso-four') })
+      expect(state.currentOAuthError.value).toBe('admin.accounts.oauth.grok.failedToConvertSSO')
+      expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.oauth.grok.failedToConvertSSO')
+
+      mocks.grokSSO.mockResolvedValueOnce({ created: [{ index: 1 }], failed: [] })
+      await act(async () => { await state.handleGrokImportSSO('single') })
+      expect(mocks.success).toHaveBeenCalledWith('admin.accounts.accountCreated')
+      expect(mocks.created).toHaveBeenCalledTimes(2)
+      expect(mocks.close).toHaveBeenCalledTimes(1)
+    } finally {
+      view.unmount()
+    }
+  })
+
+  it('exchanges Gemini authorization codes with the selected OAuth type and tier', async () => {
+    const { view, state } = await openModal()
+    let exchangeSpy: any
+    try {
+      await act(async () => {
+        state.form.platform = 'gemini'
+        state.accountCategory.value = 'oauth-based'
+        state.form.name = 'Gemini OAuth'
+        state.form.proxy_id = 3
+        state.geminiOAuthType.value = 'code_assist'
+        state.geminiTierGcp.value = 'gcp_enterprise'
+        await Promise.resolve()
+      })
+      await settle()
+      await act(async () => {
+        await state.handleGeminiExchange('')
+        await state.handleGeminiExchange('code')
+      })
+      expect(mocks.geminiExchange).not.toHaveBeenCalled()
+
+      await act(async () => { state.geminiOAuth.sessionId.value = 'gem-session' })
+      await act(async () => { await state.handleGeminiExchange('code') })
+      expect(mocks.geminiExchange).not.toHaveBeenCalled()
+      expect(state.geminiOAuth.error.value).toBe('admin.accounts.oauth.authFailed')
+      expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.oauth.authFailed')
+
+      await act(async () => { state.geminiOAuth.state.value = 'gem-state' })
+      mocks.geminiExchange.mockResolvedValueOnce({
+        access_token: 'gem-access',
+        refresh_token: 'gem-refresh',
+        token_type: 'Bearer',
+        expires_at: 1700000000,
+        scope: 'scope',
+        project_id: 'proj',
+        oauth_type: 'code_assist',
+        tier_id: 'gcp_enterprise',
+        extra: { source: 'gemini' },
+      })
+      await act(async () => { await state.handleGeminiExchange(' auth-code ') })
+      expect(mocks.geminiExchange).toHaveBeenCalledWith({
+        session_id: 'gem-session',
+        state: 'gem-state',
+        code: 'auth-code',
+        proxy_id: 3,
+        oauth_type: 'code_assist',
+        tier_id: 'gcp_enterprise',
+      })
+      expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({
+        name: 'Gemini OAuth',
+        platform: 'gemini',
+        type: 'oauth',
+        credentials: expect.objectContaining({
+          access_token: 'gem-access',
+          refresh_token: 'gem-refresh',
+          expires_at: '1700000000',
+          scope: 'scope',
+          project_id: 'proj',
+          oauth_type: 'code_assist',
+          tier_id: 'gcp_enterprise',
+        }),
+        extra: { source: 'gemini' },
+      }))
+      expect(mocks.success).toHaveBeenCalledWith('admin.accounts.accountCreated')
+      expect(mocks.created).toHaveBeenCalledTimes(1)
+
+      exchangeSpy = vi.spyOn(state.geminiOAuth, 'exchangeAuthCode')
+      exchangeSpy.mockRejectedValueOnce({ response: { data: { detail: 'gemini rejected' } } })
+      await act(async () => { await state.handleGeminiExchange('second-code') })
+      expect(state.geminiOAuth.error.value).toBe('gemini rejected')
+      expect(mocks.error).toHaveBeenLastCalledWith('gemini rejected')
+      exchangeSpy.mockRejectedValueOnce({})
+      await act(async () => { await state.handleGeminiExchange('third-code') })
+      expect(state.geminiOAuth.error.value).toBe('admin.accounts.oauth.authFailed')
+      exchangeSpy.mockRestore()
+      exchangeSpy = undefined
+
+      mocks.geminiExchange.mockResolvedValueOnce(null)
+      await act(async () => { await state.handleGeminiExchange('null-code') })
+      expect(mocks.create).toHaveBeenCalledTimes(1)
+      expect(state.geminiOAuth.loading.value).toBe(false)
+    } finally {
+      exchangeSpy?.mockRestore()
+      view.unmount()
+    }
+  })
+
+  it('exchanges Antigravity authorization codes with project, warmup, and mapping credentials', async () => {
+    const { view, state } = await openModal()
+    let exchangeSpy: any
+    try {
+      await act(async () => { state.form.platform = 'antigravity'; await Promise.resolve() })
+      await settle()
+      await act(async () => {
+        state.accountCategory.value = 'oauth-based'
+        state.form.name = 'Antigravity OAuth'
+        state.form.proxy_id = 4
+        state.antigravityProjectId.value = 'configured-project'
+        state.interceptWarmupRequests.value = true
+        state.antigravityModelMappings.value = [{ from: 'm1', to: 't1' }, { from: '', to: '' }]
+      })
+      await settle()
+      await act(async () => { await state.handleAntigravityExchange('code') })
+      expect(mocks.antigravityExchange).not.toHaveBeenCalled()
+
+      await act(async () => { state.antigravityOAuth.sessionId.value = 'ag-session' })
+      await act(async () => { await state.handleAntigravityExchange('code') })
+      expect(mocks.antigravityExchange).not.toHaveBeenCalled()
+      expect(state.antigravityOAuth.error.value).toBe('admin.accounts.oauth.authFailed')
+      expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.oauth.authFailed')
+
+      await act(async () => { state.antigravityOAuth.state.value = 'ag-state' })
+      mocks.antigravityExchange.mockResolvedValueOnce({
+        access_token: 'ag-access',
+        refresh_token: 'ag-refresh',
+        token_type: 'Bearer',
+        expires_at: 1700000001,
+        project_id: 'token-project',
+        email: 'ag@example.test',
+        plan_type: 'pro',
+      })
+      await act(async () => { await state.handleAntigravityExchange(' auth-code ') })
+      expect(mocks.antigravityExchange).toHaveBeenCalledWith({
+        session_id: 'ag-session',
+        state: 'ag-state',
+        code: 'auth-code',
+        proxy_id: 4,
+      })
+      expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({
+        name: 'Antigravity OAuth',
+        platform: 'antigravity',
+        type: 'oauth',
+        credentials: expect.objectContaining({
+          access_token: 'ag-access',
+          refresh_token: 'ag-refresh',
+          expires_at: '1700000001',
+          project_id: 'token-project',
+          email: 'ag@example.test',
+          plan_type: 'pro',
+          antigravity_project_id: 'configured-project',
+          intercept_warmup_requests: true,
+          model_mapping: { m1: 't1' },
+        }),
+      }))
+      expect(mocks.success).toHaveBeenCalledWith('admin.accounts.accountCreated')
+      expect(mocks.created).toHaveBeenCalledTimes(1)
+
+      exchangeSpy = vi.spyOn(state.antigravityOAuth, 'exchangeAuthCode')
+      exchangeSpy.mockRejectedValueOnce({ response: { data: { detail: 'antigravity rejected' } } })
+      await act(async () => { await state.handleAntigravityExchange('second-code') })
+      expect(state.antigravityOAuth.error.value).toBe('antigravity rejected')
+      expect(mocks.error).toHaveBeenLastCalledWith('antigravity rejected')
+      exchangeSpy.mockRejectedValueOnce({})
+      await act(async () => { await state.handleAntigravityExchange('third-code') })
+      expect(state.antigravityOAuth.error.value).toBe('admin.accounts.oauth.authFailed')
+    } finally {
+      exchangeSpy?.mockRestore()
+      view.unmount()
+    }
+  })
+})
+
+describe('CreateAccountModal interactive provider forms', () => {
+  async function exerciseCreateForm(label: string, seen: Set<Element>) {
+    for (let pass = 0; pass < 2; pass += 1) {
+      const form = document.querySelector('form#create-account-form') as HTMLFormElement | null
+      if (!form) return
+      let changed = false
+      for (const box of Array.from(form.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'))) {
+        if (seen.has(box) || box.disabled) continue
+        seen.add(box)
+        if (!box.checked) {
+          await clickElement(box)
+          changed = true
+        }
+      }
+      for (const radio of Array.from(form.querySelectorAll<HTMLInputElement>('input[type="radio"]'))) {
+        if (seen.has(radio) || radio.disabled) continue
+        seen.add(radio)
+        await clickElement(radio)
+        changed = true
+      }
+      for (const button of Array.from(form.querySelectorAll<HTMLButtonElement>('button[role="switch"]'))) {
+        if (seen.has(button) || button.disabled) continue
+        seen.add(button)
+        if (button.getAttribute('aria-checked') !== 'true') {
+          await clickElement(button)
+          changed = true
+        }
+      }
+      for (const control of Array.from(form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input, textarea, select'))) {
+        if (seen.has(control) || control.disabled || control.getAttribute('readonly') !== null) continue
+        const tag = control.tagName.toLowerCase()
+        if (tag === 'input') {
+          const input = control as HTMLInputElement
+          if (['checkbox', 'radio', 'file', 'color', 'hidden', 'submit', 'button'].includes(input.type)) continue
+          seen.add(control)
+          if (input.type === 'number') {
+            const min = input.min !== '' ? Number(input.min) : Number.NEGATIVE_INFINITY
+            const max = input.max !== '' ? Number(input.max) : Number.POSITIVE_INFINITY
+            const step = input.step && input.step !== 'any' ? Number(input.step) : 1
+            const current = input.value === '' ? Number.NaN : Number(input.value)
+            let next = Number.isFinite(current) ? current + (Number.isFinite(step) ? step : 1) : 1
+            if (Number.isFinite(min) && next < min) next = min
+            if (Number.isFinite(max) && next > max) next = Number.isFinite(min) ? min : max
+            if (next === current) next = current === 0 ? 1 : 0
+            fireEvent.change(control, { target: { value: String(Number(next.toFixed(6))) } })
+          } else if (input.type === 'password') {
+            fireEvent.change(control, { target: { value: 'sk-test-secret' } })
+          } else if (input.type === 'datetime-local') {
+            fireEvent.change(control, { target: { value: '2026-03-04T12:30' } })
+          } else if (input.type === 'time') {
+            fireEvent.change(control, { target: { value: '12:30' } })
+          } else if (input.type === 'date') {
+            fireEvent.change(control, { target: { value: '2026-03-04' } })
+          } else {
+            fireEvent.change(control, { target: { value: input.type === 'url' ? 'https://api.example.test/v1' : `updated-${label}` } })
+          }
+        } else if (tag === 'textarea') {
+          seen.add(control)
+          fireEvent.change(control, { target: { value: `notes-${label}` } })
+        } else {
+          const select = control as HTMLSelectElement
+          const options = Array.from(select.options).filter((option) => !option.disabled)
+          if (options.length === 0) continue
+          seen.add(control)
+          const choice = options.find((option) => option.value !== select.value) ?? options[0]
+          fireEvent.change(select, { target: { value: choice.value } })
+        }
+        changed = true
+        await act(async () => { await Promise.resolve() })
+      }
+      for (const selector of ['[data-testid="rewrite-to-snapshot"]', '[data-testid="clear-whitelist"]', '[data-testid="fill-whitelist"]', '[data-testid="add-custom-model"]', '[data-testid="header-override-editor"]', '[data-testid="identity-editor"]', '[data-testid="select-pricing-groups"]', '[data-testid="model-whitelist-selector"]']) {
+        const button = form.querySelector<HTMLButtonElement>(selector)
+        if (!button || button.disabled || seen.has(button)) continue
+        seen.add(button)
+        await clickElement(button)
+        changed = true
+      }
+      for (const button of Array.from(form.querySelectorAll<HTMLButtonElement>('button')).filter((item) => !item.disabled && !seen.has(item) && (item.textContent || '').trim().startsWith('+')).slice(0, 20)) {
+        seen.add(button)
+        await clickElement(button)
+        changed = true
+      }
+      if (!changed) break
+      await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    }
+  }
+
+  it('edits every provider form, mode, and conditional section without submitting a draft', async () => {
+    const view = mountModal()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const seen = new Set<Element>()
+    try {
+      await act(async () => { await Promise.resolve() })
+      const platformLabels = Array.from(document.querySelectorAll('[data-tour="account-form-platform"] button, [data-testid="platform-row-cn"] button, [data-testid="platform-row-aggregators"] button')).map((button) => (button.textContent || '').trim())
+      expect(platformLabels.length).toBeGreaterThan(5)
+
+      const clickOptional = async (label: string) => {
+        const button = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((candidate) => (candidate.textContent || '').includes(label) && !candidate.disabled)
+        if (button) {
+          await clickElement(button)
+          await act(async () => { await Promise.resolve() })
+        }
+      }
+
+      for (const label of platformLabels) {
+        const platformButton = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-tour="account-form-platform"] button, [data-testid="platform-row-cn"] button, [data-testid="platform-row-aggregators"] button')).find((button) => (button.textContent || '').trim() === label)
+        if (!platformButton) continue
+        await clickElement(platformButton)
+        await act(async () => { await Promise.resolve() })
+
+        const typeLabels = Array.from(document.querySelectorAll('[data-tour="account-form-type"] button')).map((button) => (button.textContent || '').trim())
+        if (typeLabels.length > 0) {
+          for (const typeLabel of typeLabels) {
+            const typeButton = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-tour="account-form-type"] button')).find((button) => (button.textContent || '').trim() === typeLabel)
+            if (!typeButton) continue
+            await clickElement(typeButton)
+            await exerciseCreateForm(label, seen)
+          }
+        } else {
+          await exerciseCreateForm(label, seen)
+        }
+
+        for (const key of [
+          'admin.accounts.opencodeGo.accountMode.zen',
+          'admin.accounts.opencodeGo.accountMode.go',
+          'admin.accounts.ollamaCloud.accountMode.legacy',
+          'admin.accounts.ollamaCloud.accountMode.credits',
+          'admin.accounts.cnProviders.accountMode.payg',
+          'admin.accounts.cnProviders.accountMode.coding',
+          'admin.accounts.cnProviders.apiProtocol.adaptive',
+          'admin.accounts.cnProviders.apiProtocol.anthropic',
+          'admin.accounts.cnProviders.apiProtocol.responses',
+          'admin.accounts.gemini.oauthType.showAdvanced',
+          'admin.accounts.gemini.oauthType.hideAdvanced',
+        ]) {
+          const before = document.querySelectorAll('[data-tour="account-form-type"] button').length
+          await clickOptional(key)
+          if (document.querySelectorAll('[data-tour="account-form-type"] button').length !== before || key.includes('accountMode') || key.includes('apiProtocol')) {
+            await exerciseCreateForm(label, seen)
+          }
+        }
+        for (const testId of ['ollama-credit-preset-60', 'ollama-credit-preset-300', 'grok-account-type-api-key']) {
+          const button = screen.queryByTestId(testId) as HTMLButtonElement | null
+          if (button && !button.disabled) {
+            await clickElement(button)
+            await exerciseCreateForm(label, seen)
+          }
+        }
+        await clickOptional('admin.accounts.gemini.helpButton')
+        await clickOptional('common.close')
+      }
+
+      await act(async () => { await Promise.resolve() })
+      expect(mocks.create).not.toHaveBeenCalled()
+      expect(mocks.error).not.toHaveBeenCalled()
+    } finally {
+      confirm.mockRestore()
+      view.unmount()
+    }
+  }, 60000)
+})
+
+describe('CreateAccountModal submit validation and OAuth batch boundaries', () => {
+  const setup = () => mocks.setups.filter(state => typeof state.handleCookieAuth === 'function').at(-1)!
+  const openModal = async () => {
+    const view = render(<CreateAccountModal show={false} proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />)
+    await act(async () => {
+      view.rerender(<CreateAccountModal show proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />)
+      await Promise.resolve()
+    })
+    return { view, state: setup() }
+  }
+  const settle = async () => { await act(async () => { await Promise.resolve(); await Promise.resolve() }) }
+
+  it('covers Grok refresh-token and password batch success, partial, failure, and validation paths', async () => {
+    const { view, state } = await openModal()
+    const validateSpy = vi.spyOn(state.grokOAuth, 'validateRefreshToken')
+    const buildCredentialsSpy = vi.spyOn(state.grokOAuth, 'buildCredentials').mockReturnValue({ access_token: 'grok-access' })
+    const buildExtraSpy = vi.spyOn(state.grokOAuth, 'buildExtraInfo').mockReturnValue({ email: 'grok@example.test' })
+    const passwordSpy = vi.spyOn(state.grokOAuth, 'authorizePassword')
+    try {
+      await act(async () => {
+        state.form.platform = 'grok'
+        state.form.name = ''
+        state.form.proxy_id = 7
+        state.form.load_factor = null
+        await Promise.resolve()
+      })
+      await settle()
+      await act(async () => { await state.handleGrokValidateRT('   ') })
+      expect(validateSpy).not.toHaveBeenCalled()
+
+      await act(async () => {
+        state.grokOAuthCustomBaseUrlEnabled.value = true
+        state.grokOAuthBaseUrl.value = 'file:///invalid'
+        await state.handleGrokValidateRT('rt-invalid-base')
+      })
+      expect(validateSpy).not.toHaveBeenCalled()
+      await act(async () => { state.grokOAuthCustomBaseUrlEnabled.value = false; state.grokOAuthBaseUrl.value = '' })
+
+      await act(async () => {
+        state.tempUnschedEnabled.value = true
+        state.tempUnschedRules.value = []
+        validateSpy.mockResolvedValueOnce({ access_token: 'a' })
+        await state.handleGrokValidateRT('rt-invalid-rules')
+      })
+      expect(mocks.create).not.toHaveBeenCalled()
+      await act(async () => { state.tempUnschedEnabled.value = false })
+
+      validateSpy
+        .mockResolvedValueOnce(null)
+        .mockImplementationOnce(async () => { state.grokOAuth.error.value = 'provider failure'; return null })
+        .mockRejectedValueOnce({ response: { data: { detail: 'detail failure' } } })
+        .mockRejectedValueOnce(new Error('network failure'))
+        .mockRejectedValueOnce({})
+      await act(async () => { await state.handleGrokValidateRT('t1\nt2\nt3\nt4\nt5') })
+      expect(mocks.create).not.toHaveBeenCalled()
+      expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.oauth.batchFailed')
+      expect(state.grokOAuth.error.value).toContain('#1: Validation failed')
+      expect(state.grokOAuth.error.value).toContain('#2: provider failure')
+      expect(state.grokOAuth.error.value).toContain('#3: detail failure')
+      expect(state.grokOAuth.error.value).toContain('#4: network failure')
+      expect(state.grokOAuth.error.value).toContain('#5: Unknown error')
+
+      await act(async () => {
+        state.modelRestrictionMode.value = 'mapping'
+        state.modelMappings.value = [{ from: 'grok-a', to: 'grok-b' }]
+      })
+      validateSpy.mockResolvedValue({ access_token: 'ok', email: 'ok@example.test' })
+      await act(async () => { await state.handleGrokValidateRT('ok-1\nok-2') })
+      expect(mocks.create).toHaveBeenCalledTimes(2)
+      expect(mocks.create.mock.calls[0][0]).toMatchObject({
+        platform: 'grok',
+        type: 'oauth',
+        credentials: { access_token: 'grok-access', model_mapping: { 'grok-a': 'grok-b' } },
+      })
+      expect(mocks.create.mock.calls[0][0].name).toBe('ok@example.test #1')
+      expect(mocks.success).toHaveBeenLastCalledWith('admin.accounts.oauth.batchSuccess')
+
+      await act(async () => {
+        state.modelRestrictionMode.value = 'whitelist'
+        state.allowedModels.value = []
+        state.form.name = 'Named Grok'
+        validateSpy.mockResolvedValueOnce({ access_token: 'single' })
+        await state.handleGrokValidateRT('single')
+      })
+      expect(mocks.create.mock.calls.at(-1)![0]).toMatchObject({ name: 'Named Grok' })
+      expect(mocks.success).toHaveBeenLastCalledWith('admin.accounts.accountCreated')
+
+      await act(async () => { await state.handleGrokAuthorizePassword('  ') })
+      expect(passwordSpy).not.toHaveBeenCalled()
+      await act(async () => {
+        state.grokOAuthCustomBaseUrlEnabled.value = true
+        state.grokOAuthBaseUrl.value = 'ftp://invalid'
+        await state.handleGrokAuthorizePassword('u@example.test----p')
+      })
+      expect(passwordSpy).not.toHaveBeenCalled()
+      await act(async () => { state.grokOAuthCustomBaseUrlEnabled.value = false; state.grokOAuthBaseUrl.value = '' })
+
+      await act(async () => { await state.handleGrokAuthorizePassword('missing-separator') })
+      expect(state.grokOAuth.error.value).toBe('admin.accounts.oauth.grok.pleaseEnterPassword')
+
+      passwordSpy
+        .mockResolvedValueOnce(null)
+        .mockRejectedValueOnce({ response: { data: { detail: 'denied' } } })
+        .mockRejectedValueOnce(new Error('boom'))
+        .mockRejectedValueOnce({})
+      await act(async () => { await state.handleGrokAuthorizePassword('a----b\nc----d\ne----f\ng----h') })
+      expect(state.grokOAuth.error.value).toContain('#1: Authorization failed')
+      expect(state.grokOAuth.error.value).toContain('#2: denied')
+      expect(state.grokOAuth.error.value).toContain('#3: boom')
+      expect(state.grokOAuth.error.value).toContain('#4: Unknown error')
+
+      passwordSpy.mockResolvedValue({ access_token: 'pw', email: 'pw@example.test' })
+      await act(async () => {
+        state.form.name = ''
+        state.modelRestrictionMode.value = 'mapping'
+        state.modelMappings.value = [{ from: 'p1', to: 'p2' }]
+        await state.handleGrokAuthorizePassword('u1----p1\nu2----p2')
+      })
+      expect(mocks.create.mock.calls.at(-1)![0]?.name).toBe('pw@example.test #2')
+      expect(mocks.success).toHaveBeenLastCalledWith('admin.accounts.oauth.batchSuccess')
+
+      await act(async () => {
+        state.modelRestrictionMode.value = 'whitelist'
+        state.form.name = 'PW Single'
+        passwordSpy.mockResolvedValueOnce({ access_token: 'pw-single' })
+        await state.handleGrokAuthorizePassword('single@example.test----pw')
+      })
+      expect(mocks.success).toHaveBeenLastCalledWith('admin.accounts.accountCreated')
+    } finally {
+      validateSpy.mockRestore()
+      buildCredentialsSpy.mockRestore()
+      buildExtraSpy.mockRestore()
+      passwordSpy.mockRestore()
+      view.unmount()
+    }
+  }, 60000)
+
+  it('covers provider auth URL generation and OpenAI batch/exchange boundaries', async () => {
+    const { view, state } = await openModal()
+    const spies: any[] = []
+    try {
+      const generated: string[] = []
+      for (const clientName of ['oauth', 'openaiOAuth', 'geminiOAuth', 'antigravityOAuth', 'grokOAuth']) {
+        spies.push(vi.spyOn((state as any)[clientName], 'generateAuthUrl').mockImplementation(async () => {
+          generated.push(clientName)
+          return true
+        }))
+      }
+      for (const platform of ['openai', 'gemini', 'antigravity', 'grok', 'anthropic']) {
+        await act(async () => {
+          state.form.platform = platform
+          state.form.proxy_id = 3
+          await Promise.resolve()
+        })
+        await settle()
+        await act(async () => { await state.handleGenerateUrl() })
+      }
+      expect(generated).toEqual(['openaiOAuth', 'geminiOAuth', 'antigravityOAuth', 'grokOAuth', 'oauth'])
+
+      const validateSpy = vi.spyOn(state.openaiOAuth, 'validateRefreshToken')
+      spies.push(validateSpy)
+      spies.push(vi.spyOn(state.openaiOAuth, 'buildCredentials').mockReturnValue({ access_token: 'oa' }))
+      spies.push(vi.spyOn(state.openaiOAuth, 'buildExtraInfo').mockReturnValue({ email: 'oa@example.test' }))
+      await act(async () => {
+        state.form.platform = 'openai'
+        state.form.name = ''
+        state.form.proxy_id = 4
+        state.form.load_factor = null
+        state.oauthFlowRef.value = null
+        await Promise.resolve()
+      })
+      await settle()
+      await act(async () => { await state.handleOpenAIBatchRT('   ') })
+      expect(validateSpy).not.toHaveBeenCalled()
+
+      validateSpy
+        .mockRejectedValueOnce({ response: { data: { detail: 'bad detail' } } })
+        .mockResolvedValueOnce({ email: 'ok@example.test', access_token: 'ok' })
+      await act(async () => { await state.handleOpenAIBatchRT('bad\ngood') })
+      expect(mocks.create).toHaveBeenCalledTimes(1)
+      expect(mocks.create.mock.calls[0][0]).toMatchObject({ name: 'ok@example.test #2', platform: 'openai', type: 'oauth' })
+      expect(mocks.warning).toHaveBeenLastCalledWith('admin.accounts.oauth.batchPartialSuccess')
+      expect(state.openaiOAuth.error.value).toContain('bad detail')
+
+      validateSpy
+        .mockRejectedValueOnce(new Error('net'))
+        .mockRejectedValueOnce({})
+        .mockResolvedValueOnce(null)
+      await act(async () => { await state.handleOpenAIBatchRT('e1\ne2\ne3') })
+      expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.oauth.batchFailed')
+      expect(state.openaiOAuth.error.value).toContain('net')
+      expect(state.openaiOAuth.error.value).toContain('Unknown error')
+
+      await act(async () => {
+        state.modelRestrictionMode.value = 'mapping'
+        state.modelMappings.value = [{ from: 'm1', to: 'm2' }]
+        state.openAICompactMode.value = 'force_on'
+        state.openAICompactModelMappings.value = [{ from: 'c1', to: 'c2' }]
+      })
+      validateSpy.mockResolvedValue({ email: 'ok@example.test', access_token: 'ok' })
+      await act(async () => { await state.handleOpenAIBatchRT('ok1\nok2') })
+      expect(mocks.create.mock.calls.at(-1)![0].credentials).toMatchObject({
+        model_mapping: { m1: 'm2' },
+        compact_model_mapping: { c1: 'c2' },
+      })
+      expect(mocks.success).toHaveBeenLastCalledWith('admin.accounts.oauth.batchSuccess')
+
+      await act(async () => {
+        state.form.name = 'OA Single'
+        state.modelRestrictionMode.value = 'whitelist'
+        state.allowedModels.value = []
+        validateSpy.mockResolvedValueOnce({ email: 'single@example.test', access_token: 's' })
+        await state.handleOpenAIBatchRT('single')
+      })
+      expect(mocks.success).toHaveBeenLastCalledWith('admin.accounts.accountCreated')
+
+      const exchangeSpy = vi.spyOn(state.openaiOAuth, 'exchangeAuthCode')
+      spies.push(exchangeSpy)
+      await act(async () => {
+        state.openaiOAuth.sessionId.value = 'sess'
+        state.openaiOAuth.oauthState.value = ''
+        state.oauthFlowRef.value = null
+        await state.handleOpenAIExchange('   ')
+        await state.handleOpenAIExchange('code')
+      })
+      expect(exchangeSpy).not.toHaveBeenCalled()
+      expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.oauth.authFailed')
+
+      await act(async () => { state.openaiOAuth.oauthState.value = 'state' })
+      const createCountBefore = mocks.create.mock.calls.length
+      exchangeSpy.mockResolvedValueOnce(null)
+      await act(async () => { await state.handleOpenAIExchange('code') })
+      expect(mocks.create.mock.calls.length).toBe(createCountBefore)
+      exchangeSpy.mockResolvedValueOnce({ access_token: 'token', email: 'ex@example.test' })
+      await act(async () => { await state.handleOpenAIExchange('code') })
+      expect(mocks.create).toHaveBeenCalled()
+      expect(mocks.success).toHaveBeenLastCalledWith('admin.accounts.accountCreated')
+
+      const createCountAfter = mocks.create.mock.calls.length
+      for (const platform of ['openai', 'antigravity', 'grok', 'anthropic']) {
+        await act(async () => { state.form.platform = platform; await Promise.resolve() })
+        await settle()
+        await act(async () => { await state.handleValidateRefreshToken('   ') })
+      }
+      expect(mocks.create.mock.calls.length).toBe(createCountAfter)
+    } finally {
+      for (const spy of spies) spy.mockRestore()
+      view.unmount()
+    }
+  }, 60000)
+
+  it('validates and submits provider-specific account forms and credential extras', async () => {
+    const submitProvider = async (mutate: (state: any) => void) => {
+      const view = mountModal()
+      const state = setup()
+      try {
+        for (let pass = 0; pass < 3; pass += 1) {
+          await act(async () => { mutate(state); await Promise.resolve() })
+          await settle()
+        }
+        await act(async () => { await state.handleSubmit() })
+        await settle()
+      } finally {
+        view.unmount()
+      }
+      return state
+    }
+
+    await submitProvider((state) => {
+      state.form.platform = 'anthropic'
+      state.accountCategory.value = 'bedrock'
+      state.form.name = ''
+    })
+    expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.pleaseEnterAccountName')
+    await submitProvider((state) => {
+      state.form.platform = 'anthropic'
+      state.accountCategory.value = 'bedrock'
+      state.form.name = 'Bedrock'
+      state.bedrockAuthMode.value = 'sigv4'
+    })
+    expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.bedrockAccessKeyIdRequired')
+    await submitProvider((state) => {
+      state.form.platform = 'anthropic'
+      state.accountCategory.value = 'bedrock'
+      state.form.name = 'Bedrock'
+      state.bedrockAuthMode.value = 'sigv4'
+      state.bedrockAccessKeyId.value = 'AK'
+    })
+    expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.bedrockSecretAccessKeyRequired')
+    await submitProvider((state) => {
+      state.form.platform = 'anthropic'
+      state.accountCategory.value = 'bedrock'
+      state.form.name = 'Bedrock'
+      state.bedrockAuthMode.value = 'sigv4'
+      state.bedrockAccessKeyId.value = 'AK'
+      state.bedrockSecretAccessKey.value = 'SK'
+      state.bedrockRegion.value = ''
+      state.bedrockForceGlobal.value = true
+      state.modelRestrictionMode.value = 'mapping'
+      state.modelMappings.value = [{ from: 'b1', to: 'b2' }]
+      state.poolModeEnabled.value = true
+      state.poolModeRetryStatusCodesInput.value = ''
+    })
+    expect(mocks.create.mock.calls.at(-1)![0]).toMatchObject({
+      platform: 'anthropic',
+      type: 'bedrock',
+      credentials: {
+        auth_mode: 'sigv4',
+        aws_region: 'us-east-1',
+        aws_access_key_id: 'AK',
+        aws_secret_access_key: 'SK',
+        aws_force_global: 'true',
+        model_mapping: { b1: 'b2' },
+        pool_mode: true,
+      },
+    })
+    await submitProvider((state) => {
+      state.form.platform = 'anthropic'
+      state.accountCategory.value = 'bedrock'
+      state.form.name = 'Bedrock'
+      state.bedrockAuthMode.value = 'apikey'
+    })
+    expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.bedrockApiKeyRequired')
+    await submitProvider((state) => {
+      state.form.platform = 'anthropic'
+      state.accountCategory.value = 'bedrock'
+      state.form.name = 'Bedrock'
+      state.bedrockAuthMode.value = 'apikey'
+      state.bedrockApiKeyValue.value = 'bk'
+    })
+    expect(mocks.create.mock.calls.at(-1)![0].credentials).toMatchObject({ api_key: 'bk' })
+
+    await submitProvider((state) => {
+      state.form.platform = 'antigravity'
+      state.antigravityAccountType.value = 'upstream'
+      state.form.name = ''
+    })
+    expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.pleaseEnterAccountName')
+    await submitProvider((state) => {
+      state.form.platform = 'antigravity'
+      state.antigravityAccountType.value = 'upstream'
+      state.form.name = 'AG'
+    })
+    expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.upstream.pleaseEnterBaseUrl')
+    await submitProvider((state) => {
+      state.form.platform = 'antigravity'
+      state.antigravityAccountType.value = 'upstream'
+      state.form.name = 'AG'
+      state.upstreamBaseUrl.value = 'https://ag.example.test'
+    })
+    expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.upstream.pleaseEnterApiKey')
+    await submitProvider((state) => {
+      state.form.platform = 'antigravity'
+      state.antigravityAccountType.value = 'upstream'
+      state.form.name = 'AG'
+      state.upstreamBaseUrl.value = 'https://ag.example.test'
+      state.upstreamApiKey.value = 'ag-key'
+      state.antigravityModelMappings.value = [{ from: 'a1', to: 'a2' }]
+    })
+    expect(mocks.create.mock.calls.at(-1)![0]).toMatchObject({
+      platform: 'antigravity',
+      type: 'apikey',
+      credentials: { base_url: 'https://ag.example.test', api_key: 'ag-key', model_mapping: { a1: 'a2' } },
+    })
+
+    await submitProvider((state) => {
+      state.form.platform = 'gemini'
+      state.accountCategory.value = 'service_account'
+      state.vertexAuthMode.value = 'apikey'
+      state.form.name = ''
+    })
+    expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.pleaseEnterAccountName')
+    await submitProvider((state) => {
+      state.form.platform = 'gemini'
+      state.accountCategory.value = 'service_account'
+      state.vertexAuthMode.value = 'apikey'
+      state.form.name = 'Vertex'
+    })
+    expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.vertexApiKeyRequired')
+    await submitProvider((state) => {
+      state.form.platform = 'gemini'
+      state.accountCategory.value = 'service_account'
+      state.vertexAuthMode.value = 'apikey'
+      state.form.name = 'Vertex'
+      state.vertexApiKey.value = 'vk'
+      state.vertexProjectId.value = 'proj'
+      state.vertexLocation.value = ''
+    })
+    expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.vertexLocationRequired')
+    await submitProvider((state) => {
+      state.form.platform = 'gemini'
+      state.accountCategory.value = 'service_account'
+      state.vertexAuthMode.value = 'apikey'
+      state.form.name = 'Vertex'
+      state.vertexApiKey.value = 'vk'
+      state.vertexProjectId.value = ''
+      state.vertexLocation.value = ''
+    })
+    expect(mocks.create.mock.calls.at(-1)![0].credentials).toMatchObject({ auth_mode: 'apikey', api_key: 'vk', location: 'global' })
+    await submitProvider((state) => {
+      state.form.platform = 'gemini'
+      state.accountCategory.value = 'service_account'
+      state.vertexAuthMode.value = 'service_account'
+      state.form.name = 'Vertex'
+    })
+    expect(mocks.error).toHaveBeenCalled()
+    await submitProvider((state) => {
+      state.form.platform = 'anthropic'
+      state.accountCategory.value = 'service_account'
+      state.form.name = 'Vertex'
+      state.vertexLocation.value = ''
+    })
+    expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.vertexLocationRequired')
+
+    for (const [platform, expectedUrl] of [
+      ['openai', 'https://api.openai.com'],
+      ['gemini', 'https://generativelanguage.googleapis.com'],
+      ['grok', 'https://api.x.ai/v1'],
+      ['typesafe', 'https://api.typesafe.ai'],
+      ['anthropic', 'https://api.anthropic.com'],
+    ] as const) {
+      await submitProvider((state) => {
+        state.form.platform = platform
+        state.accountCategory.value = 'apikey'
+        state.form.name = 'API'
+        state.apiKeyValue.value = 'key'
+        state.apiKeyBaseUrl.value = ''
+      })
+      expect(mocks.create.mock.calls.at(-1)![0].credentials.base_url).toBe(expectedUrl)
+    }
+
+    await submitProvider((state) => {
+      state.form.platform = 'ollama_cloud'
+      state.accountCategory.value = 'apikey'
+      state.form.name = 'Ollama'
+      state.apiKeyValue.value = 'key'
+      state.ollamaAccountMode.value = 'ollama_credits'
+      state.ollamaMonthlyCreditUsdInput.value = ''
+    })
+    expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.ollamaCloud.accountMode.monthlyCreditUsdInvalid')
+    await submitProvider((state) => {
+      state.form.platform = 'ollama_cloud'
+      state.accountCategory.value = 'apikey'
+      state.form.name = 'Ollama'
+      state.apiKeyValue.value = 'key'
+      state.ollamaAccountMode.value = 'ollama_credits'
+      state.ollamaMonthlyCreditUsdInput.value = '60'
+    })
+    expect(mocks.create.mock.calls.at(-1)![0].credentials).toMatchObject({ monthly_credit_usd: 60 })
+
+    await submitProvider((state) => {
+      state.form.platform = 'zhipu'
+      state.accountCategory.value = 'apikey'
+      state.form.name = 'Zhipu'
+      state.apiKeyValue.value = 'key'
+      state.accountMode.value = 'coding'
+      state.apiProtocol.value = 'anthropic'
+      state.zhipuOrganization.value = 'org-1'
+      state.zhipuProject.value = 'proj-1'
+    })
+    expect(mocks.create.mock.calls.at(-1)![0].credentials).toMatchObject({ zhipu_organization: 'org-1', zhipu_project: 'proj-1' })
+    await submitProvider((state) => {
+      state.form.platform = 'zhipu'
+      state.accountCategory.value = 'apikey'
+      state.form.name = 'Zhipu'
+      state.apiKeyValue.value = 'key'
+      state.accountMode.value = 'coding'
+      state.apiProtocol.value = 'chat_completions'
+      state.zhipuOrganization.value = 'org-only'
+      state.zhipuProject.value = ''
+      state.adaptiveBaseUrls.value = { chat_completions: '', anthropic: '', responses: '' }
+    })
+    expect(mocks.create.mock.calls.at(-1)![0].credentials.zhipu_project).toBeUndefined()
+    await submitProvider((state) => {
+      state.form.platform = 'zhipu'
+      state.accountCategory.value = 'apikey'
+      state.form.name = 'Zhipu'
+      state.apiKeyValue.value = 'key'
+      state.accountMode.value = 'coding'
+      state.apiProtocol.value = 'chat_completions'
+      state.zhipuOrganization.value = ''
+      state.zhipuProject.value = ''
+    })
+    expect(mocks.create.mock.calls.at(-1)![0].credentials.zhipu_organization).toBeUndefined()
+
+    await submitProvider((state) => {
+      state.form.platform = 'stepfun'
+      state.accountCategory.value = 'apikey'
+      state.form.name = 'Step'
+      state.apiKeyValue.value = 'key'
+      state.apiKeyBaseUrl.value = 'https://api.stepfun.ai/v1'
+      state.apiProtocol.value = 'adaptive'
+      state.adaptiveBaseUrls.value = { chat_completions: '', anthropic: '', responses: '' }
+      state.stepFunUsageQuery.value = 'manual'
+    })
+    expect(mocks.create.mock.calls.at(-1)![0].credentials).toMatchObject({ region: 'global', api_base_urls: expect.any(Object) })
+    await submitProvider((state) => {
+      state.form.platform = 'stepfun'
+      state.accountCategory.value = 'apikey'
+      state.form.name = 'Step'
+      state.apiKeyValue.value = 'key'
+      state.apiKeyBaseUrl.value = 'https://api.stepfun.com/step_plan/v1'
+      state.apiProtocol.value = 'anthropic'
+      state.stepFunUsageQuery.value = 'manual'
+    })
+    expect(mocks.create.mock.calls.at(-1)![0].credentials).toMatchObject({ region: 'cn', stepfun_usage_query: 'manual' })
+
+    await submitProvider((state) => {
+      state.form.platform = 'openai'
+      state.accountCategory.value = 'apikey'
+      state.form.name = 'OpenAI'
+      state.apiKeyValue.value = 'key'
+      state.apiKeyBaseUrl.value = 'https://api.openai.com'
+      state.poolModeEnabled.value = true
+      state.poolModeRetryStatusCodesInput.value = '429, 500'
+      state.customErrorCodesEnabled.value = true
+      state.selectedErrorCodes.value = [429]
+      state.headerOverrideEnabled.value = true
+      state.headerOverrideRows.value = [{ name: 'X-Test', value: '1' }]
+      state.modelRestrictionMode.value = 'mapping'
+      state.modelMappings.value = [{ from: 'gpt-a', to: 'gpt-b' }]
+      state.openAICompactMode.value = 'force_on'
+      state.openAICompactModelMappings.value = [{ from: 'c1', to: 'c2' }]
+      state.upstreamRequestIdHeader.value = 'X-Request-Id'
+      state.autoPauseOnExpired.value = true
+    })
+    expect(mocks.create.mock.calls.at(-1)![0].credentials).toMatchObject({
+      pool_mode: true,
+      pool_mode_retry_status_codes: [429, 500],
+      custom_error_codes_enabled: true,
+      custom_error_codes: [429],
+      model_mapping: { 'gpt-a': 'gpt-b' },
+      compact_model_mapping: { c1: 'c2' },
+    })
+
+    await submitProvider((state) => {
+      state.form.platform = 'openai'
+      state.accountCategory.value = 'apikey'
+      state.form.name = 'OpenAI'
+      state.apiKeyValue.value = 'key'
+      state.apiKeyBaseUrl.value = 'https://api.openai.com'
+      state.headerOverrideEnabled.value = true
+      state.headerOverrideRows.value = [{ name: '', value: '1' }]
+    })
+    expect(mocks.error).toHaveBeenLastCalledWith(expect.stringContaining('admin.accounts.headerOverride.'))
+
+    await submitProvider((state) => {
+      state.form.platform = 'anthropic'
+      state.accountCategory.value = 'apikey'
+      state.form.name = 'Claude'
+      state.apiKeyValue.value = 'key'
+      state.apiKeyBaseUrl.value = 'https://api.anthropic.com'
+      state.tempUnschedEnabled.value = true
+      state.tempUnschedRules.value = []
+    })
+    expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.tempUnschedulable.rulesInvalid')
+    await submitProvider((state) => {
+      state.form.platform = 'antigravity'
+      state.antigravityAccountType.value = 'upstream'
+      state.form.name = 'AG Quota'
+      state.upstreamBaseUrl.value = 'https://ag.example.test'
+      state.upstreamApiKey.value = 'ag-key'
+      state.editQuotaLimit.value = 100
+      state.editQuotaDailyLimit.value = 10
+      state.editQuotaWeeklyLimit.value = 50
+      state.editDailyResetMode.value = 'fixed'
+      state.editDailyResetHour.value = null
+      state.editWeeklyResetMode.value = 'fixed'
+      state.editWeeklyResetDay.value = null
+      state.editWeeklyResetHour.value = null
+      state.editResetTimezone.value = ''
+      state.interceptWarmupRequests.value = true
+      state.tempUnschedEnabled.value = false
+    })
+    expect(mocks.create.mock.calls.at(-1)![0].extra).toMatchObject({
+      quota_limit: 100,
+      quota_daily_limit: 10,
+      quota_weekly_limit: 50,
+      quota_daily_reset_mode: 'fixed',
+      quota_daily_reset_hour: 0,
+      quota_weekly_reset_mode: 'fixed',
+      quota_weekly_reset_day: 1,
+      quota_weekly_reset_hour: 0,
+      quota_reset_timezone: 'UTC',
+    })
+  }, 60000)
+})
+
+describe('CreateAccountModal exchange and dispatch boundaries', () => {
+  const setup = () => mocks.setups.filter(state => typeof state.handleCookieAuth === 'function').at(-1)!
+  const openModal = async () => {
+    const view = render(<CreateAccountModal show={false} proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />)
+    await act(async () => {
+      view.rerender(<CreateAccountModal show proxies={[]} groups={[]} onClose={mocks.close} onCreated={mocks.created} />)
+      await Promise.resolve()
+    })
+    return { view, state: setup() }
+  }
+  const settle = async () => { await act(async () => { await Promise.resolve(); await Promise.resolve() }) }
+
+  it('covers Grok/Anthropic exchange, dispatch routing, and OpenAI exchange error branches', async () => {
+    const { view, state } = await openModal()
+    const spies: any[] = []
+    try {
+      const exchangeSpy = vi.spyOn(state.grokOAuth, 'exchangeAuthCode')
+      spies.push(exchangeSpy)
+      spies.push(vi.spyOn(state.grokOAuth, 'buildCredentials').mockReturnValue({ access_token: 'grok-access' }))
+      spies.push(vi.spyOn(state.grokOAuth, 'buildExtraInfo').mockReturnValue({ email: 'grok@example.test' }))
+      await act(async () => {
+        state.form.platform = 'grok'
+        state.form.name = 'Grok'
+        state.form.proxy_id = 5
+        state.form.load_factor = null
+        state.grokOAuth.sessionId.value = ''
+        await Promise.resolve()
+      })
+      await settle()
+      await act(async () => { await state.handleGrokExchange('   ') })
+      expect(exchangeSpy).not.toHaveBeenCalled()
+
+      await act(async () => {
+        state.grokOAuth.sessionId.value = 'grok-session'
+        state.grokOAuthCustomBaseUrlEnabled.value = true
+        state.grokOAuthBaseUrl.value = 'file:///bad'
+        await state.handleGrokExchange('code')
+      })
+      expect(exchangeSpy).not.toHaveBeenCalled()
+      await act(async () => { state.grokOAuthCustomBaseUrlEnabled.value = false; state.grokOAuthBaseUrl.value = '' })
+
+      await act(async () => {
+        state.grokOAuth.state.value = ''
+        await state.handleGrokExchange('code')
+      })
+      expect(state.grokOAuth.error.value).toBe('admin.accounts.oauth.authFailed')
+      expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.oauth.authFailed')
+
+      await act(async () => { state.grokOAuth.state.value = 'state' })
+      exchangeSpy.mockResolvedValueOnce(null)
+      await act(async () => { await state.handleGrokExchange('code') })
+      expect(mocks.create).not.toHaveBeenCalled()
+
+      exchangeSpy.mockRejectedValueOnce({ response: { data: { detail: 'grok denied' } } })
+      await act(async () => { await state.handleGrokExchange('code') })
+      expect(state.grokOAuth.error.value).toBe('grok denied')
+      exchangeSpy.mockRejectedValueOnce({})
+      await act(async () => { await state.handleGrokExchange('code') })
+      expect(state.grokOAuth.error.value).toBe('admin.accounts.oauth.authFailed')
+
+      await act(async () => {
+        state.modelRestrictionMode.value = 'mapping'
+        state.modelMappings.value = [{ from: 'g1', to: 'g2' }]
+      })
+      exchangeSpy.mockResolvedValueOnce({ access_token: 'grok-access' })
+      await act(async () => { await state.handleGrokExchange(' code ') })
+      expect(mocks.create.mock.calls.at(-1)![0]).toMatchObject({
+        platform: 'grok',
+        type: 'oauth',
+        name: 'Grok',
+        credentials: { access_token: 'grok-access', model_mapping: { g1: 'g2' } },
+      })
+
+      await act(async () => {
+        state.tempUnschedEnabled.value = true
+        state.tempUnschedRules.value = []
+        exchangeSpy.mockResolvedValueOnce({ access_token: 'grok-access' })
+        await state.handleGrokExchange('code')
+      })
+      expect(state.grokOAuth.loading.value).toBe(false)
+      await act(async () => { state.tempUnschedEnabled.value = false })
+
+      await act(async () => { state.oauthFlowRef.value = { authCode: '', oauthState: '' } as never })
+      for (const platform of ['openai', 'gemini', 'antigravity', 'grok', 'anthropic']) {
+        await act(async () => {
+          state.form.platform = platform
+          await state.handleExchangeCode()
+          await Promise.resolve()
+        })
+        await settle()
+      }
+
+      await act(async () => { state.form.platform = 'anthropic'; await Promise.resolve() })
+      await settle()
+      await act(async () => {
+        await state.handleAnthropicExchange('   ')
+        state.oauth.sessionId.value = ''
+        await state.handleAnthropicExchange('code')
+      })
+      expect(mocks.exchangeCode).not.toHaveBeenCalled()
+
+      await act(async () => {
+        state.oauth.sessionId.value = 'anthropic-session'
+        state.form.proxy_id = 3
+        state.addMethod.value = 'setup-token'
+        await Promise.resolve()
+      })
+      await settle()
+      await act(async () => {
+        state.windowCostEnabled.value = true
+        state.windowCostLimit.value = 5
+        state.windowCostStickyReserve.value = null
+        state.sessionLimitEnabled.value = true
+        state.maxSessions.value = 2
+        state.sessionIdleTimeout.value = null
+        state.rpmLimitEnabled.value = true
+        state.baseRpm.value = null
+        state.rpmStrategy.value = 'tiered'
+        state.rpmStickyBuffer.value = null
+        state.userMsgQueueMode.value = 'throttle'
+        state.tlsFingerprintEnabled.value = true
+        state.tlsFingerprintProfileId.value = 'profile-1' as any
+        state.codexCLITaskOnlyEnabled.value = true
+        state.sessionIdMaskingEnabled.value = true
+        state.cacheTTLOverrideEnabled.value = true
+        state.cacheTTLOverrideTarget.value = '1h'
+        state.customBaseUrlEnabled.value = true
+        state.customBaseUrl.value = 'https://relay.example.test'
+        state.interceptWarmupRequests.value = true
+        mocks.exchangeCode.mockResolvedValueOnce({ access_token: 'anthropic-token' })
+        await state.handleAnthropicExchange(' code ')
+      })
+      expect(mocks.exchangeCode).toHaveBeenCalledWith('/admin/accounts/exchange-setup-token-code', {
+        session_id: 'anthropic-session',
+        code: 'code',
+        proxy_id: 3,
+      })
+      expect(mocks.create.mock.calls.at(-1)![0].extra).toMatchObject({
+        window_cost_limit: 5,
+        window_cost_sticky_reserve: 10,
+        max_sessions: 2,
+        session_idle_timeout_minutes: 5,
+        base_rpm: 15,
+        rpm_strategy: 'tiered',
+        user_msg_queue_mode: 'throttle',
+        enable_tls_fingerprint: true,
+        tls_fingerprint_profile_id: 'profile-1',
+        codex_cli_task_only: true,
+        session_id_masking_enabled: true,
+        cache_ttl_override_enabled: true,
+        cache_ttl_override_target: '1h',
+        custom_base_url_enabled: true,
+        custom_base_url: 'https://relay.example.test',
+      })
+
+      await act(async () => {
+        state.addMethod.value = 'oauth'
+        state.form.proxy_id = null
+        state.windowCostEnabled.value = true
+        state.windowCostLimit.value = null
+        state.sessionLimitEnabled.value = true
+        state.maxSessions.value = null
+        state.rpmLimitEnabled.value = false
+        state.baseRpm.value = 25
+        state.rpmStrategy.value = 'sticky_exempt'
+        state.rpmStickyBuffer.value = 3
+        state.cacheTTLOverrideEnabled.value = false
+        state.customBaseUrlEnabled.value = true
+        state.customBaseUrl.value = ''
+        state.tlsFingerprintEnabled.value = false
+        state.tlsFingerprintProfileId.value = null
+        mocks.exchangeCode.mockResolvedValueOnce({ access_token: 'anthropic-token-2' })
+        await state.handleAnthropicExchange('code-two')
+      })
+      expect(mocks.exchangeCode).toHaveBeenLastCalledWith('/admin/accounts/exchange-code', {
+        session_id: 'anthropic-session',
+        code: 'code-two',
+      })
+      const secondExtra = mocks.create.mock.calls.at(-1)![0].extra
+      expect(secondExtra).not.toHaveProperty('window_cost_limit')
+      expect(secondExtra).not.toHaveProperty('max_sessions')
+      expect(secondExtra).not.toHaveProperty('base_rpm')
+
+      mocks.exchangeCode.mockRejectedValueOnce({ response: { data: { detail: 'anthropic denied' } } })
+      await act(async () => { await state.handleAnthropicExchange('bad-code') })
+      expect(state.oauth.error.value).toBe('anthropic denied')
+      mocks.exchangeCode.mockRejectedValueOnce({})
+      await act(async () => { await state.handleAnthropicExchange('bad-code-2') })
+      expect(state.oauth.error.value).toBe('admin.accounts.oauth.authFailed')
+
+      await act(async () => { state.form.platform = 'openai'; await Promise.resolve() })
+      await settle()
+      await act(async () => {
+        state.openaiOAuth.sessionId.value = 'openai-session'
+        state.openaiOAuth.oauthState.value = 'openai-state'
+      })
+      const openaiExchange = vi.spyOn(state.openaiOAuth, 'exchangeAuthCode')
+      spies.push(openaiExchange)
+      spies.push(vi.spyOn(state.openaiOAuth, 'buildCredentials').mockReturnValue({ access_token: 'oa' }))
+      spies.push(vi.spyOn(state.openaiOAuth, 'buildExtraInfo').mockReturnValue({}))
+      mocks.create.mockRejectedValueOnce({ response: { data: { detail: 'create failed' } } })
+      openaiExchange.mockResolvedValueOnce({ access_token: 'oa', email: 'oa@example.test' })
+      await act(async () => { await state.handleOpenAIExchange('code') })
+      expect(state.openaiOAuth.error.value).toBe('create failed')
+      expect(mocks.error).toHaveBeenLastCalledWith('create failed')
+      mocks.create.mockRejectedValueOnce({})
+      openaiExchange.mockResolvedValueOnce({ access_token: 'oa' })
+      await act(async () => { await state.handleOpenAIExchange('code') })
+      expect(state.openaiOAuth.error.value).toBe('admin.accounts.oauth.authFailed')
+
+      await act(async () => {
+        state.tempUnschedEnabled.value = true
+        state.tempUnschedRules.value = []
+        openaiExchange.mockResolvedValueOnce({ access_token: 'oa' })
+        await state.handleOpenAIExchange('code')
+      })
+      await act(async () => { state.tempUnschedEnabled.value = false })
+
+      await act(async () => {
+        state.form.platform = 'anthropic'
+        state.modelRestrictionMode.value = 'mapping'
+        state.modelMappings.value = [{ from: 'm1', to: 'm2' }]
+        await Promise.resolve()
+      })
+      await settle()
+      const createCountBefore = mocks.create.mock.calls.length
+      openaiExchange.mockResolvedValueOnce({ access_token: 'oa' })
+      await act(async () => { await state.handleOpenAIExchange('code') })
+      expect(mocks.create.mock.calls.length).toBe(createCountBefore)
+      expect(mocks.created).toHaveBeenCalled()
+    } finally {
+      for (const spy of spies) spy.mockRestore()
+      view.unmount()
+    }
+  }, 60000)
+})
+
+describe('CreateAccountModal remaining template control interactions', () => {
+  const setup = () => mocks.setups.filter(state => typeof state.handleCookieAuth === 'function').at(-1)!
+  const settle = async () => { await act(async () => { await Promise.resolve(); await Promise.resolve() }) }
+
+  it('clicks remaining Gemini, Antigravity, mapping, error-code, and temp-rule controls', async () => {
+    const view = mountModal()
+    const state = setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    try {
+      await settle()
+
+      await act(async () => { state.form.platform = 'gemini'; await Promise.resolve() })
+      await settle()
+      await act(async () => { state.accountCategory.value = 'oauth-based'; await Promise.resolve() })
+      await settle()
+      await clickText('Google One')
+      await clickText('GCP Code Assist')
+      await clickText('admin.accounts.gemini.oauthType.showAdvanced')
+      await clickText('admin.accounts.gemini.oauthType.hideAdvanced')
+      for (const select of Array.from(document.querySelectorAll<HTMLSelectElement>('form#create-account-form select'))) {
+        const options = Array.from(select.options).filter((option) => !option.disabled)
+        if (options.length > 1) await changeElement(select, options[options.length - 1].value)
+      }
+      await clickText('admin.accounts.gemini.helpButton')
+      await clickText('common.close')
+
+      await act(async () => { state.accountCategory.value = 'service_account'; await Promise.resolve() })
+      await settle()
+      const apikeyRadio = document.querySelector<HTMLElement>('[data-testid="vertex-auth-mode-apikey"]')
+      if (apikeyRadio) await clickElement(apikeyRadio)
+      await settle()
+      const vertexProject = document.querySelector<HTMLInputElement>('[data-testid="vertex-api-key-project-id-input"]')
+      if (vertexProject) await changeElement(vertexProject, 'vertex-project')
+      await settle()
+      const vertexSelect = Array.from(document.querySelectorAll<HTMLSelectElement>('form#create-account-form select')).find((select) => Array.from(select.options).some((option) => String(option.value).includes('us-central1')))
+      if (vertexSelect) {
+        const choice = Array.from(vertexSelect.options).find((option) => option.value === 'us-central1') ?? vertexSelect.options[1]
+        if (choice) await changeElement(vertexSelect, choice.value)
+      }
+      const uploadButton = Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.includes('admin.accounts.vertexSaJsonSelectBtn'))
+      if (uploadButton) await clickElement(uploadButton)
+      const dropZone = Array.from(document.querySelectorAll('form#create-account-form div')).find((div) => div.classList.contains('rounded-lg') && div.classList.contains('border-dashed'))
+      if (dropZone) {
+        fireEvent.dragEnter(dropZone)
+        fireEvent.dragOver(dropZone)
+        fireEvent.dragLeave(dropZone)
+        fireEvent.drop(dropZone)
+      }
+      const serviceAccountRadio = document.querySelector<HTMLInputElement>('form#create-account-form input[type="radio"][value="service_account"]')
+      if (serviceAccountRadio) await clickElement(serviceAccountRadio)
+      await settle()
+
+      await act(async () => { state.form.platform = 'antigravity'; await Promise.resolve() })
+      await settle()
+      await clickText('admin.accounts.types.antigravityOauth')
+      await clickText('admin.accounts.types.antigravityApikey')
+      await act(async () => { state.antigravityModelMappings.value = [{ from: 'a*', to: 'b' }, { from: 'c*', to: 'd*' }]; await Promise.resolve() })
+      await settle()
+      const antigravityMappingButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).filter((button) => button.classList.contains('rounded-lg') && button.classList.contains('text-red-500'))
+      if (antigravityMappingButtons[0]) await clickElement(antigravityMappingButtons[0])
+      const antigravityPresetButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).filter((button) => (button.textContent || '').trim().startsWith('+'))
+      for (const button of antigravityPresetButtons.slice(0, 2)) await clickElement(button)
+
+      await act(async () => { state.form.platform = 'openai'; await Promise.resolve() })
+      await settle()
+      await act(async () => { state.accountCategory.value = 'apikey'; await Promise.resolve() })
+      await settle()
+      await clickText('admin.accounts.modelMapping')
+      await clickText('admin.accounts.addMapping')
+      await act(async () => { state.modelMappings.value = [{ from: 'm1', to: 'm2' }]; await Promise.resolve() })
+      await settle()
+      await clickText('admin.accounts.modelWhitelist')
+      await clickText('admin.accounts.modelMapping')
+      const removeMapping = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((button) => button.classList.contains('rounded-lg') && button.classList.contains('text-red-500'))
+      if (removeMapping) await clickElement(removeMapping)
+      const presetAdds = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).filter((button) => (button.textContent || '').trim().startsWith('+'))
+      for (const button of presetAdds.slice(0, 2)) await clickElement(button)
+
+      await act(async () => { state.customErrorCodesEnabled.value = true })
+      await settle()
+      const errorCodeButton = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((button) => button.textContent?.includes('429'))
+      if (errorCodeButton) await clickElement(errorCodeButton)
+      await settle()
+      const selectedCodeRemove = Array.from(document.querySelectorAll('span')).find((span) => (span.textContent || '').trim().startsWith('429') && span.querySelector('button'))
+      if (selectedCodeRemove) await clickElement(selectedCodeRemove.querySelector('button')!)
+      const customCodeInput = Array.from(document.querySelectorAll<HTMLInputElement>('input')).find((input) => input.getAttribute('placeholder') === 'admin.accounts.enterErrorCode')
+      if (customCodeInput) {
+        await changeElement(customCodeInput, '418')
+        const addCode = customCodeInput.parentElement?.querySelector('button')
+        if (addCode) await clickElement(addCode)
+      }
+      await settle()
+
+      await act(async () => { state.tempUnschedEnabled.value = true })
+      await settle()
+      await clickText('admin.accounts.tempUnschedulable.addRule')
+      await settle()
+      for (const id of ['temp-unsched-scope-account', 'temp-unsched-scope-model']) {
+        const scopeButton = document.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+        if (scopeButton) await clickElement(scopeButton)
+      }
+      const tempPresets = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).filter((button) => (button.textContent || '').trim().startsWith('+'))
+      for (const button of tempPresets.slice(0, 2)) await clickElement(button)
+      await settle()
+      const tempRuleActions = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).filter((button) => button.classList.contains('p-1') && !button.disabled)
+      for (const button of tempRuleActions.slice(0, 3)) await clickElement(button)
+      await settle()
+
+      await act(async () => { state.form.platform = 'anthropic'; await Promise.resolve() })
+      await settle()
+      await act(async () => { state.accountCategory.value = 'bedrock'; await Promise.resolve() })
+      await settle()
+      const bedrockPresets = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).filter((button) => (button.textContent || '').trim().startsWith('+'))
+      for (const button of bedrockPresets.slice(0, 2)) await clickElement(button)
+      const bedrockMappingRemove = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((button) => button.classList.contains('rounded-lg') && button.classList.contains('text-red-500'))
+      if (bedrockMappingRemove) await clickElement(bedrockMappingRemove)
+      expect(mocks.create).not.toHaveBeenCalled()
+    } finally {
+      confirm.mockRestore()
+      view.unmount()
+    }
+  }, 60000)
 })

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, screen } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import i18next from 'i18next'
 import RelayPulseMatrix from '../RelayPulseMatrix'
@@ -397,5 +397,166 @@ describe('RelayPulseMatrix behavior', () => {
     expect(document.activeElement).toBe(container.querySelector('[data-index="416"] [data-column="15"]'))
     fireEvent.wheel(viewport, { deltaY: -100, ctrlKey: true, clientX: 0, cancelable: true, bubbles: true })
     expect(document.activeElement).toBe(container.querySelector('[data-index="416"] [data-column="13"]'))
+  })
+})
+
+describe('RelayPulseMatrix additional branches', () => {
+  const settle = async () => { await act(async () => { await Promise.resolve(); await Promise.resolve() }) }
+
+  it('resets zoom through the button, zooms over the pulse track and handles empty zoom state', async () => {
+    const onViewState = vi.fn()
+    const { container } = await matrix(2, { dimensionKey: undefined, onViewState })
+    const reset = screen.getByRole('button', { name: 'Reset zoom' })
+    expect(reset).toBeDisabled()
+
+    const track = container.querySelector<HTMLElement>('.pulse-track')!
+    for (let index = 0; index < 8; index += 1) {
+      const zoom = new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, clientX: 50, cancelable: true, bubbles: true })
+      act(() => { track.dispatchEvent(zoom) })
+      await settle()
+    }
+    expect(reset).toBeEnabled()
+    expect(track.getAttribute('style')).toContain('gap: 3px')
+    expect(onViewState).toHaveBeenLastCalledWith(expect.objectContaining({
+      domainKey: JSON.stringify([[coverage.requested_start, coverage.requested_end], coverage.bucket_seconds]),
+    }))
+
+    const pan = new WheelEvent('wheel', { deltaY: 10, deltaX: 200, ctrlKey: true, cancelable: true, bubbles: true })
+    act(() => { track.dispatchEvent(pan) })
+    await settle()
+    expect(pan.defaultPrevented).toBe(true)
+
+    await act(async () => { fireEvent.click(reset) })
+    expect(reset).toBeDisabled()
+
+    const empty = await matrix(0)
+    expect(within(empty.container).getByRole('button', { name: 'Reset zoom' })).toBeDisabled()
+    expect(empty.container.querySelector('.matrix-scroll')).toBeNull()
+  })
+
+  it('renders bucket labels for hours and days and handles invalid axis ranges', async () => {
+    const hourly = await matrix(1, { coverage: { ...coverage, bucket_seconds: 3600 } })
+    expect(hourly.container.textContent).toContain('1-hour buckets')
+    hourly.unmount()
+
+    const daily = await matrix(1, { coverage: { ...coverage, bucket_seconds: 86400 } })
+    expect(daily.container.textContent).toContain('1-day buckets')
+    daily.unmount()
+
+    const subMinute = await matrix(1, { coverage: { ...coverage, bucket_seconds: 30 } })
+    expect(subMinute.container.querySelectorAll('.pulse-cell')).toHaveLength(18)
+    subMinute.unmount()
+
+    const fallbackEnd = await matrix(1, { coverage: { ...coverage, requested_end: '2026-07-31T00:00:00Z', data_through: '2026-08-01T00:02:00Z' } })
+    expect(fallbackEnd.container.querySelectorAll('.pulse-cell')).toHaveLength(2)
+    fallbackEnd.unmount()
+
+    const invalid = await matrix(1, { coverage: { ...coverage, requested_start: 'not-a-date', requested_end: '' } })
+    expect(invalid.container.querySelectorAll('.pulse-cell')).toHaveLength(0)
+    expect(invalid.container.textContent).toContain('时间脉冲')
+    invalid.unmount()
+
+    const empty = await matrix(0)
+    expect(empty.container.querySelector('.matrix-scroll')).toBeNull()
+    expect(empty.container.textContent).toContain('No matrix data for the selected window')
+  })
+
+  it('renders row label variants, missing buckets and tooltip formatting boundaries', async () => {
+    const healthNoScore = { ...health, score: undefined } as unknown as MonitorHealth
+    const zeroMetrics = { ...metrics(0), rpm: 0, tpm: 0, error_rate: 0, cache_rate: 0 }
+    const bigMetrics = {
+      ...metrics(10), rpm: 1500, tpm: 90000, error_rate: 0.005, cache_rate: 0,
+      ttft: { sample_count: 10, p50_ms: 1200, p90_ms: 3000, avg_ms: 2000 },
+      duration: { sample_count: 10, p50_ms: 1500, p90_ms: 2000, avg_ms: 1700 },
+    }
+    const customRows = [
+      { platform: 'openai', group_id: 0, group_name: '', model: '__other__', metrics: zeroMetrics, health: healthNoScore, buckets: undefined },
+      { platform: 'openai', group_id: 5, group_name: '', model: '', metrics: bigMetrics, health: healthNoScore, buckets: [{ bucket_start: coverage.requested_start, metrics: bigMetrics, health: healthNoScore }] },
+      { platform: 'anthropic', group_id: 7, group_name: 'grp', model: 'claude', metrics: bigMetrics, health: healthNoScore, buckets: [] },
+    ] as unknown as MonitorMatrixRow[]
+    const { container } = await matrix(0, { rows: customRows })
+    const text = container.textContent ?? ''
+    expect(text).toContain('openai / Other models')
+    expect(text).toContain('openai / #5')
+    expect(text).toContain('anthropic / grp / claude')
+    expect(container.querySelector('[data-row-key="openai:0:__other__"]')!.textContent).toContain('-')
+
+    const emptyCell = container.querySelector<HTMLElement>('[data-row-key="openai:0:__other__"] .pulse-cell')!
+    expect(emptyCell.getAttribute('aria-label')).toContain('no traffic')
+    fireEvent.mouseEnter(emptyCell, { clientX: 10, clientY: 10 })
+    await settle()
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toContain('No traffic in this interval')
+
+    const bigCell = container.querySelector<HTMLElement>('[data-row-key="openai:5:"] .pulse-cell')!
+    fireEvent.mouseEnter(bigCell, { clientX: 30, clientY: 30 })
+    await settle()
+    const tooltip = document.querySelector('[role="tooltip"]')!
+    expect(tooltip.textContent).toContain('Health score —')
+    expect(tooltip.textContent).toContain('99.5%')
+    expect(tooltip.textContent).toContain('0.50%')
+    expect(tooltip.textContent).toContain('1.2s')
+    const tpsSummary = container.querySelector<HTMLElement>('[data-row-key="openai:5:"] strong[title]')
+    expect(tpsSummary?.getAttribute('title')).toBeTruthy()
+
+    fireEvent.mouseLeave(bigCell)
+    fireEvent.focus(bigCell)
+    await settle()
+    fireEvent.blur(bigCell)
+    expect(document.querySelector('[role="tooltip"]')).toBeNull()
+  })
+
+  it('handles every keyboard navigation branch and focus-out containment', async () => {
+    const { container } = await matrix(2)
+    const first = container.querySelector<HTMLElement>('[data-index="0"] [data-column="0"]')!
+    first.focus()
+    await settle()
+    let target = first
+    const keys: Array<[string, KeyboardEventInit]> = [
+      ['ArrowDown', {}], ['ArrowUp', {}], ['ArrowRight', {}], ['ArrowLeft', {}],
+      ['Home', {}], ['End', {}], ['Home', { ctrlKey: true }], ['End', { ctrlKey: true }],
+      ['PageDown', {}], ['PageUp', {}], ['Tab', { shiftKey: true }], ['Tab', {}],
+      ['Escape', {}], ['x', {}],
+    ]
+    for (const [key, init] of keys) {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
+      act(() => { document.activeElement?.dispatchEvent(event) })
+      await settle()
+      if (document.activeElement?.matches('.pulse-cell')) target = document.activeElement as HTMLElement
+    }
+    const last = container.querySelector<HTMLElement>('.pulse-cell:last-child')!
+    last.focus()
+    await settle()
+    const boundaryTab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    act(() => { last.dispatchEvent(boundaryTab) })
+    await settle()
+    expect(boundaryTab.defaultPrevented).toBe(true)
+
+    const scrollEl = container.querySelector<HTMLElement>('.matrix-scroll')!
+    act(() => { scrollEl.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: last })) })
+    await settle()
+    act(() => { scrollEl.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: document.body })) })
+    await settle()
+    expect(target.isConnected).toBe(true)
+    expect(container.querySelector('.matrix-scroll')).not.toBeNull()
+  })
+
+  it('ignores zero-size rects, measures scrollbar gutters and handles row-less and resized states', async () => {
+    const { container, update } = await matrixState({ rows: rows(2) })
+    const scrollEl = container.querySelector<HTMLElement>('.matrix-scroll')!
+    Object.defineProperty(scrollEl, 'offsetWidth', { configurable: true, value: 1036 })
+    act(() => { observers.forEach(callback => callback([], {} as ResizeObserver)) })
+    expect(container.querySelector<HTMLElement>('.matrix-header-rail')?.getAttribute('style')).toContain('margin-right: 12px')
+
+    vi.spyOn(scrollEl, 'getBoundingClientRect').mockReturnValue(rect(1024, 0) as DOMRect)
+    act(() => { observers.forEach(callback => callback([{ target: scrollEl, contentRect: rect(1024, 0) } as unknown as ResizeObserverEntry], {} as ResizeObserver)) })
+    await settle()
+    expect(container.querySelectorAll('.matrix-data-row').length).toBeGreaterThan(0)
+
+    update({ rows: [] })
+    await settle()
+    expect(container.querySelector('.matrix-scroll')).toBeNull()
+    update({ rows: rows(2) })
+    await settle()
+    expect(container.querySelectorAll('.matrix-data-row').length).toBeGreaterThan(0)
   })
 })

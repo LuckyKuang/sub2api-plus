@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { PaymentLoadError } from './components/PaymentLoadError'
 import type { Stripe, StripeElements } from '@stripe/stripe-js'
 import { paymentAPI } from '@/api/payment'
+import { usePaymentStore } from '@/stores/payment'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { isMobileDevice } from '@/utils/device'
 import { Button, LoadingSpinner } from '@/components/common/primitives'
@@ -96,9 +97,9 @@ function StripeCheckout({ params }: { params: URLSearchParams }) {
         const { data } = await paymentAPI.getOrder(orderId)
         if (disposed) return
         setOrder(data)
-        const configResult = await paymentAPI.getConfig()
+        await usePaymentStore.getState().fetchConfig()
         if (!active.current || disposed) return
-        const publishableKey = configResult.data.stripe_publishable_key
+        const publishableKey = usePaymentStore.getState().config?.stripe_publishable_key
         if (!publishableKey) { setInitError(t('payment.stripeNotConfigured')); return }
         const { loadStripe } = await import('@stripe/stripe-js/pure')
         const stripe = await loadStripe(publishableKey)

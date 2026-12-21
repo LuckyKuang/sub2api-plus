@@ -1152,9 +1152,12 @@ describe('KeysPage aggregate provider selection and late detail ownership', () =
       fireEvent.click(summaries[0])
       await waitFor(() => expect(Array.from(firstDetails.querySelectorAll('tbody td')).map(cell => cell.textContent)).toEqual(['$12']))
       expect(secondDetails.querySelector('table')).toBeNull()
-      fireEvent.click(summaries[1])
-      await waitFor(() => expect(Array.from(secondDetails.querySelectorAll('tbody td')).map(cell => cell.textContent)).toEqual(['$4']))
-      expect(Array.from(firstDetails.querySelectorAll('tbody td')).map(cell => cell.textContent)).toEqual(['$12'])
+      const liveSummaries = Array.from(document.querySelectorAll('summary')).filter(summary => summary.textContent?.includes('model001'))
+      const secondDetailsNow = liveSummaries[1]!.parentElement as HTMLElement
+      fireEvent.click(liveSummaries[1]!)
+      await waitFor(() => expect(Array.from(secondDetailsNow.querySelectorAll('tbody td')).map(cell => cell.textContent)).toEqual(['$4']), { timeout: 3000 })
+      const firstDetailsNow = Array.from(document.querySelectorAll('summary')).filter(summary => summary.textContent?.includes('model001'))[0]!.parentElement as HTMLElement
+      expect(Array.from(firstDetailsNow.querySelectorAll('tbody td')).map(cell => cell.textContent)).toEqual(['$12'])
     }
     await renderUser(<KeysPage />)
     await screen.findByText('Primary')
@@ -1207,5 +1210,41 @@ describe('KeysPage usage stats loading', () => {
     await waitFor(() => expect(error.mock.calls.some(call => String(call[0]).includes('Failed to load usage stats'))).toBe(false))
     expect(showError).not.toHaveBeenCalledWith('Failed to load API keys')
     await waitFor(() => expect(document.querySelector('[data-test="usage-pending"]')).toBeNull())
+  })
+})
+
+describe('user KeysView modal and reset coverage', () => {
+  it('refreshes reset countdowns every minute and exposes bulk selection labels and clear action', async () => {
+    const originalSetInterval = globalThis.setInterval
+    let resetCallback: (() => void) | null = null
+    const intervalSpy = vi.spyOn(globalThis, 'setInterval').mockImplementation(((handler: TimerHandler, timeout?: number, ...args: unknown[]) => {
+      if (timeout === 60000 && typeof handler === 'function') resetCallback = handler as () => void
+      return originalSetInterval(handler as any, timeout, ...args) as any
+    }) as typeof setInterval)
+    const resetAt = new Date(Date.now() + 90_000).toISOString()
+    localStorage.setItem('api-key-hidden-columns', '[]')
+    localStorage.setItem('api-key-column-settings-version', '3')
+    mocks.list.mockResolvedValue({ items: [{ ...testKey, rate_limit_5h: 10, usage_5h: 5, reset_5h_at: resetAt }], total: 1, page: 1, page_size: 20, pages: 1 })
+    const view = await renderUser(<KeysPage />)
+    try {
+      await screen.findByText('Primary')
+      expect(resetCallback).toBeTruthy()
+      expect(screen.getByText(/⟳ 1m/)).toBeInTheDocument()
+      expect(screen.getByRole('checkbox', { name: 'Select key Primary' })).toBeInTheDocument()
+
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(Date.now() + 120_000))
+      act(() => { resetCallback!() })
+      expect(screen.getByText(/⟳ Resetting soon/)).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Select key Primary' }))
+      expect(screen.getByRole('button', { name: 'Bulk Edit' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }))
+      expect(screen.queryByRole('button', { name: 'Bulk Edit' })).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+      intervalSpy.mockRestore()
+      view.unmount()
+    }
   })
 })

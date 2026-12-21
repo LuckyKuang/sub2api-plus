@@ -11,6 +11,7 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 vi.mock('@/api/payment', () => ({ paymentAPI: { getOrder: vi.fn(), getConfig: vi.fn() } }))
 vi.mock('@/utils/device', async importOriginal => ({ ...await importOriginal<typeof import('@/utils/device')>(), isMobileDevice: hoisted.isMobile }))
 import { paymentAPI } from '@/api/payment'
+import { usePaymentStore } from '@/stores/payment'
 
 // Requirement: Stripe popup/page flows only trust opener messages from the same
 // origin, confirm once per payment, show exact QR/success/error states, poll
@@ -36,6 +37,7 @@ function mountStripe(search = '/payment/stripe?order_id=7') {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  usePaymentStore.setState({ config: null, configLoading: false, configLoaded: false })
   Object.values(hoisted).forEach(mock => mock.mockReset())
   vi.mocked(paymentAPI.getOrder).mockReset()
   vi.mocked(paymentAPI.getConfig).mockReset()

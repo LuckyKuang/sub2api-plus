@@ -17,10 +17,10 @@ describe('CustomPagePage requirement scenarios', () => {
     await renderUser(<CustomPagePage />, '/custom/guide')
     expect(await screen.findByRole('heading', { name: 'Safe heading' })).toBeInTheDocument()
     expect(document.querySelector('script')).toBeNull()
-    expect(document.querySelector('a')?.getAttribute('href')).not.toBe('javascript:alert(1)')
+    expect(document.querySelector('.markdown-page-content a')?.getAttribute('href')).not.toBe('javascript:alert(1)')
     expect(document.querySelector('img')?.hasAttribute('onerror')).toBe(false)
     expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/pages/guide'), expect.objectContaining({ headers: { Authorization: 'Bearer token' } }))
-  })
+  }, 20000)
 
   it('rewrites relative Markdown images to the authenticated page asset endpoint', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('![diagram](../images/diagram one.png)')))

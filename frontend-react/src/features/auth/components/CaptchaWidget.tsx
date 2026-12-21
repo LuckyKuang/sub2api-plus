@@ -90,8 +90,13 @@ export const CaptchaWidget = forwardRef<CaptchaHandle, Props>(function CaptchaWi
 
   const settle = useCallback((value: CaptchaProof | null, error?: Error) => {
     proofAt.current = value ? Date.now() : 0
-    if (error) { proof.current = null; callbacks.current.onError?.(); rejecter.current?.(error) }
-    else resolver.current?.(value)
+    if (error) {
+      proof.current = null
+      const onError = callbacks.current.onError
+      onError?.()
+      if (onError) resolver.current?.(null)
+      else rejecter.current?.(error)
+    } else resolver.current?.(value)
     resolver.current = null; rejecter.current = null; pendingVerification.current = null
   }, [])
 

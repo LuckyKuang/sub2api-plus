@@ -13,13 +13,13 @@ import { Pagination as RecordPagination } from '@/components/common/Pagination'
 import { Select } from '@/components/common/Select'
 import { Icon } from '@/components/common/Icon'
 import { GroupBadge } from '@/components/common/GroupBadge'
-import { EmptyState, Input } from '@/components/common/primitives'
+import { EmptyState } from '@/components/common/primitives'
 import { GROUP_PLATFORM_OPTIONS } from '@/constants/platforms'
 import { formatDateTimeToMinute, getBrowserTimeZone, parseDateTimeLocalInput } from '@/utils/format'
 import { configuredQuotaWindows, getRemainingDurationParts, getRemainingExpiryDuration, isOneTimeDailyQuota, type RemainingDurationParts, type SubscriptionQuotaWindow } from '@/utils/subscriptionQuota'
 import { useAdminQuery, usePageState } from './hooks'
-import { subscriptionOperationKey } from './safety'
 import { DateTimePicker } from '@/components/common/DateTimePicker'
+import BulkSubscriptionActionDialog from '@/components/admin/subscription/BulkSubscriptionActionDialog'
 import './subscriptionsPage.css'
 
 type QuotaWindows = Record<SubscriptionQuotaWindow, boolean>
@@ -328,9 +328,6 @@ export default function SubscriptionsPage() {
   const [restoringSubscription, setRestoringSubscription] = useState<UserSubscription | null>(null)
   const [bulkAction, setBulkAction] = useState<SubscriptionBulkAction | null>(null)
   const [bulkSubscriptions, setBulkSubscriptions] = useState<UserSubscription[]>([])
-  const [bulkDays, setBulkDays] = useState('30')
-  const [bulkWindows, setBulkWindows] = useState<QuotaWindows>({ fiveHour: true, daily: true, weekly: true, monthly: true })
-  const operationKeys = useRef(new Map<string, string>())
 
   const groupOptions = [{ value: '', label: t('admin.subscriptions.allGroups') }, ...(groups.data ?? []).map(group => ({ value: group.id.toString(), label: group.name }))]
   const platformFilterOptions = [{ value: '', label: t('admin.subscriptions.allPlatforms') }, ...GROUP_PLATFORM_OPTIONS.map(option => ({ value: String(option.value), label: option.label }))]
@@ -553,19 +550,11 @@ export default function SubscriptionsPage() {
     try { await subscriptionsAPI.restore(restoringSubscription.id); showToast('success', t('admin.subscriptions.subscriptionRestored')); setRestoringSubscription(null); void subscriptions.refetch() }
     catch (error: any) { showToast('error', error?.response?.data?.detail || t('admin.subscriptions.failedToRestore')) }
   }
-  const executeBulkAction = async () => {
-    if (!bulkAction) return
-    const scope = bulkSubscriptions.map(row => row.id).sort((a, b) => a - b).join(',')
-    const signature = `${bulkAction}:${bulkDays}:${JSON.stringify(bulkWindows)}`
-    const idempotencyKey = subscriptionOperationKey(operationKeys.current, scope, signature, () => crypto.randomUUID())
-    try {
-      const result: SubscriptionBulkActionResult = await subscriptionsAPI.bulkAction({ subscription_ids: bulkSubscriptions.map(row => row.id), action: bulkAction, days: bulkAction === 'extend' ? Number(bulkDays) : undefined, five_hour: bulkWindows.fiveHour, daily: bulkWindows.daily, weekly: bulkWindows.weekly, monthly: bulkWindows.monthly }, idempotencyKey)
-      operationKeys.current.delete(`${scope}:${signature}`)
-      const successIds = result.results.filter(item => item.success).map(item => item.subscription_id)
-      setSelectedIds(current => current.filter(id => !successIds.includes(id)))
-      showToast('success', t('adminConsole.bulkSubscriptionActionCompleted', { defaultValue: 'Bulk subscription action completed' }))
-      setBulkAction(null); await subscriptions.refetch()
-    } catch (error: any) { showToast('error', error?.response?.data?.detail || error?.message || t('common.error')) }
+  const handleBulkCompleted = async (result: SubscriptionBulkActionResult) => {
+    const successIds = result.results.filter(item => item.success).map(item => item.subscription_id)
+    setSelectedIds(current => current.filter(id => !successIds.includes(id)))
+    showToast('success', t('adminConsole.bulkSubscriptionActionCompleted', { defaultValue: 'Bulk subscription action completed' }))
+    await subscriptions.refetch()
   }
 
   const columnLabel = t('admin.users.columnSettings', { defaultValue: 'Columns' })
@@ -824,17 +813,13 @@ export default function SubscriptionsPage() {
     </Dialog>
 
     {/* Bulk action dialog */}
-    <Dialog open={!!bulkAction} onClose={() => setBulkAction(null)} title={`${bulkAction ?? ''} · ${bulkSubscriptions.length}`} width="normal"
-      footer={<div className="flex justify-end gap-3">
-        <button type="button" className="btn btn-secondary" onClick={() => setBulkAction(null)}>{t('common.cancel')}</button>
-        <button type="button" className="btn btn-primary" onClick={() => void executeBulkAction()}>{t('common.confirm')}</button>
-      </div>}>
-      <div className="space-y-3">
-        {bulkAction === 'extend' ? <Input label={t('adminConsole.additionalDays', { defaultValue: 'Additional days' })} type="number" min={1} value={bulkDays} onChange={setBulkDays} /> : null}
-        {bulkAction === 'reset_quota' ? <div className="space-y-2">{ALL_QUOTA_WINDOWS.map(window => <label key={window} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={bulkWindows[window]} onChange={event => setBulkWindows({ ...bulkWindows, [window]: event.target.checked })} />{t(`admin.subscriptions.${window}`)}</label>)}</div> : null}
-        <p className="text-sm surface-muted">{t('admin.subscriptions.bulk.selectionHint')}</p>
-      </div>
-    </Dialog>
+    {bulkAction ? <BulkSubscriptionActionDialog
+      show
+      action={bulkAction}
+      subscriptions={bulkSubscriptions}
+      onClose={() => setBulkAction(null)}
+      onCompleted={result => void handleBulkCompleted(result)}
+    /> : null}
 
     {/* Subscription Guide Modal */}
     {showGuideModal ? createPortal(<div className="fixed inset-0 z-50 flex items-center justify-center p-4" onMouseDown={event => { if (event.target === event.currentTarget) setShowGuideModal(false) }}>

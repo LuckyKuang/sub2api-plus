@@ -34,7 +34,7 @@ export function useAgreement(settings: PublicSettings | null, page: 'login' | 'r
       localStorage.removeItem(AGREEMENT_KEY)
       setAcceptedRevision('')
       setVisible(false)
-      useAppStore.getState().showToast('warning', t(page === 'login' ? 'legal.loginAgreementPrompt.loginRejectedWarning' : 'legal.loginAgreementPrompt.registerRejectedWarning'))
+      useAppStore.getState().showWarning(t(page === 'login' ? 'legal.loginAgreementPrompt.loginRejectedWarning' : 'legal.loginAgreementPrompt.registerRejectedWarning'))
     },
     onOpen() { setVisible(true) },
   }

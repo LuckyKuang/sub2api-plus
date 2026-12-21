@@ -1223,7 +1223,7 @@ describe('GroupsView workflow coverage: composite routes and helpers', () => {
 })
 
 const InteractiveSelectStub = defineComponent({
-  name: 'Select',
+  name: 'InteractiveSelectStub',
   inheritAttrs: false,
   props: {
     modelValue: { type: [String, Number, Boolean, null], default: '' },

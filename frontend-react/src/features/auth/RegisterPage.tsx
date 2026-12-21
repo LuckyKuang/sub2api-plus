@@ -50,7 +50,7 @@ export default function RegisterPage() {
       setSettings(value)
       if (value.promo_code_enabled && params.get('promo')) setPromo(params.get('promo') || '')
       const code = resolveAffiliateReferralCode(params.get('aff'), params.get('aff_code')); setAff(code)
-    }).catch(() => undefined).finally(() => { if (active) setLoaded(true) })
+    }).catch(error => { console.error('Failed to load public settings:', error) }).finally(() => { if (active) setLoaded(true) })
     return () => { active = false; invalidate() }
   }, [params, invalidate])
 
@@ -70,7 +70,7 @@ export default function RegisterPage() {
     event.preventDefault()
     if (busy || !loaded) return
     if (!agreement.accepted) {
-      agreement.prompt.onOpen()
+      if (agreement.prompt.mode !== 'checkbox') agreement.prompt.onOpen()
       useAppStore.getState().showWarning(t('legal.loginAgreementPrompt.registerRequiredWarning'))
       return
     }
@@ -84,9 +84,13 @@ export default function RegisterPage() {
     if (Object.values(next).some(Boolean)) return
     const invalidCode = promoState.checking ? 'auth.promoCodeValidating' :
       promoState.error ? 'auth.promoCodeInvalidCannotRegister' :
-        invitationState.checking ? 'auth.invitationCodeValidating' :
+        invitationState.inflight ? 'auth.invitationCodeValidating' :
           invitationState.error ? 'auth.invitationCodeInvalidCannotRegister' : ''
     if (invalidCode) { useAppStore.getState().showError(t(invalidCode)); return }
+    if (settings?.invitation_code_enabled && invitation.trim() && !invitationState.valid) {
+      const result = await invitationState.validate()
+      if (!result?.valid) { useAppStore.getState().showError(t('auth.invitationCodeInvalidCannotRegister')); return }
+    }
     const tencent = !!settings?.tencent_captcha_enabled && !!settings.tencent_captcha_app_id
     const aliyun = !!settings?.aliyun_captcha_enabled && !!settings.aliyun_captcha_scene_id && !!settings.aliyun_captcha_prefix
     if (turnstile && !captcha.current?.getProof()) { setCaptchaError(t('auth.completeVerification')); return }
@@ -96,14 +100,16 @@ export default function RegisterPage() {
     const payload = { email: email.trim(), password, turnstile_token: turnstile || aliyun ? proof?.token : undefined,
       tencent_captcha_ticket: tencent ? proof?.token : undefined, tencent_captcha_randstr: tencent ? proof?.randstr : undefined,
       promo_code: promo.trim() || undefined, invitation_code: invitation.trim() || undefined, ...(aff.trim() ? { aff_code: aff.trim() } : {}) }
+    let captchaCleared = false
+    const clearCaptcha = () => { if (!captchaCleared) { captchaCleared = true; resetCaptcha() } }
     try {
-      if (settings?.email_verify_enabled) { sessionStorage.setItem('register_data', JSON.stringify(payload)); await navigate('/email-verify'); return }
+      if (settings?.email_verify_enabled) { sessionStorage.setItem('register_data', JSON.stringify(payload)); clearCaptcha(); await navigate('/email-verify'); return }
       await useAuthStore.getState().register(payload)
       syncAuthenticatedFlags()
       if (current !== generation.current) return
-      clearAffiliateReferralCode(); useAppStore.getState().showToast('success', t('auth.accountCreatedSuccess', { siteName: settings?.site_name })); await navigate('/dashboard', { replace: true })
+      clearAffiliateReferralCode(); clearCaptcha(); useAppStore.getState().showSuccess(t('auth.accountCreatedSuccess', { siteName: settings?.site_name })); await navigate('/dashboard', { replace: true })
     } catch (err) { if (current === generation.current) { const message = registrationErrorMessage(err, t); useAppStore.getState().showError(message) } }
-    finally { if (current === generation.current) { setBusy(false); resetCaptcha() } }
+    finally { if (current === generation.current) { setBusy(false); clearCaptcha() } }
   }
   const oauth = async (start: OAuthLoginStart) => {
     if (actionDisabled) return

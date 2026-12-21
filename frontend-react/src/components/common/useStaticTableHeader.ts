@@ -9,6 +9,40 @@ interface HeaderGeometry {
   columns: number[]
 }
 
+/** Column widths belong to the body table, including grouped/rowspan headers. */
+function columnWidths(head: HTMLTableSectionElement): number[] {
+  const occupied: boolean[][] = []
+  const widths: number[] = []
+  const spans: Array<{ start: number; count: number; width: number }> = []
+  for (const [rowIndex, row] of [...head.rows].entries()) {
+    const slots = occupied[rowIndex] ?? (occupied[rowIndex] = [])
+    let column = 0
+    for (const cell of row.cells) {
+      while (slots[column]) column++
+      const count = cell.colSpan
+      const width = cell.getBoundingClientRect().width
+      if (count === 1) widths[column] = width
+      else spans.push({ start: column, count, width })
+      for (let r = rowIndex; r < rowIndex + cell.rowSpan; r++) {
+        const covered = occupied[r] ?? (occupied[r] = [])
+        for (let c = column; c < column + count; c++) covered[c] = true
+      }
+      column += count
+    }
+  }
+  for (const span of spans) {
+    const missing = Array.from({ length: span.count }, (_, i) => span.start + i).filter(i => widths[i] === undefined)
+    const assigned = Array.from({ length: span.count }, (_, i) => widths[span.start + i] ?? 0).reduce((a, b) => a + b, 0)
+    for (const index of missing) widths[index] = Math.max(0, span.width - assigned) / missing.length
+  }
+  return widths
+}
+
+/** Keep authored responsive expressions instead of freezing computed vh in px. */
+function authoredMaxHeight(element: HTMLElement, styles: CSSStyleDeclaration): string {
+  return element.style.maxHeight || styles.getPropertyValue('--record-table-max-height').trim()
+}
+
 // Keep the live controls outside the scrollport. The body's noninteractive
 // header determines the actual widths, including translations and sort icons.
 export function useStaticTableHeader(viewport: RefObject<HTMLDivElement | null>, active: boolean, columnsKey: string) {
@@ -31,9 +65,10 @@ export function useStaticTableHeader(viewport: RefObject<HTMLDivElement | null>,
       const tableWidth = table.getBoundingClientRect().width
       if (!height || !tableWidth) return
       const padding = parseFloat(css.paddingLeft) || 0
+      const authored = authoredMaxHeight(element, css)
       const layout = {
         flex: css.flex,
-        maxHeight: css.getPropertyValue('--record-table-max-height').trim() || css.maxHeight,
+        maxHeight: authored || css.maxHeight,
         margin: css.margin,
         paddingTop: css.paddingTop,
       }
@@ -42,10 +77,11 @@ export function useStaticTableHeader(viewport: RefObject<HTMLDivElement | null>,
         width: element.clientWidth - padding - (parseFloat(css.paddingRight) || 0),
         tableWidth,
         height,
-        columns: Array.from(head.rows[0].cells, cell => cell.getBoundingClientRect().width),
+        columns: columnWidths(head),
       }
       setGeometry(previous => {
-        const measured = { frame: previous?.frame ?? layout, ...next }
+        const frame = previous ? { ...previous.frame, maxHeight: authored || previous.frame.maxHeight } : layout
+        const measured = { frame, ...next }
         return JSON.stringify(previous) === JSON.stringify(measured) ? previous : measured
       })
     }

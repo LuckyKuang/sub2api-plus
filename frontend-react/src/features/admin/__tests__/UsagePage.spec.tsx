@@ -8,6 +8,7 @@ import UsagePage from '../UsagePage'
 const mocks = vi.hoisted(() => ({
   list: vi.fn(), getStats: vi.fn(), getModelStats: vi.fn(), getUserById: vi.fn(), listErrors: vi.fn(), breakdown: vi.fn(),
   searchUsers: vi.fn(), searchApiKeys: vi.fn(), groups: vi.fn(), accounts: vi.fn(),
+  listClientDisconnectEvents: vi.fn(),
   listCleanupTasks: vi.fn(), createCleanupTask: vi.fn(), cancelCleanupTask: vi.fn(),
   showError: vi.fn(), showSuccess: vi.fn(),
   aoaToSheet: vi.fn(), bookNew: vi.fn(), bookAppendSheet: vi.fn(), writeFile: vi.fn(),
@@ -15,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/api/admin/usage', () => ({
   default: { list: mocks.list, getStats: mocks.getStats, listCleanupTasks: mocks.listCleanupTasks, createCleanupTask: mocks.createCleanupTask, cancelCleanupTask: mocks.cancelCleanupTask },
-  adminUsageAPI: { list: mocks.list, getStats: mocks.getStats, listCleanupTasks: mocks.listCleanupTasks, createCleanupTask: mocks.createCleanupTask, cancelCleanupTask: mocks.cancelCleanupTask },
+  adminUsageAPI: { list: mocks.list, getStats: mocks.getStats, listClientDisconnectEvents: mocks.listClientDisconnectEvents, searchUsers: mocks.searchUsers, searchApiKeys: mocks.searchApiKeys, listCleanupTasks: mocks.listCleanupTasks, createCleanupTask: mocks.createCleanupTask, cancelCleanupTask: mocks.cancelCleanupTask },
 }))
 vi.mock('@/api/admin', () => ({ adminAPI: {
   usage: { searchUsers: mocks.searchUsers, searchApiKeys: mocks.searchApiKeys },
@@ -126,6 +127,7 @@ beforeEach(() => {
   mocks.listErrors.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 20 })
   mocks.breakdown.mockResolvedValue({ items: [] })
   mocks.searchUsers.mockResolvedValue([])
+  mocks.listClientDisconnectEvents.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 20, pages: 0 })
   mocks.searchApiKeys.mockResolvedValue([])
   mocks.groups.mockResolvedValue({ items: [], total: 0 })
   mocks.accounts.mockResolvedValue({ items: [], total: 0 })

@@ -1,17 +1,18 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import accountsAPI from '@/api/admin/accounts'
 import type { Account, AccountUsageInfo } from '@/types'
 import AccountUsageCell from '../AccountUsageCell'
 
 const { queryQuota } = vi.hoisted(() => ({ queryQuota: vi.fn() }))
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, params?: Record<string, unknown>) => params ? `${key}:${JSON.stringify(params)}` : key }) }))
 vi.mock('@/api/admin/accounts', () => ({ default: { getUsage: vi.fn() } }))
 vi.mock('@/api/admin/grok', () => ({ default: { queryQuota } }))
 vi.mock('../ClaudeResetCreditsCell', () => ({ ClaudeResetCreditsCell: ({ onRedeemed }: { onRedeemed: () => void }) => <button onClick={onRedeemed}>Redeemed</button> }))
 vi.mock('../OpenAIQuotaResetCell', () => ({ OpenAIQuotaResetCell: ({ account, onAccountUpdated }: { account: Account; onAccountUpdated: (account: Account) => void }) => <button data-testid="quota-reset-result" onClick={() => onAccountUpdated({ ...account, updated_at: '2026-03-07T10:01:00Z' })}>reset</button> }))
 vi.mock('../AccountQuotaInfo', () => ({ AccountQuotaInfo: () => null }))
-vi.mock('../HelpTooltip', () => ({ HelpTooltip: () => null }))
+vi.mock('../HelpTooltip', () => ({ HelpTooltip: ({ children }: { children?: ReactNode }) => <div data-testid="help-tooltip">{children}</div> }))
 vi.mock('../CNProviderQuotaCell', () => ({ CNProviderQuotaCell: () => <div data-testid="cn-quota-cell" /> }))
 vi.mock('../CNProviderBalanceCell', () => ({ CNProviderBalanceCell: () => <div data-testid="cn-balance-cell" /> }))
 vi.mock('../OllamaCloudUsageCell', () => ({ OllamaCloudUsageCell: ({ account, onUpdated }: { account: Account; onUpdated: (usage: NonNullable<Account['ollama_cloud_usage']>) => void }) => <button data-testid="embedded-ollama" onClick={() => onUpdated({ ...account.ollama_cloud_usage!, auto_refresh_enabled: false })}>ollama</button> }))
@@ -563,7 +564,7 @@ describe('AccountUsageCell Gemini, Antigravity and lifecycle edges', () => {
   it.each([30, 90])('shows Grok retry-after guidance for %s seconds', async seconds => {
     getUsage.mockResolvedValue({ subscription_tier: 'SuperGrok', grok_billing: { period_type: 'weekly', usage_percent: 20, plan: 'SuperGrok' }, grok_retry_after_seconds: seconds })
     render(<AccountUsageCell account={grok(7110 + seconds)} />)
-    expect(await screen.findByText('admin.accounts.usageWindow.grokRetryAfter')).toBeVisible()
+    expect(await screen.findByText(/admin\.accounts\.usageWindow\.grokRetryAfter/)).toBeVisible()
   })
 
   it('uses fixed local quota reset timestamps instead of rolling windows', () => {
@@ -627,7 +628,7 @@ describe('AccountUsageCell Gemini, Antigravity and lifecycle edges', () => {
     getUsage.mockResolvedValue({ five_hour: { utilization: 44, resets_at: null, remaining_seconds: 0 } })
     render(<AccountUsageCell account={makeAccount({ id: 7401, platform: 'anthropic', type: 'oauth' })} />)
     await waitFor(() => expect(getUsage).toHaveBeenCalledExactlyOnceWith(7401, 'passive', false))
-    expect(bar('5h').dataset.utilization).toBe('44')
+    await waitFor(() => expect(bar('5h').dataset.utilization).toBe('44'))
   })
 
   it('tracks desktop media changes through the registered listener', async () => {
@@ -641,5 +642,326 @@ describe('AccountUsageCell Gemini, Antigravity and lifecycle edges', () => {
     await act(async () => listeners[0]!({ matches: true }))
     expect(bar('5h').dataset.utilization).toBe('41')
     view.unmount()
+  })
+})
+
+describe('AccountUsageCell behavior coverage', () => {
+  it('renders antigravity tier badges, ineligible warnings, quota groups, credits and error labels', async () => {
+    getUsage.mockResolvedValueOnce({
+      antigravity_quota_groups: [
+        { key: 'gemini', name: 'Gemini', windows: [{ window: '5h', utilization: 12.4, resets_at: 'r1' }, { window: 'weekly', utilization: null }] },
+        { key: 'gemini-argon-wtu', name: 'Argon', windows: [{ window: '5h', utilization: 5 }] },
+        { key: '3p', name: 'Other', windows: [{ window: 'weekly', utilization: 20 }] },
+      ],
+      ai_credits: [{ amount: 1.4 }, { amount: 2.2 }],
+    })
+    const account = makeAccount({ id: 101, platform: 'antigravity', type: 'oauth', extra: { load_code_assist: { paidTier: { id: 'g1-pro-tier' }, ineligibleTiers: [{ id: 'x' }] } } })
+    const view = render(<AccountUsageCell account={account} />)
+    await waitFor(() => expect(bars()).toHaveLength(4))
+    expect(document.body).toHaveTextContent('admin.accounts.tier.pro')
+    expect(document.body).toHaveTextContent('admin.accounts.ineligibleWarning')
+    expect(screen.getByText('admin.accounts.tier.pro').className).toContain('blue')
+    expect(bars().map(item => [item.dataset.label, item.dataset.utilization, item.dataset.resetsAt, item.dataset.color])).toEqual([
+      ['admin.accounts.usageWindow.antigravityGemini5h', '12', 'r1', 'emerald'],
+      ['admin.accounts.usageWindow.antigravityGeminiWeekly', '0', '', 'indigo'],
+      ['admin.accounts.usageWindow.antigravityArgon5h', '5', '', 'indigo'],
+      ['admin.accounts.usageWindow.antigravityOtherWeekly', '20', '', 'purple'],
+    ])
+    expect(document.body).toHaveTextContent('admin.accounts.aiCreditsBalance')
+    expect(document.body).toHaveTextContent('4')
+
+    view.rerender(<AccountUsageCell account={makeAccount({ id: 101, platform: 'antigravity', type: 'oauth', extra: { load_code_assist: { paidTier: { id: 'g1-ultra-tier' }, ineligibleTiers: [] } } })} />)
+    expect(document.body).toHaveTextContent('admin.accounts.tier.ultra')
+    expect(screen.getByText('admin.accounts.tier.ultra').className).toContain('purple')
+    expect(document.body).not.toHaveTextContent('admin.accounts.ineligibleWarning')
+
+    view.rerender(<AccountUsageCell account={makeAccount({ id: 101, platform: 'antigravity', type: 'oauth', extra: { load_code_assist: { currentTier: { id: 'free-tier' }, ineligibleTiers: 'bad' } } })} />)
+    expect(document.body).toHaveTextContent('admin.accounts.tier.free')
+    expect(screen.getByText('admin.accounts.tier.free').className).toContain('surface-inset')
+    expect(document.body).not.toHaveTextContent('admin.accounts.ineligibleWarning')
+
+    view.rerender(<AccountUsageCell account={makeAccount({ id: 101, platform: 'antigravity', type: 'oauth', extra: {} })} />)
+    expect(document.body).not.toHaveTextContent('admin.accounts.tier.')
+    view.rerender(<AccountUsageCell account={makeAccount({ id: 101, platform: 'antigravity', type: 'oauth', extra: undefined as never })} />)
+    expect(document.body).not.toHaveTextContent('admin.accounts.tier.')
+    view.unmount()
+
+    getUsage.mockResolvedValueOnce({
+      antigravity_quota: {
+        'gemini-3-pro-low': { utilization: 5, reset_time: '2026-12-20' },
+        'gemini-3-pro-high': { utilization: 9, reset_time: '2026-12-19' },
+        'gemini-3-flash': { utilization: 0, reset_time: null },
+      },
+      ai_credits: [{ amount: 0 }],
+    })
+    const apiView = render(<AccountUsageCell account={makeAccount({ id: 102, platform: 'antigravity', type: 'oauth', extra: {} })} />)
+    await waitFor(() => expect(bars()).toHaveLength(2))
+    expect(bars().map(item => [item.dataset.label, item.dataset.utilization, item.dataset.resetsAt])).toEqual([
+      ['admin.accounts.usageWindow.gemini3Pro', '9', '2026-12-19'],
+      ['admin.accounts.usageWindow.gemini3Flash', '0', ''],
+    ])
+    expect(document.body).not.toHaveTextContent('admin.accounts.aiCreditsBalance')
+    apiView.unmount()
+
+    const missingLoaded = vi.fn()
+    getUsage.mockResolvedValueOnce({ antigravity_quota: { missing: { utilization: 50, reset_time: '2026-12-20' } } })
+    const missingView = render(<AccountUsageCell account={makeAccount({ id: 102, platform: 'antigravity', type: 'oauth', extra: {} })} onUsageLoaded={missingLoaded} />)
+    await waitFor(() => expect(missingLoaded).toHaveBeenCalled())
+    expect(bars()).toHaveLength(0)
+    expect(document.body).not.toHaveTextContent('admin.accounts.aiCreditsBalance')
+    missingView.unmount()
+
+    const emptyLoaded = vi.fn()
+    getUsage.mockResolvedValueOnce({ antigravity_quota_groups: [], ai_credits: [{ amount: 0 }, { amount: -1 }] })
+    const emptyView = render(<AccountUsageCell account={makeAccount({ id: 104, platform: 'antigravity', type: 'oauth', extra: {} })} onUsageLoaded={emptyLoaded} />)
+    await waitFor(() => expect(emptyLoaded).toHaveBeenCalled())
+    expect(bars()).toHaveLength(0)
+    expect(document.body).not.toHaveTextContent('admin.accounts.aiCreditsBalance')
+    expect(screen.getByText('-')).toBeVisible()
+    emptyView.unmount()
+
+    for (const [code, key] of [
+      ['rate_limited', 'admin.accounts.rateLimited'],
+      ['access_token_expired', 'admin.accounts.accessTokenExpired'],
+      ['unauthenticated', 'admin.accounts.usageAuthenticationFailed'],
+      ['other', 'admin.accounts.usageError'],
+    ] as const) {
+      getUsage.mockResolvedValueOnce({ error: 'quota failed', error_code: code })
+      const errorView = render(<AccountUsageCell account={makeAccount({ id: 105, platform: 'antigravity', type: 'oauth', extra: {} })} />)
+      expect(await screen.findByText(key)).toBeVisible()
+      errorView.unmount()
+    }
+  })
+
+  it('shows forbidden validation links with timed copy feedback and label variants', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    getUsage.mockResolvedValueOnce({ is_forbidden: true, forbidden_type: 'validation', validation_url: 'https://verify.example/url' })
+    const view = render(<AccountUsageCell account={makeAccount({ id: 103 })} />)
+    expect(await screen.findByText('admin.accounts.forbiddenValidation')).toBeVisible()
+    expect(screen.getByTitle('admin.accounts.openVerification')).toHaveAttribute('href', 'https://verify.example/url')
+    expect(screen.getByTitle('admin.accounts.copyLink')).toHaveTextContent('admin.accounts.copyLink')
+    try {
+      vi.useFakeTimers()
+      await act(async () => { fireEvent.click(screen.getByTitle('admin.accounts.copyLink')); await Promise.resolve() })
+      expect(writeText).toHaveBeenCalledWith('https://verify.example/url')
+      expect(screen.getByTitle('admin.accounts.copyLink')).toHaveTextContent('admin.accounts.linkCopied')
+      act(() => { vi.advanceTimersByTime(2000) })
+      expect(screen.getByTitle('admin.accounts.copyLink')).toHaveTextContent('admin.accounts.copyLink')
+
+      writeText.mockRejectedValueOnce(new Error('denied'))
+      await act(async () => { fireEvent.click(screen.getByTitle('admin.accounts.copyLink')); await Promise.resolve(); await Promise.resolve() })
+      expect(screen.getByTitle('admin.accounts.copyLink')).toHaveTextContent('admin.accounts.copyLink')
+    } finally {
+      vi.useRealTimers()
+    }
+    view.unmount()
+
+    writeText.mockClear()
+    getUsage.mockResolvedValueOnce({ is_forbidden: true, forbidden_type: 'validation', validation_url: '' })
+    const noUrl = render(<AccountUsageCell account={makeAccount({ id: 103 })} />)
+    expect(await screen.findByText('admin.accounts.forbiddenValidation')).toBeVisible()
+    expect(screen.queryByTitle('admin.accounts.copyLink')).toBeNull()
+    expect(screen.queryByTitle('admin.accounts.openVerification')).toBeNull()
+    expect(writeText).not.toHaveBeenCalled()
+    noUrl.unmount()
+
+    getUsage.mockResolvedValueOnce({ is_forbidden: true, forbidden_type: 'violation' })
+    const violation = render(<AccountUsageCell account={makeAccount({ id: 103 })} />)
+    expect(await screen.findByText('admin.accounts.forbiddenViolation')).toBeVisible()
+    expect(screen.queryByTitle('admin.accounts.copyLink')).toBeNull()
+    violation.unmount()
+
+    getUsage.mockResolvedValueOnce({ is_forbidden: true, forbidden_type: 'other' })
+    const other = render(<AccountUsageCell account={makeAccount({ id: 103 })} />)
+    expect(await screen.findByText('admin.accounts.forbidden')).toBeVisible()
+    expect(screen.queryByTitle('admin.accounts.openVerification')).toBeNull()
+    expect(screen.queryByTitle('admin.accounts.copyLink')).toBeNull()
+    other.unmount()
+    Reflect.deleteProperty(navigator, 'clipboard')
+  })
+
+  it('derives Grok billing bars, labels, headers and renders free unknown and error states', async () => {
+    for (const [index, prepaid] of [5, 50, 500, 1500].entries()) {
+      const expected = ['$5.00', '$50.0', '$500', '$1.5K'][index]
+      getUsage.mockResolvedValueOnce({ subscription_tier: 'SuperGrok', grok_billing: { period_type: 'weekly', usage_percent: 20, prepaid_balance: prepaid, monthly_limit: 0 } })
+      const view = render(<AccountUsageCell account={grok(3010 + index)} />)
+      expect(await screen.findByText(/admin\.accounts\.usageWindow\.grokPrepaid/)).toHaveTextContent(`admin.accounts.usageWindow.grokPrepaid ${expected}`)
+      view.unmount()
+    }
+
+    getUsage.mockResolvedValueOnce({ subscription_tier: 'SuperGrok', grok_billing: { period_type: 'weekly', usage_percent: 20, monthly_limit: 25, monthly_used: Number.NaN } })
+    const nanView = render(<AccountUsageCell account={grok(3020)} />)
+    expect(await screen.findByText(/admin\.accounts\.usageWindow\.grokUsed/)).toHaveTextContent('0/25.0')
+    nanView.unmount()
+
+    for (const [index, plan] of ['free plan', 'basic'].entries()) {
+      getUsage.mockResolvedValueOnce({ grok_billing: { period_type: 'none', plan }, grok_free_token_limit: 100, grok_local_usage_24h: local(50) })
+      const view = render(<AccountUsageCell account={grok(3030 + index)} />)
+      await waitFor(() => expect(bar('24h').dataset.utilization).toBe('50'))
+      view.unmount()
+    }
+
+    getUsage.mockResolvedValueOnce({ grok_billing: { period_type: 'none', plan: 'pro' }, grok_free_token_limit: 100, grok_local_usage_24h: local(50) })
+    const paidPlan = render(<AccountUsageCell account={grok(3035)} />)
+    expect(await screen.findByText('admin.accounts.usageWindow.grokBillingQuotaUnavailable')).toBeVisible()
+    expect(bars().some(item => item.dataset.label === '24h')).toBe(false)
+    paidPlan.unmount()
+
+    for (const [index, plan] of ['', 'unknown tier', 'free'].entries()) {
+      getUsage.mockResolvedValueOnce({ grok_billing: { period_type: 'none', plan }, grok_free_token_limit: 100, grok_local_usage_24h: local(50) })
+      const view = render(<AccountUsageCell account={grok(3036 + index)} />)
+      await waitFor(() => expect(bar('24h').dataset.utilization).toBe('50'))
+      view.unmount()
+    }
+
+    getUsage.mockResolvedValueOnce({ subscription_tier: 'SuperGrok', grok_billing: { period_type: 'weekly', usage_percent: 20, plan: 'SuperGrok' }, grok_retry_after_seconds: 30 })
+    const retry30 = render(<AccountUsageCell account={grok(3040)} />)
+    expect(await screen.findByText(/admin\.accounts\.usageWindow\.grokRetryAfter/)).toHaveTextContent('"time":"30s"')
+    retry30.unmount()
+
+    getUsage.mockResolvedValueOnce({ subscription_tier: 'SuperGrok', grok_billing: { period_type: 'weekly', usage_percent: 20, plan: 'SuperGrok' }, grok_retry_after_seconds: 61 })
+    const retry61 = render(<AccountUsageCell account={grok(3041)} />)
+    expect(await screen.findByText(/admin\.accounts\.usageWindow\.grokRetryAfter/)).toHaveTextContent('"time":"2m"')
+    retry61.unmount()
+
+    for (const [index, seconds] of [0, null].entries()) {
+      getUsage.mockResolvedValueOnce({ subscription_tier: 'SuperGrok', grok_billing: { period_type: 'weekly', usage_percent: 20, plan: 'SuperGrok' }, grok_retry_after_seconds: seconds })
+      const view = render(<AccountUsageCell account={grok(3042 + index)} />)
+      await waitFor(() => expect(bar('7d').dataset.utilization).toBe('20'))
+      expect(document.body).not.toHaveTextContent('grokRetryAfter')
+      view.unmount()
+    }
+
+    getUsage.mockResolvedValueOnce({ subscription_tier: 'free', grok_local_usage_24h: { tokens: 75 }, grok_free_token_limit: 0, grok_request_quota: { limit: 10, remaining: 15, reset_at: '2026-12-19T00:00:00Z' }, grok_token_quota: { limit: 20, remaining: -5, reset_unix: 1700000000 } })
+    const freeUnknown = render(<AccountUsageCell account={grok(3050)} />)
+    expect(await screen.findByText('admin.accounts.usageWindow.grokUnknown')).toBeVisible()
+    expect(bars()).toHaveLength(0)
+    freeUnknown.unmount()
+
+    getUsage.mockResolvedValueOnce({ subscription_tier: 'free', grok_local_usage_24h: { tokens: 75 }, grok_free_token_limit: 100 })
+    const freeBar = render(<AccountUsageCell account={grok(3051)} />)
+    await waitFor(() => expect(bar('24h').dataset.utilization).toBe('75'))
+    freeBar.unmount()
+
+    getUsage.mockResolvedValueOnce({ subscription_tier: 'pro', grok_billing: { period_type: 'monthly', usage_percent: 42, used_percent: 42, used_cents: 2500, monthly_limit_cents: 10000, monthly_limit: 0, prepaid_balance: 0, billing_period_end: 'bp', period_end: 'pe' } })
+    const monthly = render(<AccountUsageCell account={grok(3052)} />)
+    await waitFor(() => expect(bar('30d').dataset.utilization).toBe('42'))
+    expect(bar('30d').dataset.resetsAt).toBe('bp')
+    expect(bars().map(item => item.dataset.label)).toEqual(['30d'])
+    expect(document.body).not.toHaveTextContent('admin.accounts.usageWindow.grokPrepaid')
+    expect(document.body).not.toHaveTextContent('admin.accounts.usageWindow.grokUsed')
+    expect(document.body).not.toHaveTextContent('admin.accounts.usageWindow.grokUnknown')
+    monthly.unmount()
+
+    getUsage.mockResolvedValueOnce({ grok_billing: { period_type: 'weekly', usage_percent: 150, period_end: 'wend', monthly_limit_cents: null, used_percent: null, prepaid_balance: 1200, monthly_limit: 2000, monthly_used: 500 } })
+    const weekly = render(<AccountUsageCell account={grok(3053)} />)
+    await waitFor(() => expect(bar('7d').dataset.utilization).toBe('100'))
+    expect(bar('7d').dataset.resetsAt).toBe('wend')
+    expect(bars().map(item => item.dataset.label)).toEqual(['7d'])
+    expect(document.body).toHaveTextContent('admin.accounts.usageWindow.grokPrepaid $1.2K')
+    expect(document.body).toHaveTextContent('admin.accounts.usageWindow.grokUsed 500/2.0K')
+    weekly.unmount()
+
+    getUsage.mockResolvedValueOnce({ grok_billing: { period_type: 'monthly', used_percent: null, monthly_limit_cents: 1000, used_cents: 500, monthly_used: 5, prepaid_balance: null } })
+    const usedOnly = render(<AccountUsageCell account={grok(3054)} />)
+    await waitFor(() => expect(bar('30d').dataset.utilization).toBe('50'))
+    expect(bar('30d').dataset.resetsAt).toBe('')
+    expect(document.body).toHaveTextContent('admin.accounts.usageWindow.grokUsed 5.00/10.0')
+    expect(document.body).not.toHaveTextContent('admin.accounts.usageWindow.grokPrepaid')
+    usedOnly.unmount()
+
+    const freeCases = [
+      { grok_billing: { plan: 'grok-free', period_type: 'none' } },
+      { grok_billing: {}, grok_entitlement_status: 'basic' },
+      { grok_billing: {} },
+      { grok_billing: { usage_percent: 10 }, subscription_tier: 'free' },
+    ]
+    for (const [index, usage] of freeCases.entries()) {
+      getUsage.mockResolvedValueOnce({ ...usage, grok_free_token_limit: 100, grok_local_usage_24h: local(25) } as AccountUsageInfo)
+      const view = render(<AccountUsageCell account={grok(3055 + index)} />)
+      await waitFor(() => expect(bar('24h').dataset.utilization).toBe('25'))
+      view.unmount()
+    }
+
+    getUsage.mockResolvedValueOnce({ grok_billing: null, subscription_tier: 'premium', grok_free_token_limit: 100, grok_local_usage_24h: local(25) } as AccountUsageInfo)
+    const premium = render(<AccountUsageCell account={grok(3060)} />)
+    expect(await screen.findByText('admin.accounts.usageWindow.grokUnknown')).toBeVisible()
+    expect(bars().some(item => item.dataset.label === '24h')).toBe(false)
+    premium.unmount()
+
+    getUsage.mockResolvedValueOnce({ grok_billing: null, grok_request_quota: { limit: 10, remaining: 15, reset_at: '2026-12-19T00:00:00Z' }, grok_token_quota: { limit: 20, remaining: -5, reset_unix: 0 } })
+    const headers = render(<AccountUsageCell account={grok(3061)} />)
+    await waitFor(() => expect(bars()).toHaveLength(2))
+    expect(bars().map(item => [item.dataset.label, item.dataset.utilization, item.dataset.resetsAt])).toEqual([
+      ['admin.accounts.usageWindow.grokRequests', '100', '2026-12-19T00:00:00.000Z'],
+      ['admin.accounts.usageWindow.grokTokens', '0', '1970-01-01T00:00:00.000Z'],
+    ])
+    expect(document.body).not.toHaveTextContent('admin.accounts.usageWindow.grokUnknown')
+    expect(document.body).toHaveTextContent('10 / 10')
+    expect(document.body).toHaveTextContent('0 / 20')
+    headers.unmount()
+
+    getUsage.mockResolvedValueOnce({ grok_billing: { plan: 'free' }, grok_quota_snapshot_state: 'no_headers', error: 'quota failed', error_code: 'rate_limited', grok_retry_after_seconds: 30 })
+    const errored = render(<AccountUsageCell account={grok(3062)} />)
+    expect(await screen.findByText('admin.accounts.usageWindow.grokNoHeaders')).toBeVisible()
+    expect(document.body).toHaveTextContent('admin.accounts.rateLimited')
+    expect(await screen.findByText(/admin\.accounts\.usageWindow\.grokRetryAfter/)).toHaveTextContent('"time":"30s"')
+    errored.unmount()
+  })
+
+  it('registers legacy media listeners, lazy-loads mobile usage through the observer and falls back without IntersectionObserver', async () => {
+    const addListener = vi.fn()
+    const removeListener = vi.fn()
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addListener, removeListener }))
+    getUsage.mockResolvedValueOnce({ five_hour: { utilization: 10 } })
+    const desktop = render(<AccountUsageCell account={makeAccount({ id: 501, platform: 'openai', type: 'oauth' })} />)
+    await waitFor(() => expect(getUsage).toHaveBeenCalledWith(501))
+    expect(addListener).toHaveBeenCalledTimes(1)
+    desktop.unmount()
+    expect(removeListener).toHaveBeenCalledWith(expect.any(Function))
+
+    let mediaListener: ((event: MediaQueryListEvent) => void) | null = null
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: (_event: string, listener: (event: MediaQueryListEvent) => void) => { mediaListener = listener },
+      removeEventListener: vi.fn(),
+    }))
+    let observerCallback: IntersectionObserverCallback | null = null
+    const observe = vi.fn()
+    const disconnect = vi.fn()
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback: IntersectionObserverCallback) { observerCallback = callback }
+      observe = observe
+      disconnect = disconnect
+      unobserve = vi.fn()
+    })
+    getUsage.mockClear()
+    getUsage.mockResolvedValueOnce({ five_hour: { utilization: 20 } })
+    const observed = render(<AccountUsageCell account={makeAccount({ id: 502, platform: 'anthropic', type: 'oauth' })} />)
+    await act(async () => {})
+    expect(getUsage).not.toHaveBeenCalled()
+    expect(observe).toHaveBeenCalled()
+    await act(async () => { observerCallback!([{ isIntersecting: false } as IntersectionObserverEntry], {} as IntersectionObserver) })
+    expect(getUsage).not.toHaveBeenCalled()
+    await act(async () => { observerCallback!([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver) })
+    await waitFor(() => expect(getUsage).toHaveBeenCalledWith(502, 'passive', false))
+    expect(disconnect).toHaveBeenCalled()
+    observed.unmount()
+
+    getUsage.mockClear()
+    getUsage.mockResolvedValueOnce({ five_hour: { utilization: 30 } })
+    const media = render(<AccountUsageCell account={makeAccount({ id: 503, platform: 'anthropic', type: 'oauth' })} />)
+    await act(async () => {})
+    expect(getUsage).not.toHaveBeenCalled()
+    await act(async () => { mediaListener!({ matches: true } as MediaQueryListEvent) })
+    await waitFor(() => expect(getUsage).toHaveBeenCalledWith(503, 'passive', false))
+    media.unmount()
+
+    vi.stubGlobal('IntersectionObserver', undefined)
+    getUsage.mockClear()
+    getUsage.mockResolvedValueOnce({ five_hour: { utilization: 40 } })
+    render(<AccountUsageCell account={makeAccount({ id: 504, platform: 'anthropic', type: 'oauth' })} />)
+    await waitFor(() => expect(getUsage).toHaveBeenCalledWith(504, 'passive', false))
   })
 })

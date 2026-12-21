@@ -791,3 +791,31 @@ describe('PurchasePage Vue recovery, JSAPI and checkout tabs parity', () => {
     ready.unmount()
   }, 15_000)
 })
+
+describe('PaymentView subscription refresh catch paths and Stripe popup', () => {
+  it('swallows subscription refresh failures after payment success and done', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    try {
+      const fetchSubs = vi.spyOn(useSubscriptionStore.getState(), 'fetchActiveSubscriptions').mockRejectedValue(new Error('refresh failed'))
+      const snapshot = { orderId: 321, amount: 66, qrCode: 'qr-code', expiresAt: '2099-01-01T00:10:00.000Z', paymentType: 'wxpay', payUrl: '', outTradeNo: 'out-321', clientSecret: '', intentId: '', currency: 'CNY', countryCode: '', paymentEnv: '', payAmount: 66, orderType: 'subscription', paymentMode: 'qrcode', resumeToken: 'resume-321', createdAt: Date.now() }
+      localStorage.setItem('payment.recovery.current', JSON.stringify(snapshot))
+      vi.mocked(paymentAPI.getCheckoutInfo).mockResolvedValue({ data: { ...checkout, plans: [confirmPlan()] } } as never)
+      vi.mocked(paymentAPI.getOrder).mockResolvedValue({ data: { id: 321, status: 'COMPLETED', out_trade_no: 'out-321', amount: 66, pay_amount: 66, currency: 'CNY' } } as never)
+      const first = mount()
+      await screen.findByRole('button', { name: 'payment.qr.cancelOrder' })
+      fetchSubs.mockClear()
+      toast.mockClear()
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
+      await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/payment/result?order_id=321'))
+      expect(fetchSubs).toHaveBeenCalledWith(true)
+      expect(toast).not.toHaveBeenCalledWith('error', expect.anything())
+      fireEvent.click(await screen.findByRole('button', { name: 'common.confirm' }))
+      await waitFor(() => expect(fetchSubs).toHaveBeenCalledTimes(2))
+      expect(fetchSubs).toHaveBeenLastCalledWith(true)
+      expect(toast).not.toHaveBeenCalledWith('error', expect.anything())
+      first.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
+  }, 15_000)
+})

@@ -37,7 +37,20 @@ export default function PaymentResultPage() {
   })
   const context = { snapshot, resumeToken, routeOrderId, routeOutTradeNo, legacy, params }
   const queryKey = ['payment', 'result', resumeToken, routeOrderId, routeOutTradeNo, legacy, params.toString()]
-  const orderQuery = useQuery({ queryKey, staleTime: 0, queryFn: () => resolveOrder(context) })
+  const resultIdentity = queryKey.join('|')
+  const lastOrder = useRef<ResolvedOrder | null>(null)
+  const lastIdentity = useRef(resultIdentity)
+  const orderQuery = useQuery({ queryKey, staleTime: 0, queryFn: async () => {
+    if (lastIdentity.current !== resultIdentity) { lastIdentity.current = resultIdentity; lastOrder.current = null }
+    const resolved = await resolveOrder(context)
+    // A null poll result is transient while an order is still pending; keep the
+    // last observed payload so polling continues until a terminal status arrives.
+    if (!resolved.order && !resolved.returnInfo && lastOrder.current && PENDING.has(String(lastOrder.current.status || '').toUpperCase())) {
+      return { order: lastOrder.current, returnInfo: null }
+    }
+    if (resolved.order) lastOrder.current = resolved.order
+    return resolved
+  } })
   const order = orderQuery.data?.order ?? null
   const returnInfo = orderQuery.data?.returnInfo ?? null
   const currency = normalizePaymentCurrency(order && 'currency' in order ? order.currency || snapshot?.currency : snapshot?.currency)
@@ -47,7 +60,6 @@ export default function PaymentResultPage() {
 
   const pending = !!order && PENDING.has(String(order.status || '').toUpperCase())
   const refetchOrder = orderQuery.refetch
-  const resultIdentity = queryKey.join('|')
   const refreshOnce = useCallback((resolved: ResolvedOrder | null) => {
     if (!resolved || refreshed.current || resolved.status !== 'COMPLETED' || ('order_type' in resolved && resolved.order_type !== 'balance')) return
     refreshed.current = true
@@ -104,7 +116,7 @@ export default function PaymentResultPage() {
       {'payment_type' in order && order.payment_type && <Row label={t('payment.orders.paymentMethod')} value={t(paymentMethodI18nKey(order.payment_type), { defaultValue: order.payment_type })} />}
       <Row label={t('payment.orders.status')} value={<OrderStatusBadge status={order.status.toUpperCase() as OrderStatus} />} />
     </div>}
-    {!order && returnInfo && <div className="surface-subcard space-y-3 p-4 text-sm"><Row label={t('payment.orders.orderId')} value={returnInfo.outTradeNo} /><Row label={t('payment.orders.payAmount')} value={formatPaymentAmount(Number(returnInfo.money) || 0, currency, i18n.language)} />{returnInfo.type && <Row label={t('payment.orders.paymentMethod')} value={t(paymentMethodI18nKey(returnInfo.type), { defaultValue: returnInfo.type })} />}</div>}
+    {!order && returnInfo && <div className="surface-subcard space-y-3 p-4 text-sm">{returnInfo.outTradeNo && <Row label={t('payment.orders.orderId')} value={returnInfo.outTradeNo} />}{returnInfo.money && <Row label={t('payment.orders.payAmount')} value={formatPaymentAmount(Number(returnInfo.money) || 0, currency, i18n.language)} />}{returnInfo.type && <Row label={t('payment.orders.paymentMethod')} value={t(paymentMethodI18nKey(returnInfo.type), { defaultValue: returnInfo.type })} />}</div>}
     <div className="flex flex-col gap-3 sm:flex-row"><Button variant="secondary" className="flex-1" onClick={() => navigate('/purchase')}>{t('payment.result.backToRecharge')}</Button><Button className="flex-1" onClick={() => navigate('/orders')}>{t('payment.result.viewOrders')}</Button></div>
   </section></main>
 }
@@ -118,16 +130,19 @@ async function resolveOrder(context: { snapshot: PaymentRecoverySnapshot | null;
   let resumeFailed = false
   if (resumeToken) {
     try { order = (await paymentAPI.resolveOrderPublicByResumeToken(resumeToken)).data } catch { resumeFailed = true; if (routeOrderId > 0) orderId = routeOrderId }
+  } else if (routeOrderId > 0) {
+    orderId = routeOrderId
   }
   if (!order && orderId && (!resumeToken || routeOrderId > 0)) {
     try { order = (await paymentAPI.getOrder(orderId)).data } catch { /* try legacy fallback */ }
   }
-  const publicOutTradeNo = !!outTradeNo && (!!legacy || routeOrderId > 0 || orderId > 0)
+  const hasLegacy = legacy.trim() !== ''
+  const publicOutTradeNo = !!outTradeNo && (hasLegacy || routeOrderId > 0 || orderId > 0)
   if (!order && publicOutTradeNo && (!resumeToken || resumeFailed)) {
     try { order = (await paymentAPI.verifyOrder(outTradeNo)).data } catch {
       try { order = (await paymentAPI.verifyOrderPublic(outTradeNo)).data } catch { order = null }
     }
   }
-  if (!order && !orderId && outTradeNo && legacy) return { order: null, returnInfo: { outTradeNo, money: params.get('money') || '', type: params.get('type') || '', tradeStatus: legacy } }
+  if (!order && !orderId && outTradeNo && hasLegacy) return { order: null, returnInfo: { outTradeNo, money: params.get('money') || '', type: params.get('type') || '', tradeStatus: legacy } }
   return { order, returnInfo: null }
 }

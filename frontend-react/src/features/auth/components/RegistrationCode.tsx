@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { validateInvitationCode, validatePromoCode } from '@/api/auth'
 import { Icon } from '@/components/common/Icon'
@@ -19,30 +19,50 @@ const promoErrors: Record<string, string> = {
 export function useRegistrationCode(kind: 'invitation' | 'promo', raw: string, enabled: boolean) {
   const code = enabled ? raw.trim() : ''
   const [result, setResult] = useState<Result | null>(null)
-  useEffect(() => {
-    setResult(null)
-    if (!code) return
-    let active = true
-    const failure = kind === 'promo' ? 'auth.promoCodeInvalid' : 'auth.invitationCodeInvalid'
-    async function check() {
-      try {
-        if (kind === 'promo') {
-          const reply = await validatePromoCode(code)
-          if (active) setResult({ value: code, valid: reply.valid, bonus: reply.bonus_amount,
-            message: reply.valid ? '' : promoErrors[reply.error_code || ''] || failure })
-        } else {
-          const reply = await validateInvitationCode(code)
-          if (active) setResult({ value: code, valid: reply.valid, message: reply.valid ? '' : failure })
-        }
-      } catch {
-        if (active) setResult({ value: code, valid: false, message: failure })
+  const [inflight, setInflight] = useState(false)
+  const requestId = useRef(0)
+  const timer = useRef<number | undefined>(undefined)
+  const failure = kind === 'promo' ? 'auth.promoCodeInvalid' : 'auth.invitationCodeInvalid'
+  const validate = useCallback(async (value: string): Promise<Result> => {
+    if (timer.current !== undefined) { window.clearTimeout(timer.current); timer.current = undefined }
+    const id = ++requestId.current
+    setInflight(true)
+    let next: Result
+    try {
+      if (kind === 'promo') {
+        const reply = await validatePromoCode(value)
+        next = { value, valid: reply.valid, bonus: reply.bonus_amount,
+          message: reply.valid ? '' : promoErrors[reply.error_code || ''] || failure }
+      } else {
+        const reply = await validateInvitationCode(value)
+        next = { value, valid: reply.valid, message: reply.valid ? '' : failure }
       }
+    } catch {
+      next = { value, valid: false, message: failure }
     }
-    const timer = window.setTimeout(() => void check(), 500)
-    return () => { active = false; window.clearTimeout(timer) }
-  }, [code, kind])
+    if (id === requestId.current) { setResult(next); setInflight(false) }
+    return next
+  }, [kind, failure])
+  useEffect(() => {
+    requestId.current++
+    setResult(null)
+    setInflight(false)
+    if (!code) return
+    timer.current = window.setTimeout(() => { timer.current = undefined; void validate(code) }, 500)
+    return () => {
+      requestId.current++
+      if (timer.current !== undefined) { window.clearTimeout(timer.current); timer.current = undefined }
+    }
+  }, [code, validate])
   const current = result?.value === code ? result : null
-  return { checking: !!code && !current, valid: !!current?.valid, error: current?.message || '', bonus: current?.bonus }
+  return {
+    checking: !!code && !current,
+    inflight,
+    valid: !!current?.valid,
+    error: current?.message || '',
+    bonus: current?.bonus,
+    validate: () => (code ? validate(code) : Promise.resolve(null)),
+  }
 }
 
 export function RegistrationCode({ kind, value, onChange, disabled, state, requiredError }: {

@@ -537,7 +537,7 @@ export default function PaymentProviderDialog(props: Props) {
 
 
     const $expose = { reset, loadProvider }
-    return { t, emit, handleSave, form, onKeyChange, toggleType, isTypeSelected, addEasyPayCustomMethod, easyPayCustomMethods, removeEasyPayCustomMethod, config, visibleFields, defaultBaseUrl, getLimitVal, setLimitVal, limitPlaceholder, paymentModeOptions, supportsPaymentMode, availableTypes, paymentGuide, resolvedFields, notifyBaseUrl, callbackPaths, returnBaseUrl, providerWebhookHint, providerWebhookUrl, limitsExpanded, limitableTypes, $expose }
+    return { t, emit, handleSave, form, onKeyChange, toggleType, isTypeSelected, addEasyPayCustomMethod, easyPayCustomMethods, removeEasyPayCustomMethod, config, limits, visibleFields, defaultBaseUrl, getLimitVal, setLimitVal, limitPlaceholder, paymentModeOptions, supportsPaymentMode, availableTypes, paymentGuide, resolvedFields, notifyBaseUrl, callbackPaths, returnBaseUrl, providerWebhookHint, providerWebhookUrl, limitsExpanded, limitableTypes, $expose }
   }, props)
   const { t, emit, handleSave, form, onKeyChange, toggleType, isTypeSelected, addEasyPayCustomMethod, easyPayCustomMethods, removeEasyPayCustomMethod, config, visibleFields, defaultBaseUrl, getLimitVal, setLimitVal, limitPlaceholder, paymentModeOptions, supportsPaymentMode, availableTypes, paymentGuide, resolvedFields, notifyBaseUrl, callbackPaths, returnBaseUrl, providerWebhookHint, providerWebhookUrl, limitsExpanded, limitableTypes } = $s
   useImperativeHandle((props as any).ref, () => $s.$expose, [$s.$expose])

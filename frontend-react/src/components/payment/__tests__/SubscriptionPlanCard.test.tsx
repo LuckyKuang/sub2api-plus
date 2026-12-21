@@ -125,6 +125,9 @@ describe('SubscriptionPlanCard limits and typography', () => {
   it.each([
     [2, 'hour', '/ 2days'],
     [24, 'hours', '/ 24days'],
+    [1, 'year', '/ 1days'],
+    [365, 'unknown', '/ 365days'],
+    [30, '', '/ 30days'],
   ])('uses the billing-compatible day fallback for %s %s', (validity_days, validity_unit, expected) => {
     const { container } = mountPlanCard('openai', { validity_days, validity_unit })
     expect(container.querySelector('.plan-price .text-\\[11px\\].surface-muted')!.textContent).toBe(expected)

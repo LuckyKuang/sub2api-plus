@@ -3,10 +3,10 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button, Checkbox, Input } from '@/components/common'
 import { apiClient } from '@/api/client'
-import { exchangePendingOAuthCompletion, login2FA, prepareOAuthBindAccessTokenCookie, getPublicSettings, getOAuthCompletionKind, isOAuthLoginCompletion, resolveWeChatOAuthStartStrict, hasExplicitWeChatOAuthCapabilities, createPendingLinuxDoOAuthAccount, createPendingOIDCOAuthAccount, createPendingWeChatOAuthAccount, createPendingDingTalkOAuthAccount, type PendingOAuthExchangeResponse } from '@/api/auth'
+import { exchangePendingOAuthCompletion, prepareOAuthBindAccessTokenCookie, getPublicSettings, getOAuthCompletionKind, isOAuthLoginCompletion, resolveWeChatOAuthStartStrict, hasExplicitWeChatOAuthCapabilities, createPendingLinuxDoOAuthAccount, createPendingOIDCOAuthAccount, createPendingWeChatOAuthAccount, createPendingDingTalkOAuthAccount, type PendingOAuthExchangeResponse } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
-import type { PublicSettings } from '@/types'
+import type { AuthResponse, PublicSettings } from '@/types'
 import { clearAllAffiliateReferralCodes, loadOAuthAffiliateCode, oauthAffiliatePayload } from '@/utils/oauthAffiliate'
 import { AuthLayout } from '@/components/layout/AuthLayout'
 import { PasswordInput } from '@/features/auth/components/PasswordInput'
@@ -188,7 +188,8 @@ export function PendingOAuthPage({ provider }: PendingOAuthPageProps) {
     const current = requestId.current
     submitting.current = true
     setBusy(true)
-    try { const result = await login2FA({ temp_token: totpToken, totp_code: totpCode }); if (active.current && current === requestId.current) await finish(result, redirect) }
+    // Bypass login2FA: it persists tokens to localStorage before returning, which would write after unmount.
+    try { const { data: result } = await apiClient.post<AuthResponse>('/auth/login/2fa', { temp_token: totpToken, totp_code: totpCode }); if (active.current && current === requestId.current) await finish(result, redirect) }
     catch (err) { if (active.current && current === requestId.current) setTotpError(requestMessage(err, t('auth.loginFailed'))) } finally { submitting.current = false; if (active.current && current === requestId.current) setBusy(false) }
   }
   const bindCurrent = async () => {

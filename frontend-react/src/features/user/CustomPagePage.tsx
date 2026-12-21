@@ -5,11 +5,12 @@ import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
+import { useAdminSettingsStore } from '@/stores/adminSettings'
+import { usePortalArea } from '@/composables/usePortalArea'
 import { buildApiUrl } from '@/api/client'
 import { buildEmbeddedUrl, detectTheme } from '@/utils/embedded-url'
 import { getLocale } from '@/i18n'
 import type { CustomMenuItem } from '@/types'
-import { Button } from '@/components/common/primitives'
 import { Icon } from '@/components/common/Icon'
 
 interface TocItem { id: string; text: string; level: number }
@@ -24,9 +25,12 @@ export default function CustomPagePage() {
   const { id = '' } = useParams()
   const { t } = useTranslation()
   const settings = useAppStore(state => state.cachedPublicSettings)
+  const publicSettingsLoaded = useAppStore(state => state.publicSettingsLoaded)
   const fetchSettings = useAppStore(state => state.fetchPublicSettings)
   const user = useAuthStore(state => state.user)
   const token = useAuthStore(state => state.token)
+  const portalArea = usePortalArea()
+  const adminMenuItems = useAdminSettingsStore(state => state.customMenuItems)
   const [loading, setLoading] = useState(false)
   const [theme, setTheme] = useState(detectTheme)
   const [html, setHtml] = useState('')
@@ -34,6 +38,7 @@ export default function CustomPagePage() {
   const [tocVisible, setTocVisible] = useState(() => window.innerWidth > 768)
   const [activeHeading, setActiveHeading] = useState('')
   const [copiedBlock, setCopiedBlock] = useState<number | null>(null)
+  const [copyFailedBlock, setCopyFailedBlock] = useState<number | null>(null)
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null)
   const suppressClick = useRef(false)
   const shell = useRef<HTMLDivElement>(null)
@@ -41,12 +46,15 @@ export default function CustomPagePage() {
   const content = useRef<HTMLDivElement>(null)
   const drag = useRef<{ pointerId: number; startX: number; startY: number; x: number; y: number; moved: boolean } | null>(null)
   const copyTimer = useRef<number | undefined>(undefined)
-  const item: CustomMenuItem | null = settings?.custom_menu_items?.find(entry => entry.id === id && entry.visibility !== 'admin') ?? null
+  const userItem = settings?.custom_menu_items?.find(entry => entry.id === id && entry.visibility !== 'admin') ?? null
+  const item: CustomMenuItem | null = userItem ?? (portalArea === 'admin'
+    ? adminMenuItems.find(entry => entry.id === id && entry.visibility === 'admin') ?? null
+    : null)
   const slug = item?.page_slug || (item?.url.startsWith('md:') ? item.url.slice(3) : '')
   const embeddedUrl = item && !slug ? buildEmbeddedUrl(item.url, user?.id, token, theme, getLocale()) : ''
   const validUrl = embeddedUrl.startsWith('https://') || embeddedUrl.startsWith('http://')
 
-  useEffect(() => { if (!settings) void fetchSettings() }, [settings, fetchSettings])
+  useEffect(() => { if (!publicSettingsLoaded) void fetchSettings() }, [publicSettingsLoaded, fetchSettings])
   useEffect(() => {
     const observer = new MutationObserver(() => setTheme(detectTheme()))
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
@@ -67,16 +75,16 @@ export default function CustomPagePage() {
         raw = raw.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (match, alt: string, src: string) => {
           const trimmed = src.trim()
           if (!trimmed || /^[a-z][a-z0-9+.-]*:/i.test(trimmed) || trimmed.startsWith('//') || trimmed.startsWith('/')) return match
-          const [path] = trimmed.split(/([?#].*)/, 2)
+          const [pathPart, suffix = ''] = trimmed.split(/([?#].*)/, 2)
           const segments: string[] = []
-          for (const part of path.split('/')) {
+          for (const part of pathPart.split('/')) {
             if (!part || part === '.') continue
             if (part === '..') { if (segments.length) segments.pop(); continue }
             if (part.includes('\\')) return match
             segments.push(part)
           }
-          const encoded = segments.map(encodeURIComponent).join('/')
-          return `![${alt}](${buildApiUrl(`/pages/${encodeURIComponent(slug)}/images/${encoded}`)})`
+          const encoded = segments.map(part => encodeURIComponent(part)).join('/')
+          return `![${alt}](${buildApiUrl(`/pages/${encodeURIComponent(slug)}/images/${encoded}${suffix}`)})`
         })
         const parsed = DOMPurify.sanitize(marked.parse(raw) as string, { ADD_TAGS: ['iframe'], ADD_ATTR: ['allowfullscreen', 'frameborder', 'src'] })
         const safeDocument = new DOMParser().parseFromString(parsed, 'text/html')
@@ -96,7 +104,7 @@ export default function CustomPagePage() {
         })
         if (current) { setHtml(withIds); setToc(headings) }
       } catch (error) {
-        if (current && (error as Error).name !== 'AbortError') setHtml(`<p class="text-red-500">${t('common.error')}</p>`)
+        if (current && (error as Error).name !== 'AbortError') setHtml('<p class="text-red-500">Failed to load page</p>')
       } finally { if (current) setLoading(false) }
     }
     void load()
@@ -108,21 +116,34 @@ export default function CustomPagePage() {
     const target = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-copy-code]')
     if (!target || !content.current) return
     const index = Number(target.dataset.copyCode)
-    const code = content.current.querySelectorAll('pre')[index]?.textContent || ''
-    try { await navigator.clipboard.writeText(code); setCopiedBlock(index); window.clearTimeout(copyTimer.current); copyTimer.current = window.setTimeout(() => setCopiedBlock(null), 2000) } catch { setCopiedBlock(null) }
+    const pre = content.current.querySelectorAll('pre')[index]
+    const code = pre?.querySelector('code')?.textContent ?? pre?.textContent?.replace(/copy.*$/i, '') ?? ''
+    window.clearTimeout(copyTimer.current)
+    try {
+      await navigator.clipboard.writeText(code)
+      setCopyFailedBlock(null); setCopiedBlock(index)
+      copyTimer.current = window.setTimeout(() => setCopiedBlock(null), 2000)
+    } catch {
+      setCopiedBlock(null); setCopyFailedBlock(index)
+      copyTimer.current = window.setTimeout(() => setCopyFailedBlock(null), 2000)
+    }
   }
   const renderMarkdown = useMemo(() => {
     if (!html) return null
     const doc = new DOMParser().parseFromString(html, 'text/html')
     doc.querySelectorAll('pre').forEach((pre, index) => {
-      const button = doc.createElement('button'); button.type = 'button'; button.dataset.copyCode = String(index); button.className = 'copy-btn'; button.textContent = index === copiedBlock ? t('customPage.copiedCode') : t('customPage.copyCode'); pre.appendChild(button)
+      const button = doc.createElement('button'); button.type = 'button'; button.dataset.copyCode = String(index); button.className = 'copy-btn'
+      button.textContent = index === copiedBlock ? t('customPage.copiedCode') : index === copyFailedBlock ? t('customPage.copyCodeFailed') : t('customPage.copyCode')
+      pre.appendChild(button)
     })
     return doc.body.innerHTML
-  }, [html, copiedBlock, t])
+  }, [html, copiedBlock, copyFailedBlock, t])
   const scrollTo = (headingId: string) => {
     const element = content.current?.querySelector<HTMLElement>(`#${CSS.escape(headingId)}`)
-    element?.scrollIntoView({ behavior: 'smooth', block: 'start' }); setActiveHeading(headingId)
-    if (window.innerWidth <= 640) setTocVisible(false)
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth', block: 'start' }); setActiveHeading(headingId)
+      if (window.innerWidth <= 640) setTocVisible(false)
+    }
   }
   const startDrag = (event: ReactPointerEvent<HTMLAnchorElement>) => {
     if (event.button !== 0 || !event.isPrimary || !button.current) return
@@ -181,8 +202,18 @@ export default function CustomPagePage() {
     </div>
   </Workspace>
   if (slug) return <Workspace><div className="relative flex h-full overflow-hidden">
-    {tocVisible && <aside className="flex h-full w-[min(240px,30%)] min-w-40 max-w-[280px] flex-col overflow-hidden border-r border-[var(--surface-edge)] surface-soft max-[640px]:absolute max-[640px]:inset-y-0 max-[640px]:left-0 max-[640px]:z-20 max-[640px]:w-[70%] max-[640px]:max-w-[240px] max-[640px]:shadow-lg"><div className="flex items-center justify-between p-3"><span className="text-sm font-medium">{t('customPage.tableOfContents')}</span><Button size="sm" variant="ghost" onClick={() => setTocVisible(false)} aria-label={t('common.close')}>×</Button></div><nav className="overflow-y-auto p-2">{toc.map(heading => <a key={heading.id} href={`#${heading.id}`} className={`block rounded-lg px-2 py-1.5 text-sm hover:surface-hover ${activeHeading === heading.id ? 'surface-selected' : 'surface-muted'}`} style={{ paddingLeft: `${(heading.level - 1) * 12 + 8}px` }} onClick={event => { event.preventDefault(); scrollTo(heading.id) }}>{heading.text}</a>)}</nav></aside>}
-    {!tocVisible && toc.length > 0 && <Button variant="secondary" size="sm" className="absolute left-2 top-2 z-10" onClick={() => setTocVisible(true)}>{t('customPage.tableOfContents')}</Button>}
+    <aside className="toc-sidebar flex h-full w-[min(240px,30%)] min-w-40 max-w-[280px] flex-col overflow-hidden border-r border-[var(--surface-edge)] surface-soft max-[640px]:absolute max-[640px]:inset-y-0 max-[640px]:left-0 max-[640px]:z-20 max-[640px]:w-[70%] max-[640px]:max-w-[240px] max-[640px]:shadow-lg"
+      style={tocVisible ? undefined : { display: 'none' }}>
+      <div className="flex items-center justify-between p-3">
+        <span className="text-sm font-medium">{t('customPage.tableOfContents')}</span>
+        <button type="button" className="toc-close-btn p-1" onClick={() => setTocVisible(false)} aria-label={t('common.close')}>×</button>
+      </div>
+      <nav className="toc-nav overflow-y-auto p-2">{toc.map(heading => <a key={heading.id} href={`#${heading.id}`}
+        className={`toc-item toc-level-${heading.level} block rounded-lg px-2 py-1.5 text-sm hover:surface-hover ${activeHeading === heading.id ? 'toc-active surface-selected' : 'surface-muted'}`}
+        style={{ paddingLeft: `${(heading.level - 1) * 12 + 8}px` }}
+        onClick={event => { event.preventDefault(); scrollTo(heading.id) }}>{heading.text}</a>)}</nav>
+    </aside>
+    {toc.length > 0 && <button type="button" className="toc-toggle-btn absolute left-2 top-2 z-10" style={tocVisible ? { display: 'none' } : undefined} onClick={() => setTocVisible(true)}>{t('customPage.tableOfContents')}</button>}
     <div ref={content} className="markdown-page-content min-w-0 flex-1 overflow-auto p-6 md:p-10" onScroll={() => {
       if (!content.current) return
       const top = content.current.getBoundingClientRect().top

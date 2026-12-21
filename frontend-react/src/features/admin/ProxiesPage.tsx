@@ -147,7 +147,6 @@ export default function ProxiesView() {
       isSelected,
       select,
       deselect,
-      clear: clearSelectedProxies,
       removeMany: removeSelectedProxies,
       toggleVisible,
       batchUpdate

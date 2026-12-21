@@ -38,10 +38,12 @@ export default function MonitorStaticTable({ columns, rows, tableClassName, view
       const paddingLeft = parseFloat(css.paddingLeft) || 0
       const paddingRight = parseFloat(css.paddingRight) || 0
       const authoredMaxHeight = element.style.maxHeight || css.getPropertyValue('--record-table-max-height').trim()
-      const frame: CSSProperties = geometry?.frame ?? {
-        flex: css.flex, maxHeight: authoredMaxHeight || (css.maxHeight === 'none' ? undefined : css.maxHeight),
-        margin: css.margin, paddingTop: css.paddingTop,
-      }
+      const frame: CSSProperties = geometry
+        ? { ...geometry.frame, maxHeight: authoredMaxHeight || geometry.frame.maxHeight }
+        : {
+            flex: css.flex, maxHeight: authoredMaxHeight || (css.maxHeight === 'none' ? undefined : css.maxHeight),
+            margin: css.margin, paddingTop: css.paddingTop,
+          }
       const next: Geometry = {
         frame, left: element.clientLeft + paddingLeft,
         width: element.clientWidth - paddingLeft - paddingRight, tableWidth, height,

@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   cliGet: vi.fn(), cliUpdate: vi.fn(), runtime: vi.fn(),
   eligibilityGet: vi.fn(), eligibilityUpdate: vi.fn(),
   error: vi.fn(), success: vi.fn(), warning: vi.fn(),
+  webSearch: vi.fn(), tlsList: vi.fn(),
 }))
 
 import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
@@ -20,8 +21,8 @@ vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ isSimpleMode: false }) 
 vi.mock('@/api/admin', () => ({ adminAPI: {
   accounts: { update: mocks.update, getById: mocks.get, syncUpstreamModels: mocks.sync, checkMixedChannelRisk: mocks.risk,
     getGrokMediaEligibility: mocks.eligibilityGet, updateGrokMediaEligibility: mocks.eligibilityUpdate },
-  settings: { getWebSearchEmulationConfig: vi.fn().mockResolvedValue({ enabled: true, providers: ['anthropic', 'openai'] }), getSettings: vi.fn().mockResolvedValue({}) },
-  tlsFingerprintProfiles: { list: vi.fn().mockResolvedValue([]) },
+  settings: { getWebSearchEmulationConfig: mocks.webSearch, getSettings: vi.fn().mockResolvedValue({}) },
+  tlsFingerprintProfiles: { list: mocks.tlsList },
 } }))
 vi.mock('@/api/admin/accounts', () => ({ default: { syncUpstreamModels: mocks.sync, syncUpstreamModelsPreview: vi.fn() }, accountsAPI: { syncUpstreamModels: mocks.sync, syncUpstreamModelsPreview: vi.fn() }, getAntigravityDefaultModelMapping: vi.fn() }))
 vi.mock('@/api/admin/codexCli', () => ({ getCodexCLIAccount: mocks.cliGet, updateCodexCLIAccount: mocks.cliUpdate }))
@@ -90,6 +91,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.spyOn(i18next, 't').mockImplementation(((key: string) => key) as any)
   mocks.risk.mockResolvedValue({ has_risk: false })
+  mocks.webSearch.mockResolvedValue({ enabled: true, providers: ['anthropic', 'openai'] })
+  mocks.tlsList.mockResolvedValue([])
   mocks.get.mockImplementation(async id => currentAccount?.id === id ? currentAccount : account({ id }))
   mocks.sync.mockResolvedValue({ models: [], discovery_source: 'upstream' })
   mocks.update.mockImplementation(async (id, payload) => ({ ...account({ id }), ...payload }))
@@ -112,9 +115,9 @@ export const oauthAccount = () => account({ type: 'oauth', credentials: { access
 export const owner = 'c'.repeat(64)
 export const cliView = () => ({ enabled: false, config_toml: 'sandbox_mode = "danger-full-access"\napproval_policy = "never"\n', auth: { auth_mode: 'chatgpt', tokens: { account_id: 'team-a' } }, auth_status: { has_access_token: true, has_refresh_token: true }, expected_owner: owner, oauth_credential_owner: owner })
 export function deferred<T>() { let resolve!: (v: T) => void; let reject!: (v: unknown) => void; const promise = new Promise<T>((a, b) => { resolve = a; reject = b }); return { promise, resolve, reject } }
-export function modal(value: Account = account(), groups: any[] = []) {
+export function modal(value: Account = account(), groups: any[] = [], onUpdated?: (...args: any[]) => void) {
   currentAccount = value
-  return render(<EditAccountModal show account={value} proxies={[]} groups={groups} onClose={vi.fn()} />, { wrapper })
+  return render(<EditAccountModal show account={value} proxies={[]} groups={groups} onClose={vi.fn()} onUpdated={onUpdated} />, { wrapper })
 }
 export async function rerenderModal(view: ReturnType<typeof modal>, value: Account, show = true) {
   currentAccount = value

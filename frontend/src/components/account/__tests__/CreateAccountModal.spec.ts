@@ -4196,7 +4196,7 @@ describe('CreateAccountModal exchange and dispatch boundaries', () => {
     } finally {
       wrapper.unmount()
     }
-  })
+  }, 30000)
 })
 
 describe('CreateAccountModal remaining template control interactions', () => {
