@@ -68337,15 +68337,16 @@
         {
           "caseId": "992c3e1f6a98ea221725",
           "file": "frontend-react/src/features/user/__tests__/AffiliateViewPage.test.tsx",
-          "sha256": "6e589759f8f30f51ba81ae2b5b5581aa2f06e1d20bc198f667d1badeb47175be"
+          "sha256": "ec0364f07753c4c768bfea6bc829986f57687cc1b282033ce931f2033e4b1e28"
         }
       ],
       "scenario": "AffiliateViewPage error recovery > shows a retryable error and reloads the affiliate workspace",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "React frontend-react/src/features/user/__tests__/AffiliateViewPage.test.tsx case 'AffiliateViewPage error recovery > shows a retryable error and reloads the affiliate workspace'.",
         "Assertions: expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load affiliate data') | expect(await screen.findByText('AFF123')).toBeInTheDocument() | await waitFor(() => expect(mocks.detail).toHaveBeenCalledTimes(2)) | expect(mocks.transfer).not.toHaveBeenCalled()",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -85632,7 +85633,7 @@
       "source": {
         "caseId": "680e341658c2fdfcd120",
         "file": "frontend/src/components/account/__tests__/AccountUsageCell.behaviors.spec.ts",
-        "sha256": "1a3a24197defbbb385e37790eb627c2940414b3e4ff98720f236d6d122435dcc"
+        "sha256": "90adb6b92559777228e81e7ef46f15c2dd0bca5baced65f7baee8b0bd5167aeb"
       },
       "targets": [
         {
@@ -85728,7 +85729,7 @@
       "source": {
         "caseId": "440ec394be2035226fab",
         "file": "frontend/src/components/account/__tests__/AccountUsageCell.behaviors.spec.ts",
-        "sha256": "1a3a24197defbbb385e37790eb627c2940414b3e4ff98720f236d6d122435dcc"
+        "sha256": "90adb6b92559777228e81e7ef46f15c2dd0bca5baced65f7baee8b0bd5167aeb"
       },
       "targets": [
         {
@@ -85754,7 +85755,7 @@
       "source": {
         "caseId": "52e2c7a1f4ba3f2418d9",
         "file": "frontend/src/components/account/__tests__/AccountUsageCell.behaviors.spec.ts",
-        "sha256": "1a3a24197defbbb385e37790eb627c2940414b3e4ff98720f236d6d122435dcc"
+        "sha256": "90adb6b92559777228e81e7ef46f15c2dd0bca5baced65f7baee8b0bd5167aeb"
       },
       "targets": [
         {
@@ -122967,15 +122968,16 @@
         {
           "caseId": "fd9d9effe63df1ae1b41",
           "file": "frontend-react/src/features/payment/__tests__/SubscriptionsPage.spec.tsx",
-          "sha256": "253973d2a8eee65b2d89e2d74d2e0f32ac3eb24b7d90ade276d07e0067bc0532"
+          "sha256": "5e4bcf34996350ed0709f2f8366b10895597ebd755539299b119820f7ca50fc1"
         }
       ],
       "scenario": "subscription history > lists expired subscriptions below current cards without usage or renewal controls",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "frontend/src/views/user/__tests__/SubscriptionsView.spec.ts case 'subscription history > lists expired subscriptions below current cards without usage or renewal controls' (declared ' it('lists expired subscriptions below current cards without usage or renewal controls', async () => { const expiresAt = '2026-03-15T12:00:00Z' const limited = ', lines 98-132); assertions: expect(cards.map(card => card.get('h3').text())).toEqual(['Group #1', 'Group #2']) | expect(cards[0].text()).toContain('userSubscriptions.unlimited') | expect(cards[0].find('button').exists()).toBe(true) | expect(cards[1].text()).toContain('userSubscriptions.status.suspended') | expect(cards[1].find('button').exists()).toBe(false) | expect(cards[1].element.compareDocumentPosition(history.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy() | expect(history.findAll('tbody tr')).toHaveLength(2) | expect(history.get('tbody tr').findAll('td').map(cell => cell.attributes('data-field'))).toEqual(['name', 'platform', 'status', 'expires_at'])",
         "frontend-react/src/features/payment/__tests__/SubscriptionsPage.spec.tsx case 'SubscriptionsPage observable state > separates expired subscriptions into newest-first history without renewal actions' (declared ' it('separates expired subscriptions into newest-first history without renewal actions', async () => { api.list.mockResolvedValue([ { ...subscription, id: 2, st', lines 48-60); assertions: expect(Array.from(history.querySelectorAll('time')).map(time => time.getAttribute('datetime'))).toEqual([ | expect(screen.getAllByText('userSubscriptions.status.expired')).toHaveLength(2) | expect(screen.queryByRole('button', { name: 'payment.renewNow' })).not.toBeInTheDocument()",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -124700,15 +124702,16 @@
         {
           "caseId": "5a7f8e642c5ca2b3e748",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > imports a 'openai' key to CC Switch after choosing 'codexWebSocket'",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts it.each 'imports a $platform key to CC Switch after choosing $choice' (lines 413-461) param platform='openai', choice='codexWebSocket' asserts: expect(open).toHaveBeenCalledWith(expect.stringMatching(/^ccswitch:\\/\\/v1\\/import\\?/), '_self'); expect(params.get('app')).toBe('codex'); expect(provider).toContain('\nsupports_websockets = true\n'); expect(provider).toContain('base_url = \"https://example.test\"'); expect(provider).toContain('experimental_bearer_token = \"sk-test-key\"')",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage group selector and CC-Switch import > redirects aggregate keys to the editor and imports native keys through CC-Switch with client selection' (passing, lines 473-503) asserts: expect(open).toHaveBeenCalledWith(expect.stringContaining('ccswitch://v1/import?'), '_self'); expect(new URLSearchParams(firstLink.split('?')[1]).get('app')).toBe('claude'); expect(new URLSearchParams(firstLink.split('?')[1]).get('apiKey')).toBe('sk-claude-secret'); expect(within(dialog).getByText('Codex CLI (HTTP)')).toBeInTheDocument(); await waitFor(() => expect(open).toHaveBeenCalledTimes(2))",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -124722,15 +124725,16 @@
         {
           "caseId": "da4e8873aa87ebd9f696",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > syncs quota reset from 'quota_exhausted' to 'active' with form status 'active'",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts it.each 'syncs quota reset from $initialStatus to $status with form status $formStatus' (lines 514-551) param quota_exhausted->active/formStatus=active asserts: expect(updateKey).toHaveBeenNthCalledWith(1, key.id, { reset_quota: true }); expect(wrapper.findComponent({ name: 'DataTable' }).props('data')[0]).toMatchObject({ status, quota_used: 0 }); expect(statusSelect.props('modelValue')).toBe(formStatus); expect(updateKey).toHaveBeenNthCalledWith(2, key.id, expect.objectContaining({ name: 'Unsaved name', status: formStatus }))",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage edit form > updates the edit status after resetting quota when the key status changes' (passing, lines 300-314) asserts: await waitFor(() => expect(showSuccess).toHaveBeenCalledWith('Quota reset successfully')); expect(screen.getByRole('dialog')).toHaveTextContent('Active')",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -124744,15 +124748,16 @@
         {
           "caseId": "d37586978447081050b1",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > clears selection on filter changes",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > clears selection on filter changes' (lines 584-602) asserts: expect(table.props('selectedKeys')).toEqual([]); expect(wrapper.find('[data-test=\"bulk-edit-keys\"]').exists()).toBe(false)",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage filters, paging and list failures > sends exact group/status filters, clears selection, sorts and changes page size' (passing, lines 105-135) asserts: expect(screen.getByRole('button', { name: 'Bulk Edit' })).toBeInTheDocument(); await waitFor(() => expect(mocks.list.mock.calls.at(-1)?.[2]).toMatchObject({ group_id: 2, sort_by: 'name', sort_order: 'asc' })); expect(screen.queryByRole('button', { name: 'Bulk Edit' })).not.toBeInTheDocument(); await waitFor(() => expect(mocks.list.mock.calls.at(-1)?.[2]).toMatchObject({ status: 'inactive', group_id: 2 })); await waitFor(() => expect(mocks.list.mock.calls.at(-1)?.[2]).toMatchObject({ group_id: 0, status: 'inactive' }))",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -124766,15 +124771,16 @@
         {
           "caseId": "d37586978447081050b1",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > clears selection on page size changes",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > clears selection on page size changes' (lines 584-602) asserts: expect(table.props('selectedKeys')).toEqual([]); expect(wrapper.find('[data-test=\"bulk-edit-keys\"]').exists()).toBe(false)",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage filters, paging and list failures > sends exact group/status filters, clears selection, sorts and changes page size' (passing, lines 105-135) asserts: expect(screen.getByRole('button', { name: 'Bulk Edit' })).toBeInTheDocument(); await waitFor(() => expect(mocks.list.mock.calls.at(-1)?.[2]).toMatchObject({ group_id: 2, sort_by: 'name', sort_order: 'asc' })); expect(screen.queryByRole('button', { name: 'Bulk Edit' })).not.toBeInTheDocument(); await waitFor(() => expect(mocks.list.mock.calls.at(-1)?.[2]).toMatchObject({ status: 'inactive', group_id: 2 })); await waitFor(() => expect(mocks.list.mock.calls.at(-1)?.[2]).toMatchObject({ group_id: 0, status: 'inactive' }))",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -124788,15 +124794,16 @@
         {
           "caseId": "d37586978447081050b1",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > clears selection on sort changes",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > clears selection on sort changes' (lines 584-602) asserts: expect(table.props('selectedKeys')).toEqual([]); expect(wrapper.find('[data-test=\"bulk-edit-keys\"]').exists()).toBe(false)",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage filters, paging and list failures > sends exact group/status filters, clears selection, sorts and changes page size' (passing, lines 105-135) asserts: expect(screen.getByRole('button', { name: 'Bulk Edit' })).toBeInTheDocument(); await waitFor(() => expect(mocks.list.mock.calls.at(-1)?.[2]).toMatchObject({ group_id: 2, sort_by: 'name', sort_order: 'asc' })); expect(screen.queryByRole('button', { name: 'Bulk Edit' })).not.toBeInTheDocument(); await waitFor(() => expect(mocks.list.mock.calls.at(-1)?.[2]).toMatchObject({ status: 'inactive', group_id: 2 })); await waitFor(() => expect(mocks.list.mock.calls.at(-1)?.[2]).toMatchObject({ group_id: 0, status: 'inactive' }))",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -124810,15 +124817,16 @@
         {
           "caseId": "adc5fbd8f96f4bc7f06b",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > shows a hidden column when toggled and persists the preference",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > shows a hidden column when toggled and persists the preference' (lines 631-645) asserts: expect(visibleColumnKeys(wrapper)).toContain('rate_limit'); expect(localStorage.getItem('api-key-hidden-columns')).toBe(; expect(localStorage.getItem('api-key-column-settings-version')).toBe('3')",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage column preferences > migrates older hidden-column versions, toggles columns and persists the current version' (passing, lines 74-94) asserts: expect(screen.queryByRole('columnheader', { name: 'ID' })).not.toBeInTheDocument(); expect(screen.queryByRole('columnheader', { name: 'Rate Limit' })).not.toBeInTheDocument(); expect(screen.queryByRole('columnheader', { name: 'Last Used IP' })).not.toBeInTheDocument(); expect(screen.getByRole('columnheader', { name: /Name/ })).toBeInTheDocument(); expect(localStorage.getItem('api-key-column-settings-version')).toBe('3')",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -124832,15 +124840,16 @@
         {
           "caseId": "7b1b4ed5a6760d058d65",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > renders the current concurrency value",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > renders the current concurrency value' (lines 714-720) asserts: expect(wrapper.get('[data-test=\"current-concurrency\"]').text()).toBe('3')",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage row cells, copy and quota/rate-limit display > renders quota/rate-limit boundaries, reset windows and expiration/status badges' (passing, lines 166-196) asserts: await waitFor(() => expect(screen.getByText(/\\$1\\.2500/)).toBeInTheDocument()); expect(screen.getByText(/\\$5\\.0000/)).toBeInTheDocument(); expect(screen.getByText(/\\$85\\.00 \\/ \\$100\\.00/)).toBeInTheDocument(); expect(screen.getByText(/\\$9\\.00\\/\\$10\\.00/)).toBeInTheDocument(); expect(screen.getByText(/\\$5\\.00\\/\\$10\\.00/)).toBeInTheDocument()",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -124854,15 +124863,16 @@
         {
           "caseId": "5aa2c70e211f5fc9fdbd",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > creates an independent aggregate key with dynamic all scope by default",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > create provider selection > creates an independent aggregate key with dynamic all scope by default' (lines 800-822) asserts: expect(wrapper.find('[data-testid=\"aggregate-key-fields\"]').exists()).toBe(true); expect(wrapper.find('[data-tour=\"key-form-provider\"]').exists()).toBe(false); expect(wrapper.find('[data-tour=\"key-form-group\"]').exists()).toBe(false); expect(wrapper.findComponent(NativeAccessFields).exists()).toBe(false); expect(keysAPI.create).toHaveBeenCalledOnce()",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage create, aggregate and custom key validation > creates aggregate custom and all keys with exact scope metadata' (passing, lines 385-419) asserts: expect(dialog).toHaveTextContent('Create API Key'); expect(within(dialog).getByTestId('aggregate-key-fields')).toBeInTheDocument(); await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1)); expect(mocks.create.mock.calls[0][1]).toBeNull(); expect(mocks.create.mock.calls[0][9]).toEqual({ group_binding_mode: 'all', aggregate_group_ids: [] })",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -124876,15 +124886,16 @@
         {
           "caseId": "b5c0bb35f990d2262e4d",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > blocks editing custom keys if the stored scope cannot be loaded",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > create provider selection > blocks editing custom keys if the stored scope cannot be loaded' (lines 863-877) asserts: expect(wrapper.find('#key-form').exists()).toBe(false); expect(showError).toHaveBeenCalledWith('keys.failedToLoad'); expect(updateKey).not.toHaveBeenCalled()",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage edit form > reports a failed custom-key detail load without opening the editor' (passing, lines 314-327) asserts: await waitFor(() => expect(showError).toHaveBeenCalledWith('Failed to load API keys')); expect(screen.queryByRole('dialog')).not.toBeInTheDocument()",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -124898,15 +124909,16 @@
         {
           "caseId": "afab7801005dc1899d0f",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > defaults to a provider with available groups and disables empty categories",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > create provider selection > defaults to a provider with available groups and disables empty categories' (lines 1113-1121) asserts: expect(wrapper.get<HTMLInputElement>('input[value=\"domestic\"]').element.checked).toBe(true); expect(wrapper.get<HTMLInputElement>('input[value=\"anthropic\"]').element.disabled).toBe(true); expect(optionIds(wrapper)).toEqual([6])",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage create, aggregate and custom key validation > switches create providers, filters group options and disables providers without groups' (passing, lines 419-439) asserts: expect(anthropic).toBeChecked(); expect(domestic).toBeDisabled(); expect(openai).toBeChecked(); expect(screen.getByRole('option', { name: /Standard/ })).toBeInTheDocument(); expect(screen.queryByRole('option', { name: /Claude/ })).not.toBeInTheDocument()",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -124920,15 +124932,16 @@
         {
           "caseId": "31837702200a81722958",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > validates custom keys and submits IP restrictions, quota, rate limits, and expiration",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > validates custom keys and submits IP restrictions, quota, rate limits, and expiration' (lines 1194-1262) asserts: expect(showError).toHaveBeenLastCalledWith('keys.customKeyRequired'); expect(wrapper.text()).toContain('keys.customKeyTooShort'); expect(showError).toHaveBeenLastCalledWith('keys.customKeyTooShort'); expect(wrapper.text()).toContain('keys.customKeyInvalidChars'); expect(showError).toHaveBeenLastCalledWith('keys.customKeyInvalidChars')",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage create, aggregate and custom key validation > validates custom keys, rate limits, quota, IP lists and expiration before create' (passing, lines 327-385) asserts: await waitFor(() => expect(showError).toHaveBeenCalledWith('Please enter a custom key')); expect(dialog).toHaveTextContent('Custom key must be at least 16 characters'); await waitFor(() => expect(showError).toHaveBeenCalledWith('Custom key must be at least 16 characters')); expect(dialog).toHaveTextContent('Custom key can only contain letters, numbers, underscores, and hyphens'); await waitFor(() => expect(showError).toHaveBeenCalledWith('Custom key can only contain letters, numbers, underscores, and hyphens'))",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -124942,22 +124955,23 @@
         {
           "caseId": "9974e51b30b480c3e2d3",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         },
         {
           "caseId": "3a1ff8b18c8f8b7cbed7",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > copies keys with a timed indicator and handles row status, delete, and rate-limit reset errors",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > copies keys with a timed indicator and handles row status, delete, and rate-limit reset errors' (lines 1262-1355) asserts: expect(wrapper.text()).toContain('keys.resetNow'); expect(wrapper.text()).toContain('d '); expect(wrapper.text()).toContain('m'); expect(copyToClipboard).toHaveBeenCalledWith('sk-test-key', 'keys.copied'); expect(wrapper.get('button[title=\"keys.copied\"]').exists()).toBe(true)",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage row cells, copy and quota/rate-limit display > copies the key and clears the copied indicator after the feedback window' (passing, lines 196-209) asserts: expect(writeText).toHaveBeenCalledExactlyOnceWith(testKey.key); expect(screen.getByTitle('Copied!')).toBeInTheDocument(); expect(screen.getByTitle('Copy to clipboard')).toBeInTheDocument()",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage row cells, copy and quota/rate-limit display > toggles key status successfully and reports deletion fallback errors' (passing, lines 231-248) asserts: await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(1, 'inactive')); expect(showSuccess).toHaveBeenCalledWith('API key disabled successfully'); await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2)); await waitFor(() => expect(showError).toHaveBeenCalledWith('Failed to delete API key'))",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage row cells, copy and quota/rate-limit display > resets rate limit usage from the table and reports a rejected reset' (passing, lines 209-231) asserts: expect(dialog).toHaveTextContent('Primary'); await waitFor(() => expect(mocks.update).toHaveBeenCalledExactlyOnceWith(1, { reset_rate_limit_usage: true })); await waitFor(() => expect(showSuccess).toHaveBeenCalledWith('Rate limit usage reset successfully')); expect(mocks.list).toHaveBeenCalledTimes(2); await waitFor(() => expect(showError).toHaveBeenCalledWith('reset blocked'))",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -124971,15 +124985,16 @@
         {
           "caseId": "7d1407457794079a68ee",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > searches and changes groups inline, closes dropdowns on outside clicks, and reports change errors",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > searches and changes groups inline, closes dropdowns on outside clicks, and reports change errors' (lines 1355-1407) asserts: expect(wrapper.find('[data-test=\"key-inline-group-selector\"]').exists()).toBe(true); expect(wrapper.find('[data-test=\"key-inline-group-selector\"] button[title=\"second\"]').exists()).toBe(true); expect(wrapper.find('[data-test=\"key-inline-group-selector\"] button[title=\"first\"]').exists()).toBe(false); expect(wrapper.text()).toContain('keys.noGroupFound'); expect(updateKey).toHaveBeenCalledWith(1, { group_id: 2 })",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage group selector and CC-Switch import > opens the inline group selector, filters, changes groups and closes on outside click' (passing, lines 439-473) asserts: expect(selector).toBeTruthy(); expect(selector.getAttribute('style')).toContain('bottom'); expect(within(selector).getByText('No groups found')).toBeInTheDocument(); expect(within(selector).getByText('Claude')).toBeInTheDocument(); await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(1, { group_id: 3 }))",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -124993,21 +125008,22 @@
         {
           "caseId": "7562b7bba766044c3263",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         },
         {
           "caseId": "aa27c2916b3e913f10aa",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > recovers from invalid column storage and reports load failures without crashing",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > recovers from invalid column storage and reports load failures without crashing' (lines 1407-1482) asserts: expect(consoleError.mock.calls.some(call => String(call[0]).includes('Failed to load API key table columns'))).toBe(true); expect(visibleColumnKeys(wrapper)).toEqual([; expect(consoleError.mock.calls.some(call => String(call[0]).includes('Failed to save API key table columns'))).toBe(true); expect(visibleColumnKeys(wrapper)).toContain('rate_limit'); expect(consoleError.mock.calls.some(call => String(call[0]).includes('Failed to load groups'))).toBe(true)",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage column preferences > falls back to recommended hidden columns on corrupt storage' (passing, lines 94-105) asserts: expect(screen.queryByRole('columnheader', { name: 'ID' })).not.toBeInTheDocument(); expect(screen.queryByRole('columnheader', { name: 'Rate Limit' })).not.toBeInTheDocument(); expect(console.error).toHaveBeenCalled()",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage filters, paging and list failures > ignores a superseded list response and reports non-abort failures and option-load errors' (passing, lines 135-166) asserts: await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(1)); expect((mocks.list.mock.calls[0][3] as { signal: AbortSignal }).signal.aborted).toBe(true); expect(screen.queryByText('Stale')).not.toBeInTheDocument(); expect(showError).not.toHaveBeenCalled(); await waitFor(() => expect(console.error).toHaveBeenCalled())",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -130334,15 +130350,16 @@
         {
           "caseId": "d95f46c3a87049474e26",
           "file": "frontend-react/src/components/user/__tests__/UserCardScroll.test.tsx",
-          "sha256": "7fd0932ff195fb616b38cac5977732b04e53c86bbd743c532f63bf2ecf25e4d2"
+          "sha256": "bf9cebde17ea166e5206eb93999dd13742ce094dd70047dba4f8c75052816485"
         }
       ],
       "scenario": "aligned user card scroll area > tracks classic and overlay scrollbar widths and releases its resize observer",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/components/user/__tests__/UserCardScroll.spec.ts case 'aligned user card scroll area > tracks classic and overlay scrollbar widths and releases its resize observer' (lines 10-32) asserts: expect((viewport.element as HTMLElement).style.getPropertyValue('--user-card-scrollbar')).toBe('8px'); expect(viewport.attributes('aria-label')).toBe('Subscription cards'); expect((viewport.element as HTMLElement).style.getPropertyValue('--user-card-scrollbar')).toBe('0px'); expect(disconnect).toHaveBeenCalledOnce()",
         "React frontend-react/src/components/user/__tests__/UserCardScroll.test.tsx case 'aligned user card scroll area > tracks classic and overlay scrollbar widths and releases its resize observer' (passing, lines 8-29) asserts: expect(viewport.style.getPropertyValue('--user-card-scrollbar')).toBe('8px'); expect(viewport).toHaveAttribute('aria-label', 'Subscription cards'); expect(viewport.style.getPropertyValue('--user-card-scrollbar')).toBe('0px'); expect(disconnect).toHaveBeenCalledOnce()",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -130671,15 +130688,16 @@
         {
           "caseId": "4f131c483f3480ea23a3",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > refreshes translated groups and keys while preserving an open create draft",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > refreshes translated groups and keys while preserving an open create draft' (lines 330-346) asserts: expect(listKeys.mock.calls.length).toBe(beforeKeys + 1); expect(getAvailableGroups.mock.calls.length).toBe(beforeGroups + 1); expect(wrapper.get('input[data-tour=\"key-form-name\"]').element).toBe(name.element); expect((name.element as HTMLInputElement).value).toBe('Unsubmitted key')",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'user KeysView locale refresh > refreshes translated groups and keys while preserving an open create draft' (passing, lines 649-663) asserts: expect(mocks.list.mock.calls.length).toBe(beforeKeys + 1); expect(mocks.groups.mock.calls.length).toBe(beforeGroups + 1); expect(document.querySelector('[data-tour=\"key-form-name\"]')).toBe(nameInput); expect(nameInput.value).toBe('Unsubmitted key')",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -130693,15 +130711,16 @@
         {
           "caseId": "6bb2aac9447b2aaf343d",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > syncs quota reset from 'inactive' to 'inactive' with form status 'inactive'",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > syncs quota reset from 'inactive' to 'inactive' with form status 'inactive'' (lines 514-549) asserts: expect(updateKey).toHaveBeenNthCalledWith(1, key.id, { reset_quota: true }); expect(wrapper.findComponent({ name: 'DataTable' }).props('data')[0]) .toMatchObject({ status, quota_used: 0 }); expect(statusSelect.props('modelValue')).toBe(formStatus); expect((wrapper.get('[data-tour=\"key-form-name\"]').element as HTMLInputElement).value) .toBe('Unsaved name')",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage quota reset synchronization > syncs quota reset from 'inactive' to 'inactive' with form status 'inactive'' (passing, lines 801-829) asserts: expect(mocks.update).toHaveBeenNthCalledWith(1, 1, { reset_quota: true }); expect(showSuccess).toHaveBeenCalledWith('Quota reset successfully'); expect(within(dialog).getAllByRole('combobox')[1].querySelector('.select-value')?.textContent) .toBe(formStatus === 'active' ? 'Active' : 'Inactive'); expect(nameInput.value).toBe('Unsaved name')",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -130715,15 +130734,16 @@
         {
           "caseId": "abadebf39fab4a10ee7a",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > syncs quota reset from 'active' to 'active' with form status 'inactive'",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > syncs quota reset from 'active' to 'active' with form status 'inactive'' (lines 514-549) asserts: expect(updateKey).toHaveBeenNthCalledWith(1, key.id, { reset_quota: true }); expect(wrapper.findComponent({ name: 'DataTable' }).props('data')[0]) .toMatchObject({ status, quota_used: 0 }); expect(statusSelect.props('modelValue')).toBe(formStatus); expect((wrapper.get('[data-tour=\"key-form-name\"]').element as HTMLInputElement).value) .toBe('Unsaved name')",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage quota reset synchronization > syncs quota reset from 'active' to 'active' with form status 'inactive'' (passing, lines 801-829) asserts: expect(mocks.update).toHaveBeenNthCalledWith(1, 1, { reset_quota: true }); expect(showSuccess).toHaveBeenCalledWith('Quota reset successfully'); expect(within(dialog).getAllByRole('combobox')[1].querySelector('.select-value')?.textContent) .toBe(formStatus === 'active' ? 'Active' : 'Inactive'); expect(nameInput.value).toBe('Unsaved name')",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -130737,15 +130757,16 @@
         {
           "caseId": "a6a4075dd3d2c4322a6f",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > uses the default API key columns with low-frequency columns hidden",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > uses the default API key columns with low-frequency columns hidden' (lines 551-569) asserts: expect(visibleColumnKeys(wrapper)).toEqual([ 'name', 'key', 'group', 'current_concurrency', 'usage', 'expires_at', 'status', 'created_at', 'actions', ]); expect(visibleColumnKeys(wrapper)).not.toContain('rate_limit'); expect(visibleColumnKeys(wrapper)).not.toContain('last_used_at'); expect(visibleColumnKeys(wrapper)).not.toContain('last_used_ip')",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage default columns, toggles and sort boundaries > uses the default API key columns with low-frequency columns hidden' (passing, lines 672-681) asserts: expect(fields).toEqual(['name', 'key', 'group', 'current_concurrency', 'usage', 'expires_at', 'status', 'created_at', 'actions']); expect(fields).not.toContain('rate_limit'); expect(fields).not.toContain('last_used_at'); expect(fields).not.toContain('last_used_ip')",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -130759,15 +130780,16 @@
         {
           "caseId": "93889a41af5af1c986f4",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > removes successful keys from the selection and refreshes the table",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > removes successful keys from the selection and refreshes the table' (lines 602-617) asserts: expect(listKeys).toHaveBeenCalledTimes(2); expect(table.props('selectedKeys')).toEqual([2])",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage default columns, toggles and sort boundaries > removes successful keys from the selection and refreshes the table' (passing, lines 766-785) asserts: expect(screen.getByText('2 keys selected')).toBeInTheDocument(); expect(mocks.bulkUpdate).toHaveBeenCalledWith([1, 2], expect.objectContaining({ status: 'active' })); expect(mocks.list).toHaveBeenCalledTimes(2); expect(screen.getByRole('checkbox', { name: 'Select key Second' })).toBeChecked()",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -130781,15 +130803,16 @@
         {
           "caseId": "b7e273e9af1e0717e72a",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > drops keys that are no longer visible after a refresh",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > drops keys that are no longer visible after a refresh' (lines 619-629) asserts: expect(table.props('selectedKeys')).toEqual([])",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage default columns, toggles and sort boundaries > drops keys that are no longer visible after a refresh' (passing, lines 786-797) asserts: expect(screen.getByRole('button', { name: 'Bulk Edit' })).toBeInTheDocument(); expect(mocks.list).toHaveBeenCalledTimes(2); expect(screen.queryByRole('button', { name: 'Bulk Edit' })).not.toBeInTheDocument(); expect(screen.queryByText('Primary')).not.toBeInTheDocument()",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -130803,15 +130826,16 @@
         {
           "caseId": "ddae614d1a21d6e39f29",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > shows the API key ID column when toggled",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > shows the API key ID column when toggled' (lines 645-655) asserts: expect(visibleColumnKeys(wrapper)).toContain('id'); expect(wrapper.get('[data-test=\"key-id\"]').text()).toBe('#1'); expect(visibleColumnMeta(wrapper).find((column) => column.key === 'id')?.sortable).toBe(true)",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage default columns, toggles and sort boundaries > shows the API key ID column when toggled' (passing, lines 683-692) asserts: expect(header).toBeTruthy(); expect(header).toHaveAttribute('aria-sort'); expect(screen.getByText('#1')).toBeInTheDocument()",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -130825,15 +130849,16 @@
         {
           "caseId": "00015fb725cf37d471cf",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > shows the last used IP column when toggled",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > shows the last used IP column when toggled' (lines 657-673) asserts: expect(visibleColumnKeys(wrapper)).toContain('last_used_ip'); expect(wrapper.get('[data-test=\"last-used-ip\"]').text()).toBe('203.0.113.10')",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage default columns, toggles and sort boundaries > shows the last used IP column when toggled' (passing, lines 694-702) asserts: expect(document.querySelector('th[data-field=\"last_used_ip\"]')).toBeTruthy(); expect(screen.getByText('203.0.113.10')).toBeInTheDocument()",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -130847,15 +130872,16 @@
         {
           "caseId": "37bd409ba1ddb2c58849",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > does not include always-visible columns in the toggleable menu",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > does not include always-visible columns in the toggleable menu' (lines 698-712) asserts: expect(columnMenuText).toContain('API Key'); expect(columnMenuText).toContain('ID'); expect(columnMenuText).toContain('Current Concurrency'); expect(columnMenuText).toContain('Rate Limit')",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage default columns, toggles and sort boundaries > does not include always-visible columns in the toggleable menu' (passing, lines 704-715) asserts: expect(menu).toHaveTextContent('API Key'); expect(menu).toHaveTextContent('ID'); expect(menu).toHaveTextContent('Current Concurrency'); expect(menu).toHaveTextContent('Rate Limit')",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -130869,15 +130895,16 @@
         {
           "caseId": "0ec43fc939211af10d55",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > marks current concurrency as sortable",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > marks current concurrency as sortable' (lines 720-727) asserts: expect(currentConcurrencyColumn?.sortable).toBe(true)",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage default columns, toggles and sort boundaries > marks current concurrency as sortable' (passing, lines 717-724) asserts: expect(header).toHaveAttribute('aria-sort'); expect(mocks.list.mock.calls.at(-1)?.[2]).toMatchObject({ sort_by: 'current_concurrency', sort_order: 'asc' })",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -130891,15 +130918,16 @@
         {
           "caseId": "4b79d84eef5d858daae1",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > keeps filters and resets pagination and selection when sorting 'current_concurrency' 'asc'",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > keeps filters and resets pagination and selection when sorting 'current_concurrency' 'asc'' (lines 729-775) asserts: expect(table.props('selectedKeys')).toEqual([1]); expect(visibleColumnMeta(wrapper).find((column) => column.key === key)?.sortable).toBe(true); expect(table.props('selectedKeys')).toEqual([]); expect(listKeys).toHaveBeenLastCalledWith( 1, 50, { search: 'target', status: 'active', group_id: 42, sort_by: key, sort_order: order, }, expect.objectContaining({ signal: expect.any(AbortSignal) }) )",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage default columns, toggles and sort boundaries > keeps filters and resets pagination and selection when sorting 'current_concurrency' 'asc'' (passing, lines 726-765) asserts: expect(mocks.list.mock.calls.at(-1)?.[1]).toBe(50); expect(mocks.list.mock.calls.at(-1)?.[2]).toMatchObject({ search: 'target' }); expect(mocks.list.mock.calls.at(-1)?.[2]).toMatchObject({ group_id: 42 }); expect(mocks.list.mock.calls.at(-1)?.[2]).toMatchObject({ status: 'active' })",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -130913,15 +130941,16 @@
         {
           "caseId": "9f1369a3f1ef9e47e89c",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > keeps filters and resets pagination and selection when sorting 'group' 'asc'",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > keeps filters and resets pagination and selection when sorting 'group' 'asc'' (lines 729-775) asserts: expect(table.props('selectedKeys')).toEqual([1]); expect(visibleColumnMeta(wrapper).find((column) => column.key === key)?.sortable).toBe(true); expect(table.props('selectedKeys')).toEqual([]); expect(listKeys).toHaveBeenLastCalledWith( 1, 50, { search: 'target', status: 'active', group_id: 42, sort_by: key, sort_order: order, }, expect.objectContaining({ signal: expect.any(AbortSignal) }) )",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage default columns, toggles and sort boundaries > keeps filters and resets pagination and selection when sorting 'group' 'asc'' (passing, lines 726-765) asserts: expect(mocks.list.mock.calls.at(-1)?.[1]).toBe(50); expect(mocks.list.mock.calls.at(-1)?.[2]).toMatchObject({ search: 'target' }); expect(mocks.list.mock.calls.at(-1)?.[2]).toMatchObject({ group_id: 42 }); expect(mocks.list.mock.calls.at(-1)?.[2]).toMatchObject({ status: 'active' })",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -130935,15 +130964,16 @@
         {
           "caseId": "3140f7517db04b85ceee",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > keeps filters and resets pagination and selection when sorting 'group' 'desc'",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > keeps filters and resets pagination and selection when sorting 'group' 'desc'' (lines 729-775) asserts: expect(table.props('selectedKeys')).toEqual([1]); expect(visibleColumnMeta(wrapper).find((column) => column.key === key)?.sortable).toBe(true); expect(table.props('selectedKeys')).toEqual([]); expect(listKeys).toHaveBeenLastCalledWith( 1, 50, { search: 'target', status: 'active', group_id: 42, sort_by: key, sort_order: order, }, expect.objectContaining({ signal: expect.any(AbortSignal) }) )",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage default columns, toggles and sort boundaries > keeps filters and resets pagination and selection when sorting 'group' 'desc'' (passing, lines 726-765) asserts: expect(mocks.list.mock.calls.at(-1)?.[1]).toBe(50); expect(mocks.list.mock.calls.at(-1)?.[2]).toMatchObject({ search: 'target' }); expect(mocks.list.mock.calls.at(-1)?.[2]).toMatchObject({ group_id: 42 }); expect(mocks.list.mock.calls.at(-1)?.[2]).toMatchObject({ status: 'active' })",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -130957,15 +130987,16 @@
         {
           "caseId": "70e5c58943673f115da1",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > requires a custom selection and excludes Composite and subscription groups",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > create provider selection > requires a custom selection and excludes Composite and subscription groups' (lines 822-846) asserts: expect(dropdown.props('searchable')).toBe(true); expect(ids).toContain(1); expect(ids).toContain(2); expect(ids).not.toContain(10)",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage aggregate provider selection and late detail ownership > requires a custom selection and excludes Composite and subscription groups' (passing, lines 848-875) asserts: expect(mocks.create).not.toHaveBeenCalled(); expect(showError).toHaveBeenCalledWith('Select at least one pay-as-you-go group'); expect(names).toContain('Shared group 1'); expect(names).toContain('Shared group 2')",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -130979,15 +131010,16 @@
         {
           "caseId": "c19baf5dc38f18f34c2a",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > edits aggregate scope without introducing Composite conversion or a single binding",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > create provider selection > edits aggregate scope without introducing Composite conversion or a single binding' (lines 848-861) asserts: expect(wrapper.getComponent(CheckboxDropdown).props('modelValue')).toEqual([1, 2]); expect(wrapper.findComponent(NativeAccessFields).exists()).toBe(false); expect(updateKey).toHaveBeenCalledWith(1, expect.objectContaining({ group_binding_mode: 'all', aggregate_group_ids: [], group_id: undefined, conversion_enabled: false }))",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage aggregate provider selection and late detail ownership > edits aggregate scope without introducing Composite conversion or a single binding' (passing, lines 876-895) asserts: expect(dialog.querySelector('[data-testid=\"native-access\"]')).toBeNull(); expect(dialog).toHaveTextContent('Standard'); expect(dialog).toHaveTextContent('Claude'); expect(mocks.update).toHaveBeenCalledTimes(1)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -131001,15 +131033,16 @@
         {
           "caseId": "230ebb8503673eed1d03",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > keeps a late detail response for another key out of the active edit",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > create provider selection > keeps a late detail response for another key out of the active edit' (lines 903-924) asserts: expect((wrapper.get('[data-tour=\"key-form-name\"]').element as HTMLInputElement).value).toBe('Second key draft'); expect(wrapper.getComponent(CheckboxDropdown).props('modelValue')).toEqual([2]); expect(updateKey).toHaveBeenCalledWith(2, expect.objectContaining({ name: 'Second key draft' })); expect(updateKey.mock.calls[0]![1]).not.toHaveProperty('aggregate_group_ids')",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage aggregate provider selection and late detail ownership > keeps a late detail response for another key out of the active edit' (passing, lines 896-921) asserts: expect(dialog).toHaveTextContent('Claude'); expect(nameInput.value).toBe('Second key draft'); expect(dialog).not.toHaveTextContent('Standard'); expect(mocks.update).toHaveBeenCalledWith(2, expect.objectContaining({ name: 'Second key draft' }))",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -131023,15 +131056,16 @@
         {
           "caseId": "16d80a5f4b7ea5a27973",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > shows the 'API_KEY_COUNT_EXCEEDED' save rejection in 'en' and preserves the draft",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > create provider selection > shows the 'API_KEY_COUNT_EXCEEDED' save rejection in 'en' and preserves the draft' (lines 926-947) asserts: expect(keysAPI.create).toHaveBeenCalledOnce(); expect(showError).toHaveBeenCalledWith(expected); expect(showSuccess).not.toHaveBeenCalled(); expect((wrapper.get('[data-tour=\"key-form-name\"]').element as HTMLInputElement).value).toBe('New key')",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage aggregate provider selection and late detail ownership > shows the 'API_KEY_COUNT_EXCEEDED' save rejection in 'en' and preserves the draft' (passing, lines 922-948) asserts: expect(mocks.create).toHaveBeenCalledOnce(); expect(showError).toHaveBeenCalledWith(expected); expect(showSuccess).not.toHaveBeenCalled(); expect(nameInput.value).toBe('New key')",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -131045,15 +131079,16 @@
         {
           "caseId": "59b6c00129cb8e819123",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > shows the 'API_KEY_COUNT_EXCEEDED' save rejection in 'zh' and preserves the draft",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > create provider selection > shows the 'API_KEY_COUNT_EXCEEDED' save rejection in 'zh' and preserves the draft' (lines 926-947) asserts: expect(keysAPI.create).toHaveBeenCalledOnce(); expect(showError).toHaveBeenCalledWith(expected); expect(showSuccess).not.toHaveBeenCalled(); expect((wrapper.get('[data-tour=\"key-form-name\"]').element as HTMLInputElement).value).toBe('New key')",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage aggregate provider selection and late detail ownership > shows the 'API_KEY_COUNT_EXCEEDED' save rejection in 'zh' and preserves the draft' (passing, lines 922-948) asserts: expect(mocks.create).toHaveBeenCalledOnce(); expect(showError).toHaveBeenCalledWith(expected); expect(showSuccess).not.toHaveBeenCalled(); expect(nameInput.value).toBe('New key')",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -131067,15 +131102,16 @@
         {
           "caseId": "d5e830644044b32c1a93",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > shows the 'API_KEY_CREATE_RATE_LIMITED' save rejection in 'zh' and preserves the draft",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > create provider selection > shows the 'API_KEY_CREATE_RATE_LIMITED' save rejection in 'zh' and preserves the draft' (lines 926-947) asserts: expect(keysAPI.create).toHaveBeenCalledOnce(); expect(showError).toHaveBeenCalledWith(expected); expect(showSuccess).not.toHaveBeenCalled(); expect((wrapper.get('[data-tour=\"key-form-name\"]').element as HTMLInputElement).value).toBe('New key')",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage aggregate provider selection and late detail ownership > shows the 'API_KEY_CREATE_RATE_LIMITED' save rejection in 'zh' and preserves the draft' (passing, lines 922-948) asserts: expect(mocks.create).toHaveBeenCalledOnce(); expect(showError).toHaveBeenCalledWith(expected); expect(showSuccess).not.toHaveBeenCalled(); expect(nameInput.value).toBe('New key')",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -131089,15 +131125,16 @@
         {
           "caseId": "dae73158a41f435c0ebb",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > persists Composite native defaults and only saves conversion after explicit opt-in",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > create provider selection > persists Composite native defaults and only saves conversion after explicit opt-in' (lines 968-994) asserts: expect(fields.props('conversionEnabled')).toBe(false); expect(vi.mocked(keysAPI.create).mock.calls.at(-1)?.[8]).toEqual({ conversion_enabled: false, default_client: '', default_endpoint: '' }); expect(edited.props('conversionEnabled')).toBe(false); expect(updateKey).toHaveBeenCalledWith(1, expect.objectContaining({ conversion_enabled: true, default_client: 'codex', default_endpoint: '/v1/responses' }))",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage aggregate provider selection and late detail ownership > persists Composite native defaults and only saves conversion after explicit opt-in' (passing, lines 949-990) asserts: expect(toggle).not.toBeChecked(); expect(mocks.create).toHaveBeenCalledTimes(1); expect(mocks.create.mock.calls[0][8]).toEqual({ conversion_enabled: false, default_client: '', default_endpoint: '' }); expect(await screen.findByRole('dialog')).toHaveTextContent('sk-new')",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -131111,15 +131148,16 @@
         {
           "caseId": "d98149088709e4e1c7a8",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > shows supplier and model quote details for the selected mixed group and on editing a key",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > create provider selection > shows supplier and model quote details for the selected mixed group and on editing a key' (lines 996-1018) asserts: expect(wrapper.get('[data-rate-entry=\"openai:token\"]').text()).toContain('×1.2'); expect(wrapper.get('[data-rate-entry=\"openai:token\"]').text()).toContain('×1.2–×1.8'); expect(wrapper.get('[data-rate-entry=\"stepfun:token\"]').text()).toContain('×0')",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage aggregate provider selection and late detail ownership > shows supplier and model quote details for the selected mixed group and on editing a key' (passing, lines 1099-1123) asserts: expect(document.querySelector('[data-rate-entry=\"openai:token\"]')).toBeTruthy(); expect(document.querySelector('[data-rate-entry=\"openai:token\"]')?.textContent).toContain('×1.2'); expect(document.querySelector('[data-rate-entry=\"openai:token\"]')?.textContent).toContain('×1.2–×1.8'); expect(document.querySelector('[data-rate-entry=\"stepfun:token\"]')?.textContent).toContain('×0')",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -131133,15 +131171,16 @@
         {
           "caseId": "209dee9a8194713ee8c3",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > expands same-named supplier models with independent rates and charges when creating and editing a mixed-group key",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > create provider selection > expands same-named supplier models with independent rates and charges when creating and editing a mixed-group key' (lines 1020-1067) asserts: expect(rows).toHaveLength(2); expect(rows[0]!.get('summary').text()).toContain('OpenAI'); expect(rows[0]!.get('summary').text()).toContain('model001'); expect(rows[0]!.get('summary').text()).toContain('×6')",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage aggregate provider selection and late detail ownership > expands same-named supplier models with independent rates and charges when creating and editing a mixed-group key' (passing, lines 1124-1178) asserts: expect(Array.from(document.querySelectorAll('summary')).filter(summary => summary.textContent?.includes('model001'))).toHaveLength(2); expect(summaries[0].textContent).toContain('OpenAI'); expect(summaries[0].textContent).toContain('model001'); expect(summaries[0].textContent).toContain('×6')",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -131155,15 +131194,16 @@
         {
           "caseId": "8ef2f781048b03d0f5a1",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > classifies all configured platforms and retains the complete table filter",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > create provider selection > classifies all configured platforms and retains the complete table filter' (lines 1082-1093) asserts: expect(wrapper.findAll('input[name=\"key-provider\"]')).toHaveLength(4); expect(optionIds(wrapper)).toEqual([1]); expect(optionIds(wrapper)).toEqual([2]); expect(optionIds(wrapper)).toEqual([3, 4, 5, 6])",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage aggregate provider selection and late detail ownership > classifies all configured platforms and retains the complete table filter' (passing, lines 991-1020) asserts: expect(screen.getAllByRole('option')).toHaveLength(14); expect(dialog.querySelectorAll('input[name=\"key-provider\"]')).toHaveLength(4); expect((await openOptions('anthropic')).some(text => text.includes('Shared group 1'))).toBe(true); expect((await openOptions('openai')).some(text => text.includes('Shared group 2'))).toBe(true)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -131177,15 +131217,16 @@
         {
           "caseId": "8b8beca42c9793783022",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > clears the previous group on provider change and submits only the newly selected group",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > create provider selection > clears the previous group on provider change and submits only the newly selected group' (lines 1095-1111) asserts: expect(groupSelect(wrapper).props('modelValue')).toBeNull(); expect(keysAPI.create).not.toHaveBeenCalled(); expect(showError).toHaveBeenCalledWith('keys.groupRequired'); expect(keysAPI.create).toHaveBeenCalledOnce()",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage aggregate provider selection and late detail ownership > clears the previous group on provider change and submits only the newly selected group' (passing, lines 1021-1042) asserts: expect(dialog.querySelector('#key-form-group .select-value')?.textContent).toBe('Select a group'); expect(mocks.create).not.toHaveBeenCalled(); expect(showError).toHaveBeenCalledWith('Please select a group'); expect(mocks.create).toHaveBeenCalledTimes(1)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -131199,15 +131240,16 @@
         {
           "caseId": "b1a0e8454ba462ae8ed2",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > shows the empty state when no groups are available",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > create provider selection > shows the empty state when no groups are available' (lines 1121-1127) asserts: expect(wrapper.get('[data-tour=\"key-form-provider\"]').text()).toContain('common.noGroupsAvailable'); expect(optionIds(wrapper)).toEqual([]); expect(wrapper.findAll<HTMLInputElement>('input[name=\"key-provider\"]').every((input) => input.element.disabled)).toBe(true)",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage aggregate provider selection and late detail ownership > shows the empty state when no groups are available' (passing, lines 1043-1052) asserts: expect(dialog.querySelector('[data-tour=\"key-form-provider\"]')).toHaveTextContent('No groups available'); expect(providers.every(input => input.disabled)).toBe(true); expect(screen.queryAllByRole('option')).toHaveLength(0)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -131221,15 +131263,16 @@
         {
           "caseId": "adfc7161ae78165fce31",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > selects an available provider when groups arrive after opening",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > create provider selection > selects an available provider when groups arrive after opening' (lines 1129-1137) asserts: expect(wrapper.get<HTMLInputElement>('input[value=\"openai\"]').element.checked).toBe(true); expect(optionIds(wrapper)).toEqual([2])",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage aggregate provider selection and late detail ownership > selects an available provider when groups arrive after opening' (passing, lines 1054-1063) asserts: expect((dialog.querySelector('[data-tour=\"key-form-provider\"] input[value=\"openai\"]') as HTMLInputElement)).toBeChecked(); expect((dialog.querySelector('[data-tour=\"key-form-provider\"] input[value=\"anthropic\"]') as HTMLInputElement)).toBeDisabled(); expect(screen.getAllByRole('option').some(option => option.textContent?.includes('Shared group 2'))).toBe(true)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -131243,15 +131286,16 @@
         {
           "caseId": "c2ad48b03715f0982919",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > resets provider and group when reopening create, and preserves edit options",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > create provider selection > resets provider and group when reopening create, and preserves edit options' (lines 1139-1151) asserts: expect(optionIds(wrapper)).toEqual([1]); expect(groupSelect(wrapper).props('modelValue')).toBeNull(); expect(wrapper.find('[data-tour=\"key-form-provider\"]').exists()).toBe(false); expect(optionIds(wrapper)).toHaveLength(12)",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage aggregate provider selection and late detail ownership > resets provider and group when reopening create, and preserves edit options' (passing, lines 1065-1097) asserts: expect(screen.queryByRole('dialog')).not.toBeInTheDocument(); expect(dialog.querySelector('[data-tour=\"key-form-provider\"] input[value=\"anthropic\"]')).toBeChecked(); expect(dialog.querySelector('#key-form-group .select-value')?.textContent).toBe('Select a group'); expect(dialog.querySelector('[data-tour=\"key-form-provider\"]')).toBeNull()",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -131265,15 +131309,16 @@
         {
           "caseId": "e44adf842f8a16b4eb42",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > usage stats loading > renders the key list without waiting for slow usage stats",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > usage stats loading > renders the key list without waiting for slow usage stats' (lines 1155-1171) asserts: expect(table.props('loading')).toBe(false); expect(table.props('data')).toHaveLength(1); expect(wrapper.find('[data-test=\"usage-pending\"]').exists()).toBe(true); expect(wrapper.find('[data-test=\"usage-pending\"]').exists()).toBe(false)",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage usage stats loading > renders the key list without waiting for slow usage stats' (passing, lines 1181-1190) asserts: expect(await screen.findByText('Primary')).toBeInTheDocument(); expect(document.querySelector('[data-test=\"usage-pending\"]')).toBeTruthy(); expect(document.querySelector('[data-test=\"usage-pending\"]')).toBeNull(); expect(screen.getByText(/\\$12\\.2500/)).toBeInTheDocument()",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -131287,15 +131332,16 @@
         {
           "caseId": "cf27850fde71a7656639",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > usage stats loading > stops showing usage placeholders when the usage request fails",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > usage stats loading > stops showing usage placeholders when the usage request fails' (lines 1173-1181) asserts: expect(wrapper.find('[data-test=\"usage-pending\"]').exists()).toBe(false); expect(wrapper.get('[data-test=\"usage\"]').text()).toContain('$0.0000')",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage usage stats loading > stops showing usage placeholders when the usage request fails' (passing, lines 1192-1200) asserts: expect(await screen.findByText('Primary')).toBeInTheDocument(); expect(document.querySelector('[data-test=\"usage-pending\"]')).toBeNull(); expect(screen.getAllByText(/\\$0\\.0000/).length).toBeGreaterThan(0); expect(error).toHaveBeenCalledWith('Failed to load usage stats:', expect.any(Error))",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -131309,15 +131355,16 @@
         {
           "caseId": "29df0cda43243711458e",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > usage stats loading > ignores aborted usage requests without logging or surfacing an error",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView column settings > usage stats loading > ignores aborted usage requests without logging or surfacing an error' (lines 1183-1191) asserts: expect(consoleError.mock.calls.some(call => String(call[0]).includes('Failed to load usage stats'))).toBe(false); expect(showError).not.toHaveBeenCalledWith('keys.failedToLoad')",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage usage stats loading > ignores aborted usage requests without logging or surfacing an error' (passing, lines 1202-1210) asserts: expect(await screen.findByText('Primary')).toBeInTheDocument(); expect(error.mock.calls.some(call => String(call[0]).includes('Failed to load usage stats'))).toBe(false); expect(showError).not.toHaveBeenCalledWith('Failed to load API keys'); expect(document.querySelector('[data-test=\"usage-pending\"]')).toBeNull()",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -131331,11 +131378,11 @@
         {
           "caseId": "e24d9c2bf558b34b71c4",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView modal and reset coverage > closes use/test dialogs, opens reset-rate-limit confirmation and handles reset outcomes",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts case 'user KeysView modal and reset coverage > closes use/test dialogs, opens reset-rate-limit confirmation and handles reset outcomes' (lines 1482-1531) asserts: expect(vm.showUseKeyModal).toBe(true); expect(vm.selectedKey).toEqual(key); expect(vm.showUseKeyModal).toBe(false); expect(vm.selectedKey).toBeNull()",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage use-key modal, custom dates, bulk selection and quote retry > opens and closes the use-key modal from a row and clears bulk selection' (passing, lines 553-567) asserts: expect(dialog).toHaveTextContent('Use API Key'); expect(screen.queryByRole('dialog')).not.toBeInTheDocument(); expect(screen.getByRole('button', { name: 'Bulk Edit' })).toBeInTheDocument(); expect(screen.queryByRole('button', { name: 'Bulk Edit' })).not.toBeInTheDocument()",
@@ -131343,7 +131390,8 @@
         "React frontend-react/src/features/user/__tests__/UserKeyTools.test.tsx case 'KeyTestModal requests, results and lifecycle > clears a result when the model or prompt changes and closes the dialog' (passing, lines 478-489) asserts: expect(screen.queryByTestId('key-test-result')).not.toBeInTheDocument(); expect(onClose).toHaveBeenCalledTimes(1)",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage row cells, copy and quota/rate-limit display > resets rate limit usage from the table and reports a rejected reset' (passing, lines 217-237) asserts: expect(dialog).toHaveTextContent('Primary'); expect(mocks.update).toHaveBeenCalledExactlyOnceWith(1, { reset_rate_limit_usage: true }); expect(showSuccess).toHaveBeenCalledWith('Rate limit usage reset successfully'); expect(mocks.list).toHaveBeenCalledTimes(2)",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx case 'KeysPage row cells, copy and quota/rate-limit display > renders quota/rate-limit boundaries, reset windows and expiration/status badges' (passing, lines 174-202) asserts: expect(screen.getByText(/\\$1\\.2500/)).toBeInTheDocument(); expect(screen.getByText(/\\$5\\.0000/)).toBeInTheDocument(); expect(screen.getByText(/\\$85\\.00 \\/ \\$100\\.00/)).toBeInTheDocument(); expect(screen.getByText(/\\$9\\.00\\/\\$10\\.00/)).toBeInTheDocument()",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -133725,15 +133773,16 @@
         {
           "caseId": "9ad37b8967dca0926876",
           "file": "frontend-react/src/features/user/__tests__/AffiliateViewPage.test.tsx",
-          "sha256": "6e589759f8f30f51ba81ae2b5b5581aa2f06e1d20bc198f667d1badeb47175be"
+          "sha256": "ec0364f07753c4c768bfea6bc829986f57687cc1b282033ce931f2033e4b1e28"
         }
       ],
       "scenario": "AffiliateView > stacks long values and copy controls on mobile while retaining desktop rows",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/AffiliateView.spec.ts case 'AffiliateView > stacks long values and copy controls on mobile while retaining desktop rows' (lines 88-139) asserts: expect(values).toHaveLength(2); expect(value.classes()).toEqual(expect.arrayContaining([ 'min-w-0', 'break-all', 'sm:flex-1', 'sm:truncate', ])); expect(Array.from(value.element.parentElement?.classList ?? [])).toEqual(expect.arrayContaining([ 'flex-col', 'items-stretch', 'sm:flex-row', 'sm:items-center', ])); expect(copyButtons).toHaveLength(2)",
         "React frontend-react/src/features/user/__tests__/AffiliateViewPage.test.tsx case 'AffiliateViewPage invited users, guidance and transfer > stacks long values and copy controls on mobile while retaining desktop rows' (passing, lines 55-81) asserts: expect(await screen.findByText(affiliateCode)).toBeInTheDocument(); expect(values).toHaveLength(2); expect(value.classList.contains('min-w-0')).toBe(true); expect(value.classList.contains('break-all')).toBe(true)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -133747,15 +133796,16 @@
         {
           "caseId": "f306541050ecd96f4908",
           "file": "frontend-react/src/features/user/__tests__/AffiliateViewPage.test.tsx",
-          "sha256": "6e589759f8f30f51ba81ae2b5b5581aa2f06e1d20bc198f667d1badeb47175be"
+          "sha256": "ec0364f07753c4c768bfea6bc829986f57687cc1b282033ce931f2033e4b1e28"
         }
       ],
       "scenario": "AffiliateView > pages 32 real invited users in groups of ten with a two-row final page",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/AffiliateView.spec.ts case 'AffiliateView > pages 32 real invited users in groups of ten with a two-row final page' (lines 143-171) asserts: expect(rows()).toEqual([ 'invitee-1@example.test', 'invitee-2@example.test', 'invitee-3@example.test', 'invitee-4@example.test', 'invitee-5@example.test', 'invitee-6@example.test', 'invitee-7@example.test', 'invitee-8@example.test', 'invitee-9@example.test'...; expect(previous().attributes('disabled')).toBeDefined(); expect(rows()).toEqual([ 'invitee-11@example.test', 'invitee-12@example.test', 'invitee-13@example.test', 'invitee-14@example.test', 'invitee-15@example.test', 'invitee-16@example.test', 'invitee-17@example.test', 'invitee-18@example.test', 'invitee-19@exam...; expect(rows()).toEqual(['invitee-31@example.test', 'invitee-32@example.test'])",
         "React frontend-react/src/features/user/__tests__/AffiliateViewPage.test.tsx case 'AffiliateViewPage invited users, guidance and transfer > pages 32 real invited users in groups of ten with a two-row final page' (passing, lines 83-101) asserts: expect(await screen.findByText('invitee-1@example.test')).toBeInTheDocument(); expect(inviteeRows()).toEqual(Array.from({ length: 10 }, (_, index) => `invitee-${index + 1}@example.test`)); expect(within(desktop()).getByRole('button', { name: 'Previous page' })).toBeDisabled(); expect(inviteeRows()).toEqual(Array.from({ length: 10 }, (_, index) => `invitee-${index + 11}@example.test`))",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -133769,15 +133819,16 @@
         {
           "caseId": "d3cf520e225d1f5b5d11",
           "file": "frontend-react/src/features/user/__tests__/AffiliateViewPage.test.tsx",
-          "sha256": "6e589759f8f30f51ba81ae2b5b5581aa2f06e1d20bc198f667d1badeb47175be"
+          "sha256": "ec0364f07753c4c768bfea6bc829986f57687cc1b282033ce931f2033e4b1e28"
         }
       ],
       "scenario": "AffiliateView > keeps the next-page boundary correct for 10 invited users",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/AffiliateView.spec.ts case 'AffiliateView > keeps the next-page boundary correct for 10 invited users' (lines 173-189) asserts: expect(wrapper.findAll('tbody tr')).toHaveLength(10); expect(next.attributes('disabled')).toBeDefined(); expect(next.attributes('disabled')).toBeUndefined(); expect(wrapper.findAll('tbody tr')).toHaveLength(1)",
         "React frontend-react/src/features/user/__tests__/AffiliateViewPage.test.tsx case 'AffiliateViewPage invited users, guidance and transfer > keeps the next-page boundary correct for 10 invited users' (passing, lines 103-119) asserts: expect(await screen.findByText('invitee-1@example.test')).toBeInTheDocument(); expect(inviteeRows()).toHaveLength(10); expect(next).toBeDisabled(); expect(next).toBeEnabled()",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -133791,15 +133842,16 @@
         {
           "caseId": "f15f6fa2dd6008700ec3",
           "file": "frontend-react/src/features/user/__tests__/AffiliateViewPage.test.tsx",
-          "sha256": "6e589759f8f30f51ba81ae2b5b5581aa2f06e1d20bc198f667d1badeb47175be"
+          "sha256": "ec0364f07753c4c768bfea6bc829986f57687cc1b282033ce931f2033e4b1e28"
         }
       ],
       "scenario": "AffiliateView > keeps the next-page boundary correct for 11 invited users",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/AffiliateView.spec.ts case 'AffiliateView > keeps the next-page boundary correct for 11 invited users' (lines 173-189) asserts: expect(wrapper.findAll('tbody tr')).toHaveLength(10); expect(next.attributes('disabled')).toBeDefined(); expect(next.attributes('disabled')).toBeUndefined(); expect(wrapper.findAll('tbody tr')).toHaveLength(1)",
         "React frontend-react/src/features/user/__tests__/AffiliateViewPage.test.tsx case 'AffiliateViewPage invited users, guidance and transfer > keeps the next-page boundary correct for 11 invited users' (passing, lines 103-119) asserts: expect(await screen.findByText('invitee-1@example.test')).toBeInTheDocument(); expect(inviteeRows()).toHaveLength(10); expect(next).toBeDisabled(); expect(next).toBeEnabled()",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -133813,15 +133865,16 @@
         {
           "caseId": "ed0818a4e898e9ac6f9b",
           "file": "frontend-react/src/features/user/__tests__/AffiliateViewPage.test.tsx",
-          "sha256": "6e589759f8f30f51ba81ae2b5b5581aa2f06e1d20bc198f667d1badeb47175be"
+          "sha256": "ec0364f07753c4c768bfea6bc829986f57687cc1b282033ce931f2033e4b1e28"
         }
       ],
       "scenario": "AffiliateView > retains all four guidance steps and disables navigation for no invited users",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/AffiliateView.spec.ts case 'AffiliateView > retains all four guidance steps and disables navigation for no invited users' (lines 191-205) asserts: expect(wrapper.findAll('.affiliate-guide-card')).toHaveLength(4); expect(wrapper.text()).toContain('affiliate.tips.line4'); expect(empty.classes()).toEqual(expect.arrayContaining(['flex', 'items-center', 'justify-center'])); expect(empty.text()).toContain('affiliate.invitees.empty')",
         "React frontend-react/src/features/user/__tests__/AffiliateViewPage.test.tsx case 'AffiliateViewPage invited users, guidance and transfer > retains all four guidance steps and disables navigation for no invited users' (passing, lines 121-136) asserts: expect(await screen.findByText('No invited users yet')).toBeInTheDocument(); expect(document.querySelectorAll('.affiliate-guide-card')).toHaveLength(4); expect(document.body.textContent).toContain('Newly earned rebates may have a waiting period before they can be transferred.'); expect(empty.classList.contains('flex')).toBe(true)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -133835,15 +133888,16 @@
         {
           "caseId": "cf9f819e41a89ecbdf0a",
           "file": "frontend-react/src/features/user/__tests__/AffiliateViewPage.test.tsx",
-          "sha256": "6e589759f8f30f51ba81ae2b5b5581aa2f06e1d20bc198f667d1badeb47175be"
+          "sha256": "ec0364f07753c4c768bfea6bc829986f57687cc1b282033ce931f2033e4b1e28"
         }
       ],
       "scenario": "AffiliateView > keeps transfer functional and clamps pagination when refreshed records shrink",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/AffiliateView.spec.ts case 'AffiliateView > keeps transfer functional and clamps pagination when refreshed records shrink' (lines 207-221) asserts: expect(wrapper.findAll('tbody tr')).toHaveLength(2); expect(transferAffiliateQuota).toHaveBeenCalledOnce(); expect(refreshUser).toHaveBeenCalledOnce(); expect(showSuccess).toHaveBeenCalledWith('affiliate.transfer.success')",
         "React frontend-react/src/features/user/__tests__/AffiliateViewPage.test.tsx case 'AffiliateViewPage invited users, guidance and transfer > keeps transfer functional and clamps pagination when refreshed records shrink' (passing, lines 138-155) asserts: expect(inviteeRows()).toHaveLength(2); expect(mocks.transfer).toHaveBeenCalledOnce(); expect(showSuccess).toHaveBeenCalled(); expect(refreshUser).toHaveBeenCalledOnce()",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -133857,15 +133911,16 @@
         {
           "caseId": "320b351bd16e2338c2fe",
           "file": "frontend-react/src/features/user/__tests__/AffiliateViewPage.test.tsx",
-          "sha256": "6e589759f8f30f51ba81ae2b5b5581aa2f06e1d20bc198f667d1badeb47175be"
+          "sha256": "ec0364f07753c4c768bfea6bc829986f57687cc1b282033ce931f2033e4b1e28"
         }
       ],
       "scenario": "AffiliateView > preserves the current page and permits retry after transfer fails",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/AffiliateView.spec.ts case 'AffiliateView > preserves the current page and permits retry after transfer fails' (lines 223-238) asserts: expect(wrapper.get('nav [aria-current=\"page\"]').text()).toBe('4'); expect(wrapper.findAll('tbody tr')).toHaveLength(2); expect(getAffiliateDetail).toHaveBeenCalledOnce(); expect(refreshUser).not.toHaveBeenCalled()",
         "React frontend-react/src/features/user/__tests__/AffiliateViewPage.test.tsx case 'AffiliateViewPage invited users, guidance and transfer > preserves the current page and permits retry after transfer fails' (passing, lines 157-175) asserts: expect(showError).toHaveBeenCalledOnce(); expect(desktop().querySelector('[aria-current=\"page\"]')?.textContent).toBe('4'); expect(inviteeRows()).toHaveLength(2); expect(mocks.detail).toHaveBeenCalledOnce()",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -143214,7 +143269,7 @@
       "source": {
         "caseId": "f48c544df5d5b8961f59",
         "file": "frontend/src/components/account/__tests__/AccountUsageCell.behaviors.spec.ts",
-        "sha256": "1a3a24197defbbb385e37790eb627c2940414b3e4ff98720f236d6d122435dcc"
+        "sha256": "90adb6b92559777228e81e7ef46f15c2dd0bca5baced65f7baee8b0bd5167aeb"
       },
       "targets": [
         {
@@ -143236,7 +143291,7 @@
       "source": {
         "caseId": "3636af9ff588d029e44b",
         "file": "frontend/src/components/account/__tests__/AccountUsageCell.behaviors.spec.ts",
-        "sha256": "1a3a24197defbbb385e37790eb627c2940414b3e4ff98720f236d6d122435dcc"
+        "sha256": "90adb6b92559777228e81e7ef46f15c2dd0bca5baced65f7baee8b0bd5167aeb"
       },
       "targets": [
         {
@@ -143258,7 +143313,7 @@
       "source": {
         "caseId": "28fbd3bdc9313505ccda",
         "file": "frontend/src/components/account/__tests__/AccountUsageCell.behaviors.spec.ts",
-        "sha256": "1a3a24197defbbb385e37790eb627c2940414b3e4ff98720f236d6d122435dcc"
+        "sha256": "90adb6b92559777228e81e7ef46f15c2dd0bca5baced65f7baee8b0bd5167aeb"
       },
       "targets": [
         {
@@ -143280,7 +143335,7 @@
       "source": {
         "caseId": "cd2ad02e515679710e05",
         "file": "frontend/src/components/account/__tests__/AccountUsageCell.behaviors.spec.ts",
-        "sha256": "1a3a24197defbbb385e37790eb627c2940414b3e4ff98720f236d6d122435dcc"
+        "sha256": "90adb6b92559777228e81e7ef46f15c2dd0bca5baced65f7baee8b0bd5167aeb"
       },
       "targets": [
         {
@@ -143308,15 +143363,16 @@
         {
           "caseId": "ae8fad496e910d3fc8f9",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "Registers a 60000ms interval that updates the reset countdown clock, renders bulk selection label mapping for keys, and clears selected keys through the clear action.",
-      "reviewer": "Claude semantic review 2026-12-21; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-21; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts:1533-1561 captures the 60000ms interval callback, advances now and asserts clock update, asserts selection label keys.bulkEdit.selectKey, and clears selection through the clearSelection button.",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx:1213-1243 captures the 60000ms interval callback, advances Date and asserts the row countdown changes from 1m to Resetting soon, asserts the Select key Primary checkbox label, and clears selection through the Clear selection button.",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -151223,23 +151279,6 @@
       "source": null,
       "targets": [
         {
-          "caseId": "b4dab8e5fbbc6da61393",
-          "file": "frontend-react/src/features/payment/__tests__/SubscriptionsPage.spec.tsx",
-          "sha256": "253973d2a8eee65b2d89e2d74d2e0f32ac3eb24b7d90ade276d07e0067bc0532"
-        }
-      ],
-      "scenario": "SubscriptionsPage observable state > shows the actionable empty state without inventing renewal actions",
-      "reviewer": "Claude semantic review 2026-12-21; main-merge re-review 2026-12-22",
-      "evidence": [
-        "React frontend-react/src/features/payment/__tests__/SubscriptionsPage.spec.tsx: 'SubscriptionsPage observable state > shows the actionable empty state without inventing renewal actions' passes as additional React coverage with no separate Vue source case.",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
-      ],
-      "status": "approved"
-    },
-    {
-      "source": null,
-      "targets": [
-        {
           "caseId": "53f4f05f6dadde758fc5",
           "file": "frontend-react/src/features/payment/__tests__/paymentHelpers.behavior.spec.ts",
           "sha256": "90df5a3cc59e9a0986b757de803263064378ecaea8bdc362d49cdabc7590f37f"
@@ -151968,14 +152007,15 @@
         {
           "caseId": "0b753f375a07ad9b5489",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "KeysPage edit form > omits status for non-active original keys, serializes active status and clears expiration",
-      "reviewer": "Claude semantic review 2026-12-21; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-21; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx: 'KeysPage edit form > omits status for non-active original keys, serializes active status and clears expiration' passes as additional React coverage with no separate Vue source case.",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -151985,14 +152025,15 @@
         {
           "caseId": "816aeb814c90f657eb88",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "KeysPage edit form > resets rate limit usage from the edit modal and refreshes the selected key",
-      "reviewer": "Claude semantic review 2026-12-21; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-21; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx: 'KeysPage edit form > resets rate limit usage from the edit modal and refreshes the selected key' passes as additional React coverage with no separate Vue source case.",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -152002,14 +152043,15 @@
         {
           "caseId": "a6d348c9fdf30d8d631e",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "KeysPage group selector and CC-Switch import > reports a missing protocol handler after focus probing and hides the import action when configured",
-      "reviewer": "Claude semantic review 2026-12-21; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-21; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx: 'KeysPage group selector and CC-Switch import > reports a missing protocol handler after focus probing and hides the import action when configured' passes as additional React coverage with no separate Vue source case.",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -152019,14 +152061,15 @@
         {
           "caseId": "77faa9f8c2969434f1ce",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "KeysPage use-key modal, custom dates, bulk selection and quote retry > selects the first available provider when the default provider has no groups",
-      "reviewer": "Claude semantic review 2026-12-21; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-21; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx: 'KeysPage use-key modal, custom dates, bulk selection and quote retry > selects the first available provider when the default provider has no groups' passes as additional React coverage with no separate Vue source case.",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -152036,14 +152079,15 @@
         {
           "caseId": "b5f0b104cea5502b3ecc",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "KeysPage use-key modal, custom dates, bulk selection and quote retry > retries failed group rate quotes from the create form summary",
-      "reviewer": "Claude semantic review 2026-12-21; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-21; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx: 'KeysPage use-key modal, custom dates, bulk selection and quote retry > retries failed group rate quotes from the create form summary' passes as additional React coverage with no separate Vue source case.",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -152053,14 +152097,15 @@
         {
           "caseId": "ae98e854e48d97324ecb",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "KeysPage use-key modal, custom dates, bulk selection and quote retry > opens creation from the empty state and cancels reset/delete dialogs without writes",
-      "reviewer": "Claude semantic review 2026-12-21; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-21; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx: 'KeysPage use-key modal, custom dates, bulk selection and quote retry > opens creation from the empty state and cancels reset/delete dialogs without writes' passes as additional React coverage with no separate Vue source case.",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -152070,14 +152115,15 @@
         {
           "caseId": "04100503bdf7cb01ffe4",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "KeysPage use-key modal, custom dates, bulk selection and quote retry > shows and retries failed quotes from the inline group selector",
-      "reviewer": "Claude semantic review 2026-12-21; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-21; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx: 'KeysPage use-key modal, custom dates, bulk selection and quote retry > shows and retries failed quotes from the inline group selector' passes as additional React coverage with no separate Vue source case.",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -155967,14 +156013,15 @@
         {
           "caseId": "0ea8be58177eb7eda3e9",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "KeysPage row cells, copy and quota/rate-limit display > resets rate limit usage from the table and reports a rejected reset",
-      "reviewer": "Claude semantic review 2026-12-21; main-merge re-review 2026-12-22",
+      "reviewer": "Claude semantic review 2026-12-21; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx: 'KeysPage row cells, copy and quota/rate-limit display > resets rate limit usage from the table and reports a rejected reset' passes as additional React coverage with no separate Vue source case.",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -156132,15 +156179,16 @@
         {
           "caseId": "0a8f4992872c535021a9",
           "file": "frontend-react/src/router/__tests__/payment-result-title.spec.ts",
-          "sha256": "3901a116365e9e814ca498a8ab0094f378a3eed9af97c71df3944970fb95db65"
+          "sha256": "3e153707c6ad01c64f0a9cc29ad94f8d7fb294d63f4ae4d0a6257a06a1b5d963"
         }
       ],
       "scenario": "/payment/result browser title > uses a neutral title key while preserving the public result route",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/router/__tests__/payment-result-title.spec.ts: /payment/result browser title > uses a neutral title key while preserving the public result route",
         "React frontend-react/src/router/__tests__/payment-result-title.spec.ts: /payment/result browser title > uses a neutral title key while preserving the public result route (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -156154,15 +156202,16 @@
         {
           "caseId": "95a014771c1a80e34929",
           "file": "frontend-react/src/router/__tests__/payment-result-title.spec.ts",
-          "sha256": "3901a116365e9e814ca498a8ab0094f378a3eed9af97c71df3944970fb95db65"
+          "sha256": "3e153707c6ad01c64f0a9cc29ad94f8d7fb294d63f4ae4d0a6257a06a1b5d963"
         }
       ],
       "scenario": "/payment/result browser title > provides distinct non-empty neutral titles in English and Chinese",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/router/__tests__/payment-result-title.spec.ts: /payment/result browser title > provides distinct non-empty neutral titles in English and Chinese",
         "React frontend-react/src/router/__tests__/payment-result-title.spec.ts: /payment/result browser title > provides distinct non-empty neutral titles in English and Chinese (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -156264,15 +156313,16 @@
         {
           "caseId": "323cb4dd82ef219acc90",
           "file": "frontend-react/src/components/common/__tests__/FrontendSwitcher.spec.tsx",
-          "sha256": "3aec6e86dcf8349a7590634b8c42c1d2e77a2093e1576b4d7a5f30fd64a2e117"
+          "sha256": "e65459354bac55b4033ad0bfaf5e058f2dd2d1a9a8378b60658abd261a42ea5a"
         }
       ],
       "scenario": "FrontendSwitcher > loads selection and reloads after a personal override is confirmed",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/components/common/__tests__/FrontendSwitcher.spec.ts: FrontendSwitcher > loads selection and reloads after a personal override is confirmed",
         "React frontend-react/src/components/common/__tests__/FrontendSwitcher.spec.tsx: FrontendSwitcher > loads selection and reloads after a personal override is confirmed (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -156286,15 +156336,16 @@
         {
           "caseId": "8784cfacd3e10601fd32",
           "file": "frontend-react/src/components/common/__tests__/FrontendSwitcher.spec.tsx",
-          "sha256": "3aec6e86dcf8349a7590634b8c42c1d2e77a2093e1576b4d7a5f30fd64a2e117"
+          "sha256": "e65459354bac55b4033ad0bfaf5e058f2dd2d1a9a8378b60658abd261a42ea5a"
         }
       ],
       "scenario": "FrontendSwitcher > confirms global default changes without reloading an overridden browser",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/components/common/__tests__/FrontendSwitcher.spec.ts: FrontendSwitcher > confirms global default changes without reloading an overridden browser",
         "React frontend-react/src/components/common/__tests__/FrontendSwitcher.spec.tsx: FrontendSwitcher > confirms global default changes without reloading an overridden browser (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -156308,15 +156359,16 @@
         {
           "caseId": "b4df392b9b7025797c12",
           "file": "frontend-react/src/components/common/__tests__/FrontendSwitcher.spec.tsx",
-          "sha256": "3aec6e86dcf8349a7590634b8c42c1d2e77a2093e1576b4d7a5f30fd64a2e117"
+          "sha256": "e65459354bac55b4033ad0bfaf5e058f2dd2d1a9a8378b60658abd261a42ea5a"
         }
       ],
       "scenario": "FrontendSwitcher > keeps the current page and surfaces save failures",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/components/common/__tests__/FrontendSwitcher.spec.ts: FrontendSwitcher > keeps the current page and surfaces save failures",
         "React frontend-react/src/components/common/__tests__/FrontendSwitcher.spec.tsx: FrontendSwitcher > keeps the current page and surfaces save failures (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -156330,15 +156382,16 @@
         {
           "caseId": "c5ac69aba1c66cf23f2b",
           "file": "frontend-react/src/components/common/__tests__/FrontendSwitcher.spec.tsx",
-          "sha256": "3aec6e86dcf8349a7590634b8c42c1d2e77a2093e1576b4d7a5f30fd64a2e117"
+          "sha256": "e65459354bac55b4033ad0bfaf5e058f2dd2d1a9a8378b60658abd261a42ea5a"
         }
       ],
       "scenario": "FrontendSwitcher > clears a personal override and reloads when the effective frontend changes",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/components/common/__tests__/FrontendSwitcher.spec.ts: FrontendSwitcher > clears a personal override and reloads when the effective frontend changes",
         "React frontend-react/src/components/common/__tests__/FrontendSwitcher.spec.tsx: FrontendSwitcher > clears a personal override and reloads when the effective frontend changes (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -156352,15 +156405,16 @@
         {
           "caseId": "781da3c388fd9ba7936a",
           "file": "frontend-react/src/components/common/__tests__/FrontendSwitcher.spec.tsx",
-          "sha256": "3aec6e86dcf8349a7590634b8c42c1d2e77a2093e1576b4d7a5f30fd64a2e117"
+          "sha256": "e65459354bac55b4033ad0bfaf5e058f2dd2d1a9a8378b60658abd261a42ea5a"
         }
       ],
       "scenario": "FrontendSwitcher > does not reload when clearing an override leaves the effective frontend unchanged",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/components/common/__tests__/FrontendSwitcher.spec.ts: FrontendSwitcher > does not reload when clearing an override leaves the effective frontend unchanged",
         "React frontend-react/src/components/common/__tests__/FrontendSwitcher.spec.tsx: FrontendSwitcher > does not reload when clearing an override leaves the effective frontend unchanged (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -156374,15 +156428,16 @@
         {
           "caseId": "9a198ba5469cc4c72aec",
           "file": "frontend-react/src/components/common/__tests__/FrontendSwitcher.spec.tsx",
-          "sha256": "3aec6e86dcf8349a7590634b8c42c1d2e77a2093e1576b4d7a5f30fd64a2e117"
+          "sha256": "e65459354bac55b4033ad0bfaf5e058f2dd2d1a9a8378b60658abd261a42ea5a"
         }
       ],
       "scenario": "FrontendSwitcher > reloads after a global default change only when it changes the effective frontend",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/components/common/__tests__/FrontendSwitcher.spec.ts: FrontendSwitcher > reloads after a global default change only when it changes the effective frontend",
         "React frontend-react/src/components/common/__tests__/FrontendSwitcher.spec.tsx: FrontendSwitcher > reloads after a global default change only when it changes the effective frontend (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -156396,15 +156451,16 @@
         {
           "caseId": "c5764d52dd90058c5df9",
           "file": "frontend-react/src/components/common/__tests__/FrontendSwitcher.spec.tsx",
-          "sha256": "3aec6e86dcf8349a7590634b8c42c1d2e77a2093e1576b4d7a5f30fd64a2e117"
+          "sha256": "e65459354bac55b4033ad0bfaf5e058f2dd2d1a9a8378b60658abd261a42ea5a"
         }
       ],
       "scenario": "FrontendSwitcher > does not write or reload when the selected option is already active",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/components/common/__tests__/FrontendSwitcher.spec.ts: FrontendSwitcher > does not write or reload when the selected option is already active",
         "React frontend-react/src/components/common/__tests__/FrontendSwitcher.spec.tsx: FrontendSwitcher > does not write or reload when the selected option is already active (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -156418,15 +156474,16 @@
         {
           "caseId": "989d8097437e9fbc719d",
           "file": "frontend-react/src/components/common/__tests__/FrontendSwitcher.spec.tsx",
-          "sha256": "3aec6e86dcf8349a7590634b8c42c1d2e77a2093e1576b4d7a5f30fd64a2e117"
+          "sha256": "e65459354bac55b4033ad0bfaf5e058f2dd2d1a9a8378b60658abd261a42ea5a"
         }
       ],
       "scenario": "FrontendSwitcher > surfaces selection load failures without exposing controls",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/components/common/__tests__/FrontendSwitcher.spec.ts: FrontendSwitcher > surfaces selection load failures without exposing controls",
         "React frontend-react/src/components/common/__tests__/FrontendSwitcher.spec.tsx: FrontendSwitcher > surfaces selection load failures without exposing controls (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -156440,15 +156497,16 @@
         {
           "caseId": "62e97f7e6d28383dee43",
           "file": "frontend-react/src/pwa.test.ts",
-          "sha256": "4c68c207a6dc336497a314507e052281bd9264788854f81ab9abb6447a2e2079"
+          "sha256": "92c82a409d2439617b5a11415824e59c9dc12a3beea84658c1be6b16b547a553"
         }
       ],
       "scenario": "PWA manifest contract > links the manifest and keeps all same-site routes in standalone scope with Plus branding",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/__tests__/pwaManifest.spec.ts: PWA manifest contract > links the manifest and keeps all same-site routes in standalone scope with Plus branding",
         "React frontend-react/src/pwa.test.ts: PWA manifest contract > links the React manifest and keeps it aligned with Vue (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -156704,15 +156762,16 @@
         {
           "caseId": "4e706e2c8691162e51c8",
           "file": "frontend-react/src/components/user/__tests__/UserCardScroll.test.tsx",
-          "sha256": "7fd0932ff195fb616b38cac5977732b04e53c86bbd743c532f63bf2ecf25e4d2"
+          "sha256": "bf9cebde17ea166e5206eb93999dd13742ce094dd70047dba4f8c75052816485"
         }
       ],
       "scenario": "aligned user card scroll area > preserves scroll position when adding or updating the region label",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/components/user/__tests__/UserCardScroll.spec.ts: aligned user card scroll area > preserves scroll position when adding or updating the region label",
         "React frontend-react/src/components/user/__tests__/UserCardScroll.test.tsx: aligned user card scroll area > keeps its scroll position when content rerenders (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -156902,15 +156961,16 @@
         {
           "caseId": "ae3ace4191c41ce43870",
           "file": "frontend-react/src/features/user/__tests__/AffiliateViewPage.test.tsx",
-          "sha256": "6e589759f8f30f51ba81ae2b5b5581aa2f06e1d20bc198f667d1badeb47175be"
+          "sha256": "ec0364f07753c4c768bfea6bc829986f57687cc1b282033ce931f2033e4b1e28"
         }
       ],
       "scenario": "AffiliateView > keeps four rebate cards for { order_required: true, successful_invitee_count: 7 }",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/AffiliateView.spec.ts: AffiliateView > keeps four rebate cards for { order_required: true, successful_invitee_count: 7 }",
         "React frontend-react/src/features/user/__tests__/AffiliateViewPage.test.tsx: AffiliateViewPage invited users, guidance and transfer > groups invited and successful-invite counts in one stats card (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -156924,15 +156984,16 @@
         {
           "caseId": "ae3ace4191c41ce43870",
           "file": "frontend-react/src/features/user/__tests__/AffiliateViewPage.test.tsx",
-          "sha256": "6e589759f8f30f51ba81ae2b5b5581aa2f06e1d20bc198f667d1badeb47175be"
+          "sha256": "ec0364f07753c4c768bfea6bc829986f57687cc1b282033ce931f2033e4b1e28"
         }
       ],
       "scenario": "AffiliateView > keeps four rebate cards for { order_required: true, successful_invitee_count: +0 }",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/AffiliateView.spec.ts: AffiliateView > keeps four rebate cards for { order_required: true, successful_invitee_count: +0 }",
         "React frontend-react/src/features/user/__tests__/AffiliateViewPage.test.tsx: AffiliateViewPage invited users, guidance and transfer > groups invited and successful-invite counts in one stats card (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -156946,15 +157007,16 @@
         {
           "caseId": "ae3ace4191c41ce43870",
           "file": "frontend-react/src/features/user/__tests__/AffiliateViewPage.test.tsx",
-          "sha256": "6e589759f8f30f51ba81ae2b5b5581aa2f06e1d20bc198f667d1badeb47175be"
+          "sha256": "ec0364f07753c4c768bfea6bc829986f57687cc1b282033ce931f2033e4b1e28"
         }
       ],
       "scenario": "AffiliateView > keeps four rebate cards for { order_required: false, successful_invitee_count: 7 }",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/AffiliateView.spec.ts: AffiliateView > keeps four rebate cards for { order_required: false, successful_invitee_count: 7 }",
         "React frontend-react/src/features/user/__tests__/AffiliateViewPage.test.tsx: AffiliateViewPage invited users, guidance and transfer > groups invited and successful-invite counts in one stats card (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -156968,15 +157030,16 @@
         {
           "caseId": "1b62792582a2aa1f489b",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > imports a Composite key as 'claude' after choosing 'claudeCode'",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts: user KeysView column settings > imports a Composite key as 'claude' after choosing 'claudeCode'",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx: KeysPage group selector and CC-Switch import > imports a Composite key through Claude Code (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -156990,15 +157053,16 @@
         {
           "caseId": "ba78a98f3f6794bb3ee6",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > imports a Composite key as 'codex' after choosing 'codexHttp'",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts: user KeysView column settings > imports a Composite key as 'codex' after choosing 'codexHttp'",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx: KeysPage group selector and CC-Switch import > imports a Composite key through Codex CLI (HTTP) (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -157012,15 +157076,16 @@
         {
           "caseId": "e15e373bb69911d17091",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > imports a Composite key as 'gemini' after choosing 'geminiCli'",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts: user KeysView column settings > imports a Composite key as 'gemini' after choosing 'geminiCli'",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx: KeysPage group selector and CC-Switch import > imports a Composite key through Gemini CLI (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -157034,15 +157099,16 @@
         {
           "caseId": "fbe8bcc155e2295c3dde",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > does not dispatch a cancelled Composite import or reuse its stale key for another row",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts: user KeysView column settings > does not dispatch a cancelled Composite import or reuse its stale key for another row",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx: KeysPage group selector and CC-Switch import > does not dispatch a cancelled Composite import or reuse its stale key for another row (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -157056,15 +157122,16 @@
         {
           "caseId": "5a7f8e642c5ca2b3e748",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > preserves the Plus aggregate-key guide early return for all binding",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts: user KeysView column settings > preserves the Plus aggregate-key guide early return for all binding",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx: KeysPage group selector and CC-Switch import > redirects aggregate keys to the editor and imports native keys through CC-Switch with client selection (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -157078,15 +157145,16 @@
         {
           "caseId": "5a7f8e642c5ca2b3e748",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "user KeysView column settings > preserves the Plus aggregate-key guide early return for custom binding",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/KeysView.spec.ts: user KeysView column settings > preserves the Plus aggregate-key guide early return for custom binding",
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx: KeysPage group selector and CC-Switch import > redirects aggregate keys to the editor and imports native keys through CC-Switch with client selection (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -157098,17 +157166,18 @@
       },
       "targets": [
         {
-          "caseId": "be6937b10949eb02b393",
-          "file": "frontend-react/src/features/payment/__tests__/SubscriptionsPage.behavior.spec.tsx",
-          "sha256": "7b1353f107f89f8245a8b54d5a84c9dc2ebe97eced9af3b269fdeb752e88295e"
+          "caseId": "6734061aa91fc3298e68",
+          "file": "frontend-react/src/features/payment/__tests__/SubscriptionsPage.spec.tsx",
+          "sha256": "5e4bcf34996350ed0709f2f8366b10895597ebd755539299b119820f7ca50fc1"
         }
       ],
       "scenario": "user subscription cards > shows all 28 cards beneath a fixed heading without pagination",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/SubscriptionsView.spec.ts: user subscription cards > shows all 28 cards beneath a fixed heading without pagination",
-        "React frontend-react/src/features/payment/__tests__/SubscriptionsPage.behavior.spec.tsx: SubscriptionsPage history and complete lists > renders all 28 current subscriptions in order without pagination (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "React frontend-react/src/features/payment/__tests__/SubscriptionsPage.spec.tsx: SubscriptionsPage observable state > renders every current subscription and removes stale cards after refresh (passed)",
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late review: target now asserts the complete-list/empty-state no-navigation and no-footer side effects."
       ],
       "status": "approved"
     },
@@ -157122,15 +157191,16 @@
         {
           "caseId": "6734061aa91fc3298e68",
           "file": "frontend-react/src/features/payment/__tests__/SubscriptionsPage.spec.tsx",
-          "sha256": "253973d2a8eee65b2d89e2d74d2e0f32ac3eb24b7d90ade276d07e0067bc0532"
+          "sha256": "5e4bcf34996350ed0709f2f8366b10895597ebd755539299b119820f7ca50fc1"
         }
       ],
       "scenario": "user subscription cards > renews the last subscription and replaces all cards on reload",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/SubscriptionsView.spec.ts: user subscription cards > renews the last subscription and replaces all cards on reload",
         "React frontend-react/src/features/payment/__tests__/SubscriptionsPage.spec.tsx: SubscriptionsPage observable state > renders every current subscription and removes stale cards after refresh (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -157142,17 +157212,18 @@
       },
       "targets": [
         {
-          "caseId": "ec7f78cb55d9d721a487",
-          "file": "frontend-react/src/features/payment/__tests__/SubscriptionsPage.behavior.spec.tsx",
-          "sha256": "7b1353f107f89f8245a8b54d5a84c9dc2ebe97eced9af3b269fdeb752e88295e"
+          "caseId": "b4dab8e5fbbc6da61393",
+          "file": "frontend-react/src/features/payment/__tests__/SubscriptionsPage.spec.tsx",
+          "sha256": "5e4bcf34996350ed0709f2f8366b10895597ebd755539299b119820f7ca50fc1"
         }
       ],
       "scenario": "user subscription cards > keeps the empty state inside the scroll area without a footer",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/SubscriptionsView.spec.ts: user subscription cards > keeps the empty state inside the scroll area without a footer",
-        "React frontend-react/src/features/payment/__tests__/SubscriptionsPage.behavior.spec.tsx: SubscriptionsPage history and complete lists > renders the empty state without a pagination footer when there are no subscriptions (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "React frontend-react/src/features/payment/__tests__/SubscriptionsPage.spec.tsx: SubscriptionsPage observable state > shows the actionable empty state without inventing renewal actions (passed)",
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late review: target now asserts the complete-list/empty-state no-navigation and no-footer side effects."
       ],
       "status": "approved"
     },
@@ -157166,15 +157237,16 @@
         {
           "caseId": "97cc1c646a0ded86598c",
           "file": "frontend-react/src/features/payment/__tests__/SubscriptionsPage.spec.tsx",
-          "sha256": "253973d2a8eee65b2d89e2d74d2e0f32ac3eb24b7d90ade276d07e0067bc0532"
+          "sha256": "5e4bcf34996350ed0709f2f8366b10895597ebd755539299b119820f7ca50fc1"
         }
       ],
       "scenario": "user subscription cards > reports a failed load without adding a footer or navigating",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/SubscriptionsView.spec.ts: user subscription cards > reports a failed load without adding a footer or navigating",
         "React frontend-react/src/features/payment/__tests__/SubscriptionsPage.spec.tsx: SubscriptionsPage observable state > reports a failed read once and leaves no active or historical subscription records (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -157188,15 +157260,16 @@
         {
           "caseId": "6734061aa91fc3298e68",
           "file": "frontend-react/src/features/payment/__tests__/SubscriptionsPage.spec.tsx",
-          "sha256": "253973d2a8eee65b2d89e2d74d2e0f32ac3eb24b7d90ade276d07e0067bc0532"
+          "sha256": "5e4bcf34996350ed0709f2f8366b10895597ebd755539299b119820f7ca50fc1"
         }
       ],
       "scenario": "subscription history > places all expired rows after every current card and moves renewed plans back on refresh",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "Vue frontend/src/views/user/__tests__/SubscriptionsView.spec.ts: subscription history > places all expired rows after every current card and moves renewed plans back on refresh",
         "React frontend-react/src/features/payment/__tests__/SubscriptionsPage.spec.tsx: SubscriptionsPage observable state > renders every current subscription and removes stale cards after refresh (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -157807,14 +157880,15 @@
         {
           "caseId": "ab82f81291c2ed66cedb",
           "file": "frontend-react/src/features/payment/__tests__/SubscriptionsPage.spec.tsx",
-          "sha256": "253973d2a8eee65b2d89e2d74d2e0f32ac3eb24b7d90ade276d07e0067bc0532"
+          "sha256": "5e4bcf34996350ed0709f2f8366b10895597ebd755539299b119820f7ca50fc1"
         }
       ],
       "scenario": "React-only additional coverage: SubscriptionsPage observable state > renews the selected group through the subscription tab and preserves its numeric id",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "React frontend-react/src/features/payment/__tests__/SubscriptionsPage.spec.tsx: SubscriptionsPage observable state > renews the selected group through the subscription tab and preserves its numeric id (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -157892,14 +157966,15 @@
         {
           "caseId": "bdd0b674317bff1ed314",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "011d7ae1f8878fb4f6aa93f41f71de60b726724bf7e695ccec6770f026e77383"
+          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
         }
       ],
       "scenario": "React-only additional coverage: KeysPage group selector and CC-Switch import > offers Claude, Codex HTTP and Gemini for Composite keys and forces Codex HTTP",
-      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22",
+      "reviewer": "Claude main-merge review 2026-12-22; main-merge re-review 2026-12-22; late semantic review 2026-12-22",
       "evidence": [
         "React frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx: KeysPage group selector and CC-Switch import > offers Claude, Codex HTTP and Gemini for Composite keys and forces Codex HTTP (passed)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained.",
+        "2026-12-22 late semantic review: strengthened React assertions and refreshed the test-file hash."
       ],
       "status": "approved"
     },
@@ -158002,6 +158077,38 @@
       "evidence": [
         "React frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx: UsageTable endpoints and model evidence > classifies Gemini thinking-tier response evidence claude-sonnet-4-high -> claude-sonnet-4 as usage.modelMismatch (passed)",
         "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
+      ],
+      "status": "approved"
+    },
+    {
+      "source": null,
+      "targets": [
+        {
+          "caseId": "be6937b10949eb02b393",
+          "file": "frontend-react/src/features/payment/__tests__/SubscriptionsPage.behavior.spec.tsx",
+          "sha256": "7b1353f107f89f8245a8b54d5a84c9dc2ebe97eced9af3b269fdeb752e88295e"
+        }
+      ],
+      "scenario": "React-only additional coverage: SubscriptionsPage history and complete lists > renders all 28 current subscriptions in order without pagination",
+      "reviewer": "Claude late semantic review 2026-12-22",
+      "evidence": [
+        "React frontend-react/src/features/payment/__tests__/SubscriptionsPage.behavior.spec.tsx: SubscriptionsPage history and complete lists > renders all 28 current subscriptions in order without pagination (passed); retained as additional complete-list/empty-state coverage after source-backed remapping."
+      ],
+      "status": "approved"
+    },
+    {
+      "source": null,
+      "targets": [
+        {
+          "caseId": "ec7f78cb55d9d721a487",
+          "file": "frontend-react/src/features/payment/__tests__/SubscriptionsPage.behavior.spec.tsx",
+          "sha256": "7b1353f107f89f8245a8b54d5a84c9dc2ebe97eced9af3b269fdeb752e88295e"
+        }
+      ],
+      "scenario": "React-only additional coverage: SubscriptionsPage history and complete lists > renders the empty state without a pagination footer when there are no subscriptions",
+      "reviewer": "Claude late semantic review 2026-12-22",
+      "evidence": [
+        "React frontend-react/src/features/payment/__tests__/SubscriptionsPage.behavior.spec.tsx: SubscriptionsPage history and complete lists > renders the empty state without a pagination footer when there are no subscriptions (passed); retained as additional complete-list/empty-state coverage after source-backed remapping."
       ],
       "status": "approved"
     }

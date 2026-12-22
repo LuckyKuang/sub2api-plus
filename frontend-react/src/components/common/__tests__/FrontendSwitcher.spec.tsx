@@ -44,6 +44,7 @@ describe('FrontendSwitcher', () => {
     expect(await screen.findByText('version.frontend.title')).toBeInTheDocument()
     const personal = screen.getByRole('group', { name: 'version.frontend.personal' })
     fireEvent.click(within(personal).getByRole('button', { name: 'version.frontend.react' }))
+    expect(screen.getByRole('dialog', { name: 'version.frontend.switchConfirmTitle' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'confirm' }))
     await waitFor(() => expect(api.setFrontendPreference).toHaveBeenCalledWith('react'))
     expect(reload).toHaveBeenCalledOnce()

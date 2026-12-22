@@ -8,6 +8,14 @@ describe('PWA manifest contract', () => {
     const vueManifest = JSON.parse(readFileSync(resolve(process.cwd(), '../frontend/public/manifest.webmanifest'), 'utf8'))
     const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8')
 
+    expect(manifest).toMatchObject({
+      name: 'Sub2API Plus',
+      short_name: 'Sub2API Plus',
+      start_url: '/',
+      scope: '/',
+      display: 'standalone',
+      icons: [{ src: '/logo.svg', sizes: 'any', type: 'image/svg+xml' }],
+    })
     expect(manifest).toEqual(vueManifest)
     expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest" />')
     expect(existsSync(resolve(process.cwd(), 'public/logo.svg'))).toBe(true)

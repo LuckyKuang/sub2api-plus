@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -33,6 +33,8 @@ describe('SubscriptionsPage observable state', () => {
     expect(await screen.findByText('userSubscriptions.noActiveSubscriptions')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'payment.renewNow' })).not.toBeInTheDocument()
     expect(screen.queryByTestId('subscription-history')).not.toBeInTheDocument()
+    expect(document.querySelector('.subscriptions-pagination')).toBeNull()
+    expect(screen.getByTestId('location')).toHaveTextContent('/')
   })
 
   it('renews the selected group through the subscription tab and preserves its numeric id', async () => {
@@ -66,20 +68,30 @@ describe('SubscriptionsPage observable state', () => {
     expect(notices.showError).toHaveBeenCalledTimes(1)
     expect(screen.queryByTestId('subscription-card')).not.toBeInTheDocument()
     expect(screen.queryByTestId('subscription-history')).not.toBeInTheDocument()
+    expect(document.querySelector('.subscriptions-pagination')).toBeNull()
+    expect(screen.getByTestId('location')).toHaveTextContent('/')
   })
 
   it('renders every current subscription and removes stale cards after refresh', async () => {
-    api.list.mockResolvedValue(Array.from({ length: 10 }, (_, index) => ({ ...subscription, id: index + 1, group: { ...subscription.group, name: `Plan ${index + 1}` } })))
+    api.list.mockResolvedValue(Array.from({ length: 28 }, (_, index) => ({ ...subscription, id: index + 1, group_id: index + 1, group: { ...subscription.group, id: index + 1, name: `Plan ${index + 1}` } })))
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
-    render(<QueryClientProvider client={client}><MemoryRouter><SubscriptionsPage /></MemoryRouter></QueryClientProvider>)
+    render(<QueryClientProvider client={client}><MemoryRouter><SubscriptionsPage /><Location /></MemoryRouter></QueryClientProvider>)
     await screen.findByText('Plan 1')
-    expect(screen.getAllByTestId('subscription-card')).toHaveLength(10)
-    expect(screen.getByText('Plan 10')).toBeInTheDocument()
+    const cards = await screen.findAllByTestId('subscription-card')
+    expect(cards).toHaveLength(28)
+    expect(screen.getByText('Plan 28')).toBeInTheDocument()
     expect(document.querySelector('.pagination-desktop')).toBeNull()
-    api.list.mockResolvedValue([{ ...subscription, group: { ...subscription.group, name: 'Only plan' } }])
+    fireEvent.click(within(cards[27]).getByRole('button', { name: 'payment.renewNow' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/purchase?tab=subscription&group=28')
+
+    api.list.mockResolvedValue([
+      ...Array.from({ length: 27 }, (_, index) => ({ ...subscription, id: index + 1, group_id: index + 1, group: { ...subscription.group, id: index + 1, name: `Plan ${index + 1}` } })),
+      { ...subscription, id: 28, group_id: 28, status: 'expired', expires_at: '2026-10-01T00:00:00Z', group: { ...subscription.group, id: 28, name: 'Plan 28' } },
+    ])
     await act(async () => { await client.invalidateQueries({ queryKey: ['user'] }) })
-    expect(await screen.findByText('Only plan')).toBeInTheDocument()
-    expect(screen.getAllByTestId('subscription-card')).toHaveLength(1)
+    expect(await screen.findByTestId('subscription-history')).toHaveTextContent('Plan 28')
+    expect(screen.getAllByTestId('subscription-card')).toHaveLength(27)
     expect(document.querySelector('.pagination-desktop')).toBeNull()
+    expect(screen.getByTestId('location')).toHaveTextContent('/purchase?tab=subscription&group=28')
   })
 })

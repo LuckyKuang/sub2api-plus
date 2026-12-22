@@ -32,7 +32,14 @@ describe('aligned user card scroll area', () => {
     const view = render(<UserCardScroll><article>First</article></UserCardScroll>)
     const viewport = document.querySelector<HTMLElement>('.user-card-scroll-viewport')!
     viewport.scrollTop = 240
-    view.rerender(<UserCardScroll><article>Updated</article></UserCardScroll>)
-    expect(viewport.scrollTop).toBe(240)
+    view.rerender(<UserCardScroll label="Subscription cards"><article>Updated</article></UserCardScroll>)
+    const labelled = document.querySelector<HTMLElement>('.user-card-scroll-viewport')!
+    expect(labelled).toBe(viewport)
+    expect(labelled.scrollTop).toBe(240)
+    expect(labelled).toHaveAttribute('role', 'region')
+    expect(labelled).toHaveAttribute('aria-label', 'Subscription cards')
+    view.rerender(<UserCardScroll label="Updated subscription cards"><article>Updated again</article></UserCardScroll>)
+    expect(labelled.scrollTop).toBe(240)
+    expect(labelled).toHaveAttribute('aria-label', 'Updated subscription cards')
   })
 })

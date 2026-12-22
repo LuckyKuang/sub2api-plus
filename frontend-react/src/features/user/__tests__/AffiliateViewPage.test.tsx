@@ -72,6 +72,7 @@ describe('AffiliateViewPage invited users, guidance and transfer', () => {
         expect(counts).not.toHaveTextContent('Successful Invites')
       }
       expect(document.querySelectorAll('.affiliate-stats > .card')).toHaveLength(4)
+      expect(mocks.transfer).not.toHaveBeenCalled()
       view.unmount()
     }
   })

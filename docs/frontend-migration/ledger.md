@@ -233,7 +233,7 @@ commit so evidence-only commits do not stale it. The manifest contains 1,347
 entries (1,071 pending, 246 in-progress, 26 ported, 4 skipped). Unit parity
 excludes only manifest-reviewed skipped Vue inputs, not product behavior. The
 reviewed crosswalk covers 6,304 non-skipped Vue cases and 7,205 React cases in
-7,706 approved relationships with zero parity errors.
+7,707 approved relationships with zero parity errors.
 
 The affiliate workspace now uses a compact two-column layout at 1920px and wider
 in both frontends. Its browser test first verifies that all ten rows fit at
@@ -241,7 +241,7 @@ in both frontends. Its browser test first verifies that all ten rows fit at
 and independent scrolling path without overflowing the workspace.
 
 Final React validation in WSL2 Docker passed 597 files / 7,205 tests with V8
-coverage of 89.51% statements, 82.69% branches, 86.42% functions and 92.65%
+coverage of 89.51% statements, 82.69% branches, 86.41% functions and 92.65%
 lines. React lint/typecheck, i18n, production build, 6 E2E cases and 42 layout
 cases passed; the final embedded dual-SPA image passed default Vue, Cookie
 React, namespaced React, invalid-Cookie fallback and `Vary: Cookie` runtime
@@ -249,6 +249,12 @@ checks. Vue validation passed 570 files / 6,314 tests with V8 coverage of
 88.88% statements, 81.92% branches, 83.70% functions and 90.76% lines; Vue
 lint/typecheck, i18n, production build, the affiliate layout matrix and the
 previously flaky overlay case also passed.
+
+A late semantic review strengthened the React evidence for scroll-position
+preservation across region-label updates, full-list/empty-state no-navigation,
+last-card renewal returning to history, forbidden affiliate transfers,
+Composite import dispatch targets, independent PWA manifest fields and the
+public payment-result route. The crosswalk was remapped and its hashes refreshed.
 
 ## Tasks
 
