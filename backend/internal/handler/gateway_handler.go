@@ -698,6 +698,10 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 	// 受限的账号被失败请求的 session hash 卡满整个空闲窗口，后续新会话全部被拒。
 	// 成功请求保持既有空闲超时语义（会话按最后活动时间过期）。
 	sessionSlotAccounts := make(map[int64]*service.Account)
+	// Accounts tentatively bound under the profit-control gate by this request;
+	// the terminal write may replace them after failover, but never bindings
+	// created by another request.
+	var attemptedAccountIDs []int64
 	upstreamServedSession := false
 	stickyGuard := newStickySessionRollbackGuard(h.gatewayService, sessionKey)
 	defer func() {
@@ -1059,6 +1063,9 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 			}
 			attemptBody := attemptParsedReq.Body.Bytes()
 
+			if selection.ProfitGateActive() {
+				attemptedAccountIDs = append(attemptedAccountIDs, account.ID)
+			}
 			// 转发请求 - 根据账号平台分流
 			c.Set("parsed_request", attemptParsedReq)
 			var result *service.ForwardResult
@@ -1362,7 +1369,13 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 			// - 粘性账号因负载/RPM 被跳过、选中了其他账号：不覆盖原绑定，
 			//   下次请求粘性账号恢复后仍可命中
 			stickyGroupID := schedAPIKey.GroupID
-			failedOverAccountIDs := stickyGuard.ReplaceableAccountIDs(stickyGroupID, account.ID, nil)
+			failedOverAccountIDs := make([]int64, 0, len(attemptedAccountIDs))
+			for _, attemptedAccountID := range attemptedAccountIDs {
+				if attemptedAccountID != account.ID {
+					failedOverAccountIDs = append(failedOverAccountIDs, attemptedAccountID)
+				}
+			}
+			failedOverAccountIDs = stickyGuard.ReplaceableAccountIDs(stickyGroupID, account.ID, failedOverAccountIDs)
 			if stickyGuard.ShouldRefreshOnSuccess(stickyGroupID, account.ID) {
 				// Forward has completed; finish the bounded write even if the client disconnects.
 				bindCtx, cancelBind := context.WithTimeout(context.WithoutCancel(c.Request.Context()), 5*time.Second)

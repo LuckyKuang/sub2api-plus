@@ -1048,9 +1048,7 @@ func (s *GatewayService) recordUsageMultipliers(ctx context.Context, apiKey *API
 	}
 	multiplier, imageMultiplier := computePeakAwareMultipliers(apiKey, multiplier, pricingAt)
 	multiplier = customerBillingRate(ctx, apiKey, "token", multiplier)
-	if apiKey == nil || apiKey.Group == nil || !apiKey.Group.ImageRateIndependent {
-		imageMultiplier = customerBillingRate(ctx, apiKey, "image", imageMultiplier)
-	}
+	imageMultiplier = customerBillingRate(ctx, apiKey, "image", imageMultiplier)
 	return multiplier, imageMultiplier, pricingAt
 }
 

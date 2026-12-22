@@ -35,13 +35,16 @@ function mountView() {
           template: '<section><slot name="filters" /><slot name="table" /><slot name="pagination" /></section>'
         }),
         BaseDialog: defineComponent({
+          name: 'BaseDialog',
           props: ['show'],
-          template: '<section v-if="show"><slot /><slot name="footer" /></section>'
+          template: '<div><section v-if="show"><slot /><slot name="footer" /></section></div>'
         }),
         DataTable: defineComponent({
-          props: ['data'],
+          props: ['data', 'columns', 'loading', 'serverSideSort', 'defaultSortKey', 'defaultSortOrder'],
+          emits: ['sort'],
           template: '<div v-for="row in data" :key="row.id"><slot name="cell-actions" :row="row" /></div>'
         }),
+        RouterLink: defineComponent({ template: '<a><slot /></a>' }),
         Pagination: true,
         ConfirmDialog: true,
         EmptyState: true,
@@ -71,10 +74,13 @@ async function editAndSubmitDescription(value: string) {
   expect(edit).toBeDefined()
   await edit!.trigger('click')
   await flushPromises()
+  await flushPromises()
+  await flushPromises()
   const textarea = wrapper.get('textarea[placeholder="admin.channels.form.descriptionPlaceholder"]')
   expect((textarea.element as HTMLTextAreaElement).value).toBe('Old description')
   await textarea.setValue(value)
   await wrapper.get('#channel-form').trigger('submit')
+  await flushPromises()
   await flushPromises()
   expect(showError).not.toHaveBeenCalled()
   expect(updateChannel).toHaveBeenCalledOnce()

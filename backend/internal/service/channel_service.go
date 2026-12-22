@@ -695,16 +695,17 @@ func checkRestrictedForPlatform(lk *channelLookup, groupID int64, platform, mode
 		return false
 	}
 	modelLower := strings.ToLower(strings.TrimSpace(model))
-	if lookupPricingAcrossPlatforms(lk.cache, groupID, platform, modelLower) != nil {
+	// 使用与查找定价相同的跨平台逻辑
+	if hasConfiguredUnitPrice(lookupPricingAcrossPlatforms(lk.cache, groupID, platform, modelLower)) {
 		return false
 	}
 	if normalized := normalizeKnownOpenAICodexModel(model); normalized != "" && !strings.EqualFold(normalized, strings.TrimSpace(model)) {
-		if lookupPricingAcrossPlatforms(lk.cache, groupID, platform, strings.ToLower(normalized)) != nil {
+		if hasConfiguredUnitPrice(lookupPricingAcrossPlatforms(lk.cache, groupID, platform, strings.ToLower(normalized))) {
 			return false
 		}
 	}
 	if stripped, ok := normalizePricingModelNameForLookup(model); ok {
-		if lookupPricingAcrossPlatforms(lk.cache, groupID, platform, strings.ToLower(stripped)) != nil {
+		if hasConfiguredUnitPrice(lookupPricingAcrossPlatforms(lk.cache, groupID, platform, strings.ToLower(stripped))) {
 			return false
 		}
 	}

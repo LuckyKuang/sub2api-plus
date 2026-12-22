@@ -41,7 +41,7 @@ func TestGatewayModelsChannelRestriction(t *testing.T) {
 				ID: 1, Status: service.StatusActive, GroupIDs: []int64{groupID},
 				RestrictModels: !tc.unrestricted, BillingModelSource: tc.source,
 				ModelMapping: map[string]map[string]string{platform: {"alias": "public-target"}},
-				ModelPricing: []service.ChannelModelPricing{{Platform: platform, Models: []string{"public-*", "priced"}}},
+				ModelPricing: []service.ChannelModelPricing{{Platform: platform, Models: []string{"public-*", "priced"}, InputPrice: channelTestPrice(), OutputPrice: channelTestPrice()}},
 			}
 			channels := service.NewChannelService(&poolAttemptFakeChannelRepo{
 				channels: []service.Channel{channel}, platforms: map[int64]string{groupID: platform},
@@ -82,7 +82,7 @@ func TestGatewayModelsChannelDefaultAndRetrieve(t *testing.T) {
 	allowed := openai.DefaultModels[0]
 	channel := service.Channel{
 		ID: 1, Status: service.StatusActive, GroupIDs: []int64{groupID}, RestrictModels: true,
-		ModelPricing: []service.ChannelModelPricing{{Platform: group.Platform, Models: []string{allowed.ID}}},
+		ModelPricing: []service.ChannelModelPricing{{Platform: group.Platform, Models: []string{allowed.ID}, InputPrice: channelTestPrice(), OutputPrice: channelTestPrice()}},
 	}
 	channels := service.NewChannelService(&poolAttemptFakeChannelRepo{
 		channels: []service.Channel{channel}, platforms: map[int64]string{groupID: group.Platform},
@@ -195,9 +195,9 @@ func TestGatewayModelsCompositeChannelRestriction(t *testing.T) {
 		},
 		ModelPricing: []service.ChannelModelPricing{
 			// openai 给 unpriced-on-ds 配了定价，但该模型在分组内归属 deepseek，不得跨平台漏放。
-			{Platform: service.PlatformOpenAI, Models: []string{"gpt-5.4", "unpriced-on-ds"}},
-			{Platform: service.PlatformDeepseek, Models: []string{"shared-alias", "pool-allowed"}},
-			{Platform: service.PlatformAnthropic, Models: []string{"claude-priced"}},
+			{Platform: service.PlatformOpenAI, Models: []string{"gpt-5.4", "unpriced-on-ds"}, InputPrice: channelTestPrice(), OutputPrice: channelTestPrice()},
+			{Platform: service.PlatformDeepseek, Models: []string{"shared-alias", "pool-allowed"}, InputPrice: channelTestPrice(), OutputPrice: channelTestPrice()},
+			{Platform: service.PlatformAnthropic, Models: []string{"claude-priced"}, InputPrice: channelTestPrice(), OutputPrice: channelTestPrice()},
 		},
 	}
 
@@ -325,8 +325,8 @@ func TestGatewayModelsCompositeEdgeCases(t *testing.T) {
 		channel := service.Channel{
 			ID: 1, Status: service.StatusActive, GroupIDs: []int64{groupID}, RestrictModels: true,
 			ModelPricing: []service.ChannelModelPricing{
-				{Platform: service.PlatformOpenAI, Models: []string{"gpt-5.4"}},
-				{Platform: service.PlatformDeepseek, Models: []string{"ds-ok"}},
+				{Platform: service.PlatformOpenAI, Models: []string{"gpt-5.4"}, InputPrice: channelTestPrice(), OutputPrice: channelTestPrice()},
+				{Platform: service.PlatformDeepseek, Models: []string{"ds-ok"}, InputPrice: channelTestPrice(), OutputPrice: channelTestPrice()},
 			},
 		}
 		channels := service.NewChannelService(&poolAttemptFakeChannelRepo{
@@ -352,7 +352,7 @@ func TestGatewayModelsCompositeEdgeCases(t *testing.T) {
 		channel := service.Channel{
 			ID: 1, Status: service.StatusActive, GroupIDs: []int64{groupID}, RestrictModels: true,
 			ModelPricing: []service.ChannelModelPricing{
-				{Platform: service.PlatformOpenAI, Models: []string{allowedOpenAI}},
+				{Platform: service.PlatformOpenAI, Models: []string{allowedOpenAI}, InputPrice: channelTestPrice(), OutputPrice: channelTestPrice()},
 			},
 		}
 		channels := service.NewChannelService(&poolAttemptFakeChannelRepo{
@@ -389,7 +389,7 @@ func TestGatewayModelsCompositeEdgeCases(t *testing.T) {
 		mixedChannel := service.Channel{
 			ID: 2, Status: service.StatusActive, GroupIDs: []int64{groupID}, RestrictModels: true,
 			ModelPricing: []service.ChannelModelPricing{
-				{Platform: service.PlatformAnthropic, Models: []string{"claude-sonnet-4-6"}},
+				{Platform: service.PlatformAnthropic, Models: []string{"claude-sonnet-4-6"}, InputPrice: channelTestPrice(), OutputPrice: channelTestPrice()},
 			},
 		}
 		mixedChannels := service.NewChannelService(&poolAttemptFakeChannelRepo{
@@ -407,4 +407,9 @@ func TestGatewayModelsCompositeEdgeCases(t *testing.T) {
 		require.NoError(t, json.Unmarshal(mixedRec.Body.Bytes(), &mixedResp))
 		require.Equal(t, []string{"claude-sonnet-4-6"}, modelIDsForTest(mixedResp.Data))
 	})
+}
+
+func channelTestPrice() *float64 {
+	price := 1e-6
+	return &price
 }

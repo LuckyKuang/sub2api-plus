@@ -95,6 +95,9 @@ func TestRecordUsageIndependentImageTokenRate(t *testing.T) {
 			imageRate := textRate
 			if tc.independent {
 				imageRate = tc.rate
+				if tc.peak {
+					imageRate *= group.PeakRateMultiplier
+				}
 			}
 			want := textCost*textRate + imageCost*imageRate
 			require.NotNil(t, logs.lastLog)

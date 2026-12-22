@@ -1352,6 +1352,10 @@ func (s *GatewayService) BindStickySessionAfterProfitAdmissionStatus(ctx context
 		err := s.BindStickySession(ctx, groupID, sessionHash, accountID)
 		return err == nil, err
 	}
+	if cache, ok := s.cache.(GatewayStickySessionCompareCache); ok {
+		_, err := cache.CompareAndBindSessionAccountID(ctx, derefGroupID(groupID), sessionHash, accountID, nil, stickySessionTTL)
+		return err == nil, err
+	}
 	return s.cache.RefreshOrBindSessionAccountID(ctx, derefGroupID(groupID), sessionHash, accountID, stickySessionTTL)
 }
 
