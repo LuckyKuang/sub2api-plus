@@ -48,11 +48,17 @@ func TestRecordUsageIndependentImageTokenRate(t *testing.T) {
 			pricingAt := time.Date(2026, time.January, 12, 12, 0, 0, 0, time.UTC)
 			resolver := newOpenAITokenImageChannelPricingResolverForTest(t, groupID, model)
 			cache := resolver.channelService.cache.Load().(*channelCache)
-			cache.pricingByGroupModel[channelModelKey{groupID: groupID, model: model}] = &ChannelModelPricing{
+			pricing := &ChannelModelPricing{
 				Models: []string{model}, BillingMode: BillingModeToken,
 				InputPrice: f64p(5e-6), OutputPrice: f64p(12e-6), CacheReadPrice: f64p(2e-6),
 				ImageInputPrice: f64p(8e-6), ImageOutputPrice: f64p(30e-6),
 			}
+			for key := range cache.pricingByGroupModel {
+				if key.groupID == groupID && key.model == model {
+					cache.pricingByGroupModel[key] = pricing
+				}
+			}
+			cache.pricingByGroupModel[channelModelKey{groupID: groupID, model: model}] = pricing
 			logs := &openAIRecordUsageLogRepoStub{inserted: true}
 			users := &openAIRecordUsageUserRepoStub{}
 			subs := &openAIRecordUsageSubRepoStub{}
@@ -63,12 +69,6 @@ func TestRecordUsageIndependentImageTokenRate(t *testing.T) {
 				result := &OpenAIForwardResult{
 					RequestID: "image-rate", Model: model, ImageCount: 1, ImageEndpoint: !tc.multiTurn,
 					Usage: OpenAIUsage{InputTokens: 160, ImageInputTokens: 100, CacheReadInputTokens: 10, OutputTokens: 520, ImageOutputTokens: 500},
-				}
-				if tc.multiTurn {
-					result.TurnUsages = []OpenAIUsage{
-						{InputTokens: 60, CacheReadInputTokens: 10, OutputTokens: 20},
-						{InputTokens: 100, ImageInputTokens: 100, OutputTokens: 500, ImageOutputTokens: 500},
-					}
 				}
 				require.NoError(t, svc.RecordUsage(t.Context(), &OpenAIRecordUsageInput{
 					Result: result, APIKey: key, User: user, Account: account, PricingAt: pricingAt,

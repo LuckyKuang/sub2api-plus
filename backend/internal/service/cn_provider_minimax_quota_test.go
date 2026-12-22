@@ -3,12 +3,59 @@
 package service
 
 import (
+	"context"
+	"io"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/tlsfingerprint"
 	"github.com/stretchr/testify/require"
 )
+
+type zhipuQuotaMockUpstream struct {
+	lastReq *http.Request
+	status  int
+	body    string
+}
+
+func (u *zhipuQuotaMockUpstream) Do(req *http.Request, _ string, _ int64, _ int) (*http.Response, error) {
+	u.lastReq = req.Clone(req.Context())
+	status := u.status
+	if status == 0 {
+		status = http.StatusOK
+	}
+	return &http.Response{
+		StatusCode: status,
+		Header:     make(http.Header),
+		Body:       io.NopCloser(strings.NewReader(u.body)),
+	}, nil
+}
+
+func (u *zhipuQuotaMockUpstream) DoWithTLS(req *http.Request, proxyURL string, accountID int64, accountConcurrency int, _ *tlsfingerprint.Profile) (*http.Response, error) {
+	return u.Do(req, proxyURL, accountID, accountConcurrency)
+}
+
+type zhipuQuotaMockRepo struct {
+	AccountRepository
+	account *Account
+	updates map[string]any
+}
+
+func (r *zhipuQuotaMockRepo) GetByID(_ context.Context, _ int64) (*Account, error) {
+	return r.account, nil
+}
+
+func (r *zhipuQuotaMockRepo) UpdateExtra(_ context.Context, _ int64, updates map[string]any) error {
+	r.updates = updates
+	return nil
+}
+
+func (r *zhipuQuotaMockRepo) UpdateCNControlExtraIfUnchanged(_ context.Context, _ *Account, updates map[string]any) (bool, error) {
+	r.updates = updates
+	return true, nil
+}
 
 func TestMiniMaxMainlandQuotaProbe(t *testing.T) {
 	for _, base := range []string{"https://api.minimax.cn/v1", "https://api.minimax.cn/anthropic/", "https://API.MINIMAX.CN:443/v1"} {

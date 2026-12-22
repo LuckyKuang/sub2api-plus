@@ -1341,10 +1341,9 @@ func (s *GatewayService) RefreshStickySessionIfBound(ctx context.Context, groupI
 }
 
 // BindStickySessionAfterProfitAdmissionStatus records a terminally admitted
-// account and reports whether this call wrote a binding to cache. Without a
-// profit gate it writes unconditionally. With a gate it writes only when no
-// binding currently exists (or already holds accountID) so a temporarily
-// ineligible sticky account remains bound.
+// account and reports whether this call wrote a binding to cache. Plus keeps
+// the atomic refresh-or-bind primitive so an existing different binding is
+// preserved and cache failures are reported to the caller.
 func (s *GatewayService) BindStickySessionAfterProfitAdmissionStatus(ctx context.Context, groupID *int64, sessionHash string, accountID int64) (bool, error) {
 	if sessionHash == "" || accountID <= 0 || s.cache == nil {
 		return false, nil
@@ -1353,17 +1352,7 @@ func (s *GatewayService) BindStickySessionAfterProfitAdmissionStatus(ctx context
 		err := s.BindStickySession(ctx, groupID, sessionHash, accountID)
 		return err == nil, err
 	}
-	existingAccountID, err := s.cache.GetSessionAccountID(ctx, derefGroupID(groupID), sessionHash)
-	if err != nil && !errors.Is(err, ErrStickySessionNotFound) {
-		// 读失败时无法判断既有绑定，保守跳过而不是冒着覆盖健康绑定的风险写入。
-		slog.Warn("profit_control_sticky_binding_read_failed", "group_id", derefGroupID(groupID), "account_id", accountID, "error", err)
-		return false, nil
-	}
-	if existingAccountID > 0 && existingAccountID != accountID {
-		return false, nil
-	}
-	err = s.BindStickySession(ctx, groupID, sessionHash, accountID)
-	return err == nil, err
+	return s.cache.RefreshOrBindSessionAccountID(ctx, derefGroupID(groupID), sessionHash, accountID, stickySessionTTL)
 }
 
 // BindStickySessionAfterProfitAdmission records a terminally admitted account.

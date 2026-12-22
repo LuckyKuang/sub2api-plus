@@ -278,7 +278,9 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	multiplier, imageMultiplier := computePeakAwareMultipliers(apiKey, baseMultiplier, pricingAt)
 	videoMultiplier := resolveVideoRateMultiplier(apiKey, baseMultiplier)
 	multiplier = customerBillingRate(ctx, apiKey, "token", multiplier)
-	imageMultiplier = customerBillingRate(ctx, apiKey, "image", imageMultiplier)
+	if apiKey == nil || apiKey.Group == nil || !apiKey.Group.ImageRateIndependent {
+		imageMultiplier = customerBillingRate(ctx, apiKey, "image", imageMultiplier)
+	}
 	videoMultiplier = customerBillingRate(ctx, apiKey, "second", videoMultiplier)
 
 	var cost *CostBreakdown
@@ -605,6 +607,9 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		unit = cost.BillingUnit
 	}
 	applyUsageBillingRateSnapshot(ctx, usageLog, apiKey, unit, pricingAt)
+	if result.ImageCount > 0 && !isVideoUsage {
+		usageLog.RateMultiplier = imageUsageRateMultiplier(apiKey, cost, multiplier, imageMultiplier)
+	}
 	if result.SearchCount > 0 {
 		appendUsageBillingComponent(ctx, usageLog, apiKey, "request", pricingAt)
 	}

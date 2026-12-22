@@ -221,7 +221,7 @@ func TestResetCreditShadowRejected(t *testing.T) {
 func TestAutoResetRechecksOptInBeforeConsumption(t *testing.T) {
 	account := &Account{
 		ID: 203, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Status: StatusActive, Schedulable: true,
-		Credentials: map[string]any{"chatgpt_account_id": "account-targeted"},
+		Credentials: map[string]any{"chatgpt_account_id": "account-targeted", "access_token": "fake-token"},
 		Extra:       map[string]any{OpenAIAutoResetCreditEnabledExtraKey: true},
 	}
 	repo := &stubQuotaAccountRepo{accounts: map[int64]*Account{account.ID: account}}

@@ -21,6 +21,7 @@
     "glm-5.3",
     "glm-5.3-flash",
     "glm-5.3-flashx",
+    "glm-5.3-flashx-legal",
     "glm-5.2",
     "glm-5.1",
     "glm-5-turbo",
@@ -63,6 +64,8 @@
     "step-router-v1"
   ],
   "minimax": [
+    "MiniMax-M4",
+    "MiniMax-M4-Highspeed",
     "MiniMax-M3.1-Flash",
     "MiniMax-M3",
     "MiniMax-M2.7",

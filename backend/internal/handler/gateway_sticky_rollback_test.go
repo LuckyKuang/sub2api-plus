@@ -367,7 +367,9 @@ func TestGatewayMessagesStickyRollbackOnFailure(t *testing.T) {
 		require.Equal(t, primaryID, cache.calls[0].account)
 	})
 
-	t.Run("503 backoff retry returning to primary replaces leftover tentative backup binding", func(t *testing.T) {
+	// Plus classifies Anthropic capacity-shed 503 as request-scoped and stops
+	// account switching; the original sticky binding must remain untouched.
+	t.Run("503 capacity shed stops switching and keeps original binding", func(t *testing.T) {
 		primary := newAccount(primaryID, 0, nil)
 		backup := newAccount(backupID, 1, nil)
 		cache := &stickyRollbackTestCache{stickyWritebackCache: stickyWritebackCache{accountID: primaryID}}
@@ -389,8 +391,8 @@ func TestGatewayMessagesStickyRollbackOnFailure(t *testing.T) {
 		h, group := buildHandler(t, cache, []*service.Account{primary, backup}, upstream)
 
 		status := runRequest(t, h, group)
-		require.Equal(t, http.StatusOK, status)
-		require.Equal(t, []int64{primaryID, backupID, primaryID}, upstream.seen)
-		require.Equal(t, primaryID, cache.accountID, "serving primary after 503 backoff retry must replace leftover tentative backup binding")
+		require.Equal(t, http.StatusBadGateway, status)
+		require.Equal(t, []int64{primaryID}, upstream.seen)
+		require.Equal(t, primaryID, cache.accountID, "capacity-shed stop must keep the original sticky binding")
 	})
 }

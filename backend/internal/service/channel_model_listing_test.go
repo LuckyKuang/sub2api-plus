@@ -22,8 +22,9 @@ func TestChannelModelFilterPinnedAndCodexETag(t *testing.T) {
 	initial, _, err := s.FetchPinnedOpenAIModelsList(ctx, group, 1, "")
 	require.NoError(t, err)
 	require.Contains(t, string(initial.Body), "other")
+	price := 1e-6
 	channel := Channel{ID: 1, Status: StatusActive, GroupIDs: []int64{group.ID}, RestrictModels: true,
-		ModelPricing: []ChannelModelPricing{{Platform: group.Platform, Models: []string{"public"}}},
+		ModelPricing: []ChannelModelPricing{{Platform: group.Platform, Models: []string{"public"}, InputPrice: &price, OutputPrice: &price}},
 	}
 	s.channelService = newTestChannelService(makeStandardRepo(channel, map[int64]string{group.ID: group.Platform}))
 	filtered, _, err := s.FetchPinnedOpenAIModelsList(ctx, group, 1, initial.ETag)

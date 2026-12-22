@@ -132,7 +132,7 @@ func TestChannelPricingReferenceListsBuiltinOnlyPlatforms(t *testing.T) {
 		seen[ref.Model] = ref
 	}
 	for _, model := range []string{
-		"kimi-k2.7-code", "longcat-2.0", "mimo-v2.5", "qwen3.8-max",
+		"longcat-2.0", "mimo-v2.5", "qwen3.8-max",
 		"hy4-preview", "omen-alpha",
 	} {
 		ref, ok := seen[model]

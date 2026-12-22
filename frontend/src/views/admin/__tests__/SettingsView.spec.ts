@@ -643,7 +643,6 @@ function mountView(attachTo?: HTMLElement) {
     global: {
       stubs: {
         AppLayout: AppLayoutStub,
-        AdminAccessKeysSettings: true,
         RouterLink: RouterLinkStub,
         teleport: true,
 
@@ -1521,7 +1520,8 @@ describe("admin SettingsView payment visible method controls", () => {
     await wrapper.get("form").trigger("submit.prevent");
     await flushPromises();
     expect(updateSettings).toHaveBeenCalledTimes(1);
-    const prompt = wrapper.getComponent(TotpStepUpDialog).props("controller");
+    // AdminAccessKeysSettings mounts its own TOTP dialog before the view's controller.
+    const prompt = wrapper.findAllComponents(TotpStepUpDialog).at(-1)!.props("controller");
     expect(prompt.visible.value).toBe(true);
     prompt.onVerified();
     await flushPromises();

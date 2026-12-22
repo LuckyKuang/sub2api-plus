@@ -959,6 +959,9 @@ func (s *GatewayService) recordUsageCore(ctx context.Context, input *recordUsage
 		unit = cost.BillingUnit
 	}
 	applyUsageBillingRateSnapshot(ctx, usageLog, apiKey, unit, pricingAt)
+	if result.ImageCount > 0 {
+		usageLog.RateMultiplier = imageUsageRateMultiplier(apiKey, cost, multiplier, imageMultiplier)
+	}
 	if result.SearchCount > 0 {
 		appendUsageBillingComponent(ctx, usageLog, apiKey, "request", pricingAt)
 	}
@@ -1045,7 +1048,9 @@ func (s *GatewayService) recordUsageMultipliers(ctx context.Context, apiKey *API
 	}
 	multiplier, imageMultiplier := computePeakAwareMultipliers(apiKey, multiplier, pricingAt)
 	multiplier = customerBillingRate(ctx, apiKey, "token", multiplier)
-	imageMultiplier = customerBillingRate(ctx, apiKey, "image", imageMultiplier)
+	if apiKey == nil || apiKey.Group == nil || !apiKey.Group.ImageRateIndependent {
+		imageMultiplier = customerBillingRate(ctx, apiKey, "image", imageMultiplier)
+	}
 	return multiplier, imageMultiplier, pricingAt
 }
 

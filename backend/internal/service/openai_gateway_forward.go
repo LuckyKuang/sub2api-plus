@@ -1994,7 +1994,16 @@ func responsesHeaderPromptCacheKey(c *gin.Context, apiKeyID int64, accountSalt .
 		!strings.HasSuffix(strings.TrimRight(c.Request.URL.Path, "/"), "/responses") {
 		return ""
 	}
-	session := NormalizeClientSessionID(explicitOpenAIHeaderSessionID(c))
+	session := ""
+	for _, header := range explicitOpenAIHeaderSessionNames {
+		if strings.EqualFold(header, codexSessionIDHeader) {
+			continue
+		}
+		if candidate := NormalizeClientSessionID(c.GetHeader(header)); candidate != "" {
+			session = candidate
+			break
+		}
+	}
 	if session == "" {
 		return ""
 	}

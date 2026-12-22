@@ -1,35 +1,45 @@
-Sub2API Plus v0.2.30+custom.002
+Sub2API Plus v0.2.32+custom.001
 
 ## Highlights
 
-- Release validation runs policy and packaging gates before application suites, stops on the first failed step, and reports per-step timing and cache restore outcomes.
-- Release builds compile the frontend once and package the verified binaries into amd64 and arm64 OCI images concurrently. Moving multi-architecture tags are published only after both images succeed. The frontend and five binary-target dependency caches can be warmed manually from the default branch.
-- Validation reports recover interrupted runs and remain safe to update across long checks. Frontend tests now reject undeclared browser requests and require explicit assertions for expected diagnostics.
+- Selectively imports the reviewed official v0.2.30 → v0.2.32 delta (48 of 70 non-merge commits) with Plus contracts taking precedence.
+- Updates Kimi, Zhipu and MiniMax model catalogs and fallback prices, adds MiniMax mainland M Plan quota probing and `api.minimax.cn` egress support, clamps DeepSeek Bailian-hosted temperature, and repairs Grok reasoning items.
+- Adds Claude Opus/Sonnet 5.6 and Bedrock 5.6 model pricing, SearchApi web search, System One/TypeSafe `allowed_models` decoupling, Responses header cache-key fallback and channel-aware model catalogs.
 
 ## Changed
 
-- Build and validation pin pnpm 10.34.10. The frontend allows only its required native build dependencies and keeps one forced production type check.
-- Release workflows verify action pins to immutable commits and report observed preparation, frontend, packaging, and cache restore results.
-- Dependency cache restores and post-job saves use the exact generation directory. Publisher and read-only rehearsal lanes remain separate and excluded from manual warming.
+- The OpenAI Responses header cache key is derived from explicit session headers, scoped by API key and credential owner, while preserving the official `session-id` wire spelling.
+- Model catalogs respect channel pricing restrictions and group allowlists; Composite catalog routing aligns its platform scope with request routing.
+- Token-priced image generation separates independent image charges from text charges while preserving peak-rate and frozen-price rules.
+- Frontend overrides `parse5` to `>=8.1.1` (GHSA-wp8c-jm64-5g84) and regenerates `pnpm-lock.yaml`.
 
 ## Fixed
 
-- Validation updates reports atomically while retaining the live file descriptor, rejects real replacement and symlinks, and releases descriptors before report locks.
-- Interrupted validation recovery marks abandoned owner runs as interrupted without disturbing active runs, completed steps, or unrelated files.
-- Release cache preparation runs as a direct workflow step after source staging, preserving the exact generation path used by post-job saves.
+- Sticky-session writeback now rolls back tentative bindings when a request fails before serving and refreshes TTL only after a successful forward, retaining Plus credential-owner semantics.
+- Anthropic passthrough streaming handles in-band SSE errors with failover-before-commit, error-policy side effects and Plus timing/drain accounting.
+- MiniMax mainland M Plan recognizes official endpoints and used percentages; DeepSeek Bailian temperature is bounded to `[0, 1.99]`; Grok reasoning inputs keep valid summary arrays.
+
+## Deferred upstream scope
+
+- Upstream risk-control/Claude Safeguard extraction, evidence handling and session-block changes.
+- Gemini Interactions API, Nano Banana 3 and 8K image pricing (upstream migration 253 is not imported).
+- OpenAI deterministic SSE 400 classification, Codex OAuth `max_output_tokens` retries and revoked-OAuth account-status changes.
+- Async image terminal-state idempotency refactor, `grok_media` claimed-video billing and account connection-test visible-text probes.
+- Claude OAuth third-party marker filtering, pagination lower-bound, subscription-progress and simple-mode sidebar UI changes.
+- `video_read` relay and process-level blue-green hot reload remain excluded. Upstream automatic Codex version synchronization remains excluded; Codex stays manually pinned at `rust-v0.177.4`.
 
 ## Compatibility and migration
 
-- Application `0.2.30+custom.002`, Git tag `v0.2.30+custom.002`, GHCR image `ghcr.io/luckykuang/sub2api-plus:v0.2.30-custom.002`.
-- No database migration or runtime API change is included. Existing deployment configuration and the manually pinned Codex 0.177.4 identity remain in place.
+- Application `0.2.32+custom.001`, Git tag `v0.2.32+custom.001`, GHCR image `ghcr.io/luckykuang/sub2api-plus:v0.2.32-custom.001`.
+- No SQL migration, Ent or Wire regeneration is included. Deploy examples add `image_task_result_ttl_seconds` and the `api.minimax.cn` egress allowlist entry.
+- Existing deployment configuration and the manually pinned Codex 0.177.4 identity remain in place.
 
 ## Known issues
 
-- The upstream video features remain deferred. Composite Codex imports support HTTP only.
-- Standalone PWA navigation is covered by manifest tests. iOS home-screen navigation has not been verified on a physical device.
-- GitHub Actions emits a Node.js `DEP0005` warning for `actions/download-artifact` v8.0.2. The warning does not fail the affected checks.
+- Deferred upstream clusters listed above remain outside this baseline.
+- Full seven-provider validation, frontend typecheck/Vitest and release validation must be completed before publication.
 
 ## Upstream baseline
 
-Official release: v0.2.30
-Official commit: bbdd6de93857a7c3c1a678488f9a963ba4406896
+Official release: v0.2.32
+Official commit: 998890b2d8841464191cea06a297b27d39adb2f6

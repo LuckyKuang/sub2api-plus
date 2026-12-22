@@ -402,7 +402,7 @@ func TestCommandCodeGatewayFetchesModelCatalog(t *testing.T) {
 	const base = "http://cc-fetch.example/provider/v1"
 	newAccount := func(id int64) *Account {
 		account := commandCodeTestAccount(id)
-		key := modelProtocolCatalogKey(account, buildOpenAIModelsURL(base))
+		key := modelProtocolCatalogKey(account, buildOpenAIModelsURL(base), modelProtocolCatalogHeaders(t.Context(), account), "")
 		t.Cleanup(func() { clearTestModelProtocolCatalogEntry(key) })
 		account.Credentials["api_base_urls"] = map[string]any{
 			APIProtocolChatCompletions: base,

@@ -56,6 +56,7 @@ func TestGatewayModelsChannelRestriction(t *testing.T) {
 				c, _ := gin.CreateTestContext(rec)
 				c.Request = httptest.NewRequest(http.MethodGet, "/v1/models", nil)
 				c.Set(string(middleware.ContextKeyAPIKey), &service.APIKey{Group: group})
+				prepareGatewayMetadataTest(h, c)
 				if codex {
 					h.CodexModels(c)
 					require.Equal(t, http.StatusOK, rec.Code)
@@ -107,6 +108,7 @@ func TestGatewayModelsChannelDefaultAndRetrieve(t *testing.T) {
 			c.Params = gin.Params{{Key: "model", Value: id}}
 		}
 		c.Set(string(middleware.ContextKeyAPIKey), &service.APIKey{Group: group})
+		prepareGatewayMetadataTest(h, c)
 		h.Models(c)
 		return rec
 	}
@@ -211,6 +213,7 @@ func TestGatewayModelsCompositeChannelRestriction(t *testing.T) {
 	c, _ := gin.CreateTestContext(rec)
 	c.Request = httptest.NewRequest(http.MethodGet, "/v1/models", nil)
 	c.Set(string(middleware.ContextKeyAPIKey), &service.APIKey{Group: group})
+	prepareGatewayMetadataTest(h, c)
 	h.Models(c)
 	require.Equal(t, http.StatusOK, rec.Code)
 	var modelsResp gatewayModelsResponseForTest
@@ -230,6 +233,7 @@ func TestGatewayModelsCompositeChannelRestriction(t *testing.T) {
 		ctx.Request = httptest.NewRequest(http.MethodGet, "/v1/models/"+modelID, nil)
 		ctx.Params = gin.Params{{Key: "model", Value: modelID}}
 		ctx.Set(string(middleware.ContextKeyAPIKey), &service.APIKey{Group: group})
+		prepareGatewayMetadataTest(h, ctx)
 		h.Models(ctx)
 		return r.Code
 	}
@@ -242,6 +246,7 @@ func TestGatewayModelsCompositeChannelRestriction(t *testing.T) {
 	codexCtx, _ := gin.CreateTestContext(codexRec)
 	codexCtx.Request = httptest.NewRequest(http.MethodGet, "/v1/models?format=codex", nil)
 	codexCtx.Set(string(middleware.ContextKeyAPIKey), &service.APIKey{Group: group})
+	prepareGatewayMetadataTest(h, codexCtx)
 	h.CodexModels(codexCtx)
 	require.Equal(t, http.StatusOK, codexRec.Code)
 	var codexResp codexModelsResponseForTest
@@ -264,6 +269,7 @@ func TestGatewayModelsCompositeChannelRestriction(t *testing.T) {
 	upCtx, _ := gin.CreateTestContext(upRec)
 	upCtx.Request = httptest.NewRequest(http.MethodGet, "/v1/models", nil)
 	upCtx.Set(string(middleware.ContextKeyAPIKey), &service.APIKey{Group: group})
+	prepareGatewayMetadataTest(upstreamHandler, upCtx)
 	upstreamHandler.Models(upCtx)
 	require.Equal(t, http.StatusOK, upRec.Code)
 	var upResp gatewayModelsResponseForTest
@@ -277,6 +283,7 @@ func TestGatewayModelsCompositeChannelRestriction(t *testing.T) {
 	forceCtx.Request = httptest.NewRequest(http.MethodGet, "/v1/models", nil)
 	forceCtx.Set(string(middleware.ContextKeyAPIKey), &service.APIKey{Group: group})
 	forceCtx.Set(string(middleware.ContextKeyForcePlatform), service.PlatformOpenAI)
+	prepareGatewayMetadataTest(h, forceCtx)
 	h.Models(forceCtx)
 	require.Equal(t, http.StatusOK, forceRec.Code)
 	var forceResp gatewayModelsResponseForTest
@@ -332,6 +339,7 @@ func TestGatewayModelsCompositeEdgeCases(t *testing.T) {
 		c, _ := gin.CreateTestContext(rec)
 		c.Request = httptest.NewRequest(http.MethodGet, "/v1/models", nil)
 		c.Set(string(middleware.ContextKeyAPIKey), &service.APIKey{Group: group})
+		prepareGatewayMetadataTest(h, c)
 		h.Models(c)
 		require.Equal(t, http.StatusOK, rec.Code)
 		var resp gatewayModelsResponseForTest
@@ -357,6 +365,7 @@ func TestGatewayModelsCompositeEdgeCases(t *testing.T) {
 		c, _ := gin.CreateTestContext(rec)
 		c.Request = httptest.NewRequest(http.MethodGet, "/v1/models", nil)
 		c.Set(string(middleware.ContextKeyAPIKey), &service.APIKey{Group: group})
+		prepareGatewayMetadataTest(h, c)
 		h.Models(c)
 		require.Equal(t, http.StatusOK, rec.Code)
 		var resp gatewayModelsResponseForTest
@@ -391,6 +400,7 @@ func TestGatewayModelsCompositeEdgeCases(t *testing.T) {
 		mixedCtx, _ := gin.CreateTestContext(mixedRec)
 		mixedCtx.Request = httptest.NewRequest(http.MethodGet, "/v1/models", nil)
 		mixedCtx.Set(string(middleware.ContextKeyAPIKey), &service.APIKey{Group: group})
+		prepareGatewayMetadataTest(mixedHandler, mixedCtx)
 		mixedHandler.Models(mixedCtx)
 		require.Equal(t, http.StatusOK, mixedRec.Code)
 		var mixedResp gatewayModelsResponseForTest
