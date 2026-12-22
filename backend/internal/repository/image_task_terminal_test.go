@@ -61,6 +61,12 @@ func (b *taskUploadBarrier) Save(ctx context.Context, key, contentType string, d
 	return "https://storage.test/" + key, nil
 }
 
+// Plus re-signs recorded object keys on public reads instead of replaying the
+// upload-time URL; this storage-boundary stub provides the same fresh URL.
+func (b *taskUploadBarrier) Sign(_ context.Context, key string) (string, error) {
+	return "https://storage.test/" + key, nil
+}
+
 func TestImageTerminalIsolation(t *testing.T) {
 	a, b := taskRedisClients(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
