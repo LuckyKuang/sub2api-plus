@@ -2621,10 +2621,6 @@ func (s *ContentModerationService) buildLog(input ContentModerationCheckInput, c
 		mode = ContentModerationModeRiskControlLogOnly
 		action = ContentModerationActionAllow
 	}
-	excerptLimit := maxModerationExcerptRunes
-	if flagged {
-		excerptLimit = maxFlaggedModerationExcerptRunes
-	}
 	redacted := strings.ReplaceAll(redactContentModerationSecrets(text), string(rune(0)), "")
 	content := trimRunes(redacted, maxModerationInputRunes)
 	return &ContentModerationLog{
@@ -2645,7 +2641,7 @@ func (s *ContentModerationService) buildLog(input ContentModerationCheckInput, c
 		HighestScore:          highestScore,
 		CategoryScores:        cloneFloatMap(scores),
 		ThresholdSnapshot:     cloneFloatMap(cfg.Thresholds),
-		InputExcerpt:          trimRunes(redacted, excerptLimit),
+		InputExcerpt:          trimRunes(redacted, maxModerationExcerptRunes),
 		InputContent:          content,
 		InputContentTruncated: utf8.RuneCountInString(redacted) > maxModerationInputRunes,
 		UpstreamLatencyMS:     latency,

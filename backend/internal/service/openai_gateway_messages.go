@@ -431,12 +431,12 @@ func (s *OpenAIGatewayService) ForwardAsAnthropic(
 	}
 	buildMessagesUpstreamReq := func(payload []byte) (*http.Request, error) {
 		upstreamCtx, releaseUpstreamCtx := detachUpstreamContext(ctx)
-		var req *http.Request
+		var upstreamReq *http.Request
 		var buildErr error
 		if credentialAccount.Platform == PlatformGrok {
-			req, buildErr = s.buildGrokResponsesRequest(upstreamCtx, c, credentialAccount, payload, token, grokCacheIdentity, s.cfg, s.settingService)
+			upstreamReq, buildErr = s.buildGrokResponsesRequest(upstreamCtx, c, credentialAccount, payload, token, grokCacheIdentity, s.cfg, s.settingService)
 		} else {
-			req, buildErr = s.buildUpstreamRequest(upstreamCtx, c, account, payload, token, isStream, promptCacheKey, false)
+			upstreamReq, buildErr = s.buildUpstreamRequest(upstreamCtx, c, account, payload, token, isStream, promptCacheKey, false)
 		}
 		releaseUpstreamCtx()
 		if buildErr != nil {
@@ -451,20 +451,20 @@ func (s *OpenAIGatewayService) ForwardAsAnthropic(
 			if identityErr != nil {
 				return nil, fmt.Errorf("resolve messages cache session identity: %w", identityErr)
 			}
-			setOpenAIUpstreamSessionIdentityForAccount(req.Header, credentialAccount, cacheSessionIdentity)
+			setOpenAIUpstreamSessionIdentityForAccount(upstreamReq.Header, credentialAccount, cacheSessionIdentity)
 			// conversation_id 不是官方 Codex 头：Codex 账号由下方别名清理统一剥离，
 			// 仅非 Codex（API-key）账号保留既有改写行为。
-			if !credentialAccount.UsesOpenAICodexProtocol() && req.Header.Get("conversation_id") != "" {
-				req.Header.Set("conversation_id", cacheSessionIdentity)
+			if !credentialAccount.UsesOpenAICodexProtocol() && upstreamReq.Header.Get("conversation_id") != "" {
+				upstreamReq.Header.Set("conversation_id", cacheSessionIdentity)
 			}
 		}
 		if credentialAccount.UsesOpenAICodexProtocol() && credentialAccount.Platform != PlatformGrok {
 			// buildUpstreamRequest 保留 Messages bridge 的 body/session 兼容行为，并会先
 			// 清除身份头。真正发送前恢复完整 Codex 身份，避免 ChatGPT Codex 上游因缺失
 			// originator/OpenAI-Beta 返回 404（issue #3901）。
-			ensureCodexIdentityHeaders(req.Header)
-			identity := s.applyOpenAIOutboundIdentity(ctx, account, req.Header, true)
-			clearOpenAICodexLegacySessionAliases(req.Header, credentialAccount)
+			ensureCodexIdentityHeaders(upstreamReq.Header)
+			identity := s.applyOpenAIOutboundIdentity(ctx, account, upstreamReq.Header, true)
+			clearOpenAICodexLegacySessionAliases(upstreamReq.Header, credentialAccount)
 			SetOpsRoutingDiagnostics(c, &OpsRoutingDiagnostics{OutboundIdentitySource: identity.Source})
 			logger.L().Debug("openai messages: upstream identity restored",
 				zap.Int64("account_id", account.ID),
@@ -472,12 +472,12 @@ func (s *OpenAIGatewayService) ForwardAsAnthropic(
 				zap.Bool("compat_identity_restored", true),
 			)
 		}
-		if compatTurnState != "" && req.Header.Get("x-codex-turn-state") == "" {
+		if compatTurnState != "" && upstreamReq.Header.Get("x-codex-turn-state") == "" {
 			// This cache entry is scoped to the acquired principal, unlike an
 			// untrusted client echo which the request builder already guarded.
-			req.Header.Set("x-codex-turn-state", compatTurnState)
+			upstreamReq.Header.Set("x-codex-turn-state", compatTurnState)
 		}
-		return req, nil
+		return upstreamReq, nil
 	}
 
 	// 7. Send request

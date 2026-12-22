@@ -21,8 +21,14 @@ runtime instructions or proof for a changed source tree.
 - OpenAI Responses cache identity: `TestResponsesHeaderPromptCacheKey` checks
   explicit-header key derivation, key isolation, alias equivalence and Plus
   `session-id` wire output; the key seed includes the credential-owner salt.
-  Upstream deterministic SSE 400 classification and Codex OAuth
-  `max_output_tokens` retry changes are deferred and must not be assumed.
+  Deterministic SSE client-error classification and Codex OAuth
+  `max_output_tokens` preservation with bounded rejected-field retry are covered
+  by `TestOpenAIErrorMessagesNonStreamingFailure`,
+  `TestOpenAIErrorMessagesFirstFailureRule`,
+  `TestOpenAIGatewayService_Forward_CodexOAuthPreservesMaxOutputTokens`,
+  `TestForwardAsChatCompletions_CodexOAuthRetriesMaxOutputTokensRejection` and
+  `TestForwardAsAnthropic_CodexOAuthPreservesMaxOutputTokensAndRetriesRejection`;
+  Plus public catalog `session_account_lost` remains a 502 `server_error`.
 - Model catalogs: channel model-listing and handler channel tests
   (`internal/handler/gateway_models_channel_test.go`,
   `internal/service/channel_model_listing_test.go`) verify channel pricing
@@ -38,11 +44,30 @@ runtime instructions or proof for a changed source tree.
 - Claude 5.6/Bedrock 5.6 model catalogs and fallback pricing are covered by
   the `claude` catalog and `billing_service` tests; the seven official-agent
   baselines remain unchanged.
-- Deferred in this baseline: risk-control/Safeguard extraction, Gemini
-  Interactions/Nano Banana 3/8K pricing, async image terminal idempotency,
-  `grok_media` claimed-video billing, account probe visible-text changes,
-  Claude OAuth third-party marker filtering, and the frontend
-  pagination/subscription/sidebar groups.
+- Risk-control/Safeguard is adapted onto canonical extraction and ingress-audit
+  ordering: `TestExtractPostModerationAuditText_ProtocolsAndToolLoops`,
+  `TestDetectClaudeSafeguardError_ExactRealPayloads`,
+  `TestGatewayServiceHandleErrorResponse_MarksClaudeSafeguard`,
+  `TestOpenAIGatewayErrorHandlers_IsolateOrdinaryOpenAISafetyFromClaudeSafeguard`,
+  `TestOpenAIGatewayErrorOrdering_Passthrough403AndBedrock500`,
+  `TestAntigravityForwardUpstream_MarksClaudeSafeguardOn400AndSSEError` and
+  `TestBuildContentModerationLog_PersistsScanWindowNotListExcerpt` verify marking,
+  upstream-rejection evidence and the short list-excerpt invariant.
+- Gemini Interactions API, Nano Banana 3 and 8K pricing are covered by
+  `TestExtractGeminiUsage`, `TestGeminiForwardNative_ImageTokenAccounting` and
+  `TestGeminiStreamsRetainUsageAfterPartialMetadata` with migration 328 and
+  regenerated Ent schema.
+- Async image terminal idempotency and cache-outage durability are covered by
+  `TestImageTaskServiceFinishesDuringCacheOutage`,
+  `TestImageTaskServicePersistsCompletionAfterCacheReadTimeout` and the image
+  task worker-lease/CAS tests; `grok_media` claimed-video billing is covered by
+  `TestSeedanceBillingAfterClaim` and queue overflow/timeout regressions.
+- Connection probes require visible output in Responses and Chat paths; Claude
+  OAuth sanitizes third-party `claude-*-3p` markers; pagination lookahead lower
+  bounds, subscription progress normalization and simple-mode sidebar channel
+  visibility are covered by their Go and Vitest suites.
+- Deferred in this baseline: process-level blue-green hot reload and the
+  `video_read` relay cluster.
 
 ## v0.2.30 selective import requirements
 

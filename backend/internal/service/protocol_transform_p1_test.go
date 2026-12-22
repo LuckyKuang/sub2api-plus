@@ -29,7 +29,7 @@ func TestOfficialAPIKeyProbesFinalWire(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c, _ := newTestContext()
-			upstream := &queuedHTTPUpstream{responses: []*http.Response{newJSONResponse(http.StatusOK, "data: {\"type\":\"response.completed\"}\n\n")}}
+			upstream := &queuedHTTPUpstream{responses: []*http.Response{newJSONResponse(http.StatusOK, successfulResponsesProbeSSE)}}
 			svc := &AccountTestService{settingService: openAIProbeNativeSettings(), httpUpstream: upstream, cfg: codexTransportTestConfig()}
 			account := &Account{ID: 301, Platform: tc.platform, Type: tc.kind, Concurrency: 1, Credentials: map[string]any{
 				"api_key": "sk-probe", "access_token": "oauth-probe", "base_url": tc.baseURL,
@@ -74,7 +74,7 @@ func TestOfficialAPIKeyProbesFinalWire(t *testing.T) {
 
 func TestOfficialOpenAIProbeRejectsCodexIdentityCandidatesAtomically(t *testing.T) {
 	c, _ := newTestContext()
-	upstream := &queuedHTTPUpstream{responses: []*http.Response{newJSONResponse(http.StatusOK, "data: {\"type\":\"response.completed\"}\n\n")}}
+	upstream := &queuedHTTPUpstream{responses: []*http.Response{newJSONResponse(http.StatusOK, successfulResponsesProbeSSE)}}
 	svc := &AccountTestService{settingService: openAIProbeNativeSettings(), httpUpstream: upstream, cfg: codexTransportTestConfig()}
 	account := &Account{ID: 302, Platform: PlatformOpenAI, Type: AccountTypeAPIKey, Concurrency: 1,
 		Credentials: map[string]any{"api_key": "sk-probe", "base_url": "https://api.openai.com/v1", "user_agent": "codex_cli_rs/0.177.4 (Ubuntu 24.04; x86_64) xterm-256color"},
@@ -105,7 +105,7 @@ func TestOfficialOpenAIChatProbeRejectsCodexIdentity(t *testing.T) {
 
 func TestOAuthProbeRetainsCodexPayloadAndIdentity(t *testing.T) {
 	c, _ := newTestContext()
-	upstream := &queuedHTTPUpstream{responses: []*http.Response{newJSONResponse(http.StatusOK, "data: {\"type\":\"response.completed\"}\n\n")}}
+	upstream := &queuedHTTPUpstream{responses: []*http.Response{newJSONResponse(http.StatusOK, successfulResponsesProbeSSE)}}
 	svc := &AccountTestService{settingService: openAIProbeNativeSettings(), httpUpstream: upstream, cfg: codexTransportTestConfig()}
 	account := &Account{ID: 303, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Concurrency: 1, Credentials: map[string]any{"access_token": "oauth-probe"}}
 	require.NoError(t, svc.testOpenAIAccountConnection(c, account, "gpt-5.4", "", ""))

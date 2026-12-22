@@ -374,9 +374,13 @@ func TestNormalizeOpenAIPassthroughOAuthBody_StripsFullCodexUnsupportedSet(t *te
 	for _, field := range openAICodexOAuthUnsupportedFields {
 		require.False(t, gjson.GetBytes(normalized, field).Exists(), "%s should be stripped", field)
 	}
+	// Responses-native max_output_tokens is preserved and only a bounded retry
+	// strips it when an older upstream explicitly rejects the field.
+	require.Equal(t, int64(1024), gjson.GetBytes(normalized, "max_output_tokens").Int())
+	require.False(t, gjson.GetBytes(normalized, "max_completion_tokens").Exists())
 	// The passthrough and non-passthrough paths must agree on the field set.
-	require.Equal(t, len(openAICodexOAuthUnsupportedFields), len(openAIChatGPTInternalUnsupportedFields)+6,
-		"the Codex OAuth set is the internal set plus six sampling/token-limit fields")
+	require.Equal(t, len(openAICodexOAuthUnsupportedFields), len(openAIChatGPTInternalUnsupportedFields)+5,
+		"the Codex OAuth set is the internal set plus five sampling fields")
 }
 
 // The WebSocket compatibility body applies the same full field set for OAuth
@@ -388,7 +392,9 @@ func TestNormalizeOpenAIResponsesWebSocketCompatibilityBody_StripsFullCodexSetFo
 	normalized, changed, err := normalizeOpenAIResponsesWebSocketCompatibilityBody(body, oauth, false)
 	require.NoError(t, err)
 	require.True(t, changed)
-	for _, field := range []string{"max_output_tokens", "temperature", "top_p"} {
+	require.Equal(t, int64(1024), gjson.GetBytes(normalized, "max_output_tokens").Int(),
+		"max_output_tokens is preserved for Codex OAuth and handled by the bounded rejected-field retry")
+	for _, field := range []string{"temperature", "top_p"} {
 		require.False(t, gjson.GetBytes(normalized, field).Exists(), "%s should be stripped for Codex OAuth", field)
 	}
 

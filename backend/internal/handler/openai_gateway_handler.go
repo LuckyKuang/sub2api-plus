@@ -1337,9 +1337,6 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 					reqLog.Warn("openai.upstream_failover_switching", failoverSwitchFields...)
 					continue
 				}
-				if shouldReportOpenAIHTTPAccountFailure(c, err) {
-					h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, forwardModel, requireCompact, result), false, nil, err)
-				}
 				upstreamErrorAlreadyCommunicated := openAIForwardErrorAlreadyCommunicated(c, writerSizeBeforeForward, err)
 				wroteFallback := false
 				if !upstreamErrorAlreadyCommunicated {
@@ -1360,10 +1357,16 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 				// non-cyber partial result falls through to the single normal
 				// RecordUsage submission below with IsComplete=false.
 				if result == nil || service.GetOpsCyberPolicy(c) != nil {
-					h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, forwardModel, requireCompact, result), false, nil, err)
+					if shouldReportOpenAIHTTPAccountFailure(c, err) {
+						h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, forwardModel, requireCompact, result), false, nil, err)
+					}
 					return
 				}
 			}
+		}
+		if err != nil && !shouldReportOpenAIHTTPAccountFailure(c, err) {
+			submitResponsesUsage(result)
+			return
 		}
 		if result != nil {
 			// 排除 spark 影子:其 codex_* 仅由 QueryUsage(/wham/usage bengalfox)更新(外审第7轮 P1)。
@@ -2041,6 +2044,10 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 					return
 				}
 			}
+		}
+		if err != nil && !shouldReportOpenAIHTTPAccountFailure(c, err) {
+			submitMessagesUsage(result)
+			return
 		}
 		if result != nil {
 			h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, currentRoutingModel, false, result), openAIForwardSucceededForScheduling(err, result), result.FirstTokenMs, err)

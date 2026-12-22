@@ -2896,7 +2896,7 @@ func TestResponsesCacheableCodexDefaults(t *testing.T) {
 		{"system", "gpt-6.2-astra", `"input":[{"role":"system","content":"custom"},{"role":"user","content":"hi"}]`, "developer", "custom", "", 2},
 		{"system with explicit instructions", "gpt-6.3-astra", `"instructions":"current turn","input":[{"role":"system","content":"custom"},{"role":"user","content":"hi"}]`, "developer", "custom", "current turn", 2},
 		{"system json object", "gpt-6.2-sol", `"text":{"format":{"type":"json_object"}},"input":[{"role":"system","content":"Return JSON."},{"role":"user","content":"hi"}]`, "developer", "Return JSON.", "", 2},
-		{"mid-turn system after user", "gpt-6.3-astra", `"input":[{"role":"user","content":"hi"},{"role":"system","content":"mid reminder"}]`, "developer", "base", "", 3},
+		{"mid-turn system after user", "gpt-6.3-astra", `"input":[{"role":"user","content":"hi"},{"role":"system","content":"mid reminder"}]`, "user", "hi", "", 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c, _ := gin.CreateTestContext(httptest.NewRecorder())
@@ -2937,10 +2937,14 @@ func TestResponsesCacheableCodexDefaults(t *testing.T) {
 			}
 			require.True(t, tc.wantText == content.String())
 			if tc.name == "mid-turn system after user" {
-				require.Equal(t, "developer", items[2].Get("role").String())
-				require.Equal(t, "mid reminder", items[2].Get("content").String())
+				// Plus contract: later guidance suppresses the synthesized base
+				// prefix while the system item is rewritten in place.
+				require.Equal(t, "developer", items[1].Get("role").String())
+				require.Equal(t, "mid reminder", items[1].Get("content").String())
 			}
-			require.Equal(t, "stable", out.Get("prompt_cache_key").String())
+			cacheKey := out.Get("prompt_cache_key").String()
+			require.NotEmpty(t, cacheKey)
+			require.NotEqual(t, "stable", cacheKey, "OAuth Codex prompt cache identities must stay tenant-scoped")
 		})
 	}
 }

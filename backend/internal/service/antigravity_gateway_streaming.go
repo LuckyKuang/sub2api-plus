@@ -1245,18 +1245,23 @@ func streamGeminiSSEAsClaude(c *gin.Context, resp *http.Response, startTime time
 				queueBudget.release(len(ev.line))
 			}
 			if !ok {
+				terminalSeen := processor.MessageStopSent()
 				finalEvents, agUsage := processor.Finish()
 				convertedFinalUsage := convertUsage(agUsage)
-				if len(finalEvents) > 0 {
-					if strings.Contains(strings.ToLower(originalModel), "claude") {
-						for _, line := range strings.Split(string(finalEvents), "\n") {
-							if data, ok := extractAnthropicSSEDataLine(line); ok {
-								MarkClaudeRefusalPayload(c, PlatformAntigravity, []byte(strings.TrimSpace(data)), convertedFinalUsage)
+				if terminalSeen {
+					if len(finalEvents) > 0 {
+						if strings.Contains(strings.ToLower(originalModel), "claude") {
+							for _, line := range strings.Split(string(finalEvents), "\n") {
+								if data, ok := extractAnthropicSSEDataLine(line); ok {
+									MarkClaudeRefusalPayload(c, PlatformAntigravity, []byte(strings.TrimSpace(data)), convertedFinalUsage)
+								}
 							}
 						}
+						cw.Write(finalEvents)
 					}
-					cw.Write(finalEvents)
-				} else if !processor.MessageStartSent() && !cw.Disconnected() {
+					return resultWithUsage(convertedFinalUsage, cw.Disconnected()), nil
+				}
+				if !processor.MessageStartSent() && !cw.Disconnected() {
 					logger.LegacyPrintf("service.antigravity_gateway", "[antigravity-Claude-Stream] empty stream response (no valid events parsed), triggering failover")
 					return nil, &UpstreamFailoverError{
 						StatusCode:             http.StatusBadGateway,
@@ -1264,14 +1269,11 @@ func streamGeminiSSEAsClaude(c *gin.Context, resp *http.Response, startTime time
 						RetryableOnSameAccount: true,
 					}
 				}
-				if !processor.MessageStopSent() {
-					if cw.Disconnected() {
-						return resultWithUsage(convertedFinalUsage, true), nil
-					}
-					sendErrorEvent("stream_incomplete")
-					return resultWithUsage(convertedFinalUsage, false), errors.New("stream usage incomplete: missing terminal event")
+				if cw.Disconnected() {
+					return resultWithUsage(convertedFinalUsage, true), nil
 				}
-				return resultWithUsage(convertedFinalUsage, cw.Disconnected()), nil
+				sendErrorEvent("stream_incomplete")
+				return resultWithUsage(convertedFinalUsage, false), errors.New("stream usage incomplete: missing terminal event")
 			}
 			if ev.err != nil {
 				if disconnect, handled := handleStreamReadError(ev.err, cw.Disconnected(), "antigravity claude"); handled {

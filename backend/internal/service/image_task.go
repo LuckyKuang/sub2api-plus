@@ -654,9 +654,27 @@ func (s *ImageTaskService) pending(ctx context.Context, id string) (*ImageTaskRe
 	if s == nil || s.store == nil {
 		return nil, ErrImageTaskUnavailable
 	}
-	task, err := s.store.Get(ctx, id)
+	lookupCtx, lookupCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	task, err := s.store.Get(lookupCtx, id)
+	lookupCancel()
 	if err != nil {
-		return nil, imageTaskStoreError(err)
+		// Internal completion already owns this accepted task ID. Redis outages
+		// and timeouts must not discard an observed provider result: recover the
+		// accepted identity from durable history with an independent budget.
+		if s.history != nil {
+			if reader, ok := s.history.(ImageTaskCompletionReader); ok && !errors.Is(err, ErrImageTaskNotFound) {
+				recoveryCtx, recoveryCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+				recovered, recoveryErr := reader.GetForCompletion(recoveryCtx, id)
+				recoveryCancel()
+				if recoveryErr != nil {
+					return nil, imageTaskStoreError(err)
+				}
+				task = recovered
+			}
+		}
+		if task == nil {
+			return nil, imageTaskStoreError(err)
+		}
 	}
 	if task.expired() {
 		return nil, s.timeout(ctx, task)

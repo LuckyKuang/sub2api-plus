@@ -1217,6 +1217,7 @@ func (s *OpenAIGatewayService) handleCompatErrorResponse(
 	statusCode := clientStatus
 	if safeguardHit && isBedrockContentFilterError(resp.StatusCode, body) {
 		clientStatus = http.StatusBadRequest
+		statusCode = clientStatus
 		errType = "invalid_request_error"
 		MarkOpsRequestScopedError(c, errType)
 	} else {

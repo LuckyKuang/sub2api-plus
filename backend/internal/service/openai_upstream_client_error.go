@@ -407,6 +407,18 @@ func isOpenAIStreamDeterministicClientError(payload []byte, message string) bool
 	case http.StatusUnauthorized, http.StatusForbidden, http.StatusTooManyRequests, http.StatusServiceUnavailable, 529:
 		return false
 	}
+	if rawCode := openAIErrorMessageCode(payload); rawCode != "" {
+		if key, ok := codexPublicErrorKeyFromCode(rawCode); ok {
+			if definition, ok := codexPublicErrorByKey(key); ok &&
+				definition.ErrorType != "" &&
+				definition.ErrorType != openAIUpstreamClientErrorFallbackType {
+				// Plus public catalog entries such as session_account_lost are
+				// server_error terminals even when upstream tags them with a
+				// request-like error type.
+				return false
+			}
+		}
+	}
 	errType, code, _ := extractOpenAISSETerminalErrorFields(nil, payload)
 	lowerType := strings.ToLower(errType)
 	lowerCode := strings.ToLower(code)

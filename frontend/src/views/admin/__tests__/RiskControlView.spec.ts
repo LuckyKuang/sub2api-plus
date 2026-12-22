@@ -546,7 +546,7 @@ describe('admin RiskControlView', () => {
 
   it('renders claude_safeguard and openai_safety badges and shows both prompt and upstream detail in modal', async () => {
     const safeguardRow: ContentModerationLog = {
-      engine_meta: null, id: 11, request_id: 'req-sg', user_id: 100, user_email: 'u@example.com',
+      id: 11, request_id: 'req-sg', user_id: 100, user_email: 'u@example.com',
       api_key_id: 9, api_key_name: 'key', group_id: 7, group_name: 'claude', endpoint: '/v1/messages',
       provider: 'anthropic', model: 'claude-opus-4-6', mode: 'post_upstream', action: 'claude_safeguard', flagged: true,
       highest_category: 'claude_safeguard:cyber', highest_score: 1, matched_keyword: '', category_scores: {}, threshold_snapshot: {},

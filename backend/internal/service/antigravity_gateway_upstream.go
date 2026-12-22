@@ -338,10 +338,10 @@ func (s *AntigravityGatewayService) streamUpstreamResponse(c *gin.Context, resp 
 			// 标记不足以构成完整 SSE 事件，实际的 data 行才是终态交付点。
 			terminalLine := false
 			if strings.HasPrefix(line, "data:") {
-				terminalLine = anthropicStreamEventIsTerminal(
-					eventName,
-					strings.TrimSpace(strings.TrimPrefix(line, "data:")),
-				)
+				data := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+				terminalLine = anthropicStreamEventIsTerminal(eventName, data) ||
+					strings.EqualFold(strings.TrimSpace(eventName), "error") ||
+					strings.EqualFold(strings.TrimSpace(gjson.Get(data, "type").String()), "error")
 			}
 			if cw.Fprintf("%s\n", line) && terminalLine {
 				terminalDelivered = true
