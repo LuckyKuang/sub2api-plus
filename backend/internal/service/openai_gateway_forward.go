@@ -689,7 +689,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		// Stage the fallback before credential scoping so the body and HTTP
 		// session headers use the same seed as an explicit client cache key.
 		if _, provided := decoded["prompt_cache_key"]; !provided && !compatMessagesBridge && account.IsOpenAIOAuth() {
-			if key := responsesHeaderPromptCacheKey(c, apiKeyID); key != "" {
+			if key := responsesHeaderPromptCacheKey(c, apiKeyID, account.GetCredential("chatgpt_account_id")); key != "" {
 				decoded["prompt_cache_key"] = key
 				markDecodedModified()
 			}
@@ -1989,7 +1989,7 @@ func (s *OpenAIGatewayService) buildUpstreamRequest(ctx context.Context, c *gin.
 
 // Header-only clients can have sticky scheduling without an upstream cache
 // identity. Only use explicit session headers, never a content or request ID.
-func responsesHeaderPromptCacheKey(c *gin.Context, apiKeyID int64) string {
+func responsesHeaderPromptCacheKey(c *gin.Context, apiKeyID int64, accountSalt ...string) string {
 	if apiKeyID <= 0 || GetOpenAIClientTransport(c) != OpenAIClientTransportHTTP || c.Request == nil || c.Request.URL == nil ||
 		!strings.HasSuffix(strings.TrimRight(c.Request.URL.Path, "/"), "/responses") {
 		return ""
@@ -1998,5 +1998,9 @@ func responsesHeaderPromptCacheKey(c *gin.Context, apiKeyID int64) string {
 	if session == "" {
 		return ""
 	}
-	return deriveStableUUIDv4(fmt.Sprintf("sub2api:responses-cache:v1:%d:%s", apiKeyID, session))
+	seed := fmt.Sprintf("sub2api:responses-cache:v1:%d:%s", apiKeyID, session)
+	if len(accountSalt) > 0 && strings.TrimSpace(accountSalt[0]) != "" {
+		seed += ":" + strings.TrimSpace(accountSalt[0])
+	}
+	return deriveStableUUIDv4(seed)
 }
