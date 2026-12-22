@@ -92,7 +92,7 @@ func TestImageTerminalIsolation(t *testing.T) {
 	})
 	t.Run("two workers one upload", func(t *testing.T) {
 		gate := &taskUploadBarrier{entered: make(chan struct{}), resume: make(chan struct{})}
-		up := service.NewImageResultUploader(gate, "images/", 0, nil)
+		up := service.NewImageResultUploader(gate, "images/", false, 0, nil)
 		first := service.NewImageTaskServiceWithUploader(NewImageTaskStore(a), up, time.Minute, time.Second)
 		second := service.NewImageTaskServiceWithUploader(NewImageTaskStore(b), up, time.Minute, time.Second)
 		id := create(t, first)
@@ -126,7 +126,7 @@ func TestImageTerminalIsolation(t *testing.T) {
 	})
 	t.Run("expired record cannot be recreated by a late upload", func(t *testing.T) {
 		gate := &taskUploadBarrier{entered: make(chan struct{}), resume: make(chan struct{})}
-		svc := service.NewImageTaskServiceWithUploader(NewImageTaskStore(a), service.NewImageResultUploader(gate, "", 0, nil), time.Minute, time.Second)
+		svc := service.NewImageTaskServiceWithUploader(NewImageTaskStore(a), service.NewImageResultUploader(gate, "", false, 0, nil), time.Minute, time.Second)
 		id := create(t, svc)
 		done := make(chan error, 1)
 		go func() { done <- svc.Complete(ctx, id, 200, result) }()
@@ -188,7 +188,7 @@ func TestImageTerminalIsolation(t *testing.T) {
 	t.Run("missing image envelope cannot persist raw data", func(t *testing.T) {
 		gate := &taskUploadBarrier{entered: make(chan struct{}), resume: make(chan struct{})}
 		close(gate.resume)
-		svc := service.NewImageTaskServiceWithUploader(NewImageTaskStore(a), service.NewImageResultUploader(gate, "", 0, nil), time.Minute, time.Second)
+		svc := service.NewImageTaskServiceWithUploader(NewImageTaskStore(a), service.NewImageResultUploader(gate, "", false, 0, nil), time.Minute, time.Second)
 		for _, raw := range []string{`{"b64_json":"c3ludGhldGlj"}`, `{"data":[],"url":"https://provider.test/raw"}`} {
 			id := create(t, svc)
 			require.NoError(t, svc.Complete(ctx, id, 200, []byte(raw)))
@@ -205,7 +205,7 @@ func TestImageTerminalIsolation(t *testing.T) {
 	t.Run("failed task never uploads", func(t *testing.T) {
 		gate := &taskUploadBarrier{entered: make(chan struct{}), resume: make(chan struct{})}
 		close(gate.resume)
-		svc := service.NewImageTaskServiceWithUploader(NewImageTaskStore(a), service.NewImageResultUploader(gate, "", 0, nil), time.Minute, time.Second)
+		svc := service.NewImageTaskServiceWithUploader(NewImageTaskStore(a), service.NewImageResultUploader(gate, "", false, 0, nil), time.Minute, time.Second)
 		id := create(t, svc)
 		require.NoError(t, svc.Fail(ctx, id, 504, failure))
 		require.NoError(t, svc.Complete(ctx, id, 200, result))
