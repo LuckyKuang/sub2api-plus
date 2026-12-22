@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
 
 import VersionBadge from '../VersionBadge.vue'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { useAppStore, useAuthStore } from '@/stores'
 
 const {
@@ -505,6 +506,7 @@ describe('VersionBadge states and lifecycle branches', () => {
   })
 
   it('loads rollback versions, handles errors, selection and manual command tabs', async () => {
+    expectConsoleDiagnostic('warn', "Not found 'common.copiedToClipboard' key", { match: 'prefix' })
     const wrapper = await mountAdmin()
     const appStore = useAppStore()
     appStore.buildType = 'release'

@@ -156,7 +156,7 @@ describe('cleanup task actions and polling', () => {
     expect(listCleanupTasks.mock.calls.length).toBeGreaterThan(callsBefore)
     expect(vm.submitting).toBe(false)
 
-    vm.localFilters = { stream: false }
+    vm.localFilters = { request_type: 'sync' }
     vm.localStartDate = '2026-09-01'
     vm.localEndDate = '2026-09-02'
     createCleanupTask.mockRejectedValueOnce(new Error('submit denied'))

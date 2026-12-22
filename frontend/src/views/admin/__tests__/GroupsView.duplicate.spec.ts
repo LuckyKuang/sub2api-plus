@@ -257,6 +257,7 @@ describe('GroupsView duplicate action', () => {
   })
 
   it('blocks invalid group drafts and creates only validated normalized payloads', async () => {
+    expectConsoleDiagnostic('error', 'Error creating group:')
     const wrapper = mountView()
     const vm = wrapper.vm as any
     try {
@@ -1077,6 +1078,7 @@ describe('GroupsView duplicate action', () => {
   })
 
   it('keeps a failed deletion open for retry and removes the group only after success', async () => {
+    expectConsoleDiagnostic('error', 'Error deleting group:')
     const wrapper = mountView()
     const vm = wrapper.vm as any
     try {
@@ -1102,6 +1104,7 @@ describe('GroupsView duplicate action', () => {
   })
 
   it('reopens sorting from current server order and preserves the draft after a failed save', async () => {
+    expectConsoleDiagnostic('error', 'Error updating sort order:')
     const second = { ...sourceGroup, id: 43, name: 'Second', sort_order: 20 }
     vi.mocked(adminAPI.groups.getAll).mockResolvedValue([second, sourceGroup])
     updateSortOrder.mockRejectedValueOnce({ response: { data: { detail: 'ordering conflict' } } })
