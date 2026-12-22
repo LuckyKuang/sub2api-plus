@@ -14,8 +14,14 @@ import { identityPolicyFixture } from "@/components/account/__tests__/identityPo
 import { cssPixels, installAppStyles } from "@/__tests__/appStyles";
 
 import { useApiReadFixtures } from "@/__tests__/apiReadFixtures";
+import { expectConsoleDiagnostic } from "@/__tests__/networkGuard";
 
-useApiReadFixtures({ "/admin/affiliates/users": { items: [], total: 0 }, "/admin/usage/search-users": [] });
+useApiReadFixtures({
+  "/admin/affiliates/users": { items: [], total: 0 },
+  "/admin/usage/search-users": [],
+  "/admin/users/1?include_deleted=true": { id: 1, email: "user1@example.test", username: "User 1", role: "user", status: "active" },
+  "/admin/users/2?include_deleted=true": { id: 2, email: "user2@example.test", username: "User 2", role: "user", status: "active" },
+});
 
 // Runtime detection and installation have their own component suite. These
 // settings workflow tests must not call the local runtime management API.
@@ -3355,6 +3361,7 @@ describe("admin SettingsView payment visible method controls", () => {
   });
 
   it("manages payment provider dialogs, conflicts, toggles, and type disabling", async () => {
+    expectConsoleDiagnostic("warn", "[payment]", { match: "prefix" });
     getProviders.mockResolvedValue({ data: [] });
     createProvider.mockResolvedValue({});
     updateProvider.mockResolvedValue({});
@@ -3471,6 +3478,7 @@ describe("admin SettingsView payment visible method controls", () => {
   });
 
   it("covers settings helpers, computed setters, and fast-policy rule editing", async () => {
+    expectConsoleDiagnostic("warn", "[payment]", { match: "prefix" });
     const wrapper = mountView();
     const vm = wrapper.vm as any;
     try {

@@ -506,7 +506,7 @@ describe('VersionBadge states and lifecycle branches', () => {
   })
 
   it('loads rollback versions, handles errors, selection and manual command tabs', async () => {
-    expectConsoleDiagnostic('warn', 'Not found', { match: 'prefix' })
+    expectConsoleDiagnostic('warn', '[intlify] Not found', { match: 'prefix' })
     const wrapper = await mountAdmin()
     const appStore = useAppStore()
     appStore.buildType = 'release'
