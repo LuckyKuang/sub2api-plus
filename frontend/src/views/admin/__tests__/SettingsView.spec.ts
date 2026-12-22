@@ -15,7 +15,7 @@ import { cssPixels, installAppStyles } from "@/__tests__/appStyles";
 
 import { useApiReadFixtures } from "@/__tests__/apiReadFixtures";
 
-useApiReadFixtures({ "/admin/affiliates/users": { items: [], total: 0 } });
+useApiReadFixtures({ "/admin/affiliates/users": { items: [], total: 0 }, "/admin/usage/search-users": [] });
 
 // Runtime detection and installation have their own component suite. These
 // settings workflow tests must not call the local runtime management API.

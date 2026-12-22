@@ -18,6 +18,7 @@ vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 enableAutoUnmount(afterEach)
 beforeEach(() => {
   vi.clearAllMocks()
+  listCleanupTasks.mockReset().mockResolvedValue(page(1))
   createCleanupTask.mockReset().mockResolvedValue({})
   cancelCleanupTask.mockReset().mockResolvedValue({})
 })
