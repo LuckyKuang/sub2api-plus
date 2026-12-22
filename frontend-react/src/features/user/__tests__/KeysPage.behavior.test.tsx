@@ -541,6 +541,7 @@ describe('KeysPage group selector and CC-Switch import', () => {
     expect(config).toContain('\nsupports_websockets = false\n')
     expect(config).not.toContain('supports_websockets = true')
     await waitFor(() => expect(hasFocus).toHaveBeenCalled())
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 150)) })
   })
 
   it('reports a missing protocol handler after focus probing and hides the import action when configured', async () => {
