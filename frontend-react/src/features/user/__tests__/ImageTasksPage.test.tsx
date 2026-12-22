@@ -1,11 +1,15 @@
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, renderHook } from '@testing-library/react'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ImageTasksPage from '../ImageTasksPage'
-import modesStyles from '../imageTasks/modes.css?raw'
 import { usePolling } from '../hooks/useUserData'
 import { deferred, renderUser } from './helpers'
+
+const modesStyles = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../imageTasks/modes.css'), 'utf8')
 
 const mocks = vi.hoisted(() => ({
   modes: vi.fn(), tasks: vi.fn(), filters: vi.fn(), detail: vi.fn(), deleteTask: vi.fn(), downloadTask: vi.fn(),

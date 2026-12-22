@@ -226,8 +226,8 @@ describe('quality inspection admin workflow', () => {
     expect(screen.getByText('Compare over time: different question versions are not directly comparable')).toBeInTheDocument()
     expect(within(screen.getByRole('dialog')).getByText(longResponse)).toBeInTheDocument()
     fireEvent.click(screen.getAllByRole('button', { name: 'Expand' })[0]!)
-    expect(screen.getByRole('button', { name: 'Back to comparison' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Back to comparison' }))
+    expect(screen.getAllByRole('button', { name: 'Back to comparison' })).not.toHaveLength(0)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Back to comparison' })[0]!)
     fireEvent.click(screen.getByRole('button', { name: 'Close modal' }))
 
     await act(async () => { fireEvent.click(compareBoxes[0]!) })

@@ -540,6 +540,7 @@ describe('KeysPage group selector and CC-Switch import', () => {
     const { config } = JSON.parse(atob(params.get('config') || '')) as { config: string }
     expect(config).toContain('\nsupports_websockets = false\n')
     expect(config).not.toContain('supports_websockets = true')
+    await waitFor(() => expect(hasFocus).toHaveBeenCalled())
   })
 
   it('reports a missing protocol handler after focus probing and hides the import action when configured', async () => {

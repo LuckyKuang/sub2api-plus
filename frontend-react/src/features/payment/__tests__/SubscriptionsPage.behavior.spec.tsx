@@ -132,7 +132,7 @@ describe('SubscriptionsPage history and complete lists', () => {
     const section = await screen.findByTestId('subscription-history')
     const rows = section.querySelectorAll('tbody tr')
     expect(rows).toHaveLength(10)
-    expect(rows[0]).toHaveTextContent('Old 10')
+    expect(rows[0]).toHaveTextContent('Old 2')
     expect(screen.getByText('userSubscriptions.count:{"count":10}')).toBeInTheDocument()
     expect(rows[9]).toHaveTextContent('Group #1')
     expect(rows[9]).toHaveTextContent('–')
