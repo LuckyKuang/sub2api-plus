@@ -1,9 +1,9 @@
 # 全部 Vue 文件清单
 
-总计：376 个 `.vue` 文件。
+总计：378 个 `.vue` 文件。
 
 - `frontend/src/views/`：96
-- `frontend/src/components/`：258
+- `frontend/src/components/`：260
 - `frontend/src/features/`：17
 - `frontend/layout-tests/`：4
 - 其他：1
@@ -67,6 +67,7 @@
 - `frontend/src/components/admin/AdminComplianceDialog.vue`
 - `frontend/src/components/admin/ErrorPassthroughRulesModal.vue`
 - `frontend/src/components/admin/ImageTaskSettings.vue`
+- `frontend/src/components/admin/QualityArtifactPreview.vue`
 - `frontend/src/components/admin/TLSFingerprintProfilesModal.vue`
 - `frontend/src/components/admin/account/AccountActionMenu.vue`
 - `frontend/src/components/admin/account/AccountBulkActionsBar.vue`
@@ -172,6 +173,7 @@
 - `frontend/src/components/common/DetailWorkspace.vue`
 - `frontend/src/components/common/EmptyState.vue`
 - `frontend/src/components/common/ExportProgressDialog.vue`
+- `frontend/src/components/common/FrontendSwitcher.vue`
 - `frontend/src/components/common/GrokFreeIcon.vue`
 - `frontend/src/components/common/GroupBadge.vue`
 - `frontend/src/components/common/GroupCapacityBadge.vue`

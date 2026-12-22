@@ -851,11 +851,9 @@ describe('BatchImageGuideView', () => {
     await vm.loadApiKeys()
     expect(vm.filters.apiKeyId).toBe('')
 
-    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     mocks.listKeys.mockRejectedValueOnce(new Error('keys failed'))
     await vm.loadApiKeys()
     expect(mocks.showError).toHaveBeenCalledWith('keys failed')
-    consoleWarn.mockRestore()
     vi.useRealTimers()
     wrapper.unmount()
   })
@@ -910,7 +908,6 @@ describe('BatchImageGuideView', () => {
     const originalIndexedDB = Object.getOwnPropertyDescriptor(window, 'indexedDB')
     Object.defineProperty(window, 'indexedDB', { configurable: true, value: indexedDBMock })
     const originalBitmap = Object.getOwnPropertyDescriptor(window, 'createImageBitmap')
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.useFakeTimers()
     try {
       const wrapper = mountView()
@@ -1090,10 +1087,8 @@ describe('BatchImageGuideView', () => {
       await flushPromises()
       expect(indexedDBMock.open).toHaveBeenCalled()
       expect(records.has('timer-stale')).toBe(false)
-      expect(consoleError).not.toHaveBeenCalled()
     } finally {
       vi.useRealTimers()
-      consoleError.mockRestore()
       if (originalCreate === undefined) delete (URL as any).createObjectURL
       else Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: originalCreate })
       if (originalRevoke === undefined) delete (URL as any).revokeObjectURL

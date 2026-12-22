@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { flushPromises, mount } from '@vue/test-utils'
 
 import GroupReplaceModal from '../GroupReplaceModal.vue'
@@ -112,7 +113,7 @@ describe('GroupReplaceModal', () => {
   })
 
   it('keeps the dialog open and the selection intact when replacement fails', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Failed to replace group:')
     replaceGroup.mockRejectedValueOnce(new Error('migration failed'))
     const wrapper = await mountModal()
     await wrapper.get('input[type="radio"]').setValue()
@@ -126,7 +127,6 @@ describe('GroupReplaceModal', () => {
     expect(wrapper.emitted('close')).toBeUndefined()
     expect(confirm.attributes('disabled')).toBeUndefined()
     expect((wrapper.vm as any).selectedGroupId).toBe(2)
-    expect(consoleError).toHaveBeenCalled()
   })
 
   it('disables duplicate submission while replacement is in flight and resets selection on reopen', async () => {

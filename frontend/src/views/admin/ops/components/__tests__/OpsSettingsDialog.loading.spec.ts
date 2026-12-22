@@ -100,6 +100,7 @@ describe('ops settings load guard', () => {
     expect(wrapper.emitted('saved')).toBeUndefined()
   })
   it('disables recipient-free notifications and keeps the dialog open after a partial save failure', async () => {
+    expectConsoleDiagnostic('error', '[OpsSettingsDialog] Failed to save settings')
     opsAPI.getEmailNotificationConfig.mockResolvedValue({
       alert: { enabled: true, recipients: [] }, report: { enabled: true, recipients: [] },
     })

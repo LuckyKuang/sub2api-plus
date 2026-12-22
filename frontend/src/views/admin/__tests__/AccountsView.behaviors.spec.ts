@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import AccountsView from '../AccountsView.vue'
@@ -64,6 +65,7 @@ function mountView() {
         TLSFingerprintProfilesModal: true, CreateAccountModal: true, EditAccountModal: EditAccountModalStub,
         BulkEditAccountModal: true, PlatformTypeBadge: true, AccountCapacityCell: true, AccountStatusIndicator: true,
         AccountTodayStatsCell: true, AccountGroupsCell: true, AccountUsageCell: true, UpstreamBillingRateCell: true,
+        UsageAlertPanel: true,
         HelpTooltip: true, Icon: true, Teleport: true,
       },
     },
@@ -223,6 +225,7 @@ describe('admin AccountsView behavior coverage', () => {
   })
 
   it('covers bulk reset, refresh, schedulable updates, bulk edit, local updates and export flows', async () => {
+    expectConsoleDiagnostic('error', 'Failed to bulk toggle schedulable:')
     const wrapper = mountView()
     await flushPromises()
     const vm = wrapper.vm as View
@@ -352,6 +355,13 @@ describe('admin AccountsView behavior coverage', () => {
   })
 
   it('handles row actions: schedule, test, stats, reauth, privacy, proxy fallback, delete, schedulable, temp unschedule and refresh', async () => {
+    expectConsoleDiagnostic('error', 'Failed to set privacy:')
+    expectConsoleDiagnostic('error', 'Failed to revert proxy fallback:')
+    expectConsoleDiagnostic('error', 'Failed to recover account state:')
+    expectConsoleDiagnostic('error', 'Failed to duplicate account:')
+    expectConsoleDiagnostic('error', 'Failed to delete account:')
+    expectConsoleDiagnostic('error', 'Failed to toggle schedulable:')
+    expectConsoleDiagnostic('error', 'Failed to refresh credentials:')
     const wrapper = mountView()
     await flushPromises()
     const vm = wrapper.vm as View
@@ -560,6 +570,7 @@ describe('admin AccountsView behavior coverage', () => {
   })
 
   it('renders every account template slot and invokes its inline handlers', async () => {
+    expectConsoleDiagnostic('warn', '[intlify] Not found', { match: 'prefix', count: 5 })
     const richRow = {
       ...fullAccount,
       name: 'Rich account',
@@ -704,7 +715,6 @@ describe('admin AccountsView behavior coverage', () => {
         },
       },
     })
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       await flushPromises()
       const vm = wrapper.vm as View
@@ -786,6 +796,9 @@ describe('admin AccountsView behavior coverage', () => {
       expect(exportData).toHaveBeenCalled()
 
       // Error callbacks for column storage, scheduler reload, today stats refresh and bulk fallback.
+      expectConsoleDiagnostic('error', 'Failed to load saved columns:')
+      expectConsoleDiagnostic('error', 'Table load error:')
+      expectConsoleDiagnostic('error', 'Failed to refresh accounts:')
       const fresh = mountView()
       const freshVm = fresh.vm as View
       localStorage.setItem('account-hidden-columns', '{invalid')
@@ -802,10 +815,8 @@ describe('admin AccountsView behavior coverage', () => {
       freshVm.setSelectedIds([42])
       await freshVm.handleBulkToggleSchedulable(false)
       await flushPromises()
-      expect(consoleError).toHaveBeenCalled()
       fresh.unmount()
     } finally {
-      consoleError.mockRestore()
       wrapper.unmount()
     }
   })

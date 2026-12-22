@@ -512,6 +512,7 @@ describe('admin AccountsView lite account list', () => {
   })
 
   it('allows only one destructive bulk mutation while its request is pending', async () => {
+    expectConsoleDiagnostic('error', 'Failed to bulk refresh token:')
     const wrapper = mountView()
     const vm = wrapper.vm as any
     try {

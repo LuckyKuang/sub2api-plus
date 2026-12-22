@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import AccountTestModal from '../AccountTestModal.vue'
@@ -260,7 +261,7 @@ describe('AccountTestModal', () => {
     expect((openai.vm as any).testPrompt).toBe('admin.accounts.imagePromptDefault')
     openai.unmount()
 
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Failed to load available models:')
     getAvailableModelsMock.mockRejectedValue(new Error('models unavailable'))
     const failed = mount(AccountTestModal, {
       props: { show: false, account: buildAccount() },
@@ -268,14 +269,12 @@ describe('AccountTestModal', () => {
     })
     await failed.setProps({ show: true })
     await flushPromises()
-    expect(consoleError).toHaveBeenCalled()
     expect((failed.vm as any).availableModels).toEqual([])
     expect((failed.vm as any).selectedModelId).toBe('')
     const start = failed.findAll('button').find(button => button.text().includes('admin.accounts.startTest'))!
     expect(start.attributes('disabled')).toBeDefined()
     await (failed.vm as any).startTest()
     expect(global.fetch).not.toHaveBeenCalled()
-    consoleError.mockRestore()
     failed.unmount()
   })
 
@@ -297,7 +296,7 @@ describe('AccountTestModal', () => {
         })
       }
     } as any)
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Failed to parse SSE event:')
     const wrapper = mount(AccountTestModal, {
       props: { show: false, account: buildAccount() },
       global: { stubs: { BaseDialog: BaseDialogStub, Select: SelectStub, TextArea: TextAreaStub, Icon: true } }
@@ -307,7 +306,6 @@ describe('AccountTestModal', () => {
     ;(wrapper.vm as any).selectedModelId = 'gpt-5.4'
     await (wrapper.vm as any).startTest()
     await flushPromises()
-    expect(consoleError).toHaveBeenCalled()
     expect((wrapper.vm as any).status).toBe('error')
     expect((wrapper.vm as any).errorMessage).toBe('provider rejected')
     expect((wrapper.vm as any).streamingContent).toBe('')
@@ -338,7 +336,6 @@ describe('AccountTestModal', () => {
     const before = wrapper.emitted('close')?.length ?? 0
     await wrapper.findAll('button').find(button => button.text() === 'common.close')!.trigger('click')
     expect(wrapper.emitted('close')).toHaveLength(before + 1)
-    consoleError.mockRestore()
     wrapper.unmount()
   })
 })

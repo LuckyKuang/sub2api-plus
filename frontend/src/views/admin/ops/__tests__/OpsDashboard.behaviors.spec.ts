@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 
@@ -156,8 +157,6 @@ describe('OpsDashboard behavior coverage', () => {
     api.getLatencyHistogram.mockResolvedValue(null)
     api.getErrorDistribution.mockResolvedValue(null)
     api.getRealtimeTrafficSummary.mockResolvedValue({ enabled: true, summary: null })
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
   })
   afterEach(() => {
     vi.restoreAllMocks()
@@ -359,6 +358,8 @@ describe('OpsDashboard behavior coverage', () => {
   })
 
   it('loads advanced settings, thresholds, auto refresh interval and settings dialog refreshes', async () => {
+    expectConsoleDiagnostic('warn', '[OpsDashboard] Failed to load thresholds')
+    expectConsoleDiagnostic('error', '[OpsDashboard] Failed to load dashboard advanced settings')
     api.getAdvancedSettings.mockResolvedValueOnce({
       display_alert_events: true,
       display_openai_token_stats: false,
@@ -368,7 +369,6 @@ describe('OpsDashboard behavior coverage', () => {
     api.getMetricThresholds.mockRejectedValueOnce(new Error('thresholds offline'))
     const wrapper = await mountDashboard()
     const vm = wrapper.vm as View
-    expect(console.warn).toHaveBeenCalled()
     expect(vm.metricThresholds).toBeNull()
     expect(vm.autoRefreshEnabled).toBe(true)
     expect(vm.autoRefreshIntervalMs).toBe(60000)
@@ -416,7 +416,6 @@ describe('OpsDashboard behavior coverage', () => {
     await wrapper.findComponent(SettingsStub).vm.$emit('close')
     await flushPromises()
     expect(vm.showSettingsDialog).toBe(false)
-    expect(console.error).toHaveBeenCalled()
     expect(vm.showAlertEvents).toBe(true)
     expect(vm.showOpenAITokenStats).toBe(false)
     expect(vm.autoRefreshEnabled).toBe(false)

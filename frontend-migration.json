@@ -4829,6 +4829,23 @@
       ]
     },
     {
+      "vue": "frontend/src/components/common/FrontendSwitcher.vue",
+      "react": "frontend-react/src/components/common/FrontendSwitcher.tsx",
+      "ownerTask": "2.9",
+      "status": "in-progress",
+      "routes": [],
+      "api": [],
+      "i18n": [],
+      "storage": [],
+      "tests": [
+        "frontend-react/src/components/common/__tests__/FrontendSwitcher.spec.tsx"
+      ],
+      "evidence": [
+        "frontend-react/src/components/common/FrontendSwitcher.tsx",
+        "frontend-unit-crosswalk.json"
+      ]
+    },
+    {
       "vue": "frontend/src/components/common/WorkspaceTabs.vue",
       "react": "frontend-react/src/components/common/WorkspaceTabs.tsx",
       "ownerTask": "2.6",
@@ -5159,6 +5176,23 @@
       "status": "in-progress",
       "notes": [
         "Working React target. Scenario and screenshot review is still in progress."
+      ]
+    },
+    {
+      "vue": "frontend/src/components/common/__tests__/FrontendSwitcher.spec.ts",
+      "react": "frontend-react/src/components/common/__tests__/FrontendSwitcher.spec.tsx",
+      "ownerTask": "2.9",
+      "status": "in-progress",
+      "routes": [],
+      "api": [],
+      "i18n": [],
+      "storage": [],
+      "tests": [
+        "frontend-react/src/components/common/__tests__/FrontendSwitcher.spec.tsx"
+      ],
+      "evidence": [
+        "frontend-react/src/components/common/__tests__/FrontendSwitcher.spec.tsx",
+        "frontend-unit-crosswalk.json"
       ]
     },
     {
@@ -12644,7 +12678,7 @@
       "vue": "frontend/public/manifest.webmanifest",
       "react": "frontend-react/public/manifest.webmanifest",
       "ownerTask": "10.12",
-      "status": "ported",
+      "status": "pending",
       "routes": [],
       "api": [],
       "i18n": [],
@@ -12661,7 +12695,7 @@
     },
     {
       "vue": "frontend/src/__tests__/apiReadFixtures.ts",
-      "ownerTask": "10.12",
+      "ownerTask": "10.21",
       "status": "skipped",
       "skipReason": "Vue-only API read fixture helper; React keeps its own test setup and mocks.",
       "evidence": [
@@ -12670,7 +12704,7 @@
     },
     {
       "vue": "frontend/src/__tests__/networkGuard.spec.ts",
-      "ownerTask": "10.12",
+      "ownerTask": "10.21",
       "status": "skipped",
       "skipReason": "Vue-only network guard self-test; no React runtime behavior is represented.",
       "evidence": [
@@ -12679,7 +12713,7 @@
     },
     {
       "vue": "frontend/src/__tests__/networkGuard.ts",
-      "ownerTask": "10.12",
+      "ownerTask": "10.21",
       "status": "skipped",
       "skipReason": "Vue-only unit-test network guard; React test isolation remains owned by its Vitest setup.",
       "evidence": [
@@ -12688,9 +12722,9 @@
     },
     {
       "vue": "frontend/src/__tests__/pwaManifest.spec.ts",
-      "react": "frontend-react/src/__tests__/pwaManifest.spec.ts",
+      "react": "frontend-react/src/pwa.test.ts",
       "ownerTask": "10.12",
-      "status": "ported",
+      "status": "pending",
       "routes": [],
       "api": [],
       "i18n": [],
@@ -12715,7 +12749,7 @@
       "vue": "frontend/src/components/admin/QualityArtifactPreview.vue",
       "react": "frontend-react/src/features/admin/QualityArtifactPreview.tsx",
       "ownerTask": "8.15",
-      "status": "ported",
+      "status": "in-progress",
       "routes": [],
       "api": [],
       "i18n": [],
@@ -12731,7 +12765,7 @@
       "vue": "frontend/src/components/admin/usage/__tests__/UsageCleanupPreview.spec.ts",
       "react": "frontend-react/src/components/admin/usage/__tests__/UsageCleanupDialog.parity.spec.tsx",
       "ownerTask": "6.7",
-      "status": "ported",
+      "status": "in-progress",
       "routes": [],
       "api": [],
       "i18n": [],
@@ -12761,15 +12795,6 @@
       ],
       "evidence": [
         "frontend-react/src/router/pageMeta.ts"
-      ]
-    },
-    {
-      "vue": "frontend/src/views/admin/__tests__/ChannelsView.videoReadBridge.spec.ts",
-      "ownerTask": "9.3.1",
-      "status": "skipped",
-      "skipReason": "The video_read bridge test belongs to the deferred upstream video PRs excluded by UPSTREAM.md.",
-      "evidence": [
-        "UPSTREAM.md"
       ]
     }
   ]

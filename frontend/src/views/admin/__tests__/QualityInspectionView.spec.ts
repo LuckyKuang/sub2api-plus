@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createI18n } from 'vue-i18n'
 import { createPinia } from 'pinia'
@@ -107,17 +108,17 @@ describe('quality inspection admin workflow', () => {
     await flushPromises()
     expect(api.compareQualityResults).toHaveBeenCalledWith([1, 2, 3, 4])
     expect(wrapper.text()).toContain('question-1')
-    expect((wrapper.vm as any).compareResults).toHaveLength(2)
+    expect((wrapper.vm as any).previewItems).toHaveLength(2)
     expect(wrapper.find('iframe[src="https://artifact.example/current"]').exists()).toBe(true)
 
-    await wrapper.findAll('button').find(item => item.text() === 'View artifact')!.trigger('click')
+    await wrapper.findAll('button').find(item => item.text().trim() === 'Reload')!.trigger('click')
     await flushPromises()
     expect(api.getQualityArtifactUrl).toHaveBeenCalledTimes(3)
     await wrapper.findAll('button').find(item => item.text().includes('Manual'))!.trigger('click')
     await flushPromises()
     resolveStaleArtifact({ url: 'https://artifact.example/obsolete' }); await flushPromises()
     expect(wrapper.find('iframe[src="https://artifact.example/obsolete"]').exists()).toBe(false)
-    expect((wrapper.vm as any).compareResults).toHaveLength(2)
+    expect((wrapper.vm as any).previewItems).toEqual([])
   })
 
   it('ignores an older round response after a new round is selected', async () => {
@@ -423,12 +424,13 @@ describe('quality inspection edge states and interactions', () => {
     await viewButtons[0].trigger('click')
     await flushPromises()
     expect(wrapper.get('iframe[src="https://artifact.example/1"]').exists()).toBe(true)
-    await wrapper.findAll('button').find((item) => item.text() === 'Close' && item.element.closest('.surface-subcard'))!.trigger('click')
-    expect(vm.artifact).toBeNull()
+    await button('Close modal').trigger('click')
+    expect(vm.previewItems).toEqual([])
 
-    await viewButtons[1].trigger('click')
+    const remainingViewButtons = wrapper.findAll('button').filter((item) => item.text() === 'View artifact')
+    await remainingViewButtons[1].trigger('click')
     await flushPromises()
-    expect(vm.error).toBe(vm.copy.artifactFailed)
+    expect(wrapper.text()).toContain('Artifact unavailable')
 
     const compareChecks = wrapper.findAll('tbody input[type="checkbox"]')
     await compareChecks[0].setValue(true)
@@ -503,6 +505,7 @@ describe('quality inspection edge states and interactions', () => {
   })
 
   it('covers save defaults, validation fallbacks and action error labels', async () => {
+    expectConsoleDiagnostic('warn', '[Vue warn]', { match: 'prefix', count: 7 })
     render(); await flushPromises()
     const vm = wrapper.vm as any
     await vm.savePlan()

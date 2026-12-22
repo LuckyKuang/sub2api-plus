@@ -69,6 +69,57 @@ describe('UsageCleanupDialog parity', () => {
     }))
     expect(screen.getByTestId('cleanup-filter-options')).toHaveTextContent('selected-model,other-model')
     expect(screen.getByText(/usage\.model: selected-model/)).toBeInTheDocument()
+    await click(screen.getByRole('button', { name: 'admin.usage.cleanup.submit' }))
+    await click(within(screen.getByRole('dialog', { name: 'admin.usage.cleanup.confirmTitle' })).getByRole('button', { name: 'admin.usage.cleanup.confirmSubmit' }))
+    await waitFor(() => expect(mocks.createCleanupTask).toHaveBeenCalledWith(expect.objectContaining({ model: 'selected-model' })))
+  })
+
+  it.each<[AdminUsageQueryParams, Partial<AdminUsageQueryParams>]>([
+    [{}, {}],
+    [{ request_type: 'sync', stream: true, billing_type: 0 }, { request_type: 'sync', stream: false, billing_type: 0 }],
+    [{ request_type: 'stream', stream: false, billing_type: 1 }, { request_type: 'stream', stream: true, billing_type: 1 }],
+    [{ request_type: 'cyber', stream: true }, { request_type: 'cyber' }],
+    [{ stream: false }, { request_type: 'sync', stream: false }],
+    [{ stream: true }, { request_type: 'stream', stream: true }],
+  ])('previews and submits effective request and billing filters %j', async (filters, expected) => {
+    await openDialog(filters)
+    await click(screen.getByRole('button', { name: 'admin.usage.cleanup.submit' }))
+    const confirm = screen.getByRole('dialog', { name: 'admin.usage.cleanup.confirmTitle' })
+    await click(within(confirm).getByRole('button', { name: 'admin.usage.cleanup.confirmSubmit' }))
+    await waitFor(() => expect(mocks.createCleanupTask).toHaveBeenCalledWith(expect.objectContaining(expected)))
+  })
+
+  it.each([
+    { startDate: '', endDate: '2026-09-02' },
+    { startDate: '2026-09-01', endDate: '' },
+  ])('does not create a task when a date is missing: %j', async dates => {
+    mocks.listCleanupTasks.mockResolvedValueOnce(page(1))
+    const view = render(<UsageCleanupDialog show={false} filters={{}} startDate={dates.startDate} endDate={dates.endDate} onClose={vi.fn()} />)
+    view.rerender(<UsageCleanupDialog show filters={{}} startDate={dates.startDate} endDate={dates.endDate} onClose={vi.fn()} />)
+    await waitFor(() => expect(mocks.listCleanupTasks).toHaveBeenCalled())
+    expect(screen.getByText('admin.usage.cleanup.missingRange')).toBeInTheDocument()
+    await click(screen.getByRole('button', { name: 'admin.usage.cleanup.submit' }))
+    const confirm = screen.getByRole('dialog', { name: 'admin.usage.cleanup.confirmTitle' })
+    expect(within(confirm).getByText('admin.usage.cleanup.missingRange')).toBeInTheDocument()
+    await click(within(confirm).getByRole('button', { name: 'admin.usage.cleanup.confirmSubmit' }))
+    expect(mocks.createCleanupTask).not.toHaveBeenCalled()
+    expect(mocks.showError).toHaveBeenCalledWith('admin.usage.cleanup.missingRange')
+  })
+
+  it('does not dispatch when the dialog or confirmation is cancelled', async () => {
+    const onClose = vi.fn()
+    mocks.listCleanupTasks.mockResolvedValueOnce(page(1))
+    const view = render(<UsageCleanupDialog show={false} filters={{ user_id: 11 }} startDate="2026-09-01" endDate="2026-09-02" onClose={onClose} />)
+    view.rerender(<UsageCleanupDialog show filters={{ user_id: 11 }} startDate="2026-09-01" endDate="2026-09-02" onClose={onClose} />)
+    await waitFor(() => expect(mocks.listCleanupTasks).toHaveBeenCalled())
+    await click(screen.getByRole('button', { name: 'common.cancel' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(mocks.createCleanupTask).not.toHaveBeenCalled()
+    await click(screen.getByRole('button', { name: 'admin.usage.cleanup.submit' }))
+    const confirm = screen.getByRole('dialog', { name: 'admin.usage.cleanup.confirmTitle' })
+    await click(within(confirm).getByRole('button', { name: /Cancel/ }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(mocks.createCleanupTask).not.toHaveBeenCalled()
   })
 
   it('shows the cleanup scope in both dialogs and gives request_type precedence over legacy stream', async () => {

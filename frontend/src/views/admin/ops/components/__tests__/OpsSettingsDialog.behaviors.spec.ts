@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
@@ -117,7 +118,6 @@ type View = Record<string, any>
 describe('OpsSettingsDialog rendered settings and validation', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    vi.spyOn(console, 'error').mockImplementation(() => {})
     applyFixture()
   })
   afterEach(() => { vi.restoreAllMocks() })
@@ -168,6 +168,7 @@ describe('OpsSettingsDialog rendered settings and validation', () => {
     [{ response: { data: { detail: 'load detail' } } }, 'load detail'],
     [new Error('network'), 'admin.ops.settings.loadFailed'],
   ])('reports load failure %j using the backend detail or fallback and leaves saving disabled', async (failure, expected) => {
+    expectConsoleDiagnostic('error', '[OpsSettingsDialog] Failed to load settings')
     opsAPI.getAdvancedSettings.mockRejectedValueOnce(failure)
     const wrapper = await mountDialog()
     expect(showError).toHaveBeenCalledWith(expected)
@@ -393,6 +394,7 @@ describe('OpsSettingsDialog rendered settings and validation', () => {
   })
 
   it('disables recipient-free notifications while saving and reports detail or fallback save failures', async () => {
+    expectConsoleDiagnostic('error', '[OpsSettingsDialog] Failed to save settings', { count: 2 })
     const fixture = settingsFixture({
       email: {
         alert: { enabled: true, recipients: [], min_severity: 'critical' },

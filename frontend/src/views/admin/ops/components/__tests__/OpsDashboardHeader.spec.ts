@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { flushPromises, mount } from '@vue/test-utils'
 import OpsDashboardHeader from '../OpsDashboardHeader.vue'
 import { adminAPI } from '@/api'
@@ -118,6 +119,7 @@ describe('OpsDashboardHeader output TPS', () => {
   })
 
   it('clears stale realtime values on failure and stops fetching after the feature is disabled upstream', async () => {
+    expectConsoleDiagnostic('error', '[OpsDashboardHeader] Failed to load realtime traffic summary')
     vi.mocked(opsAPI.getRealtimeTrafficSummary).mockRejectedValueOnce(new Error('offline'))
     const wrapper = mountHeader()
     await flushPromises()

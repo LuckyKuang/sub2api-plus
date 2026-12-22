@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 
 const media = vi.hoisted(() => ({ isDesktop: true, ref: null as { value: boolean } | null }))
@@ -100,7 +101,6 @@ describe('OpsAlertRulesCard crud and validation', () => {
     updateAlertRule.mockResolvedValue(rule())
     deleteAlertRule.mockResolvedValue(undefined)
     getAllGroups.mockResolvedValue([{ id: 3, name: 'Group Three' }])
-    vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
   afterEach(() => {
@@ -126,6 +126,8 @@ describe('OpsAlertRulesCard crud and validation', () => {
   })
 
   it('surfaces load and group failures without crashing', async () => {
+    expectConsoleDiagnostic('error', '[OpsAlertRulesCard] Failed to load rules', { count: 2 })
+    expectConsoleDiagnostic('error', '[OpsAlertRulesCard] Failed to load groups')
     listAlertRules.mockRejectedValue({ response: { data: { detail: 'rules failed' } } })
     getAllGroups.mockRejectedValue(new Error('groups failed'))
     const wrapper = mountCard()
@@ -181,6 +183,7 @@ describe('OpsAlertRulesCard crud and validation', () => {
   })
 
   it('creates, edits and saves rules including failure paths', async () => {
+    expectConsoleDiagnostic('error', '[OpsAlertRulesCard] Failed to save rule', { count: 3 })
     const wrapper = mountCard()
     await flushPromises()
     await wrapper.findAll('button').find((button) => button.text().includes('admin.ops.alertRules.create'))!.trigger('click')
@@ -223,6 +226,7 @@ describe('OpsAlertRulesCard crud and validation', () => {
   })
 
   it('handles delete confirmation, cancel and failure paths', async () => {
+    expectConsoleDiagnostic('error', '[OpsAlertRulesCard] Failed to delete rule', { count: 2 })
     const wrapper = mountCard()
     await flushPromises()
     const deleteButton = () => wrapper.findAll('tbody tr')[0].findAll('button').find((button) => button.text() === 'common.delete')!
@@ -265,6 +269,7 @@ describe('OpsAlertRulesCard crud and validation', () => {
   })
 
   it('handles empty group options and group metric selection state', async () => {
+    expectConsoleDiagnostic('error', '[OpsAlertRulesCard] Failed to load groups')
     media.isDesktop = false
     if (media.ref) media.ref.value = false
     getAllGroups.mockRejectedValue(new Error('no groups'))

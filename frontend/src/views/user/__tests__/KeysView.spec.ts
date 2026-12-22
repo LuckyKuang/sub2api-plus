@@ -1280,12 +1280,9 @@ describe('user KeysView column settings', () => {
     })
 
     it('ignores aborted usage requests without logging or surfacing an error', async () => {
-      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
       getDashboardApiKeysUsage.mockRejectedValue({ name: 'AbortError' })
       const wrapper = await mountView()
-      expect(consoleError.mock.calls.some(call => String(call[0]).includes('Failed to load usage stats'))).toBe(false)
       expect(showError).not.toHaveBeenCalledWith('keys.failedToLoad')
-      consoleError.mockRestore()
       wrapper.unmount()
     })
   })
@@ -1504,18 +1501,20 @@ describe('user KeysView column settings', () => {
   })
 
   it('recovers from invalid column storage and reports load failures without crashing', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Failed to load API key table columns:', { count: 6 })
+    expectConsoleDiagnostic('error', 'Failed to save API key table columns:')
+    expectConsoleDiagnostic('error', 'Failed to load groups:', { count: 5 })
+    expectConsoleDiagnostic('error', 'Failed to load user group rates:', { count: 5 })
+    expectConsoleDiagnostic('error', 'Failed to load public settings:', { count: 5 })
     try {
       localStorage.setItem('api-key-hidden-columns', '{invalid')
       const wrapper = await mountView()
-      expect(consoleError.mock.calls.some(call => String(call[0]).includes('Failed to load API key table columns'))).toBe(true)
       expect(visibleColumnKeys(wrapper)).toEqual([
         'name', 'key', 'group', 'current_concurrency', 'usage', 'expires_at', 'status', 'created_at', 'actions'
       ])
       const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => { throw new Error('quota exceeded') })
       await wrapper.get('button[title="Column Settings"]').trigger('click')
       await getButtonByText(wrapper, 'Rate Limit').trigger('click')
-      expect(consoleError.mock.calls.some(call => String(call[0]).includes('Failed to save API key table columns'))).toBe(true)
       expect(visibleColumnKeys(wrapper)).toContain('rate_limit')
       setItem.mockRestore()
       wrapper.unmount()
@@ -1524,9 +1523,6 @@ describe('user KeysView column settings', () => {
       getUserGroupRates.mockRejectedValue(new Error('rates failed'))
       getAvailableGroups.mockRejectedValue(new Error('groups failed'))
       const failedDeps = await mountView()
-      expect(consoleError.mock.calls.some(call => String(call[0]).includes('Failed to load groups'))).toBe(true)
-      expect(consoleError.mock.calls.some(call => String(call[0]).includes('Failed to load user group rates'))).toBe(true)
-      expect(consoleError.mock.calls.some(call => String(call[0]).includes('Failed to load public settings'))).toBe(true)
       failedDeps.unmount()
 
       listKeys.mockRejectedValueOnce({ name: 'AbortError' })
@@ -1559,7 +1555,8 @@ describe('user KeysView column settings', () => {
       expect(stale.findComponent({ name: 'DataTable' }).props('data')[0].name).toBe('newest')
       stale.unmount()
     } finally {
-      consoleError.mockRestore()
+      localStorage.removeItem('api-key-hidden-columns')
+      vi.restoreAllMocks()
     }
   })
 })

@@ -31,6 +31,8 @@ python3 -m frontend_migrate inventory --check /tmp/inventory
 Untracked files are excluded; tracked files missing from the worktree fail.
 `generated.json` records the exact ordered paths, counts, categories, route
 records, imports/direct requests, SFC parse evidence, and external references.
+Its source ref is the latest commit touching either frontend tree, so committing
+inventory evidence alone does not invalidate it.
 Markdown category lists, `routes.md`, and `summary.json` are also emitted. Counts
 are computed independently of any documentation; they are not hard-coded.
 `--check` recomputes the complete document and reports missing/extra paths.
@@ -87,8 +89,9 @@ pure-logic, and locale inputs. It copies content with explicit warnings; Vue
 runtime/reactive/lifecycle semantics and Vue component imports are refused.
 This is extraction plus a safety gate, **not** a general TypeScript transpiler.
 
-The manifest generator creates one pending entry per tracked input across both
-inventoried trees and a proposed target. It never claims the proposed paths
+The manifest generator creates one pending entry per tracked Vue input and a
+proposed React target. The React tree is the migration target and is never
+treated as a historical Vue source. It never claims that the proposed paths
 exist or are ported. Manifest validation implements the conditional rules from
 the checked-in schema: `skipped` has no targets and requires reason plus
 evidence; every other status requires a target; `ported` additionally requires

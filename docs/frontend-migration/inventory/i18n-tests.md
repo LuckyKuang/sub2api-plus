@@ -70,7 +70,7 @@
 - `frontend/src/i18n/locales/zh/nativeAccess.ts`
 - `frontend/src/i18n/locales/zh/workspace.ts`
 
-## 前端源码测试（565）
+## 前端源码测试（579）
 
 - `frontend/src/__tests__/integration/data-import.spec.ts`
 - `frontend/src/__tests__/integration/native-reauth-management.spec.ts`
@@ -637,6 +637,23 @@
 - `frontend/src/views/user/__tests__/paymentUx.spec.ts`
 - `frontend/src/views/user/__tests__/paymentWechatResume.spec.ts`
 - `frontend/src/views/user/__tests__/stripeLazyLoading.spec.ts`
+
+## 2026-12-22 新增测试与辅助输入
+
+- `frontend/src/__tests__/apiReadFixtures.ts`
+- `frontend/src/__tests__/appStyles.globalSetup.ts`
+- `frontend/src/__tests__/appStyles.ts`
+- `frontend/src/__tests__/helpers/select.ts`
+- `frontend/src/__tests__/networkGuard.spec.ts`
+- `frontend/src/__tests__/networkGuard.ts`
+- `frontend/src/__tests__/pwaManifest.spec.ts`
+- `frontend/src/__tests__/setup.ts`
+- `frontend/src/components/account/__tests__/codexCliReadFixture.ts`
+- `frontend/src/components/account/__tests__/identityPolicyFixture.ts`
+- `frontend/src/components/admin/usage/__tests__/UsageCleanupPreview.spec.ts`
+- `frontend/src/components/channels/__tests__/catalogFixtures.ts`
+- `frontend/src/components/common/__tests__/FrontendSwitcher.spec.ts`
+- `frontend/src/router/__tests__/payment-result-title.spec.ts`
 
 ## 布局测试规格（10）
 

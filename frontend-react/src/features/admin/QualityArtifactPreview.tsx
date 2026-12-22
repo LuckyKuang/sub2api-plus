@@ -30,13 +30,17 @@ export default function QualityArtifactPreview({ result, title, metadata, action
     timeoutRef.current = null
   }, [])
 
-  const fail = useCallback(() => {
-    clearTimeoutRef()
+  const cancel = useCallback(() => {
     requestRef.current++
     controllerRef.current?.abort()
+    clearTimeoutRef()
+  }, [clearTimeoutRef])
+
+  const fail = useCallback(() => {
+    cancel()
     setUrl('')
     setFailed(true)
-  }, [clearTimeoutRef])
+  }, [cancel])
 
   const reload = useCallback(async () => {
     controllerRef.current?.abort()
@@ -61,12 +65,8 @@ export default function QualityArtifactPreview({ result, title, metadata, action
 
   useEffect(() => {
     if (result.has_artifact) void reload()
-    return () => {
-      requestRef.current++
-      controllerRef.current?.abort()
-      clearTimeoutRef()
-    }
-  }, [clearTimeoutRef, reload, result.has_artifact])
+    return cancel
+  }, [cancel, reload, result.has_artifact])
 
   useEffect(() => {
     const stage = stageRef.current

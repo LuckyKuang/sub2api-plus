@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 
 const { get, put, post, del, buildGatewayUrl } = vi.hoisted(() => ({
   get: vi.fn(),
@@ -357,16 +358,14 @@ describe('subscribeQPS realtime websocket lifecycle', () => {
     ws.receive(JSON.stringify({ qps: 3 }))
     expect(onMessage).toHaveBeenCalledWith({ qps: 3 })
 
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expectConsoleDiagnostic('warn', '[OpsWS] Failed to parse message:')
     ws.receive('not-json')
-    expect(warn).toHaveBeenCalledWith('[OpsWS] Failed to parse message:', expect.any(SyntaxError))
     expect(onMessage).toHaveBeenCalledTimes(1)
 
     const error = new Event('error')
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', '[OpsWS] Connection error:')
     ws.onerror?.(error)
     expect(onError).toHaveBeenCalledWith(error)
-    expect(consoleError).toHaveBeenCalledWith('[OpsWS] Connection error:', error)
 
     ws.onclose?.({ code: 1006 })
     expect(onClose).toHaveBeenCalledWith({ code: 1006 })

@@ -29,6 +29,15 @@ class InventoryTests(RepositoryCase):
         with self.assertRaisesRegex(MigrationError, "tracked files missing"):
             build_inventory(self.root)
 
+    def test_inventory_source_ref_ignores_non_frontend_evidence_commits(self):
+        self.write("frontend/src/views/KeysView.vue", "<template />\n")
+        frontend_head = self.commit("frontend inputs")
+        self.write("docs/inventory.md", "evidence only\n")
+        evidence_head = self.commit("evidence update")
+        inventory = build_inventory(self.root)
+        self.assertEqual(inventory["source"]["ref"], frontend_head)
+        self.assertNotEqual(inventory["source"]["ref"], evidence_head)
+
     def test_historical_inventory_uses_git_blobs_and_rejects_non_utf8_text(self):
         self.write("frontend/src/utils/date.ts", "old\n")
         self.base = self.commit("old")
@@ -74,10 +83,21 @@ class InventoryTests(RepositoryCase):
             ("/keys", "alias", None, "/api-keys"),
             ("/old", "redirect", "/new", None),
         ])
-        support = "export default { users: '@/views/admin/UsersView.vue', custom: './Custom.vue', ignored: 'x' };"
+        support = "export const selfPaths = { users: '@/views/admin/UsersView.vue', custom: './Custom.vue', ignored: 'x' };"
         routes = extract_routes({"frontend/src/router/adminSupport.ts": support})
         self.assertEqual([r["path"] for r in routes], ["/admin/support/users/:user_id/custom/:id",
                                                        "/admin/support/users/:user_id/users"])
+
+    def test_dynamic_support_routes_ignore_non_router_admin_support_helpers(self):
+        support = "export const selfPaths = { users: '@/views/admin/UsersView.vue' };"
+        helper = "const adminSupportUrl = { url: '/admin/support/users/:user_id/url' };"
+        fixture = "export const selfPaths = { url: '/admin/support/users/:user_id/url' };"
+        routes = extract_routes({
+            "frontend/src/utils/adminSupport.ts": support,
+            "frontend/src/utils/adminSupportHelpers.ts": helper,
+            "frontend/src/api/__tests__/adminSupportClient.spec.ts": fixture,
+        })
+        self.assertEqual([r["path"] for r in routes], ["/admin/support/users/:user_id/users"])
 
     def test_imports_dynamic_imports_and_related_test_boundaries(self):
         rows = scan_module("import '@/utils/a'; import {b} from './b.ts'; const c = () => import('../c.vue');",

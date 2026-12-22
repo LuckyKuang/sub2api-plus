@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import SubscriptionProgressMini from '../SubscriptionProgressMini.vue'
 
@@ -172,10 +173,9 @@ describe('SubscriptionProgressMini observable subscription state', () => {
     store.hasActiveSubscriptions = true
     const error = new Error('offline')
     fetchActiveSubscriptions.mockRejectedValueOnce(error)
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Failed to load subscriptions in SubscriptionProgressMini:')
     const wrapper = mountMini()
     await flushPromises()
     expect(wrapper.get('button').text()).toContain('1')
-    expect(consoleError).toHaveBeenCalledWith('Failed to load subscriptions in SubscriptionProgressMini:', error)
   })
 })

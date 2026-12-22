@@ -452,14 +452,13 @@ describe('AccountTestModal', () => {
         })
       }
     } as any)
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Failed to parse SSE event:')
     const wrapper = mountModal({ id: 42, name: 'OpenAI OAuth', platform: 'openai', type: 'oauth', status: 'active' })
     await wrapper.setProps({ show: true })
     await flushPromises()
     await wrapper.findAll('button').find(button => button.text().includes('admin.accounts.startTest'))!.trigger('click')
     await flushPromises()
 
-    expect(consoleError).toHaveBeenCalled()
     expect((wrapper.vm as any).generatedAudios).toEqual([{ url: 'https://media.example/a.mp3', mimeType: 'audio/mpeg' }])
     expect((wrapper.vm as any).generatedVideos).toEqual([{ url: 'https://media.example/v.mp4', mimeType: 'video/mp4' }])
     expect((wrapper.vm as any).generatedImages).toEqual([{ url: 'data:image/png;base64,AA==', mimeType: 'image/png' }])
@@ -509,7 +508,6 @@ describe('AccountTestModal', () => {
     const before = wrapper.emitted('close')?.length ?? 0
     await wrapper.findAll('button').find(button => button.text() === 'common.close')!.trigger('click')
     expect(wrapper.emitted('close')).toHaveLength(before + 1)
-    consoleError.mockRestore()
     wrapper.unmount()
   })
 })

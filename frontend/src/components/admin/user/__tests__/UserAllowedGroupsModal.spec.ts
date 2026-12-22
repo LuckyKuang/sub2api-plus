@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { flushPromises, mount } from '@vue/test-utils'
 
 import UserAllowedGroupsModal from '../UserAllowedGroupsModal.vue'
@@ -172,7 +173,7 @@ describe('UserAllowedGroupsModal', () => {
   })
 
   it('keeps the dialog open and reports no success when saving fails', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Failed to update user group config:')
     updateUser.mockRejectedValueOnce(new Error('update denied'))
     const wrapper = await mountModal()
     const vm = wrapper.vm as any
@@ -184,11 +185,10 @@ describe('UserAllowedGroupsModal', () => {
     expect(wrapper.emitted('success')).toBeUndefined()
     expect(wrapper.emitted('close')).toBeUndefined()
     expect(vm.submitting).toBe(false)
-    expect(consoleError).toHaveBeenCalled()
   })
 
   it('finishes loading with an empty state when groups cannot be loaded and emits close from the footer', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Failed to load groups:')
     listGroups.mockRejectedValueOnce(new Error('groups unavailable'))
     const wrapper = await mountModal()
     const vm = wrapper.vm as any
@@ -198,7 +198,6 @@ describe('UserAllowedGroupsModal', () => {
 
     await wrapper.findAll('button').find(button => button.text() === 'common.cancel')!.trigger('click')
     expect(wrapper.emitted('close')).toBeTruthy()
-    expect(consoleError).toHaveBeenCalled()
   })
 
   it.each(['', 'not-a-number'])('clears an existing custom rate when the input becomes %j', async value => {

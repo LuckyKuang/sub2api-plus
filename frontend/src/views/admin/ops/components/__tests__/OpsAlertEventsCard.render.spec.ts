@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
@@ -70,8 +71,6 @@ type View = Record<string, any>
 describe('OpsAlertEventsCard rendered interactions', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
     listAlertEvents.mockResolvedValue([baseRow()])
   })
   afterEach(() => { vi.restoreAllMocks() })
@@ -254,6 +253,8 @@ describe('OpsAlertEventsCard rendered interactions', () => {
   })
 
   it('drives silence and manual resolve actions from the detail dialog', async () => {
+    expectConsoleDiagnostic('error', '[OpsAlertEventsCard] Failed to silence alert')
+    expectConsoleDiagnostic('error', '[OpsAlertEventsCard] Failed to resolve alert')
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-12-18T00:00:00Z'))
     listAlertEvents.mockResolvedValueOnce([baseRow()])
@@ -351,6 +352,9 @@ describe('OpsAlertEventsCard rendered interactions', () => {
   })
 
   it('handles load-more guards, empty pages, scroll boundaries and quiet history failures', async () => {
+    expectConsoleDiagnostic('error', '[OpsAlertEventsCard] Failed to load more alert events')
+    expectConsoleDiagnostic('error', '[OpsAlertEventsCard] Failed to load alert history')
+    expectConsoleDiagnostic('error', '[OpsAlertEventsCard] Failed to load alert events')
     listAlertEvents.mockResolvedValueOnce([baseRow()])
     const wrapper = await mountCard(true)
     const vm = wrapper.vm as View

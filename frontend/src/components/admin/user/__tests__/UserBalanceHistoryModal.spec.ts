@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { flushPromises, mount } from '@vue/test-utils'
 
 import UserBalanceHistoryModal from '../UserBalanceHistoryModal.vue'
@@ -186,14 +187,13 @@ describe('UserBalanceHistoryModal', () => {
   })
 
   it('keeps the modal usable when history loading fails', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Failed to load balance history:')
     getHistory.mockRejectedValueOnce(new Error('history unavailable'))
     const wrapper = await mountModal()
     const vm = wrapper.vm as any
 
     expect(vm.loading).toBe(false)
     expect(wrapper.text()).toContain('admin.users.noBalanceHistory')
-    expect(consoleError).toHaveBeenCalled()
   })
 
   it('does not fetch history without a user on open', async () => {

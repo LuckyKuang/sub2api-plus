@@ -62,6 +62,18 @@ test('renamed one-to-one case passes with title equality diagnostic only', t => 
   assert.equal(result.cases[0].targets[0].titleMatches, false)
 })
 
+test('manifest-skipped Vue inputs do not require fake React equivalents', t => {
+  const context = fixture(t)
+  const manifestPath = join(context.root, 'frontend-migration.json')
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  manifest.entries[0].status = 'skipped'
+  writeFileSync(manifestPath, JSON.stringify(manifest))
+  const result = compare(context, [context.approved(null, [0])])
+  assert.equal(result.status, 'pass', JSON.stringify(result.errors))
+  assert.equal(result.summary.source, 0)
+  assert.equal(result.summary.reactOnly, 1)
+})
+
 test('one-to-many split covers every target', t => {
   const context = fixture(t, { targets: [
     ['frontend-react/src/a.spec.tsx', 'first half', 'passed'],

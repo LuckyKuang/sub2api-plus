@@ -1,6 +1,6 @@
 # Vue 组件清单
 
-`frontend/src/components/` 下总计：258 个 `.vue` 组件文件。全部 376 个 Vue 文件见 `vue-files.md`。
+`frontend/src/components/` 下总计：260 个 `.vue` 组件文件。全部 378 个 Vue 文件见 `vue-files.md`。
 
 ## (root)
 
@@ -65,11 +65,12 @@
 
 ## admin
 
-数量：69
+数量：70
 
 - `admin/AdminComplianceDialog.vue`
 - `admin/ErrorPassthroughRulesModal.vue`
 - `admin/ImageTaskSettings.vue`
+- `admin/QualityArtifactPreview.vue`
 - `admin/TLSFingerprintProfilesModal.vue`
 - `admin/account/AccountActionMenu.vue`
 - `admin/account/AccountBulkActionsBar.vue`
@@ -179,7 +180,7 @@
 
 ## common
 
-数量：47
+数量：48
 
 - `common/ActionMenu.vue`
 - `common/AnnouncementBell.vue`
@@ -195,6 +196,7 @@
 - `common/DetailWorkspace.vue`
 - `common/EmptyState.vue`
 - `common/ExportProgressDialog.vue`
+- `common/FrontendSwitcher.vue`
 - `common/GrokFreeIcon.vue`
 - `common/GroupBadge.vue`
 - `common/GroupCapacityBadge.vue`

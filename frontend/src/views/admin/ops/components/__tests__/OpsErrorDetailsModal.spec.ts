@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { defineComponent } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 
@@ -253,7 +254,7 @@ describe('OpsErrorDetailsModal', () => {
   })
 
   it('clears results and reports no crash when loading fails', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', '[OpsErrorDetailsModal] Failed to fetch error logs')
     listRequestErrors.mockRejectedValueOnce(new Error('backend unavailable'))
     const wrapper = await mountModal()
     const vm = wrapper.vm as any
@@ -261,7 +262,6 @@ describe('OpsErrorDetailsModal', () => {
     expect(vm.loading).toBe(false)
     expect(vm.rows).toEqual([])
     expect(vm.total).toBe(0)
-    expect(consoleError).toHaveBeenCalled()
   })
 
   it('does not reset or refetch on open when resuming existing state', async () => {

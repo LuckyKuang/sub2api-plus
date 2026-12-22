@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { flushPromises, mount } from '@vue/test-utils'
 import SubscriptionsView from '../SubscriptionsView.vue'
 
@@ -355,7 +356,8 @@ describe('subscription adjust and reset dialogs', () => {
   })
 
   it('revokes and restores subscriptions with failure retention and refresh', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Error revoking subscription:')
+    expectConsoleDiagnostic('error', 'Error restoring subscription:')
     const vm = wrapper.vm as any
     await wrapper.findAll('button').find(button => button.text().includes('admin.subscriptions.revoke'))!.trigger('click')
     expect(vm.showRevokeDialog).toBe(true)
@@ -397,7 +399,6 @@ describe('subscription adjust and reset dialogs', () => {
     expect(showSuccess).toHaveBeenLastCalledWith('admin.subscriptions.subscriptionRestored')
     expect(vm.showRestoreDialog).toBe(false)
     expect(vm.restoringSubscription).toBeNull()
-    consoleError.mockRestore()
   })
 
   it('persists column visibility and user display mode and opens the guide', async () => {
@@ -577,8 +578,9 @@ describe('subscription adjust and reset dialogs', () => {
   })
 
   it('handles reset quota modal guards, detail lookups and failure paths', async () => {
+    expectConsoleDiagnostic('error', 'Error resetting quota:', { count: 2 })
+    expectConsoleDiagnostic('error', 'Error loading subscription limits:')
     const vm = wrapper.vm as any
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     vm.resettingQuota = true
     vm.closeResetQuotaModal()
@@ -632,10 +634,8 @@ describe('subscription adjust and reset dialogs', () => {
 
     getById.mockRejectedValueOnce(new Error('detail failed'))
     await vm.handleResetQuota({ ...rows[0], group: {} })
-    expect(consoleError).toHaveBeenCalled()
     expect(vm.resetQuotaWindows).toEqual(['fiveHour', 'daily', 'weekly', 'monthly'])
     expect(vm.showResetQuotaConfirm).toBe(true)
-    consoleError.mockRestore()
   })
 
   it('falls back to all quota windows when progress loading fails', async () => {

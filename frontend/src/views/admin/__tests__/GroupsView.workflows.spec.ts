@@ -1,6 +1,7 @@
 import { defineComponent, nextTick } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 
 import type { AdminGroup } from '@/types'
 import GroupsView from '@/views/admin/GroupsView.vue'
@@ -197,6 +198,7 @@ function mountView() {
         GroupCapacityBadge: true,
         GroupRateMultipliersModal: true,
         GroupRPMOverridesModal: true,
+        LongContextPolicyFields: true,
         VueDraggable: true
       }
     }
@@ -207,7 +209,6 @@ describe('GroupsView workflow coverage: composite routes and helpers', () => {
   beforeEach(() => {
     authState.isSimpleMode = false
     localStorage.clear()
-    vi.spyOn(console, 'error').mockImplementation(() => {})
     for (const fn of [
       listGroups,
       duplicateGroup,
@@ -269,6 +270,10 @@ describe('GroupsView workflow coverage: composite routes and helpers', () => {
   })
 
   it('manages composite routes with validation, editing, previewing, deletion, and error recovery', async () => {
+    expectConsoleDiagnostic('error', 'Error saving composite route:', { count: 3 })
+    expectConsoleDiagnostic('error', 'Error loading composite routes:', { count: 3 })
+    expectConsoleDiagnostic('error', 'Error previewing composite route:', { count: 3 })
+    expectConsoleDiagnostic('error', 'Error deleting composite route:', { count: 3 })
     const compositeGroup = { ...sourceGroup, id: 50, name: 'Composite', platform: 'composite' as const }
     const routeLow = {
       id: 2,
@@ -490,6 +495,7 @@ describe('GroupsView workflow coverage: composite routes and helpers', () => {
   })
 
   it('covers query helpers, live capability cache, formatters, and validation guards', async () => {
+    expectConsoleDiagnostic('error', 'Error loading groups:')
     const wrapper = mountView()
     const vm = wrapper.vm as any
     try {
@@ -1300,6 +1306,7 @@ function mountInteractiveView() {
         GroupCapacityBadge: true,
         GroupRateMultipliersModal: true,
         GroupRPMOverridesModal: true,
+        LongContextPolicyFields: true,
         VueDraggable: PassthroughStub
       }
     }
@@ -1309,7 +1316,6 @@ function mountInteractiveView() {
 function resetGroupMocks() {
   authState.isSimpleMode = false
   localStorage.clear()
-  vi.spyOn(console, 'error').mockImplementation(() => {})
   for (const fn of [
     listGroups, duplicateGroup, deleteGroup, updateSortOrder, createGroup, updateGroup,
     getModelAllowlistCandidates, getUsageSummary, getCapacitySummary, getLiveCapability,

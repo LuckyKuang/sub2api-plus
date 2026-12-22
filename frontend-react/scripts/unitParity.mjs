@@ -41,15 +41,17 @@ function inputs(root, vueList, reactResults) {
   const manifest = read(resolve(root, 'frontend-migration.json'))
   if (!Array.isArray(manifest?.entries)) throw new Error('Invalid frontend-migration.json: expected entries array')
   const mapping = new Map()
+  const skipped = new Set()
   for (const entry of manifest.entries) {
     if (text(entry?.vue) && text(entry?.react)) mapping.set(entry.vue, entry.react)
+    if (entry?.status === 'skipped' && text(entry?.vue)) skipped.add(entry.vue)
   }
   if (!Array.isArray(vueList)) throw new Error('Vue case list must be an array')
   if (!Array.isArray(reactResults?.testResults) || typeof reactResults.success !== 'boolean') {
     throw new Error('React results must contain testResults and success')
   }
   const occurrences = new Map()
-  const sources = vueList.map(row => {
+  const allSources = vueList.map(row => {
     if (!text(row?.name)) throw new Error('Vue case is missing its title')
     const source = relative(row.file, 'frontend')
     const id = key(source, row.name)
@@ -57,6 +59,7 @@ function inputs(root, vueList, reactResults) {
     occurrences.set(id, occurrence)
     return { caseId: idOf(id + '#' + occurrence), file: source, title: row.name }
   })
+  const sources = allSources.filter(row => !skipped.has(row.file))
   const available = new Map()
   for (const suite of reactResults.testResults) {
     const file = relative(suite.name, 'frontend-react')
@@ -78,7 +81,7 @@ function inputs(root, vueList, reactResults) {
       caseId: idOf(id + '#' + (index + 1)), file: id.split('\n')[0], ...result,
     }))
   }
-  return { sources, targets, mapping }
+  return { sources, targets, mapping, skippedCases: allSources.length - sources.length }
 }
 
 function validateRef(ref, prefix, label, errors) {
@@ -165,10 +168,10 @@ export function bootstrapCandidates({ root = repositoryRoot, vueList, reactResul
 }
 
 export function compareUnitParity({ root = repositoryRoot, vueList, reactResults, crosswalk }) {
-  const { sources, targets } = inputs(root, vueList, reactResults)
+  const { sources, targets, skippedCases } = inputs(root, vueList, reactResults)
   const { errors, cases: rows } = validateCrosswalk(crosswalk)
   if (!reactResults.success) errors.push('React test run failed')
-  if (!sources.length) errors.push('Vue case list is empty')
+  if (!sources.length && !skippedCases) errors.push('Vue case list is empty')
   if (!targets.length) errors.push('React test results contain no cases')
   const sourceCases = new Map(sources.map(row => [row.caseId, row]))
   const targetCases = new Map(targets.map(row => [row.caseId, row]))

@@ -54,6 +54,11 @@ class Git:
         value = proc.stdout.strip()
         return value if len(value) == 40 else None
 
+    def frontend_head(self) -> str:
+        """Return the latest commit touching inventoried inputs, not evidence files."""
+        value = self.run("log", "-1", "--format=%H", "--", "frontend", "frontend-react").strip()
+        return value or self.resolve_head()
+
     def changed(self, base: str, head: str, prefixes=FRONTEND_PREFIXES) -> list[dict]:
         base, head = self.resolve(base), self.resolve(head)
         if base == head:

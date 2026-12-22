@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { flushPromises, mount } from '@vue/test-utils'
 
 import UserBalanceModal from '../UserBalanceModal.vue'
@@ -126,7 +127,7 @@ describe('UserBalanceModal', () => {
   })
 
   it('shows the API failure detail and allows a retry', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Failed to update balance:')
     updateBalance.mockRejectedValueOnce({ response: { data: { detail: 'balance locked' } } })
     const wrapper = await mountModal()
     await wrapper.get('input[type="number"]').setValue('1')
@@ -145,7 +146,7 @@ describe('UserBalanceModal', () => {
   })
 
   it('falls back to a generic error when the API rejects without details', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Failed to update balance:')
     updateBalance.mockRejectedValueOnce(new Error('network down'))
     const wrapper = await mountModal()
     await wrapper.get('input[type="number"]').setValue('1')

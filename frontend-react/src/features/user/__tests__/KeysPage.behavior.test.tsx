@@ -493,7 +493,8 @@ describe('KeysPage group selector and CC-Switch import', () => {
     const claudeKey = { ...testKey, key: 'sk-claude-secret', group: { id: 3, name: 'Claude', platform: 'anthropic', rate_multiplier: 2 } }
     const openaiKey = { ...testKey, id: 2, name: 'OpenAI Key', key: 'sk-openai-secret', group: { id: 2, name: 'Standard', platform: 'openai', rate_multiplier: 1 } }
     const aggregate = { ...testKey, id: 3, name: 'Aggregate Key', group_id: null, group: undefined, group_binding_mode: 'all' }
-    mocks.list.mockResolvedValue({ items: [claudeKey, openaiKey, aggregate], total: 3, page: 1, page_size: 20, pages: 1 })
+    const customAggregate = { ...testKey, id: 4, name: 'Custom Aggregate Key', group_id: null, group: undefined, group_binding_mode: 'custom', aggregate_group_ids: [2] }
+    mocks.list.mockResolvedValue({ items: [claudeKey, openaiKey, aggregate, customAggregate], total: 4, page: 1, page_size: 20, pages: 1 })
     mocks.getById.mockResolvedValue(aggregate)
     await renderUser(<KeysPage />)
     await screen.findByTestId('keys-endpoint-bar')
@@ -514,6 +515,10 @@ describe('KeysPage group selector and CC-Switch import', () => {
     expect(new URLSearchParams(codexLink.split('?')[1]).get('endpoint')).toBe('https://api.example.com')
 
     await openRowAction('Import to CCS', 'Aggregate Key')
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Use API Key')
+    expect(open).toHaveBeenCalledTimes(2)
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 120)) })
+    await openRowAction('Import to CCS', 'Custom Aggregate Key')
     expect(await screen.findByRole('dialog')).toHaveTextContent('Use API Key')
     expect(open).toHaveBeenCalledTimes(2)
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 120)) })
@@ -541,6 +546,50 @@ describe('KeysPage group selector and CC-Switch import', () => {
     expect(config).toContain('\nsupports_websockets = false\n')
     expect(config).not.toContain('supports_websockets = true')
     await waitFor(() => expect(hasFocus).toHaveBeenCalled())
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 150)) })
+  })
+
+  it.each([
+    ['Claude Code', 'claude'],
+    ['Codex CLI (HTTP)', 'codex'],
+    ['Gemini CLI', 'gemini'],
+  ])('imports a Composite key through %s', async (client, app) => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false)
+    const compositeKey = { ...testKey, key: `sk-${app}-secret`, group: { id: 9, name: 'Composite', platform: 'composite', rate_multiplier: 1 } }
+    mocks.list.mockResolvedValue({ items: [compositeKey], total: 1, page: 1, page_size: 20, pages: 1 })
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    await openRowAction('Import to CCS')
+    const dialog = screen.getByRole('dialog', { name: 'Select Client' })
+    fireEvent.click(within(dialog).getByRole('button', { name: new RegExp(client.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }))
+    await waitFor(() => expect(open).toHaveBeenCalledOnce())
+    const params = new URLSearchParams(String(open.mock.calls[0][0]).split('?')[1])
+    expect(params.get('app')).toBe(app)
+    expect(params.get('apiKey')).toBe(`sk-${app}-secret`)
+    await waitFor(() => expect(document.hasFocus).toHaveBeenCalled())
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 150)) })
+  })
+
+  it('does not dispatch a cancelled Composite import or reuse its stale key for another row', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false)
+    const first = { ...testKey, key: 'sk-first-secret', group: { id: 9, name: 'Composite', platform: 'composite', rate_multiplier: 1 } }
+    const second = { ...testKey, id: 2, name: 'Second', key: 'sk-second-secret', group: { id: 9, name: 'Composite', platform: 'composite', rate_multiplier: 1 } }
+    mocks.list.mockResolvedValue({ items: [first, second], total: 2, page: 1, page_size: 20, pages: 1 })
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    await openRowAction('Import to CCS')
+    const dialog = screen.getByRole('dialog', { name: 'Select Client' })
+    fireEvent.click(within(dialog).getByRole('button', { name: /Cancel/ }))
+    expect(open).not.toHaveBeenCalled()
+    await openRowAction('Import to CCS', 'Second')
+    const nextDialog = screen.getByRole('dialog', { name: 'Select Client' })
+    fireEvent.click(within(nextDialog).getByRole('button', { name: /Claude Code/ }))
+    await waitFor(() => expect(open).toHaveBeenCalledOnce())
+    const params = new URLSearchParams(String(open.mock.calls[0][0]).split('?')[1])
+    expect(params.get('apiKey')).toBe('sk-second-secret')
+    await waitFor(() => expect(document.hasFocus).toHaveBeenCalled())
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 150)) })
   })
 
@@ -1183,15 +1232,18 @@ describe('KeysPage aggregate provider selection and late detail ownership', () =
       expect(summaries[1].textContent).toContain('×2')
       const firstDetails = summaries[0].parentElement as HTMLElement
       const secondDetails = summaries[1].parentElement as HTMLElement
-      fireEvent.click(summaries[0])
-      await waitFor(() => expect(Array.from(firstDetails.querySelectorAll('tbody td')).map(cell => cell.textContent)).toEqual(['$12']))
+      expect(firstDetails.querySelector('table')).toBeNull()
       expect(secondDetails.querySelector('table')).toBeNull()
+      fireEvent.click(summaries[0])
       const liveSummaries = Array.from(document.querySelectorAll('summary')).filter(summary => summary.textContent?.includes('model001'))
+      const firstDetailsNow = liveSummaries[0]!.parentElement as HTMLElement
       const secondDetailsNow = liveSummaries[1]!.parentElement as HTMLElement
+      await waitFor(() => expect(Array.from(firstDetailsNow.querySelectorAll('tbody td')).map(cell => cell.textContent)).toEqual(['$12']))
+      expect(secondDetailsNow.querySelector('table')).toBeNull()
       fireEvent.click(liveSummaries[1]!)
       await waitFor(() => expect(Array.from(secondDetailsNow.querySelectorAll('tbody td')).map(cell => cell.textContent)).toEqual(['$4']), { timeout: 3000 })
-      const firstDetailsNow = Array.from(document.querySelectorAll('summary')).filter(summary => summary.textContent?.includes('model001'))[0]!.parentElement as HTMLElement
-      expect(Array.from(firstDetailsNow.querySelectorAll('tbody td')).map(cell => cell.textContent)).toEqual(['$12'])
+      const firstDetailsAfterSecond = Array.from(document.querySelectorAll('summary')).filter(summary => summary.textContent?.includes('model001'))[0]!.parentElement as HTMLElement
+      expect(Array.from(firstDetailsAfterSecond.querySelectorAll('tbody td')).map(cell => cell.textContent)).toEqual(['$12'])
     }
     await renderUser(<KeysPage />)
     await screen.findByText('Primary')

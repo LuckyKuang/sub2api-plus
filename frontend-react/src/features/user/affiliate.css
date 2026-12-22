@@ -33,6 +33,22 @@
   .affiliate-guide-card > h4 { grid-column: 2; grid-row: 1; align-self: center; }
   .affiliate-guide-card > p { grid-column: 1 / -1; grid-row: 2; }
 }
+@media (min-width: 1920px) {
+  .affiliate-workspace { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.6fr); grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 16px; }
+  .affiliate-stats { grid-column: 1 / -1; }
+  .affiliate-top-row { grid-column: 1; grid-row: 2; }
+  .affiliate-guide { grid-column: 1; grid-row: 3; }
+  .affiliate-invitees { grid-column: 2; grid-row: 2 / span 2; min-height: 0; }
+  .affiliate-pagination { grid-column: 1 / -1; grid-row: 4; align-self: end; }
+  .affiliate-stats > .card { padding: 10px 14px; }
+  .affiliate-top-row > .card { min-height: 130px; padding: 12px 16px; }
+  .affiliate-transfer-value { margin-top: 8px; }
+  .affiliate-transfer-value strong { font-size: 24px; }
+  .affiliate-guide-card { gap: 6px; padding: 10px 12px; }
+  .affiliate-guide-icon { width: 28px; height: 28px; }
+  .affiliate-guide-card > h4 { font-size: 13px; }
+  .affiliate-guide-card > p { font-size: 12px; line-height: 1.4; }
+}
 @media (max-width: 1023px) {
   .affiliate-top-row { grid-template-columns: 1fr; }
   .affiliate-guide-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

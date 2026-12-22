@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { flushPromises, shallowMount } from '@vue/test-utils'
 import ProxiesView from '../ProxiesView.vue'
 
@@ -96,7 +97,7 @@ describe('proxy credential updates', () => {
   })
 
   it('blocks duplicate batch deletion and preserves selection when the request fails', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Error batch deleting proxies:')
     wrapper = mountView()
     await flushPromises()
     const vm = wrapper.vm as any
@@ -116,7 +117,6 @@ describe('proxy credential updates', () => {
     expect(showError).toHaveBeenCalledWith('delete denied')
     expect(showSuccess).not.toHaveBeenCalled()
     expect(list).toHaveBeenCalledTimes(1)
-    consoleError.mockRestore()
     wrapper.unmount()
   })
 })

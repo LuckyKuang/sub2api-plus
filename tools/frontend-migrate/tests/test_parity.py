@@ -10,7 +10,7 @@ class ParityTests(RepositoryCase):
     def test_parity_success_normalizes_parameters_aliases_support_and_contract_constants(self):
         self.write("frontend/src/views/KeysView.vue", "<template />")
         self.write("frontend/src/router/index.ts", """{ path: '/keys/:id', alias: '/legacy/:key', component: () => import('@/views/KeysView.vue') }""")
-        self.write("frontend/src/router/adminSupport.ts", "export default { users: '@/views/UsersView.vue' };")
+        self.write("frontend/src/router/adminSupport.ts", "export const selfPaths = { users: '@/views/UsersView.vue' };")
         self.write("frontend/src/api/keys.ts", "const BASE = '/api'; fetch(`${BASE}/keys/${id}`); apiClient.get(URL); const URL = '/api/url';")
         self.write("frontend/src/locales/en/keys.json", '{"title":"Keys","nested":{"empty":""}}')
         self.write("frontend/src/views/KeysView.vue", "<script>localStorage.getItem('columns');</script><template />")

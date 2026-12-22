@@ -150,6 +150,11 @@ describe('UsageTable endpoints and model evidence', () => {
     ['gemini-3-pro-preview-high', 'gemini-3-pro-preview-low', 'usage.modelMismatch'],
     ['gemini-3-pro-preview', 'gemini-3-pro-preview-high', 'usage.modelMismatch'],
     ['claude-sonnet-4-high', 'claude-sonnet-4', 'usage.modelMismatch'],
+    ['gemini-4-carbon-high', 'gemini-4-carbon', 'usage.modelVariant'],
+    ['gemini-4-neon-xhigh', 'gemini-4-neon', 'usage.modelVariant'],
+    ['gemini-4-neon-high', 'gemini-4-neon-low', 'usage.modelMismatch'],
+    ['gemini-4-carbon-high', 'gemini-4-neon', 'usage.modelMismatch'],
+    ['gemini-4-neon', 'gemini-4-neon-high', 'usage.modelMismatch'],
   ])('classifies Gemini thinking-tier response evidence %s -> %s as %s', (upstream_model, upstream_response_model, badge) => {
     renderTable([row({ model: 'requested-model', upstream_model, upstream_response_model, upstream_model_mismatch: true })])
     expect(cell(1, 'model')).toHaveTextContent(upstream_response_model)

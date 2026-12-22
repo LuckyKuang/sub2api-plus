@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { flushPromises, shallowMount } from '@vue/test-utils'
 
 import ProxiesView from '../ProxiesView.vue'
@@ -317,7 +318,7 @@ describe('admin ProxiesView behavior', () => {
       egress_country: ''
     })
     create.mockRejectedValueOnce({ response: { data: { detail: 'duplicate proxy' } } })
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Error creating proxy:')
     await submitCreate()
     expect(create).toHaveBeenLastCalledWith(expect.objectContaining({
       username: null,
@@ -328,7 +329,6 @@ describe('admin ProxiesView behavior', () => {
     expect(showError).toHaveBeenLastCalledWith('duplicate proxy')
     expect(vm.showCreateModal).toBe(true)
     expect(vm.submitting).toBe(false)
-    consoleError.mockRestore()
   })
 
   it('parses batch proxy URLs with deduplication and reports import outcomes', async () => {
@@ -380,7 +380,7 @@ describe('admin ProxiesView behavior', () => {
     await findButton(wrapper, 'admin.proxies.createProxy').trigger('click')
     await findButton(wrapper, 'admin.proxies.batchAdd').trigger('click')
     await wrapper.get('textarea').setValue('http://h:80')
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Error batch creating proxies:')
     batchCreate.mockResolvedValueOnce({ created: 0, skipped: 1 })
     await importButton().trigger('click')
     await flushPromises()
@@ -400,7 +400,6 @@ describe('admin ProxiesView behavior', () => {
     batchCreate.mockReset()
     await wrapper.get('textarea').setValue('not-a-proxy')
     expect(importButton().attributes('disabled')).toBeDefined()
-    consoleError.mockRestore()
   })
 
   it('validates edits, normalizes fallback fields and keeps the dialog open on failures', async () => {
@@ -462,13 +461,12 @@ describe('admin ProxiesView behavior', () => {
     vm.editForm.fallback_mode = 'none'
     vm.editForm.backup_proxy_id = 5
     update.mockRejectedValueOnce({ response: { data: { detail: 'update denied' } } })
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Error updating proxy:')
     await submitEdit()
     expect(update).toHaveBeenLastCalledWith(9, expect.objectContaining({ backup_proxy_id: null }))
     expect(showError).toHaveBeenLastCalledWith('update denied')
     expect(vm.showEditModal).toBe(true)
     expect(vm.submitting).toBe(false)
-    consoleError.mockRestore()
   })
 
   it('blocks deleting in-use proxies and handles single and batch delete outcomes', async () => {
@@ -499,13 +497,12 @@ describe('admin ProxiesView behavior', () => {
     vm.toggleSelectRow(9, { target: { checked: true } } as unknown as Event)
     vm.handleDelete(proxy({ id: 9, account_count: 0 }))
     remove.mockRejectedValueOnce({ response: { data: { detail: 'delete denied' } } })
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Error deleting proxy:')
     await wrapper.vm.$nextTick()
     await wrapper.get('[data-test="confirm-ok"]').trigger('click')
     await flushPromises()
     expect(showError).toHaveBeenLastCalledWith('delete denied')
     expect(vm.showDeleteDialog).toBe(true)
-    consoleError.mockRestore()
     vm.showDeleteDialog = false
 
     batchDelete.mockResolvedValueOnce({ deleted_ids: [], skipped: [{ id: 9, reason: 'in_use' }] })
@@ -647,6 +644,7 @@ describe('admin ProxiesView behavior', () => {
   })
 
   it('opens the proxy accounts modal and resets state after failures', async () => {
+    expectConsoleDiagnostic('warn', '[Vue warn]', { match: 'prefix', count: 2 })
     list.mockResolvedValue({ items: [proxy({ account_count: 2 })], total: 1, pages: 1 })
     getProxyAccounts.mockResolvedValue([{ id: 1, name: 'acc' }])
     wrapper = mountView()
@@ -662,12 +660,11 @@ describe('admin ProxiesView behavior', () => {
     expect(vm.showAccountsModal).toBe(false)
     expect(vm.proxyAccounts).toEqual([])
 
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Error loading proxy accounts:')
     getProxyAccounts.mockRejectedValueOnce({ response: { data: { detail: 'accounts unavailable' } } })
     await vm.openAccountsModal(proxy({ id: 9, account_count: 2 }))
     expect(showError).toHaveBeenLastCalledWith('accounts unavailable')
     expect(vm.accountsLoading).toBe(false)
-    consoleError.mockRestore()
   })
 })
 
@@ -777,13 +774,13 @@ describe('admin ProxiesView helper and pagination coverage', () => {
     await vm.loadProxies()
     expect(showError).not.toHaveBeenCalled()
     list.mockRejectedValueOnce(new Error('proxy load failed'))
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Error loading proxies:')
     await vm.loadProxies()
     expect(showError).toHaveBeenCalledWith('admin.proxies.failedToLoad')
-    consoleError.mockRestore()
   })
 
   it('interacts with toolbar dialogs, create-form controls, checkbox stops, and import/export callbacks', async () => {
+    expectConsoleDiagnostic('warn', '[Vue warn]', { match: 'prefix', count: 2 })
     list.mockResolvedValue({
       items: [
         proxy({ id: 1, username: 'user name', password: 'p@ss' }),

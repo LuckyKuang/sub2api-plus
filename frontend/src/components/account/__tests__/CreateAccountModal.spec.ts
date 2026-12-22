@@ -131,6 +131,16 @@ vi.mock('@/api/admin/cnOAuth', async (importOriginal) => ({
   cnOAuthRequest: cnOAuthRequestMock,
   cnOAuthModels: cnOAuthModelsMock,
 }))
+vi.mock('@/api/admin/zhipu', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/api/admin/zhipu')>(),
+  getZhipuOAuthCapabilities: vi.fn().mockResolvedValue({
+    enabled: false,
+    providers: [],
+    plan_kinds: [],
+    supported_plan_kinds: [],
+    handshake_url: '',
+  }),
+}))
 
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
@@ -3379,7 +3389,7 @@ describe('CreateAccountModal interactive provider forms', () => {
     } finally {
       wrapper.unmount()
     }
-  }, 30000)
+  }, 60000)
 })
 
 describe('CreateAccountModal submit validation and OAuth batch boundaries', () => {

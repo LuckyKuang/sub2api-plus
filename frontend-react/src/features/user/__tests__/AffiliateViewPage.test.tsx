@@ -53,15 +53,27 @@ describe('AffiliateViewPage error recovery', () => {
 
 describe('AffiliateViewPage invited users, guidance and transfer', () => {
   it('groups invited and successful-invite counts in one stats card', async () => {
-    mocks.detail.mockResolvedValue(detailWithInvitees(2, { order_required: true, successful_invitee_count: 1 }))
-    await renderUser(<AffiliateViewPage />)
-    expect(await screen.findByText('invitee-1@example.test')).toBeInTheDocument()
-    const counts = document.querySelector<HTMLElement>('.affiliate-stats .affiliate-counts')!
-    expect(counts).toHaveTextContent('Invited Users')
-    expect(counts).toHaveTextContent('2')
-    expect(counts).toHaveTextContent('Successful Invites')
-    expect(counts).toHaveTextContent('1')
-    expect(document.querySelectorAll('.affiliate-stats > .card')).toHaveLength(4)
+    const scenarios = [
+      { order_required: true, successful_invitee_count: 7 },
+      { order_required: true, successful_invitee_count: 0 },
+      { order_required: false, successful_invitee_count: 7 },
+    ]
+    for (const scenario of scenarios) {
+      mocks.detail.mockResolvedValue(detailWithInvitees(7, scenario))
+      const view = await renderUser(<AffiliateViewPage />)
+      expect(await screen.findByText('invitee-1@example.test')).toBeInTheDocument()
+      const counts = document.querySelector<HTMLElement>('.affiliate-stats .affiliate-counts')!
+      expect(counts).toHaveTextContent('Invited Users')
+      expect(counts).toHaveTextContent('7')
+      if (scenario.order_required) {
+        expect(counts).toHaveTextContent('Successful Invites')
+        expect(counts).toHaveTextContent(String(scenario.successful_invitee_count))
+      } else {
+        expect(counts).not.toHaveTextContent('Successful Invites')
+      }
+      expect(document.querySelectorAll('.affiliate-stats > .card')).toHaveLength(4)
+      view.unmount()
+    }
   })
 
   it('stacks long values and copy controls on mobile while retaining desktop rows', async () => {

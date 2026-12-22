@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { defineComponent, h, nextTick } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { DriveStep, Driver } from 'driver.js'
@@ -128,6 +129,7 @@ describe('useOnboardingTour', () => {
   })
 
   it('reorganizes popover controls once and adds an interactive hint once', async () => {
+    expectConsoleDiagnostic('warn', 'Onboarding: Missing popover elements')
     const { wrapper, tour } = mountTour()
     await tour.startTour()
     const footer = document.createElement('div')

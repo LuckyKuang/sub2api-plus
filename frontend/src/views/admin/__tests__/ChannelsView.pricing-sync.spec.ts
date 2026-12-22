@@ -1,6 +1,7 @@
 import { defineComponent } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 
 import ChannelsView from '@/views/admin/ChannelsView.vue'
 import PricingEntryCard from '@/components/admin/channel/PricingEntryCard.vue'
@@ -267,6 +268,7 @@ beforeEach(() => {
 
 describe('ChannelsView pricing sync', () => {
   it('keeps failed channel mutations visible for correction or retry', async () => {
+    expectConsoleDiagnostic('error', 'Error toggling channel status:')
     const channel = { id: 9, name: 'Primary', status: 'active' } as Channel
     channelsUpdate.mockRejectedValueOnce(new Error('toggle denied'))
     channelsRemove.mockRejectedValueOnce(new Error('delete denied'))

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import type { Account } from '@/types'
@@ -89,7 +90,6 @@ type View = Record<string, any>
 describe('AccountUsageCell behavior coverage', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    vi.spyOn(console, 'error').mockImplementation(() => {})
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
       value: vi.fn().mockReturnValue({
@@ -497,6 +497,7 @@ describe('AccountUsageCell behavior coverage', () => {
   })
 
   it('syncs batch-managed usage across prop transitions and refetches on manual refresh', async () => {
+    expectConsoleDiagnostic('error', 'Failed to load usage:')
     const requestBatchedUsage = vi.fn()
     const account = makeAccount({ id: 601, platform: 'openai', type: 'oauth' })
     const wrapper = mountCell({
@@ -528,7 +529,6 @@ describe('AccountUsageCell behavior coverage', () => {
     await flushPromises()
     expect(getUsage).toHaveBeenCalledWith(601)
     expect((wrapper.vm as View).error).toBe('common.error')
-    expect(console.error).toHaveBeenCalled()
 
     getUsage.mockClear()
     await wrapper.setProps({ manualRefreshToken: 1 })

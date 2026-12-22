@@ -43,6 +43,16 @@ describe('MonitorActionsCell parity', () => {
     await click(run)
     expect(onRun).toHaveBeenCalledWith(row)
   })
+
+  it('allows a manual check when no daily window is configured', async () => {
+    const row = { id: 42, name: 'primary', provider: 'openai', enabled: true } as never
+    const onRun = vi.fn()
+    render(<MonitorActionsCell row={row} running={false} probesEnabled duplicating={false} onRun={onRun} />)
+    const run = screen.getByTestId('monitor-run')
+    expect(run).toBeEnabled()
+    await click(run)
+    expect(onRun).toHaveBeenCalledWith(row)
+  })
 })
 
 describe('MonitorTemplateApplyPickerDialog parity', () => {

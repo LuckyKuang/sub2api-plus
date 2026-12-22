@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import type { OpsDashboardOverview } from '@/api/admin/ops'
@@ -111,7 +112,6 @@ type View = Record<string, any>
 describe('OpsDashboardHeader behavior branches', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    vi.spyOn(console, 'error').mockImplementation(() => {})
     storeState.enabled = true
     if (storeState.instance) storeState.instance.enabled = true
     getGroups.mockResolvedValue([
@@ -218,13 +218,14 @@ describe('OpsDashboardHeader behavior branches', () => {
   })
 
   it('clears incompatible groups, handles group load failure and reacts to realtime settings and countdown', async () => {
+    expectConsoleDiagnostic('error', '[OpsDashboardHeader] Failed to load groups')
+    expectConsoleDiagnostic('error', '[OpsDashboardHeader] Failed to load realtime traffic summary')
     getGroups.mockRejectedValueOnce(new Error('groups down'))
     const wrapper = mountHeader({ platform: 'openai', groupId: 2 })
     await flushPromises()
     const vm = wrapper.vm as View
     expect(vm.groups).toEqual([])
     expect(vm.groupOptions).toEqual([{ value: null, label: 'common.all' }])
-    expect(console.error).toHaveBeenCalled()
 
     const reactiveWrapper = mountHeader({ platform: 'claude', groupId: 2 })
     await flushPromises()

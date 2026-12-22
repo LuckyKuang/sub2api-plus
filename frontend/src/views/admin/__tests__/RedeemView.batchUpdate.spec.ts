@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import Select from '@/components/common/Select.vue'
 import { chooseSelect, openSelect } from '@/__tests__/helpers/select'
@@ -275,6 +276,7 @@ describe('admin RedeemView', () => {
   })
 
   it('submits only checked fields for selected redeem codes', async () => {
+    expectConsoleDiagnostic('error', 'Error batch updating codes:')
     const wrapper = mount(RedeemView, {
       attachTo: document.body,
       global: {
@@ -424,7 +426,7 @@ describe('admin RedeemView', () => {
   })
 
   it('handles generation failures without losing the dialog or leaking pending state', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Error generating codes:', { count: 2 })
     const wrapper = renderView()
     await flushPromises()
     const vm = wrapper.vm as any
@@ -441,7 +443,6 @@ describe('admin RedeemView', () => {
     await flushPromises()
     expect(showError).toHaveBeenLastCalledWith('admin.redeem.failedToGenerate')
     expect(vm.generating).toBe(false)
-    consoleError.mockRestore()
     wrapper.unmount()
   })
 
@@ -516,7 +517,7 @@ describe('admin RedeemView', () => {
       expect(clickSpy).toHaveBeenCalled()
       expect(showSuccess).toHaveBeenLastCalledWith('admin.redeem.codesExported')
 
-      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+      expectConsoleDiagnostic('error', 'Error exporting codes:', { count: 2 })
       exportRedeemCodes.mockRejectedValueOnce({ response: { data: { detail: 'export denied' } } })
       await wrapper.findAll('button').find(button => button.text() === 'admin.redeem.exportCsv')!.trigger('click')
       await flushPromises()
@@ -525,7 +526,6 @@ describe('admin RedeemView', () => {
       await wrapper.findAll('button').find(button => button.text() === 'admin.redeem.exportCsv')!.trigger('click')
       await flushPromises()
       expect(showError).toHaveBeenLastCalledWith('admin.redeem.failedToExport')
-      consoleError.mockRestore()
       wrapper.unmount()
     } finally {
       URL.createObjectURL = originalCreate
@@ -535,7 +535,7 @@ describe('admin RedeemView', () => {
   })
 
   it('deletes a single unused code and handles failures', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Error deleting code:')
     const wrapper = renderView()
     await flushPromises()
     const vm = wrapper.vm as any
@@ -555,12 +555,11 @@ describe('admin RedeemView', () => {
     await flushPromises()
     expect(showError).toHaveBeenLastCalledWith('delete denied')
     expect(vm.showDeleteDialog).toBe(true)
-    consoleError.mockRestore()
     wrapper.unmount()
   })
 
   it('deletes all unused codes with empty and failure outcomes', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Error deleting unused codes:')
     const wrapper = renderView()
     await flushPromises()
     const vm = wrapper.vm as any
@@ -590,7 +589,6 @@ describe('admin RedeemView', () => {
     await flushPromises()
     expect(showError).toHaveBeenLastCalledWith('batch denied')
     expect(vm.showDeleteUnusedDialog).toBe(true)
-    consoleError.mockRestore()
     wrapper.unmount()
   })
 
@@ -682,7 +680,7 @@ describe('admin RedeemView', () => {
   })
 
   it('handles search and loading races, load failures and abort on unmount', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Error loading redeem codes:')
     let resolveFirst!: (value: any) => void
     listRedeemCodes
       .mockImplementationOnce(() => new Promise(resolve => { resolveFirst = resolve }))
@@ -711,7 +709,6 @@ describe('admin RedeemView', () => {
     await vm.loadCodes()
     await flushPromises()
     expect(showError).toHaveBeenCalledWith('admin.redeem.failedToLoad')
-    expect(consoleError).toHaveBeenCalled()
 
     listRedeemCodes.mockImplementationOnce(() => new Promise(() => {}))
     const pendingLoad = vm.loadCodes()
@@ -719,17 +716,15 @@ describe('admin RedeemView', () => {
     wrapper.unmount()
     expect(pendingSignal.aborted).toBe(true)
     void pendingLoad
-    consoleError.mockRestore()
   })
 
   it('covers generation dialog branches, plan loading failures and expiry rules', async () => {
+    expectConsoleDiagnostic('error', 'Error loading subscription groups:')
     getAllGroups.mockRejectedValue(new Error('groups failed'))
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     getPlans.mockRejectedValueOnce(new Error('plans failed'))
     const wrapper = renderView()
     await flushPromises()
     const vm = wrapper.vm as any
-    expect(consoleError).toHaveBeenCalled()
 
     await wrapper.findAll('button').find(b => b.text() === 'admin.redeem.generateCodes')!.trigger('click')
     await flushPromises()
@@ -793,11 +788,14 @@ describe('admin RedeemView', () => {
     expect(url.create).toHaveBeenCalled()
     expect(url.revoke).toHaveBeenCalledWith('blob:u')
     wrapper.unmount()
-    consoleError.mockRestore()
   })
 
   it('handles generation failure fallbacks and batch open with empty selection', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Error generating codes:', { count: 2 })
+    expectConsoleDiagnostic('error', 'Error deleting code:')
+    expectConsoleDiagnostic('error', 'Error deleting unused codes:')
+    expectConsoleDiagnostic('error', 'Error exporting codes:')
+    expectConsoleDiagnostic('error', 'Error batch updating codes:')
     const wrapper = renderView()
     await flushPromises()
     const vm = wrapper.vm as any
@@ -847,6 +845,5 @@ describe('admin RedeemView', () => {
 
     vm.showGenerateDialog = false
     wrapper.unmount()
-    consoleError.mockRestore()
   })
 })

@@ -14,7 +14,8 @@ import CatalogQuoteDetails from '@/components/channels/CatalogQuoteDetails'
 export function PlanModelCatalogList({ catalog }: { catalog: SaleModelCatalog }) {
   const { t } = useTranslation()
   const [openModels, setOpenModels] = useState(() => new Set<string>())
-  useEffect(() => { setOpenModels(new Set()) }, [catalog])
+  const catalogKey = `${catalog.policy_version}:${catalog.as_of}:${catalog.models.map(model => model.offer_key).join('|')}`
+  useEffect(() => { setOpenModels(new Set()) }, [catalogKey])
   const toggleModel = (key: string) => setOpenModels(current => {
     const next = new Set(current)
     if (next.has(key)) next.delete(key); else next.add(key)

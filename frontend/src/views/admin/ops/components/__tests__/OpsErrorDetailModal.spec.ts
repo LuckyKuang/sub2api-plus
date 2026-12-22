@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { flushPromises, mount, shallowMount } from '@vue/test-utils'
 import OpsErrorDetailModal from '../OpsErrorDetailModal.vue'
 import type { OpsErrorDetail } from '@/api/admin/ops'
@@ -469,7 +470,7 @@ describe('OpsErrorDetailModal branches', () => {
   })
 
   it('surfaces detail fetch failures and ignores correlated fetch failures', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', '[OpsErrorDetailModal] Failed to load correlated upstream errors')
     getRequestErrorDetail.mockRejectedValue(new Error('boom'))
     const wrapper = mountModal()
     await flushPromises()

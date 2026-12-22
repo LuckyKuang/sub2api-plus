@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { enableAutoUnmount, flushPromises, shallowMount } from '@vue/test-utils'
 
 vi.mock('vue-i18n', async (importOriginal) => ({
@@ -153,7 +154,7 @@ describe('alert event detail lifecycle', () => {
   })
 
   it('keeps selected event and reports error when detail fails, then still loads history', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', '[OpsAlertEventsCard] Failed to load alert detail')
     getAlertEvent.mockRejectedValueOnce({ response: { data: { detail: 'detail missing' } } })
     listAlertEvents.mockResolvedValueOnce([])
     const { vm } = mountCard()
@@ -167,7 +168,6 @@ describe('alert event detail lifecycle', () => {
     expect(vm.selected).toEqual(selected)
     expect((vm as any).detailLoading).toBe(false)
     expect(listAlertEvents).toHaveBeenCalledTimes(1)
-    consoleError.mockRestore()
   })
 
   it('builds silence payloads for each duration and rejects duplicate or incomplete actions', async () => {
@@ -211,7 +211,7 @@ describe('alert event detail lifecycle', () => {
     vm.selected = selected
     let rejectSilence!: (error: unknown) => void
     createAlertSilence.mockReturnValueOnce(new Promise((_, reject) => { rejectSilence = reject }))
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', '[OpsAlertEventsCard] Failed to silence alert')
     const first = vm.silenceAlert()
     await vm.silenceAlert()
     expect(createAlertSilence).toHaveBeenCalledOnce()
@@ -219,7 +219,6 @@ describe('alert event detail lifecycle', () => {
     await first
     expect(showError).toHaveBeenLastCalledWith('silence denied')
     expect((vm as any).detailActionLoading).toBe(false)
-    consoleError.mockRestore()
   })
 
   it('manual resolve updates the event, refreshes detail and pages, and resists duplicates', async () => {
@@ -258,7 +257,7 @@ describe('alert event detail lifecycle', () => {
     const selected = row()
     vm.showDetail = true
     vm.selected = selected
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', '[OpsAlertEventsCard] Failed to resolve alert')
     updateAlertEventStatus.mockRejectedValueOnce({ response: { data: { detail: 'resolve denied' } } })
     getAlertEvent.mockClear()
     listAlertEvents.mockClear()
@@ -271,7 +270,6 @@ describe('alert event detail lifecycle', () => {
     expect(getAlertEvent).not.toHaveBeenCalled()
     expect(listAlertEvents).not.toHaveBeenCalled()
     expect((vm as any).detailActionLoading).toBe(false)
-    consoleError.mockRestore()
   })
 
   it('renders resolved, manual and firing durations and dimension summaries', async () => {
@@ -306,16 +304,15 @@ describe('alert event detail lifecycle', () => {
     await flushPromises()
     expect(listAlertEvents).toHaveBeenLastCalledWith(expect.objectContaining({ time_range: '30d', limit: 20 }))
 
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', '[OpsAlertEventsCard] Failed to load alert history')
     listAlertEvents.mockRejectedValueOnce(new Error('history failed'))
     await (vm as any).loadHistory()
     expect((vm as any).history).toEqual([])
     expect((vm as any).historyLoading).toBe(false)
-    consoleError.mockRestore()
   })
 
   it('uses fallback error messages when first page loading fails and resets on filter changes', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', '[OpsAlertEventsCard] Failed to load alert events')
     listAlertEvents.mockRejectedValueOnce(new Error('network'))
     const { wrapper, vm } = mountCard()
     await flushPromises()
@@ -327,6 +324,5 @@ describe('alert event detail lifecycle', () => {
     wrapper.findAllComponents({ name: 'Select' })[0].vm.$emit('change', '1h')
     await flushPromises()
     expect(listAlertEvents).toHaveBeenLastCalledWith(expect.objectContaining({ time_range: '1h' }))
-    consoleError.mockRestore()
   })
 })

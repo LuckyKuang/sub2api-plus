@@ -59,7 +59,6 @@ function deferred<T>() {
 describe('UserApiKeysModal group assignment boundaries', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    vi.spyOn(console, 'error').mockImplementation(() => {})
   })
   afterEach(() => {
     vi.restoreAllMocks()

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAdminSettingsStore } from '../adminSettings'
 
@@ -12,7 +13,6 @@ describe('adminSettings store', () => {
     setActivePinia(createPinia())
     localStorage.clear()
     vi.resetAllMocks()
-    vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
   it('uses cached values, fetches once, and persists successful settings', async () => {
@@ -52,6 +52,7 @@ describe('adminSettings store', () => {
   })
 
   it('preserves cached values on failure and permits an explicit retry', async () => {
+    expectConsoleDiagnostic('error', '[adminSettings] Failed to fetch settings:')
     localStorage.setItem('ops_monitoring_enabled_cached', 'false')
     const store = useAdminSettingsStore()
     getSettings.mockRejectedValueOnce(new Error('offline'))

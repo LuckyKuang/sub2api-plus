@@ -200,11 +200,20 @@ def extract_routes(files: dict[str, str]) -> list[dict]:
                            "component": resolve_import(component.group(1), path) if component else None,
                            "redirect": redirect, "alias": alias, "source": path,
                            "kind": "redirect" if redirect else "alias" if alias else "component"})
-    # Dynamic support routes assembled from a resource map.
+    # Dynamic support routes assembled from the selfPaths resource map.
     for path, text in files.items():
-        if "adminSupport" not in path:
+        if TEST_RE.search(path):
             continue
-        for match in re.finditer(r"['\"]?([\w-]+)['\"]?\s*:\s*['\"]([^'\"]+)['\"]", text):
+        match = re.search(r"\bselfPaths\b[^=]*=\s*(\{)", text)
+        if not match:
+            continue
+        object_start = match.start(1)
+        bounds = next(_objects(text[object_start:]), None)
+        if bounds is None:
+            continue
+        start, end = bounds
+        body = text[object_start + start:object_start + end]
+        for match in re.finditer(r"['\"]?([\w-]+)['\"]?\s*:\s*['\"]([^'\"]+)['\"]", body):
             key, target = match.groups()
             if "/" in target and key not in ("path", "redirect"):
                 routes.append({"path": f"/admin/support/users/:user_id/{key}" + ("/:id" if key == "custom" else ""),
@@ -294,7 +303,7 @@ def build_inventory(root: Path, git: Git | None = None, ref: str | None = None) 
             resolved = row["resolved"]
             if resolved.startswith(("@", "node:", "http")) or (resolved.startswith("frontend/") and resolved not in files and not resolved.endswith((".css", ".svg", ".json")) and not any(resolved == p.rsplit(".", 1)[0] for p in files)):
                 external.append({"source": path, "import": row["source"], "resolved": resolved})
-    source_ref = git.resolve(ref) if ref else git.resolve_head()
+    source_ref = git.resolve(ref) if ref else git.frontend_head()
     return {
         "version": 1, "source": {"kind": "git", "ref": source_ref, "prefixes": ["frontend/", "frontend-react/"]},
         "paths": tracked, "categories": categories, "summary": summary, "routes": routes,

@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 
 import DataTable from '../DataTable.vue'
 
@@ -565,7 +566,7 @@ describe('DataTable', () => {
 
   it('ignores corrupt persisted sort data and storage write failures', async () => {
     localStorage.setItem('broken-sort', '{bad json')
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', '[DataTable] Failed to read persisted sort state:')
     const wrapper = mount(DataTable, {
       props: {
         columns: [{ key: 'name', label: 'Name', sortable: true }],
@@ -573,16 +574,15 @@ describe('DataTable', () => {
       },
     })
     try {
-      expect(error).toHaveBeenCalledWith('[DataTable] Failed to read persisted sort state:', expect.any(Error))
+      expect(wrapper.findAll('tbody tr[data-row-id]').map(row => row.attributes('data-row-id'))).toEqual(['1', '2'])
       await wrapper.get('th').trigger('click')
       expect(wrapper.emitted('sort')).toBeUndefined()
       expect(wrapper.findAll('tbody tr[data-row-id]').map(row => row.attributes('data-row-id'))).toEqual(['2', '1'])
       vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota') })
+      expectConsoleDiagnostic('error', '[DataTable] Failed to persist sort state:')
       await wrapper.get('th').trigger('click')
-      expect(error).toHaveBeenCalledWith('[DataTable] Failed to persist sort state:', expect.any(Error))
     } finally {
       wrapper.unmount()
-      error.mockRestore()
       vi.restoreAllMocks()
     }
   })

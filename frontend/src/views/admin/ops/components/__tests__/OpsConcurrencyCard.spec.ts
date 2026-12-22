@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpsConcurrencyCard from '../OpsConcurrencyCard.vue'
 
@@ -57,7 +58,6 @@ const availability = {
 describe('OpsConcurrencyCard', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    vi.spyOn(console, 'error').mockImplementation(() => {})
     opsAPI.getConcurrencyStats.mockResolvedValue(concurrency)
     opsAPI.getAccountAvailabilityStats.mockResolvedValue(availability)
     opsAPI.getUserConcurrencyStats.mockResolvedValue({
@@ -108,6 +108,7 @@ describe('OpsConcurrencyCard', () => {
   })
 
   it('loads only user stats in user view and keeps prior rows visible when a refresh fails', async () => {
+    expectConsoleDiagnostic('error', '[OpsConcurrencyCard] Failed to load data')
     opsAPI.getConcurrencyStats.mockResolvedValueOnce({ enabled: false })
     const disabled = await mountCard()
     expect(disabled.text()).toContain('admin.ops.concurrency.disabledHint')

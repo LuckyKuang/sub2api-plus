@@ -80,7 +80,7 @@ def validate_manifest(root: Path, manifest: object, *, require_complete: bool = 
         if require_complete and entry.get("status") in ("pending", "in-progress"):
             errors.append(f"{source}: incomplete migration status {entry['status']}")
     if historical_paths is not None:
-        expected = set(historical_paths)
+        expected = {path for path in historical_paths if path.startswith("frontend/")}
         for source in sorted(expected - set(by_source)):
             errors.append(f"unmapped historical frontend input: {source}")
         for source in sorted(set(by_source) - expected):
@@ -94,7 +94,7 @@ def generate_manifest(root: Path, plus_baseline: str, upstream_baseline: str,
     from .schema import Validator
     inventory = build_inventory(root)
     entries = []
-    for index, source in enumerate(inventory["paths"], 1):
+    for index, source in enumerate((path for path in inventory["paths"] if path.startswith("frontend/")), 1):
         suffix = Path(source).suffix
         if suffix == ".vue":
             stem = Path(source).stem.removesuffix("View")

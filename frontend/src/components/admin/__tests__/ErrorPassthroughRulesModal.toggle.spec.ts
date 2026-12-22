@@ -106,7 +106,7 @@ describe('error passthrough rule mutations', () => {
   })
 
   it('reports load failures and closes from the footer', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Error loading rules:')
     mocks.list.mockRejectedValueOnce(new Error('offline'))
     const wrapper = await openRules()
     expect(mocks.showError).toHaveBeenCalledWith('admin.errorPassthrough.failedToLoad')
@@ -167,7 +167,7 @@ describe('error passthrough rule mutations', () => {
   })
 
   it('normalizes create payload defaults and keeps the form open on failure', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Error saving rule:')
     const wrapper = await openRules()
     await wrapper.findAll('button').find(button => button.text().includes('admin.errorPassthrough.createRule'))!.trigger('click')
     const vm = wrapper.vm as any
@@ -221,13 +221,12 @@ describe('error passthrough rule mutations', () => {
     await wrapper.get('button[title="common.edit"]').trigger('click')
     vm.form.name = 'Failed edit'
     mocks.update.mockRejectedValueOnce({ response: { data: { detail: 'save denied' } } })
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Error saving rule:')
     await wrapper.findAll('button').find(button => button.text().includes('common.update'))!.trigger('click')
     await flushPromises()
     expect(mocks.showError).toHaveBeenLastCalledWith('save denied')
     expect(vm.showEditModal).toBe(true)
     expect(vm.submitting).toBe(false)
-    consoleError.mockRestore()
   })
 
   it('confirms deletion, reloads rules and keeps the dialog open on failure', async () => {
@@ -250,11 +249,10 @@ describe('error passthrough rule mutations', () => {
 
     await wrapper.get('button[title="common.delete"]').trigger('click')
     mocks.delete.mockRejectedValueOnce({ response: { data: { detail: 'delete denied' } } })
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Error deleting rule:')
     await wrapper.get('[data-test="confirm"]').trigger('click')
     await flushPromises()
     expect(mocks.showError).toHaveBeenLastCalledWith('delete denied')
     expect(wrapper.find('[data-test="confirm-dialog"]').exists()).toBe(true)
-    consoleError.mockRestore()
   })
 })

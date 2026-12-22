@@ -74,8 +74,11 @@ node frontend-react/scripts/unitParity.mjs /tmp/vue-cases.json /tmp/react-result
 ```
 
 The comparison uses a reviewed case-level crosswalk in `frontend-unit-crosswalk.json`.
-Each expanded Vue case must link to one or more passing React cases, and every React
-case must be linked or explicitly reviewed as additional coverage. The crosswalk
+Each expanded Vue case from a non-skipped manifest input must link to one or
+more passing React cases, and every React case must be linked or explicitly
+reviewed as additional coverage. Vue-only inputs explicitly marked `skipped`
+in the manifest (for example the Vue network-guard harness) are excluded rather
+than assigned fake React equivalents. The crosswalk
 supports renamed, split, merged, and React-only scenarios; records the scenario,
 reviewer, evidence, and both test-file SHA-256 hashes; and fails closed for missing,
 duplicate, orphaned, stale, failed, skipped, or unreviewed cases. Title equality is

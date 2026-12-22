@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { defineComponent } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import OpsSystemLogTable from '../OpsSystemLogTable.vue'
@@ -182,6 +183,7 @@ describe('OpsSystemLogTable host support', () => {
   })
 
   it('does not clean logs after cancellation and keeps runtime changes after a failed save', async () => {
+    expectConsoleDiagnostic('error', '[OpsSystemLogTable] Failed to save runtime log config')
     const wrapper = mount(OpsSystemLogTable, {
       global: { stubs: { Select: SelectStub, Pagination: PaginationStub, BaseDialog: BaseDialogStub } },
     })
@@ -208,6 +210,7 @@ describe('OpsSystemLogTable host support', () => {
   })
 
   it('reports list failures without discarding the previous page or hiding the retry controls', async () => {
+    expectConsoleDiagnostic('error', '[OpsSystemLogTable] Failed to fetch logs')
     const wrapper = mount(OpsSystemLogTable, {
       global: { stubs: { Select: SelectStub, Pagination: PaginationStub, BaseDialog: BaseDialogStub } },
     })
@@ -234,7 +237,6 @@ describe('OpsSystemLogTable host support', () => {
   }
 
   it('formats every log detail field, extra value type, timestamp, and level badge in desktop and mobile layouts', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     mockListSystemLogs.mockResolvedValue({
       items: [
         {
@@ -304,7 +306,6 @@ describe('OpsSystemLogTable host support', () => {
     expect(mobile.text()).toContain('api-node-2')
     expect(mobile.text()).toContain('request failed')
     mobile.unmount()
-    expect(consoleError).not.toHaveBeenCalled()
   })
 
   it('builds every advanced filter, pages through logs, and resets filters to the platform default', async () => {
@@ -388,7 +389,8 @@ describe('OpsSystemLogTable host support', () => {
   })
 
   it('cleans up current filters, reports success and mapped errors, refreshes health, and ignores health failures', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', '[OpsSystemLogTable] Failed to cleanup logs', { count: 2 })
+    expectConsoleDiagnostic('error', '[OpsSystemLogTable] Failed to fetch logs')
     const wrapper = mountTable()
     await flushPromises()
     const vm = wrapper.vm as any
@@ -447,16 +449,15 @@ describe('OpsSystemLogTable host support', () => {
     await search.trigger('click')
     await flushPromises()
     expect(mockShowError).toHaveBeenLastCalledWith('admin.ops.systemLogs.loadFailed')
-    expect(consoleError).toHaveBeenCalled()
     wrapper.unmount()
   })
 
   it('loads, saves, and resets runtime log configuration with success and failure feedback', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', '[OpsSystemLogTable] Failed to load runtime log config')
+    expectConsoleDiagnostic('error', '[OpsSystemLogTable] Failed to reset runtime log config', { count: 2 })
     mockGetRuntimeLogConfig.mockRejectedValueOnce(new Error('config down'))
     const failingLoad = mountTable()
     await flushPromises()
-    expect(consoleError).toHaveBeenCalledWith('[OpsSystemLogTable] Failed to load runtime log config', expect.any(Error))
     failingLoad.unmount()
 
     const wrapper = mountTable()

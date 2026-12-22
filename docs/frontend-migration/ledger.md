@@ -220,9 +220,35 @@ excluded as recorded in `UPSTREAM.md`.
 React synchronization covers the merged Vue quality-artifact preview, channel
 monitor daily window, usage cleanup scope and Gemini model-variant audit,
 Codex per-error auto-switch, subscription full-list rendering, affiliate summary,
- narrow image-task mode layout, Composite CC Switch import, PWA manifest and
+narrow image-task mode layout, Composite CC Switch import, PWA manifest and
 neutral payment-result title. KeyUsage already had equivalent teardown protection
 and required no production change.
+
+The durable inventory was regenerated from both production trees: 2,828 tracked
+inputs, 378 Vue files, 579 Vue source test/helper files and 86 Vue route entries.
+The inventory extractor now reads only the declared `selfPaths` support map and
+ignores test fixtures; manifest generation/coverage treats only `frontend/` as a
+historical source; and the inventory source ref follows the latest frontend
+commit so evidence-only commits do not stale it. The manifest contains 1,347
+entries (1,071 pending, 246 in-progress, 26 ported, 4 skipped). Unit parity
+excludes only manifest-reviewed skipped Vue inputs, not product behavior. The
+reviewed crosswalk covers 6,304 non-skipped Vue cases and 7,205 React cases in
+7,706 approved relationships with zero parity errors.
+
+The affiliate workspace now uses a compact two-column layout at 1920px and wider
+in both frontends. Its browser test first verifies that all ten rows fit at
+2560×900, then constrains the table viewport to exercise the real split-header
+and independent scrolling path without overflowing the workspace.
+
+Final React validation in WSL2 Docker passed 597 files / 7,205 tests with V8
+coverage of 89.51% statements, 82.69% branches, 86.42% functions and 92.65%
+lines. React lint/typecheck, i18n, production build, 6 E2E cases and 42 layout
+cases passed; the final embedded dual-SPA image passed default Vue, Cookie
+React, namespaced React, invalid-Cookie fallback and `Vary: Cookie` runtime
+checks. Vue validation passed 570 files / 6,314 tests with V8 coverage of
+88.88% statements, 81.92% branches, 83.70% functions and 90.76% lines; Vue
+lint/typecheck, i18n, production build, the affiliate layout matrix and the
+previously flaky overlay case also passed.
 
 ## Tasks
 
@@ -281,7 +307,7 @@ and required no production change.
 | 3.1 | in-progress | 迁移 Axios client、结构化 API 错误、登录跳转、管理员及用户 UI 请求头与合规事件。 | Existing client ported; 32 client contract tests plus support/UI-header tests pass. |
 | 3.2 | complete | 迁移 token refresh、Promise 去重、Web Locks、expiry storage 与迟到刷新隔离。 | Token coordinator ported; refresh/session-change regressions pass. |
 | 3.3 | complete | 实现 Zustand auth store，覆盖登录、注册、TOTP、Passkey、OAuth、刷新、退出与 pending session。 | Ported React target and reviewed crosswalk cases verified with React suites: frontend-react/src/components/common/__tests__/VersionBadge.spec.tsx, frontend-react/src/features/auth/__tests__/PendingOAuthPage.spec.tsx (+2 more); unit parity, lint/typecheck and 80%+ dual-tree coverage passed in WSL2 Docker (2026-12-21). |
-| 3.4 | in-progress | 实现 React Router 路由表，覆盖 64 个普通静态路由、1 个 NotFound、14 个动态协助路由、7 个重定向、1 个 OAuth 别名。 | Route inventory unit test and browser E2E verify public entries, protected redirects, aliases and fallback. |
+| 3.4 | in-progress | 实现 React Router 路由表，覆盖 63 个普通静态路由、1 个 NotFound、14 个动态协助路由、7 个重定向、1 个 OAuth 别名。 | Route inventory unit test and browser E2E verify public entries, protected redirects, aliases and fallback. |
 | 3.5 | in-progress | 实现 setup、backend mode、simple mode、feature flag、认证、管理员与协助视角守卫。 | Auth/admin/backend/simple guards and support gating implemented; setup-status guard parity remains under final review. |
 | 3.6 | in-progress | 实现路由 title、description、favicon 与 locale key 解析。 | Localized titles, favicon and document boot verified; route-specific description parity remains to be completed. |
 | 3.7 | in-progress | 实现路由 prefetch、navigation progress 与 chunk load error 限流刷新。 | Route prefetch and bounded chunk recovery implemented; dedicated navigation-progress UI remains. |
@@ -452,9 +478,9 @@ and required no production change.
 | 9.9 | pending | 在隔离副本演练更新 UPSTREAM、manifest 与最终 delta，真实集成基线保持不变。 |  |
 | 9.10 | pending | 删除临时 Vue worktree、截图、容器与验证快照。 |  |
 | 9.11 | pending | 输出上游同步演练报告，列出迁移、跳过、未验证项与耗时。 |  |
-| 10.1 | in-progress | 运行路由 parity，确认 64 个普通静态路由、1 个 NotFound、14 个动态协助路由、7 个重定向、1 个 OAuth 别名（含 query 参数）。 | All 87 default entries sampled. Route literals match in a disposable index. Check query combinations, additional roles and modal flows. |
+| 10.1 | in-progress | 运行路由 parity，确认 63 个普通静态路由、1 个 NotFound、14 个动态协助路由、7 个重定向、1 个 OAuth 别名（含 query 参数）。 | All 87 default entries sampled. Route literals match in a disposable index. Check query combinations, additional roles and modal flows. |
 | 10.2 | in-progress | 运行 API parity，确认 75 个 API 模块及直接请求的 endpoint、payload、错误与取消语义。 | Compared 484 API literals per side. Payloads, cancellations and error semantics need further review. |
-| 10.3 | in-progress | 运行 locale parity，确认 en/zh key、动态 key、plural、插值、富文本与转义。 | 125 locale tests passed. Static comparison found 805 extra React keys and no missing keys. |
+| 10.3 | in-progress | 运行 locale parity，确认 en/zh key、动态 key、plural、插值、富文本与转义。 | 125 locale tests passed. Static comparison reports 323 extra React legacy-namespace keys and no missing keys; namespace refactor remains open. |
 | 10.4 | in-progress | 运行 storage parity，确认 localStorage、sessionStorage、IndexedDB key 与版本迁移。 | Compared 35 storage literals per side. Verify dynamic keys, browser state and version transitions. |
 | 10.5 | pending | 运行 35 个功能域验收矩阵，确认无遗漏页面或流程。 |  |
 | 10.6 | pending | 运行认证、Token 刷新、协助视角与合规安全回归。 |  |
@@ -472,6 +498,7 @@ and required no production change.
 | 10.18 | pending | 在 staging 完成灰度验收与监控观察。 |  |
 | 10.19 | pending | 确认 A01–A23 全部通过并输出验收报告，列出通过、失败、跳过、风险与回滚准备。 |  |
 | 10.20 | pending | 验证 ledger 和 manifest 无遗漏、基线增量已追平，演练 Git/镜像回滚及旧浏览器状态恢复。 |  |
+| 10.21 | pending | 记录 Vue 专用测试夹具与网络守卫的跳过决定，React 使用独立测试环境。 | `frontend-migration.json` 将三个 Vue 专用辅助输入归入本任务；React 侧证据为 `frontend-react/src/test/setup.ts`。 |
 | 11.1 | pending | 在独立 PR 中暂停 `frontend-react/` 新功能开发，冻结候选版本。 |  |
 | 11.2 | pending | 将 `frontend-react/` 内容迁回 `frontend/`，保留 Git 历史与可回滚提交。 |  |
 | 11.3 | pending | 删除 Vue 源码、Vue 依赖、Vite Vue 插件、Pinia、Vue Router、Vue I18n、Vue Test Utils、vue-draggable-plus。 |  |

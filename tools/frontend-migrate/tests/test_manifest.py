@@ -1,6 +1,7 @@
 """Manifest generation, schema conditionals, file evidence, coverage, and traversal requirements."""
 
 from frontend_migrate.common import MigrationError
+from frontend_migrate.git import Git
 from frontend_migrate.manifest import generate_manifest, unmapped_changes, validate_manifest
 from tests.test_support import RepositoryCase
 
@@ -16,6 +17,16 @@ class ManifestTests(RepositoryCase):
         self.assertEqual(validate_manifest(self.root, document), [])
         with self.assertRaises(MigrationError):
             generate_manifest(self.root, "missing", self.base)
+
+    def test_generation_and_historical_coverage_use_only_vue_sources(self):
+        self.write("frontend-react/src/existing.ts", "export {};\n")
+        self.commit()
+        document = generate_manifest(self.root, "HEAD", self.base)
+        sources = [entry["vue"] for entry in document["entries"]]
+        self.assertTrue(sources)
+        self.assertTrue(all(source.startswith("frontend/") for source in sources))
+        self.assertNotIn("frontend-react/src/existing.ts", sources)
+        self.assertEqual(validate_manifest(self.root, document, historical_paths=Git(self.root).tracked()), [])
 
     def test_validation_accepts_pending_and_ported_and_requires_complete_on_request(self):
         pending = self.manifest()

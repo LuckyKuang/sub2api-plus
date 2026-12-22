@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, nextTick } from 'vue'
 
@@ -297,7 +298,7 @@ describe('MonitorFormDialog provider defaults and modes', () => {
     expect(vm.form.body_override).toBeNull()
     expect(vm.form.account_id).toBeNull()
 
-    const closeDialog = w.findComponent({ name: 'Toggle' })
+    const closeDialog = w.findAllComponents({ name: 'Toggle' }).at(-1)!
     closeDialog.vm.$emit('update:modelValue', true)
     await nextTick()
     expect(vm.form.enabled).toBe(true)
@@ -360,11 +361,10 @@ describe('MonitorFormDialog templates and advanced request config', () => {
   })
 
   it('surfaces template load failures without blocking the form', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expectConsoleDiagnostic('warn', 'load monitor templates failed')
     mocks.listTemplates.mockRejectedValueOnce(new Error('templates unavailable'))
     const w = mountDialog()
     await flushPromises()
-    expect(warn).toHaveBeenCalled()
     expect((w.vm as any).templatesLoading).toBe(false)
   })
 
@@ -577,9 +577,8 @@ describe('MonitorFormDialog key picker, submission and validation', () => {
     expect(vm.accountHydrationFailed).toBe(false)
 
     mocks.accountsList.mockRejectedValueOnce(new Error('search failed'))
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expectConsoleDiagnostic('warn', 'load linked accounts failed')
     await vm.onAccountSearch('query')
-    expect(warn).toHaveBeenCalled()
     expect(vm.accountsLoading).toBe(false)
   })
 
@@ -591,6 +590,8 @@ describe('MonitorFormDialog key picker, submission and validation', () => {
     })
     const w = mountDialog(makeMonitor({ check_mode: 'quota', account_id: null, primary_model: 'quota', endpoint: '' }))
     await flushPromises()
+    ;(w.vm as any).onAccountSearch('')
+    await nextTick()
     await w.setProps({ show: false })
     expect(signalSeen?.aborted).toBe(true)
   })

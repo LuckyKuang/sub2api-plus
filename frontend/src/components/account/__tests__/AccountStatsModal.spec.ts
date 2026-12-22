@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import LegacyAccountStatsModal from '../AccountStatsModal.vue'
@@ -121,7 +122,6 @@ beforeEach(() => {
   vi.clearAllMocks()
   darkMode.value = false
   getStats.mockResolvedValue(fullStats())
-  vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
 afterEach(() => {
@@ -211,11 +211,11 @@ describe.each([
   })
 
   it('clears stats and logs an error when loading fails, and skips loading without an account', async () => {
+    expectConsoleDiagnostic('error', 'Failed to load account stats:')
     getStats.mockRejectedValueOnce(new Error('stats unavailable'))
     const wrapper = mountModal(component, { account })
     await wrapper.setProps({ show: true })
     await flushPromises()
-    expect(console.error).toHaveBeenCalledWith('Failed to load account stats:', expect.any(Error))
     expect(wrapper.text()).toContain('admin.accounts.stats.noData')
 
     const noAccount = mountModal(component)

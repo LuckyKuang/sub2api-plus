@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { defineComponent } from 'vue'
 import RegisterView from '@/views/auth/RegisterView.vue'
 
@@ -436,15 +437,13 @@ describe('RegisterView', () => {
     expect(disabled.find('form').exists()).toBe(false)
     disabled.unmount()
 
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Failed to load public settings:')
     getPublicSettingsMock.mockRejectedValueOnce(new Error('settings down'))
     const failed = mountRegister()
     await flushPromises()
-    expect(consoleError).toHaveBeenCalledWith('Failed to load public settings:', expect.any(Error))
     expect(failed.find('form').exists()).toBe(true)
     expect(failed.get('#email').attributes('disabled')).toBeUndefined()
     failed.unmount()
-    consoleError.mockRestore()
   })
 
   it('applies affiliate referral codes from the URL and stored referral and clears the stored code after registration', async () => {
@@ -563,6 +562,7 @@ describe('RegisterView', () => {
   })
 
   it('validates promo codes with debouncing, clears them on input, and blocks registration while validating or invalid', async () => {
+    expectConsoleDiagnostic('error', 'Failed to validate promo code:')
     vi.useFakeTimers()
     try {
       getPublicSettingsMock.mockResolvedValueOnce({
@@ -899,7 +899,6 @@ describe('RegisterView', () => {
   })
 
   it('starts OAuth with action captcha proof and handles cancelled or failed proofs', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       getPublicSettingsMock.mockResolvedValueOnce({
         ...publicSettings,
@@ -950,7 +949,7 @@ describe('RegisterView', () => {
       expect(showErrorMock).toHaveBeenCalled()
       failed.unmount()
     } finally {
-      consoleError.mockRestore()
+      vi.restoreAllMocks()
     }
   })
 

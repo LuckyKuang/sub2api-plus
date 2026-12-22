@@ -77,7 +77,7 @@ class FullCoverageTests(unittest.TestCase):
         self.assertIn("cache_generation }}", vue["with"]["path"])
         self.assertNotIn("frontend_react_cache_generation", vue["with"]["path"])
         self.assertIn("frontend_react_cache_generation }}", candidate["with"]["path"])
-        self.assertEqual("steps.identity.outputs.frontend_react_cache_generation != ''",
+        self.assertEqual("steps.cache-policy.outputs.dependency_cache == 'true' && steps.identity.outputs.frontend_react_cache_generation != ''",
                          candidate["if"])
         for cache, marker in ((vue, "-vue-"), (candidate, "-react-")):
             self.assertIn("frontend_react_cache_generation }}", cache["with"]["key"])
@@ -691,9 +691,12 @@ class WorkflowCoverageTests(unittest.TestCase):
         generation = (
             "validation-deps-${{ runner.os }}-${{ runner.arch }}-${{ inputs.lane }}-"
             "${{ steps.identity.outputs.cache_generation }}-"
+            "${{ steps.identity.outputs.frontend_react_cache_generation }}-"
         )
-        self.assertIn(generation + "${{ github.sha }}", action)
-        self.assertIn(f"restore-keys: |\n          {generation}", action)
+        self.assertIn(generation + "vue-${{ github.sha }}", action)
+        self.assertIn(generation + "react-${{ github.sha }}", action)
+        self.assertIn(f"restore-keys: |\n          {generation}vue-", action)
+        self.assertIn(f"restore-keys: |\n          {generation}react-", action)
         self.assertIn("runner.arch", action.lower())
         self.assertNotIn("ghcr.io/", action)
         self.assertNotIn("docker push", action)

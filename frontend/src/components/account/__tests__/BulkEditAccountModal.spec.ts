@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import BulkEditAccountModal from '../BulkEditAccountModal.vue'
@@ -1548,6 +1549,7 @@ describe('BulkEditAccountModal', () => {
   })
 
   it('reports mixed-channel precheck failure, handles 409 confirmation and generic update failures', async () => {
+    expectConsoleDiagnostic('error', 'Error bulk updating accounts:')
     const wrapper = mountModal({
       selectedPlatforms: ['anthropic'],
       selectedTypes: ['oauth']

@@ -294,7 +294,7 @@ describe('admin UsersView', () => {
   })
 
   it('issues one status change per pending action and keeps the user unchanged on failure', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Error toggling user status:')
     const wrapper = mountBulkDeleteView()
     const vm = wrapper.vm as any
     try {
@@ -314,13 +314,12 @@ describe('admin UsersView', () => {
       expect(listUsers).toHaveBeenCalledTimes(1)
       expect(vm.userMutationPending).toBe(false)
     } finally {
-      consoleError.mockRestore()
       wrapper.unmount()
     }
   })
 
   it('keeps a failed single deletion open and prevents a duplicate destructive request', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Error deleting user:')
     const wrapper = mountBulkDeleteView()
     const vm = wrapper.vm as any
     try {
@@ -343,7 +342,6 @@ describe('admin UsersView', () => {
       expect(listUsers).toHaveBeenCalledTimes(1)
       expect(vm.userMutationPending).toBe(false)
     } finally {
-      consoleError.mockRestore()
       wrapper.unmount()
     }
   })
@@ -1013,12 +1011,11 @@ describe('admin UsersView interactions', () => {
     expect(localStorage.getItem('user-column-settings-version')).toBe('3')
     wrapper.unmount()
 
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expectConsoleDiagnostic('error', 'Failed to load saved columns:')
     localStorage.setItem('user-hidden-columns', '{broken')
     const fallback = mountTrackedRichUsersView()
     await flushPromises()
     expect(fallback.get('[data-test="columns"]').text()).not.toContain('notes')
-    expect(consoleError).toHaveBeenCalled()
   })
 
   it('debounces search, clamps pagination and resets the page on page-size changes', async () => {
@@ -1050,6 +1047,8 @@ describe('admin UsersView interactions', () => {
   })
 
   it('loads platform quotas in chunks, ignores rejected users and skips stale responses', async () => {
+    expectConsoleDiagnostic('error', 'Failed to load usage stats:')
+    expectConsoleDiagnostic('error', 'Failed to load user attribute values:')
     vi.useFakeTimers()
     localStorage.setItem('user-column-settings-version', '3')
     localStorage.setItem('user-hidden-columns', JSON.stringify([
@@ -1072,7 +1071,6 @@ describe('admin UsersView interactions', () => {
     expect((wrapper.vm as any).platformQuotaStats[1]).toEqual([{ platform: 'openai', daily_limit_usd: 1 }])
     expect((wrapper.vm as any).platformQuotaStats[2]).toBeUndefined()
 
-    const staleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     getBatchUsersUsage.mockRejectedValueOnce(new Error('usage unavailable'))
     getBatchUserAttributes.mockRejectedValueOnce(new Error('attributes unavailable'))
     listEnabledDefinitions.mockResolvedValueOnce([{ id: 9, name: 'Team', type: 'text', enabled: true, options: [] }])
@@ -1081,7 +1079,6 @@ describe('admin UsersView interactions', () => {
     await flushPromises()
     await vi.advanceTimersByTimeAsync(50)
     await flushPromises()
-    expect(staleError).toHaveBeenCalled()
     second.unmount()
   })
 
@@ -1101,6 +1098,7 @@ describe('admin UsersView interactions', () => {
   })
 
   it('covers filter helpers, usage sort cycling, selection labels and modal open/close handlers', async () => {
+    expectConsoleDiagnostic('error', 'Error deleting user:')
     const wrapper = mountBulkDeleteView()
     await flushPromises()
     const vm = wrapper.vm as any

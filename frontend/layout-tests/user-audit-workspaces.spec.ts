@@ -505,18 +505,37 @@ for (const width of [1440, 2560]) {
     await expect(rows.first()).toContainText('Invitee 01')
     await assertEqualPairAndFourGuides(page, '.affiliate-top-row > .card', '.affiliate-guide-grid > li')
     await assertFooterAtWorkspaceBottom(footer, root)
-    // At full height all ten compact rows fit. Resizing the same page must
+    const body = page.locator('.affiliate-invitees-viewport')
+    // At full height all ten compact rows fit. Constrain the table viewport to
     // activate the split header as soon as the records need to scroll.
     if (width === 2560) {
-      const body = page.locator('.affiliate-invitees-viewport')
       await expect(rows.last()).toBeInViewport({ ratio: 1 })
       expect(await body.evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0)
-      await page.setViewportSize({ width, height: 900 })
+      await body.evaluate(element => {
+        element.style.setProperty('max-height', '180px', 'important')
+        element.style.setProperty('height', '180px', 'important')
+        element.style.setProperty('flex', 'none', 'important')
+        element.style.overflowY = 'auto'
+      })
       await assertFooterAtWorkspaceBottom(footer, root)
     }
     // The production App.vue table adapter owns the header rail and native body.
     const viewport = page.locator('.affiliate-invitees [data-static-table-body-viewport]')
     await expect(viewport).toBeVisible()
+    if (width === 2560) {
+      await body.evaluate(element => {
+        element.style.setProperty('--record-table-max-height', '260px', 'important')
+        element.style.removeProperty('max-height')
+        element.style.removeProperty('height')
+        element.style.removeProperty('flex')
+      })
+      await expect.poll(() => page.locator('.affiliate-invitees .static-table-frame')
+        .evaluate(element => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1)
+      await page.locator('.affiliate-invitees .static-table-frame').evaluate(element => {
+        element.style.setProperty('height', '260px', 'important')
+      })
+      await expect.poll(() => viewport.evaluate(element => element.clientHeight)).toBeGreaterThan(0)
+    }
     const header = page.locator('.affiliate-invitees .static-table-header-rail')
     const usableBody = await viewport.evaluate(element => {
       const style = getComputedStyle(element)

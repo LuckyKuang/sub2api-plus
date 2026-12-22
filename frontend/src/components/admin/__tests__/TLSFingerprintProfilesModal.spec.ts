@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import TLSFingerprintProfilesModal from '../TLSFingerprintProfilesModal.vue'
 
@@ -63,7 +64,6 @@ function deferred<T>() {
 describe('TLSFingerprintProfilesModal parsing and mutations', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    vi.spyOn(console, 'error').mockImplementation(() => {})
     adminAPI.tlsFingerprintProfiles.list.mockResolvedValue([profile])
   })
   afterEach(() => {
@@ -134,6 +134,7 @@ profile_key:
   })
 
   it('edits by profile id and retains the draft after a rejected update', async () => {
+    expectConsoleDiagnostic('error', 'Error saving TLS fingerprint profile:')
     const wrapper = await mountModal()
     await flushPromises()
     await titledButton(wrapper, 'common.edit').trigger('click')
@@ -151,6 +152,7 @@ profile_key:
   })
 
   it('does not delete on cancellation and keeps the confirmation after a rejected delete', async () => {
+    expectConsoleDiagnostic('error', 'Error deleting TLS fingerprint profile:')
     const wrapper = await mountModal()
     await flushPromises()
     await titledButton(wrapper, 'common.delete').trigger('click')
@@ -187,6 +189,7 @@ profile_key:
   })
 
   it('reports a failed initial load without allowing a delete of stale rows', async () => {
+    expectConsoleDiagnostic('error', 'Error loading TLS fingerprint profiles:')
     adminAPI.tlsFingerprintProfiles.list.mockRejectedValueOnce(new Error('offline'))
     const wrapper = await mountModal()
     await flushPromises()
