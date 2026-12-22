@@ -521,7 +521,7 @@ describe('KeysPage group selector and CC-Switch import', () => {
 
   it('offers Claude, Codex HTTP and Gemini for Composite keys and forces Codex HTTP', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
-    vi.spyOn(document, 'hasFocus').mockReturnValue(false)
+    const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false)
     const compositeKey = { ...testKey, key: 'sk-composite-secret', group: { id: 9, name: 'Composite', platform: 'composite', rate_multiplier: 1 } }
     mocks.list.mockResolvedValue({ items: [compositeKey], total: 1, page: 1, page_size: 20, pages: 1 })
     await renderUser(<KeysPage />)

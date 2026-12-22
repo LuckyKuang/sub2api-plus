@@ -243,6 +243,7 @@ describe('quality inspection admin workflow', () => {
 
   it('validates artifact messages and supports fit, raw, reload, fullscreen and request cancellation', async () => {
     const result = { id: 21, question_id: 'q1', bank_version: 'v1', kind: 'json', status: 'pass', answer: '', expected: '', response: 'full-response', error_code: '', duration_ms: 5, has_artifact: true } as api.QualityResult
+    vi.mocked(api.listQualityRuns).mockResolvedValue([run(1)])
     vi.mocked(api.getQualityRun).mockResolvedValue({ run: run(1), results: [result] })
     let resolveArtifact!: (value: { url: string }) => void
     vi.mocked(api.getQualityArtifactUrl).mockImplementationOnce(() => new Promise(resolve => { resolveArtifact = resolve }))
