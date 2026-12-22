@@ -127,35 +127,8 @@ func writeOpenAICompactSSEFailureMessage(c *gin.Context, statusCode int, errType
 	writeOpenAICompactSSEFailurePayload(c, statusCode, opsErrType, publicCode, publicType, message, false)
 }
 
-// writeOpenAICompactSSEFailureWithCode 同 writeOpenAICompactSSEFailureMessage，
-// 但 response.error.code 使用调用方给出的结构化错误码（如
-// invalid_encrypted_content），供客户端区分确定性请求失败；code 为空时回落
-// upstream_error。ops 侧的错误类型保持 upstream_error 不变。message 由调用方
-// 负责脱敏。
-//
-// 容量降载码（server_is_overloaded / slow_down）不得原样写进 response.failed：
-// Codex 把它们判为致命错误并直接终止会话，所有写 response.failed 的路径都改写为
-// 可重试的 openAICapacityShedRetryableClientCode（见该常量注释）。
-func writeOpenAICompactSSEFailureWithCode(c *gin.Context, statusCode int, code, message string) {
-	switch strings.ToLower(strings.TrimSpace(code)) {
-	case "":
-		code = "upstream_error"
-	case "server_is_overloaded", "slow_down":
-		code = openAICapacityShedRetryableClientCode
-	}
-	writeOpenAICompactSSEFailureEvent(c, statusCode, "upstream_error", code, message)
-}
-
-func writeOpenAICompactSSEFailureEvent(c *gin.Context, statusCode int, opsErrType, code, message string) {
-	writeOpenAICompactSSEFailurePayload(c, statusCode, opsErrType, code, opsErrType, message, false)
-}
-
 func writeOpenAICompactSSERequestScopedFailureEvent(c *gin.Context, statusCode int, opsErrType, code, message string) {
 	writeOpenAICompactSSEFailurePayload(c, statusCode, opsErrType, code, opsErrType, message, true)
-}
-
-func writeOpenAICompactSSEFailureEventWithOptions(c *gin.Context, statusCode int, opsErrType, code, message string, requestScoped bool) {
-	writeOpenAICompactSSEFailurePayload(c, statusCode, opsErrType, code, opsErrType, message, requestScoped)
 }
 
 func writeOpenAICompactSSEFailurePayload(c *gin.Context, statusCode int, opsErrType, publicCode, publicType, message string, requestScoped bool) {

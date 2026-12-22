@@ -86,10 +86,6 @@ func kimiK31APIModelID(model string) string {
 	}
 }
 
-func isKimiK31Model(model string) bool {
-	return kimiK31APIModelID(model) != ""
-}
-
 // isOpenAIOAuthServableModel 判断「空 model_mapping 的 OpenAI OAuth 账号」能否
 // 服务请求模型。空映射默认仍是「允许」，仅排除明确属于其他厂商家族的模型
 // （deepseek-*/glm-*、以及 Kimi Code 官方 bare ID k3 / k3-256k 等）——这类
