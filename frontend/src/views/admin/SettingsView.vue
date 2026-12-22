@@ -12007,7 +12007,7 @@ async function saveSettings() {
     }
     rememberSecuritySwitches();
     if (updated.openai_oauth_scheduling_rate_multiplier === null) {
-      ;(form as unknown as Record<string, unknown>).openai_oauth_scheduling_rate_multiplier = null
+      (form as unknown as Record<string, unknown>).openai_oauth_scheduling_rate_multiplier = null
 
     }
     Object.assign(authSourceDefaults, buildAuthSourceDefaultsState(updated));
