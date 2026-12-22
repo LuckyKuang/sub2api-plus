@@ -240,7 +240,7 @@ func TestAutoResetRechecksOptInBeforeConsumption(t *testing.T) {
 		account.Extra[OpenAIAutoResetCreditEnabledExtraKey] = false
 		return newQuotaRedirectingFactory(srv)(proxy)
 	}
-	svc := NewOpenAIQuotaService(repo, nil, NewOpenAITokenProvider(repo, tokens, nil), factory, nil)
+	svc := NewOpenAIQuotaService(repo, nil, NewOpenAITokenProvider(repo, tokens, nil), factory)
 	_, err := svc.ResetCreditTargeted(withOpenAIAutoResetContext(t.Context()), account.ID, "credit-123", "redeem-456")
 	require.Zero(t, posts.Load())
 	require.Error(t, err)

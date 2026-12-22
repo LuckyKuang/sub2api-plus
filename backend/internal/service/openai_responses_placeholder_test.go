@@ -74,3 +74,19 @@ func TestOpenAIPlaceholderTools(t *testing.T) {
 		})
 	}
 }
+
+func newCodexMaxOutputTokensTestOAuthAccount() *Account {
+	return &Account{
+		ID:          6101,
+		Name:        "openai-codex-oauth",
+		Platform:    PlatformOpenAI,
+		Type:        AccountTypeOAuth,
+		Concurrency: 1,
+		Credentials: map[string]any{
+			"access_token":       "oauth-token",
+			"chatgpt_account_id": "chatgpt-acc",
+		},
+		Status:      StatusActive,
+		Schedulable: true,
+	}
+}

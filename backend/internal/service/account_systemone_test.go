@@ -3,7 +3,7 @@ package service
 import (
 	"testing"
 
-	"github.com/Wei-Shaw/sub2api/internal/pkg/typesafe"
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/typesafe"
 	"github.com/stretchr/testify/require"
 )
 

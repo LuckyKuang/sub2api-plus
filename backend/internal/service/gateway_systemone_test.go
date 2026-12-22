@@ -136,7 +136,7 @@ func TestForwardSystemOneAppliesRoleToEveryQuestion(t *testing.T) {
 	svc := newSystemOneTestService(upstream)
 	svc.SetPluginManager(newTestRequestInstructionManager(PlatformTypeSafe, AccountTypeAPIKey, "Deva role"))
 	account := &Account{ID: 7, Platform: PlatformTypeSafe, Type: AccountTypeAPIKey, Credentials: map[string]any{"api_key": "test"}}
-	_, err = svc.ForwardSystemOne(context.Background(), newSystemOneTestContext(), account, []byte(body))
+	_, err = svc.ForwardSystemOne(context.Background(), newSystemOneTestContext(), account, []byte(body), "jev-latest")
 	require.NoError(t, err)
 }
 

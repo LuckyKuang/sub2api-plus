@@ -112,7 +112,7 @@ func (s *GatewayService) ForwardSystemOne(ctx context.Context, c *gin.Context, a
 	if account.ProxyID != nil && account.Proxy != nil {
 		proxyURL = account.Proxy.URL()
 	}
-	SetOpsUpstreamModel(c, upstreamModel)
+	SetOpsUpstreamModel(c, mappedModel)
 	// Every provider-bound request resolves its credential owner's trusted
 	// identity through the same preparation boundary as the rest of the gateway;
 	// the native client deliberately renders no provider-specific headers.

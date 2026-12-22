@@ -208,7 +208,7 @@ func (s *OpenAIGatewayService) MergeGroupConfiguredCodexModels(
 		group.ModelAllowlist.Models,
 		group.ModelAllowlistEnabled(),
 		s.channelService.modelListingFilter(ctx, group.ID),
-		group.CodexModelsManifestConfig.KeepHiddenAutoModes,
+		false,
 	)
 	if err != nil {
 		return fmt.Errorf("merge group configured Codex models: %w", err)
@@ -1369,33 +1369,6 @@ func accountDeclaresImageInputModel(account *Account, upstreamModel string) bool
 		}
 	}
 	return false
-}
-
-// isClaudeCodexImageInputFallbackModel reports whether a mapped upstream model
-// name is an actual Claude model, rather than merely being routed through a
-// provider-qualified Anthropic-compatible endpoint. Account declarations and
-// synced metadata are checked before this fallback.
-func isClaudeCodexImageInputFallbackModel(modelID string) bool {
-	normalized := strings.ToLower(strings.TrimSpace(modelID))
-	for {
-		previous := normalized
-		for _, prefix := range []string{"models/", "anthropic/", "claude/", "anthropic."} {
-			if strings.HasPrefix(normalized, prefix) {
-				normalized = normalized[len(prefix):]
-				break
-			}
-		}
-		for _, prefix := range bedrockCrossRegionPrefixes {
-			if strings.HasPrefix(normalized, prefix) {
-				normalized = normalized[len(prefix):]
-				break
-			}
-		}
-		if normalized == previous {
-			break
-		}
-	}
-	return strings.HasPrefix(normalized, "claude-")
 }
 
 // The MiniMax Codex catalog declares text and image input. Infer this only
@@ -3086,20 +3059,4 @@ func (d configuredCodexModelDescriptor) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 	return json.Marshal(fields)
-}
-
-const ImageInputModelsExtraKey = "image_input_models"
-
-func accountDeclaresImageInputModel(account *Account, upstreamModel string) bool {
-	model := strings.TrimSpace(upstreamModel)
-	if account == nil || account.Extra == nil || model == "" {
-		return false
-	}
-	declared, _ := account.Extra[ImageInputModelsExtraKey].([]any)
-	for _, value := range declared {
-		if name, ok := value.(string); ok && strings.EqualFold(strings.TrimSpace(name), model) {
-			return true
-		}
-	}
-	return false
 }
