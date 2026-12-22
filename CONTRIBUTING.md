@@ -131,11 +131,14 @@ Provider identity tests additionally follow the
 
 ## Development Checks
 
-During the React migration, `frontend/` remains the Vue production tree and
-`frontend-react/` is the candidate. Candidate install, lint, typecheck, test,
-build, E2E and layout commands are maintained in
-[`docs/FRONTEND_TESTING.md`](docs/FRONTEND_TESTING.md); the Vue-specific component
-guidance below continues to govern the production tree until cutover.
+During the temporary dual-SPA migration, `frontend/` (Vue) and
+`frontend-react/` (React) are both production trees. Both must pass their
+maintained install, lint, typecheck, test, build, E2E and layout commands in
+[`docs/FRONTEND_TESTING.md`](docs/FRONTEND_TESTING.md). Production builds emit
+separate embedded namespaces; the backend selects one SPA per browser from the
+administrator override cookie, the global default, then Vue. The Vue-specific
+component guidance below continues to govern the Vue tree, while React follows
+the shared contracts and its migrated component primitives.
 
 Selection dropdowns use `frontend/src/components/common/Select.vue` and the shared
 panel in `SearchableSelect.vue` for both closed and expanded appearance. Do not

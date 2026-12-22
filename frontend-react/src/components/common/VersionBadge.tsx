@@ -6,6 +6,7 @@ import { performUpdate, restartService, getRollbackVersions, rollback as rollbac
 import { useClipboard } from '@/composables/useClipboard'
 import { normalizeDisplayVersion, toDockerImageTag } from '@/utils/version'
 import { Icon } from './Icon'
+import { FrontendSwitcher } from './FrontendSwitcher'
 
 const GITHUB_REPO = 'luckykuang/sub2api-plus'
 // GHCR tags carry no "v" prefix and replace SemVer build metadata's + with -.
@@ -426,6 +427,7 @@ export function VersionBadge() {
           <Icon name="refresh" size="sm" strokeWidth={2} className={loading ? 'animate-spin' : ''} />
         </button>
       </div>
+      <FrontendSwitcher />
       <div className="p-4">
         {loading ? <div className="flex items-center justify-center py-6"><Spinner className="h-6 w-6 animate-spin text-primary-500" /></div> : content()}
       </div>

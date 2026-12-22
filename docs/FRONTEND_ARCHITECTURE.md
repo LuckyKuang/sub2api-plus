@@ -7,10 +7,20 @@ existing Go `embed.FS` delivery contract, public-config injection, CSP nonce,
 ETag, SPA fallback and hashed-asset caching. React Router owns client routing;
 TanStack Query owns server state; Zustand owns cross-page client state.
 
-During migration, `frontend/` remains the Vue production tree and
-`frontend-react/` is the candidate. The candidate must not import Vue runtime,
-Vue Router, Pinia, Vue I18n or Vue SFC files. After acceptance, React moves to
-`frontend/` and the Vue tree is removed.
+During the temporary dual-SPA migration, `frontend/` (Vue) and
+`frontend-react/` (React) are both production trees. Production builds emit
+`backend/internal/web/dist/vue` and `backend/internal/web/dist/react`, with
+Vite bases `/__frontend/vue/` and `/__frontend/react/`. Both routers keep `/` as
+the history base, so public and business URLs do not change. The candidate must
+not import Vue runtime, Vue Router, Pinia, Vue I18n or Vue SFC files. After
+acceptance, React moves to `frontend/` and the Vue tree is removed.
+
+`FrontendServer` owns one filesystem, HTML template and HTML cache per flavor.
+It selects the request template in this order: a valid `sub2api_frontend`
+cookie whose variant exists, the persisted `frontend_default` setting whose
+variant exists, then Vue. HTML responses carry `X-Frontend-Flavor` and
+`Vary: Cookie`. Namespaced assets are served only from their owning variant;
+missing assets return 404 instead of falling through to the other SPA.
 
 Forms are implemented as React components. Much of the candidate was ported
 from Vue templates and currently uses the local compatibility layer in
@@ -56,11 +66,19 @@ class and persist the choice. `utils/consoleAppearanceApply.ts` supplies both
 palettes, card and mask opacity, and enables the configured background only
 after the current image loads. Settings changes refresh the shared public state.
 
-For a separate static preview, serve the React entry on `/setup` and proxy
-`/setup/status` and other setup API subpaths to the backend alongside `/api/`
-and `/v1/`. Proxying the page itself returns the embedded Vue entry, whose
-asset paths do not belong to the React build. Keep the HTML uncached and
-return 404 for missing hashed assets.
+Administrators select the personal override or global default from the
+VersionBadge dropdown. `GET /api/v1/admin/settings/frontend` returns the
+current selection, `POST /api/v1/admin/settings/frontend/preference` sets or
+clears the browser cookie, and `PUT /api/v1/admin/settings/frontend/default`
+updates the persisted default. Cookie writes are HttpOnly, SameSite=Lax,
+Path=/, and Secure on HTTPS. A personal override affects only that browser;
+clearing it resumes the global default.
+
+For a separate static preview, each development server still uses `/` as its
+base and proxies API calls to the backend. Production HTML references only
+`/__frontend/<flavor>/` assets. Root static resources selected by cookie also
+carry `Vary: Cookie`; HTML remains uncached and missing hashed assets return
+404.
 
 ## Layers
 

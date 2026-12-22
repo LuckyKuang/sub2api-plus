@@ -35,14 +35,15 @@ function publicSettings(backendUrl: string): Plugin {
   }
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const backendUrl = env.VITE_DEV_PROXY_TARGET || 'http://localhost:8080'
   return {
+    base: command === 'build' ? '/__frontend/react/' : '/',
     plugins: [react(), publicSettings(backendUrl)],
     resolve: { alias: { '@': resolve(__dirname, 'src') } },
     build: {
-      outDir: 'dist',
+      outDir: '../backend/internal/web/dist/react',
       emptyOutDir: true,
       rollupOptions: { output: { manualChunks(id) {
         if (!id.includes('node_modules')) return

@@ -15,8 +15,10 @@ gate or branch-metadata gate must succeed before preparation completes or
 the source plan is uploaded. Builds depend on that successful job; provenance
 failure or cancellation cannot start a build or authorize publication.
 
-The frontend builds once. Five independent runners compile Linux amd64/arm64,
-Darwin amd64/arm64 and Windows amd64 using GoReleaser OSS snapshot builds.
+Current dual-SPA sources build both frontend bundles once in the shared
+frontend job; historical Vue-only sources still build their single bundle. Five
+independent runners compile Linux amd64/arm64, Darwin amd64/arm64 and Windows
+amd64 using GoReleaser OSS snapshot builds.
 Linux arm64 runners own arm64 targets. The target set and packaging flags come
 from the selected source's `.goreleaser.yaml`. Each archive has a manifest bound
 to the captured SHA, version, date, target, name and SHA256. Producers verify HEAD;

@@ -45,6 +45,30 @@ export interface UpdateResult {
   need_restart: boolean
 }
 
+export type FrontendFlavor = 'vue' | 'react'
+
+export interface FrontendSelection {
+  default_frontend: FrontendFlavor
+  override_frontend: FrontendFlavor | ''
+  effective_frontend: FrontendFlavor
+  available_frontends: FrontendFlavor[]
+}
+
+export async function getFrontendSelection(): Promise<FrontendSelection> {
+  const { data } = await apiClient.get<FrontendSelection>('/admin/settings/frontend')
+  return data
+}
+
+export async function setFrontendPreference(frontend: FrontendFlavor | 'default'): Promise<FrontendSelection> {
+  const { data } = await apiClient.post<FrontendSelection>('/admin/settings/frontend/preference', { frontend })
+  return data
+}
+
+export async function setFrontendDefault(frontend: FrontendFlavor): Promise<FrontendSelection> {
+  const { data } = await apiClient.put<FrontendSelection>('/admin/settings/frontend/default', { frontend })
+  return data
+}
+
 export interface RollbackVersionInfo {
   version: string
   published_at: string
@@ -107,7 +131,10 @@ export const systemAPI = {
   performUpdate,
   getRollbackVersions,
   rollback,
-  restartService
+  restartService,
+  getFrontendSelection,
+  setFrontendPreference,
+  setFrontendDefault
 }
 
 export default systemAPI

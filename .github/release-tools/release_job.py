@@ -148,6 +148,14 @@ def package(plan, dry_run):
     Path('.release-output/report.json').write_text(json.dumps(report, indent=2) + '\n')
 
 
+def build_frontends():
+    run('pnpm', '--dir', 'frontend', 'install', '--frozen-lockfile')
+    run('pnpm', '--dir', 'frontend', 'run', 'build')
+    if Path('frontend-react/package.json').is_file():
+        run('pnpm', '--dir', 'frontend-react', 'install', '--frozen-lockfile')
+        run('pnpm', '--dir', 'frontend-react', 'run', 'build')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('verify', 'frontend', 'binary', 'package'))
@@ -161,8 +169,7 @@ def main():
     if args.action == 'verify':
         verify(plan, args.strict)
     elif args.action == 'frontend':
-        run('pnpm', '--dir', 'frontend', 'install', '--frozen-lockfile')
-        run('pnpm', '--dir', 'frontend', 'run', 'build')
+        build_frontends()
     elif args.action == 'binary':
         build_binary(plan, args)
     else:

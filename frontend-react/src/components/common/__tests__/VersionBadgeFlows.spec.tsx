@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth'
 
 const api = vi.hoisted(() => ({ checkUpdates: vi.fn(), performUpdate: vi.fn(), restartService: vi.fn(), getRollbackVersions: vi.fn(), rollback: vi.fn() }))
 vi.mock('@/api/admin/system', () => ({ ...api, default: api }))
+vi.mock('../FrontendSwitcher', () => ({ FrontendSwitcher: () => null }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { version?: string }) => options?.version ? `${key}:${options.version}` : key }) }))
 
 const base = { current_version: '1.2.3', latest_version: '1.2.4', has_update: false, build_type: 'release' }

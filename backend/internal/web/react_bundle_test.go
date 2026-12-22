@@ -9,18 +9,18 @@ import (
 )
 
 func TestReactProductionBundleContract(t *testing.T) {
-	index, err := fs.ReadFile(frontendFS, "dist/index.html")
+	index, err := fs.ReadFile(frontendFS, "dist/react/index.html")
 	if err != nil {
 		t.Fatalf("read embedded index: %v", err)
 	}
-	for _, required := range []string{`<div id="app"></div>`, `/assets/`, `</head>`} {
+	for _, required := range []string{`<div id="app"></div>`, `/__frontend/react/`, `</head>`} {
 		if !strings.Contains(string(index), required) {
 			t.Errorf("React index missing %q", required)
 		}
 	}
 
 	var scripts int
-	err = fs.WalkDir(frontendFS, "dist/assets", func(path string, entry fs.DirEntry, walkErr error) error {
+	err = fs.WalkDir(frontendFS, "dist/react/assets", func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}

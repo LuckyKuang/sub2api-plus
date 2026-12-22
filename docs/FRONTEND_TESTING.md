@@ -28,11 +28,11 @@ One-shot containers and writable snapshots are removed after every attempt;
 only the deterministic current validation image and dependency-cache generation
 are retained.
 
-## Candidate commands
+## Frontend commands
 
-The `frontend-react/` package provides the same unit, coverage, browser and
-layout scripts as the Vue tree. Run these only inside the validation container
-after a frozen install:
+The temporary dual-SPA mode keeps both `frontend/` and `frontend-react/` as
+production packages. Each provides its own unit, coverage, browser and layout
+scripts. Run these only inside the validation container after a frozen install:
 
 ```bash
 pnpm --dir frontend install --frozen-lockfile --config.confirmModulesPurge=false
@@ -96,8 +96,10 @@ evidence and gaps.
 For local side-by-side acceptance, both frontends must point to the **same**
 backend. The local React static server forwards API and setup calls to the
 Vue backend. Use the two container origins, not the validation container's
-loopback interface. Keep the backend and database running throughout the
-comparison. From the repository root in the validation container:
+loopback interface. Production dual-SPA acceptance may instead use two browser
+profiles on the same origin with different `sub2api_frontend` cookies. Keep the
+backend and database running throughout the comparison. From the repository
+root in the validation container:
 
 ```bash
 node frontend-react/scripts/comparePublicBackend.mjs http://sub2api-vue:8080 http://sub2api-react
@@ -113,11 +115,11 @@ are counted separately because blocked callbacks and third-party resources
 cannot establish an end-to-end result. An unavailable or different backend
 stops comparison before rendering. This is not a pixel comparison.
 
-Protected pages require independent normal sign-in on both origins with the
-same test account, scope, filters and time range. Do not copy login state
-between origins. Live counters can change between reads; record that separately
-from presentation differences. Never substitute the fixtures below for this
-acceptance step.
+Protected pages require independent normal sign-in on both origins or cookie
+profiles with the same test account, scope, filters and time range. Do not copy
+login state between origins or profiles. Live counters can change between reads;
+record that separately from presentation differences. Never substitute the
+fixtures below for this acceptance step.
 
 ## Route appearance smoke check
 

@@ -77,13 +77,14 @@ function injectPublicSettings(backendUrl: string): Plugin {
   }
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
   // 加载环境变量
   const env = loadEnv(mode, process.cwd(), '')
   const backendUrl = env.VITE_DEV_PROXY_TARGET || 'http://localhost:8080'
   const devPort = Number(env.VITE_DEV_PORT || 3000)
 
   return {
+    base: command === 'build' ? '/__frontend/vue/' : '/',
     plugins: [
       vue(),
       checker({
@@ -99,7 +100,7 @@ export default defineConfig(({ mode }) => {
     }
   },
   build: {
-    outDir: '../backend/internal/web/dist',
+    outDir: '../backend/internal/web/dist/vue',
     emptyOutDir: true,
     rollupOptions: {
       output: {

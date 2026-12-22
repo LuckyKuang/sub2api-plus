@@ -6,6 +6,7 @@ import { VersionBadge } from '../VersionBadge'
 
 const api = vi.hoisted(() => ({ checkUpdates: vi.fn(), performUpdate: vi.fn(), restartService: vi.fn(), getRollbackVersions: vi.fn(), rollback: vi.fn() }))
 vi.mock('@/api/admin/system', () => ({ ...api, default: api }))
+vi.mock('../FrontendSwitcher', () => ({ FrontendSwitcher: () => null }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
 // Only administrators should fetch, refresh or act on a version. A loss of

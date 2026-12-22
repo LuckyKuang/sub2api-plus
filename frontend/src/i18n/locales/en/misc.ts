@@ -21,6 +21,21 @@ export default {
   // Version Badge
   version: {
     currentVersion: 'Current Version',
+    frontend: {
+      title: 'Frontend interface',
+      personal: 'Browser override',
+      followDefault: 'Follow default',
+      globalDefault: 'Global default',
+      vue: 'Vue',
+      react: 'React',
+      loading: 'Loading frontend selection...',
+      loadFailed: 'Failed to load frontend selection',
+      saveFailed: 'Failed to save frontend selection',
+      switchConfirmTitle: 'Switch frontend?',
+      switchConfirmMessage: 'Switching reloads the page and discards unsaved changes.',
+      globalConfirmTitle: 'Change global default frontend?',
+      globalConfirmMessage: 'This changes the default for every browser without a personal override.'
+    },
     latestVersion: 'Latest Version',
     upToDate: "You're running the latest version.",
     updateAvailable: 'A new version is available!',

@@ -171,6 +171,33 @@ class OciTests(unittest.TestCase):
                     oci.inspect_image(path, context, 'arm64', PLAN, 'owner/repo')
 
 
+class FrontendBuildTests(unittest.TestCase):
+    def test_builds_react_only_when_the_selected_source_contains_it(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        previous = Path.cwd()
+        self.addCleanup(os.chdir, previous)
+        os.chdir(temporary.name)
+
+        with patch.object(worker, 'run') as run:
+            worker.build_frontends()
+            self.assertEqual([call.args for call in run.call_args_list], [
+                ('pnpm', '--dir', 'frontend', 'install', '--frozen-lockfile'),
+                ('pnpm', '--dir', 'frontend', 'run', 'build'),
+            ])
+
+        Path('frontend-react').mkdir()
+        Path('frontend-react/package.json').write_text('{}')
+        with patch.object(worker, 'run') as run:
+            worker.build_frontends()
+            self.assertEqual([call.args for call in run.call_args_list], [
+                ('pnpm', '--dir', 'frontend', 'install', '--frozen-lockfile'),
+                ('pnpm', '--dir', 'frontend', 'run', 'build'),
+                ('pnpm', '--dir', 'frontend-react', 'install', '--frozen-lockfile'),
+                ('pnpm', '--dir', 'frontend-react', 'run', 'build'),
+            ])
+
+
 class WorkflowTests(unittest.TestCase):
     def test_preparation_verifies_the_selected_mode_before_exposing_the_plan(self):
         # Contract: preparation owns provenance; a failed gate cannot leave a
@@ -256,12 +283,17 @@ class WorkflowTests(unittest.TestCase):
                         if s.get('uses', '').endswith('/actions/release-source'))
             self.assertTrue(step['with']['lane'].startswith('release-'))
         cache_action = yaml.safe_load((ROOT / '.github/actions/prepare-validation/action.yml').read_text())
-        cache = next(s for s in cache_action['runs']['steps']
-                     if s.get('name') == 'Restore current dependency generation')['with']
+        cache_steps = {step.get('name'): step for step in cache_action['runs']['steps']}
         prefix = ('validation-deps-${{ runner.os }}-${{ runner.arch }}-${{ inputs.lane }}-'
-                  '${{ steps.identity.outputs.cache_generation }}-')
-        self.assertEqual(cache['key'], prefix + '${{ github.sha }}')
-        self.assertEqual(cache['restore-keys'].strip(), prefix)
+                  '${{ steps.identity.outputs.cache_generation }}-'
+                  '${{ steps.identity.outputs.frontend_react_cache_generation }}-')
+        for name, flavor in (('Restore current dependency generation', 'vue'),
+                             ('Restore candidate dependency generation', 'react')):
+            cache = cache_steps[name]['with']
+            self.assertEqual(cache['key'], prefix + flavor + '-${{ github.sha }}')
+            self.assertEqual(cache['restore-keys'].strip(), prefix + flavor + '-')
+        self.assertIn("frontend_react_cache_generation != ''",
+                      cache_steps['Restore candidate dependency generation']['if'])
 
     def test_historical_checkout_preserves_the_executing_action_and_post_hooks(self):
         # Git checkout removes tracked actions absent from older tags. Execute
