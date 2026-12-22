@@ -131,6 +131,8 @@ const dropdownPosition = ref<{ top: number; left: number } | null>(null)
 const dropdownRef = ref<HTMLElement | null>(null)
 const scrollContainerRef = ref<HTMLElement | null>(null)
 const groupButtonRefs = ref<Map<number, HTMLElement>>(new Map())
+let loadGeneration = 0
+let groupsGeneration = 0
 
 const selectedKeyForGroup = computed(() => {
   if (groupSelectorKeyId.value === null) return null
@@ -145,34 +147,47 @@ const setGroupButtonRef = (keyId: number, el: Element | ComponentPublicInstance 
   }
 }
 
-watch(() => props.show, (v) => {
-  if (v && props.user) {
-    load()
-    loadGroups()
-  } else {
-    closeGroupSelector()
+watch(
+  () => [props.show, props.user?.id] as const,
+  ([v]) => {
+    if (v && props.user) {
+      load()
+      loadGroups()
+    } else {
+      loadGeneration++
+      groupsGeneration++
+      closeGroupSelector()
+    }
   }
-})
+)
 
 const load = async () => {
   if (!props.user) return
+  const generation = ++loadGeneration
+  const userId = props.user.id
   loading.value = true
   groupButtonRefs.value.clear()
+  updatingKeyIds.value.clear()
   try {
-    const res = await adminAPI.users.getUserApiKeys(props.user.id)
+    const res = await adminAPI.users.getUserApiKeys(userId)
+    if (generation !== loadGeneration || userId !== props.user?.id) return
     apiKeys.value = res.items || []
   } catch (error) {
+    if (generation !== loadGeneration || userId !== props.user?.id) return
     console.error('Failed to load API keys:', error)
   } finally {
-    loading.value = false
+    if (generation === loadGeneration) loading.value = false
   }
 }
 
 const loadGroups = async () => {
+  const generation = ++groupsGeneration
   try {
     const groups = await adminAPI.groups.getAll()
+    if (generation !== groupsGeneration) return
     allGroups.value = groups
   } catch (error) {
+    if (generation !== groupsGeneration) return
     console.error('Failed to load groups:', error)
   }
 }
@@ -208,8 +223,11 @@ const changeGroup = async (key: AdminAPIKeySummary, newGroupId: number | null) =
   if (updatingKeyIds.value.has(key.id) || key.group_id === newGroupId || (!key.group_id && newGroupId === null)) return
 
   updatingKeyIds.value.add(key.id)
+  const generation = loadGeneration
+  const userId = props.user?.id
   try {
     const result = await adminAPI.apiKeys.updateApiKeyGroup(key.id, newGroupId)
+    if (generation !== loadGeneration || userId !== props.user?.id) return
     // Update local data
     const idx = apiKeys.value.findIndex((k) => k.id === key.id)
     if (idx !== -1) {
@@ -221,9 +239,10 @@ const changeGroup = async (key: AdminAPIKeySummary, newGroupId: number | null) =
       appStore.showSuccess(t('admin.users.groupChangedSuccess'))
     }
   } catch (error: any) {
+    if (generation !== loadGeneration || userId !== props.user?.id) return
     appStore.showError(error?.message || t('admin.users.groupChangeFailed'))
   } finally {
-    updatingKeyIds.value.delete(key.id)
+    if (generation === loadGeneration) updatingKeyIds.value.delete(key.id)
   }
 }
 

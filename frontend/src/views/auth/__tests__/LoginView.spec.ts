@@ -2,10 +2,12 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import LoginView from '@/views/auth/LoginView.vue'
 
-const { getPublicSettingsMock, pushMock, loginMock, showErrorMock } = vi.hoisted(() => ({
+const { getPublicSettingsMock, pushMock, loginMock, login2FAMock, isTotp2FARequiredMock, showErrorMock } = vi.hoisted(() => ({
   getPublicSettingsMock: vi.fn(),
   pushMock: vi.fn(),
   loginMock: vi.fn(),
+  login2FAMock: vi.fn(),
+  isTotp2FARequiredMock: vi.fn(),
   showErrorMock: vi.fn()
 }))
 
@@ -54,7 +56,7 @@ vi.mock('@/stores', () => ({
   useAuthStore: () => ({
     login: loginMock,
     loginWithPasskey: vi.fn(),
-    login2FA: vi.fn()
+    login2FA: login2FAMock
   }),
   useAppStore: () => ({
     showError: showErrorMock,
@@ -66,7 +68,7 @@ vi.mock('@/stores', () => ({
 vi.mock('@/api/auth', () => ({
   buildOAuthLoginStartURL: vi.fn(),
   getPublicSettings: (...args: unknown[]) => getPublicSettingsMock(...args),
-  isTotp2FARequired: vi.fn(() => false),
+  isTotp2FARequired: isTotp2FARequiredMock,
   isWeChatWebOAuthEnabled: vi.fn(() => false),
   startOAuthLogin: vi.fn()
 }))
@@ -83,7 +85,12 @@ function mountLogin() {
         LoginAgreementPrompt: true,
         OidcOAuthSection: true,
         RouterLink: { template: '<a><slot /></a>' },
-        TotpLoginModal: true,
+        TotpLoginModal: {
+          name: 'TotpLoginModal',
+          props: ['tempToken', 'userEmailMasked'],
+          template: '<div />',
+          methods: { setVerifying: vi.fn(), setError: vi.fn() },
+        },
         TurnstileWidget: true,
         WechatOAuthSection: true,
         transition: false
@@ -97,6 +104,8 @@ describe('LoginView', () => {
     getPublicSettingsMock.mockReset()
     pushMock.mockReset()
     loginMock.mockReset().mockResolvedValue({})
+    login2FAMock.mockReset().mockResolvedValue({})
+    isTotp2FARequiredMock.mockReset().mockReturnValue(false)
     showErrorMock.mockReset()
     getPublicSettingsMock.mockResolvedValue(publicSettings)
   })
@@ -129,6 +138,42 @@ describe('LoginView', () => {
       expect(loginMock).toHaveBeenCalledOnce()
       expect(pushMock).not.toHaveBeenCalled()
       expect(showErrorMock).toHaveBeenCalledWith('Invalid credentials')
+    } finally { wrapper.unmount() }
+  })
+
+  it('completes or cancels a two-factor challenge without bypassing verification', async () => {
+    loginMock.mockResolvedValueOnce({ temp_token: 'temporary-token', user_email_masked: 'o***@example.com' })
+    isTotp2FARequiredMock.mockReturnValueOnce(true)
+    const wrapper = mountLogin()
+    try {
+      await flushPromises()
+      await wrapper.get('#email').setValue('owner@example.com')
+      await wrapper.get('#password').setValue('secret-123')
+      await wrapper.get('form').trigger('submit')
+      await flushPromises()
+
+      const modal = wrapper.getComponent({ name: 'TotpLoginModal' })
+      expect(modal.exists()).toBe(true)
+      expect(modal.props('tempToken')).toBe('temporary-token')
+      expect(modal.props('userEmailMasked')).toBe('o***@example.com')
+      expect(login2FAMock).not.toHaveBeenCalled()
+      expect(pushMock).not.toHaveBeenCalled()
+
+      modal.vm.$emit('cancel')
+      await flushPromises()
+      expect(wrapper.findComponent({ name: 'TotpLoginModal' }).exists()).toBe(false)
+      expect(login2FAMock).not.toHaveBeenCalled()
+      expect(pushMock).not.toHaveBeenCalled()
+
+      loginMock.mockResolvedValueOnce({ temp_token: 'second-token', user_email_masked: 'o***@example.com' })
+      isTotp2FARequiredMock.mockReturnValueOnce(true)
+      await wrapper.get('form').trigger('submit')
+      await flushPromises()
+      wrapper.getComponent({ name: 'TotpLoginModal' }).vm.$emit('verify', '123456')
+      await flushPromises()
+      expect(login2FAMock).toHaveBeenCalledWith('second-token', '123456')
+      expect(wrapper.findComponent({ name: 'TotpLoginModal' }).exists()).toBe(false)
+      expect(pushMock).toHaveBeenCalledWith('/dashboard')
     } finally { wrapper.unmount() }
   })
 

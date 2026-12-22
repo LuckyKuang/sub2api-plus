@@ -1,0 +1,138 @@
+/* Shared rich-text styles for announcement popup and bell detail content.
+   Selectors are asserted verbatim by AnnouncementPopup.spec.ts, so only the
+   declarations may change. Values come from the shared warm-neutral tokens. */
+.markdown-body {
+  @apply text-[15px] leading-[1.75];
+  color: var(--surface-muted);
+}
+
+.markdown-body h1 {
+  @apply mb-6 mt-8 pb-3 text-3xl font-bold;
+  color: var(--surface-text);
+  border-bottom: 1px solid var(--surface-edge);
+}
+
+.markdown-body h2 {
+  @apply mb-4 mt-7 pb-2 text-2xl font-bold;
+  color: var(--surface-text);
+  border-bottom: 1px solid var(--surface-edge);
+}
+
+.markdown-body h3 {
+  @apply mb-3 mt-6 text-xl font-semibold;
+  color: var(--surface-text);
+}
+
+.markdown-body h4 {
+  @apply mb-2 mt-5 text-lg font-semibold;
+  color: var(--surface-text);
+}
+
+.markdown-body p {
+  @apply mb-4 leading-relaxed;
+}
+
+.markdown-body a {
+  @apply font-medium underline decoration-2 underline-offset-2 transition-all;
+  color: var(--console-accent-readable);
+  text-decoration-color: color-mix(in srgb, var(--console-accent-readable) 30%, transparent);
+}
+
+.markdown-body ul,
+.markdown-body ol {
+  @apply mb-4 ml-6 space-y-2;
+}
+
+.markdown-body ul {
+  @apply list-disc;
+}
+
+.markdown-body ol {
+  @apply list-decimal;
+}
+
+.markdown-body li {
+  @apply pl-2 leading-relaxed;
+}
+
+.markdown-body li::marker {
+  color: var(--surface-muted);
+}
+
+.markdown-body blockquote {
+  @apply relative my-5 py-3 pl-5 pr-4 italic;
+  color: var(--surface-muted);
+  border-left: 4px solid var(--surface-edge);
+  background-color: var(--surface-soft);
+}
+
+.markdown-body code {
+  @apply rounded-lg px-2 py-1 font-mono text-[13px];
+  color: var(--surface-text);
+  background-color: var(--surface-soft);
+}
+
+.markdown-body pre {
+  @apply my-5 overflow-x-auto rounded-xl p-5;
+  border: 1px solid var(--surface-edge);
+  background-color: var(--surface-soft);
+}
+
+.markdown-body pre code {
+  @apply bg-transparent p-0 text-[13px];
+  color: var(--surface-text);
+}
+
+.markdown-body hr {
+  @apply my-8 border-0 border-t-2;
+  border-color: var(--surface-edge);
+}
+
+.markdown-body table {
+  @apply mb-5 w-full overflow-hidden rounded-lg;
+  border: 1px solid var(--surface-edge);
+}
+
+.markdown-body th,
+.markdown-body td {
+  @apply border-b border-r px-4 py-3 text-left;
+  border-color: var(--surface-edge);
+}
+
+.markdown-body th:last-child,
+.markdown-body td:last-child {
+  @apply border-r-0;
+}
+
+.markdown-body tr:last-child td {
+  @apply border-b-0;
+}
+
+.markdown-body th {
+  @apply font-semibold;
+  color: var(--surface-text);
+  background-color: var(--surface-soft);
+}
+
+.markdown-body tbody tr {
+  @apply transition-colors;
+}
+.markdown-body tbody tr:hover {
+  background-color: var(--surface-hover);
+}
+
+.markdown-body img {
+  @apply my-5 max-w-full rounded-xl;
+  border: 1px solid var(--surface-edge);
+  box-shadow: var(--surface-shadow);
+}
+
+.markdown-body strong {
+  @apply font-semibold;
+  color: var(--surface-text);
+}
+
+.markdown-body em {
+  @apply italic;
+  color: var(--surface-muted);
+}

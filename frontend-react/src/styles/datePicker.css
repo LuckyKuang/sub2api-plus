@@ -1,0 +1,185 @@
+.date-time-picker { position: relative; min-width: 0; }
+.date-time-picker.input { border: 0; background: transparent; display: flex; align-items: center; padding: 0; }
+.date-time-picker:focus-within { border-color: rgb(var(--console-accent-500, 20 184 166)); box-shadow: 0 0 0 2px rgb(var(--console-accent-500, 20 184 166) / 30%); }
+.date-time-picker-disabled { opacity: 0.6; cursor: not-allowed; }
+.date-time-value-proxy { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; overflow: hidden; }
+.date-time-trigger-empty { color: var(--surface-muted); }
+.date-time-trigger[aria-readonly=true] { cursor: default; }
+.date-time-panel.surface-panel { position: fixed; z-index: 100000030; width: 352px; max-width: calc(100vw - 24px); overflow: auto; overscroll-behavior: contain; padding: 16px; border: 1px solid var(--surface-edge); border-radius: var(--surface-radius) !important; box-shadow: var(--surface-shadow) !important; }
+.date-time-month-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.date-time-month-label { font-size: 14px; font-weight: 600; }
+.date-time-icon-button { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: var(--surface-radius-item); }
+.date-time-weekdays, .date-time-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.date-time-week { display: contents; }
+.date-time-weekdays { margin-bottom: 6px; text-align: center; font-size: 11px; color: var(--surface-muted); }
+.date-time-day { min-width: 0; height: 36px; border: 1px solid transparent; border-radius: var(--surface-radius-item); font-size: 13px; font-variant-numeric: tabular-nums; }
+.date-time-day-outside { color: var(--surface-muted); opacity: 0.65; }
+.date-time-day-today { border-color: var(--surface-edge); }
+.date-time-day-selected { color: var(--console-accent-readable, var(--surface-text)); background: rgb(var(--console-accent-500, 20 184 166)); border-color: rgb(var(--console-accent-500, 20 184 166)); opacity: 1; }
+.date-time-panel button:not(:disabled):hover { background-color: var(--surface-hover); }
+.date-time-panel .date-time-day-selected:not(:disabled):hover { background-color: rgb(var(--console-accent-400, 45 212 191)); }
+.date-time-panel button:disabled { cursor: not-allowed; opacity: 0.35; }
+.date-time-panel :is(button, input):focus-visible { outline: 2px solid rgb(var(--console-accent-500, 20 184 166) / 60%); outline-offset: 1px; }
+.date-time-clock { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 12px; padding: 12px; border: 1px solid var(--surface-edge); border-radius: var(--surface-radius-card); background: var(--surface-soft); }
+.date-time-clock:first-child { margin-top: 0; }
+.date-time-clock-part { flex: 1 0 90px; min-width: 0; text-align: center; }
+.date-time-clock-part label { display: block; margin-bottom: 6px; font-size: 11px; color: var(--surface-muted); }
+.date-time-stepper { display: flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--surface-edge); border-radius: var(--surface-radius-control); background: var(--surface-field); }
+.date-time-stepper button { display: flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 30px; border-radius: var(--surface-radius-control); }
+.date-time-stepper input { width: 100%; min-width: 0; border: 0; padding: 4px 0; background: transparent; color: var(--surface-text); text-align: center; font-size: 16px; font-variant-numeric: tabular-nums; }
+.date-time-actions { display: flex; justify-content: flex-end; align-items: center; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--surface-edge); }
+.date-time-actions .btn { padding-inline: 10px; }
+.date-time-clear { margin-right: auto; }
+.date-time-validation { margin-top: 8px; font-size: 12px; color: #dc2626; }
+.dark .date-time-validation { color: #fca5a5; }
+
+.date-picker-trigger {
+  @apply flex items-center gap-1.5;
+  @apply min-w-0 text-[13px];
+  min-height: var(--control-height);
+  padding: 5px 10px;
+  line-height: 18px;
+  border-radius: var(--surface-radius-control);
+  background-color: var(--surface-field);
+  @apply border border-[var(--surface-edge)];
+  color: var(--surface-muted);
+  @apply transition-all duration-200;
+  @apply focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30;
+  @apply hover:border-[var(--surface-edge)] dark:hover:border-dark-500;
+  @apply cursor-pointer;
+}
+
+.date-picker-trigger-open {
+  @apply border-primary-500 ring-2 ring-primary-500/30;
+}
+
+.date-picker-icon {
+  color: var(--surface-muted);
+}
+
+.date-picker-value {
+  @apply min-w-0 font-medium;
+  overflow-wrap: anywhere;
+}
+
+.date-picker-chevron {
+  color: var(--surface-muted);
+}
+
+.date-picker-dropdown {
+  position: fixed;
+  z-index: 100000020;
+  background-color: var(--surface-panel);
+  border-radius: var(--surface-radius-panel);
+  @apply border border-[var(--surface-edge)];
+  @apply shadow-lg shadow-black/10 dark:shadow-black/30;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  width: 296px;
+  max-width: calc(100vw - 20px);
+}
+
+.date-picker-presets {
+  @apply grid grid-cols-2 gap-1 p-1.5;
+}
+
+.date-picker-preset {
+  @apply px-2.5 py-1 text-xs font-medium;
+  border-radius: var(--surface-radius-item);
+  color: var(--surface-muted);
+
+  @apply transition-colors duration-150;
+}
+
+.date-picker-preset-active {
+  @apply bg-primary-100/[0.15] dark:bg-primary-900/30;
+  @apply text-primary-700 dark:text-primary-300;
+}
+
+.date-picker-divider {
+  @apply border-t border-[var(--surface-edge)];
+}
+
+.date-picker-custom {
+  @apply flex items-end gap-1.5 p-2.5;
+}
+
+.date-picker-field {
+  @apply min-w-0 flex-1;
+}
+
+.date-picker-label {
+  @apply mb-1 block text-xs font-medium;
+  color: var(--surface-muted);
+}
+
+
+.date-picker-separator {
+  @apply flex items-center justify-center pb-1;
+}
+
+.date-picker-actions {
+  @apply flex justify-end p-2 pt-0;
+}
+
+.date-picker-container .date-picker-trigger { background-color: var(--surface-field); }
+.date-picker-dropdown .date-picker-apply {
+  @apply px-3 py-1 text-[13px] font-medium;
+  border-radius: var(--surface-radius-item);
+  @apply bg-primary-600 text-white;
+  @apply hover:bg-primary-700;
+  @apply transition-colors duration-150;
+}
+
+.date-picker-dropdown .date-picker-input {
+  @apply w-full px-2 py-1 text-[13px];
+  border-radius: var(--surface-radius-item);
+  background-color: var(--surface-field);
+  @apply border border-[var(--surface-edge)];
+  @apply text-gray-900 dark:text-gray-100;
+  @apply focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30;
+}
+
+/* The range picker frames its inputs on the .date-time-picker root (as in Vue),
+   so the inner trigger stays borderless inside the dropdown. */
+.date-picker-dropdown .date-time-picker.date-picker-input { padding: 0; border-style: solid; background-color: var(--surface-field); }
+.date-picker-dropdown .date-picker-input .date-time-trigger {
+  height: 100%;
+  min-height: calc(var(--control-height, 32px) - 2px);
+  padding: 0 0.625rem;
+  gap: 0.5rem;
+  justify-content: space-between;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+}
+.date-picker-dropdown .date-picker-input .date-time-trigger:focus-visible { box-shadow: none; }
+
+/* Standalone DateTimePicker (not the range picker's inner input) frames its
+   control on the root .input, exactly like the Vue component's scoped styles:
+   the inner trigger stays borderless and one border lighter. */
+.date-time-picker.input:not(.date-picker-input) {
+  border: 1px solid var(--surface-edge);
+  background-color: var(--surface-field);
+}
+.date-time-picker:not(.date-picker-input) .date-time-trigger {
+  height: 100%;
+  min-height: calc(var(--control-height, 32px) - 2px);
+  padding: 0 0.625rem;
+  gap: 0.5rem;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  line-height: 18px;
+}
+.date-time-picker:not(.date-picker-input) .date-time-trigger:focus-visible {
+  box-shadow: none;
+  outline: none;
+}
+
+.date-time-picker:not(.date-picker-input) .date-time-trigger.date-time-trigger-empty {
+  color: var(--surface-muted);
+}

@@ -1,0 +1,18 @@
+/* 实付分区文字色从平台主色派生；底色由外层卡片统一承载。 */
+.plaza-pricing-table {
+  --pz-title: color-mix(in srgb, var(--plaza-accent) 88%, black);
+}
+
+.dark .plaza-pricing-table {
+  --pz-title: color-mix(in srgb, var(--plaza-accent) 70%, white);
+}
+
+.pz-title {
+  /* color-mix 不可用的老浏览器回退为平台原色 */
+  color: var(--plaza-accent);
+  color: var(--pz-title);
+}
+
+.pz-unit {
+  color: color-mix(in srgb, var(--pz-title) 62%, transparent);
+}

@@ -149,6 +149,8 @@ var auditActionOverrides = map[string]string{
 	"POST /api/v1/admin/ip-access-control/failure-state/block":     "security.ip_login_failure.manual_block",
 	"DELETE /api/v1/admin/settings/admin-api-key":                  "admin.admin_api_key.delete",
 	"PUT /api/v1/admin/prompt-audit/config":                        "admin.prompt_audit.config.update",
+	"POST /api/v1/admin/settings/frontend/preference":              "admin.settings.frontend_preference.update",
+	"PUT /api/v1/admin/settings/frontend/default":                  "admin.settings.frontend_default.update",
 	"POST /api/v1/admin/prompt-audit/endpoints/probe":              "admin.prompt_audit.endpoint.probe",
 	"DELETE /api/v1/admin/prompt-audit/events/:id":                 "admin.prompt_audit.event.delete",
 	"POST /api/v1/admin/prompt-audit/events/batch-delete":          "admin.prompt_audit.events.batch_delete",

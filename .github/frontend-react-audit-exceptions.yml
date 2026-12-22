@@ -1,0 +1,9 @@
+version: 1
+# Production dependency advisories for frontend-react only. Vue exceptions
+# remain owned by .github/audit-exceptions.yml; an exception accepted for one
+# tree must not suppress the same advisory in the other.
+#
+# Every entry must satisfy tools/check_pnpm_audit_exceptions.py and include
+# package, advisory, severity, reason, mitigation, expires_on and owner.
+# Review dates are mandatory; do not hide advisories with pnpm.auditConfig.
+exceptions: []

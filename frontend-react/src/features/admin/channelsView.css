@@ -1,0 +1,7 @@
+
+.channel-dialog-body {
+  display: flex;
+  flex-direction: column;
+  height: 70vh;
+  min-height: 400px;
+}

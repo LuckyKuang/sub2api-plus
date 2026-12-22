@@ -1,0 +1,40 @@
+/* Scoped styles of UserDashboardStats.vue */
+@media (min-width: 1024px) {
+  .dashboard-kpis { gap: 8px; }
+  .dashboard-kpis > .card { min-width: 0; padding: 10px 12px; }
+  .dashboard-kpis > .card > .mt-2 { margin-top: 6px; }
+}
+@media (min-width: 1024px) and (max-height: 799px) {
+  .dashboard-kpis { display: flex; overflow-x: auto; scrollbar-width: thin; padding-bottom: 4px; }
+  .dashboard-kpis > .card { flex: 0 0 280px; padding: 8px 10px; }
+  .dashboard-kpis > .card > .mt-2, .dashboard-kpis > .card > .mt-1\.5 { margin-top: 4px; }
+}
+
+/* Scoped styles of UserDashboardCharts.vue */
+.user-dashboard-charts { display: block; height: auto; flex: none; container-type: inline-size; }
+.user-dashboard-charts .user-chart-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 16px !important; height: auto; flex: none; }
+.user-chart-grid > .card { min-width: 0; min-height: 360px; padding: 16px; }
+.user-model-chart { display: flex; flex-direction: column; container-type: inline-size; }
+.user-model-chart .dist-header { flex: none; margin-bottom: 12px; }
+.user-model-chart .dist-body { flex: 1 1 0%; min-width: 0; min-height: 0; }
+.user-model-chart .dist-list-scroll { max-height: none; overflow-y: visible; overflow-x: hidden; padding-right: 0; }
+.user-chart-grid .chart-workspace { display: flex; flex-direction: column; }
+.user-chart-grid .chart-workspace > .h-48 { height: 280px; min-height: 280px; flex: 1; }
+@media (min-width: 1024px) {
+  .user-chart-grid > .card { height: 368px; max-height: 368px; }
+  .user-model-chart .dist-list-scroll { height: 100%; max-height: 100%; overflow-y: auto; padding-right: 4px; }
+  .user-chart-grid .chart-workspace > .h-48 { height: auto; min-height: 0; flex: 1; }
+}
+@container (min-width: 1480px) {
+  .user-dashboard-charts .user-chart-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+}
+
+/* Scoped styles of DashboardView.vue */
+.dashboard-section { flex: none; min-width: 0; }
+/* Chart.js resizes on its next animation frame. Constrain the previous
+   canvas width immediately when the dashboard's viewport becomes narrower. */
+.dashboard-section canvas { max-width: 100%; }
+.user-dashboard-details { display: flex; flex-direction: column; gap: 10px; }
+.user-dashboard-details > * { margin-block: 0; }
+.user-dashboard-overview { flex: none; min-width: 0; }
+.dashboard-refresh { margin-left: auto; }

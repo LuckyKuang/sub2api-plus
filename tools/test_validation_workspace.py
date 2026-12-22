@@ -23,6 +23,8 @@ class WorkspaceTests(unittest.TestCase):
         workspace.git(self.source, "config", "user.email", "fixture@example.test")
         (self.source / "frontend").mkdir()
         (self.source / "frontend/source.txt").write_text("accepted source\n")
+        (self.source / "frontend-react").mkdir()
+        (self.source / "frontend-react/source.txt").write_text("candidate source\n")
         (self.source / ".gitignore").write_text("node_modules/\n")
         workspace.git(self.source, "add", ".")
         workspace.git(self.source, "commit", "-qm", "fixture")
@@ -32,16 +34,26 @@ class WorkspaceTests(unittest.TestCase):
         modules = self.source / "frontend/node_modules"
         modules.mkdir()
         (modules / "dependency").write_text("cache")
+        react_modules = self.source / "frontend-react/node_modules"
+        react_modules.mkdir()
+        (react_modules / "dependency").write_text("candidate cache")
         with workspace.snapshot(self.source, self.head, self.head) as target:
             self.assertEqual(self.head, workspace.git(target, "rev-parse", "HEAD"))
             self.assertEqual("accepted source\n", (target / "frontend/source.txt").read_text())
+            self.assertEqual("candidate source\n", (target / "frontend-react/source.txt").read_text())
             self.assertTrue((target / "frontend/node_modules").is_dir())
+            self.assertTrue((target / "frontend-react/node_modules").is_dir())
+            self.assertNotEqual((target / "frontend/node_modules").resolve(),
+                                (target / "frontend-react/node_modules").resolve())
             (target / "frontend/source.txt").write_text("modified by validation")
-            workspace.git(target, "add", "frontend/source.txt")
+            (target / "frontend-react/source.txt").write_text("modified candidate")
+            workspace.git(target, "add", "frontend/source.txt", "frontend-react/source.txt")
             self.assertEqual("", workspace.git(self.source, "status", "--porcelain=v1"))
         self.assertFalse(target.exists())
         self.assertEqual("accepted source\n", (self.source / "frontend/source.txt").read_text())
+        self.assertEqual("candidate source\n", (self.source / "frontend-react/source.txt").read_text())
         self.assertEqual("cache", (modules / "dependency").read_text())
+        self.assertEqual("candidate cache", (react_modules / "dependency").read_text())
 
     def test_clean_source_probes_do_not_refresh_the_host_index(self):
         index = self.source / ".git/index"
@@ -133,7 +145,7 @@ class WorkspaceTests(unittest.TestCase):
         for bind, linux in zip(report["samples"]["bind"], report["samples"]["linux"]):
             self.assertEqual(bind["sha256"], linux["sha256"])
             self.assertEqual(bind["bytes"], linux["bytes"])
-            self.assertEqual(2, bind["files"])
+            self.assertEqual(3, bind["files"])
 
     def test_windows_checkout_conversion_preserves_measured_bytes(self):
         workspace.git(self.source, "config", "core.autocrlf", "true")
@@ -171,7 +183,7 @@ class WorkspaceTests(unittest.TestCase):
         # Existing LF files are still Git-clean on Windows, while a fresh
         # checkout converts them. Measure the same physical bytes on both sides.
         report = workspace.benchmark(self.source, self.head, self.head)
-        self.assertEqual(2, report["checkout_representation_files"])
+        self.assertEqual(3, report["checkout_representation_files"])
         self.assertEqual(report["samples"]["bind"][0]["sha256"],
                          report["samples"]["linux"][0]["sha256"])
         self.assertEqual(b"accepted source\n", (self.source / "frontend/source.txt").read_bytes())

@@ -21,6 +21,16 @@ const {
   getAllGroups,
   createUISession,
   stepUpRun,
+  disablePlugin,
+  removePlugin,
+  testPlugin,
+  statusPlugin,
+  showError,
+  showSuccess,
+  showInfo,
+  isStepUpBlocked,
+  isStepUpCancelled,
+  stepUpBlockReason,
 } = vi.hoisted(() => ({
   listPlugins: vi.fn(),
   uploadPlugin: vi.fn(),
@@ -30,6 +40,16 @@ const {
   getAllGroups: vi.fn(),
   createUISession: vi.fn(),
   stepUpRun: vi.fn((action: () => Promise<unknown>) => action()),
+  disablePlugin: vi.fn(),
+  removePlugin: vi.fn(),
+  testPlugin: vi.fn(),
+  statusPlugin: vi.fn(),
+  showError: vi.fn(),
+  showSuccess: vi.fn(),
+  showInfo: vi.fn(),
+  isStepUpBlocked: vi.fn(() => false),
+  isStepUpCancelled: vi.fn(() => false),
+  stepUpBlockReason: vi.fn(() => ''),
 }))
 
 vi.mock('@/api/admin', () => ({
@@ -39,11 +59,12 @@ vi.mock('@/api/admin', () => ({
       list: listPlugins,
       upload: uploadPlugin,
       enable: enablePlugin,
-      disable: vi.fn(),
-      remove: vi.fn(),
+      disable: disablePlugin,
+      remove: removePlugin,
       getConfig: getPluginConfig,
       saveConfig: savePluginConfig,
-      test: vi.fn().mockResolvedValue({ success: true, message: 'ok', latency_ms: 1 }),
+      test: testPlugin,
+      status: statusPlugin,
       createUISession,
     },
   },
@@ -51,17 +72,17 @@ vi.mock('@/api/admin', () => ({
 
 vi.mock('@/stores', () => ({
   useAppStore: () => ({
-    showError: vi.fn(),
-    showSuccess: vi.fn(),
-    showInfo: vi.fn(),
+    showError,
+    showSuccess,
+    showInfo,
   }),
 }))
 
 vi.mock('@/composables/useStepUp', () => ({
   useStepUp: () => ({ run: stepUpRun }),
-  isStepUpBlocked: () => false,
-  isStepUpCancelled: () => false,
-  stepUpBlockReason: () => '',
+  isStepUpBlocked,
+  isStepUpCancelled,
+  stepUpBlockReason,
 }))
 
 vi.mock('vue-i18n', async (importOriginal) => ({
@@ -140,8 +161,9 @@ const requestPlugin = {
   bindings: [],
 }
 
-function mountView() {
+function mountView(options: { attachTo?: HTMLElement } = {}) {
   return mount(PluginsView, {
+    attachTo: options.attachTo,
     global: {
       stubs: {
         AppLayout: { template: '<div><slot /></div>' },
@@ -160,6 +182,16 @@ describe('管理员插件页二次验证', () => {
     listPlugins.mockResolvedValue([plugin])
     uploadPlugin.mockResolvedValue(plugin)
     enablePlugin.mockResolvedValue(plugin)
+    disablePlugin.mockResolvedValue(plugin)
+    removePlugin.mockResolvedValue(undefined)
+    testPlugin.mockResolvedValue({ success: false, message: 'probe rejected', latency_ms: 1 })
+    statusPlugin.mockResolvedValue({ healthy: true })
+    showError.mockReset()
+    showSuccess.mockReset()
+    showInfo.mockReset()
+    isStepUpBlocked.mockReset().mockReturnValue(false)
+    isStepUpCancelled.mockReset().mockReturnValue(false)
+    stepUpBlockReason.mockReset().mockReturnValue('')
     savePluginConfig.mockResolvedValue({ enabled: true })
     getAllGroups.mockResolvedValue([])
     createUISession.mockResolvedValue({
@@ -195,6 +227,75 @@ describe('管理员插件页二次验证', () => {
 
     expect(stepUpRun).toHaveBeenCalledTimes(1)
     expect(enablePlugin).toHaveBeenCalledWith(7, 100, false)
+  })
+
+  it('serializes plugin mutations and uploads without losing failure feedback', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+    let resolveEnable!: (value: unknown) => void
+    enablePlugin.mockReturnValueOnce(new Promise(resolve => { resolveEnable = resolve }))
+    const first = vm.enablePlugin(plugin)
+    await vm.enablePlugin(plugin)
+    await vm.testPlugin(plugin)
+    expect(enablePlugin).toHaveBeenCalledOnce()
+    expect(testPlugin).not.toHaveBeenCalled()
+
+    resolveEnable(plugin)
+    await first
+    await flushPromises()
+    expect(vm.busyID).toBeNull()
+
+    const input = wrapper.get('input[type="file"]')
+    Object.defineProperty(input.element, 'files', {
+      configurable: true,
+      value: [new File(['plugin'], 'transport.s2plugin', { type: 'application/zip' })],
+    })
+    let rejectUpload!: (error: Error) => void
+    uploadPlugin.mockReturnValueOnce(new Promise((_, reject) => { rejectUpload = reject }))
+    const uploadEvent = new Event('change')
+    Object.defineProperty(uploadEvent, 'target', { value: input.element })
+    const upload = vm.handleFileSelected(uploadEvent)
+    await vm.handleFileSelected(uploadEvent)
+    expect(uploadPlugin).toHaveBeenCalledOnce()
+    rejectUpload(new Error('signature rejected'))
+    await upload
+    expect(showError).toHaveBeenCalledWith('signature rejected')
+    expect(vm.uploading).toBe(false)
+    expect(input.element).toHaveProperty('value', '')
+  })
+
+  it('keeps plugin mutations cancellable and restores controls after failures', async () => {
+    listPlugins.mockResolvedValue([{ ...plugin, bindings: [{ ...plugin.bindings[0], enabled: true }] }])
+    const wrapper = mountView()
+    await flushPromises()
+    const button = (key: string) => wrapper.findAll('button').find(item => item.text() === key)!
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await button('admin.plugins.disable').trigger('click')
+    await button('admin.plugins.uninstall').trigger('click')
+    expect(disablePlugin).not.toHaveBeenCalled()
+    expect(removePlugin).not.toHaveBeenCalled()
+    expect(stepUpRun).not.toHaveBeenCalled()
+    confirm.mockReturnValue(true)
+    disablePlugin.mockRejectedValueOnce(new Error('disable denied'))
+    await button('admin.plugins.disable').trigger('click')
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('disable denied')
+    expect(button('admin.plugins.disable').attributes('disabled')).toBeUndefined()
+    listPlugins.mockResolvedValue([plugin])
+    await (wrapper.vm as any).loadPlugins()
+    await flushPromises()
+    removePlugin.mockRejectedValueOnce(new Error('remove denied'))
+    await button('admin.plugins.uninstall').trigger('click')
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('remove denied')
+    expect(button('admin.plugins.uninstall').attributes('disabled')).toBeUndefined()
+    await button('admin.plugins.test').trigger('click')
+    await flushPromises()
+    expect(testPlugin).toHaveBeenCalledWith(7)
+    expect(showError).toHaveBeenLastCalledWith('probe rejected')
+    expect(listPlugins).toHaveBeenCalledTimes(2)
+    confirm.mockRestore()
   })
 
   it.each([7, 8])('keeps the latest session when reopening configuration for plugin %s', async (id) => {
@@ -427,6 +528,323 @@ describe('管理员插件页二次验证', () => {
 
     await scopedPrompt().setValue('# Updated StepFun prompt')
     expect(labels()).toHaveLength(1)
+  })
+
+  it('requires confirmation for untested plugins and clamps rollout percentages', async () => {
+    const untested = { ...plugin, compatibility: { ...plugin.compatibility, tested: false, status: 'untested' as const } }
+    listPlugins.mockResolvedValue([untested])
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const wrapper = mountView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+    const enableButton = () => wrapper.findAll('button').find(item => item.text().includes('admin.plugins.enable'))!
+
+    vm.setRollout(7, { target: { value: '0' } })
+    expect(vm.rolloutValues[7]).toBe(1)
+    vm.setRollout(7, { target: { value: '150' } })
+    expect(vm.rolloutValues[7]).toBe(100)
+    vm.setRollout(7, { target: { value: '1' } })
+
+    await enableButton().trigger('click')
+    expect(enablePlugin).not.toHaveBeenCalled()
+    confirm.mockReturnValue(true)
+    await enableButton().trigger('click')
+    await flushPromises()
+    expect(enablePlugin).toHaveBeenCalledWith(7, 1, true)
+    confirm.mockRestore()
+  })
+
+  it.each([
+    ['blocked', 'STEP_UP_ADMIN_API_KEY_FORBIDDEN', 'stepUp.adminApiKeyForbidden'],
+    ['blocked', 'STEP_UP_TOTP_NOT_ENABLED', 'stepUp.notEnabled'],
+    ['cancelled', '', ''],
+  ])('handles %s step-up on mutations without reporting success', async (outcome, reason, message) => {
+    if (outcome === 'blocked') {
+      isStepUpBlocked.mockReturnValue(true)
+      stepUpBlockReason.mockReturnValue(reason)
+    } else {
+      isStepUpCancelled.mockReturnValue(true)
+    }
+    stepUpRun.mockRejectedValueOnce(new Error('step-up stopped'))
+    const wrapper = mountView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+
+    await vm.enablePlugin(plugin)
+
+    expect(enablePlugin).not.toHaveBeenCalled()
+    expect(showSuccess).not.toHaveBeenCalled()
+    if (message) expect(showError).toHaveBeenLastCalledWith(message)
+    else expect(showError).not.toHaveBeenCalled()
+    expect(vm.busyID).toBeNull()
+  })
+
+  it('rejects empty or non-package plugin uploads and ignores uploads while busy', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+    const input = wrapper.get('input[type="file"]')
+
+    await vm.handleFileSelected({ target: { files: [], value: 'x' } })
+    expect(showError).toHaveBeenLastCalledWith('admin.plugins.fileRequired')
+
+    const textFile = new File(['hello'], 'notes.txt', { type: 'text/plain' })
+    await vm.handleFileSelected({ target: { files: [textFile], value: 'notes.txt' } })
+    expect(showError).toHaveBeenLastCalledWith('admin.plugins.fileRequired')
+    expect(uploadPlugin).not.toHaveBeenCalled()
+
+    let resolveUpload!: (value: unknown) => void
+    uploadPlugin.mockReturnValueOnce(new Promise(resolve => { resolveUpload = resolve }))
+    const file = new File(['plugin'], 'transport.s2plugin', { type: 'application/zip' })
+    Object.defineProperty(input.element, 'files', { configurable: true, value: [file] })
+    await input.trigger('change')
+    expect(uploadPlugin).toHaveBeenCalledOnce()
+    await vm.handleFileSelected({ target: { files: [file], value: '' } })
+    expect(uploadPlugin).toHaveBeenCalledOnce()
+    resolveUpload(plugin)
+    await flushPromises()
+    expect(vm.uploading).toBe(false)
+  })
+
+  it('ignores bridge messages from other origins, windows, tokens and unregistered or duplicate requests', async () => {
+    getPluginConfig.mockResolvedValue({ prompt: 'ok' })
+    const wrapper = mountView({ attachTo: document.body })
+    await flushPromises()
+    await wrapper.findAll('button').find(item => item.text() === 'admin.plugins.configure')!.trigger('click')
+    await flushPromises()
+    const iframe = wrapper.get('iframe').element as HTMLIFrameElement
+    const frameWindow = iframe.contentWindow!
+    const postMessage = vi.spyOn(frameWindow, 'postMessage')
+    const send = (data: Record<string, unknown>, overrides: { origin?: string; source?: Window } = {}) => {
+      window.dispatchEvent(new MessageEvent('message', {
+        data,
+        origin: overrides.origin ?? 'null',
+        source: overrides.source ?? frameWindow,
+      }))
+    }
+    const base = { source: 'sub2api-plugin-ui', bridge_token: 'bridge', type: 'config.load', request_id: 'r1' }
+
+    send({ ...base, request_id: 'bad-origin' }, { origin: 'https://evil.test' })
+    send({ ...base, request_id: 'bad-source' }, { source: window })
+    send({ ...base, bridge_token: 'wrong', request_id: 'bad-token' })
+    send({ ...base, request_id: '   ' })
+    await flushPromises()
+    expect(getPluginConfig).not.toHaveBeenCalled()
+    expect(postMessage).not.toHaveBeenCalled()
+
+    let resolveConfig!: (value: unknown) => void
+    getPluginConfig.mockReturnValueOnce(new Promise(resolve => { resolveConfig = resolve }))
+    send(base)
+    send(base)
+    await flushPromises()
+    expect(getPluginConfig).toHaveBeenCalledTimes(1)
+    resolveConfig({ prompt: 'loaded' })
+    await flushPromises()
+    expect(postMessage).toHaveBeenCalledTimes(1)
+    expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({
+      source: 'sub2api-plugin-host',
+      bridge_token: 'bridge',
+      type: 'config.load.result',
+      request_id: 'r1',
+      ok: true,
+      config: { prompt: 'loaded' },
+    }), '*')
+    postMessage.mockRestore()
+  })
+
+  it('validates and executes bridge config save, test and status requests', async () => {
+    const wrapper = mountView({ attachTo: document.body })
+    await flushPromises()
+    await wrapper.findAll('button').find(item => item.text() === 'admin.plugins.configure')!.trigger('click')
+    await flushPromises()
+    const iframe = wrapper.get('iframe').element as HTMLIFrameElement
+    const frameWindow = iframe.contentWindow!
+    const postMessage = vi.spyOn(frameWindow, 'postMessage')
+    const send = (data: Record<string, unknown>) => {
+      window.dispatchEvent(new MessageEvent('message', { data, origin: 'null', source: frameWindow }))
+    }
+    const base = { source: 'sub2api-plugin-ui', bridge_token: 'bridge' }
+
+    send({ ...base, type: 'config.save', request_id: 'bad-save', config: [] })
+    await flushPromises()
+    expect(savePluginConfig).not.toHaveBeenCalled()
+    expect(postMessage).toHaveBeenLastCalledWith(expect.objectContaining({
+      type: 'config.save.result',
+      request_id: 'bad-save',
+      ok: false,
+      error: 'admin.plugins.bridgeRejected',
+    }), '*')
+
+    postMessage.mockClear()
+    savePluginConfig.mockResolvedValueOnce({ saved: true })
+    send({ ...base, type: 'config.save', request_id: 'save-1', config: { prompt: 'new' } })
+    await flushPromises()
+    expect(savePluginConfig).toHaveBeenCalledWith(7, { prompt: 'new' })
+    expect(showSuccess).toHaveBeenCalledWith('common.saved')
+    expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'config.save.result',
+      request_id: 'save-1',
+      ok: true,
+      config: { saved: true },
+    }), '*')
+
+    postMessage.mockClear()
+    testPlugin.mockResolvedValueOnce({ success: false, message: 'probe rejected' })
+    send({ ...base, type: 'config.test', request_id: 'test-1' })
+    await flushPromises()
+    expect(testPlugin).toHaveBeenCalledWith(7)
+    expect(showError).toHaveBeenLastCalledWith('probe rejected')
+    expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'config.test.result',
+      request_id: 'test-1',
+      ok: false,
+    }), '*')
+
+    postMessage.mockClear()
+    showSuccess.mockClear()
+    testPlugin.mockResolvedValueOnce({ success: true, message: '' })
+    send({ ...base, type: 'config.test', request_id: 'test-2' })
+    await flushPromises()
+    expect(showSuccess).not.toHaveBeenCalled()
+    expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'config.test.result',
+      request_id: 'test-2',
+      ok: true,
+    }), '*')
+
+    postMessage.mockClear()
+    statusPlugin.mockResolvedValueOnce({ healthy: false, message: 'degraded' })
+    send({ ...base, type: 'plugin.status', request_id: 'status-1' })
+    await flushPromises()
+    expect(statusPlugin).toHaveBeenCalledWith(7)
+    expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'plugin.status.result',
+      request_id: 'status-1',
+      ok: true,
+      result: { healthy: false, message: 'degraded' },
+    }), '*')
+    expect(showError).not.toHaveBeenCalledWith('degraded')
+    postMessage.mockRestore()
+  })
+
+  it('applies ready, resize and notification bridge messages within bounds', async () => {
+    const wrapper = mountView({ attachTo: document.body })
+    await flushPromises()
+    await wrapper.findAll('button').find(item => item.text() === 'admin.plugins.configure')!.trigger('click')
+    await flushPromises()
+    const vm = wrapper.vm as any
+    const iframe = wrapper.get('iframe').element as HTMLIFrameElement
+    const frameWindow = iframe.contentWindow!
+    const send = (data: Record<string, unknown>) => {
+      window.dispatchEvent(new MessageEvent('message', {
+        data: { source: 'sub2api-plugin-ui', bridge_token: 'bridge', ...data },
+        origin: 'null',
+        source: frameWindow,
+      }))
+    }
+
+    expect(vm.uiLoading).toBe(true)
+    send({ type: 'sub2api.plugin.ready' })
+    await flushPromises()
+    expect(vm.uiLoading).toBe(false)
+
+    send({ type: 'ui.resize', height: 200 })
+    expect(vm.iframeHeight).toBe(520)
+    send({ type: 'ui.resize', height: 9000 })
+    expect(vm.iframeHeight).toBe(960)
+    send({ type: 'ui.resize', height: 'not-a-number' })
+    expect(vm.iframeHeight).toBe(960)
+    send({ type: 'ui.resize', height: 720.4 })
+    expect(vm.iframeHeight).toBe(720)
+
+    send({ type: 'ui.notify', level: 'error', message: 'x'.repeat(600) })
+    expect(showError).toHaveBeenCalledWith('x'.repeat(500))
+    send({ type: 'ui.notify', level: 'success', message: 'done' })
+    expect(showSuccess).toHaveBeenCalledWith('done')
+    send({ type: 'ui.notify', level: 'info', message: 'hello' })
+    expect(showInfo).toHaveBeenCalledWith('hello')
+    showInfo.mockClear()
+    send({ type: 'ui.notify', level: 'info', message: '' })
+    expect(showInfo).not.toHaveBeenCalled()
+  })
+
+  it('drops pending bridge responses after iframe navigation and ignores messages after close', async () => {
+    const wrapper = mountView({ attachTo: document.body })
+    await flushPromises()
+    await wrapper.findAll('button').find(item => item.text() === 'admin.plugins.configure')!.trigger('click')
+    await flushPromises()
+    const iframeWrapper = wrapper.get('iframe')
+    const frameWindow = (iframeWrapper.element as HTMLIFrameElement).contentWindow!
+    const postMessage = vi.spyOn(frameWindow, 'postMessage')
+    await iframeWrapper.trigger('load')
+    expect((wrapper.vm as any).uiLoading).toBe(false)
+
+    let resolveConfig!: (value: unknown) => void
+    getPluginConfig.mockReturnValueOnce(new Promise(resolve => { resolveConfig = resolve }))
+    window.dispatchEvent(new MessageEvent('message', {
+      data: { source: 'sub2api-plugin-ui', bridge_token: 'bridge', type: 'config.load', request_id: 'late-1' },
+      origin: 'null',
+      source: frameWindow,
+    }))
+    await flushPromises()
+    await iframeWrapper.trigger('load')
+    resolveConfig({ prompt: 'obsolete' })
+    await flushPromises()
+    expect(getPluginConfig).toHaveBeenCalledTimes(1)
+    expect(postMessage).not.toHaveBeenCalled()
+
+    wrapper.getComponent(BaseDialog).vm.$emit('close')
+    await flushPromises()
+    getPluginConfig.mockClear()
+    window.dispatchEvent(new MessageEvent('message', {
+      data: { source: 'sub2api-plugin-ui', bridge_token: 'bridge', type: 'config.load', request_id: 'closed-1' },
+      origin: 'null',
+      source: frameWindow,
+    }))
+    await flushPromises()
+    expect(getPluginConfig).not.toHaveBeenCalled()
+    postMessage.mockRestore()
+  })
+
+  it('reports request config failures, stale saves and step-up errors without closing the dialog', async () => {
+    listPlugins.mockResolvedValue([requestPlugin])
+    const wrapper = mountView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+    getPluginConfig.mockRejectedValueOnce({ message: 'config unavailable' })
+    await wrapper.findAll('button').find(item => item.text() === 'admin.plugins.configure')!.trigger('click')
+    await flushPromises()
+    expect(vm.uiError).toBe('config unavailable')
+    expect(vm.requestConfigLoaded).toBe(false)
+
+    getPluginConfig.mockResolvedValueOnce({ prompt: 'base' })
+    await vm.openConfiguration(requestPlugin)
+    await flushPromises()
+    expect(vm.requestConfigLoaded).toBe(true)
+
+    let resolveStepUp!: () => void
+    stepUpRun.mockImplementationOnce((action: () => Promise<unknown>) => new Promise((resolve, reject) => {
+      resolveStepUp = () => { action().then(resolve, reject) }
+    }))
+    savePluginConfig.mockResolvedValueOnce({})
+    const save = vm.saveRequestConfig()
+    await flushPromises()
+    expect(savePluginConfig).not.toHaveBeenCalled()
+    await vm.openConfiguration(requestPlugin)
+    resolveStepUp()
+    await save
+    await flushPromises()
+    expect(savePluginConfig).not.toHaveBeenCalled()
+    expect(showError).toHaveBeenLastCalledWith('admin.plugins.configSessionChanged')
+
+    stepUpRun.mockImplementation((action: () => Promise<unknown>) => action())
+    isStepUpBlocked.mockReturnValue(true)
+    stepUpBlockReason.mockReturnValue('STEP_UP_TOTP_NOT_ENABLED')
+    savePluginConfig.mockReset()
+    savePluginConfig.mockRejectedValueOnce(new Error('blocked'))
+    await vm.saveRequestConfig()
+    expect(showError).toHaveBeenLastCalledWith('stepUp.notEnabled')
+    expect(vm.configPlugin?.id).toBe(9)
   })
 
 })

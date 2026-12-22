@@ -495,6 +495,9 @@ for (const width of [1440, 2560]) {
   test(`real affiliate layout keeps its table independently scrollable with ten actual rows at ${width}px`, async ({ page }, info) => {
     const { writes } = await interceptAuditAPI(page)
     await openAuditPage(page, 'affiliate', info, width)
+    // useStaticTableHeaders splits only a genuinely overflowing table. Keep the
+    // wide width but use a laptop height so ten rows exercise that real path.
+    await page.setViewportSize({ width, height: 900 })
     const root = page.locator('.affiliate-workspace')
     const footer = page.locator('.affiliate-pagination')
     const rows = page.locator('.affiliate-invitees table.record-table tbody tr')

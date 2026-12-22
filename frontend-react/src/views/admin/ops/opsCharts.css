@@ -1,0 +1,15 @@
+@media (max-width: 767.98px) {
+  .ops-chart-plot {
+    position: relative;
+    height: 200px;
+    flex: none;
+    min-width: 0;
+  }
+
+  .ops-chart-plot canvas {
+    position: absolute;
+    inset: 0;
+    width: 100% !important;
+    height: 100% !important;
+  }
+}

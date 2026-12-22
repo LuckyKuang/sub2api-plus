@@ -1,0 +1,13 @@
+/* Ported scoped style from frontend/src/views/user/BatchImageGuideView.vue */
+.batch-prompt-trigger:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.batch-prompt-popover {
+  user-select: text;
+}
+
+.batch-prompt-popover p {
+  scrollbar-width: thin;
+}

@@ -16,15 +16,17 @@ records. Scenario definitions are not evidence of a passing run. The owning
 matrix records the final container execution result; this README does not
 establish a passing result.
 
-A separate fifteenth scenario, `composite billing: real browser edits and stale
-policy conflict`, covers group configuration only. It creates a disposable
-Composite group through the real admin API, edits platform/model factors through
-the browser, verifies persisted zero/model rates and version increments, and
-checks that a concurrent real API writer causes HTTP 409 while preserving the
-browser draft. It does not establish inference, payment, account availability or
-seven-provider authorization coverage. The runner requires this scenario
-separately from the unchanged 14-case provider management manifest; focused
-execution uses `--grep 'composite'` for billing policy and API Key rate disclosure.
+The full runner also requires both Composite cases from
+`REQUIRED_BILLING_TITLES` in [the runner](../../tools/run_seven_provider_browser.py).
+
+- `composite billing: real browser edits and stale policy conflict` checks
+  persisted zero/model rates and version increments, HTTP 409 on a concurrent
+  edit and preservation of the draft.
+- `composite API key: supplier quotes in create, edit, inline and bulk group selection`
+  checks supplier rate disclosure across all four selection paths.
+
+Use `--grep 'composite'` for just these two cases. They establish neither
+inference nor payment, account availability or provider authorization.
 
 | Existing management requirement | Independent acceptance observation in every applicable case |
 | --- | --- |

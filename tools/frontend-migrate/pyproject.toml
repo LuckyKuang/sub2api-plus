@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sub2api-frontend-migrate"
+version = "0.1.0"
+description = "Standard-library-only Vue to React migration inventory and evidence tools"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+frontend-migrate = "frontend_migrate.cli:main"
+
+[tool.setuptools]
+packages = ["frontend_migrate"]

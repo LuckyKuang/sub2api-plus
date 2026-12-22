@@ -17,6 +17,10 @@ const {
   getAllProxies,
   getAllGroups,
   refreshCredentials,
+  batchDelete,
+  batchClearError,
+  batchRefresh,
+  showSuccess,
   showError,
   showWarning
 } = vi.hoisted(() => ({
@@ -29,6 +33,10 @@ const {
   getAllProxies: vi.fn(),
   getAllGroups: vi.fn(),
   refreshCredentials: vi.fn(),
+  batchDelete: vi.fn(),
+  batchClearError: vi.fn(),
+  batchRefresh: vi.fn(),
+  showSuccess: vi.fn(),
   showError: vi.fn(),
   showWarning: vi.fn()
 }))
@@ -43,8 +51,9 @@ vi.mock('@/api/admin', () => ({
       getBatchUsage,
       getUsage,
       delete: vi.fn(),
-      batchClearError: vi.fn(),
-      batchRefresh: vi.fn(),
+      batchDelete,
+      batchClearError,
+      batchRefresh,
       toggleSchedulable: vi.fn(),
       refreshCredentials
     },
@@ -54,7 +63,7 @@ vi.mock('@/api/admin', () => ({
 }))
 
 vi.mock('@/stores/app', () => ({
-  useAppStore: () => ({ showError, showWarning, showSuccess: vi.fn(), showInfo: vi.fn() })
+  useAppStore: () => ({ showError, showWarning, showSuccess, showInfo: vi.fn() })
 }))
 
 vi.mock('@/stores/auth', () => ({
@@ -174,7 +183,11 @@ describe('admin AccountsView lite account list', () => {
     getAllProxies.mockReset().mockResolvedValue([])
     getAllGroups.mockReset().mockResolvedValue([{ id: 7, name: 'codex', platform: 'openai' }])
     refreshCredentials.mockReset()
+    batchDelete.mockReset()
+    batchClearError.mockReset()
+    batchRefresh.mockReset()
     showError.mockReset()
+    showSuccess.mockReset()
     showWarning.mockReset()
   })
 
@@ -467,5 +480,66 @@ describe('admin AccountsView lite account list', () => {
     expect(showError).toHaveBeenCalledWith('detail failed')
     expect(wrapper.get('[data-test="edit-account"]').text()).toBe('')
     wrapper.unmount()
+  })
+
+  it('cancels bulk deletion without a request and retains only failed IDs after a partial result', async () => {
+    listAccounts.mockResolvedValue({
+      items: [listRow, { ...listRow, id: 43, name: 'second row' }],
+      total: 2, page: 1, page_size: 20, pages: 1
+    })
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      vm.setSelectedIds([42, 43])
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+      await vm.handleBulkDelete()
+      expect(batchDelete).not.toHaveBeenCalled()
+      expect(vm.selIds).toEqual([42, 43])
+
+      confirm.mockReturnValue(true)
+      batchDelete.mockResolvedValueOnce({ success: 1, failed: 1, failed_ids: [43] })
+      await vm.handleBulkDelete()
+      await flushPromises()
+      expect(batchDelete).toHaveBeenCalledWith([42, 43])
+      expect(vm.selIds).toEqual([43])
+      expect(showError).toHaveBeenCalledWith('admin.accounts.bulkActions.partialSuccess')
+      expect(showSuccess).not.toHaveBeenCalled()
+      expect(listAccounts).toHaveBeenCalledTimes(2)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('allows only one destructive bulk mutation while its request is pending', async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      vm.setSelectedIds([42])
+      vi.spyOn(window, 'confirm').mockReturnValue(true)
+      let finish!: (result: unknown) => void
+      batchDelete.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+      const first = vm.handleBulkDelete()
+      await vm.handleBulkDelete()
+      await vm.handleBulkRefreshToken()
+      expect(batchDelete).toHaveBeenCalledOnce()
+      expect(batchRefresh).not.toHaveBeenCalled()
+
+      finish({ success: 1, failed: 0, failed_ids: [] })
+      await first
+      await flushPromises()
+      expect(vm.selIds).toEqual([])
+      expect(showSuccess).toHaveBeenCalledWith('admin.accounts.bulkActions.deleteSuccess')
+
+      batchRefresh.mockRejectedValueOnce(new Error('refresh denied'))
+      vm.setSelectedIds([42])
+      await vm.handleBulkRefreshToken()
+      expect(vm.selIds).toEqual([42])
+      expect(showError).toHaveBeenCalledWith('Error: refresh denied')
+      expect(vm.bulkMutationPending).toBe(false)
+    } finally {
+      wrapper.unmount()
+    }
   })
 })

@@ -1,0 +1,8 @@
+.usage-filter-more { flex: none; height: var(--filter-control-height, var(--control-height)); border-radius: var(--surface-radius-control); }
+.usage-workspace-filters .input-label { min-height: 16px; margin-bottom: 4px; font-size: 12px; line-height: 16px; }
+.usage-workspace-filters .usage-filter-actions { gap: 8px; }
+@media (min-width: 1024px) and (max-height: 799px) {
+  .usage-workspace-filters { --filter-control-height: 32px; }
+  .usage-workspace-filters .usage-filter-layout { row-gap: 6px; }
+  .usage-workspace-filters .input-label { margin-bottom: 2px; }
+}

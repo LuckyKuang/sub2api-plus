@@ -1,0 +1,22 @@
+/* Ported scoped style from frontend/src/views/admin/RiskControlView.vue */
+@media (min-width: 1024px) {
+  .risk-records-toolbar { gap: 10px; padding: 12px 20px; }
+  .risk-records-heading { gap: 12px; }
+  .risk-records-heading h2 { font-size: 16px; line-height: 24px; }
+  .risk-records-heading p { margin-top: 2px; font-size: 12px; line-height: 18px; }
+  .risk-records-heading .btn { min-height: 32px; padding: 6px 10px; font-size: 12px; line-height: 18px; }
+  .risk-records-filters { gap: 8px; }
+  .risk-records-filters .input, .risk-records-filters .select-trigger {
+    height: 32px;
+    min-height: 32px;
+    min-width: 0;
+    padding: 6px 8px;
+    font-size: 12px;
+    line-height: 18px;
+  }
+  .risk-records-filters .date-time-trigger { gap: 4px; font-size: 12px; line-height: 18px; }
+  .risk-records-pagination { padding: 8px 12px; }
+  .risk-records-pagination .pagination-desktop { gap: 8px; }
+  .risk-records-pagination .pagination-button { min-height: 32px; min-width: 32px; padding: 5px 8px; }
+  .risk-records-pagination .select-trigger, .risk-records-pagination .input { min-height: 32px; height: 32px; padding: 5px 8px; }
+}

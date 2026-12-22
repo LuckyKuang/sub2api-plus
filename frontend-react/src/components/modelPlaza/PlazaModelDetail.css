@@ -1,0 +1,17 @@
+.detail-copy { display: grid; place-items: center; width: var(--control-height); height: var(--control-height); border-radius: var(--surface-radius-control); color: var(--surface-muted); }
+.detail-copy:hover, .detail-copy:focus-visible { color: var(--console-accent-readable); background: var(--surface-hover); }
+.detail-tag { padding: 2px 6px; border-radius: var(--surface-radius-tag); background: var(--surface-soft); font-size: .75rem; }
+.compare-offer { display: block; width: 100%; padding: 8px 12px; text-align: left; border: 1px solid var(--surface-edge); border-radius: var(--surface-radius-control); }
+.compare-offer[aria-pressed="true"] { border-color: var(--console-control-edge); background: var(--surface-selected); }
+.compare-offer:hover { background: var(--surface-hover); }
+.billing-rules { padding: 14px; border-radius: var(--surface-radius-card); background: var(--surface-soft); }
+@media (max-width: 639px) {
+  .detail-dialog.modal-content:has(.plaza-model-detail) {
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    padding-top: env(safe-area-inset-top);
+  }
+}

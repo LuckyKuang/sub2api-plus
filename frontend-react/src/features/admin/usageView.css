@@ -1,0 +1,13 @@
+.usage-query-card .usage-detail-tabs { padding: 0; border: 0; }
+@media (min-width: 1024px) {
+  .usage-detail-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .usage-detail-tabs > button { flex: none; white-space: nowrap; }
+}
+@media (min-width: 1024px) and (max-height: 799px) {
+  .usage-query-card { padding-block: 8px; gap: 8px; --filter-control-height: 32px; }
+  .usage-query-card .usage-detail-tabs { min-height: 38px; margin-bottom: 8px; }
+  .usage-workspace .pagination-card { padding: 8px 12px; }
+  .usage-workspace .pagination-desktop { gap: 6px; }
+  .usage-workspace .pagination-card .input,
+  .usage-workspace .pagination-card .select-trigger { min-height: 32px; height: 32px; padding: 4px 8px; }
+}

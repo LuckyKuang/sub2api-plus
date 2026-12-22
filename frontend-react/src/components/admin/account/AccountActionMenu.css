@@ -1,0 +1,15 @@
+.action-menu-content {
+  border-radius: var(--surface-radius-panel);
+}
+
+.action-menu-content button {
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+  transition-property: color, background-color, border-color;
+  transition-duration: 150ms;
+  border-radius: var(--surface-radius-item);
+}
+.action-menu-content button:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px rgb(var(--color-primary-500, 20 184 166) / 0.5);
+}

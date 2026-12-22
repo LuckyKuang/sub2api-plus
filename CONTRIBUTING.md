@@ -15,8 +15,8 @@ Use the versions declared by the repository:
 - Release and lint tools: `.tool-versions`
 
 Install frontend dependencies with pnpm only and synchronize
-`frontend/pnpm-lock.yaml` when they change. Go dependency changes synchronize
-`backend/go.mod` and `backend/go.sum`.
+`frontend/pnpm-lock.yaml` and `frontend-react/pnpm-lock.yaml` when they change.
+Go dependency changes synchronize `backend/go.mod` and `backend/go.sum`.
 
 Inside the validation container:
 
@@ -131,6 +131,15 @@ Provider identity tests additionally follow the
 [requirement-based outbound regressions](docs/OUTBOUND_IDENTITY.md#requirement-based-regression-coverage).
 
 ## Development Checks
+
+During the temporary dual-SPA migration, `frontend/` (Vue) and
+`frontend-react/` (React) are both production trees. Both must pass their
+maintained install, lint, typecheck, test, build, E2E and layout commands in
+[`docs/FRONTEND_TESTING.md`](docs/FRONTEND_TESTING.md). Production builds emit
+separate embedded namespaces; the backend selects one SPA per browser from the
+administrator override cookie, the global default, then Vue. The Vue-specific
+component guidance below continues to govern the Vue tree, while React follows
+the shared contracts and its migrated component primitives.
 
 Selection dropdowns use `frontend/src/components/common/Select.vue` and the shared
 panel in `SearchableSelect.vue` for both closed and expanded appearance. Do not
@@ -282,17 +291,19 @@ removes precisely owned validation BuildKit records. See
 [validation operations](docs/VALIDATION_OPERATIONS.md) for proxy setup and
 persistent timing summaries.
 
-Inside that container, with GNU Make available, run the repository checks from
-the root:
+Inside that container, with GNU Make available, run the repository smoke checks
+from the root:
 
 ```bash
 make test
 ```
 
-The available check commands are listed below. The `./...` Go commands and
-frontend `test:run` cover their full suites; select the affected packages or
-components while iterating, and use `submit-pr` for the final impact-scoped
-proof (or the complete matrix for a release candidate).
+`make test` runs backend tests, Vue lint/typecheck plus the critical Vitest
+subset, and documentation policy checks; it is not the complete frontend or
+backend matrix. The available full check commands are listed below. The `./...`
+Go commands and frontend `test:coverage` cover their full suites; select the
+affected packages or components while iterating, and use `submit-pr` for the
+final impact-scoped proof (or the complete matrix for a release candidate).
 Integration tests always use `-count=1` so the current run actually sets up its
 services and executes the business scenarios. Go's test-result cache does not
 prove the current PostgreSQL/Redis state or track environment reads made before
@@ -317,8 +328,12 @@ GOGC=35 GOMEMLIMIT=4GiB golangci-lint run --concurrency=1 --timeout=10m ./...
 # Frontend, from the repository root
 pnpm --dir frontend run lint:check
 pnpm --dir frontend run typecheck
-pnpm --dir frontend run test:run
+pnpm --dir frontend run test:coverage
 pnpm --dir frontend run build
+pnpm --dir frontend-react run lint:check
+pnpm --dir frontend-react run typecheck
+pnpm --dir frontend-react run test:coverage
+pnpm --dir frontend-react run build
 
 # Repository AGENTS.md contract
 python3 skills/compress-cli/scripts/compress_cli.py check AGENTS.md
@@ -397,8 +412,9 @@ temporary service containers and their writable state after validation.
 The separate [real Chromium management suite](frontend/e2e/README.md) runs
 `python3 tools/run_seven_provider_browser.py` as root inside a disposable
 validation container with explicit disposable PostgreSQL/Redis settings and
-`SUB2API_E2E_ISOLATED=1`. Its runner requires all fourteen browser scenarios to
-execute successfully; missing/skipped cases fail. The ordinary frontend gate
+`SUB2API_E2E_ISOLATED=1`. Its runner requires all fourteen provider
+management scenarios and both Composite scenarios to execute successfully.
+Missing or skipped cases fail. The ordinary frontend gate
 checks Vue/API lifecycle regressions and does not claim browser execution.
 For shared styling, dialog and dropdown changes, run
 `pnpm --dir frontend run test:layout` in the validation container as well. This

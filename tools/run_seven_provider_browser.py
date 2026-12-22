@@ -51,6 +51,22 @@ REQUIRED_BILLING_TITLES = (
     "composite API key: supplier quotes in create, edit, inline and bulk group selection",
 )
 REQUIRED_BROWSER_TITLES = REQUIRED_MANAGEMENT_TITLES + REQUIRED_BILLING_TITLES
+FRONTEND_TARGETS = ("frontend", "frontend-react")
+
+
+def frontend_target(root: Path, name: str) -> Path:
+    """Select an existing package with its own lockfile and browser entrypoint."""
+    if name not in FRONTEND_TARGETS:
+        raise ValueError(f"unsupported frontend target: {name}")
+    target = root / name
+    for relative in ("package.json", "pnpm-lock.yaml", "e2e/playwright.config.ts"):
+        if not (target / relative).is_file():
+            raise ValueError(f"frontend target {name} is missing {relative}")
+    import json
+    package = json.loads((target / "package.json").read_text(encoding="utf-8"))
+    if not isinstance(package.get("scripts", {}).get("test:e2e"), str):
+        raise ValueError(f"frontend target {name} is missing a test:e2e script")
+    return target
 
 
 def browser_coverage_errors(report: dict, *, grep: str | None = None) -> list[str]:
@@ -188,8 +204,11 @@ def verify_network_observation() -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--grep", help="optional focused Playwright title filter")
+    parser.add_argument("--frontend-target", choices=FRONTEND_TARGETS, default="frontend",
+                        help="frontend tree to exercise; defaults to production Vue")
     arguments = parser.parse_args()
     validation_runtime.require_in_validation(tool="seven-provider real browser regression")
+    frontend = frontend_target(ROOT, arguments.frontend_target)
     if os.geteuid() != 0:
         raise ValueError("the isolated browser container must run as root to bind local sentinels and restore /etc/hosts")
     if os.environ.get("SUB2API_E2E_ISOLATED") != "1":
@@ -206,7 +225,7 @@ def main() -> int:
         app_binary = directory / "server"
         subprocess.run(["go", "build", "-tags=e2e", "-o", str(fixture_binary), "./cmd/test-browser-fixture"], cwd=ROOT / "backend", env=original_environment, check=True)
         subprocess.run(["go", "build", "-o", str(app_binary), "./cmd/server"], cwd=ROOT / "backend", env=original_environment, check=True)
-        subprocess.run(["pnpm", "exec", "tsc", "--noEmit", "--project", "e2e/tsconfig.json"], cwd=ROOT / "frontend", env=environment, check=True)
+        subprocess.run(["pnpm", "exec", "tsc", "--noEmit", "--project", "e2e/tsconfig.json"], cwd=frontend, env=environment, check=True)
         # The fixture accepts only its generated database namespace. Connecting
         # the application to the base integration database is never necessary.
         hosts = Path("/etc/hosts")
@@ -233,14 +252,14 @@ def main() -> int:
             verify_network_observation()
             launch("application", [str(app_binary)], ROOT / "backend")
             wait_http(f"http://127.0.0.1:{APP_PORT}/health", processes, timeout=180)
-            launch("vite", ["pnpm", "exec", "vite", "--host", "127.0.0.1", "--strictPort"], ROOT / "frontend")
+            launch("vite", ["pnpm", "exec", "vite", "--host", "127.0.0.1", "--strictPort"], frontend)
             wait_http(f"http://127.0.0.1:{VITE_PORT}/login", processes)
             report_path = directory / "browser-report.json"
             environment["PLAYWRIGHT_JSON_OUTPUT_FILE"] = str(report_path)
             command = ["pnpm", "test:e2e", "--reporter=list,json"]
             if arguments.grep:
                 command.extend(["--grep", arguments.grep])
-            result = subprocess.run(command, cwd=ROOT / "frontend", env=environment, check=False)
+            result = subprocess.run(command, cwd=frontend, env=environment, check=False)
             if not report_path.is_file():
                 print("Browser coverage failed: missing Playwright JSON report", flush=True)
                 return 1

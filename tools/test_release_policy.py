@@ -172,8 +172,10 @@ class ReleaseContainerTests(unittest.TestCase):
             # The launcher owns all cache preparation; the command builder
             # consumes these mounts without creating hidden dependency overlays.
             generation = "a" * 16
+            candidate_generation = "b" * 16
             caches = validation_runtime.cache_mounts(
                 runtime, root=ROOT, generation=generation,
+                frontend_react_generation=candidate_generation,
                 capture=mock.Mock(side_effect=AssertionError("Linux cache preparation must not run host commands")),
             )
             argv = validation_runtime.validation_run_command(
@@ -198,6 +200,10 @@ class ReleaseContainerTests(unittest.TestCase):
                                (f"{cache_root}/pnpm", f"{validation_runtime.CONTAINER_HOME}/pnpm"),
                                (f"{cache_root}/frontend-node-modules", f"{ROOT}/frontend/node_modules")):
             self.assertIn(f"{source}:{target}", argv)
+        self.assertIn(
+            f"{directory}/.cache/sub2api-validation/{candidate_generation}/frontend-react-node-modules:{ROOT}/frontend-react/node_modules",
+            argv,
+        )
         self.assertIn(f"GOCACHE={validation_runtime.CONTAINER_HOME}/go/cache", argv)
         self.assertIn(f"npm_config_store_dir={validation_runtime.CONTAINER_HOME}/pnpm/store", argv)
 

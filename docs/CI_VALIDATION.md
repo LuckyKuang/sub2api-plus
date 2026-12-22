@@ -22,11 +22,17 @@ containers.
 
 Ordinary PRs select Go packages and reverse dependencies, frontend files and
 related Vitest tests, deployment checks, and security lanes from changed paths.
-Shared frontend entrypoints and dynamic imports fall back to the full frontend
-suite. Validation tooling, workflows, dependencies, migrations, generated Ent,
-security/audit/identity/provider transport, billing/pricing, unknown paths and
-empty diffs fail closed to the complete matrix. A focused proof binds the exact
-base/head and canonical scope digest.
+Vue (`frontend/`) and React (`frontend-react/`) source trees are classified
+independently: candidate-only source changes do not run Vue checks, and Vue
+changes do not silently substitute for candidate coverage. Shared entrypoints,
+dynamic imports and any non-source package/lock/test configuration escalate to
+the full matrix. `tools/frontend-migrate/`, `frontend-migration.json`,
+`frontend-unit-crosswalk.json`, and the unit-parity gate/schema are
+validation-owned high-risk paths. Existing workflow/security/provider high-risk
+and unknown/empty-path escalation remains unchanged. Both production frontend
+suites remain in the full profile throughout dual-tree migration. A focused proof binds the exact
+base/head and canonical schema-2 scope digest, including both trees' selected
+files and full-suite flags.
 
 The local launcher runs every resolved full matrix one step at a time,
 including escalations from ordinary PRs and all release candidates. It runs
@@ -51,12 +57,12 @@ The [validation operations](VALIDATION_OPERATIONS.md) guide owns their lifecycle
 | --- | --- | --- |
 | `deployment-config` | Installer syntax and real archive/resource installation regressions, pinned in-container Compose parsing, real Redis authentication/readiness regressions, Docker security/gateway/resources, Caddy policy | Union of local and CI deployment checks; runtime regressions run in repository policy |
 | `test` | Full unit suites on Linux amd64 and arm64; Docker-backed integration on amd64 | Same Go commands, additional architecture coverage |
-| `frontend` | Frozen install, lint, typecheck, full Vitest, required seven-provider Vue/API cases, production build and its locale checks | Complete local frontend coverage; critical-only tests cannot substitute |
+| `frontend` | Vue frozen install, lint, typecheck, full Vitest with V8 coverage, required seven-provider Vue/API cases, production build/locales; independent React candidate frozen install, lint, typecheck, Vitest with V8 coverage, reviewed case-level unit parity, locales, production build, Playwright E2E and layout tests | Complete local coverage for both dual-tree packages; critical-only tests cannot substitute |
 | `golangci-lint` | Complete backend lint | Same command |
-| `repository-policy` | CLI/release/CI regressions, test-tag rules, identity, README, metadata and migrations | Shared full definition including local-only checks |
+| `repository-policy` | CLI/release/CI regressions, dual-tree package/script/lock contract, frontend-migrate tests, test-tag rules, identity, README, metadata and migrations | Shared full definition including local-only checks |
 | `goreleaser-config` | Pinned configuration check with embedded Plus version | Additional CI check |
 | `backend-security` | Pinned govulncheck | Additional security coverage |
-| `frontend-security` | Production audit and documented exception gate | Same local audit helper; no duplicate audit in frontend CI |
+| `frontend-security` | Production audit and documented exception gate for each package independently | Same local audit helpers; no duplicate audit in frontend CI |
 
 For both `full` and `focused`, the required `test` context requires the native
 unit jobs and integration lane to succeed. Unselected focused lanes run an
@@ -86,8 +92,28 @@ declarations. Node uses an exact Node 24 LTS pin in
 [`validation_runtime.py`](../tools/validation_runtime.py), mirrored by the
 [`Dockerfile.validation`](../deploy/Dockerfile.validation) default, and must meet
 the frontend's declared minimum engine version. The image identity includes
-these pins and the Dockerfile. Dependency generation additionally includes Go
-and pnpm lock inputs and the cache layout version. The pnpm store is explicitly
+these pins and the Dockerfile. Each package must declare the same pnpm pin and
+Playwright pin; both trees must also declare matching `vitest` and
+`@vitest/coverage-v8` pins. The React candidate must retain non-empty
+`lint:check`, `typecheck`, `test:run`, `test:coverage`, `check:i18n`, `build`,
+`test:e2e` and `test:layout` scripts plus its own `pnpm-lock.yaml`. Repository
+policy rejects missing or mismatched declarations before promotion. Focused
+source checks use `vitest related` without coverage; full and escalated focused
+checks run `test:coverage` and enforce the configured bootstrap floors. Vue/Go
+dependency generation retains its own
+identity; a separate candidate generation hashes `frontend-react/package.json`
+and `frontend-react/pnpm-lock.yaml` under candidate-specific paths, so a
+candidate lock change does not rotate Vue's generation. Remote dependency-cache
+keys bind both generations and restore Vue and candidate caches into separate,
+matching generation directories with non-overlapping restore prefixes. Historical
+Vue-only inputs skip the candidate cache path. Cleanup retains exactly the two
+current generations and removes stale generations. Cache layout version changes invalidate old layouts.
+Vue and candidate `node_modules` are
+mounted separately (`frontend-node-modules` and
+`frontend-react-node-modules`), so neither install overwrites the other. Immutable
+historical release/finalization inputs that predate `frontend-react` retain
+Vue-only toolchain/cache identity; current repository policy still requires the
+candidate and its complete contract. The pnpm store is explicitly
 bound to the mounted Linux dependency generation rather than the source disk.
 Frozen installation explicitly disables pnpm's modules-purge confirmation;
 an offline regression checks actual dependency reconstruction and lockfile refusal,
@@ -137,6 +163,14 @@ Running an ordinary unit suite does not imply that its race profile was run.
 The exact Playwright pin also determines the image's Chromium revision. Real
 browser management tests use a separate root-owned disposable-service runner;
 the full frontend lane's critical Vue/API tests do not imply browser execution.
+The isolated management runner selects `--frontend-target frontend-react` to
+typecheck, serve and execute the candidate's own Playwright configuration;
+it never falls back to Vue when candidate browser inputs are missing. The
+default remains `frontend`. Its separate real-service runner is not replaced
+by the candidate package's standalone `test:e2e` gate.
+Production Vue audits use `.github/audit-exceptions.yml`; React audits use
+`.github/frontend-react-audit-exceptions.yml`, so an accepted Vue advisory cannot
+suppress the candidate finding.
 Release frontend builds share the `frontend` cache lane with pull-request CI
 under the same exact OS, architecture, toolchain and lock generation. They still
 run frozen installation and the complete production build. The frontend builds

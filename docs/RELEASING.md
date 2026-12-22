@@ -319,10 +319,10 @@ Do not add a skip marker to the branch commit or ignore `UPSTREAM.md` globally.
 ## Distributed Packaging and Read-only Rehearsal
 
 The Release workflow captures one application SHA and verifies release provenance.
-It builds the frontend once on the prepared runner, using the loaded validation
-image in a distinct disposable container, then compiles five targets on separate
-runners. The sole image script packages the verified Linux binaries;
-the publishing runner never recompiles the app.
+It builds the Vue bundle and, for current dual-SPA sources, the React bundle once
+on the prepared runner, using the loaded validation image in a distinct disposable
+container, then compiles five targets on separate runners. The sole image script
+packages the verified Linux binaries; the publishing runner never recompiles the app.
 Only the real publisher has write permissions and enters the release Environment.
 Pricing comparisons run before external writes; immutable pricing uploads run
 last. Partial publication remains subject to the recovery rules below.

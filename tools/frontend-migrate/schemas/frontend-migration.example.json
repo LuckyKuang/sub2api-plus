@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "plusBaseline": "f810eebd3fe4641428bd61065c8a63bef543fd5d",
+  "upstreamBaseline": "b0d97176144fddc6e860a011bb43e10397650165",
+  "entries": [
+    {
+      "vue": "frontend/src/views/user/KeysView.vue",
+      "react": "frontend-react/src/features/keys/pages/KeysPage.tsx",
+      "routes": ["/keys", "/admin/support/users/:user_id/api-keys"],
+      "api": ["frontend-react/src/api/keys.ts", "frontend-react/src/api/keyTest.ts"],
+      "i18n": ["keys.*", "common.*"],
+      "storage": ["api-key-hidden-columns", "api-key-column-settings-version"],
+      "tests": ["frontend-react/src/features/keys/__tests__/KeysPage.spec.tsx", "frontend-react/e2e/keys.spec.ts"],
+      "status": "pending",
+      "notes": ["Must preserve support-view read-only behavior and late-response isolation."],
+      "ownerTask": "6.6"
+    },
+    {
+      "vue": "frontend/src/views/admin/PluginsView.vue",
+      "react": "frontend-react/src/features/plugins/pages/PluginsPage.tsx",
+      "routes": ["/admin/plugins"],
+      "api": ["frontend-react/src/api/admin/plugins.ts"],
+      "i18n": ["admin.plugins.*"],
+      "storage": [],
+      "tests": ["frontend-react/src/features/plugins/__tests__/PluginsPage.spec.tsx"],
+      "status": "pending",
+      "notes": ["Iframe must remain sandboxed without allow-same-origin."],
+      "ownerTask": "8.3"
+    },
+    {
+      "vue": "frontend/src/views/upstream/ExampleSkippedView.vue",
+      "status": "skipped",
+      "skipReason": "Upstream behavior conflicts with the Plus-owned security boundary and is intentionally not imported.",
+      "notes": ["No React target exists because the feature is excluded."],
+      "ownerTask": "9.7",
+      "evidence": ["UPSTREAM.md"]
+    }
+  ]
+}

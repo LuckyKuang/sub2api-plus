@@ -1,0 +1,17 @@
+/* Ported from the scoped styles of frontend/src/components/user/UserCardScroll.vue */
+.user-card-scroll-frame { min-width: 0; border-radius: var(--surface-radius); }
+.user-card-scroll-content { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.user-card-scroll-content > * { flex-shrink: 0; margin-block: 0; }
+@media (min-width: 1024px) {
+  .user-card-scroll-frame { display: flex; flex: 1 1 0%; min-height: 0; }
+  .user-card-scroll-viewport {
+    flex: none;
+    width: calc(100% + var(--user-card-scrollbar, 0px));
+    height: 100%;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    border-radius: var(--surface-radius);
+  }
+}

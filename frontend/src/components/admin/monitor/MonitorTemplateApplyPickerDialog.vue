@@ -115,29 +115,34 @@ const monitors = ref<AssociatedMonitorBrief[]>([])
 const selectedIds = ref<number[]>([])
 
 const selectedSet = computed(() => new Set(selectedIds.value))
+let requestGeneration = 0
 
 watch(
   () => [props.show, props.templateId] as const,
   ([show, id]) => {
+    const generation = ++requestGeneration
     if (!show || id == null) return
-    void fetchMonitors(id)
+    void fetchMonitors(id, generation)
   },
   { immediate: true },
 )
 
-async function fetchMonitors(id: number) {
+async function fetchMonitors(id: number, generation: number) {
   loading.value = true
+  submitting.value = false
   monitors.value = []
   selectedIds.value = []
   try {
     const { items } = await adminAPI.channelMonitorTemplate.listAssociatedMonitors(id)
+    if (generation !== requestGeneration) return
     monitors.value = items
     // 默认全选
     selectedIds.value = items.map((m) => m.id)
   } catch (err: unknown) {
+    if (generation !== requestGeneration) return
     appStore.showError(extractApiErrorMessage(err, t('common.error')))
   } finally {
-    loading.value = false
+    if (generation === requestGeneration) loading.value = false
   }
 }
 
@@ -157,19 +162,22 @@ function selectNone() {
 
 async function handleApply() {
   if (props.templateId == null || selectedIds.value.length === 0 || submitting.value) return
+  const generation = requestGeneration
   submitting.value = true
   try {
     const { affected } = await adminAPI.channelMonitorTemplate.apply(
       props.templateId,
       [...selectedIds.value],
     )
+    if (generation !== requestGeneration) return
     appStore.showSuccess(t('admin.channelMonitor.template.applySuccess', { n: affected }))
     emit('applied', affected)
     emit('close')
   } catch (err: unknown) {
+    if (generation !== requestGeneration) return
     appStore.showError(extractApiErrorMessage(err, t('common.error')))
   } finally {
-    submitting.value = false
+    if (generation === requestGeneration) submitting.value = false
   }
 }
 </script>

@@ -1,0 +1,27 @@
+/* Port of the scoped <style> block of views/admin/DashboardView.vue. */
+.admin-dashboard .dashboard-refresh { margin-left: auto; }
+.admin-dashboard .dashboard-range-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--surface-muted);
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius-tag);
+}
+.admin-dashboard .dashboard-cache-popover {
+  border-radius: var(--surface-radius-panel);
+}
+@media (min-width: 1024px) {
+  .admin-dashboard .dashboard-overview { padding: 12px 14px; }
+  .admin-dashboard .dashboard-charts { display: flex; min-height: 0; flex-direction: column; gap: 10px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; }
+  .admin-dashboard .dashboard-charts > * { flex: none; }
+  .admin-dashboard .dashboard-chart-grid { min-height: 300px; gap: 10px; align-items: stretch; }
+  .admin-dashboard .dashboard-user-trend { display: flex; flex-direction: column; overflow: hidden; min-height: 280px; padding: 14px; }
+  .admin-dashboard .dashboard-user-trend > div:first-child { flex: none; margin-bottom: 10px; }
+  .admin-dashboard .dashboard-line-canvas { position: relative; height: 256px; min-height: 0; flex: none; }
+}
+@media (min-width: 1024px) and (max-height: 799px) {
+  .admin-dashboard .dashboard-overview { padding: 10px 12px; }
+}

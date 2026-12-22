@@ -260,27 +260,38 @@ def declared_tool_version(name: str) -> str:
 
 
 def declared_toolchains() -> DeclaredToolchains:
-    package = json.loads((ROOT / "frontend/package.json").read_text(encoding="utf-8"))
-    package_manager = package.get("packageManager", "")
-    pnpm_match = re.fullmatch(r"pnpm@(.+)", package_manager)
-    if not pnpm_match:
-        raise PushCliError("frontend/package.json must declare packageManager as pnpm@VERSION")
+    package_manager = ""
+    node_minimum = None
+    package_paths = [ROOT / "frontend/package.json"]
+    # Immutable historical finalization trees predate the candidate package.
+    if (ROOT / "frontend-react/package.json").is_file():
+        package_paths.append(ROOT / "frontend-react/package.json")
+    for package_path in package_paths:
+        tree = package_path.parent.name
+        package = json.loads(package_path.read_text(encoding="utf-8"))
+        manager = package.get("packageManager", "")
+        pnpm_match = re.fullmatch(r"pnpm@(.+)", manager)
+        if not pnpm_match:
+            raise PushCliError(f"{tree}/package.json must declare packageManager as pnpm@VERSION")
+        if package_manager and package_manager != pnpm_match.group(1):
+            raise PushCliError("frontend trees must use the same pinned pnpm version")
+        package_manager = pnpm_match.group(1)
+        minimum = re.search(
+            r">=\s*(\d+)(?:\.(\d+))?", package.get("engines", {}).get("node", ""),
+        )
+        if not minimum:
+            raise PushCliError(f"unable to determine the {tree} Node.js minimum version")
+        node_minimum = max(node_minimum or 0, int(minimum.group(1)))
 
     go_mod = (ROOT / "backend/go.mod").read_text(encoding="utf-8")
     go_match = GO_VERSION_RE.search(go_mod)
     if not go_match:
         raise PushCliError("backend/go.mod does not declare a Go version")
 
-    node_minimum = re.search(
-        r">=\s*(\d+)(?:\.(\d+))?", package.get("engines", {}).get("node", "")
-    )
-    if not node_minimum:
-        raise PushCliError("unable to determine the Node.js minimum version")
-
     return DeclaredToolchains(
         go=go_match.group(1),
-        pnpm=pnpm_match.group(1),
-        node_major_minimum=int(node_minimum.group(1)),
+        pnpm=package_manager,
+        node_major_minimum=node_minimum,
         golangci_lint=declared_tool_version("golangci-lint"),
     )
 
@@ -479,16 +490,18 @@ def run_step(
         raise PushCliError(f"{name} failed with exit code {result.returncode}")
 
 
-def run_frontend_security_check(*, lane: str | None = None) -> None:
+def run_frontend_security_check(*, lane: str | None = None, tree: str = "frontend") -> None:
+    if tree not in validation_checks.FRONTEND_TREES:
+        raise PushCliError(f"unsupported frontend tree: {tree}")
     command = ["pnpm", "audit", "--prod", "--audit-level=high", "--json"]
-    label = f"{lane}: Frontend production audit" if lane else "Frontend production audit"
+    label = f"{lane}: {tree} production audit" if lane else f"{tree.capitalize()} production audit"
     with OUTPUT_LOCK:
         print(f"\n[{label}]")
         print(f"$ {display(command)}")
     started = time.monotonic()
     result = run_command(
         command,
-        cwd=ROOT / "frontend",
+        cwd=ROOT / tree,
         capture=True,
         merge_stderr=False,
     )
@@ -521,7 +534,8 @@ def run_frontend_security_check(*, lane: str | None = None) -> None:
             "--audit",
             str(audit_path),
             "--exceptions",
-            ".github/audit-exceptions.yml",
+            ".github/audit-exceptions.yml" if tree == "frontend"
+            else ".github/frontend-react-audit-exceptions.yml",
         ]
         if lane is None:
             run_step("Frontend audit exceptions", exception_command, ROOT)
@@ -573,12 +587,16 @@ def run_local_checks(
         )
 
     started = time.monotonic()
-    frontend_selected = any(step.lane == "frontend" for step in steps)
+    vue_selected = any(step.lane == "frontend" and not step.name.startswith("Frontend React ")
+                       for step in steps)
+    react_selected = any(step.name.startswith("Frontend React ") for step in steps)
     if serial:
         for step in steps:
-            run_step(step.name, step.command, step.cwd, lane=step.lane, capture_output=True)
-        if frontend_selected:
-            run_frontend_security_check(lane="frontend")
+            run_step(step.name, step.command, step.cwd)
+        if vue_selected:
+            run_frontend_security_check(tree="frontend")
+        if react_selected:
+            run_frontend_security_check(tree="frontend-react")
     else:
         # Go compilation and whole-program lint each consume several GiB. Run
         # those lanes in order within the 8-GiB VM; frontend remains concurrent.
@@ -587,7 +605,7 @@ def run_local_checks(
             if any(step.lane == lane for step in steps)
         )
         lane_groups = tuple(
-            group for group in (backend_lanes, ("frontend",) if frontend_selected else ())
+            group for group in (backend_lanes, ("frontend",) if vue_selected or react_selected else ())
             if group
         )
         stop_requested = threading.Event()
@@ -595,7 +613,7 @@ def run_local_checks(
         memory_steps = {"Backend unit tests", "Backend integration tests", "Backend lint",
                         "Seven-provider required unit regressions",
                         "Seven-provider required integration regressions",
-                        "Frontend production build"}
+                        "Frontend production build", "Frontend React production build"}
 
         def run_lane(lane_name: str) -> None:
             lane_steps = [step for step in steps if step.lane == lane_name]
@@ -623,7 +641,10 @@ def run_local_checks(
                     raise
             if lane_name == "frontend" and not stop_requested.is_set():
                 try:
-                    run_frontend_security_check(lane=lane_name)
+                    if vue_selected:
+                        run_frontend_security_check(lane=lane_name, tree="frontend")
+                    if react_selected:
+                        run_frontend_security_check(lane=lane_name, tree="frontend-react")
                 except Exception:
                     stop_requested.set()
                     raise
@@ -778,7 +799,7 @@ def classify_scope(
             payload = json.loads(line)
         except json.JSONDecodeError:
             continue
-        if isinstance(payload, dict) and payload.get("schema") == 1:
+        if isinstance(payload, dict) and payload.get("schema") == validation_scope.SCOPE_SCHEMA:
             scope = validation_scope.scope_from_dict(payload)
             break
     if scope is None:

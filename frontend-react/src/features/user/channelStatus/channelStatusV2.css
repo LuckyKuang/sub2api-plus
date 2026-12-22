@@ -1,0 +1,36 @@
+.monitor-tab-viewport {
+  --record-table-max-height: max(0px, calc(min(52vh, 520px) - 2rem));
+  max-height: var(--record-table-max-height);
+}
+@media (min-width: 640px) {
+  .monitor-tab-viewport { --record-table-max-height: max(0px, calc(min(52vh, 520px) - 2.5rem)); }
+}
+.status-dot {
+  display: inline-block;
+  height: 0.5rem;
+  width: 0.5rem;
+  flex: none;
+  border-radius: 9999px;
+}
+/* Multi-stop green → yellow → red score bands */
+.health-score10 { background: #16a34a; }
+.health-score9  { background: #22c55e; }
+.health-score8  { background: #4ade80; }
+.health-score7  { background: #a3e635; }
+.health-score6  { background: #facc15; }
+.health-score5  { background: #fbbf24; }
+.health-score4  { background: #f59e0b; }
+.health-score3  { background: #f97316; }
+.health-score2  { background: #fb7185; }
+.health-score1  { background: #f87171; }
+.health-score0  { background: rgb(239, 67, 67); }
+.health-healthy  { background: #22c55e; }
+.health-warning  { background: #f59e0b; }
+.health-critical { background: #ef4444; }
+.health-unknown  { background: #9ca3af; }
+.matrix-select {
+  min-width: 10rem;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}

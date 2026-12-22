@@ -12,9 +12,10 @@ path rather than a runner-specific home directory.
 Preparation resolves the application once and verifies its release provenance
 in one job using the loaded validation image. After the selected strict tag gate
 or branch-metadata gate succeeds, it uploads the verified source plan and
-records the preparation stage. The frontend then builds in a fresh disposable
-validation container on the same runner and image, timed separately. Its build
-and distribution upload must both succeed; neither is failure-tolerant. Binary
+records the preparation stage. Current dual-SPA sources then build both Vue and
+React bundles in a fresh disposable validation container on the same runner and
+image, timed separately; historical Vue-only sources build their single bundle.
+The build and distribution upload must both succeed; neither is failure-tolerant. Binary
 jobs depend on the complete successful preparation job, so provenance, frontend
 or upload failure and cancellation cannot start a downstream build or authorize
 publication.

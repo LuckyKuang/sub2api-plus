@@ -1,0 +1,60 @@
+.navigation-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 9999;
+  overflow: hidden;
+  background: transparent;
+  animation: progress-fade-in 0.15s ease-out;
+}
+
+.navigation-progress-bar {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(var(--console-accent-400, 45 212 191)) 20%,
+    rgb(var(--console-accent-500, 20 184 166)) 50%,
+    rgb(var(--console-accent-400, 45 212 191)) 80%,
+    transparent 100%
+  );
+  animation: progress-slide 1.5s ease-in-out infinite;
+}
+
+/* Dark mode bar colors */
+:root.dark .navigation-progress-bar {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(var(--console-accent-500, 20 184 166)) 20%,
+    rgb(var(--console-accent-400, 45 212 191)) 50%,
+    rgb(var(--console-accent-500, 20 184 166)) 80%,
+    transparent 100%
+  );
+}
+
+@keyframes progress-slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+@keyframes progress-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .navigation-progress-bar {
+    animation: progress-pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes progress-pulse {
+    0%,
+    100% { opacity: 0.4; }
+    50% { opacity: 1; }
+  }
+}

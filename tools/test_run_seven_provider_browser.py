@@ -76,6 +76,29 @@ class BrowserCoverageTests(unittest.TestCase):
         self.assertTrue(browser.browser_coverage_errors(report, grep="unimplemented-provider"))
 
 
+class BrowserTargetTests(unittest.TestCase):
+    def test_target_selection_requires_the_selected_tree_and_never_falls_back(self) -> None:
+        import json
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for tree in ("frontend", "frontend-react"):
+                (root / tree / "e2e").mkdir(parents=True)
+                (root / tree / "pnpm-lock.yaml").write_text("lockfileVersion: '9.0'\n")
+                (root / tree / "e2e/playwright.config.ts").write_text("export default {};\n")
+                (root / tree / "package.json").write_text(json.dumps({
+                    "scripts": {"test:e2e": "playwright test"},
+                }))
+            self.assertEqual(root / "frontend", browser.frontend_target(root, "frontend"))
+            self.assertEqual(root / "frontend-react", browser.frontend_target(root, "frontend-react"))
+            (root / "frontend-react/e2e/playwright.config.ts").unlink()
+            with self.assertRaisesRegex(ValueError, "frontend-react.*playwright.config.ts"):
+                browser.frontend_target(root, "frontend-react")
+            with self.assertRaisesRegex(ValueError, "unsupported frontend target"):
+                browser.frontend_target(root, "../backend")
+            self.assertEqual(root / "frontend", browser.frontend_target(root, "frontend"))
+
+
 class BrowserEnvironmentTests(unittest.TestCase):
     def setUp(self) -> None:
         self.source = {

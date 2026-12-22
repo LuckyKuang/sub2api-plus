@@ -156,6 +156,11 @@ describe('OutboundIdentityEditor', () => {
     expect(environment.find('input').exists()).toBe(false)
     expect(wrapper.find('input[aria-label="X-Msh-Device-Id"]').exists()).toBe(true)
     expect(wrapper.find('input[aria-label="X-Msh-Device-Model"]').exists()).toBe(false)
+    const inherited = mount(OutboundIdentityEditor, { props: { platform: 'kimi', accountType: 'oauth', modelValue: null } })
+    await flushPromises()
+    inherited.getComponent(IdentityRuntimeField).vm.$emit('update:modelValue', ' gateway-2 ')
+    expect(inherited.emitted('update:modelValue')?.at(-1)).toEqual([{ preset: 'kimi', headers: { 'X-Msh-Device-Name': 'gateway-2' } }])
+    inherited.unmount()
     wrapper.unmount()
   })
 
@@ -176,8 +181,18 @@ describe('OutboundIdentityEditor', () => {
   })
 
   it('shows a preview failure without displaying stale identity data', async () => {
-    vi.mocked(previewOutboundIdentity).mockRejectedValueOnce(new Error('unavailable'))
+    let rejectOld!: (error: Error) => void
+    vi.mocked(previewOutboundIdentity).mockReturnValueOnce(new Promise((_, reject) => { rejectOld = reject }))
     const wrapper = mount(OutboundIdentityEditor, { props: { platform: 'gemini', accountType: 'apikey', modelValue: null } })
+    await vi.advanceTimersByTimeAsync(250)
+    await wrapper.setProps({ platform: 'deepseek', accountType: 'oauth', modelValue: { preset: 'deepseek' } })
+    rejectOld(new Error('unavailable'))
+    await vi.advanceTimersByTimeAsync(250)
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('claude-cli/2.9.1')
+    vi.mocked(previewOutboundIdentity).mockRejectedValueOnce(new Error('unavailable'))
+    await wrapper.setProps({ modelValue: { preset: 'deepseek', version: '0.3.0' } })
     await vi.advanceTimersByTimeAsync(250)
     expect(wrapper.get('[role="alert"]').text()).toContain('previewFailed')
     expect(wrapper.text()).not.toContain('claude-cli/2.9.1')

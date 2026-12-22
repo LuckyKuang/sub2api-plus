@@ -1,7 +1,7 @@
 /**
  * Shared URL builder for iframe-embedded pages.
- * Used by PurchaseSubscriptionView and CustomPageView to build consistent URLs
- * with user_id, token, theme, lang, ui_mode, src_host, and src parameters.
+ * CustomPageView supplies the page URL and optional user_id, token and lang.
+ * The result can include src_host and src_url. Keep the full URL out of logs.
  */
 
 const EMBEDDED_USER_ID_QUERY_KEY = 'user_id'
