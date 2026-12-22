@@ -21,6 +21,7 @@ useApiReadFixtures({
   "/admin/usage/search-users": [],
   "/admin/users/1?include_deleted=true": { id: 1, email: "user1@example.test", username: "User 1", role: "user", status: "active" },
   "/admin/users/2?include_deleted=true": { id: 2, email: "user2@example.test", username: "User 2", role: "user", status: "active" },
+  "/admin/users/3?include_deleted=true": { id: 3, email: "user3@example.test", username: "User 3", role: "user", status: "active" },
   "/admin/users/7?include_deleted=true": { id: 7, email: "user7@example.test", username: "User 7", role: "user", status: "active" },
 });
 
