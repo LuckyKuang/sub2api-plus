@@ -52,3 +52,7 @@
   .image-tasks-shell :is(.mode-switcher, .mode-switcher-track) { width: 100%; }
   .image-tasks-shell .mode-card { flex: 1 1 0%; justify-content: center; }
 }
+
+@media (max-width: 359px) {
+  .image-tasks-shell .mode-switcher-track { flex-direction: column; }
+}

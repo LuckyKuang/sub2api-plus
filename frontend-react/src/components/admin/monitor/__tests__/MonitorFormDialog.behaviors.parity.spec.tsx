@@ -175,7 +175,7 @@ describe('MonitorFormDialog provider defaults and modes', () => {
     expect(form.account_id).toBeNull()
 
     const toggles = screen.getAllByRole('switch')
-    await click(toggles[0]!)
+    await click(toggles.at(-1)!)
     expect(state().form.enabled).toBe(true)
   })
 })
@@ -414,6 +414,34 @@ describe('MonitorFormDialog key picker, submission and validation', () => {
     const cancel = screen.getAllByRole('button').find(button => button.textContent === 'common.cancel')!
     await click(cancel)
     expect(onClose).toHaveBeenCalledTimes(3)
+  })
+
+  it('loads, saves and clears cross-midnight daily windows and rejects equal times', async () => {
+    renderDialog(makeMonitor({ daily_window: '22:00-06:00' }), { timezone: 'Asia/Shanghai' })
+    await flush()
+    expect(state().windowEnabled.value).toBe(true)
+    expect(state().windowStart.value).toBe('22:00')
+    expect(state().windowEnd.value).toBe('06:00')
+    expect(screen.getByText(/\(Asia\/Shanghai\)/)).toBeInTheDocument()
+    expect(document.querySelectorAll('input[type="time"]')).toHaveLength(2)
+
+    await submit()
+    await flush()
+    expect(api.update).toHaveBeenCalledWith(42, expect.objectContaining({ daily_window: '22:00-06:00' }))
+
+    await click(screen.getByRole('switch', { name: 'admin.channelMonitor.form.dailyWindow' }))
+    await submit()
+    await flush()
+    expect(api.update).toHaveBeenLastCalledWith(42, expect.objectContaining({ daily_window: '' }))
+
+    await click(screen.getByRole('switch', { name: 'admin.channelMonitor.form.dailyWindow' }))
+    act(() => {
+      state().windowStart.value = '12:00'
+      state().windowEnd.value = '12:00'
+    })
+    await submit()
+    expect(notices.showError).toHaveBeenLastCalledWith('admin.channelMonitor.form.invalidWindow')
+    expect(api.update).toHaveBeenCalledTimes(2)
   })
 
   it('handles account selection, clearing and hydration failures', async () => {

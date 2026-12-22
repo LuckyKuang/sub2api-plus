@@ -602,7 +602,7 @@ export default function UsagePage() {
       estimatedTime={exportProgress.estimatedTime}
       onCancel={() => exportAbortRef.current?.abort()}
     />
-    <UsageCleanupDialog show={cleanupOpen} filters={filters} startDate={startDate} endDate={endDate} onClose={() => setCleanupOpen(false)} />
+    <UsageCleanupDialog show={cleanupOpen} filters={filters} modelOptions={modelNameOptions} startDate={startDate} endDate={endDate} onClose={() => setCleanupOpen(false)} />
     <UserBalanceHistoryModal show={balanceOpen} user={balanceUser} hideActions onClose={() => { setBalanceOpen(false); setBalanceUser(null) }} />
     <OpsErrorDetailModal show={errorDetailShow} errorId={errorDetailId} errorType="request" onUpdateShow={(value: boolean) => setErrorDetailShow(value)} onBack={() => setErrorDetailShow(false)} />
   </>

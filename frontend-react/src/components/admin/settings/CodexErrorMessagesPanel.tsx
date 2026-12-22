@@ -31,6 +31,9 @@ export default function CodexErrorMessagesPanel(props: any) {
     const search = ref('')
     const groupFilter = ref('all')
     const onlyCustom = ref(false)
+    const onlyAutoSwitch = ref(false)
+    const editorAutoSwitch = ref(false)
+    const draftSwitches = ref<Record<string, boolean>>({})
     const editingKey = ref('')
     const editorText = ref('')
     const editorError = ref('')
@@ -57,6 +60,7 @@ export default function CodexErrorMessagesPanel(props: any) {
       return items.value.filter((item) => {
         if (groupFilter.value !== 'all' && item.group !== groupFilter.value) return false
         if (onlyCustom.value && !draftOverrides.value[item.key]) return false
+        if (onlyAutoSwitch.value && !draftSwitches.value[item.key]) return false
         if (!needle) return true
         return (
           item.key.toLowerCase().includes(needle) ||
@@ -70,7 +74,12 @@ export default function CodexErrorMessagesPanel(props: any) {
 
     const customCount = computed(() => Object.values(draftOverrides.value).filter(Boolean).length)
 
+    const switchChanges = computed(() => Object.fromEntries(items.value
+      .filter(item => item.auto_switch_allowed && item.auto_switch !== draftSwitches.value[item.key])
+      .map(item => [item.key, draftSwitches.value[item.key]])))
+
     const dirty = computed(() => {
+      if (Object.keys(switchChanges.value).length) return true
       if (customEnabled.value !== baselineCustomEnabled.value) return true
       const keys = new Set([...Object.keys(baselineOverrides.value), ...Object.keys(draftOverrides.value)])
       for (const key of keys) {
@@ -113,6 +122,8 @@ export default function CodexErrorMessagesPanel(props: any) {
 
     function applySnapshot(next: CodexPublicErrorSnapshot) {
       snapshot.value = next
+      cancelEditing()
+      draftSwitches.value = Object.fromEntries(next.items.map(item => [item.key, item.auto_switch]))
       baselineCustomEnabled.value = next.custom_enabled
       customEnabled.value = next.custom_enabled
       modeTouched.value = false
@@ -142,6 +153,7 @@ export default function CodexErrorMessagesPanel(props: any) {
 
     function startEditing(item: CodexPublicErrorItem) {
       editingKey.value = item.key
+      editorAutoSwitch.value = draftSwitches.value[item.key] ?? false
       editorText.value = draftOverrides.value[item.key] || ''
       editorError.value = ''
     }
@@ -165,6 +177,7 @@ export default function CodexErrorMessagesPanel(props: any) {
         editorError.value = t('admin.settings.gatewayForwarding.codexErrorMessages.singleLineRequired')
         return
       }
+      if (item.auto_switch_allowed) draftSwitches.value[item.key] = editorAutoSwitch.value
       if (!value) {
         delete draftOverrides.value[item.key]
       } else {
@@ -187,6 +200,7 @@ export default function CodexErrorMessagesPanel(props: any) {
     }
 
     function resetDraft() {
+      draftSwitches.value = Object.fromEntries(items.value.map(item => [item.key, item.auto_switch]))
       draftOverrides.value = { ...baselineOverrides.value }
       customEnabled.value = baselineCustomEnabled.value
       modeTouched.value = false
@@ -211,6 +225,7 @@ export default function CodexErrorMessagesPanel(props: any) {
           revision: snapshot.value.revision,
           custom_enabled: saveEnablesCustom.value ? true : customEnabled.value,
           changes,
+          ...(Object.keys(switchChanges.value).length && { auto_switch: switchChanges.value }),
         }))
       } catch (error: any) {
         if (error?.status === 409) {
@@ -233,9 +248,9 @@ export default function CodexErrorMessagesPanel(props: any) {
 
     onMounted(load)
 
-    return { t, openDialog, closeDialog, resetDraft, restoreAll, load, save, reasonLabel, effectiveMessage, sourceLabel, startEditing, restoreOne, cancelEditing, applyEditing, customEnabled, customCount, dialogOpen, errorText, saving, dirty, saveButtonLabel, modeTouched, groupOptions, groupFilter, search, onlyCustom, conflict, filteredItems, draftOverrides, editorError, editorText, editorCodePoints, editingKey }
+    return { t, openDialog, closeDialog, resetDraft, restoreAll, load, save, reasonLabel, effectiveMessage, sourceLabel, startEditing, restoreOne, cancelEditing, applyEditing, customEnabled, customCount, dialogOpen, errorText, saving, dirty, saveButtonLabel, modeTouched, groupOptions, groupFilter, search, onlyCustom, onlyAutoSwitch, editorAutoSwitch, draftSwitches, conflict, filteredItems, draftOverrides, editorError, editorText, editorCodePoints, editingKey }
   }, props)
-  const { t, openDialog, closeDialog, resetDraft, restoreAll, load, save, reasonLabel, effectiveMessage, sourceLabel, startEditing, restoreOne, cancelEditing, applyEditing, customEnabled, customCount, dialogOpen, errorText, saving, dirty, saveButtonLabel, modeTouched, groupOptions, groupFilter, search, onlyCustom, conflict, filteredItems, draftOverrides, editorError, editorText, editorCodePoints, editingKey } = $s
+  const { t, openDialog, closeDialog, resetDraft, restoreAll, load, save, reasonLabel, effectiveMessage, sourceLabel, startEditing, restoreOne, cancelEditing, applyEditing, customEnabled, customCount, dialogOpen, errorText, saving, dirty, saveButtonLabel, modeTouched, groupOptions, groupFilter, search, onlyCustom, onlyAutoSwitch, editorAutoSwitch, draftSwitches, conflict, filteredItems, draftOverrides, editorError, editorText, editorCodePoints, editingKey } = $s
   return (
     <>
       <section className={cls("mt-6 rounded-lg border border-[var(--border-color)] p-4 sm:p-5", props.className)}
@@ -308,6 +323,15 @@ export default function CodexErrorMessagesPanel(props: any) {
                       {" "}
                       {t('admin.settings.gatewayForwarding.codexErrorMessages.onlyCustom')}
                     </label>
+                    <label className="filter-pair text-xs surface-muted">
+                      <input className="h-4 w-4"
+                        type="checkbox"
+                        data-testid="codex-only-auto-switch"
+                        checked={chkChecked(onlyAutoSwitch.value, undefined, undefined)}
+                        onChange={($event: any) => { onlyAutoSwitch.value = chkNext(onlyAutoSwitch.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                      {" "}
+                      {t('admin.settings.gatewayForwarding.codexErrorMessages.onlyAutoSwitch')}
+                    </label>
                     <span className="text-xs surface-muted">
                       {t('admin.settings.gatewayForwarding.codexErrorMessages.customCount', { count: customCount.value })}
                     </span>
@@ -326,6 +350,7 @@ export default function CodexErrorMessagesPanel(props: any) {
                           <th className="px-2 py-2 font-medium">{t('admin.settings.gatewayForwarding.codexErrorMessages.code')}</th>
                           <th className="px-2 py-2 font-medium">{t('admin.settings.gatewayForwarding.codexErrorMessages.effective')}</th>
                           <th className="px-2 py-2 font-medium">{t('admin.settings.gatewayForwarding.codexErrorMessages.source')}</th>
+                          <th className="px-2 py-2 font-medium">{t('admin.settings.gatewayForwarding.codexErrorMessages.autoSwitch')}</th>
                           <th className="px-2 py-2 font-medium"></th>
                         </tr>
                       </thead>
@@ -339,12 +364,17 @@ export default function CodexErrorMessagesPanel(props: any) {
                               {draftOverrides.value[item.key] ? <div className="mt-1 text-[11px] surface-muted">{t('admin.settings.gatewayForwarding.codexErrorMessages.customDraft')}</div> : null}
                             </td>
                             <td className="px-2 py-2"><span className="badge">{sourceLabel(item)}</span></td>
+                            <td className="px-2 py-2">
+                              {item.auto_switch_allowed ? <span className={cls({ 'text-emerald-600 dark:text-emerald-400': draftSwitches.value[item.key] })}>
+                                {draftSwitches.value[item.key] ? t('admin.settings.gatewayForwarding.codexErrorMessages.switchOn') : t('admin.settings.gatewayForwarding.codexErrorMessages.switchOff')}
+                              </span> : <span>—</span>}
+                            </td>
                             <td className="px-2 py-2 text-right">
                               <button className="table-action" type="button" onClick={() => startEditing(item)}>{t('admin.settings.gatewayForwarding.codexErrorMessages.edit')}</button>
                               {draftOverrides.value[item.key] ? <button className="table-action ml-2" type="button" onClick={() => restoreOne(item.key)}>{t('admin.settings.gatewayForwarding.codexErrorMessages.restore')}</button> : null}
                             </td>
                           </tr>{editingKey.value === item.key ? <tr className="record-row-leaf border-t border-[var(--border-color)]">
-                              <td className="px-2 py-3" colSpan={6}>
+                              <td className="px-2 py-3" colSpan={7}>
                                 <div className="grid gap-3 lg:grid-cols-2">
                                   <div>
                                     <div className="mb-1 text-[11px] font-medium surface-muted">{t('admin.settings.gatewayForwarding.codexErrorMessages.defaultText')}</div>
@@ -367,6 +397,15 @@ export default function CodexErrorMessagesPanel(props: any) {
                                     {editorError.value ? <p className="mt-1 text-[11px] text-rose-400">{editorError.value}</p> : null}
                                   </div>
                                 </div>
+                                {item.auto_switch_allowed ? <div className="mt-3 flex items-center justify-between gap-3">
+                                  <div>
+                                    <label htmlFor="codex-auto-switch" className="font-medium">{t('admin.settings.gatewayForwarding.codexErrorMessages.autoSwitch')}</label>
+                                    <p id="codex-auto-switch-hint" className="mt-1 surface-muted">{t('admin.settings.gatewayForwarding.codexErrorMessages.autoSwitchHint')}</p>
+                                  </div>
+                                  <Toggle id="codex-auto-switch" data-testid="codex-auto-switch" aria-describedby="codex-auto-switch-hint"
+                                    modelValue={editorAutoSwitch.value}
+                                    onChange={(v: any) => { editorAutoSwitch.value = v }} />
+                                </div> : null}
                                 <div className="mt-3 flex flex-wrap justify-end gap-2">
                                   <button className="btn btn-secondary" type="button" onClick={cancelEditing}>{t('admin.settings.gatewayForwarding.codexErrorMessages.cancel')}</button>
                                   <button className="btn btn-primary" type="button" onClick={() => applyEditing(item)}>{t('admin.settings.gatewayForwarding.codexErrorMessages.apply')}</button>
@@ -374,7 +413,7 @@ export default function CodexErrorMessagesPanel(props: any) {
                               </td>
                             </tr> : null}</Fragment>))}
                         {filteredItems.value.length === 0 ? <tr>
-                            <td className="px-2 py-6 text-center surface-muted" colSpan={6}>{t('admin.settings.gatewayForwarding.codexErrorMessages.empty')}</td>
+                            <td className="px-2 py-6 text-center surface-muted" colSpan={7}>{t('admin.settings.gatewayForwarding.codexErrorMessages.empty')}</td>
                           </tr> : null}
                       </tbody>
                     </table>

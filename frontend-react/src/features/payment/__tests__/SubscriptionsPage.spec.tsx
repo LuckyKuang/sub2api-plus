@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -6,7 +6,7 @@ import SubscriptionsPage from '../SubscriptionsPage'
 import type { UserSubscription } from '@/types'
 
 // Requirement: only active subscriptions offer renewal; expired records are newest-first history;
-// failed reads expose no records and shrinking result sets clamp pagination.
+// all current and historical records render without pagination and failed reads expose no records.
 const api = vi.hoisted(() => ({ list: vi.fn() }))
 const notices = vi.hoisted(() => ({ showError: vi.fn() }))
 vi.mock('@/api/subscriptions', () => ({ getMySubscriptions: api.list }))
@@ -68,17 +68,18 @@ describe('SubscriptionsPage observable state', () => {
     expect(screen.queryByTestId('subscription-history')).not.toBeInTheDocument()
   })
 
-  it('clamps pagination when refreshed current subscriptions shrink', async () => {
+  it('renders every current subscription and removes stale cards after refresh', async () => {
     api.list.mockResolvedValue(Array.from({ length: 10 }, (_, index) => ({ ...subscription, id: index + 1, group: { ...subscription.group, name: `Plan ${index + 1}` } })))
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
     render(<QueryClientProvider client={client}><MemoryRouter><SubscriptionsPage /></MemoryRouter></QueryClientProvider>)
     await screen.findByText('Plan 1')
-    const pages = document.querySelector('.pagination-desktop')!
-    fireEvent.click(within(pages).getByText('2'))
-    expect(await screen.findByText('Plan 10')).toBeInTheDocument()
+    expect(screen.getAllByTestId('subscription-card')).toHaveLength(10)
+    expect(screen.getByText('Plan 10')).toBeInTheDocument()
+    expect(document.querySelector('.pagination-desktop')).toBeNull()
     api.list.mockResolvedValue([{ ...subscription, group: { ...subscription.group, name: 'Only plan' } }])
     await act(async () => { await client.invalidateQueries({ queryKey: ['user'] }) })
     expect(await screen.findByText('Only plan')).toBeInTheDocument()
-    expect(document.querySelector('.pagination-desktop [aria-current="page"]')).toHaveTextContent('1')
+    expect(screen.getAllByTestId('subscription-card')).toHaveLength(1)
+    expect(document.querySelector('.pagination-desktop')).toBeNull()
   })
 })

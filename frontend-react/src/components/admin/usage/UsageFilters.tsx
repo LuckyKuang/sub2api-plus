@@ -37,7 +37,7 @@ function useFixedDropdownStyle(anchor: RefObject<HTMLDivElement | null>, open: b
   return style
 }
 
-type UsageFilterMode = 'usage' | 'errors' | 'ranking'
+type UsageFilterMode = 'usage' | 'errors' | 'ranking' | 'cleanup'
 type Filters = Record<string, any>
 
 interface SimpleAccount { id: number; name: string }
@@ -66,6 +66,7 @@ const ADVANCED_FILTER_FIELDS: Record<UsageFilterMode, readonly string[]> = {
   usage: ['request_type', 'native_compaction_v2', 'billing_type', 'billing_mode', 'upstream_model_mismatch', 'completion_status', 'usage_source', 'group_id'],
   ranking: ['request_type', 'native_compaction_v2', 'billing_type', 'group_id'],
   errors: ['error_phase', 'error_category', 'status_code', 'group_id'],
+  cleanup: ['request_type', 'billing_type', 'group_id'],
 }
 
 const errorCategoryCodes = ['auth', 'rate_limit', 'quota', 'invalid_request', 'service_unavailable', 'upstream', 'internal', 'cyber', 'security_audit']
@@ -409,8 +410,8 @@ export function UsageFilters({
       {mode !== 'errors' ? <>
         <div className="filter-field"><label className="input-label">{t('usage.type')}</label>
           <Select value={filters.request_type} placeholder={t('common.selectOption')} options={requestTypeOptions} ariaLabel={t('usage.type')} onChange={selectField('request_type') as (value: any) => void} /></div>
-        <div className="filter-field"><label className="input-label">{t('usage.compactionFilter')}</label>
-          <Select value={filters.native_compaction_v2} placeholder={t('common.selectOption')} options={compactionOptions} ariaLabel={t('usage.compactionFilter')} onChange={selectField('native_compaction_v2') as (value: any) => void} /></div>
+        {mode !== 'cleanup' ? <div className="filter-field"><label className="input-label">{t('usage.compactionFilter')}</label>
+          <Select value={filters.native_compaction_v2} placeholder={t('common.selectOption')} options={compactionOptions} ariaLabel={t('usage.compactionFilter')} onChange={selectField('native_compaction_v2') as (value: any) => void} /></div> : null}
         <div className="filter-field"><label className="input-label">{t('admin.usage.billingType')}</label>
           <Select value={filters.billing_type} placeholder={t('common.selectOption')} options={billingTypeOptions} ariaLabel={t('admin.usage.billingType')} onChange={selectField('billing_type') as (value: any) => void} /></div>
       </> : null}

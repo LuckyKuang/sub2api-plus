@@ -200,13 +200,14 @@ describe('quality inspection edge states and interactions', () => {
     const viewButtons = screen.getAllByRole('button', { name: 'View artifact' })
     expect(viewButtons.length).toBeGreaterThanOrEqual(2)
     await act(async () => { fireEvent.click(viewButtons[0]!) })
-    expect(await screen.findByTitle('Artifact preview')).toHaveAttribute('src', 'https://artifact.example/1')
-    const artifactCard = screen.getByTitle('Artifact preview').closest('.surface-subcard')!
+    expect(await screen.findByTitle('Artifact preview · q1')).toHaveAttribute('src', 'https://artifact.example/1')
+    const artifactCard = screen.getByTitle('Artifact preview · q1').closest('.surface-subcard')!
     fireEvent.click(within(artifactCard as HTMLElement).getByRole('button', { name: 'Close' }))
-    expect(state().artifact.value).toBeNull()
+    expect(state().previewItems.value).toEqual([])
 
     await act(async () => { fireEvent.click(viewButtons[1]!) })
-    await waitFor(() => expect(state().error.value).toBe(state().copy.value.artifactFailed))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Artifact unavailable')
+    fireEvent.click(screen.getByRole('button', { name: 'Close modal' }))
 
     const compareBoxes = screen.getAllByRole('checkbox', { name: /^Compare q/ })
     await act(async () => { fireEvent.click(compareBoxes[0]!) })
@@ -217,7 +218,7 @@ describe('quality inspection edge states and interactions', () => {
     vi.mocked(api.compareQualityResults).mockResolvedValueOnce([results[0]!, results[3]!])
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Compare (2)' })) })
     await waitFor(() => expect(api.compareQualityResults).toHaveBeenCalledWith([4, 1]))
-    expect(await screen.findByTitle('Artifact preview q1')).toHaveAttribute('src', 'https://artifact.example/1')
+    expect(await screen.findByTitle('Artifact preview · q1')).toHaveAttribute('src', 'https://artifact.example/1')
     expect(screen.getAllByText('raw-json').length).toBeGreaterThan(0)
     expect(screen.getByText('Compare over time: different question versions are not directly comparable')).toBeInTheDocument()
     expect(screen.getAllByText('r').length).toBeGreaterThan(0)

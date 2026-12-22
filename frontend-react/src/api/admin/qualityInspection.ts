@@ -148,8 +148,9 @@ export async function getQualityRun(runId: number): Promise<{ run: QualityRun; r
   return unwrap(apiClient.get(`${base}/runs/${runId}`))
 }
 
-export async function getQualityArtifactUrl(resultId: number): Promise<{ url: string }> {
-  return unwrap(apiClient.get(`${base}/results/${resultId}/artifact-url`))
+export async function getQualityArtifactUrl(resultId: number, options?: { signal?: AbortSignal }): Promise<{ url: string }> {
+  const url = `${base}/results/${resultId}/artifact-url`
+  return unwrap(options?.signal ? apiClient.get(url, { signal: options.signal }) : apiClient.get(url))
 }
 
 export async function compareQualityResults(ids: number[]): Promise<QualityResult[]> {

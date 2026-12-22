@@ -1,0 +1,444 @@
+{
+  "base": "b0d97176144fddc6e860a011bb43e10397650165",
+  "files": [
+    {
+      "changeType": "modified",
+      "classification": "component",
+      "path": "frontend/index.html",
+      "risk": "high",
+      "status": "migrated",
+      "reactTargets": [
+        "frontend-react/index.html"
+      ],
+      "tests": [
+        "frontend-react/src/pwa.test.ts"
+      ],
+      "notes": [
+        "React synchronization is implemented on the merged dual-SPA branch."
+      ]
+    },
+    {
+      "changeType": "added",
+      "classification": "component",
+      "path": "frontend/public/manifest.webmanifest",
+      "risk": "high",
+      "status": "migrated",
+      "reactTargets": [
+        "frontend-react/public/manifest.webmanifest"
+      ],
+      "tests": [
+        "frontend-react/src/pwa.test.ts"
+      ],
+      "notes": [
+        "React synchronization is implemented on the merged dual-SPA branch."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "component",
+      "path": "frontend/src/components/account/BulkEditAccountModal.vue",
+      "risk": "high",
+      "status": "skipped",
+      "skipReason": "The official v0.2.30 video_read account/channel controls are deliberately deferred by the Plus selective import documented in UPSTREAM.md.",
+      "notes": [
+        "No React target is added for the deferred video_read UI."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "component",
+      "path": "frontend/src/components/account/CreateAccountModal.vue",
+      "risk": "high",
+      "status": "skipped",
+      "skipReason": "The official v0.2.30 video_read account/channel controls are deliberately deferred by the Plus selective import documented in UPSTREAM.md.",
+      "notes": [
+        "No React target is added for the deferred video_read UI."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "component",
+      "path": "frontend/src/components/account/EditAccountModal.vue",
+      "risk": "high",
+      "status": "skipped",
+      "skipReason": "The official v0.2.30 video_read account/channel controls are deliberately deferred by the Plus selective import documented in UPSTREAM.md.",
+      "notes": [
+        "No React target is added for the deferred video_read UI."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "test",
+      "path": "frontend/src/components/account/__tests__/BulkEditAccountModal.spec.ts",
+      "risk": "high",
+      "status": "skipped",
+      "skipReason": "The official v0.2.30 video_read account/channel controls are deliberately deferred by the Plus selective import documented in UPSTREAM.md.",
+      "notes": [
+        "No React target is added for the deferred video_read UI."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "test",
+      "path": "frontend/src/components/account/__tests__/CreateAccountModal.spec.ts",
+      "risk": "high",
+      "status": "skipped",
+      "skipReason": "The official v0.2.30 video_read account/channel controls are deliberately deferred by the Plus selective import documented in UPSTREAM.md.",
+      "notes": [
+        "No React target is added for the deferred video_read UI."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "test",
+      "path": "frontend/src/components/account/__tests__/EditAccountModal.spec.ts",
+      "risk": "high",
+      "status": "skipped",
+      "skipReason": "The official v0.2.30 video_read account/channel controls are deliberately deferred by the Plus selective import documented in UPSTREAM.md.",
+      "notes": [
+        "No React target is added for the deferred video_read UI."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "component",
+      "path": "frontend/src/components/admin/usage/UsageCleanupDialog.vue",
+      "risk": "high",
+      "status": "migrated",
+      "reactTargets": [
+        "frontend-react/src/components/admin/usage/UsageCleanupDialog.tsx"
+      ],
+      "tests": [
+        "frontend-react/src/components/admin/usage/__tests__/UsageCleanupDialog.parity.spec.tsx"
+      ],
+      "notes": [
+        "React synchronization is implemented on the merged dual-SPA branch."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "component",
+      "path": "frontend/src/components/admin/usage/UsageFilters.vue",
+      "risk": "high",
+      "status": "migrated",
+      "reactTargets": [
+        "frontend-react/src/components/admin/usage/UsageFilters.tsx"
+      ],
+      "tests": [
+        "frontend-react/src/components/admin/usage/__tests__/UsageFilters.parity.spec.tsx"
+      ],
+      "notes": [
+        "React synchronization is implemented on the merged dual-SPA branch."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "component",
+      "path": "frontend/src/components/admin/usage/UsageTable.vue",
+      "risk": "high",
+      "status": "migrated",
+      "reactTargets": [
+        "frontend-react/src/components/admin/usage/UsageTable.tsx"
+      ],
+      "tests": [
+        "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx"
+      ],
+      "notes": [
+        "React synchronization is implemented on the merged dual-SPA branch."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "test",
+      "path": "frontend/src/components/admin/usage/__tests__/UsageCleanupDialog.spec.ts",
+      "risk": "high",
+      "status": "migrated",
+      "reactTargets": [
+        "frontend-react/src/components/admin/usage/__tests__/UsageCleanupDialog.parity.spec.tsx"
+      ],
+      "tests": [
+        "frontend-react/src/components/admin/usage/__tests__/UsageCleanupDialog.parity.spec.tsx"
+      ],
+      "notes": [
+        "React synchronization is implemented on the merged dual-SPA branch."
+      ]
+    },
+    {
+      "changeType": "added",
+      "classification": "test",
+      "path": "frontend/src/components/admin/usage/__tests__/UsageCleanupPreview.spec.ts",
+      "risk": "high",
+      "status": "migrated",
+      "reactTargets": [
+        "frontend-react/src/components/admin/usage/__tests__/UsageCleanupDialog.parity.spec.tsx"
+      ],
+      "tests": [
+        "frontend-react/src/components/admin/usage/__tests__/UsageCleanupDialog.parity.spec.tsx"
+      ],
+      "notes": [
+        "React synchronization is implemented on the merged dual-SPA branch."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "test",
+      "path": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
+      "risk": "high",
+      "status": "migrated",
+      "reactTargets": [
+        "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx"
+      ],
+      "tests": [
+        "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx"
+      ],
+      "notes": [
+        "React synchronization is implemented on the merged dual-SPA branch."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "locale",
+      "path": "frontend/src/i18n/locales/en/admin/accounts.ts",
+      "risk": "medium",
+      "status": "skipped",
+      "skipReason": "The official v0.2.30 video_read account/channel controls are deliberately deferred by the Plus selective import documented in UPSTREAM.md.",
+      "notes": [
+        "No React target is added for the deferred video_read UI."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "locale",
+      "path": "frontend/src/i18n/locales/en/admin/channels.ts",
+      "risk": "medium",
+      "status": "skipped",
+      "skipReason": "The official v0.2.30 video_read account/channel controls are deliberately deferred by the Plus selective import documented in UPSTREAM.md.",
+      "notes": [
+        "No React target is added for the deferred video_read UI."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "locale",
+      "path": "frontend/src/i18n/locales/en/misc.ts",
+      "risk": "medium",
+      "status": "migrated",
+      "reactTargets": [
+        "frontend-react/src/i18n/locales/en/misc.ts"
+      ],
+      "tests": [
+        "frontend-react/src/i18n/__tests__/localeDynamicKeys.spec.ts"
+      ],
+      "notes": [
+        "React synchronization is implemented on the merged dual-SPA branch."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "locale",
+      "path": "frontend/src/i18n/locales/zh/admin/accounts.ts",
+      "risk": "medium",
+      "status": "skipped",
+      "skipReason": "The official v0.2.30 video_read account/channel controls are deliberately deferred by the Plus selective import documented in UPSTREAM.md.",
+      "notes": [
+        "No React target is added for the deferred video_read UI."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "locale",
+      "path": "frontend/src/i18n/locales/zh/admin/channels.ts",
+      "risk": "medium",
+      "status": "skipped",
+      "skipReason": "The official v0.2.30 video_read account/channel controls are deliberately deferred by the Plus selective import documented in UPSTREAM.md.",
+      "notes": [
+        "No React target is added for the deferred video_read UI."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "locale",
+      "path": "frontend/src/i18n/locales/zh/misc.ts",
+      "risk": "medium",
+      "status": "migrated",
+      "reactTargets": [
+        "frontend-react/src/i18n/locales/zh/misc.ts"
+      ],
+      "tests": [
+        "frontend-react/src/i18n/__tests__/localeDynamicKeys.spec.ts"
+      ],
+      "notes": [
+        "React synchronization is implemented on the merged dual-SPA branch."
+      ]
+    },
+    {
+      "changeType": "added",
+      "classification": "test",
+      "path": "frontend/src/router/__tests__/payment-result-title.spec.ts",
+      "risk": "high",
+      "status": "migrated",
+      "reactTargets": [
+        "frontend-react/src/router/__tests__/payment-result-title.spec.ts"
+      ],
+      "tests": [
+        "frontend-react/src/router/__tests__/payment-result-title.spec.ts"
+      ],
+      "notes": [
+        "React synchronization is implemented on the merged dual-SPA branch."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "component",
+      "path": "frontend/src/router/index.ts",
+      "risk": "high",
+      "status": "migrated",
+      "reactTargets": [
+        "frontend-react/src/router/pageMeta.ts"
+      ],
+      "tests": [
+        "frontend-react/src/router/__tests__/payment-result-title.spec.ts"
+      ],
+      "notes": [
+        "React synchronization is implemented on the merged dual-SPA branch."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "pure-logic",
+      "path": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
+      "risk": "medium",
+      "status": "migrated",
+      "reactTargets": [
+        "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts"
+      ],
+      "tests": [
+        "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts"
+      ],
+      "notes": [
+        "React synchronization is implemented on the merged dual-SPA branch."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "pure-logic",
+      "path": "frontend/src/utils/ccswitchImport.ts",
+      "risk": "medium",
+      "status": "migrated",
+      "reactTargets": [
+        "frontend-react/src/utils/ccswitchImport.ts"
+      ],
+      "tests": [
+        "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts"
+      ],
+      "notes": [
+        "React synchronization is implemented on the merged dual-SPA branch."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "page",
+      "path": "frontend/src/views/KeyUsageView.vue",
+      "risk": "high",
+      "status": "migrated",
+      "reactTargets": [
+        "frontend-react/src/features/public/KeyUsagePage.tsx"
+      ],
+      "tests": [
+        "frontend-react/src/features/public/__tests__/KeyUsageView.parity.spec.tsx"
+      ],
+      "notes": [
+        "React synchronization is implemented on the merged dual-SPA branch."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "test",
+      "path": "frontend/src/views/__tests__/KeyUsageView.spec.ts",
+      "risk": "high",
+      "status": "migrated",
+      "reactTargets": [
+        "frontend-react/src/features/public/__tests__/KeyUsageView.parity.spec.tsx"
+      ],
+      "tests": [
+        "frontend-react/src/features/public/__tests__/KeyUsageView.parity.spec.tsx"
+      ],
+      "notes": [
+        "React synchronization is implemented on the merged dual-SPA branch."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "page",
+      "path": "frontend/src/views/admin/ChannelsView.vue",
+      "risk": "high",
+      "status": "skipped",
+      "skipReason": "The official v0.2.30 video_read account/channel controls are deliberately deferred by the Plus selective import documented in UPSTREAM.md.",
+      "notes": [
+        "No React target is added for the deferred video_read UI."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "page",
+      "path": "frontend/src/views/admin/UsageView.vue",
+      "risk": "high",
+      "status": "migrated",
+      "reactTargets": [
+        "frontend-react/src/features/admin/UsagePage.tsx"
+      ],
+      "tests": [
+        "frontend-react/src/features/admin/__tests__/UsagePage.spec.tsx"
+      ],
+      "notes": [
+        "React synchronization is implemented on the merged dual-SPA branch."
+      ]
+    },
+    {
+      "changeType": "added",
+      "classification": "test",
+      "path": "frontend/src/views/admin/__tests__/ChannelsView.videoReadBridge.spec.ts",
+      "risk": "high",
+      "status": "skipped",
+      "skipReason": "The official v0.2.30 video_read account/channel controls are deliberately deferred by the Plus selective import documented in UPSTREAM.md.",
+      "notes": [
+        "No React target is added for the deferred video_read UI."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "page",
+      "path": "frontend/src/views/user/KeysView.vue",
+      "risk": "high",
+      "status": "migrated",
+      "reactTargets": [
+        "frontend-react/src/features/user/KeysPage.tsx"
+      ],
+      "tests": [
+        "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx"
+      ],
+      "notes": [
+        "React synchronization is implemented on the merged dual-SPA branch."
+      ]
+    },
+    {
+      "changeType": "modified",
+      "classification": "test",
+      "path": "frontend/src/views/user/__tests__/KeysView.spec.ts",
+      "risk": "high",
+      "status": "migrated",
+      "reactTargets": [
+        "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx"
+      ],
+      "tests": [
+        "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx"
+      ],
+      "notes": [
+        "React synchronization is implemented on the merged dual-SPA branch."
+      ]
+    }
+  ],
+  "head": "bbdd6de93857a7c3c1a678488f9a963ba4406896",
+  "repository": "Wei-Shaw/sub2api",
+  "version": 1
+}

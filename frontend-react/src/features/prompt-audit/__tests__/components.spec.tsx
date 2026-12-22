@@ -176,6 +176,12 @@ describe('Prompt Audit event workspace (Vue parity)', () => {
     expect(within(row).getByText('Alice')).toBeInTheDocument()
     expect(within(row).getByText('alice@example.com')).toBeInTheDocument()
     expect(within(row).getByText('Automation')).toBeInTheDocument()
+    const apiKeyLabel = within(row).getByText('API Key name')
+    const apiKeyLine = apiKeyLabel.parentElement!
+    const apiKeyValue = within(row).getByText('Automation')
+    expect(apiKeyLine).toHaveClass('max-w-60')
+    expect(apiKeyLabel).toHaveClass('min-w-20', 'flex-none', 'whitespace-nowrap')
+    expect(apiKeyValue).toHaveClass('min-w-0', 'flex-1', 'truncate')
     fireEvent.click(document.querySelector('[data-test="filter-delete"]') as HTMLElement)
     expect(callbacks.onPreviewDelete).toHaveBeenCalledOnce()
     await u.click(screen.getByRole('checkbox', { name: 'Select event 11' }))

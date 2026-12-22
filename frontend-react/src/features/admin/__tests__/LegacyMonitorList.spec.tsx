@@ -11,7 +11,8 @@ vi.mock('@/api/admin/channelMonitor', () => ({ default: {
 } }))
 vi.mock('@/utils/featureFlags', async original => ({ ...await original<typeof import('@/utils/featureFlags')>(), isChannelMonitorActiveProbeEnabled: () => true }))
 vi.mock('@/components/admin/monitor/MonitorPrimaryModelCell', () => ({ default: ({ row }: any) => <span>{row.primary_model}</span> }))
-vi.mock('@/components/admin/monitor/MonitorActionsCell', () => ({ default: ({ row, onRun, onDuplicate, onEdit, onDelete }: any) => <div>
+vi.mock('@/components/admin/monitor/MonitorActionsCell', () => ({ default: ({ row, onRun, onDuplicate, onEdit, onDelete, systemTime }: any) => <div>
+  <span data-testid={`system-time-${row.id}`}>{systemTime}</span>
   <button onClick={() => onRun(row)}>Run {row.name}</button>
   <button onClick={() => onDuplicate(row)}>Duplicate {row.name}</button>
   <button onClick={() => onEdit(row)}>Edit {row.name}</button>
@@ -48,6 +49,21 @@ describe('LegacyMonitorList requirements', () => {
     expect(screen.getByText(/10 ms/)).toBeInTheDocument()
     expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true')
     expect(mocks.list).toHaveBeenCalledWith(expect.objectContaining({ page: 1, page_size: 20 }), expect.anything())
+  })
+
+  it('shows daily windows with the system timezone and supplies the zoned clock', async () => {
+    mocks.list.mockResolvedValue({ items: [{ ...monitor, daily_window: '22:00-06:00' }], total: 1, timezone: 'Asia/Shanghai' })
+    await renderList()
+    expect(await screen.findByText('22:00-06:00 Asia/Shanghai')).toBeInTheDocument()
+    expect(screen.getByTestId('system-time-1')).toHaveTextContent(/^\d{2}:\d{2}$/)
+  })
+
+  it('maps the outside-window run error to its dedicated message', async () => {
+    mocks.run.mockRejectedValueOnce({ reason: 'CHANNEL_MONITOR_OUTSIDE_WINDOW', message: 'backend refusal' })
+    const error = vi.spyOn(useAppStore.getState(), 'showError')
+    await renderList()
+    await userEvent.click(await screen.findByRole('button', { name: 'Run Primary' }))
+    await waitFor(() => expect(error).toHaveBeenCalledWith('Outside the monitoring window'))
   })
 
   it('debounces search and resets to the first page', async () => {

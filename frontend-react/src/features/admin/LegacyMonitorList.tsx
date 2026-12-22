@@ -13,7 +13,7 @@ import { useAdminQuery, usePageState } from './hooks'
 import { useAppStore } from '@/stores/app'
 import { useChannelMonitorFormat } from '@/composables/useChannelMonitorFormat'
 import { isChannelMonitorActiveProbeEnabled } from '@/utils/featureFlags'
-import { extractApiErrorMessage } from '@/utils/apiError'
+import { extractApiErrorMessage, extractApiErrorCode } from '@/utils/apiError'
 import MonitorPrimaryModelCell from '@/components/admin/monitor/MonitorPrimaryModelCell'
 import MonitorActionsCell from '@/components/admin/monitor/MonitorActionsCell'
 import MonitorRunResultDialog from '@/components/admin/monitor/MonitorRunResultDialog'
@@ -43,6 +43,11 @@ export default function LegacyMonitorList() {
   const [showDialog, setShowDialog] = useState(false)
   const [editing, setEditing] = useState<ChannelMonitor | null>(null)
   const [showTemplateManager, setShowTemplateManager] = useState(false)
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000)
+    return () => clearInterval(timer)
+  }, [])
   const monitors = useAdminQuery(['admin-monitors-legacy', pagination.page, pagination.pageSize, appliedSearch, provider, enabled], signal => channelMonitorAPI.list({
     page: pagination.page, page_size: pagination.pageSize, search: appliedSearch || undefined,
     provider: (provider || undefined) as Provider | undefined, enabled: enabled === '' ? undefined : enabled === 'true',
@@ -78,7 +83,9 @@ export default function LegacyMonitorList() {
       useAppStore.getState().showSuccess(t('admin.channelMonitor.runSuccess'))
       reload()
     } catch (err) {
-      useAppStore.getState().showError(extractApiErrorMessage(err, t('admin.channelMonitor.runFailed')))
+      useAppStore.getState().showError(extractApiErrorCode(err) === 'CHANNEL_MONITOR_OUTSIDE_WINDOW'
+        ? t('admin.channelMonitor.outsideWindow')
+        : extractApiErrorMessage(err, t('admin.channelMonitor.runFailed')))
     } finally { setRunningId(null) }
   }
   const handleDuplicate = async (row: ChannelMonitor) => {
@@ -109,10 +116,21 @@ export default function LegacyMonitorList() {
     }
   }
   const rows = monitors.data?.items ?? []
+  const monitorTimezone = monitors.data?.timezone
+  const systemTime = (() => {
+    if (!monitorTimezone) return undefined
+    try {
+      return new Intl.DateTimeFormat('en-GB', { timeZone: monitorTimezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now)
+    } catch {
+      // Older browsers may lack this time zone. The server still enforces the window.
+      return undefined
+    }
+  })()
   const columns: DataColumn<ChannelMonitor>[] = [
     { key: 'name', label: t('admin.channelMonitor.columns.name'), render: row => <div className="flex items-center gap-1.5">
       <span className="font-medium text-gray-900 dark:text-white">{row.name}</span>
       {row.api_key_decrypt_failed && <HelpTooltip content={t('admin.channelMonitor.apiKeyDecryptFailed')}><Icon name="exclamationTriangle" size="sm" className="text-red-500" /></HelpTooltip>}
+      {row.daily_window && <div className="mt-1 text-xs tabular-nums surface-muted">{row.daily_window} {monitorTimezone}</div>}
     </div> },
     { key: 'provider', label: t('admin.channelMonitor.columns.provider'), render: row => <>
       <span className={'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ' + providerBadgeClass(row.provider)}>{providerLabel(row.provider)}</span>
@@ -126,7 +144,7 @@ export default function LegacyMonitorList() {
       <div>{t('usage.latencyDuration')} {formatLatency(row.primary_latency_ms)} ms</div>
     </div> },
     { key: 'enabled', label: t('admin.channelMonitor.columns.enabled'), render: row => <Toggle modelValue={row.enabled} onChange={() => void toggleEnabled(row)} /> },
-    { key: 'actions', label: t('admin.channelMonitor.columns.actions'), render: row => <MonitorActionsCell row={row} running={runningId === row.id} probesEnabled={activeProbesEnabled}
+    { key: 'actions', label: t('admin.channelMonitor.columns.actions'), render: row => <MonitorActionsCell row={row} running={runningId === row.id} probesEnabled={activeProbesEnabled} systemTime={systemTime}
       duplicating={duplicatingIds.has(row.id)} onRun={handleRunNow} onDuplicate={handleDuplicate} onEdit={row => { setEditing(row); setShowDialog(true) }} onDelete={handleDelete} /> },
   ]
   const providerOptions = [{ value: '', label: t('admin.channelMonitor.allProviders') }, ...providers.map(value => ({ value, label: providerLabel(value) }))]
@@ -160,7 +178,7 @@ export default function LegacyMonitorList() {
         onPageChange={next => pagination.setPagination(next, pagination.pageSize)} onPageSizeChange={size => pagination.setPagination(1, size)} /> : undefined}
     />
     <MonitorRunResultDialog show={showRunResult} results={runResults} onClose={() => setShowRunResult(false)} />
-    <MonitorFormDialog show={showDialog} monitor={editing} onClose={() => { setShowDialog(false); setEditing(null) }} onSaved={() => { reload() }} />
+    <MonitorFormDialog show={showDialog} monitor={editing} timezone={monitorTimezone} onClose={() => { setShowDialog(false); setEditing(null) }} onSaved={() => { reload() }} />
     <MonitorTemplateManagerDialog show={showTemplateManager} onClose={() => setShowTemplateManager(false)} onUpdated={() => reload()} />
     <ConfirmDialog open={showDeleteDialog} title={t('common.delete')} message={t('admin.channelMonitor.deleteConfirm', { name: deleting?.name || '' })}
       confirmText={t('common.delete')} cancelText={t('common.cancel')} danger onClose={() => setShowDeleteDialog(false)} onConfirm={() => void confirmDelete()} />

@@ -16,7 +16,7 @@ describe('aligned user card scroll area', () => {
     let clientWidth = 1600
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(1608)
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => clientWidth)
-    const view = render(<UserCardScroll label="Subscription cards" resetKey={1}><article>Real subscription</article></UserCardScroll>)
+    const view = render(<UserCardScroll label="Subscription cards"><article>Real subscription</article></UserCardScroll>)
     await act(async () => { await Promise.resolve() })
     const viewport = document.querySelector<HTMLElement>('.user-card-scroll-viewport')!
     expect(viewport.style.getPropertyValue('--user-card-scrollbar')).toBe('8px')
@@ -28,13 +28,11 @@ describe('aligned user card scroll area', () => {
     expect(disconnect).toHaveBeenCalledOnce()
   })
 
-  it('returns to the top only when the displayed page changes', () => {
-    const view = render(<UserCardScroll resetKey={1} />)
+  it('keeps its scroll position when content rerenders', () => {
+    const view = render(<UserCardScroll><article>First</article></UserCardScroll>)
     const viewport = document.querySelector<HTMLElement>('.user-card-scroll-viewport')!
     viewport.scrollTop = 240
-    view.rerender(<UserCardScroll resetKey={1} />)
+    view.rerender(<UserCardScroll><article>Updated</article></UserCardScroll>)
     expect(viewport.scrollTop).toBe(240)
-    view.rerender(<UserCardScroll resetKey={2} />)
-    expect(viewport.scrollTop).toBe(0)
   })
 })

@@ -205,10 +205,16 @@ describe('quality inspection admin workflow', () => {
     expect(screen.getByRole('button', { name: 'Compare (0)' })).toBeDisabled()
 
     fireEvent.click(screen.getByRole('button', { name: 'View artifact' }))
-    expect(await screen.findByTitle('Artifact preview')).toHaveAttribute('src', 'https://artifact.example/11')
-    const artifactCard = screen.getByTitle('Artifact preview').closest('.surface-subcard')!
+    expect(await screen.findByTitle('Artifact preview · q1')).toHaveAttribute('src', 'https://artifact.example/11')
+    const artifactCard = screen.getByTitle('Artifact preview · q1').closest('.surface-subcard')!
     fireEvent.click(within(artifactCard as HTMLElement).getByRole('button', { name: 'Close' }))
-    expect(screen.queryByTitle('Artifact preview')).toBeNull()
+    expect(screen.queryByTitle('Artifact preview · q1')).toBeNull()
+
+    vi.mocked(api.getQualityArtifactUrl).mockRejectedValueOnce('artifact unavailable')
+    fireEvent.click(screen.getByRole('button', { name: 'View artifact' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Artifact unavailable')
+    fireEvent.click(screen.getByRole('button', { name: 'Close modal' }))
+    vi.mocked(api.getQualityArtifactUrl).mockResolvedValue({ url: 'https://artifact.example/11' })
 
     const compareBoxes = screen.getAllByRole('checkbox', { name: /Compare q/ })
     await act(async () => { fireEvent.click(compareBoxes[0]!) })
@@ -216,9 +222,13 @@ describe('quality inspection admin workflow', () => {
     expect(screen.getByRole('button', { name: 'Compare (2)' })).toBeEnabled()
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Compare (2)' })) })
     await waitFor(() => expect(api.compareQualityResults).toHaveBeenCalledWith([11, 12]))
-    expect(await screen.findByTitle('Artifact preview q1')).toHaveAttribute('src', 'https://artifact.example/11')
+    expect(await screen.findByTitle('Artifact preview · q1')).toHaveAttribute('src', 'https://artifact.example/11')
     expect(screen.getByText('Compare over time: different question versions are not directly comparable')).toBeInTheDocument()
-    expect(screen.getByText('x'.repeat(2000))).toBeInTheDocument()
+    expect(within(screen.getByRole('dialog')).getByText(longResponse)).toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Expand' })[0]!)
+    expect(screen.getByRole('button', { name: 'Back to comparison' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to comparison' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close modal' }))
 
     await act(async () => { fireEvent.click(compareBoxes[0]!) })
     expect(screen.getByRole('button', { name: 'Compare (1)' })).toBeDisabled()
@@ -229,6 +239,53 @@ describe('quality inspection admin workflow', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Failed to compare results')
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Close' })) })
     expect(screen.queryByTestId('quality-results')).toBeNull()
+  })
+
+  it('validates artifact messages and supports fit, raw, reload, fullscreen and request cancellation', async () => {
+    const result = { id: 21, question_id: 'q1', bank_version: 'v1', kind: 'json', status: 'pass', answer: '', expected: '', response: 'full-response', error_code: '', duration_ms: 5, has_artifact: true } as api.QualityResult
+    vi.mocked(api.getQualityRun).mockResolvedValue({ run: run(1), results: [result] })
+    let resolveArtifact!: (value: { url: string }) => void
+    vi.mocked(api.getQualityArtifactUrl).mockImplementationOnce(() => new Promise(resolve => { resolveArtifact = resolve }))
+    await mount()
+    fireEvent.click(screen.getByText('History'))
+    fireEvent.click(await screen.findByRole('button', { name: 'View artifact' }))
+    await waitFor(() => expect(api.getQualityArtifactUrl).toHaveBeenCalledTimes(1))
+    const pendingSignal = vi.mocked(api.getQualityArtifactUrl).mock.calls[0]![1]?.signal
+    fireEvent.click(screen.getByRole('button', { name: 'Close modal' }))
+    await waitFor(() => expect(pendingSignal?.aborted).toBe(true))
+    await act(async () => { resolveArtifact({ url: 'https://artifact.example/stale' }) })
+    expect(screen.queryByTitle('Artifact preview · q1')).toBeNull()
+
+    vi.mocked(api.getQualityArtifactUrl).mockResolvedValue({ url: 'https://artifact.example/current' })
+    fireEvent.click(screen.getByRole('button', { name: 'View artifact' }))
+    const frame = await screen.findByTitle('Artifact preview · q1')
+    const dialog = screen.getByRole('dialog')
+    const send = (data: unknown, origin = 'null', source: MessageEventSource | null = frame.contentWindow) => {
+      act(() => { window.dispatchEvent(new MessageEvent('message', { data, origin, source })) })
+    }
+    send({ type: 'quality-preview-size', width: 640, height: 480 }, 'https://artifact.example')
+    send({ type: 'quality-preview-size', width: 640, height: 480 }, 'null', window)
+    send({ type: 'quality-preview-size', width: 0, height: 480 })
+    expect(within(dialog).getByText('Loading…')).toBeInTheDocument()
+    send({ type: 'quality-preview-size', width: 640, height: 480 })
+    expect(within(dialog).queryByText('Loading…')).toBeNull()
+    expect(frame).toHaveStyle({ width: '640px', height: '480px' })
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '100%' }))
+    expect(within(dialog).getByRole('button', { name: 'Fit to window' })).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Raw response' }))
+    expect(within(dialog).getByText('full-response')).toBeInTheDocument()
+    expect(within(dialog).queryByTitle('Artifact preview · q1')).toBeNull()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Show preview' }))
+    expect(within(dialog).getByTitle('Artifact preview · q1')).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reload' }))
+    await waitFor(() => expect(api.getQualityArtifactUrl).toHaveBeenCalledTimes(3))
+    await waitFor(() => expect(within(dialog).getByTitle('Artifact preview · q1')).toHaveAttribute('src', 'https://artifact.example/current'))
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Full screen' }))
+    expect(dialog.querySelector('.modal-content')?.className).toContain('!h-[100dvh]')
+    send({ type: 'quality-preview-close' }, 'null', within(dialog).getByTitle('Artifact preview · q1').contentWindow)
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('reports non-Error load failures and disables creation when inspection is off', async () => {

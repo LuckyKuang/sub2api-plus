@@ -1,7 +1,7 @@
 {
   "version": 1,
   "plusBaseline": "d2caff8c284cf18f190ddaae9ebf7383c46583db",
-  "upstreamBaseline": "b0d97176144fddc6e860a011bb43e10397650165",
+  "upstreamBaseline": "bbdd6de93857a7c3c1a678488f9a963ba4406896",
   "entries": [
     {
       "vue": "frontend/.eslintignore",
@@ -12638,6 +12638,138 @@
       "status": "pending",
       "notes": [
         "Initial pending mapping generated from the frozen Vue inventory."
+      ]
+    },
+    {
+      "vue": "frontend/public/manifest.webmanifest",
+      "react": "frontend-react/public/manifest.webmanifest",
+      "ownerTask": "10.12",
+      "status": "ported",
+      "routes": [],
+      "api": [],
+      "i18n": [],
+      "storage": [],
+      "tests": [
+        "frontend-react/src/pwa.test.ts"
+      ],
+      "evidence": [
+        "frontend-react/src/pwa.test.ts"
+      ],
+      "notes": [
+        "PWA manifest synchronized from the merged Vue production tree."
+      ]
+    },
+    {
+      "vue": "frontend/src/__tests__/apiReadFixtures.ts",
+      "ownerTask": "10.12",
+      "status": "skipped",
+      "skipReason": "Vue-only API read fixture helper; React keeps its own test setup and mocks.",
+      "evidence": [
+        "frontend-react/src/test/setup.ts"
+      ]
+    },
+    {
+      "vue": "frontend/src/__tests__/networkGuard.spec.ts",
+      "ownerTask": "10.12",
+      "status": "skipped",
+      "skipReason": "Vue-only network guard self-test; no React runtime behavior is represented.",
+      "evidence": [
+        "frontend-react/src/test/setup.ts"
+      ]
+    },
+    {
+      "vue": "frontend/src/__tests__/networkGuard.ts",
+      "ownerTask": "10.12",
+      "status": "skipped",
+      "skipReason": "Vue-only unit-test network guard; React test isolation remains owned by its Vitest setup.",
+      "evidence": [
+        "frontend-react/src/test/setup.ts"
+      ]
+    },
+    {
+      "vue": "frontend/src/__tests__/pwaManifest.spec.ts",
+      "react": "frontend-react/src/__tests__/pwaManifest.spec.ts",
+      "ownerTask": "10.12",
+      "status": "ported",
+      "routes": [],
+      "api": [],
+      "i18n": [],
+      "storage": [],
+      "tests": [
+        "frontend-react/src/pwa.test.ts"
+      ],
+      "evidence": [
+        "frontend-react/src/pwa.test.ts"
+      ]
+    },
+    {
+      "vue": "frontend/src/components/account/__tests__/codexCliReadFixture.ts",
+      "ownerTask": "7.7",
+      "status": "skipped",
+      "skipReason": "Vue-only Codex CLI read fixture; React API tests use their own typed fixtures.",
+      "evidence": [
+        "frontend-react/src/api/__tests__/admin.codexCliRuntime.spec.ts"
+      ]
+    },
+    {
+      "vue": "frontend/src/components/admin/QualityArtifactPreview.vue",
+      "react": "frontend-react/src/features/admin/QualityArtifactPreview.tsx",
+      "ownerTask": "8.15",
+      "status": "ported",
+      "routes": [],
+      "api": [],
+      "i18n": [],
+      "storage": [],
+      "tests": [
+        "frontend-react/src/features/admin/__tests__/QualityInspectionView.edge.parity.spec.tsx"
+      ],
+      "evidence": [
+        "frontend-react/src/features/admin/QualityArtifactPreview.tsx"
+      ]
+    },
+    {
+      "vue": "frontend/src/components/admin/usage/__tests__/UsageCleanupPreview.spec.ts",
+      "react": "frontend-react/src/components/admin/usage/__tests__/UsageCleanupDialog.parity.spec.tsx",
+      "ownerTask": "6.7",
+      "status": "ported",
+      "routes": [],
+      "api": [],
+      "i18n": [],
+      "storage": [],
+      "tests": [
+        "frontend-react/src/components/admin/usage/__tests__/UsageCleanupDialog.parity.spec.tsx"
+      ],
+      "evidence": [
+        "frontend-react/src/components/admin/usage/__tests__/UsageCleanupDialog.parity.spec.tsx"
+      ]
+    },
+    {
+      "vue": "frontend/src/router/__tests__/payment-result-title.spec.ts",
+      "react": "frontend-react/src/router/__tests__/payment-result-title.spec.ts",
+      "ownerTask": "5.14",
+      "status": "ported",
+      "routes": [
+        "/payment/result"
+      ],
+      "api": [],
+      "i18n": [
+        "payment.result.title"
+      ],
+      "storage": [],
+      "tests": [
+        "frontend-react/src/router/__tests__/payment-result-title.spec.ts"
+      ],
+      "evidence": [
+        "frontend-react/src/router/pageMeta.ts"
+      ]
+    },
+    {
+      "vue": "frontend/src/views/admin/__tests__/ChannelsView.videoReadBridge.spec.ts",
+      "ownerTask": "9.3.1",
+      "status": "skipped",
+      "skipReason": "The video_read bridge test belongs to the deferred upstream video PRs excluded by UPSTREAM.md.",
+      "evidence": [
+        "UPSTREAM.md"
       ]
     }
   ]

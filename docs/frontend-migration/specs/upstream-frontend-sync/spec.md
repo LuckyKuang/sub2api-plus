@@ -9,7 +9,7 @@ The system SHALL import upstream Vue changes into a temporary reference worktree
 - **THEN** production React files are changed only through mapped migration or an explicit skip decision
 
 ### Requirement: Upstream frontend deltas SHALL be classified
-The migration tool SHALL classify changed upstream files as contract, pure logic, component, page, test, asset, configuration, or conflicting Plus behavior.
+The migration tool SHALL classify changed upstream files as contract, pure logic, component, page, test, asset, configuration, locale, or conflicting Plus behavior.
 
 #### Scenario: Upstream changes an API module and a page
 - **WHEN** the delta command compares old and new upstream refs

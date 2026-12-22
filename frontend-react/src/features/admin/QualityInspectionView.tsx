@@ -7,7 +7,6 @@ import {
   compareQualityResults,
   createQualityPlan,
   deleteQualityPlan,
-  getQualityArtifactUrl,
   getQualityRun,
   listQualityGroupOptions,
   listQualityPlans,
@@ -31,6 +30,7 @@ import { Dialog as BaseDialog } from '@/components/common/overlay'
 import { Select } from '@/components/common/Select'
 import { Toggle } from '@/components/common/Toggle'
 import { ConfirmDialog } from '@/components/common/overlay'
+import QualityArtifactPreview from './QualityArtifactPreview'
 
 export default function QualityInspectionView(props: any) {
   const $s = useSetup(function useSetupState() {
@@ -69,10 +69,10 @@ export default function QualityInspectionView(props: any) {
     const runs = ref<QualityRun[]>([])
     const activeRun = ref<QualityRun | null>(null)
     const results = ref<QualityResult[]>([])
-    const artifact = ref<string | null>(null)
+    const previewItems = ref<QualityResult[]>([])
+    const focusedId = ref<number | null>(null)
+    const fullscreen = ref(false)
     const compareIds = ref<number[]>([])
-    const compareResults = ref<QualityResult[]>([])
-    const compareUrls = ref<Record<number, string>>({})
 
     const groupOptions = computed(() =>
       groups.value.map((group) => ({ value: group.id, label: `${group.name} · ${group.platform}` })),
@@ -252,28 +252,24 @@ export default function QualityInspectionView(props: any) {
 
     let historyRequest = 0
     let resultRequest = 0
-    let artifactRequest = 0
     let compareRequest = 0
     function closeHistory() {
       historyRequest++
       resultRequest++
-      artifactRequest++
       compareRequest++
+      closePreview()
       activePlan.value = null
       activeRun.value = null
       runs.value = []
       results.value = []
-      artifact.value = null
       compareIds.value = []
-      compareResults.value = []
-      compareUrls.value = {}
     }
 
     async function loadRuns(plan: QualityPlan) {
       const request = ++historyRequest
       resultRequest++
-      artifactRequest++
       compareRequest++
+      closePreview()
       historyLoading.value = true
       runPage.value = 1
       runs.value = []
@@ -281,8 +277,6 @@ export default function QualityInspectionView(props: any) {
       activeRun.value = null
       results.value = []
       compareIds.value = []
-      compareResults.value = []
-      artifact.value = null
       try {
         const data = await listQualityRuns(plan.id)
         if (request !== historyRequest) return
@@ -297,8 +291,7 @@ export default function QualityInspectionView(props: any) {
 
     async function openRun(run: QualityRun) {
       const request = ++resultRequest
-      artifactRequest++
-      artifact.value = null
+      closePreview()
       results.value = []
       resultPage.value = 1
       resultsLoading.value = true
@@ -313,17 +306,26 @@ export default function QualityInspectionView(props: any) {
       }
     }
 
-    async function preview(result: QualityResult) {
-      const request = ++artifactRequest
-      try {
-        const data = await getQualityArtifactUrl(result.id)
-        if (request === artifactRequest) artifact.value = data.url
-      } catch (err) {
-        if (request === artifactRequest) error.value = err instanceof Error ? err.message : copy.value.artifactFailed
-      }
+    function closePreview() {
+      compareRequest++
+      previewItems.value = []
+      focusedId.value = null
+      fullscreen.value = false
+    }
+
+    function preview(result: QualityResult) {
+      closePreview()
+      previewItems.value = [result]
+    }
+
+    function previewRunLabel(item: QualityResult) {
+      const run = runs.value.find(run => run.id === item.run_id)
+      if (!run) return ''
+      return [run.resolved_platform, run.resolved_upstream_model || run.model, run.effort].filter(Boolean).join(' · ')
     }
 
     function toggleCompare(result: QualityResult) {
+      compareRequest++
       const index = compareIds.value.indexOf(result.id)
       if (index >= 0) {
         compareIds.value.splice(index, 1)
@@ -339,20 +341,7 @@ export default function QualityInspectionView(props: any) {
       try {
         const compared = await compareQualityResults([...compareIds.value])
         if (request !== compareRequest) return
-        compareResults.value = compared
-        const urls: Record<number, string> = {}
-        await Promise.all(
-          compareResults.value
-            .filter((item) => item.has_artifact)
-            .map(async (item) => {
-              try {
-                urls[item.id] = (await getQualityArtifactUrl(item.id)).url
-              } catch {
-                /* 作品不可用时回退到正文 */
-              }
-            }),
-        )
-        if (request === compareRequest) compareUrls.value = urls
+        previewItems.value = compared
       } catch (err) {
         if (request === compareRequest) error.value = err instanceof Error ? err.message : copy.value.compareFailed
       }
@@ -378,20 +367,11 @@ export default function QualityInspectionView(props: any) {
       return ['manual', 'timer', 'recheck'].includes(trigger) ? copy.value[trigger] : trigger
     }
 
-    watch(
-      () => [...compareIds.value],
-      () => {
-        compareRequest++
-        compareResults.value = []
-        compareUrls.value = {}
-      },
-      { flush: 'sync' },
-    )
     onMounted(reload)
 
-    return { reload, startCreate, t, startEdit, loadRuns, onPlanAction, closeDraft, savePlan, effortOptions, kindBadgeClass, kindLabel, showExpectedField, confirmPlanAction, runCompare, closeHistory, openRun, statusClass, statusLabel, formatTime, triggerLabel, toggleCompare, preview, copy, loading, settings, error, plans, pagedPlans, activePlan, busy, planPage, draft, exceedsMaxRequests, estimated, saving, groupOptions, endpointOptions, enabledQuestionCount, confirmation, confirmationMessage, compareIds, pagedRuns, activeRun, historyLoading, runs, runPage, pagedResults, resultsLoading, results, resultPage, artifact, compareResults, compareUrls }
+    return { reload, startCreate, t, startEdit, loadRuns, onPlanAction, closeDraft, savePlan, effortOptions, kindBadgeClass, kindLabel, showExpectedField, confirmPlanAction, runCompare, closeHistory, openRun, statusClass, statusLabel, formatTime, triggerLabel, toggleCompare, preview, closePreview, previewRunLabel, copy, loading, settings, error, plans, pagedPlans, activePlan, busy, planPage, draft, exceedsMaxRequests, estimated, saving, groupOptions, endpointOptions, enabledQuestionCount, confirmation, confirmationMessage, compareIds, pagedRuns, activeRun, historyLoading, runs, runPage, pagedResults, resultsLoading, results, resultPage, previewItems, focusedId, fullscreen }
   }, props)
-  const { reload, startCreate, t, startEdit, loadRuns, onPlanAction, closeDraft, savePlan, effortOptions, kindBadgeClass, kindLabel, showExpectedField, confirmPlanAction, runCompare, closeHistory, openRun, statusClass, statusLabel, formatTime, triggerLabel, toggleCompare, preview, copy, loading, settings, error, plans, pagedPlans, activePlan, busy, planPage, draft, exceedsMaxRequests, estimated, saving, groupOptions, endpointOptions, enabledQuestionCount, confirmation, confirmationMessage, compareIds, pagedRuns, activeRun, historyLoading, runs, runPage, pagedResults, resultsLoading, results, resultPage, artifact, compareResults, compareUrls } = $s
+  const { reload, startCreate, t, startEdit, loadRuns, onPlanAction, closeDraft, savePlan, effortOptions, kindBadgeClass, kindLabel, showExpectedField, confirmPlanAction, runCompare, closeHistory, openRun, statusClass, statusLabel, formatTime, triggerLabel, toggleCompare, preview, closePreview, previewRunLabel, copy, loading, settings, error, plans, pagedPlans, activePlan, busy, planPage, draft, exceedsMaxRequests, estimated, saving, groupOptions, endpointOptions, enabledQuestionCount, confirmation, confirmationMessage, compareIds, pagedRuns, activeRun, historyLoading, runs, runPage, pagedResults, resultsLoading, results, resultPage, previewItems, focusedId, fullscreen } = $s
   return (
     <>
       <div className={cls("workspace-page min-w-0", props.className)} data-testid="quality-inspection">
@@ -853,34 +833,29 @@ export default function QualityInspectionView(props: any) {
                           </div>
                         </div> : null}
                     </div>
-                    {artifact.value ? <div className="surface-subcard overflow-hidden">
-                        <div className="flex items-center justify-between border-b border-[var(--surface-edge)] px-3.5 py-2.5">
-                          <h3 className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white"><Icon className="surface-muted" name="eye" size="sm" /><span>{copy.value.artifact}</span></h3>
-                          <button className="table-action" type="button" onClick={() => artifact.value = null}><Icon name="x" size="sm" /><span>{copy.value.close}</span></button>
-                        </div>
-                        <iframe className="h-[420px] w-full bg-white" title={copy.value.artifact} src={artifact.value} sandbox="allow-scripts"></iframe>
-                      </div> : null}
-                    {compareResults.value.length ? <div className="space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h3 className="text-sm font-medium text-gray-900 dark:text-white">{copy.value.compareResult}</h3>
-                        </div>
-                        <div className="grid gap-3 md:grid-cols-2">
-                          {vFor(compareResults.value, (item) => (<div className="surface-subcard overflow-hidden" key={item.id}>
-                              <div className="flex items-center justify-between border-b border-[var(--surface-edge)] px-3 py-2 text-xs">
-                                <span className="font-medium text-gray-900 dark:text-white">
-                                  {item.question_id}
-                                  {" "}
-                                  <span className="ml-1 font-normal surface-muted">{"· "}{item.bank_version}</span>
-                                </span>
-                                <span className={cls(['badge', statusClass(item.status)])}>{statusLabel(item.status)}</span>
-                              </div>
-                              {compareUrls.value[item.id] ? <iframe className="h-[300px] w-full bg-white"
-                                  title={`${copy.value.artifact} ${item.question_id}`}
-                                  src={compareUrls.value[item.id]}
-                                  sandbox="allow-scripts"></iframe> : <pre className="max-h-[300px] overflow-auto whitespace-pre-wrap p-3 font-mono text-xs">{item.response.slice(0, 2000)}</pre>}
-                            </div>))}
-                        </div>
-                      </div> : null}
+                    <BaseDialog open={previewItems.value.length > 0}
+                      title={previewItems.value.length > 1 ? copy.value.compareResult : copy.value.artifact}
+                      width="full"
+                      className={fullscreen.value
+                        ? '!fixed !inset-0 !z-[60] !h-[100dvh] !max-h-none !max-w-none !rounded-none'
+                        : '!max-w-full h-[96dvh] sm:!max-w-[min(86vw,1600px)] sm:h-[90dvh]'}
+                      headerActions={<button type="button" className="btn btn-secondary btn-sm" onClick={() => fullscreen.value = !fullscreen.value}>{fullscreen.value ? copy.value.exitFullscreen : copy.value.fullscreen}</button>}
+                      onClose={closePreview}>
+                      <div className={cls('quality-preview grid h-full min-h-0 gap-3 auto-rows-[minmax(15rem,1fr)]', previewItems.value.length > 1 && !focusedId.value ? 'md:grid-cols-2 max-md:auto-rows-[minmax(60dvh,1fr)]' : 'grid-cols-1')}>
+                        {vFor(previewItems.value, (item) => (<div key={item.id} className={cls(focusedId.value && focusedId.value !== item.id ? 'hidden' : 'min-h-0')}>
+                          <QualityArtifactPreview result={item}
+                            title={activePlan.value?.questions.find(q => q.id === item.question_id)?.title || item.question_id}
+                            metadata={<>
+                              <span className={cls(['badge', statusClass(item.status)])}>{statusLabel(item.status)}</span>
+                              <span>{previewRunLabel(item)}</span>
+                              {item.duration_ms != null ? <span>{item.duration_ms} ms</span> : null}
+                              {previewItems.value.length > 1 ? <span>{formatTime(item.created_at)} · {item.bank_version}</span> : null}
+                            </>}
+                            actions={previewItems.value.length > 1 ? <button type="button" className="table-action" onClick={() => focusedId.value = focusedId.value ? null : item.id}>{focusedId.value ? copy.value.backToCompare : copy.value.expandArtifact}</button> : undefined}
+                            onClose={closePreview} />
+                        </div>))}
+                      </div>
+                    </BaseDialog>
                   </section> : null}
               </div>
             </div>

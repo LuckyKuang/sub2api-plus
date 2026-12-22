@@ -519,6 +519,29 @@ describe('KeysPage group selector and CC-Switch import', () => {
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 120)) })
   })
 
+  it('offers Claude, Codex HTTP and Gemini for Composite keys and forces Codex HTTP', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false)
+    const compositeKey = { ...testKey, key: 'sk-composite-secret', group: { id: 9, name: 'Composite', platform: 'composite', rate_multiplier: 1 } }
+    mocks.list.mockResolvedValue({ items: [compositeKey], total: 1, page: 1, page_size: 20, pages: 1 })
+    await renderUser(<KeysPage />)
+    await screen.findByText('Primary')
+    await openRowAction('Import to CCS')
+    const dialog = screen.getByRole('dialog', { name: 'Select Client' })
+    expect(within(dialog).getByRole('button', { name: /Claude Code/ })).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: /Gemini CLI/ })).toBeInTheDocument()
+    expect(within(dialog).queryByText('Codex CLI (WebSocket)')).not.toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: /Codex CLI \(HTTP\)/ }))
+    await waitFor(() => expect(open).toHaveBeenCalledOnce())
+    const params = new URLSearchParams(String(open.mock.calls[0][0]).split('?')[1])
+    expect(params.get('app')).toBe('codex')
+    expect(params.get('endpoint')).toBe('https://api.example.com')
+    expect(params.get('apiKey')).toBe('sk-composite-secret')
+    const { config } = JSON.parse(atob(params.get('config') || '')) as { config: string }
+    expect(config).toContain('\nsupports_websockets = false\n')
+    expect(config).not.toContain('supports_websockets = true')
+  })
+
   it('reports a missing protocol handler after focus probing and hides the import action when configured', async () => {
     const open = vi.spyOn(window, 'open').mockImplementation(() => { throw new Error('blocked') })
     const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false)

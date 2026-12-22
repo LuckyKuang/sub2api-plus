@@ -144,6 +144,18 @@ describe('UsageTable endpoints and model evidence', () => {
     expect(cell(1, 'model')).toHaveTextContent(badge)
   })
 
+  it.each([
+    ['gemini-3-pro-preview-high', 'models/gemini-3-pro-preview', 'usage.modelVariant'],
+    ['gemini-3-pro-preview-low', 'gemini-3-pro-preview', 'usage.modelVariant'],
+    ['gemini-3-pro-preview-high', 'gemini-3-pro-preview-low', 'usage.modelMismatch'],
+    ['gemini-3-pro-preview', 'gemini-3-pro-preview-high', 'usage.modelMismatch'],
+    ['claude-sonnet-4-high', 'claude-sonnet-4', 'usage.modelMismatch'],
+  ])('classifies Gemini thinking-tier response evidence %s -> %s as %s', (upstream_model, upstream_response_model, badge) => {
+    renderTable([row({ model: 'requested-model', upstream_model, upstream_response_model, upstream_model_mismatch: true })])
+    expect(cell(1, 'model')).toHaveTextContent(upstream_response_model)
+    expect(cell(1, 'model')).toHaveTextContent(badge)
+  })
+
   it.each(['completed', 'unknown', undefined])('does not mark completion status %s as incomplete', completion_status => {
     renderTable([row({ completion_status, is_complete: true })])
     expect(screen.queryByTestId('usage-incomplete-badge')).not.toBeInTheDocument()
@@ -426,11 +438,11 @@ describe('UsageTable rows, badges and callbacks', () => {
   })
 
   it.each(['native', 'codex_cli_bridge', 'codex_cli_task'])('labels %s outbound evidence without leaking unrelated metadata', outbound_transport => {
-    renderTable([row({ user_agent: 'codex-tui/0.177.3', outbound_transport, outbound_metadata: { transport: outbound_transport, evidence: 'gateway_send', cli_version: '0.177.3', user_agent: 'native-agent', originator: 'codex_cli_rs', client_version: '0.177.3', service_tier: 'priority' } })], columns('outbound'))
+    renderTable([row({ user_agent: 'codex-tui/0.177.4', outbound_transport, outbound_metadata: { transport: outbound_transport, evidence: 'gateway_send', cli_version: '0.177.4', user_agent: 'native-agent', originator: 'codex_cli_rs', client_version: '0.177.4', service_tier: 'priority' } })], columns('outbound'))
     const outbound = screen.getByTestId('outbound-cell')
-    expect(outbound).toHaveTextContent('admin.usage.inboundEvidence: codex-tui/0.177.3')
+    expect(outbound).toHaveTextContent('admin.usage.inboundEvidence: codex-tui/0.177.4')
     expect(outbound).toHaveTextContent(`${outbound_transport === 'native' ? 'admin.usage.outboundNativeEvidence' : 'admin.usage.outboundEvidence'}: native-agent`)
-    expect(outbound).not.toHaveTextContent(/CLI|Originator|Version|0\.177\.3.*发送档位/)
+    expect(outbound).not.toHaveTextContent(/CLI|Originator|Version|0\.177\.4.*发送档位/)
   })
 
   it('uses an em dash when either user agent is missing', () => {

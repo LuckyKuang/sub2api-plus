@@ -638,13 +638,10 @@ class LocalChecksTest(unittest.TestCase):
             )
         audit.assert_called_once_with(tree="frontend-react")
 
-    def test_required_provider_go_commands_do_not_overlap_frontend_build(self):
+    def test_required_provider_go_commands_run_before_frontend_work(self):
         for provider_step in ("Seven-provider required unit regressions",
                               "Seven-provider required integration regressions"):
             with self.subTest(provider_step=provider_step):
-                frontend_started = threading.Event()
-                go_started = threading.Event()
-                go_active = threading.Event()
                 steps = [
                     push_cli.validation_checks.ValidationStep(
                         provider_step, ["python3", "gate.py"], Path("/repo"), "backend-tests"),
@@ -653,28 +650,17 @@ class LocalChecksTest(unittest.TestCase):
                     push_cli.validation_checks.ValidationStep(
                         "Frontend production build", ["pnpm", "build"], Path("/repo"), "frontend"),
                 ]
-
-                def step(name, *args, **kwargs):
-                    if name == "Frontend frozen install":
-                        frontend_started.set()
-                        self.assertTrue(go_started.wait(3))
-                    elif name == provider_step:
-                        self.assertTrue(frontend_started.wait(3))
-                        go_active.set()
-                        go_started.set()
-                        time.sleep(0.05)
-                        go_active.clear()
-                    elif name == "Frontend production build":
-                        self.assertFalse(go_active.is_set(), "provider Go gate and frontend build must share the memory slot")
-
                 with (
                     mock.patch.object(push_cli, "ROOT", Path("/repo")),
                     mock.patch.object(push_cli, "run_command", return_value=subprocess.CompletedProcess([], 1, "")),
                     mock.patch.object(push_cli.validation_checks, "full_steps", return_value=steps),
-                    mock.patch.object(push_cli, "run_step", side_effect=step),
+                    mock.patch.object(push_cli, "run_step") as run_step,
                     mock.patch.object(push_cli, "run_frontend_security_check"),
                 ):
                     push_cli.run_local_checks("origin", "feature", push_cli.Runtime("docker"))
+                names = [call.args[0] for call in run_step.call_args_list]
+                self.assertLess(names.index(provider_step), names.index("Frontend frozen install"))
+                self.assertLess(names.index("Frontend frozen install"), names.index("Frontend production build"))
 
     def test_cold_go_compilation_and_frontend_build_do_not_share_the_memory_budget(self):
         # Observed cold compilation plus frontend production build exhausted the
@@ -756,8 +742,8 @@ class LocalChecksTest(unittest.TestCase):
         self.assertIn("Docker Compose security", names)
         self.assertIn("Docker runtime resources", names)
         audit_check.assert_has_calls([
-            mock.call(lane="frontend", tree="frontend"),
-            mock.call(lane="frontend", tree="frontend-react"),
+            mock.call(tree="frontend"),
+            mock.call(tree="frontend-react"),
         ])
         self.assertEqual(2, audit_check.call_count)
 
@@ -1209,7 +1195,7 @@ class ValidationGenerationTest(unittest.TestCase):
             self.assertIsNone(push_cli.validation_runtime.frontend_react_cache_digest(root))
             self.assertIsNotNone(candidate_before)
             pins = push_cli.validation_runtime.declared_validation_pins(root)
-            self.assertEqual("9.15.9", pins["PNPM_VERSION"])
+            self.assertEqual("10.34.10", pins["PNPM_VERSION"])
             self.assertEqual("1.64.1", pins["PLAYWRIGHT_VERSION"])
             home = Path(directory) / "home"
             with mock.patch.object(push_cli.validation_runtime.Path, "home", return_value=home):

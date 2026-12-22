@@ -26,9 +26,19 @@ describe('admin settings API endpoints', () => {
   })
 
   it('reads and patches codex error messages', async () => {
-    await settingsApi.getCodexErrorMessages()
+    const snapshot = {
+      revision: 'r1',
+      custom_enabled: false,
+      items: [{
+        key: 'rate_limit_exceeded', group: 'service', public_code: 'rate_limit_exceeded',
+        default_message: 'Rate limited', custom_message: null, effective_message: 'Rate limited',
+        auto_switch_allowed: true, auto_switch: false,
+      }],
+    }
+    get.mockResolvedValueOnce({ data: snapshot })
+    await expect(settingsApi.getCodexErrorMessages()).resolves.toEqual(snapshot)
     expect(get).toHaveBeenCalledWith('/admin/settings/codex-error-messages')
-    const payload = { changes: { a: null } } as never
+    const payload = { revision: 'r1', changes: { rate_limit_exceeded: null }, auto_switch: { rate_limit_exceeded: true } }
     await settingsApi.patchCodexErrorMessages(payload)
     expect(patch).toHaveBeenCalledWith('/admin/settings/codex-error-messages', payload)
   })

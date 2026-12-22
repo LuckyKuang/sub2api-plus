@@ -9,6 +9,7 @@ interface Props {
   row: ChannelMonitor
   running: boolean
   probesEnabled?: boolean
+  systemTime?: string
   duplicating: boolean
 
   className?: string
@@ -23,9 +24,17 @@ export default function MonitorActionsCell(props: Props) {
     const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
 
     const { t } = useI18n()
+    const outsideWindow = computed(() => {
+      const time = props.systemTime
+      if (!props.row.daily_window || !time) return false
+      const [start = '', end = ''] = props.row.daily_window.split('-')
+      return start < end ? time < start || time >= end : time < start && time >= end
+    })
+    const runDisabled = computed(() => props.running || props.probesEnabled === false || outsideWindow.value)
     const runTitle = computed(() => {
       if (props.running) return t('admin.channelMonitor.running')
       if (props.probesEnabled === false) return t('admin.channelMonitor.probesDisabledHint')
+      if (outsideWindow.value) return t('admin.channelMonitor.outsideWindow')
       return t('admin.channelMonitor.runNow')
     })
 
@@ -52,19 +61,19 @@ export default function MonitorActionsCell(props: Props) {
       else if (action === 'delete') emit('delete', props.row)
     }
 
-    return { t, handleSelect, runTitle, menuItems }
+    return { t, handleSelect, runTitle, runDisabled, menuItems }
   }, props)
-  const { t, handleSelect, runTitle, menuItems } = $s
+  const { t, handleSelect, runTitle, runDisabled, menuItems } = $s
   const $emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
   return (
     <>
       <div className={cls("table-actions", props.className)}>
-              <span className={cls(props.running || props.probesEnabled === false ? 'cursor-not-allowed' : '')} title={runTitle.value}>
+              <span className={cls(runDisabled.value ? 'cursor-not-allowed' : '')} title={runTitle.value}>
                 <button className="table-action disabled:pointer-events-none"
                   data-testid="monitor-run"
                   title={runTitle.value}
                   onClick={() => $emit('run', props.row)}
-                  disabled={props.running || props.probesEnabled === false}>
+                  disabled={runDisabled.value}>
                   <Icon className={cls(props.running ? 'animate-spin' : '')} name="refresh" size="sm" />
                   <span className="text-xs">{t(props.running ? 'admin.channelMonitor.running' : 'admin.channelMonitor.runNow')}</span>
                 </button>

@@ -84,14 +84,16 @@ export default function AffiliateViewPage() {
           </p>
           <p className="mt-1 text-xs surface-muted">{t('affiliate.stats.rebateRateHint')}</p>
         </div>
-        <div className="card p-5">
-          <p className="text-sm surface-muted">{t('affiliate.stats.invitedUsers')}</p>
-          <p className="mt-2 text-2xl font-semibold tabular-nums">{formatCount(detail.aff_count)}</p>
+        <div className="card affiliate-counts flex flex-wrap content-start gap-3 p-5">
+          <div className="flex flex-1 flex-col justify-between">
+            <p className="text-sm surface-muted">{t('affiliate.stats.invitedUsers')}</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums">{formatCount(detail.aff_count)}</p>
+          </div>
+          {detail.order_required && <div className="flex flex-1 flex-col justify-between">
+            <p className="text-sm surface-muted">{t('affiliate.stats.successfulInvites')}</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums">{formatCount(detail.successful_invitee_count ?? 0)}</p>
+          </div>}
         </div>
-        {detail.order_required && <div className="card p-5">
-          <p className="text-sm surface-muted">{t('affiliate.stats.successfulInvites')}</p>
-          <p className="mt-2 text-2xl font-semibold tabular-nums">{formatCount(detail.successful_invitee_count ?? 0)}</p>
-        </div>}
         <div className="card p-5">
           <p className="text-sm surface-muted">{t('affiliate.stats.availableQuota')}</p>
           <p className="mt-2 text-2xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{formatCurrency(detail.aff_quota)}</p>

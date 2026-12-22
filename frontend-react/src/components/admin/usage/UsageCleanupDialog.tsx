@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { useAppStore } from '@/stores/app'
 import { adminUsageAPI } from '@/api/admin/usage'
 import type { AdminUsageQueryParams, UsageCleanupTask, CreateUsageCleanupTaskRequest } from '@/api/admin/usage'
-import { requestTypeToLegacyStream } from '@/utils/usageRequestType'
+import { requestTypeToLegacyStream, resolveUsageRequestType } from '@/utils/usageRequestType'
+import { requestTypeLabelKey } from '@/utils/errorBadges'
 import { Dialog as BaseDialog, ConfirmDialog } from '@/components/common/overlay'
 import { UsageFilters } from './UsageFilters'
 import { Pagination } from '@/components/common/Pagination'
@@ -12,12 +13,13 @@ import { DateRangePicker } from '@/components/common/DateRangePicker'
 interface Props {
   show: boolean
   filters: AdminUsageQueryParams
+  modelOptions?: string[]
   startDate: string
   endDate: string
   onClose: () => void
 }
 
-export default function UsageCleanupDialog({ show, filters, startDate, endDate, onClose }: Props) {
+export default function UsageCleanupDialog({ show, filters, modelOptions = [], startDate, endDate, onClose }: Props) {
   const { t } = useTranslation()
   const appStore = useAppStore()
   const [localFilters, setLocalFilters] = useState<AdminUsageQueryParams>({})
@@ -59,7 +61,13 @@ export default function UsageCleanupDialog({ show, filters, startDate, endDate, 
 
   useEffect(() => {
     if (!show) return
-    setLocalFilters({ ...filters, start_date: startDate, end_date: endDate })
+    const requestType = filters.request_type || (filters.stream != null ? resolveUsageRequestType(filters) : undefined)
+    setLocalFilters({
+      start_date: startDate, end_date: endDate,
+      user_id: filters.user_id, api_key_id: filters.api_key_id, account_id: filters.account_id,
+      group_id: filters.group_id, model: filters.model, request_type: requestType,
+      billing_type: filters.billing_type,
+    })
     setLocalStartDate(startDate)
     setLocalEndDate(endDate)
     setTasksPage(1)
@@ -112,12 +120,18 @@ export default function UsageCleanupDialog({ show, filters, startDate, endDate, 
   }
   const formatRange = (task: UsageCleanupTask) => `${formatDateTime(task.filters.start_time)} ~ ${formatDateTime(task.filters.end_time)}`
 
-  const buildPayload = (): CreateUsageCleanupTaskRequest | null => {
-    if (!localStartDate || !localEndDate) {
-      appStore.showError(t('admin.usage.cleanup.missingRange'))
-      return null
+  const cleanupModelOptions = useMemo(() => {
+    const model = localFilters.model
+    return model && !modelOptions.includes(model) ? [model, ...modelOptions] : modelOptions
+  }, [localFilters.model, modelOptions])
+
+  const cleanupPayload = useMemo<CreateUsageCleanupTaskRequest | null>(() => {
+    if (!localStartDate || !localEndDate) return null
+    const payload: CreateUsageCleanupTaskRequest = {
+      start_date: localStartDate,
+      end_date: localEndDate,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     }
-    const payload: CreateUsageCleanupTaskRequest = { start_date: localStartDate, end_date: localEndDate, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }
     for (const key of ['user_id', 'api_key_id', 'account_id', 'group_id'] as const) {
       if (localFilters[key] && localFilters[key]! > 0) payload[key] = localFilters[key]
     }
@@ -126,16 +140,34 @@ export default function UsageCleanupDialog({ show, filters, startDate, endDate, 
       payload.request_type = localFilters.request_type
       const legacyStream = requestTypeToLegacyStream(localFilters.request_type)
       if (legacyStream !== null && legacyStream !== undefined) payload.stream = legacyStream
-    } else if (localFilters.stream !== null && localFilters.stream !== undefined) payload.stream = localFilters.stream
+    }
     if (localFilters.billing_type !== null && localFilters.billing_type !== undefined) payload.billing_type = localFilters.billing_type
     return payload
-  }
+  }, [localEndDate, localFilters, localStartDate])
+
+  const cleanupScope = useMemo(() => {
+    if (!cleanupPayload) return t('admin.usage.cleanup.missingRange')
+    const billingTypes = [t('admin.usage.billingTypeBalance'), t('admin.usage.billingTypeSubscription')]
+    return [
+      `${t('admin.usage.cleanup.range')}: ${cleanupPayload.start_date} – ${cleanupPayload.end_date} (${cleanupPayload.timezone})`,
+      `${t('usage.model')}: ${cleanupPayload.model?.trim() || t('admin.usage.allModels')}`,
+      cleanupPayload.user_id && `${t('admin.usage.userFilter')} #${cleanupPayload.user_id}`,
+      cleanupPayload.api_key_id && `${t('usage.apiKeyFilter')} #${cleanupPayload.api_key_id}`,
+      cleanupPayload.account_id && `${t('admin.usage.account')} #${cleanupPayload.account_id}`,
+      cleanupPayload.group_id && `${t('admin.usage.group')} #${cleanupPayload.group_id}`,
+      cleanupPayload.request_type && `${t('usage.type')}: ${t(requestTypeLabelKey(cleanupPayload.request_type))}`,
+      cleanupPayload.billing_type != null && `${t('admin.usage.billingType')}: ${billingTypes[cleanupPayload.billing_type] ?? cleanupPayload.billing_type}`,
+    ].filter(Boolean).join(' · ')
+  }, [cleanupPayload, t])
 
   const submitCleanup = async () => {
     if (submitLock.current) return
-    const payload = buildPayload()
+    const payload = cleanupPayload
     setConfirmVisible(false)
-    if (!payload) return
+    if (!payload) {
+      appStore.showError(t('admin.usage.cleanup.missingRange'))
+      return
+    }
     submitLock.current = true
     setSubmitting(true)
     const operation = ++operationId.current
@@ -181,14 +213,14 @@ export default function UsageCleanupDialog({ show, filters, startDate, endDate, 
         <button className="btn btn-danger" type="button" disabled={submitting} onClick={() => setConfirmVisible(true)}>{submitting ? t('admin.usage.cleanup.submitting') : t('admin.usage.cleanup.submit')}</button>
       </div>}>
       <div className="space-y-4">
+        <p className="break-words text-sm surface-muted">{cleanupScope}</p>
         <div className="card p-6">
           <DateRangePicker startDate={localStartDate} endDate={localEndDate} onChange={range => {
             setLocalStartDate(range.startDate); setLocalEndDate(range.endDate)
             setLocalFilters(current => ({ ...current, start_date: range.startDate, end_date: range.endDate }))
           }} />
           <UsageFilters exporting={false} workspace={false} filters={localFilters} startDate={localStartDate} endDate={localEndDate}
-            modelOptions={localFilters.model ? [localFilters.model] : []}
-            showActions={false} onChange={setLocalFilters} onRefresh={() => {}} onReset={() => {}} />
+            modelOptions={cleanupModelOptions} mode="cleanup" showActions={false} onChange={setLocalFilters} onRefresh={() => {}} onReset={() => {}} />
         </div>
         <div className="rounded-lg border border-amber-200 bg-amber-50/[0.15] px-4 py-3 text-sm text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">{t('admin.usage.cleanup.warning')}</div>
         <div className="surface-subcard p-4">
@@ -222,7 +254,9 @@ export default function UsageCleanupDialog({ show, filters, startDate, endDate, 
       </div>
     </BaseDialog>
     <ConfirmDialog open={confirmVisible} title={t('admin.usage.cleanup.confirmTitle')} message={t('admin.usage.cleanup.confirmMessage')}
-      confirmText={t('admin.usage.cleanup.confirmSubmit')} danger onConfirm={() => void submitCleanup()} onClose={() => setConfirmVisible(false)} />
+      confirmText={t('admin.usage.cleanup.confirmSubmit')} danger onConfirm={() => void submitCleanup()} onClose={() => setConfirmVisible(false)}>
+      <p className="break-words text-sm surface-muted">{cleanupScope}</p>
+    </ConfirmDialog>
     <ConfirmDialog open={cancelConfirmVisible} title={t('admin.usage.cleanup.cancelConfirmTitle')} message={t('admin.usage.cleanup.cancelConfirmMessage')}
       confirmText={t('admin.usage.cleanup.cancelConfirm')} danger onConfirm={() => void cancelTask()} onClose={() => setCancelConfirmVisible(false)} />
   </>

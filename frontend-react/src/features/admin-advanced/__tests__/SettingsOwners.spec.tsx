@@ -25,8 +25,8 @@ vi.mock('@/components/auth/TotpStepUpDialog', () => ({ default: () => null }))
 vi.mock('@/lib/vueCompat', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/vueCompat')>()), useI18n: () => ({ t: (key: string, params?: { version?: string }) => params?.version ? `${key} ${params.version}` : key, locale: { value: 'en' }, te: () => false }) }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, params?: { version?: string }) => params?.version ? `${key} ${params.version}` : key, locale: { value: 'en' }, te: () => false }) }))
 
-const runtimeStatus = (overrides = {}) => ({ target_version: '0.177.3', installed_version: '', path: '', source: '', source_verified: false, platform: 'linux-arm64', installed: false, version_match: false, can_install: true, execution_available: false, bridge_enabled: false, unavailable_code: 'not_installed', message: '', mode: 'exec_task', transparent_proxy_available: false, ...overrides })
-const ready = () => runtimeStatus({ installed: true, installed_version: '0.177.3', path: '/app/codex', source: 'managed', source_verified: true, version_match: true, execution_available: true, unavailable_code: '' })
+const runtimeStatus = (overrides = {}) => ({ target_version: '0.177.4', installed_version: '', path: '', source: '', source_verified: false, platform: 'linux-arm64', installed: false, version_match: false, can_install: true, execution_available: false, bridge_enabled: false, unavailable_code: 'not_installed', message: '', mode: 'exec_task', transparent_proxy_available: false, ...overrides })
+const ready = () => runtimeStatus({ installed: true, installed_version: '0.177.4', path: '/app/codex', source: 'managed', source_verified: true, version_match: true, execution_available: true, unavailable_code: '' })
 const template = (subject = 'Verify') => ({ subject, html: '<p>Hello</p>', is_custom: true, placeholders: ['site_name'] })
 
 describe('settings section owners', () => {
@@ -47,7 +47,7 @@ describe('settings section owners', () => {
     // Success/forbidden side effect: detection never installs or opts into bridging.
     it('checks readiness and installs only on explicit request', async () => {
       renderWithQuery(<CodexCLIRuntimeSettings />)
-      expect(await screen.findByTestId('codex-cli-target-version')).toHaveTextContent('0.177.3')
+      expect(await screen.findByTestId('codex-cli-target-version')).toHaveTextContent('0.177.4')
       expect(api.runtime).toHaveBeenCalledOnce()
       expect(api.install).not.toHaveBeenCalled()
       expect(screen.getByTestId('codex-cli-bridge-toggle')).toBeDisabled()
@@ -60,7 +60,7 @@ describe('settings section owners', () => {
 
     // Boundary: matching version alone is insufficient without provenance.
     it('requires source verification even for an exact-version system CLI', async () => {
-      api.runtime.mockResolvedValue(runtimeStatus({ installed: true, installed_version: '0.177.3', source: 'system', version_match: true, unavailable_code: 'source_unverified' }))
+      api.runtime.mockResolvedValue(runtimeStatus({ installed: true, installed_version: '0.177.4', source: 'system', version_match: true, unavailable_code: 'source_unverified' }))
       renderWithQuery(<CodexCLIRuntimeSettings />)
       expect(await screen.findByTestId('codex-cli-runtime-reason')).toHaveTextContent('codexCliRuntime.sourceUnverified')
       expect(screen.getByTestId('codex-cli-runtime-readiness')).toHaveTextContent('codexCliRuntime.notReady')
@@ -129,7 +129,7 @@ describe('settings section owners', () => {
       expect(screen.queryByText(/private-server-detail/)).not.toBeInTheDocument()
     })
 
-    it.each(['0.170.0', '0.171.0', '0.177.3-alpha.1'])('requires replacing non-target version %s', async version => {
+    it.each(['0.170.0', '0.171.0', '0.177.3', '0.177.3-alpha.1', '0.177.4-alpha.1'])('requires replacing non-target version %s', async version => {
       api.runtime.mockResolvedValue(runtimeStatus({ installed: true, installed_version: version, source: 'system', unavailable_code: 'version_mismatch' }))
       renderWithQuery(<CodexCLIRuntimeSettings />)
       expect(await screen.findByTestId('codex-cli-installed-version')).toHaveTextContent(version)
@@ -168,7 +168,7 @@ describe('settings section owners', () => {
       api.install.mockResolvedValue(runtimeStatus({ ...ready(), bridge_enabled: true }))
       renderWithQuery(<CodexCLIRuntimeSettings />)
       const install = await screen.findByTestId('codex-cli-runtime-install')
-      expect(install).toHaveTextContent('codexCliRuntime.updateTarget 0.177.3')
+      expect(install).toHaveTextContent('codexCliRuntime.updateTarget 0.177.4')
       fireEvent.click(install)
       expect(await screen.findByTestId('codex-cli-runtime-readiness')).toHaveTextContent('codexCliRuntime.ready')
       expect(screen.getByTestId('codex-cli-bridge-toggle')).toHaveAttribute('aria-checked', 'true')
@@ -203,7 +203,7 @@ describe('settings section owners', () => {
     })
 
     it('does not report install success for an unverified response', async () => {
-      api.install.mockResolvedValue(runtimeStatus({ installed: true, installed_version: '0.177.3', version_match: true, unavailable_code: 'source_unverified' }))
+      api.install.mockResolvedValue(runtimeStatus({ installed: true, installed_version: '0.177.4', version_match: true, unavailable_code: 'source_unverified' }))
       renderWithQuery(<CodexCLIRuntimeSettings />)
       fireEvent.click(await screen.findByTestId('codex-cli-runtime-install'))
       expect(await screen.findByRole('alert')).toHaveTextContent('codexCliRuntime.installFailed')

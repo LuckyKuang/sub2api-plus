@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -20,7 +20,7 @@ vi.mock('react-i18next', () => ({
 
 // Requirement: active cards show expiration relations, per-window progress and
 // reset/quota durations with server-time peak windows; history sorts newest
-// first, renders missing metadata safely and paginates independently.
+// first and renders every record without pagination.
 function makeSubscription(overrides: Record<string, unknown> = {}): UserSubscription {
   return {
     id: 1, user_id: 7, group_id: 10, status: 'active', starts_at: new Date(Date.now() - 30 * 86400000).toISOString(),
@@ -113,14 +113,14 @@ describe('SubscriptionsPage cards', () => {
     let resolve!: (value: UserSubscription[]) => void
     api.list.mockReturnValue(new Promise(done => { resolve = done }))
     mount()
-    expect(screen.getByText('common.loading')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('common.loading')
     await act(async () => resolve([makeSubscription()]))
     expect(await screen.findByTestId('subscription-card')).toBeInTheDocument()
   })
 })
 
-describe('SubscriptionsPage history and pagination', () => {
-  it('sorts history newest-first, handles missing metadata and paginates history separately', async () => {
+describe('SubscriptionsPage history and complete lists', () => {
+  it('sorts all history newest-first and handles missing metadata without pagination', async () => {
     const now = Date.now()
     const history = Array.from({ length: 10 }, (_, index) => makeSubscription({
       id: index + 1, group_id: index + 1, status: 'expired',
@@ -131,49 +131,37 @@ describe('SubscriptionsPage history and pagination', () => {
     mount()
     const section = await screen.findByTestId('subscription-history')
     const rows = section.querySelectorAll('tbody tr')
-    expect(rows).toHaveLength(9)
-    expect(section).not.toHaveTextContent('Group #1')
+    expect(rows).toHaveLength(10)
+    expect(rows[0]).toHaveTextContent('Old 10')
     expect(screen.getByText('userSubscriptions.count:{"count":10}')).toBeInTheDocument()
-    fireEvent.click(within(section).getAllByRole('button', { name: /"page":2/ })[0])
-    expect(section.querySelectorAll('tbody tr')).toHaveLength(1)
-    expect(section).toHaveTextContent('Group #1')
-    expect(section).toHaveTextContent('–')
+    expect(rows[9]).toHaveTextContent('Group #1')
+    expect(rows[9]).toHaveTextContent('–')
+    expect(section.querySelector('.pagination-desktop')).toBeNull()
   })
 
-  it('renders the empty history footer when there are no subscriptions', async () => {
+  it('renders the empty state without a pagination footer when there are no subscriptions', async () => {
     mount()
     expect(await screen.findByText('userSubscriptions.noActiveSubscriptions')).toBeInTheDocument()
-    expect(screen.getByText('userSubscriptions.count:{"count":0}')).toBeInTheDocument()
+    expect(document.querySelector('.subscriptions-pagination')).toBeNull()
     expect(notices.showError).not.toHaveBeenCalled()
   })
 
-  // Approved user review: exactly nine active subscriptions per page, in the
-  // existing order; the final partial page remains reachable and fixed chrome
-  // stays outside the scrolling activity area.
-  it('paginates 28 subscriptions as 9, 9, 9 and 1 with fixed header and footer', async () => {
+  it('renders all 28 current subscriptions in order without pagination', async () => {
     api.list.mockResolvedValue(Array.from({ length: 28 }, (_, index) => makeSubscription({
       id: index + 1, group_id: index + 1,
       group: { id: index + 1, name: `Group #${index + 1}`, platform: 'openai', rate_multiplier: 1 } as UserSubscription['group'],
     })))
     mount()
     const cards = await screen.findAllByTestId('subscription-card')
-    expect(cards).toHaveLength(9)
+    expect(cards).toHaveLength(28)
     const heading = screen.getByTestId('subscriptions-heading')
     const activity = screen.getByTestId('subscriptions-activity')
-    const pager = document.querySelector<HTMLElement>('.subscriptions-pagination')!
     expect(activity.contains(heading)).toBe(false)
-    expect(activity.contains(pager)).toBe(false)
-    expect(Array.from(activity.querySelectorAll('[data-testid="subscription-card"] h3')).map(node => node.textContent)).toEqual([
-      'Group #1', 'Group #2', 'Group #3', 'Group #4', 'Group #5', 'Group #6', 'Group #7', 'Group #8', 'Group #9',
-    ])
-    for (const number of [2, 3]) {
-      fireEvent.click(within(pager.querySelector('.pagination-desktop')!).getByText(String(number)))
-      expect(screen.getAllByTestId('subscription-card')).toHaveLength(9)
-    }
-    fireEvent.click(within(pager.querySelector('.pagination-desktop')!).getByText('4'))
-    expect(screen.getAllByTestId('subscription-card')).toHaveLength(1)
-    expect(screen.getByTestId('subscription-card')).toHaveTextContent('Group #28')
-    expect(within(pager.querySelector('.pagination-desktop')!).getByRole('button', { name: /nextPage/ })).toBeDisabled()
+    expect(document.querySelector('.subscriptions-pagination')).toBeNull()
+    expect(Array.from(activity.querySelectorAll('[data-testid="subscription-card"] h3')).map(node => node.textContent)).toEqual(
+      Array.from({ length: 28 }, (_, index) => `Group #${index + 1}`),
+    )
+    expect(screen.getByText('userSubscriptions.count:{"count":28}')).toBeInTheDocument()
     expect(api.list).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('combobox')).toBeNull()
   })

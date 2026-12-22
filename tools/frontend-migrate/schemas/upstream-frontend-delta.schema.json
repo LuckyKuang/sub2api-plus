@@ -38,7 +38,7 @@
             "enum": ["added", "modified", "deleted"]
           },
           "classification": {
-            "enum": ["contract", "pure-logic", "component", "page", "test", "asset", "config", "conflict"]
+            "enum": ["contract", "pure-logic", "component", "page", "test", "asset", "config", "conflict", "locale"]
           },
           "risk": {
             "enum": ["low", "medium", "high"]

@@ -3,6 +3,7 @@ import { act, fireEvent, renderHook } from '@testing-library/react'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ImageTasksPage from '../ImageTasksPage'
+import modesStyles from '../imageTasks/modes.css?raw'
 import { usePolling } from '../hooks/useUserData'
 import { deferred, renderUser } from './helpers'
 
@@ -49,6 +50,10 @@ beforeEach(() => {
 })
 
 describe('ImageTasksPage (1:1 Vue view)', () => {
+  it('stacks the mode switcher vertically at 359px and below', () => {
+    expect(modesStyles).toMatch(/@media \(max-width: 359px\)\s*\{\s*\.image-tasks-shell \.mode-switcher-track\s*\{\s*flex-direction: column;\s*\}\s*\}/)
+  })
+
   it('falls back from an unavailable requested mode and reports the reason', async () => {
     await renderUser(<ImageTasksPage />, '/image-tasks?mode=batch')
     expect(await screen.findByTestId('image-tasks-requested-unavailable')).toHaveTextContent('switched off')

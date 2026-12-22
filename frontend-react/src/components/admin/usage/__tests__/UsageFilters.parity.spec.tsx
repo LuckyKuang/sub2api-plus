@@ -196,8 +196,22 @@ describe('UsageFilters parity — options and errors', () => {
     expect(badge()).toBeNull()
   })
 
+  it('shows only cleanup-supported advanced filters and counts their active values', async () => {
+    const view = render(<Harness mode="cleanup" initial={{ ...defaultFilters(), request_type: 'stream', native_compaction_v2: true, billing_mode: 'token', billing_type: 0, group_id: 7 }} />)
+    const badge = document.querySelector('[data-testid="usage-advanced-filter-count"]')
+    expect(badge).toHaveTextContent('3')
+    await click(document.querySelector('button.usage-filter-more')!)
+    expect(screen.getByRole('combobox', { name: 'usage.type' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'admin.usage.billingType' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'admin.usage.group' })).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'usage.compactionFilter' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'admin.usage.billingMode' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'admin.ops.errorDetails.view' })).not.toBeInTheDocument()
+    view.unmount()
+  })
+
   it('uses a wrapping bar for advanced rows in every mode while keeping primary fields inline', () => {
-    for (const mode of ['usage', 'errors', 'ranking'] as const) {
+    for (const mode of ['usage', 'errors', 'ranking', 'cleanup'] as const) {
       const view = render(<UsageFilters filters={defaultFilters()} mode={mode} onChange={vi.fn()} exporting={false} startDate="2026-10-07" endDate="2026-10-08" modelOptions={[]} showActions={false} workspace={false} />)
       const advanced = document.querySelector('[data-testid="usage-advanced-filters"]')!
       expect(advanced.classList.contains('filter-bar')).toBe(true)

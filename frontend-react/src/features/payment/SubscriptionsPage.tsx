@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -6,7 +6,6 @@ import { getMySubscriptions } from '@/api/subscriptions'
 import type { UserSubscription } from '@/types'
 import { Icon } from '@/components/common/Icon'
 import { DataTable } from '@/components/common/DataTable'
-import { Pagination } from '@/components/common/Pagination'
 import { cx } from '@/components/common/primitives'
 import { UserCardScroll } from '@/components/user/UserCardScroll'
 import { useAppStore } from '@/stores/app'
@@ -16,8 +15,6 @@ import { platformBadgeClass, platformBorderClass, platformButtonClass, platformL
 import { getExpirationDateRelation, getRemainingDurationParts, isOneTimeDailyQuota, type RemainingDurationParts } from '@/utils/subscriptionQuota'
 import { userQueryKey } from '@/features/user/hooks/useUserData'
 import './subscriptions.css'
-
-const PAGE_SIZE = 9
 
 function platformAccentDotClass(p: string): string {
   switch (p) {
@@ -83,8 +80,6 @@ export default function SubscriptionsPage() {
   const navigate = useNavigate()
   const showError = useAppStore(state => state.showError)
   const serverUtcOffset = useAppStore(state => state.cachedPublicSettings?.server_utc_offset)
-  const [currentPage, setCurrentPage] = useState(1)
-  const [historyPage, setHistoryPage] = useState(1)
   const query = useQuery({ queryKey: userQueryKey('subscriptions', i18n.language), queryFn: getMySubscriptions })
   const loading = query.isPending
   const current = useMemo(() => (query.data || []).filter(item => item.status !== 'expired'), [query.data])
@@ -93,13 +88,7 @@ export default function SubscriptionsPage() {
   useEffect(() => {
     if (query.isError) { console.error('Failed to load subscriptions:', query.error); showError(t('userSubscriptions.failedToLoad')) }
   }, [query.isError, query.errorUpdatedAt]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    setCurrentPage(page => Math.min(page, Math.max(1, Math.ceil(current.length / PAGE_SIZE))))
-    setHistoryPage(page => Math.min(page, Math.max(1, Math.ceil(history.length / PAGE_SIZE))))
-  }, [current.length, history.length])
 
-  const paged = current.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
-  const pagedHistory = history.slice((historyPage - 1) * PAGE_SIZE, historyPage * PAGE_SIZE)
   const tr = t as unknown as Translate
 
   const formatResetTime = (windowStart: string | null, windowHours: number): string => {
@@ -145,15 +134,16 @@ export default function SubscriptionsPage() {
         <p className="mt-0.5 text-xs surface-muted">{t('userSubscriptions.description')}</p>
       </div>
     </header>
-    <UserCardScroll label={t('userSubscriptions.title')} resetKey={currentPage} data-testid="subscriptions-activity">
+    <UserCardScroll label={t('userSubscriptions.title')} data-testid="subscriptions-activity">
       {!loading && <header className="flex flex-wrap items-baseline justify-between gap-2 px-1">
         <h3 id="current-subscriptions-title" className="text-sm font-semibold">{t('userSubscriptions.currentTitle')}</h3>
         {current.length > 0 && <span className="text-xs tabular-nums surface-muted">
-          {t('userSubscriptions.count', { count: current.length })} · {t('userSubscriptions.pageSize', { count: PAGE_SIZE })}
+          {t('userSubscriptions.count', { count: current.length })}
         </span>}
       </header>}
 
-      {loading ? <div className="flex justify-center py-10">
+      {loading ? <div role="status" className="flex justify-center py-10">
+        <span className="sr-only">{t('common.loading')}</span>
         <div className="h-7 w-7 animate-spin rounded-full border-2 border-primary-500 border-t-transparent" />
       </div> : current.length === 0 ? <div className="card workspace-shell p-8 text-center">
         <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full surface-inset">
@@ -162,7 +152,7 @@ export default function SubscriptionsPage() {
         <h4 className="mb-1.5 text-base font-semibold text-gray-900 dark:text-white">{t('userSubscriptions.noActiveSubscriptions')}</h4>
         <p className="text-[13px] surface-muted">{t('userSubscriptions.noActiveSubscriptionsDesc')}</p>
       </div> : <section aria-labelledby="current-subscriptions-title" className="subscriptions-grid grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {paged.map(subscription => {
+        {current.map(subscription => {
           const platform = subscription.group?.platform || ''
           const group = subscription.group
           return <div key={subscription.id} data-testid="subscription-card" className={cx('glass-surface overflow-hidden border', platformBorderClass(platform))}>
@@ -238,14 +228,8 @@ export default function SubscriptionsPage() {
           <h3 id="subscription-history-title" className="text-sm font-semibold">{t('userSubscriptions.historyTitle')}</h3>
           <span className="text-xs tabular-nums surface-muted">{t('userSubscriptions.count', { count: history.length })}</span>
         </header>
-        <DataTable<UserSubscription> columns={historyColumns} data={pagedHistory} stickyFirstColumn={false} rowKey="id" />
-        {history.length > PAGE_SIZE && <Pagination total={history.length} page={historyPage} pageSize={PAGE_SIZE} showPageSizeSelector={false} embedded onPageChange={setHistoryPage} />}
+        <DataTable<UserSubscription> columns={historyColumns} data={history} stickyFirstColumn={false} rowKey="id" />
       </section>}
     </UserCardScroll>
-    {!loading && current.length > 0 ? <Pagination className="subscriptions-pagination workspace-fixed" total={current.length} page={currentPage} pageSize={PAGE_SIZE}
-      showPageSizeSelector={false} onPageChange={setCurrentPage} />
-      : (loading || !history.length) ? <footer className="card workspace-fixed subscriptions-pagination p-3.5 text-xs surface-muted">
-        {loading ? t('common.loading') : t('userSubscriptions.count', { count: 0 })}
-      </footer> : null}
   </div>
 }

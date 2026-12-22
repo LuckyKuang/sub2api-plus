@@ -55,6 +55,7 @@ class SchemaTests(unittest.TestCase):
                "risk": "medium", "status": "pending"}
         validator = delta_validator()
         self.assertEqual(validator.check(self.document([row])), [])
+        self.assertEqual(validator.check(self.document([{**row, "classification": "locale"}])), [])
         self.assertTrue(validator.check(self.document([{**row, "reactTargets": ["../escape"]}])))
         self.assertTrue(validator.check(self.document([{**row, "status": "skipped"}])))
         migrated = {**row, "status": "migrated", "tests": ["frontend-react/src/a.test.ts"],

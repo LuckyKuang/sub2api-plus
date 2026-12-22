@@ -483,6 +483,7 @@ describe('admin UsagePage cleanup dialog', () => {
   const task = { id: 10, status: 'running', filters: { start_time: '2026-08-01T00:00:00Z', end_time: '2026-08-02T23:59:59Z' }, created_at: '2026-08-01T00:00:00Z', deleted_rows: 1234 }
 
   it('opens with the current date range and filter snapshot, then lists recent tasks', async () => {
+    mocks.getModelStats.mockResolvedValue({ models: [{ model: 'gpt-5' }, { model: 'claude' }] })
     await settlePage()
     await applyDates('2026-08-01', '2026-08-02')
     await choose('usage.model', 'gpt-5')
@@ -491,6 +492,11 @@ describe('admin UsagePage cleanup dialog', () => {
     const dialog = await screen.findByRole('dialog', { name: 'admin.usage.cleanup.title' })
     expect(within(dialog).getByRole('button', { name: '2026-08-01 - 2026-08-02' })).toBeInTheDocument()
     expect(within(dialog).getByRole('combobox', { name: 'usage.model' })).toHaveTextContent('gpt-5')
+    const modelSelect = within(dialog).getByRole('combobox', { name: 'usage.model' })
+    await userEvent.setup().click(modelSelect)
+    expect(within(screen.getByRole('listbox', { name: 'usage.model' })).getByRole('option', { name: 'claude' })).toBeInTheDocument()
+    await userEvent.setup().keyboard('{Escape}')
+    expect(within(dialog).getByText(/usage\.model: gpt-5/)).toBeInTheDocument()
     expect(mocks.listCleanupTasks).toHaveBeenCalledWith({ page: 1, page_size: 5 })
     expect(within(dialog).getByText('admin.usage.cleanup.status.running')).toBeInTheDocument()
     expect(within(dialog).getByText(/1,234/)).toBeInTheDocument()

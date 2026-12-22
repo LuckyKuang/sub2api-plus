@@ -246,10 +246,16 @@ export default function KeysView() {
           { clientType: 'codex-http', icon: 'terminal', label: 'codexHttp' },
           { clientType: 'codex-websocket', icon: 'terminal', label: 'codexWebSocket' }
         ]
-      : [
-          { clientType: 'claude', icon: 'terminal', label: 'claudeCode' },
-          { clientType: 'gemini', icon: 'sparkles', label: 'geminiCli' }
-        ])
+      : pendingCcsRow.value?.group?.platform === 'composite'
+        ? [
+            { clientType: 'claude', icon: 'terminal', label: 'claudeCode' },
+            { clientType: 'codex-http', icon: 'terminal', label: 'codexHttp' },
+            { clientType: 'gemini', icon: 'sparkles', label: 'geminiCli' }
+          ]
+        : [
+            { clientType: 'claude', icon: 'terminal', label: 'claudeCode' },
+            { clientType: 'gemini', icon: 'sparkles', label: 'geminiCli' }
+          ])
     const selectedKey = ref<ApiKey | null>(null)
     const selectedTestKey = ref<ApiKey | null>(null)
     const editingAggregateGroupIDs = ref<number[]>([])
@@ -979,7 +985,7 @@ export default function KeysView() {
       if (row.group_binding_mode === 'all' || row.group_binding_mode === 'custom') { openUseKeyModal(row); return }
       const platform = row.group?.platform || 'anthropic'
 
-      if (platform === 'antigravity' || platform === 'openai') {
+      if (platform === 'antigravity' || platform === 'openai' || platform === 'composite') {
         pendingCcsRow.value = row
         return
       }

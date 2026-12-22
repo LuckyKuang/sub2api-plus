@@ -54,6 +54,7 @@ import ProviderIcon from '@/components/user/monitor/ProviderIcon'
 import { Select } from '@/components/common/Select'
 import ModelTagInput from '@/components/admin/channel/ModelTagInput'
 import { Toggle } from '@/components/common/Toggle'
+import { DateTimePicker } from '@/components/common/DateTimePicker'
 import MonitorAdvancedRequestConfig from '@/components/admin/monitor/MonitorAdvancedRequestConfig'
 import MonitorKeyPickerDialog from '@/components/admin/monitor/MonitorKeyPickerDialog'
 
@@ -99,6 +100,7 @@ interface LinkedAccount {
 interface Props {
   show: boolean
   monitor: ChannelMonitor | null
+  timezone?: string
 
   className?: string
   ref?: any
@@ -126,6 +128,9 @@ export default function MonitorFormDialog(props: Props) {
     const editing = computed<ChannelMonitor | null>(() => props.monitor)
 
     const submitting = ref(false)
+    const windowEnabled = ref(false)
+    const windowStart = ref('')
+    const windowEnd = ref('')
 
     // API key picker
     const showKeyPicker = ref(false)
@@ -549,6 +554,10 @@ export default function MonitorFormDialog(props: Props) {
       () => [props.show, props.monitor] as const,
       ([show, m]) => {
         if (!show) return
+        windowEnabled.value = !!m?.daily_window
+        const [start, end] = (m?.daily_window || '08:00-18:00').split('-')
+        windowStart.value = start ?? ''
+        windowEnd.value = end ?? ''
         void loadTemplates()
         if (m) loadFromMonitor(m)
         else resetForm()
@@ -604,6 +613,7 @@ export default function MonitorFormDialog(props: Props) {
         enabled: form.enabled,
         interval_seconds: form.interval_seconds,
         jitter_seconds: form.jitter_seconds || 0,
+        daily_window: windowEnabled.value ? `${windowStart.value}-${windowEnd.value}` : '',
         template_id: usesProbePart.value ? form.template_id : null,
         extra_headers: form.extra_headers,
         stream_probe: form.stream_probe && supportsStreamProbe(form.provider) && usesProbePart.value,
@@ -614,6 +624,10 @@ export default function MonitorFormDialog(props: Props) {
 
     async function handleSubmit() {
       if (submitting.value) return
+      if (windowEnabled.value && (!windowStart.value || !windowEnd.value || windowStart.value === windowEnd.value)) {
+        appStore.showError(t('admin.channelMonitor.form.invalidWindow'))
+        return
+      }
       if (!form.name.trim()) {
         appStore.showError(t('admin.channelMonitor.nameRequired'))
         return
@@ -658,9 +672,9 @@ export default function MonitorFormDialog(props: Props) {
       }
     }
 
-    return { t, handleSubmit, form, selectCheckMode, providerPickerClass, selectProvider, onAccountSearch, useCurrentDomain, openMyKeyPicker, pickMyKey, editing, submitting, checkModeOptions, providerOptions, accountOptions, accountsLoading, accountSelectValue, accountHydrationFailed, accountSearchQuery, usesQuotaMode, apiModeOptions, usesProbePart, maxJitterSeconds, templateOptions, templateSelectValue, showKeyPicker, myKeysLoading, myActiveKeys, userGroupRates }
+    return { t, handleSubmit, form, selectCheckMode, providerPickerClass, selectProvider, onAccountSearch, useCurrentDomain, openMyKeyPicker, pickMyKey, editing, submitting, windowEnabled, windowStart, windowEnd, checkModeOptions, providerOptions, accountOptions, accountsLoading, accountSelectValue, accountHydrationFailed, accountSearchQuery, usesQuotaMode, apiModeOptions, usesProbePart, maxJitterSeconds, templateOptions, templateSelectValue, showKeyPicker, myKeysLoading, myActiveKeys, userGroupRates }
   }, props)
-  const { t, handleSubmit, form, selectCheckMode, providerPickerClass, selectProvider, onAccountSearch, useCurrentDomain, openMyKeyPicker, pickMyKey, editing, submitting, checkModeOptions, providerOptions, accountOptions, accountsLoading, accountSelectValue, accountHydrationFailed, accountSearchQuery, usesQuotaMode, apiModeOptions, usesProbePart, maxJitterSeconds, templateOptions, templateSelectValue, showKeyPicker, myKeysLoading, myActiveKeys, userGroupRates } = $s
+  const { t, handleSubmit, form, selectCheckMode, providerPickerClass, selectProvider, onAccountSearch, useCurrentDomain, openMyKeyPicker, pickMyKey, editing, submitting, windowEnabled, windowStart, windowEnd, checkModeOptions, providerOptions, accountOptions, accountsLoading, accountSelectValue, accountHydrationFailed, accountSearchQuery, usesQuotaMode, apiModeOptions, usesProbePart, maxJitterSeconds, templateOptions, templateSelectValue, showKeyPicker, myKeysLoading, myActiveKeys, userGroupRates } = $s
   const $emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
   return (
     <>
@@ -828,6 +842,26 @@ export default function MonitorFormDialog(props: Props) {
                     value={form.jitter_seconds ?? ''}
                     onChange={($event: any) => { form.jitter_seconds = toNumber($event.target.value) }} />
                   <p className="mt-1 text-xs surface-muted">{t('admin.channelMonitor.form.jitterSecondsHint')}</p>
+                </div>
+                <div>
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="monitor-window" className="input-label mb-0">{t('admin.channelMonitor.form.dailyWindow')}</label>
+                    <Toggle id="monitor-window" modelValue={windowEnabled.value} onChange={(v: any) => { windowEnabled.value = v }} />
+                  </div>
+                  {windowEnabled.value ? <div className="mt-2 grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="input-label">{t('admin.channelMonitor.form.windowStart')}</label>
+                      <DateTimePicker value={windowStart.value} onChange={(v: any) => { windowStart.value = v }} type="time" required className="input" aria-label={t('admin.channelMonitor.form.windowStart')} />
+                    </div>
+                    <div>
+                      <label className="input-label">{t('admin.channelMonitor.form.windowEnd')}</label>
+                      <DateTimePicker value={windowEnd.value} onChange={(v: any) => { windowEnd.value = v }} type="time" required className="input" aria-label={t('admin.channelMonitor.form.windowEnd')} />
+                    </div>
+                  </div> : null}
+                  <p className="mt-1 text-xs surface-muted">
+                    {t(windowEnabled.value ? 'admin.channelMonitor.form.windowHint' : 'admin.channelMonitor.form.allDay')}
+                    {windowEnabled.value && props.timezone ? <span> ({props.timezone})</span> : null}
+                  </p>
                 </div>
                 <div className="flex items-center justify-between">
                   <label className="input-label mb-0">{t('admin.channelMonitor.form.enabled')}</label>

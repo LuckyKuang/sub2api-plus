@@ -107,7 +107,7 @@ python3 tools/frontend-migrate/upstream_delta.py --path upstream-frontend-delta.
 The generator resolves full commit SHAs locally, uses `git diff --no-renames
 --name-status -z`, and represents renames as deletion plus addition. It
 classifies each changed `frontend/` path as contract, pure logic, component,
-page, test, asset, configuration, or conflict and assigns conservative risk.
+page, test, asset, configuration, conflict, or locale and assigns conservative risk.
 Draft rows are `pending`. `--manifest` may attach approved target/test mappings.
 
 Validation independently recomputes the path/operation set, rejects duplicates,

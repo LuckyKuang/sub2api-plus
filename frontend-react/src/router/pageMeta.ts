@@ -42,7 +42,7 @@ const pages: Record<string, PageMeta> = {
   '/purchase': { title: 'Purchase Subscription', titleKey: 'nav.buySubscription', descriptionKey: 'purchase.description', requires: 'payment' },
   '/orders': { title: 'My Orders', titleKey: 'nav.myOrders', requires: 'payment' },
   '/payment/qrcode': { title: 'Payment', titleKey: 'payment.qr.scanToPay', requires: 'payment' },
-  '/payment/result': { title: 'Payment Result', titleKey: 'payment.result.success' },
+  '/payment/result': { title: 'Payment Result', titleKey: 'payment.result.title' },
   '/payment/stripe': { title: 'Stripe Payment', titleKey: 'payment.stripePay' },
   '/payment/airwallex': { title: 'Airwallex Payment', titleKey: 'payment.airwallexPay' },
   '/payment/stripe-popup': { title: 'Payment' },

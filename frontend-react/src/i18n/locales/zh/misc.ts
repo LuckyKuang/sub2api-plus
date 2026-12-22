@@ -128,7 +128,6 @@ export default {
   // User Subscriptions Page
   userSubscriptions: {
     count: '{count} 个订阅',
-    pageSize: '每页 {count} 个',
     title: '我的订阅',
     description: '查看您的订阅计划和用量',
     currentTitle: '当前订阅',
@@ -434,6 +433,7 @@ export default {
       requestRefund: '申请退款',
     },
     result: {
+      title: '支付结果',
       success: '支付成功',
       subscriptionSuccess: '订阅成功',
       processing: '支付处理中',

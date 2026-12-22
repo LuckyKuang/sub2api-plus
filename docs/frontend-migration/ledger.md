@@ -206,6 +206,24 @@ React lint/typecheck pass, and React browser checks pass 6/6 E2E and 42/42
 layout tests in WSL2 Docker. The full repository matrix and cross-browser visual
 matrix remain separate release gates.
 
+## 2026-12-22 main merge and Vue-to-React synchronization
+
+The dual-SPA branch was rebased by merging `feature/react-frontend-full-rewrite`
+into a new branch from Plus main `d39dcb0fbff1011b4b77861bf9a11e63658b9f51`.
+The merge preserves the main release/validation architecture, pnpm 10.34.10,
+WSL-only validation policy and migration 327 while retaining the dual-SPA
+runtime, React coverage, unit-parity and browser gates. The authoritative
+upstream baseline advances from `b0d97176144fddc6e860a011bb43e10397650165` to
+`bbdd6de93857a7c3c1a678488f9a963ba4406896`; deferred video_read UI remains
+excluded as recorded in `UPSTREAM.md`.
+
+React synchronization covers the merged Vue quality-artifact preview, channel
+monitor daily window, usage cleanup scope and Gemini model-variant audit,
+Codex per-error auto-switch, subscription full-list rendering, affiliate summary,
+ narrow image-task mode layout, Composite CC Switch import, PWA manifest and
+neutral payment-result title. KeyUsage already had equivalent teardown protection
+and required no production change.
+
 ## Tasks
 
 | Task | Status | Description | Evidence / handoff |

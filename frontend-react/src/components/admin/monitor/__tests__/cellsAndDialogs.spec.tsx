@@ -64,6 +64,22 @@ describe('MonitorActionsCell', () => {
     expect(events.delete).toHaveBeenCalledWith(monitor)
   })
 
+  it.each([
+    ['08:00-18:00', '07:59', true],
+    ['08:00-18:00', '08:00', false],
+    ['08:00-18:00', '17:59', false],
+    ['08:00-18:00', '18:00', true],
+    ['22:00-06:00', '23:00', false],
+    ['22:00-06:00', '05:59', false],
+    ['22:00-06:00', '06:00', true],
+    ['22:00-06:00', '12:00', true],
+  ] as const)('applies the %s window at %s', (dailyWindow, systemTime, disabled) => {
+    render(<MonitorActionsCell row={row({ daily_window: dailyWindow })} running={false} duplicating={false} systemTime={systemTime} />)
+    const run = screen.getByTestId('monitor-run')
+    expect(run.disabled).toBe(disabled)
+    expect(run).toHaveAttribute('title', disabled ? 'admin.channelMonitor.outsideWindow' : 'admin.channelMonitor.runNow')
+  })
+
   it('disables run while running or when probes are off and explains duplicate restrictions', async () => {
     const { rerender } = render(<MonitorActionsCell row={row()} running duplicating={false} />)
     const run = screen.getByTestId('monitor-run')

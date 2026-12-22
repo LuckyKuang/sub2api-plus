@@ -130,7 +130,6 @@ export default {
   // User Subscriptions Page
   userSubscriptions: {
     count: '{count} subscriptions',
-    pageSize: '{count} per page',
     title: 'My Subscriptions',
     description: 'View your subscription plans and usage',
     currentTitle: 'Current Subscriptions',
@@ -410,6 +409,7 @@ export default {
       requestRefund: 'Request Refund',
     },
     result: {
+      title: 'Payment result',
       success: 'Payment Successful',
       subscriptionSuccess: 'Subscription Successful',
       processing: 'Payment Processing',

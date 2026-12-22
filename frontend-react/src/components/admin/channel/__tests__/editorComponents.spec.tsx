@@ -50,7 +50,13 @@ describe('IntervalRow', () => {
   it('renders token fields for OpenAI including 12h cache pricing and emits normalized values', async () => {
     const update = vi.fn()
     const remove = vi.fn()
-    render(<IntervalRow interval={interval()} mode="token" platform="openai" enableMultipliers onUpdate={update} onRemove={remove} />)
+    const { container } = render(<IntervalRow interval={interval()} mode="token" platform="openai" enableMultipliers onUpdate={update} onRemove={remove} />)
+    expect(container.querySelector('.pricing-interval-grid')).toHaveClass('items-end')
+    expect(screen.getByText(/admin\.channels\.form\.cacheWrite30mPriceShort/)).toBeInTheDocument()
+    expect(screen.queryByText(/admin\.channels\.form\.cacheWrite30mPrice(?!Short)/)).toBeNull()
+    const priceLabels = Array.from(container.querySelectorAll('label')).filter(label => label.textContent?.includes('$/M'))
+    expect(priceLabels).toHaveLength(5)
+    expect(priceLabels.every(label => !label.querySelector('.text-gray-300'))).toBe(true)
     expect(screen.getAllByText('*')).toHaveLength(2)
     const inputs = screen.getAllByRole('spinbutton')
     expect(inputs).toHaveLength(11)
@@ -98,6 +104,9 @@ describe('IntervalRow', () => {
     const { container } = render(<IntervalRow interval={interval()} mode="image" onUpdate={update} />)
     expect(container.querySelector('.border-red-400')).not.toBeNull()
     expect(screen.getByPlaceholderText('1K / 2K / 4K')).toBeInTheDocument()
+    const priceLabel = screen.getByText(/admin\.channels\.form\.perRequestPrice/)
+    expect(priceLabel).toHaveTextContent('$')
+    expect(priceLabel.querySelector('.text-gray-300')).toBeNull()
     const text = screen.getByRole('textbox')
     await type(text, '2K')
     expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ tier_label: '2K' }))
@@ -119,6 +128,17 @@ describe('TimePricingSection', () => {
     const update = vi.fn()
     const value = { timezone: 'Asia/Shanghai', weekdays_only: false, periods: [{ start_time: '09:00:00', end_time: '12:00:00', multiplier: '2' }] }
     render(<TimePricingSection modelValue={value} onUpdateModelValue={update} />)
+    const heading = screen.getByText('admin.channels.form.timePricing')
+    const header = heading.parentElement!
+    const controls = header.nextElementSibling as HTMLElement
+    expect(heading.tagName).toBe('H4')
+    expect(header).toHaveClass('flex', 'flex-wrap', 'items-center', 'justify-between', 'gap-2')
+    expect(header).toContainElement(screen.getByTestId('add-time-period'))
+    expect(controls).toHaveClass('mt-2', 'grid', 'grid-cols-1', 'sm:grid-cols-2')
+    expect(controls).toContainElement(screen.getByTestId('time-pricing-timezone'))
+    expect(controls).toContainElement(screen.getByTestId('time-pricing-day-scope'))
+    expect(screen.getByTestId('time-pricing-timezone').querySelector('.w-full')).not.toBeNull()
+    expect(screen.getByTestId('time-pricing-day-scope').querySelector('.w-full')).not.toBeNull()
     await click(screen.getByTestId('add-time-period'))
     expect(update).toHaveBeenLastCalledWith({ ...value, periods: [...value.periods, { start_time: '', end_time: '', multiplier: '1.00' }] })
 

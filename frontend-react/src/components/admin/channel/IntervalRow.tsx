@@ -63,7 +63,7 @@ export default function IntervalRow(props: Props) {
   return (
     <>
       <div className={cls("flex items-start gap-2 rounded border p-2", isEmpty.value ? 'border-red-400 bg-red-50/[0.15] dark:border-red-500 dark:bg-red-950/20' : 'border-[var(--surface-edge)] surface-inset', props.className)}>
-              {props.mode === 'token' ? <div className="pricing-interval-grid grid min-w-0 flex-1 gap-2">
+              {props.mode === 'token' ? <div className="pricing-interval-grid grid min-w-0 flex-1 items-end gap-2">
                     <div>
                       <label className="text-xs surface-muted">{t('admin.channels.form.minTokens')}</label>
                       <input className="input mt-0.5 text-xs"
@@ -76,7 +76,7 @@ export default function IntervalRow(props: Props) {
                       <label className="text-xs surface-muted">
                         {t('admin.channels.form.maxTokens')}
                         {" "}
-                        <span className="text-gray-300">{t('admin.channels.form.inclusive')}</span>
+                        {t('admin.channels.form.inclusive')}
                       </label>
                       <input className="input mt-0.5 text-xs"
                         value={props.interval.max_tokens ?? ''}
@@ -90,7 +90,7 @@ export default function IntervalRow(props: Props) {
                         {t('admin.channels.form.inputPrice')}
                         {" "}
                         {isEmpty.value ? <span className="text-red-500">*</span> : null}
-                        <span className="text-gray-300">$/M</span>
+                        $/M
                       </label>
                       <input className="input mt-0.5 text-xs"
                         value={props.interval.input_price ?? ''}
@@ -104,7 +104,7 @@ export default function IntervalRow(props: Props) {
                         {t('admin.channels.form.outputPrice')}
                         {" "}
                         {isEmpty.value ? <span className="text-red-500">*</span> : null}
-                        <span className="text-gray-300">$/M</span>
+                        $/M
                       </label>
                       <input className="input mt-0.5 text-xs"
                         value={props.interval.output_price ?? ''}
@@ -115,9 +115,9 @@ export default function IntervalRow(props: Props) {
                     </div>
                     <div>
                       <label className="text-xs surface-muted">
-                        {t(props.platform === 'openai' ? 'admin.channels.form.cacheWrite30mPrice' : 'admin.channels.form.cacheWrite5mPriceShort')}
+                        {t(props.platform === 'openai' ? 'admin.channels.form.cacheWrite30mPriceShort' : 'admin.channels.form.cacheWrite5mPriceShort')}
                         {" "}
-                        <span className="text-gray-300">$/M</span>
+                        $/M
                       </label>
                       <input className="input mt-0.5 text-xs"
                         value={props.interval.cache_write_price ?? ''}
@@ -130,7 +130,7 @@ export default function IntervalRow(props: Props) {
                         <label className="text-xs surface-muted">
                           {t('admin.channels.form.cacheWrite1hPriceShort')}
                           {" "}
-                          <span className="text-gray-300">$/M</span>
+                          $/M
                         </label>
                         <input className="input mt-0.5 text-xs"
                           value={props.interval.cache_write_1h_price ?? ''}
@@ -143,7 +143,7 @@ export default function IntervalRow(props: Props) {
                         <label className="text-xs surface-muted">
                           {t('admin.channels.form.cacheWrite12hPriceShort')}
                           {" "}
-                          <span className="text-gray-300">$/M</span>
+                          $/M
                         </label>
                         <input className="input mt-0.5 text-xs"
                           value={props.interval.cache_write_12h_price ?? ''}
@@ -156,7 +156,7 @@ export default function IntervalRow(props: Props) {
                       <label className="text-xs surface-muted">
                         {t('admin.channels.form.cacheReadPriceShort')}
                         {" "}
-                        <span className="text-gray-300">$/M</span>
+                        $/M
                       </label>
                       <input className="input mt-0.5 text-xs"
                         value={props.interval.cache_read_price ?? ''}
@@ -231,7 +231,7 @@ export default function IntervalRow(props: Props) {
                       {t('admin.channels.form.perRequestPrice')}
                       {" "}
                       {isEmpty.value ? <span className="text-red-500">*</span> : null}
-                      <span className="text-gray-300">$</span>
+                      $
                     </label>
                     <input className="input mt-0.5 text-xs"
                       value={props.interval.per_request_price ?? ''}

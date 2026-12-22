@@ -1,14 +1,18 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import UsageCleanupDialog from '../UsageCleanupDialog'
+import type { AdminUsageQueryParams } from '@/api/admin/usage'
 
 const mocks = vi.hoisted(() => ({
   listCleanupTasks: vi.fn(), createCleanupTask: vi.fn(), cancelCleanupTask: vi.fn(),
-  showError: vi.fn(), showSuccess: vi.fn(),
+  showError: vi.fn(), showSuccess: vi.fn(), usageFilters: vi.fn(),
 }))
 vi.mock('@/api/admin/usage', () => ({ adminUsageAPI: { listCleanupTasks: mocks.listCleanupTasks, createCleanupTask: mocks.createCleanupTask, cancelCleanupTask: mocks.cancelCleanupTask } }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError: mocks.showError, showSuccess: mocks.showSuccess }) }))
-vi.mock('@/components/admin/usage/UsageFilters', () => ({ UsageFilters: () => null }))
+vi.mock('@/components/admin/usage/UsageFilters', () => ({ UsageFilters: (props: { modelOptions?: string[] }) => {
+  mocks.usageFilters(props)
+  return <div data-testid="cleanup-filter-options">{props.modelOptions?.join(',')}</div>
+} }))
 vi.mock('@/components/common/DateRangePicker', () => ({ DateRangePicker: () => null }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string; page?: number }) => options?.defaultValue ?? key }),
@@ -25,10 +29,10 @@ function deferred<T>() {
   const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej })
   return { promise, resolve, reject }
 }
-async function openDialog() {
+async function openDialog(filters: AdminUsageQueryParams = {}, modelOptions: string[] = []) {
   mocks.listCleanupTasks.mockResolvedValueOnce(page(1))
-  const view = render(<UsageCleanupDialog show={false} filters={{}} startDate="2026-09-01" endDate="2026-09-02" onClose={vi.fn()} />)
-  view.rerender(<UsageCleanupDialog show filters={{}} startDate="2026-09-01" endDate="2026-09-02" onClose={vi.fn()} />)
+  const view = render(<UsageCleanupDialog show={false} filters={filters} modelOptions={modelOptions} startDate="2026-09-01" endDate="2026-09-02" onClose={vi.fn()} />)
+  view.rerender(<UsageCleanupDialog show filters={filters} modelOptions={modelOptions} startDate="2026-09-01" endDate="2026-09-02" onClose={vi.fn()} />)
   await waitFor(() => expect(mocks.listCleanupTasks).toHaveBeenCalledWith({ page: 1, page_size: 5 }))
   return view
 }
@@ -56,6 +60,36 @@ describe('UsageCleanupDialog parity', () => {
     expect(screen.getAllByRole('button', { name: 'Go to page 3' })[0]).toHaveAttribute('aria-current', 'page')
     expect(document.body.textContent).toContain('#3')
     expect(mocks.showError).not.toHaveBeenCalled()
+  })
+
+  it('passes cleanup mode and retains the selected model alongside discovered options', async () => {
+    await openDialog({ model: 'selected-model' }, ['other-model'])
+    expect(mocks.usageFilters).toHaveBeenLastCalledWith(expect.objectContaining({
+      mode: 'cleanup', modelOptions: ['selected-model', 'other-model'],
+    }))
+    expect(screen.getByTestId('cleanup-filter-options')).toHaveTextContent('selected-model,other-model')
+    expect(screen.getByText(/usage\.model: selected-model/)).toBeInTheDocument()
+  })
+
+  it('shows the cleanup scope in both dialogs and gives request_type precedence over legacy stream', async () => {
+    await openDialog({ request_type: 'sync', stream: true, user_id: 7, api_key_id: 8, account_id: 9, group_id: 10, billing_type: 0 })
+    expect(screen.getByText(/usage\.type: usage\.sync/)).toHaveTextContent('admin.usage.userFilter #7')
+    expect(screen.getByText(/usage\.type: usage\.sync/)).toHaveTextContent('admin.usage.billingType: admin.usage.billingTypeBalance')
+    await click(screen.getByRole('button', { name: 'admin.usage.cleanup.submit' }))
+    const confirm = screen.getByRole('dialog', { name: 'admin.usage.cleanup.confirmTitle' })
+    expect(within(confirm).getByText(/usage\.type: usage\.sync/)).toBeInTheDocument()
+    await click(within(confirm).getByRole('button', { name: 'admin.usage.cleanup.confirmSubmit' }))
+    await waitFor(() => expect(mocks.createCleanupTask).toHaveBeenCalledWith({
+      start_date: '2026-09-01', end_date: '2026-09-02', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      user_id: 7, api_key_id: 8, account_id: 9, group_id: 10, request_type: 'sync', stream: false, billing_type: 0,
+    }))
+  })
+
+  it('normalizes a legacy stream-only snapshot into the cleanup request type', async () => {
+    await openDialog({ stream: true })
+    await click(screen.getByRole('button', { name: 'admin.usage.cleanup.submit' }))
+    await click(within(screen.getByRole('dialog', { name: 'admin.usage.cleanup.confirmTitle' })).getByRole('button', { name: 'admin.usage.cleanup.confirmSubmit' }))
+    await waitFor(() => expect(mocks.createCleanupTask).toHaveBeenCalledWith(expect.objectContaining({ request_type: 'stream', stream: true })))
   })
 
   it('reports task load failures and handles an empty task list', async () => {

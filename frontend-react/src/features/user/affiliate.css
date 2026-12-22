@@ -22,6 +22,7 @@
 @media (min-width: 1024px) and (max-height: 1000px) {
   .affiliate-invitees .static-table-frame { padding-top: 0 !important; }
   .affiliate-stats > .card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: center; gap: 6px 12px; padding: 12px 16px; }
+  .affiliate-counts > div { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 12px; }
   .affiliate-stats > .card > p:nth-child(2) { margin-top: 0; font-size: 22px; }
   .affiliate-stats > .card > p:nth-child(n + 3) { grid-column: 1 / -1; margin-top: 0; }
   .affiliate-top-row > .card { min-height: 170px; padding: 16px 20px; }

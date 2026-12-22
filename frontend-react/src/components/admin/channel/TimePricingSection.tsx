@@ -83,36 +83,34 @@ export default function TimePricingSection(props: Props) {
   return (
     <>
       <section className={cls("mt-3 border-t border-[var(--surface-edge)] pt-3", props.className)}>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-                <div className="min-w-0 flex-1 sm:max-w-2xl">
-                  <label className="block text-xs font-medium surface-muted">{t('admin.channels.form.timePricing')}</label>
-                  <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <div className="min-w-0">
-                      <label className="block text-xs surface-muted">{t('admin.channels.form.timezone')}</label>
-                      <Select className="mt-1 w-full"
-                        value={props.modelValue.timezone}
-                        options={timezoneOptions}
-                        aria-label={t('admin.channels.form.timezone')}
-                        data-testid="time-pricing-timezone"
-                        searchable
-                        creatable
-                        onChange={updateTimezone} />
-                    </div>
-                    <div className="min-w-0">
-                      <label className="block text-xs surface-muted">{t('admin.channels.form.timePricingDayScope')}</label>
-                      <Select className="mt-1 w-full"
-                        value={props.modelValue.weekdays_only}
-                        options={dayScopeOptions.value}
-                        aria-label={t('admin.channels.form.timePricingDayScope')}
-                        data-testid="time-pricing-day-scope"
-                        onChange={updateDayScope} />
-                    </div>
-                  </div>
-                </div>
-                <button className="self-start text-xs text-primary-600 hover:text-primary-700 sm:self-end sm:pb-2 surface-control"
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-xs font-medium surface-muted">{t('admin.channels.form.timePricing')}</h4>
+                <button className="text-xs text-primary-600 hover:text-primary-700 surface-control"
                   type="button"
                   data-testid="add-time-period"
                   onClick={addPeriod}>{" + "}{t('admin.channels.form.addTimePeriod')}</button>
+              </div>
+              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="min-w-0">
+                  <label className="block text-xs surface-muted">{t('admin.channels.form.timezone')}</label>
+                  <Select className="mt-1 w-full"
+                    value={props.modelValue.timezone}
+                    options={timezoneOptions}
+                    aria-label={t('admin.channels.form.timezone')}
+                    data-testid="time-pricing-timezone"
+                    searchable
+                    creatable
+                    onChange={updateTimezone} />
+                </div>
+                <div className="min-w-0">
+                  <label className="block text-xs surface-muted">{t('admin.channels.form.timePricingDayScope')}</label>
+                  <Select className="mt-1 w-full"
+                    value={props.modelValue.weekdays_only}
+                    options={dayScopeOptions.value}
+                    aria-label={t('admin.channels.form.timePricingDayScope')}
+                    data-testid="time-pricing-day-scope"
+                    onChange={updateDayScope} />
+                </div>
               </div>
               {props.modelValue.periods.length > 0 ? <div className="mt-3 space-y-3">
                   {vFor(props.modelValue.periods, (period, index) => (<div className="grid grid-cols-1 gap-2 border-t border-[var(--surface-edge)] pt-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_2rem] sm:items-end"

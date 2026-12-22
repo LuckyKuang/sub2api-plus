@@ -68,7 +68,7 @@ vi.mock('@/api/admin/affiliates', async importOriginal => {
 })
 vi.mock('@/api/admin/adminAccessKeys', async importOriginal => ({ ...(await importOriginal<typeof import('@/api/admin/adminAccessKeys')>()), list: vi.fn().mockResolvedValue({ items: [], permissions: [] }), create: vi.fn().mockResolvedValue({ key: 'once', item: { id: 'key-1' } }) }))
 vi.mock('@/api/admin/groups', async importOriginal => ({ ...(await importOriginal<typeof import('@/api/admin/groups')>()), getAllIncludingInactive: api.groups }))
-vi.mock('@/api/admin/codexCliRuntime', () => ({ getCodexCLIRuntime: vi.fn().mockResolvedValue({ target_version: '0.177.3', installed_version: '', path: '', source: '', source_verified: false, platform: 'linux-arm64', installed: false, version_match: false, can_install: true, execution_available: false, bridge_enabled: false, unavailable_code: 'not_installed' }), installCodexCLI: vi.fn(), updateCodexCLIBridge: vi.fn() }))
+vi.mock('@/api/admin/codexCliRuntime', () => ({ getCodexCLIRuntime: vi.fn().mockResolvedValue({ target_version: '0.177.4', installed_version: '', path: '', source: '', source_verified: false, platform: 'linux-arm64', installed: false, version_match: false, can_install: true, execution_available: false, bridge_enabled: false, unavailable_code: 'not_installed' }), installCodexCLI: vi.fn(), updateCodexCLIBridge: vi.fn() }))
 vi.mock('@/api/imageTasks', () => ({ getImageTaskSettings: vi.fn().mockResolvedValue({ ordinary_enabled: true, batch_enabled: false, storage_secret_configured: false, storage: { reuse_backup_s3: false, prefix: 'images/' } }), updateImageTaskSettings: vi.fn(), testImageTaskStorage: vi.fn(), getImageTaskModes: vi.fn().mockResolvedValue({ ordinary: { can_view: true, can_submit: true }, batch: { can_view: true, can_submit: true } }) }))
 vi.mock('@/api/admin/backup', () => {
   const backupAPI = {
@@ -103,8 +103,8 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     api.templates.mockRejectedValue(new Error('missing templates'))
     api.updateTemplate.mockImplementation(async (_event, _locale, value) => value)
     api.errorCatalog.mockResolvedValue({ revision: 'r1', custom_enabled: false, items: [
-      { key: 'rate_limit_exceeded', group: 'service', public_code: 'rate_limit_exceeded', default_message: 'Rate limited', custom_message: null, effective_message: 'Rate limited' },
-      { key: 'output_length_limit', group: 'media', public_code: null, default_message: 'Output limit', custom_message: null, effective_message: 'Output limit' },
+      { key: 'rate_limit_exceeded', group: 'service', public_code: 'rate_limit_exceeded', default_message: 'Rate limited', custom_message: null, effective_message: 'Rate limited', auto_switch_allowed: true, auto_switch: false },
+      { key: 'output_length_limit', group: 'media', public_code: null, default_message: 'Output limit', custom_message: null, effective_message: 'Output limit', auto_switch_allowed: false, auto_switch: false },
     ] })
     api.patchErrors.mockImplementation(async payload => ({ ...await api.errorCatalog(), ...payload }))
     api.panel.mockResolvedValue({ enabled: true, user_rpm: 240, heavy_rpm: 60, exempt_admin: true, public_ip_rpm: 300 })
@@ -637,6 +637,55 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     await act(async () => submit())
     await waitFor(() => expect(api.update).toHaveBeenCalledOnce())
     expect(api.update.mock.calls[0][0]).not.toHaveProperty('openai_error_messages_normalized')
+  })
+  it('filters and saves per-error auto-switch changes without enabling custom messages', async () => {
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('identity')
+    fireEvent.click(screen.getByTestId('codex-error-messages-open'))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('admin.settings.gatewayForwarding.codexErrorMessages.switchOff')).toBeVisible()
+    fireEvent.click(within(dialog).getByTestId('codex-only-auto-switch'))
+    expect(within(dialog).queryByText('Output limit')).not.toBeInTheDocument()
+    fireEvent.click(within(dialog).getAllByRole('button', { name: 'admin.settings.gatewayForwarding.codexErrorMessages.edit' })[0]!)
+    fireEvent.click(within(dialog).getByTestId('codex-auto-switch'))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'admin.settings.gatewayForwarding.codexErrorMessages.apply' }))
+    const save = within(dialog).getByTestId('codex-error-messages-save')
+    expect(save).toHaveTextContent('admin.settings.gatewayForwarding.codexErrorMessages.save')
+    expect(within(dialog).getByTestId('codex-error-messages-custom-enabled')).not.toBeChecked()
+    fireEvent.click(save)
+    await waitFor(() => expect(api.patchErrors).toHaveBeenCalledWith({
+      revision: 'r1', custom_enabled: false, changes: {}, auto_switch: { rate_limit_exceeded: true },
+    }))
+  })
+  it('discards auto-switch drafts, applies saved snapshots and hides the toggle when switching is not allowed', async () => {
+    api.patchErrors.mockImplementationOnce(async payload => {
+      const snapshot = await api.errorCatalog()
+      return {
+        ...snapshot,
+        items: snapshot.items.map(item => payload.auto_switch?.[item.key] === undefined
+          ? item
+          : { ...item, auto_switch: payload.auto_switch[item.key] }),
+      }
+    })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await tab('identity')
+    fireEvent.click(screen.getByTestId('codex-error-messages-open'))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getAllByRole('button', { name: 'admin.settings.gatewayForwarding.codexErrorMessages.edit' })[0]!)
+    fireEvent.click(within(dialog).getByTestId('codex-auto-switch'))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'admin.settings.gatewayForwarding.codexErrorMessages.apply' }))
+    expect(within(dialog).getByText('admin.settings.gatewayForwarding.codexErrorMessages.switchOn')).toBeVisible()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'admin.settings.gatewayForwarding.codexErrorMessages.discard' }))
+    expect(within(dialog).getByText('admin.settings.gatewayForwarding.codexErrorMessages.switchOff')).toBeVisible()
+    expect(within(dialog).getByTestId('codex-error-messages-save')).toBeDisabled()
+    fireEvent.click(within(dialog).getAllByRole('button', { name: 'admin.settings.gatewayForwarding.codexErrorMessages.edit' })[0]!)
+    fireEvent.click(within(dialog).getByTestId('codex-auto-switch'))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'admin.settings.gatewayForwarding.codexErrorMessages.apply' }))
+    fireEvent.click(within(dialog).getByTestId('codex-error-messages-save'))
+    await waitFor(() => expect(within(dialog).getByText('admin.settings.gatewayForwarding.codexErrorMessages.switchOn')).toBeVisible())
+    expect(within(dialog).getByTestId('codex-error-messages-save')).toBeDisabled()
+    fireEvent.click(within(dialog).getAllByRole('button', { name: 'admin.settings.gatewayForwarding.codexErrorMessages.edit' })[1]!)
+    expect(within(dialog).queryByTestId('codex-auto-switch')).not.toBeInTheDocument()
   })
   it('saves and enables one default-mode error edit in a single revisioned PATCH', async () => {
     renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)

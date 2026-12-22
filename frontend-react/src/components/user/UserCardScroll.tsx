@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import './UserCardScroll.css'
 
 /**
@@ -6,12 +6,11 @@ import './UserCardScroll.css'
  * The viewport is widened by exactly its scrollbar so the reserved gutter never
  * shrinks the content.
  */
-export function UserCardScroll({ label, resetKey, children, className, ...rest }: { label?: string; resetKey?: string | number; children?: ReactNode; className?: string; 'data-testid'?: string }) {
+export function UserCardScroll({ label, children, className, ...rest }: { label?: string; children?: ReactNode; className?: string; 'data-testid'?: string }) {
   const viewport = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const [scrollbarWidth, setScrollbarWidth] = useState(0)
 
-  useEffect(() => { if (viewport.current) viewport.current.scrollTop = 0 }, [resetKey])
   useLayoutEffect(() => {
     const measure = () => {
       const element = viewport.current

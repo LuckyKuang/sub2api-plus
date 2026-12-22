@@ -52,6 +52,18 @@ describe('AffiliateViewPage error recovery', () => {
 })
 
 describe('AffiliateViewPage invited users, guidance and transfer', () => {
+  it('groups invited and successful-invite counts in one stats card', async () => {
+    mocks.detail.mockResolvedValue(detailWithInvitees(2, { order_required: true, successful_invitee_count: 1 }))
+    await renderUser(<AffiliateViewPage />)
+    expect(await screen.findByText('invitee-1@example.test')).toBeInTheDocument()
+    const counts = document.querySelector<HTMLElement>('.affiliate-stats .affiliate-counts')!
+    expect(counts).toHaveTextContent('Invited Users')
+    expect(counts).toHaveTextContent('2')
+    expect(counts).toHaveTextContent('Successful Invites')
+    expect(counts).toHaveTextContent('1')
+    expect(document.querySelectorAll('.affiliate-stats > .card')).toHaveLength(4)
+  })
+
   it('stacks long values and copy controls on mobile while retaining desktop rows', async () => {
     const affiliateCode = 'affiliate-code-that-is-long-enough-to-overflow-a-mobile-viewport'
     mocks.detail.mockResolvedValue({ ...detail, aff_code: affiliateCode })

@@ -407,8 +407,8 @@ function FilterInput({ label, modelValue, type = 'text', onUpdateModelValue, onC
 
 function CopyLine({ label, value = '' }: { label: string; value?: string }) {
   const { t } = useI18n()
-  return <div className="flex max-w-56 items-center gap-1 text-xs">
-    <span className="w-16 flex-none surface-muted">{label}</span>
+  return <div className="flex max-w-60 items-center gap-1 text-xs">
+    <span className="min-w-20 flex-none whitespace-nowrap surface-muted">{label}</span>
     <span className="min-w-0 flex-1 truncate text-gray-800 dark:text-dark-100">{value || '—'}</span>
     {value ? <button type="button" className="text-primary-600 hover:underline" aria-label={`${t('common.copy')} ${label}`} onClick={() => { void navigator.clipboard?.writeText(value) }}>{t('common.copy')}</button> : null}
   </div>
