@@ -13,7 +13,7 @@ Sub2API Plus v0.2.32+custom.001
 - The OpenAI Responses header cache key is derived from explicit session headers, scoped by API key and credential owner, while preserving the official `session-id` wire spelling.
 - Model catalogs respect channel pricing restrictions and group allowlists; Composite catalog routing aligns its platform scope with request routing.
 - Token-priced image generation separates independent image charges from text charges while preserving peak-rate and frozen-price rules.
-- Frontend overrides `parse5` to `>=8.1.1` (GHSA-wp8c-jm64-5g84) and regenerates `pnpm-lock.yaml`.
+- Frontend overrides `parse5` to `>=8.1.1` (GHSA-wp8c-jm64-5g84), upgrades Axios to `^1.23.0` (fixing GHSA-6746-99mh-37fc and related advisories), and regenerates `pnpm-lock.yaml`.
 - Usage pagination labels lookahead totals as lower bounds; subscription progress is computed from the normalized snapshot; simple-mode sidebar honors channel visibility flags.
 
 ## Fixed
