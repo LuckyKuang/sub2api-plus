@@ -73,6 +73,7 @@ describe('image task settings requirements', () => {
   it('keeps storage saves and switch writes from overwriting each other', async () => {
     renderWithQuery(<ImageTaskSettings />)
     const ordinary = await screen.findByTestId('image-task-ordinary-toggle')
+    await waitFor(() => expect(ordinary).toHaveAttribute('aria-checked', 'true'))
     let resolveUpdate!: (value: unknown) => void
     api.update.mockImplementationOnce(() => new Promise(resolve => { resolveUpdate = resolve }))
     fireEvent.click(ordinary)
