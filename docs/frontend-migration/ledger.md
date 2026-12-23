@@ -256,6 +256,32 @@ last-card renewal returning to history, forbidden affiliate transfers,
 Composite import dispatch targets, independent PWA manifest fields and the
 public payment-result route. The crosswalk was remapped and its hashes refreshed.
 
+## 2026-12-23 v0.2.32 main synchronization
+
+The candidate merged Plus main `2bc463298` (the v0.2.32 line) into the
+dual-SPA branch. The merge preserved main's release and validation
+architecture and left the Vue frontend as the install default
+(`frontend_default` falls back to `vue`); administrators keep the per-browser
+and global switch exposed in the version badge. Three conflicts were resolved:
+`frontend/pnpm-lock.yaml` was regenerated with the pinned pnpm 10.34.10, and
+the `EditAccountModal` and `RiskControlView` Vue suites keep both sides' new
+cases. Branch-added Vue suites that still asserted the retired restart helper
+now follow the gateway health-probe contract, and the interval placeholder and
+subscription progress fixtures match the merged wire format.
+
+React replication covers the lower-bound lookahead pagination label, restart
+gateway polling with aborted probes, a bounded fallback reload and unmount
+cleanup, subscription progress from the normalized snapshot, simple-mode
+channel navigation honoring both public switches, 8K image pricing tiers with
+the optional preview, Claude Opus/Sonnet 5.6 whitelists, presets, Global
+Bedrock profiles, scope aliases and OpenCode exports, Claude Safeguard and
+image/openai safety audit actions with the upstream rejection detail, revoked
+upstream OAuth quota failures patched onto the credential owner without
+refreshing the admin session, session-versioned profile reads and OAuth
+session establishment, security switches submitted only when changed, the
+SearchApi web search provider, and description clearing for channels,
+passthrough rules and TLS profiles.
+
 ## Tasks
 
 | Task | Status | Description | Evidence / handoff |

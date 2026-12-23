@@ -12796,6 +12796,71 @@
       "evidence": [
         "frontend-react/src/router/pageMeta.ts"
       ]
+    },
+    {
+      "vue": "frontend/src/components/admin/__tests__/ErrorPassthroughRulesModal.description.spec.ts",
+      "react": "frontend-react/src/components/admin/__tests__/adminModals.spec.tsx",
+      "ownerTask": "5.1",
+      "status": "pending",
+      "notes": [
+        "Mapped during the 2026-12-23 v0.2.32 synchronization; the React counterpart covers the merged Vue behavior."
+      ]
+    },
+    {
+      "vue": "frontend/src/components/admin/__tests__/TLSFingerprintProfilesModal.description.spec.ts",
+      "react": "frontend-react/src/components/admin/__tests__/adminModals.spec.tsx",
+      "ownerTask": "5.1",
+      "status": "pending",
+      "notes": [
+        "Mapped during the 2026-12-23 v0.2.32 synchronization; the React counterpart covers the merged Vue behavior."
+      ]
+    },
+    {
+      "vue": "frontend/src/components/common/__tests__/Pagination.lowerBound.spec.ts",
+      "react": "frontend-react/src/features/admin/__tests__/UsagePage.spec.tsx",
+      "ownerTask": "2.10",
+      "status": "in-progress",
+      "notes": [
+        "Mapped during the 2026-12-23 v0.2.32 synchronization; the React counterpart covers the merged Vue behavior."
+      ]
+    },
+    {
+      "vue": "frontend/src/components/common/__tests__/VersionBadge.restart.spec.ts",
+      "react": "frontend-react/src/components/common/__tests__/VersionBadgeRestart.spec.tsx",
+      "ownerTask": "2.9",
+      "status": "in-progress",
+      "notes": [
+        "Mapped during the 2026-12-23 v0.2.32 synchronization; the React counterpart covers the merged Vue behavior."
+      ]
+    },
+    {
+      "vue": "frontend/src/components/layout/__tests__/AppSidebar.channels.spec.ts",
+      "react": "frontend-react/src/components/layout/__tests__/AppSidebar.spec.tsx",
+      "ownerTask": "2.9",
+      "status": "in-progress",
+      "notes": [
+        "Mapped during the 2026-12-23 v0.2.32 synchronization; the React counterpart covers the merged Vue behavior."
+      ]
+    },
+    {
+      "vue": "frontend/src/views/admin/__tests__/ChannelsView.clearDescription.spec.ts",
+      "react": "frontend-react/src/features/admin/__tests__/ChannelsPage.structuredEditor.spec.tsx",
+      "ownerTask": "7.18",
+      "status": "ported",
+      "notes": [
+        "Mapped during the 2026-12-23 v0.2.32 synchronization; the React counterpart keeps the edit clear-description behavior."
+      ],
+      "tests": [
+        "frontend-react/src/features/admin/__tests__/ChannelsPage.structuredEditor.spec.tsx"
+      ],
+      "evidence": [
+        "frontend-unit-crosswalk.json",
+        "docs/frontend-migration/ledger.md"
+      ],
+      "routes": [],
+      "api": [],
+      "i18n": [],
+      "storage": []
     }
   ]
 }
