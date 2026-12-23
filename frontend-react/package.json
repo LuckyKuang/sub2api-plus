@@ -44,7 +44,6 @@
     "react-i18next": "^15.1.0",
     "react-router-dom": "^7.1.0",
     "xlsx": "file:third-party/xlsx-0.20.3.tgz",
-    "zod": "^3.24.0",
     "zustand": "^5.0.2"
   },
   "devDependencies": {
