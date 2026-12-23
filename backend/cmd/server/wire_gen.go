@@ -359,10 +359,11 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	imageTaskHistoryRepository := repository.NewImageTaskHistoryRepository(db)
 	imageTaskHistoryRetryRepository := repository.NewImageTaskHistoryRetryRepository(db, redisClient)
 	imageTaskHistoryRetryService := service.ProvideImageTaskHistoryRetryService(imageTaskHistoryRepository, imageTaskHistoryRetryRepository)
-	imageTaskService := service.ProvideImageTaskService(imageTaskStore, imageTaskHistoryRepository, imageStorageSettingService, imageTaskHistoryRetryService)
+	imageTaskService := service.ProvideImageTaskService(imageTaskStore, imageTaskHistoryRepository, imageStorageSettingService, imageTaskHistoryRetryService, configConfig)
 	asyncImageRateLimitStore := repository.NewAsyncImageRateLimitStore(redisClient)
 	asyncImageRateLimiter := service.NewAsyncImageRateLimiter(asyncImageRateLimitStore, settingService)
 	asyncImageHandler := handler.ProvideAsyncImageHandler(imageTaskService, openAIGatewayHandler, asyncImageRateLimiter, opsService)
+
 	batchImageRepository := repository.NewBatchImageRepository(db)
 	batchImageQueue := repository.NewBatchImageQueue(redisClient, configConfig)
 	batchImageModelPricingResolver := service.ProvideBatchImageModelPricingResolver(modelPricingResolver)

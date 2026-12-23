@@ -494,6 +494,8 @@ func miniMaxQuotaHost(baseURL string) string {
 		return ""
 	}
 	switch strings.ToLower(u.Hostname()) {
+	case "api.minimax.cn":
+		return "https://api.minimax.cn"
 	case "api.minimax.io":
 		return "https://api.minimax.io"
 	case "api.minimaxi.com", "api.minimax.com":
@@ -504,6 +506,9 @@ func miniMaxQuotaHost(baseURL string) string {
 }
 
 func minimaxQuotaURL(baseURL string) string {
+	if isMiniMaxCNBaseURL(baseURL) {
+		return "https://api.minimax.cn/backend/account/token_plan/remains_percent"
+	}
 	host := miniMaxQuotaHost(baseURL)
 	if host == "" {
 		return ""
@@ -643,10 +648,7 @@ func kimiUsedRatioTier(body []byte, key, window string) (CNQuotaTier, bool) {
 
 // parseMiniMaxUsageTiers 解析 MiniMax Token Plan / Coding Plan remains 响应。
 //
-// 只取 model_name == "general"（编程套餐），跳过 video。字段是剩余百分比，
-// 展示已用 = 100 - remaining：
-//   - 5h：current_interval_remaining_percent + end_time
-//   - 周限额：仅 current_weekly_status == 1 时用 current_weekly_remaining_percent + weekly_end_time
+// 只取 general 额度池。新版 M Plan 直接提供已用百分比，旧版提供剩余百分比。
 func parseMiniMaxUsageTiers(body []byte) []CNQuotaTier {
 	remains := gjson.GetBytes(body, "model_remains")
 	if !remains.IsArray() {
@@ -665,31 +667,42 @@ func parseMiniMaxUsageTiers(body []byte) []CNQuotaTier {
 	}
 
 	var tiers []CNQuotaTier
-	if remaining, ok := cnParseF64(general.Get("current_interval_remaining_percent").Value()); ok {
-		used := 100 - remaining
-		if used < 0 {
-			used = 0
-		}
+	if used, ok := miniMaxWindowUsage(general, "current_interval"); ok {
 		tiers = append(tiers, CNQuotaTier{
 			Window:      "5h",
 			UsedPercent: used,
 			ResetAt:     minimaxResetTime(general.Get("end_time")),
 		})
 	}
-	if general.Get("current_weekly_status").Int() == 1 {
-		if remaining, ok := cnParseF64(general.Get("current_weekly_remaining_percent").Value()); ok {
-			used := 100 - remaining
-			if used < 0 {
-				used = 0
-			}
-			tiers = append(tiers, CNQuotaTier{
-				Window:      "weekly",
-				UsedPercent: used,
-				ResetAt:     minimaxResetTime(general.Get("weekly_end_time")),
-			})
-		}
+	if used, ok := miniMaxWindowUsage(general, "current_weekly"); ok {
+		tiers = append(tiers, CNQuotaTier{
+			Window:      "weekly",
+			UsedPercent: used,
+			ResetAt:     minimaxResetTime(general.Get("weekly_end_time")),
+		})
 	}
 	return tiers
+}
+
+func miniMaxWindowUsage(general gjson.Result, prefix string) (float64, bool) {
+	status := general.Get(prefix + "_status").Int()
+	// 1 = active, 2 = exhausted, 3 = no limit. Legacy interval data can
+	// omit its status, while the weekly pool requires an explicit status.
+	if status == 2 {
+		return 100, true
+	}
+	if status == 3 || (prefix == "current_weekly" && status != 1) {
+		return 0, false
+	}
+	if raw := general.Get(prefix + "_used_percent"); raw.Exists() {
+		used, ok := cnParseF64(strings.TrimSuffix(strings.TrimSpace(raw.String()), "%"))
+		return used, ok && used >= 0 && used <= 100
+	}
+	remaining, ok := cnParseF64(general.Get(prefix + "_remaining_percent").Value())
+	if !ok {
+		return 0, false
+	}
+	return math.Max(0, 100-remaining), true
 }
 
 func minimaxResetTime(v gjson.Result) string {

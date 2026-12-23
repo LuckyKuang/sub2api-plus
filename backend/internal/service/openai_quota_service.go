@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/adminaccess"
 	infraerrors "github.com/LuckyKuang/sub2api-plus/internal/pkg/errors"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/openai"
 	"github.com/imroc/req/v3"
@@ -249,7 +251,13 @@ func (s *OpenAIQuotaService) QueryUsage(ctx context.Context, accountID int64) (*
 	return s.queryUsage(ctx, accountID, true)
 }
 
-func (s *OpenAIQuotaService) queryUsage(ctx context.Context, accountID int64, includeCredits bool) (*OpenAIQuotaUsage, error) {
+// RefreshUsage is the administrator's explicit POST refresh. Read-only queries,
+// scoped quota readers and background checks must not change account status.
+func (s *OpenAIQuotaService) RefreshUsage(ctx context.Context, accountID int64) (*OpenAIQuotaUsage, error) {
+	return s.queryUsage(ctx, accountID, true, adminaccess.RestrictedFromContext(ctx) == nil)
+}
+
+func (s *OpenAIQuotaService) queryUsage(ctx context.Context, accountID int64, includeCredits bool, refresh ...bool) (*OpenAIQuotaUsage, error) {
 	operation, err := s.prepareUpstreamCall(ctx, accountID)
 	if err != nil {
 		return nil, err
@@ -263,7 +271,9 @@ func (s *OpenAIQuotaService) queryUsage(ctx context.Context, accountID int64, in
 	client = s.codexCLIQuotaClient(client, operation.owner)
 	callCtx, cancel := context.WithTimeout(operation.ctx, openaiQuotaUpstreamTimeout)
 	defer cancel()
-	agentIdentity := operation.owner.IsOpenAIAgentIdentity()
+	owner := operation.owner
+	agentIdentity := owner.IsOpenAIAgentIdentity()
+	refreshRequested := len(refresh) > 0 && refresh[0]
 
 	var payload OpenAIQuotaUsage
 	for recovered := false; ; {
@@ -292,6 +302,9 @@ func (s *OpenAIQuotaService) queryUsage(ctx context.Context, accountID int64, in
 			if isOpenAIAutoResetContext(ctx) {
 				slog.Warn("openai_quota_query_failed", "account_id", accountID, "status", status, "source", "auto_reset")
 				return nil, infraerrors.Newf(mapUpstreamStatus(status), "OPENAI_QUOTA_UPSTREAM_ERROR", "upstream returned %d", status)
+			}
+			if refreshRequested && !agentIdentity && status == http.StatusUnauthorized && quotaTokenRevoked(resp.Bytes()) {
+				return nil, s.quotaTokenRevokedError(callCtx, owner, operation.accessToken)
 			}
 			body := truncate(s.redactQuotaErrorBody(callCtx, operation.owner, resp.String()), 240)
 			slog.Warn("openai_quota_query_failed", "account_id", accountID, "status", status, "body", body)
@@ -542,6 +555,17 @@ func (s *OpenAIQuotaService) resetCredit(ctx context.Context, accountID int64, c
 		if creditID != "" {
 			body["credit_id"] = creditID
 		}
+		if targeted {
+			// Credentials and agent tasks may take time to prepare. Recheck the
+			// parent's opt-in before every automatic attempt, including retries.
+			account, err := s.accountRepo.GetByID(callCtx, accountID)
+			if err != nil {
+				return nil, fmt.Errorf("recheck automatic reset configuration: %w", err)
+			}
+			if !ResolveOpenAIAutoResetCreditConfig(account).Enabled || !account.IsActive() || !account.Schedulable {
+				return nil, infraerrors.Conflict("OPENAI_AUTO_RESET_DISABLED", "automatic credit reset is no longer enabled for this account")
+			}
+		}
 		resp, err := client.R().
 			SetContext(callCtx).
 			SetHeaders(headers).
@@ -708,6 +732,7 @@ func (s *OpenAIQuotaService) buildCodexQuotaHeaders(ctx context.Context, operati
 	headers := buildCodexCommonHeaders(operation.accessToken, operation.chatGPTAccountID, operation.fedRAMP)
 	if !account.IsOpenAIAgentIdentity() {
 		s.applyOpenAIOutboundIdentity(operation.ctx, account, headers)
+
 		return headers, "", nil
 	}
 	key, err := agentIdentityKeyFromAccount(account)
@@ -721,6 +746,52 @@ func (s *OpenAIQuotaService) buildCodexQuotaHeaders(ctx context.Context, operati
 	headers["authorization"] = assertion
 	s.applyOpenAIOutboundIdentity(operation.ctx, account, headers)
 	return headers, key.taskID, nil
+}
+
+// A generic 401 can mean the access token only needs refreshing. Classify the
+// full response before truncating it for display, and never persist the body.
+func quotaTokenRevoked(body []byte) bool {
+	switch extractUpstreamErrorCode(body) {
+	case "token_revoked", "token_invalidated":
+		return true
+	case "":
+		return strings.HasPrefix(strings.ToLower(strings.TrimSpace(extractUpstreamErrorMessage(body))), "encountered invalidated oauth token")
+	default:
+		return false
+	}
+}
+
+type openAIQuotaAuthErrorRepository interface {
+	SetOpenAIOAuthErrorIfCredentialsUnchanged(ctx context.Context, expectedOwner *Account, message string) (bool, error)
+}
+
+func (s *OpenAIQuotaService) quotaTokenRevokedError(ctx context.Context, owner *Account, accessToken string) error {
+	const message = "Token revoked (401): OpenAI OAuth authorization is invalid. Please reauthorize this account."
+	upstreamErr := infraerrors.New(http.StatusUnauthorized, "OPENAI_QUOTA_UPSTREAM_ERROR", message)
+	// The token cache may already be stale. Also check the credential snapshot
+	// atomically on write, in case the account changed during the network call.
+	if owner == nil || !owner.IsOpenAIOAuth() || owner.Status != StatusActive ||
+		accessToken == "" || owner.GetOpenAIAccessToken() != accessToken {
+		return upstreamErr
+	}
+	repo, ok := s.accountRepo.(openAIQuotaAuthErrorRepository)
+	if !ok {
+		slog.Warn("openai_quota_conditional_error_update_unavailable", "account_id", owner.ID)
+		return upstreamErr
+	}
+	stateCtx, cancel := openAIAccountStateContext(ctx)
+	defer cancel()
+	applied, err := repo.SetOpenAIOAuthErrorIfCredentialsUnchanged(stateCtx, owner, message)
+	if err != nil {
+		slog.Warn("openai_quota_set_error_failed", "account_id", owner.ID, "error", err)
+		return upstreamErr
+	}
+	if !applied {
+		return upstreamErr
+	}
+	s.tokenProvider.blockAccountScheduling(owner, "token_revoked")
+	s.tokenProvider.evictAccessToken(stateCtx, owner)
+	return upstreamErr.WithMetadata(map[string]string{"account_error_id": strconv.FormatInt(owner.ID, 10)})
 }
 
 func (s *OpenAIQuotaService) redactQuotaErrorBody(ctx context.Context, owner *Account, body string) string {

@@ -362,6 +362,7 @@ func RegisterGatewayRoutes(
 		gemini.GET("/models/:model", h.Gateway.GeminiV1BetaGetModel)
 		// Gin treats ":" as a param marker, but Gemini uses "{model}:{action}" in the same segment.
 		gemini.POST("/models/*modelAction", h.Gateway.GeminiV1BetaModels)
+		gemini.POST("/interactions", h.Gateway.GeminiV1BetaInteractions)
 		// 显式上下文缓存：网关自管资源 ID 与账号绑定，list/get 只读本地记录。
 		gemini.POST("/cachedContents", h.Gateway.GeminiCachedContentsCreate)
 		gemini.GET("/cachedContents", h.Gateway.GeminiCachedContentsList)
@@ -853,19 +854,26 @@ func compositeGeminiTargetPlatformMiddleware(resolver *service.CompositeRouteRes
 				return
 			}
 			model := compositeGeminiModelFromParams(c)
-			if model == "" && c.Request.Method == http.MethodPost && strings.TrimSuffix(c.FullPath(), "/") == "/v1beta/cachedContents" {
+			if model == "" && c.Request != nil && (c.Request.Method == http.MethodPost || c.Request.Method == http.MethodPut || c.Request.Method == http.MethodPatch) {
 				body, err := pkghttputil.ReadRequestBodyWithPrealloc(c.Request)
 				if err != nil {
-					status := http.StatusBadRequest
-					var maxErr *http.MaxBytesError
-					if errors.As(err, &maxErr) {
-						status = http.StatusRequestEntityTooLarge
+					if strings.TrimSuffix(c.FullPath(), "/") == "/v1beta/cachedContents" {
+						status := http.StatusBadRequest
+						var maxErr *http.MaxBytesError
+						if errors.As(err, &maxErr) {
+							status = http.StatusRequestEntityTooLarge
+						}
+						c.AbortWithStatusJSON(status, gin.H{"error": gin.H{"code": status, "message": "Failed to read cached content request body", "status": "INVALID_ARGUMENT"}})
+						return
 					}
-					c.AbortWithStatusJSON(status, gin.H{"error": gin.H{"code": status, "message": "Failed to read cached content request body", "status": "INVALID_ARGUMENT"}})
+					if middleware.RejectRequestBodyReadError(c, "middleware.composite_gemini_route", err) {
+						return
+					}
+					middleware.AbortWithRequestBodyReadFailure(c, "middleware.composite_gemini_route", err)
 					return
 				}
-				model = strings.TrimPrefix(requestmodel.FromBodyForRoute(c.FullPath(), c.GetHeader("Content-Type"), body), "models/")
 				requestmodel.ResetRequestBody(c.Request, body)
+				model = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(requestmodel.FromBodyForRoute(c.FullPath(), c.GetHeader("Content-Type"), body)), "models/"))
 			}
 			if model != "" {
 				decision, err := resolver.Resolve(c.Request.Context(), apiKey.Group.ID, model, service.CompositeRouteEndpointGemini)

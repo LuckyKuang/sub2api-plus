@@ -4696,7 +4696,7 @@ const syncFormFromAccount = (newAccount: Account | null) => {
     // Load model mappings and detect mode
     loadModelRestrictionFromMapping(credentials.model_mapping as Record<string, unknown> | undefined)
     if (
-      newAccount.platform === 'ollama_cloud' &&
+      (newAccount.platform === 'ollama_cloud' || newAccount.platform === 'typesafe') &&
       allowedModels.value.length === 0 &&
       modelMappings.value.length === 0 &&
       Array.isArray((newAccount.extra as Record<string, unknown> | undefined)?.allowed_models)
@@ -6261,8 +6261,9 @@ const handleSubmit = async () => {
       const currentExtra = (updatePayload.extra as Record<string, unknown>) ||
         (props.account.extra as Record<string, unknown>) || {}
       const newExtra: Record<string, unknown> = { ...currentExtra }
-      if (props.account.platform === 'ollama_cloud' && !isOpenAIModelRestrictionDisabled.value) {
+      if ((props.account.platform === 'ollama_cloud' || props.account.platform === 'typesafe') && !isOpenAIModelRestrictionDisabled.value) {
         delete newExtra.allowed_models
+
       }
       // Total quota
       if (editQuotaLimit.value != null && editQuotaLimit.value > 0) {

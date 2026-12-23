@@ -770,7 +770,7 @@ func TestSyncPricingModels_PlatformCoverageWithoutCatalogRows(t *testing.T) {
 	_, data := syncPricingModels(t, router, `{"platform":"opencode_go"}`)
 	require.NotNil(t, data)
 	for _, model := range []string{
-		"kimi-k2.7-code", "longcat-2.0", "mimo-v2.5", "mimo-v2.5-pro",
+		"longcat-2.0", "mimo-v2.5", "mimo-v2.5-pro",
 		"muse-spark-1.3-contributor", "muse-spark-1.2-contributor",
 		"qwen3.8-max", "qwen3.8-flash", "qwen3.7-max", "qwen3.7-plus",
 		"qwen3.6-plus", "hy4-preview", "hy3", "omen-alpha",
@@ -852,7 +852,7 @@ func setupModelDefaultPricingRouter() *gin.Engine {
 // 没有安全参考价不是错误：200 + manual_required + pricing=null + 稳定 reason code。
 func TestGetModelDefaultPricing_ManualRequiredIsExplicit(t *testing.T) {
 	router := setupSyncPricingModelsRouter(newCatalogBackedPricingService(t))
-	for _, model := range []string{"kimi-k2.7-code", "omen-alpha", "no-such-model-anywhere"} {
+	for _, model := range []string{"longcat-2.0", "omen-alpha", "no-such-model-anywhere"} {
 		w := getModelPricing(t, router, "?platform=opencode_go&model="+model)
 		require.Equalf(t, http.StatusOK, w.Code, "model=%s", model)
 

@@ -148,6 +148,7 @@ func (s *AntigravityGatewayService) handleGeminiStreamingResponse(c *gin.Context
 	scanBuf := getSSEScannerBuf64K()
 	scanner.Buffer(scanBuf[:0], maxLineSize)
 	scanner.Split(newBoundedSSESplit(s.settingService.cfg, maxLineSize, nil))
+	var counters geminiUsageCounters
 	usage := &ClaudeUsage{}
 	timing := requestStreamOutputTiming(c)
 	terminalSeen := false
@@ -302,7 +303,7 @@ func (s *AntigravityGatewayService) handleGeminiStreamingResponse(c *gin.Context
 				}
 
 				// 解析 usage
-				if u := extractGeminiUsage(inner); u != nil {
+				if u := counters.observe(inner); u != nil {
 					usage = u
 				}
 				terminalPayload := inner
@@ -399,6 +400,7 @@ func (s *AntigravityGatewayService) handleGeminiStreamToNonStreaming(c *gin.Cont
 	scanner.Buffer(scanBuf[:0], maxLineSize)
 	scanner.Split(newBoundedSSESplit(s.settingService.cfg, maxLineSize, nil))
 
+	var counters geminiUsageCounters
 	usage := &ClaudeUsage{}
 	timing := requestStreamOutputTiming(c)
 	var last map[string]any
@@ -520,7 +522,7 @@ func (s *AntigravityGatewayService) handleGeminiStreamToNonStreaming(c *gin.Cont
 			last = parsed
 
 			// 提取 usage
-			if u := extractGeminiUsage(inner); u != nil {
+			if u := counters.observe(inner); u != nil {
 				usage = u
 			}
 			if geminiStreamHasTerminal(inner) {
@@ -723,6 +725,7 @@ func (s *AntigravityGatewayService) WriteMappedClaudeError(c *gin.Context, accou
 
 func (s *AntigravityGatewayService) writeMappedClaudeError(c *gin.Context, account *Account, upstreamStatus int, upstreamRequestID string, body []byte) error {
 	MarkResponseCommitted(c)
+	MarkClaudeSafeguardError(c, claudeAccountPlatform(account), upstreamStatus, body, nil)
 	upstreamMsg := strings.TrimSpace(extractUpstreamErrorMessage(body))
 	upstreamMsg = sanitizeUpstreamErrorMessage(upstreamMsg)
 	// 返回给客户端的文案额外做一次 Antigravity 身份脱敏（项目号/邮箱/consumer id）。
@@ -1081,6 +1084,9 @@ func (s *AntigravityGatewayService) handleClaudeStreamToNonStreaming(c *gin.Cont
 
 		return streamRes, s.writeClaudeError(c, http.StatusBadGateway, errType, errMsg)
 	}
+	if strings.Contains(strings.ToLower(originalModel), "claude") {
+		MarkClaudeRefusalPayload(c, PlatformAntigravity, claudeResp, streamRes.usage)
+	}
 	c.Data(http.StatusOK, "application/json", claudeResp)
 	return streamRes, nil
 }
@@ -1239,9 +1245,23 @@ func streamGeminiSSEAsClaude(c *gin.Context, resp *http.Response, startTime time
 				queueBudget.release(len(ev.line))
 			}
 			if !ok {
+				terminalSeen := processor.MessageStopSent()
+				finalEvents, agUsage := processor.Finish()
+				convertedFinalUsage := convertUsage(agUsage)
+				if terminalSeen {
+					if len(finalEvents) > 0 {
+						if strings.Contains(strings.ToLower(originalModel), "claude") {
+							for _, line := range strings.Split(string(finalEvents), "\n") {
+								if data, ok := extractAnthropicSSEDataLine(line); ok {
+									MarkClaudeRefusalPayload(c, PlatformAntigravity, []byte(strings.TrimSpace(data)), convertedFinalUsage)
+								}
+							}
+						}
+						cw.Write(finalEvents)
+					}
+					return resultWithUsage(convertedFinalUsage, cw.Disconnected()), nil
+				}
 				if !processor.MessageStartSent() && !cw.Disconnected() {
-					// 整个流未收到任何可解析的上游数据（全部 SSE 行均无法被 JSON 解析），
-					// 触发 failover 在同账号重试，避免向客户端发出缺少 message_start 的残缺流
 					logger.LegacyPrintf("service.antigravity_gateway", "[antigravity-Claude-Stream] empty stream response (no valid events parsed), triggering failover")
 					return nil, &UpstreamFailoverError{
 						StatusCode:             http.StatusBadGateway,
@@ -1249,14 +1269,11 @@ func streamGeminiSSEAsClaude(c *gin.Context, resp *http.Response, startTime time
 						RetryableOnSameAccount: true,
 					}
 				}
-				if !processor.MessageStopSent() {
-					if cw.Disconnected() {
-						return resultWithUsage(finishUsage(), true), nil
-					}
-					sendErrorEvent("stream_incomplete")
-					return resultWithUsage(finishUsage(), false), errors.New("stream usage incomplete: missing terminal event")
+				if cw.Disconnected() {
+					return resultWithUsage(convertedFinalUsage, true), nil
 				}
-				return resultWithUsage(finishUsage(), cw.Disconnected()), nil
+				sendErrorEvent("stream_incomplete")
+				return resultWithUsage(convertedFinalUsage, false), errors.New("stream usage incomplete: missing terminal event")
 			}
 			if ev.err != nil {
 				if disconnect, handled := handleStreamReadError(ev.err, cw.Disconnected(), "antigravity claude"); handled {
@@ -1316,20 +1333,11 @@ func streamGeminiSSEAsClaude(c *gin.Context, resp *http.Response, startTime time
 }
 
 func (s *AntigravityGatewayService) extractImageInputSize(body []byte) string {
-	var req antigravity.GeminiRequest
-	if err := json.Unmarshal(body, &req); err != nil {
-		return ""
-	}
-
-	if req.GenerationConfig != nil && req.GenerationConfig.ImageConfig != nil {
-		return strings.TrimSpace(req.GenerationConfig.ImageConfig.ImageSize)
-	}
-
-	return ""
+	return extractGeminiImageInputSize(body)
 }
 
 // isImageGenerationModel 判断模型是否为图片生成模型
-// 支持的模型：gemini-3.1-flash-image, gemini-3.1-flash-lite-image, gemini-3-pro-image, gemini-2.5-flash-image 等
+// 支持的模型：gemini-3.1-flash-image, gemini-3.1-flash-lite-image, gemini-3-pro-image, gemini-2.5-flash-image, gemini-nano-banana-3 等
 func isImageGenerationModel(model string) bool {
 	modelLower := strings.ToLower(model)
 	// 移除 models/ 前缀
@@ -1346,5 +1354,7 @@ func isImageGenerationModel(model string) bool {
 		strings.HasPrefix(modelLower, "gemini-3-pro-image-") ||
 		modelLower == "gemini-2.5-flash-image" ||
 		modelLower == "gemini-2.5-flash-image-preview" ||
-		strings.HasPrefix(modelLower, "gemini-2.5-flash-image-")
+		strings.HasPrefix(modelLower, "gemini-2.5-flash-image-") ||
+		modelLower == "gemini-nano-banana-3" ||
+		strings.HasPrefix(modelLower, "gemini-nano-banana-3-")
 }

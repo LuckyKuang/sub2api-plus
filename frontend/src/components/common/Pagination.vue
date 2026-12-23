@@ -52,7 +52,7 @@
               <span class="font-medium">{{ fromItem }}</span>
               {{ t('pagination.to') }}
               <span class="font-medium">{{ toItem }}</span>
-              {{ t('pagination.of') }}
+              {{ totalIsLowerBound ? t('pagination.ofAtLeast') : t('pagination.of') }}
               <span class="font-medium">{{ total }}</span>
               {{ t('pagination.results') }}
             </template>
@@ -153,6 +153,8 @@ const { t } = useI18n()
 interface Props {
   /** Total rows; `null` when the source only reports `hasMore` (cursor-style lists). */
   total: number | null
+  /** Set when `total` is a known lower bound (lookahead count) rather than exact. */
+  totalIsLowerBound?: boolean
   page: number
   pageSize: number
   pageSizeOptions?: number[]
@@ -172,6 +174,7 @@ interface Emits {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  totalIsLowerBound: false,
   pageSizeOptions: () => getConfiguredTablePageSizeOptions(),
   showPageSizeSelector: true,
   showJump: false,

@@ -1304,6 +1304,13 @@ func extractGeminiRoot(document *Document, root map[string]any) {
 			appendGeminiContents(document, value)
 		}
 	}
+	if input, exists := root["input"]; exists {
+		appendGeminiInteractionInput(document, input)
+	}
+	if prompt, exists := root["prompt"]; exists {
+		markContentBearing(document, prompt)
+		appendStructured(document, prompt, "user", SourceMediaPrompt, true, true)
+	}
 	appendGeminiInstances(document, root["instances"])
 	if requestsValue, exists := root["requests"]; exists && hasNonEmptyValue(requestsValue) {
 		requests, ok := asSlice(requestsValue)
@@ -1376,6 +1383,89 @@ func appendGeminiContents(document *Document, value any) {
 		}
 		appendGeminiParts(document, parts, normalizedRole(content["role"]), SourceMessage, index == len(contents)-1)
 	}
+}
+
+func appendGeminiInteractionInput(document *Document, value any) {
+	switch typed := value.(type) {
+	case string:
+		markContentBearing(document, typed)
+		appendText(document, typed, "user", SourceMessage, true, true)
+	case map[string]any:
+		appendGeminiInteractionItem(document, typed, true)
+	case []any:
+		if len(typed) == 0 {
+			return
+		}
+		hasRoleTurn := false
+		for _, item := range typed {
+			if object, ok := item.(map[string]any); ok && normalizedRole(object["role"]) != "" {
+				hasRoleTurn = true
+				break
+			}
+		}
+		if hasRoleTurn {
+			// Only the last turn is current; earlier turns stay context.
+			start := len(typed) - 1
+			for start >= 0 {
+				var candidate Document
+				if object, ok := typed[start].(map[string]any); ok {
+					appendGeminiInteractionItem(&candidate, object, true)
+				} else if hasNonEmptyValue(typed[start]) {
+					markIncompleteContent(&candidate)
+				}
+				normalizeDocument(&candidate)
+				if len(candidate.Segments) > 0 || len(candidate.Images) > 0 || !candidate.Incomplete {
+					break
+				}
+				start--
+			}
+			for index, item := range typed {
+				if object, ok := item.(map[string]any); ok {
+					appendGeminiInteractionItem(document, object, index >= start && start >= 0)
+				} else if hasNonEmptyValue(item) {
+					markIncompleteContent(document)
+				}
+			}
+			return
+		}
+		appendGeminiParts(document, typed, "user", SourceMessage, true)
+	default:
+		if hasNonEmptyValue(value) {
+			markIncompleteContent(document)
+		}
+	}
+}
+
+func appendGeminiInteractionItem(document *Document, item map[string]any, current bool) {
+	role := normalizedRole(item["role"])
+	userCurrent := current && (role == "" || role == "user")
+	if parts, exists := item["parts"]; exists {
+		appendGeminiParts(document, parts, roleOr(role, "user"), SourceMessage, userCurrent)
+		markUnknownNonEmptyFields(document, item, "role", "parts")
+		return
+	}
+	textRole := roleOr(role, "user")
+	if content, exists := item["content"]; exists {
+		markContentBearing(document, content)
+		appendContent(document, content, textRole, SourceMessage, userCurrent, true)
+	}
+	if text, exists := item["text"]; exists {
+		markContentBearing(document, text)
+		appendStructured(document, text, textRole, SourceMessage, userCurrent, true)
+	}
+	if !hasNonEmptyKeyOrField(item, "content", "text") && hasNonEmptyValue(item) {
+		markIncompleteContent(document)
+	}
+	markUnknownNonEmptyFields(document, item, "role", "parts", "content", "text", "type", "id", "status")
+}
+
+func hasNonEmptyKeyOrField(item map[string]any, keys ...string) bool {
+	for _, key := range keys {
+		if hasNonEmptyValue(item[key]) {
+			return true
+		}
+	}
+	return false
 }
 
 func appendGeminiParts(document *Document, value any, role string, source Source, current bool) {

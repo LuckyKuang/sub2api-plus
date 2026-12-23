@@ -73,7 +73,10 @@ metadata against `codex-rs/core/src/client.rs` and
 `codex-rs/http-client/src/openai_endpoints.rs`. See the
 [release source](https://github.com/openai/codex/releases/tag/rust-v0.177.4) and
 [model catalog](https://github.com/openai/codex/blob/50c90d2e9294930c2a5ee77eb106498f1e2a096e/codex-rs/models-manager/models.json).
-The v0.2.30 selective sync advances none of the seven selected agent versions.
+The v0.2.32 selective sync advances none of the seven selected agent
+versions; it adds Claude Opus/Sonnet 5.6 model catalog and pricing support
+without changing the selected Codex or other official-agent identities. The
+v0.2.30 selective sync advanced none of the seven selected agent versions.
 Its upstream automatic Codex version synchronization and `0.177.3` fallback are
 excluded; the compiled `0.177.4` version is instead checked against every pinned
 catalog `minimal_client_version` without clamping valid manual pins.

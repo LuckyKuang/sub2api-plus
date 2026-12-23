@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/ctxkey"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/tidwall/gjson"
@@ -116,13 +117,41 @@ func writeOpenAICompactSSEFailureMessage(c *gin.Context, statusCode int, errType
 	}
 	publicCode := errType
 	publicType := errType
+	opsErrType := errType
 	if definition, ok := codexPublicErrorByKey(getOpenAIErrorMessageSource(c).key); ok {
 		publicCode = definition.PublicCode
 		publicType = definition.ErrorType
 		message = definition.DefaultMessage
-		errType = definition.ErrorType
+		opsErrType = definition.ErrorType
 	}
-	MarkOpsStreamError(c, errType, message, statusCode)
+	writeOpenAICompactSSEFailurePayload(c, statusCode, opsErrType, publicCode, publicType, message, false)
+}
+
+func writeOpenAICompactSSERequestScopedFailureEvent(c *gin.Context, statusCode int, opsErrType, code, message string) {
+	writeOpenAICompactSSEFailurePayload(c, statusCode, opsErrType, code, opsErrType, message, true)
+}
+
+func writeOpenAICompactSSEFailurePayload(c *gin.Context, statusCode int, opsErrType, publicCode, publicType, message string, requestScoped bool) {
+	if c == nil {
+		return
+	}
+	if requestScoped {
+		MarkOpsStreamErrorValue(c, OpsStreamError{
+			ErrType:        opsErrType,
+			Code:           publicCode,
+			Message:        message,
+			IntendedStatus: statusCode,
+			RequestScoped:  true,
+		})
+	} else {
+		MarkOpsStreamError(c, opsErrType, message, statusCode)
+	}
+	model := ""
+	if c.Request != nil {
+		ctx := c.Request.Context()
+		model, _ = ctx.Value(ctxkey.Model).(string)
+		model = compositeClientModel(ctx, model)
+	}
 	payload, err := json.Marshal(map[string]any{
 		"type":            "response.failed",
 		"sequence_number": 0,
@@ -132,6 +161,7 @@ func writeOpenAICompactSSEFailureMessage(c *gin.Context, statusCode int, errType
 			// 严格客户端把 created_at 当必填字段，缺失会反序列化失败，
 			// 终止事件就白发了（退化成盲重连）。与 writeResponsesFailedSSE 对齐。
 			"created_at": time.Now().Unix(),
+			"model":      model,
 			"status":     "failed",
 			"output":     []any{},
 			"error": map[string]any{

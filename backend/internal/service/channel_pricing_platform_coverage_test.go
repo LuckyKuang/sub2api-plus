@@ -380,7 +380,7 @@ func TestPlatformCoverage_OpenCodeGo(t *testing.T) {
 	require.NotContains(t, byModel, "claude-opus-5-5")
 
 	for _, model := range []string{
-		"kimi-k2.7-code", "longcat-2.0", "mimo-v2.5", "mimo-v2.5-pro",
+		"longcat-2.0", "mimo-v2.5", "mimo-v2.5-pro",
 		"muse-spark-1.3-contributor", "muse-spark-1.2-contributor",
 		"qwen3.8-max", "qwen3.8-flash", "qwen3.7-max", "qwen3.7-plus",
 		"qwen3.6-plus", "hy4-preview", "hy3", "omen-alpha",
@@ -400,7 +400,7 @@ func TestPlatformCoverage_OpenCodeGo(t *testing.T) {
 	require.InDelta(t, 2e-6, *grok.Pricing.InputPrice, 1e-15)
 
 	// 其余型号经内置兜底或上游目录拿到价。
-	for _, model := range []string{"glm-5.3", "kimi-k2.6", "deepseek-v4-pro", "gpt-5.6-luna"} {
+	for _, model := range []string{"glm-5.3", "kimi-k2.6", "kimi-k2.7-code", "deepseek-v4-pro", "gpt-5.6-luna"} {
 		ref := byModel[model]
 		require.Equalf(t, ChannelPricingStatusPriced, ref.Status, "model=%s", model)
 		require.NotNilf(t, ref.Pricing, "model=%s", model)
@@ -415,7 +415,7 @@ func TestPlatformCoverage_TypeSafe(t *testing.T) {
 
 	refs, err := svc.List(t.Context(), PlatformTypeSafe)
 	require.NoError(t, err)
-	require.Len(t, refs, 1)
+	require.Len(t, refs, 5)
 	byModel := referencesByModel(t, refs)
 	jev, ok := byModel[typesafe.JevLatestModel]
 	require.Truef(t, ok, "typesafe must list %s", typesafe.JevLatestModel)

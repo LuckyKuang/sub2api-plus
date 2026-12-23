@@ -885,7 +885,10 @@ func recordGrokMediaUsage(
 		}
 	}
 	requestPayloadHash := service.HashUsageRequestPayload(payloadForHash)
-	h.submitOpenAIUsageRecordTask(c.Request.Context(), result, func(ctx context.Context) {
+	// This path only submits generated images and claimed video completions.
+	// Seedance bills completion tokens with VideoCount == 0, so the generic
+	// media-count check would silently drop a claimed task on queue overflow.
+	h.submitMandatoryUsageRecordTask(c.Request.Context(), func(ctx context.Context) {
 		// The worker's deadline can already be exhausted when durable billing
 		// returns. Cleanup owns a separate bounded budget, and its CAS token
 		// cannot remove a newer attempt after this processing lease expires.

@@ -64,6 +64,35 @@ beforeEach(() => {
   vi.mocked(resetOpenAIQuota).mockReset()
 })
 
+describe('OpenAIQuotaResetCell — 额度查询认证错误', () => {
+  const revoked = {
+    status: 401, reason: 'OPENAI_QUOTA_UPSTREAM_ERROR', message: 'Token revoked (401)'
+  }
+
+  it('影子账号的查询只更新后端确认的母账号', async () => {
+    vi.mocked(refreshOpenAIQuota).mockRejectedValueOnce({ ...revoked, metadata: { account_error_id: '100' } })
+    const wrapper = mount(OpenAIQuotaResetCell, { props: { account: makeAccount({ parent_account_id: 100 }) } })
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    expect(wrapper.emitted('account-error')).toEqual([[{ id: 100, message: revoked.message }]])
+    wrapper.unmount()
+  })
+
+  it.each([
+    revoked,
+    { ...revoked, metadata: { account_error_id: '2' } },
+    { ...revoked, reason: 'TOKEN_EXPIRED', metadata: { account_error_id: '1' } }
+  ])('未确认写入当前账号的错误不改变列表状态 %j', async (failure) => {
+    vi.mocked(refreshOpenAIQuota).mockRejectedValueOnce(failure)
+    const wrapper = mount(OpenAIQuotaResetCell, { props: { account: makeAccount({}) } })
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    expect(wrapper.emitted('account-error')).toBeUndefined()
+    expect(wrapper.text()).toContain(revoked.message)
+    wrapper.unmount()
+  })
+})
+
 describe('OpenAIQuotaResetCell — 外审 F6:影子禁用重置', () => {
   it('影子账号(parent_account_id 非空)的 reset 按钮被禁用且提示在母账号重置', () => {
     const account = makeAccount({ parent_account_id: 100 })

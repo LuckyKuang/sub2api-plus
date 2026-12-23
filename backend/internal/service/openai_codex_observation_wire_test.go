@@ -190,7 +190,7 @@ func TestCodexAdminProbeObservationUsesActualWireOwner(t *testing.T) {
 					w.Header().Set("Content-Type", "text/event-stream")
 					w.Header().Set("X-Codex-Primary-Used-Percent", "77")
 					w.Header().Set("X-Codex-Primary-Window-Minutes", "300")
-					body := "data: {\"type\":\"response.completed\"}\n\n"
+					body := successfulResponsesProbeSSE
 					if mode == "compact" {
 						body = compactProbeSSESuccessBody
 					}
