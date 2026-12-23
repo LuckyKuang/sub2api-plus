@@ -221,7 +221,8 @@ def full_steps(
         ),
         ValidationStep(
             "Frontend contract policy",
-            [python, "-c", "from pathlib import Path; import validation_checks; "
+            [python, "-c", "import sys; from pathlib import Path; "
+             "sys.path.insert(0, str(Path.cwd() / 'tools')); import validation_checks; "
              "validation_checks.require_frontend_contract(Path.cwd())"],
             root,
             "repository-policy",
