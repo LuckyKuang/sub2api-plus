@@ -168,7 +168,7 @@ describe('IntervalRow pricing fields', () => {
 
     const image = mountRow({ mode: 'image' })
     expect(image.text()).toContain('admin.channels.form.resolution')
-    expect(image.get('input[type="text"]').attributes('placeholder')).toBe('1K / 2K / 4K')
+    expect(image.get('input[type="text"]').attributes('placeholder')).toBe('1K / 2K / 4K / 8K')
     const price = inputByLabel(image, 'admin.channels.form.perRequestPrice')
     await price.setValue('0.04')
     expect(image.emitted('update')?.at(-1)).toEqual([expect.objectContaining({ per_request_price: '0.04' })])

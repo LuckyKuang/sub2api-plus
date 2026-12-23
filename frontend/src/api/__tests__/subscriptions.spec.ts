@@ -26,7 +26,7 @@ describe('user subscriptions API', () => {
   // Side effects: reads never POST and the default export references the same functions.
   it.each(cases)('%s subscriptions use the current-user endpoint and return response data', async (_name, call, path) => {
     const data = _name === 'summary'
-      ? { active_count: 0, subscriptions: [{ id: 4, daily_progress: null, weekly_progress: null, monthly_progress: null }] }
+      ? { active_count: 0, total_used_usd: 0, subscriptions: [{ id: 4, group_id: 7, group_name: 'Pro', status: 'active' }] }
       : []
     get.mockResolvedValueOnce({ data, ignored: 'transport metadata' })
 
@@ -36,7 +36,7 @@ describe('user subscriptions API', () => {
   })
 
   it.each([1, 42, 0])('requests progress for subscription %i without client-side rewriting', async id => {
-    const data = { subscription_id: id, daily: null }
+    const data = { id, group_name: 'Pro', expires_at: '2026-12-31T00:00:00Z', expires_in_days: 8 }
     get.mockResolvedValueOnce({ data })
 
     await expect(getSubscriptionProgress(id)).resolves.toBe(data)

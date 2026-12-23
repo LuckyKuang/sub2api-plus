@@ -21,7 +21,7 @@ describe('AccountStatusIndicator', () => {
     for (const short of ['COpus5', 'CSon5', 'CSon55']) expect(view).toHaveTextContent(short)
     expect(view).not.toHaveTextContent('claude-sonnet-5')
   })
-  it.each([['claude-fable-5-2', 'CFable52'], ['claude-mythos-5-2', 'CMythos52']])('shows a short rate-limit badge for %s', (model, alias) => {
+  it.each([['claude-fable-5-2', 'CFable52'], ['claude-mythos-5-2', 'CMythos52'], ['claude-opus-5-6', 'COpus56'], ['claude-sonnet-5-6', 'CSon56']])('shows a short rate-limit badge for %s', (model, alias) => {
     const view = show([model], false, { platform: 'anthropic' })
     expect(view).toHaveTextContent(alias)
     expect(view).not.toHaveTextContent(model)

@@ -404,19 +404,19 @@ describe('VersionBadge states and lifecycle branches', () => {
 
     const reload = vi.fn()
     const originalLocation = window.location
+    const origin = originalLocation.origin
     Object.defineProperty(window, 'location', {
       configurable: true,
-      value: { ...originalLocation, reload },
+      value: { ...originalLocation, origin, reload },
     })
     const fetchMock = vi.fn()
       .mockRejectedValueOnce(new Error('down'))
-      .mockResolvedValue({ ok: true })
+      .mockResolvedValue({ ok: true, json: async () => ({ status: 'ok' }) })
     vi.stubGlobal('fetch', fetchMock)
 
     const vm = wrapper.vm as unknown as {
       handleUpdate: () => Promise<void>
       handleRestart: () => Promise<void>
-      checkServiceAndReload: () => Promise<void>
     }
 
     performUpdate.mockRejectedValueOnce({ message: 'plain failure' })
@@ -447,7 +447,7 @@ describe('VersionBadge states and lifecycle branches', () => {
     await vi.advanceTimersByTimeAsync(7000)
     expect(wrapper.text()).toContain('(1s)')
     await vi.advanceTimersByTimeAsync(1000)
-    expect(fetchMock).toHaveBeenCalledWith('/health', { method: 'GET', cache: 'no-cache' })
+    expect(fetchMock).toHaveBeenCalledWith(`${origin}/health`, expect.objectContaining({ cache: 'no-store' }))
     await vi.advanceTimersByTimeAsync(1000)
     expect(reload).toHaveBeenCalled()
     wrapper.unmount()
@@ -461,32 +461,6 @@ describe('VersionBadge states and lifecycle branches', () => {
     expect(fetchMock).toHaveBeenCalled()
     wrapper2.unmount()
     Object.defineProperty(window, 'location', { configurable: true, value: originalLocation })
-  })
-
-  it('handles retry waits inside checkServiceAndReload', async () => {
-    const wrapper = await mountAdmin()
-    const reload = vi.fn()
-    const originalLocation = window.location
-    Object.defineProperty(window, 'location', {
-      configurable: true,
-      value: { ...originalLocation, reload },
-    })
-    const fetchMock = vi.fn()
-      .mockRejectedValueOnce(new Error('down'))
-      .mockResolvedValueOnce({ ok: false })
-      .mockResolvedValueOnce({ ok: true })
-    vi.stubGlobal('fetch', fetchMock)
-    vi.useFakeTimers()
-
-    const vm = wrapper.vm as unknown as { checkServiceAndReload: () => Promise<void> }
-    const task = vm.checkServiceAndReload()
-    await vi.advanceTimersByTimeAsync(1000)
-    await vi.advanceTimersByTimeAsync(1000)
-    await task
-    expect(fetchMock).toHaveBeenCalledTimes(3)
-    expect(reload).toHaveBeenCalledTimes(1)
-    Object.defineProperty(window, 'location', { configurable: true, value: originalLocation })
-    wrapper.unmount()
   })
 
   it('renders source-build rollback hint and toggles the panel', async () => {
