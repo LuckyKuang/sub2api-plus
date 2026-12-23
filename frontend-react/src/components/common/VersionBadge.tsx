@@ -254,6 +254,11 @@ export function VersionBadge() {
     return () => document.removeEventListener('click', outside)
   }, [])
 
+  useEffect(() => () => {
+    restartingRef.current = false
+    stopRestartPollingRef.current?.()
+  }, [])
+
   if (!isAdmin) return null
 
   const hasRelease = !!releaseInfo?.html_url && releaseInfo.html_url !== '#'

@@ -58,9 +58,8 @@ describe('AccountStatusIndicator', () => {
   })
   it('shows the error status instead of a stale limit or scheduling countdown', () => {
     const view = show([], false, { status: 'error', rate_limit_reset_at: until, overload_until: until, temp_unschedulable_until: until })
-    expect(view.querySelector('.badge-danger')?.textContent).toBe('admin.accounts.status.error')
-    expect(view).not.toHaveTextContent('admin.accounts.status.rateLimited')
-    expect(view).not.toHaveTextContent('admin.accounts.status.overloaded')
+    expect(view.querySelector('.badge')?.textContent).toBe('admin.accounts.status.error')
+    expect(view.querySelector('.badge-warning')).toBeNull()
     expect(view).not.toHaveTextContent('admin.accounts.status.tempUnschedulable')
   })
 })

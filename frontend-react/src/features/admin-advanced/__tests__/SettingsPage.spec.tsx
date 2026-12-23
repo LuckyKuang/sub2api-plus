@@ -769,7 +769,9 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
       expect(within(section).getByText('admin.settings.security.passkeyNotConfigured')).toBeVisible()
     }
     await act(async () => submit())
-    await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ passkey_enabled: false })))
+    await waitFor(() => expect(api.update).toHaveBeenCalled())
+    if (configured) expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ passkey_enabled: false }))
+    else expect(api.update.mock.calls[0][0]).not.toHaveProperty('passkey_enabled')
   })
 
   // Success/boundary: provider switches are exclusive, region-specific links follow the selection.

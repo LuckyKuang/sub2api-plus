@@ -124,6 +124,7 @@ describe('VersionBadge states and lifecycle branches', () => {
       expect(screen.getByText('(1s)')).toBeInTheDocument()
       await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
       expect(fetchMock).toHaveBeenCalledWith(`${originalLocation.origin}/health`, expect.objectContaining({ cache: 'no-store' }))
+      await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
       await act(async () => { await Promise.resolve() })
       expect(reload).toHaveBeenCalled()
     } finally {
