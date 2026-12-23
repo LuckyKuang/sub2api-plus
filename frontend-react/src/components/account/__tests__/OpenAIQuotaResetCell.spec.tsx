@@ -56,6 +56,23 @@ describe('OpenAIQuotaResetCell parity', () => {
     const state = screen.getByTestId('auto-reset-credit-state'); expect(state).toHaveTextContent(`admin.accounts.openaiQuotaReset.autoStatus.${label}`); expect(state).toHaveTextContent('5h'); expect(state).not.toHaveTextContent('credit_id')
   })
   it('hides historical automatic state when the switch is disabled', () => { render(<OpenAIQuotaResetCell account={account({ auto_reset_credit_enabled: false, codex_auto_reset_credit_state: { status: 'success', available_count: 1 } })} />); expect(screen.queryByTestId('auto-reset-credit-state')).not.toBeInTheDocument() })
+  it('patches the credential owner when the upstream quota token was revoked', async () => {
+    const onAccountError = vi.fn()
+    mocks.refresh.mockRejectedValueOnce({ reason: 'OPENAI_QUOTA_UPSTREAM_ERROR', message: 'token revoked', metadata: { account_error_id: '100' } })
+    render(<OpenAIQuotaResetCell account={account({}, 100)} onAccountError={onAccountError} />)
+    fireEvent.click(buttons()[0]!)
+    await waitFor(() => expect(onAccountError).toHaveBeenCalledExactlyOnceWith({ id: 100, message: 'token revoked' }))
+    expect(screen.getByText('admin.accounts.needsReauth')).toBeInTheDocument()
+  })
+  it('leaves the account untouched when the reported owner is a different account', async () => {
+    const onAccountError = vi.fn()
+    mocks.refresh.mockRejectedValueOnce({ reason: 'OPENAI_QUOTA_UPSTREAM_ERROR', message: 'token revoked', metadata: { account_error_id: '7' } })
+    render(<OpenAIQuotaResetCell account={account({}, 100)} onAccountError={onAccountError} />)
+    fireEvent.click(buttons()[0]!)
+    await waitFor(() => expect(screen.getByText('token revoked')).toBeInTheDocument())
+    expect(onAccountError).not.toHaveBeenCalled()
+    expect(screen.queryByText('admin.accounts.needsReauth')).not.toBeInTheDocument()
+  })
   it('renders nothing for a non-OpenAI OAuth account', () => {
     const view = render(<OpenAIQuotaResetCell account={{ ...account(), platform: 'anthropic' }} />)
     expect(view.container).toBeEmptyDOMElement()

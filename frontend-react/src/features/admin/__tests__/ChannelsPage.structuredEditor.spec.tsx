@@ -378,6 +378,19 @@ describe('channel list controls and edit interactions', () => {
     expect(payload.features_config).toMatchObject({ future: { enabled: true }, codex_image_generation_bridge: { openai: false }, bedrock_cc_compat: true })
   })
 
+  it('sends an empty description when an edit clears it', async () => {
+    const user = userEvent.setup()
+    channelsAPI.getById.mockResolvedValue({ ...channel, description: 'Old description' })
+    render(<ChannelsView />, { wrapper })
+    await screen.findByText('Existing')
+    await user.click(screen.getByRole('button', { name: 'common.edit' }))
+    const desc = await screen.findByPlaceholderText('admin.channels.form.descriptionPlaceholder')
+    await waitFor(() => expect(desc).toHaveValue('Old description'))
+    await user.clear(desc)
+    await user.click(screen.getByRole('button', { name: 'common.update' }))
+    await waitFor(() => expect(channelsAPI.update).toHaveBeenCalled())
+    expect(channelsAPI.update.mock.calls[0]![1].description).toBe('')
+  })
   it('adds a composite platform, selects a supplier and supports basic-form toggles', async () => {
     const user = userEvent.setup()
     render(<ChannelsView />, { wrapper })

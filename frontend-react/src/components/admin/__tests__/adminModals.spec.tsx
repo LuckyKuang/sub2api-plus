@@ -281,3 +281,31 @@ describe('ErrorPassthroughRulesModal', () => {
     await waitFor(() => expect(api.showError).toHaveBeenCalledWith('delete denied'))
   })
 })
+
+describe('admin modal description clearing', () => {
+  it('clears a TLS profile description on edit', async () => {
+    api.tlsList.mockResolvedValue([profile()])
+    api.tlsUpdate.mockResolvedValueOnce(profile())
+    const { rerender } = render(<TLSFingerprintProfilesModal show={false} />)
+    rerender(<TLSFingerprintProfilesModal show />)
+    await screen.findByText('Chrome')
+    await click(screen.getAllByTitle('common.edit')[0]!)
+    const modal = screen.getByRole('dialog', { name: 'admin.tlsFingerprintProfiles.editProfile' })
+    await change(within(modal).getByPlaceholderText('admin.tlsFingerprintProfiles.form.descriptionPlaceholder'), '   ')
+    await click(within(modal).getByRole('button', { name: 'common.update' }))
+    await waitFor(() => expect(api.tlsUpdate).toHaveBeenCalledWith(1, expect.objectContaining({ description: '' })))
+  })
+
+  it('clears an error passthrough rule description on edit', async () => {
+    api.ruleList.mockResolvedValue([rule()])
+    api.ruleUpdate.mockResolvedValueOnce(rule())
+    const { rerender } = render(<ErrorPassthroughRulesModal show={false} />)
+    rerender(<ErrorPassthroughRulesModal show />)
+    await screen.findByText('Rate limit')
+    await click(screen.getAllByTitle('common.edit')[0]!)
+    const modal = screen.getByRole('dialog', { name: 'admin.errorPassthrough.editRule' })
+    await change(within(modal).getByPlaceholderText('admin.errorPassthrough.form.descriptionPlaceholder'), '   ')
+    await click(within(modal).getByRole('button', { name: 'common.update' }))
+    await waitFor(() => expect(api.ruleUpdate).toHaveBeenCalledWith(3, expect.objectContaining({ description: '' })))
+  })
+})

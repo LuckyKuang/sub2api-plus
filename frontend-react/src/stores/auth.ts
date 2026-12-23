@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { authAPI, passkeyAPI, isTotp2FARequired, type LoginResponse } from '@/api'
-import { refreshAuthTokens } from '@/api/tokenRefresh'
+import { getStoredUserID, refreshAuthTokens } from '@/api/tokenRefresh'
 import type { User, LoginRequest, RegisterRequest, AuthResponse, ActionCaptchaRequestProof, TotpLogin2FARequest } from '@/types'
 import { setAdminSupportContext } from '@/utils/adminSupportContext'
 import { clearAvailableChannelCatalogCache } from '@/utils/availableChannelCatalogCache'
@@ -46,6 +46,15 @@ function storedPending(): PendingAuthSession | null {
 }
 let refreshTimer: ReturnType<typeof setTimeout> | null = null
 let userRefreshTimer: ReturnType<typeof setInterval> | null = null
+// Profile reads from the timer, dashboard and payments can finish out of order.
+// Token rotation keeps the session, while login, restoration and logout replace it.
+let sessionVersion = 0
+let profileRequest = 0
+let appliedProfileRequest = 0
+
+function sessionChangedError() {
+  return Object.assign(new Error('Authentication session changed while refreshing.'), { code: 'AUTH_SESSION_CHANGED' })
+}
 
 function clearTimers(): void {
   if (refreshTimer) clearTimeout(refreshTimer)
@@ -85,6 +94,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ token: null, user: null, refreshToken: null, tokenExpiresAt: null, pendingAuthSession, isAuthenticated: false, isAdmin: false })
       return
     }
+    if (token && user) sessionVersion++
     set({ token, user, refreshToken, tokenExpiresAt: Number.isFinite(expires) && expires > 0 ? expires : null, pendingAuthSession, ...sync({ token, user }) })
     if (token && user) {
       scheduleRefresh(get)
@@ -94,6 +104,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
   setAuthFromResponse: response => {
+    sessionVersion++
     clearAvailableChannelCatalogCache()
     localStorage.setItem(AUTH_KEYS.token, response.access_token)
     if (response.refresh_token) localStorage.setItem(AUTH_KEYS.refresh, response.refresh_token)
@@ -115,7 +126,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   register: async request => { try { const response = await authAPI.register(request); get().setAuthFromResponse(response); return response } catch (error) { get().clearAuth(); throw error } },
   refreshUser: async () => {
     if (!get().isAuthenticated) throw new Error('Not authenticated')
-    const response = await authAPI.getCurrentUser(); const user = response.data; localStorage.setItem(AUTH_KEYS.user, JSON.stringify(user)); const runMode = (response.data as User & { run_mode?: 'standard' | 'simple' }).run_mode || get().runMode; set({ user, runMode, isSimpleMode: runMode === 'simple', ...sync({ user, token: get().token }) })
+    const session = sessionVersion
+    const request = ++profileRequest
+    const savedToken = localStorage.getItem(AUTH_KEYS.token)
+    const response = await authAPI.getCurrentUser()
+    const currentToken = localStorage.getItem(AUTH_KEYS.token)
+    if (session !== sessionVersion || (savedToken !== currentToken && (!currentToken || getStoredUserID() !== response.data.id))) {
+      throw sessionChangedError()
+    }
+    // A later request that failed does not supersede this successful read.
+    if (request < appliedProfileRequest && get().user) return
+    appliedProfileRequest = request
+    const user = response.data; localStorage.setItem(AUTH_KEYS.user, JSON.stringify(user)); const runMode = (response.data as User & { run_mode?: 'standard' | 'simple' }).run_mode || get().runMode; set({ user, runMode, isSimpleMode: runMode === 'simple', ...sync({ user, token: get().token }) })
   },
   performTokenRefresh: async () => {
     if (!get().refreshToken) return
@@ -125,6 +147,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
   logout: async () => { try { await authAPI.logout() } finally { get().clearAuth() } },
   clearAuth: () => {
+    sessionVersion++
     clearTimers()
     for (const key of [AUTH_KEYS.token, AUTH_KEYS.refresh, AUTH_KEYS.user, AUTH_KEYS.expires]) localStorage.removeItem(key)
     setAdminSupportContext(null)

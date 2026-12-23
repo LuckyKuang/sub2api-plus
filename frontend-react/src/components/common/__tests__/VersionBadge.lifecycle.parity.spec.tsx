@@ -111,8 +111,8 @@ describe('VersionBadge states and lifecycle branches', () => {
 
     const reload = vi.fn()
     const originalLocation = window.location
-    Object.defineProperty(window, 'location', { configurable: true, value: { ...originalLocation, reload } })
-    const fetchMock = vi.fn().mockRejectedValueOnce(new Error('down')).mockResolvedValue({ ok: true })
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...originalLocation, origin: originalLocation.origin, reload } })
+    const fetchMock = vi.fn().mockRejectedValueOnce(new Error('down')).mockResolvedValue({ ok: true, json: async () => ({ status: 'ok' }) })
     vi.stubGlobal('fetch', fetchMock)
     vi.useFakeTimers()
     try {
@@ -123,8 +123,8 @@ describe('VersionBadge states and lifecycle branches', () => {
       await act(async () => { await vi.advanceTimersByTimeAsync(7000) })
       expect(screen.getByText('(1s)')).toBeInTheDocument()
       await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
-      expect(fetchMock).toHaveBeenCalledWith('/health', { method: 'GET', cache: 'no-cache' })
-      await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+      expect(fetchMock).toHaveBeenCalledWith(`${originalLocation.origin}/health`, expect.objectContaining({ cache: 'no-store' }))
+      await act(async () => { await Promise.resolve() })
       expect(reload).toHaveBeenCalled()
     } finally {
       vi.useRealTimers()
@@ -132,7 +132,7 @@ describe('VersionBadge states and lifecycle branches', () => {
     }
   })
 
-  it('handles retry waits inside checkServiceAndReload', async () => {
+  it('retries unhealthy probes one second apart before reloading', async () => {
     await openBadge({ ...base, has_update: true, latest_version: '1.2.4' })
     await flush()
     api.performUpdate.mockResolvedValueOnce({ need_restart: true })
@@ -141,8 +141,11 @@ describe('VersionBadge states and lifecycle branches', () => {
 
     const reload = vi.fn()
     const originalLocation = window.location
-    Object.defineProperty(window, 'location', { configurable: true, value: { ...originalLocation, reload } })
-    const fetchMock = vi.fn().mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce({ ok: false }).mockResolvedValueOnce({ ok: true })
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...originalLocation, origin: originalLocation.origin, reload } })
+    const fetchMock = vi.fn()
+      .mockRejectedValueOnce(new Error('down'))
+      .mockResolvedValueOnce({ ok: false, json: async () => ({ status: 'draining' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: 'ok' }) })
     vi.stubGlobal('fetch', fetchMock)
     vi.useFakeTimers()
     try {

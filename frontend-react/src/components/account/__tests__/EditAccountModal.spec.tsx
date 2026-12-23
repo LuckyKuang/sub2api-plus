@@ -80,6 +80,17 @@ describe('EditAccountModal provider configuration', () => {
     expect(mocks.update.mock.calls[0][1].extra.allowed_models).toBeUndefined()
   })
 
+  it('loads extra.allowed_models whitelist for typesafe accounts', async () => {
+    modal(account({ platform: 'typesafe', type: 'apikey', credentials: { api_key: 'ts-secret', base_url: 'https://api.typesafe.ai' }, extra: { allowed_models: ['jev-1.16.0', 'clef-2'] } }))
+    expect(JSON.parse(testId('model-whitelist-selector').dataset.values!)).toEqual(['jev-1.16.0', 'clef-2'])
+    await submit()
+    expect(mocks.update.mock.calls[0][1].credentials).toMatchObject({
+      base_url: 'https://api.typesafe.ai',
+      model_mapping: { 'jev-1.16.0': 'jev-1.16.0', 'clef-2': 'clef-2' }
+    })
+    expect(mocks.update.mock.calls[0][1].extra?.allowed_models).toBeUndefined()
+  })
+
   it('keeps a custom Ollama endpoint and clears scheduling override in credits mode', async () => {
     modal(account({ platform: 'ollama_cloud', credentials: { api_key: 'sk', account_mode: 'ollama_legacy', api_protocol: 'chat_completions', base_url: 'https://relay.internal/v1', account_scheduling_threshold: 85 } }))
     await click(text('admin.accounts.ollamaCloud.accountMode.credits'))

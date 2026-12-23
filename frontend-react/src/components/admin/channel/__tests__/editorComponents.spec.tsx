@@ -103,7 +103,7 @@ describe('IntervalRow', () => {
     const update = vi.fn()
     const { container } = render(<IntervalRow interval={interval()} mode="image" onUpdate={update} />)
     expect(container.querySelector('.border-red-400')).not.toBeNull()
-    expect(screen.getByPlaceholderText('1K / 2K / 4K')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('1K / 2K / 4K / 8K')).toBeInTheDocument()
     const priceLabel = screen.getByText(/admin\.channels\.form\.perRequestPrice/)
     expect(priceLabel).toHaveTextContent('$')
     expect(priceLabel.querySelector('.text-gray-300')).toBeNull()

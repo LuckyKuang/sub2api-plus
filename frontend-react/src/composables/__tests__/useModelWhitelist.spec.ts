@@ -262,6 +262,33 @@ describe('useModelWhitelist', () => {
     expect(getPresetMappingsByPlatform('antigravity').some(mapping => mapping.from === model)).toBe(false)
   })
 
+  it.each([
+    ['claude-opus-5-6', 'Opus 5.6'],
+    ['claude-sonnet-5-6', 'Sonnet 5.6']
+  ])('preserves %s in Anthropic whitelists and presets', (model, label) => {
+    const models = getModelsByPlatform('anthropic')
+    expect(buildModelMappingObject('whitelist', models, [])?.[model]).toBe(model)
+    expect(getPresetMappingsByPlatform('anthropic')).toContainEqual(
+      expect.objectContaining({ label, from: model, to: model })
+    )
+  })
+  it('Claude 5.6 预设使用 Global Bedrock 推理配置档案', () => {
+    expect(getPresetMappingsByPlatform('bedrock')).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: 'Opus 5.6', from: 'claude-opus-5-6', to: 'global.anthropic.claude-opus-5-6' }),
+      expect.objectContaining({ label: 'Sonnet 5.6', from: 'claude-sonnet-5-6', to: 'global.anthropic.claude-sonnet-5-6' })
+    ]))
+  })
+  it('lists Zhipu vision models and current GLM-5 models by API ID', () => {
+    expect(getModelsByPlatform('zhipu')).toEqual(expect.arrayContaining([
+      'glm-4.5v', 'glm-4.6v', 'glm-4.6v-flash', 'glm-4.6v-flashx',
+      'glm-5.3-flashx', 'glm-5.3-flashx-legal', 'glm-5.4'
+    ]))
+  })
+  it('lists both MiniMax M4 models with the official capitalization', () => {
+    expect(getModelsByPlatform('minimax')).toEqual(expect.arrayContaining([
+      'MiniMax-M4', 'MiniMax-M4-Highspeed'
+    ]))
+  })
   it('Claude Sonnet 5.5 预设使用各平台的官方模型 ID', () => {
     expect(getPresetMappingsByPlatform('claude')).toEqual(expect.arrayContaining([
       expect.objectContaining({ label: 'Sonnet 5.5', from: 'claude-sonnet-5-5', to: 'claude-sonnet-5-5' })

@@ -29,6 +29,7 @@ export function mapErrorCategory(phase?: string | null, errType?: string | null)
         case 'prompt_guard_blocked':
           return 'security_audit'
         case 'cyber_policy':
+        case 'claude_safeguard':
           return 'cyber'
       }
   }

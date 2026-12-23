@@ -492,7 +492,7 @@ export default function AccountsPage() {
     { key:'usage', mobileLabel:labels.usage, header:<div className="flex items-center">
       {labels.usage}<HelpTooltip content={t('admin.accounts.usageWindowsHint')} widthClass="w-72" />
     </div>, render:row => save.readOnly ? '-' : <AccountUsageCell account={row} todayStats={dailyStats(row.id)}
-      todayStatsLoading={stats.isLoading} {...usage.props(row)} onAccountUpdated={() => void refresh()} /> },
+      todayStatsLoading={stats.isLoading} {...usage.props(row)} onAccountUpdated={() => void refresh()} onAccountError={() => void refresh()} /> },
     { key:'proxy', header:labels.proxy, render:row => {
       const proxy = row.proxy ?? proxyList.find(item => item.id === row.proxy_id)
       return <div className="flex flex-col gap-1">

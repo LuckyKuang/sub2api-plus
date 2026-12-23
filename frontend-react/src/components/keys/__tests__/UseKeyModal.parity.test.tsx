@@ -215,10 +215,15 @@ describe('UseKeyModal OpenCode configs', () => {
     })
   })
 
-  it('exports Claude 5.5 models on the Anthropic provider with adaptive defaults', async () => {
+  it('exports Claude 5.5 and 5.6 models on the Anthropic provider with adaptive defaults', async () => {
     renderModal({ platform: 'anthropic' })
     await click(screen.getByRole('tab', { name: 'keys.useKeyModal.cliTabs.opencode' }))
     const models = JSON.parse(document.querySelector('pre code')!.textContent!).provider.anthropic.models
+    for (const id of ['claude-opus-5-6', 'claude-sonnet-5-6']) {
+      expect(models[id].limit).toEqual({ context: 1000000, output: 128000 })
+      expect(models[id].options).toEqual({ thinking: { type: 'adaptive' }, effort: 'medium' })
+      expect(Object.keys(models[id].variants)).toEqual(['low', 'medium', 'high', 'xhigh', 'max'])
+    }
     expect(models['claude-opus-5-5'].limit).toEqual({ context: 1000000, output: 128000 })
     expect(models['claude-opus-5-5'].options).toEqual({ thinking: { type: 'adaptive' }, effort: 'medium' })
     expect(models['claude-opus-5-5'].variants.xhigh.effort).toBe('xhigh')

@@ -228,6 +228,39 @@ describe('AppSidebar styles', () => {
   })
 })
 
+describe('AppSidebar channel navigation in simple mode', () => {
+  const hrefs = () => Array.from(document.querySelectorAll('a[href]')).map(link => link.getAttribute('href'))
+  it.each([true, false])('honors both public channel switches independently in simple mode (admin=%s)', isAdmin => {
+    useAuthStore.setState({ isAdmin, isSimpleMode: true, isAuthenticated: true, user: (isAdmin ? actor : { ...actor, role: 'user' }) as never })
+    configure({ available_channels_enabled: true, channel_monitor_enabled: true })
+    mount(isAdmin ? '/admin/channels/monitor' : '/dashboard')
+    expect(hrefs()).toContain('/available-channels')
+    expect(hrefs()).toContain('/monitor')
+    expect(hrefs().includes('/admin/channels/monitor')).toBe(isAdmin)
+    expect(hrefs()).not.toContain('/admin/channels/pricing')
+    expect(hrefs()).not.toContain('/subscriptions')
+
+    act(() => configure({ available_channels_enabled: true, channel_monitor_enabled: false }))
+    expect(hrefs()).toContain('/available-channels')
+    expect(hrefs()).not.toContain('/monitor')
+    expect(hrefs()).not.toContain('/admin/channels/monitor')
+
+    act(() => configure({ available_channels_enabled: false, channel_monitor_enabled: true }))
+    expect(hrefs()).not.toContain('/available-channels')
+    expect(hrefs()).toContain('/monitor')
+    expect(hrefs().includes('/admin/channels/monitor')).toBe(isAdmin)
+  })
+
+  it('keeps one copy of each admin channel link in the full admin sidebar', () => {
+    mount('/admin/channels/monitor')
+    for (const path of ['/admin/channels/monitor', '/admin/channels/pricing']) {
+      expect(hrefs().filter(link => link === path)).toHaveLength(1)
+    }
+    expect(hrefs()).not.toContain('/available-channels')
+    expect(hrefs()).not.toContain('/monitor')
+  })
+})
+
 describe('AppSidebar disabled feature groups and admin settings fetch', () => {
   it('hides explicitly disabled feature groups and stops fetching admin settings for non-admins', async () => {
     const fetch = vi.fn().mockResolvedValue(undefined)

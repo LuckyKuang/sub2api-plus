@@ -351,6 +351,12 @@ describe('admin UsagePage empty, failure and request races', () => {
     expect(usagePager().getByRole('button', { name: 'Next page' })).toBeDisabled()
   })
 
+  it('labels a lookahead total as a lower bound', async () => {
+    mocks.list.mockResolvedValue({ items: [log], total: 21, total_is_lower_bound: true, page: 1, page_size: 20, pages: 2 })
+    await settlePage()
+    expect(document.querySelector('.pagination-container')).toHaveTextContent(/Showing.*1.*to.*20.*of at least.*21.*results/)
+  })
+
   it('retries a failed list with the same date range, filters, sort and page', async () => {
     mocks.list.mockResolvedValue({ items: [], total: 80, page: 1, page_size: 20, pages: 4 })
     await settlePage()

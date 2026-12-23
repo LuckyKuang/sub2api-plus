@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { performUpdate, restartService, getRollbackVersions, rollback as rollbackAPI, type RollbackVersionInfo } from '@/api/admin/system'
+import { buildGatewayUrl } from '@/api/url'
 import { useClipboard } from '@/composables/useClipboard'
 import { normalizeDisplayVersion, toDockerImageTag } from '@/utils/version'
 import { Icon } from './Icon'
@@ -164,41 +165,70 @@ export function VersionBadge() {
     }
   }
 
-  const checkServiceAndReload = async () => {
-    const maxRetries = 5
-    for (let i = 0; i < maxRetries; i++) {
-      try {
-        const response = await fetch('/health', { method: 'GET', cache: 'no-cache' })
-        if (response.ok) {
-          window.location.reload()
-          return
-        }
-      } catch { /* service not ready yet */ }
-      if (i < maxRetries - 1) await new Promise(resolve => setTimeout(resolve, 1000))
-    }
-    // After retries, reload anyway.
-    window.location.reload()
-  }
+  const restartingRef = useRef(false)
+  const stopRestartPollingRef = useRef<(() => void) | undefined>(undefined)
 
   const handleRestart = async () => {
     if (!isAdmin || restarting) return
+    restartingRef.current = true
     setRestarting(true)
-    let remaining = 8
-    setRestartCountdown(remaining)
+    setRestartCountdown(8)
     try {
       await restartService()
     } catch {
       // Expected - connection will be lost during restart.
       console.log('Service restarting...')
     }
-    const interval = setInterval(() => {
-      remaining -= 1
-      setRestartCountdown(remaining)
-      if (remaining <= 0) {
-        clearInterval(interval)
-        void checkServiceAndReload()
-      }
+    // The badge may have unmounted while the restart request was in flight.
+    if (!restartingRef.current) return
+
+    const initialDelay = 8000
+    const healthUrl = buildGatewayUrl('/health')
+    const countdown = setInterval(() => {
+      setRestartCountdown(current => Math.max(0, current - 1))
     }, 1000)
+    let nextProbe: ReturnType<typeof setTimeout> | undefined
+    let probe: AbortController | undefined
+
+    const reload = () => {
+      if (!restartingRef.current) return
+      stopRestartPollingRef.current?.()
+      setRestartCountdown(0)
+      window.location.reload()
+    }
+
+    // Preserve the fallback reload even when a reverse proxy stalls a probe.
+    const deadline = setTimeout(reload, initialDelay + 10000)
+    stopRestartPollingRef.current = () => {
+      restartingRef.current = false
+      setRestarting(false)
+      clearInterval(countdown)
+      if (nextProbe !== undefined) clearTimeout(nextProbe)
+      clearTimeout(deadline)
+      probe?.abort()
+      stopRestartPollingRef.current = undefined
+    }
+
+    const poll = async () => {
+      const controller = new AbortController()
+      probe = controller
+      const timeout = setTimeout(() => controller.abort(), 2500)
+      try {
+        const response = await fetch(healthUrl, { cache: 'no-store', signal: controller.signal })
+        // Require a real health response so a proxy's HTML fallback cannot signal readiness.
+        if (response.ok && (await response.json())?.status === 'ok') {
+          reload()
+          return
+        }
+      } catch {
+        // Disconnects, probe timeouts and non-JSON proxy responses are transient.
+      } finally {
+        clearTimeout(timeout)
+      }
+      if (restartingRef.current) nextProbe = setTimeout(() => void poll(), 1000)
+    }
+
+    nextProbe = setTimeout(() => void poll(), initialDelay)
   }
 
   useEffect(() => {

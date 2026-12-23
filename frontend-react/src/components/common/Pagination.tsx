@@ -49,6 +49,8 @@ export function usePagination({ total, pageSize, page = 1, hasMore = false, onPa
 
 export interface PaginationProps {
   total: number | null
+  /** Set when `total` is a known lower bound (lookahead count) rather than exact. */
+  totalIsLowerBound?: boolean
   page: number
   pageSize: number
   onPageChange?: (page: number) => void
@@ -64,7 +66,7 @@ export interface PaginationProps {
   className?: string
 }
 
-export function Pagination({ total, page, pageSize, onPageChange, onPageSizeChange, pageSizeOptions = [10, 20, 50, 100], showPageSizeSelector = true, showJump = false, hasMore = false, embedded = false, disabled = false, renderInfo, dataTest, className }: PaginationProps) {
+export function Pagination({ total, totalIsLowerBound = false, page, pageSize, onPageChange, onPageSizeChange, pageSizeOptions = [10, 20, 50, 100], showPageSizeSelector = true, showJump = false, hasMore = false, embedded = false, disabled = false, renderInfo, dataTest, className }: PaginationProps) {
   const id = useId()
   const { t } = useTranslation()
   const [jumpPage, setJumpPage] = useState('')
@@ -92,7 +94,7 @@ export function Pagination({ total, page, pageSize, onPageChange, onPageSizeChan
     <div className="pagination-desktop">
       <div className="pagination-info flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
         <p className="whitespace-nowrap text-xs surface-muted">{renderInfo ? (typeof renderInfo === 'function' ? renderInfo() : renderInfo) : known
-          ? <>{t('pagination.showing', { defaultValue: 'Showing' })} <span className="font-medium">{from}</span> {t('pagination.to', { defaultValue: 'to' })} <span className="font-medium">{to}</span> {t('pagination.of', { defaultValue: 'of' })} <span className="font-medium">{total}</span> {t('pagination.results', { defaultValue: 'results' })}</>
+          ? <>{t('pagination.showing', { defaultValue: 'Showing' })} <span className="font-medium">{from}</span> {t('pagination.to', { defaultValue: 'to' })} <span className="font-medium">{to}</span> {totalIsLowerBound ? t('pagination.ofAtLeast', { defaultValue: 'of at least' }) : t('pagination.of', { defaultValue: 'of' })} <span className="font-medium">{total}</span> {t('pagination.results', { defaultValue: 'results' })}</>
           : t('pagination.pageOf', { page: pager.page, total: pager.totalPages, defaultValue: `Page ${pager.page} of ${pager.totalPages}` })}</p>
         {showPageSizeSelector && <div className="flex shrink-0 items-center space-x-1.5 whitespace-nowrap"><span className="text-xs surface-muted">{t('pagination.perPage', { defaultValue: 'Per page' })}:</span>
           <div className="page-size-select w-20"><Select value={pageSize} options={options.map(size => ({ value: size, label: String(size) }))} ariaLabel={t('pagination.perPage', { defaultValue: 'Rows per page' })} disabled={disabled}

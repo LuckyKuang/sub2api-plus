@@ -151,6 +151,22 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ site_name: 'Renamed', future_field: { retained: true }, smtp_host: 'mail.example.test' })))
     expect(api.update.mock.calls[0][0]).not.toHaveProperty('gateway_ingress_timeouts')
   })
+  it('only sends a security switch when the operator changed it in this view', async () => {
+    api.get.mockResolvedValue({ site_name: 'Sub2API', totp_enabled: false, passkey_enabled: true, session_binding_enabled: false, step_up_enabled: true })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await screen.findByLabelText('admin.settings.site.siteName')
+    fireEvent.click(screen.getByText('admin.settings.saveSettings'))
+    await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1))
+    const untouched = api.update.mock.calls[0][0]
+    for (const key of ['totp_enabled', 'passkey_enabled', 'session_binding_enabled', 'step_up_enabled']) expect(untouched).not.toHaveProperty(key)
+
+    const state = settingsState()
+    act(() => { state.form.totp_enabled = true })
+    await act(async () => { await state.saveSettings() })
+    const changed = api.update.mock.calls[1][0]
+    expect(changed).toMatchObject({ totp_enabled: true })
+    for (const key of ['passkey_enabled', 'session_binding_enabled', 'step_up_enabled']) expect(changed).not.toHaveProperty(key)
+  })
   // Ownership: structured editors save through the global settings owner and preserve unknown fields.
   it('edits OpenAI Fast policy rules without a raw JSON editor', async () => {
     api.get.mockResolvedValue({ site_name: 'Sub2API', future_field: { retained: true }, openai_fast_policy_settings: { rules: [], future_policy: true } })

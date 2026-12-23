@@ -14,10 +14,13 @@ const SCOPE_ALIASES: Record<string, string> = {
   'claude-opus-4-6-thinking': 'COpus46T',
   'claude-opus-4-7': 'COpus47',
   'claude-opus-4-8': 'COpus48',
+  'claude-opus-5-6': 'COpus56',
+  'claude-opus-5-5': 'COpus55',
   'claude-opus-5': 'COpus5',
   'claude-sonnet-4-6': 'CSon46',
   'claude-sonnet-4-5': 'CSon45',
   'claude-sonnet-4-5-thinking': 'CSon45T',
+  'claude-sonnet-5-6': 'CSon56',
   'claude-sonnet-5-5': 'CSon55',
   'claude-sonnet-5': 'CSon5',
   // Gemini 2.5 系列
@@ -87,13 +90,13 @@ export function AccountStatusIndicator({ account, onShowTempUnsched }: { account
   const statusText = hasError ? t('admin.accounts.status.error') : isTempUnschedulable ? t('admin.accounts.status.tempUnschedulable') : account.status !== 'active' ? t(`admin.accounts.status.${account.status}`) : isQuotaExceeded ? t('admin.accounts.status.quotaExceeded') : !account.schedulable ? t('admin.accounts.status.paused') : t(`admin.accounts.status.${account.status}`)
 
   return <div className="flex items-center gap-2">
-    {isRateLimited ? <div className="flex flex-col items-center gap-1">
+    {!hasError && isRateLimited ? <div className="flex flex-col items-center gap-1">
       <span className="badge text-xs badge-warning">{t('admin.accounts.status.rateLimited')}</span>
       <span className="text-[11px] surface-muted">{rateLimitResumeText}</span>
-    </div> : isOverloaded ? <div className="flex flex-col items-center gap-1">
+    </div> : !hasError && isOverloaded ? <div className="flex flex-col items-center gap-1">
       <span className="badge text-xs badge-danger">{t('admin.accounts.status.overloaded')}</span>
       <span className="text-[11px] surface-muted">{overloadCountdown}</span>
-    </div> : isTempUnschedulable ? <div className="flex flex-col items-center gap-1">
+    </div> : !hasError && isTempUnschedulable ? <div className="flex flex-col items-center gap-1">
       <button type="button" className={`badge text-xs ${statusClass} cursor-pointer`} title={t('admin.accounts.status.viewTempUnschedDetails')} onClick={() => onShowTempUnsched?.(account)}>{statusText}</button>
       <span className="max-w-[180px] text-center text-[11px] leading-4 surface-muted">{tempUnschedRecoveryText}</span>
     </div> : <span className={`badge text-xs ${statusClass}`}>{statusText}</span>}

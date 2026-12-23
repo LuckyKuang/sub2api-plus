@@ -67,7 +67,7 @@ export default function UsagePage() {
     user_id: initialUserId(searchParams), model: undefined, group_id: undefined, request_type: undefined,
     native_compaction_v2: null, billing_type: null, start_date: initial.start, end_date: initial.end,
   })
-  const [pagination, setPagination] = useState({ page: 1, page_size: initialPageSize(), total: 0 })
+  const [pagination, setPagination] = useState({ page: 1, page_size: initialPageSize(), total: 0, totalIsLowerBound: false })
   const [sort, setSort] = useState<{ key: string; order: 'asc' | 'desc' }>({ key: 'created_at', order: 'desc' })
   const [usageLogs, setUsageLogs] = useState<AdminUsageLog[]>([])
   const [loading, setLoading] = useState(false)
@@ -197,7 +197,7 @@ export default function UsagePage() {
       const res = await usageAPI.list(buildListParams(pagination.page, pagination.page_size, false), { signal: controller.signal })
       if (!controller.signal.aborted) {
         setUsageLogs(res.items)
-        setPagination(current => ({ ...current, total: res.total }))
+        setPagination(current => ({ ...current, total: res.total, totalIsLowerBound: res.total_is_lower_bound === true }))
       }
     } catch (error) {
       const name = (error as { name?: string; code?: string })?.name
@@ -544,7 +544,7 @@ export default function UsagePage() {
             serverSideSort defaultSortKey="created_at" defaultSortOrder="desc"
             onSort={(key, order) => { setSort({ key, order }); setPagination(current => ({ ...current, page: 1 })) }}
             onUserClick={(userId) => { void handleUserClick(userId) }} />
-          <Pagination className="workspace-fixed" total={pagination.total} page={pagination.page} pageSize={pagination.page_size}
+          <Pagination className="workspace-fixed" total={pagination.total} totalIsLowerBound={pagination.totalIsLowerBound} page={pagination.page} pageSize={pagination.page_size}
             onPageChange={page => setPagination(current => ({ ...current, page }))}
             onPageSizeChange={size => { setPersistedPageSize(size); setPagination(current => ({ ...current, page: 1, page_size: size })) }} />
         </div>

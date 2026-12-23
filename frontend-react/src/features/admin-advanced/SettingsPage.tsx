@@ -2171,6 +2171,15 @@ export default function SettingsView(props: any) {
 
     let savedGatewayIngressTimeouts = "[]";
     const loadedSettings = ref<Record<string, any>>({});
+    // Other tabs can save this form too. Only send a security switch if the
+    // operator changed it since the last successful load or save in this view.
+    const securitySwitchKeys = ["totp_enabled", "passkey_enabled", "session_binding_enabled", "step_up_enabled"] as const;
+    const savedSecuritySwitches = new Map<(typeof securitySwitchKeys)[number], boolean>();
+    function rememberSecuritySwitches() {
+      for (const key of securitySwitchKeys) {
+        savedSecuritySwitches.set(key, form[key]);
+      }
+    }
 
     async function loadSettings() {
       loading.value = true;
@@ -2378,6 +2387,8 @@ export default function SettingsView(props: any) {
             }));
           openaiFastPolicyLoaded.value = true;
         }
+
+        rememberSecuritySwitches();
 
         // Load web search emulation config separately
         await loadWebSearchConfig();
@@ -2648,10 +2659,6 @@ export default function SettingsView(props: any) {
           promo_code_enabled: form.promo_code_enabled,
           invitation_code_enabled: form.invitation_code_enabled,
           password_reset_enabled: form.password_reset_enabled,
-          totp_enabled: form.totp_enabled,
-          passkey_enabled: form.passkey_enabled,
-          session_binding_enabled: form.session_binding_enabled,
-          step_up_enabled: form.step_up_enabled,
           // 清空数字框时 v-model.number 会得到空串，后端 int 字段解析空串会 400 拒绝整次保存；
           // 空/非法值回退默认 180（与后端 parseAuditLogRetentionDays("") 语义一致，0 仍表示永久保留）。
           audit_log_retention_days: Number.isFinite(form.audit_log_retention_days)
@@ -3046,8 +3053,13 @@ export default function SettingsView(props: any) {
         }
         if (!pricingFallbackLoaded.value) delete payload.pricing_fallback_models;
         for (const [key, value] of Object.entries(loadedSettings.value)) {
-          if (key !== 'gateway_ingress_timeouts' && key !== 'openai_codex_client_version_synced' && key !== 'openai_codex_version_auto_sync_enabled' && !(key in payload)) {
+          if (key !== 'gateway_ingress_timeouts' && key !== 'openai_codex_client_version_synced' && key !== 'openai_codex_version_auto_sync_enabled' && !(securitySwitchKeys as readonly string[]).includes(key) && !(key in payload)) {
             (payload as Record<string, unknown>)[key] = value;
+          }
+        }
+        for (const [key, saved] of savedSecuritySwitches) {
+          if (form[key] !== saved) {
+            payload[key] = form[key];
           }
         }
 
@@ -3067,6 +3079,10 @@ export default function SettingsView(props: any) {
         savedGatewayIngressTimeouts = JSON.stringify(form.gateway_ingress_timeouts);
         if (updated.pricing_fallback_models) {
           form.pricing_fallback_models = { ...updated.pricing_fallback_models };
+        }
+        rememberSecuritySwitches();
+        if (updated.openai_oauth_scheduling_rate_multiplier === null) {
+          (form as unknown as Record<string, unknown>).openai_oauth_scheduling_rate_multiplier = null;
         }
         Object.assign(authSourceDefaults, buildAuthSourceDefaultsState(updated));
         await outboundIdentitySettings.value?.refresh();
@@ -7490,6 +7506,7 @@ export default function SettingsView(props: any) {
                                           options={[
                                             { value: 'brave', label: 'Brave Search' },
                                             { value: 'tavily', label: 'Tavily' },
+                                            { value: 'searchapi', label: 'SearchApi' },
                                           ]}
                                           value={provider.type}
                                           onChange={(v: any) => { provider.type = v }} />

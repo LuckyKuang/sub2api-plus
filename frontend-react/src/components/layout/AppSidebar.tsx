@@ -42,6 +42,14 @@ interface NavItem {
 
 interface NavSection { key: string; title: string; items: NavItem[] }
 
+// 简易模式不显示管理员的个人区，两种布局仍使用相同的渠道入口和开关。
+function channelNavItems(t: (key: string) => string, flagAvailableChannels: () => boolean | undefined, flagChannelMonitor: () => boolean | undefined): NavItem[] {
+  return [
+    { path: '/available-channels', label: t('nav.availableChannels'), icon: 'channel', featureFlag: flagAvailableChannels },
+    { path: '/monitor', label: t(getChannelMonitorMode() === 'v3' ? 'channelMonitorV3.title' : 'nav.channelStatus'), icon: 'signal', featureFlag: flagChannelMonitor },
+  ]
+}
+
 // Recursively drops nodes whose featureFlag() is false (including children).
 function applyFeatureFlags(items: NavItem[]): NavItem[] {
   const out: NavItem[] = []
@@ -166,8 +174,7 @@ export function AppSidebar() {
       { path: '/keys', label: t('nav.apiKeys'), icon: 'key', section: 'workspace' },
       { path: '/image-tasks', label: t('nav.imageTasks'), icon: 'batchImage', hideInSimpleMode: true, featureFlag: flagImageTasks, section: 'workspace' },
       { path: '/usage', label: t('nav.usage'), icon: 'chart', hideInSimpleMode: true, section: 'workspace' },
-      { path: '/available-channels', label: t('nav.availableChannels'), icon: 'channel', hideInSimpleMode: true, featureFlag: flagAvailableChannels, section: 'workspace' },
-      { path: '/monitor', label: t(getChannelMonitorMode() === 'v3' ? 'channelMonitorV3.title' : 'nav.channelStatus'), icon: 'signal', featureFlag: flagChannelMonitor, section: 'workspace' },
+      ...channelNavItems(t, flagAvailableChannels, flagChannelMonitor).map((item): NavItem => ({ ...item, section: 'workspace' })),
       { path: '/subscriptions', label: t('nav.mySubscriptions'), icon: 'creditCard', hideInSimpleMode: true, featureFlag: flagSubscription, section: 'billing' },
       { path: '/purchase', label: purchaseNavLabel, icon: 'rechargeSubscription', hideInSimpleMode: true, featureFlag: flagPayment, section: 'billing' },
       { path: '/orders', label: t('nav.myOrders'), icon: 'orderList', hideInSimpleMode: true, featureFlag: flagPayment, section: 'billing' },
@@ -190,6 +197,7 @@ export function AppSidebar() {
 
   const adminNavSections = useMemo((): NavSection[] => {
     const flagChannelMonitor = makeSidebarFlag(FeatureFlags.channelMonitor)
+    const flagAvailableChannels = makeSidebarFlag(FeatureFlags.availableChannels)
     const flagSubscription = makeSidebarFlag(FeatureFlags.subscription)
     const flagAffiliate = makeSidebarFlag(FeatureFlags.affiliate)
     const flagPromoCode = makeSidebarFlag(FeatureFlags.promoCode)
@@ -197,6 +205,7 @@ export function AppSidebar() {
     const flagQualityInspection = makeSidebarFlag(FeatureFlags.qualityInspection)
     const flagGlobalIpAccessControl = makeSidebarFlag(FeatureFlags.globalIpAccessControl)
     const flagPluginManagement = makeSidebarFlag(FeatureFlags.pluginManagement)
+    const monitor: NavItem = { path: '/admin/channels/monitor', label: t('nav.channelMonitor'), icon: 'signal', featureFlag: flagChannelMonitor, section: 'resources' }
     const base: NavItem[] = [
       { path: '/admin/dashboard', label: t('nav.dashboard'), icon: 'grid', section: 'overview' },
       { path: '/admin/ops', label: t('nav.ops'), icon: 'chart', featureFlag: () => opsEnabled, section: 'overview' },
@@ -205,7 +214,7 @@ export function AppSidebar() {
       { path: '/admin/groups', label: t('nav.groups'), icon: 'folder', section: 'resources' },
       { path: '/admin/channels', label: t('nav.channelManagement'), icon: 'channel', hideInSimpleMode: true, expandOnly: true, section: 'resources', children: [
         { path: '/admin/channels/pricing', label: t('nav.channelPricing'), icon: 'priceTag' },
-        { path: '/admin/channels/monitor', label: t('nav.channelMonitor'), icon: 'signal', featureFlag: flagChannelMonitor },
+        monitor,
         { path: '/admin/quality-inspection', label: t('nav.qualityInspection'), icon: 'shield', featureFlag: flagQualityInspection },
       ] },
       { path: '/admin/proxies', label: t('nav.proxies'), icon: 'server', section: 'resources' },
@@ -234,8 +243,14 @@ export function AppSidebar() {
       { path: '/admin/audit-logs', label: t('nav.auditLogs'), icon: 'shield', hideInSimpleMode: true, section: 'governance' },
     ]
     const visible = applyFeatureFlags(base)
-    // 简易模式只保留可用的后台业务；个人密钥和 MCP 属于用户端。
+    // 简易模式保留监控配置，不展开渠道定价、订阅等完整管理菜单。
     const kept = isSimpleMode ? visible.filter(item => !item.hideInSimpleMode) : visible
+    if (isSimpleMode) {
+      if (flagChannelMonitor()) kept.push(monitor)
+      for (const item of applyFeatureFlags(channelNavItems(t, flagAvailableChannels, flagChannelMonitor))) {
+        kept.push({ ...item, section: 'resources' })
+      }
+    }
     kept.push({ path: '/admin/settings', label: t('nav.settings'), icon: 'cog', section: 'governance' })
     for (const item of adminCustomItems.filter(entry => entry.visibility === 'admin').sort((a, b) => a.sort_order - b.sort_order)) {
       kept.push({ path: `/custom/${item.id}`, label: item.label, icon: null, iconSvg: item.icon_svg, section: 'governance' })

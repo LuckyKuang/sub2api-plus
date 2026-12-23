@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import accountsAPI, { type OpenAIQuotaResetResult, type OpenAIQuotaUsage } from '@/api/admin/accounts'
 import type { Account } from '@/types'
+import { extractApiErrorCode, extractApiErrorMetadata } from '@/utils/apiError'
 import { ConfirmDialog } from '@/components/common/overlay'
 
 type AutoResetCreditState = NonNullable<NonNullable<Account['extra']>['codex_auto_reset_credit_state']>
@@ -41,9 +42,10 @@ const formatExpiry = (value: string, style: 'short' | 'full'): string => {
 }
 
 /** Port of components/account/OpenAIQuotaResetCell.vue (`#pre-actions` slot -> `preActions`). */
-export function OpenAIQuotaResetCell({ account, onAccountUpdated, preActions, className }: {
+export function OpenAIQuotaResetCell({ account, onAccountUpdated, onAccountError, preActions, className }: {
   account: Account
   onAccountUpdated?: (account: Account) => void
+  onAccountError?: (failure: { id: number; message: string }) => void
   preActions?: ReactNode
   className?: string
 }) {
@@ -101,17 +103,31 @@ export function OpenAIQuotaResetCell({ account, onAccountUpdated, preActions, cl
     const err = e as { message?: string; reason?: string; response?: { data?: { message?: string; error?: string } } }
     return err?.message || err?.reason || err?.response?.data?.message || err?.response?.data?.error || t('common.error')
   }
+  const accountIdRef = useRef(account.id)
+  useEffect(() => { accountIdRef.current = account.id }, [account.id])
   const handleQuery = async () => {
     if (loading) return
+    const accountID = account.id
     setLoading(true); setError(null); setResetMessage(null); setResetWarning(null); setShowResetCreditDetails(false)
     try {
-      const result = await accountsAPI.refreshOpenAIQuota(account.id)
+      const result = await accountsAPI.refreshOpenAIQuota(accountID)
       setData(result)
       if (result.cache_persisted) setCachedData(result)
       else setResetWarning(t('admin.accounts.openaiQuotaReset.refreshCachePersistFailed'))
     } catch (e) {
-      setError(extractErrorMessage(e))
-    } finally { setLoading(false) }
+      if (accountIdRef.current !== accountID) return
+      const message = extractErrorMessage(e)
+      setError(message)
+      // Only patch the credential owner after the server confirms the status write.
+      const ownerID = account.parent_account_id ?? accountID
+      if (extractApiErrorCode(e) === 'OPENAI_QUOTA_UPSTREAM_ERROR' &&
+          extractApiErrorMetadata(e)?.account_error_id === String(ownerID)) {
+        onAccountError?.({ id: ownerID, message })
+        setError(t('admin.accounts.needsReauth'))
+      }
+    } finally {
+      if (accountIdRef.current === accountID) setLoading(false)
+    }
   }
   const openResetConfirm = () => {
     if (resetting || loading) return

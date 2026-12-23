@@ -72,6 +72,7 @@ export interface AccountUsageCellProps {
   batchedUsageLoading?: boolean
   requestBatchedUsage?: ((account: Account, options?: { force?: boolean }) => void) | null
   onAccountUpdated?: (account: Account) => void
+  onAccountError?: (failure: { id: number; message: string }) => void
   onUsageLoading?: () => void
   onUsageLoaded?: (usage: AccountUsageInfo) => void
 }
@@ -84,7 +85,7 @@ export default function AccountUsageCell(props: AccountUsageCellProps) {
   return <AccountUsageContent key={`${id}|${platform}|${type}|${!!props.requestBatchedUsage}`} {...props} />
 }
 
-function AccountUsageContent({ account, todayStats = null, todayStatsLoading = false, manualRefreshToken = 0, batchedUsage = null, batchedUsageError = null, batchedUsageLoading = false, requestBatchedUsage = null, onAccountUpdated, onUsageLoading, onUsageLoaded }: AccountUsageCellProps) {
+function AccountUsageContent({ account, todayStats = null, todayStatsLoading = false, manualRefreshToken = 0, batchedUsage = null, batchedUsageError = null, batchedUsageLoading = false, requestBatchedUsage = null, onAccountUpdated, onAccountError, onUsageLoading, onUsageLoaded }: AccountUsageCellProps) {
   const { t } = useTranslation()
   const usageCache = useRef(new Map<number, UsageSnapshot>()).current
   const [loading, setLoading] = useState(false)
@@ -558,11 +559,11 @@ function AccountUsageContent({ account, todayStats = null, todayStatsLoading = f
           {t('admin.accounts.usageWindow.quotaObservedAt')}{' '}
           {usageInfo?.updated_at ? <time dateTime={usageInfo.updated_at}>{formatDateTime(usageInfo.updated_at)}</time> : <span>{t('admin.accounts.usageWindow.quotaObservationUnknown')}</span>}
         </div>}
-        <OpenAIQuotaResetCell account={account} onAccountUpdated={onAccountUpdated} preActions={activeQueryButton(activeQueryLoading || loading, activeQueryLoading || loading)} />
+        <OpenAIQuotaResetCell account={account} onAccountUpdated={onAccountUpdated} onAccountError={onAccountError} preActions={activeQueryButton(activeQueryLoading || loading, activeQueryLoading || loading)} />
       </div> : loading ? <div className="space-y-1.5">{SKELETON_ROW}{SKELETON_ROW}</div>
       : <div>
         <div className="text-xs surface-muted">-</div>
-        <OpenAIQuotaResetCell account={account} className="mt-1" onAccountUpdated={onAccountUpdated} />
+        <OpenAIQuotaResetCell account={account} className="mt-1" onAccountUpdated={onAccountUpdated} onAccountError={onAccountError} />
       </div>}
     </>)
     // Antigravity OAuth

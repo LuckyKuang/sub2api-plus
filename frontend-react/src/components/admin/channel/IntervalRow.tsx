@@ -206,7 +206,7 @@ export default function IntervalRow(props: Props) {
                       value={props.interval.tier_label}
                       onInput={($event: any) => emitField('tier_label', ($event.target as HTMLInputElement).value)}
                       type="text"
-                      placeholder={props.mode === 'image' ? '1K / 2K / 4K' : ''} />
+                      placeholder={props.mode === 'image' ? '1K / 2K / 4K / 8K' : ''} />
                   </div><div className="w-20">
                     <label className="text-xs surface-muted">{t('admin.channels.form.minTokens')}</label>
                     <input className="input mt-0.5 text-xs"

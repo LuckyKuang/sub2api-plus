@@ -374,6 +374,27 @@ describe('API Client', () => {
       })
     })
 
+    it('keeps the admin session when an upstream quota token is revoked', async () => {
+      localStorage.setItem('auth_token', 'admin-token')
+      localStorage.setItem('refresh_token', 'refresh-token')
+      const adapter = vi.fn().mockRejectedValue({
+        response: {
+          status: 401,
+          data: { code: 'UNAUTHORIZED', reason: 'OPENAI_QUOTA_UPSTREAM_ERROR', message: 'Quota token revoked', metadata: { account_error_id: '42' } },
+        },
+        config: { url: '/test', headers: { Authorization: 'Bearer admin-token' } },
+        code: 'ERR_BAD_REQUEST',
+      })
+      apiClient.defaults.adapter = adapter
+
+      await expect(apiClient.get('/test')).rejects.toMatchObject({
+        status: 401, reason: 'OPENAI_QUOTA_UPSTREAM_ERROR', message: 'Quota token revoked', metadata: { account_error_id: '42' },
+      })
+      expect(adapter).toHaveBeenCalledTimes(1)
+      expect(localStorage.getItem('auth_token')).toBe('admin-token')
+      expect(localStorage.getItem('refresh_token')).toBe('refresh-token')
+    })
+
     it('有 refresh_token 时刷新并重试原请求', async () => {
       localStorage.setItem('auth_token', 'expired-token')
       localStorage.setItem('refresh_token', 'refresh-token')

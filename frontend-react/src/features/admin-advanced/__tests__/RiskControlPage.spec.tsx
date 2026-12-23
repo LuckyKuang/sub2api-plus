@@ -493,8 +493,11 @@ describe('RiskControlPage remaining records and audit-test branches', () => {
       { ...base, id: 6, action: 'block', flagged: true, user_status: 'active' },
       { ...base, id: 7, action: 'error', error: 'moderation failed', flagged: false },
       { ...base, id: 8, action: 'other', flagged: false, error: '' },
+      { ...base, id: 9, action: 'claude_safeguard', flagged: true },
+      { ...base, id: 10, action: 'image_safety', flagged: false, error: 'image rejected' },
+      { ...base, id: 11, action: 'openai_safety', flagged: false, error: 'invalid_prompt' },
     ]
-    api.logs.mockResolvedValue({ items: rows, total: 8, page: 1, page_size: 20, pages: 1 })
+    api.logs.mockResolvedValue({ items: rows, total: 11, page: 1, page_size: 20, pages: 1 })
     api.all.mockResolvedValue([{ id: 3, name: 'Alpha', platform: 'openai', status: 'active' }])
     renderWithQuery(<RiskControlPage />)
     fireEvent.click(await screen.findByRole('tab', { name: 'workspace.auditRecords' }))
@@ -505,6 +508,9 @@ describe('RiskControlPage remaining records and audit-test branches', () => {
     expect(screen.getByText('admin.riskControl.action.shadow')).toBeInTheDocument()
     expect(screen.getByText('admin.riskControl.action.block')).toBeInTheDocument()
     expect(screen.getByText('admin.riskControl.action.error')).toBeInTheDocument()
+    expect(screen.getByText('admin.riskControl.action.claudeSafeguard')).toHaveClass('bg-red-100/[0.15]')
+    expect(screen.getByText('admin.riskControl.action.imageSafety')).toHaveClass('bg-pink-100/[0.15]')
+    expect(screen.getByText('admin.riskControl.action.openaiSafety')).toHaveClass('bg-pink-100/[0.15]')
     expect(screen.getAllByText(/admin\.riskControl\.emailSent/).length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText(/admin\.riskControl\.autoBanned/).length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('admin.riskControl.violationNotCounted')).toBeInTheDocument()
@@ -739,5 +745,20 @@ describe('RiskControlPage remaining records and audit-test branches', () => {
     const pool = document.querySelector('[data-test="moderation-endpoint-pool"]') as HTMLElement
     expect(pool.textContent).toContain('admin.riskControl.endpointPool.status.degraded')
     expect(pool.querySelector('[class~="bg-amber-50/[0.15]"]')).not.toBeNull()
+  })
+})
+
+describe('RiskControlPage upstream rejection detail', () => {
+  it('shows the upstream rejection below the stored audit excerpt', async () => {
+    const row = { id: 21, created_at: '2026-01-01T00:00:00Z', endpoint: '/v1/responses', provider: 'openai', model: 'gpt-5', action: 'openai_safety', flagged: false, highest_category: 'openai_safety:invalid_prompt', highest_score: 1, matched_keyword: '', violation_count: 0, email_sent: false, auto_banned: false, input_excerpt: 'flagged reasoning prompt', error: 'upstream_status=400 code=invalid_prompt' }
+    api.logs.mockResolvedValue({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 })
+    renderWithQuery(<RiskControlPage />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'workspace.auditRecords' }))
+    fireEvent.click(await screen.findByTitle('flagged reasoning prompt'))
+    const dialog = await screen.findByRole('dialog', { name: 'admin.riskControl.inputDetailTitle' })
+    expect(within(dialog).getByText('flagged reasoning prompt')).toBeVisible()
+    expect(within(dialog).getByText('admin.riskControl.inputDetailUpstreamError')).toBeVisible()
+    const block = dialog.querySelector('[data-test="input-detail-upstream-error"]') as HTMLElement
+    expect(block.textContent).toContain('upstream_status=400 code=invalid_prompt')
   })
 })
