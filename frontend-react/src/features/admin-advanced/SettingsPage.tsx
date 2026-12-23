@@ -3059,7 +3059,7 @@ export default function SettingsView(props: any) {
         }
         for (const [key, saved] of savedSecuritySwitches) {
           if (form[key] !== saved) {
-            payload[key] = form[key];
+            (payload as Record<string, unknown>)[key] = form[key];
           }
         }
 
