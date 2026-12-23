@@ -49,8 +49,10 @@ export function syncAuthenticatedFlags(): void {
 
 /** The React store has no setToken; load the owning user before committing the session. */
 export async function establishSession(tokens: OAuthTokenResponse, isActive: () => boolean = () => true): Promise<void> {
+  const previousToken = useAuthStore.getState().token
   const { data: user } = await getCurrentUser()
-  if (!isActive()) return
+  // A newer login or logout must not be replaced by this late response.
+  if (!isActive() || useAuthStore.getState().token !== previousToken) return
   useAuthStore.getState().setAuthFromResponse({ ...tokens, token_type: tokens.token_type || 'Bearer', user })
   syncAuthenticatedFlags()
 }
