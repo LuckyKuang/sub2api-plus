@@ -164,7 +164,7 @@ func (tc quotaProxyOwnerCase) fixture(t *testing.T) (*quotaProxyOwnerRepo, *Acco
 			"expires_at":         time.Now().Add(24 * time.Hour).UTC().Format(time.RFC3339),
 			"chatgpt_account_id": "quota-owner-account", "sub": "quota-owner-user",
 		},
-		Extra:   map[string]any{"business_marker": "preserve-existing-observation"},
+		Extra:   map[string]any{"business_marker": "preserve-existing-observation", OpenAIAutoResetCreditEnabledExtraKey: true},
 		ProxyID: &proxyID, Proxy: &Proxy{ID: proxyID, Protocol: "http", Host: "captured.proxy.example", Port: 8080, Username: "captured-user", Password: "captured-password"},
 	}
 	if tc.ownerKind == "agent" {

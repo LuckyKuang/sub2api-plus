@@ -111,3 +111,114 @@ func limitContentModerationImages(images []string) []string {
 func normalizeContentModerationText(text string) string {
 	return strings.Join(strings.Fields(strings.TrimSpace(text)), " ")
 }
+
+// InferContentModerationProtocol maps an inbound gateway endpoint (and optional
+// request body fallback) to the corresponding content moderation protocol.
+func InferContentModerationProtocol(inboundEndpoint string, body []byte) string {
+	ep := strings.ToLower(strings.TrimSpace(inboundEndpoint))
+	switch {
+	case strings.Contains(ep, "/messages"):
+		return ContentModerationProtocolAnthropicMessages
+	case strings.Contains(ep, "/chat/completions"):
+		return ContentModerationProtocolOpenAIChat
+	case strings.Contains(ep, "/images"):
+		return ContentModerationProtocolOpenAIImages
+	case strings.Contains(ep, "/responses"):
+		return ContentModerationProtocolOpenAIResponses
+	case strings.Contains(ep, ":generatecontent"), strings.Contains(ep, ":streamgeneratecontent"):
+		return ContentModerationProtocolGemini
+	}
+	root := openAIRequestPayloadView(body)
+	if root.Exists() && root.IsObject() {
+		if root.Get("input").Exists() {
+			return ContentModerationProtocolOpenAIResponses
+		}
+		if root.Get("messages").Exists() {
+			if root.Get("system").Exists() || root.Get("metadata.user_id").Exists() {
+				return ContentModerationProtocolAnthropicMessages
+			}
+			return ContentModerationProtocolOpenAIChat
+		}
+		if root.Get("contents").Exists() {
+			return ContentModerationProtocolGemini
+		}
+		if root.Get("prompt").Exists() {
+			return ContentModerationProtocolOpenAIImages
+		}
+	}
+	return ContentModerationProtocolOpenAIResponses
+}
+
+// ExtractPostModerationAuditText extracts human-readable audit evidence from a
+// request body AFTER an upstream safety/cyber/safeguard hit. Plus routes this
+// evidence through the single canonical auditcontent extraction contract: only
+// recognized current user prompts and current tool outputs are returned, while
+// unknown items, unsupported sibling fields and incomplete structures remain
+// pass-through (empty evidence) and can never block or create an audit failure.
+func ExtractPostModerationAuditText(protocol string, body []byte) string {
+	if len(body) == 0 {
+		return ""
+	}
+	if strings.TrimSpace(protocol) == "" {
+		protocol = InferContentModerationProtocol("", body)
+	}
+	document, err := auditcontent.Extract(protocol, body)
+	if err != nil {
+		return ""
+	}
+	var userParts, toolParts []string
+	for _, segment := range document.Segments {
+		if !segment.Current {
+			continue
+		}
+		text := cleanPostAuditMultilineText(segment.Text)
+		if text == "" {
+			continue
+		}
+		switch segment.Source {
+		case auditcontent.SourceMessage, auditcontent.SourceMediaPrompt,
+			auditcontent.SourceSearchQuery, auditcontent.SourceEmbeddingInput,
+			auditcontent.SourcePromptVariable:
+			if isModerationDirectUser(protocol, segment.Role, segment.Source, segment.Current) {
+				userParts = append(userParts, text)
+			}
+		case auditcontent.SourceToolOutput:
+			toolParts = append(toolParts, text)
+		}
+	}
+	latestUserText := cleanPostAuditMultilineText(strings.Join(userParts, "\n"))
+	trailingToolText := cleanPostAuditMultilineText(strings.Join(toolParts, "\n"))
+	switch {
+	case latestUserText != "" && trailingToolText != "":
+		const userBudget = 2600
+		const toolBudget = 1200
+		return trimRunes(latestUserText, userBudget) + "\n\n[Tool Output]\n" + trimRunes(trailingToolText, toolBudget)
+	case latestUserText != "":
+		return latestUserText
+	case trailingToolText != "":
+		return "[Tool Output]\n" + trailingToolText
+	default:
+		return ""
+	}
+}
+
+func cleanPostAuditMultilineText(text string) string {
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	text = strings.ReplaceAll(text, "\r", "\n")
+	lines := strings.Split(text, "\n")
+	out := make([]string, 0, len(lines))
+	emptyRun := 0
+	for _, line := range lines {
+		trimmedRight := strings.TrimRight(line, " \t")
+		if strings.TrimSpace(trimmedRight) == "" {
+			emptyRun++
+			if emptyRun <= 1 && len(out) > 0 {
+				out = append(out, "")
+			}
+			continue
+		}
+		emptyRun = 0
+		out = append(out, trimmedRight)
+	}
+	return strings.TrimSpace(strings.Join(out, "\n"))
+}

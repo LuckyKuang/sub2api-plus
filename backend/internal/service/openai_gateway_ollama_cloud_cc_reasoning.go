@@ -68,35 +68,47 @@ func normalizeOllamaCloudChatCompletionsRequest(body []byte) []byte {
 	if !gjson.ValidBytes(body) {
 		return body
 	}
-	messages := gjson.GetBytes(body, "messages")
+	messages := parseRawJSONView(body).Get("messages")
 	if !messages.IsArray() {
 		return body
 	}
-	updated := body
-	changed := false
-	for i, msg := range messages.Array() {
+	var edits []jsonObjectStringFieldEdit
+	var indexes []int
+	idx := 0
+	messages.ForEach(func(_, msg gjson.Result) bool {
+		i := idx
+		idx++
 		if msg.Get("role").String() != "assistant" {
-			continue
+			return true
 		}
 		reasoningContent, ok := jsonNonEmptyString(msg.Get("reasoning_content"))
 		if !ok {
-			continue
+			return true
 		}
 		if _, has := jsonNonEmptyString(msg.Get("reasoning")); has {
-			continue
+			return true
 		}
 		if _, has := jsonNonEmptyString(msg.Get("thinking")); has {
-			continue
+			return true
 		}
-		next, err := sjson.SetBytes(updated, "messages."+strconv.Itoa(i)+".reasoning", reasoningContent)
+		edits = append(edits, jsonObjectStringFieldEdit{object: msg, value: reasoningContent})
+		indexes = append(indexes, i)
+		return true
+	})
+	if len(edits) == 0 {
+		return body
+	}
+	if updated, ok := setStringFieldInJSONObjects(body, "reasoning", edits); ok {
+		return updated
+	}
+	// 无法可靠定位时逐条改写（输出相同，只是每条都复制一次请求体）。
+	updated := body
+	for k, i := range indexes {
+		next, err := sjson.SetBytes(updated, "messages."+strconv.Itoa(i)+".reasoning", edits[k].value)
 		if err != nil {
 			return body
 		}
 		updated = next
-		changed = true
-	}
-	if !changed {
-		return body
 	}
 	return updated
 }
@@ -105,13 +117,23 @@ func normalizeOllamaCloudChatCompletionsResponseJSON(body []byte) []byte {
 	if !gjson.ValidBytes(body) {
 		return body
 	}
-	choices := gjson.GetBytes(body, "choices")
+	choices := parseRawJSONView(body).Get("choices")
 	if !choices.IsArray() {
 		return body
 	}
-	updated := body
-	changed := false
-	for i, choice := range choices.Array() {
+	type fallbackPathEdit struct {
+		path  string
+		value string
+	}
+	var edits []jsonObjectStringFieldEdit
+	var fallbacks []fallbackPathEdit
+	choiceIdx := 0
+	choices.ForEach(func(_, choice gjson.Result) bool {
+		i := choiceIdx
+		choiceIdx++
+		var candidateEdits [2]jsonObjectStringFieldEdit
+		var candidatePaths [2]fallbackPathEdit
+		nCandidates := 0
 		for _, container := range []string{"message", "delta"} {
 			obj := choice.Get(container)
 			if !obj.Exists() || !obj.IsObject() {
@@ -127,16 +149,35 @@ func normalizeOllamaCloudChatCompletionsResponseJSON(body []byte) []byte {
 			if !ok {
 				continue
 			}
-			next, err := sjson.SetBytes(updated, "choices."+strconv.Itoa(i)+"."+container+".reasoning_content", src)
-			if err != nil {
-				return body
+			candidateEdits[nCandidates] = jsonObjectStringFieldEdit{object: obj, value: src}
+			candidatePaths[nCandidates] = fallbackPathEdit{
+				path:  "choices." + strconv.Itoa(i) + "." + container + ".reasoning_content",
+				value: src,
 			}
-			updated = next
-			changed = true
+			nCandidates++
 		}
-	}
-	if !changed {
+		if nCandidates == 2 && candidateEdits[0].object.Index > candidateEdits[1].object.Index {
+			candidateEdits[0], candidateEdits[1] = candidateEdits[1], candidateEdits[0]
+		}
+		for c := 0; c < nCandidates; c++ {
+			edits = append(edits, candidateEdits[c])
+			fallbacks = append(fallbacks, candidatePaths[c])
+		}
+		return true
+	})
+	if len(edits) == 0 {
 		return body
+	}
+	if updated, ok := setStringFieldInJSONObjects(body, "reasoning_content", edits); ok {
+		return updated
+	}
+	updated := body
+	for _, fb := range fallbacks {
+		next, err := sjson.SetBytes(updated, fb.path, fb.value)
+		if err != nil {
+			return body
+		}
+		updated = next
 	}
 	return updated
 }

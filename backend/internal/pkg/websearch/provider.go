@@ -4,7 +4,8 @@ import "context"
 
 // Provider is the interface every search backend must implement.
 type Provider interface {
-	// Name returns the provider identifier ("brave" or "tavily").
+	// Name returns the provider identifier ("brave", "tavily" or "searchapi").
+
 	Name() string
 	// Search executes a web search and returns results.
 	Search(ctx context.Context, req SearchRequest) (*SearchResponse, error)

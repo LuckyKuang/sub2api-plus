@@ -72,3 +72,16 @@ func TestGetOrCreateFingerprintFollowsConfiguredVersionWithoutChangingDevice(t *
 	require.Equal(t, identity.UserAgent, fp.UserAgent, "old learned versions must not outrank configured identity")
 	require.Equal(t, "device", fp.ClientID)
 }
+
+func TestClaudeOAuthThirdPartyMarkerSanitization(t *testing.T) {
+	desktop3p := "claude-cli/2.1.330 (external, claude-desktop-3p, agent-sdk/0.3.330)"
+	require.True(t, hasClaudeCLIThirdPartyMarker(desktop3p))
+	require.False(t, hasClaudeCLIThirdPartyMarker("claude-cli/2.1.330 (external, cli)"))
+	require.Equal(t, "claude-cli/2.1.330 (external, cli)", sanitizeClaudeOAuthUserAgent(desktop3p))
+	sanitizedMarker, usedFallback := sanitizeClaudeOAuthUserAgentWithFallback(desktop3p, "fallback")
+	require.False(t, usedFallback)
+	require.Equal(t, "claude-cli/2.1.330 (external, cli)", sanitizedMarker)
+	sanitized, usedFallback := sanitizeClaudeOAuthUserAgentWithFallback("claude-desktop-3p/2.1.330 (external, cli)", "fallback-ua")
+	require.True(t, usedFallback)
+	require.Equal(t, "fallback-ua", sanitized)
+}

@@ -726,13 +726,18 @@ readLoop:
 		}
 		imageCounter.AddSSEData(message)
 
-		if eventType == "error" || eventType == "response.failed" {
-			markOpenAICyberPolicyEvent(c, message, http.StatusOK, usage)
+		switch eventType {
+		case "error", "response.failed":
+			if !markOpenAICyberPolicyEvent(c, message, http.StatusOK, usage) {
+				MarkOpenAIUpstreamSafetyEvent(c, http.StatusOK, message, "")
+			}
 			if !clientDisconnected && !wroteDownstream && !responseCommitted && tokenEventCount == 0 &&
 				previousResponseID == "" && s.codexAutoSwitch(account, 0, message) {
 				lease.MarkBroken()
 				return nil, s.newOpenAIStreamFailoverErrorWithModel(c, account, false, "", message, extractOpenAISSEErrorMessage(message), mappedModel, lease.HandshakeHeaders())
 			}
+		case "response.incomplete":
+			MarkOpenAIUpstreamSafetyEvent(c, http.StatusOK, message, "")
 		}
 
 		if eventType == "error" {

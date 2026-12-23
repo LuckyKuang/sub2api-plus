@@ -498,6 +498,40 @@ func (s *OpenAIGatewayService) setReasoningContent(itemID, content string) {
 // 单个空格。
 const deepSeekChatReasoningPlaceholderText = " "
 
+// deepSeekChatTemperatureMax 是 DeepSeek 系上游 temperature 的出站钳制上限。
+// DeepSeek 官方 API 接受 [0, 2]，但百炼（dashscope）对 ≥ 2 的值回 400
+// "'temperature' must be Float"（文案误导，实为越界而非类型），负值同样被拒。
+// 钳到 1.99：与 2 的采样行为差异可忽略，换来百炼承载账号不再吃 400。
+const deepSeekChatTemperatureMax = 1.99
+
+// clampDeepSeekChatTemperature 把 temperature 钳进 DeepSeek 系上游接受的范围
+// [0, deepSeekChatTemperatureMax]。判定与 requiresDeepSeekChatReasoning 同源
+// （官方 DeepSeek API / platform=deepseek / OpenCode Zen 的 deepseek-* 模型），
+// 不命中的上游原样返回（字节不变）；temperature 缺省或非数字时同样不动。
+func clampDeepSeekChatTemperature(account *Account, body []byte) []byte {
+	if !requiresDeepSeekChatReasoning(account, body) {
+		return body
+	}
+	temperature := gjson.GetBytes(body, "temperature")
+	if temperature.Type != gjson.Number {
+		return body
+	}
+	value := temperature.Float()
+	clamped := value
+	if value < 0 {
+		clamped = 0
+	} else if value >= 2 {
+		clamped = deepSeekChatTemperatureMax
+	}
+	if clamped == value {
+		return body
+	}
+	if updated, err := sjson.SetBytes(body, "temperature", clamped); err == nil {
+		return updated
+	}
+	return body
+}
+
 // targetsDeepSeekAPIHost 报告该账号实际上游是否是 DeepSeek 官方 API。
 // platform=deepseek 直接命中；platform=openai 但 base_url 指向
 // api.deepseek.com 的映射账号同样命中（Codex 把 GPT 模型名映射到 DeepSeek
@@ -566,31 +600,43 @@ func requiresDeepSeekChatReasoning(account *Account, body []byte) bool {
 // 桥接会从 summary / 缓存回注真实明文；这里只填仍为空的缺口，不覆盖已有内容。
 // 判定见 requiresDeepSeekChatReasoning，不命中的上游原样返回（字节不变）。
 func ensureDeepSeekChatReasoningPlaceholders(account *Account, body []byte) []byte {
-	if !requiresDeepSeekChatReasoning(account, body) {
+	if len(body) == 0 || !requiresDeepSeekChatReasoning(account, body) || !gjson.ValidBytes(body) {
 		return body
 	}
-	messages := gjson.GetBytes(body, "messages")
+	messages := parseRawJSONView(body).Get("messages")
 	if !messages.IsArray() {
 		return body
 	}
-	updated := body
-	changed := false
-	for i, msg := range messages.Array() {
+	var edits []jsonObjectStringFieldEdit
+	var indexes []int
+	idx := 0
+	messages.ForEach(func(_, msg gjson.Result) bool {
+		i := idx
+		idx++
 		if strings.TrimSpace(msg.Get("role").String()) != "assistant" {
-			continue
+			return true
 		}
 		if msg.Get("reasoning_content").String() != "" {
-			continue
+			return true
 		}
+		edits = append(edits, jsonObjectStringFieldEdit{object: msg, value: deepSeekChatReasoningPlaceholderText})
+		indexes = append(indexes, i)
+		return true
+	})
+	if len(edits) == 0 {
+		return body
+	}
+	if updated, ok := setStringFieldInJSONObjects(body, "reasoning_content", edits); ok {
+		return updated
+	}
+	// 无法可靠定位时逐条改写（输出相同，只是每条都复制一次请求体）。
+	updated := body
+	for _, i := range indexes {
 		next, err := sjson.SetBytes(updated, "messages."+strconv.Itoa(i)+".reasoning_content", deepSeekChatReasoningPlaceholderText)
 		if err != nil {
 			return body
 		}
 		updated = next
-		changed = true
-	}
-	if !changed {
-		return body
 	}
 	return updated
 }

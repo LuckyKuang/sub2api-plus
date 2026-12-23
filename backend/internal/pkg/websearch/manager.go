@@ -22,7 +22,8 @@ import (
 
 // ProviderConfig holds the configuration for a single search provider.
 type ProviderConfig struct {
-	Type         string `json:"type"`                    // ProviderTypeBrave | ProviderTypeTavily
+	Type string `json:"type"` // ProviderTypeBrave | ProviderTypeTavily | ProviderTypeSearchAPI
+
 	APIKey       string `json:"api_key"`                 // secret
 	QuotaLimit   int64  `json:"quota_limit"`             // 0 = unlimited
 	SubscribedAt *int64 `json:"subscribed_at,omitempty"` // subscription start (unix seconds); quota resets monthly from this date
@@ -398,6 +399,11 @@ func (m *Manager) getOrCreateHTTPClient(proxyURL string) (*http.Client, error) {
 		return c, nil
 	}
 	if len(m.clientCache) >= maxCachedClients {
+		for _, client := range m.clientCache {
+			if client != nil {
+				client.CloseIdleConnections()
+			}
+		}
 		m.clientCache = make(map[string]*http.Client)
 	}
 	c, err := newHTTPClient(proxyURL)
@@ -471,6 +477,9 @@ func (m *Manager) buildProvider(cfg ProviderConfig, client *http.Client) Provide
 		return NewBraveProvider(cfg.APIKey, client)
 	case tavilyProviderName:
 		return NewTavilyProvider(cfg.APIKey, client)
+	case searchAPIProviderName:
+		return NewSearchAPIProvider(cfg.APIKey, client)
+
 	default:
 		slog.Warn("websearch: unknown provider type, falling back to brave",
 			"type", cfg.Type)

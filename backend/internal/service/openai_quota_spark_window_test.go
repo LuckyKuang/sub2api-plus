@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -217,9 +218,41 @@ func TestResetCreditShadowRejected(t *testing.T) {
 		"shadow ResetCredit 应映射为 409 Conflict 而非 500")
 }
 
+func TestAutoResetRechecksOptInBeforeConsumption(t *testing.T) {
+	account := &Account{
+		ID: 203, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Status: StatusActive, Schedulable: true,
+		Credentials: map[string]any{"chatgpt_account_id": "account-targeted", "access_token": "fake-token"},
+		Extra:       map[string]any{OpenAIAutoResetCreditEnabledExtraKey: true},
+	}
+	repo := &stubQuotaAccountRepo{accounts: map[int64]*Account{account.ID: account}}
+	tokens := &stubQuotaTokenCache{tokens: map[string]string{OpenAITokenCacheKey(account): "fake-token"}}
+	var posts atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("content-type", "application/json")
+		if r.Method == http.MethodPost {
+			posts.Add(1)
+		}
+		_, _ = w.Write([]byte(`{"code":"ok","windows_reset":1}`))
+	}))
+	defer srv.Close()
+	factory := func(proxy string) (*req.Client, error) {
+		// The administrator disables automatic use while the client is being prepared.
+		account.Extra[OpenAIAutoResetCreditEnabledExtraKey] = false
+		return newQuotaRedirectingFactory(srv)(proxy)
+	}
+	svc := NewOpenAIQuotaService(repo, nil, NewOpenAITokenProvider(repo, tokens, nil), factory)
+	_, err := svc.ResetCreditTargeted(withOpenAIAutoResetContext(t.Context()), account.ID, "credit-123", "redeem-456")
+	require.Zero(t, posts.Load())
+	require.Error(t, err)
+	_, err = svc.ResetCredit(t.Context(), account.ID)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, posts.Load(), "explicit manual redemption remains available")
+}
+
 func TestResetCreditTargetedSendsStableCreditAndRedeemIDs(t *testing.T) {
 	account := &Account{
-		ID: 203, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Status: StatusActive,
+		ID: 203, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Status: StatusActive, Schedulable: true,
+		Extra:       map[string]any{OpenAIAutoResetCreditEnabledExtraKey: true},
 		Credentials: map[string]any{"chatgpt_account_id": "account-targeted", "access_token": "fake-token"},
 	}
 	repo := &stubQuotaAccountRepo{accounts: map[int64]*Account{account.ID: account}}

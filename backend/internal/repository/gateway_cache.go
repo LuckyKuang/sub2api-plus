@@ -79,6 +79,97 @@ func (c *gatewayCache) RefreshOrBindSessionAccountID(ctx context.Context, groupI
 	return n == 1, err
 }
 
+// compareAndBindStickySessionScript writes the served account unless another
+// request rebound the key during the forward. ARGV[1] is the account, ARGV[2]
+// the TTL in milliseconds and ARGV[3..] the accounts this request failed over
+// from, which it may have written itself. A key already holding the account only
+// gets its TTL refreshed; a missing key and one holding a replaceable account
+// are written; any other value is left alone and 0 is returned.
+var compareAndBindStickySessionScript = redis.NewScript(`
+local current = redis.call('GET', KEYS[1])
+if current == ARGV[1] then
+  redis.call('PEXPIRE', KEYS[1], ARGV[2])
+  return 1
+end
+if current == false then
+  redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[2])
+  return 1
+end
+for i = 3, #ARGV do
+  if current == ARGV[i] then
+    redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[2])
+    return 1
+  end
+end
+return 0
+`)
+
+func (c *gatewayCache) CompareAndBindSessionAccountID(ctx context.Context, groupID int64, sessionHash string, accountID int64, replaceableAccountIDs []int64, ttl time.Duration) (bool, error) {
+	if c == nil || c.rdb == nil {
+		return false, errors.New("gateway cache unavailable")
+	}
+	if strings.TrimSpace(sessionHash) == "" || ttl <= 0 {
+		return false, errors.New("invalid sticky session bind")
+	}
+	// The bound values are stored as decimal strings (see SetSessionAccountID).
+	args := make([]any, 0, 2+len(replaceableAccountIDs))
+	args = append(args, strconv.FormatInt(accountID, 10), ttl.Milliseconds())
+	for _, replaceableAccountID := range replaceableAccountIDs {
+		args = append(args, strconv.FormatInt(replaceableAccountID, 10))
+	}
+	n, err := compareAndBindStickySessionScript.Run(
+		ctx,
+		c.rdb,
+		[]string{buildSessionKey(groupID, sessionHash)},
+		args...,
+	).Int()
+	return n == 1, err
+}
+
+// compareAndRollbackStickySessionScript atomically reverts a tentative sticky
+// binding when a request fails before serving the session. ARGV[1] is the
+// expected tentative account ID, ARGV[2] is the account ID to restore ("0" to
+// delete the key), and ARGV[3] is the fallback TTL in milliseconds when
+// restoring a key without a positive PTTL.
+var compareAndRollbackStickySessionScript = redis.NewScript(`
+local current = redis.call('GET', KEYS[1])
+if current ~= ARGV[1] then
+  return 0
+end
+if ARGV[2] == '0' then
+  redis.call('DEL', KEYS[1])
+  return 1
+end
+local pttl = redis.call('PTTL', KEYS[1])
+if pttl <= 0 then
+  pttl = tonumber(ARGV[3])
+end
+redis.call('SET', KEYS[1], ARGV[2], 'PX', pttl)
+return 1
+`)
+
+func (c *gatewayCache) CompareAndRollbackSessionAccountID(ctx context.Context, groupID int64, sessionHash string, expectedAccountID int64, restoreAccountID int64, fallbackTTL time.Duration) (bool, error) {
+	if c == nil || c.rdb == nil {
+		return false, errors.New("gateway cache unavailable")
+	}
+	if strings.TrimSpace(sessionHash) == "" || expectedAccountID <= 0 || fallbackTTL.Milliseconds() <= 0 {
+		return false, errors.New("invalid sticky session rollback")
+	}
+	restoreVal := "0"
+	if restoreAccountID > 0 {
+		restoreVal = strconv.FormatInt(restoreAccountID, 10)
+	}
+	n, err := compareAndRollbackStickySessionScript.Run(
+		ctx,
+		c.rdb,
+		[]string{buildSessionKey(groupID, sessionHash)},
+		strconv.FormatInt(expectedAccountID, 10),
+		restoreVal,
+		fallbackTTL.Milliseconds(),
+	).Int()
+	return n == 1, err
+}
+
 func (c *gatewayCache) RefreshSessionTTL(ctx context.Context, groupID int64, sessionHash string, ttl time.Duration) error {
 	key := buildSessionKey(groupID, sessionHash)
 	return c.rdb.Expire(ctx, key, ttl).Err()
@@ -199,6 +290,8 @@ func (c *gatewayCache) CompareAndDeleteOpenAIResponsesSessionWindow(ctx context.
 }
 
 var _ service.OpenAIWSSessionPreemptionCache = (*gatewayCache)(nil)
+var _ service.GatewayStickySessionCompareCache = (*gatewayCache)(nil)
+var _ service.GatewayStickySessionRollbackCache = (*gatewayCache)(nil)
 
 const (
 	grokVideoPendingBillingPrefix = "grok_video_pending:"

@@ -145,10 +145,23 @@ func (s *OpenAIGatewayService) forwardResponsesViaNativeAnthropic(
 
 	if resp.StatusCode >= 400 {
 		respBody, upstreamMsg := s.readOpenAIUpstreamError(resp)
-		if foErr := s.failoverOpenAIUpstreamHTTPError(ctx, c, account, resp, respBody, upstreamMsg, upstreamModel); foErr != nil {
-			return nil, foErr
+		safeguardHit := MarkClaudeSafeguardErrorForAccount(c, account, resp.StatusCode, respBody, nil, originalModel, billingModel, upstreamModel)
+		if !safeguardHit {
+			if foErr := s.failoverOpenAIUpstreamHTTPError(ctx, c, account, resp, respBody, upstreamMsg, upstreamModel); foErr != nil {
+				return nil, foErr
+			}
+			MarkOpenAIUpstreamSafetyEvent(c, resp.StatusCode, respBody, resp.Header.Get("x-request-id"))
 		}
-		writeResponsesError(c, mapUpstreamStatusCode(resp.StatusCode), "server_error", upstreamMsg)
+		statusCode := mapUpstreamStatusCode(resp.StatusCode)
+		if safeguardHit && isBedrockContentFilterError(resp.StatusCode, respBody) {
+			statusCode = http.StatusBadRequest
+		}
+		errCode := "server_error"
+		if (statusCode == http.StatusBadRequest || (safeguardHit && statusCode == http.StatusForbidden)) &&
+			(GetOpsCyberPolicy(c) != nil || GetOpsOpenAISafety(c) != nil) {
+			errCode = "invalid_request_error"
+		}
+		writeResponsesError(c, statusCode, errCode, upstreamMsg)
 		return nil, fmt.Errorf("upstream error: %d %s", resp.StatusCode, upstreamMsg)
 	}
 
@@ -272,8 +285,12 @@ func (s *OpenAIGatewayService) handleResponsesBufferedFromNativeAnthropic(
 			break
 		}
 
+		MarkNativeAnthropicRefusalOrSafety(c, "", []byte(payload), &usage, originalModel, billingModel, upstreamModel)
 		streamStatus.observe(&event, payload)
 		if streamStatus.upstreamErrType != "" {
+			if !MarkClaudeSafeguardErrorForModels(c, "", http.StatusOK, []byte(streamStatus.upstreamErrPayload), &usage, originalModel, billingModel, upstreamModel) {
+				MarkOpenAIUpstreamSafetyEvent(c, http.StatusOK, []byte(streamStatus.upstreamErrPayload), requestID)
+			}
 			break
 		}
 
@@ -312,7 +329,12 @@ func (s *OpenAIGatewayService) handleResponsesBufferedFromNativeAnthropic(
 	}
 
 	if finalResp != nil && (!sawMessageStop || sawStreamError) {
-		writeResponsesError(c, http.StatusBadGateway, "server_error", "Upstream stream ended without a complete response")
+		UpdateOpsCyberPolicyUsage(c, usage.InputTokens+usage.CacheCreationInputTokens+usage.CacheReadInputTokens, usage.OutputTokens)
+		statusCode, errCode := http.StatusBadGateway, "server_error"
+		if streamStatus.upstreamErrPayload != "" && (GetOpsCyberPolicy(c) != nil || GetOpsOpenAISafety(c) != nil) {
+			statusCode, errCode = http.StatusBadRequest, "invalid_request_error"
+		}
+		writeResponsesError(c, statusCode, errCode, "Upstream stream ended without a complete response")
 		if streamStatus.readErr != nil && !errors.Is(streamStatus.readErr, io.EOF) {
 			return partialResult(), fmt.Errorf("upstream anthropic stream incomplete: %w", streamStatus.readErr)
 		}
@@ -328,6 +350,7 @@ func (s *OpenAIGatewayService) handleResponsesBufferedFromNativeAnthropic(
 	if usage.hasReportedTokens() {
 		normalizeAnthropicEventUsageForResponses(&apicompat.AnthropicStreamEvent{Message: finalResp}, usage)
 	}
+	UpdateOpsCyberPolicyUsage(c, usage.InputTokens+usage.CacheCreationInputTokens+usage.CacheReadInputTokens, usage.OutputTokens)
 
 	// Claude 5.5 signed-thinking 模型在缓冲路径也要回显真实上游模型，
 	// 否则客户端拿到的仍是原始公共模型。
@@ -591,7 +614,13 @@ func (s *OpenAIGatewayService) handleResponsesStreamingFromNativeAnthropic(
 			accountSideEffectsApplied = disabled || status == http.StatusUnauthorized || status == http.StatusTooManyRequests || status == 529
 		}
 		sawUsage = sawUsage || anthropicChatStreamHasUsage(&event, payload)
+		MarkNativeAnthropicRefusalOrSafety(c, "", []byte(payload), &usage, originalModel, billingModel, upstreamModel)
 		streamStatus.observe(&event, payload)
+		if streamStatus.upstreamErrType != "" {
+			if !MarkClaudeSafeguardErrorForModels(c, "", http.StatusOK, []byte(streamStatus.upstreamErrPayload), &usage, originalModel, billingModel, upstreamModel) {
+				MarkOpenAIUpstreamSafetyEvent(c, http.StatusOK, []byte(streamStatus.upstreamErrPayload), requestID)
+			}
+		}
 		processAnthropicEvent(&event)
 		if sawMessageStop {
 			break
@@ -599,6 +628,7 @@ func (s *OpenAIGatewayService) handleResponsesStreamingFromNativeAnthropic(
 	}
 
 	if sawUpstreamError || !sawMessageStop {
+		UpdateOpsCyberPolicyUsage(c, usage.InputTokens+usage.CacheCreationInputTokens+usage.CacheReadInputTokens, usage.OutputTokens)
 		message := "Upstream stream ended without a complete response"
 		if sawUpstreamError {
 			message = "Upstream stream error"
@@ -641,5 +671,6 @@ func (s *OpenAIGatewayService) handleResponsesStreamingFromNativeAnthropic(
 		}
 	}
 
+	UpdateOpsCyberPolicyUsage(c, usage.InputTokens+usage.CacheCreationInputTokens+usage.CacheReadInputTokens, usage.OutputTokens)
 	return resultWithUsage(), nil
 }

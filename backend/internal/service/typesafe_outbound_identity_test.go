@@ -97,7 +97,7 @@ func TestForwardSystemOneResolvesOwnerIdentitySnapshot(t *testing.T) {
 		outboundIdentityCredential: OutboundIdentitySelection{Preset: "grok"},
 	}}
 
-	_, err := gateway.ForwardSystemOne(ctx, newSystemOneTestContext(), first, []byte(`{}`))
+	_, err := gateway.ForwardSystemOne(ctx, newSystemOneTestContext(), first, []byte(`{}`), "jev-latest")
 	require.NoError(t, err)
 	require.Equal(t, expectedFirst, userAgents[0], "the native send must carry the owner snapshot")
 
@@ -105,19 +105,19 @@ func TestForwardSystemOneResolvesOwnerIdentitySnapshot(t *testing.T) {
 	updated := emptyOutboundIdentitySettings()
 	updated.Profiles["claude"] = OutboundIdentitySelection{Preset: "claude", Version: "3.9.2"}
 	require.NoError(t, settings.SetOutboundIdentitySettings(ctx, updated))
-	_, err = gateway.ForwardSystemOne(ctx, newSystemOneTestContext(), first, []byte(`{}`))
+	_, err = gateway.ForwardSystemOne(ctx, newSystemOneTestContext(), first, []byte(`{}`), "jev-latest")
 	require.NoError(t, err)
 	require.Equal(t, expectedFirst, userAgents[1], "a same-owner retry retains its identity snapshot")
 
 	// Failover selects another credential owner and resolves a new snapshot.
-	_, err = gateway.ForwardSystemOne(ctx, newSystemOneTestContext(), second, []byte(`{}`))
+	_, err = gateway.ForwardSystemOne(ctx, newSystemOneTestContext(), second, []byte(`{}`), "jev-latest")
 	require.NoError(t, err)
 	require.Equal(t, builtInOutboundIdentity("grok").UserAgent, userAgents[2],
 		"failover must resolve the new credential owner's identity")
 
 	// A fresh operation sees the updated settings.
 	fresh := WithOutboundIdentityScope(baseCtx, nil)
-	_, err = gateway.ForwardSystemOne(fresh, newSystemOneTestContext(), first, []byte(`{}`))
+	_, err = gateway.ForwardSystemOne(fresh, newSystemOneTestContext(), first, []byte(`{}`), "jev-latest")
 	require.NoError(t, err)
 	require.Equal(t, settings.resolveDefaultOutboundIdentity(fresh, "claude").UserAgent, userAgents[3])
 	require.NotEqual(t, expectedFirst, userAgents[3], "a new request observes updated settings")

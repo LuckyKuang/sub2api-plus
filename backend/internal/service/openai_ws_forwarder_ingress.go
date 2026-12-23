@@ -795,6 +795,9 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 		// is resolved again for each turn below so an in-connection model switch
 		// cannot reuse another model's upstream cache identity.
 		grokCacheSeedPayload := firstPayload.payloadRaw
+		// The seed is fixed for this socket. Keep only the last model's digest;
+		// never retain a second copy of the first frame or share it across sockets.
+		var cachedSeedModel, cachedSeedIdentity string
 		history := openAIWSLegacyBridgeHistory{budget: &ResponsesWSBridgeHistory{}}
 		if hooks != nil && hooks.BridgeHistory != nil {
 			history.budget = hooks.BridgeHistory
@@ -944,16 +947,15 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 			}
 			grokCacheIdentity := ""
 			if account.Platform == PlatformGrok {
-				grokCacheIdentity, err = resolveGrokWSCacheIdentity(
-					c,
-					account,
-					grokCacheSeedPayload,
-					currentBridgePayload.payloadRaw,
-					currentBridgePayload.originalModel,
-				)
-				if err != nil {
-					return fmt.Errorf("resolve Grok websocket cache identity: %w", err)
+				model := resolveGrokWSUpstreamModel(account, currentBridgePayload.payloadRaw, currentBridgePayload.originalModel)
+				if model != cachedSeedModel {
+					cachedSeedIdentity, err = resolveGrokWSCacheIdentity(c, account, grokCacheSeedPayload, currentBridgePayload.payloadRaw, currentBridgePayload.originalModel)
+					if err != nil {
+						return fmt.Errorf("resolve Grok websocket cache identity: %w", err)
+					}
+					cachedSeedModel = model
 				}
+				grokCacheIdentity = cachedSeedIdentity
 			}
 			collector := &openAIWSToolCallReplayCollector{
 				all:      openAIWSReplayOutput{reserve: history.reserve},
@@ -1417,12 +1419,17 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 			if openAIWSMessageShouldParseUsage(eventType, upstreamMessage) {
 				parseOpenAIWSResponseUsageFromCompletedEvent(upstreamMessage, &usage)
 			}
-			if eventType == "error" || eventType == "response.failed" {
-				markOpenAICyberPolicyEvent(c, upstreamMessage, http.StatusOK, &usage)
+			switch eventType {
+			case "error", "response.failed":
+				if !markOpenAICyberPolicyEvent(c, upstreamMessage, http.StatusOK, &usage) {
+					MarkOpenAIUpstreamSafetyEvent(c, http.StatusOK, upstreamMessage, "")
+				}
 				if turn == 1 && !wroteDownstream && turnPreviousResponseID == "" && s.codexAutoSwitch(account, 0, upstreamMessage) {
 					lease.MarkBroken()
 					return nil, s.newOpenAIStreamFailoverErrorWithModel(c, account, false, "", upstreamMessage, extractOpenAISSEErrorMessage(upstreamMessage), mappedModel, lease.HandshakeHeaders())
 				}
+			case "response.incomplete":
+				MarkOpenAIUpstreamSafetyEvent(c, http.StatusOK, upstreamMessage, "")
 			}
 			terminateOnRelayedError := false
 			if eventType == "error" {

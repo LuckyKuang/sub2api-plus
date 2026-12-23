@@ -573,7 +573,7 @@ func (s *GatewayService) buildCountTokensRequest(ctx context.Context, c *gin.Con
 	}
 
 	if billingUA := accountOutboundUserAgent(ctx, account); billingUA != "" {
-		body = syncClaudeBillingIdentity(body, billingUA)
+		body = syncClaudeBillingIdentity(body, billingUA, tokenType == "oauth")
 	}
 
 	// === 在清理请求体之前计算最终 anthropic-beta header ===
@@ -634,7 +634,7 @@ func (s *GatewayService) buildCountTokensRequest(ctx context.Context, c *gin.Con
 		setHeaderRaw(req.Header, "anthropic-version", "2023-06-01")
 	}
 	if tokenType == "oauth" {
-		applyClaudeOAuthHeaderDefaults(req)
+		applyClaudeOAuthHeaderDefaults(req, accountOutboundUserAgent(ctx, account))
 	}
 
 	// OAuth + mimic Claude Code：强制注入 CLI 指纹 header

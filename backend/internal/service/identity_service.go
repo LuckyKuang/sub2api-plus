@@ -6,12 +6,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/claude"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/logger"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/outboundidentity"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -47,6 +49,45 @@ type IdentityService struct {
 	cache IdentityCache
 }
 
+const claudeCLIUserAgentProduct = "claude-cli"
+
+var (
+	claudeCLIThirdPartyMarkerRegex = regexp.MustCompile(`(?i)\bclaude-(?:[a-z0-9]+-)+3p\b`)
+	claudeCLIUserAgentShapeRegex   = regexp.MustCompile(`(?i)^claude-cli/\d+\.\d+\.\d+(\s|$)`)
+)
+
+// hasClaudeCLIThirdPartyMarker reports whether a User-Agent carries a
+// third-party claude-*-3p marker that must not become an OAuth identity or be
+// forwarded upstream.
+func hasClaudeCLIThirdPartyMarker(ua string) bool {
+	return claudeCLIThirdPartyMarkerRegex.MatchString(strings.TrimSpace(ua))
+}
+
+func sanitizeClaudeOAuthUserAgent(ua string) string {
+	sanitized, _ := sanitizeClaudeOAuthUserAgentWithFallback(ua, claude.DefaultUserAgent())
+	return sanitized
+}
+
+// sanitizeClaudeOAuthUserAgentWithFallback strips third-party markers from an
+// OAuth User-Agent. A well-formed claude-cli version keeps its version with the
+// standard external cli suffix; malformed or unreasonable shapes fall back to
+// the caller-provided trusted UA (or the built-in default identity).
+func sanitizeClaudeOAuthUserAgentWithFallback(ua, fallbackUA string) (string, bool) {
+	trimmed := strings.TrimSpace(ua)
+	if !claudeCLIThirdPartyMarkerRegex.MatchString(trimmed) {
+		return ua, false
+	}
+	if claudeCLIUserAgentShapeRegex.MatchString(trimmed) {
+		if version := ExtractCLIVersion(trimmed); version != "" {
+			return claudeCLIUserAgentProduct + "/" + version + " (external, cli)", false
+		}
+	}
+	if fallbackUA != "" && !hasClaudeCLIThirdPartyMarker(fallbackUA) {
+		return fallbackUA, true
+	}
+	return claude.DefaultUserAgent(), true
+}
+
 // NewIdentityService 创建新的IdentityService
 func NewIdentityService(cache IdentityCache) *IdentityService {
 	return &IdentityService{cache: cache}
@@ -62,6 +103,9 @@ func (s *IdentityService) GetOrCreateFingerprint(ctx context.Context, accountID 
 	}
 	headers := http.Header{}
 	identity.Apply(headers)
+	if hasClaudeCLIThirdPartyMarker(identity.UserAgent) {
+		identity.UserAgent, _ = sanitizeClaudeOAuthUserAgentWithFallback(identity.UserAgent, claude.DefaultUserAgent())
+	}
 	fp := &Fingerprint{
 		UserAgent:               identity.UserAgent,
 		StainlessLang:           headers.Get("X-Stainless-Lang"),

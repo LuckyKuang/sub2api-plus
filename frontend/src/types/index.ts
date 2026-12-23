@@ -505,6 +505,7 @@ export interface PaginatedResponse<T> {
   snapshot_max_id?: number
   items: T[]
   total: number
+  total_is_lower_bound?: boolean
   page: number
   page_size: number
   pages: number
@@ -621,6 +622,7 @@ export interface Group {
   image_price_1k: number | null
   image_price_2k: number | null
   image_price_4k: number | null
+  image_price_8k: number | null
   video_rate_independent: boolean
   video_rate_multiplier: number
   video_price_480p: number | null
@@ -876,6 +878,7 @@ export interface CreateGroupRequest {
   image_price_1k?: number | null
   image_price_2k?: number | null
   image_price_4k?: number | null
+  image_price_8k?: number | null
   video_rate_independent?: boolean
   video_rate_multiplier?: number
   video_price_480p?: number | null
@@ -950,6 +953,7 @@ export interface UpdateGroupRequest {
   image_price_1k?: number | null
   image_price_2k?: number | null
   image_price_4k?: number | null
+  image_price_8k?: number | null
   video_rate_independent?: boolean
   video_rate_multiplier?: number
   video_price_480p?: number | null
@@ -2220,24 +2224,26 @@ export interface UserSubscription {
   group?: Group
 }
 
-export interface SubscriptionWindowProgress {
-  used: number
-  limit: number | null
+export interface UsageWindowProgress {
+  limit_usd: number
+  used_usd: number
+  remaining_usd: number
   percentage: number
-  reset_in_seconds: number | null
-  // Authoritative next reset instant reported by the server.
-  resets_at?: string | null
+  window_start: string
+  resets_at: string
+  resets_in_seconds: number
 }
 
 export interface SubscriptionProgress {
-  subscription_id: number
-  daily: SubscriptionWindowProgress | null
-  weekly: SubscriptionWindowProgress | null
-  monthly: SubscriptionWindowProgress | null
-  five_hour: SubscriptionWindowProgress | null
-  expires_at: string | null
-  days_remaining: number | null
-}
+  id: number
+  group_name: string
+  expires_at: string
+  expires_in_days: number
+  // Inactive and reset windows are omitted from the response.
+  daily?: UsageWindowProgress
+  weekly?: UsageWindowProgress
+  monthly?: UsageWindowProgress
+  five_hour?: UsageWindowProgress}
 
 export interface AssignSubscriptionRequest {
   user_id: number

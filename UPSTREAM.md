@@ -7,6 +7,47 @@ publication status. Release naming and procedures live in
 ## Integrated Baseline
 
 Plus selectively imports the reviewed
+[v0.2.30](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.30) →
+[v0.2.32](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.32) delta
+(peeled commits `bbdd6de93857a7c3c1a678488f9a963ba4406896`,
+`eb78a3370021d777dba47b3c5774e8165c49eea3` and
+`998890b2d8841464191cea06a297b27d39adb2f6`) on Plus `sync/upstream-v0.2.32`.
+The common ancestor remains v0.2.22, so this is a selective import rather than
+a tag merge: all 70 reviewed non-merge commits are integrated; upstream release
+metadata, sponsor updates, automatic Codex version synchronization, process-level
+blue-green hot reload and the `video_read` relay are excluded/deferred.
+
+The import advances Kimi, Zhipu and MiniMax model catalogs and fallback prices,
+MiniMax mainland M Plan quota endpoints and `api.minimax.cn` egress allowlists,
+DeepSeek Bailian-hosted temperature clamping, Grok reasoning-item repair,
+Claude Opus/Sonnet 5.6 and Bedrock 5.6 model pricing, OpenAI Responses header
+cache keys, placeholder Responses tool removal, Codex OAuth field handling,
+deterministic SSE client-error classification, Codex OAuth `max_output_tokens`
+preservation with bounded rejected-field retry, revoked-OAuth status fencing and
+channel-aware model catalogs. It also adds SearchApi web search through the
+shared brand-identity HTTP client, System One/TypeSafe `allowed_models`
+decoupling, async image result-TTL configuration and terminal-state idempotency,
+`grok_media` claimed-video billing, usage lookahead lower-bound labels,
+subscription-progress snapshot normalization, simple-mode channel navigation,
+account probe visible-text validation and Claude OAuth third-party marker
+filtering.
+
+Risk-control and Claude Safeguard changes are adapted onto Plus canonical
+protocol extraction, ingress-audit ordering and prompt-evidence rules; upstream
+parallel audit extraction is not imported. Gemini Interactions API, Nano Banana 3
+and 8K image pricing are included with new migration
+`328_group_image_price_8k.sql` (renumbered from upstream 253), regenerated Ent
+code and the frozen-price accounting contract. Plus retains its canonical ingress
+audit before side effects, credential-owner identity and sticky-session rollback
+semantics, frozen prices, strict proxies, session isolation, upstream JSON/SSE
+contracts and release tooling. Plus keeps its manually pinned Codex
+`rust-v0.177.4` baseline and excludes upstream automatic Codex version
+synchronization. Deferred upstream clusters remain: process-level blue-green hot
+reload and `video_read` relay.
+
+## Previous v0.2.30 baseline
+
+Plus selectively imports the reviewed
 [v0.2.29](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.29) →
 [v0.2.30](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.30) delta
 (peeled commits `b0d97176144fddc6e860a011bb43e10397650165` and
@@ -446,9 +487,9 @@ These identifiers describe the current source revision. The release mapping
 below records its publication status.
 
 ```text
-Git/GitHub: v0.2.30+custom.002
-Application: 0.2.30+custom.002
-GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.30-custom.002
+Git/GitHub: v0.2.32+custom.001
+Application: 0.2.32+custom.001
+GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.32-custom.001
 ```
 
 ## Release Mapping
@@ -550,6 +591,7 @@ GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.30-custom.002
 | `v0.2.29+custom.002` | `v0.2.29` | `b0d97176144fddc6e860a011bb43e10397650165` | published |
 | `v0.2.30+custom.001` | `v0.2.30` | `bbdd6de93857a7c3c1a678488f9a963ba4406896` | published |
 | `v0.2.30+custom.002` | `v0.2.30` | `bbdd6de93857a7c3c1a678488f9a963ba4406896` | published |
+| `v0.2.32+custom.001` | `v0.2.32` | `998890b2d8841464191cea06a297b27d39adb2f6` | published |
 
 `v0.2.15+custom.003` records the integrated official main snapshot in the
 Official Commit column. Its tagged official baseline remains

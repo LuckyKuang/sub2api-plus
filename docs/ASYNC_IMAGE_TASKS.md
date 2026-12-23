@@ -132,7 +132,11 @@ image_storage:
   public_base_url: ""              # set to return public_base_url/key直链; empty → presigned URL
   presign_expiry_hours: 24         # presigned link TTL when public_base_url is empty
   max_download_bytes: 33554432     # cap when re-hosting an upstream image URL (32MB)
+
+image_task_result_ttl_seconds: 86400 # terminal task result retention; also accepts IMAGE_TASK_RESULT_TTL_SECONDS
 ```
+
+`image_task_result_ttl_seconds` controls how long a completed or failed task remains in Redis after it reaches a terminal state. It defaults to 24 hours; non-positive values use the default. It does not change the processing-task retention or the image execution timeout. The same duration is used for Redis expiration and the returned `expires_at`.
 
 When a task completes, each generated image is uploaded to the bucket. The
 gateway result replaces `data[].b64_json` with `data[].url`, either a
@@ -159,6 +163,7 @@ internal synchronous gateway call shares that same trusted lease. A separately
 submitted request or another worker acquires its own slot. Losing capacity
 ownership cancels the actual provider/storage operation and records a local
 failure; returning from image generation alone does not release user capacity.
+
 
 To support a different vendor beyond the S3-compatible client, implement the `service.ImageStorage` interface (`Save(ctx, key, contentType, data) (url, error)`) and provide it in place of the S3 implementation.
 

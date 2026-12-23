@@ -1345,6 +1345,15 @@
             </div>
             <pre class="mt-4 max-h-[420px] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-[var(--surface-edge)] surface-field p-4 font-mono text-sm leading-6 text-gray-900 dark:text-gray-100">{{ inputDetailText }}</pre>
           </div>
+
+          <div
+            v-if="inputDetailSecondaryError"
+            data-test="input-detail-upstream-error"
+            class="rounded-xl border border-gray-100 bg-white p-4 shadow-sm dark:border-dark-700 dark:bg-dark-800"
+          >
+            <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('admin.riskControl.inputDetailUpstreamError') }}</p>
+            <pre class="mt-3 max-h-[280px] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-gray-950 p-4 text-xs leading-6 text-gray-200 shadow-inner dark:bg-black/50">{{ inputDetailSecondaryError }}</pre>
+          </div>
         </div>
 
         <template #footer>
@@ -1884,9 +1893,15 @@ const riskThresholdRows = computed<RiskThresholdRow[]>(() => (
   }))
 ))
 
-const inputDetailText = computed(() => {
+const inputDetailText = computed<string>(() => {
   if (!inputDetailRow.value) return '-'
   return inputDetailRow.value.input_content || inputDetailRow.value.input_excerpt || inputDetailRow.value.error || '-'
+})
+
+const inputDetailSecondaryError = computed<string>(() => {
+  if (!inputDetailRow.value) return ''
+  if (!inputDetailRow.value.input_excerpt || !inputDetailRow.value.error) return ''
+  return inputDetailRow.value.error
 })
 
 const queueUsagePercent = computed(() => `${Math.min(100, Math.max(0, status.value?.queue_usage_percent ?? 0)).toFixed(1)}%`)
@@ -2676,6 +2691,9 @@ function modeDescription(mode: ModerationMode): string {
 
 function resultLabel(row: ContentModerationLog): string {
   if (row.action === 'cyber_policy') return t('admin.riskControl.action.cyberPolicy')
+	if (row.action === 'claude_safeguard') return t('admin.riskControl.action.claudeSafeguard')
+	if (row.action === 'image_safety') return t('admin.riskControl.action.imageSafety')
+	if (row.action === 'openai_safety') return t('admin.riskControl.action.openaiSafety')
   if (row.action === 'keyword_block') return t('admin.riskControl.action.keywordBlock')
   if (row.action === 'hash_block') return t('admin.riskControl.action.hashBlock')
   if (row.action === 'session_block') return t('admin.riskControl.action.sessionBlock')
@@ -2687,10 +2705,12 @@ function resultLabel(row: ContentModerationLog): string {
 }
 
 function resultBadgeClass(row: ContentModerationLog): string {
-  if (row.action === 'block' || row.action === 'keyword_block' || row.action === 'hash_block' || row.action === 'session_block' || row.action === 'cyber_policy') return 'bg-red-100/[0.15] text-red-700 dark:bg-red-900/30 dark:text-red-300'
-  if (row.action === 'error' || row.error) return 'bg-amber-100/[0.15] text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
-  if (row.flagged) return 'bg-pink-100/[0.15] text-pink-700 dark:bg-pink-900/30 dark:text-pink-300'
-  return 'bg-green-100/[0.15] text-green-700 dark:bg-green-900/30 dark:text-green-300'
+	if (row.action === 'block' || row.action === 'keyword_block' || row.action === 'hash_block' || row.action === 'session_block' || row.action === 'cyber_policy' || row.action === 'claude_safeguard') return 'bg-red-100/[0.15] text-red-700 dark:bg-red-900/30 dark:text-red-300'
+	// image_safety / openai_safety store the upstream rejection in `error`; they are log-only hits, not audit failures.
+	if (row.action === 'image_safety' || row.action === 'openai_safety') return 'bg-pink-100/[0.15] text-pink-700 dark:bg-pink-900/30 dark:text-pink-300'
+	if (row.action === 'error' || row.error) return 'bg-amber-100/[0.15] text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
+	if (row.flagged) return 'bg-pink-100/[0.15] text-pink-700 dark:bg-pink-900/30 dark:text-pink-300'
+	return 'bg-green-100/[0.15] text-green-700 dark:bg-green-900/30 dark:text-green-300'
 }
 
 function workerSlotClass(state: WorkerSlotState): string {

@@ -73,6 +73,19 @@ describe('useModelWhitelist', () => {
     for (const model of removed) expect(models).not.toContain(model)
   })
 
+  it('lists Zhipu vision models and current GLM-5 models by API ID', () => {
+    expect(getModelsByPlatform('zhipu')).toEqual(expect.arrayContaining([
+      'glm-4.5v', 'glm-4.6v', 'glm-4.6v-flash', 'glm-4.6v-flashx',
+      'glm-5.3-flashx', 'glm-5.3-flashx-legal', 'glm-5.4'
+    ]))
+  })
+
+  it('lists both MiniMax M4 models with the official capitalization', () => {
+    expect(getModelsByPlatform('minimax')).toEqual(expect.arrayContaining([
+      'MiniMax-M4', 'MiniMax-M4-Highspeed'
+    ]))
+  })
+
   // ollama_cloud 与后端同源静态表（backend/internal/service/ollama_cloud_models.go
   // DefaultOllamaCloudModelIDs()，/v1/models 实测目录）——集合必须与后端一致，
   // 两侧各有测试钉住（对侧：ollama_cloud_models_test.go），改任一侧须同步另一侧。
@@ -260,6 +273,20 @@ describe('useModelWhitelist', () => {
     ]))
     expect(getModelsByPlatform('antigravity')).not.toContain(model)
     expect(getPresetMappingsByPlatform('antigravity').some(mapping => mapping.from === model)).toBe(false)
+  })
+
+  it.each([
+    ['claude-opus-5-6', 'Opus 5.6', 'global.anthropic.claude-opus-5-6'],
+    ['claude-sonnet-5-6', 'Sonnet 5.6', 'global.anthropic.claude-sonnet-5-6']
+  ])('preserves %s in Anthropic whitelists and Anthropic/Bedrock presets', (model, label, bedrockModel) => {
+    const models = getModelsByPlatform('anthropic')
+    expect(buildModelMappingObject('whitelist', models, [])?.[model]).toBe(model)
+    expect(getPresetMappingsByPlatform('anthropic')).toContainEqual(
+      expect.objectContaining({ label, from: model, to: model })
+    )
+    expect(getPresetMappingsByPlatform('bedrock')).toContainEqual(
+      expect.objectContaining({ label, from: model, to: bedrockModel })
+    )
   })
 
   it('Claude Sonnet 5.5 预设使用各平台的官方模型 ID', () => {

@@ -1688,7 +1688,8 @@ export async function updateBetaPolicySettings(
 // --- Web Search Emulation Config ---
 
 export interface WebSearchProviderConfig {
-  type: "brave" | "tavily";
+  type: "brave" | "tavily" | "searchapi";
+
   api_key: string;
   api_key_configured: boolean;
   quota_limit: number | null;

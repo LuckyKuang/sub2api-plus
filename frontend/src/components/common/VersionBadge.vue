@@ -634,6 +634,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore, useAppStore } from '@/stores'
+import { buildGatewayUrl } from '@/api/url'
 import {
   performUpdate,
   restartService,
@@ -838,6 +839,8 @@ async function handleRollback() {
   }
 }
 
+let stopRestartPolling: (() => void) | undefined
+
 async function handleRestart() {
   if (!isAdmin.value || restarting.value) return
 
@@ -852,43 +855,56 @@ async function handleRestart() {
     console.log('Service restarting...')
   }
 
-  // Start countdown
-  const countdownInterval = setInterval(() => {
-    restartCountdown.value--
-    if (restartCountdown.value <= 0) {
-      clearInterval(countdownInterval)
-      // Try to check if service is back before reload
-      checkServiceAndReload()
-    }
+  // The component may have unmounted while the restart request was in flight.
+  if (!restarting.value) return
+
+  const initialDelay = 8000
+  const interval = 1000
+  const healthUrl = buildGatewayUrl('/health')
+  const countdown = setInterval(() => {
+    restartCountdown.value = Math.max(0, restartCountdown.value - 1)
   }, 1000)
-}
+  let nextProbe: ReturnType<typeof setTimeout> | undefined
+  let probe: AbortController | undefined
 
-async function checkServiceAndReload() {
-  const maxRetries = 5
-  const retryDelay = 1000
+  function reload() {
+    if (!restarting.value) return
+    stopRestartPolling?.()
+    restartCountdown.value = 0
+    window.location.reload()
+  }
 
-  for (let i = 0; i < maxRetries; i++) {
+  // Preserve the fallback reload even when a reverse proxy stalls a probe.
+  const deadline = setTimeout(reload, initialDelay + 10000)
+  stopRestartPolling = () => {
+    restarting.value = false
+    clearInterval(countdown)
+    if (nextProbe !== undefined) clearTimeout(nextProbe)
+    clearTimeout(deadline)
+    probe?.abort()
+    stopRestartPolling = undefined
+  }
+
+  async function poll() {
+    const controller = new AbortController()
+    probe = controller
+    const timeout = setTimeout(() => controller.abort(), 2500)
     try {
-      const response = await fetch('/health', {
-        method: 'GET',
-        cache: 'no-cache'
-      })
-      if (response.ok) {
-        // Service is back, reload page
-        window.location.reload()
+      const response = await fetch(healthUrl, { cache: 'no-store', signal: controller.signal })
+      // Require a real health response so a proxy's HTML fallback cannot signal readiness.
+      if (response.ok && (await response.json())?.status === 'ok') {
+        reload()
         return
       }
     } catch {
-      // Service not ready yet
+      // Disconnects, probe timeouts and non-JSON proxy responses are transient.
+    } finally {
+      clearTimeout(timeout)
     }
-
-    if (i < maxRetries - 1) {
-      await new Promise((resolve) => setTimeout(resolve, retryDelay))
-    }
+    if (restarting.value) nextProbe = setTimeout(poll, interval)
   }
 
-  // After retries, reload anyway
-  window.location.reload()
+  nextProbe = setTimeout(poll, initialDelay)
 }
 
 function handleClickOutside(event: MouseEvent) {
@@ -921,6 +937,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  restarting.value = false
+  stopRestartPolling?.()
   document.removeEventListener('click', handleClickOutside)
 })
 </script>
