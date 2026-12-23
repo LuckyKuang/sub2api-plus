@@ -14,5 +14,7 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   use: { baseURL: process.env.SUB2API_LAYOUT_BASE_URL || 'http://127.0.0.1:3001', trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: process.env.SUB2API_LAYOUT_BASE_URL ? undefined : { command: 'pnpm exec vite --port 3001', url: 'http://127.0.0.1:3001', reuseExistingServer: false, timeout: 120_000 },
+  // Playwright runs webServer commands from this config directory; pnpm needs --dir to
+  // resolve the frontend package's binaries from there.
+  webServer: process.env.SUB2API_LAYOUT_BASE_URL ? undefined : { command: 'pnpm --dir .. exec vite --port 3001', url: 'http://127.0.0.1:3001', reuseExistingServer: false, timeout: 120_000 },
 })
