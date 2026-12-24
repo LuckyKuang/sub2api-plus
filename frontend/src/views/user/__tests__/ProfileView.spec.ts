@@ -105,7 +105,7 @@ describe('ProfileView', () => {
     expect(wrapper.get('[data-testid="profile-shell"]').html()).toContain('profile-totp-card')
   })
 
-  it('loads group balances and passes them to the profile overview', async () => {
+  it('loads group balances and renders them in the profile overview', async () => {
     const balances = [{
       group_id: 5,
       group_name: 'GPT-5.2 旗舰池',

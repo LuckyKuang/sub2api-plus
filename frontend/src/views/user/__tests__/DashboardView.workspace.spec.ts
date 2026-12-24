@@ -68,7 +68,7 @@ describe('user dashboard workspace', () => {
     expect(getQuotas).toHaveBeenCalledTimes(1)
   })
 
-  it('loads group balances and passes them to the overview stats', async () => {
+  it('loads group balances and renders them in the overview', async () => {
     const balances = [{
       group_id: 5,
       group_name: 'GPT-5.2 旗舰池',
