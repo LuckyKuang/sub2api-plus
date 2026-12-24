@@ -326,7 +326,7 @@ func TestReserveFixedCharge_ConcurrentChargesAdmitOnlyWhatAPIKeyQuotaCovers(t *t
 
 	const n = 20
 	var admitted atomic.Int32
-	reservations := make(chan *service.InflightReservation, n)
+	reservations := make(chan *service.FixedChargeReservation, n)
 	var wg sync.WaitGroup
 	start := make(chan struct{})
 	for i := 0; i < n; i++ {

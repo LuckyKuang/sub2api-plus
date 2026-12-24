@@ -39269,13 +39269,13 @@
       "source": {
         "caseId": "8f1c4f28dfa71fe019b5",
         "file": "frontend/src/api/__tests__/adminSupportClient.spec.ts",
-        "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+        "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
       },
       "targets": [
         {
           "caseId": "2349685e4ea03f85dad1",
           "file": "frontend-react/src/api/__tests__/adminSupportClient.spec.ts",
-          "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+          "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
         }
       ],
       "scenario": "complete scoped assistance requests > reads complete user keys using the administrator session and retains copy data",
@@ -39292,13 +39292,13 @@
       "source": {
         "caseId": "8b3293359e8de1afe7c3",
         "file": "frontend/src/api/__tests__/adminSupportClient.spec.ts",
-        "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+        "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
       },
       "targets": [
         {
           "caseId": "d456ae1cd087269be906",
           "file": "frontend-react/src/api/__tests__/adminSupportClient.spec.ts",
-          "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+          "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
         }
       ],
       "scenario": "complete scoped assistance requests > scopes the /keys/7/native-access usage guide to the selected user",
@@ -39315,13 +39315,13 @@
       "source": {
         "caseId": "d9423abfd0dd2b655bb8",
         "file": "frontend/src/api/__tests__/adminSupportClient.spec.ts",
-        "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+        "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
       },
       "targets": [
         {
           "caseId": "cb633ace4a3d1fbc238f",
           "file": "frontend-react/src/api/__tests__/adminSupportClient.spec.ts",
-          "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+          "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
         }
       ],
       "scenario": "complete scoped assistance requests > scopes the /groups/9/native-access usage guide to the selected user",
@@ -39338,13 +39338,13 @@
       "source": {
         "caseId": "7ce170c5e256f0120d6d",
         "file": "frontend/src/api/__tests__/adminSupportClient.spec.ts",
-        "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+        "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
       },
       "targets": [
         {
           "caseId": "17d8a0570025d0d948aa",
           "file": "frontend-react/src/api/__tests__/adminSupportClient.spec.ts",
-          "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+          "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
         }
       ],
       "scenario": "complete scoped assistance requests > reads ordinary history through the validated support target without an API key: /image-tasks/modes",
@@ -39361,13 +39361,13 @@
       "source": {
         "caseId": "1af359ab8792fb427a4d",
         "file": "frontend/src/api/__tests__/adminSupportClient.spec.ts",
-        "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+        "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
       },
       "targets": [
         {
           "caseId": "ff4504fd07504649fb43",
           "file": "frontend-react/src/api/__tests__/adminSupportClient.spec.ts",
-          "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+          "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
         }
       ],
       "scenario": "complete scoped assistance requests > reads ordinary history through the validated support target without an API key: /image-tasks/filters",
@@ -39384,13 +39384,13 @@
       "source": {
         "caseId": "e59b618d07492262a111",
         "file": "frontend/src/api/__tests__/adminSupportClient.spec.ts",
-        "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+        "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
       },
       "targets": [
         {
           "caseId": "a6328575af8d519a5f09",
           "file": "frontend-react/src/api/__tests__/adminSupportClient.spec.ts",
-          "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+          "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
         }
       ],
       "scenario": "complete scoped assistance requests > reads ordinary history through the validated support target without an API key: /image-tasks?platform=unknown&model=retired-model",
@@ -39407,13 +39407,13 @@
       "source": {
         "caseId": "6e0b579e8a8f1c916398",
         "file": "frontend/src/api/__tests__/adminSupportClient.spec.ts",
-        "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+        "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
       },
       "targets": [
         {
           "caseId": "e9e62fe8b3455886ce9c",
           "file": "frontend-react/src/api/__tests__/adminSupportClient.spec.ts",
-          "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+          "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
         }
       ],
       "scenario": "complete scoped assistance requests > reads ordinary history through the validated support target without an API key: /image-tasks/imgtask_deleted_key",
@@ -39430,13 +39430,13 @@
       "source": {
         "caseId": "9a9d6030f6f10f3a6d82",
         "file": "frontend/src/api/__tests__/adminSupportClient.spec.ts",
-        "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+        "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
       },
       "targets": [
         {
           "caseId": "77a3b6aa1e3782ce1f7c",
           "file": "frontend-react/src/api/__tests__/adminSupportClient.spec.ts",
-          "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+          "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
         }
       ],
       "scenario": "complete scoped assistance requests > reads ordinary history through the validated support target without an API key: /image-tasks/imgtask_deleted_key/download",
@@ -39453,13 +39453,13 @@
       "source": {
         "caseId": "a5ea800c8ac02887910c",
         "file": "frontend/src/api/__tests__/adminSupportClient.spec.ts",
-        "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+        "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
       },
       "targets": [
         {
           "caseId": "c7c4e7fc9f1715936d31",
           "file": "frontend-react/src/api/__tests__/adminSupportClient.spec.ts",
-          "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+          "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
         }
       ],
       "scenario": "complete scoped assistance requests > reads ordinary history through the validated support target without an API key: /image-tasks/imgtask_deleted_key?thumbnail=small",
@@ -39476,13 +39476,13 @@
       "source": {
         "caseId": "4979f156795bf5a9a547",
         "file": "frontend/src/api/__tests__/adminSupportClient.spec.ts",
-        "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+        "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
       },
       "targets": [
         {
           "caseId": "a5ce8acd91e6cacdd8d6",
           "file": "frontend-react/src/api/__tests__/adminSupportClient.spec.ts",
-          "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+          "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
         }
       ],
       "scenario": "complete scoped assistance requests > blocks post ordinary task mutations during assistance",
@@ -39499,13 +39499,13 @@
       "source": {
         "caseId": "68eeef669eb4c2048756",
         "file": "frontend/src/api/__tests__/adminSupportClient.spec.ts",
-        "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+        "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
       },
       "targets": [
         {
           "caseId": "ec710327941e9c3b1b03",
           "file": "frontend-react/src/api/__tests__/adminSupportClient.spec.ts",
-          "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+          "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
         }
       ],
       "scenario": "complete scoped assistance requests > blocks put ordinary task mutations during assistance",
@@ -39522,13 +39522,13 @@
       "source": {
         "caseId": "6a4562b750ecf9c82c6d",
         "file": "frontend/src/api/__tests__/adminSupportClient.spec.ts",
-        "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+        "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
       },
       "targets": [
         {
           "caseId": "d6c990a954bbf98882f5",
           "file": "frontend-react/src/api/__tests__/adminSupportClient.spec.ts",
-          "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+          "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
         }
       ],
       "scenario": "complete scoped assistance requests > blocks patch ordinary task mutations during assistance",
@@ -39545,13 +39545,13 @@
       "source": {
         "caseId": "5e9037786c4e70bddbe7",
         "file": "frontend/src/api/__tests__/adminSupportClient.spec.ts",
-        "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+        "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
       },
       "targets": [
         {
           "caseId": "0eb16fbfa61fe6ce1a83",
           "file": "frontend-react/src/api/__tests__/adminSupportClient.spec.ts",
-          "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+          "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
         }
       ],
       "scenario": "complete scoped assistance requests > blocks delete ordinary task mutations during assistance",
@@ -39568,13 +39568,13 @@
       "source": {
         "caseId": "b64e909d6e6f381eab81",
         "file": "frontend/src/api/__tests__/adminSupportClient.spec.ts",
-        "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+        "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
       },
       "targets": [
         {
           "caseId": "87537c223652fbe39174",
           "file": "frontend-react/src/api/__tests__/adminSupportClient.spec.ts",
-          "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+          "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
         }
       ],
       "scenario": "complete scoped assistance requests > rejects post changes before any network call",
@@ -39591,13 +39591,13 @@
       "source": {
         "caseId": "d21b50167dcf25442c24",
         "file": "frontend/src/api/__tests__/adminSupportClient.spec.ts",
-        "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+        "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
       },
       "targets": [
         {
           "caseId": "c6dee64a0e13c1ac0a40",
           "file": "frontend-react/src/api/__tests__/adminSupportClient.spec.ts",
-          "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+          "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
         }
       ],
       "scenario": "complete scoped assistance requests > rejects put changes before any network call",
@@ -39614,13 +39614,13 @@
       "source": {
         "caseId": "9ec89e1a54a217627d88",
         "file": "frontend/src/api/__tests__/adminSupportClient.spec.ts",
-        "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+        "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
       },
       "targets": [
         {
           "caseId": "eaaa64589f954374573d",
           "file": "frontend-react/src/api/__tests__/adminSupportClient.spec.ts",
-          "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+          "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
         }
       ],
       "scenario": "complete scoped assistance requests > rejects patch changes before any network call",
@@ -39637,13 +39637,13 @@
       "source": {
         "caseId": "f93d1baf6fbd11aa3656",
         "file": "frontend/src/api/__tests__/adminSupportClient.spec.ts",
-        "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+        "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
       },
       "targets": [
         {
           "caseId": "bc2b5330124b9b1b92e4",
           "file": "frontend-react/src/api/__tests__/adminSupportClient.spec.ts",
-          "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+          "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
         }
       ],
       "scenario": "complete scoped assistance requests > rejects delete changes before any network call",
@@ -39660,13 +39660,13 @@
       "source": {
         "caseId": "03e7155b485577667fcc",
         "file": "frontend/src/api/__tests__/adminSupportClient.spec.ts",
-        "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+        "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
       },
       "targets": [
         {
           "caseId": "4bc53f14c1e6233ac8da",
           "file": "frontend-react/src/api/__tests__/adminSupportClient.spec.ts",
-          "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+          "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
         }
       ],
       "scenario": "complete scoped assistance requests > preserves batch key usage reads as a GET query with target ownership",
@@ -39683,13 +39683,13 @@
       "source": {
         "caseId": "697416b7ab2ba4d68f8d",
         "file": "frontend/src/api/__tests__/adminSupportClient.spec.ts",
-        "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+        "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
       },
       "targets": [
         {
           "caseId": "6303f4e23ebfa1f54ce2",
           "file": "frontend-react/src/api/__tests__/adminSupportClient.spec.ts",
-          "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+          "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
         }
       ],
       "scenario": "complete scoped assistance requests > rejects stale responses when the target changes",
@@ -39706,13 +39706,13 @@
       "source": {
         "caseId": "ad5a2690ef7d438aa049",
         "file": "frontend/src/api/__tests__/adminSupportClient.spec.ts",
-        "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+        "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
       },
       "targets": [
         {
           "caseId": "8722e36137f9eec38179",
           "file": "frontend-react/src/api/__tests__/adminSupportClient.spec.ts",
-          "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+          "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
         }
       ],
       "scenario": "complete scoped assistance requests > rejects image writes and keys from a previous scope",
@@ -39729,13 +39729,13 @@
       "source": {
         "caseId": "2ee42fec4c763790178e",
         "file": "frontend/src/api/__tests__/adminSupportClient.spec.ts",
-        "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+        "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
       },
       "targets": [
         {
           "caseId": "01e25cb61eff19963855",
           "file": "frontend-react/src/api/__tests__/adminSupportClient.spec.ts",
-          "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+          "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
         }
       ],
       "scenario": "complete scoped assistance requests > allows administrator logout while assisting a user",
@@ -39752,13 +39752,13 @@
       "source": {
         "caseId": "15caeaf244dc5e4ffbac",
         "file": "frontend/src/api/__tests__/adminSupportClient.spec.ts",
-        "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+        "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
       },
       "targets": [
         {
           "caseId": "2fd500f89e8db7a674ff",
           "file": "frontend-react/src/api/__tests__/adminSupportClient.spec.ts",
-          "sha256": "0f312821c4bc8819fd60ea4b62138d9af72fb62b584e2d831dcee64587c5c226"
+          "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
         }
       ],
       "scenario": "complete scoped assistance requests > routes the real-key Codex configuration catalog through authenticated support discovery",
@@ -60776,13 +60776,13 @@
         {
           "caseId": "78246296f0701f5f048c",
           "file": "frontend-react/src/utils/adminSupportContext.test.ts",
-          "sha256": "2b5b20dd3f35b185c9cb51165419df31e369d191ce2181e1c506825513a5b477"
+          "sha256": "233e8c3f41bda9cf0e24b92c1ab45a15ed13ac31c94bda9289f3917368c76718"
         }
       ],
       "scenario": "React-only additional admin coverage",
-      "reviewer": "Claude semantic review 2026-12-17",
+      "reviewer": "Claude semantic review 2026-12-17; group-balance support fix re-review 2026-12-24",
       "evidence": [
-        "frontend-react/src/utils/adminSupportContext.test.ts:7-11 (admin assistance scope > allows only declared personal reads and maps them to the target user) asserts expect(supportReadURL('/keys?page=2', 42)).toBe('/admin/support/users/42/keys?page=2') ; expect(supportReadURL('/auth/login', 42)).toBeNull()",
+        "frontend-react/src/utils/adminSupportContext.test.ts:7-11 (admin assistance scope > allows only declared personal reads and maps them to the target user) asserts expect(supportReadURL('/keys?page=2', 42)).toBe('/admin/support/users/42/keys?page=2') ; expect(supportReadURL('/redeem/group-balances', 42)).toBe('/admin/support/users/42/redeem/group-balances') ; expect(supportReadURL('/auth/login', 42)).toBeNull()",
         "No assigned Vue components-admin or views-admin case asserts this React contract; unresolved lookalikes were excluded from additional classification."
       ],
       "status": "approved"
@@ -60793,7 +60793,7 @@
         {
           "caseId": "a8f3dd9d20756b3451d1",
           "file": "frontend-react/src/utils/adminSupportContext.test.ts",
-          "sha256": "2b5b20dd3f35b185c9cb51165419df31e369d191ce2181e1c506825513a5b477"
+          "sha256": "233e8c3f41bda9cf0e24b92c1ab45a15ed13ac31c94bda9289f3917368c76718"
         }
       ],
       "scenario": "React-only additional admin coverage",
@@ -60810,7 +60810,7 @@
         {
           "caseId": "2173e68b135e2dbf4cdc",
           "file": "frontend-react/src/utils/adminSupportContext.test.ts",
-          "sha256": "2b5b20dd3f35b185c9cb51165419df31e369d191ce2181e1c506825513a5b477"
+          "sha256": "233e8c3f41bda9cf0e24b92c1ab45a15ed13ac31c94bda9289f3917368c76718"
         }
       ],
       "scenario": "React-only additional admin coverage",
@@ -158703,6 +158703,27 @@
       "reviewer": "StepCode review 2026-12-24",
       "evidence": [
         "frontend-react/src/features/admin/__tests__/QualityInspectionPage.spec.tsx:76-86 asserts choice answers are selected from question options and submitted"
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "7f2633d7b5ea8a3fa9a3",
+        "file": "frontend/src/api/__tests__/adminSupportClient.spec.ts",
+        "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
+      },
+      "targets": [
+        {
+          "caseId": "5552e436f1f0030f9e61",
+          "file": "frontend-react/src/api/__tests__/adminSupportClient.spec.ts",
+          "sha256": "bb2e8d373a6e91be61dd6efef615de9e7ea932f69ddeb8ef20cd1af3d16a4d79"
+        }
+      ],
+      "scenario": "complete scoped assistance requests > scopes group balance reads to the assisted user",
+      "reviewer": "Claude semantic review 2026-12-24",
+      "evidence": [
+        "frontend/src/api/__tests__/adminSupportClient.spec.ts:92 - complete scoped assistance requests > scopes group balance reads to the assisted user; Vue assertions include: expect(adapter.mock.calls[0][0].url) | expect(adapter.mock.calls[0][0].headers.get('Authorization')).",
+        "frontend-react/src/api/__tests__/adminSupportClient.spec.ts:92 - complete scoped assistance requests > scopes group balance reads to the assisted user; React assertions: expect(adapter.mock.calls[0][0].url) | expect(adapter.mock.calls[0][0].headers.get('Authorization'))."
       ],
       "status": "approved"
     }
