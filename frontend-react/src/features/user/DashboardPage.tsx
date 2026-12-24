@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '@/stores/auth'
 import { useViewedUser } from '@/features/user/hooks/useViewedUser'
 import { adminSupportContext, supportRequestGeneration } from '@/utils/adminSupportContext'
 import { usageAPI, type UserDashboardStats as UserStatsType } from '@/api/usage'
 import { getMyPlatformQuotas } from '@/api/user'
+import { redeemAPI } from '@/api/redeem'
+import { userQueryKey } from './hooks/useUserData'
 import { formatDateLocalInput } from '@/utils/format'
 import { useAutoRefresh } from '@/composables/useAutoRefresh'
 import { useColumnPreferenceKey } from '@/composables/useColumnPreferenceKey'
@@ -23,6 +26,11 @@ import '@/components/user/dashboard/userDashboard.css'
 export default function DashboardPage() {
   const { t } = useTranslation()
   const user = useViewedUser()
+  const groupBalancesQuery = useQuery({
+    queryKey: userQueryKey('group-balances'),
+    queryFn: () => redeemAPI.getGroupBalances(),
+  })
+  const groupBalances = groupBalancesQuery.data ?? []
   const simple = useAuthStore(state => state.isSimpleMode)
   const refreshActor = useAuthStore(state => state.refreshUser)
   const granularityOptions = [{ value: 'day', label: t('dashboard.day') }, { value: 'hour', label: t('dashboard.hour') }]
@@ -92,7 +100,7 @@ export default function DashboardPage() {
     onRefresh: async () => {
       const includeCharts = live.current.forceCharts || Date.now() - live.current.chartUpdatedAt >= 60000
       live.current.forceCharts = false
-      const results = await Promise.allSettled([loadStats(), loadRecent(), loadPlatformQuotas(), ...(includeCharts ? [loadCharts()] : [])])
+      const results = await Promise.allSettled([loadStats(), loadRecent(), loadPlatformQuotas(), groupBalancesQuery.refetch(), ...(includeCharts ? [loadCharts()] : [])])
       const failure = results.find(result => result.status === 'rejected')
       if (failure?.status === 'rejected') throw failure.reason
     },
@@ -136,7 +144,7 @@ export default function DashboardPage() {
         </div>
         {loading && !stats ? <div className="flex items-center justify-center py-10"><LoadingSpinner /></div>
           : stats ? <UserDashboardStats workspace section="overview" stats={stats} balance={user?.balance || 0} frozenBalance={user?.frozen_balance}
-            isSimple={simple} platformQuotas={platformQuotas} /> : null}
+            isSimple={simple} platformQuotas={platformQuotas} groupBalances={groupBalances} /> : null}
       </section>
       {stats && <>
         <section className="dashboard-section" data-testid="dashboard-charts-panel">

@@ -1,0 +1,21 @@
+/* Shared group-scoped balance list for Redeem, Profile and Dashboard. */
+.group-balance-list { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.group-balance-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.group-balance-grid--compact { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.group-balance-item { min-width: 0; padding: 12px 14px; }
+.group-balance-batch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius-tag);
+  padding: 2px 7px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--surface-text);
+  background-color: var(--surface-field);
+}
+@media (max-width: 639px) {
+  .group-balance-grid,
+  .group-balance-grid--compact { grid-template-columns: 1fr; }
+}

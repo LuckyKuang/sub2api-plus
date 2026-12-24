@@ -8,10 +8,10 @@
 }
 .redeem-top-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
 .redeem-top-row > .card { min-width: 0; border-radius: var(--surface-radius); }
-.redeem-balance { display: grid; grid-template-columns: 64px minmax(0, 1fr); column-gap: 20px; align-content: center; height: 100%; min-height: 200px; padding: 22px 24px; color: var(--surface-text); }
-.redeem-balance > div { grid-row: 1 / 4; align-self: center; margin: 0; }
-.redeem-balance > p { grid-column: 2; margin: 4px 0; }
-.redeem-group-balances { grid-column: 1 / -1; margin-top: 12px; }
+.redeem-balance { display: flex; flex-direction: column; justify-content: center; gap: 18px; height: 100%; min-height: 200px; padding: 22px 24px; color: var(--surface-text); }
+.redeem-balance-main { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.redeem-balance-icon { display: inline-flex; width: 56px; height: 56px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: var(--surface-radius-control); }
+.redeem-group-balances { border-top: 1px solid var(--surface-edge); padding-top: 14px; }
 .redeem-form-card { display: flex; align-items: center; }
 .redeem-form-card > div { width: 100%; padding: 24px 28px; }
 .redeem-guide-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }

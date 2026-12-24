@@ -6,13 +6,14 @@ import { adminSupportContext } from '@/utils/adminSupportContext'
 import ProfilePage from '../ProfilePage'
 import { renderUser, testSettings, testUser } from './helpers'
 
-const mocks = vi.hoisted(() => ({ profile: vi.fn(), update: vi.fn(), password: vi.fn(), totp: vi.fn() }))
+const mocks = vi.hoisted(() => ({ profile: vi.fn(), update: vi.fn(), password: vi.fn(), totp: vi.fn(), balances: vi.fn() }))
 vi.mock('@/api/user', () => ({ userAPI: { updateProfile: mocks.update, changePassword: mocks.password, getProfile: mocks.profile } }))
+vi.mock('@/api/redeem', () => ({ redeemAPI: { getGroupBalances: mocks.balances } }))
 vi.mock('@/api/totp', () => ({ totpAPI: { getStatus: mocks.totp } }))
 vi.mock('@/api/passkey', () => ({ passkeyAPI: { list: vi.fn(async () => []), isSupported: () => false } }))
 vi.mock('@/api/auth', async importOriginal => ({ ...(await importOriginal<typeof import('@/api/auth')>()), getCurrentUser: vi.fn(async () => ({ data: testUser })) }))
 beforeEach(() => {
-  vi.clearAllMocks(); mocks.profile.mockResolvedValue(testUser); mocks.update.mockResolvedValue(testUser); mocks.password.mockResolvedValue({ message: 'ok' }); mocks.totp.mockResolvedValue({ enabled: false, enabled_at: null, feature_enabled: true })
+  vi.clearAllMocks(); mocks.profile.mockResolvedValue(testUser); mocks.update.mockResolvedValue(testUser); mocks.password.mockResolvedValue({ message: 'ok' }); mocks.totp.mockResolvedValue({ enabled: false, enabled_at: null, feature_enabled: true }); mocks.balances.mockResolvedValue([])
   useAppStore.setState({ cachedPublicSettings: { ...testSettings, balance_low_notify_enabled: false, passkey_enabled: false } })
 })
 
@@ -68,5 +69,18 @@ describe('ProfilePage requirement scenarios', () => {
     expect(screen.getByTestId('profile-side-column')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Change Password' })).toBeInTheDocument()
     expect(screen.getByText('Two-Factor Authentication (2FA)')).toBeInTheDocument()
+  })
+
+  it('loads group balances and renders them in the profile overview', async () => {
+    mocks.balances.mockResolvedValue([{
+      group_id: 5,
+      group_name: 'GPT-5.2 旗舰池',
+      available_balance: 35.5,
+      grants: [{ available_balance: 35.5, expires_at: null }],
+    }])
+    await renderUser(<ProfilePage />)
+    expect(await screen.findByTestId('profile-group-balances')).toHaveTextContent('GPT-5.2 旗舰池')
+    expect(screen.getByTestId('profile-group-balances')).toHaveTextContent('$35.50')
+    expect(mocks.balances).toHaveBeenCalled()
   })
 })

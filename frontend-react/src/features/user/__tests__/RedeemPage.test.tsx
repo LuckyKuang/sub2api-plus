@@ -59,4 +59,22 @@ describe('RedeemPage requirement scenarios', () => {
     await u.type(input, 'CODE'); expect(input).toHaveValue(''); await u.click(screen.getByRole('button', { name: 'Redeem Code' }))
     expect(mocks.redeem).not.toHaveBeenCalled()
   })
+
+  it('renders group balances with permanent and expiring batches', async () => {
+    mocks.balances.mockResolvedValueOnce([{
+      group_id: 5,
+      group_name: 'GPT-5.2 旗舰池',
+      available_balance: 35.5,
+      grants: [
+        { available_balance: 10, expires_at: '2026-12-31T06:59:40Z' },
+        { available_balance: 25.5, expires_at: null },
+      ],
+    }])
+    await renderUser(<RedeemPage />)
+    const block = await screen.findByTestId('group-balance-list')
+    expect(block).toHaveTextContent('GPT-5.2 旗舰池')
+    expect(block).toHaveTextContent('$35.50')
+    expect(block).toHaveTextContent('$25.50')
+    expect(block).toHaveTextContent('Never expires')
+  })
 })

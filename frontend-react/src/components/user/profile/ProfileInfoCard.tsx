@@ -2,13 +2,16 @@
 // Ported 1:1 from ../../../../../../parity/tmp/ProfileInfoCard2.vue
 import { useSetup, computed, useI18n, cls, sty, vFor, withDefaults } from '@/lib/vueCompat'
 import type { User, UserAuthBindingStatus, UserAuthProvider, UserProfileSourceContext } from '@/types'
+import type { GroupBalanceSummary } from '@/api/redeem'
 import { Icon } from '@/components/common/Icon'
+import GroupBalanceList from '@/components/user/GroupBalanceList'
 import ProfileAvatarCard from './ProfileAvatarCard'
 import ProfileEditForm from './ProfileEditForm'
 import ProfileIdentityBindingsSection from './ProfileIdentityBindingsSection'
 
 interface Props {
   user: User | null
+  groupBalances?: GroupBalanceSummary[]
   linuxdoEnabled?: boolean
   dingtalkEnabled?: boolean
   oidcEnabled?: boolean
@@ -24,6 +27,7 @@ interface Props {
 
 export default function ProfileInfoCard2(rawProps: Props) {
   const props = withDefaults(rawProps, {
+  groupBalances: () => [],
   linuxdoEnabled: false,
   dingtalkEnabled: false,
   oidcEnabled: false,
@@ -254,6 +258,9 @@ export default function ProfileInfoCard2(rawProps: Props) {
                       </div>
                     </div>
                   </div>
+                  {props.groupBalances.length ? <div className="mt-6 border-t border-[var(--surface-edge)] pt-5" data-testid="profile-group-balances">
+                    <GroupBalanceList balances={props.groupBalances} compact />
+                  </div> : null}
                 </div>
               </section>
               <div className="space-y-6">

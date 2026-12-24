@@ -8,6 +8,7 @@ import { useSubscriptionStore } from '@/stores/subscriptions'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { formatDateTime } from '@/utils/format'
 import { Icon } from '@/components/common/Icon'
+import { GroupBalanceList } from '@/components/user/GroupBalanceList'
 import { cx } from '@/components/common/primitives'
 import { Pagination as ConsolePagination } from '@/components/common/Pagination'
 import { useSupportReadonly } from '@/composables/useSupportReadonly'
@@ -157,24 +158,17 @@ export default function RedeemPage() {
       {/* Current Balance Card */}
       <div className="card redeem-balance-card overflow-hidden">
         <div className="redeem-balance">
-          <div className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-lg surface-inset">
-            <Icon name="creditCard" size="xl" className="text-primary-600 dark:text-primary-400" />
+          <div className="redeem-balance-main">
+            <div className="redeem-balance-icon surface-inset">
+              <Icon name="creditCard" size="xl" className="text-primary-600 dark:text-primary-400" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-medium surface-muted">{t('redeem.currentBalance')}</p>
+              <p className="mt-1 text-4xl font-bold tabular-nums">${user?.balance?.toFixed(2) || '0.00'}</p>
+              <p className="mt-2 text-sm tabular-nums surface-muted">{t('redeem.concurrency')}: {user?.concurrency || 0} {t('redeem.requests')}</p>
+            </div>
           </div>
-          <p className="text-sm font-medium surface-muted">{t('redeem.currentBalance')}</p>
-          <p className="mt-2 text-4xl font-bold tabular-nums">${user?.balance?.toFixed(2) || '0.00'}</p>
-          <p className="mt-2 text-sm tabular-nums surface-muted">{t('redeem.concurrency')}: {user?.concurrency || 0} {t('redeem.requests')}</p>
-          {groupBalances.length > 0 && <div className="redeem-group-balances space-y-2 text-left">
-            <p className="text-sm font-medium surface-muted">{t('redeem.groupBalances')}</p>
-            {groupBalances.map(summary => <div key={summary.group_id} className="rounded-lg surface-inset p-3">
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="text-sm font-medium">{summary.group_name}</span>
-                <span className="text-sm font-semibold tabular-nums">${summary.available_balance.toFixed(2)}</span>
-              </div>
-              {summary.grants.map((batch, index) => <p key={index} className="mt-1 text-xs tabular-nums surface-muted">
-                ${batch.available_balance.toFixed(2)} · {batch.expires_at ? formatDateTime(batch.expires_at) : t('redeem.permanentBalance')}
-              </p>)}
-            </div>)}
-          </div>}
+          {groupBalances.length > 0 && <GroupBalanceList balances={groupBalances} className="redeem-group-balances" />}
         </div>
       </div>
 

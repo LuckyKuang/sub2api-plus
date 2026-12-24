@@ -5,9 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import RedeemView from '../RedeemView.vue'
 
-const { redeem, getHistory, refreshUser, fetchActiveSubscriptions, showError, showWarning, showSuccess } = vi.hoisted(() => ({
+const { redeem, getHistory, getGroupBalances, refreshUser, fetchActiveSubscriptions, showError, showWarning, showSuccess } = vi.hoisted(() => ({
   redeem: vi.fn(),
   getHistory: vi.fn(),
+  getGroupBalances: vi.fn(),
   refreshUser: vi.fn(),
   fetchActiveSubscriptions: vi.fn(),
   showError: vi.fn(),
@@ -16,7 +17,7 @@ const { redeem, getHistory, refreshUser, fetchActiveSubscriptions, showError, sh
 }))
 
 vi.mock('@/api', () => ({
-  redeemAPI: { redeem, getHistory, getGroupBalances: vi.fn().mockResolvedValue([]) },
+  redeemAPI: { redeem, getHistory, getGroupBalances },
   authAPI: { getPublicSettings: vi.fn().mockResolvedValue({}) },
 }))
 vi.mock('@/stores/auth', () => ({
@@ -49,6 +50,7 @@ describe('RedeemView refresh after redemption', () => {
     vi.clearAllMocks()
     redeem.mockResolvedValue({ type: 'balance', value: 20, message: 'Code applied' })
     getHistory.mockResolvedValue({ items: [], total: 0 })
+    getGroupBalances.mockResolvedValue([])
     refreshUser.mockResolvedValue({ balance: 30, concurrency: 2 })
     fetchActiveSubscriptions.mockResolvedValue([])
   })
@@ -87,8 +89,7 @@ describe('RedeemView refresh after redemption', () => {
     }
   )
 
-  it('pages on the server, changes size, and resets page and total after redeeming', async () => {
-    getHistory.mockResolvedValue({ items: [], total: 101 })
+  it('pages on the server, changes size, and resets page and total after redeeming', async () => {    getHistory.mockResolvedValue({ items: [], total: 101 })
     const wrapper = mount(RedeemView, {
       global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true } },
     })
@@ -255,6 +256,28 @@ describe('RedeemView refresh after redemption', () => {
     expect(showError).not.toHaveBeenCalled()
     expect(showSuccess).toHaveBeenCalledWith('redeem.codeRedeemSuccess')
     expect(getHistory).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
+  it('renders group balances with permanent and expiring batches', async () => {
+    getGroupBalances.mockResolvedValue([{
+      group_id: 5,
+      group_name: 'GPT-5.2 旗舰池',
+      available_balance: 35.5,
+      grants: [
+        { available_balance: 10, expires_at: '2026-12-31T06:59:40Z' },
+        { available_balance: 25.5, expires_at: null },
+      ],
+    }])
+    const wrapper = mount(RedeemView, {
+      global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true } },
+    })
+    await flushPromises()
+    const block = wrapper.get('[data-testid="group-balance-list"]')
+    expect(block.text()).toContain('GPT-5.2 旗舰池')
+    expect(block.text()).toContain('$35.50')
+    expect(block.text()).toContain('$25.50')
+    expect(block.text()).toContain('redeem.permanentBalance')
     wrapper.unmount()
   })
 })

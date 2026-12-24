@@ -4,6 +4,8 @@ import { usageMoney } from '@/utils/usageInspection'
 import { formatTokenShare, sumTokenBuckets } from '@/utils/tokenShare'
 import type { PlatformDashboardStats, UserDashboardStats as UserStatsType } from '@/api/usage'
 import type { PlatformQuotaItem } from '@/types'
+import type { GroupBalanceSummary } from '@/api/redeem'
+import { GroupBalanceList } from '@/components/user/GroupBalanceList'
 import './userDashboard.css'
 
 interface FusedPlatformCard {
@@ -64,7 +66,7 @@ const formatTokens = (t = 0) => t >= 1_000_000 ? `${(t / 1_000_000).toFixed(1)}M
 const formatDuration = (ms = 0) => ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${ms.toFixed(0)}ms`
 
 /** Port of components/user/dashboard/UserDashboardStats.vue. */
-export function UserDashboardStats({ section = 'all', workspace = false, stats, balance, frozenBalance, isSimple, platformQuotas }: {
+export function UserDashboardStats({ section = 'all', workspace = false, stats, balance, frozenBalance, isSimple, platformQuotas, groupBalances = [] }: {
   section?: Section
   workspace?: boolean
   stats: UserStatsType
@@ -72,6 +74,7 @@ export function UserDashboardStats({ section = 'all', workspace = false, stats, 
   frozenBalance?: number
   isSimple: boolean
   platformQuotas?: PlatformQuotaItem[] | null
+  groupBalances?: GroupBalanceSummary[]
 }) {
   const { t } = useTranslation()
   const showSummary = section === 'all' || section === 'summary' || section === 'overview'
@@ -154,6 +157,9 @@ export function UserDashboardStats({ section = 'all', workspace = false, stats, 
           <span>{t('dashboard.cache')}: {formatTokens(todayCacheTokens)}{share(todayTokenShare(todayCacheTokens))}</span>
         </div>
       </div>
+    </div>}
+    {showSummary && groupBalances.length > 0 && <div className="mt-3" data-testid="dashboard-group-balances">
+      <GroupBalanceList balances={groupBalances} compact />
     </div>}
     {showPerformance && <section className={section === 'overview' ? 'mt-3 border-t border-[var(--surface-edge)] pt-3' : 'card p-3.5 sm:p-4'}
       data-testid="dashboard-performance" aria-label={t('dashboard.performance')}>

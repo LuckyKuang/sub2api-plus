@@ -357,6 +357,16 @@ async function interceptAuditAPI(page: Page) {
     } else if (url.pathname === '/api/v1/user/aff') {
       data = { user_id: 9999, aff_code: 'AUDIT-INVITE', inviter_id: null, aff_count: 32, aff_quota: 12.5,
         aff_frozen_quota: 2.5, aff_history_quota: 30, effective_rebate_rate_percent: 10, invitees }
+    } else if (url.pathname === '/api/v1/redeem/group-balances') {
+      data = [
+        { group_id: 5, group_name: 'GPT-5.2 旗舰池', available_balance: 35.5, grants: [
+          { available_balance: 10, expires_at: '2026-12-31T06:59:40Z' },
+          { available_balance: 25.5, expires_at: null },
+        ] },
+        { group_id: 3, group_name: 'Claude Sonnet 4.5 官方池', available_balance: 5.25, grants: [
+          { available_balance: 5.25, expires_at: '2026-12-26T06:59:40Z' },
+        ] },
+      ]
     } else if (url.pathname === '/api/v1/subscriptions') data = subscriptions
     else if (url.pathname === '/api/v1/subscriptions/active' || url.pathname === '/api/v1/subscriptions/progress') data = []
     else if (url.pathname === '/api/v1/subscriptions/summary') data = { active_count: 0, subscriptions: [] }
@@ -478,6 +488,8 @@ for (const width of [1440, 2560]) {
     const root = page.locator('.redeem-workspace')
     const footer = page.locator('.redeem-history-pagination')
     await expect(page.getByText('Redeemed record 1', { exact: true })).toBeVisible()
+    await expect(page.locator('.redeem-group-balances [data-testid="group-balance-item"]')).toHaveCount(2)
+    expect(await page.locator('.redeem-balance-card').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
     await assertEqualPairAndFourGuides(page, '.redeem-top-row > .card', '.redeem-guide-grid > li')
     await assertFooterAtWorkspaceBottom(footer, root)
     await wheelBodyWithoutMovingFooter(page, page.locator('.redeem-history'), footer)

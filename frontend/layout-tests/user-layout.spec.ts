@@ -556,6 +556,15 @@ test('dashboard shows all sections, four permanent performance cards and complet
       { date: '2026-10-29', requests: 24, input_tokens: 20000, output_tokens: 4000, total_tokens: 24000, cost: 1, actual_cost: 0.8 },
     ] }
     else if (pathname === '/api/v1/user/platform-quotas') data = { platform_quotas: [] }
+    else if (pathname === '/api/v1/redeem/group-balances') data = [
+      { group_id: 5, group_name: 'GPT-5.2 旗舰池', available_balance: 35.5, grants: [
+        { available_balance: 10, expires_at: '2026-12-31T06:59:40Z' },
+        { available_balance: 25.5, expires_at: null },
+      ] },
+      { group_id: 3, group_name: 'Claude Sonnet 4.5 官方池', available_balance: 5.25, grants: [
+        { available_balance: 5.25, expires_at: '2026-12-26T06:59:40Z' },
+      ] },
+    ]
     await route.fulfill({ json: { code: 0, data } })
   })
   await page.setViewportSize({ width: 3072, height: 900 })
@@ -589,6 +598,8 @@ test('dashboard shows all sections, four permanent performance cards and complet
     await expect(performance.locator('summary,details')).toHaveCount(0)
     await expect(performance.getByTestId('performance-card')).toHaveCount(4)
     const overview = page.getByTestId('user-dashboard-overview')
+    await expect(page.getByTestId('dashboard-group-balances')).toBeVisible()
+    await expect(page.locator('[data-testid="dashboard-group-balances"] [data-testid="group-balance-item"]')).toHaveCount(2)
     const gap = await overview.evaluate(el => el.nextElementSibling!.getBoundingClientRect().top - el.getBoundingClientRect().bottom)
     expect(Math.abs(gap - 16)).toBeLessThanOrEqual(1)
     const model = page.getByTestId('user-model-distribution-name').filter({ hasText: longModel })

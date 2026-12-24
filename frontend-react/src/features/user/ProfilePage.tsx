@@ -1,7 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
 // Ported 1:1 from frontend/src/views/user/ProfileView.vue
 import { useSetup, ref, computed, onMounted, useI18n, cls } from '@/lib/vueCompat'
+import { useQuery } from '@tanstack/react-query'
 import { isWeChatWebOAuthEnabled } from '@/api/auth'
+import { redeemAPI } from '@/api/redeem'
+import { userQueryKey } from './hooks/useUserData'
 import { useAppStore } from '@/lib/vueCompatServices'
 import { useUserView as useAuthStore } from '@/lib/vueCompatServices'
 import ProfileInfoCard from '@/components/user/profile/ProfileInfoCard'
@@ -15,6 +18,11 @@ import './profilePage.css'
 
 export default function ProfilePage({ className }: { className?: string } = {}) {
   useSupportReadonlyDom()
+  const groupBalancesQuery = useQuery({
+    queryKey: userQueryKey('group-balances'),
+    queryFn: () => redeemAPI.getGroupBalances(),
+  })
+  const groupBalances = groupBalancesQuery.data ?? []
   const $s = useSetup(function useSetupState() {
 
 
@@ -75,6 +83,7 @@ export default function ProfilePage({ className }: { className?: string } = {}) 
     <>
       <div className={cls("space-y-6", className)} data-testid="profile-shell">
               <ProfileInfoCard user={user.value}
+                groupBalances={groupBalances}
                 linuxdoEnabled={linuxdoOAuthEnabled.value}
                 dingtalkEnabled={dingtalkOAuthEnabled.value}
                 oidcEnabled={oidcOAuthEnabled.value}

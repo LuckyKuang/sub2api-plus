@@ -95,6 +95,13 @@
             </div>
           </div>
         </div>
+        <div
+          v-if="groupBalances.length"
+          class="mt-6 border-t border-[var(--surface-edge)] pt-5"
+          data-testid="profile-group-balances"
+        >
+          <GroupBalanceList :balances="groupBalances" compact />
+        </div>
       </div>
     </section>
 
@@ -186,10 +193,13 @@ import Icon from '@/components/icons/Icon.vue'
 import ProfileAvatarCard from '@/components/user/profile/ProfileAvatarCard.vue'
 import ProfileEditForm from '@/components/user/profile/ProfileEditForm.vue'
 import ProfileIdentityBindingsSection from '@/components/user/profile/ProfileIdentityBindingsSection.vue'
+import GroupBalanceList from '@/components/user/GroupBalanceList.vue'
 import type { User, UserAuthBindingStatus, UserAuthProvider, UserProfileSourceContext } from '@/types'
+import type { GroupBalanceSummary } from '@/api/redeem'
 
 const props = withDefaults(defineProps<{
   user: User | null
+  groupBalances?: GroupBalanceSummary[]
   linuxdoEnabled?: boolean
   dingtalkEnabled?: boolean
   oidcEnabled?: boolean
@@ -198,6 +208,7 @@ const props = withDefaults(defineProps<{
   wechatOpenEnabled?: boolean
   wechatMpEnabled?: boolean
 }>(), {
+  groupBalances: () => [],
   linuxdoEnabled: false,
   dingtalkEnabled: false,
   oidcEnabled: false,

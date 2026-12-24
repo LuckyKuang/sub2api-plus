@@ -5,9 +5,10 @@ import { useAuthStore } from '@/stores/auth'
 import DashboardPage from '../DashboardPage'
 import { renderUser, testUser } from './helpers'
 
-const mocks = vi.hoisted(() => ({ stats: vi.fn(), trend: vi.fn(), models: vi.fn(), recent: vi.fn(), quotas: vi.fn() }))
+const mocks = vi.hoisted(() => ({ stats: vi.fn(), trend: vi.fn(), models: vi.fn(), recent: vi.fn(), quotas: vi.fn(), balances: vi.fn() }))
 vi.mock('@/api/usage', () => ({ usageAPI: { getDashboardStats: mocks.stats, getDashboardTrend: mocks.trend, getDashboardModels: mocks.models, getByDateRange: mocks.recent } }))
 vi.mock('@/api/user', () => ({ getMyPlatformQuotas: mocks.quotas }))
+vi.mock('@/api/redeem', () => ({ redeemAPI: { getGroupBalances: mocks.balances } }))
 vi.mock('react-chartjs-2', () => ({ Line: () => null, Doughnut: () => null, Bar: () => null }))
 vi.mock('chart.js', () => ({ Title: {}, ArcElement: {}, Chart: { register: vi.fn() }, CategoryScale: {}, LinearScale: {}, PointElement: {}, LineElement: {}, BarElement: {}, Tooltip: {}, Legend: {}, Filler: {} }))
 
@@ -20,6 +21,7 @@ beforeEach(() => {
   mocks.models.mockResolvedValue({ models: [] })
   mocks.recent.mockResolvedValue({ items: [] })
   mocks.quotas.mockResolvedValue({ platform_quotas: [] })
+  mocks.balances.mockResolvedValue([])
 })
 
 // The combined Vue menu exposes an independent enable button and interval
@@ -127,5 +129,18 @@ describe('Dashboard overview', () => {
     expect(mocks.stats).toHaveBeenCalledTimes(1)
     expect(mocks.trend).toHaveBeenCalledTimes(1)
     expect(mocks.quotas).toHaveBeenCalledTimes(1)
+  })
+
+  it('loads group balances and renders them in the overview', async () => {
+    mocks.balances.mockResolvedValue([{
+      group_id: 5,
+      group_name: 'GPT-5.2 旗舰池',
+      available_balance: 35.5,
+      grants: [{ available_balance: 35.5, expires_at: null }],
+    }])
+    await renderUser(<DashboardPage />)
+    expect(await screen.findByTestId('dashboard-group-balances')).toHaveTextContent('GPT-5.2 旗舰池')
+    expect(screen.getByTestId('dashboard-group-balances')).toHaveTextContent('$35.50')
+    expect(mocks.balances).toHaveBeenCalled()
   })
 })

@@ -5,14 +5,20 @@ import ProfileView from '@/views/user/ProfileView.vue'
 const {
   fetchPublicSettingsMock,
   refreshUserMock,
+  getGroupBalancesMock,
   authState
 } = vi.hoisted(() => ({
   fetchPublicSettingsMock: vi.fn(),
   refreshUserMock: vi.fn(),
+  getGroupBalancesMock: vi.fn(),
   authState: {
     user: null as Record<string, unknown> | null,
     refreshUser: vi.fn()
   }
+}))
+
+vi.mock('@/api/redeem', () => ({
+  redeemAPI: { getGroupBalances: getGroupBalancesMock }
 }))
 
 vi.mock('@/stores/auth', () => ({
@@ -43,7 +49,9 @@ describe('ProfileView', () => {
   beforeEach(() => {
     refreshUserMock.mockReset()
     fetchPublicSettingsMock.mockReset()
+    getGroupBalancesMock.mockReset()
     refreshUserMock.mockResolvedValue(undefined)
+    getGroupBalancesMock.mockResolvedValue([])
     authState.refreshUser = refreshUserMock
     authState.user = {
       id: 1,
@@ -95,5 +103,33 @@ describe('ProfileView', () => {
     expect(wrapper.get('[data-testid="profile-shell"]').html()).toContain('profile-info-card')
     expect(wrapper.get('[data-testid="profile-shell"]').html()).toContain('profile-password-form')
     expect(wrapper.get('[data-testid="profile-shell"]').html()).toContain('profile-totp-card')
+  })
+
+  it('loads group balances and passes them to the profile overview', async () => {
+    const balances = [{
+      group_id: 5,
+      group_name: 'GPT-5.2 旗舰池',
+      available_balance: 35.5,
+      grants: [{ available_balance: 35.5, expires_at: null }]
+    }]
+    getGroupBalancesMock.mockResolvedValue(balances)
+    const wrapper = mount(ProfileView, {
+      global: {
+        stubs: {
+          AppLayout: { template: '<div><slot /></div>' },
+          ProfileInfoCard: { props: ['groupBalances'], template: '<div data-testid="profile-info-card">{{ groupBalances.length }}</div>' },
+          ProfileBalanceNotifyCard: true,
+          ProfilePasswordForm: true,
+          ProfileTotpCard: true,
+          ProfilePasskeyCard: true,
+          Icon: true
+        }
+      }
+    })
+
+    await flushPromises()
+
+    expect(getGroupBalancesMock).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('[data-testid="profile-info-card"]').text()).toBe('1')
   })
 })

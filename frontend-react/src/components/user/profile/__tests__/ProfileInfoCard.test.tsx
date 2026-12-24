@@ -95,4 +95,24 @@ describe('ProfileInfoCard', () => {
     expect(screen.getByTestId('profile-basics-panel')).toBeInTheDocument()
     expect(screen.getByTestId('profile-auth-bindings-panel')).toBeInTheDocument()
   })
+
+  it('shows group-scoped balances with each batch expiry in the overview hero', () => {
+    render(<ProfileInfoCard user={createUser()} groupBalances={[
+      {
+        group_id: 5,
+        group_name: 'GPT-5.2 旗舰池',
+        available_balance: 35.5,
+        grants: [
+          { available_balance: 10, expires_at: '2026-12-31T06:59:40Z' },
+          { available_balance: 25.5, expires_at: null },
+        ],
+      },
+    ]} />)
+    const section = screen.getByTestId('profile-group-balances')
+    expect(section).toHaveTextContent('GPT-5.2 旗舰池')
+    expect(section).toHaveTextContent('$35.50')
+    expect(section).toHaveTextContent('$10.00')
+    expect(section).toHaveTextContent('$25.50')
+    expect(section).toHaveTextContent('redeem.permanentBalance')
+  })
 })

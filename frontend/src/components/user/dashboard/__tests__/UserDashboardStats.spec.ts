@@ -231,4 +231,33 @@ describe('UserDashboardStats 按平台拆分', () => {
     const w = mountStats(makeStats({ by_platform: [usage('openai', 1)] }), null, true)
     expect(w.html()).not.toContain('dashboard.platformBreakdown')
   })
+
+  it('renders group balances in the overview section only', () => {
+    const groupBalances = [{
+      group_id: 5,
+      group_name: 'GPT-5.2 旗舰池',
+      available_balance: 35.5,
+      grants: [
+        { available_balance: 10, expires_at: '2026-12-31T06:59:40Z' },
+        { available_balance: 25.5, expires_at: null },
+      ],
+    }]
+    const overview = mount(UserDashboardStats, {
+      props: { stats: makeStats(), balance: 0, isSimple: false, section: 'overview', groupBalances },
+      global: { stubs: { Icon: true } },
+    })
+    const block = overview.get('[data-testid="dashboard-group-balances"]')
+    expect(block.text()).toContain('GPT-5.2 旗舰池')
+    expect(block.text()).toContain('$35.50')
+    expect(block.text()).toContain('$25.50')
+    expect(block.text()).toContain('redeem.permanentBalance')
+    overview.unmount()
+
+    const platforms = mount(UserDashboardStats, {
+      props: { stats: makeStats(), balance: 0, isSimple: false, section: 'platforms', groupBalances },
+      global: { stubs: { Icon: true } },
+    })
+    expect(platforms.find('[data-testid="dashboard-group-balances"]').exists()).toBe(false)
+    platforms.unmount()
+  })
 })

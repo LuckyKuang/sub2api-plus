@@ -128,6 +128,29 @@ describe('UserDashboardStats platform parity', () => {
     expect(screen.queryByText('Per-platform Breakdown')).not.toBeInTheDocument()
     expect(platforms(view.container)).toEqual([])
   })
+
+  it('renders group balances in the overview section only', async () => {
+    const groupBalances = [{
+      group_id: 5,
+      group_name: 'GPT-5.2 旗舰池',
+      available_balance: 35.5,
+      grants: [
+        { available_balance: 10, expires_at: '2026-12-31T06:59:40Z' },
+        { available_balance: 25.5, expires_at: null },
+      ],
+    }]
+    const overview = await renderUser(<UserDashboardStats stats={stats()} balance={0} isSimple={false} section="overview" groupBalances={groupBalances} />)
+    const block = screen.getByTestId('dashboard-group-balances')
+    expect(block).toHaveTextContent('GPT-5.2 旗舰池')
+    expect(block).toHaveTextContent('$35.50')
+    expect(block).toHaveTextContent('$25.50')
+    expect(block).toHaveTextContent('Never expires')
+    overview.unmount()
+
+    const section = await renderUser(<UserDashboardStats stats={stats()} balance={0} isSimple={false} section="platforms" groupBalances={groupBalances} />)
+    expect(screen.queryByTestId('dashboard-group-balances')).not.toBeInTheDocument()
+    section.unmount()
+  })
 })
 
 function withinText(element: HTMLElement, text: string) {
