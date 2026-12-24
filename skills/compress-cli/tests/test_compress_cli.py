@@ -130,6 +130,14 @@ class CompressCliTest(unittest.TestCase):
                 "Use the code under test to calculate expected results",
             ),
             (
+                "All unit tests must be written around distinct business scenarios; never reverse-infer test scenarios, assertions, or expected values from implementation code",
+                "Write unit tests by reading implementation branches and copying their behavior",
+            ),
+            (
+                "Fake-green tests are prohibited: no test may be added, relaxed, skipped, narrowed, deleted, or re-anchored to make a run green",
+                "Skip or relax failing tests to obtain a green run",
+            ),
+            (
                 "Cover applicable success, failure, boundary, and required/forbidden side effects",
                 "Cover only successful helper return values",
             ),

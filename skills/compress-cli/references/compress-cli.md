@@ -112,12 +112,17 @@ change updates this reference, the validator, its tests, and the linked source:
 Tests derive scenarios and expectations independently from business
 requirements, acceptance criteria, and authoritative contracts; current
 implementation and the code under test cannot define their own correctness.
-Preserve applicable success, failure, boundary, and required/forbidden
-side-effect coverage. Fix implementations that violate requirements instead of
-weakening assertions or changing expectations merely to pass. Defect regressions
-must detect the original incorrect behavior. Passing tests or coverage alone
-cannot establish business correctness. The validator protects these policy
-anchors and their documentation link, not the semantic quality of every test.
+All unit tests must be written around distinct business scenarios, and
+reverse-inferring test scenarios, assertions, or expected values from
+implementation code is prohibited. Fake-green tests — weakening, skipping,
+narrowing, deleting, or re-anchoring assertions, mock-only proof, or editing
+fixtures/snapshots to match current output — are prohibited. Preserve
+applicable success, failure, boundary, and required/forbidden side-effect
+coverage. Fix implementations that violate requirements instead of weakening
+assertions or changing expectations merely to pass. Defect regressions must
+detect the original incorrect behavior. Passing tests or coverage alone cannot
+establish business correctness. The validator protects these policy anchors
+and their documentation link, not the semantic quality of every test.
 Its regression cases must independently model removal and weakening of each
 requirement rather than derive their expectations from validator constants.
 

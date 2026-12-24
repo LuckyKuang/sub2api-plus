@@ -71,11 +71,13 @@ their focused checks in the platform validation container as described below.
 ## Requirement-based Test Design
 
 This is a mandatory repository-wide contract for unit, integration, UI, and
-tooling tests. Derive test scenarios and expected results independently from
+tooling tests. All unit tests must be written around distinct business
+scenarios. Derive test scenarios and expected results independently from
 actual business requirements, acceptance criteria, and authoritative contracts.
 Reading implementation code to find entrypoints, dependencies, and test setup
-is allowed; treating its current output or branches as the definition of correct
-behavior is not.
+is allowed; reverse-inferring test scenarios, assertions, or expected values
+from implementation code, or treating its current output or branches as the
+definition of correct behavior, is strictly prohibited.
 
 It applies to every new test, and to every test added or modified alongside a
 defect fix. Enumerate the scenarios of that specific behavior or defect first —
@@ -111,14 +113,16 @@ For each changed behavior:
    or by restoring the specific defect in isolation; otherwise document the
    limitation and the evidence used. A failure caused only by a missing symbol
    or broken setup does not demonstrate detection of the business defect.
-6. Never make a test pass by editing the test instead of the behavior. These are
-   fake passes, not evidence:
+6. Fake-green results are prohibited. Never make a test pass by editing the
+   test instead of the behavior. These are fake passes, not evidence:
    - asserting mock interactions, or a mock's own return values, where the
      requirement is about observable behavior;
    - asserting only that an error is nil, a slice is non-empty, or a call
      happened;
    - deriving the expected value by running the code under test or copying its
      algorithm into the assertion;
+   - reverse-inferring test scenarios, assertions, or expected values from
+     implementation code;
    - skipping, narrowing with `-run`, deleting cases, or refreshing snapshots
      without an owning requirement change;
    - editing fixtures or expected values until they match current output.
