@@ -1050,6 +1050,7 @@ export default {
     groupBalances: '分组余额',
     groupBalanceAdded: '分组余额到账',
     balanceExpiresAt: '余额到期时间',
+    expiresAtLabel: '到期时间：',
     permanentBalance: '永久有效',
     pleaseEnterCode: '请输入兑换码'
   },

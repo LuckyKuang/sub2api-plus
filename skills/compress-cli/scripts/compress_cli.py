@@ -134,9 +134,11 @@ PROTECTED_FRAGMENTS = {
     ),
     "Test Design": (
         "Derive test scenarios and expected results independently from business requirements, acceptance criteria, and authoritative contracts",
+        "All unit tests must be written around distinct business scenarios; never reverse-infer test scenarios, assertions, or expected values from implementation code",
         "Do not infer correctness from current implementation or compute expected results with the code under test",
         "Cover applicable success, failure, boundary, and required/forbidden side effects",
         "When implementation conflicts with requirements, fix the implementation; never weaken assertions or change expectations merely to make tests pass",
+        "Fake-green tests are prohibited: no test may be added, relaxed, skipped, narrowed, deleted, or re-anchored to make a run green",
         "Defect regressions must detect the original incorrect behavior",
         "Passing tests or coverage percentages alone do not establish business correctness",
         "Follow CONTRIBUTING.md#requirement-based-test-design",

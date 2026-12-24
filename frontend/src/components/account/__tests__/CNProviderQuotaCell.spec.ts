@@ -287,4 +287,124 @@ describe('CNProviderQuotaCell', () => {
     expect(wrapper.findAllComponents(UsageProgressBar)[0].props('utilization')).toBe(91)
     expect(wrapper.get('[data-test="cn-provider-quota-probe"]').attributes('disabled')).toBeUndefined()
   })
+
+  it('auto-probes a missing or stale snapshot once, debounces remounts per account, and ignores duplicate calls while loading', async () => {
+    let resolveProbe!: (value: unknown) => void
+    queryQuota.mockReturnValueOnce(new Promise(resolve => { resolveProbe = resolve }))
+    const missing = { ...account, id: 5101, extra: {} } as Account
+    const wrapper = mount(CNProviderQuotaCell, { props: { account: missing } })
+    expect(queryQuota).toHaveBeenCalledTimes(1)
+    expect(queryQuota).toHaveBeenCalledWith(5101)
+    // A second invocation while the first is in flight must not query upstream twice.
+    await (wrapper.vm as any).handleProbe()
+    expect(queryQuota).toHaveBeenCalledTimes(1)
+    resolveProbe({ success: true, tiers: [{ window: '5h', used_percent: 35 }] })
+    await flushPromises()
+    expect(wrapper.text()).toContain('35%')
+    wrapper.unmount()
+
+    // Same row re-mounted within the debounce window (pagination/filter refresh) skips the probe.
+    const remount = mount(CNProviderQuotaCell, { props: { account: missing } })
+    await flushPromises()
+    expect(queryQuota).toHaveBeenCalledTimes(1)
+    remount.unmount()
+
+    // An invalid timestamp is also treated as stale, but a different account is not debounced.
+    queryQuota.mockResolvedValueOnce({ success: true, tiers: [{ window: 'weekly', used_percent: 66 }] })
+    const invalid = mount(CNProviderQuotaCell, { props: { account: {
+      ...account,
+      id: 5102,
+      extra: { zhipu_usage_updated_at: 'not-a-date', zhipu_weekly_used_percent: 12 }
+    } } })
+    await flushPromises()
+    expect(queryQuota).toHaveBeenCalledTimes(2)
+    expect(queryQuota).toHaveBeenLastCalledWith(5102)
+    expect(invalid.findAllComponents(UsageProgressBar)[0].props('utilization')).toBe(66)
+    invalid.unmount()
+
+    const stale = mount(CNProviderQuotaCell, { props: { account: {
+      ...account,
+      id: 5103,
+      extra: { zhipu_usage_updated_at: '2020-01-01T00:00:00Z', zhipu_5h_used_percent: 12 }
+    } } })
+    await flushPromises()
+    expect(queryQuota).toHaveBeenCalledTimes(3)
+    expect(queryQuota).toHaveBeenLastCalledWith(5103)
+    stale.unmount()
+  })
+
+  it.each([
+    [{ reason: 'reason refused' }, 'reason refused'],
+    [{ response: { data: { message: 'nested message' } } }, 'nested message'],
+    [{ response: { data: { error: 'nested error' } } }, 'nested error'],
+    [{}, 'common.error']
+  ])('surfaces probe failure metadata %j', async (failure, expected) => {
+    const wrapper = mount(CNProviderQuotaCell, { props: { account } })
+    queryQuota.mockRejectedValueOnce(failure)
+    await wrapper.get('[data-test="cn-provider-quota-probe"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain(expected)
+    // Failed probes retain the snapshot bars.
+    expect(wrapper.findAllComponents(UsageProgressBar)).toHaveLength(2)
+    wrapper.unmount()
+  })
+
+  it('uses the generic error for an empty failed result and truncates long error messages', async () => {
+    const wrapper = mount(CNProviderQuotaCell, { props: { account } })
+    queryQuota.mockResolvedValueOnce({ success: false, error: '' })
+    await wrapper.get('[data-test="cn-provider-quota-probe"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('common.error')
+    expect(wrapper.text()).not.toContain('...')
+
+    const longError = 'x'.repeat(90)
+    const second = mount(CNProviderQuotaCell, { props: { account: { ...account, id: 5104 } } })
+    queryQuota.mockRejectedValueOnce(new Error(longError))
+    await second.get('[data-test="cn-provider-quota-probe"]').trigger('click')
+    await flushPromises()
+    expect(second.text()).toContain(`${'x'.repeat(80)}...`)
+    expect(second.text()).not.toContain(longError)
+    wrapper.unmount()
+    second.unmount()
+  })
+
+  it('labels monthly windows per platform and renders StepFun plan expiry and credit amounts without a percentage', async () => {
+    const kimi = mount(CNProviderQuotaCell, { props: { account: {
+      ...account,
+      id: 5105,
+      platform: 'kimi',
+      extra: {
+        kimi_usage_updated_at: new Date().toISOString(),
+        kimi_monthly_used_percent: 20,
+        kimi_monthly_code_used_percent: 30
+      }
+    } } })
+    const kimiLabels = kimi.findAllComponents(UsageProgressBar).map(bar => bar.props('label'))
+    expect(kimiLabels).toEqual([
+      'admin.accounts.cnProviders.windowMonthlyTotal',
+      'admin.accounts.cnProviders.windowMonthlyCode'
+    ])
+    kimi.unmount()
+
+    const stepfun = mount(CNProviderQuotaCell, { props: { account: {
+      ...stepAccount,
+      id: 5106,
+      type: 'apikey',
+      credentials: { base_url: 'https://api.stepfun.com/step_plan/v1', stepfun_usage_query: 'auto' },
+      extra: {
+        stepfun_usage_updated_at: new Date().toISOString(),
+        stepfun_plan_usage: {
+          family: 'token',
+          quota_state: 'known',
+          name: 'Token Plus',
+          expires_at_ms: 1793600000000,
+          credits: [{ type: 'topup', remaining: '1000', total: '2000' }]
+        }
+      }
+    } } })
+    expect(stepfun.text()).toContain('admin.accounts.cnProviders.stepfun.expiresAt')
+    expect(stepfun.text()).toContain('admin.accounts.cnProviders.stepfun.creditAmounts')
+    expect(stepfun.text()).not.toContain('admin.accounts.cnProviders.stepfun.usedPercent')
+    stepfun.unmount()
+  })
 })

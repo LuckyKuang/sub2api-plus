@@ -323,6 +323,7 @@ type APIKeyService struct {
 	cache                     APIKeyCache
 	rateLimitCacheInvalid     RateLimitCacheInvalidator // optional: invalidate Redis rate limit cache
 	concurrencyService        *ConcurrencyService
+	billingCacheService       *BillingCacheService
 	cfg                       *config.Config
 	authCacheL1               *ristretto.Cache
 	authNegativeCacheL1       *ristretto.Cache
@@ -399,6 +400,19 @@ func (s *APIKeyService) SetRateLimitCacheInvalidator(inv RateLimitCacheInvalidat
 
 func (s *APIKeyService) SetConcurrencyService(concurrencyService *ConcurrencyService) {
 	s.concurrencyService = concurrencyService
+}
+
+// SetBillingCacheService sets the billing service used for group-balance eligibility checks.
+func (s *APIKeyService) SetBillingCacheService(billingCacheService *BillingCacheService) {
+	s.billingCacheService = billingCacheService
+}
+
+// HasUsableGroupBalance reports whether the user has a usable group balance for the group.
+func (s *APIKeyService) HasUsableGroupBalance(ctx context.Context, userID int64, group *Group) bool {
+	if s == nil || s.billingCacheService == nil {
+		return false
+	}
+	return s.billingCacheService.GroupBalanceEligible(ctx, userID, group)
 }
 
 func (s *APIKeyService) compileAPIKeyIPRules(apiKey *APIKey) {

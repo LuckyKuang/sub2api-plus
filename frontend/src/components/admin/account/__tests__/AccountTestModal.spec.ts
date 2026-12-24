@@ -305,4 +305,209 @@ describe('AccountTestModal', () => {
     expect(global.fetch).not.toHaveBeenCalled()
     wrapper.unmount()
   })
+
+  it('selects Grok modes, validates media uploads, and sends mode-specific payloads', async () => {
+    const successResponse = () => createStreamResponse([
+      'data: {"type":"test_start","model":"grok-4.5"}\n',
+      'data: {"type":"test_complete","success":true}\n'
+    ])
+    let readerMode: 'ok' | 'error' = 'ok'
+    class MockFileReader {
+      result: string | null = null
+      onload: (() => void) | null = null
+      onerror: (() => void) | null = null
+      readAsDataURL() {
+        if (readerMode === 'error') this.onerror?.()
+        else {
+          this.result = 'data:image/png;base64,QUJD'
+          this.onload?.()
+        }
+      }
+    }
+    vi.stubGlobal('FileReader', MockFileReader)
+    getAvailableModels.mockResolvedValue([
+      { id: 'grok-4.5', display_name: 'Grok 4.5' },
+      { id: 'grok-imagine', display_name: 'Grok Imagine' },
+      { id: 'grok-imagine-video', display_name: 'Grok Video' },
+    ])
+    global.fetch = vi.fn().mockImplementation(() => Promise.resolve(successResponse())) as any
+    try {
+      const wrapper = mountModal({ id: 13, name: 'Grok', platform: 'grok', type: 'oauth', status: 'active' })
+      await wrapper.setProps({ show: true })
+      await flushPromises()
+      const startButton = () => wrapper.findAll('button')
+        .find(button => button.text().includes('admin.accounts.startTest') || button.text().includes('admin.accounts.retry'))!
+      const selectMode = async (mode: string) => {
+        await wrapper.findAll('button.model-option').find(button => button.text() === `admin.accounts.grok.testMode${mode}`)!.trigger('click')
+        await flushPromises()
+      }
+      const setFile = async (selector: string, files: unknown[]) => {
+        const input = wrapper.get(selector)
+        Object.defineProperty(input.element, 'files', { configurable: true, value: files })
+        await input.trigger('change')
+        await flushPromises()
+      }
+      const file = (name: string, type: string, size: number) => ({ name, type, size } as unknown as File)
+
+      await selectMode('Image')
+      expect(wrapper.get('textarea.textarea-stub').element.value)
+        .toBe('Generate a cute orange cat astronaut sticker on a clean pastel background.')
+      expect(wrapper.find('input[type="file"]').exists()).toBe(true)
+      await setFile('input[type="file"]', [])
+      await wrapper.get('textarea.textarea-stub').setValue('draw a cat')
+      await setFile('input[type="file"]', [file('cat.png', 'image/png', 100)])
+      expect(wrapper.find('img[src^="data:image/png"]').exists()).toBe(true)
+      await startButton().trigger('click')
+      await flushPromises()
+      expect(JSON.parse(vi.mocked(global.fetch).mock.calls.at(-1)![1]!.body as string)).toEqual({
+        model_id: 'grok-imagine',
+        prompt: 'draw a cat',
+        mode: 'image',
+        image_data_url: 'data:image/png;base64,QUJD'
+      })
+
+      await setFile('input[type="file"]', [file('big.png', 'image/png', 6 * 1024 * 1024 + 1)])
+      expect(wrapper.text()).toContain('admin.accounts.grok.mediaTooLarge')
+      expect((wrapper.vm as any).status).toBe('error')
+
+      await selectMode('Video')
+      expect(wrapper.get('textarea.textarea-stub').element.value).toBe('admin.accounts.videoPromptDefault')
+      expect(wrapper.text()).toContain('admin.accounts.grok.videoFirstFrameLabel')
+      await wrapper.get('textarea.textarea-stub').setValue('animate')
+      await setFile('input[type="file"]', [file('frame.png', 'image/png', 100)])
+      await startButton().trigger('click')
+      await flushPromises()
+      expect(JSON.parse(vi.mocked(global.fetch).mock.calls.at(-1)![1]!.body as string)).toEqual({
+        model_id: 'grok-imagine-video',
+        prompt: 'animate',
+        mode: 'video',
+        image_data_url: 'data:image/png;base64,QUJD'
+      })
+
+      await selectMode('Search')
+      expect(wrapper.get('textarea.textarea-stub').element.value).toBe('admin.accounts.grok.searchQueryDefault')
+      expect(wrapper.findAll('button.model-option').some(button => button.text() === 'grok-4.5')).toBe(false)
+      await wrapper.get('textarea.textarea-stub').setValue('latest news')
+      await startButton().trigger('click')
+      await flushPromises()
+      expect(JSON.parse(vi.mocked(global.fetch).mock.calls.at(-1)![1]!.body as string)).toEqual({
+        model_id: '',
+        prompt: 'latest news',
+        mode: 'search'
+      })
+
+      await selectMode('STT')
+      expect(wrapper.find('textarea.textarea-stub').exists()).toBe(false)
+      expect(wrapper.text()).toContain('admin.accounts.grok.sttTestHint')
+      readerMode = 'error'
+      await setFile('input[type="file"][accept^="audio"]', [file('voice.wav', 'audio/wav', 100)])
+      expect(wrapper.text()).toContain('admin.accounts.grok.fileReadFailed')
+      readerMode = 'ok'
+      await setFile('input[type="file"][accept^="audio"]', [file('voice.wav', 'audio/wav', 100)])
+      expect((wrapper.vm as any).uploadAudioName).toBe('voice.wav')
+      await startButton().trigger('click')
+      await flushPromises()
+      expect(JSON.parse(vi.mocked(global.fetch).mock.calls.at(-1)![1]!.body as string)).toEqual({
+        model_id: '',
+        prompt: '',
+        mode: 'stt',
+        audio_data_url: 'data:image/png;base64,QUJD'
+      })
+
+      await selectMode('Realtime')
+      expect(wrapper.text()).toContain('admin.accounts.grok.realtimeTestHint')
+      expect((wrapper.vm as any).canStartTest).toBe(true)
+      await startButton().trigger('click')
+      await flushPromises()
+      expect(JSON.parse(vi.mocked(global.fetch).mock.calls.at(-1)![1]!.body as string)).toEqual({
+        model_id: '',
+        prompt: '',
+        mode: 'realtime'
+      })
+      wrapper.unmount()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('handles media SSE events, failures, copy output, lightbox, and abort guards', async () => {
+    const encoder = new TextEncoder()
+    const chunks = [
+      encoder.encode('data: {"type":"test_start","model":"gpt-5.4"}\n'),
+      encoder.encode('data: {invalid json\n'),
+      encoder.encode('data: {"type":"content","text":"streamed answer"}\n'),
+      encoder.encode('data: {"type":"audio","audio_url":"https://media.example/a.mp3","mime_type":"audio/mpeg"}\n'),
+      encoder.encode('data: {"type":"video","video_url":"https://media.example/v.mp4","mime_type":"video/mp4"}\n'),
+      encoder.encode('data: {"type":"image","image_url":"data:image/png;base64,AA==","mime_type":"image/png"}\n'),
+      encoder.encode('data: {"type":"status","text":"checking"}\n'),
+      encoder.encode('data: {"type":"test_complete","success":false,"error":"provider failed"}\n'),
+    ]
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      body: {
+        getReader: () => ({
+          read: vi.fn().mockImplementation(() => Promise.resolve(
+            chunks.length > 0 ? { done: false, value: chunks.shift() } : { done: true, value: undefined }
+          ))
+        })
+      }
+    } as any)
+    expectConsoleDiagnostic('error', 'Failed to parse SSE event:')
+    const wrapper = mountModal({ id: 42, name: 'OpenAI OAuth', platform: 'openai', type: 'oauth', status: 'active' })
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+    await wrapper.findAll('button').find(button => button.text().includes('admin.accounts.startTest'))!.trigger('click')
+    await flushPromises()
+
+    expect((wrapper.vm as any).generatedAudios).toEqual([{ url: 'https://media.example/a.mp3', mimeType: 'audio/mpeg' }])
+    expect((wrapper.vm as any).generatedVideos).toEqual([{ url: 'https://media.example/v.mp4', mimeType: 'video/mp4' }])
+    expect((wrapper.vm as any).generatedImages).toEqual([{ url: 'data:image/png;base64,AA==', mimeType: 'image/png' }])
+    expect((wrapper.vm as any).streamingContent).toBe('')
+    expect((wrapper.vm as any).status).toBe('error')
+    expect(wrapper.text()).toContain('provider failed')
+    expect(wrapper.text()).toContain('streamed answer')
+    expect(wrapper.find('audio').attributes('src')).toBe('https://media.example/a.mp3')
+    expect(wrapper.find('video').attributes('src')).toBe('https://media.example/v.mp4')
+
+    await wrapper.get('button[title="admin.accounts.copyOutput"]').trigger('click')
+    expect(copyToClipboard).toHaveBeenCalledWith(expect.stringContaining('streamed answer'), 'admin.accounts.outputCopied')
+
+    const image = wrapper.get('img[alt="test-image-1"]')
+    image.element.parentElement!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await flushPromises()
+    const lightbox = document.body.querySelector('img[alt="admin.accounts.imageLightboxAlt"]')
+    expect(lightbox).toBeTruthy()
+    lightbox!.parentElement!.querySelector('button')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await flushPromises()
+    expect((wrapper.vm as any).previewImageUrl).toBe('')
+
+    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500 } as any)
+    await (wrapper.vm as any).startTest()
+    await flushPromises()
+    expect(wrapper.text()).toContain('HTTP error! status: 500')
+
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, body: null } as any)
+    await (wrapper.vm as any).startTest()
+    await flushPromises()
+    expect(wrapper.text()).toContain('admin.accounts.grok.noResponseBody')
+
+    global.fetch = vi.fn().mockRejectedValue(new DOMException('Aborted', 'AbortError'))
+    await (wrapper.vm as any).startTest()
+    await flushPromises()
+    expect((wrapper.vm as any).status).toBe('idle')
+
+    global.fetch = vi.fn().mockResolvedValue(createStreamResponse([
+      'data: {"type":"content","text":"partial"}\n',
+      'data: {"type":"error"}\n'
+    ])) as any
+    await (wrapper.vm as any).startTest()
+    await flushPromises()
+    expect((wrapper.vm as any).status).toBe('error')
+    expect((wrapper.vm as any).errorMessage).toBe('common.unknownError')
+
+    const before = wrapper.emitted('close')?.length ?? 0
+    await wrapper.findAll('button').find(button => button.text() === 'common.close')!.trigger('click')
+    expect(wrapper.emitted('close')).toHaveLength(before + 1)
+    wrapper.unmount()
+  })
 })

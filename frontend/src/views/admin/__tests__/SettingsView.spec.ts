@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { defineComponent, h, ref } from "vue";
+import { defineComponent, h, nextTick, ref } from "vue";
 import { flushPromises, mount, RouterLinkStub } from "@vue/test-utils";
 
 import enCommon from "@/i18n/locales/en/common";
@@ -8,14 +8,23 @@ import zhCommon from "@/i18n/locales/zh/common";
 import zhSettings from "@/i18n/locales/zh/admin/settings";
 import TotpStepUpDialog from "@/components/auth/TotpStepUpDialog.vue";
 import SettingsView from "../SettingsView.vue";
+import { adminAPI } from "@/api";
 import PlatformPricingFallbackSettings from "../settings/PlatformPricingFallbackSettings.vue";
 import { identityPresets, type OutboundIdentityView } from "@/api/admin/outboundIdentity";
 import { identityPolicyFixture } from "@/components/account/__tests__/identityPolicyFixture";
 import { cssPixels, installAppStyles } from "@/__tests__/appStyles";
 
 import { useApiReadFixtures } from "@/__tests__/apiReadFixtures";
+import { expectConsoleDiagnostic } from "@/__tests__/networkGuard";
 
-useApiReadFixtures({ "/admin/affiliates/users": { items: [], total: 0 } });
+useApiReadFixtures({
+  "/admin/affiliates/users": { items: [], total: 0 },
+  "/admin/usage/search-users": [],
+  "/admin/users/1?include_deleted=true": { id: 1, email: "user1@example.test", username: "User 1", role: "user", status: "active" },
+  "/admin/users/2?include_deleted=true": { id: 2, email: "user2@example.test", username: "User 2", role: "user", status: "active" },
+  "/admin/users/3?include_deleted=true": { id: 3, email: "user3@example.test", username: "User 3", role: "user", status: "active" },
+  "/admin/users/7?include_deleted=true": { id: 7, email: "user7@example.test", username: "User 7", role: "user", status: "active" },
+});
 
 // Runtime detection and installation have their own component suite. These
 // settings workflow tests must not call the local runtime management API.
@@ -73,14 +82,22 @@ const {
   getWebSearchEmulationConfig,
   updateWebSearchEmulationConfig,
   getAdminApiKey,
+  regenerateAdminApiKey,
+  deleteAdminApiKey,
+  testSmtpConnection,
+  sendTestEmail,
   getOverloadCooldownSettings,
+  updateOverloadCooldownSettings,
   getRateLimit429CooldownSettings,
   updateRateLimit429CooldownSettings,
   getPanelRateLimitSettings,
   updatePanelRateLimitSettings,
   getStreamTimeoutSettings,
+  updateStreamTimeoutSettings,
   getRectifierSettings,
+  updateRectifierSettings,
   getBetaPolicySettings,
+  updateBetaPolicySettings,
   getOllamaCloudUsageSettings,
   updateOllamaCloudUsageSettings,
   getGroups,
@@ -94,13 +111,23 @@ const {
   adminSettingsFetch,
   showError,
   showSuccess,
+  listAffiliateUsers,
+  lookupAffiliateUsers,
+  updateAffiliateUser,
+  clearAffiliateUser,
+  batchAffiliateRate,
 } = vi.hoisted(() => ({
   getSettings: vi.fn(),
   updateSettings: vi.fn(),
   getWebSearchEmulationConfig: vi.fn(),
   updateWebSearchEmulationConfig: vi.fn(),
   getAdminApiKey: vi.fn(),
+  regenerateAdminApiKey: vi.fn(),
+  deleteAdminApiKey: vi.fn(),
+  testSmtpConnection: vi.fn(),
+  sendTestEmail: vi.fn(),
   getOverloadCooldownSettings: vi.fn(),
+  updateOverloadCooldownSettings: vi.fn(),
   getRateLimit429CooldownSettings: vi.fn(),
   updateRateLimit429CooldownSettings: vi.fn(),
   getPanelRateLimitSettings: vi.fn().mockResolvedValue({
@@ -112,8 +139,11 @@ const {
   }),
   updatePanelRateLimitSettings: vi.fn().mockImplementation(async (payload) => payload),
   getStreamTimeoutSettings: vi.fn(),
+  updateStreamTimeoutSettings: vi.fn(),
   getRectifierSettings: vi.fn(),
+  updateRectifierSettings: vi.fn(),
   getBetaPolicySettings: vi.fn(),
+  updateBetaPolicySettings: vi.fn(),
   getOllamaCloudUsageSettings: vi.fn().mockResolvedValue({
     enabled: false,
     interval_minutes: 60,
@@ -131,9 +161,32 @@ const {
   adminSettingsFetch: vi.fn(),
   showError: vi.fn(),
   showSuccess: vi.fn(),
+  listAffiliateUsers: vi.fn(),
+  lookupAffiliateUsers: vi.fn(),
+  updateAffiliateUser: vi.fn(),
+  clearAffiliateUser: vi.fn(),
+  batchAffiliateRate: vi.fn(),
 }));
 
 const localeRef = ref("zh-CN");
+
+vi.mock("@/api/admin/affiliates", () => ({
+  default: {
+    listUsers: listAffiliateUsers,
+    lookupUsers: lookupAffiliateUsers,
+    updateUserSettings: updateAffiliateUser,
+    clearUserSettings: clearAffiliateUser,
+    batchSetRate: batchAffiliateRate,
+  },
+  affiliatesAPI: {
+    listUsers: listAffiliateUsers,
+    lookupUsers: lookupAffiliateUsers,
+    updateUserSettings: updateAffiliateUser,
+    clearUserSettings: clearAffiliateUser,
+    batchSetRate: batchAffiliateRate,
+  },
+}));
+
 
 vi.mock("@/api", () => ({
   adminAPI: {
@@ -143,15 +196,25 @@ vi.mock("@/api", () => ({
       getWebSearchEmulationConfig,
       updateWebSearchEmulationConfig,
       getAdminApiKey,
+      regenerateAdminApiKey,
+      deleteAdminApiKey,
+      testSmtpConnection,
+      sendTestEmail,
       getOverloadCooldownSettings,
+      updateOverloadCooldownSettings,
       getRateLimit429CooldownSettings,
       updateRateLimit429CooldownSettings,
       getPanelRateLimitSettings,
       updatePanelRateLimitSettings,
       getStreamTimeoutSettings,
+      updateStreamTimeoutSettings,
       getRectifierSettings,
+      updateRectifierSettings,
       getBetaPolicySettings,
+      updateBetaPolicySettings,
       getRegistrationEmailBlacklist: vi.fn().mockResolvedValue({ emails: [], max: 20000 }),
+      resetWebSearchUsage: vi.fn().mockResolvedValue({}),
+      testWebSearchEmulation: vi.fn().mockResolvedValue({ success: true }),
     },
     accounts: {
       getOllamaCloudUsageSettings,
@@ -214,12 +277,14 @@ vi.mock("@/composables/useClipboard", () => ({
 
 vi.mock("@/utils/apiError", () => ({
   extractApiErrorMessage: () => "error",
+  extractI18nErrorMessage: () => "error",
 }));
 
 vi.mock("vue-i18n", async () => {
   const actual = await vi.importActual<typeof import("vue-i18n")>("vue-i18n");
   const translations: Record<string, string> = {
     "admin.settings.gatewayForwarding.openaiCodexVersionEffective": "Currently effective: {version} ({source})",
+    "admin.settings.features.affiliate.customUsers.resetMessage": "Reset {email}",
     "admin.settings.wechatConnect.title": "微信登录",
     "admin.settings.wechatConnect.description": "用于微信开放平台或公众号/小程序的第三方登录配置。",
     "admin.settings.wechatConnect.enabledLabel": "启用微信登录",
@@ -717,6 +782,918 @@ async function openUsersTab(wrapper: ReturnType<typeof mountView>) {
   await flushPromises();
 }
 
+describe("admin SettingsView parser and cancellation boundaries", () => {
+  beforeEach(() => {
+    getSettings.mockReset().mockResolvedValue({})
+    updateSettings.mockReset().mockResolvedValue({})
+    getGroups.mockReset().mockResolvedValue([])
+    listProxies.mockReset().mockResolvedValue([])
+    getProviders.mockReset().mockResolvedValue([])
+    updateProvider.mockReset()
+    createProvider.mockReset()
+    deleteProvider.mockReset()
+    showError.mockReset()
+    showSuccess.mockReset()
+  })
+
+  it("round-trips Claude prompt blocks and preserves cache controls and ordering", () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      expect(vm.parseClaudeOAuthSystemPromptCacheControl(true)).toEqual({ enabled: true, ttl: '5m' })
+      expect(vm.parseClaudeOAuthSystemPromptCacheControl({ ttl: '1h' })).toEqual({ enabled: true, ttl: '1h' })
+      expect(vm.parseClaudeOAuthSystemPromptCacheControl(false)).toEqual({ enabled: false, ttl: '5m' })
+      expect(vm.parseClaudeOAuthSystemPromptBlocks('')).toHaveLength(3)
+      expect(vm.parseClaudeOAuthSystemPromptBlocks('{')).toHaveLength(3)
+      expect(vm.parseClaudeOAuthSystemPromptBlocks('{"blocks":[]}')).toHaveLength(3)
+      const blocks = vm.parseClaudeOAuthSystemPromptBlocks(JSON.stringify({ blocks: [{ text: 'custom', cache_control: true }, { text: 'off', enabled: false }] }))
+      expect(blocks).toHaveLength(2)
+      expect(blocks[0].cacheControlEnabled).toBe(true)
+      expect(blocks[1].enabled).toBe(false)
+      vm.claudeOAuthSystemPromptBlocks = blocks
+      vm.toggleClaudeOAuthSystemPromptBlock(99)
+      vm.toggleClaudeOAuthSystemPromptBlock(0)
+      expect(blocks[0].expanded).toBe(false)
+      vm.moveClaudeOAuthSystemPromptBlock(0, 1)
+      expect(vm.claudeOAuthSystemPromptBlocks[1].text).toBe('custom')
+      vm.moveClaudeOAuthSystemPromptBlock(0, -1)
+      expect(vm.claudeOAuthSystemPromptBlocks[1].text).toBe('custom')
+      vm.applyClaudeOAuthSystemPromptPreset(0, 'billing')
+      expect(vm.claudeOAuthSystemPromptBlocks[0].text).toBe('{billing_header}')
+      vm.applyClaudeOAuthSystemPromptPreset(0, 'system')
+      expect(vm.claudeOAuthSystemPromptBlocks[0].text).toBe(vm.defaultClaudeCodeSystemPrompt)
+      vm.applyClaudeOAuthSystemPromptPreset(0, 'expansion')
+      expect(vm.claudeOAuthSystemPromptBlocks[0].cacheControlEnabled).toBe(true)
+      vm.markClaudeOAuthSystemPromptBlockCustom(vm.claudeOAuthSystemPromptBlocks[0])
+      const serialized = vm.serializeClaudeOAuthSystemPromptBlocksToJSON(vm.claudeOAuthSystemPromptBlocks)
+      expect(JSON.parse(serialized)[0].cache_control).toEqual({ type: 'ephemeral', ttl: '5m' })
+      vm.removeClaudeOAuthSystemPromptBlock(1)
+      expect(vm.claudeOAuthSystemPromptBlocks).toHaveLength(1)
+      vm.addClaudeOAuthSystemPromptBlock()
+      expect(vm.claudeOAuthSystemPromptBlocks).toHaveLength(2)
+      vm.resetClaudeOAuthSystemPromptBlocks()
+      expect(vm.claudeOAuthSystemPromptBlocks).toHaveLength(3)
+      expect(JSON.parse(vm.form.claude_oauth_system_prompt_blocks)).toHaveLength(3)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it("validates web-search quotas and preserves provider state when reset is cancelled", async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      vm.webSearchConfig.providers = [{ type: 'brave', api_key: 'key', quota_limit: 100, quota_used: 25 }]
+      expect(vm.formatSubscribedAt(null)).toBe('')
+      expect(vm.parseSubscribedAt('')).toBeNull()
+      expect(vm.parseSubscribedAt('2026-01-02')).toBe(1767312000)
+      expect(vm.quotaPercentage(vm.webSearchConfig.providers[0])).toBe(25)
+      expect(vm.quotaPercentage({ quota_limit: 0 })).toBe(0)
+      vm.toggleProviderExpand(0)
+      vm.apiKeyVisible[0] = true
+      vm.addWebSearchProvider()
+      expect(vm.webSearchConfig.providers).toHaveLength(2)
+      vm.webSearchConfig.providers[1].quota_used = 25
+      vm.removeWebSearchProvider(0)
+      expect(vm.expandedProviders[0]).toBe(true)
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+      await vm.resetWebSearchUsage(0)
+      expect(vm.webSearchConfig.providers[0].quota_used).toBe(25)
+      confirm.mockReturnValue(true)
+      await vm.resetWebSearchUsage(0)
+      expect(vm.webSearchConfig.providers[0].quota_used).toBe(0)
+      vm.webSearchConfig.providers[0].quota_limit = 0.5
+      expect(await vm.saveWebSearchConfig()).toBe(false)
+      expect(updateWebSearchEmulationConfig).not.toHaveBeenCalled()
+      vm.webSearchConfig.providers[0].quota_limit = 0
+      expect(await vm.saveWebSearchConfig()).toBe(true)
+      expect(updateWebSearchEmulationConfig).toHaveBeenCalledWith(expect.objectContaining({ providers: [expect.objectContaining({ quota_limit: null })] }))
+      await vm.copyApiKey(99)
+      expect(showError).toHaveBeenLastCalledWith('admin.settings.webSearchEmulation.apiKeyPlaceholder')
+      vm.wsTestQuery = ' query '
+      await vm.testWebSearchProvider()
+      expect(vm.wsTestResult).toEqual({ success: true })
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it("validates affiliate rates and submits explicit clearing without empty updates", async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      expect(vm.parseRebateRate("")).toBeNull()
+      expect(vm.parseRebateRate(30)).toBe(30)
+      expect(vm.parseRebateRate("101")).toBeUndefined()
+      expect(vm.parseRebateRate("bad")).toBeUndefined()
+      vm.openAffiliateModal(null)
+      expect(vm.affiliateModalCanSubmit).toBe(false)
+      await vm.submitAffiliateModal()
+      expect(updateAffiliateUser).not.toHaveBeenCalled()
+      vm.selectAffiliateUser({ id: 7, email: "user@example.test" })
+      vm.affiliateModal.code = " invite "
+      vm.affiliateModal.rate = "25"
+      expect(vm.affiliateModalCanSubmit).toBe(true)
+      listAffiliateUsers.mockResolvedValue({ items: [], total: 0 })
+      updateAffiliateUser.mockResolvedValue({})
+      await vm.submitAffiliateModal()
+      expect(updateAffiliateUser).toHaveBeenCalledWith(7, { aff_code: "INVITE", aff_rebate_rate_percent: 25 })
+      vm.affiliateModal.editingEntry = { user_id: 7, aff_rebate_rate_percent: 25 }
+      vm.affiliateModal.mode = "edit"
+      vm.affiliateModal.code = ""
+      vm.affiliateModal.rate = ""
+      expect(vm.affiliateModalCanSubmit).toBe(true)
+      await vm.submitAffiliateModal()
+      expect(updateAffiliateUser).toHaveBeenLastCalledWith(7, { clear_rebate_rate: true })
+      vm.affiliateModal.editingEntry = null
+      expect(vm.affiliateModalCanSubmit).toBe(false)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it("drops stale affiliate selections and applies batch rates only to selected users", async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      listAffiliateUsers.mockResolvedValue({ items: [{ user_id: 1 }, { user_id: 2 }], total: 2 })
+      await vm.loadAffiliateUsers()
+      vm.toggleAffiliateSelectAll({ target: { checked: true } })
+      expect(vm.affiliateState.selected).toEqual([1, 2])
+      vm.toggleAffiliateSelect(1)
+      vm.toggleAffiliateSelect(1)
+      expect(vm.affiliateState.selected).toEqual([2, 1])
+      listAffiliateUsers.mockResolvedValue({ items: [{ user_id: 2 }], total: 1 })
+      await vm.loadAffiliateUsers()
+      expect(vm.affiliateState.selected).toEqual([2])
+      vm.openAffiliateBatchModal()
+      vm.affiliateBatchModal.rate = "12.5"
+      batchAffiliateRate.mockResolvedValue({})
+      await vm.submitAffiliateBatchModal()
+      expect(batchAffiliateRate).toHaveBeenCalledWith({ user_ids: [2], aff_rebate_rate_percent: 12.5 })
+      expect(vm.affiliateState.selected).toEqual([])
+      vm.openAffiliateBatchModal()
+      expect(vm.affiliateBatchModal.open).toBe(false)
+      vm.changeAffiliatePage(0)
+      expect(vm.affiliateState.page).toBe(1)
+      vm.toggleAffiliateSelectAll({ target: { checked: false } })
+      expect(vm.affiliateState.selected).toEqual([])
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it("keeps provider drafts local on conflicts and persists valid toggles, reorder, and deletion", async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    const provider = { id: 1, provider_key: "alipay", name: "Alipay", enabled: false, refund_enabled: true, allow_user_refund: true, supported_types: ["alipay"] }
+    try {
+      await flushPromises()
+      getProviders.mockResolvedValue({ data: [{ ...provider, supported_types: null }] })
+      await vm.loadProviders()
+      expect(vm.providers[0].supported_types).toEqual([])
+      vm.providers = [provider, { ...provider, id: 2, provider_key: "easypay", enabled: true, supported_types: ["alipay"] }]
+      await vm.handleToggleField(provider, "enabled")
+      expect(updateProvider).not.toHaveBeenCalled()
+      expect(vm.showProviderDialog).toBe(false)
+      expect(showError).toHaveBeenCalledWith("admin.settings.payment.enableConflict")
+      vm.handleToggleField(provider, "refund_enabled")
+      expect(updateProvider).toHaveBeenCalledWith(1, { refund_enabled: false, allow_user_refund: false })
+      await vm.handleToggleType(provider, "wechat")
+      expect(updateProvider).toHaveBeenLastCalledWith(1, { supported_types: ["alipay", "wechat"] })
+      await vm.handleReorderProviders([{ id: 1, sort_order: 2 }])
+      expect(updateProvider).toHaveBeenLastCalledWith(1, { sort_order: 2 })
+      vm.confirmDeleteProvider(provider)
+      expect(vm.deletingProviderId).toBe(1)
+      deleteProvider.mockRejectedValueOnce(new Error('offline'))
+      await vm.handleDeleteProvider()
+      expect(vm.deletingProviderId).toBe(1)
+      expect(vm.showDeleteProviderDialog).toBe(true)
+      expect(showError).toHaveBeenCalled()
+      deleteProvider.mockResolvedValue({})
+      await vm.handleDeleteProvider()
+      expect(deleteProvider).toHaveBeenCalledTimes(2)
+      expect(vm.deletingProviderId).toBeNull()
+      expect(vm.showDeleteProviderDialog).toBe(false)
+      await vm.handleDeleteProvider()
+      expect(deleteProvider).toHaveBeenCalledTimes(2)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it("renders every settings section without persisting drafts while navigating", async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      for (const tab of vm.settingsTabs) {
+        vm.selectSettingsTab(tab.key)
+        await nextTick()
+        expect(vm.activeTab).toBe(tab.key)
+        expect(wrapper.find('[data-test="settings-body-scroll"]').exists()).toBe(true)
+      }
+      expect(updateSettings).not.toHaveBeenCalled()
+      expect(updateProvider).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it("accepts only bounded unique integer page sizes", () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      expect(vm.parseTablePageSizeOptionsInput("")).toBeNull()
+      expect(vm.parseTablePageSizeOptionsInput("20, 5,20,1000")).toEqual([5, 20, 1000])
+      expect(vm.parseTablePageSizeOptionsInput("4,20")).toBeNull()
+      expect(vm.parseTablePageSizeOptionsInput("20,1001")).toBeNull()
+      expect(vm.parseTablePageSizeOptionsInput("20,2.5")).toBeNull()
+      expect(vm.formatTablePageSizeOptions([5, 20])).toBe("5, 20")
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it("normalizes trusted client-IP headers and rejects malformed, duplicate, and excess entries", () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      expect(vm.normalizeForwardedClientIpHeaders(null)).toEqual([])
+      expect(vm.normalizeForwardedClientIpHeaders([" x-forwarded-for ", "X-Forwarded-For", "bad header", 3])).toEqual(["X-Forwarded-For"])
+      vm.form.forwarded_client_ip_headers = []
+      expect(vm.addForwardedClientIpHeader("bad header")).toBe("invalid")
+      expect(vm.addForwardedClientIpHeader("x-real-ip")).toBe("added")
+      expect(vm.addForwardedClientIpHeader("X-Real-IP")).toBe("duplicate")
+      vm.form.forwarded_client_ip_headers = Array.from({ length: 16 }, (_, i) => `X-Header-${i}`)
+      expect(vm.addForwardedClientIpHeader("x-extra")).toBe("full")
+      vm.showForwardedClientIpHeaderError("invalid")
+      vm.showForwardedClientIpHeaderError("full")
+      expect(showError).toHaveBeenCalledTimes(2)
+      vm.removeForwardedClientIpHeader("X-Header-0")
+      expect(vm.form.forwarded_client_ip_headers).toHaveLength(15)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it("commits pasted client-IP headers while preserving duplicate behavior and composition", () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      vm.form.forwarded_client_ip_headers = []
+      vm.forwardedClientIpHeaderDraft = "x-one"
+      const composing = { isComposing: true, key: "Enter", preventDefault: vi.fn() }
+      vm.handleForwardedClientIpHeaderKeydown(composing)
+      expect(composing.preventDefault).not.toHaveBeenCalled()
+      expect(vm.forwardedClientIpHeaderDraft).toBe("x-one")
+      const enter = { isComposing: false, key: "Enter", preventDefault: vi.fn() }
+      vm.handleForwardedClientIpHeaderKeydown(enter)
+      expect(enter.preventDefault).toHaveBeenCalledOnce()
+      expect(vm.form.forwarded_client_ip_headers).toEqual(["X-One"])
+      const paste = { clipboardData: { getData: () => "x-two, X-Two; bad header\nx-three" }, preventDefault: vi.fn() }
+      vm.handleForwardedClientIpHeaderPaste(paste)
+      expect(paste.preventDefault).toHaveBeenCalledOnce()
+      expect(vm.form.forwarded_client_ip_headers).toEqual(["X-One", "X-Two", "X-Three"])
+      vm.forwardedClientIpHeaderDraft = ""
+      vm.handleForwardedClientIpHeaderKeydown({ isComposing: false, key: "Backspace", preventDefault: vi.fn() })
+      expect(vm.form.forwarded_client_ip_headers).toEqual(["X-One", "X-Two"])
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it("round-trips Codex client rows without retaining empty entries", () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      expect(vm.parseCodexEntriesToRows("")).toEqual([])
+      expect(vm.parseCodexEntriesToRows("{")).toEqual([])
+      expect(vm.parseCodexEntriesToRows("{}")).toEqual([])
+      const rows = vm.parseCodexEntriesToRows(JSON.stringify([
+        { originator: " codex ", ua_contains: ["a", 2, "b"], skip_engine_fingerprint: true },
+        { originator: 3 },
+      ]))
+      expect(rows).toEqual([
+        { originator: " codex ", uaContains: "a, b", skipEngineFingerprint: true },
+        { originator: "", uaContains: "", skipEngineFingerprint: false },
+      ])
+      expect(JSON.parse(vm.serializeCodexRowsToJSON(rows))).toEqual([{ originator: "codex", ua_contains: ["a", "b"], skip_engine_fingerprint: true }])
+      expect(vm.serializeCodexRowsToJSON([{ originator: "", uaContains: "" }])).toBe("")
+      vm.addCodexBlacklistRow()
+      vm.removeCodexBlacklistRow(0)
+      vm.addCodexWhitelistRow()
+      vm.removeCodexWhitelistRow(0)
+      vm.addCodexFingerprintRow()
+      expect(vm.codexFingerprintNoRequired).toBe(true)
+      vm.removeCodexFingerprintRow(0)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it("keeps the last settings payload when saving fails and allows a clean retry", async () => {
+    getSettings.mockResolvedValue({ site_name: "Original" })
+    updateSettings.mockRejectedValueOnce(new Error("offline"))
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      vm.form.site_name = "Changed"
+      await vm.saveSettings()
+      expect(updateSettings).toHaveBeenCalledWith(expect.objectContaining({ site_name: "Changed" }))
+      expect(showError).toHaveBeenCalled()
+      expect(vm.saving).toBe(false)
+      expect(vm.loadFailed).toBe(false)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+})
+
+describe("admin SettingsView second-wave panel workflows", () => {
+  beforeEach(() => {
+    getSettings.mockReset().mockResolvedValue({ ...baseSettingsResponse });
+    updateSettings.mockReset().mockResolvedValue({});
+    getWebSearchEmulationConfig.mockReset().mockResolvedValue({ enabled: false, providers: [] });
+    updateWebSearchEmulationConfig.mockReset().mockResolvedValue({ enabled: false, providers: [] });
+    getAdminApiKey.mockReset().mockResolvedValue({ exists: false, masked_key: "" });
+    regenerateAdminApiKey.mockReset();
+    deleteAdminApiKey.mockReset();
+    testSmtpConnection.mockReset();
+    sendTestEmail.mockReset();
+    getGroups.mockReset().mockResolvedValue([]);
+    getProviders.mockReset().mockResolvedValue({ data: [] });
+    listProxies.mockReset().mockResolvedValue({ items: [] });
+    getOverloadCooldownSettings.mockReset().mockResolvedValue({ enabled: true, cooldown_minutes: 10 });
+    updateOverloadCooldownSettings.mockReset().mockImplementation(async payload => payload);
+    getRateLimit429CooldownSettings.mockReset().mockResolvedValue({ enabled: true, cooldown_seconds: 5 });
+    updateRateLimit429CooldownSettings.mockReset().mockImplementation(async payload => payload);
+    getStreamTimeoutSettings.mockReset().mockResolvedValue({ enabled: true, action: "temp_unsched", temp_unsched_minutes: 5, threshold_count: 3, threshold_window_minutes: 10 });
+    updateStreamTimeoutSettings.mockReset().mockImplementation(async payload => payload);
+    getRectifierSettings.mockReset().mockResolvedValue({ enabled: true, thinking_signature_enabled: true, thinking_budget_enabled: true, apikey_signature_enabled: false, apikey_signature_patterns: [] });
+    updateRectifierSettings.mockReset().mockImplementation(async payload => payload);
+    getBetaPolicySettings.mockReset().mockResolvedValue({ rules: [] });
+    updateBetaPolicySettings.mockReset().mockImplementation(async payload => payload);
+    showError.mockReset();
+    showSuccess.mockReset();
+  });
+
+  it("moves tab selection and focus with arrows, boundaries, Home, and End without saving", async () => {
+    const wrapper = mountView(document.body);
+    const raf = vi.spyOn(window, "requestAnimationFrame").mockImplementation(callback => {
+      callback(0);
+      return 1;
+    });
+    try {
+      await flushPromises();
+      const general = wrapper.get("#settings-tab-general");
+      expect(general.attributes("aria-selected")).toBe("true");
+      await general.trigger("keydown", { key: "ArrowLeft" });
+      expect(wrapper.get("#settings-tab-backup").attributes("aria-selected")).toBe("true");
+      expect(document.activeElement).toBe(wrapper.get("#settings-tab-backup").element);
+      expect(wrapper.get('[data-test="settings-save-bar"]').exists()).toBe(true);
+      await wrapper.get("#settings-tab-backup").trigger("keydown", { key: "ArrowRight" });
+      expect(wrapper.get("#settings-tab-general").attributes("aria-selected")).toBe("true");
+      await general.trigger("keydown", { key: "End" });
+      expect(wrapper.get("#settings-tab-backup").attributes("aria-selected")).toBe("true");
+      await wrapper.get("#settings-tab-backup").trigger("keydown", { key: "ArrowDown" });
+      expect(wrapper.get("#settings-tab-general").attributes("aria-selected")).toBe("true");
+      await general.trigger("keydown", { key: "Home" });
+      expect(general.attributes("aria-selected")).toBe("true");
+      await general.trigger("keydown", { key: "Enter" });
+      expect(general.attributes("aria-selected")).toBe("true");
+      expect(updateSettings).not.toHaveBeenCalled();
+      expect(updateOutboundIdentity).not.toHaveBeenCalled();
+    } finally {
+      raf.mockRestore();
+      wrapper.unmount();
+    }
+  });
+
+  it("adds, reorders, removes, and persists custom menu items and endpoints", async () => {
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      vm.form.custom_menu_items = [
+        { id: "docs", label: "Docs", icon_svg: "", url: "https://docs.example.test", visibility: "user", sort_order: 0, hide_open_button: false },
+        { id: "status", label: "Status", icon_svg: "", url: "https://status.example.test", visibility: "admin", sort_order: 1, hide_open_button: true },
+      ];
+      await nextTick();
+      const menuCard = wrapper.findAll(".card").find(card => card.text().includes("admin.settings.customMenu.title"))!;
+      expect(menuCard.exists()).toBe(true);
+      const endpointCard = wrapper.findAll(".card").find(card => card.text().includes("admin.settings.site.customEndpoints.title"))!;
+      await menuCard.findAll("button").find(button => button.text().includes("admin.settings.customMenu.add"))!.trigger("click");
+      expect(vm.form.custom_menu_items.map((item: any) => item.sort_order)).toEqual([0, 1, 2]);
+      vm.moveMenuItem(0, 1);
+      expect(vm.form.custom_menu_items.map((item: any) => item.id)).toEqual(["status", "docs", ""]);
+      expect(vm.form.custom_menu_items.map((item: any) => item.sort_order)).toEqual([0, 1, 2]);
+      vm.moveMenuItem(2, 1);
+      vm.moveMenuItem(0, -1);
+      expect(vm.form.custom_menu_items.map((item: any) => item.id)).toEqual(["status", "docs", ""]);
+      vm.removeMenuItem(1);
+      expect(vm.form.custom_menu_items.map((item: any) => item.id)).toEqual(["status", ""]);
+      expect(vm.form.custom_menu_items.map((item: any) => item.sort_order)).toEqual([0, 1]);
+      await endpointCard.findAll("button").find(button => button.text().includes("admin.settings.site.customEndpoints.add"))!.trigger("click");
+      const endpoint = vm.form.custom_endpoints[0];
+      endpoint.name = "Status";
+      endpoint.endpoint = "https://status.example.test/health";
+      endpoint.description = "Health";
+      await wrapper.get("form").trigger("submit.prevent");
+      await flushPromises();
+      expect(updateSettings).toHaveBeenCalledWith(expect.objectContaining({
+        custom_menu_items: [
+          { id: "status", label: "Status", icon_svg: "", url: "https://status.example.test", visibility: "admin", sort_order: 0, hide_open_button: true },
+          { id: "", label: "", icon_svg: "", url: "", visibility: "user", sort_order: 1 },
+        ],
+        custom_endpoints: [{ name: "Status", endpoint: "https://status.example.test/health", description: "Health" }],
+      }));
+    } finally { wrapper.unmount(); }
+  });
+
+  it("normalizes agreement documents, rejects duplicate routes, and forbids removing the last enabled document", async () => {
+    getSettings.mockResolvedValue({ ...baseSettingsResponse, login_agreement_enabled: true, login_agreement_documents: [
+      { id: " Terms ", title: " Terms ", content_md: " # Terms " },
+      { id: "", title: "Privacy", content_md: " # Privacy " },
+      { id: "", title: "", content_md: "" },
+    ] });
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await wrapper.get("#settings-tab-agreement").trigger("click");
+      const removeButtons = wrapper.findAll(".card").find(card => card.text().includes("协议文档"))!.findAll("button").filter(button => button.classes().includes("text-red-400"));
+      expect(removeButtons.every(button => button.attributes("disabled") === undefined)).toBe(true);
+      vm.form.login_agreement_documents = [{ id: "terms", title: "Terms", content_md: "Terms" }];
+      await nextTick();
+      expect(wrapper.findAll(".card").find(card => card.text().includes("协议文档"))!.findAll("button").filter(button => button.classes().includes("text-red-400"))[0].attributes("disabled")).toBeDefined();
+      vm.form.login_agreement_documents = [
+        { id: " Terms ", title: " Terms ", content_md: " # Terms " },
+        { id: "", title: "Privacy", content_md: " # Privacy " },
+        { id: "", title: "", content_md: "" },
+      ];
+      await nextTick();
+      vm.form.login_agreement_documents[1].id = "terms";
+      await wrapper.get("form").trigger("submit.prevent");
+      await flushPromises();
+      expect(updateSettings).not.toHaveBeenCalled();
+      expect(showError).toHaveBeenCalledWith("登录条款文档路由不能重复：/legal/terms");
+      vm.form.login_agreement_documents[1].id = "privacy";
+      await wrapper.get("form").trigger("submit.prevent");
+      await flushPromises();
+      expect(updateSettings).toHaveBeenCalledWith(expect.objectContaining({
+        login_agreement_mode: "modal",
+        login_agreement_documents: [
+          { id: "terms", title: "Terms", content_md: "# Terms" },
+          { id: "privacy", title: "Privacy", content_md: "# Privacy" },
+        ],
+      }));
+      vm.removeLoginAgreementDocument(0);
+      expect(vm.form.login_agreement_documents).toHaveLength(1);
+      vm.form.login_agreement_documents.push({ id: "", title: "Fallback", content_md: "" });
+      await wrapper.get("form").trigger("submit.prevent");
+      await flushPromises();
+      expect(updateSettings.mock.calls.at(-1)![0].login_agreement_documents[1].id).toBe("fallback");
+    } finally { wrapper.unmount(); }
+  });
+
+  it("loads only active subscription groups and assigns each available group once to global and source defaults", async () => {
+    getSettings.mockResolvedValue({ ...baseSettingsResponse, default_subscriptions: [{ group_id: 1, validity_days: 30 }] });
+    getGroups.mockResolvedValue([
+      { id: 1, name: "Pro", status: "active", subscription_type: "subscription" },
+      { id: 2, name: "Team", status: "active", subscription_type: "subscription" },
+      { id: 3, name: "Inactive", status: "inactive", subscription_type: "subscription" },
+      { id: 4, name: "Standard", status: "active", subscription_type: "standard" },
+    ]);
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      expect(vm.subscriptionGroups.map((group: any) => group.id)).toEqual([1, 2]);
+      await openUsersTab(wrapper);
+      expect(wrapper.get(".default-sub-group-select").exists()).toBe(true);
+      vm.addDefaultSubscription();
+      vm.addDefaultSubscription();
+      expect(vm.form.default_subscriptions).toEqual([{ group_id: 1, validity_days: 30 }, { group_id: 2, validity_days: 30 }]);
+      vm.addAuthSourceDefaultSubscription("email");
+      expect(vm.authSourceDefaults.email.subscriptions).toEqual([{ group_id: 1, validity_days: 30 }]);
+      vm.addAuthSourceDefaultSubscription("email");
+      expect(vm.authSourceDefaults.email.subscriptions.map((item: any) => item.group_id)).toEqual([1, 2]);
+      vm.removeDefaultSubscription(0);
+      vm.removeAuthSourceDefaultSubscription("email", 0);
+      await wrapper.get("form").trigger("submit.prevent");
+      await flushPromises();
+      expect(updateSettings).toHaveBeenCalledWith(expect.objectContaining({
+        default_subscriptions: [{ group_id: 2, validity_days: 30 }],
+        auth_source_default_email_subscriptions: [{ group_id: 2, validity_days: 30 }],
+      }));
+    } finally { wrapper.unmount(); }
+  });
+
+  it("keeps admin API key state intact on cancelled or failed writes and clears it only after confirmed deletion", async () => {
+    getAdminApiKey.mockResolvedValue({ exists: true, masked_key: "sk-old...1234" });
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    try {
+      await flushPromises();
+      await openSecurityTab(wrapper);
+      expect(wrapper.text()).toContain("sk-old...1234");
+      await vm.regenerateAdminApiKey();
+      await vm.deleteAdminApiKey();
+      expect(regenerateAdminApiKey).not.toHaveBeenCalled();
+      expect(deleteAdminApiKey).not.toHaveBeenCalled();
+      confirm.mockReturnValue(true);
+      regenerateAdminApiKey.mockRejectedValueOnce(new Error("denied"));
+      await vm.regenerateAdminApiKey();
+      expect(vm.adminApiKeyExists).toBe(true);
+      expect(vm.adminApiKeyMasked).toBe("sk-old...1234");
+      expect(vm.newAdminApiKey).toBe("");
+      expect(vm.adminApiKeyOperating).toBe(false);
+      deleteAdminApiKey.mockRejectedValueOnce(new Error("denied"));
+      await vm.deleteAdminApiKey();
+      expect(vm.adminApiKeyExists).toBe(true);
+      expect(vm.newAdminApiKey).toBe("");
+      expect(vm.adminApiKeyOperating).toBe(false);
+    } finally { confirm.mockRestore(); wrapper.unmount(); }
+  });
+
+  it("displays and copies a regenerated key, then removes the secret after confirmed deletion", async () => {
+    getAdminApiKey.mockResolvedValue({ exists: true, masked_key: "sk-old...1234" });
+    regenerateAdminApiKey.mockResolvedValue({ key: "sk-new-secret-5678" });
+    deleteAdminApiKey.mockResolvedValue({});
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await openSecurityTab(wrapper);
+      await vm.regenerateAdminApiKey();
+      expect(vm.adminApiKeyMasked).toBe("sk-new-sec...5678");
+      expect(wrapper.text()).toContain("sk-new-secret-5678");
+      vm.copyNewKey();
+      await flushPromises();
+      expect(writeText).toHaveBeenCalledWith("sk-new-secret-5678");
+      writeText.mockRejectedValueOnce(new Error("clipboard denied"));
+      vm.copyNewKey();
+      await flushPromises();
+      expect(showError).toHaveBeenLastCalledWith("common.copyFailed");
+      await vm.deleteAdminApiKey();
+      expect(vm.adminApiKeyExists).toBe(false);
+      expect(vm.adminApiKeyMasked).toBe("");
+      expect(vm.newAdminApiKey).toBe("");
+      expect(wrapper.text()).not.toContain("sk-new-secret-5678");
+      await vm.regenerateAdminApiKey();
+      expect(regenerateAdminApiKey).toHaveBeenCalledOnce();
+    } finally { confirm.mockRestore(); wrapper.unmount(); }
+  });
+
+  it("tests SMTP and sends email with only explicitly edited passwords, recovering from failures", async () => {
+    getSettings.mockResolvedValue({ ...baseSettingsResponse, email_verify_enabled: true, smtp_host: "smtp.example.test", smtp_port: 2525, smtp_username: "mailer", smtp_password_configured: true, smtp_from_email: "noreply@example.test", smtp_from_name: "Sub2API" });
+    let resolveSmtp!: (value: { message: string }) => void;
+    testSmtpConnection.mockReturnValueOnce(new Promise(resolve => { resolveSmtp = resolve; }));
+    testSmtpConnection.mockRejectedValueOnce(new Error("connection refused"));
+    sendTestEmail.mockRejectedValueOnce(new Error("recipient rejected"));
+    sendTestEmail.mockResolvedValueOnce({ message: "Delivered" });
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await wrapper.get("#settings-tab-email").trigger("click");
+      const testButton = wrapper.findAll("button").find(button => button.text().includes("admin.settings.smtp.testConnection"))!;
+      await testButton.trigger("click");
+      expect(testButton.attributes("disabled")).toBeDefined();
+      expect(testSmtpConnection).toHaveBeenLastCalledWith({ smtp_host: "smtp.example.test", smtp_port: 2525, smtp_username: "mailer", smtp_password: "", smtp_use_tls: true });
+      resolveSmtp({ message: "SMTP ready" });
+      await flushPromises();
+      expect(showSuccess).toHaveBeenLastCalledWith("SMTP ready");
+      await vm.testSmtpConnection();
+      expect(showError).toHaveBeenLastCalledWith("error");
+      expect(vm.testingSmtp).toBe(false);
+      await vm.sendTestEmail();
+      expect(sendTestEmail).not.toHaveBeenCalled();
+      vm.testEmailAddress = "admin@example.test";
+      await vm.sendTestEmail();
+      expect(sendTestEmail).toHaveBeenLastCalledWith(expect.objectContaining({ email: "admin@example.test", smtp_password: "" }));
+      expect(vm.sendingTestEmail).toBe(false);
+      vm.smtpPasswordManuallyEdited = true;
+      vm.form.smtp_password = "replacement";
+      await vm.sendTestEmail();
+      expect(sendTestEmail).toHaveBeenLastCalledWith(expect.objectContaining({ smtp_password: "replacement" }));
+      expect(showSuccess).toHaveBeenLastCalledWith("Delivered");
+    } finally { wrapper.unmount(); }
+  });
+
+  it("saves gateway cooldowns independently and preserves rejected drafts for retry", async () => {
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await openGatewayTab(wrapper);
+      vm.overloadCooldownForm.cooldown_minutes = 25;
+      updateOverloadCooldownSettings.mockRejectedValueOnce(new Error("rejected"));
+      await vm.saveOverloadCooldownSettings();
+      expect(vm.overloadCooldownForm.cooldown_minutes).toBe(25);
+      expect(vm.overloadCooldownSaving).toBe(false);
+      expect(updateRateLimit429CooldownSettings).not.toHaveBeenCalled();
+      expect(showError).toHaveBeenLastCalledWith("error");
+      await vm.saveOverloadCooldownSettings();
+      expect(updateOverloadCooldownSettings).toHaveBeenLastCalledWith({ enabled: true, cooldown_minutes: 25 });
+      vm.rateLimit429CooldownForm.enabled = false;
+      await vm.saveRateLimit429CooldownSettings();
+      expect(updateRateLimit429CooldownSettings).toHaveBeenCalledWith({ enabled: false, cooldown_seconds: 5 });
+      expect(showSuccess).toHaveBeenCalledTimes(2);
+    } finally { wrapper.unmount(); }
+  });
+
+  it("keeps fail-safe gateway defaults when optional reads fail and retries stream writes", async () => {
+    getOverloadCooldownSettings.mockRejectedValue(new Error("offline"));
+    getRateLimit429CooldownSettings.mockRejectedValue(new Error("offline"));
+    getStreamTimeoutSettings.mockRejectedValue(new Error("offline"));
+    updateStreamTimeoutSettings.mockRejectedValueOnce(new Error("rejected"));
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await openGatewayTab(wrapper);
+      expect(vm.overloadCooldownLoading).toBe(false);
+      expect(vm.rateLimit429CooldownLoading).toBe(false);
+      expect(vm.streamTimeoutLoading).toBe(false);
+      expect(vm.overloadCooldownForm).toEqual({ enabled: true, cooldown_minutes: 10 });
+      expect(vm.rateLimit429CooldownForm).toEqual({ enabled: true, cooldown_seconds: 5 });
+      expect(vm.streamTimeoutForm).toEqual({ enabled: true, action: "temp_unsched", temp_unsched_minutes: 5, threshold_count: 3, threshold_window_minutes: 10 });
+      vm.streamTimeoutForm.action = "error";
+      await vm.saveStreamTimeoutSettings();
+      expect(vm.streamTimeoutForm.action).toBe("error");
+      expect(vm.streamTimeoutSaving).toBe(false);
+      await vm.saveStreamTimeoutSettings();
+      expect(updateStreamTimeoutSettings).toHaveBeenLastCalledWith({ enabled: true, action: "error", temp_unsched_minutes: 5, threshold_count: 3, threshold_window_minutes: 10 });
+      expect(showSuccess).toHaveBeenCalledWith("admin.settings.streamTimeout.saved");
+    } finally { wrapper.unmount(); }
+  });
+
+  it("normalizes legacy rectifier patterns and preserves beta drafts when saving fails", async () => {
+    getRectifierSettings.mockResolvedValue({ enabled: true, thinking_signature_enabled: true, thinking_budget_enabled: true, apikey_signature_enabled: true, apikey_signature_patterns: null });
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await openGatewayTab(wrapper);
+      expect(vm.rectifierForm.apikey_signature_patterns).toEqual([]);
+      vm.rectifierForm.apikey_signature_patterns = [" sk-* ", "", "  "];
+      await vm.saveRectifierSettings();
+      expect(updateRectifierSettings).toHaveBeenCalledWith({ enabled: true, thinking_signature_enabled: true, thinking_budget_enabled: true, apikey_signature_enabled: true, apikey_signature_patterns: [" sk-* "] });
+      vm.betaPolicyForm.rules = [{ beta_token: "context-1m-2025-08-07", action: "pass", scope: "oauth", error_message: "No", model_whitelist: [" claude-opus-4-6 ", ""], fallback_action: "block", fallback_error_message: "Fallback" }];
+      updateBetaPolicySettings.mockRejectedValueOnce(new Error("rejected"));
+      await vm.saveBetaPolicySettings();
+      expect(vm.betaPolicyForm.rules[0].model_whitelist).toEqual([" claude-opus-4-6 ", ""]);
+      expect(vm.betaPolicySaving).toBe(false);
+      updateBetaPolicySettings.mockResolvedValueOnce({ rules: [] });
+      await vm.saveBetaPolicySettings();
+      expect(updateBetaPolicySettings).toHaveBeenLastCalledWith({ rules: [{ beta_token: "context-1m-2025-08-07", action: "pass", scope: "oauth", error_message: "No", model_whitelist: [" claude-opus-4-6 "], fallback_action: "block", fallback_error_message: "Fallback" }] });
+      expect(vm.betaPolicyForm.rules).toEqual([]);
+      vm.betaPolicyForm.rules = [{ beta_token: "fast-mode-2026-02-01", action: "block", scope: "all", error_message: "No", model_whitelist: [], fallback_action: "filter", fallback_error_message: "Hidden" }];
+      await vm.saveBetaPolicySettings();
+      expect(updateBetaPolicySettings.mock.calls.at(-1)![0].rules[0].fallback_action).toBeUndefined();
+      expect(updateBetaPolicySettings.mock.calls.at(-1)![0].rules[0].fallback_error_message).toBeUndefined();
+    } finally { wrapper.unmount(); }
+  });
+
+  it("keeps web-search drafts after failed saves and normalizes numeric quotas on retry", async () => {
+    getWebSearchEmulationConfig.mockRejectedValueOnce(new Error("offline"));
+    updateWebSearchEmulationConfig.mockRejectedValueOnce(new Error("rejected"));
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await openGatewayTab(wrapper);
+      vm.webSearchConfig.providers = [{ type: "brave", api_key: " key ", quota_limit: "100", quota_used: 25, subscribed_at: "2026-01-02", proxy_url: " http://proxy.example.test:8080 " }];
+      expect(await vm.saveWebSearchConfig()).toBe(false);
+      expect(vm.webSearchConfig.providers[0].api_key).toBe(" key ");
+      expect(vm.webSearchConfig.providers[0].quota_limit).toBe("100");
+      updateWebSearchEmulationConfig.mockResolvedValueOnce({ enabled: true, providers: [] });
+      expect(await vm.saveWebSearchConfig()).toBe(true);
+      expect(updateWebSearchEmulationConfig).toHaveBeenLastCalledWith({ enabled: false, providers: [{ type: "brave", api_key: " key ", quota_limit: 100, quota_used: 25, subscribed_at: "2026-01-02", proxy_url: " http://proxy.example.test:8080 " }] });
+      expect(showError).toHaveBeenLastCalledWith("error");
+    } finally { wrapper.unmount(); }
+  });
+
+  it("surfaces provider reorder failures, reloads server order, and forbids an empty delete", async () => {
+    getProviders.mockResolvedValue({ data: [{ id: 9, name: "Provider", enabled: true, supported_types: ["alipay"], sort_order: 0 }] });
+    updateProvider.mockRejectedValueOnce(new Error("rejected"));
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await openPaymentTab(wrapper);
+      await vm.handleReorderProviders([{ id: 9, sort_order: 4 }]);
+      expect(getProviders).toHaveBeenCalledTimes(2);
+      expect(showError).toHaveBeenCalledWith("error");
+      expect(vm.providers[0].sort_order).toBe(0);
+      await vm.handleDeleteProvider();
+      expect(deleteProvider).not.toHaveBeenCalled();
+      vm.confirmDeleteProvider({ id: 9 });
+      deleteProvider.mockRejectedValueOnce(new Error("rejected"));
+      await vm.handleDeleteProvider();
+      expect(vm.showDeleteProviderDialog).toBe(true);
+      expect(vm.deletingProviderId).toBe(9);
+      deleteProvider.mockResolvedValueOnce({});
+      await vm.handleDeleteProvider();
+      expect(vm.showDeleteProviderDialog).toBe(false);
+      expect(vm.deletingProviderId).toBeNull();
+      expect(getProviders).toHaveBeenCalledTimes(3);
+    } finally { wrapper.unmount(); }
+  });
+
+  it("discards stale affiliate search results and recovers from cancelled or failed resets", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    listAffiliateUsers.mockResolvedValue({ items: [], total: 0 });
+    updateAffiliateUser.mockRejectedValueOnce(new Error("rejected"));
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await openUsersTab(wrapper);
+      vm.affiliateModal.open = true;
+      vm.affiliateModal.userQuery = "old";
+      let resolveOld!: (value: any[]) => void;
+      lookupAffiliateUsers.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve; }));
+      vm.onAffiliateUserSearchInput();
+      await vi.advanceTimersByTimeAsync(300);
+      vm.affiliateModal.userQuery = "new";
+      lookupAffiliateUsers.mockResolvedValueOnce([{ id: 8, email: "new@example.test" }]);
+      vm.onAffiliateUserSearchInput();
+      await vi.advanceTimersByTimeAsync(300);
+      resolveOld([{ id: 1, email: "old@example.test" }]);
+      await flushPromises();
+      expect(vm.affiliateModal.userResults).toEqual([{ id: 8, email: "new@example.test" }]);
+      let rejectStale!: (reason: Error) => void;
+      vm.affiliateModal.userQuery = "stale-error";
+      lookupAffiliateUsers.mockReturnValueOnce(new Promise((_, reject) => { rejectStale = reject; }));
+      vm.onAffiliateUserSearchInput();
+      await vi.advanceTimersByTimeAsync(300);
+      vm.affiliateModal.userQuery = "current";
+      lookupAffiliateUsers.mockResolvedValueOnce([{ id: 9, email: "current@example.test" }]);
+      vm.onAffiliateUserSearchInput();
+      await vi.advanceTimersByTimeAsync(300);
+      const errorsBeforeStaleFailure = showError.mock.calls.length;
+      rejectStale(new Error("stale failure"));
+      await flushPromises();
+      expect(vm.affiliateModal.userResults).toEqual([{ id: 9, email: "current@example.test" }]);
+      expect(showError).toHaveBeenCalledTimes(errorsBeforeStaleFailure);
+      vm.selectAffiliateUser(vm.affiliateModal.userResults[0]);
+      expect(vm.affiliateModal.selectedUser.id).toBe(9);
+      vm.closeAffiliateModal();
+      expect(vm.affiliateModal.open).toBe(false);
+      vm.affiliateState.entries = [{ user_id: 9, email: "user@example.test", aff_code: "CODE", aff_rebate_rate_percent: 12 }];
+      const reset = vi.fn().mockResolvedValue({});
+      vm.openAffiliateConfirm("Reset", "Sure", "Reset", reset);
+      const listCallsBeforeCancel = listAffiliateUsers.mock.calls.length;
+      vm.cancelAffiliateConfirm();
+      await vm.handleAffiliateConfirm();
+      expect(reset).not.toHaveBeenCalled();
+      expect(listAffiliateUsers).toHaveBeenCalledTimes(listCallsBeforeCancel);
+      vm.openAffiliateConfirm("Clear", "Sure", "Clear", async () => updateAffiliateUser(9, { clear_rebate_rate: true }));
+      await vm.handleAffiliateConfirm();
+      expect(updateAffiliateUser).toHaveBeenCalledWith(9, { clear_rebate_rate: true });
+      expect(vm.affiliateConfirmDialog.show).toBe(false);
+      expect(showError).toHaveBeenLastCalledWith("error");
+    } finally { vi.useRealTimers(); wrapper.unmount(); }
+  });
+
+  it("loads web-search providers when the proxy list fails and tolerates a missing config", async () => {
+    getWebSearchEmulationConfig.mockResolvedValueOnce({
+      enabled: true,
+      providers: [{ type: "brave", api_key: "key", quota_limit: 100, quota_used: 5 }],
+    });
+    listProxies.mockRejectedValueOnce(new Error("proxy offline"));
+
+    const wrapper = mountView();
+    try {
+      await flushPromises();
+      const vm = wrapper.vm as any;
+      expect(vm.webSearchConfig.enabled).toBe(true);
+      expect(vm.webSearchConfig.providers).toHaveLength(1);
+      expect(vm.webSearchProxies).toEqual([]);
+
+      const testMock = vi.mocked(adminAPI.settings.testWebSearchEmulation);
+      testMock.mockClear();
+      vm.wsTestQuery = "   ";
+      await vm.testWebSearchProvider();
+      expect(testMock).toHaveBeenCalledWith(
+        "admin.settings.webSearchEmulation.testDefaultQuery",
+      );
+      expect(vm.wsTestResult).toEqual({ success: true });
+
+      await vm.resetWebSearchUsage(99);
+      expect(vm.webSearchConfig.providers).toHaveLength(1);
+
+      showError.mockClear();
+      getWebSearchEmulationConfig.mockRejectedValueOnce({ status: 404 });
+      await vm.loadWebSearchConfig();
+      expect(showError).not.toHaveBeenCalled();
+
+      getWebSearchEmulationConfig.mockRejectedValueOnce({ status: 500 });
+      await vm.loadWebSearchConfig();
+      expect(showError).toHaveBeenLastCalledWith("error");
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("filters blank quota notification emails and clears DingTalk internal-only flags when policy changes", async () => {
+    getSettings.mockResolvedValueOnce({
+      ...baseSettingsResponse,
+      account_quota_notify_enabled: true,
+      account_quota_notify_emails: [
+        { email: "ops@example.test", disabled: false, verified: true },
+        { email: "   ", disabled: false, verified: true },
+        { email: "", disabled: true, verified: false },
+      ],
+      dingtalk_connect_enabled: true,
+      dingtalk_connect_corp_restriction_policy: "internal_only",
+      dingtalk_connect_bypass_registration: true,
+      dingtalk_connect_sync_corp_email: true,
+      dingtalk_connect_sync_display_name: true,
+      dingtalk_connect_sync_dept: true,
+    });
+
+    const wrapper = mountView();
+    try {
+      await flushPromises();
+      const vm = wrapper.vm as any;
+      expect(vm.form.dingtalk_connect_bypass_registration).toBe(true);
+
+      await openSecurityTab(wrapper);
+      const policyNone = wrapper.get('input[type="radio"][value="none"]');
+      await policyNone.setValue();
+      await nextTick();
+      expect(vm.form.dingtalk_connect_corp_restriction_policy).toBe("none");
+      expect(vm.form.dingtalk_connect_bypass_registration).toBe(false);
+      expect(vm.form.dingtalk_connect_sync_corp_email).toBe(false);
+      expect(vm.form.dingtalk_connect_sync_display_name).toBe(false);
+      expect(vm.form.dingtalk_connect_sync_dept).toBe(false);
+
+      await wrapper.find("form").trigger("submit.prevent");
+      await flushPromises();
+      expect(updateSettings).toHaveBeenCalledTimes(1);
+      expect(updateSettings.mock.calls[0]?.[0]?.account_quota_notify_emails).toEqual([
+        { email: "ops@example.test", disabled: false, verified: true },
+      ]);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("updates site billing mode flags together and submits the derived switches", async () => {
+    getSettings.mockResolvedValueOnce({
+      ...baseSettingsResponse,
+      subscription_enabled: true,
+      payment_balance_disabled: false,
+    });
+
+    const wrapper = mountView();
+    try {
+      await flushPromises();
+      const vm = wrapper.vm as any;
+      await wrapper.get("#settings-tab-features").trigger("click");
+      const billingSelect = wrapper
+        .findAll("select")
+        .find((select) =>
+          select.findAll("option").some((option) => option.element.value === "subscription_only"),
+        );
+      expect(billingSelect).toBeDefined();
+
+      await billingSelect!.setValue("subscription_only");
+      await nextTick();
+      expect(vm.form.subscription_enabled).toBe(true);
+      expect(vm.form.payment_balance_disabled).toBe(true);
+
+      await billingSelect!.setValue("recharge_only");
+      await nextTick();
+      expect(vm.form.subscription_enabled).toBe(false);
+      expect(vm.form.payment_balance_disabled).toBe(false);
+
+      await wrapper.find("form").trigger("submit.prevent");
+      await flushPromises();
+      expect(updateSettings).toHaveBeenCalledWith(
+        expect.objectContaining({
+          subscription_enabled: false,
+          payment_balance_disabled: false,
+        }),
+      );
+    } finally {
+      wrapper.unmount();
+    }
+  });
+});
+
 describe("admin SettingsView email domain quota copy", () => {
   it("documents the email domain quota and empty-whitelist behavior in both locales", () => {
     expect(zhCommon.auth.emailDomainRegistrationLimit).toContain("主流邮箱");
@@ -754,12 +1731,20 @@ describe("admin SettingsView payment visible method controls", () => {
     getWebSearchEmulationConfig.mockReset();
     updateWebSearchEmulationConfig.mockReset();
     getAdminApiKey.mockReset();
+    regenerateAdminApiKey.mockReset();
+    deleteAdminApiKey.mockReset();
+    testSmtpConnection.mockReset();
+    sendTestEmail.mockReset();
     getOverloadCooldownSettings.mockReset();
+    updateOverloadCooldownSettings.mockReset();
     getRateLimit429CooldownSettings.mockReset();
     updateRateLimit429CooldownSettings.mockReset();
     getStreamTimeoutSettings.mockReset();
+    updateStreamTimeoutSettings.mockReset();
     getRectifierSettings.mockReset();
+    updateRectifierSettings.mockReset();
     getBetaPolicySettings.mockReset();
+    updateBetaPolicySettings.mockReset();
     getOllamaCloudUsageSettings.mockReset();
     updateOllamaCloudUsageSettings.mockReset();
     getGroups.mockReset();
@@ -796,6 +1781,7 @@ describe("admin SettingsView payment visible method controls", () => {
       enabled: true,
       cooldown_minutes: 10,
     });
+    updateOverloadCooldownSettings.mockImplementation(async payload => payload);
     getRateLimit429CooldownSettings.mockResolvedValue({
       enabled: true,
       cooldown_seconds: 5,
@@ -818,6 +1804,7 @@ describe("admin SettingsView payment visible method controls", () => {
     getBetaPolicySettings.mockResolvedValue({
       rules: [],
     });
+    updateBetaPolicySettings.mockImplementation(async payload => payload);
     getOllamaCloudUsageSettings.mockResolvedValue({
       enabled: false,
       interval_minutes: 60,
@@ -1916,6 +2903,20 @@ describe("admin SettingsView payment visible method controls", () => {
     for (const link of paymentLinks) {
       expect(link.attributes("href")).toContain("docs/PAYMENT");
     }
+
+    localeRef.value = "en-US";
+    await nextTick();
+    expect(paymentLinks[0]?.attributes("href")).toBe(
+      "https://github.com/luckykuang/sub2api-plus/blob/main/docs/PAYMENT.md",
+    );
+    expect(paymentLinks[1]?.attributes("href")).toBe(
+      "https://github.com/luckykuang/sub2api-plus/blob/main/docs/PAYMENT.md#supported-payment-methods",
+    );
+    await openSecurityTab(wrapper);
+    expect(wrapper.text()).toContain("Email OAuth Sign-in");
+    (wrapper.vm as any).form.github_oauth_enabled = true;
+    await nextTick();
+    expect(wrapper.text()).toContain("Backend Callback URL");
   });
 
   it("does not submit legacy visible payment method settings", async () => {
@@ -2449,6 +3450,225 @@ describe("admin SettingsView payment visible method controls", () => {
     expect(Array.isArray(receivedProviders[0].supported_types)).toBe(true);
     expect(receivedProviders[0].supported_types).toEqual([]);
   });
+
+  it("manages payment provider dialogs, conflicts, toggles, and type disabling", async () => {
+    expectConsoleDiagnostic("warn", "[payment]", { match: "prefix" });
+    getProviders.mockResolvedValue({ data: [] });
+    createProvider.mockResolvedValue({});
+    updateProvider.mockResolvedValue({});
+    updateSettings.mockImplementation(async (payload) => ({ ...baseSettingsResponse, ...payload }));
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      const alipay = { id: 1, provider_key: "alipay", name: "Alipay", enabled: true, refund_enabled: true, allow_user_refund: true, supported_types: ["alipay"] };
+      const wxpay = { id: 2, provider_key: "wxpay", name: "WxPay", enabled: true, refund_enabled: false, allow_user_refund: false, supported_types: ["wxpay"] };
+
+      vm.providers = [alipay, wxpay];
+      vm.form.payment_enabled_types = ["alipay", "wxpay"];
+      vm.togglePaymentType("alipay");
+      await flushPromises();
+      expect(vm.form.payment_enabled_types).toEqual(["wxpay"]);
+      expect(updateProvider).toHaveBeenCalledWith(1, { enabled: false });
+      expect(alipay.enabled).toBe(false);
+      vm.togglePaymentType("stripe");
+      expect(vm.form.payment_enabled_types).toEqual(["wxpay", "stripe"]);
+
+      vm.form.payment_enabled_types = ["wxpay"];
+      updateProvider.mockRejectedValueOnce(new Error("offline"));
+      vm.togglePaymentType("wxpay");
+      await flushPromises();
+      expect(vm.form.payment_enabled_types).toEqual([]);
+      expect(wxpay.enabled).toBe(true);
+
+      expect(vm.getProviderVisibleMethods({ ...alipay, enabled: false })).toEqual([]);
+      expect(vm.getProviderVisibleMethods({ ...alipay, enabled: true, supported_types: [] })).toEqual(["alipay"]);
+      expect(vm.getProviderVisibleMethods({ ...alipay, enabled: true, supported_types: ["wxpay", "alipay"] })).toEqual(["alipay"]);
+      expect(vm.getProviderVisibleMethods({ ...wxpay, enabled: true, supported_types: [] })).toEqual(["wxpay"]);
+      expect(vm.getProviderVisibleMethods({ ...wxpay, enabled: true, supported_types: ["wxpay"] })).toEqual(["wxpay"]);
+      expect(vm.getProviderVisibleMethods({ ...alipay, provider_key: "easypay", enabled: true, supported_types: ["alipay", "wxpay", "other"] })).toEqual(["alipay", "wxpay"]);
+
+      vm.providers = [{ ...alipay, enabled: true }, { ...wxpay, enabled: true }];
+      expect(vm.findProviderEnablementConflict({ ...alipay, id: 3, enabled: true, supported_types: ["alipay"] })).toMatchObject({ method: "alipay" });
+
+      const resetDialog = vi.fn();
+      const loadProvider = vi.fn();
+      vm.providerDialogRef = { reset: resetDialog, loadProvider };
+      vm.form.payment_enabled_types = [];
+      vm.openCreateProvider();
+      expect(resetDialog).toHaveBeenLastCalledWith("easypay");
+      expect(vm.editingProvider).toBeNull();
+      expect(vm.showProviderDialog).toBe(true);
+      vm.form.payment_enabled_types = ["stripe"];
+      vm.openCreateProvider();
+      expect(resetDialog).toHaveBeenLastCalledWith("stripe");
+      vm.openEditProvider(alipay);
+      expect(loadProvider).toHaveBeenCalledWith(alipay);
+      expect(vm.editingProvider).toEqual(alipay);
+
+      vm.providers = [{ ...alipay, enabled: true }];
+      vm.editingProvider = null;
+      vm.showProviderDialog = true;
+      createProvider.mockReset().mockResolvedValue({});
+      await vm.handleSaveProvider({ provider_key: "alipay", enabled: true, supported_types: ["alipay"], name: "Conflict" });
+      expect(showError).toHaveBeenCalledWith("admin.settings.payment.enableConflict");
+      expect(createProvider).not.toHaveBeenCalled();
+
+      vm.providers = [];
+      getProviders.mockResolvedValue({ data: [] });
+      await vm.handleSaveProvider({ provider_key: "easypay", enabled: true, supported_types: ["alipay"], name: "Easy" });
+      expect(createProvider).toHaveBeenCalledWith({ provider_key: "easypay", enabled: true, supported_types: ["alipay"], name: "Easy" });
+      expect(vm.showProviderDialog).toBe(false);
+      expect(vm.providerSaving).toBe(false);
+
+      vm.editingProvider = alipay;
+      updateProvider.mockReset().mockResolvedValue({});
+      await vm.handleSaveProvider({});
+      expect(updateProvider).toHaveBeenCalledWith(1, {});
+
+      vm.editingProvider = null;
+      vm.providers = [];
+      createProvider.mockRejectedValueOnce(new Error("rejected"));
+      await vm.handleSaveProvider({ provider_key: "easypay", enabled: false, supported_types: [], name: "Broken" });
+      expect(showError).toHaveBeenLastCalledWith("error");
+      expect(vm.providerSaving).toBe(false);
+
+      const toggleProvider = { id: 5, provider_key: "alipay", name: "Toggle", enabled: false, refund_enabled: true, allow_user_refund: true, supported_types: ["alipay"] };
+      vm.providers = [toggleProvider];
+      getProviders.mockResolvedValue({ data: [toggleProvider] });
+      updateProvider.mockReset().mockResolvedValue({});
+      await vm.handleToggleField(toggleProvider, "allow_user_refund");
+      expect(updateProvider).toHaveBeenLastCalledWith(5, { allow_user_refund: false });
+      await vm.handleToggleField(toggleProvider, "enabled");
+      expect(updateProvider).toHaveBeenLastCalledWith(5, { enabled: true });
+      updateProvider.mockRejectedValueOnce(new Error("rejected"));
+      await vm.handleToggleField(toggleProvider, "refund_enabled");
+      expect(showError).toHaveBeenLastCalledWith("error");
+
+      const typeProvider = { ...toggleProvider, id: 6, enabled: false, supported_types: undefined };
+      updateProvider.mockReset().mockResolvedValue({});
+      await vm.handleToggleType(typeProvider, "alipay");
+      expect(updateProvider).toHaveBeenLastCalledWith(6, { supported_types: ["alipay"] });
+      typeProvider.supported_types = ["alipay"];
+      await vm.handleToggleType(typeProvider, "alipay");
+      expect(updateProvider).toHaveBeenLastCalledWith(6, { supported_types: [] });
+      vm.providers = [{ ...alipay, enabled: true }];
+      typeProvider.enabled = true;
+      typeProvider.provider_key = "alipay";
+      updateProvider.mockClear();
+      await vm.handleToggleType(typeProvider, "wxpay");
+      expect(showError).toHaveBeenLastCalledWith("admin.settings.payment.enableConflict");
+      expect(updateProvider).not.toHaveBeenCalled();
+      typeProvider.provider_key = "easypay";
+      updateProvider.mockRejectedValueOnce(new Error("rejected"));
+      await vm.handleToggleType(typeProvider, "alipay");
+      expect(showError).toHaveBeenLastCalledWith("error");
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("covers settings helpers, computed setters, and fast-policy rule editing", async () => {
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      vm.wsTestResult = { ok: true };
+      vm.openTestDialog();
+      expect(vm.wsTestDialogOpen).toBe(true);
+      expect(vm.wsTestResult).toBeNull();
+
+      vm.form.account_quota_notify_emails = null;
+      vm.addQuotaNotifyEmail();
+      vm.addQuotaNotifyEmail();
+      expect(vm.form.account_quota_notify_emails).toHaveLength(2);
+      expect(vm.form.account_quota_notify_emails[0]).toMatchObject({ email: "", disabled: false, verified: true });
+
+      const endpointsBefore = vm.form.custom_endpoints.length;
+      vm.addEndpoint();
+      expect(vm.form.custom_endpoints).toHaveLength(endpointsBefore + 1);
+      vm.removeEndpoint(vm.form.custom_endpoints.length - 1);
+      expect(vm.form.custom_endpoints).toHaveLength(endpointsBefore);
+
+      const docsBefore = vm.form.login_agreement_documents.length;
+      vm.addLoginAgreementDocument();
+      expect(vm.form.login_agreement_documents).toHaveLength(docsBefore + 1);
+      vm.removeLoginAgreementDocument(vm.form.login_agreement_documents.length - 1);
+      expect(vm.form.login_agreement_documents).toHaveLength(docsBefore);
+
+      vm.openaiFastPolicyForm.rules = [];
+      vm.addOpenAIFastPolicyRule();
+      const rule = vm.openaiFastPolicyForm.rules[0];
+      expect(rule).toMatchObject({ service_tier: "priority", action: "filter", scope: "all" });
+      vm.addOpenAIFastPolicyModelPattern(rule);
+      rule.model_whitelist[0] = "gpt-*";
+      vm.addOpenAIFastPolicyModelPattern(rule);
+      vm.removeOpenAIFastPolicyModelPattern(rule, 1);
+      expect(rule.model_whitelist).toEqual(["gpt-*"]);
+      vm.removeOpenAIFastPolicyRule(0);
+      expect(vm.openaiFastPolicyForm.rules).toEqual([]);
+      const bareRule = { ...rule, model_whitelist: undefined };
+      vm.addOpenAIFastPolicyModelPattern(bareRule);
+      expect(bareRule.model_whitelist).toEqual([""]);
+
+      vm.riskControlAllowlistedUserIds = [2, 3];
+      expect(vm.form.cyber_policy_user_allowlist).toBe("2,3");
+      vm.captchaProviderSelection = "tencent";
+      vm.captchaMasterEnabled = true;
+      expect(vm.form.tencent_captcha_enabled).toBe(true);
+      vm.captchaMasterEnabled = false;
+      expect(vm.form.tencent_captcha_enabled).toBe(false);
+      expect(vm.form.turnstile_enabled).toBe(false);
+      expect(vm.form.aliyun_captcha_enabled).toBe(false);
+
+      vm.form.api_base_url = "https://example.test";
+      await vm.setAndCopyEmailOAuthRedirectUrl("github");
+      await vm.setAndCopyEmailOAuthRedirectUrl("google");
+      expect(vm.form.github_oauth_redirect_url).toBe("https://example.test/api/v1/auth/oauth/github/callback");
+      expect(vm.form.google_oauth_redirect_url).toBe("https://example.test/api/v1/auth/oauth/google/callback");
+      vm.form.api_base_url = "https://example.test/api/v1";
+      expect(vm.buildApiCallbackUrl("/custom")).toBe("https://example.test/api/v1/custom");
+      vm.form.api_base_url = "https://example.test/";
+      expect(vm.buildApiCallbackUrl("custom")).toBe("https://example.test/api/v1/custom");
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("debounces affiliate table search and clears selected or reset affiliate users", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    listAffiliateUsers.mockResolvedValue({ items: [], total: 0 });
+    clearAffiliateUser.mockResolvedValue({});
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      vm.affiliateModal.selectedUser = { id: 7, email: "user@example.test" };
+      vm.clearSelectedAffiliateUser();
+      expect(vm.affiliateModal.selectedUser).toBeNull();
+
+      vm.affiliateState.search = "alice";
+      vm.onAffiliateSearchInput();
+      await vi.advanceTimersByTimeAsync(300);
+      await flushPromises();
+      expect(listAffiliateUsers).toHaveBeenCalledWith(expect.objectContaining({ page: 1, search: "alice" }));
+
+      vm.askResetAffiliateUser({ user_id: 9, email: "reset@example.test" });
+      expect(vm.affiliateConfirmDialog.show).toBe(true);
+      expect(vm.affiliateConfirmDialog.message).toContain("reset@example.test");
+      await vm.handleAffiliateConfirm();
+      expect(clearAffiliateUser).toHaveBeenCalledWith(9);
+      expect(showSuccess).toHaveBeenCalledWith("common.saved");
+
+      vm.askResetAffiliateUser({ user_id: 10 });
+      expect(vm.affiliateConfirmDialog.message).toContain("#10");
+      vm.cancelAffiliateConfirm();
+      expect(vm.affiliateConfirmDialog.show).toBe(false);
+    } finally {
+      vi.useRealTimers();
+      wrapper.unmount();
+    }
+  });
 });
 
 describe("admin SettingsView wechat connect controls", () => {
@@ -2458,12 +3678,20 @@ describe("admin SettingsView wechat connect controls", () => {
     getWebSearchEmulationConfig.mockReset();
     updateWebSearchEmulationConfig.mockReset();
     getAdminApiKey.mockReset();
+    regenerateAdminApiKey.mockReset();
+    deleteAdminApiKey.mockReset();
+    testSmtpConnection.mockReset();
+    sendTestEmail.mockReset();
     getOverloadCooldownSettings.mockReset();
+    updateOverloadCooldownSettings.mockReset();
     getRateLimit429CooldownSettings.mockReset();
     updateRateLimit429CooldownSettings.mockReset();
     getStreamTimeoutSettings.mockReset();
+    updateStreamTimeoutSettings.mockReset();
     getRectifierSettings.mockReset();
+    updateRectifierSettings.mockReset();
     getBetaPolicySettings.mockReset();
+    updateBetaPolicySettings.mockReset();
     getGroups.mockReset();
     listProxies.mockReset();
     getProviders.mockReset();
@@ -2501,6 +3729,7 @@ describe("admin SettingsView wechat connect controls", () => {
       enabled: true,
       cooldown_minutes: 10,
     });
+    updateOverloadCooldownSettings.mockImplementation(async payload => payload);
     getRateLimit429CooldownSettings.mockResolvedValue({
       enabled: true,
       cooldown_seconds: 5,
@@ -2523,6 +3752,7 @@ describe("admin SettingsView wechat connect controls", () => {
     getBetaPolicySettings.mockResolvedValue({
       rules: [],
     });
+    updateBetaPolicySettings.mockImplementation(async payload => payload);
     getGroups.mockResolvedValue([]);
     listProxies.mockResolvedValue({
       items: [],
@@ -2696,6 +3926,272 @@ describe("admin SettingsView wechat connect controls", () => {
       }),
     );
   });
+
+  it("normalizes registration email suffix tags through input, paste, keyboard and removal", async () => {
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await openSecurityTab(wrapper);
+      const input = wrapper.get(
+        'input[placeholder="admin.settings.registration.emailSuffixWhitelistPlaceholder"]',
+      );
+      await input.setValue(" @Example.COM ");
+      expect((input.element as HTMLInputElement).value).toBe("example.com");
+      await input.trigger("keydown", { key: "Enter" });
+      expect(vm.registrationEmailSuffixWhitelistTags).toEqual(["example.com"]);
+
+      await input.setValue("foo.com");
+      await input.trigger("blur");
+      expect(vm.registrationEmailSuffixWhitelistTags).toEqual(["example.com", "foo.com"]);
+
+      const paste = new Event("paste", { bubbles: true, cancelable: true });
+      Object.defineProperty(paste, "clipboardData", {
+        value: { getData: () => "bar.com, *.EDU.cn, bar.com, !!!" },
+      });
+      input.element.dispatchEvent(paste);
+      await nextTick();
+      expect(vm.registrationEmailSuffixWhitelistTags).toEqual([
+        "example.com",
+        "foo.com",
+        "bar.com",
+        "*.edu.cn",
+      ]);
+
+      const fooTag = wrapper.findAll("span").find(
+        span => span.text() === "foo.com" && span.find("button").exists(),
+      )!;
+      await fooTag.get("button").trigger("click");
+      expect(vm.registrationEmailSuffixWhitelistTags).toEqual([
+        "example.com",
+        "bar.com",
+        "*.edu.cn",
+      ]);
+
+      await input.setValue("EXAMPLE.com");
+      await input.trigger("keydown", { key: "Enter" });
+      expect(vm.registrationEmailSuffixWhitelistTags).toEqual([
+        "example.com",
+        "bar.com",
+        "*.edu.cn",
+      ]);
+
+      await input.setValue("compose.com");
+      const composing = new KeyboardEvent("keydown", { key: "Enter", bubbles: true });
+      Object.defineProperty(composing, "isComposing", { value: true });
+      input.element.dispatchEvent(composing);
+      await nextTick();
+      expect(vm.registrationEmailSuffixWhitelistTags).toHaveLength(3);
+      await input.setValue("");
+
+      await wrapper.get("form").trigger("submit.prevent");
+      await flushPromises();
+      expect(updateSettings).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          registration_email_suffix_whitelist: ["@example.com", "@bar.com", "*.edu.cn"],
+        }),
+      );
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("fills all OAuth redirect URLs from the configured API base URL", async () => {
+    getSettings.mockResolvedValueOnce({
+      ...baseSettingsResponse,
+      api_base_url: "https://api.example.com/",
+      linuxdo_connect_enabled: true,
+      github_oauth_enabled: true,
+      google_oauth_enabled: true,
+      oidc_connect_enabled: true,
+    });
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await openSecurityTab(wrapper);
+
+      await wrapper.findAll("button").find(button => button.text().includes("admin.settings.linuxdo.quickSetCopy"))!.trigger("click");
+      await wrapper.findAll("button").find(button => button.text().includes("使用当前站点生成并复制"))!.trigger("click");
+      await wrapper.findAll("button").find(button => button.text().includes("admin.settings.oidc.quickSetCopy"))!.trigger("click");
+      const emailButtons = wrapper.findAll("button").filter(button => button.text() === "Generate and copy" || button.text() === "生成并复制");
+      expect(emailButtons).toHaveLength(2);
+      await emailButtons[0].trigger("click");
+      await emailButtons[1].trigger("click");
+      await flushPromises();
+
+      expect(vm.form.linuxdo_connect_redirect_url).toBe("https://api.example.com/api/v1/auth/oauth/linuxdo/callback");
+      expect(vm.form.github_oauth_redirect_url).toBe("https://api.example.com/api/v1/auth/oauth/github/callback");
+      expect(vm.form.google_oauth_redirect_url).toBe("https://api.example.com/api/v1/auth/oauth/google/callback");
+      expect(vm.form.wechat_connect_redirect_url).toBe("https://api.example.com/api/v1/auth/oauth/wechat/callback");
+      expect(vm.form.oidc_connect_redirect_url).toBe("https://api.example.com/api/v1/auth/oauth/oidc/callback");
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("applies beta policy presets and quick patterns and saves cleaned rules", async () => {
+    getBetaPolicySettings.mockResolvedValueOnce({
+      rules: [{
+        beta_token: "context-1m-2025-08-07",
+        action: "filter",
+        scope: "all",
+        error_message: "",
+        model_whitelist: [],
+        fallback_action: "pass",
+      }],
+    });
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await openGatewayTab(wrapper);
+      await wrapper.findAll("button").find(button => button.text().includes("admin.settings.betaPolicy.presetOpusOnly"))!.trigger("click");
+      expect(vm.betaPolicyForm.rules[0]).toMatchObject({
+        action: "pass",
+        model_whitelist: ["claude-opus-4-6"],
+        fallback_action: "filter",
+      });
+      await wrapper.findAll("button").find(button => button.text() === "claude-sonnet-*")!.trigger("click");
+      const betaCard = wrapper.findAll("h2").find(h => h.text().includes("admin.settings.betaPolicy.title"))!.element.closest(".card")!;
+      Array.from(betaCard.querySelectorAll<HTMLButtonElement>("button"))
+        .find(button => button.textContent?.includes("admin.settings.betaPolicy.addModelPattern"))!
+        .click();
+      await nextTick();
+      expect(vm.betaPolicyForm.rules[0].model_whitelist).toEqual(["claude-opus-4-6", "claude-sonnet-*", ""]);
+      Array.from(betaCard.querySelectorAll<HTMLButtonElement>("button"))
+        .find(button => button.textContent?.includes("common.save"))!
+        .click();
+      await flushPromises();
+
+      expect(updateBetaPolicySettings).toHaveBeenCalledWith({
+        rules: [{
+          beta_token: "context-1m-2025-08-07",
+          action: "pass",
+          scope: "all",
+          error_message: "",
+          model_whitelist: ["claude-opus-4-6", "claude-sonnet-*"],
+          fallback_action: "filter",
+          fallback_error_message: undefined,
+        }],
+      });
+      expect(showSuccess).toHaveBeenCalledWith("admin.settings.betaPolicy.saved");
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("adds and saves normalized OpenAI fast policy rules with model patterns", async () => {
+    getSettings.mockResolvedValueOnce({
+      ...baseSettingsResponse,
+      openai_fast_policy_settings: {
+        rules: [{
+          service_tier: "priority",
+          action: "filter",
+          scope: "all",
+          user_ids: [1],
+          error_message: "",
+          model_whitelist: [],
+          fallback_action: "pass",
+          fallback_error_message: "",
+        }],
+      },
+    });
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      await openGatewayTab(wrapper);
+      expect(wrapper.text()).toContain("全部模型");
+      expect(wrapper.text()).toContain("过滤");
+
+      await wrapper.findAll("button").find(button => button.text().includes("admin.settings.openaiFastPolicy.addRule"))!.trigger("click");
+      expect(vm.openaiFastPolicyForm.rules).toHaveLength(2);
+      await wrapper.findAll("button").find(button => button.text().includes("admin.settings.openaiFastPolicy.addModelPattern"))!.trigger("click");
+      const patternInput = wrapper.get('input[placeholder="admin.settings.openaiFastPolicy.modelPatternPlaceholder"]');
+      await patternInput.setValue(" gpt-5* ");
+      vm.addOpenAIFastPolicyModelPattern(vm.openaiFastPolicyForm.rules[0]);
+      await nextTick();
+
+      Object.assign(vm.openaiFastPolicyForm.rules[1], {
+        service_tier: "priority",
+        action: "block",
+        scope: "oauth",
+        user_ids: [7],
+        error_message: "fast blocked",
+        fallback_action: "pass",
+      });
+
+      await wrapper.get("form").trigger("submit.prevent");
+      await flushPromises();
+      expect(updateSettings).toHaveBeenLastCalledWith(expect.objectContaining({
+        openai_fast_policy_settings: {
+          rules: [
+            {
+              service_tier: "priority",
+              action: "filter",
+              scope: "all",
+              user_ids: [1],
+              error_message: undefined,
+              model_whitelist: ["gpt-5*"],
+              fallback_action: "pass",
+              fallback_error_message: undefined,
+            },
+            {
+              service_tier: "priority",
+              action: "block",
+              scope: "oauth",
+              user_ids: [7],
+              error_message: "fast blocked",
+              model_whitelist: undefined,
+              fallback_action: undefined,
+              fallback_error_message: undefined,
+            },
+          ],
+        },
+      }));
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("switches WeChat connect modes and writes redirect URLs", async () => {
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      vm.form.wechat_connect_open_enabled = false;
+      vm.form.wechat_connect_mp_enabled = true;
+      vm.form.wechat_connect_mobile_enabled = true;
+      vm.syncWeChatConnectMode("mobile");
+      expect(vm.form.wechat_connect_mp_enabled).toBe(false);
+      expect(vm.form.wechat_connect_mobile_enabled).toBe(true);
+
+      vm.form.wechat_connect_mp_enabled = true;
+      vm.form.wechat_connect_mobile_enabled = true;
+      vm.syncWeChatConnectMode("open");
+      expect(vm.form.wechat_connect_mobile_enabled).toBe(false);
+      expect(vm.form.wechat_connect_mp_enabled).toBe(true);
+
+      vm.handleWeChatMPEnabledChange(false);
+      expect(vm.form.wechat_connect_mp_enabled).toBe(false);
+      vm.handleWeChatMobileEnabledChange(true);
+      expect(vm.form.wechat_connect_mobile_enabled).toBe(true);
+      expect(vm.form.wechat_connect_mp_enabled).toBe(false);
+      vm.handleWeChatMPEnabledChange(true);
+      expect(vm.form.wechat_connect_mp_enabled).toBe(true);
+      expect(vm.form.wechat_connect_mobile_enabled).toBe(false);
+      vm.handleWeChatOpenEnabledChange(false);
+      vm.handleWeChatOpenEnabledChange(true);
+      expect(vm.form.wechat_connect_open_enabled).toBe(true);
+
+      vm.form.api_base_url = "https://admin.example.test";
+      await vm.setAndCopyWeChatRedirectUrl();
+      expect(vm.form.wechat_connect_redirect_url).toBe("https://admin.example.test/api/v1/auth/oauth/wechat/callback");
+    } finally {
+      wrapper.unmount();
+    }
+  });
 });
 
 describe("admin SettingsView platform quota matrix", () => {
@@ -2711,12 +4207,20 @@ describe("admin SettingsView platform quota matrix", () => {
     getWebSearchEmulationConfig.mockReset();
     updateWebSearchEmulationConfig.mockReset();
     getAdminApiKey.mockReset();
+    regenerateAdminApiKey.mockReset();
+    deleteAdminApiKey.mockReset();
+    testSmtpConnection.mockReset();
+    sendTestEmail.mockReset();
     getOverloadCooldownSettings.mockReset();
+    updateOverloadCooldownSettings.mockReset();
     getRateLimit429CooldownSettings.mockReset();
     updateRateLimit429CooldownSettings.mockReset();
     getStreamTimeoutSettings.mockReset();
+    updateStreamTimeoutSettings.mockReset();
     getRectifierSettings.mockReset();
+    updateRectifierSettings.mockReset();
     getBetaPolicySettings.mockReset();
+    updateBetaPolicySettings.mockReset();
     getGroups.mockReset();
     listProxies.mockReset();
     getProviders.mockReset();
@@ -2970,5 +4474,770 @@ describe("admin SettingsView platform quota matrix", () => {
     const quotas = payload["default_platform_quotas"] as Record<string, Record<string, unknown>>;
     // 不管输入是什么，提交值应为 null（而非 "" 或 NaN）
     expect(quotas["anthropic"]?.["daily"]).toBe(null);
+  });
+});
+
+describe("admin SettingsView interactive form coverage", () => {
+  beforeEach(() => {
+    getSettings.mockReset().mockResolvedValue({ ...baseSettingsResponse });
+    updateSettings.mockReset().mockResolvedValue({});
+    getWebSearchEmulationConfig.mockReset().mockResolvedValue({
+      enabled: true,
+      providers: [
+        {
+          type: "tavily",
+          api_key: "",
+          api_key_configured: true,
+          quota_limit: 1000,
+          quota_used: 10,
+          proxy_id: null,
+          subscribed_at: "",
+        },
+      ],
+    });
+    updateWebSearchEmulationConfig.mockReset().mockResolvedValue({ enabled: true, providers: [] });
+    getAdminApiKey.mockReset().mockResolvedValue({ exists: false, masked_key: "" });
+    regenerateAdminApiKey.mockReset();
+    deleteAdminApiKey.mockReset();
+    testSmtpConnection.mockReset();
+    sendTestEmail.mockReset();
+    getGroups.mockReset().mockResolvedValue([]);
+    getProviders.mockReset().mockResolvedValue({ data: [] });
+    listProxies.mockReset().mockResolvedValue({ items: [] });
+    getOverloadCooldownSettings.mockReset().mockResolvedValue({ enabled: true, cooldown_minutes: 10 });
+    updateOverloadCooldownSettings.mockReset().mockImplementation(async payload => payload);
+    getRateLimit429CooldownSettings.mockReset().mockResolvedValue({ enabled: true, cooldown_seconds: 5 });
+    updateRateLimit429CooldownSettings.mockReset().mockImplementation(async payload => payload);
+    getStreamTimeoutSettings.mockReset().mockResolvedValue({ enabled: true, action: "temp_unsched", temp_unsched_minutes: 5, threshold_count: 3, threshold_window_minutes: 10 });
+    updateStreamTimeoutSettings.mockReset().mockImplementation(async payload => payload);
+    getRectifierSettings.mockReset().mockResolvedValue({ enabled: true, thinking_signature_enabled: true, thinking_budget_enabled: true, apikey_signature_enabled: false, apikey_signature_patterns: [] });
+    updateRectifierSettings.mockReset().mockImplementation(async payload => payload);
+    getBetaPolicySettings.mockReset().mockResolvedValue({ rules: [] });
+    updateBetaPolicySettings.mockReset().mockImplementation(async payload => payload);
+    showError.mockReset();
+    showSuccess.mockReset();
+  });
+
+  it("edits every settings control and blocks an invalid combined draft from persisting", async () => {
+    const wrapper = mountView();
+    try {
+      await flushPromises();
+      const form = wrapper.get("form");
+
+      const toggled = new WeakSet<Element>();
+      for (let pass = 0; pass < 4; pass += 1) {
+        const boxes = form.findAll('input[type="checkbox"]');
+        let changed = false;
+        for (const box of boxes) {
+          if (toggled.has(box.element) || box.attributes("disabled") !== undefined) continue;
+          toggled.add(box.element);
+          const input = box.element as HTMLInputElement;
+          await box.setValue(!input.checked);
+          changed = true;
+        }
+        if (!changed) break;
+        await nextTick();
+        await flushPromises();
+      }
+
+      const edited = new WeakSet<Element>();
+      for (let pass = 0; pass < 3; pass += 1) {
+        const controls = form.findAll("input, textarea, select");
+        let changed = false;
+        for (const control of controls) {
+          if (edited.has(control.element)) continue;
+          if (control.attributes("disabled") !== undefined || control.attributes("readonly") !== undefined) continue;
+          const el = control.element as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+          const tag = el.tagName.toLowerCase();
+          if (tag === "input") {
+            const input = el as HTMLInputElement;
+            if (["checkbox", "radio", "file", "color", "hidden", "submit", "button"].includes(input.type)) continue;
+            edited.add(control.element);
+            if (input.type === "number") {
+              const min = input.min !== "" ? Number(input.min) : Number.NEGATIVE_INFINITY;
+              const max = input.max !== "" ? Number(input.max) : Number.POSITIVE_INFINITY;
+              const step = input.step && input.step !== "any" ? Number(input.step) : 1;
+              const current = input.value === "" ? Number.NaN : Number(input.value);
+              let next = Number.isFinite(current) ? current + (Number.isFinite(step) ? step : 1) : 1;
+              if (Number.isFinite(min) && next < min) next = min;
+              if (Number.isFinite(max) && next > max) next = Number.isFinite(min) ? min : max;
+              if (next === current) next = current === 0 ? 1 : 0;
+              await control.setValue(String(Number(next.toFixed(6))));
+            } else if (input.type === "date") {
+              edited.add(control.element);
+              await control.setValue("2026-02-03");
+            } else if (input.type === "time") {
+              edited.add(control.element);
+              await control.setValue("12:34");
+            } else if (input.type === "url") {
+              edited.add(control.element);
+              await control.setValue("https://admin.example.test/settings");
+            } else if (input.type === "email") {
+              edited.add(control.element);
+              await control.setValue("operator@example.test");
+            } else {
+              edited.add(control.element);
+              await control.setValue("updated-value");
+            }
+          } else if (tag === "textarea") {
+            edited.add(control.element);
+            await control.setValue("updated-text");
+          } else {
+            const select = el as HTMLSelectElement;
+            const options = Array.from(select.options).filter(option => !option.disabled);
+            if (options.length === 0) continue;
+            edited.add(control.element);
+            const choice = options.find(option => option.value !== select.value) ?? options[0];
+            await control.setValue(choice.value);
+          }
+          changed = true;
+          await nextTick();
+        }
+        if (!changed) break;
+        await flushPromises();
+      }
+
+      const providerButtons = wrapper.findAll('[data-testid="captcha-provider-tencent"], [data-testid="captcha-provider-aliyun"]');
+      for (const button of providerButtons) await button.trigger("click");
+      await flushPromises();
+
+      // Representative edits are observable in the rendered controls.
+      const editedTextInputs = form.findAll("input").filter(input => input.element.value === "updated-value");
+      expect(editedTextInputs.length).toBeGreaterThan(0);
+
+      await form.trigger("submit.prevent");
+      await flushPromises();
+      // The combined invalid draft is rejected before any backend write.
+      expect(updateSettings).not.toHaveBeenCalled();
+      expect(showError).toHaveBeenCalledWith("admin.settings.features.affiliate.fxInvalid");
+    } finally {
+      wrapper.unmount();
+    }
+  }, 30000);
+});
+
+describe("admin SettingsView web search and policy interactions", () => {
+  beforeEach(() => {
+    getSettings.mockReset().mockResolvedValue({ ...baseSettingsResponse });
+    updateSettings.mockReset().mockResolvedValue({});
+    getWebSearchEmulationConfig.mockReset().mockResolvedValue({ enabled: false, providers: [] });
+    updateWebSearchEmulationConfig.mockReset().mockResolvedValue({ enabled: true, providers: [] });
+    getGroups.mockReset().mockResolvedValue([]);
+    getProviders.mockReset().mockResolvedValue({ data: [] });
+    listProxies.mockReset().mockResolvedValue({ items: [] });
+    getOverloadCooldownSettings.mockReset().mockResolvedValue({ enabled: true, cooldown_minutes: 10 });
+    updateOverloadCooldownSettings.mockReset().mockImplementation(async payload => payload);
+    getRateLimit429CooldownSettings.mockReset().mockResolvedValue({ enabled: true, cooldown_seconds: 5 });
+    updateRateLimit429CooldownSettings.mockReset().mockImplementation(async payload => payload);
+    getStreamTimeoutSettings.mockReset().mockResolvedValue({ enabled: true, action: "temp_unsched", temp_unsched_minutes: 5, threshold_count: 3, threshold_window_minutes: 10 });
+    updateStreamTimeoutSettings.mockReset().mockImplementation(async payload => payload);
+    getRectifierSettings.mockReset().mockResolvedValue({ enabled: true, thinking_signature_enabled: true, thinking_budget_enabled: true, apikey_signature_enabled: false, apikey_signature_patterns: [] });
+    updateRectifierSettings.mockReset().mockImplementation(async payload => payload);
+    getBetaPolicySettings.mockReset().mockResolvedValue({ rules: [] });
+    updateBetaPolicySettings.mockReset().mockImplementation(async payload => payload);
+    showError.mockReset();
+    showSuccess.mockReset();
+  });
+
+  it("expands, edits, tests, resets, and removes web search providers", async () => {
+    getWebSearchEmulationConfig.mockResolvedValue({
+      enabled: true,
+      providers: [
+        { type: "tavily", api_key: "", api_key_configured: true, quota_limit: 1000, quota_used: 950, subscribed_at: 1700000000, proxy_id: null },
+        { type: "brave", api_key: "brave-secret", api_key_configured: false, quota_limit: 100, quota_used: 75, subscribed_at: null, proxy_id: null },
+        { type: "brave", api_key: "", api_key_configured: false, quota_limit: null, quota_used: 0, subscribed_at: null, proxy_id: null }
+      ]
+    });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const testWebSearch = vi.mocked((adminAPI.settings as any).testWebSearchEmulation);
+    const resetWebSearchUsage = vi.mocked((adminAPI.settings as any).resetWebSearchUsage);
+    resetWebSearchUsage.mockReset().mockResolvedValue({});
+    testWebSearch.mockReset();
+    const wrapper = mountView();
+    try {
+      await flushPromises();
+      const section = wrapper.findAll(".card").find(card => card.text().includes("admin.settings.webSearchEmulation.title"));
+      expect(section).toBeDefined();
+
+      const headers = section!.findAll(".cursor-pointer");
+      expect(headers.length).toBeGreaterThanOrEqual(2);
+      await headers[0].trigger("click");
+      await nextTick();
+
+      const showHide = section!.findAll("button").find(btn =>
+        (btn.attributes("title") || "").includes("admin.settings.webSearchEmulation.showApiKey") ||
+        (btn.attributes("title") || "").includes("admin.settings.webSearchEmulation.hideApiKey")
+      );
+      expect(showHide).toBeDefined();
+      await showHide!.trigger("click");
+      await nextTick();
+
+      const apiKeyInput = section!.findAll("input").find(input =>
+        ((input.element as HTMLInputElement).type === "password" || (input.element as HTMLInputElement).type === "text") &&
+        input.attributes("placeholder") !== undefined
+      );
+      expect(apiKeyInput).toBeDefined();
+      await apiKeyInput!.setValue("search-secret");
+      await nextTick();
+      const copyButton = section!.findAll("button").find(btn =>
+        (btn.attributes("title") || "").includes("admin.settings.webSearchEmulation.copyApiKey")
+      );
+      expect(copyButton).toBeDefined();
+      await copyButton!.trigger("click");
+      await flushPromises();
+      expect(writeText).toHaveBeenCalledWith("search-secret");
+      expect(showSuccess).toHaveBeenCalledWith("admin.settings.webSearchEmulation.copied");
+
+      writeText.mockRejectedValueOnce(new Error("clipboard failed"));
+      await copyButton!.trigger("click");
+      await flushPromises();
+      expect(showError).toHaveBeenCalled();
+
+      const providerSelect = section!.findAll("select").find(select =>
+        Array.from((select.element as HTMLSelectElement).options).some(option => option.value === "brave")
+      );
+      expect(providerSelect).toBeDefined();
+      await providerSelect!.setValue("brave");
+      const quotaInput = section!.findAll('input[type="number"]').find(input =>
+        (input.element as HTMLInputElement).placeholder === "∞" || (input.element as HTMLInputElement).value === "1000"
+      );
+      if (quotaInput) await quotaInput.setValue("200");
+
+      const resetButton = section!.findAll("button").find(btn => btn.text().includes("admin.settings.webSearchEmulation.resetUsage"));
+      expect(resetButton).toBeDefined();
+      confirmSpy.mockReturnValueOnce(false);
+      await resetButton!.trigger("click");
+      await flushPromises();
+      expect(resetWebSearchUsage).not.toHaveBeenCalled();
+      confirmSpy.mockReturnValue(true);
+      resetWebSearchUsage.mockRejectedValueOnce(new Error("reset failed"));
+      await resetButton!.trigger("click");
+      await flushPromises();
+      expect(showError).toHaveBeenCalled();
+      await resetButton!.trigger("click");
+      await flushPromises();
+      expect(resetWebSearchUsage).toHaveBeenCalledWith({ provider_type: "brave" });
+
+      const addProvider = section!.findAll("button").find(btn => btn.text().includes("admin.settings.webSearchEmulation.addProvider"));
+      expect(addProvider).toBeDefined();
+      await addProvider!.trigger("click");
+      await nextTick();
+      const removeButtons = section!.findAll("button").filter(btn => btn.text().includes("admin.settings.webSearchEmulation.removeProvider"));
+      expect(removeButtons.length).toBe(4);
+      await removeButtons[removeButtons.length - 1].trigger("click");
+
+      testWebSearch
+        .mockResolvedValueOnce({ provider: "tavily", results: [{ title: "Result", url: "https://example.test", snippet: "Snippet" }] })
+        .mockResolvedValueOnce({ provider: "tavily", results: [] })
+        .mockRejectedValueOnce(new Error("search failed"));
+      const testButton = section!.findAll("button").find(btn => btn.text().trim() === "admin.settings.webSearchEmulation.test");
+      expect(testButton).toBeDefined();
+      await testButton!.trigger("click");
+      await nextTick();
+      const dialogInput = wrapper.findAll("input").find(input =>
+        input.attributes("placeholder") === "admin.settings.webSearchEmulation.testDefaultQuery"
+      );
+      expect(dialogInput).toBeDefined();
+      await dialogInput!.setValue("grok pricing");
+      const dialogTestButton = wrapper.findAll("button").filter(btn => btn.text().trim() === "admin.settings.webSearchEmulation.test").at(-1);
+      expect(dialogTestButton).toBeDefined();
+      await dialogTestButton!.trigger("click");
+      await flushPromises();
+      expect(testWebSearch).toHaveBeenCalledWith("grok pricing");
+      expect(wrapper.text()).toContain("Result");
+      await dialogTestButton!.trigger("click");
+      await flushPromises();
+      expect(wrapper.text()).toContain("admin.settings.webSearchEmulation.testNoResults");
+      await dialogTestButton!.trigger("click");
+      await flushPromises();
+      expect(showError).toHaveBeenCalled();
+      const closeButton = wrapper.findAll("button").find(btn => btn.text() === "common.close");
+      expect(closeButton).toBeDefined();
+      await closeButton!.trigger("click");
+      await nextTick();
+      expect(wrapper.find('[placeholder="admin.settings.webSearchEmulation.testDefaultQuery"]').exists()).toBe(false);
+    } finally {
+      wrapper.unmount();
+    }
+  }, 30000);
+
+  it("edits Claude prompt blocks, beta/fast policy rules, captcha regions, and agreement modes through controls", async () => {
+    getSettings.mockResolvedValueOnce({
+      ...baseSettingsResponse,
+      openai_fast_policy_settings: {
+        rules: [{
+          service_tier: "priority",
+          action: "block",
+          scope: "all",
+          user_ids: [1],
+          error_message: "blocked",
+          model_whitelist: ["gpt-*"],
+          fallback_action: "block",
+          fallback_error_message: "fallback"
+        }]
+      },
+      codex_cli_only_blacklist: JSON.stringify([{ originator: "old-client", ua_contains: ["legacy"] }]),
+      codex_cli_only_whitelist: JSON.stringify([{ originator: "trusted", ua_contains: ["ok"], skip_engine_fingerprint: true }]),
+      account_quota_notify_emails: [{ email: "ops@example.test", disabled: false }],
+      custom_menu_items: [{ id: "m1", label: "Docs", visibility: "all", url: "/docs", icon_svg: "" }, { id: "m2", label: "Status", visibility: "all", url: "/status", icon_svg: "" }],
+      custom_endpoints: [{ name: "Main", endpoint: "https://api.example.test", description: "" }]
+    });
+    getBetaPolicySettings.mockResolvedValueOnce({
+      rules: [{
+        beta_token: "context-1m-2025-08-07",
+        action: "filter",
+        scope: "all",
+        error_message: "",
+        model_whitelist: ["claude-opus-4-6"],
+        fallback_action: "block",
+        fallback_error_message: "fallback"
+      }]
+    });
+    const wrapper = mountView();
+    try {
+      await flushPromises();
+
+      const addBlock = wrapper.findAll("button").find(btn => btn.text().includes("admin.settings.gatewayForwarding.addSystemBlock"));
+      expect(addBlock).toBeDefined();
+      await addBlock!.trigger("click");
+      await nextTick();
+      const blockRoot = wrapper.findAll("div").find(div => div.classes().includes("rounded-lg") && div.text().includes("admin.settings.gatewayForwarding.systemBlockTitle"));
+      expect(blockRoot).toBeDefined();
+      const blockButtons = blockRoot!.findAll("button");
+      for (const button of blockButtons) {
+        if (button.attributes("disabled") === undefined) await button.trigger("click");
+        await nextTick();
+      }
+      const blockSelects = blockRoot!.findAll("select");
+      for (const select of blockSelects) {
+        const options = Array.from((select.element as HTMLSelectElement).options).filter(option => !option.disabled);
+        if (options.length > 1) await select.setValue(options[1].value);
+      }
+      const blockTextarea = blockRoot!.find("textarea");
+      await blockTextarea.setValue("custom prompt block");
+      await nextTick();
+
+      const resetBlocks = wrapper.findAll("button").find(btn => btn.text().includes("admin.settings.gatewayForwarding.resetSystemBlocks"));
+      if (resetBlocks) await resetBlocks.trigger("click");
+
+      const betaCard = wrapper.findAll("h2").find(h => h.text().includes("admin.settings.betaPolicy.title"))!.element.closest(".card")!;
+      const betaCardWrapper = wrapper.findAll("div").find(div => div.element === betaCard);
+      expect(betaCardWrapper).toBeDefined();
+      const presetButton = betaCardWrapper!.findAll("button").find(btn => btn.text().includes("admin.settings.betaPolicy.presetOpusOnly"));
+      if (presetButton) await presetButton.trigger("click");
+      const quickPattern = betaCardWrapper!.findAll("button").find(btn => btn.text() === "claude-sonnet-*");
+      if (quickPattern) await quickPattern.trigger("click");
+      const betaAdd = betaCardWrapper!.findAll("button").find(btn => btn.text().includes("admin.settings.betaPolicy.addModelPattern"));
+      if (betaAdd) await betaAdd.trigger("click");
+      await nextTick();
+      const betaCardElement = betaCard as HTMLElement;
+      const betaShrink = Array.from(betaCardElement.querySelectorAll<HTMLButtonElement>("button")).filter(btn => btn.className.includes("shrink-0"));
+      for (const button of betaShrink) button.click();
+      await nextTick();
+      const betaSelects = betaCardWrapper!.findAll("select");
+      for (const select of betaSelects) {
+        const options = Array.from((select.element as HTMLSelectElement).options).filter(option => !option.disabled);
+        if (options.length > 1) await select.setValue(options[1].value);
+      }
+      await nextTick();
+
+      const fastCard = wrapper.findAll("h2").find(h => h.text().includes("admin.settings.openaiFastPolicy.title"))!.element.closest(".card")!;
+      const fastCardWrapper = wrapper.findAll("div").find(div => div.element === fastCard);
+      expect(fastCardWrapper).toBeDefined();
+      const addFastRule = fastCardWrapper!.findAll("button").find(btn => btn.text().includes("admin.settings.openaiFastPolicy.addRule"));
+      expect(addFastRule).toBeDefined();
+      await addFastRule!.trigger("click");
+      await nextTick();
+      const addFastPattern = fastCardWrapper!.findAll("button").find(btn => btn.text().includes("admin.settings.openaiFastPolicy.addModelPattern"));
+      expect(addFastPattern).toBeDefined();
+      await addFastPattern!.trigger("click");
+      await nextTick();
+      const fastElement = fastCard as HTMLElement;
+      const fastButtons = Array.from(fastElement.querySelectorAll<HTMLButtonElement>("button"));
+      for (const button of fastButtons) {
+        if ((button.getAttribute("title") || "").includes("removeRule") || button.className.includes("shrink-0")) {
+          button.click();
+          await nextTick();
+        }
+      }
+      const fastSelects = fastCardWrapper!.findAll("select");
+      for (const select of fastSelects) {
+        const options = Array.from((select.element as HTMLSelectElement).options).filter(option => !option.disabled);
+        if (options.length > 1) await select.setValue(options[options.length - 1].value);
+      }
+      await nextTick();
+      const fallbackInputs = fastCardWrapper!.findAll('input[type="text"]');
+      for (const input of fallbackInputs) await input.setValue("fallback message");
+      await wrapper.findAll("button").find(btn => btn.text().includes("admin.settings.openaiFastPolicy.addRule"))!.trigger("click");
+      await nextTick();
+
+      const turnstile = wrapper.find('[data-testid="captcha-provider-turnstile"]');
+      if (turnstile.exists()) await turnstile.trigger("click");
+      const tencent = wrapper.find('[data-testid="captcha-provider-tencent"]');
+      if (tencent.exists()) await tencent.trigger("click");
+      const tencentCn = wrapper.find('[data-testid="tencent-captcha-region-cn"]');
+      if (tencentCn.exists()) await tencentCn.trigger("click");
+      const tencentIntl = wrapper.find('[data-testid="tencent-captcha-region-intl"]');
+      if (tencentIntl.exists()) await tencentIntl.trigger("click");
+      const aliyun = wrapper.find('[data-testid="captcha-provider-aliyun"]');
+      if (aliyun.exists()) await aliyun.trigger("click");
+      await nextTick();
+      const aliyunCn = wrapper.findAll("button").find(btn => btn.text().includes("admin.settings.aliyunCaptcha.regionCn"));
+      if (aliyunCn) await aliyunCn.trigger("click");
+      const aliyunSgp = wrapper.findAll("button").find(btn => btn.text().includes("admin.settings.aliyunCaptcha.regionSgp"));
+      if (aliyunSgp) await aliyunSgp.trigger("click");
+
+      const modalMode = wrapper.findAll("button").find(btn => btn.text().includes("弹窗") || btn.text().includes("Modal"));
+      if (modalMode) await modalMode.trigger("click");
+      const checkboxMode = wrapper.findAll("button").find(btn => btn.text().includes("复选框") || btn.text().includes("Checkbox"));
+      if (checkboxMode) await checkboxMode.trigger("click");
+      await nextTick();
+
+      const blacklistRemove = wrapper.findAll("button").filter(btn => btn.text() === "" && btn.classes().includes("p-1"));
+      for (const button of blacklistRemove.slice(0, 3)) {
+        if (button.attributes("disabled") === undefined) await button.trigger("click");
+      }
+      await nextTick();
+    } finally {
+      wrapper.unmount();
+    }
+  }, 30000);
+});
+
+describe("admin SettingsView save validation boundaries", () => {
+  beforeEach(() => {
+    getSettings.mockReset().mockResolvedValue({ ...baseSettingsResponse });
+    updateSettings.mockReset().mockResolvedValue({});
+    getWebSearchEmulationConfig.mockReset().mockResolvedValue({ enabled: false, providers: [] });
+    updateWebSearchEmulationConfig.mockReset().mockResolvedValue({ enabled: false, providers: [] });
+    getAdminApiKey.mockReset().mockResolvedValue({ exists: false, masked_key: "" });
+    regenerateAdminApiKey.mockReset();
+    deleteAdminApiKey.mockReset();
+    testSmtpConnection.mockReset();
+    sendTestEmail.mockReset();
+    getGroups.mockReset().mockResolvedValue([]);
+    getProviders.mockReset().mockResolvedValue({ data: [] });
+    listProxies.mockReset().mockResolvedValue({ items: [] });
+    getOverloadCooldownSettings.mockReset().mockResolvedValue({ enabled: true, cooldown_minutes: 10 });
+    updateOverloadCooldownSettings.mockReset().mockImplementation(async payload => payload);
+    getRateLimit429CooldownSettings.mockReset().mockResolvedValue({ enabled: true, cooldown_seconds: 5 });
+    updateRateLimit429CooldownSettings.mockReset().mockImplementation(async payload => payload);
+    getStreamTimeoutSettings.mockReset().mockResolvedValue({ enabled: true, action: "temp_unsched", temp_unsched_minutes: 5, threshold_count: 3, threshold_window_minutes: 10 });
+    updateStreamTimeoutSettings.mockReset().mockImplementation(async payload => payload);
+    getRectifierSettings.mockReset().mockResolvedValue({ enabled: true, thinking_signature_enabled: true, thinking_budget_enabled: true, apikey_signature_enabled: false, apikey_signature_patterns: [] });
+    updateRectifierSettings.mockReset().mockImplementation(async payload => payload);
+    getBetaPolicySettings.mockReset().mockResolvedValue({ rules: [] });
+    updateBetaPolicySettings.mockReset().mockImplementation(async payload => payload);
+    showError.mockReset();
+    showSuccess.mockReset();
+  });
+
+  it("rejects invalid settings combinations and normalizes optional values on a valid save", async () => {
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      const submit = async () => {
+        await wrapper.get("form").trigger("submit.prevent");
+        await flushPromises();
+      };
+      const expectRejected = async (mutate: () => void, message?: string) => {
+        updateSettings.mockClear();
+        showError.mockClear();
+        mutate();
+        await submit();
+        expect(updateSettings).not.toHaveBeenCalled();
+        expect(showError).toHaveBeenCalled();
+        if (message) expect(showError).toHaveBeenLastCalledWith(message);
+      };
+
+      await expectRejected(() => {
+        vm.form.affiliate_order_required = true;
+        vm.form.affiliate_cny_per_usd = "bad";
+      }, "admin.settings.features.affiliate.fxInvalid");
+      vm.form.affiliate_order_required = false;
+      vm.form.affiliate_cny_per_usd = "";
+
+      await expectRejected(() => {
+        vm.form.gateway_ingress_timeouts = [{ domain: "", timeout_seconds: 1 }];
+      }, "admin.settings.gatewayIngressTimeouts.invalid");
+      vm.form.gateway_ingress_timeouts = [];
+
+      await expectRejected(() => {
+        vm.form.channel_monitor_enabled = true;
+        vm.form.channel_monitor_mode = "v1";
+        vm.form.channel_monitor_probe_response_header_timeout_seconds = 20;
+        vm.form.channel_monitor_probe_total_timeout_seconds = 10;
+      }, expect.stringContaining("admin.settings.features.channelMonitor.probeTimeoutsError"));
+      vm.form.channel_monitor_probe_response_header_timeout_seconds = 5;
+      vm.form.channel_monitor_probe_total_timeout_seconds = 10;
+
+      await expectRejected(() => {
+        vm.form.table_default_page_size = 0;
+      }, expect.stringContaining("admin.settings.site.tableDefaultPageSizeRangeError"));
+      vm.form.table_default_page_size = 20;
+
+      await expectRejected(() => {
+        vm.tablePageSizeOptionsInput = "bad";
+      }, expect.stringContaining("admin.settings.site.tablePageSizeOptionsFormatError"));
+      vm.tablePageSizeOptionsInput = "10,20,50,100";
+
+      await expectRejected(() => {
+        vm.form.login_agreement_enabled = true;
+        vm.form.login_agreement_documents = [];
+      });
+      await expectRejected(() => {
+        vm.form.login_agreement_documents = [{ id: "a", title: "", content_md: "" }];
+      });
+      await expectRejected(() => {
+        vm.form.login_agreement_documents = [
+          { id: "a", title: "A", content_md: "" },
+          { id: "a", title: "B", content_md: "" }
+        ];
+      });
+      vm.form.login_agreement_documents = [
+        { id: "a", title: "A", content_md: "" },
+        { id: "b", title: "B", content_md: "" }
+      ];
+
+      await expectRejected(() => {
+        vm.form.default_subscriptions = [
+          { group_id: 1, validity_days: 30 },
+          { group_id: 1, validity_days: 30 }
+        ];
+      }, expect.stringContaining("admin.settings.defaults.defaultSubscriptionsDuplicate"));
+      vm.form.default_subscriptions = [];
+
+      await expectRejected(() => {
+        vm.authSourceDefaults.email.subscriptions = [
+          { group_id: 2, validity_days: 30 },
+          { group_id: 2, validity_days: 30 }
+        ];
+      });
+      vm.authSourceDefaults.email.subscriptions = [];
+
+      await expectRejected(() => {
+        vm.form.wechat_connect_mp_enabled = true;
+        vm.form.wechat_connect_mobile_enabled = true;
+      });
+      vm.form.wechat_connect_mobile_enabled = false;
+
+      showError.mockClear();
+      vm.form.frontend_url = "ftp://bad";
+      vm.form.doc_url = "not-a-url";
+      vm.form.login_agreement_mode = "checkbox";
+      vm.form.audit_log_retention_days = Number.NaN;
+      vm.form.affiliate_rebate_rate = 0;
+      vm.form.grok_default_text_model = "";
+      vm.form.claude_oauth_system_prompt = "";
+      vm.form.codex_residency = "us";
+      vm.form.client_disconnect_consecutive_ban_threshold = 0;
+      vm.form.cyber_session_block_ttl_seconds = 0;
+      vm.form.payment_min_amount = 0;
+      vm.form.payment_max_amount = 0;
+      vm.form.payment_daily_limit = 0;
+      vm.form.payment_max_pending_orders = 0;
+      vm.form.payment_order_timeout_minutes = 0;
+      vm.form.payment_balance_recharge_multiplier = 0;
+      vm.form.payment_cancel_rate_limit_max = 0;
+      vm.form.payment_cancel_rate_limit_window = 0;
+      vm.form.account_quota_notify_emails = null;
+      vm.form.quality_inspection_quarantine_cooldown_minutes = 0;
+      vm.form.quality_inspection_max_requests_per_round = 0;
+      vm.form.quality_inspection_stability_rounds = 0;
+      vm.form.channel_monitor_default_interval_seconds = 0;
+      await submit();
+      expect(showError).not.toHaveBeenCalled();
+      expect(updateSettings).toHaveBeenCalledTimes(1);
+      const payload = updateSettings.mock.calls[0][0] as Record<string, any>;
+      expect(payload.frontend_url).toBe("");
+      expect(payload.doc_url).toBe("");
+      expect(payload.login_agreement_mode).toBe("checkbox");
+      expect(payload.grok_default_text_model).toBe("grok-4.5");
+      expect(payload.codex_residency).toBe("us");
+      expect(payload.client_disconnect_consecutive_ban_threshold).toBe(10);
+      expect(payload.cyber_session_block_ttl_seconds).toBe(3600);
+      expect(payload.payment_min_amount).toBe(0);
+      expect(payload.payment_balance_recharge_multiplier).toBe(1);
+      expect(payload.payment_cancel_rate_limit_max).toBe(10);
+      expect(payload.payment_cancel_rate_limit_window).toBe(1);
+      expect(payload.quality_inspection_quarantine_cooldown_minutes).toBe(60);
+      expect(payload.quality_inspection_max_requests_per_round).toBe(30);
+      expect(payload.quality_inspection_stability_rounds).toBe(5);
+      expect(payload.channel_monitor_default_interval_seconds).toBe(60);
+      expect(payload.affiliate_rebate_rate).toBe(0);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+});
+
+describe("admin SettingsView save validation boundaries", () => {
+  beforeEach(() => {
+    getSettings.mockReset().mockResolvedValue({ ...baseSettingsResponse });
+    updateSettings.mockReset().mockResolvedValue({});
+    getWebSearchEmulationConfig.mockReset().mockResolvedValue({ enabled: false, providers: [] });
+    updateWebSearchEmulationConfig.mockReset().mockResolvedValue({ enabled: false, providers: [] });
+    getAdminApiKey.mockReset().mockResolvedValue({ exists: false, masked_key: "" });
+    regenerateAdminApiKey.mockReset();
+    deleteAdminApiKey.mockReset();
+    testSmtpConnection.mockReset();
+    sendTestEmail.mockReset();
+    getGroups.mockReset().mockResolvedValue([]);
+    getProviders.mockReset().mockResolvedValue({ data: [] });
+    listProxies.mockReset().mockResolvedValue({ items: [] });
+    getOverloadCooldownSettings.mockReset().mockResolvedValue({ enabled: true, cooldown_minutes: 10 });
+    updateOverloadCooldownSettings.mockReset().mockImplementation(async payload => payload);
+    getRateLimit429CooldownSettings.mockReset().mockResolvedValue({ enabled: true, cooldown_seconds: 5 });
+    updateRateLimit429CooldownSettings.mockReset().mockImplementation(async payload => payload);
+    getStreamTimeoutSettings.mockReset().mockResolvedValue({ enabled: true, action: "temp_unsched", temp_unsched_minutes: 5, threshold_count: 3, threshold_window_minutes: 10 });
+    updateStreamTimeoutSettings.mockReset().mockImplementation(async payload => payload);
+    getRectifierSettings.mockReset().mockResolvedValue({ enabled: true, thinking_signature_enabled: true, thinking_budget_enabled: true, apikey_signature_enabled: false, apikey_signature_patterns: [] });
+    updateRectifierSettings.mockReset().mockImplementation(async payload => payload);
+    getBetaPolicySettings.mockReset().mockResolvedValue({ rules: [] });
+    updateBetaPolicySettings.mockReset().mockImplementation(async payload => payload);
+    showError.mockReset();
+    showSuccess.mockReset();
+  });
+
+  it("rejects invalid settings combinations and normalizes optional values on a valid save", async () => {
+    const wrapper = mountView();
+    const vm = wrapper.vm as any;
+    try {
+      await flushPromises();
+      const submit = async () => {
+        await wrapper.get("form").trigger("submit.prevent");
+        await flushPromises();
+      };
+      const expectRejected = async (mutate: () => void, message?: string) => {
+        updateSettings.mockClear();
+        showError.mockClear();
+        mutate();
+        await submit();
+        expect(updateSettings).not.toHaveBeenCalled();
+        expect(showError).toHaveBeenCalled();
+        if (message) expect(showError).toHaveBeenLastCalledWith(message);
+      };
+
+      await expectRejected(() => {
+        vm.form.affiliate_order_required = true;
+        vm.form.affiliate_cny_per_usd = "bad";
+      }, "admin.settings.features.affiliate.fxInvalid");
+      vm.form.affiliate_order_required = false;
+      vm.form.affiliate_cny_per_usd = "";
+
+      await expectRejected(() => {
+        vm.form.gateway_ingress_timeouts = [{ domain: "", timeout_seconds: 1 }];
+      }, "admin.settings.gatewayIngressTimeouts.invalid");
+      vm.form.gateway_ingress_timeouts = [];
+
+      await expectRejected(() => {
+        vm.form.channel_monitor_enabled = true;
+        vm.form.channel_monitor_mode = "v1";
+        vm.form.channel_monitor_probe_response_header_timeout_seconds = 20;
+        vm.form.channel_monitor_probe_total_timeout_seconds = 10;
+      }, expect.stringContaining("admin.settings.features.channelMonitor.probeTimeoutsError"));
+      vm.form.channel_monitor_probe_response_header_timeout_seconds = 5;
+      vm.form.channel_monitor_probe_total_timeout_seconds = 10;
+
+      await expectRejected(() => {
+        vm.form.table_default_page_size = 0;
+      }, expect.stringContaining("admin.settings.site.tableDefaultPageSizeRangeError"));
+      vm.form.table_default_page_size = 20;
+
+      await expectRejected(() => {
+        vm.tablePageSizeOptionsInput = "bad";
+      }, expect.stringContaining("admin.settings.site.tablePageSizeOptionsFormatError"));
+      vm.tablePageSizeOptionsInput = "10,20,50,100";
+
+      await expectRejected(() => {
+        vm.form.login_agreement_enabled = true;
+        vm.form.login_agreement_documents = [];
+      });
+      await expectRejected(() => {
+        vm.form.login_agreement_documents = [{ id: "a", title: "", content_md: "" }];
+      });
+      await expectRejected(() => {
+        vm.form.login_agreement_documents = [
+          { id: "a", title: "A", content_md: "" },
+          { id: "a", title: "B", content_md: "" }
+        ];
+      });
+      vm.form.login_agreement_documents = [
+        { id: "a", title: "A", content_md: "" },
+        { id: "b", title: "B", content_md: "" }
+      ];
+
+      await expectRejected(() => {
+        vm.form.default_subscriptions = [
+          { group_id: 1, validity_days: 30 },
+          { group_id: 1, validity_days: 30 }
+        ];
+      }, expect.stringContaining("admin.settings.defaults.defaultSubscriptionsDuplicate"));
+      vm.form.default_subscriptions = [];
+
+      await expectRejected(() => {
+        vm.authSourceDefaults.email.subscriptions = [
+          { group_id: 2, validity_days: 30 },
+          { group_id: 2, validity_days: 30 }
+        ];
+      });
+      vm.authSourceDefaults.email.subscriptions = [];
+
+      await expectRejected(() => {
+        vm.form.wechat_connect_mp_enabled = true;
+        vm.form.wechat_connect_mobile_enabled = true;
+      });
+      vm.form.wechat_connect_mobile_enabled = false;
+
+      showError.mockClear();
+      vm.form.frontend_url = "ftp://bad";
+      vm.form.doc_url = "not-a-url";
+      vm.form.login_agreement_mode = "checkbox";
+      vm.form.audit_log_retention_days = Number.NaN;
+      vm.form.affiliate_rebate_rate = 0;
+      vm.form.grok_default_text_model = "";
+      vm.form.claude_oauth_system_prompt = "";
+      vm.form.codex_residency = "us";
+      vm.form.client_disconnect_consecutive_ban_threshold = 0;
+      vm.form.cyber_session_block_ttl_seconds = 0;
+      vm.form.payment_min_amount = 0;
+      vm.form.payment_max_amount = 0;
+      vm.form.payment_daily_limit = 0;
+      vm.form.payment_max_pending_orders = 0;
+      vm.form.payment_order_timeout_minutes = 0;
+      vm.form.payment_balance_recharge_multiplier = 0;
+      vm.form.payment_cancel_rate_limit_max = 0;
+      vm.form.payment_cancel_rate_limit_window = 0;
+      vm.form.account_quota_notify_emails = null;
+      vm.form.quality_inspection_quarantine_cooldown_minutes = 0;
+      vm.form.quality_inspection_max_requests_per_round = 0;
+      vm.form.quality_inspection_stability_rounds = 0;
+      vm.form.channel_monitor_default_interval_seconds = 0;
+      await submit();
+      expect(showError).not.toHaveBeenCalled();
+      expect(updateSettings).toHaveBeenCalledTimes(1);
+      const payload = updateSettings.mock.calls[0][0] as Record<string, any>;
+      expect(payload.frontend_url).toBe("");
+      expect(payload.doc_url).toBe("");
+      expect(payload.login_agreement_mode).toBe("checkbox");
+      expect(payload.grok_default_text_model).toBe("grok-4.5");
+      expect(payload.codex_residency).toBe("us");
+      expect(payload.client_disconnect_consecutive_ban_threshold).toBe(10);
+      expect(payload.cyber_session_block_ttl_seconds).toBe(3600);
+      expect(payload.payment_min_amount).toBe(0);
+      expect(payload.payment_balance_recharge_multiplier).toBe(1);
+      expect(payload.payment_cancel_rate_limit_max).toBe(10);
+      expect(payload.payment_cancel_rate_limit_window).toBe(1);
+      expect(payload.quality_inspection_quarantine_cooldown_minutes).toBe(60);
+      expect(payload.quality_inspection_max_requests_per_round).toBe(30);
+      expect(payload.quality_inspection_stability_rounds).toBe(5);
+      expect(payload.channel_monitor_default_interval_seconds).toBe(60);
+      expect(payload.affiliate_rebate_rate).toBe(0);
+    } finally {
+      wrapper.unmount();
+    }
   });
 });

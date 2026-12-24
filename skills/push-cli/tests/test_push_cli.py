@@ -438,6 +438,18 @@ class FrontendSecurityCheckTest(unittest.TestCase):
         self.assertIsNotNone(audit_path)
         self.assertFalse(audit_path.exists())
 
+    def test_candidate_audit_uses_its_own_tree_and_exception_policy(self) -> None:
+        audit = {"advisories": {}, "vulnerabilities": {}}
+        result = subprocess.CompletedProcess([], 0, stdout=json.dumps(audit))
+        with (
+            mock.patch.object(push_cli, "run_command", return_value=result) as run_command,
+            mock.patch.object(push_cli, "run_step") as run_step,
+        ):
+            push_cli.run_frontend_security_check(tree="frontend-react")
+        self.assertEqual(Path.cwd() / "frontend-react", run_command.call_args.kwargs["cwd"])
+        command = run_step.call_args.args[1]
+        self.assertEqual(["--exceptions", ".github/frontend-react-audit-exceptions.yml"], command[-2:])
+
     def test_invalid_audit_json_is_a_hard_failure(self) -> None:
         audit_result = subprocess.CompletedProcess(
             ["pnpm", "audit"],
@@ -610,6 +622,45 @@ class LocalChecksTest(unittest.TestCase):
                    "frontend_full": True, "lanes": ["test-unit", "test-integration",
                                                     "golangci-lint", "frontend"]},
         )
+    def test_candidate_focused_local_checks_skip_vue_audit(self) -> None:
+        scope = {"paths": ["frontend-react/src/view.tsx"], "go_packages": [],
+                 "frontend_files": [], "frontend_full": False,
+                 "frontend_react_files": ["src/view.tsx"], "frontend_react_full": False,
+                 "lanes": ["frontend", "frontend-security", "repository-policy"]}
+        with (
+            mock.patch.object(push_cli, "run_command", return_value=subprocess.CompletedProcess([], 1, "")),
+            mock.patch.object(push_cli, "run_step"),
+            mock.patch.object(push_cli, "run_frontend_security_check") as audit,
+        ):
+            push_cli.run_local_checks(
+                "origin", "feature", push_cli.Runtime("docker"),
+                profile=push_cli.FOCUSED_PROFILE, scope=scope, serial=True,
+            )
+        audit.assert_called_once_with(tree="frontend-react")
+
+    def test_required_provider_go_commands_run_before_frontend_work(self):
+        for provider_step in ("Seven-provider required unit regressions",
+                              "Seven-provider required integration regressions"):
+            with self.subTest(provider_step=provider_step):
+                steps = [
+                    push_cli.validation_checks.ValidationStep(
+                        provider_step, ["python3", "gate.py"], Path("/repo"), "backend-tests"),
+                    push_cli.validation_checks.ValidationStep(
+                        "Frontend frozen install", ["pnpm", "install"], Path("/repo"), "frontend"),
+                    push_cli.validation_checks.ValidationStep(
+                        "Frontend production build", ["pnpm", "build"], Path("/repo"), "frontend"),
+                ]
+                with (
+                    mock.patch.object(push_cli, "ROOT", Path("/repo")),
+                    mock.patch.object(push_cli, "run_command", return_value=subprocess.CompletedProcess([], 1, "")),
+                    mock.patch.object(push_cli.validation_checks, "full_steps", return_value=steps),
+                    mock.patch.object(push_cli, "run_step") as run_step,
+                    mock.patch.object(push_cli, "run_frontend_security_check"),
+                ):
+                    push_cli.run_local_checks("origin", "feature", push_cli.Runtime("docker"))
+                names = [call.args[0] for call in run_step.call_args_list]
+                self.assertLess(names.index(provider_step), names.index("Frontend frozen install"))
+                self.assertLess(names.index("Frontend frozen install"), names.index("Frontend production build"))
 
     def test_cold_go_compilation_and_frontend_build_do_not_share_the_memory_budget(self):
         # Observed cold compilation plus frontend production build exhausted the
@@ -690,7 +741,11 @@ class LocalChecksTest(unittest.TestCase):
         self.assertIn("Frontend production build", names)
         self.assertIn("Docker Compose security", names)
         self.assertIn("Docker runtime resources", names)
-        audit_check.assert_called_once_with(lane="frontend")
+        audit_check.assert_has_calls([
+            mock.call(tree="frontend"),
+            mock.call(tree="frontend-react"),
+        ])
+        self.assertEqual(2, audit_check.call_count)
 
     def test_docker_runtime_checks_deployment_helper_syntax(self) -> None:
         git_miss = subprocess.CompletedProcess(["git"], 1, "")
@@ -724,7 +779,7 @@ class LocalChecksTest(unittest.TestCase):
                 "--dir",
                 "frontend",
                 "run",
-                "test:run",
+                "test:coverage",
                 "--maxWorkers=2",
             ],
             frontend_test.args[1],
@@ -754,7 +809,7 @@ class LocalChecksTest(unittest.TestCase):
                 "--dir",
                 "frontend",
                 "run",
-                "test:run",
+                "test:coverage",
                 "--maxWorkers=4",
             ],
             frontend_test.args[1],
@@ -1073,6 +1128,7 @@ class ValidationGenerationTest(unittest.TestCase):
         (root / "deploy").mkdir(parents=True)
         (root / "backend").mkdir()
         (root / "frontend").mkdir()
+        (root / "frontend-react").mkdir()
         (root / "deploy" / "Dockerfile.validation").write_text(
             "FROM debian:bookworm-slim\n", encoding="utf-8"
         )
@@ -1086,6 +1142,14 @@ class ValidationGenerationTest(unittest.TestCase):
         (root / "frontend" / "pnpm-lock.yaml").write_text(
             "lockfileVersion: '9.0'\n", encoding="utf-8"
         )
+        for tree in ("frontend", "frontend-react"):
+            (root / tree / "package.json").write_text(
+                json.dumps({"packageManager": "pnpm@10.34.10", "engines": {"node": ">=22"},
+                            "devDependencies": {"@playwright/test": "1.64.1"}}), encoding="utf-8"
+            )
+            (root / tree / "pnpm-lock.yaml").write_text(
+                "lockfileVersion: '9.0'\n", encoding="utf-8"
+            )
         (root / ".tool-versions").write_text(
             "golangci-lint 2.13.1\ngoreleaser 2.17.1\ngovulncheck 1.6.0\ndocker-compose 5.6.0\n", encoding="utf-8"
         )
@@ -1119,28 +1183,69 @@ class ValidationGenerationTest(unittest.TestCase):
         self.assertEqual(image_before, image_after)
         self.assertNotEqual(cache_before, cache_after)
 
+    def test_historical_vue_only_inputs_keep_finalization_toolchain_working(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.create_inputs(root)
+            before = push_cli.validation_runtime.validation_cache_digest(root)
+            candidate_before = push_cli.validation_runtime.frontend_react_cache_digest(root)
+            (root / "frontend-react/package.json").unlink()
+            (root / "frontend-react/pnpm-lock.yaml").unlink()
+            self.assertEqual(before, push_cli.validation_runtime.validation_cache_digest(root))
+            self.assertIsNone(push_cli.validation_runtime.frontend_react_cache_digest(root))
+            self.assertIsNotNone(candidate_before)
+            pins = push_cli.validation_runtime.declared_validation_pins(root)
+            self.assertEqual("10.34.10", pins["PNPM_VERSION"])
+            self.assertEqual("1.64.1", pins["PLAYWRIGHT_VERSION"])
+            home = Path(directory) / "home"
+            with mock.patch.object(push_cli.validation_runtime.Path, "home", return_value=home):
+                mounts = push_cli.validation_runtime.cache_mounts(
+                    push_cli.Runtime("docker"), root=root, capture=mock.Mock(), generation="a" * 16,
+                )
+            self.assertFalse(any("frontend-react" in target for _, target in mounts))
+
+    def test_candidate_lock_rotates_only_dependency_generation(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.create_inputs(root)
+            image = push_cli.validation_runtime.validation_image_digest(root)
+            before = push_cli.validation_runtime.validation_cache_digest(root)
+            candidate_before = push_cli.validation_runtime.frontend_react_cache_digest(root)
+            (root / "frontend-react/pnpm-lock.yaml").write_text("lockfileVersion: '9.0'\npackages: {}\n")
+            self.assertEqual(image, push_cli.validation_runtime.validation_image_digest(root))
+            self.assertEqual(before, push_cli.validation_runtime.validation_cache_digest(root))
+            self.assertNotEqual(candidate_before, push_cli.validation_runtime.frontend_react_cache_digest(root))
+
     def test_host_cache_mounts_are_partitioned_by_frozen_generation(self) -> None:
         runtime = push_cli.Runtime("docker")
         with tempfile.TemporaryDirectory() as temp_dir:
             home = Path(temp_dir)
+            source = home / "source"
+            (source / "frontend-react").mkdir(parents=True)
+            (source / "frontend-react/package.json").write_text("{}")
             with mock.patch.object(push_cli.validation_runtime.Path, "home", return_value=home):
                 mounts = push_cli.validation_runtime.cache_mounts(
                     runtime,
-                    root=Path("/unused"),
+                    root=source,
                     capture=mock.Mock(),
                     generation="aaaaaaaaaaaaaaaa",
+                    frontend_react_generation="bbbbbbbbbbbbbbbb",
                 )
 
             generation_root = home / ".cache" / "sub2api-validation" / "aaaaaaaaaaaaaaaa"
+            candidate_generation_root = home / ".cache" / "sub2api-validation" / "bbbbbbbbbbbbbbbb"
             self.assertEqual(
                 [
                     (str(generation_root / "go"), "/tmp/sub2api-home/go"),
                     (str(generation_root / "pnpm"), "/tmp/sub2api-home/pnpm"),
-                    (str(generation_root / "frontend-node-modules"), "/unused/frontend/node_modules"),
+                    (str(generation_root / "frontend-node-modules"), str(source / "frontend/node_modules")),
+                    (str(candidate_generation_root / "frontend-react-node-modules"), str(source / "frontend-react/node_modules")),
                 ],
                 mounts,
             )
             self.assertTrue((generation_root / "frontend-node-modules").is_dir())
+            self.assertTrue((candidate_generation_root / "frontend-react-node-modules").is_dir())
+            self.assertFalse((generation_root / "frontend-react-node-modules").exists())
 
 
 class ValidationLaunchTest(unittest.TestCase):
@@ -1491,6 +1596,7 @@ class ValidationLaunchTest(unittest.TestCase):
             runtime,
             image="sub2api-validation:1111111111111111",
             cache_generation="aaaaaaaaaaaaaaaa",
+            frontend_react_generation=None,
             capture=mock.ANY,
             run_step=mock.ANY,
         )

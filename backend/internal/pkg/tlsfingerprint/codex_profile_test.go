@@ -3,6 +3,7 @@
 package tlsfingerprint
 
 import (
+	"bytes"
 	"crypto/md5" //nolint:gosec // JA3 is defined with MD5; it is a fingerprint, not a security primitive.
 	"crypto/sha256"
 	"encoding/hex"
@@ -339,13 +340,25 @@ func ja4Of(h parsedHello) string {
 		hex.EncodeToString(cipherHash[:])[:12], hex.EncodeToString(extHash[:])[:12])
 }
 
+func canonicalBaseline(data []byte) []byte {
+	return bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
+}
+
+func TestCanonicalBaselineNormalizesLineEndings(t *testing.T) {
+	lf := []byte("{\n  \"version\": \"test\"\n}\n")
+	crlf := bytes.ReplaceAll(lf, []byte("\n"), []byte("\r\n"))
+	if got, want := sha256.Sum256(canonicalBaseline(crlf)), sha256.Sum256(lf); got != want {
+		t.Fatalf("canonical baseline hash = %x, want %x", got, want)
+	}
+}
+
 func TestCodexProfileBaselinePinMatchesDocument(t *testing.T) {
 	path := filepath.Join("testdata", "codex-0.177.4-tls-baseline.json")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read baseline: %v", err)
 	}
-	sum := sha256.Sum256(data)
+	sum := sha256.Sum256(canonicalBaseline(data))
 	if hex.EncodeToString(sum[:]) != CodexCLIProfileBaselineSHA256 {
 		t.Fatalf("baseline digest drifted: regenerate codex_profile.go with tools/gen_codex_tls_profile.py")
 	}

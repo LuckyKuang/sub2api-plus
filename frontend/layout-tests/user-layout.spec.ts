@@ -81,8 +81,8 @@ test('user content stays centered with natural page scrolling and portal theme',
   test.setTimeout(120_000)
   const theme = info.project.use.colorScheme === 'dark' ? 'dark' : 'light'
   const locale = info.project.use.locale?.startsWith('zh') ? 'zh' : 'en'
-  // Both consoles share --shell-gutter, so the user client keeps the admin
-  // client's 8/10px screen insets and no longer adds a second one inside them.
+  // Both consoles share styles/console.css --shell-gutter: 8px below 768px,
+  // 10px from 768–1023px, with no second inset inside that shell gutter.
   const cases = [[320, 8], [390, 8], [767, 8], [768, 10], [1023, 10], [1024, 0], [1440, 0], [1920, 0], [3072, 0]] as const
   for (const [width, inset] of cases) {
     await page.setViewportSize({ width, height: 600 })
@@ -101,7 +101,7 @@ test('user content stays centered with natural page scrolling and portal theme',
           mainWidth: main.clientWidth,
           edges: ['page-title', 'page-filter', 'card-group', 'page-table', 'page-pagination'].map(id => {
             const r = document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect()
-            return { left: r.left, right: r.right }
+            return { id, left: r.left, right: r.right }
           }),
           overflow: document.documentElement.scrollWidth > innerWidth,
         }
@@ -115,8 +115,8 @@ test('user content stays centered with natural page scrolling and portal theme',
           expect(Math.abs(edge.left - geometry.mainLeft - desktopMargin)).toBeLessThanOrEqual(1)
           expect(Math.abs(geometry.mainLeft + geometry.mainWidth - edge.right - desktopMargin)).toBeLessThanOrEqual(1)
         } else {
-          expect(Math.abs(edge.left - geometry.leftOrigin - inset)).toBeLessThanOrEqual(1)
-          expect(Math.abs(geometry.rightOrigin - edge.right - inset)).toBeLessThanOrEqual(1)
+          expect(Math.abs(edge.left - geometry.leftOrigin - inset), `${width}px ${edge.id} left inset`).toBeLessThanOrEqual(1)
+          expect(Math.abs(geometry.rightOrigin - edge.right - inset), `${width}px ${edge.id} right inset`).toBeLessThanOrEqual(1)
         }
       }
     }
@@ -132,6 +132,7 @@ test('user content stays centered with natural page scrolling and portal theme',
       expect((await page.getByTestId('page-pagination').boundingBox())!.y).toBeLessThan(before!.y)
       await main.evaluate(el => { el.scrollTop = 0 })
       await page.getByTestId('collapse-sidebar').click()
+      // styles/console.css collapsed desktop shell token is 68px.
       await expect.poll(() => page.locator('.sidebar').evaluate(el => Math.round(el.getBoundingClientRect().width))).toBe(68)
       await assertGeometry()
       if (width >= 1920) expect(await page.getByTestId('page-table').evaluate(el => el.getBoundingClientRect().width)).toBe(1600)
@@ -165,6 +166,7 @@ test('user workspace scrolls rows with the wheel while pagination stays in a sep
       mainBottom: el.closest('.app-main')!.getBoundingClientRect().bottom,
     }))
     expect(card.fill).not.toBe('rgba(0, 0, 0, 0)')
+    // CONTRIBUTING.md radius ladder: bottom zone containers use 12px.
     expect(card.radius).toBe(12)
     expect(card.border).toBe(1)
     expect(Math.abs(card.bottom - card.mainBottom)).toBeLessThanOrEqual(1)
@@ -303,6 +305,7 @@ test('ordinary pages, empty groups and admin defaults retain their layout owners
   await expect(page.locator('html')).toHaveAttribute('data-product-ui')
   const sidebar = await page.locator('.sidebar').boundingBox()
   const title = await page.getByTestId('page-title').boundingBox()
+  // Shared desktop shell tokens: --shell-gap is 14px from 1024px upward.
   expect(title!.x - sidebar!.x - sidebar!.width).toBe(14)
   const pagination = await page.getByTestId('page-pagination').boundingBox()
   const viewport = page.locator('.workspace-table-viewport')
@@ -355,12 +358,15 @@ test('user tables keep full single-line names and headings with wrapped actions 
     buttons: Array.from(el.querySelectorAll('button')).map(button => ({
       height: button.getBoundingClientRect().height,
       border: getComputedStyle(button).borderTopStyle,
+      radius: parseFloat(getComputedStyle(button).borderTopLeftRadius),
     })),
   }))
   expect(actionGeometry.wrap).toBe('wrap')
   expect(actionGeometry.lines).toBeGreaterThan(1)
+  // CONTRIBUTING.md radius ladder: compact row actions are at least the 24px
+  // xs control and keep a visible solid border and the 4px tag radius.
   expect(actionGeometry.buttons).toHaveLength(5)
-  expect(actionGeometry.buttons.every(button => button.height === 24 && button.border === 'solid')).toBe(true)
+  expect(actionGeometry.buttons.every(button => button.height >= 24 && button.border === 'solid' && button.radius === 4)).toBe(true)
 
   const first = row.locator('td').first()
   const beforeHover = await first.evaluate(el => getComputedStyle(el).backgroundImage)
@@ -550,6 +556,15 @@ test('dashboard shows all sections, four permanent performance cards and complet
       { date: '2026-10-29', requests: 24, input_tokens: 20000, output_tokens: 4000, total_tokens: 24000, cost: 1, actual_cost: 0.8 },
     ] }
     else if (pathname === '/api/v1/user/platform-quotas') data = { platform_quotas: [] }
+    else if (pathname === '/api/v1/redeem/group-balances') data = [
+      { group_id: 5, group_name: 'GPT-5.2 旗舰池', available_balance: 35.5, grants: [
+        { available_balance: 10, expires_at: '2026-12-31T06:59:40Z' },
+        { available_balance: 25.5, expires_at: null },
+      ] },
+      { group_id: 3, group_name: 'Claude Sonnet 4.5 官方池', available_balance: 5.25, grants: [
+        { available_balance: 5.25, expires_at: '2026-12-26T06:59:40Z' },
+      ] },
+    ]
     await route.fulfill({ json: { code: 0, data } })
   })
   await page.setViewportSize({ width: 3072, height: 900 })
@@ -583,6 +598,8 @@ test('dashboard shows all sections, four permanent performance cards and complet
     await expect(performance.locator('summary,details')).toHaveCount(0)
     await expect(performance.getByTestId('performance-card')).toHaveCount(4)
     const overview = page.getByTestId('user-dashboard-overview')
+    await expect(page.getByTestId('dashboard-group-balances')).toBeVisible()
+    await expect(page.locator('[data-testid="dashboard-group-balances"] [data-testid="group-balance-item"]')).toHaveCount(2)
     const gap = await overview.evaluate(el => el.nextElementSibling!.getBoundingClientRect().top - el.getBoundingClientRect().bottom)
     expect(Math.abs(gap - 16)).toBeLessThanOrEqual(1)
     const model = page.getByTestId('user-model-distribution-name').filter({ hasText: longModel })

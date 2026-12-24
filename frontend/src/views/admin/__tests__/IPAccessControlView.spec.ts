@@ -13,6 +13,7 @@ const {
   createRule,
   releaseRuleAndReset,
   blockFailureState,
+  resetFailureState,
   showError,
   showSuccess,
 } = vi.hoisted(() => ({
@@ -24,6 +25,7 @@ const {
   createRule: vi.fn(),
   releaseRuleAndReset: vi.fn(),
   blockFailureState: vi.fn(),
+  resetFailureState: vi.fn(),
   showError: vi.fn(),
   showSuccess: vi.fn(),
 }))
@@ -39,7 +41,7 @@ vi.mock('@/api/admin', () => ({
       createRule,
       releaseRuleAndReset,
       blockFailureState,
-      resetFailureState: vi.fn(),
+      resetFailureState,
     },
   },
 }))
@@ -134,6 +136,7 @@ describe('IPAccessControlView', () => {
       createRule,
       releaseRuleAndReset,
       blockFailureState,
+      resetFailureState,
       showError,
       showSuccess,
     ]) {
@@ -147,6 +150,7 @@ describe('IPAccessControlView', () => {
     listRules.mockResolvedValue(emptyPage())
     createRule.mockResolvedValue({ id: 1 })
     releaseRuleAndReset.mockResolvedValue({ id: 1 })
+    resetFailureState.mockResolvedValue(undefined)
     blockFailureState.mockResolvedValue({
       rule: { id: 42, ip_or_cidr: '203.0.113.8', rule_kind: 'manual_block', status: 'active' },
       already_blocked: false,
@@ -180,6 +184,12 @@ describe('IPAccessControlView', () => {
     await rules.get('input').setValue('198.51.100.0/24')
     await tabs[1].trigger('click')
     expect((failures.get('input').element as HTMLInputElement).value).toBe('203.0.113.8')
+    const vm = wrapper.vm as any
+    vm.failurePage = 3
+    vm.searchFailureStates()
+    await flushPromises()
+    expect(listFailureStates).toHaveBeenCalledWith({ page: 1, page_size: 20, query: '203.0.113.8' })
+    listFailureStates.mockClear()
     await tabs[2].trigger('click')
     expect((rules.get('input').element as HTMLInputElement).value).toBe('198.51.100.0/24')
     await tabs[0].trigger('click')
@@ -299,6 +309,46 @@ describe('IPAccessControlView', () => {
     expect(listRules).toHaveBeenCalledTimes(1)
     expect(listFailureStates).toHaveBeenCalledTimes(1)
     wrapper.unmount()
+  })
+
+  it('retains a failed rule draft, rejects duplicate submission, and refreshes only after success', async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      listRules.mockClear()
+      listFailureStates.mockClear()
+      vm.createVisible = true
+      vm.createForm.ip_or_cidr = '203.0.113.8'
+      vm.createForm.reason = 'incident 42'
+      createRule.mockRejectedValueOnce(new Error('rule denied'))
+      await vm.createRule()
+      expect(createRule).toHaveBeenCalledWith({
+        ip_or_cidr: '203.0.113.8', rule_kind: 'manual_block', reason: 'incident 42', expires_at: undefined
+      })
+      expect(vm.createVisible).toBe(true)
+      expect(vm.createForm.ip_or_cidr).toBe('203.0.113.8')
+      expect(vm.creating).toBe(false)
+      expect(showError).toHaveBeenCalledWith('common.error')
+      expect(listRules).not.toHaveBeenCalled()
+      expect(listFailureStates).not.toHaveBeenCalled()
+
+      let resolveCreate!: (value: unknown) => void
+      createRule.mockReturnValueOnce(new Promise(resolve => { resolveCreate = resolve }))
+      const first = vm.createRule()
+      await vm.createRule()
+      expect(createRule).toHaveBeenCalledTimes(2)
+      listRules.mockClear()
+      listFailureStates.mockClear()
+      resolveCreate({ id: 1 })
+      await first
+      expect(vm.createVisible).toBe(false)
+      expect(listRules).toHaveBeenCalledOnce()
+      expect(listFailureStates).toHaveBeenCalledOnce()
+      expect(showSuccess).toHaveBeenCalledWith('common.saved')
+    } finally {
+      wrapper.unmount()
+    }
   })
 
   it('returns to the last valid page when failure-state data shrinks', async () => {
@@ -475,6 +525,15 @@ describe('IPAccessControlView', () => {
     expect(listFailureStates).toHaveBeenCalledTimes(1)
     expect(listRules).toHaveBeenCalledTimes(1)
     expect(showSuccess).toHaveBeenCalledWith('admin.ipAccessControl.failureStates.manualBlockSuccess')
+
+    blockFailureState.mockRejectedValueOnce(new Error('block unavailable'))
+    await vm.confirmManualBlock(state)
+    await vm.manualBlockFailureState()
+    expect(showError).toHaveBeenCalledWith('common.error')
+    expect(vm.manualBlockTarget).toBeNull()
+    expect(vm.manualBlockSubmitting).toBe(false)
+    expect(listFailureStates).toHaveBeenCalledTimes(2)
+    expect(listRules).toHaveBeenCalledTimes(2)
     wrapper.unmount()
   })
 
@@ -725,5 +784,94 @@ describe('IPAccessControlView', () => {
     expect(vm.page).toBe(1)
     expect(vm.rules).toHaveLength(1)
     wrapper.unmount()
+  })
+
+  it('formats rule and failure-state labels, classes, paging, search, and dialogs', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+
+    const activeRule = { id: 1, ip_or_cidr: '203.0.113.8', rule_kind: 'auto_block', status: 'active' }
+    expect(vm.statusLabel({ ...activeRule, status: 'active' })).toBe('admin.ipAccessControl.rules.statusActive')
+    expect(vm.statusLabel({ ...activeRule, status: 'released', rule_kind: 'allow' })).toBe('admin.ipAccessControl.rules.statusRemoved')
+    expect(vm.statusLabel({ ...activeRule, status: 'released', rule_kind: 'auto_block' })).toBe('admin.ipAccessControl.rules.statusReleased')
+    expect(vm.statusLabel({ ...activeRule, status: 'expired' })).toBe('admin.ipAccessControl.rules.statusExpired')
+    expect(vm.kindLabel('allow')).toBe('admin.ipAccessControl.rules.allow')
+    expect(vm.kindLabel('auto_block')).toBe('admin.ipAccessControl.rules.autoBlock')
+    expect(vm.kindLabel('manual_block')).toBe('admin.ipAccessControl.rules.manualBlock')
+    expect(vm.statusClass('active')).toContain('bg-emerald-100')
+    expect(vm.statusClass('released')).toContain('border')
+    expect(vm.kindClass('allow')).toContain('bg-sky-100')
+    expect(vm.kindClass('auto_block')).toContain('bg-amber-100')
+    expect(vm.kindClass('manual_block')).toContain('bg-rose-100')
+    expect(vm.failureBlockStatusClass({ effectively_blocked: true })).toContain('bg-rose-100')
+    expect(vm.failureBlockStatusClass({ effectively_blocked: false, emergency_allowlisted: true })).toContain('bg-violet-100')
+    expect(vm.failureBlockStatusClass({ effectively_blocked: false, suppressed_by_allow_rule: true })).toContain('bg-sky-100')
+    expect(vm.failureBlockStatusClass({ effectively_blocked: false, active_block_rule: true })).toContain('bg-amber-100')
+    expect(vm.failureBlockStatusClass({ effectively_blocked: false })).toContain('border')
+
+    listFailureStates.mockClear()
+    vm.failurePage = 3
+    vm.changeFailurePageSize(50)
+    await flushPromises()
+    expect(vm.failurePage).toBe(1)
+    expect(vm.failurePageSize).toBe(50)
+    expect(listFailureStates).toHaveBeenCalledWith(expect.objectContaining({ page: 1, page_size: 50 }))
+
+    listRules.mockClear()
+    vm.page = 4
+    vm.filters.query = '203.0.113.8'
+    vm.search()
+    await flushPromises()
+    expect(vm.page).toBe(1)
+    expect(listRules).toHaveBeenCalledWith(expect.objectContaining({ page: 1, query: '203.0.113.8' }))
+
+    vm.openCreateDialog()
+    expect(vm.createVisible).toBe(true)
+    expect(vm.createForm).toEqual({ ip_or_cidr: '', rule_kind: 'manual_block', reason: '', expires_at: '' })
+    vm.confirmRelease(activeRule)
+    expect(vm.releaseTarget).toMatchObject(activeRule)
+    vm.manualBlockTarget = { normalized_ip: '203.0.113.8' }
+    vm.manualBlockSubmitting = false
+    vm.cancelManualBlock()
+    expect(vm.manualBlockTarget).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('resets a failure counter through step-up and reports outcomes', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+    listFailureStates.mockClear()
+    listRules.mockClear()
+
+    await vm.resetCounter()
+    expect(resetFailureState).not.toHaveBeenCalled()
+
+    vm.confirmResetCounter('203.0.113.8')
+    expect(vm.resetCounterTarget).toBe('203.0.113.8')
+    await vm.resetCounter()
+    await flushPromises()
+    expect(resetFailureState).toHaveBeenCalledWith('203.0.113.8')
+    expect(vm.resetCounterTarget).toBeNull()
+    expect(showSuccess).toHaveBeenCalledWith('admin.ipAccessControl.failureStates.resetSuccess')
+    expect(listFailureStates).toHaveBeenCalled()
+    expect(listRules).toHaveBeenCalled()
+
+    vm.confirmResetCounter('203.0.113.9')
+    resetFailureState.mockRejectedValueOnce(new Error('reset failed'))
+    await vm.resetCounter()
+    await flushPromises()
+    expect(showError).toHaveBeenLastCalledWith('common.error')
+    expect(vm.resetCounterTarget).toBe('203.0.113.9')
+    wrapper.unmount()
+
+    getTrustedProxyStatus.mockResolvedValueOnce({ ...defaultProxyStatus, manual_blocking_ready: false })
+    const noManual = mountView()
+    await flushPromises()
+    const noManualVm = noManual.vm as any
+    noManualVm.openCreateDialog()
+    expect(noManualVm.createForm.rule_kind).toBe('allow')
+    noManual.unmount()
   })
 })

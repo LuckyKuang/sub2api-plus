@@ -1,0 +1,10 @@
+.account-tools-menu-item {
+  @apply flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-gray-700 transition-colors dark:text-gray-200;
+}
+.account-tools-menu-item:hover { background-color: var(--surface-hover); }
+.account-tools-menu-icon {
+  @apply inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md;
+}
+
+/* Match Vue account name column intrinsic width. */
+.accounts-page .table-scroll-container table.record-table :is(th, td)[data-field="name"] { min-width: 224px; }

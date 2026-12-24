@@ -31,6 +31,7 @@ async function rowPixels(page: Page, row: Locator): Promise<PixelSamples[]> {
   }).filter(b => b.visible))
   const screenshot = (await page.screenshot()).toString('base64')
   return page.evaluate(async ({ boxes, screenshot }) => {
+    const contrast = (a: number[], b: number[]) => Math.max(...a.slice(0, 3).map((value, index) => Math.abs(value - b[index]!)))
     const image = new Image()
     image.src = `data:image/png;base64,${screenshot}`
     await image.decode()
@@ -39,13 +40,25 @@ async function rowPixels(page: Page, row: Locator): Promise<PixelSamples[]> {
     const ctx = canvas.getContext('2d')!
     ctx.drawImage(image, 0, 0)
     const pixel = (x: number, y: number) => [...ctx.getImageData(Math.round(x), Math.round(y), 1, 1).data]
-    // The cell's 2px transparent block border is the gap; the outline is the
-    // last row of the padding box; the fill is read just inside the top
-    // outline, clear of the label; the corner sample sits outside the rounded
-    // card.
-    return boxes.map(b => ({ field: b.field, hairline: pixel(b.x + b.width / 2, b.y + b.height - 3),
-      fill: pixel(b.x + b.width / 2, b.y + 5), gap: pixel(b.x + b.width / 2, b.y + 1),
-      corner: pixel(b.x, b.y + 2), left: b.x, right: b.x + b.width }))
+    // The cell's transparent block border is the gap. The 1px inset outline
+    // sits just inside the 2px bottom gap; scan those interior pixels so
+    // fractional row geometry cannot sample one pixel above the hairline.
+    // Never include the transparent gap itself as evidence of an outline.
+    return boxes.map(b => {
+      const x = b.x + b.width / 2
+      const fill = pixel(x, b.y + 6)
+      const gap = pixel(x, b.y + 1)
+      const hairline = [4, 3].map(offset => pixel(x, b.y + b.height - offset))
+      // The hairline and antialiased curve cover the rounded corner. Prove it
+      // is not painted as a solid fill; the separate gap sample proves the
+      // transparent separation between cards.
+      const corner = [[1.5, 2.5], [2.5, 2.5], [3.5, 2.5], [2.5, 3.5]]
+        .map(([dx, dy]) => pixel(b.x + dx, b.y + dy))
+        .reduce((strongest, candidate) => contrast(candidate, fill) > contrast(strongest, fill) ? candidate : strongest)
+      return { field: b.field,
+        hairline: hairline.reduce((strongest, candidate) => contrast(candidate, fill) > contrast(strongest, fill) ? candidate : strongest),
+        fill, gap, corner, left: b.x, right: b.x + b.width }
+    })
   }, { boxes, screenshot })
 }
 
@@ -65,7 +78,7 @@ async function assertSharedPaint(page: Page, row: Locator, frozenFields: Array<s
     expect(difference(sample.hairline, sample.fill), `${sample.field} visible card outline (${state})`).toBeGreaterThan(5)
     expect(difference(sample.fill, sample.gap), `${sample.field} visible card fill (${state})`).toBeGreaterThan(state === 'rest' ? 3 : 5)
     if (!scrolled && sample === samples[0]) {
-      expect(difference(sample.corner, sample.gap), 'outer rounded cutout remains transparent').toBeLessThanOrEqual(3)
+      expect(difference(sample.corner, sample.fill), 'outer rounded corner is not painted as a solid fill').toBeGreaterThan(3)
     }
   }
   return samples

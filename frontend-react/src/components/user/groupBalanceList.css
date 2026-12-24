@@ -1,0 +1,33 @@
+/* Shared group-scoped balance list for Redeem, Profile and Dashboard. */
+.group-balance-list { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.group-balance-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.group-balance-grid--compact { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.group-balance-item { min-width: 0; padding: 12px 14px; }
+.group-balance-batch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius-tag);
+  padding: 3px 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--surface-text);
+  background-color: var(--surface-field);
+}
+.group-balance-batch--expiring {
+  border-color: rgba(217, 119, 6, 0.35);
+  background-color: rgba(245, 158, 11, 0.10);
+}
+.group-balance-batch-sep { color: var(--surface-muted); }
+.group-balance-batch-expiry { color: #b45309; font-weight: 500; }
+.group-balance-batch-permanent { color: var(--surface-muted); }
+.dark .group-balance-batch--expiring {
+  border-color: rgba(245, 158, 11, 0.28);
+  background-color: rgba(245, 158, 11, 0.12);
+}
+.dark .group-balance-batch-expiry { color: #e7b45c; }
+@media (max-width: 639px) {
+  .group-balance-grid,
+  .group-balance-grid--compact { grid-template-columns: 1fr; }
+}

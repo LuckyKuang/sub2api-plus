@@ -36,6 +36,9 @@ matrix cannot establish a full pass. Run additional required checks below
 separately when the matrix does not include them.
 
 - Derive expectations from [test design](../../../CONTRIBUTING.md#requirement-based-test-design).
+  Write every unit test around distinct business scenarios; never
+  reverse-infer scenarios, assertions, or expected values from implementation
+  code, and never accept fake-green tests.
   Select maintained checks in [Development Checks](../../../CONTRIBUTING.md#development-checks).
   Include relevant Go tests for backend changes. For frontend changes run
   `lint:check`, typecheck and relevant Vitest cases. Shared styles, dialogs

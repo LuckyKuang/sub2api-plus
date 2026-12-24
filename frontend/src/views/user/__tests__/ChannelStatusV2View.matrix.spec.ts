@@ -7,7 +7,8 @@ const navigation = vi.hoisted(() => ({ query: { group_by: 'platform' }, replace:
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: navigation.query }), useRouter: () => ({ replace: navigation.replace }) }))
 vi.mock('vue-i18n', async (original) => ({ ...await original<typeof import('vue-i18n')>(), useI18n: () => ({ t: (key: string) => key, te: () => true, locale: { value: 'en' } }) }))
 vi.mock('@/composables/useUserView', () => ({ useUserView: () => ({ isAdmin: false }) }))
-vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError: vi.fn() }) }))
+const showError = vi.hoisted(() => vi.fn())
+vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError }) }))
 vi.mock('@/utils/featureFlags', () => ({ isChannelMonitorThroughputHidden: () => false, isChannelMonitorUserRankingHidden: () => false }))
 vi.mock('@/api/channelMonitorV2', () => ({
   getDimensions: vi.fn(), getSnapshot: vi.fn(), getMatrix: vi.fn(), getModels: vi.fn(), getErrors: vi.fn(), getUsers: vi.fn(),
@@ -119,6 +120,10 @@ describe('ChannelStatusV2 matrix payload ownership', () => {
     grouping.vm.$emit('update:modelValue', 'platform_group_model')
     await flushPromises()
     expect(wrapper.getComponent(MatrixStub).props('rows')).toEqual([platform])
+    expect(showError).toHaveBeenCalledWith('offline')
+    expect(navigation.replace).toHaveBeenCalledWith(expect.objectContaining({
+      query: expect.objectContaining({ group_by: 'platform_group_model' }),
+    }))
   })
 
   it('owns the matrix viewport state across pulse/line reconstruction and ordinary refresh', async () => {

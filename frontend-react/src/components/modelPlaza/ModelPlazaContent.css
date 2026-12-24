@@ -1,0 +1,55 @@
+.plaza-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(15.5rem, calc((100% - 30px) / 4))), 1fr));
+  gap: 10px;
+}
+
+.plaza-notes {
+  color: var(--surface-muted);
+  font-size: .875rem;
+}
+
+.plaza-notes summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.plaza-description {
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.plaza-description h1,
+.plaza-description h2,
+.plaza-description h3 {
+  @apply mb-2 mt-3 font-semibold text-gray-900 first:mt-0 dark:text-white;
+}
+
+.plaza-description p {
+  @apply mb-2 text-gray-700 last:mb-0 dark:text-dark-200;
+}
+
+.plaza-description a {
+  @apply text-primary-600 underline underline-offset-4 hover:text-primary-700 dark:text-primary-300;
+}
+
+.plaza-description ul {
+  @apply mb-2 list-disc pl-5;
+}
+
+.plaza-description ol {
+  @apply mb-2 list-decimal pl-5;
+}
+
+.plaza-description li {
+  @apply mb-0.5; color: var(--surface-muted);
+}
+
+.plaza-description code {
+  @apply rounded px-1.5 py-0.5 font-mono text-xs;
+  background-color: var(--surface-soft);
+}
+
+.plaza-description blockquote {
+  @apply my-2 border-l-4 border-[var(--surface-edge)] pl-3 text-gray-600 dark:text-dark-300;
+}

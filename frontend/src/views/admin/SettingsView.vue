@@ -13006,6 +13006,7 @@ async function handleDeleteProvider() {
   if (!deletingProviderId.value) return;
   try {
     await adminAPI.payment.deleteProvider(deletingProviderId.value);
+    deletingProviderId.value = null;
     appStore.showSuccess(t("common.deleted"));
     showDeleteProviderDialog.value = false;
     loadProviders();
@@ -13235,17 +13236,24 @@ function closeAffiliateModal() {
   }
 }
 
+let affiliateUserSearchRequest = 0;
 function onAffiliateUserSearchInput() {
   const q = affiliateModal.userQuery.trim();
+  const request = ++affiliateUserSearchRequest;
   if (!q) {
     affiliateModal.userResults = [];
     return;
   }
   debounceTimer(affiliateModal, 300, async () => {
     try {
-      affiliateModal.userResults = await affiliatesAPI.lookupUsers(q);
+      const users = await affiliatesAPI.lookupUsers(q);
+      if (request === affiliateUserSearchRequest) {
+        affiliateModal.userResults = users;
+      }
     } catch (err) {
-      appStore.showError(extractApiErrorMessage(err, t("common.error")));
+      if (request === affiliateUserSearchRequest) {
+        appStore.showError(extractApiErrorMessage(err, t("common.error")));
+      }
     }
   });
 }

@@ -14,9 +14,12 @@ import (
 
 // groupBalanceEligibilityRepoStub 只提供准入判断读取的可用余额。
 type groupBalanceEligibilityRepoStub struct {
-	available float64
-	err       error
-	calls     int
+	available     float64
+	err           error
+	calls         int
+	reserveAmount float64
+	reserveCalls  int
+	releaseCalls  int
 }
 
 func (s *groupBalanceEligibilityRepoStub) IssueGrant(context.Context, *GroupBalanceGrant) (*GroupBalanceGrant, error) {
@@ -33,10 +36,12 @@ func (s *groupBalanceEligibilityRepoStub) Summaries(context.Context, int64) ([]G
 }
 
 func (s *groupBalanceEligibilityRepoStub) Reserve(context.Context, GroupBalanceReserveParams) (float64, error) {
-	return 0, errors.New("unexpected Reserve")
+	s.reserveCalls++
+	return s.reserveAmount, nil
 }
 
 func (s *groupBalanceEligibilityRepoStub) Release(context.Context, string, int64) error {
+	s.releaseCalls++
 	return nil
 }
 
@@ -102,4 +107,50 @@ func TestCheckBillingEligibility_SkipsGroupBalanceWhenGeneralBalanceSufficient(t
 		&User{ID: 1}, nil, &Group{ID: 42, Status: StatusActive}, nil, "")
 	require.NoError(t, err)
 	require.Equal(t, 0, repo.calls)
+}
+
+// 需求：固定金额费用与普通请求共用分组余额优先规则；通用余额为 0 时分组余额可独立覆盖。
+func TestReserveFixedChargeUsesGroupBalanceWhenGeneralBalanceEmpty(t *testing.T) {
+	cache := &fixedChargeCacheStub{balance: 0}
+	repo := &groupBalanceEligibilityRepoStub{reserveAmount: 5}
+	svc := NewBillingCacheService(cache, nil, nil, nil, nil, nil, &config.Config{}, nil, repo)
+	t.Cleanup(svc.Stop)
+
+	res, err := svc.ReserveFixedCharge(context.Background(), &User{ID: 1}, nil, &Group{ID: 42, Status: StatusActive}, nil, 5)
+	require.NoError(t, err)
+	require.NotNil(t, res)
+	require.NotNil(t, res.GroupBalance)
+	require.Nil(t, res.Inflight)
+	require.Equal(t, 1, repo.reserveCalls)
+	res.HandlerDone()
+	require.Equal(t, 1, repo.releaseCalls)
+}
+
+// 需求：分组余额不足以覆盖固定金额费用且通用余额不足时拒绝，并释放已占用的分组资金。
+func TestReserveFixedChargeRejectsWhenGroupAndGeneralCannotCover(t *testing.T) {
+	cache := &fixedChargeCacheStub{balance: 2}
+	repo := &groupBalanceEligibilityRepoStub{reserveAmount: 2}
+	svc := NewBillingCacheService(cache, nil, nil, nil, nil, nil, &config.Config{}, nil, repo)
+	t.Cleanup(svc.Stop)
+
+	res, err := svc.ReserveFixedCharge(context.Background(), &User{ID: 1}, nil, &Group{ID: 42, Status: StatusActive}, nil, 5)
+	require.ErrorIs(t, err, ErrInsufficientBalance)
+	require.Nil(t, res)
+	require.Equal(t, 1, repo.reserveCalls)
+	require.Equal(t, 1, repo.releaseCalls)
+}
+
+// 需求：通用余额充足时仍按分组余额优先分配，剩余金额由通用余额承担。
+func TestReserveFixedChargeUsesGroupBalanceBeforeGeneralBalance(t *testing.T) {
+	cache := &fixedChargeCacheStub{balance: 10}
+	repo := &groupBalanceEligibilityRepoStub{reserveAmount: 5}
+	svc := NewBillingCacheService(cache, nil, nil, nil, nil, nil, &config.Config{}, nil, repo)
+	t.Cleanup(svc.Stop)
+
+	res, err := svc.ReserveFixedCharge(context.Background(), &User{ID: 1}, nil, &Group{ID: 42, Status: StatusActive}, nil, 10)
+	require.NoError(t, err)
+	require.NotNil(t, res)
+	require.NotNil(t, res.GroupBalance)
+	require.Equal(t, 1, repo.reserveCalls)
+	res.HandlerDone()
 }

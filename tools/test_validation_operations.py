@@ -222,6 +222,27 @@ class OperationsTests(unittest.TestCase):
             )
         sweep.assert_called_once()
 
+    def test_cleanup_retains_current_vue_and_candidate_generations_only(self):
+        # Both mounts survive cleanup; stale candidate and Vue generations must
+        # not survive and cannot be mistaken for current dependency identity.
+        with tempfile.TemporaryDirectory() as directory:
+            cache_root = Path(directory) / ".cache" / "sub2api-validation"
+            for generation in ("a" * 16, "b" * 16, "c" * 16):
+                (cache_root / generation).mkdir(parents=True)
+            with mock.patch.object(runtime, "host_cache_root", return_value=cache_root), \
+                 mock.patch.object(runtime, "prune_validation_build_cache"), \
+                 mock.patch.object(runtime, "sweep_orphan_fixtures"):
+                runtime.cleanup_validation_runtime(
+                    runtime.Runtime("docker"),
+                    image="sub2api-validation:" + "d" * 16,
+                    cache_generation="a" * 16,
+                    frontend_react_generation="b" * 16,
+                    capture=mock.Mock(return_value=""),
+                    run_step=lambda name, command: None,
+                )
+            self.assertEqual({"a" * 16, "b" * 16},
+                             {path.name for path in cache_root.iterdir()})
+
     def test_unicode_progress_survives_a_windows_legacy_console(self):
         raw = io.BytesIO()
         console = io.TextIOWrapper(raw, encoding="gbk")
@@ -239,12 +260,19 @@ class OperationsTests(unittest.TestCase):
         def capture(command):
             commands.append(command)
             return "/home/fixture" if command[-2:] == ["printenv", "HOME"] else ""
-        mounts = runtime.cache_mounts(selected, root=ROOT, generation="a" * 16, capture=capture)
-        self.assertEqual(3, len(mounts))
-        for source, _ in mounts:
-            self.assertTrue(source.startswith("/home/fixture/.cache/sub2api-validation/" + "a" * 16 + "/"))
+        mounts = runtime.cache_mounts(selected, root=ROOT, generation="a" * 16,
+                                      frontend_react_generation="b" * 16, capture=capture)
+        self.assertEqual(4, len(mounts))
         self.assertIn(("/home/fixture/.cache/sub2api-validation/" + "a" * 16 + "/frontend-node-modules",
                        "/home/fixture/source/frontend/node_modules"), mounts)
+        self.assertIn(("/home/fixture/.cache/sub2api-validation/" + "b" * 16 + "/frontend-react-node-modules",
+                       "/home/fixture/source/frontend-react/node_modules"), mounts)
+        candidate_mkdir = [command for command in commands
+                           if "mkdir" in command and any("frontend-react-node-modules" in str(item)
+                                                         for item in command)]
+        self.assertEqual(1, len(candidate_mkdir))
+        self.assertIn("/home/fixture/.cache/sub2api-validation/" + "b" * 16
+                      + "/frontend-react-node-modules", candidate_mkdir[0])
 
     def test_package_store_cannot_fall_back_to_the_windows_source_disk(self):
         command = runtime.validation_run_command(

@@ -41,6 +41,13 @@ COPY docs/legal/ /app/docs/legal/
 COPY backend/internal/pkg/cnmodels/models.json /app/backend/internal/pkg/cnmodels/models.json
 RUN pnpm run build
 
+WORKDIR /app/frontend-react
+COPY frontend-react/third-party/ ./third-party/
+COPY frontend-react/package.json frontend-react/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY frontend-react/ ./
+RUN pnpm run build
+
 # -----------------------------------------------------------------------------
 # Stage 2: Backend Builder
 # -----------------------------------------------------------------------------

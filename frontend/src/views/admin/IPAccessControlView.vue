@@ -636,6 +636,7 @@ function changePage(value: number) { page.value = value; void loadRules() }
 function changePageSize(value: number) { pageSize.value = value; page.value = 1; void loadRules() }
 function openCreateDialog() { Object.assign(createForm, { ip_or_cidr: '', rule_kind: manualBlockingReady.value ? 'manual_block' : 'allow', reason: '', expires_at: '' }); createVisible.value = true }
 async function createRule() {
+  if (creating.value) return
   creating.value = true
   try {
     await stepUp.run(() => adminAPI.ipAccessControl.createRule({ ip_or_cidr: createForm.ip_or_cidr, rule_kind: createForm.rule_kind, reason: createForm.reason || undefined, expires_at: createForm.expires_at ? new Date(createForm.expires_at).toISOString() : undefined }))

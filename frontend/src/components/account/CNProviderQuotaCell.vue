@@ -127,6 +127,11 @@
   </div>
 </template>
 
+<script lang="ts">
+// Shared across row remounts (pagination/filter refresh) so auto-probing debounces per account.
+const lastAutoProbeAt = new Map<number, number>()
+</script>
+
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -160,7 +165,6 @@ const SNAPSHOT_STALE_MS = 15 * 60 * 1000
 
 // 自动探测去抖窗口与最近一次自动探测时间（模块级，跨实例共享）。
 const AUTO_PROBE_DEBOUNCE_MS = 5 * 60 * 1000
-const lastAutoProbeAt = new Map<number, number>()
 
 const readExtraNumber = (key: string): number | null => {
   const v = (props.account.extra as Record<string, unknown> | undefined)?.[key]

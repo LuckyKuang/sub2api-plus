@@ -80,6 +80,39 @@ describe('subscription bulk operations', () => {
     expect(wrapper.getComponent({ name: 'DataTable' }).props('selectedKeys')).toEqual([2, 3])
     expect(form.text()).toContain('Cannot adjust this subscription')
     expect(list).toHaveBeenCalledTimes(2)
+
+    bulkAction.mockRejectedValueOnce(new Error('network unavailable'))
+    await wrapper.findAll('button').find(button => button.text() === 'common.close')!.trigger('click')
+    await wrapper.get('[data-test="bulk-extend"]').trigger('click')
+    const retryForm = wrapper.get('#bulk-subscription-action-form')
+    await retryForm.trigger('submit')
+    await flushPromises()
+    expect(bulkAction).toHaveBeenLastCalledWith({ subscription_ids: [2], action: 'extend', days: 30 }, expect.any(String))
+    expect(wrapper.getComponent({ name: 'DataTable' }).props('selectedKeys')).toEqual([2, 3])
+    expect(retryForm.text()).toContain('network unavailable')
+    expect(list).toHaveBeenCalledTimes(2)
+  })
+
+  it('ignores an obsolete subscription list response without dropping current selection', async () => {
+    await select([1])
+    let resolveOlder!: (value: unknown) => void
+    list.mockReset()
+    list
+      .mockReturnValueOnce(new Promise(resolve => { resolveOlder = resolve }))
+      .mockResolvedValueOnce({ items: [{ ...rows[0], id: 2, user_id: 22, user: { email: 'newest@example.com' } }], total: 1, pages: 1 })
+    const vm = wrapper.vm as any
+    const older = vm.loadSubscriptions()
+    await vm.loadSubscriptions()
+    expect(vm.subscriptions.map((subscription: { id: number }) => subscription.id)).toEqual([2])
+    expect(vm.selectedIds).toEqual([])
+    expect(list.mock.calls[0][3].signal.aborted).toBe(true)
+
+    resolveOlder({ items: [rows[1]], total: 1, pages: 1 })
+    await older
+    expect(vm.subscriptions.map((subscription: { id: number }) => subscription.id)).toEqual([2])
+    expect(vm.pagination.total).toBe(1)
+    expect(vm.loading).toBe(false)
+    expect(showError).not.toHaveBeenCalled()
   })
 
   it('disables operations that do not apply to the selected status', async () => {

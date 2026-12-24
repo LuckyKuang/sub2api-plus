@@ -1,0 +1,172 @@
+.settings-tabs-shell {
+  @apply relative z-20 border p-2;
+  border-radius: var(--surface-radius);
+  background: var(--surface-fill);
+  border-color: var(--surface-edge);
+  box-shadow: var(--surface-shadow);
+}
+
+.settings-tabs-scroll {
+  @apply overflow-x-auto;
+  /* This viewport must not clip the first button's smaller outside curve. */
+  border-radius: 0;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.settings-tabs-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.settings-tabs {
+  @apply flex min-w-max items-center gap-1;
+}
+
+.settings-tab {
+  @apply relative isolate flex h-11 min-h-11 min-w-[6.75rem] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-transparent px-3 text-sm font-medium outline-none transition-colors duration-200 ease-out;
+  color: var(--surface-muted);
+}
+
+@media (min-width: 1024px) and (max-height: 799px) {
+  .settings-tabs-shell { padding: 4px; }
+}
+
+@media (min-width: 768px) {
+  .settings-tabs {
+    @apply min-w-max;
+  }
+
+  .settings-tab {
+    @apply shrink-0 px-2 text-[13px];
+  }
+
+  .settings-tab-icon {
+    @apply h-6 w-6;
+  }
+}
+
+@media (min-width: 1024px) {
+  .settings-workspace-form {
+    width: 100%;
+    max-width: 1120px;
+    margin-inline: auto;
+  }
+
+  .settings-tabs {
+    width: 100%;
+    min-width: 0;
+    justify-content: space-between;
+    gap: 2px;
+  }
+
+  .settings-tab {
+    min-width: auto;
+    padding-inline: 8px;
+    gap: 5px;
+  }
+
+  .settings-tab-icon {
+    height: 20px;
+    width: 20px;
+  }
+}
+
+[data-test="settings-body-scroll"] input[type="number"].input { max-width: 180px; }
+[data-test="settings-body-scroll"] input.input:not([type="number"], [type="checkbox"], [type="radio"], [type="file"], [type="color"], .bg-transparent) { max-width: 480px; }
+[data-test="settings-body-scroll"] :is(.select-container, .select-trigger) { max-width: 360px; }
+[data-test="settings-body-scroll"] textarea.input,
+[data-test="settings-body-scroll"] .surface-inset:has(input.bg-transparent) { max-width: 720px; }
+[data-test="settings-body-scroll"] [data-testid="platform-pricing-fallback-settings"] :is(.select-container, .select-trigger),
+[data-test="settings-body-scroll"] .grid textarea.input { max-width: 100%; }
+
+.settings-tab::before {
+  @apply absolute inset-0 -z-10 rounded-lg opacity-0 transition-opacity duration-200;
+  content: "";
+  background: var(--surface-hover);
+}
+
+.settings-tab:hover::before,
+.settings-tab:focus-visible::before {
+  opacity: 1;
+}
+
+.settings-tab:focus-visible {
+  outline: 2px solid var(--console-control-hover-edge);
+  outline-offset: -2px;
+}
+
+.settings-tab-active {
+  border-color: var(--console-control-edge);
+  color: var(--console-accent-readable);
+  background-color: var(--surface-selected);
+  box-shadow: var(--surface-shadow);
+}
+
+.settings-tab-active::before {
+  opacity: 0;
+}
+
+.settings-tab-active::after {
+  content: none;
+}
+
+.settings-tab-icon {
+  @apply flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors duration-200;
+  color: var(--surface-muted);
+}
+
+.settings-tab:hover .settings-tab-icon,
+.settings-tab:focus-visible .settings-tab-icon {
+  color: var(--surface-muted);
+}
+
+.settings-tab-active .settings-tab-icon {
+  background: var(--surface-hover);
+  color: var(--console-accent-readable);
+}
+
+.settings-tab-label {
+  @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap leading-none;
+}
+
+/* ============ 系统设置 保存浮标 ============ */
+/* A floating action panel uses the same surface tokens as menus and dialogs:
+   the hardcoded white/dark-800 fill and its white inset line ignored the theme
+   (and the user's card transparency), so the button looked pasted onto a
+   foreign strip in dark mode. */
+.settings-save-dock {
+  @apply sticky bottom-3 z-20 ml-auto flex w-fit items-center rounded-xl p-1.5 backdrop-blur-xl;
+  background-color: var(--surface-panel);
+  /* The rim carries the same accent as the action it frames, so the panel and
+     its button read as one control instead of two unrelated surfaces. */
+  border: 1px solid rgb(var(--console-accent-500, 20 184 166) / 28%);
+  box-shadow:
+    var(--surface-shadow),
+    0 10px 26px rgb(15 23 42 / 0.12);
+}
+
+/* The primary glow belongs to the page, not to the panel that contains it:
+   inside the dock it tinted the surface around the button. */
+.settings-save-dock .btn-primary {
+  box-shadow: inset 0 1px 0 var(--surface-glint);
+}
+
+.appearance-preview { position: relative; display: grid; min-height: 180px; place-items: center; overflow: hidden; border-radius: var(--surface-radius); border: 1px solid rgb(148 163 184 / 25%); }
+.appearance-preview-light { color: #221f1c; background: radial-gradient(ellipse at 8% 10%, rgb(20 184 166 / 13%), transparent 55%), #f4f1ed; }
+.appearance-preview-dark { color: #f2f0ed; background: radial-gradient(ellipse at 8% 10%, rgb(20 184 166 / 10%), transparent 55%), #1c1a18; }
+.appearance-sample-card { position: relative; width: 76%; padding: 18px; border-radius: var(--surface-radius); border: 1px solid rgb(148 163 184 / 25%); }
+.appearance-control-card { min-width: 0; padding: 20px; border: 1px solid var(--surface-edge); border-radius: var(--surface-radius); background: var(--surface-field); }
+.appearance-color-input { width: 48px; height: 42px; padding: 4px; border: 1px solid var(--surface-edge); border-radius: var(--surface-radius-control); background: var(--surface-field); cursor: pointer; }
+.appearance-hex-input { width: 136px; font-family: ui-monospace, monospace; text-transform: uppercase; }
+.appearance-percent-input { width: 76px; text-align: right; }
+.appearance-accent-swatch { display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid var(--surface-edge); border-radius: var(--surface-radius-control); color: white; text-shadow: 0 1px 3px rgb(0 0 0 / 50%); }
+.appearance-accent-swatch[aria-pressed="true"] { outline: 2px solid var(--surface-text); outline-offset: 2px; }
+.appearance-accent-swatch:focus-visible { outline: 2px solid var(--surface-text); outline-offset: 2px; }
+
+/* Vue keeps the Security section mounted before the other tabs. Its hidden
+   sibling still contributes the mobile space-y-6 gap. */
+@media (max-width: 1023.98px) {
+  [data-test="settings-body-scroll"]:not([aria-labelledby="settings-tab-security"]) > :nth-child(1 of :not([hidden])) {
+    margin-top: 1.5rem;
+  }
+}

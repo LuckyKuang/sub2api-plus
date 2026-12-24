@@ -1,0 +1,194 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sub2api.local/schemas/upstream-frontend-delta.schema.json",
+  "title": "Upstream frontend delta",
+  "type": "object",
+  "required": ["version", "repository", "base", "head", "files"],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "repository": {
+      "const": "Wei-Shaw/sub2api"
+    },
+    "base": {
+      "$ref": "#/$defs/sha"
+    },
+    "head": {
+      "$ref": "#/$defs/sha"
+    },
+    "files": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "changeType", "classification", "risk", "status"],
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^frontend/.+",
+            "allOf": [
+              {
+                "$ref": "#/$defs/path"
+              }
+            ]
+          },
+          "changeType": {
+            "enum": ["added", "modified", "deleted"]
+          },
+          "classification": {
+            "enum": ["contract", "pure-logic", "component", "page", "test", "asset", "config", "conflict", "locale"]
+          },
+          "risk": {
+            "enum": ["low", "medium", "high"]
+          },
+          "reactTargets": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^frontend(-react)?/.+",
+              "allOf": [
+                {
+                  "$ref": "#/$defs/path"
+                }
+              ]
+            },
+            "minItems": 1
+          },
+          "removedPaths": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^frontend(-react)?/.+",
+              "allOf": [
+                {
+                  "$ref": "#/$defs/path"
+                }
+              ]
+            },
+            "minItems": 1
+          },
+          "status": {
+            "enum": ["pending", "migrated", "skipped"]
+          },
+          "tests": {
+            "$ref": "#/$defs/paths"
+          },
+          "skipReason": {
+            "$ref": "#/$defs/text"
+          },
+          "notes": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/text"
+            }
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "migrated"
+                }
+              }
+            },
+            "then": {
+              "required": ["tests"],
+              "properties": {
+                "skipReason": false,
+                "tests": true
+              },
+              "oneOf": [
+                {
+                  "required": ["reactTargets"],
+                  "properties": {
+                    "reactTargets": true
+                  }
+                },
+                {
+                  "required": ["removedPaths"],
+                  "properties": {
+                    "removedPaths": true
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "skipped"
+                }
+              }
+            },
+            "then": {
+              "required": ["skipReason"],
+              "properties": {
+                "removedPaths": false,
+                "reactTargets": false,
+                "skipReason": true
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "pending"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "skipReason": false
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "changeType": {
+                  "enum": ["added", "modified"]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "removedPaths": false
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "text": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "path": {
+      "type": "string",
+      "pattern": "^(?!/|[A-Za-z]:)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)(?!.*[\\\\\\r\\n])\\S(?:.*\\S)?$"
+    },
+    "paths": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/path"
+      },
+      "minItems": 1
+    }
+  }
+}

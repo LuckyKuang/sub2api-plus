@@ -1,4 +1,4 @@
-import { defineComponent } from 'vue'
+import { defineComponent, nextTick } from 'vue'
 import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,6 +17,8 @@ import type { BillingRatePolicy } from '@/types/billingRate'
 const {
   listGroups,
   duplicateGroup,
+  deleteGroup,
+  updateSortOrder,
   createGroup,
   updateGroup,
   getModelAllowlistCandidates,
@@ -31,6 +33,8 @@ const {
 } = vi.hoisted(() => ({
   listGroups: vi.fn(),
   duplicateGroup: vi.fn(),
+  deleteGroup: vi.fn(),
+  updateSortOrder: vi.fn(),
   createGroup: vi.fn(),
   updateGroup: vi.fn(),
   getModelAllowlistCandidates: vi.fn(),
@@ -57,15 +61,15 @@ vi.mock('@/api/admin', () => ({
       list: listGroups,
       getById: getGroupById,
       duplicate: duplicateGroup,
+      delete: deleteGroup,
+      updateSortOrder,
       getModelAllowlistCandidates,
       getUsageSummary,
       getCapacitySummary,
       getLiveCapability,
       getAll: vi.fn(),
       create: createGroup,
-      update: updateGroup,
-      delete: vi.fn(),
-      updateSortOrder: vi.fn()
+      update: updateGroup
     },
     accounts: {
       list: listAccounts,
@@ -206,6 +210,8 @@ describe('GroupsView duplicate action', () => {
     for (const fn of [
       listGroups,
       duplicateGroup,
+      deleteGroup,
+      updateSortOrder,
       createGroup,
       updateGroup,
       getModelAllowlistCandidates,
@@ -237,6 +243,8 @@ describe('GroupsView duplicate action', () => {
       name: 'Primary (Copy)',
       status: 'inactive'
     })
+    deleteGroup.mockResolvedValue(undefined)
+    updateSortOrder.mockResolvedValue(undefined)
     getModelAllowlistCandidates.mockResolvedValue([])
     getUsageSummary.mockResolvedValue([])
     getCapacitySummary.mockResolvedValue([])
@@ -247,6 +255,152 @@ describe('GroupsView duplicate action', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+  })
+
+  it('blocks invalid group drafts and creates only validated normalized payloads', async () => {
+    expectConsoleDiagnostic('error', 'Error creating group:')
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      await vm.handleCreateGroup()
+      expect(createGroup).not.toHaveBeenCalled()
+      expect(showError).toHaveBeenLastCalledWith('admin.groups.nameRequired')
+      vm.createForm.name = 'New group'
+      vm.createForm.model_pricing = []
+      vm.createLongContextRef = { validate: () => false }
+      await vm.handleCreateGroup()
+      expect(createGroup).not.toHaveBeenCalled()
+      vm.createLongContextRef = null
+      vm.createModelAllowlistState.enabled = true
+      vm.createModelAllowlistState.selected = []
+      await vm.handleCreateGroup()
+      expect(showError).toHaveBeenLastCalledWith('admin.groups.modelAllowlist.emptySelectionError')
+      vm.createModelAllowlistState.enabled = false
+      createGroup.mockRejectedValueOnce(new Error('offline'))
+      await vm.handleCreateGroup()
+      expect(vm.submitting).toBe(false)
+      expect(vm.showCreateModal).toBe(false)
+      expect(showError).toHaveBeenLastCalledWith('offline')
+      vm.showCreateModal = true
+      await vm.handleCreateGroup()
+      expect(createGroup).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'New group', platform: 'anthropic', model_routing: null }))
+      expect(vm.showCreateModal).toBe(false)
+      expect(showSuccess).toHaveBeenCalledWith('admin.groups.groupCreated')
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('limits simple-mode creation to the public group fields', async () => {
+    authState.isSimpleMode = true
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      vm.createForm.name = 'Simple'
+      vm.createForm.description = 'Public'
+      vm.createForm.platform = 'openai'
+      await vm.handleCreateGroup()
+      expect(createGroup).toHaveBeenCalledWith({ name: 'Simple', description: 'Public', i18n: {}, platform: 'openai' })
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('renders create and edit form sections without persisting cancelled drafts', async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      vm.openCreateModal()
+      await nextTick()
+      expect(vm.showCreateModal).toBe(true)
+      expect(wrapper.text()).toContain('admin.groups.createGroup')
+      vm.createForm.name = 'Cancelled draft'
+      vm.closeCreateModal()
+      await nextTick()
+      vm.editingGroup = sourceGroup
+      vm.showEditModal = true
+      vm.editForm.name = 'Edited draft'
+      await nextTick()
+      expect(vm.showEditModal).toBe(true)
+      expect(wrapper.find('form#edit-group-form').exists()).toBe(true)
+      vm.closeEditModal()
+      expect(vm.showEditModal).toBe(false)
+      expect(createGroup).not.toHaveBeenCalled()
+      expect(updateGroup).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('resets all create drafts and routing state when the create dialog is cancelled', async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      vm.showCreateModal = true
+      vm.createForm.name = 'Draft'
+      vm.createForm.allow_live = true
+      vm.createForm.supported_model_scopes = ['claude']
+      vm.createModelRoutingRules = [{ pattern: 'gpt-*', accounts: [{ id: 1, name: 'One' }] }]
+      vm.accountSearchKeyword = { draft: 'query' }
+      vm.closeCreateModal()
+      expect(vm.showCreateModal).toBe(false)
+      expect(vm.createForm.name).toBe('')
+      expect(vm.createForm.platform).toBe('anthropic')
+      expect(vm.createForm.allow_live).toBe(false)
+      expect(vm.createForm.supported_model_scopes).toEqual(['claude', 'gemini_text', 'gemini_image'])
+      expect(vm.createModelRoutingRules).toEqual([])
+      expect(vm.accountSearchKeyword).toEqual({})
+      expect(createGroup).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('converts routing rules while preserving unavailable account IDs and ignoring invalid selections', async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      expect(vm.convertRoutingRulesToApiFormat([{ pattern: ' ', accounts: [{ id: 1 }] }, { pattern: 'gpt-*', accounts: [{ id: -1 }] }])).toBeNull()
+      getAccountById.mockResolvedValueOnce({ id: 4, name: 'Available' }).mockRejectedValueOnce(new Error('missing'))
+      const rules = await vm.convertApiFormatToRoutingRules({ 'gpt-*': [4, 9], 'claude-*': [] })
+      expect(rules).toEqual([
+        { pattern: 'gpt-*', accounts: [{ id: 4, name: 'Available' }, { id: 9, name: '#9' }] },
+        { pattern: 'claude-*', accounts: [] },
+      ])
+      expect(await vm.convertApiFormatToRoutingRules(null)).toEqual([])
+      expect(vm.convertRoutingRulesToApiFormat(rules)).toEqual({ 'gpt-*': [4, 9] })
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('cancels unsupported live mode and only enables it after explicit confirmation', async () => {
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      vm.createForm.allow_live = true
+      await vm.toggleLive('create')
+      expect(vm.createForm.allow_live).toBe(false)
+      await vm.toggleLive('create')
+      expect(vm.showUnsupportedLiveConfirm).toBe(true)
+      expect(vm.pendingLiveForm).toBe('create')
+      vm.cancelUnsupportedLive()
+      expect(vm.createForm.allow_live).toBe(false)
+      await vm.toggleLive('edit')
+      vm.confirmUnsupportedLive()
+      expect(vm.editForm.allow_live).toBe(true)
+      expect(vm.pendingLiveForm).toBeNull()
+      expect(createGroup).not.toHaveBeenCalled()
+      expect(updateGroup).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+    }
   })
 
   it.each([
@@ -921,6 +1075,59 @@ describe('GroupsView duplicate action', () => {
     } finally {
       wrapper.unmount()
       vi.useRealTimers()
+    }
+  })
+
+  it('keeps a failed deletion open for retry and removes the group only after success', async () => {
+    expectConsoleDiagnostic('error', 'Error deleting group:')
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      vm.handleDelete(sourceGroup)
+      deleteGroup.mockRejectedValueOnce({ response: { data: { detail: 'group is in use' } } })
+      await vm.confirmDelete()
+      expect(deleteGroup).toHaveBeenCalledWith(42)
+      expect(showError).toHaveBeenCalledWith('group is in use')
+      expect(vm.showDeleteDialog).toBe(true)
+      expect(vm.deletingGroup).toEqual(sourceGroup)
+      expect(listGroups).toHaveBeenCalledTimes(1)
+
+      await vm.confirmDelete()
+      expect(deleteGroup.mock.calls).toEqual([[42], [42]])
+      expect(vm.showDeleteDialog).toBe(false)
+      expect(vm.deletingGroup).toBeNull()
+      expect(listGroups).toHaveBeenCalledTimes(2)
+      expect(showSuccess).toHaveBeenCalledWith('admin.groups.groupDeleted')
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('reopens sorting from current server order and preserves the draft after a failed save', async () => {
+    expectConsoleDiagnostic('error', 'Error updating sort order:')
+    const second = { ...sourceGroup, id: 43, name: 'Second', sort_order: 20 }
+    vi.mocked(adminAPI.groups.getAll).mockResolvedValue([second, sourceGroup])
+    updateSortOrder.mockRejectedValueOnce({ response: { data: { detail: 'ordering conflict' } } })
+    const wrapper = mountView()
+    const vm = wrapper.vm as any
+    try {
+      await flushPromises()
+      await vm.openSortModal()
+      expect(vm.sortableGroups.map((group: AdminGroup) => group.id)).toEqual([42, 43])
+      vm.sortableGroups.reverse()
+      await vm.saveSortOrder()
+      expect(updateSortOrder).toHaveBeenCalledWith([{ id: 43, sort_order: 0 }, { id: 42, sort_order: 10 }])
+      expect(vm.showSortModal).toBe(true)
+      expect(vm.sortableGroups.map((group: AdminGroup) => group.id)).toEqual([43, 42])
+      expect(showError).toHaveBeenCalledWith('ordering conflict')
+
+      await vm.saveSortOrder()
+      expect(vm.showSortModal).toBe(false)
+      expect(vm.sortableGroups).toEqual([])
+      expect(showSuccess).toHaveBeenCalledWith('admin.groups.sortOrderUpdated')
+    } finally {
+      wrapper.unmount()
     }
   })
 

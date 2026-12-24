@@ -7,6 +7,11 @@ import { wheelScroll } from './wheel'
 // to its own radius, the visible corner is always the outermost clipping
 // ancestor's curve; these assertions pin that relationship so a corner can
 // never be cut mid-arc while the body scrolls.
+// Radius source: AGENTS.md "Console Shapes" and CONTRIBUTING.md "Console shapes
+// and control sizes": containers are 12px, cards 10px, controls/items 6px.
+// Spacing source: styles/console.css shared shell tokens (8px gutter/gap and
+// 10px zone gap); no breakpoint may enlarge the radius ladder.
+const CONTAINER_RADIUS = 12
 const zoneTop = '.table-page-layout > .layout-section-fixed:not(.table-page-pagination), .workspace-page > .workspace-fixed'
 const zoneMiddle = '.table-page-layout > .layout-section-scrollable, .workspace-page > .workspace-scroll, .workspace-page > .workspace-table-card'
 const zoneBottom = '.table-page-layout > .table-page-pagination, .workspace-page > .pagination-card'
@@ -60,7 +65,7 @@ test.describe('three-zone console shell', () => {
         radius: parseFloat(getComputedStyle(element).borderRadius),
         cards: [...element.querySelectorAll('.card')].map(card => parseFloat(getComputedStyle(card).borderRadius)),
       }))
-      expect(measured.radius).toBe(12)
+      expect(measured.radius).toBe(CONTAINER_RADIUS)
       for (const card of measured.cards) expect(card).toBeLessThanOrEqual(measured.radius)
     }
 
@@ -111,14 +116,14 @@ test.describe('three-zone console shell', () => {
     const atMiddle = await measure()
     // The outermost clipping ancestor owns the whole curve, so every corner
     // agrees; the scrollport owns none of it.
-    expect(atMiddle.geometry.radius).toBe(12)
-    expect(atMiddle.geometry.corners.every(corner => corner === 12)).toBe(true)
+    expect(atMiddle.geometry.radius).toBe(CONTAINER_RADIUS)
+    expect(atMiddle.geometry.corners.every(corner => corner === CONTAINER_RADIUS)).toBe(true)
     expect(atMiddle.scrollport).toBe(0)
 
     await wheelScroll(page, viewport, 5000)
     const atBottom = await measure()
-    expect(atBottom.geometry.radius).toBe(12)
-    expect(atBottom.geometry.corners.every(corner => corner === 12)).toBe(true)
+    expect(atBottom.geometry.radius).toBe(CONTAINER_RADIUS)
+    expect(atBottom.geometry.corners.every(corner => corner === CONTAINER_RADIUS)).toBe(true)
     expect(atBottom.scrollport).toBe(0)
     // The header rail is a separate box and must not move with the body.
     if (atMiddle.railBefore && atBottom.railBefore) expect(atBottom.railBefore).toEqual(atMiddle.railBefore)
@@ -139,7 +144,7 @@ test.describe('three-zone console shell', () => {
     // Only the user console opts into a cap; the ratio and ceiling are its own.
     expect(Math.abs(pageWidth - Math.min(mainWidth * 0.94, 1600))).toBeLessThanOrEqual(1)
     for (const zone of [top, middle, bottom]) {
-      expect(await zone.evaluate(element => parseFloat(getComputedStyle(element).borderRadius))).toBe(12)
+      expect(await zone.evaluate(element => parseFloat(getComputedStyle(element).borderRadius))).toBe(CONTAINER_RADIUS)
     }
   })
 

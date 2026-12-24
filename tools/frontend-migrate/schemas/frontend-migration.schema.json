@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sub2api.local/schemas/frontend-migration.schema.json",
+  "title": "Frontend migration manifest",
+  "type": "object",
+  "required": ["version", "plusBaseline", "upstreamBaseline", "entries"],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "plusBaseline": {
+      "$ref": "#/$defs/sha"
+    },
+    "upstreamBaseline": {
+      "$ref": "#/$defs/sha"
+    },
+    "entries": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["vue", "ownerTask", "status"],
+        "properties": {
+          "vue": {
+            "type": "string",
+            "pattern": "^frontend(?:-react)?/.+",
+            "allOf": [
+              {
+                "$ref": "#/$defs/path"
+              }
+            ]
+          },
+          "react": {
+            "type": "string",
+            "pattern": "^frontend(-react)?/.+",
+            "allOf": [
+              {
+                "$ref": "#/$defs/path"
+              }
+            ]
+          },
+          "relatedTargets": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^frontend(-react)?/.+",
+              "allOf": [
+                {
+                  "$ref": "#/$defs/path"
+                }
+              ]
+            }
+          },
+          "ownerTask": {
+            "type": "string",
+            "pattern": "^\\d+(\\.\\d+)+$"
+          },
+          "routes": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/text"
+            }
+          },
+          "api": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^frontend(-react)?/.+",
+              "allOf": [
+                {
+                  "$ref": "#/$defs/path"
+                }
+              ]
+            }
+          },
+          "i18n": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/text"
+            }
+          },
+          "storage": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/text"
+            }
+          },
+          "tests": {
+            "$ref": "#/$defs/paths"
+          },
+          "evidence": {
+            "$ref": "#/$defs/paths"
+          },
+          "status": {
+            "enum": ["pending", "in-progress", "ported", "skipped"]
+          },
+          "skipReason": {
+            "$ref": "#/$defs/text"
+          },
+          "notes": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/text"
+            }
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "skipped"
+                }
+              }
+            },
+            "then": {
+              "required": ["skipReason", "evidence"],
+              "properties": {
+                "react": false,
+                "relatedTargets": false,
+                "skipReason": true,
+                "evidence": true
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "ported"
+                }
+              }
+            },
+            "then": {
+              "required": ["routes", "api", "i18n", "storage", "tests", "evidence"],
+              "properties": {
+                "routes": true,
+                "api": true,
+                "i18n": true,
+                "storage": true,
+                "tests": true,
+                "evidence": true
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "enum": ["pending", "in-progress", "ported"]
+                }
+              }
+            },
+            "then": {
+              "required": ["react"],
+              "properties": {
+                "skipReason": false,
+                "react": true
+              }
+            }
+          }
+        ]
+      },
+      "minItems": 1
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "text": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "path": {
+      "type": "string",
+      "pattern": "^(?!/|[A-Za-z]:)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)(?!.*[\\\\\\r\\n])\\S(?:.*\\S)?$"
+    },
+    "paths": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/path"
+      },
+      "minItems": 1
+    }
+  }
+}

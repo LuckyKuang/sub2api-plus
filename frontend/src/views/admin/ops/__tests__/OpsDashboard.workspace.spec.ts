@@ -17,6 +17,8 @@ const { api, getGroups, showError } = vi.hoisted(() => ({
     getAdvancedSettings: vi.fn(),
     getMetricThresholds: vi.fn(),
     getDashboardSnapshotV2: vi.fn(),
+    getDashboardOverview: vi.fn(),
+    getErrorTrend: vi.fn(),
     getThroughputTrend: vi.fn(),
     getLatencyHistogram: vi.fn(),
     getErrorDistribution: vi.fn(),
@@ -110,6 +112,8 @@ describe('Ops dashboard workspace tabs', () => {
     api.getDashboardSnapshotV2.mockResolvedValue({
       overview: { tps: { avg: 10 } }, throughput_trend: { points: [] }, error_trend: { points: [] },
     })
+    api.getDashboardOverview.mockResolvedValue({ tps: { avg: 10 } })
+    api.getErrorTrend.mockResolvedValue({ points: [] })
     api.getThroughputTrend.mockResolvedValue({ points: [] })
     api.getLatencyHistogram.mockResolvedValue(null)
     api.getErrorDistribution.mockResolvedValue(null)
@@ -209,5 +213,44 @@ describe('Ops dashboard workspace tabs', () => {
     expect(wrapper.get('[data-testid="ops-panel-alerts"]').text()).toContain('common.disabled')
     expect(wrapper.findAll('[role="tab"]')).toHaveLength(3)
     expect(api.listAlertEvents).not.toHaveBeenCalled()
+  })
+
+  it('aborts superseded dashboard requests and ignores their stale results', async () => {
+    let resolveOld!: (value: unknown) => void
+    api.getDashboardSnapshotV2.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve }))
+    const wrapper = mountDashboard()
+    await flushPromises()
+    const firstSignal = api.getDashboardSnapshotV2.mock.calls[0][1].signal as AbortSignal
+    expect(firstSignal.aborted).toBe(false)
+
+    api.getDashboardSnapshotV2.mockResolvedValueOnce({
+      overview: { tps: { avg: 20 } }, throughput_trend: { points: [{ x: 2 }] }, error_trend: { points: [] },
+    })
+    await (wrapper.vm as unknown as { fetchData: () => Promise<void> }).fetchData()
+    expect(firstSignal.aborted).toBe(true)
+    expect(wrapper.getComponent(OpsDashboardHeader).props('overview')).toEqual({ tps: { avg: 20 } })
+
+    resolveOld({ overview: { tps: { avg: 999 } }, throughput_trend: { points: [{ x: 1 }] }, error_trend: { points: [] } })
+    await flushPromises()
+    expect(wrapper.getComponent(OpsDashboardHeader).props('overview')).toEqual({ tps: { avg: 20 } })
+    expect(wrapper.getComponent(OpsDashboardHeader).props('loading')).toBe(false)
+    expect(showError).not.toHaveBeenCalled()
+  })
+
+  it('falls back to split endpoints with the same cancellation signal when snapshots are unavailable', async () => {
+    api.getDashboardSnapshotV2.mockRejectedValueOnce(new Error('snapshot unavailable'))
+    api.getDashboardOverview.mockResolvedValueOnce({ tps: { avg: 33 } })
+    api.getThroughputTrend.mockResolvedValue({ points: [{ x: 3 }] })
+    api.getErrorTrend.mockResolvedValueOnce({ points: [{ x: 4 }] })
+    const wrapper = mountDashboard()
+    await flushPromises()
+    expect(wrapper.getComponent(OpsDashboardHeader).props('overview')).toEqual({ tps: { avg: 33 } })
+    const snapshotSignal = api.getDashboardSnapshotV2.mock.calls[0][1].signal as AbortSignal
+    for (const call of [api.getDashboardOverview.mock.calls[0], api.getErrorTrend.mock.calls[0]]) {
+      expect(call[1].signal).toBe(snapshotSignal)
+    }
+    expect(api.getThroughputTrend).toHaveBeenCalledWith(expect.objectContaining({ mode: 'auto' }), { signal: snapshotSignal })
+    expect(showError).not.toHaveBeenCalled()
+    expect(wrapper.getComponent(OpsDashboardHeader).props('lastUpdated')).toBeInstanceOf(Date)
   })
 })

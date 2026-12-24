@@ -1,0 +1,16 @@
+@media (min-width: 1024px) {
+  .monitor-legacy-notice { margin-bottom: 8px; padding: 8px 12px; font-size: 12px; line-height: 18px; }
+  .monitor-legacy-pagination { padding: 8px 12px; }
+  .monitor-legacy-pagination .pagination-desktop { gap: 8px; }
+  .monitor-legacy-pagination .pagination-button { min-height: 32px; min-width: 32px; padding: 5px 8px; }
+  .monitor-legacy-pagination .select-trigger, .monitor-legacy-pagination .input { min-height: 32px; height: 32px; padding: 5px 8px; }
+}
+
+
+/* Control widths come from the shared filter tokens; only this bar stays compact. */
+@media (min-width: 1024px) {
+  .monitor-filters-bar .input, .monitor-filters-bar .select-trigger { height: 32px; min-height: 32px; padding: 6px 10px; font-size: 12px; line-height: 18px; }
+  .monitor-filters-bar .input { padding-left: 34px; }
+  .monitor-filter-actions .btn { min-height: 32px; padding: 6px 10px; font-size: 12px; line-height: 18px; }
+  .monitor-filter-actions .btn > svg { margin-right: 0; }
+}

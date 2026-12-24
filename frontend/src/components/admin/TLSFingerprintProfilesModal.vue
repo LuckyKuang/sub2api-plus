@@ -347,6 +347,7 @@ const showDeleteDialog = ref(false)
 const editingProfile = ref<TLSFingerprintProfile | null>(null)
 const deletingProfile = ref<TLSFingerprintProfile | null>(null)
 const yamlInput = ref('')
+let loadGeneration = 0
 
 // Raw string inputs for array fields
 const fieldInputs = reactive({
@@ -371,18 +372,24 @@ const form = reactive({
 watch(() => props.show, (newVal) => {
   if (newVal) {
     loadProfiles()
+  } else {
+    loadGeneration++
   }
 })
 
 const loadProfiles = async () => {
+  const generation = ++loadGeneration
   loading.value = true
   try {
-    profiles.value = await adminAPI.tlsFingerprintProfiles.list()
+    const result = await adminAPI.tlsFingerprintProfiles.list()
+    if (generation !== loadGeneration) return
+    profiles.value = result
   } catch (error) {
+    if (generation !== loadGeneration) return
     appStore.showError(t('admin.tlsFingerprintProfiles.loadFailed'))
     console.error('Error loading TLS fingerprint profiles:', error)
   } finally {
-    loading.value = false
+    if (generation === loadGeneration) loading.value = false
   }
 }
 

@@ -1,0 +1,10 @@
+.detail-workspace { display: grid; min-width: 0; gap: var(--shell-gap, 24px); align-items: start; }
+.detail-workspace-open { grid-template-columns: minmax(0, 1fr) 440px; }
+.detail-workspace-panel { position: sticky; top: var(--shell-sticky-offset, 112px); max-height: calc(100dvh - var(--shell-sticky-offset, 112px) - var(--shell-inset-bottom, 24px)); display: flex; flex-direction: column; overflow: hidden; }
+@media (min-width: 1024px) {
+  .detail-workspace-contained { flex: 1 1 0%; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; gap: 12px; }
+  .detail-workspace-contained > .detail-workspace-content { display: flex; min-height: 0; flex-direction: column; }
+  .detail-workspace-contained > .detail-workspace-panel { position: relative; top: auto; min-height: 0; max-height: 100%; }
+  .detail-workspace-contained .detail-workspace-header { flex: none; }
+  .detail-workspace-contained .detail-workspace-detail { flex: 1 1 0%; }
+}

@@ -5,46 +5,25 @@
         <!-- Current Balance Card -->
         <div class="card redeem-balance-card overflow-hidden">
           <div class="redeem-balance">
-            <div
-              class="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-lg surface-inset"
-            >
-              <Icon name="creditCard" size="xl" class="text-primary-600 dark:text-primary-400" />
-            </div>
-            <p class="text-sm font-medium surface-muted">{{ t('redeem.currentBalance') }}</p>
-            <p class="mt-2 text-4xl font-bold tabular-nums">
-              ${{ user?.balance?.toFixed(2) || '0.00' }}
-            </p>
-            <p class="mt-2 text-sm tabular-nums surface-muted">
-              {{ t('redeem.concurrency') }}: {{ user?.concurrency || 0 }} {{ t('redeem.requests') }}
-            </p>
-            <!-- 分组余额：按分组汇总的可用金额与各批次期限 -->
-            <div v-if="groupBalances.length > 0" class="redeem-group-balances space-y-2 text-left">
-              <p class="text-sm font-medium surface-muted">{{ t('redeem.groupBalances') }}</p>
-              <div
-                v-for="summary in groupBalances"
-                :key="summary.group_id"
-                class="rounded-lg surface-inset p-3"
-              >
-                <div class="flex items-baseline justify-between gap-3">
-                  <span class="text-sm font-medium">{{ summary.group_name }}</span>
-                  <span class="text-sm font-semibold tabular-nums"
-                    >${{ summary.available_balance.toFixed(2) }}</span
-                  >
-                </div>
-                <p
-                  v-for="(batch, index) in summary.grants"
-                  :key="index"
-                  class="mt-1 text-xs tabular-nums surface-muted"
-                >
-                  ${{ batch.available_balance.toFixed(2) }} ·
-                  {{
-                    batch.expires_at
-                      ? formatDateTime(batch.expires_at)
-                      : t('redeem.permanentBalance')
-                  }}
+            <div class="redeem-balance-main">
+              <div class="redeem-balance-icon surface-inset">
+                <Icon name="creditCard" size="xl" class="text-primary-600 dark:text-primary-400" />
+              </div>
+              <div class="min-w-0">
+                <p class="text-sm font-medium surface-muted">{{ t('redeem.currentBalance') }}</p>
+                <p class="mt-1 text-4xl font-bold tabular-nums">
+                  ${{ user?.balance?.toFixed(2) || '0.00' }}
+                </p>
+                <p class="mt-2 text-sm tabular-nums surface-muted">
+                  {{ t('redeem.concurrency') }}: {{ user?.concurrency || 0 }} {{ t('redeem.requests') }}
                 </p>
               </div>
             </div>
+            <GroupBalanceList
+              v-if="groupBalances.length > 0"
+              :balances="groupBalances"
+              class="redeem-group-balances"
+            />
           </div>
         </div>
 
@@ -396,6 +375,7 @@ import { useSubscriptionStore } from '@/stores/subscriptions'
 import { redeemAPI, authAPI, type RedeemHistoryItem, type GroupBalanceSummary } from '@/api'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
+import GroupBalanceList from '@/components/user/GroupBalanceList.vue'
 import { formatDateTime } from '@/utils/format'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 
@@ -608,10 +588,10 @@ useLocaleRefresh(() => fetchHistory(historyPage.value))
 }
 .redeem-top-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
 .redeem-top-row > .card { min-width: 0; border-radius: var(--surface-radius); }
-.redeem-balance { display: grid; grid-template-columns: 64px minmax(0, 1fr); column-gap: 20px; align-content: center; height: 100%; min-height: 200px; padding: 22px 24px; color: var(--surface-text); }
-.redeem-balance > div { grid-row: 1 / 4; align-self: center; margin: 0; }
-.redeem-balance > p { grid-column: 2; margin: 4px 0; }
-.redeem-group-balances { grid-column: 1 / -1; margin-top: 12px; }
+.redeem-balance { display: flex; flex-direction: column; justify-content: center; gap: 18px; height: 100%; min-height: 200px; padding: 22px 24px; color: var(--surface-text); }
+.redeem-balance-main { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.redeem-balance-icon { display: inline-flex; width: 56px; height: 56px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: var(--surface-radius-control); }
+.redeem-group-balances { border-top: 1px solid var(--surface-edge); padding-top: 14px; }
 .redeem-form-card { display: flex; align-items: center; }
 .redeem-form-card > div { width: 100%; padding: 24px 28px; }
 .redeem-guide-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }

@@ -33,6 +33,13 @@
       </div>
     </div>
   </div>
+  <div
+    v-if="showSummary && groupBalances.length"
+    class="mt-3"
+    data-testid="dashboard-group-balances"
+  >
+    <GroupBalanceList :balances="groupBalances" compact />
+  </div>
   <section
     v-if="showPerformance"
     :class="section === 'overview' ? 'mt-3 border-t border-[var(--surface-edge)] pt-3' : 'card p-3.5 sm:p-4'"
@@ -147,6 +154,8 @@ import { useI18n } from 'vue-i18n'
 import { usageMoney } from '@/utils/usageInspection'
 import type { PlatformDashboardStats, UserDashboardStats as UserStatsType } from '@/api/usage'
 import type { PlatformQuotaItem } from '@/types'
+import type { GroupBalanceSummary } from '@/api/redeem'
+import GroupBalanceList from '@/components/user/GroupBalanceList.vue'
 import { formatTokenShare, sumTokenBuckets } from '@/utils/tokenShare'
 
 interface FusedPlatformCard {
@@ -167,7 +176,8 @@ const props = withDefaults(defineProps<{
   frozenBalance?: number
   isSimple: boolean
   platformQuotas?: PlatformQuotaItem[] | null
-}>(), { section: 'all', workspace: false })
+  groupBalances?: GroupBalanceSummary[]
+}>(), { section: 'all', workspace: false, groupBalances: () => [] })
 const { t } = useI18n()
 
 const showSummary = computed(() => props.section === 'all' || props.section === 'summary' || props.section === 'overview')

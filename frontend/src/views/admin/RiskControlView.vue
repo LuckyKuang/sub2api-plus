@@ -2124,10 +2124,13 @@ async function loadAll() {
   }
 }
 
+let statusRequestVersion = 0
 async function loadStatus(silent = true) {
+  const requestVersion = ++statusRequestVersion
   statusLoading.value = true
   try {
     const runtimeStatus = await adminAPI.riskControl.getStatus()
+    if (requestVersion !== statusRequestVersion) return
     status.value = runtimeStatus
     if (Array.isArray(runtimeStatus.api_key_statuses)) {
       configForm.api_key_statuses = [...runtimeStatus.api_key_statuses]
@@ -2135,15 +2138,17 @@ async function loadStatus(silent = true) {
     }
     mergeEndpointRuntime(runtimeStatus.endpoints)
   } catch (err: unknown) {
+    if (requestVersion !== statusRequestVersion) return
     if (!silent) {
       appStore.showError(extractApiErrorMessage(err, t('admin.riskControl.statusFailed')))
     }
   } finally {
-    statusLoading.value = false
+    if (requestVersion === statusRequestVersion) statusLoading.value = false
   }
 }
 
 async function saveConfig() {
+  if (saving.value) return
   saving.value = true
   try {
     const modelFilterPayload = buildModelFilterPayload()

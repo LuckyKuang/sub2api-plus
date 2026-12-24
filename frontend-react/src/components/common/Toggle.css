@@ -1,0 +1,2 @@
+.toggle-track { border: 1px solid var(--surface-edge); padding: 1px; }
+.toggle-track[aria-checked="true"] { border-color: rgb(var(--console-accent-500, 20 184 166) / 65%); }

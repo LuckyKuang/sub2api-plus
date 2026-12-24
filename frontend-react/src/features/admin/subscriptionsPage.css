@@ -1,0 +1,6 @@
+.usage-row { display: block; }
+.usage-row > * + * { margin-top: 4px; }
+.usage-label { width: 2.5rem; flex-shrink: 0; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--surface-muted); }
+.usage-amount { white-space: nowrap; font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; color: var(--surface-muted); }
+.reset-info { display: flex; align-items: center; gap: 4px; padding-left: 3rem; font-size: 10px; color: #2563eb; }
+.dark .reset-info { color: #60a5fa; }

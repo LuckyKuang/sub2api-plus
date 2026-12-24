@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sub2api.local/schemas/frontend-unit-crosswalk.schema.json",
+  "title": "Reviewed frontend unit-test crosswalk",
+  "description": "Case-level coverage approved by a reviewer. Unreviewed bootstrap candidates are intentionally invalid for parity acceptance.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "cases"],
+  "properties": {
+    "version": { "const": 1 },
+    "cases": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/case" }
+    }
+  },
+  "$defs": {
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "targets", "scenario", "reviewer", "evidence", "status"],
+      "properties": {
+        "source": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/sourceRef" }
+          ]
+        },
+        "targets": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/targetRef" }
+        },
+        "scenario": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/text" }
+          ]
+        },
+        "reviewer": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/text" }
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/text" }
+        },
+        "status": { "enum": ["approved", "unreviewed"] }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "status": { "const": "approved" } },
+            "required": ["status"]
+          },
+          "then": {
+            "properties": {
+              "scenario": { "$ref": "#/$defs/text" },
+              "reviewer": { "$ref": "#/$defs/text" },
+              "evidence": { "minItems": 1 }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "status": { "const": "unreviewed" } },
+            "required": ["status"]
+          },
+          "then": {
+            "properties": {
+              "scenario": { "type": "null" },
+              "reviewer": { "type": "null" },
+              "evidence": { "const": [] }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "source": { "type": "null" } },
+            "required": ["source"]
+          },
+          "then": {
+            "properties": { "targets": { "minItems": 1 } }
+          }
+        }
+      ]
+    },
+    "sourceRef": {
+      "allOf": [
+        { "$ref": "#/$defs/ref" },
+        { "properties": { "file": { "pattern": "^frontend/" } } }
+      ]
+    },
+    "targetRef": {
+      "allOf": [
+        { "$ref": "#/$defs/ref" },
+        { "properties": { "file": { "pattern": "^frontend-react/" } } }
+      ]
+    },
+    "ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseId", "file", "sha256"],
+      "properties": {
+        "caseId": { "type": "string", "pattern": "^[0-9a-f]{20}$" },
+        "file": { "$ref": "#/$defs/path" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "text": { "type": "string", "pattern": "\\S" },
+    "path": {
+      "type": "string",
+      "pattern": "^(?!/|[A-Za-z]:)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)(?!.*[\\\\\\r\\n])\\S(?:.*\\S)?$"
+    }
+  }
+}

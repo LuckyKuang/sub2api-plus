@@ -25,6 +25,7 @@
             :frozen-balance="user?.frozen_balance"
             :is-simple="authStore.isSimpleMode"
             :platform-quotas="platformQuotas"
+            :group-balances="groupBalances"
           />
         </section>
         <template v-if="stats">
@@ -53,6 +54,7 @@ import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import Select from '@/components/common/Select.vue'
 import type { UsageLog, TrendDataPoint, ModelStat, PlatformQuotaItem } from '@/types'
 import { getMyPlatformQuotas } from '@/api/user'
+import { redeemAPI, type GroupBalanceSummary } from '@/api/redeem'
 import { formatDateLocalInput } from '@/utils/format'
 import { useI18n } from 'vue-i18n'
 import { useAutoRefresh } from '@/composables/useAutoRefresh'
@@ -69,6 +71,7 @@ const authStore = useAuthStore(); const user = computed(() => authStore.user)
 const stats = ref<UserStatsType | null>(null); const loading = ref(false); const loadingUsage = ref(false); const loadingCharts = ref(false)
 const trendData = ref<TrendDataPoint[]>([]); const modelStats = ref<ModelStat[]>([]); const recentUsage = ref<UsageLog[]>([])
 const platformQuotas = ref<PlatformQuotaItem[] | null>(null)
+const groupBalances = ref<GroupBalanceSummary[]>([])
 
 const startDate = ref(formatDateLocalInput(new Date(Date.now() - 6 * 86400000))); const endDate = ref(formatDateLocalInput(new Date())); const granularity = ref('day')
 
@@ -115,13 +118,21 @@ const loadPlatformQuotas = async () => {
   const data = await getMyPlatformQuotas()
   if (current()) platformQuotas.value = data.platform_quotas ?? []
 }
+const loadGroupBalances = async () => {
+  try {
+    const balances = await redeemAPI.getGroupBalances()
+    if (current()) groupBalances.value = balances
+  } catch (error) {
+    console.error('Failed to load group balances:', error)
+  }
+}
 const overviewRefresh = useAutoRefresh({
   storageKey: useColumnPreferenceKey('user-overview-refresh'), intervals: [30, 60, 120], defaultInterval: 30, defaultEnabled: true,
   shouldPause: () => loadingCharts.value,
   onRefresh: async () => {
     const includeCharts = forceCharts || Date.now() - chartUpdatedAt >= 60000
     forceCharts = false
-    const results = await Promise.allSettled([loadStats(), loadRecent(), loadPlatformQuotas(), ...(includeCharts ? [loadCharts()] : [])])
+    const results = await Promise.allSettled([loadStats(), loadRecent(), loadPlatformQuotas(), loadGroupBalances(), ...(includeCharts ? [loadCharts()] : [])])
     const failure = results.find(result => result.status === 'rejected')
     if (failure?.status === 'rejected') throw failure.reason
   },

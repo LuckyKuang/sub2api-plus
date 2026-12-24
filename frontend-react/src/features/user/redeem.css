@@ -1,0 +1,32 @@
+/* Ported from the scoped styles of frontend/src/views/user/RedeemView.vue */
+@media (min-width: 1024px) {
+  .redeem-workspace {
+    width: 100%;
+    max-width: 1120px;
+    margin-inline: auto;
+  }
+}
+.redeem-top-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+.redeem-top-row > .card { min-width: 0; border-radius: var(--surface-radius); }
+.redeem-balance { display: flex; flex-direction: column; justify-content: center; gap: 18px; height: 100%; min-height: 200px; padding: 22px 24px; color: var(--surface-text); }
+.redeem-balance-main { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.redeem-balance-icon { display: inline-flex; width: 56px; height: 56px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: var(--surface-radius-control); }
+.redeem-group-balances { border-top: 1px solid var(--surface-edge); padding-top: 14px; }
+.redeem-form-card { display: flex; align-items: center; }
+.redeem-form-card > div { width: 100%; padding: 24px 28px; }
+.redeem-guide-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.redeem-guide-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px 18px; }
+.redeem-guide-top { display: flex; align-items: center; justify-content: space-between; }
+.redeem-guide-icon { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: var(--surface-radius-control); background: var(--surface-soft); color: var(--console-accent-readable); }
+.redeem-guide-step { color: var(--surface-muted); opacity: .65; font: 500 12px/1.5 ui-monospace, monospace; }
+.redeem-history-card { min-height: 0; border-radius: var(--surface-radius); overflow: hidden; }
+.redeem-history { padding: 16px 20px; border-radius: 0 0 var(--surface-radius) var(--surface-radius); }
+.redeem-feedback { max-height: 200px; overflow: auto; animation: redeem-fade-in .3s ease; }
+@media (max-width: 1023px) {
+  .redeem-top-row { grid-template-columns: 1fr; }
+  .redeem-guide-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 639px) {
+  .redeem-guide-grid { grid-template-columns: 1fr; }
+}
+@keyframes redeem-fade-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }

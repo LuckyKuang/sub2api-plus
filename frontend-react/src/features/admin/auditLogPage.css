@@ -1,0 +1,6 @@
+/* Ported scoped style from frontend/src/views/admin/AuditLogView.vue */
+@media (min-width: 1024px) {
+  .audit-search-field {
+    width: 216px;
+  }
+}

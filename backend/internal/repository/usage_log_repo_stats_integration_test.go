@@ -60,7 +60,8 @@ func TestUsageLog_UpstreamModelMismatchFilterAndPartialIndex(t *testing.T) {
 	require.Len(t, trend, 1)
 	require.Equal(t, int64(1), trend[0].Requests)
 
-	_, err = tx.ExecContext(ctx, "SET LOCAL enable_seqscan = off")
+	// Force the ordered expression index regardless of shared-fixture statistics.
+	_, err = tx.ExecContext(ctx, "SET LOCAL enable_seqscan = off; SET LOCAL enable_sort = off; SET LOCAL enable_incremental_sort = off")
 	require.NoError(t, err)
 	assertPlanUsesIndex := func(query, indexName string, args ...any) {
 		rows, queryErr := tx.QueryContext(ctx, query, args...)

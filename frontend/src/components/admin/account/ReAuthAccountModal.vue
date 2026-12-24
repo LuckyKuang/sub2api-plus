@@ -337,12 +337,12 @@ const isManualInputMethod = computed(() => {
   if (method === 'sso_cookie' || method === 'email_password' || method === 'refresh_token') {
     return false
   }
-  // OpenAI/Gemini/Antigravity/Grok use manual code paste by default (no cookie auth)
+  // OpenAI/Gemini/Antigravity use manual code paste by default (no cookie auth);
+  // Grok follows the input method exposed by its flow.
   return (
     isOpenAILike.value ||
     isGemini.value ||
     isAntigravity.value ||
-    isGrok.value ||
     method === 'manual'
   )
 })

@@ -800,7 +800,8 @@ func (h *GatewayHandler) reserveGeminiCachedContentCharge(c *gin.Context, apiKey
 	if res == nil {
 		return inflightNoop, nil
 	}
-	c.Request = c.Request.WithContext(service.WithInflightReservation(ctx, res))
+	ctx = service.WithGroupBalanceReservation(service.WithInflightReservation(ctx, res.Inflight), res.GroupBalance)
+	c.Request = c.Request.WithContext(ctx)
 	return res.HandlerDone, nil
 }
 

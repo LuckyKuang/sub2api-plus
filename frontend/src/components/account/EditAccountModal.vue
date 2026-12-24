@@ -3319,6 +3319,7 @@ interface TempUnschedRuleForm {
 
 // State
 const submitting = ref(false)
+const submitBusy = ref(false)
 let accountSaveSequence = 0
 watch([() => props.show, () => props.account?.id], () => {
   accountSaveSequence += 1
@@ -5468,7 +5469,9 @@ const submitUpdateAccount = async (accountID: number, updatePayload: Record<stri
 }
 
 const handleSubmit = async () => {
-  if (!props.account) return
+  if (submitBusy.value || !props.account) return
+  submitBusy.value = true
+  try {
   const accountID = props.account.id
 
   if (form.status !== 'active' && form.status !== 'inactive' && form.status !== 'error') {
@@ -6349,6 +6352,9 @@ const handleSubmit = async () => {
     await submitUpdateAccount(accountID, updatePayload)
   } catch (error: any) {
     appStore.showError(error.message || t('admin.accounts.failedToUpdate'))
+  }
+  } finally {
+    submitBusy.value = false
   }
 }
 

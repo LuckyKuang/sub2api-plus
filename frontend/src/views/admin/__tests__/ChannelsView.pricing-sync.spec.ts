@@ -1,6 +1,7 @@
 import { defineComponent } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
 
 import ChannelsView from '@/views/admin/ChannelsView.vue'
 import PricingEntryCard from '@/components/admin/channel/PricingEntryCard.vue'
@@ -22,6 +23,8 @@ const {
   showSuccess,
   showError,
   showWarning,
+  channelsUpdate,
+  channelsRemove,
 } = vi.hoisted(() => ({
   channelsList: vi.fn(),
   channelsSync: vi.fn(),
@@ -30,6 +33,8 @@ const {
   showSuccess: vi.fn(),
   showError: vi.fn(),
   showWarning: vi.fn(),
+  channelsUpdate: vi.fn(),
+  channelsRemove: vi.fn(),
 }))
 
 vi.mock('@/api/admin', () => ({
@@ -38,8 +43,8 @@ vi.mock('@/api/admin', () => ({
       list: (...args: unknown[]) => channelsList(...args),
       syncPricingModels: (...args: unknown[]) => channelsSync(...args),
       create: vi.fn(),
-      update: vi.fn(),
-      remove: vi.fn(),
+      update: channelsUpdate,
+      remove: channelsRemove,
     },
     groups: { getAll: (...args: unknown[]) => groupsGetAll(...args) },
     accounts: { getById: vi.fn() },
@@ -262,6 +267,38 @@ beforeEach(() => {
 })
 
 describe('ChannelsView pricing sync', () => {
+  it('keeps failed channel mutations visible for correction or retry', async () => {
+    expectConsoleDiagnostic('error', 'Error toggling channel status:')
+    const channel = { id: 9, name: 'Primary', status: 'active' } as Channel
+    channelsUpdate.mockRejectedValueOnce(new Error('toggle denied'))
+    channelsRemove.mockRejectedValueOnce(new Error('delete denied'))
+    const wrapper = mountView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+
+    await vm.toggleChannelStatus(channel)
+    expect(channelsUpdate).toHaveBeenCalledWith(9, { status: 'disabled' })
+    expect(channel.status).toBe('active')
+    expect(showError).toHaveBeenCalledWith('admin.channels.updateError')
+
+    vm.handleDelete(channel)
+    expect(vm.deletingChannel).toMatchObject({ id: 9 })
+    vm.showDeleteDialog = false
+    expect(channelsRemove).not.toHaveBeenCalled()
+    vm.handleDelete(channel)
+    await vm.confirmDelete()
+    expect(channelsRemove).toHaveBeenCalledWith(9)
+    expect(vm.showDeleteDialog).toBe(true)
+    expect(vm.deletingChannel).toMatchObject({ id: 9 })
+
+    channelsRemove.mockResolvedValueOnce({})
+    channelsList.mockResolvedValueOnce({ items: [], total: 0 })
+    await vm.confirmDelete()
+    expect(vm.showDeleteDialog).toBe(false)
+    expect(vm.deletingChannel).toBeNull()
+    expect(showSuccess).toHaveBeenCalledWith('admin.channels.deleteSuccess')
+    expect(channelsList).toHaveBeenCalledTimes(2)
+  })
   it.each(['add', 'sync'] as const)('fills exact Sonnet 5 reference prices via %s without borrowing Sonnet 5.5', async (path) => {
     // Deliberately different synthetic reference prices expose any accidental
     // reuse across model rows; these are not assertions of Sonnet 5.5's tariff.

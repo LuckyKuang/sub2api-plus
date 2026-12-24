@@ -734,6 +734,7 @@ async function loadBackups() {
 }
 
 async function createBackup() {
+  if (creatingBackup.value) return
   creatingBackup.value = true
   try {
     const record = await backupStepUp.run(() => adminAPI.backup.createBackup({ expire_days: manualExpireDays.value }))
@@ -788,6 +789,7 @@ function closeDownloadParts() {
 }
 
 async function restoreBackup(id: string) {
+  if (restoringId.value) return
   if (!window.confirm(t('admin.backup.actions.restoreConfirm'))) return
   const password = window.prompt(t('admin.backup.actions.restorePasswordPrompt'))
   if (!password) return

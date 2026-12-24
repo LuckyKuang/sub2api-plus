@@ -357,6 +357,16 @@ async function interceptAuditAPI(page: Page) {
     } else if (url.pathname === '/api/v1/user/aff') {
       data = { user_id: 9999, aff_code: 'AUDIT-INVITE', inviter_id: null, aff_count: 32, aff_quota: 12.5,
         aff_frozen_quota: 2.5, aff_history_quota: 30, effective_rebate_rate_percent: 10, invitees }
+    } else if (url.pathname === '/api/v1/redeem/group-balances') {
+      data = [
+        { group_id: 5, group_name: 'GPT-5.2 旗舰池', available_balance: 35.5, grants: [
+          { available_balance: 10, expires_at: '2026-12-31T06:59:40Z' },
+          { available_balance: 25.5, expires_at: null },
+        ] },
+        { group_id: 3, group_name: 'Claude Sonnet 4.5 官方池', available_balance: 5.25, grants: [
+          { available_balance: 5.25, expires_at: '2026-12-26T06:59:40Z' },
+        ] },
+      ]
     } else if (url.pathname === '/api/v1/subscriptions') data = subscriptions
     else if (url.pathname === '/api/v1/subscriptions/active' || url.pathname === '/api/v1/subscriptions/progress') data = []
     else if (url.pathname === '/api/v1/subscriptions/summary') data = { active_count: 0, subscriptions: [] }
@@ -478,6 +488,8 @@ for (const width of [1440, 2560]) {
     const root = page.locator('.redeem-workspace')
     const footer = page.locator('.redeem-history-pagination')
     await expect(page.getByText('Redeemed record 1', { exact: true })).toBeVisible()
+    await expect(page.locator('.redeem-group-balances [data-testid="group-balance-item"]')).toHaveCount(2)
+    expect(await page.locator('.redeem-balance-card').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
     await assertEqualPairAndFourGuides(page, '.redeem-top-row > .card', '.redeem-guide-grid > li')
     await assertFooterAtWorkspaceBottom(footer, root)
     await wheelBodyWithoutMovingFooter(page, page.locator('.redeem-history'), footer)
@@ -495,6 +507,9 @@ for (const width of [1440, 2560]) {
   test(`real affiliate layout keeps its table independently scrollable with ten actual rows at ${width}px`, async ({ page }, info) => {
     const { writes } = await interceptAuditAPI(page)
     await openAuditPage(page, 'affiliate', info, width)
+    // useStaticTableHeaders splits only a genuinely overflowing table. Keep the
+    // wide width but use a laptop height so ten rows exercise that real path.
+    await page.setViewportSize({ width, height: 900 })
     const root = page.locator('.affiliate-workspace')
     const footer = page.locator('.affiliate-pagination')
     const rows = page.locator('.affiliate-invitees table.record-table tbody tr')
@@ -502,18 +517,37 @@ for (const width of [1440, 2560]) {
     await expect(rows.first()).toContainText('Invitee 01')
     await assertEqualPairAndFourGuides(page, '.affiliate-top-row > .card', '.affiliate-guide-grid > li')
     await assertFooterAtWorkspaceBottom(footer, root)
-    // At full height all ten compact rows fit. Resizing the same page must
+    const body = page.locator('.affiliate-invitees-viewport')
+    // At full height all ten compact rows fit. Constrain the table viewport to
     // activate the split header as soon as the records need to scroll.
     if (width === 2560) {
-      const body = page.locator('.affiliate-invitees-viewport')
       await expect(rows.last()).toBeInViewport({ ratio: 1 })
       expect(await body.evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0)
-      await page.setViewportSize({ width, height: 900 })
+      await body.evaluate(element => {
+        element.style.setProperty('max-height', '180px', 'important')
+        element.style.setProperty('height', '180px', 'important')
+        element.style.setProperty('flex', 'none', 'important')
+        element.style.overflowY = 'auto'
+      })
       await assertFooterAtWorkspaceBottom(footer, root)
     }
     // The production App.vue table adapter owns the header rail and native body.
     const viewport = page.locator('.affiliate-invitees [data-static-table-body-viewport]')
     await expect(viewport).toBeVisible()
+    if (width === 2560) {
+      await body.evaluate(element => {
+        element.style.setProperty('--record-table-max-height', '260px', 'important')
+        element.style.removeProperty('max-height')
+        element.style.removeProperty('height')
+        element.style.removeProperty('flex')
+      })
+      await expect.poll(() => page.locator('.affiliate-invitees .static-table-frame')
+        .evaluate(element => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1)
+      await page.locator('.affiliate-invitees .static-table-frame').evaluate(element => {
+        element.style.setProperty('height', '260px', 'important')
+      })
+      await expect.poll(() => viewport.evaluate(element => element.clientHeight)).toBeGreaterThan(0)
+    }
     const header = page.locator('.affiliate-invitees .static-table-header-rail')
     const usableBody = await viewport.evaluate(element => {
       const style = getComputedStyle(element)

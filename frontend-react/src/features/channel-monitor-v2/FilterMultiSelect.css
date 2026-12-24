@@ -1,0 +1,26 @@
+.select-trigger {
+  @apply flex w-full items-center justify-between gap-2;
+}
+
+.filter-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.filter-dropdown {
+  @apply w-max min-w-[200px] max-h-[min(50vh,360px)] overflow-y-auto rounded-xl border border-gray-200 shadow-lg dark:border-dark-600;
+  background-color: var(--surface-panel);
+}
+
+.dropdown-item {
+  @apply cursor-pointer;
+}
+
+.checkbox {
+  flex: none;
+}
+
+@media (max-width: 640px) {
+  .filter-menu {
+    min-width: 100%;
+  }
+}

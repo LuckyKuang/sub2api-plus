@@ -75,11 +75,12 @@ def snapshot(source: Path, head: str, base: str) -> Iterator[Path]:
         git(target, "cat-file", "-e", f"{base}^{{commit}}")
         if git(target, "rev-parse", "HEAD") != head or git(target, "status", "--porcelain=v1"):
             raise RuntimeError("snapshot checkout differs from the validation proof")
-        modules = source / "frontend/node_modules"
-        if modules.is_dir():
-            # The launcher mounts this dependency generation on Linux storage.
-            # Sharing dependencies does not share source/build state.
-            (target / "frontend/node_modules").symlink_to(modules, target_is_directory=True)
+        for tree in ("frontend", "frontend-react"):
+            modules = source / tree / "node_modules"
+            if modules.is_dir():
+                # The launcher mounts each dependency generation on Linux storage.
+                # Sharing dependencies does not share source/build state.
+                (target / tree / "node_modules").symlink_to(modules, target_is_directory=True)
         print(json.dumps({"event": "validation_workspace", "head": head, "base": base,
                           "tree": git(target, "rev-parse", "HEAD^{tree}"),
                           "storage": "container-linux-filesystem"}), flush=True)

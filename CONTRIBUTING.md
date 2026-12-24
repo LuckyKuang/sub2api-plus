@@ -15,8 +15,8 @@ Use the versions declared by the repository:
 - Release and lint tools: `.tool-versions`
 
 Install frontend dependencies with pnpm only and synchronize
-`frontend/pnpm-lock.yaml` when they change. Go dependency changes synchronize
-`backend/go.mod` and `backend/go.sum`.
+`frontend/pnpm-lock.yaml` and `frontend-react/pnpm-lock.yaml` when they change.
+Go dependency changes synchronize `backend/go.mod` and `backend/go.sum`.
 
 Inside the validation container:
 
@@ -71,11 +71,13 @@ their focused checks in the platform validation container as described below.
 ## Requirement-based Test Design
 
 This is a mandatory repository-wide contract for unit, integration, UI, and
-tooling tests. Derive test scenarios and expected results independently from
+tooling tests. All unit tests must be written around distinct business
+scenarios. Derive test scenarios and expected results independently from
 actual business requirements, acceptance criteria, and authoritative contracts.
 Reading implementation code to find entrypoints, dependencies, and test setup
-is allowed; treating its current output or branches as the definition of correct
-behavior is not.
+is allowed; reverse-inferring test scenarios, assertions, or expected values
+from implementation code, or treating its current output or branches as the
+definition of correct behavior, is strictly prohibited.
 
 It applies to every new test, and to every test added or modified alongside a
 defect fix. Enumerate the scenarios of that specific behavior or defect first —
@@ -111,14 +113,16 @@ For each changed behavior:
    or by restoring the specific defect in isolation; otherwise document the
    limitation and the evidence used. A failure caused only by a missing symbol
    or broken setup does not demonstrate detection of the business defect.
-6. Never make a test pass by editing the test instead of the behavior. These are
-   fake passes, not evidence:
+6. Fake-green results are prohibited. Never make a test pass by editing the
+   test instead of the behavior. These are fake passes, not evidence:
    - asserting mock interactions, or a mock's own return values, where the
      requirement is about observable behavior;
    - asserting only that an error is nil, a slice is non-empty, or a call
      happened;
    - deriving the expected value by running the code under test or copying its
      algorithm into the assertion;
+   - reverse-inferring test scenarios, assertions, or expected values from
+     implementation code;
    - skipping, narrowing with `-run`, deleting cases, or refreshing snapshots
      without an owning requirement change;
    - editing fixtures or expected values until they match current output.
@@ -131,6 +135,15 @@ Provider identity tests additionally follow the
 [requirement-based outbound regressions](docs/OUTBOUND_IDENTITY.md#requirement-based-regression-coverage).
 
 ## Development Checks
+
+During the temporary dual-SPA migration, `frontend/` (Vue) and
+`frontend-react/` (React) are both production trees. Both must pass their
+maintained install, lint, typecheck, test, build, E2E and layout commands in
+[`docs/FRONTEND_TESTING.md`](docs/FRONTEND_TESTING.md). Production builds emit
+separate embedded namespaces; the backend selects one SPA per browser from the
+administrator override cookie, the global default, then Vue. The Vue-specific
+component guidance below continues to govern the Vue tree, while React follows
+the shared contracts and its migrated component primitives.
 
 Selection dropdowns use `frontend/src/components/common/Select.vue` and the shared
 panel in `SearchableSelect.vue` for both closed and expanded appearance. Do not
@@ -282,17 +295,19 @@ removes precisely owned validation BuildKit records. See
 [validation operations](docs/VALIDATION_OPERATIONS.md) for proxy setup and
 persistent timing summaries.
 
-Inside that container, with GNU Make available, run the repository checks from
-the root:
+Inside that container, with GNU Make available, run the repository smoke checks
+from the root:
 
 ```bash
 make test
 ```
 
-The available check commands are listed below. The `./...` Go commands and
-frontend `test:run` cover their full suites; select the affected packages or
-components while iterating, and use `submit-pr` for the final impact-scoped
-proof (or the complete matrix for a release candidate).
+`make test` runs backend tests, Vue lint/typecheck plus the critical Vitest
+subset, and documentation policy checks; it is not the complete frontend or
+backend matrix. The available full check commands are listed below. The `./...`
+Go commands and frontend `test:coverage` cover their full suites; select the
+affected packages or components while iterating, and use `submit-pr` for the
+final impact-scoped proof (or the complete matrix for a release candidate).
 Integration tests always use `-count=1` so the current run actually sets up its
 services and executes the business scenarios. Go's test-result cache does not
 prove the current PostgreSQL/Redis state or track environment reads made before
@@ -317,8 +332,12 @@ GOGC=35 GOMEMLIMIT=4GiB golangci-lint run --concurrency=1 --timeout=10m ./...
 # Frontend, from the repository root
 pnpm --dir frontend run lint:check
 pnpm --dir frontend run typecheck
-pnpm --dir frontend run test:run
+pnpm --dir frontend run test:coverage
 pnpm --dir frontend run build
+pnpm --dir frontend-react run lint:check
+pnpm --dir frontend-react run typecheck
+pnpm --dir frontend-react run test:coverage
+pnpm --dir frontend-react run build
 
 # Repository AGENTS.md contract
 python3 skills/compress-cli/scripts/compress_cli.py check AGENTS.md
@@ -397,8 +416,9 @@ temporary service containers and their writable state after validation.
 The separate [real Chromium management suite](frontend/e2e/README.md) runs
 `python3 tools/run_seven_provider_browser.py` as root inside a disposable
 validation container with explicit disposable PostgreSQL/Redis settings and
-`SUB2API_E2E_ISOLATED=1`. Its runner requires all fourteen browser scenarios to
-execute successfully; missing/skipped cases fail. The ordinary frontend gate
+`SUB2API_E2E_ISOLATED=1`. Its runner requires all fourteen provider
+management scenarios and both Composite scenarios to execute successfully.
+Missing or skipped cases fail. The ordinary frontend gate
 checks Vue/API lifecycle regressions and does not claim browser execution.
 For shared styling, dialog and dropdown changes, run
 `pnpm --dir frontend run test:layout` in the validation container as well. This

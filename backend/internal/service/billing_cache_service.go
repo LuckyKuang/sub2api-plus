@@ -13,6 +13,7 @@ import (
 	infraerrors "github.com/LuckyKuang/sub2api-plus/internal/pkg/errors"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/logger"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/timezone"
+	"github.com/google/uuid"
 	"golang.org/x/sync/singleflight"
 )
 
@@ -890,7 +891,7 @@ func (s *BillingCacheService) CheckBillingEligibility(ctx context.Context, user 
 		if err := s.checkBalanceEligibility(ctx, user.ID); err != nil {
 			// 分组余额正数可独立用于该组：通用余额不足时按分组可用余额判断准入。
 			// 已有负的通用余额不从分组余额扣除，其他准入条件保持不变。
-			if !s.groupBalanceEligible(ctx, user.ID, group) {
+			if !s.GroupBalanceEligible(ctx, user.ID, group) {
 				return err
 			}
 		}
@@ -919,14 +920,38 @@ func (s *BillingCacheService) CheckBillingEligibility(ctx context.Context, user 
 	return nil
 }
 
+// FixedChargeReservation bundles the general-balance and group-balance holds for a fixed charge.
+type FixedChargeReservation struct {
+	Inflight     *InflightReservation
+	GroupBalance *GroupBalanceReservation
+}
+
+// HandlerDone releases the handler references for both holds (idempotent).
+func (r *FixedChargeReservation) HandlerDone() {
+	if r == nil {
+		return
+	}
+	r.Inflight.HandlerDone()
+	r.GroupBalance.HandlerDone()
+}
+
+// Release immediately releases both holds (idempotent).
+func (r *FixedChargeReservation) Release() {
+	if r == nil {
+		return
+	}
+	r.Inflight.Release()
+	r.GroupBalance.HandlerDone()
+}
+
 // ReserveFixedCharge 为扣费前即可确定金额的费用（倍率后 USD，如显式缓存存储费）做准入并登记在途预留。
 //
-// 余额模式要求缓存余额覆盖 amount 及用户的其他在途预留；订阅模式要求日 / 周 / 月剩余额度覆盖 amount；
-// API Key 总额度与限速窗口同样叠加 amount。订阅与 API Key 的用量取库中权威值，并叠加同一订阅 / Key 上其他
-// 在途预留：先登记本次预留再读用量，并发的两笔费用中后读用量的一方必然看到另一方（预留或已落库的扣费）。
-// 返回的句柄可能为 nil（未登记任何预留）；调用方须在 handler 结束时调用 HandlerDone，预留在计费任务落库后释放。
-// 须在 CheckBillingEligibility 通过后调用；简易模式不校验。
-func (s *BillingCacheService) ReserveFixedCharge(ctx context.Context, user *User, apiKey *APIKey, group *Group, subscription *UserSubscription, amount float64) (*InflightReservation, error) {
+// 余额模式要求缓存余额与分组余额合计覆盖 amount 及用户的其他在途预留；订阅模式要求日 / 周 / 月剩余额度
+// 覆盖 amount；API Key 总额度与限速窗口同样叠加 amount。订阅与 API Key 的用量取库中权威值，并叠加同一
+// 订阅 / Key 上其他在途预留：先登记本次预留再读用量，并发的两笔费用中后读用量的一方必然看到另一方（预留
+// 或已落库的扣费）。返回的句柄可能为 nil（未登记任何预留）；调用方须在 handler 结束时调用 HandlerDone，
+// 预留在计费任务落库后释放。须在 CheckBillingEligibility 通过后调用；简易模式不校验。
+func (s *BillingCacheService) ReserveFixedCharge(ctx context.Context, user *User, apiKey *APIKey, group *Group, subscription *UserSubscription, amount float64) (*FixedChargeReservation, error) {
 	if amount < 0 || math.IsNaN(amount) || math.IsInf(amount, 0) {
 		return nil, ErrBillingRateUnavailable
 	}
@@ -937,17 +962,37 @@ func (s *BillingCacheService) ReserveFixedCharge(ctx context.Context, user *User
 		return nil, nil
 	}
 	subscriptionBill := group != nil && group.IsSubscriptionType() && subscription != nil
+	var groupReservation *GroupBalanceReservation
+	generalAmount := amount
 	if !subscriptionBill {
 		balance, err := s.GetUserBalance(ctx, user.ID)
 		if err != nil {
 			return nil, ErrBillingServiceUnavailable.WithCause(err)
 		}
-		if balance < amount {
+		if s.groupBalanceRepo != nil && group != nil && !group.IsSubscriptionType() && !s.SimpleModeEnabled() {
+			apiKeyID := int64(0)
+			if apiKey != nil {
+				apiKeyID = apiKey.ID
+			}
+			groupReservation, err = s.ReserveGroupBalance(ctx, user, group, uuid.NewString(), apiKeyID, amount)
+			if err != nil {
+				return nil, err
+			}
+			if groupReservation != nil {
+				generalAmount = QuantizeUsageBillingAmount(amount - groupReservation.Amount())
+				if generalAmount < 0 {
+					generalAmount = 0
+				}
+			}
+		}
+		if balance < generalAmount {
+			groupReservation.HandlerDone()
 			return nil, ErrInsufficientBalance
 		}
 	}
-	res, err := s.reserveInflight(ctx, user, group, subscription, amount, false, false)
+	res, err := s.reserveInflight(ctx, user, group, subscription, generalAmount, false, false)
 	if err != nil {
+		groupReservation.HandlerDone()
 		return nil, err
 	}
 	var subscriptionPending, apiKeyPending float64
@@ -965,9 +1010,13 @@ func (s *BillingCacheService) ReserveFixedCharge(ctx context.Context, user *User
 	}
 	if err != nil {
 		res.Release()
+		groupReservation.HandlerDone()
 		return nil, err
 	}
-	return res, nil
+	if res == nil && groupReservation == nil {
+		return nil, nil
+	}
+	return &FixedChargeReservation{Inflight: res, GroupBalance: groupReservation}, nil
 }
 
 // checkFixedChargeSubscription 按库中订阅用量校验日 / 周 / 月剩余额度覆盖 pending。
@@ -1143,9 +1192,9 @@ func (s *BillingCacheService) GroupBalanceReservationEnabled() bool {
 	return s != nil && s.groupBalanceRepo != nil
 }
 
-// groupBalanceEligible 判定用户在某分组的分组余额能否独立满足余额模式准入。
+// GroupBalanceEligible 判定用户在某分组的分组余额能否独立满足余额模式准入。
 // 无分组、订阅计费、简易模式或读取失败时返回 false，调用方沿用原通用余额结论。
-func (s *BillingCacheService) groupBalanceEligible(ctx context.Context, userID int64, group *Group) bool {
+func (s *BillingCacheService) GroupBalanceEligible(ctx context.Context, userID int64, group *Group) bool {
 	if s == nil || s.groupBalanceRepo == nil || group == nil || userID <= 0 {
 		return false
 	}

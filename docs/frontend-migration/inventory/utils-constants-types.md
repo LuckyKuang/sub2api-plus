@@ -1,0 +1,86 @@
+# Utils、Constants 与 Types 清单
+
+## Utils（66）
+
+- `frontend/src/utils/accountOAuthOwnerSnapshot.ts`
+- `frontend/src/utils/accountQuota.ts`
+- `frontend/src/utils/accountSelection.ts`
+- `frontend/src/utils/accountUsageRefresh.ts`
+- `frontend/src/utils/adminSupport.ts`
+- `frontend/src/utils/adminSupportContext.ts`
+- `frontend/src/utils/apiError.ts`
+- `frontend/src/utils/asyncImageSize.ts`
+- `frontend/src/utils/authError.ts`
+- `frontend/src/utils/availableChannelCatalogCache.ts`
+- `frontend/src/utils/billingMode.ts`
+- `frontend/src/utils/billingRate.ts`
+- `frontend/src/utils/branding.ts`
+- `frontend/src/utils/catalogLayout.ts`
+- `frontend/src/utils/ccswitchImport.ts`
+- `frontend/src/utils/chartTooltip.ts`
+- `frontend/src/utils/codexAuthConfig.ts`
+- `frontend/src/utils/codexCatalogConfig.ts`
+- `frontend/src/utils/consoleAccent.ts`
+- `frontend/src/utils/consoleAppearance.ts`
+- `frontend/src/utils/consoleAppearanceState.ts`
+- `frontend/src/utils/consoleBackground.ts`
+- `frontend/src/utils/countries.ts`
+- `frontend/src/utils/device.ts`
+- `frontend/src/utils/embedded-url.ts`
+- `frontend/src/utils/errorBadges.ts`
+- `frontend/src/utils/errorCategory.ts`
+- `frontend/src/utils/featureFlags.ts`
+- `frontend/src/utils/floatingPanel.ts`
+- `frontend/src/utils/format.ts`
+- `frontend/src/utils/formatters.ts`
+- `frontend/src/utils/geminiExplicitCache.ts`
+- `frontend/src/utils/imageUsage.ts`
+- `frontend/src/utils/ipGeoLookup.ts`
+- `frontend/src/utils/keyGroupProviders.ts`
+- `frontend/src/utils/latencyHealth.ts`
+- `frontend/src/utils/localeRefresh.ts`
+- `frontend/src/utils/maskApiKey.ts`
+- `frontend/src/utils/oauthAffiliate.ts`
+- `frontend/src/utils/openaiWsMode.ts`
+- `frontend/src/utils/peak-rate.ts`
+- `frontend/src/utils/planType.ts`
+- `frontend/src/utils/platformColors.ts`
+- `frontend/src/utils/portalArea.ts`
+- `frontend/src/utils/pricing.ts`
+- `frontend/src/utils/proxyExpiry.ts`
+- `frontend/src/utils/proxyTestSnapshot.ts`
+- `frontend/src/utils/rechargeBonus.ts`
+- `frontend/src/utils/registrationEmailBlacklist.ts`
+- `frontend/src/utils/registrationEmailPolicy.ts`
+- `frontend/src/utils/sanitize.ts`
+- `frontend/src/utils/siteBillingMode.ts`
+- `frontend/src/utils/stableObjectKey.ts`
+- `frontend/src/utils/subscriptionQuota.ts`
+- `frontend/src/utils/tablePreferences.ts`
+- `frontend/src/utils/tencentCaptcha.ts`
+- `frontend/src/utils/timezones.ts`
+- `frontend/src/utils/tokenShare.ts`
+- `frontend/src/utils/url.ts`
+- `frontend/src/utils/usageInspection.ts`
+- `frontend/src/utils/usageLoadQueue.ts`
+- `frontend/src/utils/usagePricing.ts`
+- `frontend/src/utils/usageRequestType.ts`
+- `frontend/src/utils/usageServiceTier.ts`
+- `frontend/src/utils/usageTiming.ts`
+- `frontend/src/utils/version.ts`
+
+## Constants（5）
+
+- `frontend/src/constants/account.ts`
+- `frontend/src/constants/channel.ts`
+- `frontend/src/constants/channelMonitor.ts`
+- `frontend/src/constants/platformCatalog.ts`
+- `frontend/src/constants/platforms.ts`
+
+## Types（5）
+
+- `frontend/src/types/appearance.ts`
+- `frontend/src/types/billingRate.ts`
+- `frontend/src/types/global.d.ts`
+- `frontend/src/types/index.ts`
+- `frontend/src/types/payment.ts`

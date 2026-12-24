@@ -118,16 +118,23 @@ describe('Claude reset credit status', () => {
 
   it('redeems after confirmation, reports success, refreshes and notifies the parent', async () => {
     const wrapper = await queried()
-    redeem.mockResolvedValue({ outcome: 'reset', cleared: ['five_hour'], replayed: false })
-    getCredits.mockResolvedValue({ ...snapshot, available_count: 0, credits: [] })
-    await confirmReset(wrapper)
+    let finish!: (result: { outcome: 'reset'; cleared: string[]; replayed: boolean }) => void
+    redeem.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    await redeemButton(wrapper).trigger('click')
+    await wrapper.get('[data-testid="confirm-ok"]').trigger('click')
+    await (wrapper.vm as any).confirmRedeem()
     expect(redeem).toHaveBeenCalledTimes(1)
-    expect(redeem.mock.calls[0][0]).toBe(1)
-    expect(redeem.mock.calls[0][1]).toMatch(/^claude-reset-1-/)
+    expect(wrapper.find('[data-testid="confirm-dialog"]').exists()).toBe(false)
+    getCredits.mockResolvedValue({ ...snapshot, available_count: 0, credits: [] })
+    finish({ outcome: 'reset', cleared: [], replayed: false })
+    await flushPromises()
+    expect(t).toHaveBeenCalledWith('admin.accounts.claudeResetCredits.outcome.reset', { windows: '—' })
     expect(wrapper.get('[data-testid="claude-reset-feedback"]').text()).toBe('admin.accounts.claudeResetCredits.outcome.reset')
     expect(getCredits).toHaveBeenCalledTimes(2)
     expect(wrapper.emitted('redeemed')).toHaveLength(1)
     expect(redeemButton(wrapper).attributes('disabled')).toBeDefined()
+    expect(redeem.mock.calls[0][0]).toBe(1)
+    expect(redeem.mock.calls[0][1]).toMatch(/^claude-reset-1-/)
   })
 
   it('reuses the key when retrying a failed confirmation and rotates it after an answer', async () => {
@@ -159,6 +166,17 @@ describe('Claude reset credit status', () => {
 
   it('maps server refusals to clear messages', async () => {
     const wrapper = await queried()
+    getCredits.mockRejectedValueOnce(new Error('private-status-detail'))
+    await countButton(wrapper).trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toBe('admin.accounts.claudeResetCredits.error')
+    expect(wrapper.html()).not.toContain('private-status-detail')
+    expect(redeemButton(wrapper).attributes('disabled')).toBeDefined()
+    expect(getCredits).toHaveBeenCalledTimes(2)
+    getCredits.mockResolvedValueOnce(snapshot)
+    await countButton(wrapper).trigger('click')
+    await flushPromises()
+    expect(getCredits).toHaveBeenCalledTimes(3)
     redeem.mockRejectedValueOnce({ status: 409, reason: 'CLAUDE_RESET_UNRESOLVED', message: 'x' })
     await confirmReset(wrapper)
     expect(wrapper.get('[data-testid="claude-reset-feedback"]').text()).toBe('admin.accounts.claudeResetCredits.outcome.unknown')
@@ -168,6 +186,11 @@ describe('Claude reset credit status', () => {
     redeem.mockRejectedValueOnce({ status: 409, reason: 'CLAUDE_RESET_BUSY', message: 'x' })
     await confirmReset(wrapper)
     expect(wrapper.get('[data-testid="claude-reset-feedback"]').text()).toBe('admin.accounts.claudeResetCredits.outcome.busy')
+    await countButton(wrapper).trigger('click')
+    await flushPromises()
+    redeem.mockRejectedValueOnce({})
+    await confirmReset(wrapper)
+    expect(wrapper.get('[data-testid="claude-reset-feedback"]').text()).toBe('admin.accounts.claudeResetCredits.outcome.failed')
   })
 
   it.each(['CLAUDE_RESET_BUSY', 'CLAUDE_RESET_NOT_AVAILABLE', 'CLAUDE_RESET_UNRESOLVED', 'CLAUDE_RESET_UPSTREAM_UNAVAILABLE'])(
@@ -294,6 +317,11 @@ describe('Claude reset credit status', () => {
     await countButton(wrapper).trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-testid="claude-reset-cooldown"]').exists()).toBe(false)
+    getCredits.mockResolvedValueOnce({ ...snapshot, cooldown_until: 'not-a-date' })
+    await countButton(wrapper).trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="claude-reset-cooldown"]').exists()).toBe(false)
+    expect(redeemButton(wrapper).attributes('disabled')).toBeUndefined()
   })
 
   it('discards in-flight responses when the same account changes type', async () => {

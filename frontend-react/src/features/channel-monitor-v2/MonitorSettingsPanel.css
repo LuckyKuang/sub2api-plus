@@ -1,0 +1,5 @@
+
+.settings-collapsible > summary { position: relative; padding-right: 42px; }
+.settings-collapsible > summary::after { position: absolute; top: 18px; right: 20px; content: '⌄'; color: #94a3b8; transition: transform .15s; }
+.settings-collapsible[open] > summary::after { transform: rotate(180deg); }
+.settings-collapsible > summary::-webkit-details-marker { display: none; }

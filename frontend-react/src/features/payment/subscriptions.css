@@ -1,0 +1,6 @@
+/* Ported from the scoped styles of frontend/src/views/user/SubscriptionsView.vue */
+.subscriptions-page > .subscriptions-heading {
+  flex: none;
+}
+.subscriptions-grid { grid-auto-rows: max-content; align-content: start; }
+.subscriptions-grid > .glass-surface { min-width: 0; border-radius: var(--surface-radius) !important; }

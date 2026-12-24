@@ -211,7 +211,7 @@ table.record-table .sticky-col::after {
   display: inline-flex;
   min-width: 0;
   max-width: 100%;
-  min-height: 24px;
+  min-height: var(--control-height-xs);
   height: auto;
   flex-direction: row;
   align-items: center;

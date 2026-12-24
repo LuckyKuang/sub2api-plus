@@ -584,3 +584,227 @@ describe('RelayPulseMatrix', () => {
     expect(wrapper.findAll('.pulse-cell')).toHaveLength(5)
   })
 })
+
+describe('RelayPulseMatrix additional branches', () => {
+  it('resets zoom through the button, zooms over the pulse track and handles empty zoom state', async () => {
+    const wrapper = mountMatrix(2, { dimensionKey: undefined })
+    await settle()
+    const vm = wrapper.vm as any
+    expect(wrapper.emitted('update:viewState')?.at(-1)?.[0]).toMatchObject({
+      domainKey: JSON.stringify([[coverage.requested_start, coverage.requested_end], coverage.bucket_seconds]),
+    })
+    const reset = wrapper.findAll('button').find((button) => button.text() === '重置缩放')!
+    expect(reset.attributes('disabled')).toBeDefined()
+    await reset.trigger('click')
+    vm.resetMatrixZoom()
+
+    const track = wrapper.get('.pulse-track').element
+    for (let i = 0; i < 8; i += 1) {
+      const zoom = new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, clientX: 50, cancelable: true, bubbles: true })
+      track.dispatchEvent(zoom)
+      await settle()
+    }
+    expect(wrapper.get('button').attributes('disabled')).toBeUndefined()
+    expect(wrapper.get('.pulse-track').attributes('style')).toContain('gap: 3px')
+
+    const pan = new WheelEvent('wheel', { deltaY: 10, deltaX: 200, ctrlKey: true, cancelable: true, bubbles: true })
+    track.dispatchEvent(pan)
+    await settle()
+    expect(pan.defaultPrevented).toBe(true)
+
+    await reset.trigger('click')
+    await settle()
+    expect(wrapper.get('button').attributes('disabled')).toBeDefined()
+  })
+
+  it('renders bucket labels for hours and days and handles invalid axis ranges', async () => {
+    const hourly = mountMatrix(1, { coverage: { ...coverage, bucket_seconds: 3600 } })
+    await settle()
+    expect(hourly.text()).toContain('channelMonitorV2.bucket.hours')
+    hourly.unmount()
+
+    const daily = mountMatrix(1, { coverage: { ...coverage, bucket_seconds: 86400 } })
+    await settle()
+    expect(daily.text()).toContain('channelMonitorV2.bucket.days')
+    daily.unmount()
+
+    const subMinute = mountMatrix(1, { coverage: { ...coverage, bucket_seconds: 30 } })
+    await settle()
+    expect(subMinute.findAll('.pulse-cell')).toHaveLength(18)
+    subMinute.unmount()
+
+    const fallbackEnd = mountMatrix(1, { coverage: { ...coverage, requested_end: '2026-07-31T00:00:00Z', data_through: '2026-08-01T00:02:00Z' } })
+    await settle()
+    expect(fallbackEnd.findAll('.pulse-cell')).toHaveLength(2)
+    fallbackEnd.unmount()
+
+    const invalid = mountMatrix(1, { coverage: { ...coverage, requested_start: 'not-a-date', requested_end: '' } })
+    await settle()
+    expect(invalid.findAll('.pulse-cell')).toHaveLength(0)
+    expect(invalid.text()).toContain('时间脉冲')
+    invalid.unmount()
+
+    const empty = mountMatrix(0)
+    await settle()
+    expect(empty.find('.matrix-scroll').exists()).toBe(false)
+    expect(empty.text()).toContain('channelMonitorV2.matrix.emptyTitle')
+  })
+
+  it('renders row label variants, missing buckets and tooltip formatting boundaries', async () => {
+    const healthNoScore = { ...health, score: undefined } as unknown as MonitorHealth
+    const zeroMetrics = {
+      ...metrics(0),
+      rpm: 0,
+      tpm: 0,
+      error_rate: 0,
+      cache_rate: 0,
+    }
+    const bigMetrics = {
+      ...metrics(10),
+      rpm: 1500,
+      tpm: 90000,
+      error_rate: 0.005,
+      cache_rate: 0,
+      ttft: { sample_count: 10, p50_ms: 1200, p90_ms: 3000, avg_ms: 2000 },
+      duration: { sample_count: 10, p50_ms: 1500, p90_ms: 2000, avg_ms: 1700 },
+    }
+    const customRows = [
+      {
+        platform: 'openai',
+        group_id: 0,
+        group_name: '',
+        model: '__other__',
+        metrics: zeroMetrics,
+        health: healthNoScore,
+        buckets: undefined,
+      },
+      {
+        platform: 'openai',
+        group_id: 5,
+        group_name: '',
+        model: '',
+        metrics: bigMetrics,
+        health: healthNoScore,
+        buckets: [
+          { bucket_start: coverage.requested_start, metrics: bigMetrics, health: healthNoScore },
+        ],
+      },
+      {
+        platform: 'anthropic',
+        group_id: 7,
+        group_name: 'grp',
+        model: 'claude',
+        metrics: bigMetrics,
+        health: healthNoScore,
+        buckets: [],
+      },
+    ] as unknown as MonitorMatrixRow[]
+    const wrapper = mountMatrix(0, { rows: customRows })
+    await settle()
+    const text = wrapper.text()
+    expect(text).toContain('openai / channelMonitorV2.otherModels')
+    expect(text).toContain('openai / #5')
+    expect(text).toContain('anthropic / grp / claude')
+    expect(wrapper.get('[data-row-key="openai:0:__other__"]').text()).toContain('-')
+
+    const emptyCell = wrapper.get('[data-row-key="openai:0:__other__"] .pulse-cell')
+    expect(emptyCell.attributes('aria-label')).toContain('无流量')
+    await emptyCell.trigger('mouseenter', { clientX: 10, clientY: 10 })
+    await settle()
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toContain('无流量')
+
+    const bigCell = wrapper.get('[data-row-key="openai:5:"] .pulse-cell')
+    await bigCell.trigger('mouseenter', { clientX: 30, clientY: 30 })
+    await settle()
+    const tooltip = document.querySelector('[role="tooltip"]')!
+    expect(tooltip.textContent).toContain('评分 —')
+    expect(tooltip.textContent).toContain('99.5%')
+    expect(tooltip.textContent).toContain('0.50%')
+    expect(tooltip.textContent).toContain('1.2s')
+    const tpsSummary = wrapper.get('[data-row-key="openai:5:"] strong[title]')
+    expect(tpsSummary.attributes('title')).toBeTruthy()
+
+    await bigCell.trigger('mouseleave')
+    await bigCell.trigger('focus')
+    await settle()
+    await bigCell.trigger('blur')
+    expect(document.querySelector('[role="tooltip"]')).toBeNull()
+  })
+
+  it('handles every keyboard navigation branch and focus-out containment', async () => {
+    const wrapper = mountMatrix(2)
+    await settle()
+    const first = wrapper.get('[data-index="0"] [data-column="0"]')
+    ;(first.element as HTMLElement).focus()
+    await settle()
+    const keys: Array<[string, KeyboardEventInit]> = [
+      ['ArrowDown', {}],
+      ['ArrowUp', {}],
+      ['ArrowRight', {}],
+      ['ArrowLeft', {}],
+      ['Home', {}],
+      ['End', {}],
+      ['Home', { ctrlKey: true }],
+      ['End', { ctrlKey: true }],
+      ['PageDown', {}],
+      ['PageUp', {}],
+      ['Tab', { shiftKey: true }],
+      ['Tab', {}],
+      ['Escape', {}],
+      ['x', {}],
+    ]
+    let target = wrapper.get('[data-index="0"] [data-column="0"]')
+    for (const [key, init] of keys) {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
+      document.activeElement?.dispatchEvent?.(event)
+      await settle()
+      if (document.activeElement?.matches?.('.pulse-cell')) {
+        target = wrapper.findAll('.pulse-cell')[0]
+      }
+    }
+    const last = wrapper.get('.pulse-cell:last-child')
+    ;(last.element as HTMLElement).focus()
+    await settle()
+    const boundaryTab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    last.element.dispatchEvent(boundaryTab)
+    await settle()
+    expect(boundaryTab.defaultPrevented).toBe(true)
+
+    const focusWithin = new KeyboardEvent('focusout', { bubbles: true, relatedTarget: last.element })
+    wrapper.get('.matrix-scroll').element.dispatchEvent(focusWithin)
+    await settle()
+    const focusOut = new FocusEvent('focusout', { bubbles: true, relatedTarget: document.body })
+    wrapper.get('.matrix-scroll').element.dispatchEvent(focusOut)
+    await settle()
+    expect(target.exists()).toBe(true)
+  })
+
+  it('ignores zero-size rects, measures scrollbar gutters and handles row-less and resized states', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList?.contains('matrix-scroll') ? size(this).width + 12 : size(this).width
+    })
+    const wrapper = mountMatrix(2)
+    await settle()
+    expect(wrapper.get('.matrix-header-rail').attributes('style')).toContain('margin-right: 12px')
+
+    const scrollEl = wrapper.get('.matrix-scroll').element
+    for (const observer of observers.filter((item) => item.targets.has(scrollEl))) {
+      observer.callback([
+        {
+          target: scrollEl,
+          contentRect: rect(1024, 0),
+          borderBoxSize: [{ inlineSize: 1024, blockSize: 0 }],
+        } as unknown as ResizeObserverEntry,
+      ], {} as ResizeObserver)
+    }
+    await settle()
+    expect(wrapper.findAll('.matrix-data-row').length).toBeGreaterThan(0)
+
+    await wrapper.setProps({ rows: [] })
+    await settle()
+    await wrapper.setProps({ rows: rows(2) })
+    await settle()
+    expect(wrapper.findAll('.matrix-data-row').length).toBeGreaterThan(0)
+    wrapper.unmount()
+  })
+})

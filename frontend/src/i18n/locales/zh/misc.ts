@@ -21,6 +21,21 @@ export default {
   // Version Badge
   version: {
     currentVersion: '当前版本',
+    frontend: {
+      title: '前端界面',
+      personal: '当前浏览器覆盖',
+      followDefault: '跟随默认',
+      globalDefault: '全局默认',
+      vue: 'Vue',
+      react: 'React',
+      loading: '正在加载前端选择...',
+      loadFailed: '获取前端选择失败',
+      saveFailed: '保存前端选择失败',
+      switchConfirmTitle: '切换前端？',
+      switchConfirmMessage: '切换会刷新页面，未保存的内容将丢失。',
+      globalConfirmTitle: '修改全局默认前端？',
+      globalConfirmMessage: '此操作会改变所有未设置个人覆盖的浏览器默认界面。'
+    },
     latestVersion: '最新版本',
     upToDate: '已是最新版本',
     updateAvailable: '有新版本可用！',

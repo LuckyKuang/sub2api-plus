@@ -1,0 +1,5 @@
+/* Ported from the scoped <style> of Vue components/auth/LoginAgreementPrompt.vue (enter transition). */
+@keyframes agreement-fade-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes agreement-panel-in { from { opacity: 0; transform: translateY(8px) scale(0.98) } to { opacity: 1; transform: none } }
+.agreement-fade { animation: agreement-fade-in 0.18s ease; }
+.agreement-fade > div { animation: agreement-panel-in 0.18s ease; }

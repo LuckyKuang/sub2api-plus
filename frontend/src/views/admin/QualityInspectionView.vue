@@ -388,7 +388,15 @@
                     </label>
                     <label v-if="showExpectedField(question)" class="block min-w-0">
                       <span class="input-label text-xs">{{ copy.expected }}</span>
-                      <input v-model="question.expected" class="input font-mono text-sm" />
+                      <Select
+                        v-if="question.kind === 'choice'"
+                        v-model="question.expected"
+                        :options="choiceOptions(question)"
+                        :searchable="false"
+                        :placeholder="copy.expectedPlaceholder"
+                        :aria-label="copy.expected"
+                      />
+                      <input v-else v-model="question.expected" class="input font-mono text-sm" />
                     </label>
                   </div>
                 </div>
@@ -738,6 +746,10 @@ const exceedsMaxRequests = computed(() => {
 
 function showExpectedField(question: QualityQuestion): boolean {
   return question.expected !== '' || ['number', 'choice', 'json'].includes(question.kind)
+}
+
+function choiceOptions(question: QualityQuestion) {
+  return (question.choices ?? []).map((choice) => ({ value: choice, label: choice }))
 }
 
 function kindLabel(kind: string): string {
