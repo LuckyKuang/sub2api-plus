@@ -4,7 +4,7 @@ import { useSetup, computed, useI18n, cls, sty, vFor, withDefaults } from '@/lib
 import type { User, UserAuthBindingStatus, UserAuthProvider, UserProfileSourceContext } from '@/types'
 import type { GroupBalanceSummary } from '@/api/redeem'
 import { Icon } from '@/components/common/Icon'
-import GroupBalanceList from '@/components/user/GroupBalanceList'
+import { GroupBalanceList } from '@/components/user/GroupBalanceList'
 import ProfileAvatarCard from './ProfileAvatarCard'
 import ProfileEditForm from './ProfileEditForm'
 import ProfileIdentityBindingsSection from './ProfileIdentityBindingsSection'

@@ -24,11 +24,10 @@
           <span
             v-for="(batch, index) in summary.grants"
             :key="index"
-            class="group-balance-batch"
+            class="group-balance-batch tabular-nums"
           >
-            <span class="font-medium tabular-nums">${{ formatAmount(batch.available_balance) }}</span>
-            <span class="surface-muted"> · </span>
-            <span>{{ batch.expires_at ? formatDateTime(batch.expires_at) : t('redeem.permanentBalance') }}</span>
+            ${{ formatAmount(batch.available_balance) }} ·
+            {{ batch.expires_at ? formatDateTime(batch.expires_at) : t('redeem.permanentBalance') }}
           </span>
         </div>
       </article>

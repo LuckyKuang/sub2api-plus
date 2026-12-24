@@ -23,10 +23,8 @@ export function GroupBalanceList({ balances, compact = false }: {
           <p className="shrink-0 text-sm font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">${formatAmount(summary.available_balance)}</p>
         </div>
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {summary.grants.map((batch, index) => <span key={index} className="group-balance-batch">
-            <span className="font-medium tabular-nums">${formatAmount(batch.available_balance)}</span>
-            <span className="surface-muted"> · </span>
-            <span>{batch.expires_at ? formatDateTime(batch.expires_at) : t('redeem.permanentBalance')}</span>
+          {summary.grants.map((batch, index) => <span key={index} className="group-balance-batch tabular-nums">
+            ${formatAmount(batch.available_balance)} · {batch.expires_at ? formatDateTime(batch.expires_at) : t('redeem.permanentBalance')}
           </span>)}
         </div>
       </article>)}
