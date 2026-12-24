@@ -113,6 +113,7 @@ describe('ProfileInfoCard', () => {
     expect(section).toHaveTextContent('$35.50')
     expect(section).toHaveTextContent('$10.00')
     expect(section).toHaveTextContent('$25.50')
+    expect(section).toHaveTextContent('redeem.expiresAtLabel')
     expect(section).toHaveTextContent('redeem.permanentBalance')
   })
 })

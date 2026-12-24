@@ -277,6 +277,7 @@ describe('RedeemView refresh after redemption', () => {
     expect(block.text()).toContain('GPT-5.2 旗舰池')
     expect(block.text()).toContain('$35.50')
     expect(block.text()).toContain('$25.50')
+    expect(block.text()).toContain('redeem.expiresAtLabel')
     expect(block.text()).toContain('redeem.permanentBalance')
     wrapper.unmount()
   })

@@ -25,9 +25,16 @@
             v-for="(batch, index) in summary.grants"
             :key="index"
             class="group-balance-batch tabular-nums"
+            :class="{ 'group-balance-batch--expiring': batch.expires_at }"
           >
-            ${{ formatAmount(batch.available_balance) }} ·
-            {{ batch.expires_at ? formatDateTime(batch.expires_at) : t('redeem.permanentBalance') }}
+            <span class="group-balance-batch-amount">${{ formatAmount(batch.available_balance) }}</span>
+            <span class="group-balance-batch-sep"> · </span>
+            <span v-if="batch.expires_at" class="group-balance-batch-expiry">
+              {{ t('redeem.expiresAtLabel') }}{{ formatDateTime(batch.expires_at) }}
+            </span>
+            <span v-else class="group-balance-batch-permanent">
+              {{ t('redeem.permanentBalance') }}
+            </span>
           </span>
         </div>
       </article>
@@ -66,12 +73,24 @@ const formatAmount = (value: number) => usdFormatter.format(Number.isFinite(valu
   gap: 0;
   border: 1px solid var(--surface-edge);
   border-radius: var(--surface-radius-tag);
-  padding: 2px 7px;
-  font-size: 11px;
+  padding: 3px 8px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--surface-text);
   background-color: var(--surface-field);
 }
+.group-balance-batch--expiring {
+  border-color: rgba(217, 119, 6, 0.35);
+  background-color: rgba(245, 158, 11, 0.10);
+}
+.group-balance-batch-sep { color: var(--surface-muted); }
+.group-balance-batch-expiry { color: #b45309; font-weight: 500; }
+.group-balance-batch-permanent { color: var(--surface-muted); }
+:global(.dark) .group-balance-batch--expiring {
+  border-color: rgba(245, 158, 11, 0.28);
+  background-color: rgba(245, 158, 11, 0.12);
+}
+:global(.dark) .group-balance-batch-expiry { color: #e7b45c; }
 @media (max-width: 639px) {
   .group-balance-grid,
   .group-balance-grid--compact { grid-template-columns: 1fr; }

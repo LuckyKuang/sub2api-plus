@@ -144,6 +144,7 @@ describe('UserDashboardStats platform parity', () => {
     expect(block).toHaveTextContent('GPT-5.2 旗舰池')
     expect(block).toHaveTextContent('$35.50')
     expect(block).toHaveTextContent('$25.50')
+    expect(block).toHaveTextContent('Expires:')
     expect(block).toHaveTextContent('Never expires')
     overview.unmount()
 
