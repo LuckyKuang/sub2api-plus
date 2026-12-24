@@ -72,6 +72,18 @@ describe('QualityInspectionPage requirements', () => {
     expect(screen.getByTestId('quality-plan-save')).toBeDisabled()
     expect(api.update).not.toHaveBeenCalled()
   })
+  // Success: choice answers come from the question's options, never free text.
+  it('selects a choice answer from its options instead of free text', async () => {
+    api.list.mockResolvedValue({ plans: [{ ...plan, enabled: true, questions: [{ id: 'logic-choice', kind: 'choice', title: 'Logic', prompt: 'Pick one', expected: '3', choices: ['1', '2', '3'], rounds: 1, enabled: true }] }], settings: { enabled: true }, questions: [] })
+    renderWithQuery(<QualityInspectionPage />)
+    fireEvent.click(await screen.findByText('Edit'))
+    fireEvent.click(screen.getByRole('button', { name: 'Expected answer' }))
+    fireEvent.click(await screen.findByRole('button', { name: '2' }))
+    fireEvent.click(screen.getByTestId('quality-plan-save'))
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith(1, expect.objectContaining({
+      questions: [expect.objectContaining({ id: 'logic-choice', expected: '2' })],
+    })))
+  })
   // Security/success: generated artifacts are isolated from the admin origin.
   it('renders artifacts in a script-only sandbox without same-origin access', async () => {
     api.runs.mockResolvedValue([{ id: 9, status: 'completed', message: '' }])

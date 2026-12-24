@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
+import { chooseSelect } from '@/__tests__/helpers/select'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createI18n } from 'vue-i18n'
 import { createPinia } from 'pinia'
@@ -184,6 +185,26 @@ describe('quality inspection admin workflow', () => {
     await cancelButton.trigger('click')
     await flushPromises()
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+  })
+
+  it('offers choice answers as a dropdown and submits the selected option', async () => {
+    const choiceQuestion = { ...question, id: 'logic-choice', title: 'Logic choice', kind: 'choice' as const, prompt: 'Pick one', expected: '3', choices: ['1', '2', '3'] }
+    const data = await vi.mocked(api.listQualityPlans).getMockImplementation()!()
+    vi.mocked(api.listQualityPlans).mockResolvedValue({ ...data, plans: [{ ...plan(1), questions: [choiceQuestion] }] })
+    vi.mocked(api.updateQualityPlan).mockResolvedValue(plan(1))
+    render(); await flushPromises()
+    await button('Edit').trigger('click')
+    const dialog = wrapper.find('[role="dialog"]')
+    const trigger = dialog.find('[role="combobox"][aria-label="Expected answer"]')
+    expect(trigger.exists()).toBe(true)
+    expect(trigger.text()).toContain('3')
+    expect(dialog.findAll('input').some(input => (input.element as HTMLInputElement).value === '3')).toBe(false)
+    await chooseSelect(trigger, '2')
+    expect((wrapper.vm as any).draft.questions[0].expected).toBe('2')
+    await button('Save').trigger('click'); await flushPromises()
+    expect(api.updateQualityPlan).toHaveBeenCalledWith(1, expect.objectContaining({
+      questions: [expect.objectContaining({ id: 'logic-choice', expected: '2' })],
+    }))
   })
 
   it('guards draft closing while saving and flags request estimates above the round limit', async () => {

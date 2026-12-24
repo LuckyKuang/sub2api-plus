@@ -51,6 +51,7 @@ export default {
     "questions": "Questions: edit prompts, expected answers and request counts",
     "rounds": "Requests",
     "expected": "Expected answer",
+    "expectedPlaceholder": "Select expected answer",
     "prompt": "Prompt",
     "estimateHint": "Estimated requests per round",
     "cancel": "Cancel",

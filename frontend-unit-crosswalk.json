@@ -18449,13 +18449,13 @@
       "source": {
         "caseId": "838213214f629c9ac6eb",
         "file": "frontend/src/views/admin/__tests__/QualityInspectionView.spec.ts",
-        "sha256": "e7f16b0d9ae583b199baadec43bbe853186e807611383d6ce7289e899d663e3e"
+        "sha256": "b3f8bb480258f174450269dc0d39e8321b838ff18b4a978c82b340efa6fe87e9"
       },
       "targets": [
         {
           "caseId": "1b9d396454ddc01848c6",
           "file": "frontend-react/src/features/admin/__tests__/QualityInspectionView.spec.tsx",
-          "sha256": "7e03622f2ed58375282ee0dfde41739070ebd60d75b1c92079816a47bb60851c"
+          "sha256": "aa2b7a7b5f59efe9be1fe90c41353d35cdba9e11679f7e63dbcff536010d0cc7"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 838213214f629c9ac6eb",
@@ -18471,13 +18471,13 @@
       "source": {
         "caseId": "58a0717f2a6406a01112",
         "file": "frontend/src/views/admin/__tests__/QualityInspectionView.spec.ts",
-        "sha256": "e7f16b0d9ae583b199baadec43bbe853186e807611383d6ce7289e899d663e3e"
+        "sha256": "b3f8bb480258f174450269dc0d39e8321b838ff18b4a978c82b340efa6fe87e9"
       },
       "targets": [
         {
           "caseId": "eebace758246fe8f6e1c",
           "file": "frontend-react/src/features/admin/__tests__/QualityInspectionView.spec.tsx",
-          "sha256": "7e03622f2ed58375282ee0dfde41739070ebd60d75b1c92079816a47bb60851c"
+          "sha256": "aa2b7a7b5f59efe9be1fe90c41353d35cdba9e11679f7e63dbcff536010d0cc7"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 58a0717f2a6406a01112",
@@ -18493,13 +18493,13 @@
       "source": {
         "caseId": "17eba7cece6b459c9ac2",
         "file": "frontend/src/views/admin/__tests__/QualityInspectionView.spec.ts",
-        "sha256": "e7f16b0d9ae583b199baadec43bbe853186e807611383d6ce7289e899d663e3e"
+        "sha256": "b3f8bb480258f174450269dc0d39e8321b838ff18b4a978c82b340efa6fe87e9"
       },
       "targets": [
         {
           "caseId": "0ef27a882a234522d0aa",
           "file": "frontend-react/src/features/admin/__tests__/QualityInspectionView.spec.tsx",
-          "sha256": "7e03622f2ed58375282ee0dfde41739070ebd60d75b1c92079816a47bb60851c"
+          "sha256": "aa2b7a7b5f59efe9be1fe90c41353d35cdba9e11679f7e63dbcff536010d0cc7"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 17eba7cece6b459c9ac2",
@@ -18515,13 +18515,13 @@
       "source": {
         "caseId": "70b59efb891f401ff6dd",
         "file": "frontend/src/views/admin/__tests__/QualityInspectionView.spec.ts",
-        "sha256": "e7f16b0d9ae583b199baadec43bbe853186e807611383d6ce7289e899d663e3e"
+        "sha256": "b3f8bb480258f174450269dc0d39e8321b838ff18b4a978c82b340efa6fe87e9"
       },
       "targets": [
         {
           "caseId": "a5cbbb712db986a81d15",
           "file": "frontend-react/src/features/admin/__tests__/QualityInspectionView.spec.tsx",
-          "sha256": "7e03622f2ed58375282ee0dfde41739070ebd60d75b1c92079816a47bb60851c"
+          "sha256": "aa2b7a7b5f59efe9be1fe90c41353d35cdba9e11679f7e63dbcff536010d0cc7"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 70b59efb891f401ff6dd",
@@ -18537,13 +18537,13 @@
       "source": {
         "caseId": "6d0cec6c15c269b043e1",
         "file": "frontend/src/views/admin/__tests__/QualityInspectionView.spec.ts",
-        "sha256": "e7f16b0d9ae583b199baadec43bbe853186e807611383d6ce7289e899d663e3e"
+        "sha256": "b3f8bb480258f174450269dc0d39e8321b838ff18b4a978c82b340efa6fe87e9"
       },
       "targets": [
         {
           "caseId": "5701ac448ea564765399",
           "file": "frontend-react/src/features/admin/__tests__/QualityInspectionView.spec.tsx",
-          "sha256": "7e03622f2ed58375282ee0dfde41739070ebd60d75b1c92079816a47bb60851c"
+          "sha256": "aa2b7a7b5f59efe9be1fe90c41353d35cdba9e11679f7e63dbcff536010d0cc7"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 6d0cec6c15c269b043e1",
@@ -18559,13 +18559,13 @@
       "source": {
         "caseId": "50ed974912e86c49a1ed",
         "file": "frontend/src/views/admin/__tests__/QualityInspectionView.spec.ts",
-        "sha256": "e7f16b0d9ae583b199baadec43bbe853186e807611383d6ce7289e899d663e3e"
+        "sha256": "b3f8bb480258f174450269dc0d39e8321b838ff18b4a978c82b340efa6fe87e9"
       },
       "targets": [
         {
           "caseId": "fc2a4bbc8da6d7a1780a",
           "file": "frontend-react/src/features/admin/__tests__/QualityInspectionView.spec.tsx",
-          "sha256": "7e03622f2ed58375282ee0dfde41739070ebd60d75b1c92079816a47bb60851c"
+          "sha256": "aa2b7a7b5f59efe9be1fe90c41353d35cdba9e11679f7e63dbcff536010d0cc7"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 50ed974912e86c49a1ed",
@@ -18581,13 +18581,13 @@
       "source": {
         "caseId": "e1a70e7f64730f8a6a63",
         "file": "frontend/src/views/admin/__tests__/QualityInspectionView.spec.ts",
-        "sha256": "e7f16b0d9ae583b199baadec43bbe853186e807611383d6ce7289e899d663e3e"
+        "sha256": "b3f8bb480258f174450269dc0d39e8321b838ff18b4a978c82b340efa6fe87e9"
       },
       "targets": [
         {
           "caseId": "10b156d4614b2e6186b3",
           "file": "frontend-react/src/features/admin/__tests__/QualityInspectionView.spec.tsx",
-          "sha256": "7e03622f2ed58375282ee0dfde41739070ebd60d75b1c92079816a47bb60851c"
+          "sha256": "aa2b7a7b5f59efe9be1fe90c41353d35cdba9e11679f7e63dbcff536010d0cc7"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: e1a70e7f64730f8a6a63",
@@ -63547,7 +63547,7 @@
         {
           "caseId": "5b2b1eb8fd2c2d2019ee",
           "file": "frontend-react/src/features/admin/__tests__/QualityInspectionPage.spec.tsx",
-          "sha256": "c7a3b55a1836ef3df022cda5cf77986a4f5cea8866488658cd81da17458528cf"
+          "sha256": "93265f88eb4aaddc44a880f38be289b75cce8880fba210a08c8f5b258b372e26"
         }
       ],
       "scenario": "React-only additional admin coverage",
@@ -63564,7 +63564,7 @@
         {
           "caseId": "fde671ce7a5816b26d53",
           "file": "frontend-react/src/features/admin/__tests__/QualityInspectionPage.spec.tsx",
-          "sha256": "c7a3b55a1836ef3df022cda5cf77986a4f5cea8866488658cd81da17458528cf"
+          "sha256": "93265f88eb4aaddc44a880f38be289b75cce8880fba210a08c8f5b258b372e26"
         }
       ],
       "scenario": "React-only additional admin coverage",
@@ -63581,7 +63581,7 @@
         {
           "caseId": "02ffa2329593ef4e5b3a",
           "file": "frontend-react/src/features/admin/__tests__/QualityInspectionPage.spec.tsx",
-          "sha256": "c7a3b55a1836ef3df022cda5cf77986a4f5cea8866488658cd81da17458528cf"
+          "sha256": "93265f88eb4aaddc44a880f38be289b75cce8880fba210a08c8f5b258b372e26"
         }
       ],
       "scenario": "React-only additional admin coverage",
@@ -63598,7 +63598,7 @@
         {
           "caseId": "f91fed104754132efd29",
           "file": "frontend-react/src/features/admin/__tests__/QualityInspectionPage.spec.tsx",
-          "sha256": "c7a3b55a1836ef3df022cda5cf77986a4f5cea8866488658cd81da17458528cf"
+          "sha256": "93265f88eb4aaddc44a880f38be289b75cce8880fba210a08c8f5b258b372e26"
         }
       ],
       "scenario": "React-only additional admin coverage",
@@ -63615,7 +63615,7 @@
         {
           "caseId": "3bb2ca0b426b48333925",
           "file": "frontend-react/src/features/admin/__tests__/QualityInspectionPage.spec.tsx",
-          "sha256": "c7a3b55a1836ef3df022cda5cf77986a4f5cea8866488658cd81da17458528cf"
+          "sha256": "93265f88eb4aaddc44a880f38be289b75cce8880fba210a08c8f5b258b372e26"
         }
       ],
       "scenario": "React-only additional admin coverage",
@@ -63632,7 +63632,7 @@
         {
           "caseId": "a05d599f5a86ad8a1bde",
           "file": "frontend-react/src/features/admin/__tests__/QualityInspectionPage.spec.tsx",
-          "sha256": "c7a3b55a1836ef3df022cda5cf77986a4f5cea8866488658cd81da17458528cf"
+          "sha256": "93265f88eb4aaddc44a880f38be289b75cce8880fba210a08c8f5b258b372e26"
         }
       ],
       "scenario": "React-only additional admin coverage",
@@ -93220,13 +93220,13 @@
       "source": {
         "caseId": "0ab1ff93aebc0c7c1a92",
         "file": "frontend/src/views/admin/__tests__/QualityInspectionView.spec.ts",
-        "sha256": "e7f16b0d9ae583b199baadec43bbe853186e807611383d6ce7289e899d663e3e"
+        "sha256": "b3f8bb480258f174450269dc0d39e8321b838ff18b4a978c82b340efa6fe87e9"
       },
       "targets": [
         {
           "caseId": "913e8cab43f6b85ae50e",
           "file": "frontend-react/src/features/admin/__tests__/QualityInspectionView.spec.tsx",
-          "sha256": "7e03622f2ed58375282ee0dfde41739070ebd60d75b1c92079816a47bb60851c"
+          "sha256": "aa2b7a7b5f59efe9be1fe90c41353d35cdba9e11679f7e63dbcff536010d0cc7"
         }
       ],
       "scenario": "quality inspection admin workflow > edits an existing plan with cloned questions, saves it, and surfaces save errors",
@@ -93241,18 +93241,18 @@
       "source": {
         "caseId": "817a3ffef656b78b19cf",
         "file": "frontend/src/views/admin/__tests__/QualityInspectionView.spec.ts",
-        "sha256": "e7f16b0d9ae583b199baadec43bbe853186e807611383d6ce7289e899d663e3e"
+        "sha256": "b3f8bb480258f174450269dc0d39e8321b838ff18b4a978c82b340efa6fe87e9"
       },
       "targets": [
         {
           "caseId": "df43f50f76096d1bd780",
           "file": "frontend-react/src/features/admin/__tests__/QualityInspectionView.spec.tsx",
-          "sha256": "7e03622f2ed58375282ee0dfde41739070ebd60d75b1c92079816a47bb60851c"
+          "sha256": "aa2b7a7b5f59efe9be1fe90c41353d35cdba9e11679f7e63dbcff536010d0cc7"
         },
         {
           "caseId": "53c3e5b408e3e7dc29f5",
           "file": "frontend-react/src/features/admin/__tests__/QualityInspectionView.spec.tsx",
-          "sha256": "7e03622f2ed58375282ee0dfde41739070ebd60d75b1c92079816a47bb60851c"
+          "sha256": "aa2b7a7b5f59efe9be1fe90c41353d35cdba9e11679f7e63dbcff536010d0cc7"
         }
       ],
       "scenario": "quality inspection admin workflow > closes active history when its plan is deleted and reports load failures",
@@ -126782,7 +126782,7 @@
       "source": {
         "caseId": "b23719d9c0bb3e27386f",
         "file": "frontend/src/views/admin/__tests__/QualityInspectionView.spec.ts",
-        "sha256": "e7f16b0d9ae583b199baadec43bbe853186e807611383d6ce7289e899d663e3e"
+        "sha256": "b3f8bb480258f174450269dc0d39e8321b838ff18b4a978c82b340efa6fe87e9"
       },
       "targets": [
         {
@@ -126804,7 +126804,7 @@
       "source": {
         "caseId": "bcab24efa8a325ddd488",
         "file": "frontend/src/views/admin/__tests__/QualityInspectionView.spec.ts",
-        "sha256": "e7f16b0d9ae583b199baadec43bbe853186e807611383d6ce7289e899d663e3e"
+        "sha256": "b3f8bb480258f174450269dc0d39e8321b838ff18b4a978c82b340efa6fe87e9"
       },
       "targets": [
         {
@@ -126826,7 +126826,7 @@
       "source": {
         "caseId": "b67e67e51b67411b4bfe",
         "file": "frontend/src/views/admin/__tests__/QualityInspectionView.spec.ts",
-        "sha256": "e7f16b0d9ae583b199baadec43bbe853186e807611383d6ce7289e899d663e3e"
+        "sha256": "b3f8bb480258f174450269dc0d39e8321b838ff18b4a978c82b340efa6fe87e9"
       },
       "targets": [
         {
@@ -126848,7 +126848,7 @@
       "source": {
         "caseId": "257f3aae34dd72bf72e2",
         "file": "frontend/src/views/admin/__tests__/QualityInspectionView.spec.ts",
-        "sha256": "e7f16b0d9ae583b199baadec43bbe853186e807611383d6ce7289e899d663e3e"
+        "sha256": "b3f8bb480258f174450269dc0d39e8321b838ff18b4a978c82b340efa6fe87e9"
       },
       "targets": [
         {
@@ -126870,7 +126870,7 @@
       "source": {
         "caseId": "4e907c09d306e2d75866",
         "file": "frontend/src/views/admin/__tests__/QualityInspectionView.spec.ts",
-        "sha256": "e7f16b0d9ae583b199baadec43bbe853186e807611383d6ce7289e899d663e3e"
+        "sha256": "b3f8bb480258f174450269dc0d39e8321b838ff18b4a978c82b340efa6fe87e9"
       },
       "targets": [
         {
@@ -126892,7 +126892,7 @@
       "source": {
         "caseId": "ebe1e2cc36e05cc13717",
         "file": "frontend/src/views/admin/__tests__/QualityInspectionView.spec.ts",
-        "sha256": "e7f16b0d9ae583b199baadec43bbe853186e807611383d6ce7289e899d663e3e"
+        "sha256": "b3f8bb480258f174450269dc0d39e8321b838ff18b4a978c82b340efa6fe87e9"
       },
       "targets": [
         {
@@ -141666,13 +141666,13 @@
       "source": {
         "caseId": "d1319118cf9922d0d09a",
         "file": "frontend/src/views/admin/__tests__/QualityInspectionView.spec.ts",
-        "sha256": "e7f16b0d9ae583b199baadec43bbe853186e807611383d6ce7289e899d663e3e"
+        "sha256": "b3f8bb480258f174450269dc0d39e8321b838ff18b4a978c82b340efa6fe87e9"
       },
       "targets": [
         {
           "caseId": "237e807ea514530cb663",
           "file": "frontend-react/src/features/admin/__tests__/QualityInspectionView.spec.tsx",
-          "sha256": "7e03622f2ed58375282ee0dfde41739070ebd60d75b1c92079816a47bb60851c"
+          "sha256": "aa2b7a7b5f59efe9be1fe90c41353d35cdba9e11679f7e63dbcff536010d0cc7"
         }
       ],
       "scenario": "quality artwork preview > only accepts bounded dimensions and Escape from its sandbox, then removes the frame",
@@ -141688,13 +141688,13 @@
       "source": {
         "caseId": "ce92a805d248f0e725f1",
         "file": "frontend/src/views/admin/__tests__/QualityInspectionView.spec.ts",
-        "sha256": "e7f16b0d9ae583b199baadec43bbe853186e807611383d6ce7289e899d663e3e"
+        "sha256": "b3f8bb480258f174450269dc0d39e8321b838ff18b4a978c82b340efa6fe87e9"
       },
       "targets": [
         {
           "caseId": "be06d04480e099541020",
           "file": "frontend-react/src/features/admin/__tests__/QualityInspectionView.spec.tsx",
-          "sha256": "7e03622f2ed58375282ee0dfde41739070ebd60d75b1c92079816a47bb60851c"
+          "sha256": "aa2b7a7b5f59efe9be1fe90c41353d35cdba9e11679f7e63dbcff536010d0cc7"
         }
       ],
       "scenario": "quality artwork preview > falls back when the frame loads without a preview and retries with a fresh link",
@@ -144750,13 +144750,13 @@
       "source": {
         "caseId": "074c31ab3c28897ba7af",
         "file": "frontend/src/views/admin/__tests__/QualityInspectionView.spec.ts",
-        "sha256": "e7f16b0d9ae583b199baadec43bbe853186e807611383d6ce7289e899d663e3e"
+        "sha256": "b3f8bb480258f174450269dc0d39e8321b838ff18b4a978c82b340efa6fe87e9"
       },
       "targets": [
         {
           "caseId": "1b9d396454ddc01848c6",
           "file": "frontend-react/src/features/admin/__tests__/QualityInspectionView.spec.tsx",
-          "sha256": "7e03622f2ed58375282ee0dfde41739070ebd60d75b1c92079816a47bb60851c"
+          "sha256": "aa2b7a7b5f59efe9be1fe90c41353d35cdba9e11679f7e63dbcff536010d0cc7"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -144771,13 +144771,13 @@
       "source": {
         "caseId": "5406faa72c1e9218c78c",
         "file": "frontend/src/views/admin/__tests__/QualityInspectionView.spec.ts",
-        "sha256": "e7f16b0d9ae583b199baadec43bbe853186e807611383d6ce7289e899d663e3e"
+        "sha256": "b3f8bb480258f174450269dc0d39e8321b838ff18b4a978c82b340efa6fe87e9"
       },
       "targets": [
         {
           "caseId": "1b9d396454ddc01848c6",
           "file": "frontend-react/src/features/admin/__tests__/QualityInspectionView.spec.tsx",
-          "sha256": "7e03622f2ed58375282ee0dfde41739070ebd60d75b1c92079816a47bb60851c"
+          "sha256": "aa2b7a7b5f59efe9be1fe90c41353d35cdba9e11679f7e63dbcff536010d0cc7"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -144792,13 +144792,13 @@
       "source": {
         "caseId": "f917b3722021590228fd",
         "file": "frontend/src/views/admin/__tests__/QualityInspectionView.spec.ts",
-        "sha256": "e7f16b0d9ae583b199baadec43bbe853186e807611383d6ce7289e899d663e3e"
+        "sha256": "b3f8bb480258f174450269dc0d39e8321b838ff18b4a978c82b340efa6fe87e9"
       },
       "targets": [
         {
           "caseId": "1b9d396454ddc01848c6",
           "file": "frontend-react/src/features/admin/__tests__/QualityInspectionView.spec.tsx",
-          "sha256": "7e03622f2ed58375282ee0dfde41739070ebd60d75b1c92079816a47bb60851c"
+          "sha256": "aa2b7a7b5f59efe9be1fe90c41353d35cdba9e11679f7e63dbcff536010d0cc7"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -144813,13 +144813,13 @@
       "source": {
         "caseId": "049d1d4a680eec9bbb80",
         "file": "frontend/src/views/admin/__tests__/QualityInspectionView.spec.ts",
-        "sha256": "e7f16b0d9ae583b199baadec43bbe853186e807611383d6ce7289e899d663e3e"
+        "sha256": "b3f8bb480258f174450269dc0d39e8321b838ff18b4a978c82b340efa6fe87e9"
       },
       "targets": [
         {
           "caseId": "1b9d396454ddc01848c6",
           "file": "frontend-react/src/features/admin/__tests__/QualityInspectionView.spec.tsx",
-          "sha256": "7e03622f2ed58375282ee0dfde41739070ebd60d75b1c92079816a47bb60851c"
+          "sha256": "aa2b7a7b5f59efe9be1fe90c41353d35cdba9e11679f7e63dbcff536010d0cc7"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -158666,6 +158666,43 @@
       "evidence": [
         "frontend-unit-crosswalk.json",
         "docs/frontend-migration/ledger.md"
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "52441be8468dad7ae33f",
+        "file": "frontend/src/views/admin/__tests__/QualityInspectionView.spec.ts",
+        "sha256": "b3f8bb480258f174450269dc0d39e8321b838ff18b4a978c82b340efa6fe87e9"
+      },
+      "targets": [
+        {
+          "caseId": "3352b55f450adae5db61",
+          "file": "frontend-react/src/features/admin/__tests__/QualityInspectionView.spec.tsx",
+          "sha256": "aa2b7a7b5f59efe9be1fe90c41353d35cdba9e11679f7e63dbcff536010d0cc7"
+        }
+      ],
+      "scenario": "Choice questions render the expected answer as a dropdown limited to the question choices and submit the selected option",
+      "reviewer": "StepCode review 2026-12-24",
+      "evidence": [
+        "frontend/src/views/admin/__tests__/QualityInspectionView.spec.ts:190-207 asserts the choice expected control is a combobox with the stored answer, not a free-text input, and submits the selected option",
+        "frontend-react/src/features/admin/__tests__/QualityInspectionView.spec.tsx:180-194 independently asserts the choice expected combobox, option selection and submitted payload"
+      ],
+      "status": "approved"
+    },
+    {
+      "source": null,
+      "targets": [
+        {
+          "caseId": "b0703ff24a25ddc21a4a",
+          "file": "frontend-react/src/features/admin/__tests__/QualityInspectionPage.spec.tsx",
+          "sha256": "93265f88eb4aaddc44a880f38be289b75cce8880fba210a08c8f5b258b372e26"
+        }
+      ],
+      "scenario": "React-only additional admin coverage",
+      "reviewer": "StepCode review 2026-12-24",
+      "evidence": [
+        "frontend-react/src/features/admin/__tests__/QualityInspectionPage.spec.tsx:76-86 asserts choice answers are selected from question options and submitted"
       ],
       "status": "approved"
     }

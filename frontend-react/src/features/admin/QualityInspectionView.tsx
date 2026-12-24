@@ -104,6 +104,10 @@ export default function QualityInspectionView(props: any) {
       return question.expected !== '' || ['number', 'choice', 'json'].includes(question.kind)
     }
 
+    function choiceOptions(question: QualityQuestion) {
+      return (question.choices ?? []).map((choice) => ({ value: choice, label: choice }))
+    }
+
     function kindLabel(kind: string): string {
       return (tm('admin.qualityInspection.kinds') as Record<string, string>)?.[kind] ?? kind
     }
@@ -369,9 +373,9 @@ export default function QualityInspectionView(props: any) {
 
     onMounted(reload)
 
-    return { reload, startCreate, t, startEdit, loadRuns, onPlanAction, closeDraft, savePlan, effortOptions, kindBadgeClass, kindLabel, showExpectedField, confirmPlanAction, runCompare, closeHistory, openRun, statusClass, statusLabel, formatTime, triggerLabel, toggleCompare, preview, closePreview, previewRunLabel, copy, loading, settings, error, plans, pagedPlans, activePlan, busy, planPage, draft, exceedsMaxRequests, estimated, saving, groupOptions, endpointOptions, enabledQuestionCount, confirmation, confirmationMessage, compareIds, pagedRuns, activeRun, historyLoading, runs, runPage, pagedResults, resultsLoading, results, resultPage, previewItems, focusedId, fullscreen }
+    return { reload, startCreate, t, startEdit, loadRuns, onPlanAction, closeDraft, savePlan, effortOptions, kindBadgeClass, kindLabel, showExpectedField, choiceOptions, confirmPlanAction, runCompare, closeHistory, openRun, statusClass, statusLabel, formatTime, triggerLabel, toggleCompare, preview, closePreview, previewRunLabel, copy, loading, settings, error, plans, pagedPlans, activePlan, busy, planPage, draft, exceedsMaxRequests, estimated, saving, groupOptions, endpointOptions, enabledQuestionCount, confirmation, confirmationMessage, compareIds, pagedRuns, activeRun, historyLoading, runs, runPage, pagedResults, resultsLoading, results, resultPage, previewItems, focusedId, fullscreen }
   }, props)
-  const { reload, startCreate, t, startEdit, loadRuns, onPlanAction, closeDraft, savePlan, effortOptions, kindBadgeClass, kindLabel, showExpectedField, confirmPlanAction, runCompare, closeHistory, openRun, statusClass, statusLabel, formatTime, triggerLabel, toggleCompare, preview, closePreview, previewRunLabel, copy, loading, settings, error, plans, pagedPlans, activePlan, busy, planPage, draft, exceedsMaxRequests, estimated, saving, groupOptions, endpointOptions, enabledQuestionCount, confirmation, confirmationMessage, compareIds, pagedRuns, activeRun, historyLoading, runs, runPage, pagedResults, resultsLoading, results, resultPage, previewItems, focusedId, fullscreen } = $s
+  const { reload, startCreate, t, startEdit, loadRuns, onPlanAction, closeDraft, savePlan, effortOptions, kindBadgeClass, kindLabel, showExpectedField, choiceOptions, confirmPlanAction, runCompare, closeHistory, openRun, statusClass, statusLabel, formatTime, triggerLabel, toggleCompare, preview, closePreview, previewRunLabel, copy, loading, settings, error, plans, pagedPlans, activePlan, busy, planPage, draft, exceedsMaxRequests, estimated, saving, groupOptions, endpointOptions, enabledQuestionCount, confirmation, confirmationMessage, compareIds, pagedRuns, activeRun, historyLoading, runs, runPage, pagedResults, resultsLoading, results, resultPage, previewItems, focusedId, fullscreen } = $s
   return (
     <>
       <div className={cls("workspace-page min-w-0", props.className)} data-testid="quality-inspection">
@@ -700,9 +704,18 @@ export default function QualityInspectionView(props: any) {
                                 </label>
                                 {showExpectedField(question) ? <label className="block min-w-0">
                                     <span className="input-label text-xs">{copy.value.expected}</span>
-                                    <input className="input font-mono text-sm"
-                                      value={question.expected ?? ''}
-                                      onChange={($event: any) => { question.expected = $event.target.value }} />
+                                    {question.kind === 'choice' ? (
+                                      <Select options={choiceOptions(question)}
+                                        searchable={false}
+                                        value={question.expected}
+                                        placeholder={copy.value.expectedPlaceholder}
+                                        ariaLabel={copy.value.expected}
+                                        onChange={(v: any) => { question.expected = String(v ?? '') }} />
+                                    ) : (
+                                      <input className="input font-mono text-sm"
+                                        value={question.expected ?? ''}
+                                        onChange={($event: any) => { question.expected = $event.target.value }} />
+                                    )}
                                   </label> : null}
                               </div>
                             </div>))}

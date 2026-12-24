@@ -85,10 +85,10 @@ export function IdListField({ label, value, onChange, hint }: {
     onChange={raw => onChange(raw.split(',').map(item => item.trim()).filter(Boolean).map(Number).filter(Number.isSafeInteger))} />
 }
 
-export function ChoiceField({ label, value, onChange, options, disabled }: {
-  label: string; value: string | number; onChange: (value: string) => void; options: Array<{ value: string | number; label: string }>; disabled?: boolean
+export function ChoiceField({ label, value, onChange, options, disabled, ariaLabel, placeholder }: {
+  label: string; value: string | number; onChange: (value: string) => void; options: Array<{ value: string | number; label: string }>; disabled?: boolean; ariaLabel?: string; placeholder?: string
 }) {
-  return <Select label={label} value={value} onChange={onChange} options={options} disabled={disabled} searchable={false} />
+  return <Select label={label} ariaLabel={ariaLabel} placeholder={placeholder} value={value} onChange={onChange} options={options} disabled={disabled} searchable={false} />
 }
 
 export function SectionTitle({ title, description }: { title: string; description?: string }) {

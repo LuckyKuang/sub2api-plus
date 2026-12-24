@@ -52,6 +52,7 @@ export default {
     "questions": "检测题目（可改题干、标准答案、请求次数）",
     "rounds": "次数",
     "expected": "标准答案",
+    "expectedPlaceholder": "请选择标准答案",
     "prompt": "题干",
     "estimateHint": "单轮预估请求数",
     "cancel": "取消",

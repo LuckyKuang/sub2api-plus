@@ -177,6 +177,24 @@ describe('quality inspection admin workflow', () => {
     })))
   })
 
+  it('offers choice answers as a dropdown and submits the selected option', async () => {
+    const choiceQuestion = { ...question, id: 'logic-choice', title: 'Logic choice', kind: 'choice' as const, prompt: 'Pick one', expected: '3', choices: ['1', '2', '3'] }
+    vi.mocked(api.listQualityPlans).mockResolvedValueOnce({ ...response, plans: [{ ...plan(1), questions: [choiceQuestion] }] })
+    vi.mocked(api.updateQualityPlan).mockResolvedValue(plan(1))
+    await mount()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    const modal = screen.getByRole('dialog')
+    const expected = within(modal).getByRole('combobox', { name: 'Expected answer' })
+    expect(expected).toHaveTextContent('3')
+    expect(modal.querySelector('input[value="3"]')).toBeNull()
+    fireEvent.click(expected)
+    fireEvent.click(await screen.findByRole('option', { name: '2' }))
+    fireEvent.click(within(modal).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.updateQualityPlan).toHaveBeenCalledWith(1, expect.objectContaining({
+      questions: [expect.objectContaining({ id: 'logic-choice', expected: '2' })],
+    })))
+  })
+
   it('previews artifacts, compares selected results, falls back when artifact lookup fails and reports compare errors', async () => {
     const longResponse = 'x'.repeat(2100)
     const resultRows = [
