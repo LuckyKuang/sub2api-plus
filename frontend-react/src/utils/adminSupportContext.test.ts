@@ -6,6 +6,7 @@ describe('admin assistance scope', () => {
 
   it('allows only declared personal reads and maps them to the target user', () => {
     expect(supportReadURL('/keys?page=2', 42)).toBe('/admin/support/users/42/keys?page=2')
+    expect(supportReadURL('/redeem/group-balances', 42)).toBe('/admin/support/users/42/redeem/group-balances')
     expect(supportReadURL('/auth/login', 42)).toBeNull()
     expect(supportReadURL('/admin/users', 42)).toBeNull()
   })

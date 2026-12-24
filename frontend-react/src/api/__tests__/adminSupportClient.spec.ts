@@ -89,6 +89,13 @@ describe('complete scoped assistance requests', () => {
     expect(adapter.mock.calls[0][0].url).toBe('/auth/logout')
     expect(adapter.mock.calls[0][0].headers.get('Authorization')).toBe('Bearer administrator-session')
   })
+  it('scopes group balance reads to the assisted user', async () => {
+    const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => success(config, []))
+    apiClient.defaults.adapter = adapter
+    await apiClient.get('/redeem/group-balances')
+    expect(adapter.mock.calls[0][0].url).toBe('/admin/support/users/42/redeem/group-balances')
+    expect(adapter.mock.calls[0][0].headers.get('Authorization')).toBe('Bearer administrator-session')
+  })
   it('routes the real-key Codex configuration catalog through authenticated support discovery', async () => {
     const key = 'sk-guide-fixture'
     apiClient.defaults.adapter = async config => success(config, { items: [{ id: 7, key }] })

@@ -283,7 +283,7 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 				}
 			} else {
 				// 非订阅模式 或 订阅模式但 subscriptionService 未注入：回退到余额检查
-				if apiKeyBalanceBelowAuthThreshold(apiKey.User.Balance, cfg) {
+				if !apiKeyHasUsableBalance(c.Request.Context(), apiKeyService, apiKey, cfg) {
 					AbortWithError(c, 403, "INSUFFICIENT_BALANCE", "Insufficient account balance")
 					return
 				}
@@ -433,6 +433,17 @@ func setGroupContext(c *gin.Context, group *service.Group) {
 // 否则已配置该值的存量部署升级后，0 < balance < reserve 的用户会在所有端点被静默 403。
 func apiKeyBalanceBelowAuthThreshold(balance float64, _ *config.Config) bool {
 	return balance <= 0
+}
+
+// apiKeyHasUsableBalance allows a zero general balance when the key's group has a usable group balance.
+func apiKeyHasUsableBalance(ctx context.Context, apiKeyService *service.APIKeyService, apiKey *service.APIKey, cfg *config.Config) bool {
+	if !apiKeyBalanceBelowAuthThreshold(apiKey.User.Balance, cfg) {
+		return true
+	}
+	if apiKeyService == nil || apiKey.GroupID == nil || apiKey.Group == nil {
+		return false
+	}
+	return apiKeyService.HasUsableGroupBalance(ctx, apiKey.User.ID, apiKey.Group)
 }
 
 func abortIfAPIKeyGroupUnavailable(c *gin.Context, apiKey *service.APIKey) bool {

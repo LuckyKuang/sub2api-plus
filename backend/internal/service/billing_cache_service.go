@@ -890,7 +890,7 @@ func (s *BillingCacheService) CheckBillingEligibility(ctx context.Context, user 
 		if err := s.checkBalanceEligibility(ctx, user.ID); err != nil {
 			// 分组余额正数可独立用于该组：通用余额不足时按分组可用余额判断准入。
 			// 已有负的通用余额不从分组余额扣除，其他准入条件保持不变。
-			if !s.groupBalanceEligible(ctx, user.ID, group) {
+			if !s.GroupBalanceEligible(ctx, user.ID, group) {
 				return err
 			}
 		}
@@ -1143,9 +1143,9 @@ func (s *BillingCacheService) GroupBalanceReservationEnabled() bool {
 	return s != nil && s.groupBalanceRepo != nil
 }
 
-// groupBalanceEligible 判定用户在某分组的分组余额能否独立满足余额模式准入。
+// GroupBalanceEligible 判定用户在某分组的分组余额能否独立满足余额模式准入。
 // 无分组、订阅计费、简易模式或读取失败时返回 false，调用方沿用原通用余额结论。
-func (s *BillingCacheService) groupBalanceEligible(ctx context.Context, userID int64, group *Group) bool {
+func (s *BillingCacheService) GroupBalanceEligible(ctx context.Context, userID int64, group *Group) bool {
 	if s == nil || s.groupBalanceRepo == nil || group == nil || userID <= 0 {
 		return false
 	}

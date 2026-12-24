@@ -957,6 +957,7 @@ func ProvideAPIKeyService(
 	svc.aggregateAccounts = accountRepo
 	svc.aggregateChannels = aggregateChannelRepo
 	svc.SetRateLimitCacheInvalidator(billingCacheService)
+	svc.SetBillingCacheService(billingCacheService)
 	svc.SetConcurrencyService(concurrencyService)
 	return svc
 }
