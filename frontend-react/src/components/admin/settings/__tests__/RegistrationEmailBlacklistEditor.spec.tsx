@@ -43,6 +43,11 @@ const click = async (element: Element) => { await act(async () => { fireEvent.cl
 const change = async (element: Element, value: string) => { await act(async () => { fireEvent.change(element, { target: { value } }) }) }
 const buttonWithText = (text: string) => screen.getAllByRole('button').find(button => button.textContent === text)!
 
+async function renderLoaded() {
+  render(<RegistrationEmailBlacklistEditor />)
+  await waitFor(() => expect(screen.getByTestId('email-blacklist-summary')).toHaveTextContent('"count":"1"'))
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.getBlacklist.mockResolvedValue({ emails: ['old@gmail.com'], max: 20000 })
@@ -63,8 +68,7 @@ describe('RegistrationEmailBlacklistEditor', () => {
     })
     mocks.batchDisable.mockResolvedValue({ affected: 1 })
 
-    render(<RegistrationEmailBlacklistEditor />)
-    expect(await screen.findByTestId('email-blacklist-summary')).toHaveTextContent('"count":"1"')
+    await renderLoaded()
 
     await click(screen.getByTestId('email-blacklist-edit'))
     await change(screen.getByTestId('email-blacklist-bulk-input'), 'New.One@gmail.com, new2@googlemail.com\nold@gmail.com\nnew.one@gmail.com\nnot-an-email')
@@ -89,8 +93,7 @@ describe('RegistrationEmailBlacklistEditor', () => {
   it('does not query users when nothing was added and does not open the dialog when nothing matches', async () => {
     mocks.updateBlacklist.mockResolvedValue({ emails: [], added: [], max: 20000 })
 
-    render(<RegistrationEmailBlacklistEditor />)
-    await screen.findByTestId('email-blacklist-summary')
+    await renderLoaded()
     await click(screen.getByTestId('email-blacklist-edit'))
     await click(screen.getByTestId('email-blacklist-clear'))
     expect(screen.getByTestId('email-blacklist-pending')).toHaveTextContent('"removed":"1"')
@@ -102,8 +105,7 @@ describe('RegistrationEmailBlacklistEditor', () => {
   })
 
   it('manually checks registered users across the saved list and reports when none match', async () => {
-    render(<RegistrationEmailBlacklistEditor />)
-    await screen.findByTestId('email-blacklist-summary')
+    await renderLoaded()
     await click(screen.getByTestId('email-blacklist-check'))
     await waitFor(() => expect(mocks.findUsers).toHaveBeenCalledWith(['old@gmail.com']))
 
@@ -114,8 +116,7 @@ describe('RegistrationEmailBlacklistEditor', () => {
   it('disables save without changes and keeps the dialog open with an error when saving fails', async () => {
     mocks.updateBlacklist.mockRejectedValue({ message: 'invalid email address (1): broken' })
 
-    render(<RegistrationEmailBlacklistEditor />)
-    await screen.findByTestId('email-blacklist-summary')
+    await renderLoaded()
     await click(screen.getByTestId('email-blacklist-edit'))
     expect(screen.getByTestId('email-blacklist-save')).toBeDisabled()
 
@@ -128,8 +129,7 @@ describe('RegistrationEmailBlacklistEditor', () => {
   })
 
   it('confirms before closing with unsaved changes; discard drops the draft while continue keeps editing', async () => {
-    render(<RegistrationEmailBlacklistEditor />)
-    await screen.findByTestId('email-blacklist-summary')
+    await renderLoaded()
     await click(screen.getByTestId('email-blacklist-edit'))
     await change(screen.getByTestId('email-blacklist-bulk-input'), 'draft@gmail.com')
     await click(screen.getByTestId('email-blacklist-bulk-add'))
@@ -151,8 +151,7 @@ describe('RegistrationEmailBlacklistEditor', () => {
     mocks.findUsers.mockReturnValue(new Promise(resolve => { resolveFind = resolve }))
     mocks.updateBlacklist.mockResolvedValue({ emails: ['x@gmail.com', 'old@gmail.com'], added: ['x@gmail.com'], max: 20000 })
 
-    render(<RegistrationEmailBlacklistEditor />)
-    await screen.findByTestId('email-blacklist-summary')
+    await renderLoaded()
     await click(screen.getByTestId('email-blacklist-edit'))
     await change(screen.getByTestId('email-blacklist-bulk-input'), 'x@gmail.com')
     await click(screen.getByTestId('email-blacklist-bulk-add'))
@@ -174,8 +173,7 @@ describe('RegistrationEmailBlacklistEditor', () => {
     mocks.findUsers.mockResolvedValue({ items: users, total: users.length })
     mocks.batchDisable.mockImplementation(async (ids: number[]) => ({ affected: ids.length }))
 
-    render(<RegistrationEmailBlacklistEditor />)
-    await screen.findByTestId('email-blacklist-summary')
+    await renderLoaded()
     await click(screen.getByTestId('email-blacklist-check'))
     await waitFor(() => expect(screen.getByTestId('email-blacklist-disable-confirm')).toBeInTheDocument(), { timeout: 15000 })
     await click(screen.getByTestId('email-blacklist-disable-confirm'))
@@ -194,8 +192,7 @@ describe('RegistrationEmailBlacklistEditor', () => {
       .mockRejectedValueOnce({ message: 'timeout' })
       .mockResolvedValueOnce({ affected: 500 })
 
-    render(<RegistrationEmailBlacklistEditor />)
-    await screen.findByTestId('email-blacklist-summary')
+    await renderLoaded()
     await click(screen.getByTestId('email-blacklist-check'))
     await waitFor(() => expect(screen.getByTestId('email-blacklist-disable-confirm')).toBeInTheDocument(), { timeout: 15000 })
     await click(screen.getByTestId('email-blacklist-disable-confirm'))

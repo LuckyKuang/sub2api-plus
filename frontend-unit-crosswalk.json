@@ -86333,7 +86333,7 @@
         {
           "caseId": "c44e20759ded981abe0b",
           "file": "frontend-react/src/components/admin/settings/__tests__/RegistrationEmailBlacklistEditor.spec.tsx",
-          "sha256": "6117ed653b37f02c233d9459497108871909cff21e6a3c07679de3b947ddcfe0"
+          "sha256": "db3ff112e21a03928c36265b250bf91f8e8f484d7b3d82010c64e90ad08b3ccf"
         }
       ],
       "scenario": "RegistrationEmailBlacklistEditor > 批量添加后保存整份名单，并对新增项命中的用户弹窗确认禁用",
@@ -86353,7 +86353,7 @@
         {
           "caseId": "9267d4409e007d0f3de2",
           "file": "frontend-react/src/components/admin/settings/__tests__/RegistrationEmailBlacklistEditor.spec.tsx",
-          "sha256": "6117ed653b37f02c233d9459497108871909cff21e6a3c07679de3b947ddcfe0"
+          "sha256": "db3ff112e21a03928c36265b250bf91f8e8f484d7b3d82010c64e90ad08b3ccf"
         }
       ],
       "scenario": "RegistrationEmailBlacklistEditor > 保存后没有新增项时不查询用户，没有命中时也不弹窗",
@@ -86373,7 +86373,7 @@
         {
           "caseId": "ec8ecbeb9486d8018969",
           "file": "frontend-react/src/components/admin/settings/__tests__/RegistrationEmailBlacklistEditor.spec.tsx",
-          "sha256": "6117ed653b37f02c233d9459497108871909cff21e6a3c07679de3b947ddcfe0"
+          "sha256": "db3ff112e21a03928c36265b250bf91f8e8f484d7b3d82010c64e90ad08b3ccf"
         }
       ],
       "scenario": "RegistrationEmailBlacklistEditor > 手动检查已注册用户覆盖整份已保存名单，无命中时提示",
@@ -86393,7 +86393,7 @@
         {
           "caseId": "b479254e3d6b02667638",
           "file": "frontend-react/src/components/admin/settings/__tests__/RegistrationEmailBlacklistEditor.spec.tsx",
-          "sha256": "6117ed653b37f02c233d9459497108871909cff21e6a3c07679de3b947ddcfe0"
+          "sha256": "db3ff112e21a03928c36265b250bf91f8e8f484d7b3d82010c64e90ad08b3ccf"
         }
       ],
       "scenario": "RegistrationEmailBlacklistEditor > 未改动时保存按钮不可用，保存失败时保留弹窗并提示错误",
@@ -86413,7 +86413,7 @@
         {
           "caseId": "ce14f4566d18f6c16ea7",
           "file": "frontend-react/src/components/admin/settings/__tests__/RegistrationEmailBlacklistEditor.spec.tsx",
-          "sha256": "6117ed653b37f02c233d9459497108871909cff21e6a3c07679de3b947ddcfe0"
+          "sha256": "db3ff112e21a03928c36265b250bf91f8e8f484d7b3d82010c64e90ad08b3ccf"
         }
       ],
       "scenario": "RegistrationEmailBlacklistEditor > 有未保存改动时关闭先确认，放弃后草稿丢弃，继续编辑则保留",
@@ -86433,7 +86433,7 @@
         {
           "caseId": "66f0c66517cfbe43c79b",
           "file": "frontend-react/src/components/admin/settings/__tests__/RegistrationEmailBlacklistEditor.spec.tsx",
-          "sha256": "6117ed653b37f02c233d9459497108871909cff21e6a3c07679de3b947ddcfe0"
+          "sha256": "db3ff112e21a03928c36265b250bf91f8e8f484d7b3d82010c64e90ad08b3ccf"
         }
       ],
       "scenario": "RegistrationEmailBlacklistEditor > 保存后核查新增项期间编辑入口不可用，核查结束后可正常打开和关闭",
@@ -86453,7 +86453,7 @@
         {
           "caseId": "4e26437b3a327a33fcd4",
           "file": "frontend-react/src/components/admin/settings/__tests__/RegistrationEmailBlacklistEditor.spec.tsx",
-          "sha256": "6117ed653b37f02c233d9459497108871909cff21e6a3c07679de3b947ddcfe0"
+          "sha256": "db3ff112e21a03928c36265b250bf91f8e8f484d7b3d82010c64e90ad08b3ccf"
         }
       ],
       "scenario": "RegistrationEmailBlacklistEditor > 命中用户超过单批上限时分批禁用并汇总人数",
@@ -86473,7 +86473,7 @@
         {
           "caseId": "aa00020b13b3b8ec4b9c",
           "file": "frontend-react/src/components/admin/settings/__tests__/RegistrationEmailBlacklistEditor.spec.tsx",
-          "sha256": "6117ed653b37f02c233d9459497108871909cff21e6a3c07679de3b947ddcfe0"
+          "sha256": "db3ff112e21a03928c36265b250bf91f8e8f484d7b3d82010c64e90ad08b3ccf"
         }
       ],
       "scenario": "RegistrationEmailBlacklistEditor > 分批禁用中途失败时只保留未提交的用户，重试从断点继续",
