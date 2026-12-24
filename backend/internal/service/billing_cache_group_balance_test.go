@@ -14,9 +14,9 @@ import (
 
 // groupBalanceEligibilityRepoStub 只提供准入判断读取的可用余额。
 type groupBalanceEligibilityRepoStub struct {
-	available    float64
-	err          error
-	calls        int
+	available     float64
+	err           error
+	calls         int
 	reserveAmount float64
 	reserveCalls  int
 	releaseCalls  int
