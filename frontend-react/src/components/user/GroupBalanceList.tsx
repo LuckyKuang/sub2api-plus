@@ -9,12 +9,13 @@ const usdFormatter = new Intl.NumberFormat('en-US', {
 })
 const formatAmount = (value: number) => usdFormatter.format(Number.isFinite(value) ? value : 0)
 
-export function GroupBalanceList({ balances, compact = false }: {
+export function GroupBalanceList({ balances, compact = false, className }: {
   balances: GroupBalanceSummary[]
   compact?: boolean
+  className?: string
 }) {
   const { t } = useTranslation()
-  return <section className="group-balance-list" data-testid="group-balance-list" aria-label={t('redeem.groupBalances')}>
+  return <section className={`group-balance-list${className ? ` ${className}` : ''}`} data-testid="group-balance-list" aria-label={t('redeem.groupBalances')}>
     <p className="text-sm font-medium surface-muted">{t('redeem.groupBalances')}</p>
     <div className={compact ? 'group-balance-grid group-balance-grid--compact' : 'group-balance-grid'}>
       {balances.map(summary => <article key={summary.group_id} className="group-balance-item surface-subcard" data-testid="group-balance-item">
