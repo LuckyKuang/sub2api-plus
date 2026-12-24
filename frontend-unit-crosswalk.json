@@ -26434,7 +26434,7 @@
       "source": {
         "caseId": "b53fde2fe62009baf99e",
         "file": "frontend/src/components/user/dashboard/__tests__/UserDashboardStats.spec.ts",
-        "sha256": "ba80b2908eeffde2448c672cebcf5f4058de65265847be149026ee09ecaff8da"
+        "sha256": "ea816eb5e97a0bd2319fce88cbe85c18086ed1aad562277e8a5e655328cd31c9"
       },
       "targets": [
         {
@@ -26675,13 +26675,13 @@
       "source": {
         "caseId": "c34491c048331ab844c0",
         "file": "frontend/src/views/user/__tests__/RedeemView.spec.ts",
-        "sha256": "dc9a8720a43af11a34366f7a0e0e5b80ed3daf455d5bca34733fc6dc78cba014"
+        "sha256": "1e7c30400a4fd7e1c8d74e7ead71b960e99e5e2911d0cbc5df20adab4c3d50d5"
       },
       "targets": [
         {
           "caseId": "eab47728d505b40dc6bb",
           "file": "frontend-react/src/features/user/__tests__/RedeemPage.test.tsx",
-          "sha256": "3f73e9289d5ec9a37714cf64e2dd79b9d6fb5d01ab130ac2730001f9e68a2bbd"
+          "sha256": "ec9b846308e5c5d020198b16c3380fe0121df6cab2b94a6f3f918ad518513fdf"
         }
       ],
       "scenario": "Successful redemption trims the code, clears input, refreshes history/balance, and reports the credited amount.",
@@ -26702,7 +26702,7 @@
         {
           "caseId": "18f9577718deb6a82da8",
           "file": "frontend-react/src/features/user/__tests__/RedeemPage.test.tsx",
-          "sha256": "3f73e9289d5ec9a37714cf64e2dd79b9d6fb5d01ab130ac2730001f9e68a2bbd"
+          "sha256": "ec9b846308e5c5d020198b16c3380fe0121df6cab2b94a6f3f918ad518513fdf"
         }
       ],
       "scenario": "Network interruption reports an unknown outcome without claiming success or refreshing history.",
@@ -65607,7 +65607,7 @@
         {
           "caseId": "1ca2a433c617d226ecb0",
           "file": "frontend-react/src/features/user/__tests__/RedeemPage.test.tsx",
-          "sha256": "3f73e9289d5ec9a37714cf64e2dd79b9d6fb5d01ab130ac2730001f9e68a2bbd"
+          "sha256": "ec9b846308e5c5d020198b16c3380fe0121df6cab2b94a6f3f918ad518513fdf"
         }
       ],
       "scenario": "RedeemPage requirement scenarios > empty code causes no redemption write",
@@ -65624,7 +65624,7 @@
         {
           "caseId": "cfdafc636df380f4d7a0",
           "file": "frontend-react/src/features/user/__tests__/RedeemPage.test.tsx",
-          "sha256": "3f73e9289d5ec9a37714cf64e2dd79b9d6fb5d01ab130ac2730001f9e68a2bbd"
+          "sha256": "ec9b846308e5c5d020198b16c3380fe0121df6cab2b94a6f3f918ad518513fdf"
         }
       ],
       "scenario": "RedeemPage requirement scenarios > read-only assistance cannot redeem",
@@ -108565,13 +108565,13 @@
       "source": {
         "caseId": "49e4125f0da1614ccab1",
         "file": "frontend/src/components/user/dashboard/__tests__/UserDashboardStats.spec.ts",
-        "sha256": "ba80b2908eeffde2448c672cebcf5f4058de65265847be149026ee09ecaff8da"
+        "sha256": "ea816eb5e97a0bd2319fce88cbe85c18086ed1aad562277e8a5e655328cd31c9"
       },
       "targets": [
         {
           "caseId": "ea798f02d5be5224f695",
           "file": "frontend-react/src/components/user/dashboard/__tests__/UserDashboardStats.parity.spec.tsx",
-          "sha256": "26099c710f4aa03d3b4009b8a47cb5b81a45a01490ba04e1ceb89e4661c33e6e"
+          "sha256": "51b1cdaab8ff062e1c96748a4bff2cba7349cad109f0db205f12d227d10974ae"
         }
       ],
       "scenario": "UserDashboardStats 按平台拆分 > shows all four performance metrics without a collapse control",
@@ -108586,13 +108586,13 @@
       "source": {
         "caseId": "c4f6c355643fb14ca9c6",
         "file": "frontend/src/components/user/dashboard/__tests__/UserDashboardStats.spec.ts",
-        "sha256": "ba80b2908eeffde2448c672cebcf5f4058de65265847be149026ee09ecaff8da"
+        "sha256": "ea816eb5e97a0bd2319fce88cbe85c18086ed1aad562277e8a5e655328cd31c9"
       },
       "targets": [
         {
           "caseId": "08ac24833fcaa0a42abe",
           "file": "frontend-react/src/components/user/dashboard/__tests__/UserDashboardStats.parity.spec.tsx",
-          "sha256": "26099c710f4aa03d3b4009b8a47cb5b81a45a01490ba04e1ceb89e4661c33e6e"
+          "sha256": "51b1cdaab8ff062e1c96748a4bff2cba7349cad109f0db205f12d227d10974ae"
         }
       ],
       "scenario": "UserDashboardStats 按平台拆分 > keeps summary cards fixed while retaining every quota in the details section",
@@ -108607,13 +108607,13 @@
       "source": {
         "caseId": "4c7486d58f89505738d9",
         "file": "frontend/src/components/user/dashboard/__tests__/UserDashboardStats.spec.ts",
-        "sha256": "ba80b2908eeffde2448c672cebcf5f4058de65265847be149026ee09ecaff8da"
+        "sha256": "ea816eb5e97a0bd2319fce88cbe85c18086ed1aad562277e8a5e655328cd31c9"
       },
       "targets": [
         {
           "caseId": "22cbabd45b314ebdcc17",
           "file": "frontend-react/src/components/user/dashboard/__tests__/UserDashboardStats.parity.spec.tsx",
-          "sha256": "26099c710f4aa03d3b4009b8a47cb5b81a45a01490ba04e1ceb89e4661c33e6e"
+          "sha256": "51b1cdaab8ff062e1c96748a4bff2cba7349cad109f0db205f12d227d10974ae"
         }
       ],
       "scenario": "UserDashboardStats 按平台拆分 > renders unified overview subcards (KPI + performance) separately from platforms section",
@@ -108628,13 +108628,13 @@
       "source": {
         "caseId": "983ac215cded53b5d26d",
         "file": "frontend/src/components/user/dashboard/__tests__/UserDashboardStats.spec.ts",
-        "sha256": "ba80b2908eeffde2448c672cebcf5f4058de65265847be149026ee09ecaff8da"
+        "sha256": "ea816eb5e97a0bd2319fce88cbe85c18086ed1aad562277e8a5e655328cd31c9"
       },
       "targets": [
         {
           "caseId": "96a5d3297d7ee3062b66",
           "file": "frontend-react/src/components/user/dashboard/__tests__/UserDashboardStats.parity.spec.tsx",
-          "sha256": "26099c710f4aa03d3b4009b8a47cb5b81a45a01490ba04e1ceb89e4661c33e6e"
+          "sha256": "51b1cdaab8ff062e1c96748a4bff2cba7349cad109f0db205f12d227d10974ae"
         }
       ],
       "scenario": "UserDashboardStats 按平台拆分 > 只有用量的平台才产生卡片；三档全空的限额记录不产生卡片",
@@ -108649,13 +108649,13 @@
       "source": {
         "caseId": "49ea1fbe17c502efe143",
         "file": "frontend/src/components/user/dashboard/__tests__/UserDashboardStats.spec.ts",
-        "sha256": "ba80b2908eeffde2448c672cebcf5f4058de65265847be149026ee09ecaff8da"
+        "sha256": "ea816eb5e97a0bd2319fce88cbe85c18086ed1aad562277e8a5e655328cd31c9"
       },
       "targets": [
         {
           "caseId": "8d486dabbb95077263e0",
           "file": "frontend-react/src/components/user/dashboard/__tests__/UserDashboardStats.parity.spec.tsx",
-          "sha256": "26099c710f4aa03d3b4009b8a47cb5b81a45a01490ba04e1ceb89e4661c33e6e"
+          "sha256": "51b1cdaab8ff062e1c96748a4bff2cba7349cad109f0db205f12d227d10974ae"
         }
       ],
       "scenario": "UserDashboardStats 按平台拆分 > 配置了限额但没有用量的平台也产生卡片，并渲染配额区",
@@ -108670,13 +108670,13 @@
       "source": {
         "caseId": "c63c61b316d54145458e",
         "file": "frontend/src/components/user/dashboard/__tests__/UserDashboardStats.spec.ts",
-        "sha256": "ba80b2908eeffde2448c672cebcf5f4058de65265847be149026ee09ecaff8da"
+        "sha256": "ea816eb5e97a0bd2319fce88cbe85c18086ed1aad562277e8a5e655328cd31c9"
       },
       "targets": [
         {
           "caseId": "ff624c3e1df7934a0ef7",
           "file": "frontend-react/src/components/user/dashboard/__tests__/UserDashboardStats.parity.spec.tsx",
-          "sha256": "26099c710f4aa03d3b4009b8a47cb5b81a45a01490ba04e1ceb89e4661c33e6e"
+          "sha256": "51b1cdaab8ff062e1c96748a4bff2cba7349cad109f0db205f12d227d10974ae"
         }
       ],
       "scenario": "UserDashboardStats 按平台拆分 > 同一平台既有用量又有限额只产生一张卡片",
@@ -108691,13 +108691,13 @@
       "source": {
         "caseId": "b7702b336e8f13f668cc",
         "file": "frontend/src/components/user/dashboard/__tests__/UserDashboardStats.spec.ts",
-        "sha256": "ba80b2908eeffde2448c672cebcf5f4058de65265847be149026ee09ecaff8da"
+        "sha256": "ea816eb5e97a0bd2319fce88cbe85c18086ed1aad562277e8a5e655328cd31c9"
       },
       "targets": [
         {
           "caseId": "fa37d6afad195b787394",
           "file": "frontend-react/src/components/user/dashboard/__tests__/UserDashboardStats.parity.spec.tsx",
-          "sha256": "26099c710f4aa03d3b4009b8a47cb5b81a45a01490ba04e1ceb89e4661c33e6e"
+          "sha256": "51b1cdaab8ff062e1c96748a4bff2cba7349cad109f0db205f12d227d10974ae"
         }
       ],
       "scenario": "UserDashboardStats 按平台拆分 > 限额为 0 的平台视为已配置，渲染禁用态",
@@ -108712,13 +108712,13 @@
       "source": {
         "caseId": "b40d080f69dfa8bd1dbb",
         "file": "frontend/src/components/user/dashboard/__tests__/UserDashboardStats.spec.ts",
-        "sha256": "ba80b2908eeffde2448c672cebcf5f4058de65265847be149026ee09ecaff8da"
+        "sha256": "ea816eb5e97a0bd2319fce88cbe85c18086ed1aad562277e8a5e655328cd31c9"
       },
       "targets": [
         {
           "caseId": "92666ac42997deb511d6",
           "file": "frontend-react/src/components/user/dashboard/__tests__/UserDashboardStats.parity.spec.tsx",
-          "sha256": "26099c710f4aa03d3b4009b8a47cb5b81a45a01490ba04e1ceb89e4661c33e6e"
+          "sha256": "51b1cdaab8ff062e1c96748a4bff2cba7349cad109f0db205f12d227d10974ae"
         }
       ],
       "scenario": "UserDashboardStats 按平台拆分 > 总值大于各平台之和时追加\"其他\"卡片，且不计入平台计数",
@@ -108733,13 +108733,13 @@
       "source": {
         "caseId": "c13270a23df04a64858d",
         "file": "frontend/src/components/user/dashboard/__tests__/UserDashboardStats.spec.ts",
-        "sha256": "ba80b2908eeffde2448c672cebcf5f4058de65265847be149026ee09ecaff8da"
+        "sha256": "ea816eb5e97a0bd2319fce88cbe85c18086ed1aad562277e8a5e655328cd31c9"
       },
       "targets": [
         {
           "caseId": "c852b04f4f953b75d5de",
           "file": "frontend-react/src/components/user/dashboard/__tests__/UserDashboardStats.parity.spec.tsx",
-          "sha256": "26099c710f4aa03d3b4009b8a47cb5b81a45a01490ba04e1ceb89e4661c33e6e"
+          "sha256": "51b1cdaab8ff062e1c96748a4bff2cba7349cad109f0db205f12d227d10974ae"
         }
       ],
       "scenario": "UserDashboardStats 按平台拆分 > 简易模式不渲染整块",
@@ -108754,13 +108754,13 @@
       "source": {
         "caseId": "7526fcdf0cea6022772f",
         "file": "frontend/src/components/user/dashboard/__tests__/UserDashboardStats.spec.ts",
-        "sha256": "ba80b2908eeffde2448c672cebcf5f4058de65265847be149026ee09ecaff8da"
+        "sha256": "ea816eb5e97a0bd2319fce88cbe85c18086ed1aad562277e8a5e655328cd31c9"
       },
       "targets": [
         {
           "caseId": "b5d27f2178a1a6e0dbe6",
           "file": "frontend-react/src/components/user/dashboard/__tests__/UserDashboardStats.parity.spec.tsx",
-          "sha256": "26099c710f4aa03d3b4009b8a47cb5b81a45a01490ba04e1ceb89e4661c33e6e"
+          "sha256": "51b1cdaab8ff062e1c96748a4bff2cba7349cad109f0db205f12d227d10974ae"
         }
       ],
       "scenario": "UserDashboardStats 按平台拆分 > 固定顺序之外的平台也产生卡片，并排在固定顺序之后",
@@ -114752,13 +114752,13 @@
       "source": {
         "caseId": "6ae1baf9829591954de1",
         "file": "frontend/src/components/user/profile/__tests__/ProfileInfoCard.spec.ts",
-        "sha256": "c98440b95cec6d7b55e01247b67aba3252509566bc8573b8d5414d85a4a74c07"
+        "sha256": "40e850e805a50e7f2a9536f89eeb4a4e8d48fd5b651e0ea73c78abe7020c36ff"
       },
       "targets": [
         {
           "caseId": "45cd05d18d0587a610a3",
           "file": "frontend-react/src/components/user/profile/__tests__/ProfileInfoCard.test.tsx",
-          "sha256": "ace80d8e1ba8e3eb3eacbd37b26eb5c90d0e7da57fc38cca2a6cc59d79b6f791"
+          "sha256": "b90ed5645cbd2b2eb6723d5b1fc4f9083224cc799c4cdf886f3a7ca4aa7f9431"
         }
       ],
       "scenario": "ProfileInfoCard > renders basic account information inside the new overview shell",
@@ -114773,13 +114773,13 @@
       "source": {
         "caseId": "ca5e783dfe8aacf19312",
         "file": "frontend/src/components/user/profile/__tests__/ProfileInfoCard.spec.ts",
-        "sha256": "c98440b95cec6d7b55e01247b67aba3252509566bc8573b8d5414d85a4a74c07"
+        "sha256": "40e850e805a50e7f2a9536f89eeb4a4e8d48fd5b651e0ea73c78abe7020c36ff"
       },
       "targets": [
         {
           "caseId": "5bcacd1f18a4ac060db5",
           "file": "frontend-react/src/components/user/profile/__tests__/ProfileInfoCard.test.tsx",
-          "sha256": "ace80d8e1ba8e3eb3eacbd37b26eb5c90d0e7da57fc38cca2a6cc59d79b6f791"
+          "sha256": "b90ed5645cbd2b2eb6723d5b1fc4f9083224cc799c4cdf886f3a7ca4aa7f9431"
         }
       ],
       "scenario": "ProfileInfoCard > renders third-party source hints from profile sources",
@@ -114794,13 +114794,13 @@
       "source": {
         "caseId": "a920ceff56aab73c3177",
         "file": "frontend/src/components/user/profile/__tests__/ProfileInfoCard.spec.ts",
-        "sha256": "c98440b95cec6d7b55e01247b67aba3252509566bc8573b8d5414d85a4a74c07"
+        "sha256": "40e850e805a50e7f2a9536f89eeb4a4e8d48fd5b651e0ea73c78abe7020c36ff"
       },
       "targets": [
         {
           "caseId": "76980be00d4d5568169e",
           "file": "frontend-react/src/components/user/profile/__tests__/ProfileInfoCard.test.tsx",
-          "sha256": "ace80d8e1ba8e3eb3eacbd37b26eb5c90d0e7da57fc38cca2a6cc59d79b6f791"
+          "sha256": "b90ed5645cbd2b2eb6723d5b1fc4f9083224cc799c4cdf886f3a7ca4aa7f9431"
         }
       ],
       "scenario": "ProfileInfoCard > uses the configured OIDC provider name in source hints",
@@ -114815,13 +114815,13 @@
       "source": {
         "caseId": "a556418c6e6249ff3d4f",
         "file": "frontend/src/components/user/profile/__tests__/ProfileInfoCard.spec.ts",
-        "sha256": "c98440b95cec6d7b55e01247b67aba3252509566bc8573b8d5414d85a4a74c07"
+        "sha256": "40e850e805a50e7f2a9536f89eeb4a4e8d48fd5b651e0ea73c78abe7020c36ff"
       },
       "targets": [
         {
           "caseId": "0d6fc24274e7d98559b8",
           "file": "frontend-react/src/components/user/profile/__tests__/ProfileInfoCard.test.tsx",
-          "sha256": "ace80d8e1ba8e3eb3eacbd37b26eb5c90d0e7da57fc38cca2a6cc59d79b6f791"
+          "sha256": "b90ed5645cbd2b2eb6723d5b1fc4f9083224cc799c4cdf886f3a7ca4aa7f9431"
         }
       ],
       "scenario": "ProfileInfoCard > renders the approved overview hero and two-column content shell",
@@ -117730,7 +117730,7 @@
       "source": {
         "caseId": "059f3e36aa590c1a6d04",
         "file": "frontend/src/views/user/__tests__/RedeemView.spec.ts",
-        "sha256": "dc9a8720a43af11a34366f7a0e0e5b80ed3daf455d5bca34733fc6dc78cba014"
+        "sha256": "1e7c30400a4fd7e1c8d74e7ead71b960e99e5e2911d0cbc5df20adab4c3d50d5"
       },
       "targets": [
         {
@@ -117752,7 +117752,7 @@
       "source": {
         "caseId": "ab1a455d895cc9795e90",
         "file": "frontend/src/views/user/__tests__/RedeemView.spec.ts",
-        "sha256": "dc9a8720a43af11a34366f7a0e0e5b80ed3daf455d5bca34733fc6dc78cba014"
+        "sha256": "1e7c30400a4fd7e1c8d74e7ead71b960e99e5e2911d0cbc5df20adab4c3d50d5"
       },
       "targets": [
         {
@@ -117774,7 +117774,7 @@
       "source": {
         "caseId": "978fc14494f0c3c71055",
         "file": "frontend/src/views/user/__tests__/RedeemView.spec.ts",
-        "sha256": "dc9a8720a43af11a34366f7a0e0e5b80ed3daf455d5bca34733fc6dc78cba014"
+        "sha256": "1e7c30400a4fd7e1c8d74e7ead71b960e99e5e2911d0cbc5df20adab4c3d50d5"
       },
       "targets": [
         {
@@ -117796,7 +117796,7 @@
       "source": {
         "caseId": "a1b7dc2f5e56914ba2da",
         "file": "frontend/src/views/user/__tests__/RedeemView.spec.ts",
-        "sha256": "dc9a8720a43af11a34366f7a0e0e5b80ed3daf455d5bca34733fc6dc78cba014"
+        "sha256": "1e7c30400a4fd7e1c8d74e7ead71b960e99e5e2911d0cbc5df20adab4c3d50d5"
       },
       "targets": [
         {
@@ -117818,7 +117818,7 @@
       "source": {
         "caseId": "3753719bfacc263ccc97",
         "file": "frontend/src/views/user/__tests__/RedeemView.spec.ts",
-        "sha256": "dc9a8720a43af11a34366f7a0e0e5b80ed3daf455d5bca34733fc6dc78cba014"
+        "sha256": "1e7c30400a4fd7e1c8d74e7ead71b960e99e5e2911d0cbc5df20adab4c3d50d5"
       },
       "targets": [
         {
@@ -117840,7 +117840,7 @@
       "source": {
         "caseId": "9fd9a901a6cfb562acd7",
         "file": "frontend/src/views/user/__tests__/RedeemView.spec.ts",
-        "sha256": "dc9a8720a43af11a34366f7a0e0e5b80ed3daf455d5bca34733fc6dc78cba014"
+        "sha256": "1e7c30400a4fd7e1c8d74e7ead71b960e99e5e2911d0cbc5df20adab4c3d50d5"
       },
       "targets": [
         {
@@ -117862,7 +117862,7 @@
       "source": {
         "caseId": "385b12ee270c839ec7f6",
         "file": "frontend/src/views/user/__tests__/RedeemView.spec.ts",
-        "sha256": "dc9a8720a43af11a34366f7a0e0e5b80ed3daf455d5bca34733fc6dc78cba014"
+        "sha256": "1e7c30400a4fd7e1c8d74e7ead71b960e99e5e2911d0cbc5df20adab4c3d50d5"
       },
       "targets": [
         {
@@ -117884,7 +117884,7 @@
       "source": {
         "caseId": "d357af1b07755b0f7ae9",
         "file": "frontend/src/views/user/__tests__/RedeemView.spec.ts",
-        "sha256": "dc9a8720a43af11a34366f7a0e0e5b80ed3daf455d5bca34733fc6dc78cba014"
+        "sha256": "1e7c30400a4fd7e1c8d74e7ead71b960e99e5e2911d0cbc5df20adab4c3d50d5"
       },
       "targets": [
         {
@@ -117906,7 +117906,7 @@
       "source": {
         "caseId": "1a42b66f42aa91b604d2",
         "file": "frontend/src/views/user/__tests__/RedeemView.spec.ts",
-        "sha256": "dc9a8720a43af11a34366f7a0e0e5b80ed3daf455d5bca34733fc6dc78cba014"
+        "sha256": "1e7c30400a4fd7e1c8d74e7ead71b960e99e5e2911d0cbc5df20adab4c3d50d5"
       },
       "targets": [
         {
@@ -117928,7 +117928,7 @@
       "source": {
         "caseId": "93b8ea20bca57022a90e",
         "file": "frontend/src/views/user/__tests__/RedeemView.spec.ts",
-        "sha256": "dc9a8720a43af11a34366f7a0e0e5b80ed3daf455d5bca34733fc6dc78cba014"
+        "sha256": "1e7c30400a4fd7e1c8d74e7ead71b960e99e5e2911d0cbc5df20adab4c3d50d5"
       },
       "targets": [
         {
@@ -137216,7 +137216,7 @@
         {
           "caseId": "08f6f0fcb9d4566860cf",
           "file": "frontend-react/src/features/user/__tests__/RedeemPage.coverage.test.tsx",
-          "sha256": "985d3988130f5d564e5a53affd771667151272615b7e6513769108761fe832ee"
+          "sha256": "3cf41fb865bc2a632f650f9b0ee8d77c674f1038f2aa7a18a82ce67dd27de46a"
         }
       ],
       "scenario": "RedeemPage coverage > renders group balances, grants, contact guidance and every history entry type with pagination",
@@ -137232,7 +137232,7 @@
         {
           "caseId": "fd3687a529f6fe2f2a7a",
           "file": "frontend-react/src/features/user/__tests__/RedeemPage.coverage.test.tsx",
-          "sha256": "985d3988130f5d564e5a53affd771667151272615b7e6513769108761fe832ee"
+          "sha256": "3cf41fb865bc2a632f650f9b0ee8d77c674f1038f2aa7a18a82ce67dd27de46a"
         }
       ],
       "scenario": "RedeemPage coverage > renders group-balance, subscription and concurrency success details and warns when refresh fails",
@@ -137248,7 +137248,7 @@
         {
           "caseId": "da684bc28ce1e028b888",
           "file": "frontend-react/src/features/user/__tests__/RedeemPage.coverage.test.tsx",
-          "sha256": "985d3988130f5d564e5a53affd771667151272615b7e6513769108761fe832ee"
+          "sha256": "3cf41fb865bc2a632f650f9b0ee8d77c674f1038f2aa7a18a82ce67dd27de46a"
         }
       ],
       "scenario": "RedeemPage coverage > guards empty submissions, reports server failures and history load failures",
@@ -139955,7 +139955,7 @@
         {
           "caseId": "bf4fe625801ba9c017a3",
           "file": "frontend-react/src/components/user/profile/__tests__/ProfileInfoCard.test.tsx",
-          "sha256": "ace80d8e1ba8e3eb3eacbd37b26eb5c90d0e7da57fc38cca2a6cc59d79b6f791"
+          "sha256": "b90ed5645cbd2b2eb6723d5b1fc4f9083224cc799c4cdf886f3a7ca4aa7f9431"
         }
       ],
       "scenario": "ProfileInfoCard > does not display synthetic oauth-only emails as a real bound email",
@@ -139971,7 +139971,7 @@
         {
           "caseId": "6272bb4cef0096a25f80",
           "file": "frontend-react/src/components/user/profile/__tests__/ProfileInfoCard.test.tsx",
-          "sha256": "ace80d8e1ba8e3eb3eacbd37b26eb5c90d0e7da57fc38cca2a6cc59d79b6f791"
+          "sha256": "b90ed5645cbd2b2eb6723d5b1fc4f9083224cc799c4cdf886f3a7ca4aa7f9431"
         }
       ],
       "scenario": "ProfileInfoCard > does not display synthetic oauth-only emails when legacy identity bindings mark email unbound",
@@ -140051,7 +140051,7 @@
         {
           "caseId": "ca90fbee1db5660e948b",
           "file": "frontend-react/src/components/user/dashboard/__tests__/UserDashboardStats.parity.spec.tsx",
-          "sha256": "26099c710f4aa03d3b4009b8a47cb5b81a45a01490ba04e1ceb89e4661c33e6e"
+          "sha256": "51b1cdaab8ff062e1c96748a4bff2cba7349cad109f0db205f12d227d10974ae"
         }
       ],
       "scenario": "UserDashboardStats platform parity > renders no platform block without usage or configured limits",
@@ -149607,7 +149607,7 @@
         {
           "caseId": "eab47728d505b40dc6bb",
           "file": "frontend-react/src/features/user/__tests__/RedeemPage.test.tsx",
-          "sha256": "3f73e9289d5ec9a37714cf64e2dd79b9d6fb5d01ab130ac2730001f9e68a2bbd"
+          "sha256": "ec9b846308e5c5d020198b16c3380fe0121df6cab2b94a6f3f918ad518513fdf"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -152646,13 +152646,13 @@
       "source": {
         "caseId": "d40eb0cfd073f966afaf",
         "file": "frontend/src/components/user/dashboard/__tests__/UserDashboardStats.spec.ts",
-        "sha256": "ba80b2908eeffde2448c672cebcf5f4058de65265847be149026ee09ecaff8da"
+        "sha256": "ea816eb5e97a0bd2319fce88cbe85c18086ed1aad562277e8a5e655328cd31c9"
       },
       "targets": [
         {
           "caseId": "ea798f02d5be5224f695",
           "file": "frontend-react/src/components/user/dashboard/__tests__/UserDashboardStats.parity.spec.tsx",
-          "sha256": "26099c710f4aa03d3b4009b8a47cb5b81a45a01490ba04e1ceb89e4661c33e6e"
+          "sha256": "51b1cdaab8ff062e1c96748a4bff2cba7349cad109f0db205f12d227d10974ae"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -154263,13 +154263,13 @@
       "source": {
         "caseId": "38e5516850b96d9a4b74",
         "file": "frontend/src/components/user/profile/__tests__/ProfileInfoCard.spec.ts",
-        "sha256": "c98440b95cec6d7b55e01247b67aba3252509566bc8573b8d5414d85a4a74c07"
+        "sha256": "40e850e805a50e7f2a9536f89eeb4a4e8d48fd5b651e0ea73c78abe7020c36ff"
       },
       "targets": [
         {
           "caseId": "45cd05d18d0587a610a3",
           "file": "frontend-react/src/components/user/profile/__tests__/ProfileInfoCard.test.tsx",
-          "sha256": "ace80d8e1ba8e3eb3eacbd37b26eb5c90d0e7da57fc38cca2a6cc59d79b6f791"
+          "sha256": "b90ed5645cbd2b2eb6723d5b1fc4f9083224cc799c4cdf886f3a7ca4aa7f9431"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -154284,13 +154284,13 @@
       "source": {
         "caseId": "cc8eec65242888df4db9",
         "file": "frontend/src/components/user/profile/__tests__/ProfileInfoCard.spec.ts",
-        "sha256": "c98440b95cec6d7b55e01247b67aba3252509566bc8573b8d5414d85a4a74c07"
+        "sha256": "40e850e805a50e7f2a9536f89eeb4a4e8d48fd5b651e0ea73c78abe7020c36ff"
       },
       "targets": [
         {
           "caseId": "45cd05d18d0587a610a3",
           "file": "frontend-react/src/components/user/profile/__tests__/ProfileInfoCard.test.tsx",
-          "sha256": "ace80d8e1ba8e3eb3eacbd37b26eb5c90d0e7da57fc38cca2a6cc59d79b6f791"
+          "sha256": "b90ed5645cbd2b2eb6723d5b1fc4f9083224cc799c4cdf886f3a7ca4aa7f9431"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -157650,7 +157650,7 @@
         {
           "caseId": "ea798f02d5be5224f695",
           "file": "frontend-react/src/components/user/dashboard/__tests__/UserDashboardStats.parity.spec.tsx",
-          "sha256": "26099c710f4aa03d3b4009b8a47cb5b81a45a01490ba04e1ceb89e4661c33e6e"
+          "sha256": "51b1cdaab8ff062e1c96748a4bff2cba7349cad109f0db205f12d227d10974ae"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -158731,13 +158731,13 @@
       "source": {
         "caseId": "b5828ce55c9659a9b290",
         "file": "frontend/src/components/user/profile/__tests__/ProfileInfoCard.spec.ts",
-        "sha256": "c98440b95cec6d7b55e01247b67aba3252509566bc8573b8d5414d85a4a74c07"
+        "sha256": "40e850e805a50e7f2a9536f89eeb4a4e8d48fd5b651e0ea73c78abe7020c36ff"
       },
       "targets": [
         {
           "caseId": "f3440a734ce658397572",
           "file": "frontend-react/src/components/user/profile/__tests__/ProfileInfoCard.test.tsx",
-          "sha256": "ace80d8e1ba8e3eb3eacbd37b26eb5c90d0e7da57fc38cca2a6cc59d79b6f791"
+          "sha256": "b90ed5645cbd2b2eb6723d5b1fc4f9083224cc799c4cdf886f3a7ca4aa7f9431"
         }
       ],
       "scenario": "ProfileInfoCard > shows group-scoped balances with each batch expiry in the overview hero",
@@ -158752,13 +158752,13 @@
       "source": {
         "caseId": "1a9bd753a97bd3dd4dcb",
         "file": "frontend/src/components/user/dashboard/__tests__/UserDashboardStats.spec.ts",
-        "sha256": "ba80b2908eeffde2448c672cebcf5f4058de65265847be149026ee09ecaff8da"
+        "sha256": "ea816eb5e97a0bd2319fce88cbe85c18086ed1aad562277e8a5e655328cd31c9"
       },
       "targets": [
         {
           "caseId": "dc1888ccb73f1b39c407",
           "file": "frontend-react/src/components/user/dashboard/__tests__/UserDashboardStats.parity.spec.tsx",
-          "sha256": "26099c710f4aa03d3b4009b8a47cb5b81a45a01490ba04e1ceb89e4661c33e6e"
+          "sha256": "51b1cdaab8ff062e1c96748a4bff2cba7349cad109f0db205f12d227d10974ae"
         }
       ],
       "scenario": "UserDashboardStats > renders group balances in the overview section only",
@@ -158815,13 +158815,13 @@
       "source": {
         "caseId": "e5ce9e9f3f36d9bfa9ae",
         "file": "frontend/src/views/user/__tests__/RedeemView.spec.ts",
-        "sha256": "dc9a8720a43af11a34366f7a0e0e5b80ed3daf455d5bca34733fc6dc78cba014"
+        "sha256": "1e7c30400a4fd7e1c8d74e7ead71b960e99e5e2911d0cbc5df20adab4c3d50d5"
       },
       "targets": [
         {
           "caseId": "4319626330a91933aa2f",
           "file": "frontend-react/src/features/user/__tests__/RedeemPage.test.tsx",
-          "sha256": "3f73e9289d5ec9a37714cf64e2dd79b9d6fb5d01ab130ac2730001f9e68a2bbd"
+          "sha256": "ec9b846308e5c5d020198b16c3380fe0121df6cab2b94a6f3f918ad518513fdf"
         }
       ],
       "scenario": "RedeemView > renders group balances with permanent and expiring batches",
