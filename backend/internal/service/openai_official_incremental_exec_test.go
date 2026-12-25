@@ -108,9 +108,9 @@ func TestResponsesLiteOfficialIncrementalExecForward(t *testing.T) {
 				require.Equal(t, metadata.Get("thread_id").String(), gjson.Get(turn.String(), "parent_thread_id").String())
 				require.Equal(t, "9007199254740993", gjson.Get(turn.String(), "opaque").Raw)
 				require.Equal(t, "true", upstream.lastReq.Header.Get(responsesLiteHeader))
-				require.Equal(t, "codex_cli_rs/0.177.4 (Ubuntu 24.04; x86_64) xterm-256color", upstream.lastReq.Header.Get("User-Agent"))
+				require.Equal(t, "codex_cli_rs/0.180.0 (Ubuntu 24.04; x86_64) xterm-256color", upstream.lastReq.Header.Get("User-Agent"))
 				require.Equal(t, "codex_cli_rs", upstream.lastReq.Header.Get("Originator"))
-				require.Equal(t, "0.177.4", upstream.lastReq.Header.Get("Version"))
+				require.Equal(t, "0.180.0", upstream.lastReq.Header.Get("Version"))
 				require.Contains(t, rec.Body.String(), "resp_incremental")
 			})
 		}

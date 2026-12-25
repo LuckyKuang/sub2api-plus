@@ -20,7 +20,7 @@ import (
 // codexBaselinePath is the captured preface of the official Codex CLI client.
 // The fork must reproduce it exactly; the file is the single source of truth
 // for the expected SETTINGS sequence and connection window.
-const codexBaselinePath = "../pkg/tlsfingerprint/testdata/codex-0.177.4-tls-baseline.json"
+const codexBaselinePath = "../pkg/tlsfingerprint/testdata/codex-0.180.0-tls-baseline.json"
 
 type codexBaseline struct {
 	Version string `json:"version"`
@@ -213,7 +213,7 @@ func TestCodexClientPseudoHeaderOrderMatchesBaseline(t *testing.T) {
 		t.Fatalf("build request: %v", err)
 	}
 	req.Header.Set("content-type", "application/json")
-	req.Header.Set("user-agent", "codex_cli_rs/0.177.4")
+	req.Header.Set("user-agent", "codex_cli_rs/0.180.0")
 
 	go func() {
 		// The peer never sends a response; the client is closed by cleanup.

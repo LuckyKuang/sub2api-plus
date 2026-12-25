@@ -26,7 +26,7 @@ type headerOrderBaseline struct {
 
 func loadCapturedHeaderOrder(t *testing.T) []string {
 	t.Helper()
-	raw, err := os.ReadFile("../pkg/tlsfingerprint/testdata/codex-0.177.4-tls-baseline.json")
+	raw, err := os.ReadFile("../pkg/tlsfingerprint/testdata/codex-0.180.0-tls-baseline.json")
 	if err != nil {
 		t.Fatalf("read baseline: %v", err)
 	}
@@ -194,7 +194,7 @@ func TestCodexRequestHeaderOrderPutsUnknownHeadersLast(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build request: %v", err)
 	}
-	req.Header.Set("user-agent", "codex_cli_rs/0.177.4")
+	req.Header.Set("user-agent", "codex_cli_rs/0.180.0")
 	req.Header.Set("authorization", "Bearer capture")
 	req.Header.Set("zzz-unknown", "1")
 	req.Header.Set("aaa-unknown", "1")
@@ -219,7 +219,7 @@ func TestCodexRequestHeaderOrderWithoutTableStaysDeterministic(t *testing.T) {
 		if err != nil {
 			t.Fatalf("build request: %v", err)
 		}
-		req.Header.Set("user-agent", "codex_cli_rs/0.177.4")
+		req.Header.Set("user-agent", "codex_cli_rs/0.180.0")
 		req.Header.Set("authorization", "Bearer capture")
 		req.Header.Set("x-zulu", "1")
 		req.Header.Set("x-alpha", "1")

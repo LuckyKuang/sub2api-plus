@@ -31,11 +31,11 @@ class CodexCaptureTests(unittest.TestCase):
             binary = Path(tmp) / "codex"
             baseline = Path(tmp) / "previous.json"
             baseline.write_text("unchanged", encoding="utf-8")
-            for reported in ("0.177.3", "0.177.4-alpha.1", "0.177.40"):
+            for reported in ("0.179.0", "0.180.0-alpha.1", "0.180.00"):
                 with self.subTest(reported=reported):
                     binary.write_text(f"#!/bin/sh\necho codex-cli {reported}\n", encoding="utf-8")
                     binary.chmod(0o700)
-                    args = ["capture", "--binary", str(binary), "--out", str(baseline), "--version", "0.177.4"]
+                    args = ["capture", "--binary", str(binary), "--out", str(baseline), "--version", "0.180.0"]
                     with patch("sys.argv", args), patch.object(capture, "make_material", side_effect=AssertionError), redirect_stderr(io.StringIO()):
                         self.assertEqual(2, capture.main())
                     self.assertEqual("unchanged", baseline.read_text(encoding="utf-8"))
@@ -52,6 +52,7 @@ class CodexIdentityGuardTests(unittest.TestCase):
             Path("backend/internal/service/openai_gateway_service.go"),
             Path("backend/internal/codexcli/manifest.go"),
             Path("frontend/src/api/codex.ts"),
+            Path("frontend-react/src/api/codex.ts"),
             Path("backend/internal/service/account_header_override_test.go"),
             Path("frontend/src/components/account/credentialsBuilder.ts"),
             Path("docs/protocols/CODEX_CLIENT_PROFILES.md"),
@@ -76,14 +77,15 @@ class CodexIdentityGuardTests(unittest.TestCase):
         # pinned runtime and browser catalog. Restoring the old runtime version
         # alone must fail even when the outbound declarations remain coherent.
         for filename, pattern in (
-            ("backend/internal/codexcli/manifest.go", 'const targetVersion = "0.177.4"'),
-            ("frontend/src/api/codex.ts", "const DEFAULT_CODEX_CLIENT_VERSION = '0.177.4'"),
+            ("backend/internal/codexcli/manifest.go", 'const targetVersion = "0.180.0"'),
+            ("frontend/src/api/codex.ts", "const DEFAULT_CODEX_CLIENT_VERSION = '0.180.0'"),
+            ("frontend-react/src/api/codex.ts", "const DEFAULT_CODEX_CLIENT_VERSION = '0.180.0'"),
         ):
             with self.subTest(path=filename):
                 target = self.root / filename
                 original = target.read_text(encoding="utf-8")
                 self.assertIn(pattern, original)
-                target.write_text(original.replace(pattern, pattern.replace("0.177.4", "0.165.0"), 1), encoding="utf-8")
+                target.write_text(original.replace(pattern, pattern.replace("0.180.0", "0.165.0"), 1), encoding="utf-8")
                 try:
                     result, errors = self.check()
                     self.assertEqual(1, result, errors)
@@ -153,7 +155,7 @@ class CodexIdentityGuardTests(unittest.TestCase):
         for boundary in (
             "ctx = withRequestCredentialOwner(ctx, account, token)",
             "requestCredentialOwner(ctx, account)",
-            "s.applyOpenAIOutboundIdentity(ctx, owner, headers, true)",
+            "identity := s.applyOpenAIOutboundIdentity(ctx, owner, headers, true)",
             '"http_headers": trustedHeaders',
         ):
             with self.subTest(boundary=boundary):

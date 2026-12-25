@@ -77,7 +77,7 @@ func TestOfficialOpenAIProbeRejectsCodexIdentityCandidatesAtomically(t *testing.
 	upstream := &queuedHTTPUpstream{responses: []*http.Response{newJSONResponse(http.StatusOK, successfulResponsesProbeSSE)}}
 	svc := &AccountTestService{settingService: openAIProbeNativeSettings(), httpUpstream: upstream, cfg: codexTransportTestConfig()}
 	account := &Account{ID: 302, Platform: PlatformOpenAI, Type: AccountTypeAPIKey, Concurrency: 1,
-		Credentials: map[string]any{"api_key": "sk-probe", "base_url": "https://api.openai.com/v1", "user_agent": "codex_cli_rs/0.177.4 (Ubuntu 24.04; x86_64) xterm-256color"},
+		Credentials: map[string]any{"api_key": "sk-probe", "base_url": "https://api.openai.com/v1", "user_agent": "codex_cli_rs/0.180.0 (Ubuntu 24.04; x86_64) xterm-256color"},
 		Extra:       map[string]any{"openai_responses_supported": true},
 	}
 	require.NoError(t, svc.testOpenAIAccountConnection(c, account, "gpt-5.4", "", ""))
@@ -90,7 +90,7 @@ func TestOfficialOpenAIChatProbeRejectsCodexIdentity(t *testing.T) {
 	upstream := &queuedHTTPUpstream{responses: []*http.Response{newJSONResponse(http.StatusOK, "data: {\"id\":\"chatcmpl_probe\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-5.4\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"ok\"},\"finish_reason\":null}]}\n\ndata: [DONE]\n\n")}}
 	svc := &AccountTestService{settingService: openAIProbeNativeSettings(), httpUpstream: upstream, cfg: codexTransportTestConfig()}
 	account := &Account{ID: 302, Platform: PlatformOpenAI, Type: AccountTypeAPIKey, Concurrency: 1,
-		Credentials: map[string]any{"api_key": "sk-probe", "base_url": "https://api.openai.com/v1", "user_agent": "codex_cli_rs/0.177.4 (Ubuntu 24.04; x86_64) xterm-256color"},
+		Credentials: map[string]any{"api_key": "sk-probe", "base_url": "https://api.openai.com/v1", "user_agent": "codex_cli_rs/0.180.0 (Ubuntu 24.04; x86_64) xterm-256color"},
 		Extra:       map[string]any{"openai_responses_supported": false},
 	}
 	require.NoError(t, svc.testOpenAIAccountConnection(c, account, "gpt-5.4", "", ""))

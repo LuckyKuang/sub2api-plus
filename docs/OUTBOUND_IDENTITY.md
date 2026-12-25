@@ -10,7 +10,7 @@ The optional [managed CLI mode](CODEX_CLI.md) uses the fixed official
 `responses-api-proxy` for existing gateway traffic only when both the global
 bridge environment and credential-owning account switches are enabled. It also
 retains the distinct `POST /v1/codex-cli/responses` agent task route. Both modes
-require global permission. Its pinned executable version is `0.177.4`; installing
+require global permission. Its pinned executable version is `0.180.0`; installing
 it never automatically enables a transport or updates Codex identity declarations.
 Runtime installation and wire identity are
 separate checks. A system CLI can execute only after both its exact version and
@@ -21,10 +21,26 @@ Bridge and task execution resolve the same credential-owning account identity as
 gateway forwarding: valid `credentials.user_agent` → valid global
 `openai_codex_user_agent` → compiled default. Invalid/empty candidates fall
 through only to the next source. The exact default remains
-`codex_cli_rs/0.177.4 (Ubuntu 24.04; x86_64) xterm-256color`, with
-`Originator: codex_cli_rs` and `Version: 0.177.4`. Running an official binary
+`codex_cli_rs/0.180.0 (Ubuntu 24.04; x86_64) xterm-256color`, with
+`Originator: codex_cli_rs` and `Version: 0.180.0`. Running an official binary
 does not authorize its ambient OS, architecture, terminal or default headers
 to replace the selected identity.
+
+For native Codex Responses bodies, an existing `client_metadata.originator`
+is synchronized to the same trusted Originator snapshot on HTTP and WS,
+including passthrough, prewarm, protocol conversion and failover; an absent
+value is not synthesized. Conditional internal sampling metadata
+(`client_metadata["x-codex-turn-metadata"]` with `sampling_request_id` and
+`predecessor_response_ids`) is preserved as opaque data, including unknown
+siblings, large integers, empty-array versus absent distinctions and the
+client-side 8096-byte trim order. The WS-only top-level virtual key
+`client_metadata.ws_request_header_oai_client_session` is preserved only on a
+real, non-prewarm turn to a trusted official OpenAI TLS target on port 443
+without userinfo or an explicit Host override, bounded to 128 UTF-8 bytes; it
+is never promoted to a real header, used for auth or affinity, inherited across
+turns, or forwarded over HTTP/fallback paths. Managed tasks additionally bind
+`CODEX_INTERNAL_ORIGINATOR_OVERRIDE` to the same snapshot (see
+[CODEX_CLI.md](CODEX_CLI.md)).
 
 Transparent bridging receives the already prepared provider request and keeps
 its trusted User-Agent/Originator/Version triple, owner/workspace, target URL,
@@ -167,9 +183,9 @@ credential-owner metadata. Existing API-key explicit keys may see one cache
 miss when upgrading to this shared derivation; subsequent owner changes keep
 the key stable. Explicit OAuth sharing retains its authorized scope.
 The Codex source-priority matrix below is unchanged. Its manually reviewed
-compiled version is `0.177.4`; the client family and environment stay fixed.
+compiled version is `0.180.0`; the client family and environment stay fixed.
 The manual December 13 upgrade retains the account/global/default source matrix
-and administrator version pins. The compiled `0.177.4` identity is independently
+and administrator version pins. The compiled `0.180.0` identity is independently
 checked against every `minimal_client_version` in the pinned catalog; that check
 does not clamp a valid manual pin. Government endpoint selection for recognized
 native OpenAI API-key issuance prefixes and `X-OpenAI-Fedramp` comes from the
@@ -188,7 +204,7 @@ SDK versions do not update this baseline.
 
 | Preset | Exact default OS/architecture declarations |
 | --- | --- |
-| Codex | `codex_cli_rs/0.177.4 (Ubuntu 24.04; x86_64) xterm-256color` |
+| Codex | `codex_cli_rs/0.180.0 (Ubuntu 24.04; x86_64) xterm-256color` |
 | Claude | `X-Stainless-OS: Linux`, `X-Stainless-Arch: x64` |
 | Gemini | `GeminiCLI/0.1.5 (Linux; x64)` |
 | Grok | `grok-shell/1.0.100 (linux; x86_64)` |
@@ -1616,7 +1632,7 @@ The reviewed sources and selected releases are recorded in
 Only the four manually selected product defaults changed; all source-priority
 matrices, administrator version pins, OS/architecture/terminal declarations and
 locked SDK fingerprints retain their contracts. The managed CLI executable is
-pinned at `0.177.4`, matching the reviewed compiled default identity. Settings
+pinned at `0.180.0`, matching the reviewed compiled default identity. Settings
 can explicitly install or update this reviewed runtime; archive and native
 executable digests remain independently pinned. The version-consistency gate
 rejects a runtime or browser catalog that lags behind the compiled default.

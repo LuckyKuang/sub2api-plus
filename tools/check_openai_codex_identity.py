@@ -25,7 +25,7 @@ PATH_GUARDS = {
         "required": (
             ("ctx = withRequestCredentialOwner(ctx, account, token)", 1),
             ("requestCredentialOwner(ctx, account)", 1),
-            ("s.applyOpenAIOutboundIdentity(ctx, owner, headers, true)", 1),
+            ("identity := s.applyOpenAIOutboundIdentity(ctx, owner, headers, true)", 1),
             ('"http_headers": trustedHeaders', 1),
         ),
         "forbidden": ('headers.Set("User-Agent", codexCLIUserAgent)', 'os.Getenv("CODEX_USER_AGENT")'),
@@ -257,6 +257,7 @@ def main() -> int:
         for filename, pattern in (
             ("backend/internal/codexcli/manifest.go", r'const targetVersion = "([^"\n]+)"'),
             ("frontend/src/api/codex.ts", r"const DEFAULT_CODEX_CLIENT_VERSION = '([^'\n]+)'"),
+            ("frontend-react/src/api/codex.ts", r"const DEFAULT_CODEX_CLIENT_VERSION = '([^'\n]+)'"),
         ):
             match = re.search(pattern, (ROOT / filename).read_text(encoding="utf-8"))
             if match is None or match.group(1) != version:

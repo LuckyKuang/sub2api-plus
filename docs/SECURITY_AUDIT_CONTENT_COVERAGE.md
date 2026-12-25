@@ -1264,14 +1264,22 @@ empty input, and `TestOfficialCodexGIFBothRealAuditsPrecedeImageSideEffects`
 covers real moderation and Prompt Audit rejection on OAuth/API-key image
 requests before account reads, slots, billing, transport or task effects.
 
-The reviewed managed executable is now `0.177.4`, matching the compiled default
+The reviewed managed executable is now `0.180.0`, matching the compiled default
 outbound identity. Its unchanged `responses-api-proxy` source forwards the
 already-admitted body through the private nonce relay; installation/update
 cannot admit traffic, change credential owners, or bypass either audit engine.
 `tools/test_codex_cli_wire.py` exercises the actual official binary, including
 OAuth/API-key bridge transport, error output and interactive safety buffering.
 Native and bridged HTTP/WS ingress retain the existing original-content audit
-ordering and unknown-content pass-through contract.
+ordering and unknown-content pass-through contract. Codex 0.180.0 keeps
+`mcp_direct_call_mixed_output` off by default; when a mixed
+`function_call_output.output` array contains structured JSON, text and media,
+both engines extract the identified siblings without deduplicating, recursively
+rewriting or treating media, `encrypted_content` or unknown items themselves as
+violations. Conditional internal sampling metadata and the WS-only
+`ws_request_header_oai_client_session` key are opaque to both audits. A trailing
+`/responses` `compaction_trigger` input item is audited from the original
+payload and keeps the independent, non-estimated usage observation contract.
 
 ## Official v0.2.20 import
 

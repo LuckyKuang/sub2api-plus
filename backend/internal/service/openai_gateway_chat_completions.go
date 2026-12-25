@@ -455,7 +455,7 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 	if account.UsesOpenAICodexProtocol() {
 		// Metadata and fingerprints must use the owner of the acquired token.
 		// Prompt-cache identity was aligned independently above and is preserved.
-		responsesBody, _, err = mapCodexOutboundMetadata(ctx, c, account, responsesBody)
+		responsesBody, _, err = s.mapCodexOutboundMetadata(ctx, c, account, responsesBody)
 		if err != nil {
 			return nil, err
 		}

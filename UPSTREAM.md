@@ -40,9 +40,9 @@ and 8K image pricing are included with new migration
 code and the frozen-price accounting contract. Plus retains its canonical ingress
 audit before side effects, credential-owner identity and sticky-session rollback
 semantics, frozen prices, strict proxies, session isolation, upstream JSON/SSE
-contracts and release tooling. Plus keeps its manually pinned Codex
-`rust-v0.177.4` baseline and excludes upstream automatic Codex version
-synchronization. Deferred upstream clusters remain: process-level blue-green hot
+contracts and release tooling. Plus keeps its manually pinned Codex baseline,
+manually advanced to `rust-v0.180.0` after this import, and excludes upstream
+automatic Codex version synchronization. Deferred upstream clusters remain: process-level blue-green hot
 reload and `video_read` relay.
 
 ## Previous v0.2.30 baseline
@@ -70,7 +70,7 @@ custom in-band failure rules, per-turn WS compaction markers, final-account cach
 billing, quantized low-water notifications and transport-aware session binding.
 
 Plus retains the manually reviewed Codex `rust-v0.177.4` identity, managed CLI
-and catalog bytes; canonical ingress audit before side effects; strict
+and catalog bytes (advanced to `rust-v0.180.0` by a later manual review); canonical ingress audit before side effects; strict
 credential-owner proxy and identity snapshots; immediate external concurrency
 rejection; frozen prices; session isolation; Provider Files lifecycle; and Plus
 release tooling. Upstream automatic Codex version synchronization and the
@@ -89,9 +89,10 @@ compatibility, billing, payment reconciliation and administration changes.
 Migration 326 extends the platform constraints while retaining StepFun. The
 independent OpenAI review originally pinned the Codex catalog, managed CLI and
 compiled identity to [rust-v0.177.3](https://github.com/openai/codex/releases/tag/rust-v0.177.3).
-The subsequent [manual review](docs/OFFICIAL_AGENT_BASELINES.md) advances
-them to [rust-v0.177.4](https://github.com/openai/codex/releases/tag/rust-v0.177.4)
-without changing the imported application baseline.
+The subsequent [manual review](docs/OFFICIAL_AGENT_BASELINES.md) advanced them
+to [rust-v0.177.4](https://github.com/openai/codex/releases/tag/rust-v0.177.4)
+without changing the imported application baseline; a later manual review
+advances the Codex baseline to `rust-v0.180.0`.
 
 Plus retains immediate external concurrency rejection (including WS turns),
 full canonical prompt audit before side effects, credential-owner identity,
@@ -487,9 +488,9 @@ These identifiers describe the current source revision. The release mapping
 below records its publication status.
 
 ```text
-Git/GitHub: v0.2.32+custom.002
-Application: 0.2.32+custom.002
-GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.32-custom.002
+Git/GitHub: v0.2.32+custom.003
+Application: 0.2.32+custom.003
+GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.32-custom.003
 ```
 
 ## Release Mapping
@@ -593,6 +594,7 @@ GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.32-custom.002
 | `v0.2.30+custom.002` | `v0.2.30` | `bbdd6de93857a7c3c1a678488f9a963ba4406896` | published |
 | `v0.2.32+custom.001` | `v0.2.32` | `998890b2d8841464191cea06a297b27d39adb2f6` | published |
 | `v0.2.32+custom.002` | `v0.2.32` | `998890b2d8841464191cea06a297b27d39adb2f6` | published |
+| `v0.2.32+custom.003` | `v0.2.32` | `998890b2d8841464191cea06a297b27d39adb2f6` | planned |
 
 `v0.2.15+custom.003` records the integrated official main snapshot in the
 Official Commit column. Its tagged official baseline remains

@@ -2,7 +2,7 @@
 
 Sub2API Plus can install the reviewed official Codex CLI and bridge existing
 gateway traffic for credential-owning OpenAI ChatGPT OAuth and API Key accounts. The
-project pins CLI **0.177.4**, matching the compiled default outbound identity.
+project pins CLI **0.180.0**, matching the compiled default outbound identity.
 Each manual default identity upgrade must include reviewed runtime artifacts
 and wire regressions; the version-consistency gate rejects drift.
 Installation never resolves `latest`, upgrades a
@@ -65,7 +65,7 @@ because the run home is deleted when the task ends.
 The installer downloads only the embedded official release asset, checks its
 embedded SHA-256 digest and verifies the executable version. The retained
 release archive is part of later integrity verification. Files are stored
-under `${DATA_DIR:-./data}/codex/cli/versions/0.177.4/<GOOS>-<GOARCH>/`; the host's global
+under `${DATA_DIR:-./data}/codex/cli/versions/0.180.0/<GOOS>-<GOARCH>/`; the host's global
 `codex` installation is left in place.
 
 After the runtime is installed and verified, enable **Enable bridge environment**
@@ -197,6 +197,24 @@ Each execution supplies `-c project_root_markers=[]` so project discovery stops
 at the fresh private working directory. A trusted ancestor Git project's
 `.codex/config.toml` must not override the account's saved configuration or
 reactivate independent network features.
+
+Managed tasks run the fixed `exec --json --ephemeral --skip-git-repo-check -c
+project_root_markers=[]` shape with optional `--model` and stdin prompt. The
+ephemeral thread creates no persistent thread state: 0.180.0 goal tool schemas
+may still be declared, but goal execution is rejected and no automatic
+continuation runs. Each task accepts exactly one successful `turn.completed`;
+the gateway reads the final `agent_message` and the CLI's per-turn aggregated
+usage, billing once per task. The CLI accumulates the five counters by positive
+deltas across compaction resets; the gateway neither recomputes deltas nor
+charges internal sampling/compaction separately.
+
+The provider `http_headers` and the private process environment use the same
+trusted identity snapshot returned by `applyOpenAIOutboundIdentity`. The
+snapshot's Originator is also passed as `CODEX_INTERNAL_ORIGINATOR_OVERRIDE`, so
+the CLI's `client_metadata.originator` matches the trusted Originator header.
+The child environment allowlist accepts only the access token, proxy variables
+and this one identity variable; an empty or non-header-safe value fails before
+the process starts, and host, inbound and account TOML values cannot inject it.
 
 ## Transparent bridge and conversation affinity
 
@@ -515,7 +533,7 @@ separate download transport and URL policy; they are not inference bridge hops.
 
 ## Usage accuracy and outbound evidence
 
-The pinned executable remains **0.177.4**. A task's execution mode is not a
+The pinned executable remains **0.180.0**. A task's execution mode is not a
 `usage_source`: the database's existing accuracy enum remains unchanged.
 A valid `turn.completed` JSONL usage object (including all-zero counters) is
 `upstream_exact`, independently of a later process, output or client failure.
@@ -583,11 +601,11 @@ the on case must render none. Both must complete the answer, retain usage, keep
 the client session alive, and make exactly one upstream generation request.
 The pinned TUI also creates an independent structured-output request for the
 session title. The fixture identifies it by the official
-[`thread_title.rs`](https://github.com/openai/codex/blob/50c90d2e9294930c2a5ee77eb106498f1e2a096e/codex-rs/tui/src/app/thread_title.rs)
+[`thread_title.rs`](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/tui/src/app/thread_title.rs)
 prompt and title schema, serves it separately, and counts it independently;
 the single-generation assertion applies to the user's original turn.
 The pinned client's UI contract follows
-[`safety_buffering.rs`](https://github.com/openai/codex/blob/50c90d2e9294930c2a5ee77eb106498f1e2a096e/codex-rs/tui/src/chatwidget/safety_buffering.rs).
+[`safety_buffering.rs`](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/tui/src/chatwidget/safety_buffering.rs).
 This consumer test does not claim to execute the desktop App UI.
 
 ### Downstream session error wording

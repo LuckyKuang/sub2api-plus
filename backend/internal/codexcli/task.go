@@ -208,6 +208,18 @@ func asciiAlphaNum(c byte) bool {
 	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
 }
 
+func validTaskHeaderValue(value string) bool {
+	if value == "" {
+		return false
+	}
+	for i := 0; i < len(value); i++ {
+		if value[i] < 0x20 || value[i] == 0x7f {
+			return false
+		}
+	}
+	return true
+}
+
 func isTaskDirectory(path string) bool {
 	if !filepath.IsAbs(path) {
 		return false
@@ -219,11 +231,14 @@ func isTaskDirectory(path string) bool {
 func taskEnvironment(home string, extra map[string]string) ([]string, error) {
 	for key, value := range extra {
 		switch key {
-		case "SUB2API_CODEX_ACCESS_TOKEN", "HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "NO_PROXY":
+		case "SUB2API_CODEX_ACCESS_TOKEN", "CODEX_INTERNAL_ORIGINATOR_OVERRIDE", "HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "NO_PROXY":
 		default:
 			return nil, taskError("invalid_environment")
 		}
 		if len(value) > 16<<10 || strings.ContainsAny(value, "\x00\r\n") {
+			return nil, taskError("invalid_environment")
+		}
+		if key == "CODEX_INTERNAL_ORIGINATOR_OVERRIDE" && !validTaskHeaderValue(value) {
 			return nil, taskError("invalid_environment")
 		}
 	}
@@ -310,7 +325,7 @@ func (u *usageEvent) usage() (TaskUsage, bool) {
 }
 
 // The event names and usage fields follow codex-rs/exec/src/exec_events.rs at
-// rust-v0.177.4. Unknown events/items are ignored; they are never Responses data.
+// rust-v0.180.0. Unknown events/items are ignored; they are never Responses data.
 func parseTaskEvents(reader io.Reader, result *TaskResult) error {
 	scanner := bufio.NewScanner(&taskOutputReader{reader: reader, remaining: MaxTaskOutputBytes})
 	scanner.Buffer(make([]byte, 64<<10), MaxTaskLineBytes)

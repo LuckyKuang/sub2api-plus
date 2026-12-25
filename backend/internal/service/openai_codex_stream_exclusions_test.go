@@ -11,7 +11,7 @@ import (
 	"github.com/tidwall/gjson"
 )
 
-// Oracle: openai/codex rust-v0.177.4 core/src/client.rs build_responses_headers
+// Oracle: openai/codex rust-v0.180.0 core/src/client.rs build_responses_headers
 // and with_default_stream_exclusions. The official client declares
 // x-codex-exclude on every Responses request and adds
 // x-codex-exclude-stream-fields with one fixed default in both the HTTP and the

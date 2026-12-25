@@ -3,7 +3,7 @@
 package tlsfingerprint
 
 // CodexHeaderOrder is the request header order the official Codex CLI
-// 0.177.4 client puts on the HTTP/2 wire, decoded from the captured HEADERS
+// 0.180.0 client puts on the HTTP/2 wire, decoded from the captured HEADERS
 // block. Headers outside this table follow in lexicographic order.
 var CodexHeaderOrder = []string{
 	":method",

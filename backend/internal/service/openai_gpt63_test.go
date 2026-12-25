@@ -743,7 +743,7 @@ func TestGPT63CodexCatalogPriorityAudioAndCapabilities(t *testing.T) {
 	require.Equal(t, "low", *descriptor.DefaultReasoningLevel)
 	require.NotEmpty(t, descriptor.officialMetadata)
 
-	// Offline catalog priority slots align with openai/codex rust-v0.177.4 both on
+	// Offline catalog priority slots align with openai/codex rust-v0.180.0 both on
 	// the struct and after MarshalJSON (which merges officialMetadata).
 	for _, tc := range []struct {
 		slug     string

@@ -103,8 +103,8 @@ describe('complete scoped assistance requests', () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ models: [{ slug: 'gpt-fixture' }] })))
     vi.stubGlobal('fetch', fetchMock)
     expect((await fetchCodexModelsManifest('https://public-base.example.com', key)).modelCount).toBe(1)
-    // The reviewed Codex baseline in docs/OFFICIAL_AGENT_BASELINES.md is rust-v0.177.4.
-    expect(fetchMock.mock.calls[0][0]).toContain('/admin/support/users/42/images/models?client_version=0.177.4&api_key_id=7')
+    // The reviewed Codex baseline in docs/OFFICIAL_AGENT_BASELINES.md is rust-v0.180.0.
+    expect(fetchMock.mock.calls[0][0]).toContain('/admin/support/users/42/images/models?client_version=0.180.0&api_key_id=7')
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer administrator-session')
   })
 })

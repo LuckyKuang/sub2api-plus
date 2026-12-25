@@ -100,7 +100,7 @@ func TestCodexContextWindowIdentityMetadataStaysString(t *testing.T) {
 		},
 	}
 
-	changed, err := applyCodexAccountIdentityClientMetadataMap(ctx, body, account, 7)
+	changed, err := applyCodexAccountIdentityClientMetadataMap(ctx, body, account, 7, "")
 	require.NoError(t, err)
 	require.True(t, changed)
 

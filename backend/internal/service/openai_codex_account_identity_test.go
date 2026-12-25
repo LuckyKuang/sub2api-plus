@@ -33,13 +33,13 @@ func TestCodexRequestBodyIdentityNamespaceIsStablePerOAuthAccount(t *testing.T) 
 	account11 := &Account{ID: 11, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Credentials: map[string]any{"chatgpt_account_id": "chatgpt-account-11"}}
 	account19 := &Account{ID: 19, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Credentials: map[string]any{"chatgpt_account_id": "chatgpt-account-19"}}
 
-	first, changed, err := applyCodexAccountIdentityClientMetadataRaw(body, account11, 77, t.Context())
+	first, changed, err := applyCodexAccountIdentityClientMetadataRaw(body, account11, 77, "", t.Context())
 	require.NoError(t, err)
 	require.True(t, changed)
-	firstAgain, changed, err := applyCodexAccountIdentityClientMetadataRaw(body, account11, 77, t.Context())
+	firstAgain, changed, err := applyCodexAccountIdentityClientMetadataRaw(body, account11, 77, "", t.Context())
 	require.NoError(t, err)
 	require.True(t, changed)
-	second, changed, err := applyCodexAccountIdentityClientMetadataRaw(body, account19, 77, t.Context())
+	second, changed, err := applyCodexAccountIdentityClientMetadataRaw(body, account19, 77, "", t.Context())
 	require.NoError(t, err)
 	require.True(t, changed)
 	require.JSONEq(t, string(first), string(firstAgain))
@@ -337,7 +337,7 @@ func TestMappedInstallationNativeAPIKeyHTTPAndWS(t *testing.T) {
 	svc := &OpenAIGatewayService{}
 	owner := &Account{Platform: PlatformOpenAI, Type: AccountTypeAPIKey, ID: 501}
 	body := []byte(`{"model":"gpt-6.3-astra","client_metadata":{"x-codex-installation-id":"client"}}`)
-	mapped, changed, err := mapCodexOutboundMetadata(ctx, c, owner, body)
+	mapped, changed, err := svc.mapCodexOutboundMetadata(ctx, c, owner, body)
 	require.NoError(t, err)
 	require.True(t, changed)
 	installation := gjson.GetBytes(mapped, "client_metadata.x-codex-installation-id").String()
@@ -352,7 +352,7 @@ func TestMappedInstallationNativeAPIKeyHTTPAndWS(t *testing.T) {
 	other := &Account{ID: 502, Platform: PlatformOpenAI, Type: AccountTypeAPIKey}
 	finalizeCodexInstallationHeader(c, h, other, "https://api.openai.com/v1/responses")
 	require.Empty(t, h.Get("x-codex-installation-id"))
-	_, _, err = mapCodexOutboundMetadata(ctx, c, owner, []byte("{}"))
+	_, _, err = svc.mapCodexOutboundMetadata(ctx, c, owner, []byte("{}"))
 	require.NoError(t, err)
 	finalizeCodexInstallationHeader(c, h, owner, "https://api.openai.com/v1/responses")
 	require.Empty(t, h.Get("x-codex-installation-id"))

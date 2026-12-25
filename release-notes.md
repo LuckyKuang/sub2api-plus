@@ -1,38 +1,31 @@
-Sub2API Plus v0.2.32+custom.002
+Sub2API Plus v0.2.32+custom.003
 
 ## Highlights
 
-- Ships the React frontend alongside the existing Vue SPA in one binary. Vue remains the default; administrators can switch the default or set a per-browser preference, with same-origin runtime switching between the two bundles.
-- Displays group-specific balances on Redeem, Profile and Dashboard, including per-batch expiry times and permanent balances, and emphasizes approaching expiry dates in both themes.
-- Allows group-bound API keys with zero general balance to use their group balance, including fixed-charge reservations, and exposes group balances in the read-only admin support view.
-- Enforces requirement-derived business-scenario unit tests and forbids reverse-inferred or fake-green tests in repository rules and validation.
+- Upgrades the manually reviewed Codex CLI and compiled default outbound identity from 0.177.4 to 0.180.0, including the managed executable manifest, model catalog release, Vue/React default versions and TLS/HTTP2 baseline.
+- Keeps existing `client_metadata.originator` values coherent with the final outbound identity on HTTP and WebSocket paths, while confining the new WS client-session attribution field to trusted official turns.
+- Passes the resolved Originator to managed CLI processes through `CODEX_INTERNAL_ORIGINATOR_OVERRIDE`, preserving credential-owner, global and compiled-default precedence.
 
 ## Changed
 
-- Adds the React application, dual-SPA embed/static routing, admin frontend preference APIs, frontend-flavor settings and synchronized build output in the root and deploy Dockerfiles.
-- Adds shared group-balance components and translations for both frontends, with expiry labels in Chinese and English.
-- Aligns Vue and React behavior for OAuth session establishment, settings, monitoring, payment and support flows, and refreshes the unit-parity crosswalk and migration inventory.
-- Updates release validation documentation and generated install, rollback and image examples for the custom.002 release.
+- Updates the four-platform Codex CLI archives and binary digests, reviewed model catalog tag, defaults, tests, documentation and frontend unit-parity crosswalk.
+- Adds managed `--ephemeral` aggregation and zero-usage validation and disables `statsig_gates` in managed task configuration.
+- Recaptures the Codex 0.180.0 TLS and HTTP/2 baseline and regenerates the profile and header-order data.
 
 ## Fixed
 
-- Group-bound API keys no longer fail with insufficient balance when their group has usable funds.
-- Fixed-charge billing reserves and settles group balance before general balance instead of ignoring group funds.
-- Read-only admin support requests can load group balances through the support route and personal-read allowlist.
-- Quality inspection now selects choice answers from the question options.
-- React OAuth session establishment no longer replaces a newer session, and React restart probes stop on unmount.
-- Removes the unused `zod` dependency from the React production audit and fixes layout-preview server startup.
+- Inherited WS turn metadata no longer carries previous sampling UUIDs or predecessor response references across frames or accounts.
+- Existing body turn metadata is preserved instead of being overwritten by a shorter header value.
 
 ## Compatibility and migration
 
-- Application `0.2.32+custom.002`, Git tag `v0.2.32+custom.002`, GHCR image `ghcr.io/luckykuang/sub2api-plus:v0.2.32-custom.002`.
-- No database migration is included. The Vue frontend remains the default unless an administrator changes the default or a browser preference.
-- Existing deployment configuration and the manually pinned Codex 0.177.4 identity remain in place.
+- Application `0.2.32+custom.003`, Git tag `v0.2.32+custom.003`, GHCR image `ghcr.io/luckykuang/sub2api-plus:v0.2.32-custom.003`.
+- No database migration is included.
+- Existing administrator Codex version overrides continue to take precedence; only the compiled default identity advances to 0.180.0. Managed task execution still requires the reviewed 0.180.0 CLI to be installed.
 
 ## Known issues
 
-- React layout and parity suites remain narrower than the full Vue suite; both frontends continue to receive focused regression coverage.
-- iOS home-screen navigation has not been verified on a physical device.
+None.
 
 ## Upstream baseline
 
