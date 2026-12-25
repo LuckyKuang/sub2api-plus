@@ -319,6 +319,59 @@ func TestFinalizeLiveCallIsIdempotentAndWritesZeroUsage(t *testing.T) {
 	require.Empty(t, log.BillingRateSnapshot)
 }
 
+func TestFinalizeLiveCallMapsCommittedOutboundEvidence(t *testing.T) {
+	identity := resolveOpenAIOutboundIdentityWithVersion(testOpenAIAccountUserAgent, "", "0.200.1")
+	validSnapshot := &LiveOutboundSnapshot{
+		Owner: "owner", SessionID: "01912345-6789-7abc-8def-0123456789ab",
+		ThreadID: "01912345-7000-7fed-9234-123456789abc",
+		UserAgent: identity.UserAgent, Originator: identity.Originator, Version: identity.Version,
+	}
+	for _, tc := range []struct {
+		name     string
+		snapshot *LiveOutboundSnapshot
+		outbound *OutboundMetadata
+		want     *OutboundMetadata
+	}{
+		{
+			name:     "committed create dispatch",
+			snapshot: validSnapshot,
+			outbound: &OutboundMetadata{Transport: OutboundNative, Evidence: "gateway_send", UserAgent: identity.UserAgent, Originator: identity.Originator, ClientVersion: identity.Version, TierKnown: true, ServiceTier: "priority"},
+			want:     &OutboundMetadata{Transport: OutboundNative, Evidence: "gateway_send", UserAgent: identity.UserAgent, Originator: identity.Originator, ClientVersion: identity.Version},
+		},
+		{name: "invalid live snapshot", snapshot: &LiveOutboundSnapshot{Owner: "owner"}, outbound: &OutboundMetadata{Transport: OutboundNative, Evidence: "gateway_send", UserAgent: identity.UserAgent}},
+		{name: "no committed dispatch", snapshot: validSnapshot},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			record := &LiveCallRecord{
+				CallID: "call_outbound", CallHash: hashLiveCallID("call_outbound"),
+				AccountID: 11, APIKeyID: 22, UserID: 33, GroupID: 44, LeaseID: "lease-outbound",
+				Model: "gpt-live-test", CreatedAt: time.Now().Add(-time.Second), ExpiresAt: time.Now().Add(time.Hour),
+				Controller: LiveControllerPending, InboundEndpoint: "/v1/live",
+				OutboundSnapshot: tc.snapshot, Outbound: tc.outbound,
+			}
+			store := &liveTestStore{}
+			require.NoError(t, store.SaveLiveCall(context.Background(), record, time.Hour))
+			usageRepo := &liveTestUsageRepo{}
+			service := &OpenAIGatewayService{
+				cache:              store,
+				concurrencyService: NewConcurrencyService(&liveTestConcurrencyCache{}),
+				usageLogRepo:       usageRepo,
+			}
+			service.finalizeLiveCall(record)
+			usageRepo.mu.Lock()
+			require.Len(t, usageRepo.logs, 1)
+			log := usageRepo.logs[0]
+			usageRepo.mu.Unlock()
+			require.Equal(t, tc.want, log.Outbound)
+			if log.Outbound != nil {
+				require.NotContains(t, log.Outbound.UserAgent, "01912345")
+				require.Empty(t, log.Outbound.ServiceTier)
+				require.False(t, log.Outbound.TierKnown)
+			}
+		})
+	}
+}
+
 func TestGetLiveCallForIdentityRejectsMismatchedCaller(t *testing.T) {
 	groupID := int64(44)
 	record := &LiveCallRecord{
