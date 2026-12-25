@@ -320,7 +320,7 @@ func TestFinalizeLiveCallIsIdempotentAndWritesZeroUsage(t *testing.T) {
 }
 
 func TestFinalizeLiveCallMapsCommittedOutboundEvidence(t *testing.T) {
-	identity := resolveOpenAIOutboundIdentityWithVersion(testOpenAIAccountUserAgent, "", "0.200.1")
+	identity := resolveOpenAIOutboundIdentityWithVersion(DefaultOpenAICodexUserAgent, "", "0.200.1")
 	validSnapshot := &LiveOutboundSnapshot{
 		Owner: "owner", SessionID: "01912345-6789-7abc-8def-0123456789ab",
 		ThreadID:  "01912345-7000-7fed-9234-123456789abc",
