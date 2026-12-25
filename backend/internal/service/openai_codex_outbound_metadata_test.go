@@ -21,16 +21,18 @@ func TestMapCodexOutboundMetadataSyncsExistingOriginatorOnly(t *testing.T) {
 	account := &Account{ID: 501, Platform: PlatformOpenAI, Type: AccountTypeOAuth,
 		Credentials: map[string]any{"chatgpt_account_id": "workspace-1", "user_agent": "codex-tui/0.180.0 (Ubuntu 24.04; x86_64) xterm-256color"}}
 
-	body := []byte(`{"client_metadata":{"originator":"codex_cli_rs","session_id":"client-session","x-codex-turn-metadata":"{\"sampling_request_id\":\"11111111-1111-7111-8111-111111111111\",\"predecessor_response_ids\":[],\"window_id\":\"window-1\",\"unknown\":9007199254740993}"}}`)
+	body := []byte(`{"client_metadata":{"originator":"codex_cli_rs","session_id":"client-session","x-codex-turn-metadata":"{\"sampling_request_id\":\"11111111-1111-7111-8111-111111111111\",\"predecessor_response_ids\":[],\"sandbox\":\"workspace-write\",\"unknown\":9007199254740993}"}}`)
 	mapped, changed, err := svc.mapCodexOutboundMetadata(context.Background(), c, account, body)
 	require.NoError(t, err)
 	require.True(t, changed)
 	require.Equal(t, "codex-tui", gjson.GetBytes(mapped, "client_metadata.originator").String())
 	// Opaque sampling metadata survives byte-for-byte semantics: empty array
 	// stays present, unknown siblings and large integers are preserved.
-	require.True(t, gjson.GetBytes(mapped, "client_metadata.x-codex-turn-metadata.predecessor_response_ids").IsArray())
-	require.Equal(t, "window-1", gjson.GetBytes(mapped, "client_metadata.x-codex-turn-metadata.window_id").String())
-	require.Equal(t, int64(9007199254740993), gjson.GetBytes(mapped, "client_metadata.x-codex-turn-metadata.unknown").Int())
+	embedded := gjson.GetBytes(mapped, "client_metadata.x-codex-turn-metadata").String()
+	require.True(t, gjson.Get(embedded, "predecessor_response_ids").IsArray())
+	require.Equal(t, "11111111-1111-7111-8111-111111111111", gjson.Get(embedded, "sampling_request_id").String())
+	require.Equal(t, "workspace-write", gjson.Get(embedded, "sandbox").String())
+	require.Equal(t, int64(9007199254740993), gjson.Get(embedded, "unknown").Int())
 
 	// Absent originator is never synthesized.
 	absent := []byte(`{"client_metadata":{"session_id":"client-session"}}`)
@@ -50,11 +52,11 @@ func TestOpenAIWSSessionAttributionBoundary(t *testing.T) {
 	trusted := "wss://chatgpt.com/backend-api/codex/responses"
 	hostOverride := http.Header{"Host": {"upstream.example"}}
 	for _, tc := range []struct {
-		name     string
-		isTurn   bool
-		target   string
-		headers  http.Header
-		allowed  bool
+		name    string
+		isTurn  bool
+		target  string
+		headers http.Header
+		allowed bool
 	}{
 		{"trusted_turn", true, trusted, nil, true},
 		{"prewarm", false, trusted, nil, false},
@@ -111,7 +113,7 @@ func TestSetOpenAIWSTurnMetadataKeepsCompleteBodyMetadata(t *testing.T) {
 	require.Equal(t, `{"sampling_request_id":"11111111-1111-7111-8111-111111111111","predecessor_response_ids":[]}`,
 		payload["client_metadata"].(map[string]any)["x-codex-turn-metadata"])
 
-	empty := map[string]any{}
+	empty := map[string]any{"type": "response.create"}
 	setOpenAIWSTurnMetadata(empty, `{"window_id":"short"}`)
 	require.Equal(t, `{"window_id":"short"}`, empty["client_metadata"].(map[string]any)["x-codex-turn-metadata"])
 }

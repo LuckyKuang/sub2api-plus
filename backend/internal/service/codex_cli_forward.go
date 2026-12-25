@@ -128,8 +128,8 @@ func (s *OpenAIGatewayService) forwardCodexCLITaskWithRuntime(ctx context.Contex
 		return fail(http.StatusInternalServerError, "cli_state_unavailable")
 	}
 	env := map[string]string{
-		"SUB2API_CODEX_ACCESS_TOKEN":          token,
-		"CODEX_INTERNAL_ORIGINATOR_OVERRIDE":  identity.Originator,
+		"SUB2API_CODEX_ACCESS_TOKEN":         token,
+		"CODEX_INTERNAL_ORIGINATOR_OVERRIDE": identity.Originator,
 	}
 	proxy, err := requestCredentialOwnerProxyURL(ctx, owner)
 	if err != nil {
@@ -277,7 +277,7 @@ func disableCodexCLITaskRemoteFeatures(config map[string]any) {
 		features = make(map[string]any)
 		config["features"] = features
 	}
-	for _, key := range []string{"plugins", "remote_plugin", "plugin_sharing", "apps", "tool_suggest", "recommended_plugins"} {
+	for _, key := range []string{"plugins", "remote_plugin", "plugin_sharing", "apps", "tool_suggest", "recommended_plugins", "statsig_gates"} {
 		features[key] = false
 	}
 }

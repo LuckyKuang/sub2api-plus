@@ -196,7 +196,7 @@ func TestCodexCLITaskCannotReenableAuxiliaryNetworkFromSavedConfiguration(t *tes
 	var parsed map[string]any
 	require.NoError(t, toml.Unmarshal(config, &parsed))
 	features := parsed["features"].(map[string]any)
-	for _, key := range []string{"plugins", "remote_plugin", "plugin_sharing", "apps", "tool_suggest", "recommended_plugins"} {
+	for _, key := range []string{"plugins", "remote_plugin", "plugin_sharing", "apps", "tool_suggest", "recommended_plugins", "statsig_gates"} {
 		require.Equal(t, false, features[key], "saved settings cannot reactivate independent network paths")
 	}
 	require.Equal(t, true, features["shell_tool"], "local task tools remain editable")

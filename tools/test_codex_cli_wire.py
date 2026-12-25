@@ -175,20 +175,39 @@ class ProxyTrap(QuietHandler):
     do_PATCH = reject_proxy
 
 
-def sse_fixture() -> bytes:
+ZERO_USAGE = {
+    "input_tokens": 0, "cached_input_tokens": 0, "cache_write_input_tokens": 0,
+    "output_tokens": 0, "reasoning_output_tokens": 0,
+}
+AGGREGATED_USAGE = {
+    "input_tokens": 140, "cached_input_tokens": 28, "cache_write_input_tokens": 7,
+    "output_tokens": 16, "reasoning_output_tokens": 5,
+}
+
+
+def usage_payload(usage: dict[str, int]) -> dict[str, Any]:
+    return {
+        "input_tokens": usage["input_tokens"],
+        "input_tokens_details": {
+            "cached_tokens": usage["cached_input_tokens"],
+            "cache_write_tokens": usage["cache_write_input_tokens"],
+        },
+        "output_tokens": usage["output_tokens"],
+        "output_tokens_details": {"reasoning_tokens": usage["reasoning_output_tokens"]},
+        "total_tokens": usage["input_tokens"] + usage["output_tokens"],
+    }
+
+
+def sse_text_fixture(text: str = "wire-ok", usage: dict[str, int] | None = None) -> bytes:
     message = {
         "id": "msg_wire", "type": "message", "role": "assistant",
         "phase": "final_answer", "status": "completed",
-        "content": [{"type": "output_text", "text": "wire-ok", "annotations": []}],
+        "content": [{"type": "output_text", "text": text, "annotations": []}],
     }
     response = {
         "id": "resp_wire", "object": "response", "created_at": 1,
         "model": MODEL, "status": "completed", "output": [message],
-        "usage": {
-            "input_tokens": 21, "input_tokens_details": {"cached_tokens": 7, "cache_write_tokens": 3},
-            "output_tokens": 6, "output_tokens_details": {"reasoning_tokens": 2},
-            "total_tokens": 27,
-        },
+        "usage": usage_payload(usage or EXPECTED_USAGE),
     }
     events = [
         {"type": "response.created", "response": {"id": "resp_wire", "status": "in_progress"}},
@@ -197,12 +216,43 @@ def sse_fixture() -> bytes:
         {"type": "response.content_part.added", "item_id": "msg_wire", "output_index": 0,
          "content_index": 0, "part": {"type": "output_text", "text": "", "annotations": []}},
         {"type": "response.output_text.delta", "item_id": "msg_wire", "output_index": 0,
-         "content_index": 0, "delta": "wire-ok"},
+         "content_index": 0, "delta": text},
         {"type": "response.output_text.done", "item_id": "msg_wire", "output_index": 0,
-         "content_index": 0, "text": "wire-ok"},
+         "content_index": 0, "text": text},
         {"type": "response.content_part.done", "item_id": "msg_wire", "output_index": 0,
          "content_index": 0, "part": message["content"][0]},
         {"type": "response.output_item.done", "output_index": 0, "item": message},
+        {"type": "response.completed", "response": response},
+    ]
+    return "".join(
+        "event: " + event["type"] + "\ndata: " + json.dumps(event) + "\n\n"
+        for event in events
+    ).encode() + b"data: [DONE]\n\n"
+
+
+def sse_fixture() -> bytes:
+    return sse_text_fixture()
+
+
+def sse_tool_fixture(usage: dict[str, int]) -> bytes:
+    item = {
+        "id": "ctc_1", "type": "custom_tool_call", "call_id": "call_1",
+        "name": "exec", "input": "text('ok')",
+    }
+    response = {
+        "id": "resp_wire", "object": "response", "created_at": 1,
+        "model": MODEL, "status": "completed", "output": [item],
+        "usage": usage_payload(usage),
+    }
+    events = [
+        {"type": "response.created", "response": {"id": "resp_wire", "status": "in_progress"}},
+        {"type": "response.output_item.added", "output_index": 0,
+         "item": {**item, "input": "", "status": "in_progress"}},
+        {"type": "response.custom_tool_call_input.delta", "item_id": "ctc_1", "output_index": 0,
+         "delta": "text('ok')"},
+        {"type": "response.custom_tool_call_input.done", "item_id": "ctc_1", "output_index": 0,
+         "input": "text('ok')"},
+        {"type": "response.output_item.done", "output_index": 0, "item": item},
         {"type": "response.completed", "response": response},
     ]
     return "".join(
@@ -260,7 +310,7 @@ class ResponsesFixture(QuietHandler):
                 "message": "Synthetic fixture authentication rejection",
             }}).encode(), "application/json")
         else:
-            self.reply(200, sse_fixture(), "text/event-stream")
+            self.reply(200, sse_text_fixture(usage=getattr(self.server, "usage", None)), "text/event-stream")
 
     def do_GET(self) -> None:
         self.server.record({"method": self.command, "path": self.path, "headers": []})
@@ -268,8 +318,9 @@ class ResponsesFixture(QuietHandler):
 
 
 @contextmanager
-def serving(handler: type[BaseHTTPRequestHandler], *, reject: bool = False) -> Iterator[FixtureServer]:
+def serving(handler: type[BaseHTTPRequestHandler], *, reject: bool = False, usage: dict[str, int] | None = None) -> Iterator[FixtureServer]:
     server = FixtureServer(handler, reject=reject)
+    server.usage = usage
     worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
     worker.start()
     try:
@@ -378,6 +429,7 @@ def managed_config(identity: dict[str, str], fixture_port: int, *, reasoning_eff
         'metrics_exporter = "none"', 'log_user_prompt = false',
         '[features]', 'plugins = false', 'remote_plugin = false', 'plugin_sharing = false',
         'apps = false', 'tool_suggest = false', 'recommended_plugins = false',
+        'statsig_gates = false',
         '[cloud.skills]', 'enabled = false',
         '[model_providers.sub2api_managed_codex]',
         'name = "Sub2API managed Codex"',
@@ -484,9 +536,9 @@ def assert_reviewed_task_tools(body: dict[str, Any], label: str) -> dict[str, An
     return shape
 
 
-def run_case(binary: Path, root: Path, proxy: FixtureServer, identity: dict[str, str], *, reject: bool = False, plan: str = "plus", execution_auth_mode: str = "apikey-projection") -> dict[str, Any]:
+def run_case(binary: Path, root: Path, proxy: FixtureServer, identity: dict[str, str], *, reject: bool = False, plan: str = "plus", execution_auth_mode: str = "apikey-projection", zero_usage: bool = False) -> dict[str, Any]:
     expected_effort = "high" if plan == "business" else "low"
-    label = identity["case"] + ("-" + plan if plan != "plus" else "") + ("-401" if reject else "")
+    label = identity["case"] + ("-" + plan if plan != "plus" else "") + ("-401" if reject else "") + ("-zero" if zero_usage else "")
     case_root = root / label
     ancestor = case_root / "trusted-git-ancestor" if plan == "business" else None
     home = case_root / "home"
@@ -536,7 +588,7 @@ def run_case(binary: Path, root: Path, proxy: FixtureServer, identity: dict[str,
     auth_file.write_bytes(auth_bytes)
     auth_file.chmod(0o600)
     proxy_count = len(proxy.records)
-    with serving(ResponsesFixture, reject=reject) as fixture:
+    with serving(ResponsesFixture, reject=reject, usage=ZERO_USAGE if zero_usage else None) as fixture:
         config = home / "config.toml"
         config.write_text(managed_config(identity, fixture.server_port, reasoning_effort=expected_effort, trusted_project=ancestor))
         config.chmod(0o600)
@@ -601,8 +653,11 @@ def run_case(binary: Path, root: Path, proxy: FixtureServer, identity: dict[str,
             require(len(completed) == 1, label + ":completion_event_missing_or_duplicate")
             usage = completed[0].get("usage")
             require(isinstance(usage, dict), label + ":task_usage_missing")
-            for name, value in EXPECTED_USAGE.items():
+            expected_usage = ZERO_USAGE if zero_usage else EXPECTED_USAGE
+            for name, value in expected_usage.items():
                 require(usage.get(name) == value, label + ":task_usage_mismatch_" + name)
+            require(event_types.count("turn.completed") == 1, label + ":duplicate_turn_completed")
+            require(event_types[-1] == "turn.completed", label + ":goal_continuation_not_ephemeral")
             final_messages = [event.get("item", {}) for event in events
                               if event["type"] == "item.completed" and event.get("item", {}).get("type") == "agent_message"]
             require(bool(final_messages) and final_messages[-1].get("text") == "wire-ok", label + ":task_final_message_mismatch")
@@ -622,6 +677,100 @@ def run_case(binary: Path, root: Path, proxy: FixtureServer, identity: dict[str,
             "trusted_ancestor_project_config_excluded": True if ancestor is not None else None,
             "canonical_oauth_snapshot_unchanged": True,
         }
+
+
+def run_aggregation_case(binary: Path, root: Path, proxy: FixtureServer, identity: dict[str, str]) -> dict[str, Any]:
+    """Two sampling steps in one managed ephemeral turn; the CLI aggregates the
+    five usage counters by positive deltas and emits exactly one completion."""
+    label = identity["case"] + "-aggregated"
+    case_root = root / label
+    home, work = case_root / "home", case_root / "workspace"
+    home.mkdir(mode=0o700, parents=True)
+    work.mkdir(mode=0o700, parents=True)
+    auth_file = home / "auth.json"
+    auth_bytes = (json.dumps({"auth_mode": "apikey", "OPENAI_API_KEY": ACCESS_TOKEN}) + "\n").encode()
+    auth_file.write_bytes(auth_bytes)
+    auth_file.chmod(0o600)
+    proxy_count = len(proxy.records)
+
+    class SequencedResponses(QuietHandler):
+        def read_body(self) -> bytes:
+            if self.headers.get("Transfer-Encoding", "").lower() == "chunked":
+                body = bytearray()
+                while True:
+                    size = int(self.rfile.readline(128).split(b";", 1)[0].strip(), 16)
+                    require(0 <= size and len(body) + size <= MAX_BODY, "fixture_request_size")
+                    if size == 0:
+                        while self.rfile.readline(8192).strip():
+                            pass
+                        return bytes(body)
+                    data = self.rfile.read(size)
+                    require(len(data) == size and self.rfile.read(2) == b"\r\n", "fixture_request_chunk")
+                    body.extend(data)
+            size = int(self.headers.get("Content-Length", "0"))
+            require(0 <= size <= MAX_BODY, "fixture_request_size")
+            body = self.rfile.read(size)
+            require(len(body) == size, "fixture_request_truncated")
+            return body
+
+        def do_POST(self) -> None:
+            record: dict[str, Any] = {"method": self.command, "path": self.path,
+                                      "headers": list(self.headers.raw_items())}
+            body = self.read_body()
+            encoding = self.headers.get("Content-Encoding", "").lower()
+            if encoding == "gzip":
+                body = gzip.decompress(body)
+            else:
+                require(encoding in {"", "identity"}, "fixture_unsupported_content_encoding")
+            record["body"] = json.loads(body)
+            self.server.record(record)
+            index = len(self.server.records) - 1
+            if index == 0:
+                self.reply(200, sse_tool_fixture({
+                    "input_tokens": 100, "cached_input_tokens": 20, "cache_write_input_tokens": 5,
+                    "output_tokens": 10, "reasoning_output_tokens": 3,
+                }), "text/event-stream")
+            elif index == 1:
+                self.reply(200, sse_text_fixture("wire-ok", {
+                    "input_tokens": 40, "cached_input_tokens": 8, "cache_write_input_tokens": 2,
+                    "output_tokens": 6, "reasoning_output_tokens": 2,
+                }), "text/event-stream")
+            else:
+                self.reply(500, b'{"error":"unexpected_extra_turn"}', "application/json")
+
+    with serving(SequencedResponses) as fixture:
+        config = home / "config.toml"
+        config.write_text(managed_config(identity, fixture.server_port, reasoning_effort="low"))
+        config.chmod(0o600)
+        process = run_process(
+            binary,
+            ["exec", "--json", "--ephemeral", "--skip-git-repo-check", "-c", "project_root_markers=[]", "--model", MODEL, "-"],
+            home, work, proxy.server_port, prompt=PROMPT, access_token=ACCESS_TOKEN, originator=identity["originator"],
+        )
+        require(auth_file.read_bytes() == auth_bytes, label + ":auth_snapshot_modified")
+        require(not fixture.errors, label + ":fixture_decode_failed")
+        require(len(proxy.records) == proxy_count, label + ":external_proxy_attempt")
+        require(len(fixture.records) == 2, label + ":unexpected_request_count_" + str(len(fixture.records)))
+        require(process.returncode == 0, label + ":cli_exit_" + str(process.returncode))
+        first_body = fixture.records[0]["body"]
+        body_identity_declarations(first_body, identity)
+        events = parse_events(process.stdout)
+        event_types = [event["type"] for event in events]
+        completed = [event for event in events if event["type"] == "turn.completed"]
+        require(len(completed) == 1 and event_types[-1] == "turn.completed", label + ":single_completion_mismatch")
+        require(event_types.count("turn.started") == 1, label + ":goal_continuation_not_ephemeral")
+        usage = completed[0].get("usage")
+        require(isinstance(usage, dict), label + ":task_usage_missing")
+        for name, value in AGGREGATED_USAGE.items():
+            require(usage.get(name) == value, label + ":task_usage_mismatch_" + name)
+        final_messages = [event.get("item", {}) for event in events
+                          if event["type"] == "item.completed" and event.get("item", {}).get("type") == "agent_message"]
+        require(bool(final_messages) and final_messages[-1].get("text") == "wire-ok", label + ":task_final_message_mismatch")
+        return {"case": label, "request_count": 2, "exit_code": process.returncode,
+                "task_usage": usage, "expected_aggregated_usage": AGGREGATED_USAGE,
+                "jsonl_event_types": event_types, "single_turn_completed": True,
+                "goal_continuation": False, "ephemeral": True,
+                "body_identity_declarations": body_identity_declarations(first_body, identity)}
 
 
 def run_transparent_bridge_case(binary: Path, root: Path) -> dict[str, Any]:
@@ -757,11 +906,14 @@ def main() -> int:
             cases.append(run_case(binary, root, proxy, IDENTITIES[0], reject=True, execution_auth_mode=args.execution_auth_mode))
             cases.append(run_case(binary, root, proxy, IDENTITIES[0], plan="business", execution_auth_mode=args.execution_auth_mode))
             cases.append(run_case(binary, root, proxy, IDENTITIES[0], plan="enterprise", reject=True, execution_auth_mode=args.execution_auth_mode))
+            cases.append(run_case(binary, root, proxy, IDENTITIES[0], zero_usage=True, execution_auth_mode=args.execution_auth_mode))
+            aggregated_case = run_aggregation_case(binary, root, proxy, IDENTITIES[0])
             require(not proxy.records, "external_proxy_attempt")
         print(json.dumps({
             "result": "passed", "official_version": VERSION, "official_source_commit": SOURCE_COMMIT,
             "release_asset": artifact["name"], "release_sha256": artifact["sha256"],
-            "release_size": artifact["size"], "cases": cases, "transparent_bridge": bridge_case,
+            "release_size": artifact["size"], "cases": cases, "aggregated_usage": aggregated_case,
+            "transparent_bridge": bridge_case,
             "scope": {
                 "provider": "sub2api_managed_codex", "mode": "exec-task-jsonl-over-http-responses",
                 "native_oauth_refresh": False, "automatic_task_replay": False,
@@ -769,7 +921,7 @@ def main() -> int:
                 "canonical_snapshot_fixture": "outside CODEX_HOME; production may retain the canonical grant only in its database",
                 "disabled": ["startup-update", "analytics", "feedback", "web-search", "otel-export",
                              "plugins", "remote-plugin", "plugin-sharing", "apps", "tool-suggest",
-                             "recommended-plugins", "cloud-skills"],
+                             "recommended-plugins", "statsig-gates", "cloud-skills"],
                 "fresh_state_without_configured": ["MCP-servers", "plugins", "hooks"],
                 "proxy_trap_limit": "observes proxy-aware requests only; does not prove absence of arbitrary direct sockets",
                 "identity_priority_limit": "supplied snapshots only; gateway source selection requires its independent Go regressions",
