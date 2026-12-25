@@ -110,7 +110,7 @@ func (s *CNProviderQuotaService) queryNativePlanUsage(ctx context.Context, a *Ac
 		if err != nil {
 			return nil, err
 		}
-		attempt = prepareAccountOutboundRequest(attempt, queryOwner)
+		attempt = prepareIsolatedOutboundRequest(attempt, queryOwner)
 		if err := OutboundPreparationError(attempt.Context()); err != nil {
 			return nil, err
 		}
@@ -235,7 +235,7 @@ func (s *CNProviderBalanceService) queryDeepSeekOAuthWallet(ctx context.Context,
 	if err != nil {
 		return nil, err
 	}
-	resp, err := s.httpUpstream.Do(prepareAccountOutboundRequest(req, a), proxyURL, a.ID, maxInt(a.Concurrency, 1))
+	resp, err := s.httpUpstream.Do(prepareIsolatedOutboundRequest(req, a), proxyURL, a.ID, maxInt(a.Concurrency, 1))
 	if err != nil {
 		return nil, errors.New("DeepSeek account wallet request failed")
 	}

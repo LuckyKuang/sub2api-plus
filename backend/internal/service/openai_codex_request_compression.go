@@ -3,6 +3,7 @@ package service
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"io"
 	"net/http"
@@ -72,6 +73,15 @@ func ApplyCodexRequestCompression(req *http.Request) error {
 		return fmt.Errorf("read codex request for compression: %w", err)
 	}
 	encoded := encoder.EncodeAll(body, nil)
+	ctx := req.Context()
+	if candidate, ok := ctx.Value(outboundDispatchCandidateKey{}).(outboundDispatchCandidate); ok && candidate.target.openAI {
+		tier := outboundTierFromJSON(body)
+		tier.compression = "codex"
+		tier.digest = sha256.Sum256(encoded)
+		tier.encodedLen = int64(len(encoded))
+		candidate.tier = &tier
+		ctx = context.WithValue(ctx, outboundDispatchCandidateKey{}, candidate)
+	}
 	_ = req.Body.Close()
 	req.Body = io.NopCloser(bytes.NewReader(encoded))
 	req.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(encoded)), nil }
@@ -79,6 +89,6 @@ func ApplyCodexRequestCompression(req *http.Request) error {
 	req.Header.Del("Content-Length")
 	req.Header.Set("Content-Encoding", "zstd")
 	state.encoded = true
-	*req = *req.WithContext(context.WithValue(req.Context(), codexRequestCompressionKey{}, state))
+	*req = *req.WithContext(context.WithValue(ctx, codexRequestCompressionKey{}, state))
 	return nil
 }

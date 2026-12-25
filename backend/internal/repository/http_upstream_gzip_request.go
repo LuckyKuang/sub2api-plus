@@ -8,6 +8,8 @@ import (
 	"mime"
 	"net/http"
 	"strings"
+
+	"github.com/LuckyKuang/sub2api-plus/internal/service"
 )
 
 const (
@@ -47,7 +49,7 @@ func (s *httpUpstreamService) httpClientWithGzip(client *http.Client) *http.Clie
 	if base == nil {
 		base = http.DefaultTransport
 	}
-	clone.Transport = &upstreamRequestGzipTransport{base: base, upstream: s}
+	clone.Transport = &upstreamRequestGzipTransport{base: service.WrapOutboundDispatchRoundTripper(base), upstream: s}
 	return &clone
 }
 
@@ -109,6 +111,9 @@ func (s *httpUpstreamService) gzipUpstreamRequestBody(req *http.Request) *http.R
 			delete(out.Header, key)
 		}
 	}
+	// Extract the diagnostic tier from the final JSON before GetBody is
+	// replaced with compressed bytes.
+	service.CaptureOutboundTierBeforeCompression(out, buf.Bytes())
 	out.Header.Set("Content-Encoding", "gzip")
 	out.ContentLength = int64(buf.Len())
 	out.GetBody = func() (io.ReadCloser, error) {

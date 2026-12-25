@@ -28,6 +28,7 @@ const (
 )
 
 func (h *GatewayHandler) WebSearch(c *gin.Context) {
+	beginGatewayOutboundObservation(c)
 	isXSearch := c.GetBool("grok_x_search_endpoint")
 	var req grokStandaloneSearchRequest
 	if err := c.ShouldBindJSON(&req); err != nil {

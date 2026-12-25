@@ -73,6 +73,7 @@ func buildSeedanceURL(base string, endpoint GrokMediaEndpoint, taskID string) (s
 // ForwardSeedance preserves the Ark protocol, including multimodal content and
 // future fields. Only model is rewritten using the account's configured mapping.
 func (s *OpenAIGatewayService) ForwardSeedance(ctx context.Context, c *gin.Context, account *Account, endpoint GrokMediaEndpoint, taskID string, body []byte) (result *OpenAIForwardResult, err error) {
+	ctx = WithOutboundObservation(ctx, c)
 	createNotSent := endpoint == SeedanceEndpointCreate
 	defer func() {
 		if createNotSent {
@@ -121,6 +122,10 @@ func (s *OpenAIGatewayService) ForwardSeedance(ctx context.Context, c *gin.Conte
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 	account.ApplyHeaderOverrides(req.Context(), req.Header)
+	req = prepareAccountOutboundRequest(req, account)
+	if err := OutboundPreparationError(req.Context()); err != nil {
+		return nil, err
+	}
 	proxy := ""
 	if account.ProxyID != nil && account.Proxy != nil {
 		proxy = account.Proxy.URL()

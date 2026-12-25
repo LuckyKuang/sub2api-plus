@@ -77,6 +77,9 @@ func (s *GeminiMessagesCompatService) ForwardInteractions(
 	stream bool,
 	body []byte,
 ) (*ForwardResult, string, error) {
+	ctx = WithOutboundObservation(ctx, c)
+	ctx = WithOutboundIdentityScope(ctx, c)
+	ctx = WithAccountOutboundIdentity(ctx, account)
 	beginUpstreamResponseModelObservation(c)
 	beginGeminiImageOutputObservation(c)
 	startTime := time.Now()
@@ -206,6 +209,16 @@ func (s *GeminiMessagesCompatService) ForwardInteractions(
 			return nil, "", s.writeGoogleError(c, http.StatusBadGateway, err.Error())
 		}
 		requestIDHeader = idHeader
+		upstreamReq = prepareAccountOutboundRequest(upstreamReq, account)
+		if prepErr := OutboundPreparationError(upstreamReq.Context()); prepErr != nil {
+			if errors.Is(prepErr, context.Canceled) || errors.Is(prepErr, context.DeadlineExceeded) {
+				return nil, "", prepErr
+			}
+			if failoverErr := s.handleVertexServiceAccountNotFound(ctx, c, account, prepErr); failoverErr != nil {
+				return nil, "", failoverErr
+			}
+			return nil, "", s.writeGoogleError(c, http.StatusBadGateway, prepErr.Error())
+		}
 
 		resp, err = s.httpUpstream.Do(upstreamReq, proxyURL, account.ID, account.Concurrency)
 		if err != nil {

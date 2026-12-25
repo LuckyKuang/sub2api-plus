@@ -12347,13 +12347,13 @@
       "source": {
         "caseId": "cbdd240cff2587ee00ab",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "c72f3becc653bb9e1a8a",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: cbdd240cff2587ee00ab",
@@ -12369,13 +12369,13 @@
       "source": {
         "caseId": "b3a73c8af0bf86506080",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "4c988be441a4e686aac6",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: b3a73c8af0bf86506080",
@@ -12391,13 +12391,13 @@
       "source": {
         "caseId": "863e2a7b8532a2842c0e",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "acc0796d6ddac607881c",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 863e2a7b8532a2842c0e",
@@ -12413,13 +12413,13 @@
       "source": {
         "caseId": "b08688d503dd0dbd6a2b",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "eea6a0cdb33894176e08",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: b08688d503dd0dbd6a2b",
@@ -12435,13 +12435,13 @@
       "source": {
         "caseId": "65ab79d6fa68f1564476",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "7d19229cfa4885df94fa",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 65ab79d6fa68f1564476",
@@ -12457,13 +12457,13 @@
       "source": {
         "caseId": "46d10f329702df6d75a1",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "f3bb19522665589963b6",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 46d10f329702df6d75a1",
@@ -12479,13 +12479,13 @@
       "source": {
         "caseId": "c5cf3879042ccb7a7df4",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "6441b03b5023a68e2bc1",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: c5cf3879042ccb7a7df4",
@@ -12501,13 +12501,13 @@
       "source": {
         "caseId": "d0c12037712d2f88745a",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "3b21247bb582fe042bf3",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: d0c12037712d2f88745a",
@@ -12523,13 +12523,13 @@
       "source": {
         "caseId": "ba7f1211e1b88183715e",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "04409e8bc089fa2502c0",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: ba7f1211e1b88183715e",
@@ -12545,13 +12545,13 @@
       "source": {
         "caseId": "fb7a67d1638f9f28af4b",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "85183262d2e6389a63eb",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: fb7a67d1638f9f28af4b",
@@ -12567,13 +12567,13 @@
       "source": {
         "caseId": "f12b446cc8a8c9008e22",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "422bd3e2b6bcf5badd5e",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: f12b446cc8a8c9008e22",
@@ -12589,13 +12589,13 @@
       "source": {
         "caseId": "a37ef3d6ce4e4749626e",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "148fa81a6977bffe8d49",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: a37ef3d6ce4e4749626e",
@@ -12611,13 +12611,13 @@
       "source": {
         "caseId": "4c74cce909d62cc151b3",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "49beee134ca9962590eb",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 4c74cce909d62cc151b3",
@@ -12633,13 +12633,13 @@
       "source": {
         "caseId": "6384942bf1337b12f5f4",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "a7a7c69214d81f3efd05",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 6384942bf1337b12f5f4",
@@ -12655,13 +12655,13 @@
       "source": {
         "caseId": "bf90bd467d1da40009cd",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "ac9e07cd0c3a7d58792d",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: bf90bd467d1da40009cd",
@@ -12677,13 +12677,13 @@
       "source": {
         "caseId": "0ae8182fb946d359256f",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "94b564145dcb800e6d11",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 0ae8182fb946d359256f",
@@ -12699,13 +12699,13 @@
       "source": {
         "caseId": "a997da3697c4bb7f762a",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "27f4bcffa60b918d641e",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: a997da3697c4bb7f762a",
@@ -12721,13 +12721,13 @@
       "source": {
         "caseId": "8d3a5ac8e8844bedfbc5",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "c48fe7a7af2f0b6da340",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 8d3a5ac8e8844bedfbc5",
@@ -12743,13 +12743,13 @@
       "source": {
         "caseId": "ac5e7b3088fdfb1c652e",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "62be8a2e694cf219d909",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: ac5e7b3088fdfb1c652e",
@@ -12765,13 +12765,13 @@
       "source": {
         "caseId": "0049fc5fc27c4dc89f43",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "5d200f30fc0ed42b4238",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 0049fc5fc27c4dc89f43",
@@ -12787,13 +12787,13 @@
       "source": {
         "caseId": "6fdcaaa6d1e3b69b4612",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "0aa34d9c0cfbb2e3342c",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 6fdcaaa6d1e3b69b4612",
@@ -12809,13 +12809,13 @@
       "source": {
         "caseId": "f8b3b07a6dfbeaebd725",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "121da39ee04d193ec346",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: f8b3b07a6dfbeaebd725",
@@ -12831,13 +12831,13 @@
       "source": {
         "caseId": "8f0eea804087487ab507",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "5577cd0d6abf0a546fd8",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 8f0eea804087487ab507",
@@ -12853,13 +12853,13 @@
       "source": {
         "caseId": "dbfa003ebfe9e4a4ffdc",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "f049a74f68bca21e6d60",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: dbfa003ebfe9e4a4ffdc",
@@ -12875,13 +12875,13 @@
       "source": {
         "caseId": "a1b0d9d8464569b68821",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "c3b7f392333aa4d3b19e",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: a1b0d9d8464569b68821",
@@ -12897,13 +12897,13 @@
       "source": {
         "caseId": "2e54f5469ac54dbb96ab",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "58f17780c29f373ad504",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 2e54f5469ac54dbb96ab",
@@ -12919,13 +12919,13 @@
       "source": {
         "caseId": "9c0c8208734c98f72c35",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "409940d0884c0ecc6635",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 9c0c8208734c98f72c35",
@@ -12941,13 +12941,13 @@
       "source": {
         "caseId": "acfd2d14e2b400a02598",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "931eb515f1bb390e8a75",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: acfd2d14e2b400a02598",
@@ -12963,78 +12963,78 @@
       "source": {
         "caseId": "0b7668ebcedd08940aba",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "c6b7122db27cd314ead7",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "02f04e7d0a3981eb9b7a",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "35db3ff7bf25a1447044",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "2edce3d036235fea1343",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "2387f17844f0dc4d664a",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "4abd365162009f857918",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "d5efa91a5ca3e434f131",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "a8be9d93b5dd02ea9205",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "0833414957cb917f4c41",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "dd38bc95d573f479769a",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "c5b86c210611a2a22bcf",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "5a346380bb0167a5f7f9",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "ff878ed04137f95b3df1",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "824b9645f999d0fb5f29",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 0b7668ebcedd08940aba",
@@ -13063,13 +13063,13 @@
       "source": {
         "caseId": "da3358ab9044950adef5",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "83c6b20406dfd66b0a55",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: da3358ab9044950adef5",
@@ -13085,13 +13085,13 @@
       "source": {
         "caseId": "756599907b74ab03a856",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "740addd0664f3854b5cc",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 756599907b74ab03a856",
@@ -13107,13 +13107,13 @@
       "source": {
         "caseId": "030f6948122f4bdf5f4f",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "be5113b8a3f31a7060b9",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 030f6948122f4bdf5f4f",
@@ -13129,13 +13129,13 @@
       "source": {
         "caseId": "01953d96ccb24565a9a1",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "59e8d9efc1fcd9fe3a87",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 01953d96ccb24565a9a1",
@@ -13151,13 +13151,13 @@
       "source": {
         "caseId": "c438d03b8a867777a5d2",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "880d9fa69e0091402698",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: c438d03b8a867777a5d2",
@@ -13173,13 +13173,13 @@
       "source": {
         "caseId": "e5f12e9085cd9aa4f054",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "3c86931e40ff62b22911",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: e5f12e9085cd9aa4f054",
@@ -13195,13 +13195,13 @@
       "source": {
         "caseId": "cb448798e8ff3f11763b",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "fa473209f0a4a2a6fa3e",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: cb448798e8ff3f11763b",
@@ -13217,13 +13217,13 @@
       "source": {
         "caseId": "94d1c57a2e3e2acc7640",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "0da2c5ad65d3606a6c3c",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 94d1c57a2e3e2acc7640",
@@ -13239,13 +13239,13 @@
       "source": {
         "caseId": "0cefa94a45de0d268c84",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "404bb463233566eb50f0",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 0cefa94a45de0d268c84",
@@ -13261,13 +13261,13 @@
       "source": {
         "caseId": "09cb5848a39087761aa1",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "8ce0b1fdbad10456794b",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 09cb5848a39087761aa1",
@@ -13283,13 +13283,13 @@
       "source": {
         "caseId": "5ac3cdc26a8e7bec2baa",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "6d818bc58d5223fd7d00",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 5ac3cdc26a8e7bec2baa",
@@ -13305,13 +13305,13 @@
       "source": {
         "caseId": "834cd7308d0828f5656c",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "65adbfab8e7d220b1d5f",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 834cd7308d0828f5656c",
@@ -13327,13 +13327,13 @@
       "source": {
         "caseId": "aebc1c379e7beae13801",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "38987c355de4c99fb4c1",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: aebc1c379e7beae13801",
@@ -13349,13 +13349,13 @@
       "source": {
         "caseId": "181a82907a9243ed5d11",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "e38815937667aa71345b",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 181a82907a9243ed5d11",
@@ -13371,13 +13371,13 @@
       "source": {
         "caseId": "d8e2d4002d0b1c7cbff1",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "dddd798170e4d6ca5a83",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: d8e2d4002d0b1c7cbff1",
@@ -13393,13 +13393,13 @@
       "source": {
         "caseId": "73ee944a5c26ec99de0c",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "e7b6e5a3bd4fce3bcbd6",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 73ee944a5c26ec99de0c",
@@ -13415,13 +13415,13 @@
       "source": {
         "caseId": "a64093da52fb63aa76c4",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "1ebb480bcaba97a177a9",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: a64093da52fb63aa76c4",
@@ -13437,13 +13437,13 @@
       "source": {
         "caseId": "d8edc93e65657b2ed08e",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "7aaf99b9a4c400b45285",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: d8edc93e65657b2ed08e",
@@ -13459,13 +13459,13 @@
       "source": {
         "caseId": "b52518ea03ba31163d3b",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "7fdcc2a994a2149afb4e",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: b52518ea03ba31163d3b",
@@ -13481,13 +13481,13 @@
       "source": {
         "caseId": "b2aeeb20cfc50eaf1bb3",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "bf2e75ca4530e3db97e4",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: b2aeeb20cfc50eaf1bb3",
@@ -13503,13 +13503,13 @@
       "source": {
         "caseId": "7188b0bbe8a2db13fde5",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "d18ae4b47f039ee0b457",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 7188b0bbe8a2db13fde5",
@@ -13525,13 +13525,13 @@
       "source": {
         "caseId": "4aed78ffb7a15fdd7fd0",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "c791b6b1130f430e2840",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 4aed78ffb7a15fdd7fd0",
@@ -13547,13 +13547,13 @@
       "source": {
         "caseId": "1f0e9e2900cd1e1b8080",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "818ea6581581ba0f68ab",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 1f0e9e2900cd1e1b8080",
@@ -13569,13 +13569,13 @@
       "source": {
         "caseId": "16437012d4f0c1a71ec7",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "a37888018d351d468255",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 16437012d4f0c1a71ec7",
@@ -13591,13 +13591,13 @@
       "source": {
         "caseId": "a2ce0c5fe20048f31b37",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "cd03c0b8e58a4a22d7a1",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: a2ce0c5fe20048f31b37",
@@ -13613,13 +13613,13 @@
       "source": {
         "caseId": "6b962f01671549baf283",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "3776bdf9edb46d966f41",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 6b962f01671549baf283",
@@ -13635,13 +13635,13 @@
       "source": {
         "caseId": "c4a83e6083e7c0293b62",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "04ebb13470cd06173177",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: c4a83e6083e7c0293b62",
@@ -13657,13 +13657,13 @@
       "source": {
         "caseId": "03deb0b120cdc294ae81",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "c0f38c5c46f00ed174a1",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 03deb0b120cdc294ae81",
@@ -13679,13 +13679,13 @@
       "source": {
         "caseId": "aa45b33d35a3555dd8b9",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "44b8c8f403d09b006343",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: aa45b33d35a3555dd8b9",
@@ -13701,13 +13701,13 @@
       "source": {
         "caseId": "8952d10f172649da61a1",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "b21765dfb16d8e435a06",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 8952d10f172649da61a1",
@@ -13715,94 +13715,6 @@
       "evidence": [
         "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts:1619-1632 (service tier column > does not expose tiers unless explicitly enabled by the admin view) asserts expect(wrapper.find('[data-testid=\"service-tier-cell\"]').exists()).toBe(false) ; expect(wrapper.get('[data-testid=\"billing-service-tier\"]').text()).toContain('Fast')",
         "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx:411-417 (UsageTable rows, badges and callbacks > does not expose snapshot tiers unless explicitly enabled) asserts expect(screen.queryByTestId('service-tier-cell')).not.toBeInTheDocument() ; expect(screen.getByTestId('billing-service-tier')).toHaveTextContent('usage.serviceTierPriority')",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
-      ],
-      "status": "approved"
-    },
-    {
-      "source": {
-        "caseId": "378023775b91d1fc669f",
-        "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
-      },
-      "targets": [
-        {
-          "caseId": "7edae2a7a2ba46d6c223",
-          "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
-        }
-      ],
-      "scenario": "Reviewed behavioral equivalence: 378023775b91d1fc669f",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
-      "evidence": [
-        "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts:1638-1651 (outbound dispatch evidence > shows only inbound and outbound user agents) asserts expect(text).toContain('入站: codex-tui/0.177.3') ; expect(text).toContain('出站: codex-tui/0.177.3')",
-        "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx:419-425 (UsageTable rows, badges and callbacks > labels codex_cli_bridge outbound evidence without leaking unrelated metadata) asserts expect(outbound).toHaveTextContent('admin.usage.inboundEvidence: codex-tui/0.177.3') ; expect(outbound).toHaveTextContent(`${outbound_transport === 'native' ? 'admin.usage.outboundNativeEvidence' : 'admin.usage.outboundEvidence'}: codex-tui/0.177.3`)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
-      ],
-      "status": "approved"
-    },
-    {
-      "source": {
-        "caseId": "99fbce823073186c77ee",
-        "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
-      },
-      "targets": [
-        {
-          "caseId": "2c006a233f425110c26e",
-          "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
-        }
-      ],
-      "scenario": "Reviewed behavioral equivalence: 99fbce823073186c77ee",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
-      "evidence": [
-        "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts:1652-1664 (outbound dispatch evidence > labels native without extra evidence) asserts expect(text).toContain(`${transport === 'native' ? '出站(原生)' : '出站'}: codex-tui/0.177.3`) ; expect(text).not.toMatch(/CLI|发送档位|已在网关|未观测/)",
-        "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx:419-425 (UsageTable rows, badges and callbacks > labels native outbound evidence without leaking unrelated metadata) asserts expect(outbound).toHaveTextContent('admin.usage.inboundEvidence: codex-tui/0.177.3') ; expect(outbound).toHaveTextContent(`${outbound_transport === 'native' ? 'admin.usage.outboundNativeEvidence' : 'admin.usage.outboundEvidence'}: codex-tui/0.177.3`)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
-      ],
-      "status": "approved"
-    },
-    {
-      "source": {
-        "caseId": "53eefaeb2cc4fcc1307c",
-        "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
-      },
-      "targets": [
-        {
-          "caseId": "35a5bc50e564624be386",
-          "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
-        }
-      ],
-      "scenario": "Reviewed behavioral equivalence: 53eefaeb2cc4fcc1307c",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
-      "evidence": [
-        "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts:1652-1664 (outbound dispatch evidence > labels codex_cli_task without extra evidence) asserts expect(text).toContain(`${transport === 'native' ? '出站(原生)' : '出站'}: codex-tui/0.177.3`) ; expect(text).not.toMatch(/CLI|发送档位|已在网关|未观测/)",
-        "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx:419-425 (UsageTable rows, badges and callbacks > labels codex_cli_task outbound evidence without leaking unrelated metadata) asserts expect(outbound).toHaveTextContent('admin.usage.inboundEvidence: codex-tui/0.177.3') ; expect(outbound).toHaveTextContent(`${outbound_transport === 'native' ? 'admin.usage.outboundNativeEvidence' : 'admin.usage.outboundEvidence'}: codex-tui/0.177.3`)",
-        "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
-      ],
-      "status": "approved"
-    },
-    {
-      "source": {
-        "caseId": "e0fba36838f9fb14ada5",
-        "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
-      },
-      "targets": [
-        {
-          "caseId": "714009272741e1d22688",
-          "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
-        }
-      ],
-      "scenario": "Reviewed behavioral equivalence: e0fba36838f9fb14ada5",
-      "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
-      "evidence": [
-        "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts:1665-1675 (outbound dispatch evidence > uses an em dash when either user agent is missing) asserts expect(wrapper.get('[data-testid=\"outbound-cell\"]').text()).toContain('入站: —') ; expect(wrapper.get('[data-testid=\"outbound-cell\"]').text()).toContain('出站(原生): —')",
-        "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx:427-431 (UsageTable rows, badges and callbacks > uses an em dash when either user agent is missing) asserts expect(screen.getByTestId('outbound-cell')).toHaveTextContent('admin.usage.inboundEvidence: —') ; expect(screen.getByTestId('outbound-cell')).toHaveTextContent('admin.usage.outboundNativeEvidence: —')",
         "2026-12-22 main-merge diff re-reviewed against the recorded scenario; current Vitest case IDs and passing results retained."
       ],
       "status": "approved"
@@ -17448,7 +17360,7 @@
         {
           "caseId": "bd0ddbc3c5a4b21d16f5",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "Reviewed behavioral equivalence: 7ac515f02fbacb47c66f",
@@ -87705,18 +87617,18 @@
       "source": {
         "caseId": "5bf8027e1c6897989b9c",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.behaviors.spec.ts",
-        "sha256": "4c34664da32b573ce18c0f5ce6a1353421091a512f2bd28cfbcc28756f1847bb"
+        "sha256": "6388525b11b9e5e0fbb543e06ae46e80b1276d1a9d40eea62c0326371b92377e"
       },
       "targets": [
         {
           "caseId": "a3a1f4dae7950f19e28e",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "fbbd3f7a1f75b73041a2",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable behavior coverage > renders every cell slot and emits sort and user click interactions",
@@ -87737,18 +87649,18 @@
       "source": {
         "caseId": "bb46a30904df550483db",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.behaviors.spec.ts",
-        "sha256": "4c34664da32b573ce18c0f5ce6a1353421091a512f2bd28cfbcc28756f1847bb"
+        "sha256": "6388525b11b9e5e0fbb543e06ae46e80b1276d1a9d40eea62c0326371b92377e"
       },
       "targets": [
         {
           "caseId": "15bf5aba376f58df4f62",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "363259c243320843a79e",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable behavior coverage > copies request IDs and user agents with independent reset timers and reports failures",
@@ -87766,18 +87678,18 @@
       "source": {
         "caseId": "bc572ec93a615dc4981e",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.behaviors.spec.ts",
-        "sha256": "4c34664da32b573ce18c0f5ce6a1353421091a512f2bd28cfbcc28756f1847bb"
+        "sha256": "6388525b11b9e5e0fbb543e06ae46e80b1276d1a9d40eea62c0326371b92377e"
       },
       "targets": [
         {
           "caseId": "fea54018d1a15270439b",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "9f1b0d08c7c2b0658dc9",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable behavior coverage > renders token tooltip branches for text, image, cache buckets and TTL overrides and hides on leave",
@@ -87794,18 +87706,18 @@
       "source": {
         "caseId": "700d80fe0fef5cf3a90e",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.behaviors.spec.ts",
-        "sha256": "4c34664da32b573ce18c0f5ce6a1353421091a512f2bd28cfbcc28756f1847bb"
+        "sha256": "6388525b11b9e5e0fbb543e06ae46e80b1276d1a9d40eea62c0326371b92377e"
       },
       "targets": [
         {
           "caseId": "d20fdd25d931f8041c66",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "26809920bbd8689ecb65",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable behavior coverage > renders cost tooltip branches for token prices, image breakdowns, cache costs and account billing visibility",
@@ -87830,18 +87742,18 @@
       "source": {
         "caseId": "7d5fa13c0573d0aaa31b",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.behaviors.spec.ts",
-        "sha256": "4c34664da32b573ce18c0f5ce6a1353421091a512f2bd28cfbcc28756f1847bb"
+        "sha256": "6388525b11b9e5e0fbb543e06ae46e80b1276d1a9d40eea62c0326371b92377e"
       },
       "targets": [
         {
           "caseId": "57fcb5d479181c995a06",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "54430b76d0e8de115d01",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable behavior coverage > renders latency details tooltip variants and reacts to focus, click, keyboard and blur events",
@@ -87862,93 +87774,93 @@
       "source": {
         "caseId": "c4f37102d157ef98f32c",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.behaviors.spec.ts",
-        "sha256": "4c34664da32b573ce18c0f5ce6a1353421091a512f2bd28cfbcc28756f1847bb"
+        "sha256": "6388525b11b9e5e0fbb543e06ae46e80b1276d1a9d40eea62c0326371b92377e"
       },
       "targets": [
         {
           "caseId": "a9b6ab41f365658d660c",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "58168b40c4a97905cc92",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "67de865794e8713cbd04",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "bf023b56de4d28d8c60e",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "3dee9ee39a52bd5f18c2",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "7e709fcc32bdd7a27d00",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "fb72e4b339c56c4a5a94",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "b9cf3b90d2d680d871a7",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "fedd8bedadc6ce8d3227",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "7d97b392ffb3ca5f1a09",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "eaed0506364651b26995",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "fea4328fc93b702d7189",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "ddedd840653911966a76",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "17892ccc1e7a407fe346",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "067f4643a2c57d7909a5",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "4e453080978d210402e9",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         },
         {
           "caseId": "a411f4d3569f5869c8d3",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable behavior coverage > renders request type badges and exposes helper functions for duration, classes and billing math",
@@ -139504,7 +139416,7 @@
         {
           "caseId": "1626f1af06d2e6311dea",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable endpoints and model evidence > renders requested/forwarded reasoning max/xhigh without inventing a mapping",
@@ -139521,7 +139433,7 @@
         {
           "caseId": "d67412ec5dc7cc4d118c",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable endpoints and model evidence > renders requested/forwarded reasoning max/max without inventing a mapping",
@@ -139538,7 +139450,7 @@
         {
           "caseId": "12f8c955583ff16fab8b",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable endpoints and model evidence > renders requested/forwarded reasoning max/undefined without inventing a mapping",
@@ -139555,7 +139467,7 @@
         {
           "caseId": "81d9a914170601195d1f",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable endpoints and model evidence > renders requested/forwarded reasoning none/undefined without inventing a mapping",
@@ -139572,7 +139484,7 @@
         {
           "caseId": "b92dc2ec10fcca81590d",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable endpoints and model evidence > does not mark completion status completed as incomplete",
@@ -139589,7 +139501,7 @@
         {
           "caseId": "279a39deefe0ff45abd6",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable endpoints and model evidence > does not mark completion status unknown as incomplete",
@@ -139606,7 +139518,7 @@
         {
           "caseId": "d8eb948fdcd87502f3d2",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable endpoints and model evidence > does not mark completion status undefined as incomplete",
@@ -139623,7 +139535,7 @@
         {
           "caseId": "d9466af5e33eb00f3418",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable token, image and cost formatting > does not round a tiny non-zero billed amount down to free",
@@ -139640,7 +139552,7 @@
         {
           "caseId": "bcc48bac945b51ecde52",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable rows, badges and callbacks > shows cache-write lifetime badges in the token cell without adding Anthropic labels",
@@ -139657,7 +139569,7 @@
         {
           "caseId": "cc56c5423947c2e6b052",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable rows, badges and callbacks > renders billing mode token with image count 2 as admin.usage.billingModeToken",
@@ -139674,7 +139586,7 @@
         {
           "caseId": "28554d5663197402cbbe",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable rows, badges and callbacks > renders billing mode per_request with image count 0 as admin.usage.billingModePerRequest",
@@ -139691,7 +139603,7 @@
         {
           "caseId": "a7f7025f46fa6a943678",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable rows, badges and callbacks > renders billing mode image with image count 2 as admin.usage.billingModeImage",
@@ -139708,7 +139620,7 @@
         {
           "caseId": "eb94caeff651132754b3",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable rows, badges and callbacks > renders billing mode video with image count 2 as admin.usage.billingModeVideo",
@@ -139725,7 +139637,7 @@
         {
           "caseId": "b39f921f84594e505ee7",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable rows, badges and callbacks > renders billing mode null with image count 2 as admin.usage.billingModeImage",
@@ -139742,7 +139654,7 @@
         {
           "caseId": "a3f72c8d40c9444aa037",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable latency boundaries > formats first-byte 1200 as 1.20s with text-emerald-600 health styling",
@@ -139759,7 +139671,7 @@
         {
           "caseId": "c469865f2d408aeb027e",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable latency boundaries > formats first-byte 5000 as 5.00s with text-emerald-600 health styling",
@@ -139776,7 +139688,7 @@
         {
           "caseId": "5cb8c0e9ef1e23b9b471",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable latency boundaries > formats first-byte 10000 as 10.00s with text-amber-600 health styling",
@@ -139793,7 +139705,7 @@
         {
           "caseId": "b85df7b0ebb6e6a9c387",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable latency boundaries > formats first-byte 30000 as 30.00s with text-orange-600 health styling",
@@ -139810,7 +139722,7 @@
         {
           "caseId": "8dd5bb327fd94481c870",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable latency boundaries > formats first-byte 60000 as 60.00s with text-red-600 health styling",
@@ -139827,7 +139739,7 @@
         {
           "caseId": "ed2874c2b6c59c6aa54e",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable latency boundaries > formats first-byte 0 as 0ms with text-emerald-600 health styling",
@@ -139844,7 +139756,7 @@
         {
           "caseId": "53855423b0cc07dfde62",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable latency boundaries > formats first-byte 999 as 999ms with text-emerald-600 health styling",
@@ -139861,7 +139773,7 @@
         {
           "caseId": "3aa01dfc320e3fd36a54",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable latency boundaries > formats first-byte 1000 as 1.00s with text-emerald-600 health styling",
@@ -139878,7 +139790,7 @@
         {
           "caseId": "5fac8e01ecc8eec7d56e",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable latency boundaries > formats first-byte 59999 as 60.00s with text-orange-600 health styling",
@@ -139895,7 +139807,7 @@
         {
           "caseId": "9cf7b1596d8b6a95a5f2",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable latency boundaries > renders latency details tooltip variants and reacts to focus, click, keyboard and blur events",
@@ -139912,7 +139824,7 @@
         {
           "caseId": "c362c1afa74842824856",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable sorting and loading > sorts model names ascending then descending through observable header state",
@@ -139929,7 +139841,7 @@
         {
           "caseId": "ce63f9c3d45213f4229c",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable sorting and loading > sorts numeric strings numerically and keeps empty values last in ascending order",
@@ -139946,7 +139858,7 @@
         {
           "caseId": "5b343e9d4f5399ce31ad",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable sorting and loading > does not emit sorting for non-sortable columns",
@@ -139963,7 +139875,7 @@
         {
           "caseId": "52e37ae3651ba07e7b28",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "UsageTable sorting and loading > shows loading skeletons instead of the empty message while the first page loads",
@@ -142375,13 +142287,13 @@
       "source": {
         "caseId": "7a2016c7770c19ebaf9d",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "aef99c28052e4a299186",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "admin UsageTable tooltip > classifies legacy Gemini tier audit rows 'gemini-4-carbon-high' -> 'gemini-4-carbon'",
@@ -142397,13 +142309,13 @@
       "source": {
         "caseId": "2da4a27861118ca66560",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "083652f422bc0f9e4e37",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "admin UsageTable tooltip > classifies legacy Gemini tier audit rows 'gemini-4-neon-xhigh' -> 'gemini-4-neon'",
@@ -142419,13 +142331,13 @@
       "source": {
         "caseId": "159df9f91dabbb4d32d8",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "9ba6f6ae016f07a9003a",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "admin UsageTable tooltip > classifies legacy Gemini tier audit rows 'gemini-4-neon-high' -> 'gemini-4-neon-low'",
@@ -142441,13 +142353,13 @@
       "source": {
         "caseId": "146c0d5b339fc4afd382",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "da70f59e733fc8ecd790",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "admin UsageTable tooltip > classifies legacy Gemini tier audit rows 'gemini-4-carbon-high' -> 'gemini-4-neon'",
@@ -142463,13 +142375,13 @@
       "source": {
         "caseId": "f183cf8ae916d084f540",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "bdabc9f51e19202b39df",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "admin UsageTable tooltip > classifies legacy Gemini tier audit rows 'gemini-4-neon' -> 'gemini-4-neon-high'",
@@ -142666,7 +142578,7 @@
         {
           "caseId": "c53492e9fe2049b2f519",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "React-only additional coverage: UsageTable endpoints and model evidence > classifies Gemini thinking-tier response evidence gemini-3-pro-preview-high -> models/gemini-3-pro-preview as usage.modelVariant",
@@ -142683,7 +142595,7 @@
         {
           "caseId": "0d217f2e9080d425101b",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "React-only additional coverage: UsageTable endpoints and model evidence > classifies Gemini thinking-tier response evidence gemini-3-pro-preview-low -> gemini-3-pro-preview as usage.modelVariant",
@@ -142700,7 +142612,7 @@
         {
           "caseId": "10ee6f053967a01de007",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "React-only additional coverage: UsageTable endpoints and model evidence > classifies Gemini thinking-tier response evidence gemini-3-pro-preview-high -> gemini-3-pro-preview-low as usage.modelMismatch",
@@ -142717,7 +142629,7 @@
         {
           "caseId": "7aa62cc8bbfb60e15d05",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "React-only additional coverage: UsageTable endpoints and model evidence > classifies Gemini thinking-tier response evidence gemini-3-pro-preview -> gemini-3-pro-preview-high as usage.modelMismatch",
@@ -142734,7 +142646,7 @@
         {
           "caseId": "7a772441d2f86e7b0100",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "React-only additional coverage: UsageTable endpoints and model evidence > classifies Gemini thinking-tier response evidence claude-sonnet-4-high -> claude-sonnet-4 as usage.modelMismatch",
@@ -150554,13 +150466,13 @@
       "source": {
         "caseId": "788224bb6abd030f39f7",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "b113a1e1437924ee5791",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -150575,13 +150487,13 @@
       "source": {
         "caseId": "0791bc614ec632cdaf7d",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "b113a1e1437924ee5791",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -150596,13 +150508,13 @@
       "source": {
         "caseId": "fed1d49ea162e1d42549",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "b113a1e1437924ee5791",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -150617,13 +150529,13 @@
       "source": {
         "caseId": "b54313b28195f33f1401",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "b113a1e1437924ee5791",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -150638,34 +150550,13 @@
       "source": {
         "caseId": "0b6a226b826ab00197fd",
         "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
       },
       "targets": [
         {
           "caseId": "b113a1e1437924ee5791",
           "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
-        }
-      ],
-      "scenario": "v0.2.32 synchronization: title/file-mapped parity",
-      "reviewer": "Claude v0.2.32 synchronization review 2026-12-23",
-      "evidence": [
-        "frontend-unit-crosswalk.json",
-        "docs/frontend-migration/ledger.md"
-      ],
-      "status": "approved"
-    },
-    {
-      "source": {
-        "caseId": "8607e7fd209d7cd82c77",
-        "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
-        "sha256": "d0df2369f248095c97312cc9631c4f108e1f33375135289b668675cfc523eb72"
-      },
-      "targets": [
-        {
-          "caseId": "b113a1e1437924ee5791",
-          "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
-          "sha256": "dd894ae6d04c0f3c33a0d903392a79b02f9f09860cf7df3949a3ee71815b45ee"
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -159053,6 +158944,116 @@
         "Vue frontend/src/views/admin/settings/__tests__/CodexCLIRuntimeSettings.spec.ts: Codex CLI runtime settings > requires switching 0.180.0-alpha.1 to the exact release target",
         "React frontend-react/src/features/admin-advanced/__tests__/SettingsOwners.spec.tsx: settings section owners > requires replacing non-target version 0.180.0-alpha.1 (passed)",
         "2026-12-25 Codex 0.180.0 fixture update re-reviewed against the recorded scenario; runtime/catalog version fixtures advanced to 0.180.0 and Vitest passed in the validation container."
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "a8d8eb80406c800911fc",
+        "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
+      },
+      "targets": [
+        {
+          "caseId": "811680f837dbcaa52ad5",
+          "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
+        }
+      ],
+      "scenario": "Vue/React usage table shows native declarations and egress tier independently",
+      "reviewer": "Claude outbound evidence review 2026-12-25",
+      "evidence": [
+        "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts (outbound dispatch evidence > shows native declarations and outbound tier independently) asserts the native label, originator, client version and egress tier.",
+        "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx (UsageTable rows, badges and callbacks > labels native outbound evidence and its declarations) asserts the native label, declarations and tier.",
+        "2026-12-25 outbound evidence display review: both suites assert actual declaration lines and independent tier text."
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "5d609584f7a83b51b844",
+        "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
+      },
+      "targets": [
+        {
+          "caseId": "5111d208cf172be32132",
+          "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
+        }
+      ],
+      "scenario": "Vue/React usage table shows CLI bridge declarations and CLI version",
+      "reviewer": "Claude outbound evidence review 2026-12-25",
+      "evidence": [
+        "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts (outbound dispatch evidence > shows CLI bridge declarations and CLI version) asserts bridge label, CLI version and egress tier.",
+        "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx (UsageTable rows, badges and callbacks > labels codex_cli_bridge outbound evidence and its declarations) asserts bridge label, CLI version and egress tier.",
+        "2026-12-25 outbound evidence display review: both suites distinguish bridge sends from native and CLI tasks."
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "488b68faac7d5eb126dc",
+        "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
+      },
+      "targets": [
+        {
+          "caseId": "0b4f75419b7e68c49c34",
+          "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
+        }
+      ],
+      "scenario": "Vue/React usage table shows CLI task process evidence without wire identity",
+      "reviewer": "Claude outbound evidence review 2026-12-25",
+      "evidence": [
+        "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts (outbound dispatch evidence > shows CLI task process evidence without wire identity) asserts the process-only label and CLI version without a wire UA.",
+        "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx (UsageTable rows, badges and callbacks > labels codex_cli_task outbound evidence and its declarations) asserts process-only evidence and CLI version without native-agent.",
+        "2026-12-25 outbound evidence display review: both suites reject fabricated wire identity for CLI tasks."
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "cf5760dd042ea71c91e6",
+        "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
+      },
+      "targets": [
+        {
+          "caseId": "3db971a140c98a471b5e",
+          "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
+        }
+      ],
+      "scenario": "Vue/React usage table keeps the send label when UA is missing and reports tier states",
+      "reviewer": "Claude outbound evidence review 2026-12-25",
+      "evidence": [
+        "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts (outbound dispatch evidence > keeps the send label when the user agent is missing and reports tier states) asserts UA missing, unknown tier and undeclared tier text.",
+        "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx (UsageTable rows, badges and callbacks > keeps the send label when the user agent is missing and reports tier states) asserts UA missing and unknown tier text.",
+        "2026-12-25 outbound evidence display review: empty UA retains the send label instead of collapsing to unrecorded."
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "c13c02969ca355bd4f49",
+        "file": "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
+        "sha256": "137ea3749e97ef5d813ccd33e33918af12d2bd139a65429416a4427c5f08345c"
+      },
+      "targets": [
+        {
+          "caseId": "834f495008c7f4eef05b",
+          "file": "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx",
+          "sha256": "240b03f4a5934638bdd0ac823081d8a704ebfb5d528891c8712201a893b13b5a"
+        }
+      ],
+      "scenario": "Vue/React usage table uses one message for unknown, null or omitted metadata",
+      "reviewer": "Claude outbound evidence review 2026-12-25",
+      "evidence": [
+        "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts (outbound dispatch evidence > uses one message for unknown, null or omitted metadata) asserts the unified not-recorded message and no N/A.",
+        "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx (UsageTable rows, badges and callbacks > uses one message for unknown, null or omitted metadata) asserts the unified not-recorded message.",
+        "2026-12-25 outbound evidence display review: NULL, unknown and omitted metadata share one presentation without inferring cause."
       ],
       "status": "approved"
     }

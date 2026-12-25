@@ -980,6 +980,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 			return err
 		}
 		dialCtx, cancelDial := context.WithTimeout(ctx, s.openAIWSDialTimeout())
+		dialCtx = withOutboundDispatchTarget(dialCtx, account)
 		upstreamConn, statusCode, handshakeHeaders, err = dialer.Dial(dialCtx, wsURL, headers, proxyURL)
 		cancelDial()
 		if err == nil {
@@ -1030,7 +1031,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 		return errors.New("openai ws passthrough upstream connection does not support frame relay")
 	}
 	if wire, ok := upstreamConn.(*coderOpenAIWSClientConn); ok {
-		upstreamFrameConn = &openAIWSObservedFrameConn{FrameConn: upstreamFrameConn, headers: wire.outboundHeaders, observation: &usageMeta.outbound}
+		upstreamFrameConn = &openAIWSObservedFrameConn{FrameConn: upstreamFrameConn, headers: wire.outboundHeaders, target: wire.target, observation: &usageMeta.outbound}
 	}
 	if limit, ok := parseOpenAIWSDeclaredMaxMessageBytes(handshakeHeaders); ok {
 		openAIWSDeclaredLimits.remember(openAIWSDeclaredLimitAccountKey(account), limit)

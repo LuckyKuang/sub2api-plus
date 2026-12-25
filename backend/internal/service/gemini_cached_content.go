@@ -992,6 +992,7 @@ func GeminiCachedContentUpstreamModelResource(account *Account, mappedModel stri
 
 // CreateUpstream 在账号上创建上游缓存。
 func (s *GeminiCachedContentService) CreateUpstream(ctx context.Context, account *Account, req *GeminiCachedContentCreateRequest, mappedModel, publicID string, ttl time.Duration) (*GeminiCachedContentUpstream, error) {
+	ctx = WithOutboundObservation(ctx, nil)
 	upstreamModel, err := GeminiCachedContentUpstreamModelResource(account, mappedModel)
 	if err != nil {
 		return nil, err
@@ -1031,6 +1032,7 @@ func (s *GeminiCachedContentService) CreateUpstream(ctx context.Context, account
 
 // PatchUpstream 把上游缓存的有效期改为自现在起 ttl。
 func (s *GeminiCachedContentService) PatchUpstream(ctx context.Context, account *Account, record *GeminiCachedContent, ttl time.Duration) (*GeminiCachedContentUpstream, error) {
+	ctx = WithOutboundObservation(ctx, nil)
 	resourceURL, err := s.upstreamResourceURL(account, record)
 	if err != nil {
 		return nil, err
@@ -1052,6 +1054,7 @@ func (s *GeminiCachedContentService) PatchUpstream(ctx context.Context, account 
 
 // DeleteUpstream 删除上游缓存。
 func (s *GeminiCachedContentService) DeleteUpstream(ctx context.Context, account *Account, record *GeminiCachedContent) error {
+	ctx = withoutOutboundObservation(ctx)
 	resourceURL, err := s.upstreamResourceURL(account, record)
 	if err != nil {
 		return err

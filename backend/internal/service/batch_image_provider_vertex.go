@@ -228,7 +228,9 @@ func (p *VertexBatchImageProvider) Submit(ctx context.Context, job *BatchImageJo
 		OutputConfig:   VertexBatchOutputConfig{PredictionsFormat: "jsonl", GCSDestination: VertexBatchGCSDestination{OutputURIPrefix: refs.OutputPrefixURI}},
 		InstanceConfig: &VertexBatchInstanceConfig{KeyField: "key"},
 	}
-	created, err := p.client.CreateBatchPredictionJob(ctx, accessToken, req)
+	// Only the final prediction-job creation request is an eligible dispatch;
+	// token, GCS upload and status queries never receive a dispatch candidate.
+	created, err := p.client.CreateBatchPredictionJob(withOutboundDispatchCandidateContext(ctx, account), accessToken, req)
 	if err != nil {
 		return nil, mapVertexClientError(err)
 	}
@@ -957,6 +959,7 @@ func doVertexJSON[T any](client *http.Client, req *http.Request) (*T, error) {
 
 func doVertexDecodeJSON(client *http.Client, req *http.Request, out any) error {
 	outboundidentity.ApplyDefault(req, "gemini")
+	ObserveOutboundDispatch(req)
 	resp, err := client.Do(req)
 	if err != nil {
 		return err
@@ -970,6 +973,7 @@ func doVertexDecodeJSON(client *http.Client, req *http.Request, out any) error {
 
 func doVertexNoBody(client *http.Client, req *http.Request) error {
 	outboundidentity.ApplyDefault(req, "gemini")
+	ObserveOutboundDispatch(req)
 	resp, err := client.Do(req)
 	if err != nil {
 		return err

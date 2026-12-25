@@ -655,6 +655,13 @@ func TestOutboundIdentityGrokRealtimeProbeAndForward(t *testing.T) {
 			require.Equal(t, "Bearer test-token", dialer.lastHeaders.Get("Authorization"))
 			require.Empty(t, dialer.lastHeaders.Get("X-Grok-Client-Mode"), "public realtime never receives the CLI proxy mode")
 			require.Empty(t, dialer.lastHeaders.Get("X-Grok-Token-Auth"))
+			require.NotNil(t, upstream.Outbound)
+			require.Equal(t, OutboundNative, upstream.Outbound.Transport)
+			require.Equal(t, "gateway_send", upstream.Outbound.Evidence)
+			require.Equal(t, xai.CLIUserAgent("3.9.1"), upstream.Outbound.UserAgent)
+			require.Equal(t, xai.CLIClientIdentifier, upstream.Outbound.Originator)
+			require.Equal(t, "3.9.1", upstream.Outbound.ClientVersion)
+			require.False(t, upstream.Outbound.TierKnown)
 		})
 	}
 }

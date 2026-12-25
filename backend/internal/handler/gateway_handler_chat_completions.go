@@ -21,6 +21,7 @@ import (
 // This converts Chat Completions requests to Anthropic format (via Responses format chain),
 // forwards to Anthropic upstream, and converts responses back to Chat Completions format.
 func (h *GatewayHandler) ChatCompletions(c *gin.Context) {
+	beginGatewayOutboundObservation(c)
 	streamStarted := false
 
 	requestStart := time.Now()

@@ -595,6 +595,7 @@ func (r *fakeBatchImageRepository) UpdateBatchImageJobProviderSubmit(_ context.C
 	job.ProviderOutputRef = batchImageOptionalStringPtr(params.ProviderOutputRef)
 	job.GCSInputURI = batchImageOptionalStringPtr(params.GCSInputURI)
 	job.GCSOutputURI = batchImageOptionalStringPtr(params.GCSOutputURI)
+	job.Outbound = params.Outbound.Clone()
 	now := time.Now()
 	job.SubmittedAt = &now
 	r.transitions[params.BatchID] = append(r.transitions[params.BatchID], BatchImageJobStatusSubmitted)

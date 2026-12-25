@@ -316,6 +316,7 @@ func grokRequestCompressionProxyKey(account *Account) string {
 // same-owner identity snapshot. It never creates an independent client with a
 // default User-Agent, and it never touches sampler declarations.
 func (s *OpenAIGatewayService) fetchGrokRequestCompressionCapability(ctx context.Context, account *Account, settingsURL string) bool {
+	ctx = withoutOutboundObservation(ctx)
 	account, ownerErr := requestCredentialAccount(ctx, account)
 	if ownerErr != nil || account == nil {
 		return false

@@ -442,18 +442,49 @@ describe('UsageTable rows, badges and callbacks', () => {
     expect(document.body).not.toHaveTextContent('provider-tier')
   })
 
-  it.each(['native', 'codex_cli_bridge', 'codex_cli_task'])('labels %s outbound evidence without leaking unrelated metadata', outbound_transport => {
-    renderTable([row({ user_agent: 'codex-tui/0.177.4', outbound_transport, outbound_metadata: { transport: outbound_transport, evidence: 'gateway_send', cli_version: '0.177.4', user_agent: 'native-agent', originator: 'codex_cli_rs', client_version: '0.177.4', service_tier: 'priority' } })], columns('outbound'))
+  it.each(['native', 'codex_cli_bridge', 'codex_cli_task'])('labels %s outbound evidence and its declarations', outbound_transport => {
+    const evidence = outbound_transport === 'codex_cli_task' ? 'cli_process' : 'gateway_send'
+    renderTable([row({
+      user_agent: 'codex-tui/0.177.4',
+      outbound_transport,
+      outbound_metadata: {
+        transport: outbound_transport, evidence, cli_version: '0.177.4', user_agent: 'native-agent',
+        originator: 'codex_cli_rs', client_version: '0.177.4', tier_known: true, service_tier: 'priority',
+      },
+    })], columns('outbound'))
     const outbound = screen.getByTestId('outbound-cell')
     expect(outbound).toHaveTextContent('admin.usage.inboundEvidence: codex-tui/0.177.4')
-    expect(outbound).toHaveTextContent(`${outbound_transport === 'native' ? 'admin.usage.outboundNativeEvidence' : 'admin.usage.outboundEvidence'}: native-agent`)
-    expect(outbound).not.toHaveTextContent(/CLI|Originator|Version|0\.177\.4.*发送档位/)
+    if (outbound_transport === 'codex_cli_task') {
+      expect(outbound).toHaveTextContent('admin.usage.outboundCLITaskEvidence')
+      expect(outbound).toHaveTextContent('admin.usage.outboundCliVersion: 0.177.4')
+      expect(outbound).not.toHaveTextContent('native-agent')
+      return
+    }
+    expect(outbound).toHaveTextContent(`${outbound_transport === 'native' ? 'admin.usage.outboundNativeEvidence' : 'admin.usage.outboundBridgeEvidence'}: native-agent`)
+    expect(outbound).toHaveTextContent('admin.usage.outboundOriginator: codex_cli_rs')
+    expect(outbound).toHaveTextContent('admin.usage.outboundClientVersion: 0.177.4')
+    expect(outbound).toHaveTextContent('admin.usage.outboundTier: priority')
+    if (outbound_transport === 'codex_cli_bridge') expect(outbound).toHaveTextContent('admin.usage.outboundCliVersion: 0.177.4')
   })
 
-  it('uses an em dash when either user agent is missing', () => {
+  it('keeps the send label when the user agent is missing and reports tier states', () => {
     renderTable([row({ user_agent: null, outbound_transport: 'native', outbound_metadata: { transport: 'native', evidence: 'gateway_send', tier_known: false } })], columns('outbound'))
-    expect(screen.getByTestId('outbound-cell')).toHaveTextContent('admin.usage.inboundEvidence: —')
-    expect(screen.getByTestId('outbound-cell')).toHaveTextContent('admin.usage.outboundNativeEvidence: —')
+    const outbound = screen.getByTestId('outbound-cell')
+    expect(outbound).toHaveTextContent('admin.usage.inboundEvidence: —')
+    expect(outbound).toHaveTextContent('admin.usage.outboundNativeEvidence: admin.usage.outboundUserAgentMissing')
+    expect(outbound).toHaveTextContent('admin.usage.outboundTier: admin.usage.outboundTierUnknown')
+  })
+
+  it('uses one message for unknown, null or omitted metadata', () => {
+    renderTable([
+      row({ outbound_transport: 'unknown', outbound_metadata: null }, 1),
+      row({ outbound_transport: 'unknown' }, 2),
+    ], columns('outbound'))
+    const cells = screen.getAllByTestId('outbound-cell')
+    for (const outbound of cells) {
+      expect(outbound).toHaveTextContent('admin.usage.outboundNotRecorded')
+      expect(outbound).not.toHaveTextContent('N/A')
+    }
   })
 })
 

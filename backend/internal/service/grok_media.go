@@ -706,6 +706,7 @@ func (s *OpenAIGatewayService) ForwardGrokMedia(
 	body []byte,
 	contentType string,
 ) (result *OpenAIForwardResult, err error) {
+	ctx = WithOutboundObservation(ctx, c)
 	createNotSent := endpoint == GrokMediaEndpointVideosGenerations || endpoint == GrokMediaEndpointVideosEdits || endpoint == GrokMediaEndpointVideosExtensions
 	defer func() {
 		if createNotSent {

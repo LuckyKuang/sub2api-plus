@@ -35,6 +35,7 @@ func (s *GatewayService) ForwardAsResponses(
 	body []byte,
 	parsed *ParsedRequest,
 ) (forwardResult *ForwardResult, firstByteResultErr error) {
+	ctx = WithOutboundObservation(ctx, c)
 	if err := CheckCompositeNativeForward(ctx, c, account, APIProtocolResponses, gjson.GetBytes(body, "model").String()); err != nil {
 		return nil, err
 	}

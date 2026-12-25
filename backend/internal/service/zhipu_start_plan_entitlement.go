@@ -242,7 +242,7 @@ func fetchZhipuStartPlanEntitlement(ctx context.Context, account *Account, upstr
 	}
 	req.Header.Set("Authorization", "Bearer "+jwt)
 	req.Header.Set("Accept", "application/json")
-	prepareAccountOutboundRequest(req, a)
+	prepareIsolatedOutboundRequest(req, a)
 	// Account overrides never select the Start token or project scope. The
 	// linked Start contract requires its JWT and no project/API-key credential.
 	req.Header.Set("Authorization", "Bearer "+jwt)

@@ -126,7 +126,7 @@ func (d *coderOpenAIWSClientDialer) Dial(
 		return nil, 0, nil, errors.New("ws url is empty")
 	}
 
-	wrapped := &coderOpenAIWSClientConn{outboundHeaders: cloneHeader(headers)}
+	wrapped := &coderOpenAIWSClientConn{outboundHeaders: cloneHeader(headers), target: outboundDispatchTargetFromContext(ctx)}
 	opts := &coderws.DialOptions{
 		HTTPHeader:      cloneHeader(headers),
 		CompressionMode: coderws.CompressionContextTakeover,
@@ -143,6 +143,16 @@ func (d *coderOpenAIWSClientDialer) Dial(
 		opts.HTTPClient = proxyClient
 	}
 
+	capture, _ := ctx.Value(outboundWSHandshakeCaptureKey{}).(*outboundWSHandshakeCapture)
+	if capture == nil {
+		capture = &outboundWSHandshakeCapture{}
+	}
+	if opts.HTTPClient == nil {
+		opts.HTTPClient = &http.Client{}
+	}
+	clone := *opts.HTTPClient
+	clone.Transport = &outboundWSCaptureTransport{base: clone.Transport, capture: capture}
+	opts.HTTPClient = &clone
 	opts.HTTPClient = brandidentity.WrapClient(opts.HTTPClient)
 	if identity, ok := outboundidentity.FromContext(ctx); ok && identity.Preset == "grok" {
 		// The WS header builder has no destination. Render its trusted Grok
@@ -170,6 +180,9 @@ func (d *coderOpenAIWSClientDialer) Dial(
 	respHeaders := http.Header(nil)
 	if resp != nil {
 		respHeaders = cloneHeader(resp.Header)
+	}
+	if finalHeaders := capture.snapshot(); finalHeaders != nil {
+		wrapped.outboundHeaders = finalHeaders
 	}
 	wrapped.conn = conn
 	return wrapped, 0, respHeaders, nil
@@ -311,6 +324,7 @@ func (d *coderOpenAIWSClientDialer) SnapshotTransportMetrics() OpenAIWSTransport
 type coderOpenAIWSClientConn struct {
 	conn            *coderws.Conn
 	outboundHeaders http.Header
+	target          outboundDispatchTarget
 	upstreamPings   atomic.Int64
 }
 
@@ -335,7 +349,11 @@ func (c *coderOpenAIWSClientConn) WriteJSON(ctx context.Context, value any) erro
 		return err
 	}
 	// Observe precisely the bytes written, without invoking custom marshalers twice.
-	observeOutboundWS(ctx, c.outboundHeaders, payload)
+	target := outboundDispatchTargetFromContext(ctx)
+	if !target.valid() {
+		target = c.target
+	}
+	observeOutboundWSWithTarget(ctx, target, c.outboundHeaders, payload)
 	return c.conn.Write(ctx, coderws.MessageText, payload)
 }
 
@@ -424,10 +442,19 @@ func (c *coderOpenAIWSClientConn) CloseNow() error {
 	return nil
 }
 
-func observeOutboundWS(ctx context.Context, headers http.Header, payload []byte) {
-	if gjson.GetBytes(payload, "type").String() == "response.create" && gjson.GetBytes(payload, "generate").Raw != "false" {
-		observeOutbound(ctx, outboundMetadataForPayload(headers, payload))
+func observeOutboundWSWithTarget(ctx context.Context, target outboundDispatchTarget, headers http.Header, payload []byte) {
+	if gjson.GetBytes(payload, "type").String() != "response.create" || gjson.GetBytes(payload, "generate").Raw == "false" {
+		return
 	}
+	var tier outboundTierCandidate
+	if target.openAI {
+		tier = outboundTierFromJSON(payload)
+	}
+	metadata := outboundMetadataForDispatch(headers, target, tier, OutboundNative, "")
+	if version, ok := ctx.Value(outboundCLIExecutionKey{}).(string); ok {
+		metadata.Transport, metadata.CLIVersion = OutboundCodexCLIBridge, version
+	}
+	observeOutbound(ctx, metadata)
 }
 
 // Passthrough admission serializes response.create with the preceding terminal
@@ -436,16 +463,21 @@ func observeOutboundWS(ctx context.Context, headers http.Header, payload []byte)
 type openAIWSObservedFrameConn struct {
 	openaiwsv2.FrameConn
 	headers     http.Header
+	target      outboundDispatchTarget
 	observation *atomic.Pointer[OutboundMetadata]
 }
 
 func (c *openAIWSObservedFrameConn) WriteFrame(ctx context.Context, kind coderws.MessageType, payload []byte) error {
 	generation := gjson.GetBytes(payload, "type").String() == "response.create" && gjson.GetBytes(payload, "generate").Raw != "false"
 	if generation {
+		var tier outboundTierCandidate
+		if c.target.openAI {
+			tier = outboundTierFromJSON(payload)
+		}
 		// Publish before dispatch: the read goroutine can receive a terminal
 		// response before WriteFrame returns. No subsequent turn can be
 		// admitted until that terminal is handled.
-		c.observation.Store(outboundMetadataForPayload(c.headers, payload))
+		c.observation.Store(outboundMetadataForDispatch(c.headers, c.target, tier, OutboundNative, ""))
 	}
 	return c.FrameConn.WriteFrame(ctx, kind, payload)
 }

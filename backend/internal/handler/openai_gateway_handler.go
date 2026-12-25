@@ -297,6 +297,8 @@ func usageRecordContext(parent context.Context, base context.Context) context.Co
 	}
 	// 分组余额预留身份必须随计费任务传递：结算按该身份定位已确认的批次分配。
 	base = service.WithGroupBalanceReservation(base, service.GroupBalanceReservationFromContext(parent))
+	// 交接前同步冻结本条用量的出站快照（含缺失），后台不得回读活动 observation。
+	base = service.WithUsageOutboundSnapshot(base, parent)
 	return service.CopyBillingPricingSnapshot(parent, ingress.WithDomain(base, ingress.Domain(parent)))
 }
 
@@ -546,6 +548,7 @@ func openAIWSClientPolicyClose(err error) (*service.OpenAIWSClientCloseError, bo
 // Responses handles OpenAI Responses API endpoint
 // POST /openai/v1/responses
 func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
+	beginGatewayOutboundObservation(c)
 	// 局部兜底：确保该 handler 内部任何 panic 都不会击穿到进程级。
 	streamStarted := false
 	defer h.recoverResponsesPanic(c, &streamStarted)
@@ -1544,6 +1547,7 @@ func (h *OpenAIGatewayHandler) logOpenAIRemoteCompactOutcome(c *gin.Context, sta
 // Messages handles Anthropic Messages API requests routed to OpenAI platform.
 // POST /v1/messages (when group platform is OpenAI)
 func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
+	beginGatewayOutboundObservation(c)
 	streamStarted := false
 	defer h.recoverAnthropicMessagesPanic(c, &streamStarted)
 
@@ -2705,6 +2709,7 @@ func (h *OpenAIGatewayHandler) acquireOpenAIAccountSlot(
 // ResponsesWebSocket handles OpenAI Responses API WebSocket ingress endpoint
 // GET /openai/v1/responses (Upgrade: websocket)
 func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
+	beginGatewayOutboundObservation(c)
 	if !isOpenAIWSUpgradeRequest(c.Request) {
 		h.errorResponse(c, http.StatusUpgradeRequired, "invalid_request_error", "WebSocket upgrade required (Upgrade: websocket)")
 		return
@@ -3917,7 +3922,11 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				if cyberMarked {
 					cyberCtx := c.Copy()
 					cyberCtx.Writer = c.Writer
-					cyberCtx.Request = c.Request.WithContext(usageObservationCtx)
+					var turnOutbound *service.OutboundMetadata
+					if result != nil {
+						turnOutbound = result.Outbound
+					}
+					cyberCtx.Request = c.Request.WithContext(service.WithUsageOutboundMetadata(usageObservationCtx, turnOutbound))
 					h.recordCyberPolicyIfMarked(cyberCtx, turnBillingAPIKeys.forTurn(turn, apiKey), account, subscription, turnRequestedModel, turnErr != nil, cyberBlockBody, turnUsageFields, requestPayloadHash, turnPricing.snapshotForTurn(turn))
 					if cyberCtx.GetBool(cyberPolicyRecordedKey) {
 						c.Set(cyberPolicyRecordedKey, true)
@@ -5583,8 +5592,12 @@ func (h *OpenAIGatewayHandler) recordCyberPolicyIfMarked(c *gin.Context, apiKey 
 		cmSvc.EnforceCyberPolicyAutoBan(enforceCtx, cyberEvent)
 		enforceCancel()
 	}
+	frozenUsageCtx := service.WithUsageOutboundMetadata(context.Background(), nil)
+	if c != nil && c.Request != nil {
+		frozenUsageCtx = service.WithUsageOutboundSnapshot(context.Background(), c.Request.Context())
+	}
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		ctx, cancel := context.WithTimeout(frozenUsageCtx, 30*time.Second)
 		defer cancel()
 		if cmSvc != nil {
 			cmSvc.RecordCyberPolicyEvent(ctx, cyberEvent)

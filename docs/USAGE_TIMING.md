@@ -241,8 +241,18 @@ The usage list hides service tier by default; column settings can show it.
 Reasoning effort and Fast appear below the model using the shared user/admin
 model metadata presentation. The former reasoning column is removed. Ingress
 User-Agent and endpoint appear with actual egress dispatch evidence in the
-rightmost **Ingress / egress evidence** column. Missing historical egress data
-remains absent. Saved column preferences migrate while preserving other choices.
+rightmost **Ingress / egress evidence** column. Native sends show
+“Egress (native)”, bridge sends show “Egress (CLI bridge)” with the recorded
+declarations and CLI version, and CLI tasks show “CLI task (process evidence
+only, no wire UA)”. A send snapshot without a recorded User-Agent keeps its
+send label and shows “UA not recorded”. SQL NULL, `outbound_transport=unknown`
+and omitted metadata share one message, “Outbound evidence not recorded”,
+without inferring whether the row is historical, locally rejected or
+unobserved; they are never shown as `N/A`. Only independent Ops views may use
+`N/A` for control-plane requests, which have no `usage_logs` row. Native and
+bridge rows show the egress tier as a known value, known undeclared, or
+unknown, independently of request, response and billing tiers. Saved column
+preferences migrate while preserving other choices.
 
 The risk center's client-disconnect threshold is always editable, independently
 of enforcement enablement (default 10, accepted range 1–1000). Changing it affects

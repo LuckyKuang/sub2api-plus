@@ -551,14 +551,21 @@ trusted outbound identity declarations and the dispatched service tier. It
 contains no prompts, credentials, destinations or proxy configuration. User
 usage DTOs do not expose this administrator evidence.
 
-- `native` / `gateway_send`: submitted at the gateway's prepared HTTP dispatcher,
-  or a native WS generation dispatch with that connection's identity.
-- `codex_cli_bridge` / `gateway_send`: reached the provider callback of the
-  verified official `responses-api-proxy` process. Enabling the bridge or
-  starting it without reaching that callback cannot produce this observation.
+- `native` / `gateway_send`: committed when the final native HTTP transport is
+  invoked (or the final plugin/direct send call), or when an OpenAI WS
+  generation frame is written using that connection's final handshake headers.
+  Preparing headers, selecting a transport or failing before the send call does
+  not commit evidence.
+- `codex_cli_bridge` / `gateway_send`: committed only when the verified official
+  `responses-api-proxy` provider callback actually sends to the provider.
+  Enabling the bridge, starting the process, forwarding to the local relay or
+  failing inside the callback before send cannot produce this observation.
+  Native and bridge attempts keep separate candidates, transport labels and CLI
+  versions; an unexecuted bridge attempt stays NULL.
 - `codex_cli_task` / `cli_process`: the verified `exec --json` process started.
   Its final provider network request is not observed by the gateway; therefore
-  this row does not claim a wire identity or actual service tier.
+  this row does not claim a wire identity or actual service tier. The table
+  shows “CLI task (process evidence only, no wire UA)”, never a fabricated UA.
 
 Gateway dispatch does not establish provider receipt, actual execution or a
 latency guarantee. The executable's `cli_version` is independent of the

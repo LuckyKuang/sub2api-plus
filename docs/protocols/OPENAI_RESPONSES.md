@@ -1342,12 +1342,17 @@ Quota read-side provenance is mandatory as well as write-side CAS. Automatic quo
 
 The administrator table also displays the billing tier and flags
 `priority`/`default` request/response differences. New `outbound_metadata`
-records the dispatched tier when the final JSON body is observed; this takes
-precedence over an earlier transform's tier at usage settlement. An omitted
-wire tier is recorded as observed but unspecified, not silently reused from a
-previous turn. `outbound_transport` distinguishes native sends, verified CLI
-bridge callbacks and managed-task execution; historical evidence is unknown.
-These fields are administrator-only and do not prove upstream Fast execution.
+records the dispatched tier from the final JSON body only when the request is
+actually handed to the final transport (including after Codex/gzip request
+compression preparation); this takes precedence over an earlier transform's
+tier at usage settlement. An omitted wire tier is recorded as observed but
+unspecified, not silently reused from a previous turn. `outbound_transport`
+distinguishes native sends, verified CLI bridge callbacks and managed-task
+execution; historical evidence is unknown. Native/bridge rows without a
+recorded User-Agent keep their send label and show “UA not recorded”; NULL,
+`unknown` and omitted metadata show “Outbound evidence not recorded” without
+guessing the cause. These fields are administrator-only and do not prove
+upstream Fast execution.
 See [CLI usage and evidence](../CODEX_CLI.md#usage-accuracy-and-outbound-evidence).
 
 ## Downstream Codex safety buffering notices

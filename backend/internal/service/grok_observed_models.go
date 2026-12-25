@@ -46,7 +46,7 @@ func (s *GrokQuotaService) scheduleGrokObservedModelsSync(ctx context.Context, a
 		return
 	}
 	acc := snapshotRequestCredentialAccount(owner)
-	snapshotCtx := WithAccountOutboundIdentity(WithOutboundIdentityScope(ctx, nil), acc)
+	snapshotCtx := WithAccountOutboundIdentity(WithOutboundIdentityScope(withoutOutboundObservation(ctx), nil), acc)
 	go func() {
 		defer grokObservedModelsFlight.Delete(id)
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(snapshotCtx), grokObservedModelsTimeout)
@@ -196,7 +196,7 @@ func (s *GrokQuotaService) prepareGrokObservedModelsRequest(ctx context.Context,
 	if s.httpUpstream == nil {
 		return nil, "", nil
 	}
-	return prepareAccountOutboundRequest(req, account), proxyURL, nil
+	return prepareIsolatedOutboundRequest(req, account), proxyURL, nil
 }
 
 func (s *GrokQuotaService) finishGrokObservedModelsAttempt(ctx context.Context, account *Account, req *http.Request, started time.Time, cause error) error {

@@ -455,3 +455,12 @@ conversion. See [Composite groups](../../docs/COMPOSITE_GROUPS.md).
 Migration 326 extends the provider checks for channel monitors and templates
 to permit `ollama_cloud` while retaining existing platforms including StepFun.
 Apply it before saving Ollama Cloud monitors. No account rewrite is required.
+
+### Batch image dispatch evidence (329)
+
+`329_batch_image_outbound_metadata.sql` adds a nullable
+`batch_image_jobs.outbound_metadata` JSONB column with no default and no
+backfill. It accepts SQL NULL or a `native/gateway_send` object, matching the
+`usage_logs.outbound_metadata` whitelist. The snapshot is written only when the
+final batch creation request is dispatched and is copied into settlement usage
+rows; legacy jobs and auxiliary upload/status requests keep NULL.

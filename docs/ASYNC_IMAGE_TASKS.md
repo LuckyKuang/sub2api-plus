@@ -599,6 +599,18 @@ Provider cleanup uses server-generated refs and prefix-safe deletion only.
 Public responses and logs never contain provider credentials, service-account
 JSON or image base64; PostgreSQL stores metadata, not image bytes.
 
+Gemini `CreateBatch` and Vertex `CreateBatchPredictionJob` commit dispatch
+evidence only when the final creation request is handed to the HTTP transport.
+Uploads, GCS writes, token requests, status polling, listing, cancellation and
+deletion never create or overwrite the task snapshot. A successful submission
+persists the allowlisted snapshot atomically in the nullable
+`batch_image_jobs.outbound_metadata` JSONB column (migration 329), and
+settlement copies it into `usage_logs.outbound_metadata`. A submission that
+does not succeed writes no snapshot; a successful submission without a
+committed snapshot records NULL with a structured diagnostic and never infers
+identity from account settings or inbound headers. Legacy jobs and their
+settlement rows remain NULL and are not backfilled.
+
 Official setup references: [Gemini API keys](https://ai.google.dev/gemini-api/docs/api-key),
 [Gemini Batch API](https://ai.google.dev/gemini-api/docs/batch-api),
 [Gemini image generation](https://ai.google.dev/gemini-api/docs/image-generation)

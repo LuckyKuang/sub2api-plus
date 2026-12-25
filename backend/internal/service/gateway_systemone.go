@@ -79,6 +79,7 @@ func (s *GatewayService) systemOneModelPricingError(ctx context.Context, account
 }
 
 func (s *GatewayService) ForwardSystemOne(ctx context.Context, c *gin.Context, account *Account, body []byte, requestedModel string) (*SystemOneForwardResult, error) {
+	ctx = WithOutboundObservation(ctx, c)
 	started := time.Now()
 	if !account.IsSystemOneCapable() {
 		return nil, errors.New("invalid system one account")

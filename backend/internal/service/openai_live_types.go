@@ -71,6 +71,9 @@ type LiveCallRecord struct {
 	// AttestationCiphertext 仅用于让同一会话的 Sideband 复用创建时的证明。
 	AttestationCiphertext string
 	OutboundSnapshot      *LiveOutboundSnapshot
+	// Outbound is the actual dispatch evidence committed when the create request
+	// was handed to the final transport. nil means no committed dispatch.
+	Outbound *OutboundMetadata
 	// PricingSnapshot is internal create-time policy evidence for background
 	// lifecycle work. Live summaries remain non-billable until a usage contract
 	// supplies actual billable units.
@@ -95,6 +98,7 @@ type LiveCallCreated struct {
 	Location         string
 	Account          *Account
 	OutboundSnapshot *LiveOutboundSnapshot
+	Outbound         *OutboundMetadata
 	// Only kept in memory until mapping persistence succeeds or compensation
 	// finishes. It must never be serialized or persisted with the call record.
 	createCleanup *liveCreateCleanupTarget

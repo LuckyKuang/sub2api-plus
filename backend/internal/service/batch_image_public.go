@@ -212,6 +212,7 @@ func (s *BatchImagePublicService) Submit(ctx context.Context, owner BatchImageOw
 	if !s.enabled(ctx) || !s.Config.BatchImage.QueueEnabled {
 		return nil, ErrBatchImageDisabled
 	}
+	ctx, taskObservation := beginOutboundObservation(ctx)
 	normalized, err := s.validateSubmitRequest(req)
 	if err != nil {
 		return nil, err
@@ -441,6 +442,13 @@ func (s *BatchImagePublicService) Submit(ctx context.Context, owner BatchImageOw
 		s.hidePreUpstreamSubmitFailure(ctx, owner, job)
 		return nil, ErrBatchImageProviderSubmitFailed
 	}
+	dispatch := taskObservation.snapshot()
+	if dispatch == nil {
+		logger.L().Warn("batch_image.create_outbound_metadata_missing",
+			zap.String("batch_id", job.BatchID),
+			zap.String("provider", provider.Name()),
+		)
+	}
 
 	if err := s.Repo.UpdateBatchImageJobProviderSubmit(ctx, UpdateBatchImageJobProviderSubmitParams{
 		BatchID:           job.BatchID,
@@ -449,6 +457,7 @@ func (s *BatchImagePublicService) Submit(ctx context.Context, owner BatchImageOw
 		ProviderOutputRef: providerJob.ProviderOutputRef,
 		GCSInputURI:       batchImageGCSRef(provider.Name(), providerJob.ProviderInputRef),
 		GCSOutputURI:      batchImageGCSRef(provider.Name(), providerJob.ProviderOutputRef),
+		Outbound:          dispatch,
 		EventPayload:      map[string]any{"provider": provider.Name()},
 	}); err != nil {
 		// job 可能已被恢复扫描转 failed 并退款：上游批任务已创建成功，

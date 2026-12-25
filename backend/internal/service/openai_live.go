@@ -268,6 +268,7 @@ func (s *OpenAIGatewayService) CreateLiveCall(
 			InboundDomain:         identity.InboundDomain,
 			AttestationCiphertext: attestationCiphertext,
 			OutboundSnapshot:      created.OutboundSnapshot,
+			Outbound:              created.Outbound,
 			PricingSnapshot:       pricingSnapshot,
 		}
 		if created.CallID == "" {
@@ -330,6 +331,7 @@ func (s *OpenAIGatewayService) createUpstreamLiveCall(
 	request *LiveCallRequest,
 	attestation string,
 ) (*LiveCallCreated, error) {
+	ctx = WithOutboundObservation(ctx, nil)
 	ctx = WithOutboundIdentityScope(ctx, nil)
 	token, _, err := s.GetAccessToken(ctx, account)
 	if err != nil {
@@ -396,6 +398,7 @@ func (s *OpenAIGatewayService) createUpstreamLiveCall(
 		return nil, err
 	}
 	defer func() { _ = resp.Body.Close() }()
+	dispatch := OutboundObservationSnapshot(ctx)
 	// A successful status has already created provider work. Capture its grant
 	// before reading the SDP so a truncated/oversized answer cannot authorize
 	// another create. A missing ID retains bounded capacity without fabricating
@@ -406,6 +409,7 @@ func (s *OpenAIGatewayService) createUpstreamLiveCall(
 		created = &LiveCallCreated{
 			Location:         resp.Header.Get("Location"),
 			OutboundSnapshot: snapshot,
+			Outbound:         dispatch,
 			createCleanup: &liveCreateCleanupTarget{
 				headers: upstreamReq.Header.Clone(),
 				proxy:   resolveAccountProxyURL(credentialOwner),
@@ -635,6 +639,15 @@ func (s *OpenAIGatewayService) applyLiveUpstreamIdentityHeaders(ctx context.Cont
 	// Realtime/Live 不使用 Responses 的实验头。
 	headers.Del("OpenAI-Beta")
 	return nil
+}
+
+func liveUsageOutbound(record *LiveCallRecord) *OutboundMetadata {
+	if record == nil || record.Outbound == nil || !validLiveOutboundSnapshot(record.OutboundSnapshot) {
+		return nil
+	}
+	metadata := record.Outbound.Clone()
+	metadata.TierKnown, metadata.ServiceTier = false, ""
+	return metadata
 }
 
 func validLiveOutboundSnapshot(snapshot *LiveOutboundSnapshot) bool {
@@ -1217,6 +1230,7 @@ func (s *OpenAIGatewayService) finalizeLiveCall(record *LiveCallRecord) {
 		InboundEndpoint:  &inboundEndpoint,
 		InboundDomain:    optionalTrimmedStringPtr(record.InboundDomain),
 		UpstreamEndpoint: &upstreamEndpoint,
+		Outbound:         liveUsageOutbound(record),
 		CreatedAt:        record.CreatedAt,
 	}
 	if len(record.PricingSnapshot) > 0 {

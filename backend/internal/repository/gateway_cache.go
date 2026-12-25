@@ -678,7 +678,16 @@ func (c *gatewayCache) SaveLiveCall(ctx context.Context, record *service.LiveCal
 	if err != nil {
 		return fmt.Errorf("encode live outbound snapshot: %w", err)
 	}
+	var outboundMetadata string
+	if record.Outbound != nil {
+		encoded, marshalErr := json.Marshal(record.Outbound)
+		if marshalErr != nil {
+			return fmt.Errorf("encode live outbound metadata: %w", marshalErr)
+		}
+		outboundMetadata = string(encoded)
+	}
 	values := map[string]any{
+		"outbound_metadata": outboundMetadata,
 		"call_id":           record.CallID,
 		"account_id":        record.AccountID,
 		"api_key_id":        record.APIKeyID,
@@ -721,6 +730,7 @@ func (c *gatewayCache) GetLiveCall(ctx context.Context, callHash string) (*servi
 	createdAt := time.UnixMilli(parseInt("created_at"))
 	expiresAt := time.UnixMilli(parseInt("expires_at"))
 	var snapshot *service.LiveOutboundSnapshot
+	var outboundMetadata *service.OutboundMetadata
 	var pricingSnapshot json.RawMessage
 	if raw := values["pricing_snapshot"]; raw != "" {
 		pricingSnapshot = json.RawMessage(raw)
@@ -728,6 +738,11 @@ func (c *gatewayCache) GetLiveCall(ctx context.Context, callHash string) (*servi
 	if raw := values["outbound_snapshot"]; raw != "" {
 		if err := json.Unmarshal([]byte(raw), &snapshot); err != nil {
 			return nil, fmt.Errorf("decode live outbound snapshot: %w", err)
+		}
+	}
+	if raw := values["outbound_metadata"]; raw != "" {
+		if err := json.Unmarshal([]byte(raw), &outboundMetadata); err != nil {
+			return nil, fmt.Errorf("decode live outbound metadata: %w", err)
 		}
 	}
 	return &service.LiveCallRecord{
@@ -749,6 +764,7 @@ func (c *gatewayCache) GetLiveCall(ctx context.Context, callHash string) (*servi
 		InboundEndpoint:       values["inbound_endpoint"],
 		AttestationCiphertext: values["attestation"],
 		OutboundSnapshot:      snapshot,
+		Outbound:              outboundMetadata,
 		PricingSnapshot:       pricingSnapshot,
 	}, nil
 }

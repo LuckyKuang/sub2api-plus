@@ -123,7 +123,9 @@ func (p *GeminiAPIBatchImageProvider) Submit(ctx context.Context, job *BatchImag
 		return nil, geminiProviderError("GEMINI_INVALID_RESPONSE", "Gemini upload response is missing file name", nil)
 	}
 
-	batch, err := p.client.CreateBatch(ctx, apiKey, input.Model, uploaded.Name, displayName)
+	// Only the final batch creation request is an eligible dispatch; uploads and
+	// status queries never receive a dispatch candidate.
+	batch, err := p.client.CreateBatch(withOutboundDispatchCandidateContext(ctx, account), apiKey, input.Model, uploaded.Name, displayName)
 	if err != nil {
 		return nil, mapGeminiClientError(err)
 	}
@@ -649,6 +651,7 @@ func (c *GeminiBatchHTTPClient) doNoBody(req *http.Request) error {
 
 func (c *GeminiBatchHTTPClient) doJSON(req *http.Request, out any) error {
 	outboundidentity.ApplyDefault(req, "gemini")
+	ObserveOutboundDispatch(req)
 	resp, err := c.client.Do(req)
 	if err != nil {
 		return err

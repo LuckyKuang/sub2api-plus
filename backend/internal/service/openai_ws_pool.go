@@ -74,6 +74,8 @@ type openAIWSAcquireRequest struct {
 	Headers http.Header
 	// Retain Grok's selected owner snapshot for delayed background handshakes.
 	outboundIdentity outboundidentity.Identity
+	// Retain the trusted dispatch target across delayed prewarm dials.
+	dispatchTarget outboundDispatchTarget
 	// Credential generation is private pool state, never an outbound header.
 	credentialGeneration string
 	// HeadersFactory is evaluated inside dialConn. It exists so credentials
@@ -1134,6 +1136,7 @@ func (p *openAIWSConnPool) Acquire(ctx context.Context, req openAIWSAcquireReque
 	if identity, ok := outboundidentity.FromContext(ctx); ok && identity.Preset == "grok" {
 		req.outboundIdentity = identity
 	}
+	req.dispatchTarget = outboundDispatchTargetFor(ctx, req.Account)
 	if p != nil {
 		p.metrics.acquireTotal.Add(1)
 	}
@@ -2169,6 +2172,11 @@ func (p *openAIWSConnPool) dialConn(ctx context.Context, req openAIWSAcquireRequ
 	}
 	if req.outboundIdentity.UserAgent != "" {
 		ctx = outboundidentity.WithIdentity(ctx, req.outboundIdentity)
+	}
+	if req.dispatchTarget.valid() {
+		ctx = context.WithValue(ctx, outboundDispatchTargetKey{}, req.dispatchTarget)
+	} else {
+		ctx = withOutboundDispatchTarget(ctx, req.Account)
 	}
 	headers := cloneHeader(req.Headers)
 	var err error

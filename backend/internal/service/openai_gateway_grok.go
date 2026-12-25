@@ -1449,6 +1449,7 @@ func (s *OpenAIGatewayService) describeGrokComposerImage(
 	imageURL string,
 	index int,
 ) (string, OpenAIUsage, error) {
+	ctx = withoutOutboundObservation(ctx)
 	body, err := buildGrokComposerImageDescriptionBody(imageURL, index)
 	if err != nil {
 		return "", OpenAIUsage{}, err

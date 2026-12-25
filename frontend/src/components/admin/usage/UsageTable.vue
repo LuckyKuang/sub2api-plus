@@ -101,7 +101,7 @@
         <template #cell-outbound="{ row }">
           <div data-testid="outbound-cell" class="max-w-[320px] space-y-0.5 break-all text-xs surface-muted">
             <div>{{ t('admin.usage.inboundEvidence') }}: {{ row.user_agent || '—' }}</div>
-            <div>{{ row.outbound_transport === 'native' ? t('admin.usage.outboundNativeEvidence') : t('admin.usage.outboundEvidence') }}: {{ row.outbound_metadata?.user_agent || '—' }}</div>
+            <div v-for="(line, index) in outboundEvidenceLines(row)" :key="index">{{ line }}</div>
           </div>
         </template>
 
@@ -729,6 +729,35 @@ defineEmits<{
   sort: [key: string, order: 'asc' | 'desc']
 }>()
 const { t } = useI18n()
+const outboundEvidenceLines = (row: AdminUsageLog): string[] => {
+  const meta = row.outbound_metadata
+  const transport = row.outbound_transport ?? meta?.transport
+  if (!meta || !transport || transport === 'unknown') {
+    return [t('admin.usage.outboundNotRecorded')]
+  }
+  if (transport === 'codex_cli_task') {
+    if (meta.evidence !== 'cli_process') return [t('admin.usage.outboundNotRecorded')]
+    const lines = [t('admin.usage.outboundCLITaskEvidence')]
+    if (meta.cli_version?.trim()) lines.push(`${t('admin.usage.outboundCliVersion')}: ${meta.cli_version.trim()}`)
+    return lines
+  }
+  if (meta.evidence !== 'gateway_send' || (transport !== 'native' && transport !== 'codex_cli_bridge')) {
+    return [t('admin.usage.outboundNotRecorded')]
+  }
+  const label = transport === 'native'
+    ? t('admin.usage.outboundNativeEvidence')
+    : t('admin.usage.outboundBridgeEvidence')
+  const userAgent = meta.user_agent?.trim()
+  const lines = [`${label}: ${userAgent || t('admin.usage.outboundUserAgentMissing')}`]
+  if (meta.originator?.trim()) lines.push(`${t('admin.usage.outboundOriginator')}: ${meta.originator.trim()}`)
+  if (meta.client_version?.trim()) lines.push(`${t('admin.usage.outboundClientVersion')}: ${meta.client_version.trim()}`)
+  if (meta.cli_version?.trim()) lines.push(`${t('admin.usage.outboundCliVersion')}: ${meta.cli_version.trim()}`)
+  const tier = !meta.tier_known
+    ? t('admin.usage.outboundTierUnknown')
+    : (meta.service_tier?.trim() || t('admin.usage.outboundTierUndeclared'))
+  lines.push(`${t('admin.usage.outboundTier')}: ${tier}`)
+  return lines
+}
 const appStore = useAppStore()
 const copiedRequestId = ref<string | null>(null)
 const copiedUserAgent = ref<string | null>(null)
