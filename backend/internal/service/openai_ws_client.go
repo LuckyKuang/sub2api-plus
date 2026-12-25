@@ -442,10 +442,6 @@ func (c *coderOpenAIWSClientConn) CloseNow() error {
 	return nil
 }
 
-func observeOutboundWS(ctx context.Context, headers http.Header, payload []byte) {
-	observeOutboundWSWithTarget(ctx, outboundDispatchTargetFromContext(ctx), headers, payload)
-}
-
 func observeOutboundWSWithTarget(ctx context.Context, target outboundDispatchTarget, headers http.Header, payload []byte) {
 	if gjson.GetBytes(payload, "type").String() != "response.create" || gjson.GetBytes(payload, "generate").Raw == "false" {
 		return
