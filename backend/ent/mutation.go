@@ -11605,69 +11605,71 @@ func (m *BatchImageItemMutation) ResetEdge(name string) error {
 // BatchImageJobMutation represents an operation that mutates the BatchImageJob nodes in the graph.
 type BatchImageJobMutation struct {
 	config
-	op                    Op
-	typ                   string
-	id                    *int64
-	batch_id              *string
-	user_id               *int64
-	adduser_id            *int64
-	api_key_id            *int64
-	addapi_key_id         *int64
-	account_id            *int64
-	addaccount_id         *int64
-	group_id              *int64
-	addgroup_id           *int64
-	provider              *string
-	model                 *string
-	task_name             *string
-	status                *string
-	provider_job_name     *string
-	provider_input_ref    *string
-	provider_output_ref   *string
-	gcs_input_uri         *string
-	gcs_output_uri        *string
-	item_count            *int
-	additem_count         *int
-	success_count         *int
-	addsuccess_count      *int
-	fail_count            *int
-	addfail_count         *int
-	cancelled_count       *int
-	addcancelled_count    *int
-	estimated_cost        *float64
-	addestimated_cost     *float64
-	hold_amount           *float64
-	addhold_amount        *float64
-	actual_cost           *float64
-	addactual_cost        *float64
-	billing_rate_snapshot *map[string]interface{}
-	inbound_domain        *string
-	currency              *string
-	hold_id               *string
-	idempotency_key       *string
-	request_hash          *string
-	manifest_hash         *string
-	retry_count           *int
-	addretry_count        *int
-	version               *int
-	addversion            *int
-	output_expires_at     *time.Time
-	input_deleted_at      *time.Time
-	output_deleted_at     *time.Time
-	downloaded_at         *time.Time
-	user_deleted_at       *time.Time
-	last_error_code       *string
-	last_error_message    *string
-	created_at            *time.Time
-	updated_at            *time.Time
-	submitted_at          *time.Time
-	started_at            *time.Time
-	finished_at           *time.Time
-	settled_at            *time.Time
-	clearedFields         map[string]struct{}
-	done                  bool
-	oldValue              func(context.Context) (*BatchImageJob, error)
-	predicates            []predicate.BatchImageJob
+	op                      Op
+	typ                     string
+	id                      *int64
+	batch_id                *string
+	user_id                 *int64
+	adduser_id              *int64
+	api_key_id              *int64
+	addapi_key_id           *int64
+	account_id              *int64
+	addaccount_id           *int64
+	group_id                *int64
+	addgroup_id             *int64
+	provider                *string
+	model                   *string
+	task_name               *string
+	status                  *string
+	provider_job_name       *string
+	provider_input_ref      *string
+	provider_output_ref     *string
+	gcs_input_uri           *string
+	gcs_output_uri          *string
+	item_count              *int
+	additem_count           *int
+	success_count           *int
+	addsuccess_count        *int
+	fail_count              *int
+	addfail_count           *int
+	cancelled_count         *int
+	addcancelled_count      *int
+	estimated_cost          *float64
+	addestimated_cost       *float64
+	hold_amount             *float64
+	addhold_amount          *float64
+	actual_cost             *float64
+	addactual_cost          *float64
+	billing_rate_snapshot   *map[string]interface{}
+	outbound_metadata       *jsontext.Value
+	appendoutbound_metadata jsontext.Value
+	inbound_domain          *string
+	currency                *string
+	hold_id                 *string
+	idempotency_key         *string
+	request_hash            *string
+	manifest_hash           *string
+	retry_count             *int
+	addretry_count          *int
+	version                 *int
+	addversion              *int
+	output_expires_at       *time.Time
+	input_deleted_at        *time.Time
+	output_deleted_at       *time.Time
+	downloaded_at           *time.Time
+	user_deleted_at         *time.Time
+	last_error_code         *string
+	last_error_message      *string
+	created_at              *time.Time
+	updated_at              *time.Time
+	submitted_at            *time.Time
+	started_at              *time.Time
+	finished_at             *time.Time
+	settled_at              *time.Time
+	clearedFields           map[string]struct{}
+	done                    bool
+	oldValue                func(context.Context) (*BatchImageJob, error)
+	predicates              []predicate.BatchImageJob
 }
 
 var _ ent.Mutation = (*BatchImageJobMutation)(nil)
@@ -12915,6 +12917,71 @@ func (m *BatchImageJobMutation) ResetBillingRateSnapshot() {
 	m.billing_rate_snapshot = nil
 }
 
+// SetOutboundMetadata sets the "outbound_metadata" field.
+func (m *BatchImageJobMutation) SetOutboundMetadata(j jsontext.Value) {
+	m.outbound_metadata = &j
+	m.appendoutbound_metadata = nil
+}
+
+// OutboundMetadata returns the value of the "outbound_metadata" field in the mutation.
+func (m *BatchImageJobMutation) OutboundMetadata() (r jsontext.Value, exists bool) {
+	v := m.outbound_metadata
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOutboundMetadata returns the old "outbound_metadata" field's value of the BatchImageJob entity.
+// If the BatchImageJob object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BatchImageJobMutation) OldOutboundMetadata(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOutboundMetadata is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOutboundMetadata requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOutboundMetadata: %w", err)
+	}
+	return oldValue.OutboundMetadata, nil
+}
+
+// AppendOutboundMetadata adds j to the "outbound_metadata" field.
+func (m *BatchImageJobMutation) AppendOutboundMetadata(j jsontext.Value) {
+	m.appendoutbound_metadata = append(m.appendoutbound_metadata, j...)
+}
+
+// AppendedOutboundMetadata returns the list of values that were appended to the "outbound_metadata" field in this mutation.
+func (m *BatchImageJobMutation) AppendedOutboundMetadata() (jsontext.Value, bool) {
+	if len(m.appendoutbound_metadata) == 0 {
+		return nil, false
+	}
+	return m.appendoutbound_metadata, true
+}
+
+// ClearOutboundMetadata clears the value of the "outbound_metadata" field.
+func (m *BatchImageJobMutation) ClearOutboundMetadata() {
+	m.outbound_metadata = nil
+	m.appendoutbound_metadata = nil
+	m.clearedFields[batchimagejob.FieldOutboundMetadata] = struct{}{}
+}
+
+// OutboundMetadataCleared returns if the "outbound_metadata" field was cleared in this mutation.
+func (m *BatchImageJobMutation) OutboundMetadataCleared() bool {
+	_, ok := m.clearedFields[batchimagejob.FieldOutboundMetadata]
+	return ok
+}
+
+// ResetOutboundMetadata resets all changes to the "outbound_metadata" field.
+func (m *BatchImageJobMutation) ResetOutboundMetadata() {
+	m.outbound_metadata = nil
+	m.appendoutbound_metadata = nil
+	delete(m.clearedFields, batchimagejob.FieldOutboundMetadata)
+}
+
 // SetInboundDomain sets the "inbound_domain" field.
 func (m *BatchImageJobMutation) SetInboundDomain(s string) {
 	m.inbound_domain = &s
@@ -13953,7 +14020,7 @@ func (m *BatchImageJobMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *BatchImageJobMutation) Fields() []string {
-	fields := make([]string, 0, 43)
+	fields := make([]string, 0, 44)
 	if m.batch_id != nil {
 		fields = append(fields, batchimagejob.FieldBatchID)
 	}
@@ -14019,6 +14086,9 @@ func (m *BatchImageJobMutation) Fields() []string {
 	}
 	if m.billing_rate_snapshot != nil {
 		fields = append(fields, batchimagejob.FieldBillingRateSnapshot)
+	}
+	if m.outbound_metadata != nil {
+		fields = append(fields, batchimagejob.FieldOutboundMetadata)
 	}
 	if m.inbound_domain != nil {
 		fields = append(fields, batchimagejob.FieldInboundDomain)
@@ -14135,6 +14205,8 @@ func (m *BatchImageJobMutation) Field(name string) (ent.Value, bool) {
 		return m.ActualCost()
 	case batchimagejob.FieldBillingRateSnapshot:
 		return m.BillingRateSnapshot()
+	case batchimagejob.FieldOutboundMetadata:
+		return m.OutboundMetadata()
 	case batchimagejob.FieldInboundDomain:
 		return m.InboundDomain()
 	case batchimagejob.FieldCurrency:
@@ -14230,6 +14302,8 @@ func (m *BatchImageJobMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldActualCost(ctx)
 	case batchimagejob.FieldBillingRateSnapshot:
 		return m.OldBillingRateSnapshot(ctx)
+	case batchimagejob.FieldOutboundMetadata:
+		return m.OldOutboundMetadata(ctx)
 	case batchimagejob.FieldInboundDomain:
 		return m.OldInboundDomain(ctx)
 	case batchimagejob.FieldCurrency:
@@ -14434,6 +14508,13 @@ func (m *BatchImageJobMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetBillingRateSnapshot(v)
+		return nil
+	case batchimagejob.FieldOutboundMetadata:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOutboundMetadata(v)
 		return nil
 	case batchimagejob.FieldInboundDomain:
 		v, ok := value.(string)
@@ -14801,6 +14882,9 @@ func (m *BatchImageJobMutation) ClearedFields() []string {
 	if m.FieldCleared(batchimagejob.FieldActualCost) {
 		fields = append(fields, batchimagejob.FieldActualCost)
 	}
+	if m.FieldCleared(batchimagejob.FieldOutboundMetadata) {
+		fields = append(fields, batchimagejob.FieldOutboundMetadata)
+	}
 	if m.FieldCleared(batchimagejob.FieldInboundDomain) {
 		fields = append(fields, batchimagejob.FieldInboundDomain)
 	}
@@ -14892,6 +14976,9 @@ func (m *BatchImageJobMutation) ClearField(name string) error {
 		return nil
 	case batchimagejob.FieldActualCost:
 		m.ClearActualCost()
+		return nil
+	case batchimagejob.FieldOutboundMetadata:
+		m.ClearOutboundMetadata()
 		return nil
 	case batchimagejob.FieldInboundDomain:
 		m.ClearInboundDomain()
@@ -15014,6 +15101,9 @@ func (m *BatchImageJobMutation) ResetField(name string) error {
 		return nil
 	case batchimagejob.FieldBillingRateSnapshot:
 		m.ResetBillingRateSnapshot()
+		return nil
+	case batchimagejob.FieldOutboundMetadata:
+		m.ResetOutboundMetadata()
 		return nil
 	case batchimagejob.FieldInboundDomain:
 		m.ResetInboundDomain()

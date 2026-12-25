@@ -4,12 +4,14 @@ package ent
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"time"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 	"github.com/LuckyKuang/sub2api-plus/ent/batchimagejob"
 	"github.com/LuckyKuang/sub2api-plus/ent/predicate"
@@ -448,6 +450,24 @@ func (_u *BatchImageJobUpdate) ClearActualCost() *BatchImageJobUpdate {
 // SetBillingRateSnapshot sets the "billing_rate_snapshot" field.
 func (_u *BatchImageJobUpdate) SetBillingRateSnapshot(v map[string]interface{}) *BatchImageJobUpdate {
 	_u.mutation.SetBillingRateSnapshot(v)
+	return _u
+}
+
+// SetOutboundMetadata sets the "outbound_metadata" field.
+func (_u *BatchImageJobUpdate) SetOutboundMetadata(v jsontext.Value) *BatchImageJobUpdate {
+	_u.mutation.SetOutboundMetadata(v)
+	return _u
+}
+
+// AppendOutboundMetadata appends value to the "outbound_metadata" field.
+func (_u *BatchImageJobUpdate) AppendOutboundMetadata(v jsontext.Value) *BatchImageJobUpdate {
+	_u.mutation.AppendOutboundMetadata(v)
+	return _u
+}
+
+// ClearOutboundMetadata clears the value of the "outbound_metadata" field.
+func (_u *BatchImageJobUpdate) ClearOutboundMetadata() *BatchImageJobUpdate {
+	_u.mutation.ClearOutboundMetadata()
 	return _u
 }
 
@@ -1097,6 +1117,17 @@ func (_u *BatchImageJobUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if value, ok := _u.mutation.BillingRateSnapshot(); ok {
 		_spec.SetField(batchimagejob.FieldBillingRateSnapshot, field.TypeJSON, value)
 	}
+	if value, ok := _u.mutation.OutboundMetadata(); ok {
+		_spec.SetField(batchimagejob.FieldOutboundMetadata, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedOutboundMetadata(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, batchimagejob.FieldOutboundMetadata, value)
+		})
+	}
+	if _u.mutation.OutboundMetadataCleared() {
+		_spec.ClearField(batchimagejob.FieldOutboundMetadata, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.InboundDomain(); ok {
 		_spec.SetField(batchimagejob.FieldInboundDomain, field.TypeString, value)
 	}
@@ -1651,6 +1682,24 @@ func (_u *BatchImageJobUpdateOne) ClearActualCost() *BatchImageJobUpdateOne {
 // SetBillingRateSnapshot sets the "billing_rate_snapshot" field.
 func (_u *BatchImageJobUpdateOne) SetBillingRateSnapshot(v map[string]interface{}) *BatchImageJobUpdateOne {
 	_u.mutation.SetBillingRateSnapshot(v)
+	return _u
+}
+
+// SetOutboundMetadata sets the "outbound_metadata" field.
+func (_u *BatchImageJobUpdateOne) SetOutboundMetadata(v jsontext.Value) *BatchImageJobUpdateOne {
+	_u.mutation.SetOutboundMetadata(v)
+	return _u
+}
+
+// AppendOutboundMetadata appends value to the "outbound_metadata" field.
+func (_u *BatchImageJobUpdateOne) AppendOutboundMetadata(v jsontext.Value) *BatchImageJobUpdateOne {
+	_u.mutation.AppendOutboundMetadata(v)
+	return _u
+}
+
+// ClearOutboundMetadata clears the value of the "outbound_metadata" field.
+func (_u *BatchImageJobUpdateOne) ClearOutboundMetadata() *BatchImageJobUpdateOne {
+	_u.mutation.ClearOutboundMetadata()
 	return _u
 }
 
@@ -2329,6 +2378,17 @@ func (_u *BatchImageJobUpdateOne) sqlSave(ctx context.Context) (_node *BatchImag
 	}
 	if value, ok := _u.mutation.BillingRateSnapshot(); ok {
 		_spec.SetField(batchimagejob.FieldBillingRateSnapshot, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.OutboundMetadata(); ok {
+		_spec.SetField(batchimagejob.FieldOutboundMetadata, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedOutboundMetadata(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, batchimagejob.FieldOutboundMetadata, value)
+		})
+	}
+	if _u.mutation.OutboundMetadataCleared() {
+		_spec.ClearField(batchimagejob.FieldOutboundMetadata, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.InboundDomain(); ok {
 		_spec.SetField(batchimagejob.FieldInboundDomain, field.TypeString, value)
