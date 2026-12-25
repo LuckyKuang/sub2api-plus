@@ -33,6 +33,7 @@ func (s *GatewayService) ForwardAsChatCompletions(
 	body []byte,
 	parsed *ParsedRequest,
 ) (forwardResult *ForwardResult, firstByteResultErr error) {
+	ctx = WithOutboundObservation(ctx, c)
 	if err := CheckCompositeNativeForward(ctx, c, account, APIProtocolChatCompletions, gjson.GetBytes(body, "model").String()); err != nil {
 		return nil, err
 	}

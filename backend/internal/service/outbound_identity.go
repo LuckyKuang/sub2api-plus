@@ -1127,6 +1127,7 @@ func prepareAccountOutboundRequest(req *http.Request, account *Account) *http.Re
 			}
 		}
 		PrepareCodexRequestCompression(req, account)
+		*req = *withOutboundDispatchCandidate(req, account)
 	}
 	return req
 }

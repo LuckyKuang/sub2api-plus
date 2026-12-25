@@ -22,6 +22,7 @@ import (
 )
 
 func (h *OpenAIGatewayHandler) Live(c *gin.Context) {
+	beginGatewayOutboundObservation(c)
 	apiKey, ok := middleware2.GetAPIKeyFromContext(c)
 	if !ok {
 		h.errorResponse(c, http.StatusUnauthorized, "authentication_error", "Invalid API key")

@@ -52,6 +52,7 @@ func systemOneGroupAllowed(c *gin.Context, apiKey *service.APIKey, model string)
 
 // SystemOne proxies the native, non-streaming System One protocol.
 func (h *GatewayHandler) SystemOne(c *gin.Context) {
+	beginGatewayOutboundObservation(c)
 	requestStart := time.Now()
 	apiKey, ok := middleware2.GetAPIKeyFromContext(c)
 	if !ok || apiKey == nil || apiKey.Group == nil {

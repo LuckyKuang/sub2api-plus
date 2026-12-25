@@ -295,6 +295,7 @@ func buildBatchImageSettlementUsageLog(job *BatchImageJob, actualCost float64, r
 		IsComplete:            &complete,
 		CompletionStatus:      UsageCompletionCompleted,
 		UsageSource:           UsageSourceUpstreamExact,
+		Outbound:              job.Outbound.Clone(),
 		CreatedAt:             createdAt,
 	}
 	if len(job.BillingRateSnapshot) > 0 {

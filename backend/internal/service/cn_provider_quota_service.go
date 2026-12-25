@@ -279,7 +279,7 @@ func (s *CNProviderQuotaService) queryUsageForAccount(ctx context.Context, accou
 		if err != nil {
 			return nil, err
 		}
-		return s.httpUpstream.Do(prepareAccountOutboundRequest(attempt, queryOwner), attemptProxy, account.ID, maxInt(account.Concurrency, 1))
+		return s.httpUpstream.Do(prepareIsolatedOutboundRequest(attempt, queryOwner), attemptProxy, account.ID, maxInt(account.Concurrency, 1))
 	}
 	var resp *http.Response
 	switch {

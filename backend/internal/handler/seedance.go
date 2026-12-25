@@ -15,6 +15,7 @@ import (
 
 // SeedanceTasks exposes Ark's native asynchronous video task protocol.
 func (h *OpenAIGatewayHandler) SeedanceTasks(c *gin.Context) {
+	beginGatewayOutboundObservation(c)
 	if c.Request.Method == http.MethodPost && c.GetHeader("Content-Type") != "" {
 		mediaType, _, err := mime.ParseMediaType(c.GetHeader("Content-Type"))
 		if err != nil || mediaType != "application/json" {

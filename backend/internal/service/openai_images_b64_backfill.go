@@ -40,6 +40,7 @@ func (s *OpenAIGatewayService) backfillOpenAIImagesB64JSON(
 	parsed *OpenAIImagesRequest,
 	body []byte,
 ) []byte {
+	ctx = withoutOutboundObservation(ctx)
 	if !ImagesURLToB64JSONEnabled(account) {
 		return body
 	}

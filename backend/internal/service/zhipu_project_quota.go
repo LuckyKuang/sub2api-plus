@@ -73,7 +73,7 @@ func (s *CNProviderQuotaService) queryZhipuProjectUsage(ctx context.Context, acc
 		req.Header.Set("bigmodel-organization", a.GetCredential("zhipu_organization"))
 		req.Header.Set("bigmodel-project", a.GetCredential("zhipu_project"))
 	}
-	prepareAccountOutboundRequest(req, a)
+	prepareIsolatedOutboundRequest(req, a)
 	if identity, ok := outboundidentity.FromContext(req.Context()); ok {
 		*req = *req.WithContext(outboundidentity.WithIdentity(req.Context(), zcode.ControlIdentity(identity)))
 		outboundidentity.ApplyContext(req)

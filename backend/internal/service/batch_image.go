@@ -154,6 +154,8 @@ type BatchImageJob struct {
 
 	LastErrorCode    *string
 	LastErrorMessage *string
+	// Outbound is the create-request dispatch snapshot persisted on submit success.
+	Outbound *OutboundMetadata
 
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
@@ -281,6 +283,7 @@ type UpdateBatchImageJobProviderSubmitParams struct {
 	ProviderOutputRef string
 	GCSInputURI       string
 	GCSOutputURI      string
+	Outbound          *OutboundMetadata
 	EventPayload      any
 }
 

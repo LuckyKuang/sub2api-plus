@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/logger"
-	"github.com/LuckyKuang/sub2api-plus/internal/pkg/outboundidentity"
 
 	"github.com/gin-gonic/gin"
 )
@@ -64,6 +63,7 @@ func (s *GatewayService) forwardBedrock(
 	parsed *ParsedRequest,
 	startTime time.Time,
 ) (*ForwardResult, error) {
+	ctx = WithOutboundObservation(ctx, c)
 	ctx = WithAccountOutboundIdentity(ctx, account)
 	reqModel := parsed.Model
 	reqStream := parsed.Stream
@@ -209,15 +209,15 @@ func (s *GatewayService) executeBedrockUpstream(
 	for attempt := 1; attempt <= maxRetryAttempts; attempt++ {
 		var upstreamReq *http.Request
 		if account.IsBedrockAPIKey() {
-			upstreamReq, err = s.buildUpstreamRequestBedrockAPIKey(ctx, body, modelID, region, stream, apiKey)
+			upstreamReq, err = s.buildUpstreamRequestBedrockAPIKey(ctx, account, body, modelID, region, stream, apiKey)
 		} else {
-			upstreamReq, err = s.buildUpstreamRequestBedrock(ctx, body, modelID, region, stream, signer)
+			upstreamReq, err = s.buildUpstreamRequestBedrock(ctx, account, body, modelID, region, stream, signer)
 		}
 		if err != nil {
 			return nil, err
 		}
 
-		resp, err = s.httpUpstream.DoWithTLS(prepareAccountOutboundRequest(upstreamReq, account), proxyURL, account.ID, account.Concurrency, nil)
+		resp, err = s.httpUpstream.DoWithTLS(upstreamReq, proxyURL, account.ID, account.Concurrency, nil)
 		if err != nil {
 			if resp != nil && resp.Body != nil {
 				_ = resp.Body.Close()
@@ -360,6 +360,7 @@ func (s *GatewayService) handleBedrockUpstreamErrors(
 // buildUpstreamRequestBedrock 构建 Bedrock 上游请求
 func (s *GatewayService) buildUpstreamRequestBedrock(
 	ctx context.Context,
+	account *Account,
 	body []byte,
 	modelID string,
 	region string,
@@ -376,7 +377,12 @@ func (s *GatewayService) buildUpstreamRequestBedrock(
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 
-	outboundidentity.ApplyContext(req)
+	// Identity and headers are final before signing; the signed headers stay
+	// untouched through transport.
+	req = prepareAccountOutboundRequest(req, account)
+	if err := OutboundPreparationError(req.Context()); err != nil {
+		return nil, err
+	}
 	// SigV4 签名
 	if err := signer.SignRequest(ctx, req, body); err != nil {
 		return nil, fmt.Errorf("sign bedrock request: %w", err)
@@ -388,6 +394,7 @@ func (s *GatewayService) buildUpstreamRequestBedrock(
 // buildUpstreamRequestBedrockAPIKey 构建 Bedrock API Key (Bearer Token) 上游请求
 func (s *GatewayService) buildUpstreamRequestBedrockAPIKey(
 	ctx context.Context,
+	account *Account,
 	body []byte,
 	modelID string,
 	region string,
@@ -404,7 +411,10 @@ func (s *GatewayService) buildUpstreamRequestBedrockAPIKey(
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Authorization", "Bearer "+apiKey)
-	outboundidentity.ApplyContext(req)
+	req = prepareAccountOutboundRequest(req, account)
+	if err := OutboundPreparationError(req.Context()); err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }

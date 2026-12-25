@@ -534,6 +534,7 @@ func (s *GeminiMessagesCompatService) HasAntigravityAccounts(ctx context.Context
 }
 
 func (s *GeminiMessagesCompatService) Forward(ctx context.Context, c *gin.Context, account *Account, body []byte) (result *ForwardResult, err error) {
+	ctx = WithOutboundObservation(ctx, c)
 	if err := CheckCompositeNativeForward(ctx, c, account, APIProtocolAnthropic, gjson.GetBytes(body, "model").String()); err != nil {
 		return nil, err
 	}
@@ -1145,6 +1146,7 @@ func isGeminiSignatureRelatedError(respBody []byte) bool {
 }
 
 func (s *GeminiMessagesCompatService) ForwardNative(ctx context.Context, c *gin.Context, account *Account, originalModel string, action string, stream bool, body []byte) (result *ForwardResult, err error) {
+	ctx = WithOutboundObservation(ctx, c)
 	ctx = WithOutboundIdentityScope(ctx, c)
 	ctx = WithAccountOutboundIdentity(ctx, account)
 	defer func() {

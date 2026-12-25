@@ -2180,7 +2180,7 @@ func (s *OpenAIGatewayService) fetchOpenAIModelsUpstream(ctx context.Context, re
 					if err = oauth.prepareRequest(req, request.credentialAccount); err != nil {
 						return nil, err
 					}
-					prepareAccountOutboundRequest(req, cnControlRequestOwner(req.Context(), request.credentialAccount))
+					prepareIsolatedOutboundRequest(req, cnControlRequestOwner(req.Context(), request.credentialAccount))
 				}
 				resp, err = s.httpUpstream.Do(req, request.proxyURL, request.accountID, request.accountConcurrency)
 			}

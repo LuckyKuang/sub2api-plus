@@ -35,10 +35,10 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	if err := CheckCompositeResponsesContinuation(ctx, c, account, body); err != nil {
 		return nil, err
 	}
-	ctx, outbound := beginOutboundObservation(ctx)
+	ctx = WithOutboundObservation(ctx, c)
 	defer func() {
 		if result != nil && result.Outbound == nil {
-			result.Outbound = outbound.snapshot()
+			result.Outbound = OutboundObservationSnapshot(ctx)
 		}
 	}()
 	if err := validateOpenAISessionContinuation(ctx, body); err != nil {

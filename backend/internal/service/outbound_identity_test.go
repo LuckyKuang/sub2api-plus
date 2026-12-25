@@ -285,7 +285,7 @@ func TestOutboundIdentityBedrockSigningRetainsSelectedDeclarations(t *testing.T)
 			svc := &GatewayService{}
 			signer := NewBedrockSigner("test-key", "test-secret", "test-session", "us-east-1")
 			body := []byte(`{"messages":[{"role":"user","content":"hello"}],"max_tokens":1}`)
-			req, err := svc.buildUpstreamRequestBedrock(ctx, body, "anthropic.claude-sonnet", "us-east-1", false, signer)
+			req, err := svc.buildUpstreamRequestBedrock(ctx, account, body, "anthropic.claude-sonnet", "us-east-1", false, signer)
 			require.NoError(t, err)
 			require.Equal(t, builtInOutboundIdentity("claude").UserAgent, req.Header.Get("User-Agent"))
 			require.Contains(t, req.Header.Get("Authorization"), "AWS4-HMAC-SHA256")

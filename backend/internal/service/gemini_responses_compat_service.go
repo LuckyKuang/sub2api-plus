@@ -40,6 +40,7 @@ func (s *GeminiMessagesCompatService) ForwardAsResponses(
 	account *Account,
 	body []byte,
 ) (*ForwardResult, error) {
+	ctx = WithOutboundObservation(ctx, c)
 	startTime := time.Now()
 	if err := CheckCompositeResponsesContinuation(ctx, c, account, body); err != nil {
 		return nil, err

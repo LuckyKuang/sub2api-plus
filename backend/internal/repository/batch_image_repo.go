@@ -240,10 +240,11 @@ SET status = 'submitted',
     provider_output_ref = NULLIF($4, ''),
     gcs_input_uri = NULLIF($5, ''),
     gcs_output_uri = NULLIF($6, ''),
+    outbound_metadata = $8,
     submitted_at = CASE WHEN submitted_at IS NULL THEN $7 ELSE submitted_at END,
     updated_at = $7,
     version = version + 1
-WHERE batch_id = $1`, params.BatchID, params.ProviderJobName, params.ProviderInputRef, params.ProviderOutputRef, params.GCSInputURI, params.GCSOutputURI, now); err != nil {
+WHERE batch_id = $1`, params.BatchID, params.ProviderJobName, params.ProviderInputRef, params.ProviderOutputRef, params.GCSInputURI, params.GCSOutputURI, now, outboundMetadataJSON(params.Outbound)); err != nil {
 		return err
 	}
 	return appendBatchImageEventWithSQL(ctx, sqlq, params.BatchID, "provider_submitted", params.EventPayload)
@@ -839,7 +840,7 @@ idempotency_key, request_hash, manifest_hash,
 retry_count, version, session_id, output_expires_at, input_deleted_at, output_deleted_at, downloaded_at, user_deleted_at,
 last_error_code, last_error_message,
 created_at, updated_at, submitted_at, started_at, finished_at, settled_at,
-billing_rate_snapshot, inbound_domain, group_id`
+billing_rate_snapshot, inbound_domain, group_id, outbound_metadata`
 
 const batchImageJobSelectSQL = `SELECT ` + batchImageJobColumns + ` FROM batch_image_jobs`
 
@@ -854,7 +855,7 @@ func scanBatchImageJob(row rowScanner) (*service.BatchImageJob, error) {
 	var outputExpiresAt, inputDeletedAt, outputDeletedAt, downloadedAt, userDeletedAt sql.NullTime
 	var lastErrorCode, lastErrorMessage sql.NullString
 	var submittedAt, startedAt, finishedAt, settledAt sql.NullTime
-	var rateSnapshotJSON []byte
+	var rateSnapshotJSON, outboundMetadataBytes []byte
 
 	err := row.Scan(
 		&job.ID, &job.BatchID, &job.UserID, &apiKeyID, &accountID, &job.Provider, &job.Model, &job.TaskName, &parentBatchID, &job.Status,
@@ -869,13 +870,20 @@ func scanBatchImageJob(row rowScanner) (*service.BatchImageJob, error) {
 		&job.RetryCount, &job.Version, &sessionID, &outputExpiresAt, &inputDeletedAt, &outputDeletedAt, &downloadedAt, &userDeletedAt,
 		&lastErrorCode, &lastErrorMessage,
 		&job.CreatedAt, &job.UpdatedAt, &submittedAt, &startedAt, &finishedAt, &settledAt,
-		&rateSnapshotJSON, &inboundDomain, &groupID,
+		&rateSnapshotJSON, &inboundDomain, &groupID, &outboundMetadataBytes,
 	)
 	if err != nil {
 		return nil, err
 	}
 	if inboundDomain.Valid {
 		job.InboundDomain = &inboundDomain.String
+	}
+	if len(outboundMetadataBytes) > 0 {
+		var outbound service.OutboundMetadata
+		if err := json.Unmarshal(outboundMetadataBytes, &outbound); err != nil {
+			return nil, err
+		}
+		job.Outbound = &outbound
 	}
 	if len(rateSnapshotJSON) > 0 {
 		if err := json.Unmarshal(rateSnapshotJSON, &job.BillingRateSnapshot); err != nil {

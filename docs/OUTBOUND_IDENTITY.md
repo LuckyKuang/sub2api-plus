@@ -1593,15 +1593,50 @@ route. OAuth issuer login, refresh and revocation remain separate operations.
 
 ## Administrator dispatch evidence
 
-Usage `user_agent` remains the incoming client declaration. New OpenAI gateway
-usage observations store the allowlisted identity at prepared HTTP dispatch or
-WS generation dispatch in `outbound_metadata`; the CLI bridge transport
-is observed only inside its real provider callback. Executable and identity
-versions remain distinct. This diagnostic snapshot never selects identity,
-changes precedence, overrides headers, or substitutes for wire regression tests.
-Managed tasks record verified process execution without claiming to observe the
-CLI's provider request. Unknown history is not inferred from incoming UA or
-current account settings. See [evidence semantics](CODEX_CLI.md#usage-accuracy-and-outbound-evidence).
+Usage `user_agent` remains the incoming client declaration. Every gateway path
+that produces user usage records may store an allowlisted dispatch snapshot in
+`usage_logs.outbound_metadata`. Evidence is committed only when the gateway
+hands the final request or generation frame to the transport: native HTTP after
+identity, host validation, compression and per-hop header filtering at the
+final `RoundTrip`/`Do`; each redirect hop independently; plugins when
+`stream.Send` submits `ForwardRequest_Start`; direct clients at their final
+send call; OpenAI WS when the generation `response.create` frame is written;
+and Grok Realtime only after a successful `Dial` binds that connection's final
+handshake. Bedrock SigV4 completes identity preparation and signing before
+transport and observes the signed request read-only; Bedrock API Key and Vertex
+service accounts observe only their inference request. `prepareAccountOutboundRequest`
+and equivalent local preparation produce an uncommitted candidate only: a
+pre-send rejection, local failure, warm-up, control frame, ping, token fetch,
+quota/balance query, model discovery, probe, account test, file operation,
+image URL backfill, auxiliary search or cleanup request cannot create or
+overwrite evidence.
+
+The whitelist is read only from the actual sent headers: `user_agent` from
+`User-Agent`; OpenAI/Codex `Originator` and `Version`; Grok
+`x-grok-client-identifier` and `x-grok-client-version`; Kimi `X-Msh-Version`;
+ZCode `X-ZCode-App-Version`. Case-insensitive duplicate values with the same
+value are accepted, conflicting values or values containing CR/LF/NUL or
+exceeding the 512/128/64-byte limits are omitted, and a version present only in
+the User-Agent is never fabricated into a separate declaration. Settings,
+inbound headers, paths and prepared snapshots never fill missing fields. Only
+OpenAI accounts on applicable inference protocols record the diagnostic
+`tier_known`/`service_tier`; non-OpenAI paths and media keep `tier_known=false`.
+New diagnostic tiers never feed billing inputs or overwrite `result.ServiceTier`.
+
+Retries and failover keep the last attempt actually sent in the same request or
+turn scope; a later attempt that fails before sending preserves the earlier
+snapshot, and a request never sent remains NULL. Async usage queues,
+cyber/safeguard synthetic rows, OpenAI Live, Gemini batch-image creation,
+cachedContent create/extend, native search and delayed video settlement freeze
+or persist the corresponding send snapshot before detaching from the request.
+Gemini batch creation persists the snapshot in
+`batch_image_jobs.outbound_metadata`; settlement copies it, legacy jobs stay
+NULL. Managed Codex CLI tasks record verified process execution with
+`codex_cli_task`/`cli_process` and never claim a wire identity; the transparent
+bridge records `codex_cli_bridge`/`gateway_send` only inside its real provider
+callback. Historical and unobserved rows remain NULL and are not inferred from
+incoming UA or current account settings. See
+[evidence semantics](CODEX_CLI.md#usage-accuracy-and-outbound-evidence).
 
 Composite's optional Gemini Responses adapter uses the same credential-owner
 request builder and final transport as Gemini Chat.

@@ -72,7 +72,7 @@ func (s *AccountTestService) testTypeSafeAccountConnection(c *gin.Context, accou
 	}
 	// The account test is a provider-bound send too: reuse the credential
 	// owner's trusted identity snapshot at the shared preparation boundary.
-	resp, err := s.httpUpstream.Do(prepareAccountOutboundRequest(req, account), proxyURL, account.ID, account.Concurrency)
+	resp, err := s.httpUpstream.Do(prepareIsolatedOutboundRequest(req, account), proxyURL, account.ID, account.Concurrency)
 	if err != nil {
 		return s.sendErrorAndEnd(c, fmt.Sprintf("Request failed: %s", sanitizeUpstreamErrorMessage(err.Error())))
 	}

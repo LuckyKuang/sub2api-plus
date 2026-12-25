@@ -95,6 +95,7 @@ func (h *GatewayHandler) checkGeminiCachedContentBilling(c *gin.Context, reqLog 
 // GeminiCachedContentsCreate POST /v1beta/cachedContents
 // 创建请求内一次性收取缓存 token 的输入费与整个有效期的存储费。
 func (h *GatewayHandler) GeminiCachedContentsCreate(c *gin.Context) {
+	beginGatewayOutboundObservation(c)
 	apiKey, authSubject, reqLog, ok := h.geminiCachedContentsPreamble(c, "handler.gemini_v1beta.cached_contents.create")
 	if !ok {
 		return
@@ -433,6 +434,7 @@ func (h *GatewayHandler) GeminiCachedContentsGet(c *gin.Context) {
 // 同一缓存的修改串行执行：上游修改、本地写回与计费都在修改意图的租约内完成，并发的修改返回 409。
 // 上游结果未知或本地写回失败的修改不计费，租约过期后由恢复流程把上游有效期回滚到修改前的到期时间。
 func (h *GatewayHandler) GeminiCachedContentsPatch(c *gin.Context) {
+	beginGatewayOutboundObservation(c)
 	apiKey, authSubject, reqLog, ok := h.geminiCachedContentsPreamble(c, "handler.gemini_v1beta.cached_contents.patch")
 	if !ok {
 		return

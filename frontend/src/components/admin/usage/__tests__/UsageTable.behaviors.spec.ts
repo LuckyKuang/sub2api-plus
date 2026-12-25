@@ -62,7 +62,7 @@ const baseRow = (overrides: Record<string, unknown> = {}) => ({
   service_tier: 'priority',
   user_agent: 'client-agent',
   outbound_transport: 'native',
-  outbound_metadata: { user_agent: 'native-agent' },
+  outbound_metadata: { transport: 'native', evidence: 'gateway_send', user_agent: 'native-agent', tier_known: false },
   inbound_domain: 'api.example.com',
   inbound_endpoint: ' /v1/responses ',
   upstream_endpoint: ' /upstream ',
@@ -162,7 +162,7 @@ describe('UsageTable behavior coverage', () => {
     expect(wrapper.text()).toContain('admin.usage.userDeletedBadge')
     expect(wrapper.text()).toContain('-')
     expect(wrapper.text()).toContain('admin.usage.outboundNativeEvidence')
-    expect(wrapper.text()).toContain('admin.usage.outboundEvidence')
+    expect(wrapper.text()).toContain('admin.usage.outboundNotRecorded')
     expect(wrapper.text()).toContain('native-agent')
     expect(wrapper.text()).toContain('Group A')
     expect(wrapper.text()).toContain('api.example.com')

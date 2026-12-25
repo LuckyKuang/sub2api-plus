@@ -443,7 +443,7 @@ func (s *ProviderFilesService) remoteRequest(ctx context.Context, a *Account, me
 			req.Header.Set("X-Api-Key", a.GetCredential("api_key"))
 		}
 	}
-	response, err := s.gateway.httpUpstream.Do(prepareAccountOutboundRequest(req, a), proxy, a.ID, maxInt(a.Concurrency, 1))
+	response, err := s.gateway.httpUpstream.Do(prepareIsolatedOutboundRequest(req, a), proxy, a.ID, maxInt(a.Concurrency, 1))
 	if err != nil {
 		return nil, errors.New("file provider request failed")
 	}

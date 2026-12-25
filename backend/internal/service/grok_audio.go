@@ -33,6 +33,7 @@ var supportedGrokVoiceHTTPEndpoints = map[string]struct{}{
 // The response is intentionally passed through because TTS returns audio bytes
 // while STT returns JSON and xAI may add format-specific headers.
 func (s *OpenAIGatewayService) ForwardGrokVoice(ctx context.Context, c *gin.Context, account *Account, endpoint string, body []byte, contentType string) (result *OpenAIForwardResult, err error) {
+	ctx = WithOutboundObservation(ctx, c)
 	ctx = WithAccountOutboundIdentity(ctx, account)
 	defer func() { finalizeClientDisconnectForwardResult(ctx, c, result, err) }()
 	if s == nil || account == nil {
@@ -157,7 +158,10 @@ func (s *OpenAIGatewayService) ProxyGrokRealtime(ctx context.Context, c *gin.Con
 	return s.ProxyGrokRealtimeConn(ctx, c, client, upstream)
 }
 
-type GrokRealtimeUpstream struct{ conn openAIWSClientConn }
+type GrokRealtimeUpstream struct {
+	conn     openAIWSClientConn
+	Outbound *OutboundMetadata
+}
 
 type GrokRealtimeTurnObserver struct {
 	// BeforeClient performs per-frame admission after JSON validation and before
@@ -252,11 +256,20 @@ func (s *OpenAIGatewayService) OpenGrokRealtime(ctx context.Context, account *Ac
 	}
 	account.ApplyHeaderOverrides(ctx, headers)
 	ApplyAccountOutboundIdentity(ctx, account, &http.Request{URL: u, Header: headers})
+	target := outboundDispatchTargetFor(ctx, account)
+	capture := &outboundWSHandshakeCapture{}
+	ctx = withOutboundDispatchTarget(ctx, account)
+	ctx = context.WithValue(ctx, outboundWSHandshakeCaptureKey{}, capture)
 	conn, status, _, err := s.getOpenAIWSPassthroughDialer().Dial(ctx, u.String(), headers, proxyURL)
 	if err != nil {
+		// Failed handshake candidates are discarded.
 		return nil, &GrokRealtimeDialError{StatusCode: status, Err: err, owner: account}
 	}
-	return &GrokRealtimeUpstream{conn: conn}, nil
+	var outbound *OutboundMetadata
+	if handshakeHeaders := capture.snapshot(); handshakeHeaders != nil {
+		outbound = outboundMetadataForDispatch(handshakeHeaders, target, outboundTierCandidate{}, OutboundNative, "")
+	}
+	return &GrokRealtimeUpstream{conn: conn, Outbound: outbound}, nil
 }
 
 // HandleGrokRealtimeUpstreamError applies the shared Grok account policy to a

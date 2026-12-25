@@ -210,7 +210,7 @@ func (s *AccountTestService) ProbeOpenAIAPIKeyResponsesSupport(ctx context.Conte
 		return
 	}
 
-	req = prepareAccountOutboundRequest(req, account)
+	req = prepareIsolatedOutboundRequest(req, account)
 	if err := OutboundPreparationError(req.Context()); err != nil {
 		logger.LegacyPrintf("service.openai_probe", "probe_prepare_request_failed: account_id=%d err=%v", accountID, err)
 		return

@@ -329,7 +329,15 @@ func doUpstreamRequest(client *http.Client, req *http.Request, drainTimeouts ...
 		drainTimeout = drainTimeouts[0]
 	}
 	ctx, cancel := pkghttputil.NewUpstreamAttemptContext(req.Context(), drainTimeout)
-	resp, err := servertiming.Do(brandidentity.WrapClient(client), req.WithContext(ctx))
+	observedClient := client
+	if client != nil {
+		if _, gzipWrapped := client.Transport.(*upstreamRequestGzipTransport); !gzipWrapped {
+			clone := *client
+			clone.Transport = service.WrapOutboundDispatchRoundTripper(client.Transport)
+			observedClient = &clone
+		}
+	}
+	resp, err := servertiming.Do(brandidentity.WrapClient(observedClient), req.WithContext(ctx))
 	if err != nil {
 		cancel()
 		return resp, err

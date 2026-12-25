@@ -1747,6 +1747,7 @@ func (s *GatewayService) buildRecordUsageLog(
 		CacheCreation1hTokens:    result.Usage.CacheCreation1hTokens,
 		ImageOutputTokens:        result.Usage.ImageOutputTokens,
 		AudioOutputTokens:        result.Usage.AudioOutputTokens,
+		Outbound:                 resolveUsageLogOutbound(ctx, result.Outbound),
 		IsComplete:               usageCompletionPtr(input.IsComplete, result.UsageComplete()),
 		RateMultiplier:           multiplier,
 		AccountRateMultiplier:    &accountRateMultiplier,

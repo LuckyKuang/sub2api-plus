@@ -2170,6 +2170,7 @@ func (p *openAIWSConnPool) dialConn(ctx context.Context, req openAIWSAcquireRequ
 	if req.outboundIdentity.UserAgent != "" {
 		ctx = outboundidentity.WithIdentity(ctx, req.outboundIdentity)
 	}
+	ctx = withOutboundDispatchTarget(ctx, req.Account)
 	headers := cloneHeader(req.Headers)
 	var err error
 	if req.HeadersFactory != nil {

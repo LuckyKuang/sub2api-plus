@@ -264,8 +264,9 @@ func (h *GatewayHandler) recordGatewayCyberPolicyIfMarked(
 	recordAction := mark.EffectiveAction()
 	recordCategory := mark.EffectiveCategory()
 
+	frozenUsageCtx := service.WithUsageOutboundSnapshot(context.Background(), requestCtx)
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		ctx, cancel := context.WithTimeout(frozenUsageCtx, 30*time.Second)
 		defer cancel()
 		if cmSvc != nil {
 			cmSvc.RecordCyberPolicyEvent(ctx, service.CyberPolicyRecordInput{

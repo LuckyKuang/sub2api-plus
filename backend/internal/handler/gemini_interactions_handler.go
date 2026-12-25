@@ -23,6 +23,7 @@ import (
 // GeminiV1BetaInteractions proxies Gemini Interactions API requests:
 // POST /v1beta/interactions
 func (h *GatewayHandler) GeminiV1BetaInteractions(c *gin.Context) {
+	beginGatewayOutboundObservation(c)
 	apiKey, ok := middleware.GetAPIKeyFromContext(c)
 	if !ok || apiKey == nil {
 		googleError(c, http.StatusUnauthorized, "Invalid API key")

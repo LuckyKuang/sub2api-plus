@@ -1606,6 +1606,7 @@ func (b *codexModelsBlockingBody) Read(p []byte) (int, error) {
 func (b *codexModelsBlockingBody) Close() error { return nil }
 
 func (s *codexModelsHTTPUpstreamStub) Do(req *http.Request, proxyURL string, accountID int64, accountConcurrency int) (*http.Response, error) {
+	ObserveOutboundDispatch(req)
 	return s.do(req, proxyURL, accountID, accountConcurrency)
 }
 
