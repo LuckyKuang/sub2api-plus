@@ -323,7 +323,7 @@ func TestFinalizeLiveCallMapsCommittedOutboundEvidence(t *testing.T) {
 	identity := resolveOpenAIOutboundIdentityWithVersion(testOpenAIAccountUserAgent, "", "0.200.1")
 	validSnapshot := &LiveOutboundSnapshot{
 		Owner: "owner", SessionID: "01912345-6789-7abc-8def-0123456789ab",
-		ThreadID: "01912345-7000-7fed-9234-123456789abc",
+		ThreadID:  "01912345-7000-7fed-9234-123456789abc",
 		UserAgent: identity.UserAgent, Originator: identity.Originator, Version: identity.Version,
 	}
 	for _, tc := range []struct {
