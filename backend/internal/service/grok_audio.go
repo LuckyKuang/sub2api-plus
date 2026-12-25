@@ -265,10 +265,11 @@ func (s *OpenAIGatewayService) OpenGrokRealtime(ctx context.Context, account *Ac
 		// Failed handshake candidates are discarded.
 		return nil, &GrokRealtimeDialError{StatusCode: status, Err: err, owner: account}
 	}
-	var outbound *OutboundMetadata
-	if handshakeHeaders := capture.snapshot(); handshakeHeaders != nil {
-		outbound = outboundMetadataForDispatch(handshakeHeaders, target, outboundTierCandidate{}, OutboundNative, "")
+	handshakeHeaders := capture.snapshot()
+	if handshakeHeaders == nil {
+		handshakeHeaders = cloneHeader(headers)
 	}
+	outbound := outboundMetadataForDispatch(handshakeHeaders, target, outboundTierCandidate{}, OutboundNative, "")
 	return &GrokRealtimeUpstream{conn: conn, Outbound: outbound}, nil
 }
 
