@@ -289,7 +289,7 @@ type errorReader struct{}
 func (errorReader) Read([]byte) (int, error) { return 0, errors.New("read failed") }
 
 func TestUsageOutboundSnapshotFreezesIncludingNil(t *testing.T) {
-	ctx, observation := beginOutboundObservation(t.Context())
+	ctx, _ := beginOutboundObservation(t.Context())
 	frozenNil := WithUsageOutboundSnapshot(context.Background(), ctx)
 	require.Nil(t, resolveUsageLogOutbound(frozenNil, nil))
 	observeOutbound(ctx, &OutboundMetadata{Transport: OutboundNative, Evidence: "gateway_send", UserAgent: "live-agent"})
