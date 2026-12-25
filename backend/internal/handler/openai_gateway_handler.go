@@ -5592,7 +5592,10 @@ func (h *OpenAIGatewayHandler) recordCyberPolicyIfMarked(c *gin.Context, apiKey 
 		cmSvc.EnforceCyberPolicyAutoBan(enforceCtx, cyberEvent)
 		enforceCancel()
 	}
-	frozenUsageCtx := service.WithUsageOutboundSnapshot(context.Background(), c.Request.Context())
+	frozenUsageCtx := service.WithUsageOutboundMetadata(context.Background(), nil)
+	if c != nil && c.Request != nil {
+		frozenUsageCtx = service.WithUsageOutboundSnapshot(context.Background(), c.Request.Context())
+	}
 	go func() {
 		ctx, cancel := context.WithTimeout(frozenUsageCtx, 30*time.Second)
 		defer cancel()
