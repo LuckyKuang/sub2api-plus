@@ -45,7 +45,8 @@ func TestMapCodexOutboundMetadataSyncsExistingOriginatorOnly(t *testing.T) {
 	changed, err = applyCodexAccountIdentityClientMetadataMap(context.Background(), object, account, 0, "codex-tui")
 	require.NoError(t, err)
 	require.True(t, changed)
-	require.Equal(t, "codex-tui", object["client_metadata"].(map[string]any)["originator"])
+	metadata, _ := object["client_metadata"].(map[string]any)
+	require.Equal(t, "codex-tui", metadata["originator"])
 }
 
 func TestOpenAIWSSessionAttributionBoundary(t *testing.T) {
@@ -90,7 +91,8 @@ func TestOpenAIWSSessionAttributionBoundary(t *testing.T) {
 
 	payload := map[string]any{"client_metadata": map[string]any{"ws_request_header_oai_client_session": "session-token"}}
 	sanitizeOpenAIWSSessionAttributionMap(payload, false)
-	require.NotContains(t, payload["client_metadata"].(map[string]any), "ws_request_header_oai_client_session")
+	metadata, _ := payload["client_metadata"].(map[string]any)
+	require.NotContains(t, metadata, "ws_request_header_oai_client_session")
 }
 
 func TestOpenAIWSInheritedTurnMetadataDropsSamplingFields(t *testing.T) {
@@ -110,10 +112,12 @@ func TestSetOpenAIWSTurnMetadataKeepsCompleteBodyMetadata(t *testing.T) {
 		},
 	}
 	setOpenAIWSTurnMetadata(payload, `{"window_id":"short"}`)
+	metadata, _ := payload["client_metadata"].(map[string]any)
 	require.Equal(t, `{"sampling_request_id":"11111111-1111-7111-8111-111111111111","predecessor_response_ids":[]}`,
-		payload["client_metadata"].(map[string]any)["x-codex-turn-metadata"])
+		metadata["x-codex-turn-metadata"])
 
 	empty := map[string]any{"type": "response.create"}
 	setOpenAIWSTurnMetadata(empty, `{"window_id":"short"}`)
-	require.Equal(t, `{"window_id":"short"}`, empty["client_metadata"].(map[string]any)["x-codex-turn-metadata"])
+	emptyMetadata, _ := empty["client_metadata"].(map[string]any)
+	require.Equal(t, `{"window_id":"short"}`, emptyMetadata["x-codex-turn-metadata"])
 }
