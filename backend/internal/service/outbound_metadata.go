@@ -455,7 +455,11 @@ func outboundTierForRequest(req *http.Request, candidate outboundDispatchCandida
 		}
 		return outboundTierCandidate{}
 	}
-	if req.GetBody == nil {
+	return outboundTierFromRequestBody(req)
+}
+
+func outboundTierFromRequestBody(req *http.Request) outboundTierCandidate {
+	if !openAIProtocolPath(req) || req.GetBody == nil {
 		return outboundTierCandidate{}
 	}
 	body, err := req.GetBody()
@@ -512,7 +516,7 @@ func CaptureOutboundTierBeforeCompression(req *http.Request, encoded []byte) {
 	if !ok || candidate.observation == nil || !candidate.target.openAI || !openAIProtocolPath(req) {
 		return
 	}
-	tier := outboundTierForRequest(req, candidate)
+	tier := outboundTierFromRequestBody(req)
 	tier.compression = "gzip"
 	tier.digest = sha256.Sum256(encoded)
 	tier.encodedLen = int64(len(encoded))
