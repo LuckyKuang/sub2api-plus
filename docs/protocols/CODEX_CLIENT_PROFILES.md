@@ -339,7 +339,7 @@ keys separate; omitted cache keys remain omitted for both roots and subagents.
 Gateway-created compatibility adapters and legacy compact retain their own
 explicit fallback policies. Native OAuth and API-key requests use only
 `session-id`, removing legacy aliases. Installation appears in `client_metadata`
-and canonical turn metadata. Codex 0.177.4 also projects that owner-mapped ID
+and canonical turn metadata. Codex 0.180.0 also projects that owner-mapped ID
 to `x-codex-installation-id` on authenticated official HTTPS/WSS Responses.
 Caller and override headers are discarded; a custom relay gets no direct ID.
 
@@ -402,7 +402,7 @@ its result cannot overwrite a newer account binding.
 This source matrix applies identically to OAuth and API-key HTTP/WS provider
 requests, including retries, discovery and probes. Transport preference and
 inbound client classification never change the selected source.
-The December 13 manual upgrade selects stable `0.177.4`.
+The December 25 manual upgrade selects stable `0.180.0`.
 The upgrade changes only the version declaration. Valid administrator version overrides
 retain priority and every selected family, OS, architecture and terminal stays intact.
 
@@ -423,9 +423,9 @@ string clears it through an explicit null in the JSONB update.
 The exact compiled identity is:
 
 ```text
-User-Agent: codex_cli_rs/0.177.4 (Ubuntu 24.04; x86_64) xterm-256color
+User-Agent: codex_cli_rs/0.180.0 (Ubuntu 24.04; x86_64) xterm-256color
 Originator: codex_cli_rs
-Version: 0.177.4
+Version: 0.180.0
 ```
 
 The version resolver runs after source selection: a valid administrator version
@@ -687,7 +687,7 @@ Neither capability is implied by matching UA/Originator/Version.
 ## User-Agent suffix
 
 An administrator User-Agent may end with the official ` ({suffix})` group, for
-example `codex_cli_rs/0.177.4 (Ubuntu 24.04; x86_64) xterm-256color (mcp: server-a)`.
+example `codex_cli_rs/0.180.0 (Ubuntu 24.04; x86_64) xterm-256color (mcp: server-a)`.
 Pairing, validation, and manual version updates accept that form and keep the
 suffix unchanged. The gateway does not generate a suffix.
 
@@ -876,18 +876,36 @@ scoped negative model cache prevents a late old-grant response from blocking
 a replacement grant. Other models on that account remain schedulable.
 
 
-## December 13 manual version upgrade
+## December 25 manual version upgrade
 
 The compiled Codex identity and managed CLI select official stable
-[`rust-v0.177.4`](https://github.com/openai/codex/releases/tag/rust-v0.177.4)
-at `50c90d2e9294930c2a5ee77eb106498f1e2a096e`. The source matrix above still
+[`rust-v0.180.0`](https://github.com/openai/codex/releases/tag/rust-v0.180.0)
+at `cc8ab2ea5654c15673ca3095fee461c88429a0c3`. The source matrix above still
 owns the client family and fingerprint. Valid explicit administrator version
 settings retain priority over the compiled default. The release's model catalog
 retains all 15 descriptors from 0.177.3, including GPT-6.3 Astra. The catalog SHA-256
 is `46a084eb29fd60c0c70794695f30cf0a427f02622e5c5888001bd010de64d8cb`.
-The reviewed
-archive and executable digests are embedded, and the official binary wire
-suite exercises transparent HTTP relay, task JSONL and interactive TUI.
+The reviewed archive and executable digests are embedded, and the official
+binary wire suite exercises transparent HTTP relay, task JSONL and interactive
+TUI.
+
+0.180.0 adds the thread originator to HTTP/WS Responses request bodies
+(`client_metadata.originator`); Plus synchronizes an existing value to the
+trusted snapshot and never synthesizes a missing one. Conditional internal
+sampling metadata (`client_metadata["x-codex-turn-metadata"]` with
+`sampling_request_id` and `predecessor_response_ids`) is preserved as opaque
+data; the gateway does not enforce the client's 8096-byte trim rule as a
+rejection condition. The WS-only top-level virtual key
+`client_metadata.ws_request_header_oai_client_session` is kept only for a real,
+non-prewarm turn to a trusted official OpenAI TLS target on 443 without
+userinfo or Host override and at most 128 UTF-8 bytes; it is never a real
+header, auth/affinity input, cross-turn inheritance or HTTP fallback value.
+`mcp_direct_call_mixed_output` remains off by default; when a mixed output
+arrives, both audit engines still extract identified siblings without treating
+media, ciphertext or unknown items as violations. `/responses` accepts an
+inline trailing `compaction_trigger` under the original-payload audit and
+non-estimated usage rules. Managed `exec` tasks keep the fixed `--ephemeral`
+shape, so declared goal tool schemas are rejected rather than continued.
 
 ## November 18 protocol compatibility
 

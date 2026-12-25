@@ -14,7 +14,7 @@ import (
 
 func TestCodexModelCatalogMatchesPinnedOfficialBytes(t *testing.T) {
 	digest := sha256.Sum256(CodexModelCatalogBytes())
-	// Reviewed directly from openai/codex rust-v0.177.4, not the gateway manifest.
+	// Reviewed directly from openai/codex rust-v0.180.0, not the gateway manifest.
 	require.Equal(t, "46a084eb29fd60c0c70794695f30cf0a427f02622e5c5888001bd010de64d8cb", hex.EncodeToString(digest[:]))
 	require.Equal(t, CodexModelCatalogSHA256, hex.EncodeToString(digest[:]),
 		"the embedded catalog must stay byte-identical to %s", CodexModelCatalogRelease)
@@ -23,7 +23,7 @@ func TestCodexModelCatalogMatchesPinnedOfficialBytes(t *testing.T) {
 func TestCodexModelCatalogCoversReviewedRelease(t *testing.T) {
 	slugs := CodexModelCatalogSlugs()
 	require.NotEmpty(t, slugs)
-	// The 0.177.4 catalog retains all 15 descriptors, including GPT-6.3 Astra.
+	// The 0.180.0 catalog retains all 15 descriptors, including GPT-6.3 Astra.
 	require.Len(t, slugs, 15)
 	for _, slug := range []string{
 		"gpt-6.3-astra",

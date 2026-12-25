@@ -337,7 +337,7 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 	ctx = withRequestCredentialOwner(ctx, account, token)
 	defer bindRequestCredentialOwnerContext(ctx, c)()
 	if account.UsesOpenAICodexProtocol() || account.Type == AccountTypeAPIKey && !isOpenAIResponsesCompactPath(c) {
-		body, _, err = mapCodexOutboundMetadata(ctx, c, account, body)
+		body, _, err = s.mapCodexOutboundMetadata(ctx, c, account, body)
 		if err != nil {
 			return nil, err
 		}

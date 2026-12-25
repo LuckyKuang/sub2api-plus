@@ -971,7 +971,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 				}
 			}
 		}
-		body, _, err = mapCodexOutboundMetadata(ctx, c, account, body)
+		body, _, err = s.mapCodexOutboundMetadata(ctx, c, account, body)
 		if err != nil {
 			return nil, err
 		}

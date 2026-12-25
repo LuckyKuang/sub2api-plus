@@ -4,14 +4,14 @@ Both **OAuth and API Key** accounts for each platform use its official agent
 below. This is the source index for future version and outbound-protocol reviews;
 it contains no developer checkout paths. The seven-provider review was refreshed
 on 2026-11-08 against each official default branch; Codex was re-reviewed on
-2026-12-13 for the `0.177.4` identity and CLI baseline. It covers OAuth and API-key
+2026-12-25 for the `0.180.0` identity and CLI baseline. It covers OAuth and API-key
 request headers/bodies, SDK and runtime declarations, auxiliary authentication,
 model discovery, request ownership and terminal errors. Historical review notes
 below retain the source/version they originally evaluated.
 
 | Platform | Official source | Reviewed commit | Selected agent version |
 | --- | --- | --- | --- |
-| OpenAI | [openai/codex](https://github.com/openai/codex.git) | `50c90d2e9294930c2a5ee77eb106498f1e2a096e` | stable `rust-v0.177.4` |
+| OpenAI | [openai/codex](https://github.com/openai/codex.git) | `cc8ab2ea5654c15673ca3095fee461c88429a0c3` | stable `rust-v0.180.0` |
 | xAI | [xai-org/grok-build](https://github.com/xai-org/grok-build.git) | `2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8` | stable `1.0.100` artifact; public protocol source `1.0.45` |
 | DeepSeek | [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness.git) | `fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159` | `0.2.2-rc.1` (prerelease) |
 | Kimi | [MoonshotAI/kimi-code](https://github.com/MoonshotAI/kimi-code.git) | `eb2035f3cad57cc12d4d5082ec626f7f0ea5f651` | stable `2.5.2` |
@@ -31,17 +31,17 @@ cards. Queue lifecycle, new client headers and native Messages/Responses remain
 follow-up scope rather than attributes of the verified `0.1.8` fingerprint.
 
 The managed Codex bridge/task runtime additionally pins the official
-[`rust-v0.177.4` release](https://github.com/openai/codex/releases/tag/rust-v0.177.4)
+[`rust-v0.180.0` release](https://github.com/openai/codex/releases/tag/rust-v0.180.0)
 and its source commit
-[`50c90d2e9294930c2a5ee77eb106498f1e2a096e`](https://github.com/openai/codex/tree/50c90d2e9294930c2a5ee77eb106498f1e2a096e).
+[`cc8ab2ea5654c15673ca3095fee461c88429a0c3`](https://github.com/openai/codex/tree/cc8ab2ea5654c15673ca3095fee461c88429a0c3).
 Its execution review includes static API-key file authentication, custom model
 providers, Responses Lite `additional_tools`, `exec` JSONL events, noninteractive
 approval enforcement, plugin startup, cloud skills, configuration discovery and
 system/MDM precedence. Relevant entries include `codex-rs/exec/src/lib.rs`,
 `codex-rs/config/src/loader/{mod.rs,macos.rs}` and
 `codex-rs/core/src/client.rs`. Transparent bridge review additionally covers
-[`codex-rs/responses-api-proxy/src/lib.rs`](https://github.com/openai/codex/blob/50c90d2e9294930c2a5ee77eb106498f1e2a096e/codex-rs/responses-api-proxy/src/lib.rs)
-and [`read_api_key.rs`](https://github.com/openai/codex/blob/50c90d2e9294930c2a5ee77eb106498f1e2a096e/codex-rs/responses-api-proxy/src/read_api_key.rs): HTTP-only request forwarding, stdin API-key constraints,
+[`codex-rs/responses-api-proxy/src/lib.rs`](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/responses-api-proxy/src/lib.rs)
+and [`read_api_key.rs`](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/responses-api-proxy/src/read_api_key.rs): HTTP-only request forwarding, stdin API-key constraints,
 startup status, upstream errors and streaming bytes. The gateway uses a random
 loopback nonce for that stdin key, keeping the actual OAuth JWT in its existing
 credential-owner sender. Embedded archive and native-executable digests are owned by
@@ -55,15 +55,15 @@ imply real-account or live-model acceptance. Project bridge owners are
 `backend/internal/service/codex_cli_bridge_transport.go`,
 `openai_plugin_transport.go` and `openai_codex_transport.go`.
 The downstream display review also covers the release source's
-[`codex-rs/tui/src/chatwidget/safety_buffering.rs`](https://github.com/openai/codex/blob/50c90d2e9294930c2a5ee77eb106498f1e2a096e/codex-rs/tui/src/chatwidget/safety_buffering.rs).
+[`codex-rs/tui/src/chatwidget/safety_buffering.rs`](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/tui/src/chatwidget/safety_buffering.rs).
 `service/TestCodexSafetyBufferingOfficialCLIInteractive` runs the unmodified
 pinned binary with `--no-daemon` in a private PTY through the gateway. It observes
 the notice/actions off, their absence on, normal completion and one generation
 for both OAuth/API Key owners and native/official CLI outbound. The PTY owner is
 `tools/test_codex_safety_buffering_tui.py`; desktop App rendering is not executed.
 The auxiliary title request follows
-[`codex-rs/tui/src/app/thread_title.rs`](https://github.com/openai/codex/blob/50c90d2e9294930c2a5ee77eb106498f1e2a096e/codex-rs/tui/src/app/thread_title.rs)
-and is counted separately from the user's original generation. Codex 0.177.4
+[`codex-rs/tui/src/app/thread_title.rs`](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/tui/src/app/thread_title.rs)
+and is counted separately from the user's original generation. Codex 0.180.0
 can display the first message as a temporary title while generation runs.
 
 The catalog still includes GPT-6.3 Astra (15 descriptors, SHA-256
@@ -71,14 +71,15 @@ The catalog still includes GPT-6.3 Astra (15 descriptors, SHA-256
 retain their previous source bytes. Review authenticated Responses installation
 metadata against `codex-rs/core/src/client.rs` and
 `codex-rs/http-client/src/openai_endpoints.rs`. See the
-[release source](https://github.com/openai/codex/releases/tag/rust-v0.177.4) and
-[model catalog](https://github.com/openai/codex/blob/50c90d2e9294930c2a5ee77eb106498f1e2a096e/codex-rs/models-manager/models.json).
-The v0.2.32 selective sync advances none of the seven selected agent
-versions; it adds Claude Opus/Sonnet 5.6 model catalog and pricing support
-without changing the selected Codex or other official-agent identities. The
+[release source](https://github.com/openai/codex/releases/tag/rust-v0.180.0) and
+[model catalog](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/models-manager/models.json).
+The v0.2.32 selective sync advanced none of the seven selected agent
+versions; it added Claude Opus/Sonnet 5.6 model catalog and pricing support
+without changing the selected Codex or other official-agent identities. A
+subsequent manual review advances the Codex baseline to `rust-v0.180.0`. The
 v0.2.30 selective sync advanced none of the seven selected agent versions.
 Its upstream automatic Codex version synchronization and `0.177.3` fallback are
-excluded; the compiled `0.177.4` version is instead checked against every pinned
+excluded; the compiled `0.180.0` version is instead checked against every pinned
 catalog `minimal_client_version` without clamping valid manual pins.
 
 ZCode's selected product version matches the published
@@ -86,11 +87,15 @@ ZCode's selected product version matches the published
 the project-access-token implementation at the reviewed commit. DeepSeek
 explicitly follows the `dsh-v0.2.2-rc.1` prerelease; it is not a stable Release.
 
-The [0.177.4 patch](https://github.com/openai/codex/compare/rust-v0.177.3...rust-v0.177.4)
-stops composer predictions inheriting the source turn's access program.
-The gateway does not construct those predictions. There is no new Responses
-header or request field to synthesize. The bundled model catalog is
-byte-identical to 0.177.3.
+The [0.180.0 patch](https://github.com/openai/codex/compare/rust-v0.177.4...rust-v0.180.0)
+writes the thread originator into Responses request bodies for HTTP and WS,
+adds conditional internal sampling metadata (`sampling_request_id`,
+`predecessor_response_ids`) and the per-turn WS session attribution key
+`ws_request_header_oai_client_session`, keeps `mcp_direct_call_mixed_output`
+off by default, and accepts an inline `compaction_trigger` at the end of
+`/responses`. The bundled model catalog is byte-identical to 0.177.3. The
+earlier [0.177.4 patch](https://github.com/openai/codex/compare/rust-v0.177.3...rust-v0.177.4)
+stopped composer predictions inheriting the source turn's access program.
 
 The supplementary [Codex source comparison](https://github.com/openai/codex/commit/b067617d5e9c199c92c0cea85f5bad2bba3dd83c) confirms
 `codex-rs/core/src/responses_metadata.rs` builds string-valued client metadata.
@@ -149,8 +154,8 @@ Migration 294 stores random outbound IDs by namespace and irreversible scope
 digest, without a scheduling-cache TTL. See [OFFICIAL_AGENT_REQUEST_STATE.md](OFFICIAL_AGENT_REQUEST_STATE.md)
 for ID versions, lifetime, grant ownership and failover contracts. Codex main
 uses a development manifest version, so its stable identity is manually selected
-as `0.177.4` (stable tag commit `50c90d2e9294930c2a5ee77eb106498f1e2a096e`,
-[published as rust-v0.177.4](https://github.com/openai/codex/releases/tag/rust-v0.177.4));
+as `0.180.0` (stable tag commit `cc8ab2ea5654c15673ca3095fee461c88429a0c3`,
+[published as rust-v0.180.0](https://github.com/openai/codex/releases/tag/rust-v0.180.0));
 reviewing protocol changes never enables automatic identity-version updates.
 
 ## November 8 protocol alignment

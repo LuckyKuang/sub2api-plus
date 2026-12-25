@@ -51,6 +51,8 @@ func TestCodexCLITaskIdentitySourcePriorityAtExecution(t *testing.T) {
 				require.Equal(t, scenario.originator, headers["Originator"])
 				require.Equal(t, "0.165.0", headers["Version"])
 				require.Equal(t, "owner-workspace", headers["Chatgpt-Account-Id"])
+				require.Equal(t, scenario.originator, headers["Originator"])
+				require.Equal(t, scenario.originator, request.ExtraEnv["CODEX_INTERNAL_ORIGINATOR_OVERRIDE"])
 				return codexcli.TaskResult{Started: true, Output: "done", Usage: codexcli.TaskUsage{InputTokens: 1, OutputTokens: 1}}, nil
 			}}
 			c, response := newCodexCLIExecutionContext()

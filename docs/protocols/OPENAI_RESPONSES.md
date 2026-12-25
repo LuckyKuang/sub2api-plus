@@ -415,13 +415,29 @@ sessions and threads use UUIDv7. Valid incoming UUIDv7 timestamps are retained;
 legacy IDs use an atomic durable UUIDv7 mapping. Installation uses a preserved
 configured device pin or a persistent UUIDv4 mapping. It is carried in body
 `client_metadata` and canonical turn metadata. For authenticated HTTPS/WSS
-Responses on supported official origins, Codex 0.177.4 also sends the mapped
+Responses on supported official origins, Codex 0.180.0 also sends the mapped
 `x-codex-installation-id` when available. Inbound and override values are
 removed before projection. Custom relays, other paths and unauthenticated
 requests receive no direct installation header. Both OAuth and API-key native
 requests emit the official `session-id` spelling and remove `session_id` and
 `conversation_id`; compatible supplier protocols retain their defined aliases.
 Inbound legacy aliases remain accepted for sticky routing.
+
+Codex 0.180.0 writes the thread originator into HTTP and WS Responses bodies
+as `client_metadata.originator`. The gateway synchronizes an existing value to
+the trusted credential-owner Originator snapshot (including passthrough,
+prewarm, protocol conversion and failover) and leaves an absent value absent.
+Conditional internal sampling metadata in `client_metadata["x-codex-turn-metadata"]`
+(`sampling_request_id`, `predecessor_response_ids`) is preserved as opaque JSON
+with unknown siblings, large integers and empty-array versus absent
+distinctions; the client's 8096-byte trim order is not turned into a gateway
+rejection rule. The WS-only top-level `client_metadata.ws_request_header_oai_client_session`
+is retained only on a real non-prewarm turn to a trusted official OpenAI TLS
+target on 443 without userinfo or Host override, bounded to 128 UTF-8 bytes,
+never inherited across turns and never forwarded over HTTP/fallback paths. An
+inline trailing `compaction_trigger` input item on `/responses` is audited from
+the original payload and keeps independent usage observation rather than the
+legacy standalone `/responses/compact` request path.
 
 Native official Codex bodies carry their base prompt as a `developer`/`system`
 input item and send no top-level `instructions` field. The gateway therefore
@@ -561,7 +577,7 @@ The rewritten event omits embedded retry-delay headers and reset hints.
 This does not remove the reset metadata from real rate-limit events.
 The pinned Codex SSE parser classifies the original `slow_down` as a rate
 limit and `server_is_overloaded` as overload. Plus keeps
-`rate_limit_exceeded` intact. [Codex SSE error parser](https://github.com/openai/codex/blob/50c90d2e9294930c2a5ee77eb106498f1e2a096e/codex-rs/codex-api/src/sse/responses_error.rs#L82-L98)
+`rate_limit_exceeded` intact. [Codex SSE error parser](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/sse/responses_error.rs#L82-L98)
 With switching disabled, Codex WebSocket HTTP-bridge and native WS turns deliver that rewritten event
 on the current connection instead of switching accounts or closing with a
 generic proxy failure.

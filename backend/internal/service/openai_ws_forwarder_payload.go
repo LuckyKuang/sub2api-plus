@@ -311,9 +311,17 @@ func setOpenAIWSTurnMetadata(payload map[string]any, turnMetadata string) {
 
 	switch existing := payload["client_metadata"].(type) {
 	case map[string]any:
+		// The body may already carry the complete sampling/predecessor metadata;
+		// the shorter direct compatibility header must not replace it.
+		if value, ok := existing[openAIWSTurnMetadataHeader]; ok && openAIWSTurnMetadataPresent(value) {
+			return
+		}
 		existing[openAIWSTurnMetadataHeader] = metadata
 		payload["client_metadata"] = existing
 	case map[string]string:
+		if value, ok := existing[openAIWSTurnMetadataHeader]; ok && strings.TrimSpace(value) != "" {
+			return
+		}
 		next := make(map[string]any, len(existing)+1)
 		for k, v := range existing {
 			next[k] = v
@@ -324,6 +332,21 @@ func setOpenAIWSTurnMetadata(payload map[string]any, turnMetadata string) {
 		payload["client_metadata"] = map[string]any{
 			openAIWSTurnMetadataHeader: metadata,
 		}
+	}
+}
+
+func openAIWSTurnMetadataPresent(value any) bool {
+	switch typed := value.(type) {
+	case nil:
+		return false
+	case string:
+		return strings.TrimSpace(typed) != ""
+	case map[string]any:
+		return len(typed) > 0
+	case map[string]string:
+		return len(typed) > 0
+	default:
+		return true
 	}
 }
 

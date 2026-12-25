@@ -406,7 +406,7 @@ func (s *OpenAIGatewayService) ForwardAsAnthropic(
 	}
 
 	if credentialAccount.UsesOpenAICodexProtocol() && credentialAccount.Platform != PlatformGrok {
-		responsesBody, _, err = mapCodexOutboundMetadata(ctx, c, account, responsesBody)
+		responsesBody, _, err = s.mapCodexOutboundMetadata(ctx, c, account, responsesBody)
 		if err != nil {
 			return nil, err
 		}

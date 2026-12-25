@@ -327,17 +327,28 @@ func applyCodexAccountIdentityEmbeddedMetadata(ctx context.Context, values map[s
 	return true, nil
 }
 
-func applyCodexAccountIdentityClientMetadataMap(ctx context.Context, requestBody map[string]any, account *Account, apiKeyID int64) (bool, error) {
+func applyCodexAccountIdentityClientMetadataMap(ctx context.Context, requestBody map[string]any, account *Account, apiKeyID int64, originator string) (bool, error) {
 	var err error
 	account, err = codexRequestIdentityOwner(ctx, account)
 	if err != nil {
 		return false, err
 	}
-	if requestBody == nil || codexAccountIdentityNamespace(account) == "" {
+	if requestBody == nil {
 		return false, nil
 	}
 	changed := false
 	clientMetadata, _ := requestBody["client_metadata"].(map[string]any)
+	if clientMetadata != nil {
+		// The official 0.180 client mirrors the thread originator into the body.
+		// Only an existing declaration is synchronized; absent ones stay absent.
+		if value, exists := clientMetadata["originator"]; exists && originator != "" && value != originator {
+			clientMetadata["originator"] = originator
+			changed = true
+		}
+	}
+	if codexAccountIdentityNamespace(account) == "" {
+		return changed, nil
+	}
 	if clientMetadata != nil {
 		flatChanged, err := applyCodexAccountIdentityFields(ctx, clientMetadata, account, apiKeyID)
 		if err != nil {
@@ -347,7 +358,7 @@ func applyCodexAccountIdentityClientMetadataMap(ctx context.Context, requestBody
 		if err != nil {
 			return false, err
 		}
-		changed = flatChanged || embeddedChanged
+		changed = changed || flatChanged || embeddedChanged
 	}
 	// Cache identity has its own tenant-only resolver and is independent of IDs.
 	// In particular the client's prompt_cache_key is never rewritten: it is the
@@ -358,8 +369,8 @@ func applyCodexAccountIdentityClientMetadataMap(ctx context.Context, requestBody
 // applyCodexAccountIdentityClientMetadataRaw scopes only the small identity
 // subobjects with gjson/sjson. The passthrough hot path never unmarshals the
 // potentially multi-megabyte request body.
-func applyCodexAccountIdentityClientMetadataRaw(body []byte, account *Account, apiKeyID int64, contexts ...context.Context) ([]byte, bool, error) {
-	if len(body) == 0 || codexAccountIdentityNamespace(account) == "" || !gjson.ParseBytes(body).IsObject() {
+func applyCodexAccountIdentityClientMetadataRaw(body []byte, account *Account, apiKeyID int64, originator string, contexts ...context.Context) ([]byte, bool, error) {
+	if len(body) == 0 || (codexAccountIdentityNamespace(account) == "" && strings.TrimSpace(originator) == "") || !gjson.ParseBytes(body).IsObject() {
 		return body, false, nil
 	}
 	ctx := context.Background()
@@ -375,7 +386,7 @@ func applyCodexAccountIdentityClientMetadataRaw(body []byte, account *Account, a
 		return body, false, fmt.Errorf("decode client metadata: %w", err)
 	}
 	wrapper := map[string]any{"client_metadata": values}
-	changed, err := applyCodexAccountIdentityClientMetadataMap(ctx, wrapper, account, apiKeyID)
+	changed, err := applyCodexAccountIdentityClientMetadataMap(ctx, wrapper, account, apiKeyID, originator)
 	if err != nil || !changed {
 		return body, false, err
 	}
@@ -454,7 +465,7 @@ type codexMappedInstallation struct {
 
 // Only stage a value from the typed mapper. The same projection is used for
 // HTTP and the WebSocket handshake, which has no access to the first payload.
-func mapCodexOutboundMetadata(ctx context.Context, c *gin.Context, account *Account, body []byte) ([]byte, bool, error) {
+func (s *OpenAIGatewayService) mapCodexOutboundMetadata(ctx context.Context, c *gin.Context, account *Account, body []byte) ([]byte, bool, error) {
 	owner, err := codexRequestIdentityOwner(ctx, codexAccountIdentitySource(c, account))
 	if err != nil {
 		return body, false, err
@@ -462,7 +473,8 @@ func mapCodexOutboundMetadata(ctx context.Context, c *gin.Context, account *Acco
 	if c != nil {
 		c.Set(codexMappedInstallationKey, nil)
 	}
-	mapped, changed, err := applyCodexAccountIdentityClientMetadataRaw(body, owner, getAPIKeyIDFromContext(c), ctx)
+	originator := s.resolveOpenAIOutboundIdentity(ctx, owner).Originator
+	mapped, changed, err := applyCodexAccountIdentityClientMetadataRaw(body, owner, getAPIKeyIDFromContext(c), originator, ctx)
 	if err == nil && changed && c != nil && owner.GetCodexFingerprintMode() == codexFingerprintOff {
 		const field = "client_metadata.x-codex-installation-id"
 		id := gjson.GetBytes(mapped, field)
@@ -473,7 +485,7 @@ func mapCodexOutboundMetadata(ctx context.Context, c *gin.Context, account *Acco
 	return mapped, changed, err
 }
 
-// Codex 0.177.4 core/src/client.rs adds the installation header only on
+// Codex 0.180.0 core/src/client.rs adds the installation header only on
 // authenticated requests to supported Responses origins. This runs after all
 // overrides, using the same owner projection that prepared client_metadata.
 func finalizeCodexInstallationHeader(c *gin.Context, headers http.Header, owner *Account, destination string) {

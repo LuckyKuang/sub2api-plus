@@ -10,9 +10,9 @@
 
 | 项 | 值 |
 | --- | --- |
-| 官方版本 | `rust-v0.177.4`（commit `50c90d2e9294930c2a5ee77eb106498f1e2a096e`） |
-| 实测制品 | `codex-aarch64-unknown-linux-musl`（Colima，4 次连接） |
-| 基线文件 | [`backend/internal/pkg/tlsfingerprint/testdata/codex-0.177.4-tls-baseline.json`](../backend/internal/pkg/tlsfingerprint/testdata/codex-0.177.4-tls-baseline.json) |
+| 官方版本 | `rust-v0.180.0`（commit `cc8ab2ea5654c15673ca3095fee461c88429a0c3`） |
+| 实测制品 | `codex-x86_64-unknown-linux-musl`（WSL2 Docker，4 次独立运行） |
+| 基线文件 | [`backend/internal/pkg/tlsfingerprint/testdata/codex-0.180.0-tls-baseline.json`](../backend/internal/pkg/tlsfingerprint/testdata/codex-0.180.0-tls-baseline.json) |
 | JA4 | `t13d1011h2_b9b30c653583_d0f89c11dd05` |
 | ALPN | `h2`, `http/1.1` |
 | GREASE | 无 |
@@ -21,7 +21,7 @@
 | 连接级 WINDOW_UPDATE | `5177345` |
 | 请求伪头顺序 | `:method`, `:scheme`, `:authority`, `:path` |
 
-本次采集只覆盖 Linux arm64。Linux amd64 与两种 macOS 制品均已核对归档和可执行文件摘要，未实测握手。
+本次采集只覆盖 Linux amd64。Linux arm64 与两种 macOS 制品均已核对归档和可执行文件摘要，未实测握手。
 
 ### 扩展顺序是随机的（读这一节再改 profile）
 
@@ -47,13 +47,13 @@ docker --context colima run --rm --network none --add-host chatgpt.com:127.0.0.1
   <validation-image> sh -c \
   'python3 tools/capture_codex_clienthello.py \
      --binary /work/codex-aarch64-unknown-linux-musl \
-     --out /src/backend/internal/pkg/tlsfingerprint/testdata/codex-0.177.4-tls-baseline.json \
-     --version 0.177.4 --samples 4'
+     --out /src/backend/internal/pkg/tlsfingerprint/testdata/codex-0.180.0-tls-baseline.json \
+     --version 0.180.0 --samples 4'
 
 # 2. 以下两步均在项目验证容器内，从仓库根目录执行。
 #    由基线生成 ClientHello profile（禁止手抄常量）
 python3 tools/gen_codex_tls_profile.py \
-  --baseline backend/internal/pkg/tlsfingerprint/testdata/codex-0.177.4-tls-baseline.json \
+  --baseline backend/internal/pkg/tlsfingerprint/testdata/codex-0.180.0-tls-baseline.json \
   --out backend/internal/pkg/tlsfingerprint/codex_profile.go
 
 # 3. 由基线生成请求头顺序表（同样禁止手抄）
@@ -64,10 +64,12 @@ go test -C backend -tags=unit ./internal/pkg/tlsfingerprint \
 采集器会先检查二进制自报版本与必填的 `--version` 精确一致，不一致时退出且不写文件。
 采集只用一次性 CA 和 `SSL_CERT_FILE`，不改系统信任库。基线保留可解码的 HTTP/2
 HEADERS 帧，必须使用合成数据；由此生成的顺序表只包含头名。
-`--samples N` 会连抓 N 次连接：脚本会校验除扩展顺序以外的稳定字段
+`--samples N` 执行 N 次独立运行（每次可能建立多个连接）：脚本会校验除扩展顺序以外的稳定字段
 逐项相等，扩展集合也必须一致，否则直接失败，不产出基线。
 
 生成物里固定写入基线文档的 SHA-256，任何一侧漂移都会让回归失败。
+HPACK 解码后按 `:method` 与 `:path` 确认至少两条样本属于 Responses POST；
+模型 GET、其他 POST 或仅有 HEADERS 都不计入。
 
 ## 请求头顺序
 

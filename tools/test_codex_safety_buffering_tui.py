@@ -2,9 +2,9 @@
 """Real interactive consumer for the Go gateway's isolated safety notice fixture.
 
 The maintained official wire gate calls this through the Go test. Expectations
-come from the reviewed official 0.177.4 TUI, not gateway projection internals:
+come from the reviewed official 0.180.0 TUI, not gateway projection internals:
 codex-rs/tui/src/chatwidget/safety_buffering.rs at
-50c90d2e9294930c2a5ee77eb106498f1e2a096e.
+cc8ab2ea5654c15673ca3095fee461c88429a0c3.
 """
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ def run_consumer(binary: Path, url: str, suppressed: bool) -> None:
                 "stream_idle_timeout_ms = 5000", "stream_idle_timeout_ms = 60000"
             ), encoding="utf-8"
         )
-        environment = task_environment(home, 9, "synthetic-downstream-key")
+        environment = task_environment(home, 9, "synthetic-downstream-key", IDENTITIES[0]["originator"])
         environment["TERM"] = "xterm-256color"
         master, slave = pty.openpty()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 48, 160, 0, 0))

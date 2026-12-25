@@ -15,6 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/pelletier/go-toml/v2"
+	"golang.org/x/net/http/httpguts"
 )
 
 type codexCLITaskRuntime interface {
@@ -107,7 +108,10 @@ func (s *OpenAIGatewayService) forwardCodexCLITaskWithRuntime(ctx context.Contex
 		return fail(http.StatusBadRequest, "cli_auth_incomplete")
 	}
 	headers := make(http.Header)
-	s.applyOpenAIOutboundIdentity(ctx, owner, headers, true)
+	identity := s.applyOpenAIOutboundIdentity(ctx, owner, headers, true)
+	if !validCodexCLIOriginator(identity.Originator) {
+		return fail(http.StatusBadGateway, "cli_identity_invalid")
+	}
 	headers.Set("Chatgpt-Account-Id", owner.GetChatGPTAccountID())
 	// The run directory is created first so config.toml can name the workspace in
 	// its project trust table, then the state is written into it.
@@ -123,7 +127,10 @@ func (s *OpenAIGatewayService) forwardCodexCLITaskWithRuntime(ctx context.Contex
 	if err := writeCodexCLITaskState(home, auth, config); err != nil {
 		return fail(http.StatusInternalServerError, "cli_state_unavailable")
 	}
-	env := map[string]string{"SUB2API_CODEX_ACCESS_TOKEN": token}
+	env := map[string]string{
+		"SUB2API_CODEX_ACCESS_TOKEN":          token,
+		"CODEX_INTERNAL_ORIGINATOR_OVERRIDE":  identity.Originator,
+	}
 	proxy, err := requestCredentialOwnerProxyURL(ctx, owner)
 	if err != nil {
 		return fail(http.StatusBadGateway, "cli_proxy_unavailable")
@@ -164,6 +171,10 @@ func (s *OpenAIGatewayService) forwardCodexCLITaskWithRuntime(ctx context.Contex
 		c.JSON(http.StatusOK, response)
 	}
 	return result, err
+}
+
+func validCodexCLIOriginator(value string) bool {
+	return value != "" && strings.TrimSpace(value) == value && httpguts.ValidHeaderFieldValue(value)
 }
 
 // The pinned CLI may discard a paid tier according to its model catalog, and

@@ -25,7 +25,7 @@ PATH_GUARDS = {
         "required": (
             ("ctx = withRequestCredentialOwner(ctx, account, token)", 1),
             ("requestCredentialOwner(ctx, account)", 1),
-            ("s.applyOpenAIOutboundIdentity(ctx, owner, headers, true)", 1),
+            ("identity := s.applyOpenAIOutboundIdentity(ctx, owner, headers, true)", 1),
             ('"http_headers": trustedHeaders', 1),
         ),
         "forbidden": ('headers.Set("User-Agent", codexCLIUserAgent)', 'os.Getenv("CODEX_USER_AGENT")'),

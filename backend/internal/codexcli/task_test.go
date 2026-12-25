@@ -56,7 +56,7 @@ func taskFixture(t *testing.T, body string) TaskRequest {
 	}
 	digest := sha256.Sum256(executableContent)
 	return TaskRequest{
-		Runtime: Status{Path: executable, Installed: true, Source: "managed", SourceVerified: true, InstalledVersion: "0.177.4", VersionMatch: true, ExecutionAvailable: true, Mode: "exec_task", proof: &runtimeProof{path: executable, executableSHA256: digest[:]}},
+		Runtime: Status{Path: executable, Installed: true, Source: "managed", SourceVerified: true, InstalledVersion: "0.180.0", VersionMatch: true, ExecutionAvailable: true, Mode: "exec_task", proof: &runtimeProof{path: executable, executableSHA256: digest[:]}},
 		Home:    home, WorkDir: workspace, Prompt: "user prompt",
 	}
 }
@@ -424,4 +424,56 @@ func TestTaskUsageReportedEvidenceSurvivesLaterFailure(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestTaskEnvironmentAllowsOnlyDocumentedIdentityOverride(t *testing.T) {
+	home := t.TempDir()
+	env, err := taskEnvironment(home, map[string]string{"CODEX_INTERNAL_ORIGINATOR_OVERRIDE": "codex-tui"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, entry := range env {
+		if entry == "CODEX_INTERNAL_ORIGINATOR_OVERRIDE=codex-tui" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("documented originator override was not passed to the task")
+	}
+	for _, invalid := range []string{"", "bad\nvalue", "bad\x00value", "bad\x7fvalue"} {
+		if _, err := taskEnvironment(home, map[string]string{"CODEX_INTERNAL_ORIGINATOR_OVERRIDE": invalid}); err == nil {
+			t.Fatalf("invalid originator override %q was accepted", invalid)
+		}
+	}
+	for _, key := range []string{"OPENAI_API_KEY", "CODEX_HOME", "CODEX_USER_AGENT"} {
+		if _, err := taskEnvironment(home, map[string]string{key: "value"}); err == nil {
+			t.Fatalf("undocumented identity environment %s was accepted", key)
+		}
+	}
+}
+
+func TestParseTaskEventsIgnoresNonterminalItemsAndRejectsSecondCompletion(t *testing.T) {
+	input := strings.Join([]string{
+		`{"type":"thread.started","thread_id":"thread-goal"}`,
+		`{"type":"item.started","item":{"type":"tool_call"}}`,
+		`{"type":"item.updated","item":{"type":"mcp_tool_call","progress":"half"}}`,
+		`{"type":"item.completed","item":{"type":"error","severity":"warning","message":"ignored"}}`,
+		`{"type":"item.completed","item":{"type":"error","message":"also item-level"}}`,
+		`{"type":"item.completed","item":{"type":"collab_tool_call","status":"interrupted"}}`,
+		`{"type":"item.completed","item":{"type":"agent_message","text":"first"}}`,
+		`{"type":"item.completed","item":{"type":"agent_message","text":"second"}}`,
+		`{"type":"turn.completed","usage":{"input_tokens":0,"cached_input_tokens":0,"cache_write_input_tokens":0,"output_tokens":0,"reasoning_output_tokens":0}}`,
+	}, "\n") + "\n"
+	var result TaskResult
+	if err := parseTaskEvents(strings.NewReader(input), &result); err != nil {
+		t.Fatal(err)
+	}
+	if result.Output != "second" || !result.UsageReported || result.Usage != (TaskUsage{}) {
+		t.Fatalf("wrong goal/zero-usage result: %+v", result)
+	}
+
+	duplicate := input + `{"type":"turn.completed","usage":{"input_tokens":1,"cached_input_tokens":0,"output_tokens":1}}` + "\n"
+	result = TaskResult{}
+	assertTaskCode(t, parseTaskEvents(strings.NewReader(duplicate), &result), "invalid_usage")
 }

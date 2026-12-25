@@ -48,7 +48,7 @@ type baseline struct {
 
 func loadBaseline(t *testing.T) baseline {
 	t.Helper()
-	path := filepath.Join("testdata", "codex-0.177.4-tls-baseline.json")
+	path := filepath.Join("testdata", "codex-0.180.0-tls-baseline.json")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read baseline: %v", err)
@@ -353,7 +353,7 @@ func TestCanonicalBaselineNormalizesLineEndings(t *testing.T) {
 }
 
 func TestCodexProfileBaselinePinMatchesDocument(t *testing.T) {
-	path := filepath.Join("testdata", "codex-0.177.4-tls-baseline.json")
+	path := filepath.Join("testdata", "codex-0.180.0-tls-baseline.json")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read baseline: %v", err)

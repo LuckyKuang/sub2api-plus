@@ -71,8 +71,8 @@ runtime instructions or proof for a changed source tree.
 
 ## v0.2.30 selective import requirements
 
-- Preserve all seven official-agent baselines and the Codex `rust-v0.177.4`
-  source/identity/catalog contract. `TestCompiledCodexVersionSatisfiesEveryCatalogMinimum`
+- Preserve all seven official-agent baselines and the Codex source/identity/catalog
+  contract, manually advanced to `rust-v0.180.0` after this import. `TestCompiledCodexVersionSatisfiesEveryCatalogMinimum`
   checks the compiled version against every pinned descriptor without clamping a
   valid manual pin; retired synchronization settings remain inert.
 - Official Anthropic/OpenAI API-key connection tests use standard probe payloads
@@ -166,7 +166,7 @@ as unverified when only the manifest or desktop browser tests ran.
 
 ## v0.2.29 import and subsequent Codex patch requirements
 
-- Manually selected Codex `rust-v0.177.4`: owner/global/default precedence,
+- Manually selected Codex `rust-v0.180.0`: owner/global/default precedence,
   four managed binary targets and the official catalog. Exercise HTTP, WS,
   retries, owner changes, custom relays and missing credentials. The installation
   header must agree with mapped metadata; see

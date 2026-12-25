@@ -2,8 +2,9 @@
 """Exercise the reviewed official Codex binary against a local Responses fixture.
 
 Run only in the repository validation container. No OpenAI account, API key, or
-real provider is used. --archive can reuse an already downloaded release archive;
-the complete independent release size and SHA-256 checks always remain active.
+real provider is used. --archive is a required read-only host-fetched release
+archive; the container never downloads from GitHub. The complete independent
+release size, archive SHA-256 and executable SHA-256 checks always remain active.
 
 This proves the pinned binary's HTTP headers, request model, task JSONL, and
 static credential-projection behavior for the controlled provider below. It
@@ -40,23 +41,24 @@ import urllib.error
 from validation_runtime import ValidationRuntimeError, require_in_validation
 
 
-# Independent reviewed fixtures from the official rust-v0.177.4 release assets.
+# Independent reviewed fixtures from the official rust-v0.180.0 release assets.
 # Do not derive expected versions, digests, or wire values from production code.
-VERSION = "0.177.4"
-SOURCE_COMMIT = "50c90d2e9294930c2a5ee77eb106498f1e2a096e"
-RELEASE_URL = "https://github.com/openai/codex/releases/download/rust-v0.177.4/"
+VERSION = "0.180.0"
+SOURCE_COMMIT = "cc8ab2ea5654c15673ca3095fee461c88429a0c3"
 ARTIFACTS = {
     "arm64": {
         "name": "codex-aarch64-unknown-linux-musl.tar.gz",
         "entry": "codex-aarch64-unknown-linux-musl",
-        "sha256": "191243322a421a9d6004051abae7258438566b726ac748d91a10c6aaf01bfeff",
-        "size": 121832776,
+        "sha256": "4ed8e88d543f90fb5d695303f739f3ec50a515cf1d8cf04f6c24e3d5c9b7409c",
+        "size": 128786008,
+        "binary_sha256": "d18547f82cd1c96d6610efd397cf313a64da3803bc2ee037fe20002ff65d624e",
     },
     "amd64": {
         "name": "codex-x86_64-unknown-linux-musl.tar.gz",
         "entry": "codex-x86_64-unknown-linux-musl",
-        "sha256": "ce7f935d57c42f85e579062da33705e99bd1f88dd174d2abd866db077e63d22c",
-        "size": 120137798,
+        "sha256": "5e71d014a798f154f0bf569f7b3b580b6506ddc3981fadbe8c7947c9bb8ea008",
+        "size": 127284127,
+        "binary_sha256": "046cfe6da4cb02263537141873d63f8a7b457062aabc4a47d99a08c37ccec51b",
     },
 }
 MODEL = "gpt-6.1-sol"
@@ -70,9 +72,9 @@ EXPECTED_USAGE = {
 IDENTITIES = (
     {
         "case": "compiled-default",
-        "user_agent": "codex_cli_rs/0.177.4 (Ubuntu 24.04; x86_64) xterm-256color",
+        "user_agent": "codex_cli_rs/0.180.0 (Ubuntu 24.04; x86_64) xterm-256color",
         "originator": "codex_cli_rs",
-        "version": "0.177.4",
+        "version": "0.180.0",
     },
     {
         "case": "account-vscode-override",
@@ -278,7 +280,7 @@ def serving(handler: type[BaseHTTPRequestHandler], *, reject: bool = False) -> I
         worker.join(timeout=5)
 
 
-def checked_artifact(archive_option: Path | None, root: Path) -> tuple[Path, dict[str, Any]]:
+def checked_artifact(archive: Path, root: Path) -> tuple[Path, dict[str, Any]]:
     arch = {"aarch64": "arm64", "arm64": "arm64", "x86_64": "amd64", "amd64": "amd64"}.get(platform.machine())
     require(platform.system() == "Linux" and arch in ARTIFACTS, "unsupported_validation_architecture")
     artifact = ARTIFACTS[arch]
@@ -287,20 +289,11 @@ def checked_artifact(archive_option: Path | None, root: Path) -> tuple[Path, dic
     for manifest_arch, expected in ARTIFACTS.items():
         block = re.search(r'"linux/' + manifest_arch + r'":\s*\{([^}]+)\}', manifest)
         require(block is not None, "manifest_artifact_missing")
-        for value in expected.values():
+        for key, value in expected.items():
+            if key == "binary_sha256":
+                continue
             require(str(value) in block.group(1), "manifest_artifact_changed_review_required")
-    archive = archive_option or root / artifact["name"]
-    if archive_option is None:
-        request = urllib.request.Request(RELEASE_URL + artifact["name"], headers={"User-Agent": "sub2api-codex-wire-regression"})
-        try:
-            with urllib.request.urlopen(request, timeout=120) as source, archive.open("xb") as target:
-                count = 0
-                while chunk := source.read(1 << 20):
-                    count += len(chunk)
-                    require(count <= artifact["size"], "release_archive_oversized")
-                    target.write(chunk)
-        except (OSError, urllib.error.URLError) as exc:
-            raise WireFailure("release_archive_download_failed") from exc
+        require(str(expected["binary_sha256"]) in block.group(1), "manifest_artifact_changed_review_required")
     require(archive.is_file() and archive.stat().st_size == artifact["size"], "release_archive_size_mismatch")
     digest = hashlib.sha256()
     with archive.open("rb") as source:
@@ -317,14 +310,19 @@ def checked_artifact(archive_option: Path | None, root: Path) -> tuple[Path, dic
         with member, binary.open("xb") as target:
             shutil.copyfileobj(member, target, 1 << 20)
         require(binary.stat().st_size == entries[0].size, "release_executable_truncated")
+    binary_digest = hashlib.sha256()
+    with binary.open("rb") as source:
+        while chunk := source.read(1 << 20):
+            binary_digest.update(chunk)
+    require(binary_digest.hexdigest() == artifact["binary_sha256"], "release_executable_digest_mismatch")
     binary.chmod(0o700)
     return binary, artifact
 
 
-def task_environment(home: Path, proxy_port: int, access_token: str) -> dict[str, str]:
+def task_environment(home: Path, proxy_port: int, access_token: str, originator: str | None = None) -> dict[str, str]:
     (home / ".tmp").mkdir(mode=0o700)
     proxy = f"http://127.0.0.1:{proxy_port}"
-    return {
+    environment = {
         "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
         "HOME": str(home), "CODEX_HOME": str(home), "TMPDIR": str(home / ".tmp"),
         "XDG_CONFIG_HOME": str(home / ".config"), "XDG_DATA_HOME": str(home / ".local/share"),
@@ -335,11 +333,14 @@ def task_environment(home: Path, proxy_port: int, access_token: str) -> dict[str
         "http_proxy": proxy, "https_proxy": proxy, "all_proxy": proxy,
         "no_proxy": "127.0.0.1,localhost",
     }
+    if originator is not None:
+        environment["CODEX_INTERNAL_ORIGINATOR_OVERRIDE"] = originator
+    return environment
 
 
-def run_process(binary: Path, args: list[str], home: Path, work: Path, proxy_port: int, *, prompt: str = "", access_token: str = ACCESS_TOKEN) -> subprocess.CompletedProcess[bytes]:
+def run_process(binary: Path, args: list[str], home: Path, work: Path, proxy_port: int, *, prompt: str = "", access_token: str = ACCESS_TOKEN, originator: str | None = None) -> subprocess.CompletedProcess[bytes]:
     process = subprocess.Popen(
-        [str(binary), *args], cwd=work, env=task_environment(home, proxy_port, access_token),
+        [str(binary), *args], cwd=work, env=task_environment(home, proxy_port, access_token, originator),
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         start_new_session=True,
     )
@@ -424,20 +425,27 @@ def body_identity_declarations(body: dict[str, Any], identity: dict[str, str]) -
         "version": identity["version"], "client-version": identity["version"],
     }
     declarations = []
+    # 0.180 mirrors the thread originator into client_metadata; the managed
+    # task must always declare it and it must equal the trusted Originator header.
+    metadata = body.get("client_metadata", {})
+    require(isinstance(metadata, dict) and metadata.get("originator") == identity["originator"],
+            "wire_body_originator_missing_or_mismatch")
+    declarations.append("client_metadata.originator")
     # Do not mistake arbitrary tool JSON schemas or user text for declarations.
-    for scope, fields in (("body", body), ("client_metadata", body.get("client_metadata", {}))):
+    for scope, fields in (("body", body), ("client_metadata", metadata)):
         if not isinstance(fields, dict):
             continue
         for key, value in fields.items():
             normalized = key.lower().replace("_", "-")
             if normalized in expected and value is not None:
                 require(value == expected[normalized], "wire_body_identity_mismatch_" + normalized)
-                declarations.append(scope + "." + key)
+                if scope + "." + key not in declarations:
+                    declarations.append(scope + "." + key)
     return sorted(declarations)
 
 
 def assert_reviewed_task_tools(body: dict[str, Any], label: str) -> dict[str, Any]:
-    # Independent fixed-version contract: rust-v0.177.4 models-manager/models.json
+    # Independent fixed-version contract: rust-v0.180.0 models-manager/models.json
     # marks gpt-6.1-sol use_responses_lite=true. core/src/client.rs puts tool
     # declarations in a developer additional_tools input item; codex-api/common.rs
     # omits the root tools field. protocol/src/models.rs defines the item schema.
@@ -498,7 +506,7 @@ def run_case(binary: Path, root: Path, proxy: FixtureServer, identity: dict[str,
         project_directory = ancestor / ".codex"
         project_directory.mkdir(mode=0o700)
         ancestor_config = project_directory / "config.toml"
-        # rust-v0.177.4 codex-rs/config/src/loader/mod.rs: project layers override
+        # rust-v0.180.0 codex-rs/config/src/loader/mod.rs: project layers override
         # HOME config, and default marker discovery accepts .git with HEAD.
         # Use valid, project-allowed fields: the differing saved effort proves
         # exclusion independently from the auxiliary-request proxy trap.
@@ -537,7 +545,7 @@ def run_case(binary: Path, root: Path, proxy: FixtureServer, identity: dict[str,
         # has precedence over HOME and excludes trusted ancestor project files.
         process = run_process(
             binary, ["exec", "--json", "--ephemeral", "--skip-git-repo-check", "-c", "project_root_markers=[]", "--model", MODEL, "-"],
-            home, work, proxy.server_port, prompt=PROMPT, access_token=access_token,
+            home, work, proxy.server_port, prompt=PROMPT, access_token=access_token, originator=identity["originator"],
         )
         require(auth_file.read_bytes() == auth_bytes, label + ":auth_snapshot_modified")
         require(canonical_file.read_bytes() == canonical_auth_bytes, label + ":canonical_oauth_snapshot_modified")
@@ -728,16 +736,13 @@ def run_go_transparent_bridge(binary: Path) -> None:
 def main() -> int:
     require_in_validation(tool="Official Codex CLI wire regression")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--archive", type=Path, help="reuse an archive; exact release size and SHA-256 are still mandatory")
+    parser.add_argument("--archive", type=Path, required=True, help="host-fetched read-only release archive; exact size and SHA-256 are mandatory")
     parser.add_argument("--execution-auth-mode", choices=("chatgpt", "apikey-projection"), default="apikey-projection",
                         help="default: static execution projection; chatgpt is a diagnostic mode expected to expose uncontrolled native bootstrap; the canonical OAuth fixture stays outside CODEX_HOME")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="sub2api-codex-wire-") as temporary:
         root = Path(temporary)
         binary, artifact = checked_artifact(args.archive, root)
-        bridge_case = run_transparent_bridge_case(binary, root)
-        run_go_transparent_bridge(binary)
-        bridge_case["gateway_nonce_relay_wire"] = True
         with serving(ProxyTrap) as proxy:
             version_home, version_work = root / "version-home", root / "version-work"
             version_home.mkdir(mode=0o700)
@@ -745,6 +750,9 @@ def main() -> int:
             process = run_process(binary, ["--version"], version_home, version_work, proxy.server_port)
             require(process.returncode == 0 and process.stdout.strip() == f"codex-cli {VERSION}".encode(), "official_binary_version_mismatch")
             require(not proxy.records, "version_probe_external_proxy_attempt")
+            bridge_case = run_transparent_bridge_case(binary, root)
+            run_go_transparent_bridge(binary)
+            bridge_case["gateway_nonce_relay_wire"] = True
             cases = [run_case(binary, root, proxy, identity, execution_auth_mode=args.execution_auth_mode) for identity in IDENTITIES]
             cases.append(run_case(binary, root, proxy, IDENTITIES[0], reject=True, execution_auth_mode=args.execution_auth_mode))
             cases.append(run_case(binary, root, proxy, IDENTITIES[0], plan="business", execution_auth_mode=args.execution_auth_mode))
