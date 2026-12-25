@@ -224,7 +224,8 @@ func beginOutboundObservation(ctx context.Context) (context.Context, *outboundOb
 // and service re-entry share one scope without overwriting an outer one.
 func WithOutboundObservation(ctx context.Context, c *gin.Context) context.Context {
 	if ctx == nil {
-		ctx = context.Background()
+		// Preserve a nil context so request construction still rejects it.
+		return nil
 	}
 	observation := observationFromContext(ctx)
 	if observation == nil && c != nil {
