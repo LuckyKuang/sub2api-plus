@@ -252,6 +252,7 @@ export default function UsagePage() {
     try {
       const resp = await adminAPI.ops.listRequestErrors({
         page: errPage, page_size: errPageSize, view: errView,
+        time_range: '24h',
         start_time: toRFC3339(filters.start_date), end_time: toRFC3339(filters.end_date, true),
         user_id: filters.user_id ?? undefined, api_key_id: filters.api_key_id ?? undefined,
         account_id: filters.account_id ?? undefined, group_id: filters.group_id ?? undefined,
