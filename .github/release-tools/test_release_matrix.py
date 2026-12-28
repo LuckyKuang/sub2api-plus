@@ -530,6 +530,9 @@ class ReleaseMatrixTest(unittest.TestCase):
                         release.verify_binary(Path('unused'), target, VERSION, self.sha, DATE)
 
     def test_image_commands_preserve_plus_tags_and_never_write_in_rehearsal(self):
+        # Success: both modes export the exact Plus tags, only publication loads
+        # local images. Failure/boundary: workers never push or index; the host
+        # publication tests retain both-push ordering and moving-tag assertions.
         Path('bin').mkdir()
         fake = Path('bin/docker')
         fake.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$DOCKER_LOG"\n')
@@ -546,15 +549,10 @@ class ReleaseMatrixTest(unittest.TestCase):
             self.assertIn('ghcr.io/exampleowner/sub2api-plus:v9.8.7-custom.009-amd64', commands)
             self.assertIn('org.opencontainers.image.version=9.8.7+custom.009', commands)
             self.assertNotIn('docker.io', commands)
-            if dry == 'true':
-                self.assertNotIn('--push', commands)
-                self.assertNotIn('imagetools', commands)
-                self.assertIn('type=oci,compression=gzip', commands)
-            else:
-                self.assertEqual(commands.count('imagetools create'), 1)
-                self.assertIn('sub2api-plus:9.8 ', commands)
-                self.assertIn('sub2api-plus:9 ', commands)
-                self.assertIn('sub2api-plus:latest ', commands)
+            self.assertNotIn('--push', commands)
+            self.assertNotIn('imagetools', commands)
+            self.assertIn('type=oci,compression=gzip', commands)
+            self.assertEqual(commands.count('type=docker'), 0 if dry == 'true' else 2)
 
 if __name__ == '__main__':
     unittest.main()
