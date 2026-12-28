@@ -18,6 +18,7 @@ Sub2API Plus v0.2.33+custom.001
 - Expose the new first-output switch budget, Alpha Search limits and trusted request-filtered relay list as optional Compose overrides without shadowing YAML.
 - Make Windows release finalization resumable across the required commit/push/WSL-pull boundary, without host-side validation or duplicate commits.
 - Update the React translation runtime/compiler and stale transitive dependency overrides to patched versions rather than suppressing dependency alerts.
+- Retain direct Images safety-refusal evidence without adding violations or penalties; dependency failures log only safe, correlated metadata.
 
 ## Compatibility and migration
 

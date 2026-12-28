@@ -111,9 +111,15 @@ func (s *ContentModerationService) RecordImageSafetyEvent(ctx context.Context, i
 	if s == nil || s.repo == nil {
 		return
 	}
+	logContext := &ContentModerationLog{
+		RequestID: in.RequestID, Endpoint: in.Endpoint, Protocol: ContentModerationProtocolOpenAIImages,
+		Stage: "post_upstream",
+	}
 	runtimeSnapshot, err := s.loadRuntimeSnapshot(ctx)
 	if err != nil {
-		slog.Warn("content_moderation.image_safety_runtime_snapshot_load_failed", "error", err)
+		slog.Warn("content_moderation.image_safety_runtime_snapshot_load_failed", append(
+			contentModerationExceptionAttrs(logContext, "image_safety_runtime_snapshot_load_failed", contentModerationErrorKind(err)),
+			"prompt_bytes", len(in.Prompt), "upstream_message_bytes", len(in.UpstreamMessage))...)
 		return
 	}
 	if !runtimeSnapshot.riskControlEnabled {
@@ -144,6 +150,8 @@ func (s *ContentModerationService) RecordImageSafetyEvent(ctx context.Context, i
 		GroupID:         cloneInt64Ptr(in.GroupID),
 		GroupName:       in.GroupName,
 		Endpoint:        in.Endpoint,
+		Protocol:        ContentModerationProtocolOpenAIImages,
+		Stage:           "post_upstream",
 		Provider:        provider,
 		Model:           in.Model,
 		Mode:            ContentModerationModeRiskControlLogOnly,
@@ -156,7 +164,9 @@ func (s *ContentModerationService) RecordImageSafetyEvent(ctx context.Context, i
 		CreatedAt:       time.Now(),
 	}
 	if err := s.repo.CreateLog(ctx, log); err != nil {
-		slog.Warn("content_moderation.image_safety_create_log_failed", "user_id", in.UserID, "endpoint", in.Endpoint, "error", err)
+		slog.Warn("content_moderation.image_safety_create_log_failed", append(
+			contentModerationExceptionAttrs(logContext, "image_safety_create_log_failed", contentModerationErrorKind(err)),
+			"prompt_bytes", len(in.Prompt), "upstream_message_bytes", len(in.UpstreamMessage))...)
 	}
 }
 
