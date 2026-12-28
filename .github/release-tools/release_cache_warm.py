@@ -46,7 +46,7 @@ def binary_targets(
     targets = release_matrix.targets()
     if (goos is None) != (goarch is None):
         raise ValueError("cache warm requires both goos and goarch")
-    if goos is not None:
+    if goos is not None and goarch is not None:
         target = {"goos": goos, "goarch": goarch}
         if target not in targets:
             raise ValueError(f"unsupported release cache-warm target: {goos}/{goarch}")

@@ -196,6 +196,13 @@ def verify(args):
         raise ValueError('missing or unexpected release artifacts')
 
 
+def extract_member(archive, member):
+    source = archive.extractfile(member)
+    if source is None:
+        raise ValueError('archive member must be a regular file')
+    return source
+
+
 def verify_archive_pricing(path, sha):
     # Compare to the captured immutable source blob, not a potentially modified
     # worktree file. Never extract archive paths onto the filesystem.
@@ -222,7 +229,7 @@ def verify_archive_pricing(path, sha):
         member = matches[0]
         if not member.isfile():
             raise ValueError('archive fallback pricing must be a regular file')
-        if member.size != len(expected) or archive.extractfile(member).read() != expected:
+        if member.size != len(expected) or extract_member(archive, member).read() != expected:
             raise ValueError('archive fallback pricing differs from captured source bytes')
 
 
@@ -238,7 +245,7 @@ def binary_bytes(path, target):
         matches = [item for item in archive.getmembers() if item.name in (name, './' + name)]
         if len(matches) != 1 or not matches[0].isfile():
             raise ValueError('archive must contain one regular binary')
-        return archive.extractfile(matches[0]).read()
+        return extract_member(archive, matches[0]).read()
 
 
 def verify_binary(path, target, version, sha, date):
@@ -280,7 +287,7 @@ def contexts(args):
             members = [member for member in archive.getmembers() if member.name in ('sub2api', './sub2api')]
             if len(members) != 1 or not members[0].isfile():
                 raise ValueError('archive must contain one regular sub2api binary')
-            with archive.extractfile(members[0]) as source, (dest / 'linux' / target['goarch'] / 'sub2api').open('wb') as output:
+            with extract_member(archive, members[0]) as source, (dest / 'linux' / target['goarch'] / 'sub2api').open('wb') as output:
                 shutil.copyfileobj(source, output)
         (dest / 'linux' / target['goarch'] / 'sub2api').chmod(0o755)
         shutil.copy2('Dockerfile.goreleaser', dest / 'Dockerfile')

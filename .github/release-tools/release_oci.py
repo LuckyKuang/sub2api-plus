@@ -3,8 +3,15 @@
 import hashlib
 import io
 import json
-from pathlib import Path
 import tarfile
+from pathlib import Path
+
+
+def read_member(archive, name):
+    stream = archive.extractfile(name)
+    if stream is None:
+        raise ValueError('missing OCI member: ' + str(name))
+    return stream.read()
 
 
 def inspect_image(path, context, arch, plan, repository):
@@ -19,11 +26,11 @@ def inspect_image(path, context, arch, plan, repository):
             algorithm, digest = descriptor['digest'].split(':', 1)
             if algorithm != 'sha256':
                 raise ValueError('unsupported OCI digest')
-            data = archive.extractfile('blobs/sha256/' + digest).read()
+            data = read_member(archive, 'blobs/sha256/' + digest)
             if len(data) != descriptor['size'] or hashlib.sha256(data).hexdigest() != digest:
                 raise ValueError('OCI blob digest or size mismatch')
             return data
-        index = json.load(archive.extractfile('index.json'))
+        index = json.loads(read_member(archive, 'index.json'))
         if len(index['manifests']) != 1:
             raise ValueError('expected one architecture manifest')
         descriptor = index['manifests'][0]
@@ -59,7 +66,7 @@ def inspect_image(path, context, arch, plan, repository):
                     elif name in wanted:
                         if not member.isfile():
                             raise ValueError('runtime artifact must be a regular file')
-                        files[name] = (contents.extractfile(member).read(), member.mode)
+                        files[name] = (read_member(contents, member), member.mode)
         for name, (source, executable) in wanted.items():
             if name not in files or files[name][0] != source.read_bytes():
                 raise ValueError('OCI runtime artifact mismatch: ' + name)

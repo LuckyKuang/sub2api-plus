@@ -35,8 +35,9 @@ def attest(repository, plan):
     Path('.release-plan/provenance.json').unlink(missing_ok=True)
     branch = os.environ['DEFAULT_BRANCH']
     main = provenance.github_json(repository, 'git/ref/heads/' + quote(branch, safe=''))
-    main_sha = main['object']['sha']
-    if provenance.SHA_RE.fullmatch(main_sha) is None:
+    main_object = main.get('object') if isinstance(main, dict) else None
+    main_sha = main_object.get('sha') if isinstance(main_object, dict) else None
+    if not isinstance(main_sha, str) or provenance.SHA_RE.fullmatch(main_sha) is None:
         raise ValueError('invalid remote main SHA')
     run('git', 'merge-base', '--is-ancestor', plan['sha'], main_sha)
     historical = plan['mode'] == 'tag-rehearsal' and plan['historical_main_ci']

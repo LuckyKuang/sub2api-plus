@@ -17,7 +17,8 @@ import release_pricing as pricing
 
 ROOT = Path(__file__).resolve().parents[2]
 TAG = 'v9.8.7+custom.009'
-PLAN = {'sha': 'a' * 40, 'tag': TAG, 'version': TAG[1:], 'date': '2026-10-09T01:02:03Z',
+SHA = 'a' * 40
+PLAN = {'sha': SHA, 'tag': TAG, 'version': TAG[1:], 'date': '2026-10-09T01:02:03Z',
         'mode': 'publish', 'dry_run': 'false', 'historical_main_ci': False}
 
 
@@ -182,7 +183,7 @@ class ProvenanceTests(WorkspaceTests):
             if args[0] == 'rev-parse':
                 return 'tree' if args[1].endswith('^{tree}') else PLAN['sha']
             if args[0] == 'rev-list':
-                return ' '.join((PLAN['sha'], 'b' * 40, 'c' * 40))
+                return ' '.join((SHA, 'b' * 40, 'c' * 40))
             if args[1] == '--format=%(contents:subject)':
                 return 'Sub2API Plus ' + TAG
             return 'Sub2API Plus ' + TAG + '\nReviewed notes'
