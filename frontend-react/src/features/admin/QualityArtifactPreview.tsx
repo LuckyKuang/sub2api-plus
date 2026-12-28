@@ -108,7 +108,7 @@ export default function QualityArtifactPreview({ result, title, metadata, action
   const height = Math.max(size?.height ?? 0, available.height)
   const scale = fit && size ? Math.min(1, available.width / width, available.height / height) : 1
 
-  return <article className="surface-subcard flex min-h-0 min-w-0 flex-col overflow-hidden text-xs">
+  return <article className="surface-subcard flex h-full min-h-0 min-w-0 flex-col overflow-hidden text-xs">
     <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--surface-edge)] px-3 py-2">
       <div className="flex min-w-0 flex-wrap items-center gap-2 surface-muted">
         <strong className="max-w-full truncate text-gray-900 dark:text-white" title={title}>{title}</strong>

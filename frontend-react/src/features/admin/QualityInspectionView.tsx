@@ -855,7 +855,7 @@ export default function QualityInspectionView(props: any) {
                       headerActions={<button type="button" className="btn btn-secondary btn-sm" onClick={() => fullscreen.value = !fullscreen.value}>{fullscreen.value ? copy.value.exitFullscreen : copy.value.fullscreen}</button>}
                       onClose={closePreview}>
                       <div className={cls('quality-preview grid h-full min-h-0 gap-3 auto-rows-[minmax(15rem,1fr)]', previewItems.value.length > 1 && !focusedId.value ? 'md:grid-cols-2 max-md:auto-rows-[minmax(60dvh,1fr)]' : 'grid-cols-1')}>
-                        {vFor(previewItems.value, (item) => (<div key={item.id} className={cls(focusedId.value && focusedId.value !== item.id ? 'hidden' : 'min-h-0')}>
+                        {vFor(previewItems.value, (item) => (<div key={item.id} className={cls('h-full', focusedId.value && focusedId.value !== item.id ? 'hidden' : 'min-h-0')}>
                           <QualityArtifactPreview result={item}
                             title={activePlan.value?.questions.find(q => q.id === item.question_id)?.title || item.question_id}
                             metadata={<>
