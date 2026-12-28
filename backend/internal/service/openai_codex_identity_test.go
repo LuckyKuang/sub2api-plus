@@ -18,18 +18,6 @@ func requireCanonicalCodexIdentity(t *testing.T, headers http.Header) {
 	require.Equal(t, DefaultOpenAICodexVersion, headers.Get("version"))
 }
 
-// requireNoOpenAICodexProbeHeaders asserts a plain API Key request carries no
-// synthetic Codex identity (#9506): official API Keys backed by ChatGPT
-// subscription API-credit promos are rejected as Codex usage otherwise.
-func requireNoOpenAICodexProbeHeaders(t *testing.T, h http.Header) {
-	t.Helper()
-	require.Empty(t, h.Get("X-Codex-Window-ID"))
-	require.Empty(t, h.Get("Originator"))
-	require.Empty(t, h.Get("Version"))
-	require.Empty(t, h.Get("OpenAI-Beta"))
-	require.NotEqual(t, codexCLIUserAgent, h.Get("User-Agent"))
-}
-
 // Regression coverage for the common OAuth header stage. Inbound identity
 // headers only provide request classification; they must not survive to the
 // credential-owning account's upstream request.

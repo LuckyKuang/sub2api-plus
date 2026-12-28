@@ -158,3 +158,14 @@ func requireOpenAIAPIKeyProbeHeaders(t *testing.T, headers http.Header) {
 	require.Equal(t, "codex_cli_rs", headers.Get("Originator"))
 	require.Equal(t, "0.180.0", headers.Get("Version"))
 }
+
+// Official API-key probes use the SDK preset, never synthetic Codex headers.
+// Shared by unit and untagged lint compilation of the probe regressions.
+func requireNoOpenAICodexProbeHeaders(t *testing.T, h http.Header) {
+	t.Helper()
+	require.Empty(t, h.Get("X-Codex-Window-ID"))
+	require.Empty(t, h.Get("Originator"))
+	require.Empty(t, h.Get("Version"))
+	require.Empty(t, h.Get("OpenAI-Beta"))
+	require.NotEqual(t, codexCLIUserAgent, h.Get("User-Agent"))
+}
