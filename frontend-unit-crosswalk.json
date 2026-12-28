@@ -26721,19 +26721,19 @@
       "source": {
         "caseId": "0014668a15f3fdafc79c",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
           "caseId": "39207b0316907a36a521",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.spec.tsx",
-          "sha256": "3e9dbf426629f60a41c91994e3e48c73208447fcb4b6b3e8b7e370b493c34a44"
+          "sha256": "53405a879e15a5a1991c8527d3b6d22b5558a0c3109ab81106d53267d9301e2f"
         }
       ],
-      "scenario": "A pending restored order shows processing rather than success or failure.",
-      "reviewer": "Claude semantic review 2026-12-17",
+      "scenario": "Pending signed recovery renders processing, not success or failure.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "Vue asserts payment.result.processing and excludes success/failed; React asserts processing and retains the recovery snapshot."
+        "Both cases assert processing and absence of success/failed after signed resume resolution; React also asserts no order/public fallback and retained recovery."
       ],
       "status": "approved"
     },
@@ -26781,19 +26781,19 @@
       "source": {
         "caseId": "1a86055776a566fb0e4e",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
           "caseId": "147835300d463b447e18",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.spec.tsx",
-          "sha256": "3e9dbf426629f60a41c91994e3e48c73208447fcb4b6b3e8b7e370b493c34a44"
+          "sha256": "53405a879e15a5a1991c8527d3b6d22b5558a0c3109ab81106d53267d9301e2f"
         }
       ],
-      "scenario": "Authenticated out_trade_no verification is attempted before the public fallback.",
-      "reviewer": "Claude semantic review 2026-12-17",
+      "scenario": "Legacy verification falls back to the public endpoint only after authenticated failure.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "Vue asserts verifyOrder(\"legacy-123\") then verifyOrderPublic(\"legacy-123\") and success; React asserts the same ordered fallback with no profile refresh."
+        "Both cases reject verifyOrder, assert verifyOrderPublic for the route trade and render success; React forbids premature profile refresh for PAID."
       ],
       "status": "approved"
     },
@@ -64652,14 +64652,13 @@
         {
           "caseId": "1c0c9ce3180c04c5faf2",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.spec.tsx",
-          "sha256": "3e9dbf426629f60a41c91994e3e48c73208447fcb4b6b3e8b7e370b493c34a44"
+          "sha256": "53405a879e15a5a1991c8527d3b6d22b5558a0c3109ab81106d53267d9301e2f"
         }
       ],
-      "scenario": "PaymentResultPage resolution > renders an icon and localized status when no order was supplied",
-      "reviewer": "Claude semantic review 2026-12-17",
+      "scenario": "No order context renders a localized failure icon without order lookup or balance refresh.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "React frontend-react/src/features/payment/__tests__/PaymentResultPage.spec.tsx case 'PaymentResultPage resolution > renders an icon and localized status when no order was supplied'.",
-        "Assertions: expect(status.parentElement?.textContent).toBe('payment.result.failed') | expect(status.parentElement?.querySelector('svg')).toBeInTheDocument() | expect(paymentAPI.getOrder).not.toHaveBeenCalled() | expect(refreshUser).not.toHaveBeenCalled()"
+        "React asserts the failed heading, an SVG icon, no getOrder and no refreshUser."
       ],
       "status": "approved"
     },
@@ -64669,14 +64668,13 @@
         {
           "caseId": "7c0ea497f72ec2de20d5",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.spec.tsx",
-          "sha256": "3e9dbf426629f60a41c91994e3e48c73208447fcb4b6b3e8b7e370b493c34a44"
+          "sha256": "53405a879e15a5a1991c8527d3b6d22b5558a0c3109ab81106d53267d9301e2f"
         }
       ],
-      "scenario": "PaymentResultPage resolution > refreshes a completed balance profile once and clears terminal recovery",
-      "reviewer": "Claude semantic review 2026-12-17",
+      "scenario": "A completed balance order refreshes the profile once and clears matching recovery.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "React frontend-react/src/features/payment/__tests__/PaymentResultPage.spec.tsx case 'PaymentResultPage resolution > refreshes a completed balance profile once and clears terminal recovery'.",
-        "Assertions: expect(await screen.findByText('payment.result.success')).toBeInTheDocument() | await waitFor(() => expect(refreshUser).toHaveBeenCalledTimes(1)) | expect(localStorage.getItem('payment.recovery.current')).toBeNull()"
+        "React asserts success, exactly one refreshUser and null recovery for identified order 7."
       ],
       "status": "approved"
     },
@@ -111197,20 +111195,19 @@
       "source": {
         "caseId": "c64ec554bfc3e31cc0e6",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
           "caseId": "d9573b1621db3ed24cf6",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "aabc34f05887b62647741906f210a1874f139f2f31598720b449fa1b60d86f29"
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "PaymentResultView > prefers the public resume-token result over a stale restored DB snapshot",
-      "reviewer": "Claude semantic review 2026-12-17",
+      "scenario": "Signed resume data takes priority over a stale local order snapshot.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "Vue frontend/src/views/user/__tests__/PaymentResultView.spec.ts case 'PaymentResultView > prefers the public resume-token result over a stale restored DB snapshot' (lines 156-209) asserts: expect(pollOrderStatus).not.toHaveBeenCalled(); expect(resolveOrderPublicByResumeToken).toHaveBeenCalledWith('resume-authoritative'); expect(refreshUser).toHaveBeenCalledTimes(1); expect(wrapper.text()).toContain('payment.result.success'); expect(wrapper.text()).toContain('103.00')",
-        "React frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx case 'PaymentResultPage resolution behavior > uses the signed resume token, renders fees/bonus/method and refreshes a completed balance once' (passing, lines 36-57) asserts: expect(await screen.findByText('payment.result.success')).toBeInTheDocument(); expect(paymentAPI.resolveOrderPublicByResumeToken).toHaveBeenCalledWith('tok'); expect(paymentAPI.getOrder).not.toHaveBeenCalled(); expect(screen.getByText('#7')).toBeInTheDocument(); expect(screen.getByText('trade')).toBeInTheDocument()"
+        "Both assert signed resolution without DB order lookup, API rather than stored amounts, success, exactly one profile refresh and cleared matching recovery."
       ],
       "status": "approved"
     },
@@ -111218,20 +111215,19 @@
       "source": {
         "caseId": "ad7ee99fdba8f57ae124",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
           "caseId": "55f8f86b25f75799d19e",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "aabc34f05887b62647741906f210a1874f139f2f31598720b449fa1b60d86f29"
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "PaymentResultView > waits for completed fulfillment before refreshing the user balance",
-      "reviewer": "Claude semantic review 2026-12-17",
+      "scenario": "Pending recovery waits for fulfillment before refreshing the balance.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "Vue frontend/src/views/user/__tests__/PaymentResultView.spec.ts case 'PaymentResultView > waits for completed fulfillment before refreshing the user balance' (lines 209-251) asserts: expect(resolveOrderPublicByResumeToken).toHaveBeenCalledTimes(1); expect(refreshUser).not.toHaveBeenCalled(); expect(wrapper.text()).toContain('payment.result.processing'); expect(window.localStorage.getItem(PAYMENT_RECOVERY_STORAGE_KEY)).not.toBeNull(); expect(resolveOrderPublicByResumeToken).toHaveBeenCalledTimes(2)",
-        "React frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx case 'PaymentResultPage resolution behavior > polls a pending order until completion and clears recovery on terminal state' (passing, lines 116-132) asserts: expect(screen.getByText('payment.result.processing')).toBeInTheDocument(); expect(screen.getByText('payment.result.processingHint')).toBeInTheDocument(); expect(paymentAPI.getOrder).toHaveBeenCalledTimes(2); expect(screen.getByText('payment.result.success')).toBeInTheDocument(); expect(localStorage.getItem('payment.recovery.current')).toBeNull()"
+        "Both assert processing, no initial profile refresh and retained recovery; completion renders success, refreshes once and clears matching recovery."
       ],
       "status": "approved"
     },
@@ -111239,20 +111235,19 @@
       "source": {
         "caseId": "0e3e3322512ddb285ada",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
-          "caseId": "909a035338a82be9f699",
+          "caseId": "8b4e1b88fb986e485606",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "aabc34f05887b62647741906f210a1874f139f2f31598720b449fa1b60d86f29"
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "PaymentResultView > keeps the successful result when refreshing the user balance fails",
-      "reviewer": "Claude semantic review 2026-12-17",
+      "scenario": "A failed profile refresh cannot turn a verified completed payment into failure.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "Vue frontend/src/views/user/__tests__/PaymentResultView.spec.ts case 'PaymentResultView > keeps the successful result when refreshing the user balance fails' (lines 251-275) asserts: expect(refreshUser).toHaveBeenCalledTimes(1); expect(wrapper.text()).toContain('payment.result.success'); expect(wrapper.text()).not.toContain('payment.result.failed')",
-        "React frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx case 'PaymentResultPage resolution behavior > does not refresh the profile for completed subscription orders and ignores refresh failures' (passing, lines 57-71) asserts: expect(await screen.findByText('payment.result.success')).toBeInTheDocument(); expect(refreshUser).not.toHaveBeenCalled(); await waitFor(() => expect(refreshUser).toHaveBeenCalledTimes(1))"
+        "Both reject refreshUser, assert exactly one refresh attempt and retain the success title without a failure title; React forbids subscription refresh."
       ],
       "status": "approved"
     },
@@ -111260,20 +111255,19 @@
       "source": {
         "caseId": "217779f4a471a249aa64",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
           "caseId": "dfb470acb8aa47176e7c",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "aabc34f05887b62647741906f210a1874f139f2f31598720b449fa1b60d86f29"
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "PaymentResultView > falls back to order_id polling when resume-token recovery fails",
-      "reviewer": "Claude semantic review 2026-12-17",
+      "scenario": "Failed signed recovery falls back to the explicit route order id.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "Vue frontend/src/views/user/__tests__/PaymentResultView.spec.ts case 'PaymentResultView > falls back to order_id polling when resume-token recovery fails' (lines 275-310) asserts: expect(resolveOrderPublicByResumeToken).toHaveBeenCalledWith('resume-fail'); expect(pollOrderStatus).toHaveBeenCalledWith(77); expect(verifyOrderPublic).not.toHaveBeenCalled(); expect(wrapper.text()).toContain('payment.result.success'); expect(window.localStorage.getItem(PAYMENT_RECOVERY_STORAGE_KEY)).toBeNull()",
-        "React frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx case 'PaymentResultPage resolution behavior > uses the route order id after a failed resume token and verifies public trade numbers' (passing, lines 87-106) asserts: expect(await screen.findByText('payment.result.success')).toBeInTheDocument(); expect(paymentAPI.getOrder).toHaveBeenCalledWith(7); expect(await screen.findByText('payment.result.failed')).toBeInTheDocument(); expect(screen.getByText('trade')).toBeInTheDocument(); expect(screen.getByText(/12\\.50/)).toBeInTheDocument()"
+        "Both reject signed resolution, assert the explicit order lookup, success, no public verification on the identified-order branch and cleared matching recovery; React additionally exercises rejected legacy lookup."
       ],
       "status": "approved"
     },
@@ -111281,20 +111275,19 @@
       "source": {
         "caseId": "f2fc2a6f5973f40e7a49",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
-          "caseId": "a2c3a9b06cfc29d278f0",
+          "caseId": "14f3f2114ba59b0d2fdc",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "aabc34f05887b62647741906f210a1874f139f2f31598720b449fa1b60d86f29"
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "PaymentResultView > ignores a stale global recovery snapshot when legacy return markers do not identify the order",
-      "reviewer": "Claude semantic review 2026-12-17",
+      "scenario": "Legacy status alone must not use a stale global checkout snapshot.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "Vue frontend/src/views/user/__tests__/PaymentResultView.spec.ts case 'PaymentResultView > ignores a stale global recovery snapshot when legacy return markers do not identify the order' (lines 340-366) asserts: expect(resolveOrderPublicByResumeToken).not.toHaveBeenCalled(); expect(verifyOrderPublic).not.toHaveBeenCalled(); expect(pollOrderStatus).not.toHaveBeenCalled(); expect(wrapper.text()).toContain('payment.result.failed'); expect(wrapper.text()).not.toContain('sub2_20260420abcd1234')",
-        "React frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx case 'PaymentResultPage resolution behavior > restores a matching local snapshot, rejects mismatched snapshots, and falls back to route order ids' (passing, lines 71-87) asserts: expect(await screen.findByText('payment.result.failed')).toBeInTheDocument(); expect(paymentAPI.getOrder).not.toHaveBeenCalled(); expect(localStorage.getItem('payment.recovery.current')).not.toBeNull(); expect(paymentAPI.getOrder).toHaveBeenCalledWith(9)"
+        "Both provide only legacy status with an unrelated stored checkout, assert failure without displaying the stored trade and forbid signed, order and public lookups; React also checks byte-identical retained storage."
       ],
       "status": "approved"
     },
@@ -119536,20 +119529,19 @@
       "source": {
         "caseId": "8c6dd5a637ba39e8b471",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
           "caseId": "50f976689a91265bfcee",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "aabc34f05887b62647741906f210a1874f139f2f31598720b449fa1b60d86f29"
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "PaymentResultView > does not use public out_trade_no verification for bare order numbers without legacy return markers",
-      "reviewer": "Claude semantic review 2026-12-17",
+      "scenario": "A bare trade number without recovery or legacy markers must not trigger verification.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "Vue frontend/src/views/user/__tests__/PaymentResultView.spec.ts case 'PaymentResultView > does not use public out_trade_no verification for bare order numbers without legacy return markers' (lines 447-463) asserts: expect(verifyOrderPublic).not.toHaveBeenCalled()",
-        "React frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx case 'PaymentResultPage resolution behavior > does not use public out_trade_no verification for bare order numbers without legacy return markers' (passing, lines 134-140) asserts: expect(await screen.findByText('payment.result.failed')).toBeInTheDocument(); expect(paymentAPI.verifyOrder).not.toHaveBeenCalled(); expect(paymentAPI.verifyOrderPublic).not.toHaveBeenCalled(); expect(paymentAPI.getOrder).not.toHaveBeenCalled()"
+        "Both forbid public verification for a bare trade; React asserts failure and also forbids authenticated verification and order lookup."
       ],
       "status": "approved"
     },
@@ -119557,20 +119549,19 @@
       "source": {
         "caseId": "8b7562d2a45143f4f322",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
           "caseId": "381fe571f24e0371a9ef",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "aabc34f05887b62647741906f210a1874f139f2f31598720b449fa1b60d86f29"
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "PaymentResultView > resolves order by resume token when local recovery snapshot is missing",
-      "reviewer": "Claude semantic review 2026-12-17",
+      "scenario": "Signed resolution succeeds without local recovery.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "Vue frontend/src/views/user/__tests__/PaymentResultView.spec.ts case 'PaymentResultView > resolves order by resume token when local recovery snapshot is missing' (lines 465-485) asserts: expect(resolveOrderPublicByResumeToken).toHaveBeenCalledWith('resume-77'); expect(wrapper.text()).toContain('payment.result.success')",
-        "React frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx case 'PaymentResultPage resolution behavior > resolves order by resume token when local recovery snapshot is missing' (passing, lines 144-151) asserts: expect(await screen.findByText('payment.result.success')).toBeInTheDocument(); expect(paymentAPI.resolveOrderPublicByResumeToken).toHaveBeenCalledWith('resume-77'); expect(paymentAPI.getOrder).not.toHaveBeenCalled(); expect(localStorage.getItem('payment.recovery.current')).toBeNull()"
+        "Both assert the supplied resume token and success; React also forbids order fallback."
       ],
       "status": "approved"
     },
@@ -119578,20 +119569,19 @@
       "source": {
         "caseId": "213a6b43a0dbbb124f3c",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
           "caseId": "16cf1d80782974bcbe5b",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "aabc34f05887b62647741906f210a1874f139f2f31598720b449fa1b60d86f29"
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "PaymentResultView > uses the currency returned by the order API when rendering amounts",
-      "reviewer": "Claude semantic review 2026-12-17",
+      "scenario": "Result amounts use API currency rather than the default currency.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "Vue frontend/src/views/user/__tests__/PaymentResultView.spec.ts case 'PaymentResultView > uses the currency returned by the order API when rendering amounts' (lines 487-512) asserts: expect(wrapper.text()).toContain(formatPaymentAmount(103, 'HKD'))",
-        "React frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx case 'PaymentResultPage resolution behavior > uses the currency returned by the order API when rendering amounts' (passing, lines 155-165) asserts: expect(await screen.findByText('payment.result.success')).toBeInTheDocument(); expect(screen.getAllByText('$100.00').length).toBeGreaterThan(0); expect(screen.getByText('$3.00')).toBeInTheDocument(); expect(screen.getByText('$103.00')).toBeInTheDocument()"
+        "Vue checks HKD formatting; React independently asserts $100.00 base, $3.00 fee, $103.00 payment and absence of the CNY payment amount."
       ],
       "status": "approved"
     },
@@ -127781,20 +127771,19 @@
       "source": {
         "caseId": "9fd5f6215b7a829322d8",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
           "caseId": "61ed609109e9860658aa",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "aabc34f05887b62647741906f210a1874f139f2f31598720b449fa1b60d86f29"
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "Subscription order result renders order id, order number, base amount, fee percentage, pay amount, bonus, credited amount, payment method and status, skips balance refresh, and navigates to /purchase and /orders.",
-      "reviewer": "Claude semantic review 2026-12-21",
+      "scenario": "Subscription result rows and purchase/order navigation are preserved without balance refresh.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "Vue frontend/src/views/user/__tests__/PaymentResultView.spec.ts:563-598 asserts orderId #42, orderNo, baseAmount, fee (3%), payAmount, bonus +$5.00, creditedAmount, paymentMethod, status, no refreshUser, and router pushes to /purchase then /orders.",
-        "React frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx:186-205 'renders fee, bonus, credited amounts and subscription order rows' asserts the same row labels/values, no refreshUser, and button navigation to /purchase and /orders."
+        "Both assert order id/trade, base amount, fee and percentage, payment, bonus, credited amount, method/status rows, no profile refresh and navigation to /purchase and /orders."
       ],
       "status": "approved"
     },
@@ -127802,20 +127791,19 @@
       "source": {
         "caseId": "4aec6c023d341568fc4f",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
           "caseId": "b108799ef81ac018c4c5",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "aabc34f05887b62647741906f210a1874f139f2f31598720b449fa1b60d86f29"
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "Balance order with zero fee, negative bonus and empty payment type shows the credited amount while suppressing fee, bonus and payment method rows.",
-      "reviewer": "Claude semantic review 2026-12-21",
+      "scenario": "Zero fee, negative bonus and empty method omit their optional rows.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "Vue frontend/src/views/user/__tests__/PaymentResultView.spec.ts:600-622 asserts success title, $88.00 credited amount, and absence of fee, bonusAmount and paymentMethod labels.",
-        "React frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx:207-220 'renders balance credited amount and skips hidden optional fields' asserts the same success title, $88.00, creditedAmount presence and absence of fee/bonus/paymentMethod labels."
+        "Both assert success, $88.00 credited amount and absence of fee, bonusAmount and paymentMethod labels."
       ],
       "status": "approved"
     },
@@ -127823,20 +127811,19 @@
       "source": {
         "caseId": "00855a38fbfe366a2a66",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
           "caseId": "5c9279e1a831fa2337c7",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "aabc34f05887b62647741906f210a1874f139f2f31598720b449fa1b60d86f29"
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "CREATED order status renders the processing title.",
-      "reviewer": "Claude semantic review 2026-12-21",
+      "scenario": "CREATED renders processing.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "Vue frontend/src/views/user/__tests__/PaymentResultView.spec.ts:624-638 maps CREATED to payment.result.processing.",
-        "React frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx:222-231 it.each case CREATED asserts payment.result.processing."
+        "Both expanded cases assert payment.result.processing for CREATED."
       ],
       "status": "approved"
     },
@@ -127844,20 +127831,19 @@
       "source": {
         "caseId": "c556d85944dccf77237e",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
           "caseId": "ab8c7b737354dd918f57",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "aabc34f05887b62647741906f210a1874f139f2f31598720b449fa1b60d86f29"
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "PROCESSING order status renders the processing title.",
-      "reviewer": "Claude semantic review 2026-12-21",
+      "scenario": "PROCESSING renders processing.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "Vue frontend/src/views/user/__tests__/PaymentResultView.spec.ts:624-638 maps PROCESSING to payment.result.processing.",
-        "React frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx:222-231 it.each case PROCESSING asserts payment.result.processing."
+        "Both expanded cases assert payment.result.processing for PROCESSING."
       ],
       "status": "approved"
     },
@@ -127865,20 +127851,19 @@
       "source": {
         "caseId": "6ace9e59c805c129d689",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
           "caseId": "cc38cde65c99969d1c50",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "aabc34f05887b62647741906f210a1874f139f2f31598720b449fa1b60d86f29"
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "REFUNDED order status renders the failed title.",
-      "reviewer": "Claude semantic review 2026-12-21",
+      "scenario": "REFUNDED renders failure.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "Vue frontend/src/views/user/__tests__/PaymentResultView.spec.ts:624-638 maps REFUNDED to payment.result.failed.",
-        "React frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx:222-231 it.each case REFUNDED asserts payment.result.failed."
+        "Both expanded cases assert payment.result.failed for REFUNDED."
       ],
       "status": "approved"
     },
@@ -127886,20 +127871,19 @@
       "source": {
         "caseId": "4063138390d74ead27aa",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
           "caseId": "783d088a802c9a9adc53",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "aabc34f05887b62647741906f210a1874f139f2f31598720b449fa1b60d86f29"
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "Legacy out_trade_no return info with blank money and type shows the trade number and failed title while omitting payAmount and paymentMethod rows.",
-      "reviewer": "Claude semantic review 2026-12-21",
+      "scenario": "Unverified legacy return with empty optional fields omits amount and method rows.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "Vue frontend/src/views/user/__tests__/PaymentResultView.spec.ts:662-678 asserts legacy-min shown and payAmount/paymentMethod labels absent.",
-        "React frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx:233-244 'renders legacy return info without optional money or payment type' asserts failed title, legacy-min, absent payAmount/paymentMethod labels and no getOrder call."
+        "Both reject verification, display legacy-min and omit payAmount/paymentMethod; React also asserts failure and no order lookup."
       ],
       "status": "approved"
     },
@@ -127907,20 +127891,19 @@
       "source": {
         "caseId": "feb923e8d1f3a9b41f61",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
           "caseId": "1a2d5d7d4cd9aa1be73b",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "aabc34f05887b62647741906f210a1874f139f2f31598720b449fa1b60d86f29"
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "Failed resume-token recovery falls through verifyOrder rejection to verifyOrderPublic and renders success with the wxpay method label.",
-      "reviewer": "Claude semantic review 2026-12-21",
+      "scenario": "Failed resume resolution and authenticated verification allow public legacy verification.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "Vue frontend/src/views/user/__tests__/PaymentResultView.spec.ts:680-698 asserts verifyOrder and verifyOrderPublic called with legacy-trade, success title and payment.methods.wxpay.",
-        "React frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx:246-257 'falls back from failed resume token to public trade verification then public endpoint' asserts resume token, verifyOrder, verifyOrderPublic calls, success title and payment.methods.wxpay."
+        "Both assert legacy-trade verification fallback, success and wxpay label; React also checks the resume token and no getOrder fallback."
       ],
       "status": "approved"
     },
@@ -127928,20 +127911,19 @@
       "source": {
         "caseId": "0fac7d34739fda9a4d0e",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
           "caseId": "193bda868228cd075a0e",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "aabc34f05887b62647741906f210a1874f139f2f31598720b449fa1b60d86f29"
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "A recovery snapshot matched by out_trade_no loads order 42 using the snapshot currency for amount formatting and clears the snapshot on completion.",
-      "reviewer": "Claude semantic review 2026-12-21",
+      "scenario": "Matching trade recovery supplies order id and currency, then clears on completion.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "Vue frontend/src/views/user/__tests__/PaymentResultView.spec.ts:700-713 asserts order 42 lookup, formatPaymentAmount(88, 'USD') text and cleared recovery snapshot.",
-        "React frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx:259-268 'restores matching recovery snapshots with currency and out trade no' asserts getOrder(42), formatted 88 USD text and cleared recovery snapshot."
+        "Both assert order 42 lookup, USD 88 rendering and null matching recovery after completion."
       ],
       "status": "approved"
     },
@@ -127949,20 +127931,19 @@
       "source": {
         "caseId": "d43a0e78171746cf876c",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
           "caseId": "b9225f74b195ed62ed0c",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "aabc34f05887b62647741906f210a1874f139f2f31598720b449fa1b60d86f29"
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "Mismatched recovery snapshots are not used: route order_id 99 polls order 99, mismatched out_trade_no and empty routes make no lookups and render failed.",
-      "reviewer": "Claude semantic review 2026-12-21",
+      "scenario": "Mismatched or unidentified recovery cannot replace explicit route context.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "Vue frontend/src/views/user/__tests__/PaymentResultView.spec.ts:715-740 asserts order 99 poll, no poll for mismatched trade, failed title and no poll for empty route.",
-        "React frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx:270-297 'ignores snapshots whose order id or trade number does not match the route' asserts getOrder(99), no getOrder/verify calls for mismatched trade or empty route, failed titles and retained snapshot."
+        "Both assert lookup of route order 99 rather than stored 42 and no order lookup for mismatched trade or empty route; React also forbids verification and retains unrelated recovery."
       ],
       "status": "approved"
     },
@@ -127970,20 +127951,19 @@
       "source": {
         "caseId": "67bd1064f80243fe9dd1",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
           "caseId": "14ac748f4a44424a80a8",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "aabc34f05887b62647741906f210a1874f139f2f31598720b449fa1b60d86f29"
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "Pending orders poll through PENDING, PROCESSING and null intermediate responses to COMPLETED, and unmount stops the polling timer.",
-      "reviewer": "Claude semantic review 2026-12-21",
+      "scenario": "Pending polling survives intermediate null and stops on unmount.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "Vue frontend/src/views/user/__tests__/PaymentResultView.spec.ts:742-769 asserts processing title, poll count 2 after 2000ms, success after the null intermediate step, and no poll after unmount.",
-        "React frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx:299-325 'keeps polling pending orders until completion and clears timers on unmount' asserts the same polling sequence (4 calls total) and no extra call after unmount."
+        "Both cover PENDING, PROCESSING, null, COMPLETED; assert processing then success and no further lookup after unmount."
       ],
       "status": "approved"
     },
@@ -127991,20 +127971,19 @@
       "source": {
         "caseId": "76823f4c5938f81bb8a7",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
           "caseId": "0e2066c82dad7839dc5a",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "aabc34f05887b62647741906f210a1874f139f2f31598720b449fa1b60d86f29"
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "A permanently pending order stops being polled after 16 total attempts (initial plus 15 refreshes).",
-      "reviewer": "Claude semantic review 2026-12-21",
+      "scenario": "Polling a permanently pending order is bounded to 16 total lookups.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "Vue frontend/src/views/user/__tests__/PaymentResultView.spec.ts:771-782 advances 20 intervals and asserts 16 poll calls.",
-        "React frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx:327-337 'stops polling pending orders after the maximum refresh attempts' advances 20 intervals and asserts getOrder called 16 times."
+        "Both advance twenty intervals and assert exactly 16 calls: one initial query plus fifteen refreshes."
       ],
       "status": "approved"
     },
@@ -128012,20 +127991,19 @@
       "source": {
         "caseId": "423f2c7c1fd06cd89a7b",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
           "caseId": "62b332c66727d21bbb7d",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "aabc34f05887b62647741906f210a1874f139f2f31598720b449fa1b60d86f29"
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "Completed public order refreshes the balance once and navigates to /orders; failed resume tokens fall back to order_id polling until completion.",
-      "reviewer": "Claude semantic review 2026-12-21",
+      "scenario": "A completed public order refreshes balance once and navigates to orders.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "Vue frontend/src/views/user/__tests__/PaymentResultView.spec.ts:784-795 asserts refreshUser once and router push to /orders.",
-        "React frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx:339-363 'refreshes balances for completed public orders and polls after resume fallback' asserts refreshUser once, /orders navigation, and resume-fallback polling of order 7 from PENDING to COMPLETED."
+        "Both assert one profile refresh and /orders navigation for a completed public result; React additionally checks resume fallback from pending to completed."
       ],
       "status": "approved"
     },
@@ -135740,13 +135718,13 @@
         {
           "caseId": "6d322f811afa9bf4e934",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "aabc34f05887b62647741906f210a1874f139f2f31598720b449fa1b60d86f29"
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "PaymentResultPage resolution behavior > restores a snapshot matched by out_trade_no and verifies the public trade number",
-      "reviewer": "Claude semantic review 2026-12-21",
+      "scenario": "Trade-matched local recovery falls back from an unavailable identified order to authenticated trade verification.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "React frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx: 'PaymentResultPage resolution behavior > restores a snapshot matched by out_trade_no and verifies the public trade number' passes as additional React coverage with no separate Vue source case."
+        "React asserts getOrder(7), verifyOrder(trade) and successful result after the identified-order request fails."
       ],
       "status": "approved"
     },
@@ -153511,20 +153489,19 @@
       "source": {
         "caseId": "ca289805936d5e9cba61",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
-          "caseId": "62e97f7e6d28383dee43",
-          "file": "frontend-react/src/pwa.test.ts",
-          "sha256": "92c82a409d2439617b5a11415824e59c9dc12a3beea84658c1be6b16b547a553"
+          "caseId": "1a2d5d7d4cd9aa1be73b",
+          "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "v0.2.32 synchronization: title/file-mapped parity",
-      "reviewer": "Claude v0.2.32 synchronization review 2026-12-23",
+      "scenario": "Failed signed recovery in a legacy return may use public trade verification.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "frontend-unit-crosswalk.json",
-        "docs/frontend-migration/ledger.md"
+        "Both reject signed resolution, assert public verification of the route trade, render success and forbid identified-order lookup; the React case also exercises authenticated failure."
       ],
       "status": "approved"
     },
@@ -153532,20 +153509,19 @@
       "source": {
         "caseId": "d221d90a6740388aed70",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
-          "caseId": "62e97f7e6d28383dee43",
-          "file": "frontend-react/src/pwa.test.ts",
-          "sha256": "92c82a409d2439617b5a11415824e59c9dc12a3beea84658c1be6b16b547a553"
+          "caseId": "19aeb35315b5e1a9db1a",
+          "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "v0.2.32 synchronization: title/file-mapped parity",
-      "reviewer": "Claude v0.2.32 synchronization review 2026-12-23",
+      "scenario": "Minimal public verification renders the trade and success without an invented method row.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "frontend-unit-crosswalk.json",
-        "docs/frontend-migration/ledger.md"
+        "Both use a PAID public payload without payment_type, assert success and the trade number, and omit paymentMethod; React also forbids premature balance refresh."
       ],
       "status": "approved"
     },
@@ -153553,20 +153529,19 @@
       "source": {
         "caseId": "420ce8b67f620791650e",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
-          "caseId": "62e97f7e6d28383dee43",
-          "file": "frontend-react/src/pwa.test.ts",
-          "sha256": "92c82a409d2439617b5a11415824e59c9dc12a3beea84658c1be6b16b547a553"
+          "caseId": "ae4ce9e4175a7d0e0fe0",
+          "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "v0.2.32 synchronization: title/file-mapped parity",
-      "reviewer": "Claude v0.2.32 synchronization review 2026-12-23",
+      "scenario": "Successful authenticated trade verification must not call the public endpoint.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "frontend-unit-crosswalk.json",
-        "docs/frontend-migration/ledger.md"
+        "Both return a completed order from verifyOrder, assert the route trade argument, success and no verifyOrderPublic; React also asserts one balance refresh."
       ],
       "status": "approved"
     },
@@ -153574,41 +153549,39 @@
       "source": {
         "caseId": "354fa7b5f4be33ee60cf",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
-          "caseId": "62e97f7e6d28383dee43",
-          "file": "frontend-react/src/pwa.test.ts",
-          "sha256": "92c82a409d2439617b5a11415824e59c9dc12a3beea84658c1be6b16b547a553"
+          "caseId": "d9573b1621db3ed24cf6",
+          "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "v0.2.32 synchronization: title/file-mapped parity",
-      "reviewer": "Claude v0.2.32 synchronization review 2026-12-23",
+      "scenario": "Payment method aliases render the canonical label, never the alias translation key.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "frontend-unit-crosswalk.json",
-        "docs/frontend-migration/ledger.md"
+        "Both provide alipay_direct and assert payment.methods.alipay while excluding payment.methods.alipay_direct."
       ],
       "status": "approved"
     },
     {
       "source": {
-        "caseId": "23d14a41cd9951012536",
+        "caseId": "db52166932c51d998eb1",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
-          "caseId": "62e97f7e6d28383dee43",
-          "file": "frontend-react/src/pwa.test.ts",
-          "sha256": "92c82a409d2439617b5a11415824e59c9dc12a3beea84658c1be6b16b547a553"
+          "caseId": "195bcdbf82031886c74c",
+          "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "v0.2.32 synchronization: title/file-mapped parity",
-      "reviewer": "Claude v0.2.32 synchronization review 2026-12-23",
+      "scenario": "An unverified legacy return preserves another checkout recovery snapshot.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "frontend-unit-crosswalk.json",
-        "docs/frontend-migration/ledger.md"
+        "Both reject verification, render failed legacy trade with amount and normalized Alipay label, forbid order lookup and retain unrelated recovery; React checks exact stored bytes. The Vue source changed from clearing to preserving unrelated recovery in 415fba309 under the scoped-cleanup requirement."
       ],
       "status": "approved"
     },
@@ -153616,20 +153589,19 @@
       "source": {
         "caseId": "5ecea8a701e1c059e37c",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
-          "caseId": "62e97f7e6d28383dee43",
-          "file": "frontend-react/src/pwa.test.ts",
-          "sha256": "92c82a409d2439617b5a11415824e59c9dc12a3beea84658c1be6b16b547a553"
+          "caseId": "31c079ccd240a8a7c3d0",
+          "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "v0.2.32 synchronization: title/file-mapped parity",
-      "reviewer": "Claude v0.2.32 synchronization review 2026-12-23",
+      "scenario": "FAILED renders failure.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "frontend-unit-crosswalk.json",
-        "docs/frontend-migration/ledger.md"
+        "Both expanded cases assert payment.result.failed for FAILED; this is payment behavior, not a PWA assertion."
       ],
       "status": "approved"
     },
@@ -153637,20 +153609,19 @@
       "source": {
         "caseId": "121ffc1af707765cc5d1",
         "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
-        "sha256": "e632e97ea0dece338e1ad707f2566d927666c71bd585cffc0bf694dd9f8b34af"
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
       },
       "targets": [
         {
-          "caseId": "62e97f7e6d28383dee43",
-          "file": "frontend-react/src/pwa.test.ts",
-          "sha256": "92c82a409d2439617b5a11415824e59c9dc12a3beea84658c1be6b16b547a553"
+          "caseId": "8b4e1b88fb986e485606",
+          "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
         }
       ],
-      "scenario": "v0.2.32 synchronization: title/file-mapped parity",
-      "reviewer": "Claude v0.2.32 synchronization review 2026-12-23",
+      "scenario": "Completed payment success survives a rejected profile refresh.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "frontend-unit-crosswalk.json",
-        "docs/frontend-migration/ledger.md"
+        "Both reject refreshUser and retain payment.result.success; the React case also excludes failure and subscription refresh."
       ],
       "status": "approved"
     },
@@ -159054,6 +159025,262 @@
         "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts (outbound dispatch evidence > uses one message for unknown, null or omitted metadata) asserts the unified not-recorded message and no N/A.",
         "frontend-react/src/components/admin/usage/__tests__/UsageTable.test.tsx (UsageTable rows, badges and callbacks > uses one message for unknown, null or omitted metadata) asserts the unified not-recorded message.",
         "2026-12-25 outbound evidence display review: NULL, unknown and omitted metadata share one presentation without inferring cause."
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "45630279f9536397a4a7",
+        "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
+      },
+      "targets": [
+        {
+          "caseId": "761581d8dde2e0ae5195",
+          "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+        }
+      ],
+      "scenario": "continues through PAID and RECHARGING before refreshing the fulfilled balance once",
+      "reviewer": "Codex payment semantic review 2026-12-28",
+      "evidence": [
+        "Both assert a PAID to RECHARGING to COMPLETED sequence: two lookups without profile refresh, then exactly three lookups, one profile refresh and no subscription refresh."
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "717f317338a7fa4862f9",
+        "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
+      },
+      "targets": [
+        {
+          "caseId": "0ee78187af4b523ff1db",
+          "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+        }
+      ],
+      "scenario": "bounds polling for an order that stays in RECHARGING",
+      "reviewer": "Codex payment semantic review 2026-12-28",
+      "evidence": [
+        "Both advance 60 seconds for persistent RECHARGING, assert exactly 16 total lookups and no premature profile refresh."
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "9d28e44ee46de233859f",
+        "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
+      },
+      "targets": [
+        {
+          "caseId": "e01cacccb79a9785b65d",
+          "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+        }
+      ],
+      "scenario": "does not clear another checkout when the previous result arrives late",
+      "reviewer": "Codex payment semantic review 2026-12-28",
+      "evidence": [
+        "Both replace local recovery with checkout 99 while checkout 42 is unresolved and assert exact preservation after the previous completion arrives."
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "9be13fde923774826304",
+        "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
+      },
+      "targets": [
+        {
+          "caseId": "2c90110074a38b6b1904",
+          "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+        }
+      ],
+      "scenario": "ignores an in-flight polling response when the result page is unmounted",
+      "reviewer": "Codex payment semantic review 2026-12-28",
+      "evidence": [
+        "Both hold the second pending poll, unmount, then complete it; assert no profile refresh and unchanged matching recovery storage."
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "90cc27b9956659f457df",
+        "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
+      },
+      "targets": [
+        {
+          "caseId": "a69edb2829b48ad12c97",
+          "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+        }
+      ],
+      "scenario": "Completed subscription refresh follows login state (true).",
+      "reviewer": "Codex payment semantic review 2026-12-28",
+      "evidence": [
+        "Both assert successful completed subscription rendering, one forced active-subscription refresh and no profile refresh."
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "ea4d6f1e3954549551af",
+        "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
+      },
+      "targets": [
+        {
+          "caseId": "1915804411b408e1f13c",
+          "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+        }
+      ],
+      "scenario": "Completed subscription refresh follows login state (false).",
+      "reviewer": "Codex payment semantic review 2026-12-28",
+      "evidence": [
+        "Both assert successful completed subscription rendering, no active-subscription refresh and no profile refresh."
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "82cd2bbdc1d5e104b3c0",
+        "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
+      },
+      "targets": [
+        {
+          "caseId": "754d4b11d9c62a63f07d",
+          "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+        }
+      ],
+      "scenario": "ignores a late PENDING response after leaving the page",
+      "reviewer": "Codex payment semantic review 2026-12-28",
+      "evidence": [
+        "Both unmount before signed resolution settles, advance four seconds, assert one lookup and no profile refresh."
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "de397607dbeb47e7c9c8",
+        "file": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
+        "sha256": "893350f2b6d2a89d7c80516b21b46ac336e5b516c5fe23d387aaf5e1b080d5ab"
+      },
+      "targets": [
+        {
+          "caseId": "3980940d94099c9192e2",
+          "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+        }
+      ],
+      "scenario": "ignores a late COMPLETED response after leaving the page",
+      "reviewer": "Codex payment semantic review 2026-12-28",
+      "evidence": [
+        "Both unmount before signed resolution settles, advance four seconds, assert one lookup and no profile refresh."
+      ],
+      "status": "approved"
+    },
+    {
+      "source": null,
+      "targets": [
+        {
+          "caseId": "da5b0516ea2e55b074f5",
+          "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+        }
+      ],
+      "scenario": "keeps polling after a transient lookup failure while PAID for a balance order",
+      "reviewer": "Codex payment semantic review 2026-12-28",
+      "evidence": [
+        "React retains the success UI after a rejected second lookup, forbids early store refresh, reaches COMPLETED on the third lookup, refreshes only the applicable store exactly once, and makes no further lookups after twenty more seconds."
+      ],
+      "status": "approved"
+    },
+    {
+      "source": null,
+      "targets": [
+        {
+          "caseId": "1c493f764c7ecc516933",
+          "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+        }
+      ],
+      "scenario": "keeps polling after a transient lookup failure while PAID for a subscription order",
+      "reviewer": "Codex payment semantic review 2026-12-28",
+      "evidence": [
+        "React retains the success UI after a rejected second lookup, forbids early store refresh, reaches COMPLETED on the third lookup, refreshes only the applicable store exactly once, and makes no further lookups after twenty more seconds."
+      ],
+      "status": "approved"
+    },
+    {
+      "source": null,
+      "targets": [
+        {
+          "caseId": "e3dbbdc528c842b996d2",
+          "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+        }
+      ],
+      "scenario": "keeps polling after a transient lookup failure while RECHARGING for a balance order",
+      "reviewer": "Codex payment semantic review 2026-12-28",
+      "evidence": [
+        "React retains the success UI after a rejected second lookup, forbids early store refresh, reaches COMPLETED on the third lookup, refreshes only the applicable store exactly once, and makes no further lookups after twenty more seconds."
+      ],
+      "status": "approved"
+    },
+    {
+      "source": null,
+      "targets": [
+        {
+          "caseId": "20c6268762510b5ab7d8",
+          "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+        }
+      ],
+      "scenario": "keeps polling after a transient lookup failure while RECHARGING for a subscription order",
+      "reviewer": "Codex payment semantic review 2026-12-28",
+      "evidence": [
+        "React retains the success UI after a rejected second lookup, forbids early store refresh, reaches COMPLETED on the third lookup, refreshes only the applicable store exactly once, and makes no further lookups after twenty more seconds."
+      ],
+      "status": "approved"
+    },
+    {
+      "source": null,
+      "targets": [
+        {
+          "caseId": "a2c3a9b06cfc29d278f0",
+          "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+        }
+      ],
+      "scenario": "Explicit route order id rejects mismatched recovery while a matching trade restores its order id.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
+      "evidence": [
+        "React asserts getOrder(8) with unrelated recovery retained, then getOrder(9) from a matching trade snapshot. This is additional coverage, not the legacy-status-only scenario."
+      ],
+      "status": "approved"
+    },
+    {
+      "source": null,
+      "targets": [
+        {
+          "caseId": "7e1b7aebbac04c9c0349",
+          "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
+          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+        }
+      ],
+      "scenario": "Disposal prevents public fallback after late authenticated verification failure.",
+      "reviewer": "Codex payment semantic review 2026-12-28",
+      "evidence": [
+        "React holds verifyOrder, unmounts, rejects that request and asserts verifyOrderPublic was never called."
       ],
       "status": "approved"
     }

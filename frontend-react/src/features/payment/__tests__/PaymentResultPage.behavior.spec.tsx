@@ -72,33 +72,33 @@ describe('PaymentResultPage resolution behavior', () => {
     expect(screen.getByText('+$2.00')).toBeInTheDocument()
     expect(screen.getAllByText('$30.00').length).toBeGreaterThan(1)
     expect(screen.getByText('payment.methods.alipay')).toBeInTheDocument()
+    expect(screen.queryByText('payment.methods.alipay_direct')).not.toBeInTheDocument()
     await waitFor(() => expect(refreshUser).toHaveBeenCalledTimes(1))
     expect(localStorage.getItem('payment.recovery.current')).toBeNull()
   })
 
-  it('refreshes active subscriptions for completed subscription orders without refreshing the profile', async () => {
+  // Fulfillment contract (docs/PAYMENT.md): logged-in subscriptions refresh only
+  // entitlements; anonymous results and failed profile refreshes remain successful.
+  it.each([true, false])('refreshes a fulfilled subscription only when logged in (%s)', async authenticated => {
+    session.authenticated = authenticated
     vi.mocked(paymentAPI.resolveOrderPublicByResumeToken).mockResolvedValueOnce({ data: { id: 7, status: 'COMPLETED', order_type: 'subscription', amount: 10, pay_amount: 10, currency: 'CNY' } } as never)
-    const first = mount('/payment/result?resume_token=sub')
+    const view = mount('/payment/result?resume_token=sub')
     expect(await screen.findByText('payment.result.success')).toBeInTheDocument()
-    await waitFor(() => expect(fetchActiveSubscriptions).toHaveBeenCalledTimes(1))
-    expect(fetchActiveSubscriptions).toHaveBeenCalledWith(true)
+    await waitFor(() => expect(fetchActiveSubscriptions).toHaveBeenCalledTimes(authenticated ? 1 : 0))
+    if (authenticated) expect(fetchActiveSubscriptions).toHaveBeenCalledWith(true)
     expect(refreshUser).not.toHaveBeenCalled()
-    first.unmount()
+    view.unmount()
+  })
 
-    session.authenticated = false
-    vi.mocked(paymentAPI.resolveOrderPublicByResumeToken).mockResolvedValueOnce({ data: { id: 9, status: 'COMPLETED', order_type: 'subscription', amount: 10, pay_amount: 10, currency: 'CNY' } } as never)
-    const anonymous = mount('/payment/result?resume_token=sub-anon')
-    expect(await screen.findByText('payment.result.success')).toBeInTheDocument()
-    expect(fetchActiveSubscriptions).toHaveBeenCalledTimes(1)
-    expect(refreshUser).not.toHaveBeenCalled()
-    anonymous.unmount()
-    session.authenticated = true
-
+  it('keeps the successful result when refreshing the user balance fails', async () => {
     refreshUser.mockRejectedValueOnce(new Error('profile offline'))
     vi.mocked(paymentAPI.resolveOrderPublicByResumeToken).mockResolvedValueOnce({ data: { id: 8, status: 'COMPLETED', order_type: 'balance' } } as never)
     mount('/payment/result?resume_token=other')
     expect(await screen.findByText('payment.result.success')).toBeInTheDocument()
     await waitFor(() => expect(refreshUser).toHaveBeenCalledTimes(1))
+    expect(screen.getByText('payment.result.success')).toBeInTheDocument()
+    expect(screen.queryByText('payment.result.failed')).not.toBeInTheDocument()
+    expect(fetchActiveSubscriptions).not.toHaveBeenCalled()
   })
 
   it('restores a matching local snapshot, rejects mismatched snapshots, and falls back to route order ids', async () => {
@@ -118,11 +118,14 @@ describe('PaymentResultPage resolution behavior', () => {
   })
 
   it('uses the route order id after a failed resume token and verifies public trade numbers', async () => {
+    localStorage.setItem(PAYMENT_RECOVERY_STORAGE_KEY, JSON.stringify(recoverySnapshotFactory('bad')))
     vi.mocked(paymentAPI.resolveOrderPublicByResumeToken).mockRejectedValueOnce(new Error('expired'))
     vi.mocked(paymentAPI.getOrder).mockResolvedValueOnce({ data: { id: 7, status: 'COMPLETED', order_type: 'balance' } } as never)
     const first = mount('/payment/result?resume_token=bad&order_id=7')
     expect(await screen.findByText('payment.result.success')).toBeInTheDocument()
     expect(paymentAPI.getOrder).toHaveBeenCalledWith(7)
+    expect(paymentAPI.verifyOrderPublic).not.toHaveBeenCalled()
+    expect(localStorage.getItem(PAYMENT_RECOVERY_STORAGE_KEY)).toBeNull()
     first.unmount()
 
     localStorage.setItem('payment.recovery.current', 'not-json')
@@ -155,11 +158,58 @@ describe('PaymentResultPage resolution behavior', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(1) })
     expect(screen.getByText('payment.result.processing')).toBeInTheDocument()
     expect(screen.getByText('payment.result.processingHint')).toBeInTheDocument()
+    expect(refreshUser).not.toHaveBeenCalled()
+    expect(localStorage.getItem('payment.recovery.current')).not.toBeNull()
     await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
     expect(paymentAPI.getOrder).toHaveBeenCalledTimes(2)
     expect(screen.getByText('payment.result.success')).toBeInTheDocument()
     expect(localStorage.getItem('payment.recovery.current')).toBeNull()
     expect(refreshUser).toHaveBeenCalledTimes(1)
+  })
+
+  // Recovery identity boundary: legacy status alone cannot identify a checkout;
+  // retain unrelated storage and never fetch or display the stored order.
+  it('ignores a stale global recovery snapshot when legacy return markers do not identify the order', async () => {
+    const snapshot = JSON.stringify(recoverySnapshotFactory('stale'))
+    localStorage.setItem(PAYMENT_RECOVERY_STORAGE_KEY, snapshot)
+    const view = mount('/payment/result?trade_status=TRADE_SUCCESS')
+    expect(await screen.findByText('payment.result.failed')).toBeInTheDocument()
+    expect(paymentAPI.resolveOrderPublicByResumeToken).not.toHaveBeenCalled()
+    expect(paymentAPI.getOrder).not.toHaveBeenCalled()
+    expect(paymentAPI.verifyOrder).not.toHaveBeenCalled()
+    expect(paymentAPI.verifyOrderPublic).not.toHaveBeenCalled()
+    expect(screen.queryByText('sub2_20260420abcd1234')).not.toBeInTheDocument()
+    expect(localStorage.getItem(PAYMENT_RECOVERY_STORAGE_KEY)).toBe(snapshot)
+    view.unmount()
+  })
+
+  // Legacy verification: authenticated success must not call the public fallback;
+  // auth failure may use a minimal public payload without invented method rows.
+  it('renders the minimal public out_trade_no verification result without payment_type', async () => {
+    vi.mocked(paymentAPI.verifyOrder).mockRejectedValueOnce(new Error('auth required'))
+    vi.mocked(paymentAPI.verifyOrderPublic).mockResolvedValueOnce({ data: {
+      out_trade_no: 'legacy-minimal', status: 'PAID', paid: true,
+    } } as never)
+    const view = mount('/payment/result?out_trade_no=legacy-minimal&trade_status=TRADE_SUCCESS')
+    expect(await screen.findByText('payment.result.success')).toBeInTheDocument()
+    expect(screen.getByText('legacy-minimal')).toBeInTheDocument()
+    expect(screen.queryByText('payment.orders.paymentMethod')).not.toBeInTheDocument()
+    expect(paymentAPI.verifyOrder).toHaveBeenCalledWith('legacy-minimal')
+    expect(paymentAPI.verifyOrderPublic).toHaveBeenCalledWith('legacy-minimal')
+    expect(paymentAPI.getOrder).not.toHaveBeenCalled()
+    expect(refreshUser).not.toHaveBeenCalled()
+    view.unmount()
+  })
+
+  it('prefers authenticated order verification before falling back to public lookup', async () => {
+    vi.mocked(paymentAPI.verifyOrder).mockResolvedValueOnce({ data: orderFactory('COMPLETED') } as never)
+    const view = mount('/payment/result?out_trade_no=auth-verify-123&trade_status=TRADE_SUCCESS')
+    expect(await screen.findByText('payment.result.success')).toBeInTheDocument()
+    expect(paymentAPI.verifyOrder).toHaveBeenCalledWith('auth-verify-123')
+    expect(paymentAPI.verifyOrderPublic).not.toHaveBeenCalled()
+    expect(paymentAPI.getOrder).not.toHaveBeenCalled()
+    await waitFor(() => expect(refreshUser).toHaveBeenCalledTimes(1))
+    view.unmount()
   })
 
   // Requirement: bare out_trade_no values without legacy return markers or a
@@ -241,11 +291,31 @@ describe('PaymentResultView rendering and recovery branches', () => {
   it.each([
     ['CREATED', 'payment.result.processing'],
     ['PROCESSING', 'payment.result.processing'],
+    ['FAILED', 'payment.result.failed'],
     ['REFUNDED', 'payment.result.failed'],
   ])('renders status %s with title %s', async (status, title) => {
     vi.mocked(paymentAPI.resolveOrderPublicByResumeToken).mockResolvedValue({ data: orderFactory(status) } as never)
     const view = mount(`/payment/result?resume_token=r-${status}`)
     expect(await screen.findByText(title)).toBeInTheDocument()
+    view.unmount()
+  })
+
+  // An unverified legacy return renders only return information, never a success
+  // or balance refresh, and must preserve a different checkout's recovery data.
+  it('renders legacy return info and preserves a different checkout recovery snapshot', async () => {
+    const snapshot = JSON.stringify(recoverySnapshotFactory('old'))
+    localStorage.setItem(PAYMENT_RECOVERY_STORAGE_KEY, snapshot)
+    vi.mocked(paymentAPI.verifyOrder).mockRejectedValueOnce(new Error('auth unavailable'))
+    vi.mocked(paymentAPI.verifyOrderPublic).mockRejectedValueOnce(new Error('missing'))
+    const view = mount('/payment/result?out_trade_no=legacy-trade&trade_status=WAIT&money=12.5&type=alipay_direct')
+    expect(await screen.findByText('payment.result.failed')).toBeInTheDocument()
+    expect(screen.getByText('legacy-trade')).toBeInTheDocument()
+    expect(screen.getByText('payment.orders.payAmount')).toBeInTheDocument()
+    expect(screen.getByText('$12.50')).toBeInTheDocument()
+    expect(screen.getByText('payment.methods.alipay')).toBeInTheDocument()
+    expect(paymentAPI.getOrder).not.toHaveBeenCalled()
+    expect(refreshUser).not.toHaveBeenCalled()
+    expect(localStorage.getItem(PAYMENT_RECOVERY_STORAGE_KEY)).toBe(snapshot)
     view.unmount()
   })
 
@@ -271,6 +341,7 @@ describe('PaymentResultView rendering and recovery branches', () => {
     expect(paymentAPI.resolveOrderPublicByResumeToken).toHaveBeenCalledWith('stale-token')
     expect(paymentAPI.verifyOrder).toHaveBeenCalledWith('legacy-trade')
     expect(paymentAPI.verifyOrderPublic).toHaveBeenCalledWith('legacy-trade')
+    expect(paymentAPI.getOrder).not.toHaveBeenCalled()
     expect(screen.getByText('payment.methods.wxpay')).toBeInTheDocument()
     view.unmount()
   })

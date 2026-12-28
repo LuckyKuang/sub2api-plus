@@ -108,8 +108,9 @@ default base URL for password-reset links. Administrators may configure
 `frontend_url_allowlist` in System Settings or via
 `server.frontend_url_allowlist` / `SERVER_FRONTEND_URL_ALLOWLIST`. Each entry
 must be an absolute `http(s)` base URL with a valid host, optional explicit port
-and no userinfo, query, fragment, wildcard or percent-encoding; trailing slashes
-are normalized and duplicates are removed. When the password-reset request's
+and optional base path, but no userinfo, query or fragment. The host cannot
+contain wildcards or percent-encoding; encoded paths are permitted. Trailing
+slashes are normalized and duplicates are removed. When the password-reset request's
 `Origin` header matches an allowlisted base URL's canonical scheme, host and
 port exactly, that base URL is used; otherwise the default frontend URL is used.
 The raw request origin is never reflected into the link. A persisted allowlist

@@ -17,6 +17,18 @@ This file is the durable task ledger. It is synchronized with `frontend-migratio
 - `complete`: all required focused checks and applicable browser evidence passed.
 - `blocked`: record the external dependency, affected evidence and recovery condition; do not count it as complete.
 
+## 2026-12-28 payment-result crosswalk repair
+
+The seven payment-result scenarios previously mapped to the generic PWA test
+did not establish payment parity. Their replacements reference payment component
+assertions for legacy fallback, minimal public results, authenticated verification,
+method aliases, unrelated recovery preservation, failed status and profile-refresh
+failure. Payment rows are semantically re-reviewed against
+[result-page recovery](../PAYMENT.md#result-page-recovery), including fulfillment,
+bounded polling and disposal. New React transient-error regressions are additional
+coverage, not invented Vue equivalents. This focused repair does not certify
+other historical crosswalk mappings, whole-frontend parity or browser acceptance.
+
 ## 2026-12-15 parity review
 
 The [route comparison](route-comparison-20261215.md) tracks visual and

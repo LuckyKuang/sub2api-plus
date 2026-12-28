@@ -369,14 +369,33 @@ User selects amount and payment method
 | Status | Description |
 |--------|-------------|
 | `PENDING` | Waiting for user to complete payment |
-| `PAID` | Payment confirmed, awaiting balance credit |
-| `COMPLETED` | Balance credited successfully |
+| `PAID` | Payment confirmed, awaiting balance or subscription fulfillment |
+| `RECHARGING` | Balance or subscription fulfillment in progress |
+| `COMPLETED` | Balance credited or subscription granted successfully |
 | `EXPIRED` | Timed out without payment |
 | `CANCELLED` | Cancelled by user |
 | `FAILED` | Balance credit failed, admin can retry |
 | `REFUND_REQUESTED` | Refund requested |
 | `REFUNDING` | Refund in progress |
 | `REFUNDED` | Refund completed |
+
+### Result Page Recovery
+
+Both frontends prefer signed resume-token resolution, then the identified
+order, then authenticated legacy trade verification with a public fallback.
+A bare trade number without legacy return markers or matching recovery context
+does not authorize a lookup. Missing optional fields in a public result must
+not invent payment-method or amount rows; method aliases use the shared labels.
+Only a matching checkout's recovery snapshot may be used or cleared.
+
+`PAID` and `RECHARGING` show payment success but continue polling until
+fulfillment finishes. Transient lookup failures retain the last refreshable
+result. Polling is bounded to the initial query plus 15 refreshes, stops on a
+terminal result or unmount, and ignores late responses after unmount. Only
+`COMPLETED` refreshes the applicable store once: balance orders refresh the
+profile, while subscription orders refresh active subscriptions only for
+logged-in users. A failed store refresh must not turn a verified successful
+order into a payment failure.
 
 ### Timeout and Fallback
 
