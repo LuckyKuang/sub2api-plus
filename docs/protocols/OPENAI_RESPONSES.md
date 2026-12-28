@@ -533,6 +533,18 @@ counters.
 Canonical nested usage details take priority by field presence, including an
 explicit zero, before known top-level compatibility aliases are considered.
 
+## Chat compatibility media and signed reasoning
+
+Chat Completions `input_audio` conversion is supported only on the Gemini and
+Antigravity routes and for user-role messages. Supported formats, duplicate-field
+rejection and `invalid_request_error` behavior are documented in
+[Gemini audio input](../providers/GEMINI.md#chat-completions-audio-input).
+Claude Chat bridges use opaque `reasoning.encrypted` / `anthropic-claude-v1`
+`reasoning_details` for signed-thinking replay, not reconstructed visible
+reasoning; see [Claude conversion](../providers/CLAUDE.md#model-mappings-and-protocol-conversion).
+Neither compatibility representation bypasses the original ingress audit or
+changes provider-bound identity selection.
+
 ## Codex Scheduler Quota Windows
 
 OpenAI account scoring reads canonical `codex_5h_*` and `codex_7d_*` usage
@@ -541,8 +553,14 @@ the same Normalize window classification used when writing extras, so `primary`
 is never assumed to be the 7-day window. Reset scoring prefers the canonical
 5-hour reset time and falls back to the session window. Relative
 `reset_after_seconds` is anchored at `codex_usage_updated_at`; a missing sample
-time does not slide the countdown forward on each score. Scheduler weights,
-pause thresholds, and Plus session/quota accounting are unchanged.
+time does not slide the countdown forward on each score. Scheduler weights
+and Plus session/quota accounting are unchanged.
+
+Per-account `auto_pause_5h_disabled` and `auto_pause_7d_disabled` suppress the
+corresponding OpenAI quota auto-pause and platform scheduling-threshold window,
+including account/global threshold overrides. They do not disable the other
+window, automatic credit reset, upstream rate limits, model cooldowns or error
+policies; those may still make an account temporarily unschedulable.
 
 Automatic credit reset is opt-in on the primary OpenAI OAuth account only.
 With `auto_reset_credit_enabled`, the 5h and 7d windows each have a reset

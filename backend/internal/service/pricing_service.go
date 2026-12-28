@@ -1813,12 +1813,6 @@ func normalizeAntigravityClaudeTierAlias(model string) string {
 	return model
 }
 
-// isAntigravityThinkingTierAlias reports whether model is an Antigravity
-// Gemini or Claude thinking-tier alias of a priced base model.
-func isAntigravityThinkingTierAlias(model string) bool {
-	return normalizeGeminiThinkingTierAlias(model) != model || normalizeAntigravityClaudeTierAlias(model) != model
-}
-
 // geminiRoutePriceModel follows the existing Antigravity route mappings
 // and the Helium compatibility ID in the price catalog. No prefix guesses.
 func geminiRoutePriceModel(model string) string {

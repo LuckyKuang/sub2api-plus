@@ -49,6 +49,19 @@ policies and pool-mode retry settings remain authoritative for their paths.
 
 ## Quotas, image permissions and interrupted streams
 
+### Chat Completions audio input
+
+Gemini and Antigravity compatibility routes accept `input_audio` only in user
+message content. A non-empty strict-base64 `data` value and supported `format`
+(`wav`, `mp3`, `ogg`, `flac`, `aac`, `mp4`, `m4a`) become typed audio/file media
+through the Responses bridge; mixed text/media keep their order. Unsupported
+conversion routes or roles, duplicate audio/message/content fields, invalid
+base64 and unsupported formats return `400 invalid_request_error` before
+forwarding. If SSE headers are already committed, the same error is emitted
+as an SSE error payload instead of changing the HTTP status. Binary audio is
+not transcribed for ingress auditing; successfully extracted text siblings
+remain subject to the canonical audit contract.
+
 Vertex service accounts support total, daily and weekly account quota limits.
 Configured limits accumulate through the same billing transaction as API-key
 and Bedrock account limits, stop scheduling when exhausted, and drive threshold
