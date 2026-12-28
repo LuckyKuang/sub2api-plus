@@ -247,10 +247,10 @@ excludes only manifest-reviewed skipped Vue inputs, not product behavior. The
 reviewed crosswalk covers 6,304 non-skipped Vue cases and 7,205 React cases in
 7,707 approved relationships with zero parity errors.
 
-The affiliate workspace now uses a compact two-column layout at 1920px and wider
-in both frontends. Its browser test first verifies that all ten rows fit at
-2560×900, then constrains the table viewport to exercise the real split-header
-and independent scrolling path without overflowing the workspace.
+The affiliate workspace keeps its single-column stacked layout at every width in
+both frontends. Its browser test first verifies that all ten rows fit at
+2560×1205, then resizes to 2560×900 to exercise the real split-header and
+independent scrolling path without overflowing the workspace.
 
 Final React validation in WSL2 Docker passed 597 files / 7,205 tests with V8
 coverage of 89.51% statements, 82.69% branches, 86.41% functions and 92.65%
