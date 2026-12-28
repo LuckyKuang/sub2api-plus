@@ -642,7 +642,7 @@ GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.33-custom.001
 | `v0.2.32+custom.001` | `v0.2.32` | `998890b2d8841464191cea06a297b27d39adb2f6` | published |
 | `v0.2.32+custom.002` | `v0.2.32` | `998890b2d8841464191cea06a297b27d39adb2f6` | published |
 | `v0.2.32+custom.003` | `v0.2.32` | `998890b2d8841464191cea06a297b27d39adb2f6` | published |
-| `v0.2.33+custom.001` | `v0.2.33` | `efc24fdc0bc22376cb0c5652960c4637269155b9` | planned |
+| `v0.2.33+custom.001` | `v0.2.33` | `efc24fdc0bc22376cb0c5652960c4637269155b9` | published |
 
 `v0.2.15+custom.003` records the integrated official main snapshot in the
 Official Commit column. Its tagged official baseline remains
