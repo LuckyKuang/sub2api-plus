@@ -35,6 +35,8 @@ fixes land: the React tree must not retain older vulnerable overrides merely
 because Vue has already upgraded. The i18next 26 runtime uses `initAsync` in
 place of the removed `initImmediate` option; existing runtime-message, locale
 switching, pluralization and fallback cases remain required after upgrades.
+See the [i18next advisory](https://github.com/advisories/GHSA-6jcc-5g8w-32mx)
+and [upstream migration guide](https://www.i18next.com/misc/migration-guide).
 
 ## Frontend commands
 
