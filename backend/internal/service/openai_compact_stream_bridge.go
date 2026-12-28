@@ -57,12 +57,24 @@ func openAICompactClientWantsStream(c *gin.Context) bool {
 // 必须接管一切写回：非 2xx 或不可合成的响应降级为 response.failed 终止事件，
 // 不能再返回 false（否则调用方的 JSON 写回会与已提交的 SSE 流交错）。
 func writeOpenAICompactSSEBridge(c *gin.Context, statusCode int, finalResponse []byte) bool {
-	if c == nil || !openAICompactClientWantsStream(c) {
+	return writeOpenAICompactSSEBridgeWithStream(c, statusCode, finalResponse, false)
+}
+
+func isOpenAISSEStreamCommitted(c *gin.Context) bool {
+	if StopOpenAICompactSSEKeepaliveCommitted(c) {
+		return true
+	}
+	return c != nil && c.Writer != nil && c.Writer.Written() &&
+		strings.HasPrefix(strings.ToLower(c.Writer.Header().Get("Content-Type")), "text/event-stream")
+}
+
+func writeOpenAICompactSSEBridgeWithStream(c *gin.Context, statusCode int, finalResponse []byte, forceStream bool) bool {
+	if c == nil || (!forceStream && !openAICompactClientWantsStream(c)) {
 		return false
 	}
 	// 先停心跳再写回，避免注释行与最终事件交错；停止后经互斥锁与心跳
 	// goroutine 建立 happens-before，可安全接管 ResponseWriter。
-	committed := StopOpenAICompactSSEKeepaliveCommitted(c)
+	committed := isOpenAISSEStreamCommitted(c)
 	if statusCode < 200 || statusCode >= 300 {
 		if committed {
 			writeOpenAICompactSSEFailure(c, statusCode, finalResponse)
@@ -125,6 +137,16 @@ func writeOpenAICompactSSEFailureMessage(c *gin.Context, statusCode int, errType
 		opsErrType = definition.ErrorType
 	}
 	writeOpenAICompactSSEFailurePayload(c, statusCode, opsErrType, publicCode, publicType, message, false)
+}
+
+func writeOpenAICompactSSEFailureWithCode(c *gin.Context, statusCode int, code, message string) {
+	switch strings.ToLower(strings.TrimSpace(code)) {
+	case "":
+		code = "upstream_error"
+	case "server_is_overloaded", "slow_down":
+		code = openAICapacityShedRetryableClientCode
+	}
+	writeOpenAICompactSSEFailurePayload(c, statusCode, "upstream_error", code, "upstream_error", message, false)
 }
 
 func writeOpenAICompactSSERequestScopedFailureEvent(c *gin.Context, statusCode int, opsErrType, code, message string) {

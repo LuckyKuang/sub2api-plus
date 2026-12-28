@@ -73,7 +73,11 @@ metadata against `codex-rs/core/src/client.rs` and
 `codex-rs/http-client/src/openai_endpoints.rs`. See the
 [release source](https://github.com/openai/codex/releases/tag/rust-v0.180.0) and
 [model catalog](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/models-manager/models.json).
-The v0.2.32 selective sync advanced none of the seven selected agent
+The v0.2.33 selective sync advanced none of the seven selected agent
+versions. It excluded the upstream Antigravity `2.42.0` client version and
+Linux transport metadata update, retaining Plus pinned
+`antigravity/hub/2.23.0 linux/amd64`; the selected Codex and other
+official-agent identities are unchanged. The v0.2.32 selective sync advanced none of the seven selected agent
 versions; it added Claude Opus/Sonnet 5.6 model catalog and pricing support
 without changing the selected Codex or other official-agent identities. A
 subsequent manual review advances the Codex baseline to `rust-v0.180.0`. The

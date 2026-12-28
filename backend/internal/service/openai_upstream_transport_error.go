@@ -14,10 +14,6 @@ import (
 	"go.uber.org/zap"
 )
 
-// openAITransportErrorTempUnschedDuration is how long an account is temporarily
-// unscheduled after a durable transport failure (matches tokenRefreshTempUnschedDuration).
-const openAITransportErrorTempUnschedDuration = 10 * time.Minute
-
 // openAITransportFailoverBody is the OpenAI-format error body attached to the
 // failover error for a transport-level failure. Kept identical to the legacy
 // inline 502 body so the client-visible payload is unchanged if failover is
@@ -34,6 +30,18 @@ type openAITransportErrorClass struct {
 	// circuit; only an account without that circuit is temporarily unscheduled.
 	Persistent     bool
 	Classification string
+}
+
+// cooldown keeps short network outages separate from proxy credentials that
+// require operator intervention. Transient errors only fail over the request.
+func (class openAITransportErrorClass) cooldown() time.Duration {
+	if !class.Persistent {
+		return 0
+	}
+	if class.Classification == "proxy_authentication_failed" {
+		return 10 * time.Minute
+	}
+	return 30 * time.Second
 }
 
 // persistentUpstreamTransportErrorMarkers are substrings (matched case-insensitively
@@ -197,7 +205,7 @@ func (s *OpenAIGatewayService) handleOpenAIUpstreamTransportError(ctx context.Co
 	// credentials still affect every attempt through that account.
 	poolReachability := account != nil && account.IsPoolMode() && classification.Classification != "proxy_authentication_failed"
 	if classification.Persistent && !poolReachability && s.shouldTempUnscheduleOpenAITransportAccount(account) {
-		s.tempUnscheduleOpenAITransportError(ctx, account, safeErr)
+		s.tempUnscheduleOpenAITransportError(ctx, account, safeErr, classification.cooldown())
 	}
 
 	return &UpstreamFailoverError{
@@ -235,14 +243,14 @@ func (s *OpenAIGatewayService) shouldTempUnscheduleOpenAITransportAccount(accoun
 //     accountRepo is nil (in-memory only; no persistence).
 //   - "openai.account_temp_unscheduled_transport_failed" — DB write attempted
 //     but returned an error.
-func (s *OpenAIGatewayService) tempUnscheduleOpenAITransportError(ctx context.Context, account *Account, safeErr string) {
+func (s *OpenAIGatewayService) tempUnscheduleOpenAITransportError(ctx context.Context, account *Account, safeErr string, cooldown time.Duration) {
 	if s == nil || account == nil {
 		return
 	}
 	if s.cfg != nil && s.cfg.Gateway.DisableOpenAITransportErrorCooldown {
 		return
 	}
-	until := time.Now().Add(openAITransportErrorTempUnschedDuration)
+	until := time.Now().Add(cooldown)
 	reason := "upstream transport error (proxy/network): " + safeErr
 
 	// Immediate in-memory block so this process skips the account until the

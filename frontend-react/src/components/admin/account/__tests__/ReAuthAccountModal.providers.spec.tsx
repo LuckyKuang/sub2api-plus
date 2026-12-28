@@ -191,7 +191,7 @@ describe('ReAuthAccountModal provider exchanges', () => {
     expect(api.accounts.refreshOpenAIToken).toHaveBeenCalledTimes(2)
   })
 
-  it('exchanges Gemini codes and updates then clears errors on the existing account', async () => {
+  it('exchanges Gemini codes and applies credentials through the merging endpoint', async () => {
     api.gemini.generateAuthUrl.mockResolvedValueOnce({ auth_url: 'https://login.example/authorize?state=gem-state', session_id: 'gemini-session', state: 'gem-state' })
     api.gemini.exchangeCode.mockResolvedValueOnce({ ...tokenInfo, project_id: 'proj-1', oauth_type: 'google_one', tier_id: 'tier-1' })
     const modal = await openModal(account('gemini', { credentials: { oauth_type: 'google_one', tier_id: 'tier-1' } }))
@@ -200,15 +200,20 @@ describe('ReAuthAccountModal provider exchanges', () => {
     await waitFor(() => expect(api.gemini.generateAuthUrl).toHaveBeenCalledWith({ proxy_id: 7, oauth_type: 'google_one', tier_id: 'tier-1' }))
     await waitFor(() => expect(completeButton()).toBeEnabled())
     fireEvent.click(completeButton())
-    await waitFor(() => expect(api.accounts.clearError).toHaveBeenCalledWith(42))
+    await waitFor(() => expect(api.accounts.applyOAuthCredentials).toHaveBeenCalledWith(42, {
+      expected_owner: owner,
+      type: 'oauth',
+      credentials: expect.objectContaining({ access_token: 'access-token', project_id: 'proj-1' }),
+    }))
+    expect(api.accounts.update).not.toHaveBeenCalled()
+    expect(api.accounts.clearError).not.toHaveBeenCalled()
     expect(api.gemini.exchangeCode).toHaveBeenCalledWith({ session_id: 'gemini-session', state: 'gem-state', code: 'gem-code', proxy_id: 7, oauth_type: 'google_one', tier_id: 'tier-1' })
-    expect(api.accounts.update).toHaveBeenCalledWith(42, { type: 'oauth', credentials: expect.objectContaining({ access_token: 'access-token', project_id: 'proj-1' }) })
     expect(api.notices.showSuccess).toHaveBeenCalledWith('admin.accounts.reAuthorizedSuccess')
     expect(modal.onReauthorized).toHaveBeenCalledTimes(1)
 
     api.gemini.generateAuthUrl.mockResolvedValueOnce({ auth_url: 'https://login.example/authorize?state=gem-state-2', session_id: 'gemini-session-2', state: 'gem-state-2' })
     api.gemini.exchangeCode.mockResolvedValueOnce({ access_token: 'new-token' })
-    api.accounts.update.mockRejectedValueOnce({ response: { data: { detail: 'update refused' } } })
+    api.accounts.applyOAuthCredentials.mockRejectedValueOnce({ response: { data: { detail: 'update refused' } } })
     fireEvent.click(screen.getByTestId('flow-generate'))
     await waitFor(() => expect(completeButton()).toBeEnabled())
     fireEvent.click(completeButton())
@@ -225,16 +230,22 @@ describe('ReAuthAccountModal provider exchanges', () => {
     await waitFor(() => expect(api.antigravity.generateAuthUrl).toHaveBeenCalledWith({ proxy_id: 7 }))
     await waitFor(() => expect(completeButton()).toBeEnabled())
     fireEvent.click(completeButton())
-    await waitFor(() => expect(api.accounts.clearError).toHaveBeenCalledWith(42))
+    await waitFor(() => expect(api.accounts.applyOAuthCredentials).toHaveBeenCalledWith(42, {
+      expected_owner: owner,
+      type: 'oauth',
+      credentials: expect.objectContaining({ access_token: 'access-token', project_id: 'ag-proj' }),
+    }))
+    expect(api.accounts.update).not.toHaveBeenCalled()
+    expect(api.accounts.clearError).not.toHaveBeenCalled()
     expect(api.antigravity.exchangeCode).toHaveBeenCalledWith({ session_id: 'ag-session', state: 'flow-ag-state', code: 'ag-code', proxy_id: 7 })
     expect(modal.onReauthorized).toHaveBeenCalledTimes(1)
 
     api.antigravity.refreshAntigravityToken.mockResolvedValueOnce({ ...tokenInfo, refresh_token: '' })
     setFlow({ refreshToken: 'ag-refresh', inputMethod: 'refresh_token' })
     fireEvent.click(screen.getByTestId('flow-refresh'))
-    await waitFor(() => expect(api.accounts.applyOAuthCredentials).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(api.accounts.applyOAuthCredentials).toHaveBeenCalledTimes(2))
     expect(api.antigravity.refreshAntigravityToken).toHaveBeenCalledWith('ag-refresh', 7)
-    expect(api.accounts.applyOAuthCredentials).toHaveBeenCalledWith(42, {
+    expect(api.accounts.applyOAuthCredentials).toHaveBeenLastCalledWith(42, {
       expected_owner: owner,
       type: 'oauth',
       credentials: expect.objectContaining({ access_token: 'access-token', refresh_token: 'ag-refresh' }),
@@ -243,9 +254,25 @@ describe('ReAuthAccountModal provider exchanges', () => {
     api.antigravity.refreshAntigravityToken.mockRejectedValueOnce({ response: { data: { message: 'ag rt failed' } } })
     fireEvent.click(screen.getByTestId('flow-refresh'))
     await waitFor(() => expect(screen.getByTestId('flow-error')).toHaveTextContent('admin.accounts.oauth.antigravity.failedToValidateRT'))
-    expect(api.accounts.applyOAuthCredentials).toHaveBeenCalledTimes(1)
+    expect(api.accounts.applyOAuthCredentials).toHaveBeenCalledTimes(2)
     expect(modal.onReauthorized).toHaveBeenCalledTimes(2)
     expect(api.notices.showError).not.toHaveBeenCalled()
+  })
+
+  it('clears Antigravity identity fields the code exchange did not return', async () => {
+    api.antigravity.generateAuthUrl.mockResolvedValueOnce({ auth_url: 'https://login.example/authorize?state=ag-state', session_id: 'ag-session', state: 'ag-state' })
+    api.antigravity.exchangeCode.mockResolvedValueOnce({ access_token: 'new-access', refresh_token: 'new-refresh' })
+    const modal = await openModal(account('antigravity'))
+    setFlow({ authCode: 'ag-code', oauthState: '' })
+    fireEvent.click(screen.getByTestId('flow-generate'))
+    await waitFor(() => expect(completeButton()).toBeEnabled())
+    fireEvent.click(completeButton())
+    await waitFor(() => expect(api.accounts.applyOAuthCredentials).toHaveBeenCalledWith(42, {
+      expected_owner: owner,
+      type: 'oauth',
+      credentials: expect.objectContaining({ project_id: '', email: '', plan_type: '' }),
+    }))
+    expect(modal.onReauthorized).toHaveBeenCalledTimes(1)
   })
 
   it('exchanges Claude oauth and setup-token codes and updates credentials', async () => {
@@ -354,9 +381,10 @@ describe('ReAuthAccountModal provider exchanges', () => {
     fireEvent.click(screen.getByTestId('flow-generate'))
     await waitFor(() => expect(completeButton()).toBeEnabled())
     api.gemini.exchangeCode.mockResolvedValueOnce(null)
+    const geminiApplyCalls = api.accounts.applyOAuthCredentials.mock.calls.length
     fireEvent.click(completeButton())
     await act(async () => {})
-    expect(api.accounts.update).not.toHaveBeenCalled()
+    expect(api.accounts.applyOAuthCredentials).toHaveBeenCalledTimes(geminiApplyCalls)
     expect(gemini.onReauthorized).not.toHaveBeenCalled()
     expect(gemini.onClose).not.toHaveBeenCalled()
     gemini.unmount()
@@ -429,11 +457,12 @@ describe('ReAuthAccountModal provider exchanges', () => {
     fireEvent.click(screen.getByTestId('flow-generate'))
     await waitFor(() => expect(completeButton()).toBeEnabled())
     api.antigravity.exchangeCode.mockResolvedValueOnce(null)
+    const antigravityApplyCalls = api.accounts.applyOAuthCredentials.mock.calls.length
     fireEvent.click(completeButton())
     await act(async () => {})
-    expect(api.accounts.update).not.toHaveBeenCalled()
+    expect(api.accounts.applyOAuthCredentials).toHaveBeenCalledTimes(antigravityApplyCalls)
     api.antigravity.exchangeCode.mockResolvedValueOnce({ ...tokenInfo, project_id: 'ag-proj' })
-    api.accounts.update.mockRejectedValueOnce({ response: { data: { detail: 'antigravity write refused' } } })
+    api.accounts.applyOAuthCredentials.mockRejectedValueOnce({ response: { data: { detail: 'antigravity write refused' } } })
     fireEvent.click(completeButton())
     await waitFor(() => expect(api.notices.showError).toHaveBeenCalledWith('antigravity write refused'))
     expect(antigravity.onReauthorized).not.toHaveBeenCalled()
@@ -445,10 +474,10 @@ describe('ReAuthAccountModal provider exchanges', () => {
     fireEvent.click(screen.getByTestId('flow-generate'))
     await waitFor(() => expect(completeButton()).toBeEnabled())
     api.gemini.exchangeCode.mockResolvedValue({ ...tokenInfo, project_id: 'proj-1' })
-    api.accounts.update.mockRejectedValueOnce({ response: { data: { detail: 'gemini write refused' } } })
+    api.accounts.applyOAuthCredentials.mockRejectedValueOnce({ response: { data: { detail: 'gemini write refused' } } })
     fireEvent.click(completeButton())
     await waitFor(() => expect(api.notices.showError).toHaveBeenCalledWith('gemini write refused'))
-    api.accounts.update.mockRejectedValueOnce({})
+    api.accounts.applyOAuthCredentials.mockRejectedValueOnce({})
     fireEvent.click(completeButton())
     await waitFor(() => expect(api.notices.showError).toHaveBeenLastCalledWith('admin.accounts.oauth.authFailed'))
     geminiFail.unmount()

@@ -67,9 +67,10 @@ func resolveGrokCacheIdentity(c *gin.Context, body []byte, explicitKey, upstream
 	if apiKeyID <= 0 {
 		return ""
 	}
-	// /responses/compact rejects tool_choice and does not represent a normal
-	// conversation turn. Keep cache identity out of this path.
-	if isOpenAIResponsesCompactPath(c) {
+	// Compact requests (/responses/compact and remote compaction v2) do not
+	// represent a normal conversation turn. Keep cache identity and Free-tier
+	// routing augmentation out of this path.
+	if isGrokCompactRequest(c, body) {
 		return ""
 	}
 
@@ -254,7 +255,7 @@ type grokConversationSnapshot struct {
 func resolveGrokRequestConversation(ctx context.Context, c *gin.Context, account *Account, body []byte, cacheKey string) (grokConversationSnapshot, error) {
 	result := grokConversationSnapshot{}
 	tenant := getAPIKeyIDFromContext(c)
-	if tenant <= 0 || isOpenAIResponsesCompactPath(c) {
+	if tenant <= 0 || isGrokCompactRequest(c, body) {
 		return result, nil
 	}
 	isolate := func(seed string, preserveType bool) (string, error) {

@@ -256,6 +256,23 @@ last-card renewal returning to history, forbidden affiliate transfers,
 Composite import dispatch targets, independent PWA manifest fields and the
 public payment-result route. The crosswalk was remapped and its hashes refreshed.
 
+## 2026-12-27 v0.2.33 synchronization
+
+The dual-SPA trees received the selective v0.2.32 → v0.2.33 upstream delta
+(`998890b2d8841464191cea06a297b27d39adb2f6` →
+`efc24fdc0bc22376cb0c5652960c4637269155b9`) with Vue as the reference and
+React parity updated in the same change. React replication covers numeric
+account-input normalization and placeholder fallback, 8K image usage utilities,
+recharge bonus decimal rounding, frontend URL allowlist settings, Persistent
+reasoning-effort display, OpenAI safety/image safety badge semantics, cache TTL
+override labels, compressed XLSX export and usage error-race handling, PAID/
+RECHARGING payment-result polling and scoped recovery snapshots, Gemini/
+Antigravity reauthorization owner-fenced credential writes, Gemini grounding
+pricing labels, and account usage batch force-isolation. Vue and React
+validation, i18n, typecheck, lint and builds are recorded in the validation
+summary for this source tree; `upstream-frontend-delta.json` and
+`frontend-migration.json` record the per-path mapping.
+
 ## 2026-12-23 v0.2.32 main synchronization
 
 The candidate merged Plus main `2bc463298` (the v0.2.32 line) into the

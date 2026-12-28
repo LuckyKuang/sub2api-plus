@@ -4,6 +4,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"math"
 	"net/http"
@@ -28,6 +29,7 @@ type fableRecoveryRepo struct {
 	clearErr      error
 	currentLimit  map[string]any
 	mutation      *CredentialStateMutation
+	accountClear  bool
 }
 
 func (r *fableRecoveryRepo) ApplyCredentialStateMutation(_ context.Context, _ *Account, mutation CredentialStateMutation) (bool, error) {
@@ -37,6 +39,10 @@ func (r *fableRecoveryRepo) ApplyCredentialStateMutation(_ context.Context, _ *A
 	}
 	r.clearedScopes = append(r.clearedScopes, mutation.ClearModelRateLimitScope)
 	return r.clearErr == nil, r.clearErr
+}
+
+func (r *fableRecoveryRepo) ClearAnthropicOAuthRateLimitIfObserved(_ context.Context, _ int64, _, _ time.Time) (bool, error) {
+	return r.accountClear, nil
 }
 
 func newFableRecoveryAccount(reason string, extraLimits map[string]any) *Account {
@@ -261,4 +267,66 @@ func TestSyncActiveToPassiveClearsExhaustedFableLimit(t *testing.T) {
 		require.Empty(t, repo.clearedScopes, "上游未下发该窗口时不能当成 0")
 		require.True(t, account.isRateLimitActiveForKey(anthropicFableRateLimitKey))
 	})
+}
+
+func anthropicUsageResponse(t *testing.T, raw string) *ClaudeUsageResponse {
+	t.Helper()
+	var response ClaudeUsageResponse
+	require.NoError(t, json.Unmarshal([]byte(raw), &response))
+	return &response
+}
+
+func TestRecoverAnthropicOAuthAccountRateLimitRequiresExplicitRecoveredWindows(t *testing.T) {
+	limitedAt := time.Now().Add(-time.Hour)
+	resetAt := time.Now().Add(24 * time.Hour)
+	account := &Account{
+		ID:               42,
+		Platform:         PlatformAnthropic,
+		Type:             AccountTypeOAuth,
+		RateLimitedAt:    &limitedAt,
+		RateLimitResetAt: &resetAt,
+	}
+	repo := &fableRecoveryRepo{accountClear: true}
+
+	response := anthropicUsageResponse(t, `{"five_hour":{"utilization":0},"seven_day":{"utilization":0}}`)
+	require.True(t, recoverAnthropicOAuthAccountRateLimit(t.Context(), repo, account, response))
+	require.Nil(t, account.RateLimitedAt)
+	require.Nil(t, account.RateLimitResetAt)
+
+	for name, raw := range map[string]string{
+		"missing five hour":          `{"seven_day":{"utilization":0}}`,
+		"missing seven day":          `{"five_hour":{"utilization":0}}`,
+		"null five hour":             `{"five_hour":null,"seven_day":{"utilization":0}}`,
+		"null seven day":             `{"five_hour":{"utilization":0},"seven_day":null}`,
+		"null five hour utilization": `{"five_hour":{"utilization":null},"seven_day":{"utilization":0}}`,
+		"null seven day utilization": `{"five_hour":{"utilization":0},"seven_day":{"utilization":null}}`,
+		"five hour still exhausted":  `{"five_hour":{"utilization":100},"seven_day":{"utilization":0}}`,
+		"seven day still exhausted":  `{"five_hour":{"utilization":0},"seven_day":{"utilization":100}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			limitedAt := time.Now().Add(-time.Hour)
+			resetAt := time.Now().Add(24 * time.Hour)
+			account := &Account{ID: 42, Platform: PlatformAnthropic, Type: AccountTypeOAuth, RateLimitedAt: &limitedAt, RateLimitResetAt: &resetAt}
+			require.False(t, recoverAnthropicOAuthAccountRateLimit(t.Context(), repo, account, anthropicUsageResponse(t, raw)))
+			require.NotNil(t, account.RateLimitResetAt)
+		})
+	}
+}
+
+func TestRecoverAnthropicOAuthAccountRateLimitDoesNotClearNewerGeneration(t *testing.T) {
+	limitedAt := time.Now().Add(-time.Hour)
+	resetAt := time.Now().Add(24 * time.Hour)
+	account := &Account{
+		ID:               42,
+		Platform:         PlatformAnthropic,
+		Type:             AccountTypeOAuth,
+		RateLimitedAt:    &limitedAt,
+		RateLimitResetAt: &resetAt,
+	}
+	repo := &fableRecoveryRepo{accountClear: false}
+
+	require.False(t, recoverAnthropicOAuthAccountRateLimit(t.Context(), repo, account,
+		anthropicUsageResponse(t, `{"five_hour":{"utilization":0},"seven_day":{"utilization":0}}`)))
+	require.NotNil(t, account.RateLimitedAt)
+	require.NotNil(t, account.RateLimitResetAt)
 }

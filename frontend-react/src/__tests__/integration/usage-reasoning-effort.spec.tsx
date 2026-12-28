@@ -88,4 +88,29 @@ describe('usage reasoning effort integration', () => {
     expect(within(cell).getByTestId('usage-model-metadata')).toHaveTextContent('High')
     expect(cell).not.toHaveTextContent('↳')
   })
+
+  it('displays Persistent reasoning effort and downgraded Persistent mapping', async () => {
+    api.query.mockResolvedValue({
+      items: [{ ...userLog, request_id: 'req-user-persistent', model: 'gpt-6.3-astra', reasoning_effort: 'persistent' }],
+      total: 1,
+      pages: 1,
+    })
+    const userView = render(<MemoryRouter><UserUsagePage /></MemoryRouter>)
+    await settle()
+    const userCell = await screen.findByRole('cell', { name: /gpt-6\.3-astra/ })
+    expect(within(userCell).getByTestId('usage-model-metadata')).toHaveTextContent('Persistent')
+    userView.unmount()
+
+    api.adminList.mockResolvedValue({
+      items: [{ ...adminLog, request_id: 'req-admin-persistent-capped', model: 'gpt-6.3-astra', reasoning_effort: 'persistent', upstream_reasoning_effort: 'high' }],
+      total: 1,
+      pages: 1,
+    })
+    render(<MemoryRouter initialEntries={['/admin/usage']}><AdminUsagePage /></MemoryRouter>)
+    await settle()
+    const adminCell = (await screen.findByText('gpt-6.3-astra')).closest('td')!
+    expect(within(adminCell).getByTestId('usage-model-metadata')).toHaveTextContent('Persistent')
+    expect(adminCell).toHaveTextContent('High')
+    expect(adminCell).toHaveTextContent('↳')
+  })
 })

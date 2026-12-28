@@ -11,6 +11,7 @@ import { Pagination, setPersistedPageSize } from '@/components/common/Pagination
 import { EmptyState } from '@/components/common/primitives'
 import { UsageFilters } from '@/components/admin/usage/UsageFilters'
 import { UsageTable, type UsageColumn } from '@/components/admin/usage/UsageTable'
+import { saveAs } from 'file-saver'
 import { useColumnPreferenceKey } from '@/composables/useColumnPreferenceKey'
 import type { AdminUsageLog, AdminUser } from '@/types'
 import { useAppStore } from '@/stores/app'
@@ -264,7 +265,8 @@ export default function UsagePage() {
       setErrTotal(resp.total || 0)
     } catch (error) {
       if (sequence !== errorSeq.current) return
-      console.error('Failed to load admin errors:', error); setErrRows([])
+      console.error('Failed to load admin errors:', error)
+      useAppStore.getState().showError(t('usage.errors.failedToLoad'))
     } finally { if (sequence === errorSeq.current) setErrLoading(false) }
   }, [errPage, errPageSize, errView, filters])
 
@@ -282,11 +284,18 @@ export default function UsagePage() {
     } catch { if (sequence === rankingSeq.current) setRankingRows([]) }
   }, [filters, startDate, endDate])
 
-  const applyFilters = useCallback((nextFilters: AdminUsageQueryParams) => {
+  const applyFilters = useCallback((nextFilters: AdminUsageQueryParams, nextActiveTab: DetailTab = activeTab) => {
     setFilters(nextFilters)
     setPagination(current => ({ ...current, page: 1 }))
     setErrPage(1)
-  }, [])
+    if (nextActiveTab !== 'errors') {
+      // A pending response must not repopulate the hidden tab under new filters.
+      errorSeq.current++
+      setErrLoading(false)
+      setErrRows([])
+      setErrTotal(0)
+    }
+  }, [activeTab])
 
   const refreshData = () => {
     const params = buildListParams(pagination.page, pagination.page_size, false)
@@ -299,14 +308,12 @@ export default function UsagePage() {
   const resetFilters = () => {
     const range = last24HoursRange()
     setStartDate(range.start); setEndDate(range.end)
-    setFilters({ start_date: range.start, end_date: range.end, request_type: undefined, native_compaction_v2: null, billing_type: null, billing_mode: undefined })
-    setPagination(current => ({ ...current, page: 1 }))
+    applyFilters({ start_date: range.start, end_date: range.end, request_type: undefined, native_compaction_v2: null, billing_type: null, billing_mode: undefined })
   }
 
   const onDateRangeChange = (range: { startDate: string; endDate: string; preset: string | null }) => {
     setStartDate(range.startDate); setEndDate(range.endDate)
-    setFilters(current => ({ ...current, start_date: range.startDate, end_date: range.endDate }))
-    setPagination(current => ({ ...current, page: 1 }))
+    applyFilters({ ...filters, start_date: range.startDate, end_date: range.endDate })
   }
 
   useEffect(() => { void loadLogs() }, [loadLogs])
@@ -333,7 +340,11 @@ export default function UsagePage() {
     return () => document.removeEventListener('click', outside)
   }, [showColumnMenu])
 
-  useEffect(() => () => { abortRef.current?.abort(); exportAbortRef.current?.abort() }, [])
+  useEffect(() => () => {
+    errorSeq.current++
+    abortRef.current?.abort()
+    exportAbortRef.current?.abort()
+  }, [])
 
   const toggleColumn = (key: string) => {
     setHiddenColumns(current => {
@@ -394,9 +405,8 @@ export default function UsagePage() {
   }
 
   const handleRankingSelectUser = (userId: number) => {
-    setFilters(current => ({ ...current, user_id: userId }))
-    setPagination(current => ({ ...current, page: 1 }))
     setActiveTab('usage')
+    applyFilters({ ...filters, user_id: userId }, 'usage')
   }
 
   const getRequestTypeLabel = (log: AdminUsageLog) => {
@@ -452,7 +462,19 @@ export default function UsagePage() {
       const ws = XLSX.utils.aoa_to_sheet([headers, ...rows])
       const wb = XLSX.utils.book_new()
       XLSX.utils.book_append_sheet(wb, ws, 'Usage')
-      XLSX.writeFile(wb, `usage_${exportParams.start_date}_to_${exportParams.end_date}.xlsx`)
+      // Use `type: 'buffer'` with ZIP compression so SheetJS returns a Uint8Array
+      // directly in browsers without routing through an intermediate binary string array.
+      const workbookBytes = XLSX.write(wb, {
+        bookType: 'xlsx',
+        type: 'buffer',
+        compression: true
+      })
+      saveAs(
+        new Blob([workbookBytes], {
+          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        }),
+        `usage_${exportParams.start_date}_to_${exportParams.end_date}.xlsx`
+      )
       useAppStore.getState().showSuccess(t('usage.exportSuccess'))
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -513,7 +535,7 @@ export default function UsagePage() {
             modelOptions={modelNameOptions}
             mode={activeTab as 'usage' | 'errors' | 'ranking'}
             errorView={errView}
-            onErrorViewChange={view => { setErrView(view); setErrPage(1) }}
+            onErrorViewChange={view => { if (errView === view) return; setErrView(view); setErrPage(1) }}
             afterReset={activeTab !== 'ranking' ? <div ref={columnRef} className="relative">
               <button data-testid="usage-column-settings" onClick={() => setShowColumnMenu(value => !value)}
                 onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); event.preventDefault(); setShowColumnMenu(false) } }}

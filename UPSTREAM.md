@@ -7,43 +7,44 @@ publication status. Release naming and procedures live in
 ## Integrated Baseline
 
 Plus selectively imports the reviewed
-[v0.2.30](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.30) →
-[v0.2.32](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.32) delta
-(peeled commits `bbdd6de93857a7c3c1a678488f9a963ba4406896`,
-`eb78a3370021d777dba47b3c5774e8165c49eea3` and
-`998890b2d8841464191cea06a297b27d39adb2f6`) on Plus `sync/upstream-v0.2.32`.
-The common ancestor remains v0.2.22, so this is a selective import rather than
-a tag merge: all 70 reviewed non-merge commits are integrated; upstream release
-metadata, sponsor updates, automatic Codex version synchronization, process-level
-blue-green hot reload and the `video_read` relay are excluded/deferred.
+[v0.2.32](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.32) →
+[v0.2.33](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.33) delta
+(peeled commits `998890b2d8841464191cea06a297b27d39adb2f6` and
+`efc24fdc0bc22376cb0c5652960c4637269155b9`) on Plus
+`sync/upstream-v0.2.33`. The common ancestor remains v0.2.22, so this is a
+selective import rather than a tag merge. Upstream release metadata, sponsor and
+README updates, automatic Codex version synchronization, the upstream
+Antigravity `2.42.0` version/transport metadata bump, process-level blue-green
+hot reload and the `video_read` relay are excluded/deferred.
 
-The import advances Kimi, Zhipu and MiniMax model catalogs and fallback prices,
-MiniMax mainland M Plan quota endpoints and `api.minimax.cn` egress allowlists,
-DeepSeek Bailian-hosted temperature clamping, Grok reasoning-item repair,
-Claude Opus/Sonnet 5.6 and Bedrock 5.6 model pricing, OpenAI Responses header
-cache keys, placeholder Responses tool removal, Codex OAuth field handling,
-deterministic SSE client-error classification, Codex OAuth `max_output_tokens`
-preservation with bounded rejected-field retry, revoked-OAuth status fencing and
-channel-aware model catalogs. It also adds SearchApi web search through the
-shared brand-identity HTTP client, System One/TypeSafe `allowed_models`
-decoupling, async image result-TTL configuration and terminal-state idempotency,
-`grok_media` claimed-video billing, usage lookahead lower-bound labels,
-subscription-progress snapshot normalization, simple-mode channel navigation,
-account probe visible-text validation and Claude OAuth third-party marker
-filtering.
+The import covers all seven provider families: OpenAI/Codex first-output switch
+budget configuration, opt-in trusted-host `request_filtered` failover, per-user
+Alpha Search admission, Chat/Responses pre-output stream read failover,
+keepalive-aware failover, account-bound history retry, filtered-model sticky
+preservation, usage-limit 429 classification and WS HTTP-bridge compaction
+replay fencing; Grok compact v2 conversation/header handling and versioned
+compatible-endpoint detection; DeepSeek omitted-effort defaults and audio/reasoning
+conversion; Kimi/MiniMax/StepFun/Zhipu shared compatible-protocol refusal,
+reasoning-details and audio conversion plus channel-monitor/account usage
+stability. Gemini/Antigravity receive grounding-query metering and pricing,
+tool-schema ARRAY `items`, offline token pricing, thought signatures, gzip
+request handling, cumulative streaming usage and function-call ID completion.
 
-Risk-control and Claude Safeguard changes are adapted onto Plus canonical
-protocol extraction, ingress-audit ordering and prompt-evidence rules; upstream
-parallel audit extraction is not imported. Gemini Interactions API, Nano Banana 3
-and 8K image pricing are included with new migration
-`328_group_image_price_8k.sql` (renumbered from upstream 253), regenerated Ent
-code and the frozen-price accounting contract. Plus retains its canonical ingress
-audit before side effects, credential-owner identity and sticky-session rollback
-semantics, frozen prices, strict proxies, session isolation, upstream JSON/SSE
-contracts and release tooling. Plus keeps its manually pinned Codex baseline,
-manually advanced to `rust-v0.180.0` after this import, and excludes upstream
-automatic Codex version synchronization. Deferred upstream clusters remain: process-level blue-green hot
-reload and `video_read` relay.
+Cross-cutting changes add frontend URL allowlists for password-reset links,
+unified upstream safety-rejection violation counting (including OpenAI
+structured refusals, with `image_safety` always log-only), exact-decimal payment
+rounding and PAID/RECHARGING fulfillment polling, scoped checkout recovery
+snapshots, compressed XLSX export, cache TTL override badge correction,
+configurable numeric account inputs, Persistent reasoning-effort display and the
+8K image-usage constraint in new migration
+`330_allow_8k_image_usage.sql` (renumbered from upstream 254). Risk-control and
+audit behavior remains adapted onto Plus canonical ingress extraction, audit
+ordering, public OpenAI error catalog, strict user admission, tenant-scoped
+sticky hashing, credential-owner fences and the pinned Antigravity
+`antigravity/hub/2.23.0 linux/amd64` outbound identity. Deferred upstream
+clusters remain: process-level blue-green hot reload and the `video_read` relay.
+
+## Previous v0.2.32 baseline
 
 ## Previous v0.2.30 baseline
 

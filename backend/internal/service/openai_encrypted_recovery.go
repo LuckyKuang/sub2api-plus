@@ -96,7 +96,7 @@ func openAIEncryptedStreamRecoverySignal(payload []byte, allowed []bool) error {
 
 func (s *OpenAIGatewayService) recordOpenAIEncryptedRecovery(c *gin.Context, account *Account, resp *http.Response, entryBody []byte, passthrough bool) {
 	if digests := collectOpenAIEncryptedContentDigestsRaw(entryBody); len(digests) > 0 {
-		s.markOpenAIWSInvalidEncryptedContentLineage(getOpenAIGroupIDFromContext(c), s.openAIWSLineageSessionHashFromContext(c, entryBody), digests)
+		s.markOpenAIWSInvalidEncryptedContentLineageForAccount(getOpenAIGroupIDFromContext(c), s.openAIWSLineageSessionHashFromContext(c, entryBody), getAPIKeyIDFromContext(c), account.ID, digests, false)
 	}
 	event := OpsUpstreamErrorEvent{
 		ProxyID: opsUpstreamProxyID(account), ProxyName: opsUpstreamProxyName(account),

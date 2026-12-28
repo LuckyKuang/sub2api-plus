@@ -3,6 +3,8 @@
 package antigravity
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -55,6 +57,9 @@ func TestNewAPIRequestWithURL_普通请求(t *testing.T) {
 	if ua := req.Header.Get("User-Agent"); ua != GetUserAgent() {
 		t.Errorf("User-Agent 不匹配: got %s, want %s", ua, GetUserAgent())
 	}
+	if got := req.Header.Get("Content-Encoding"); got != "" {
+		t.Errorf("普通请求不应压缩: got %s", got)
+	}
 }
 
 func TestNewAPIRequestWithURL_流式请求(t *testing.T) {
@@ -73,6 +78,32 @@ func TestNewAPIRequestWithURL_流式请求(t *testing.T) {
 	if req.URL.String() != expectedURL {
 		t.Errorf("URL 不匹配: got %s, want %s", req.URL.String(), expectedURL)
 	}
+	if got := req.Header.Get("Content-Encoding"); got != "gzip" {
+		t.Fatalf("流式请求 Content-Encoding 不匹配: got %s, want gzip", got)
+	}
+	reader, err := gzip.NewReader(bytes.NewReader(mustReadRequestBody(t, req)))
+	if err != nil {
+		t.Fatalf("读取 gzip 请求体失败: %v", err)
+	}
+	decompressed, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatalf("解压请求体失败: %v", err)
+	}
+	if err := reader.Close(); err != nil {
+		t.Fatalf("关闭 gzip reader 失败: %v", err)
+	}
+	if string(decompressed) != string(body) {
+		t.Fatalf("解压后的请求体不匹配: got %s, want %s", decompressed, body)
+	}
+}
+
+func mustReadRequestBody(t *testing.T, req *http.Request) []byte {
+	t.Helper()
+	data, err := io.ReadAll(req.Body)
+	if err != nil {
+		t.Fatalf("读取请求体失败: %v", err)
+	}
+	return data
 }
 
 func TestNewAPIRequestWithURL_空Body(t *testing.T) {

@@ -21,6 +21,27 @@ import (
 	"go.uber.org/zap"
 )
 
+// resolveAnthropicResponsesModel returns the upstream model that a Responses
+// request for requestedModel is sent to on this account.
+func resolveAnthropicResponsesModel(account *Account, requestedModel string) string {
+	mappedModel := requestedModel
+	if account.Type == AccountTypeAPIKey || account.Type == AccountTypeServiceAccount {
+		mappedModel = account.GetMappedModel(requestedModel)
+	}
+	if mappedModel == requestedModel && account.Platform == PlatformAnthropic && account.Type == AccountTypeServiceAccount {
+		normalized := normalizeVertexAnthropicModelID(claude.NormalizeModelID(requestedModel))
+		if normalized != requestedModel {
+			mappedModel = normalized
+		}
+	} else if mappedModel == requestedModel && account.Platform == PlatformAnthropic && account.Type != AccountTypeAPIKey {
+		normalized := claude.NormalizeModelID(requestedModel)
+		if normalized != requestedModel {
+			mappedModel = normalized
+		}
+	}
+	return mappedModel
+}
+
 // ForwardAsResponses accepts an OpenAI Responses API request body, converts it
 // to Anthropic Messages format, forwards to the Anthropic upstream, and converts
 // the response back to Responses format. This enables OpenAI Responses API
@@ -53,7 +74,9 @@ func (s *GatewayService) ForwardAsResponses(
 		return nil, err
 	}
 
-	normalizedBody, normalized, err := normalizeOpenAIResponsesLegacyIngressWithConfig(s.cfg, body)
+	// Legacy messages need the final upstream model to decide which history to keep.
+	ingressModel := resolveAnthropicResponsesModel(account, gjson.GetBytes(body, "model").String())
+	normalizedBody, normalized, err := normalizeOpenAIResponsesLegacyIngressForUpstream(s.cfg, body, ingressModel)
 	if err != nil {
 		return nil, err
 	}
@@ -75,25 +98,9 @@ func (s *GatewayService) ForwardAsResponses(
 	originalModel := responsesReq.Model
 	clientStream := responsesReq.Stream
 
-	// 4. Model mapping
-	mappedModel := originalModel
-	if account.Type == AccountTypeAPIKey || account.Type == AccountTypeServiceAccount {
-		mappedModel = account.GetMappedModel(originalModel)
-	}
-	if mappedModel == originalModel && account.Platform == PlatformAnthropic && account.Type == AccountTypeServiceAccount {
-		normalized := normalizeVertexAnthropicModelID(claude.NormalizeModelID(originalModel))
-		if normalized != originalModel {
-			mappedModel = normalized
-		}
-	} else if mappedModel == originalModel && account.Platform == PlatformAnthropic && account.Type != AccountTypeAPIKey {
-		normalized := claude.NormalizeModelID(originalModel)
-		if normalized != originalModel {
-			mappedModel = normalized
-		}
-	}
-	// Claude 5.5 校验跑在映射后的上游模型上；随后把映射模型写回 responsesReq 并
-	// 转换，使 Responses → Anthropic 的协议选择（signed thinking / 工具集 beta）
-	// 看到的是最终上游模型。Plus 的账号模型映射与归一化逻辑保持不变。
+	// 3. Convert Responses → Anthropic
+	// Resolve the final upstream model before model-specific conversion.
+	mappedModel := resolveAnthropicResponsesModel(account, originalModel)
 	if err := validateClaude55Request(body, mappedModel); err != nil {
 		writeResponsesError(c, http.StatusBadRequest, "invalid_request_error", err.Error())
 		return nil, err
@@ -361,15 +368,29 @@ func liftResponsesAdditionalTools(requestBody map[string]any) (bool, error) {
 // ExtractResponsesReasoningEffortFromBody reads Responses API reasoning.effort
 // and normalizes it for usage logging.
 func ExtractResponsesReasoningEffortFromBody(body []byte, modelCandidates ...string) *string {
-	raw := strings.TrimSpace(gjson.GetBytes(body, "reasoning.effort").String())
-	if raw == "" {
-		return nil
-	}
 	model := firstNonEmpty(modelCandidates...)
 	if model == "" {
 		model = strings.TrimSpace(gjson.GetBytes(body, "model").String())
 	}
-	normalized := normalizeOpenAIReasoningEffortForModel(raw, model)
+	if _, inputEffort := latestResponsesInputEffort(body, recognizedResponsesEffort(model)); inputEffort != "" {
+		normalized := normalizeOpenAIUsageReasoningEffort(inputEffort, model)
+		if normalized == "" {
+			return nil
+		}
+		return &normalized
+	}
+	if hasGPT63ModelCandidate(model) && hasResponsesExperimentalPersistent(body) {
+		value := ReasoningEffortPersistent
+		return &value
+	}
+	raw := strings.TrimSpace(gjson.GetBytes(body, "reasoning.effort").String())
+	if raw == "" {
+		raw = strings.TrimSpace(gjson.GetBytes(body, "reasoning_effort").String())
+	}
+	if raw == "" {
+		return nil
+	}
+	normalized := normalizeOpenAIUsageReasoningEffort(raw, model)
 	if normalized == "" {
 		return nil
 	}
@@ -842,6 +863,9 @@ func (s *GatewayService) handleResponsesStreamingResponse(
 		processEvent(&event)
 	}
 
+	if stream.upstreamErrPayload != "" {
+		MarkClaudeSafeguardError(c, "", http.StatusOK, []byte(stream.upstreamErrPayload), &usage)
+	}
 	return finalizeStream()
 }
 

@@ -510,7 +510,7 @@ describe('RiskControlPage remaining records and audit-test branches', () => {
     expect(screen.getByText('admin.riskControl.action.error')).toBeInTheDocument()
     expect(screen.getByText('admin.riskControl.action.claudeSafeguard')).toHaveClass('bg-red-100/[0.15]')
     expect(screen.getByText('admin.riskControl.action.imageSafety')).toHaveClass('bg-pink-100/[0.15]')
-    expect(screen.getByText('admin.riskControl.action.openaiSafety')).toHaveClass('bg-pink-100/[0.15]')
+    expect(screen.getByText('admin.riskControl.action.openaiSafety')).toHaveClass('bg-red-100/[0.15]')
     expect(screen.getAllByText(/admin\.riskControl\.emailSent/).length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText(/admin\.riskControl\.autoBanned/).length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('admin.riskControl.violationNotCounted')).toBeInTheDocument()

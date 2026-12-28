@@ -464,3 +464,12 @@ backfill. It accepts SQL NULL or a `native/gateway_send` object, matching the
 `usage_logs.outbound_metadata` whitelist. The snapshot is written only when the
 final batch creation request is dispatched and is copied into settlement usage
 rows; legacy jobs and auxiliary upload/status requests keep NULL.
+
+### 8K image usage constraint (330)
+
+`330_allow_8k_image_usage.sql` (renumbered from upstream `254`) replaces the
+`usage_logs_image_billing_size_check` constraint so `image_size` accepts `8K`
+alongside `1K`, `2K`, `4K` and `mixed`, while preserving the existing video
+exemptions. The constraint is added `NOT VALID`; existing rows are not rewritten
+and new writes are validated. Apply it with the 8K pricing release before
+recording 8K image usage.

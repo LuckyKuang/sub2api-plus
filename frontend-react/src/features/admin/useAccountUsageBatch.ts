@@ -54,28 +54,34 @@ export function useAccountUsageBatch(rows: Account[], failureMessage: string) {
     const batch = [...pending.current]
     pending.current.clear()
     if (!batch.length || !writableScope()) return
-    let result: BatchAccountUsageResponse | null
-    try {
-      result = await accountsAPI.getBatchUsage(batch.map(([id]) => id), batch.some(([, req]) => req.force))
-    } catch {
-      result = null
-    }
-    if (!writableScope()) return
-    const current = batch.filter(([id, req]) => latest.current.get(id) === req)
-    if (!current.length) return
-    for (const [id] of current) latest.current.delete(id)
-    const time = Date.now()
-    setSnapshots(prev => {
-      const next = { ...prev }
-      for (const [id, { key }] of current) {
-        // Transport failure leaves the last matching reading visible. It
-        // must remain eligible for retry, even within the usual cache TTL.
-        next[id] = result
-          ? { key, time, data: result.usage?.[id], error: result.errors?.[id] }
-          : { key, time: 0, data: prev[id]?.key === key ? prev[id].data : undefined, error: failureMessage }
+    const groups = [
+      batch.filter(([, req]) => !req.force),
+      batch.filter(([, req]) => req.force),
+    ].filter(group => group.length > 0)
+    await Promise.all(groups.map(async group => {
+      let result: BatchAccountUsageResponse | null
+      try {
+        result = await accountsAPI.getBatchUsage(group.map(([id]) => id), group[0][1].force)
+      } catch {
+        result = null
       }
-      return next
-    })
+      if (!writableScope()) return
+      const current = group.filter(([id, req]) => latest.current.get(id) === req)
+      if (!current.length) return
+      for (const [id] of current) latest.current.delete(id)
+      const time = Date.now()
+      setSnapshots(prev => {
+        const next = { ...prev }
+        for (const [id, { key }] of current) {
+          // Transport failure leaves the last matching reading visible. It
+          // must remain eligible for retry, even within the usual cache TTL.
+          next[id] = result
+            ? { key, time, data: result.usage?.[id], error: result.errors?.[id] }
+            : { key, time: 0, data: prev[id]?.key === key ? prev[id].data : undefined, error: failureMessage }
+        }
+        return next
+      })
+    }))
   }
 
   function queue(account: Account, options?: { force?: boolean }) {
@@ -83,7 +89,7 @@ export function useAccountUsageBatch(rows: Account[], failureMessage: string) {
     const id = account.id
     const key = usageKey(account)
     const cached = snapshots[id]
-    if (!options?.force && cached?.key === key && cached.data && !cached.loading && !cached.error && Date.now() - cached.time < cacheAge) return
+    if (!options?.force && !pending.current.get(id)?.force && cached?.key === key && cached.data && !cached.loading && !cached.error && Date.now() - cached.time < cacheAge) return
     const req = { key, force: !!options?.force || !!pending.current.get(id)?.force }
     pending.current.set(id, req)
     latest.current.set(id, req)

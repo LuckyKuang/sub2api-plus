@@ -1060,10 +1060,8 @@ func resolveOpenAIErrorSchedulingModel(billingModel, upstreamModel string) strin
 }
 
 func (s *OpenAIGatewayService) selectAccountForModelWithExclusions(ctx context.Context, groupID *int64, platform string, sessionHash string, requestedModel string, excludedIDs map[int64]struct{}, requireCompact bool, stickyAccountID int64, requiredCapability OpenAIEndpointCapability, preferLowUpstreamRate bool) (*Account, error) {
-	account, stickyHit, err := s.selectAccountForModelWithExclusionsStickyHit(ctx, groupID, platform, sessionHash, requestedModel, excludedIDs, requireCompact, stickyAccountID, requiredCapability, preferLowUpstreamRate)
-	if err == nil && stickyHit {
-		_ = s.refreshStickySessionTTL(ctx, groupID, sessionHash, openaiStickySessionTTL)
-	} else if err == nil {
+	account, stickyHit, preserveSticky, err := s.selectAccountForModelWithExclusionsStickyHit(ctx, groupID, platform, sessionHash, requestedModel, excludedIDs, requireCompact, stickyAccountID, requiredCapability, "", preferLowUpstreamRate, OpenAIUpstreamTransportAny)
+	if err == nil && !stickyHit && !preserveSticky {
 		if err = s.bindLegacyStickyCandidate(ctx, groupID, sessionHash, account, OpenAIUpstreamTransportAny); err != nil {
 			return nil, err
 		}
@@ -1071,36 +1069,37 @@ func (s *OpenAIGatewayService) selectAccountForModelWithExclusions(ctx context.C
 	return account, err
 }
 
-// selectAccountForModelWithExclusionsStickyHit 与 selectAccountForModelWithExclusions 相同，
-// 另返回账号是否来自粘性会话命中。
-func (s *OpenAIGatewayService) selectAccountForModelWithExclusionsStickyHit(ctx context.Context, groupID *int64, platform string, sessionHash string, requestedModel string, excludedIDs map[int64]struct{}, requireCompact bool, stickyAccountID int64, requiredCapability OpenAIEndpointCapability, preferLowUpstreamRate bool) (*Account, bool, error) {
+// selectAccountForModelWithExclusionsStickyHit 返回候选账号、粘性命中状态与粘性保留标记。
+// 由调用方根据最终的账号快照决定是否建立新绑定。
+func (s *OpenAIGatewayService) selectAccountForModelWithExclusionsStickyHit(ctx context.Context, groupID *int64, platform string, sessionHash string, requestedModel string, excludedIDs map[int64]struct{}, requireCompact bool, stickyAccountID int64, requiredCapability OpenAIEndpointCapability, requiredImageCapability OpenAIImagesCapability, preferLowUpstreamRate bool, requiredTransport OpenAIUpstreamTransport) (*Account, bool, bool, error) {
 	if !openAISessionRouteApplies(OpenAIAccountScheduleRequest{Platform: platform, RequiredCapability: requiredCapability, RequireCompact: requireCompact}) {
 		ctx = WithoutOpenAISessionRoute(ctx)
 	}
 	platform = NormalizeOpenAICompatiblePlatform(platform)
 	if sessionHash != "" && platform == PlatformOpenAI {
 		if _, err := s.getStickySessionAccountID(ctx, groupID, sessionHash); errors.Is(err, ErrOpenAISessionRouteStoreUnavailable) {
-			return nil, false, err
+			return nil, false, false, err
 		}
 	}
 	if s.checkChannelPricingRestriction(ctx, groupID, requestedModel) {
 		slog.Warn("channel pricing restriction blocked request",
 			"group_id", derefGroupID(groupID),
 			"model", requestedModel)
-		return nil, false, noAvailableOpenAIChannelPricingError(requestedModel)
+		return nil, false, false, noAvailableOpenAIChannelPricingError(requestedModel)
 	}
 
 	// 1. 尝试粘性会话命中
 	// Try sticky session hit
-	if account := s.tryStickySessionHit(ctx, groupID, platform, sessionHash, requestedModel, excludedIDs, requireCompact, stickyAccountID, requiredCapability); account != nil {
-		return account, true, nil
+	account, preserveSticky := s.tryStickySessionHit(ctx, groupID, platform, sessionHash, requestedModel, excludedIDs, requireCompact, stickyAccountID, requiredCapability, requiredImageCapability, requiredTransport)
+	if account != nil {
+		return account, true, false, nil
 	}
 
 	// 2. 获取可调度的 OpenAI 账号
 	// Get schedulable OpenAI accounts
 	accounts, err := s.listSchedulableAccounts(ctx, groupID, platform)
 	if err != nil {
-		return nil, false, fmt.Errorf("query accounts failed: %w", err)
+		return nil, false, false, fmt.Errorf("query accounts failed: %w", err)
 	}
 
 	// 3. 按优先级 + LRU 选择最佳账号
@@ -1108,15 +1107,15 @@ func (s *OpenAIGatewayService) selectAccountForModelWithExclusionsStickyHit(ctx 
 	selected, compactBlocked, filterStats := s.selectBestAccount(ctx, groupID, platform, accounts, requestedModel, excludedIDs, requireCompact, requiredCapability, preferLowUpstreamRate)
 
 	if selected == nil {
-		return nil, false, noAvailableOpenAISelectionErrorWithStats(requestedModel, compactBlocked, filterStats, "")
+		return nil, false, false, noAvailableOpenAISelectionErrorWithStats(requestedModel, compactBlocked, filterStats, "")
 	}
 
 	hydrated, err := s.schedulerSnapshot.hydrateSelectedAccount(ctx, groupID, selected)
 	if err != nil {
-		return nil, false, err
+		return nil, false, false, err
 	}
 
-	return hydrated, false, nil
+	return hydrated, false, preserveSticky, nil
 }
 
 // bindLegacyStickyCandidate publishes only a final transport-eligible account.
@@ -1128,14 +1127,49 @@ func (s *OpenAIGatewayService) bindLegacyStickyCandidate(ctx context.Context, gr
 	return s.bindOpenAIStickySessionAccount(ctx, groupID, sessionHash, account, openaiStickySessionTTL)
 }
 
+// shouldPreserveStickyOnUnsupportedModel 判断粘性账号在去掉 requestedModel 过滤后是否仍健康且符合本组要求，
+// 仅因不支持本次模型而被跳过时保留原绑定；组合账号池沿用原有的跨平台切模型改绑逻辑。
+func (s *OpenAIGatewayService) shouldPreserveStickyOnUnsupportedModel(
+	ctx context.Context,
+	account *Account,
+	groupID *int64,
+	platform string,
+	requestedModel string,
+	requireCompact bool,
+	requiredCapability OpenAIEndpointCapability,
+	requiredImageCapability OpenAIImagesCapability,
+	requiredTransport OpenAIUpstreamTransport,
+) bool {
+	if account == nil || requestedModel == "" || openAICompositePoolActive(ctx) {
+		return false
+	}
+	latest := s.recheckSelectedOpenAIAccountFromDB(ctx, account, groupID, platform, "", requireCompact, requiredCapability)
+	if latest == nil || !s.openAIAccountMatchesSchedulingGroup(latest, groupID) {
+		return false
+	}
+	if !latest.SupportsOpenAIImageCapability(requiredImageCapability) {
+		return false
+	}
+	if shouldClearStickySession(latest, requestedModel) || s.isOpenAIAccountRequestRuntimeBlocked(latest, "") {
+		return false
+	}
+	if latest.IsGrok() && len(s.filterGrokFreeQuotaAccountsForOpenAI(ctx, []Account{*latest})) == 0 {
+		return false
+	}
+	if !s.isOpenAIAccountTransportCompatible(latest, requiredTransport) {
+		return false
+	}
+	return !openAISchedulingModelSupported(ctx, latest, requestedModel, requireCompact)
+}
+
 // tryStickySessionHit 尝试从粘性会话获取账号。
 // 如果命中且账号可用则返回账号；如果账号不可用则清理会话并返回 nil。
 //
 // tryStickySessionHit attempts to get account from sticky session.
 // Returns account if hit and usable; clears session and returns nil if account is unavailable.
-func (s *OpenAIGatewayService) tryStickySessionHit(ctx context.Context, groupID *int64, platform string, sessionHash, requestedModel string, excludedIDs map[int64]struct{}, requireCompact bool, stickyAccountID int64, requiredCapability OpenAIEndpointCapability) *Account {
+func (s *OpenAIGatewayService) tryStickySessionHit(ctx context.Context, groupID *int64, platform string, sessionHash, requestedModel string, excludedIDs map[int64]struct{}, requireCompact bool, stickyAccountID int64, requiredCapability OpenAIEndpointCapability, requiredImageCapability OpenAIImagesCapability, requiredTransport OpenAIUpstreamTransport) (*Account, bool) {
 	if sessionHash == "" {
-		return nil
+		return nil, false
 	}
 	platform = NormalizeOpenAICompatiblePlatform(platform)
 
@@ -1144,12 +1178,12 @@ func (s *OpenAIGatewayService) tryStickySessionHit(ctx context.Context, groupID 
 		var err error
 		accountID, err = s.getStickySessionAccountID(ctx, groupID, sessionHash)
 		if err != nil || accountID <= 0 {
-			return nil
+			return nil, false
 		}
 	}
 
 	if _, excluded := excludedIDs[accountID]; excluded {
-		return nil
+		return nil, false
 	}
 	ctx = withOpenAIImageSizeStickyAccount(ctx, accountID)
 
@@ -1157,25 +1191,30 @@ func (s *OpenAIGatewayService) tryStickySessionHit(ctx context.Context, groupID 
 	// (nil, nil) 合法（snapshot miss / 调度阈值暂停 / grok 额度耗尽）：
 	// 跳过 sticky 尝试、保留绑定，回落正常选号。
 	if err != nil || account == nil {
-		return nil
+		return nil, false
 	}
 	// composite pool denied 平台：sticky 账号只是暂时排除——不 delete（绑定保留），
 	// 不进入下方任何会清绑定的分支，直接回落其它候选。
 	if compositePoolPlatformDenied(ctx, account.Platform) {
-		return nil
+		return nil, false
 	}
 
 	// 检查账号是否需要清理粘性会话
 	// Check if sticky session should be cleared
 	if shouldClearStickySession(account, requestedModel) {
 		_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
-		return nil
+		return nil, false
 	}
 
 	// 验证账号是否可用于当前请求
 	// Verify account is usable for current request
-	if !isOpenAICompatibleAccountEligibleForRequest(ctx, account, platform, requestedModel, false, requiredCapability) {
-		return nil
+	if reason := openAICompatibleAccountEligibilityFailureReason(ctx, account, platform, requestedModel, false, requiredCapability); reason != "" {
+		if reason == "model_not_supported" && s.shouldPreserveStickyOnUnsupportedModel(
+			ctx, account, groupID, platform, requestedModel, requireCompact, requiredCapability, requiredImageCapability, requiredTransport,
+		) {
+			return nil, true
+		}
+		return nil, false
 	}
 	quotaOwner := account
 	if !parentHealthyForShadow(account, func(id int64) *Account {
@@ -1183,28 +1222,37 @@ func (s *OpenAIGatewayService) tryStickySessionHit(ctx context.Context, groupID 
 		return quotaOwner
 	}) {
 		_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
-		return nil
+		return nil, false
 	}
 	if paused, _ := shouldAutoPauseOpenAIAccountByQuota(ctx, account, quotaOwner); paused {
-		return nil
+		return nil, false
 	}
 	if s.isOpenAIAccountRequestRuntimeBlocked(account, requestedModel) {
 		_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
-		return nil
+		return nil, false
 	}
-	account = s.recheckSelectedOpenAIAccountFromDB(ctx, account, groupID, platform, requestedModel, requireCompact, requiredCapability)
-	if account == nil || !s.openAIAccountMatchesSchedulingGroup(account, groupID) {
+	origAccount := account
+	account = s.recheckSelectedOpenAIAccountFromDB(ctx, origAccount, groupID, platform, requestedModel, requireCompact, requiredCapability)
+	if account == nil {
+		if s.shouldPreserveStickyOnUnsupportedModel(
+			ctx, origAccount, groupID, platform, requestedModel, requireCompact, requiredCapability, requiredImageCapability, requiredTransport,
+		) {
+			return nil, true
+		}
 		_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
-		return nil
+		return nil, false
+	}
+	if !s.openAIAccountMatchesSchedulingGroup(account, groupID) {
+		_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
+		return nil, false
 	}
 	if groupID != nil && s.needsUpstreamChannelRestrictionCheck(ctx, groupID) &&
 		s.isUpstreamModelRestrictedByChannel(ctx, *groupID, account, requestedModel, requireCompact) {
 		_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
-		return nil
+		return nil, false
 	}
 
-	// The caller refreshes TTL only after the final transport check.
-	return account
+	return account, false
 }
 
 // selectBestAccount 从候选账号中选择最佳账号（优先级 + LRU）。
@@ -1336,13 +1384,13 @@ func (s *OpenAIGatewayService) SelectAccountWithLoadAwareness(ctx context.Contex
 	selection, _, err := s.selectAccountWithCanonicalRoute(ctx, OpenAIAccountScheduleRequest{
 		GroupID: groupID, Platform: PlatformOpenAI, SessionHash: sessionHash, RequestedModel: requestedModel, ExcludedIDs: excludedIDs,
 	}, func(candidateCtx context.Context, candidateSession string, excluded map[int64]struct{}) (*AccountSelectionResult, OpenAIAccountScheduleDecision, error) {
-		result, selectErr := s.selectAccountWithLoadAwareness(candidateCtx, groupID, PlatformOpenAI, candidateSession, requestedModel, excluded, false, "", true, OpenAIUpstreamTransportAny)
+		result, selectErr := s.selectAccountWithLoadAwareness(candidateCtx, groupID, PlatformOpenAI, candidateSession, requestedModel, excluded, false, "", "", true, OpenAIUpstreamTransportAny)
 		return result, OpenAIAccountScheduleDecision{}, selectErr
 	})
 	return selection, err
 }
 
-func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Context, groupID *int64, platform string, sessionHash string, requestedModel string, excludedIDs map[int64]struct{}, requireCompact bool, requiredCapability OpenAIEndpointCapability, useUpstreamTokenCost bool, requiredTransport OpenAIUpstreamTransport) (*AccountSelectionResult, error) {
+func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Context, groupID *int64, platform string, sessionHash string, requestedModel string, excludedIDs map[int64]struct{}, requireCompact bool, requiredCapability OpenAIEndpointCapability, requiredImageCapability OpenAIImagesCapability, useUpstreamTokenCost bool, requiredTransport OpenAIUpstreamTransport) (*AccountSelectionResult, error) {
 	if !openAISessionRouteApplies(OpenAIAccountScheduleRequest{Platform: platform, RequiredCapability: requiredCapability, RequireCompact: requireCompact}) {
 		ctx = WithoutOpenAISessionRoute(ctx)
 	}
@@ -1366,13 +1414,13 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 	ctx = withOpenAIImageSizeStickyAccount(ctx, stickyAccountID)
 	if s.concurrencyService == nil || !cfg.LoadBatchEnabled {
 		selectionExcluded := cloneExcludedAccountIDs(excludedIDs)
-		account, stickyHit, err := s.selectAccountForModelWithExclusionsStickyHit(ctx, groupID, platform, sessionHash, requestedModel, selectionExcluded, requireCompact, stickyAccountID, requiredCapability, preferLowUpstreamRate)
+		account, stickyHit, preserveSticky, err := s.selectAccountForModelWithExclusionsStickyHit(ctx, groupID, platform, sessionHash, requestedModel, selectionExcluded, requireCompact, stickyAccountID, requiredCapability, requiredImageCapability, preferLowUpstreamRate, requiredTransport)
 		for err == nil && account != nil && !s.isOpenAIAccountTransportCompatible(account, requiredTransport) {
 			if selectionExcluded == nil {
 				selectionExcluded = make(map[int64]struct{})
 			}
 			selectionExcluded[account.ID] = struct{}{}
-			account, stickyHit, err = s.selectAccountForModelWithExclusionsStickyHit(ctx, groupID, platform, "", requestedModel, selectionExcluded, requireCompact, 0, requiredCapability, preferLowUpstreamRate)
+			account, stickyHit, preserveSticky, err = s.selectAccountForModelWithExclusionsStickyHit(ctx, groupID, platform, "", requestedModel, selectionExcluded, requireCompact, 0, requiredCapability, requiredImageCapability, preferLowUpstreamRate, requiredTransport)
 		}
 		if err != nil {
 			return nil, err
@@ -1391,7 +1439,7 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 			}
 			if stickyHit {
 				_ = s.refreshStickySessionTTL(ctx, groupID, sessionHash, openaiStickySessionTTL)
-			} else {
+			} else if !preserveSticky {
 				if err := s.bindLegacyStickyCandidate(ctx, groupID, sessionHash, selection.Account, requiredTransport); err != nil {
 					if selection.ReleaseFunc != nil {
 						selection.ReleaseFunc()
@@ -1399,7 +1447,7 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 					return nil, err
 				}
 			}
-			return markStickySessionHit(selection, stickyHit), nil
+			return markPreserveStickyBinding(markStickySessionHit(selection, stickyHit), preserveSticky), nil
 		}
 		result, err := s.tryAcquireAccountSlot(ctx, account.ID, account.Concurrency)
 		if err == nil && result != nil && result.Acquired {
@@ -1471,56 +1519,75 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 					})
 				}
 				quotaPaused, _ := shouldAutoPauseOpenAIAccountByQuota(ctx, account, quotaOwner)
-				if !clearSticky && !quotaPaused && isOpenAICompatibleAccountEligibleForRequest(ctx, account, platform, requestedModel, false, requiredCapability) {
-					account = s.recheckSelectedOpenAIAccountFromDB(ctx, account, groupID, platform, requestedModel, requireCompact, requiredCapability)
-					if account == nil {
-						_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
-					} else if !s.openAIAccountMatchesSchedulingGroup(account, groupID) {
-						_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
-					} else if s.isOpenAIAccountRequestRuntimeBlocked(account, requestedModel) {
-						_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
-					} else if needsUpstreamCheck && s.isUpstreamModelRestrictedByChannel(ctx, *groupID, account, requestedModel, requireCompact) {
-						_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
-					} else if !parentHealthy {
-						_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
-					} else {
-						transportLost := false
-						result, err := s.tryAcquireAccountSlot(ctx, accountID, account.Concurrency)
-						if err == nil && result != nil && result.Acquired {
-							selection, selectErr := s.newAcquiredSelectionResult(ctx, groupID, account, result.ReleaseFunc)
-							if selectErr != nil {
-								return nil, selectErr
-							}
-							if !s.isOpenAIAccountTransportCompatible(selection.Account, requiredTransport) {
-								if selection.ReleaseFunc != nil {
-									selection.ReleaseFunc()
-								}
-								// WS loss alone leaves HTTP affinity valid, including
-								// a concurrent rebind while acquisition was pending.
-								transportLost = true
-							} else {
-								_ = s.refreshStickySessionTTL(ctx, groupID, sessionHash, openaiStickySessionTTL)
-								return markStickySessionHit(selection, true), nil
-							}
+				if !clearSticky && !quotaPaused {
+					switch openAICompatibleAccountEligibilityFailureReason(ctx, account, platform, requestedModel, false, requiredCapability) {
+					case "model_not_supported":
+						if s.shouldPreserveStickyOnUnsupportedModel(
+							ctx, account, groupID, platform, requestedModel, requireCompact, requiredCapability, requiredImageCapability, requiredTransport,
+						) {
+							stickySpillover = true
 						}
-
-						if !transportLost {
-							waitingCount, _ := s.concurrencyService.GetAccountWaitingCount(ctx, accountID)
-							if waitingCount < cfg.StickySessionMaxWaiting {
-								selection, selectErr := s.newSelectionResult(ctx, groupID, account, false, nil, &AccountWaitPlan{
-									AccountID:      accountID,
-									MaxConcurrency: account.Concurrency,
-									Timeout:        cfg.StickySessionWaitTimeout,
-									MaxWaiting:     cfg.StickySessionMaxWaiting,
-								})
+					case "":
+						origAccount := account
+						account = s.recheckSelectedOpenAIAccountFromDB(ctx, origAccount, groupID, platform, requestedModel, requireCompact, requiredCapability)
+						if account == nil {
+							if s.shouldPreserveStickyOnUnsupportedModel(
+								ctx, origAccount, groupID, platform, requestedModel, requireCompact, requiredCapability, requiredImageCapability, requiredTransport,
+							) {
+								stickySpillover = true
+							} else {
+								_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
+							}
+						} else if !s.openAIAccountMatchesSchedulingGroup(account, groupID) {
+							_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
+						} else if s.isOpenAIAccountRequestRuntimeBlocked(account, requestedModel) {
+							_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
+						} else if needsUpstreamCheck && s.isUpstreamModelRestrictedByChannel(ctx, *groupID, account, requestedModel, requireCompact) {
+							_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
+						} else if !parentHealthy {
+							_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
+						} else {
+							transportLost := false
+							result, err := s.tryAcquireAccountSlot(ctx, accountID, account.Concurrency)
+							if err == nil && result != nil && result.Acquired {
+								selection, selectErr := s.newAcquiredSelectionResult(ctx, groupID, account, result.ReleaseFunc)
 								if selectErr != nil {
 									return nil, selectErr
 								}
-								if s.isOpenAIAccountTransportCompatible(selection.Account, requiredTransport) {
+								if !s.isOpenAIAccountTransportCompatible(selection.Account, requiredTransport) {
+									if selection.ReleaseFunc != nil {
+										selection.ReleaseFunc()
+									}
+									// WS loss alone leaves HTTP affinity valid, including
+									// a concurrent rebind while acquisition was pending.
+									transportLost = true
+								} else {
+									_ = s.refreshStickySessionTTL(ctx, groupID, sessionHash, openaiStickySessionTTL)
 									return markStickySessionHit(selection, true), nil
 								}
-							} else {
-								stickySpillover = true
+							}
+							if !transportLost {
+								waitingCount, _ := s.concurrencyService.GetAccountWaitingCount(ctx, accountID)
+								if waitingCount < cfg.StickySessionMaxWaiting {
+									selection, selectErr := s.newSelectionResult(ctx, groupID, account, false, nil, &AccountWaitPlan{
+										AccountID:      accountID,
+										MaxConcurrency: account.Concurrency,
+										Timeout:        cfg.StickySessionWaitTimeout,
+										MaxWaiting:     cfg.StickySessionMaxWaiting,
+									})
+									if selectErr != nil {
+										return nil, selectErr
+									}
+									if s.isOpenAIAccountTransportCompatible(selection.Account, requiredTransport) {
+										return markStickySessionHit(selection, true), nil
+									}
+									// Transport loss during wait leaves no usable sticky
+									// candidate for this request; fall through to Layer 2
+									// without preserving the old binding so an eligible
+									// account may rebind.
+								} else {
+									stickySpillover = true
+								}
 							}
 						}
 					}
@@ -1699,7 +1766,7 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 						return nil, true, err
 					}
 				}
-				return selection, true, nil
+				return markPreserveStickyBinding(selection, stickySpillover), true, nil
 			}
 		}
 		return nil, true, nil
@@ -1749,7 +1816,7 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 						return nil, err
 					}
 				}
-				return selection, nil
+				return markPreserveStickyBinding(selection, stickySpillover), nil
 			}
 		}
 	} else {
@@ -1802,7 +1869,7 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 		if !s.isOpenAIAccountTransportCompatible(selection.Account, requiredTransport) {
 			continue
 		}
-		return selection, nil
+		return markPreserveStickyBinding(selection, stickySpillover), nil
 	}
 
 	return nil, noAvailableOpenAISelectionErrorWithStats(requestedModel, requireCompact && baseCandidateCount > 0, filterStats, "selection_order_exhausted")
@@ -2212,6 +2279,13 @@ func (s *OpenAIGatewayService) newAcquiredSelectionResult(ctx context.Context, g
 func markStickySessionHit(selection *AccountSelectionResult, hit bool) *AccountSelectionResult {
 	if selection != nil && hit {
 		selection.stickySessionHit = true
+	}
+	return selection
+}
+
+func markPreserveStickyBinding(selection *AccountSelectionResult, preserve bool) *AccountSelectionResult {
+	if selection != nil && preserve {
+		selection.preserveStickyBinding = true
 	}
 	return selection
 }

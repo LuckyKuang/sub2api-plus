@@ -249,7 +249,7 @@ describe('UsageTable behavior coverage', () => {
       '100', '50', '25', '75', '1,000',
     ]) expect(text).toContain(expected)
     expect(text).toContain('usage.cacheTtlOverriddenLabel')
-    expect(text).toContain('R-5m')
+    expect(text).toContain('R-1H')
     expect(text).toContain('usage.cacheTtlOverridden1h')
     await triggers[0].trigger('mouseleave')
     await nextTick()

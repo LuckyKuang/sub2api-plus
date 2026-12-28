@@ -164,7 +164,15 @@ billing-header line while preserving ordinary text and embedded lookalikes.
 Antigravity applies its own identity filter once per system block, including
 Responses instructions and developer messages. Both paths preserve the
 second of two consecutive markers in a single block.
-Antigravity streaming retains upstream SSE comments.
+Antigravity streaming retains upstream SSE comments, decompresses gzip-compressed
+streaming request bodies, preserves cumulative streaming usage and terminal
+`message_delta`, completes missing function-call/function-response IDs, and
+preserves Claude thought signatures on the Gemini endpoint. Bare Gemini 4 models
+resolve `XHIGH` reasoning to their `-xhigh` variant when supported.
 Antigravity quota observations use the same forward endpoint as the
 selected account, and an unclassified 429 can cool at most one account
-during a logical request.
+during a logical request. Native Google Search grounding queries are metered as
+separate billable query units and priced from the configured/catalog grounding
+price card; offline token prices and named Antigravity routes remain explicit
+catalog entries. Tool-schema cleanup adds missing `items` for `ARRAY` schemas
+before upstream forwarding without changing canonical ingress extraction.

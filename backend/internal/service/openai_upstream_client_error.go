@@ -42,6 +42,10 @@ func isOpenAIDeterministicClientError(statusCode int) bool {
 // prompt that does not fit the model's context window, so clients can tell it
 // apart from other rejected requests (for example to compact and resend).
 func writeOpenAIContextLengthExceededError(c *gin.Context, statusCode int, message string) {
+	if isOpenAISSEStreamCommitted(c) {
+		writeOpenAICompactSSERequestScopedFailureEvent(c, statusCode, "invalid_request_error", "context_length_exceeded", message)
+		return
+	}
 	c.JSON(statusCode, gin.H{
 		"error": gin.H{
 			"type":    "invalid_request_error",
@@ -55,21 +59,33 @@ func writeOpenAIUpstreamClientError(c *gin.Context, statusCode int, body []byte,
 	if nested := gjson.GetBytes(body, "response.error"); !gjson.GetBytes(body, "error").Exists() && nested.IsObject() {
 		body = []byte(`{"error":` + nested.Raw + `}`)
 	}
-	errorPayload := gin.H{"type": openAIUpstreamClientErrorFallbackType}
-	if errType := openAIPassthroughClientErrorField(nil, gjson.GetBytes(body, "error.type")); errType != "" {
-		errorPayload["type"] = errType
+	errType := openAIPassthroughClientErrorField(nil, gjson.GetBytes(body, "error.type"))
+	if errType == "" {
+		errType = openAIUpstreamClientErrorFallbackType
 	}
-	if code := openAIPassthroughClientErrorCode(nil, body); code != "" {
+	code := openAIPassthroughClientErrorCode(nil, body)
+	message := strings.TrimSpace(upstreamMsg)
+	if message == "" {
+		message = openAIUpstreamClientErrorFallbackMessage
+	}
+	if isOpenAISSEStreamCommitted(c) {
+		sseCode := code
+		if sseCode == "" {
+			sseCode = errType
+		}
+		writeOpenAICompactSSERequestScopedFailureEvent(c, statusCode, errType, sseCode, message)
+		return
+	}
+	errorPayload := gin.H{
+		"type":    errType,
+		"message": message,
+	}
+	if code != "" {
 		errorPayload["code"] = code
 	}
 	if param := openAIPassthroughClientErrorField(nil, gjson.GetBytes(body, "error.param")); param != "" {
 		errorPayload["param"] = param
 	}
-	message := strings.TrimSpace(upstreamMsg)
-	if message == "" {
-		message = openAIUpstreamClientErrorFallbackMessage
-	}
-	errorPayload["message"] = message
 
 	publicStatus := statusCode
 	key := getOpenAIErrorMessageSource(c).key

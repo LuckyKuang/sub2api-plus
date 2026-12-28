@@ -40,6 +40,14 @@ import {
   isOpenAIWSModeEnabled,
   resolveOpenAIWSModeHintKey
 } from '@/utils/openaiWsMode'
+import {
+  normalizeNonNegativeNumberOnBlur,
+  normalizePositiveIntOnBlur,
+  resolveNonNegativeNumberInput,
+  resolveOptionalPositiveIntInput,
+  resolvePositiveIntInput,
+  type NumericInputValue
+} from '@/utils/numberInput'
 import type { OpenAIWSMode } from '@/utils/openaiWsMode'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
 import { Toggle } from '@/components/common/Toggle'
@@ -222,10 +230,11 @@ export default function BulkEditAccountModal(props: Props) {
     const headerOverrideEnabled = ref(false)
     const headerOverrideRows = ref<HeaderOverrideRow[]>([])
     const proxyId = ref<number | null>(null)
-    const concurrency = ref(1)
-    const loadFactor = ref<number | null>(null)
-    const priority = ref(1)
-    const rateMultiplier = ref(1)
+    const concurrency = ref<NumericInputValue>(null)
+    const loadFactor = ref<NumericInputValue>(null)
+    const priority = ref<NumericInputValue>(null)
+    const rateMultiplier = ref<NumericInputValue>(null)
+    const resolvedConcurrency = computed(() => resolvePositiveIntInput(concurrency.value, 1))
     const status = ref<'active' | 'inactive'>('active')
     const groupIds = ref<number[]>([])
     const openaiPassthroughEnabled = ref(false)
@@ -480,21 +489,20 @@ export default function BulkEditAccountModal(props: Props) {
       }
 
       if (enableConcurrency.value) {
-        updates.concurrency = concurrency.value
+        updates.concurrency = resolvePositiveIntInput(concurrency.value, 1)
       }
 
       if (enableLoadFactor.value) {
         // 空值/NaN/0 时发送 0（后端约定 <= 0 表示清除）
-        const lf = loadFactor.value
-        updates.load_factor = (lf != null && !Number.isNaN(lf) && lf > 0) ? lf : 0
+        updates.load_factor = resolveOptionalPositiveIntInput(loadFactor.value) ?? 0
       }
 
       if (enablePriority.value) {
-        updates.priority = priority.value
+        updates.priority = resolvePositiveIntInput(priority.value, 1)
       }
 
       if (enableRateMultiplier.value) {
-        updates.rate_multiplier = rateMultiplier.value
+        updates.rate_multiplier = resolveNonNegativeNumberInput(rateMultiplier.value, 1)
       }
 
       if (enableStatus.value) {
@@ -946,10 +954,10 @@ export default function BulkEditAccountModal(props: Props) {
           headerOverrideEnabled.value = false
           headerOverrideRows.value = []
           proxyId.value = null
-          concurrency.value = 1
+          concurrency.value = null
           loadFactor.value = null
-          priority.value = 1
-          rateMultiplier.value = 1
+          priority.value = null
+          rateMultiplier.value = null
           status.value = 'active'
           groupIds.value = []
           openaiOAuthResponsesWebSocketV2Mode.value = OPENAI_WS_MODE_OFF
@@ -972,9 +980,9 @@ export default function BulkEditAccountModal(props: Props) {
       }
     )
 
-    return { t, handleClose, handleSubmit, removeModelMapping, addModelMapping, addPresetMapping, commonErrorCodes, toggleErrorCode, addCustomErrorCode, removeErrorCode, toggleOpenAIEndpointCapability, removeOpenAICompactModelMapping, addOpenAICompactModelMapping, handleMixedChannelConfirm, handleMixedChannelCancel, submitting, targetMode, targetPreviewCount, targetSelectedPlatforms, isMixedPlatform, enableOpenAIPassthrough, openaiPassthroughEnabled, allOpenAIPassthroughCapable, enableOpenAIPassthroughModelFilter, openaiPassthroughModelFilterEnabled, enableOpenAIFlattenNamespaces, openaiFlattenNamespacesEnabled, allOpenAIOAuthOnly, enableOpenAILongContextBilling, openAILongContextBillingEnabled, enableOpenAIIgnoreDefaultServiceTierDowngrade, openAIIgnoreDefaultServiceTierDowngradeEnabled, allOpenAIAPIKey, enableOpenAIImageSizeTiers, openAIImageSizeTiers, enableBaseUrl, baseUrl, allTargetsGrok, enableModelRestriction, isOpenAIModelRestrictionDisabled, modelRestrictionMode, modelMappings, allowedModels, filteredPresets, enableCustomErrorCodes, selectedErrorCodes, customErrorCodeInput, enableInterceptWarmup, interceptWarmupRequests, enableHeaderOverride, headerOverrideEnabled, headerOverrideRows, allHeaderOverrideCapable, enableProxy, proxyId, enableConcurrency, concurrency, enableLoadFactor, loadFactor, enablePriority, priority, enableRateMultiplier, rateMultiplier, enableStatus, statusOptions, status, enableOpenAIWSMode, openAIWSModeHintKey, openAIWSModeOptions, openaiOAuthResponsesWebSocketV2Mode, allOpenAIOAuth, enableCodexCLIOnly, codexCLIOnlyEnabled, enableCodexFingerprintMode, codexFingerprintModeOptions, codexFingerprintMode, enableOpenAIEndpointCapabilities, openAIEndpointCapabilityOptions, openAIEndpointCapabilities, enableOpenAIResponsesMode, openAIResponsesModeApplicable, openAIResponsesModeOptions, openAIResponsesMode, openAITextGenerationCapabilityEnabled, enableOpenAIAPIKeyWSMode, openAIAPIKeyWSModeHintKey, openaiAPIKeyResponsesWebSocketV2Mode, enableOpenAICompactMode, openAICompactModeOptions, openAICompactMode, enableOpenAICompactModelMapping, openAICompactModelMappings, enableRpmLimit, rpmLimitEnabled, bulkBaseRpm, bulkRpmStrategy, bulkRpmStickyBuffer, umqModeOptions, userMsgQueueMode, allAnthropicOAuthOrSetupToken, enableGroups, groupIds, showMixedChannelWarning, mixedChannelWarningMessage }
+    return { t, handleClose, handleSubmit, removeModelMapping, addModelMapping, addPresetMapping, commonErrorCodes, toggleErrorCode, addCustomErrorCode, removeErrorCode, toggleOpenAIEndpointCapability, removeOpenAICompactModelMapping, addOpenAICompactModelMapping, handleMixedChannelConfirm, handleMixedChannelCancel, submitting, targetMode, targetPreviewCount, targetSelectedPlatforms, isMixedPlatform, enableOpenAIPassthrough, openaiPassthroughEnabled, allOpenAIPassthroughCapable, enableOpenAIPassthroughModelFilter, openaiPassthroughModelFilterEnabled, enableOpenAIFlattenNamespaces, openaiFlattenNamespacesEnabled, allOpenAIOAuthOnly, enableOpenAILongContextBilling, openAILongContextBillingEnabled, enableOpenAIIgnoreDefaultServiceTierDowngrade, openAIIgnoreDefaultServiceTierDowngradeEnabled, allOpenAIAPIKey, enableOpenAIImageSizeTiers, openAIImageSizeTiers, enableBaseUrl, baseUrl, allTargetsGrok, enableModelRestriction, isOpenAIModelRestrictionDisabled, modelRestrictionMode, modelMappings, allowedModels, filteredPresets, enableCustomErrorCodes, selectedErrorCodes, customErrorCodeInput, enableInterceptWarmup, interceptWarmupRequests, enableHeaderOverride, headerOverrideEnabled, headerOverrideRows, allHeaderOverrideCapable, enableProxy, proxyId, enableConcurrency, concurrency, resolvedConcurrency, enableLoadFactor, loadFactor, enablePriority, priority, enableRateMultiplier, rateMultiplier, enableStatus, statusOptions, status, enableOpenAIWSMode, openAIWSModeHintKey, openAIWSModeOptions, openaiOAuthResponsesWebSocketV2Mode, allOpenAIOAuth, enableCodexCLIOnly, codexCLIOnlyEnabled, enableCodexFingerprintMode, codexFingerprintModeOptions, codexFingerprintMode, enableOpenAIEndpointCapabilities, openAIEndpointCapabilityOptions, openAIEndpointCapabilities, enableOpenAIResponsesMode, openAIResponsesModeApplicable, openAIResponsesModeOptions, openAIResponsesMode, openAITextGenerationCapabilityEnabled, enableOpenAIAPIKeyWSMode, openAIAPIKeyWSModeHintKey, openaiAPIKeyResponsesWebSocketV2Mode, enableOpenAICompactMode, openAICompactModeOptions, openAICompactMode, enableOpenAICompactModelMapping, openAICompactModelMappings, enableRpmLimit, rpmLimitEnabled, bulkBaseRpm, bulkRpmStrategy, bulkRpmStickyBuffer, umqModeOptions, userMsgQueueMode, allAnthropicOAuthOrSetupToken, enableGroups, groupIds, showMixedChannelWarning, mixedChannelWarningMessage }
   }, props)
-  const { t, handleClose, handleSubmit, removeModelMapping, addModelMapping, addPresetMapping, commonErrorCodes, toggleErrorCode, addCustomErrorCode, removeErrorCode, toggleOpenAIEndpointCapability, removeOpenAICompactModelMapping, addOpenAICompactModelMapping, handleMixedChannelConfirm, handleMixedChannelCancel, submitting, targetMode, targetPreviewCount, targetSelectedPlatforms, isMixedPlatform, enableOpenAIPassthrough, openaiPassthroughEnabled, allOpenAIPassthroughCapable, enableOpenAIPassthroughModelFilter, openaiPassthroughModelFilterEnabled, enableOpenAIFlattenNamespaces, openaiFlattenNamespacesEnabled, allOpenAIOAuthOnly, enableOpenAILongContextBilling, openAILongContextBillingEnabled, enableOpenAIIgnoreDefaultServiceTierDowngrade, openAIIgnoreDefaultServiceTierDowngradeEnabled, allOpenAIAPIKey, enableOpenAIImageSizeTiers, openAIImageSizeTiers, enableBaseUrl, baseUrl, allTargetsGrok, enableModelRestriction, isOpenAIModelRestrictionDisabled, modelRestrictionMode, modelMappings, allowedModels, filteredPresets, enableCustomErrorCodes, selectedErrorCodes, customErrorCodeInput, enableInterceptWarmup, interceptWarmupRequests, enableHeaderOverride, headerOverrideEnabled, headerOverrideRows, allHeaderOverrideCapable, enableProxy, proxyId, enableConcurrency, concurrency, enableLoadFactor, loadFactor, enablePriority, priority, enableRateMultiplier, rateMultiplier, enableStatus, statusOptions, status, enableOpenAIWSMode, openAIWSModeHintKey, openAIWSModeOptions, openaiOAuthResponsesWebSocketV2Mode, allOpenAIOAuth, enableCodexCLIOnly, codexCLIOnlyEnabled, enableCodexFingerprintMode, codexFingerprintModeOptions, codexFingerprintMode, enableOpenAIEndpointCapabilities, openAIEndpointCapabilityOptions, openAIEndpointCapabilities, enableOpenAIResponsesMode, openAIResponsesModeApplicable, openAIResponsesModeOptions, openAIResponsesMode, openAITextGenerationCapabilityEnabled, enableOpenAIAPIKeyWSMode, openAIAPIKeyWSModeHintKey, openaiAPIKeyResponsesWebSocketV2Mode, enableOpenAICompactMode, openAICompactModeOptions, openAICompactMode, enableOpenAICompactModelMapping, openAICompactModelMappings, enableRpmLimit, rpmLimitEnabled, bulkBaseRpm, bulkRpmStrategy, bulkRpmStickyBuffer, umqModeOptions, userMsgQueueMode, allAnthropicOAuthOrSetupToken, enableGroups, groupIds, showMixedChannelWarning, mixedChannelWarningMessage } = $s
+  const { t, handleClose, handleSubmit, removeModelMapping, addModelMapping, addPresetMapping, commonErrorCodes, toggleErrorCode, addCustomErrorCode, removeErrorCode, toggleOpenAIEndpointCapability, removeOpenAICompactModelMapping, addOpenAICompactModelMapping, handleMixedChannelConfirm, handleMixedChannelCancel, submitting, targetMode, targetPreviewCount, targetSelectedPlatforms, isMixedPlatform, enableOpenAIPassthrough, openaiPassthroughEnabled, allOpenAIPassthroughCapable, enableOpenAIPassthroughModelFilter, openaiPassthroughModelFilterEnabled, enableOpenAIFlattenNamespaces, openaiFlattenNamespacesEnabled, allOpenAIOAuthOnly, enableOpenAILongContextBilling, openAILongContextBillingEnabled, enableOpenAIIgnoreDefaultServiceTierDowngrade, openAIIgnoreDefaultServiceTierDowngradeEnabled, allOpenAIAPIKey, enableOpenAIImageSizeTiers, openAIImageSizeTiers, enableBaseUrl, baseUrl, allTargetsGrok, enableModelRestriction, isOpenAIModelRestrictionDisabled, modelRestrictionMode, modelMappings, allowedModels, filteredPresets, enableCustomErrorCodes, selectedErrorCodes, customErrorCodeInput, enableInterceptWarmup, interceptWarmupRequests, enableHeaderOverride, headerOverrideEnabled, headerOverrideRows, allHeaderOverrideCapable, enableProxy, proxyId, enableConcurrency, concurrency, resolvedConcurrency, enableLoadFactor, loadFactor, enablePriority, priority, enableRateMultiplier, rateMultiplier, enableStatus, statusOptions, status, enableOpenAIWSMode, openAIWSModeHintKey, openAIWSModeOptions, openaiOAuthResponsesWebSocketV2Mode, allOpenAIOAuth, enableCodexCLIOnly, codexCLIOnlyEnabled, enableCodexFingerprintMode, codexFingerprintModeOptions, codexFingerprintMode, enableOpenAIEndpointCapabilities, openAIEndpointCapabilityOptions, openAIEndpointCapabilities, enableOpenAIResponsesMode, openAIResponsesModeApplicable, openAIResponsesModeOptions, openAIResponsesMode, openAITextGenerationCapabilityEnabled, enableOpenAIAPIKeyWSMode, openAIAPIKeyWSModeHintKey, openaiAPIKeyResponsesWebSocketV2Mode, enableOpenAICompactMode, openAICompactModeOptions, openAICompactMode, enableOpenAICompactModelMapping, openAICompactModelMappings, enableRpmLimit, rpmLimitEnabled, bulkBaseRpm, bulkRpmStrategy, bulkRpmStickyBuffer, umqModeOptions, userMsgQueueMode, allAnthropicOAuthOrSetupToken, enableGroups, groupIds, showMixedChannelWarning, mixedChannelWarningMessage } = $s
   return (
     <>
       <BaseDialog open={props.show}
@@ -1456,11 +1464,11 @@ export default function BulkEditAccountModal(props: Props) {
                       onUpdateModelValue={(v: any) => { proxyId.value = v }} />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-4 border-t border-[var(--surface-edge)] pt-4 lg:grid-cols-4">
+                <div className="grid grid-cols-1 gap-4 border-t border-[var(--surface-edge)] pt-4 sm:grid-cols-2 lg:grid-cols-4">
                   <div>
-                    <div className="mb-3 flex items-center justify-between">
+                    <div className="mb-2 flex items-center justify-between gap-2">
                       <label className="input-label mb-0" id="bulk-edit-concurrency-label" htmlFor="bulk-edit-concurrency-enabled">{t('admin.accounts.concurrency')}</label>
-                      <input className="rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
+                      <input className="h-4 w-4 shrink-0 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                         id="bulk-edit-concurrency-enabled"
                         type="checkbox"
                         aria-controls="bulk-edit-concurrency"
@@ -1470,17 +1478,20 @@ export default function BulkEditAccountModal(props: Props) {
                     <input className={cls("input", !enableConcurrency.value && 'cursor-not-allowed opacity-50')}
                       id="bulk-edit-concurrency"
                       type="number"
+                      inputMode="numeric"
                       min="1"
+                      step="1"
+                      placeholder="1"
                       disabled={!enableConcurrency.value}
                       aria-labelledby="bulk-edit-concurrency-label"
-                      onInput={() => concurrency.value = Math.max(1, concurrency.value || 1)}
                       value={concurrency.value ?? ''}
-                      onChange={($event: any) => { concurrency.value = toNumber($event.target.value) }} />
+                      onBlur={($event: any) => { concurrency.value = normalizePositiveIntOnBlur($event.target.value) }}
+                      onChange={($event: any) => { concurrency.value = $event.target.value === '' ? '' : Number($event.target.value) }} />
                   </div>
                   <div>
-                    <div className="mb-3 flex items-center justify-between">
+                    <div className="mb-2 flex items-center justify-between gap-2">
                       <label className="input-label mb-0" id="bulk-edit-load-factor-label" htmlFor="bulk-edit-load-factor-enabled">{t('admin.accounts.loadFactor')}</label>
-                      <input className="rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
+                      <input className="h-4 w-4 shrink-0 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                         id="bulk-edit-load-factor-enabled"
                         type="checkbox"
                         aria-controls="bulk-edit-load-factor"
@@ -1490,18 +1501,21 @@ export default function BulkEditAccountModal(props: Props) {
                     <input className={cls("input", !enableLoadFactor.value && 'cursor-not-allowed opacity-50')}
                       id="bulk-edit-load-factor"
                       type="number"
+                      inputMode="numeric"
                       min="1"
+                      step="1"
+                      placeholder={String(resolvedConcurrency.value)}
                       disabled={!enableLoadFactor.value}
                       aria-labelledby="bulk-edit-load-factor-label"
-                      onInput={() => loadFactor.value = (loadFactor.value && loadFactor.value >= 1) ? loadFactor.value : null}
                       value={loadFactor.value ?? ''}
-                      onChange={($event: any) => { loadFactor.value = toNumber($event.target.value) }} />
+                      onBlur={($event: any) => { loadFactor.value = resolveOptionalPositiveIntInput($event.target.value) }}
+                      onChange={($event: any) => { loadFactor.value = $event.target.value === '' ? '' : Number($event.target.value) }} />
                     <p className="input-hint">{t('admin.accounts.loadFactorHint')}</p>
                   </div>
                   <div>
-                    <div className="mb-3 flex items-center justify-between">
+                    <div className="mb-2 flex items-center justify-between gap-2">
                       <label className="input-label mb-0" id="bulk-edit-priority-label" htmlFor="bulk-edit-priority-enabled">{t('admin.accounts.priority')}</label>
-                      <input className="rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
+                      <input className="h-4 w-4 shrink-0 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                         id="bulk-edit-priority-enabled"
                         type="checkbox"
                         aria-controls="bulk-edit-priority"
@@ -1511,16 +1525,20 @@ export default function BulkEditAccountModal(props: Props) {
                     <input className={cls("input", !enablePriority.value && 'cursor-not-allowed opacity-50')}
                       id="bulk-edit-priority"
                       type="number"
+                      inputMode="numeric"
                       min="1"
+                      step="1"
+                      placeholder="1"
                       disabled={!enablePriority.value}
                       aria-labelledby="bulk-edit-priority-label"
                       value={priority.value ?? ''}
-                      onChange={($event: any) => { priority.value = toNumber($event.target.value) }} />
+                      onBlur={($event: any) => { priority.value = normalizePositiveIntOnBlur($event.target.value) }}
+                      onChange={($event: any) => { priority.value = $event.target.value === '' ? '' : Number($event.target.value) }} />
                   </div>
                   <div>
-                    <div className="mb-3 flex items-center justify-between">
+                    <div className="mb-2 flex items-center justify-between gap-2">
                       <label className="input-label mb-0" id="bulk-edit-rate-multiplier-label" htmlFor="bulk-edit-rate-multiplier-enabled">{t('admin.accounts.billingRateMultiplier')}</label>
-                      <input className="rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
+                      <input className="h-4 w-4 shrink-0 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                         id="bulk-edit-rate-multiplier-enabled"
                         type="checkbox"
                         aria-controls="bulk-edit-rate-multiplier"
@@ -1530,12 +1548,15 @@ export default function BulkEditAccountModal(props: Props) {
                     <input className={cls("input", !enableRateMultiplier.value && 'cursor-not-allowed opacity-50')}
                       id="bulk-edit-rate-multiplier"
                       type="number"
+                      inputMode="decimal"
                       min="0"
                       step="0.01"
+                      placeholder="1"
                       disabled={!enableRateMultiplier.value}
                       aria-labelledby="bulk-edit-rate-multiplier-label"
                       value={rateMultiplier.value ?? ''}
-                      onChange={($event: any) => { rateMultiplier.value = toNumber($event.target.value) }} />
+                      onBlur={($event: any) => { rateMultiplier.value = normalizeNonNegativeNumberOnBlur($event.target.value) }}
+                      onChange={($event: any) => { rateMultiplier.value = $event.target.value === '' ? '' : Number($event.target.value) }} />
                     <p className="input-hint">{t('admin.accounts.billingRateMultiplierHint')}</p>
                   </div>
                 </div>

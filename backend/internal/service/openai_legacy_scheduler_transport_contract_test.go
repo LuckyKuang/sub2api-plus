@@ -224,7 +224,7 @@ func TestLegacySchedulingStickyWaitTransportLossAllowsEligibleRebind(t *testing.
 	const session = "sticky-wait-transport-rebind"
 	require.NoError(t, svc.BindStickySession(ctx, &groupID, session, accounts[0].ID))
 
-	selection, err := svc.selectAccountWithLoadAwareness(ctx, &groupID, PlatformOpenAI, session, "gpt-6.3-astra", nil, false, "", true, OpenAIUpstreamTransportResponsesWebsocketV2Ingress)
+	selection, err := svc.selectAccountWithLoadAwareness(ctx, &groupID, PlatformOpenAI, session, "gpt-6.3-astra", nil, false, "", "", true, OpenAIUpstreamTransportResponsesWebsocketV2Ingress)
 	require.NoError(t, err)
 	require.NotNil(t, selection)
 	require.Equal(t, accounts[2].ID, selection.Account.ID)
@@ -251,7 +251,7 @@ func TestLegacySchedulingStickyAcquireTransportLossAllowsEligibleRebind(t *testi
 	const session = "sticky-acquire-transport-rebind"
 	require.NoError(t, svc.BindStickySession(ctx, &groupID, session, accounts[0].ID))
 
-	selection, err := svc.selectAccountWithLoadAwareness(ctx, &groupID, PlatformOpenAI, session, "gpt-6.3-astra", nil, false, "", true, OpenAIUpstreamTransportResponsesWebsocketV2Ingress)
+	selection, err := svc.selectAccountWithLoadAwareness(ctx, &groupID, PlatformOpenAI, session, "gpt-6.3-astra", nil, false, "", "", true, OpenAIUpstreamTransportResponsesWebsocketV2Ingress)
 	require.NoError(t, err)
 	require.NotNil(t, selection)
 	require.Equal(t, accounts[2].ID, selection.Account.ID)
@@ -293,7 +293,7 @@ func TestLegacySchedulingFallbackWaitSkipsTransportLostCandidate(t *testing.T) {
 	groupID := int64(38100)
 	const session = "fallback-wait-transport-skip"
 
-	selection, err := svc.selectAccountWithLoadAwareness(ctx, &groupID, PlatformOpenAI, session, "gpt-6.3-astra", nil, false, "", true, OpenAIUpstreamTransportResponsesWebsocketV2Ingress)
+	selection, err := svc.selectAccountWithLoadAwareness(ctx, &groupID, PlatformOpenAI, session, "gpt-6.3-astra", nil, false, "", "", true, OpenAIUpstreamTransportResponsesWebsocketV2Ingress)
 	require.NoError(t, err)
 	require.NotNil(t, selection)
 	require.Equal(t, accounts[2].ID, selection.Account.ID)

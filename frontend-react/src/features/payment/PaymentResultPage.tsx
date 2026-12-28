@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { paymentAPI, type PublicOrderVerifyResult } from '@/api/payment'
 import type { OrderStatus, PaymentOrder } from '@/types/payment'
 import { useAuthStore } from '@/stores/auth'
+import { useSubscriptionStore } from '@/stores/subscriptions'
 import { Button, LoadingSpinner } from '@/components/common/primitives'
 import { clearPaymentRecoverySnapshot, readPaymentRecoverySnapshot, PAYMENT_RECOVERY_STORAGE_KEY, type PaymentRecoverySnapshot } from './paymentFlow'
 import { formatPaymentAmount, normalizePaymentCurrency } from './paymentUtils'
@@ -25,6 +26,8 @@ export default function PaymentResultPage() {
   const routeOutTradeNo = params.get('out_trade_no') || ''
   const legacy = params.get('trade_status') || ''
   const refreshUser = useAuthStore(state => state.refreshUser)
+  const isAuthenticated = useAuthStore(state => state.isAuthenticated)
+  const fetchActiveSubscriptions = useSubscriptionStore(state => state.fetchActiveSubscriptions)
   const [snapshot] = useState<PaymentRecoverySnapshot | null>(() => {
     if (typeof window === 'undefined') return null
     const raw = localStorage.getItem(PAYMENT_RECOVERY_STORAGE_KEY)
@@ -40,9 +43,12 @@ export default function PaymentResultPage() {
   const resultIdentity = queryKey.join('|')
   const lastOrder = useRef<ResolvedOrder | null>(null)
   const lastIdentity = useRef(resultIdentity)
+  const disposed = useRef(false)
   const orderQuery = useQuery({ queryKey, staleTime: 0, queryFn: async () => {
     if (lastIdentity.current !== resultIdentity) { lastIdentity.current = resultIdentity; lastOrder.current = null }
-    const resolved = await resolveOrder(context)
+    if (disposed.current) return { order: null, returnInfo: null }
+    const resolved = await resolveOrder(context, () => disposed.current)
+    if (disposed.current) return { order: null, returnInfo: null }
     // A null poll result is transient while an order is still pending; keep the
     // last observed payload so polling continues until a terminal status arrives.
     if (!resolved.order && !resolved.returnInfo && lastOrder.current && PENDING.has(String(lastOrder.current.status || '').toUpperCase())) {
@@ -57,27 +63,47 @@ export default function PaymentResultPage() {
   const refreshed = useRef(false)
   const attempts = useRef(0)
   const active = useRef(true)
+  const restoredOrderId = snapshot?.orderId
 
-  const pending = !!order && PENDING.has(String(order.status || '').toUpperCase())
+  const normalizedStatus = String(order?.status || '').toUpperCase()
+  const pending = !!order && PENDING.has(normalizedStatus)
+  // Payment can be accepted before the balance or subscription is credited.
+  const needsStatusRefresh = pending || normalizedStatus === 'PAID' || normalizedStatus === 'RECHARGING'
   const refetchOrder = orderQuery.refetch
+  const clearRecoveryIfRestored = useCallback(() => {
+    if (typeof window === 'undefined' || !restoredOrderId) return
+    const current = readPaymentRecoverySnapshot(window.localStorage.getItem(PAYMENT_RECOVERY_STORAGE_KEY))
+    if (current?.orderId !== restoredOrderId) return
+    clearPaymentRecoverySnapshot(localStorage)
+  }, [restoredOrderId])
   const refreshOnce = useCallback((resolved: ResolvedOrder | null) => {
-    if (!resolved || refreshed.current || resolved.status !== 'COMPLETED' || ('order_type' in resolved && resolved.order_type !== 'balance')) return
+    if (!resolved || refreshed.current || resolved.status !== 'COMPLETED') return
+    const isSubscription = 'order_type' in resolved && resolved.order_type === 'subscription'
+    if (isSubscription) {
+      refreshed.current = true
+      if (isAuthenticated) {
+        void fetchActiveSubscriptions(true).catch(() => undefined)
+      }
+      return
+    }
+    if ('order_type' in resolved && resolved.order_type !== 'balance') return
     refreshed.current = true
     void refreshUser().catch(() => undefined)
-  }, [refreshUser])
+  }, [fetchActiveSubscriptions, isAuthenticated, refreshUser])
   useEffect(() => {
     if (order) refreshOnce(order)
-    if (order && !PENDING.has(order.status.toUpperCase())) clearPaymentRecoverySnapshot(localStorage)
-    else if (!order && returnInfo) clearPaymentRecoverySnapshot(localStorage)
-  }, [order, returnInfo, refreshOnce])
+    if (order && !PENDING.has(order.status.toUpperCase())) clearRecoveryIfRestored()
+    else if (!order && returnInfo) clearRecoveryIfRestored()
+  }, [order, returnInfo, refreshOnce, clearRecoveryIfRestored])
   useEffect(() => {
+    disposed.current = false
     active.current = true
-    return () => { active.current = false }
+    return () => { disposed.current = true; active.current = false }
   }, [])
   useEffect(() => { attempts.current = 0 }, [resultIdentity])
   useEffect(() => {
     active.current = true
-    if (!pending || attempts.current >= MAX_ATTEMPTS) return
+    if (!needsStatusRefresh || attempts.current >= MAX_ATTEMPTS) return
     let timer: number | undefined
     const run = async () => {
       if (!active.current || attempts.current >= MAX_ATTEMPTS) return
@@ -89,7 +115,7 @@ export default function PaymentResultPage() {
     }
     timer = window.setTimeout(run, 2000)
     return () => { active.current = false; if (timer) window.clearTimeout(timer) }
-  }, [pending, refetchOrder, resultIdentity])
+  }, [needsStatusRefresh, refetchOrder, resultIdentity])
 
   if (orderQuery.isPending) return <main className="flex min-h-screen items-center justify-center"><LoadingSpinner size="lg" /></main>
   const success = !!order && SUCCESS.has(order.status.toUpperCase())
@@ -122,26 +148,31 @@ export default function PaymentResultPage() {
 }
 function Row({ label, value }: { label: string; value: ReactNode }) { return <div className="flex justify-between gap-3"><span className="shrink-0 surface-muted">{label}</span><span className="min-w-0 break-all text-right font-medium">{value}</span></div> }
 
-async function resolveOrder(context: { snapshot: PaymentRecoverySnapshot | null; resumeToken: string; routeOrderId: number; routeOutTradeNo: string; legacy: string; params: URLSearchParams }): Promise<{ order: ResolvedOrder | null; returnInfo: ReturnInfo | null }> {
+async function resolveOrder(context: { snapshot: PaymentRecoverySnapshot | null; resumeToken: string; routeOrderId: number; routeOutTradeNo: string; legacy: string; params: URLSearchParams }, isDisposed: () => boolean = () => false): Promise<{ order: ResolvedOrder | null; returnInfo: ReturnInfo | null }> {
   const { snapshot, resumeToken, routeOrderId, routeOutTradeNo, legacy, params } = context
+  const empty = { order: null, returnInfo: null }
   let orderId = snapshot?.orderId || 0
   const outTradeNo = routeOutTradeNo || snapshot?.outTradeNo || ''
   let order: ResolvedOrder | null = null
   let resumeFailed = false
   if (resumeToken) {
     try { order = (await paymentAPI.resolveOrderPublicByResumeToken(resumeToken)).data } catch { resumeFailed = true; if (routeOrderId > 0) orderId = routeOrderId }
+    if (isDisposed()) return empty
   } else if (routeOrderId > 0) {
     orderId = routeOrderId
   }
   if (!order && orderId && (!resumeToken || routeOrderId > 0)) {
     try { order = (await paymentAPI.getOrder(orderId)).data } catch { /* try legacy fallback */ }
+    if (isDisposed()) return empty
   }
   const hasLegacy = legacy.trim() !== ''
   const publicOutTradeNo = !!outTradeNo && (hasLegacy || routeOrderId > 0 || orderId > 0)
   if (!order && publicOutTradeNo && (!resumeToken || resumeFailed)) {
     try { order = (await paymentAPI.verifyOrder(outTradeNo)).data } catch {
+      if (isDisposed()) return empty
       try { order = (await paymentAPI.verifyOrderPublic(outTradeNo)).data } catch { order = null }
     }
+    if (isDisposed()) return empty
   }
   if (!order && !orderId && outTradeNo && hasLegacy) return { order: null, returnInfo: { outTradeNo, money: params.get('money') || '', type: params.get('type') || '', tradeStatus: legacy } }
   return { order, returnInfo: null }

@@ -4,6 +4,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -483,5 +484,57 @@ func TestOpenCodeSessionIsNotForwardedToOtherUpstreams(t *testing.T) {
 			require.NoError(t, err)
 			require.Empty(t, req.Header.Get(openCodeSessionHeader))
 		})
+	}
+}
+
+func TestDefaultOpenCodeUpstreamUserAgentMatchesClientFormat(t *testing.T) {
+	// 上游按 opencode/<version> 识别客户端；Plus 固定规范身份，不随环境变量漂移。
+	require.Equal(t, "opencode/1.0.0", openCodeUpstreamUserAgent)
+}
+
+func TestOpenCodeSessionHintBodyKeepsSupplementaryPlaneRunes(t *testing.T) {
+	for _, sessionID := range []string{
+		"sess\U000f0001",
+		"tag\U000e0041z",
+		"flag-\U0001F3F4\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F",
+		`quote"back\slash<&>`,
+	} {
+		t.Run(sessionID, func(t *testing.T) {
+			hint := openCodeSessionHintBody(sessionID)
+			require.True(t, json.Valid(hint), "hint must be valid JSON: %s", hint)
+			require.Equal(t, sessionID, openCodeSessionIDFromPayload(hint))
+		})
+	}
+	require.Nil(t, openCodeSessionHintBody("   "))
+}
+
+func TestCommandCodeSessionHeader(t *testing.T) {
+	const target = "https://api.commandcode.ai/provider/v1/chat/completions"
+	account := &Account{Type: AccountTypeAPIKey}
+	c := newOpenCodeSessionTestContext(t, "")
+	body := []byte(`{"prompt_cache_key":"conversation"}`)
+	headers := make(http.Header)
+	applyOpenCodeSessionHeader(c, account, target, headers, body)
+	require.Equal(t, "conversation", headers.Get(commandCodeSessionHeader))
+	require.Empty(t, headers.Get(openCodeSessionHeader))
+
+	c.Request.Header.Set(commandCodeSessionHeader, "explicit")
+	headers = make(http.Header)
+	applyOpenCodeSessionHeader(c, account, target, headers, body)
+	require.Equal(t, "explicit", headers.Get(commandCodeSessionHeader))
+
+	headers = http.Header{"commandcode-session-id": {"override"}}
+	applyOpenCodeSessionHeader(c, account, target, headers, body)
+	require.Equal(t, http.Header{"commandcode-session-id": {"override"}}, headers)
+
+	headers = make(http.Header)
+	applyOpenCodeSessionHeader(c, account, "https://api.commandcode.ai.example/v1/messages", headers, body)
+	require.Empty(t, headers)
+
+	for _, value := range []string{"", "会话", strings.Repeat("a", 257)} {
+		c.Request.Header.Set(commandCodeSessionHeader, value)
+		headers = make(http.Header)
+		applyOpenCodeSessionHeader(c, account, target, headers)
+		require.Len(t, headers.Get(commandCodeSessionHeader), 36)
 	}
 }

@@ -415,12 +415,24 @@ membership snapshot and retry; a successful edit replaces it.
 An allowlisted user still enters the canonical ingress audit before account
 selection, billing, concurrency acquisition or upstream writes. Content
 Moderation keyword, hash, pre-block and observation hits retain their evidence
-with mode `risk_control_log_only`. Network-policy hits retain the existing
-`cyber_policy` action with mode `cyber_log_only`. Both modes are excluded from
-violation counts alongside the existing action exclusions. A log-only network
+with mode `risk_control_log_only`. Network-policy and upstream safety rejection
+hits for allowlisted users retain `cyber_policy` / `claude_safeguard` /
+`openai_safety` with mode `cyber_log_only`. Both log-only modes are excluded
+from violation counts alongside the existing action exclusions. A log-only
 event skips both synchronous and deferred automatic bans, API-key disabling,
 session-block writes and notification email, including when the Plus immediate
 cyber-ban option is enabled.
+
+The v0.2.33 import unifies non-allowlisted upstream safety rejections:
+`cyber_policy`, `claude_safeguard` and `openai_safety` (including structured
+OpenAI/Claude model refusals) are recorded in `post_upstream` mode and count
+toward the shared violation threshold unless `cyber_policy_exclude_from_ban_count`
+is enabled. Image-generation safety rejections use the separate `image_safety`
+action, always remain log-only evidence, never count toward automatic bans and
+are excluded from violation-count queries alongside `hash_block`,
+`session_block` and `shadow`. This does not change canonical ingress extraction,
+the pre-side-effect audit boundary or the unknown/unextractable pass-through
+contract.
 
 This setting changes Content Moderation and cyber-risk penalties. Prompt Audit
 retains its independently configured policy and shares the same extractor;

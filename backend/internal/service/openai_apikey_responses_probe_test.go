@@ -55,43 +55,58 @@ func (r *responsesProbeAccountRepo) ApplyCredentialStateMutation(ctx context.Con
 	return true, r.snapshotUpdateAccountRepo.UpdateExtra(ctx, owner.ID, mutation.Extra)
 }
 
-func TestProbeOpenAIAPIKeyResponsesSupportUsesFinalOpenAIIdentity(t *testing.T) {
-	updateCalls := make(chan map[string]any, 1)
-	account := Account{
-		ID:          96,
-		Platform:    PlatformOpenAI,
-		Type:        AccountTypeAPIKey,
-		Concurrency: 1,
-		Credentials: map[string]any{
-			"api_key":  "sk-test",
-			"base_url": "https://compat-upstream.example/v1",
-		},
-	}
-	repo := &responsesProbeAccountRepo{snapshotUpdateAccountRepo: snapshotUpdateAccountRepo{
-		stubOpenAIAccountRepo: stubOpenAIAccountRepo{accounts: []Account{account}},
-		updateExtraCalls:      updateCalls,
-	}}
-	upstream := &httpUpstreamRecorder{resp: &http.Response{
-		StatusCode: http.StatusOK,
-		Header:     make(http.Header),
-		Body:       io.NopCloser(strings.NewReader(`{"output":[{"type":"function_call","name":"probe_ping"}]}`)),
-	}}
-	svc := &AccountTestService{
-		accountRepo:  repo,
-		httpUpstream: upstream,
-		cfg:          &config.Config{Security: config.SecurityConfig{URLAllowlist: config.URLAllowlistConfig{Enabled: false}}},
-	}
+func TestProbeOpenAIAPIKeyResponsesSupportProbeIdentity(t *testing.T) {
+	for _, tt := range []struct {
+		name, baseURL, wantURL string
+		wantCodex              bool
+	}{
+		{"official endpoint omits Codex identity", "https://api.openai.com", "https://api.openai.com/v1/responses", false},
+		{"cascaded relay keeps Codex identity", "https://compat-upstream.example/v1", "https://compat-upstream.example/v1/responses", true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			updateCalls := make(chan map[string]any, 1)
+			account := Account{
+				ID:          96,
+				Platform:    PlatformOpenAI,
+				Type:        AccountTypeAPIKey,
+				Concurrency: 1,
+				Credentials: map[string]any{
+					"api_key":  "sk-test",
+					"base_url": tt.baseURL,
+				},
+			}
+			repo := &responsesProbeAccountRepo{snapshotUpdateAccountRepo: snapshotUpdateAccountRepo{
+				stubOpenAIAccountRepo: stubOpenAIAccountRepo{accounts: []Account{account}},
+				updateExtraCalls:      updateCalls,
+			}}
+			upstream := &httpUpstreamRecorder{resp: &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     make(http.Header),
+				Body:       io.NopCloser(strings.NewReader(`{"output":[{"type":"function_call","name":"probe_ping"}]}`)),
+			}}
+			svc := &AccountTestService{
+				accountRepo:  repo,
+				httpUpstream: upstream,
+				cfg:          &config.Config{Security: config.SecurityConfig{URLAllowlist: config.URLAllowlistConfig{Enabled: false}}},
+			}
 
-	svc.ProbeOpenAIAPIKeyResponsesSupport(context.Background(), account.ID)
+			svc.ProbeOpenAIAPIKeyResponsesSupport(context.Background(), account.ID)
 
-	require.NotNil(t, upstream.lastReq)
-	require.Equal(t, "https://compat-upstream.example/v1/responses", upstream.lastReq.URL.String())
-	requireOpenAIAPIKeyProbeHeaders(t, upstream.lastReq.Header)
-	require.Len(t, updateCalls, 1)
-	updates := <-updateCalls
-	require.Equal(t, true, updates[openai_compat.ExtraKeyResponsesSupported])
-	require.Equal(t, 1, repo.casCalls)
-	require.Zero(t, repo.unconditionalWrites)
+			require.NotNil(t, upstream.lastReq)
+			require.Equal(t, tt.wantURL, upstream.lastReq.URL.String())
+			if tt.wantCodex {
+				requireOpenAIAPIKeyProbeHeaders(t, upstream.lastReq.Header)
+			} else {
+				requireNoOpenAICodexProbeHeaders(t, upstream.lastReq.Header)
+				require.Equal(t, "OpenAI/JS 6.34.0", upstream.lastReq.Header.Get("User-Agent"))
+				require.Equal(t, "js", upstream.lastReq.Header.Get("X-Stainless-Lang"))
+			}
+			updates := <-updateCalls
+			require.Equal(t, true, updates[openai_compat.ExtraKeyResponsesSupported])
+			require.Equal(t, 1, repo.casCalls)
+			require.Zero(t, repo.unconditionalWrites)
+		})
+	}
 }
 
 func TestProbeOpenAIAPIKeyResponsesSupportCNProviders(t *testing.T) {

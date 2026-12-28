@@ -4,9 +4,12 @@ import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import PaymentResultPage from '../PaymentResultPage'
 
-const { refreshUser } = vi.hoisted(() => ({ refreshUser: vi.fn() }))
+const { refreshUser, fetchActiveSubscriptions, session } = vi.hoisted(() => ({
+  refreshUser: vi.fn(), fetchActiveSubscriptions: vi.fn(), session: { authenticated: true },
+}))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }))
-vi.mock('@/stores/auth', () => ({ useAuthStore: (selector: (state: { refreshUser: typeof refreshUser }) => unknown) => selector({ refreshUser }) }))
+vi.mock('@/stores/auth', () => ({ useAuthStore: (selector: (state: { refreshUser: typeof refreshUser; isAuthenticated: boolean }) => unknown) => selector({ refreshUser, isAuthenticated: session.authenticated }) }))
+vi.mock('@/stores/subscriptions', () => ({ useSubscriptionStore: (selector: (state: { fetchActiveSubscriptions: typeof fetchActiveSubscriptions }) => unknown) => selector({ fetchActiveSubscriptions }) }))
 vi.mock('@/api/payment', () => ({ paymentAPI: { getOrder: vi.fn(), verifyOrder: vi.fn(), verifyOrderPublic: vi.fn(), resolveOrderPublicByResumeToken: vi.fn() } }))
 import { paymentAPI } from '@/api/payment'
 
@@ -18,7 +21,7 @@ function mount(search: string) {
   return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[search]}><PaymentResultPage /></MemoryRouter></QueryClientProvider>)
 }
 describe('PaymentResultPage resolution', () => {
-  beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); refreshUser.mockResolvedValue(undefined) })
+  beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); refreshUser.mockResolvedValue(undefined); fetchActiveSubscriptions.mockReset().mockResolvedValue([]); session.authenticated = true })
   // Missing order: show the failure with a decorative icon, never a charge,
   // a raw text glyph or a request for an unknown order.
   it('renders an icon and localized status when no order was supplied', async () => {

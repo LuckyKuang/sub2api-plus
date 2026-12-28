@@ -101,6 +101,23 @@ behavior and there is no plaintext compatibility path. Affected users request a 
 link from the sign-in page. Token TTL (30 minutes) and the reset-email cooldown
 (30 seconds) are unchanged.
 
+### Multiple frontend origins
+
+`server.frontend_url` (or the persisted `frontend_url` setting) remains the
+default base URL for password-reset links. Administrators may configure
+`frontend_url_allowlist` in System Settings or via
+`server.frontend_url_allowlist` / `SERVER_FRONTEND_URL_ALLOWLIST`. Each entry
+must be an absolute `http(s)` base URL with a valid host, optional explicit port
+and no userinfo, query, fragment, wildcard or percent-encoding; trailing slashes
+are normalized and duplicates are removed. When the password-reset request's
+`Origin` header matches an allowlisted base URL's canonical scheme, host and
+port exactly, that base URL is used; otherwise the default frontend URL is used.
+The raw request origin is never reflected into the link. A persisted allowlist
+overrides the deployment fallback; omitting the field from a settings update
+preserves the saved value, while an explicit empty list clears it and restores
+the configuration fallback. `frontend_url_allowlist` changes are recorded in the
+admin settings audit log.
+
 ## Provider Account OAuth Reauthorization
 
 Provider account detail and compact-list responses expose

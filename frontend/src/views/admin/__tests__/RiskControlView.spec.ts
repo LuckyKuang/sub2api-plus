@@ -279,6 +279,27 @@ describe('admin RiskControlView', () => {
     }
   })
 
+  it('renders image safety rejections as log-only hits, not audit errors', async () => {
+    const row: ContentModerationLog = {
+      engine_meta: null, id: 1, request_id: 'req-1', user_id: 100, user_email: 'u@example.com',
+      api_key_id: 9, api_key_name: 'key', group_id: 7, group_name: 'img', endpoint: '/v1/images/generations',
+      provider: 'openai', model: 'gpt-image-2', mode: 'risk_control_log_only', action: 'image_safety', flagged: true,
+      highest_category: 'image_safety', highest_score: 1, matched_keyword: '', category_scores: {}, threshold_snapshot: {},
+      input_excerpt: 'draw something', upstream_latency_ms: null,
+      error: 'upstream_status=400\nYour request was rejected by the safety system.',
+      violation_count: 0, auto_banned: false, email_sent: false, user_status: 'active', queue_delay_ms: null,
+      created_at: '2026-11-27T00:00:00Z',
+    }
+    listLogs.mockResolvedValue({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 })
+    const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
+    await flushPromises()
+
+    const badge = wrapper.findAll('span.rounded-md').find((el) => el.text() === 'admin.riskControl.action.imageSafety')
+    expect(badge).toBeDefined()
+    expect(badge!.classes()).toContain('bg-pink-100/[0.15]')
+    expect(badge!.classes()).not.toContain('bg-amber-100/[0.15]')
+  })
+
   it('saves the selected model filter mode and models', async () => {
     const wrapper = mount(RiskControlView, {
       global: {
@@ -1236,13 +1257,13 @@ describe('admin RiskControlView', () => {
       endpoint: '/v1/responses',
       provider: 'openai',
       model: 'gpt-5.4',
-      mode: 'risk_control_log_only',
+      mode: 'post_upstream',
       action: 'openai_safety',
       highest_category: 'openai_safety:invalid_prompt',
       input_excerpt: 'flagged reasoning prompt',
       error: 'upstream_status=400 code=invalid_prompt\nYour prompt was flagged as potentially violating our usage policy.',
-      violation_count: 0,
-      email_sent: false,
+      violation_count: 2,
+      email_sent: true,
     }
     listLogs.mockResolvedValue({ items: [safeguardRow, oaiSafetyRow], total: 2, page: 1, page_size: 20, pages: 1 })
     const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
@@ -1254,7 +1275,7 @@ describe('admin RiskControlView', () => {
 
     const oaiBadge = wrapper.findAll('span.rounded-md').find((el) => el.text() === 'admin.riskControl.action.openaiSafety')
     expect(oaiBadge).toBeDefined()
-    expect(oaiBadge!.classes()).toContain('bg-pink-100/[0.15]')
+    expect(oaiBadge!.classes()).toContain('bg-red-100/[0.15]')
 
     await findButtonByText(wrapper, 'audit https://target.example.com/api/login').trigger('click')
     await flushPromises()

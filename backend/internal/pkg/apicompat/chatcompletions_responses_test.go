@@ -1831,7 +1831,7 @@ func TestResponsesEventToChatChunks_OutputItemDonePreservesMultipleItems(t *test
 	}, state)
 	require.Len(t, secondReasoning, 1)
 	require.NotNil(t, secondReasoning[0].Choices[0].Delta.ReasoningContent)
-	assert.Equal(t, "plan two", *secondReasoning[0].Choices[0].Delta.ReasoningContent)
+	assert.Equal(t, "\n\nplan two", *secondReasoning[0].Choices[0].Delta.ReasoningContent)
 
 	completed := ResponsesEventToChatChunks(&ResponsesStreamEvent{
 		Type:     "response.completed",

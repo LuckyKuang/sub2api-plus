@@ -99,6 +99,7 @@ type ModelPricing struct {
 	// Explicit platform fallback provenance; request/upstream model identity stays unchanged.
 	FallbackModel    string `json:"fallback_model,omitempty"`
 	FallbackPlatform string `json:"fallback_platform,omitempty"`
+	aliasTarget string // Catalog pricing identity only. Never used for routing.
 	// UltrafastMultiplier is model-owned and independent of operator Fast pricing.
 	UltrafastMultiplier                float64
 	InputPricePerToken                 float64 // 每token输入价格 (USD)
@@ -681,6 +682,24 @@ func (s *BillingService) initFallbackPricing() {
 		OutputPricePerToken:    20e-6,
 		CacheReadPricePerToken: 0.2e-6,
 		SupportsCacheBreakdown: false,
+	}, 1.8)
+
+	// Global standard and priority rates from https://aistudio.google.com/docs/pricing
+	// and https://cloud.google.com/model-garden/pricing (Flash-Lite).
+	s.fallbackPrices["gemini-helium"] = pricingWithPriorityMultiplier(&ModelPricing{
+		InputPricePerToken:     1.5e-6,
+		OutputPricePerToken:    7.5e-6,
+		CacheReadPricePerToken: 0.075e-6,
+	}, 1.8)
+	s.fallbackPrices["gemini-4-neon"] = pricingWithPriorityMultiplier(&ModelPricing{
+		InputPricePerToken:     3e-6,
+		OutputPricePerToken:    15e-6,
+		CacheReadPricePerToken: 0.15e-6,
+	}, 1.8)
+	s.fallbackPrices["gemini-3.5-flash-lite"] = pricingWithPriorityMultiplier(&ModelPricing{
+		InputPricePerToken:     0.3e-6,
+		OutputPricePerToken:    2.5e-6,
+		CacheReadPricePerToken: 0.03e-6,
 	}, 1.8)
 
 	// Gemini 4 Hydrogen (Google AI pricing: $1.50 input / $7.50 output /
@@ -1601,8 +1620,13 @@ func (s *BillingService) getFallbackPricing(model string) *ModelPricing {
 	if strings.Contains(modelLower, "gemini-3.8-flash") || strings.Contains(modelLower, "gemini-3-8-flash") {
 		return s.fallbackPrices["gemini-3.8-flash"]
 	}
-	if normalizeGeminiThinkingTierAlias(lastSegment(strings.TrimSpace(modelLower))) == "gemini-4-carbon" {
-		return s.fallbackPrices["gemini-4-carbon"]
+	geminiModel := normalizeGeminiThinkingTierAlias(lastSegment(strings.TrimSpace(modelLower)))
+	if base := geminiRoutePriceModel(geminiModel); base != "" {
+		geminiModel = base
+	}
+	switch geminiModel {
+	case "gemini-4-carbon", "gemini-4-neon", "gemini-helium", "gemini-3.5-flash-lite":
+		return s.fallbackPrices[geminiModel]
 	}
 	// Cyber 变体按独立条目匹配，须先于 "gemini-4-argon" 判断。
 	if strings.Contains(modelLower, "gemini-4-argon-cyber") {
@@ -2092,6 +2116,9 @@ func (s *BillingService) lookupSystemModelPricingAt(model string, pricingAt time
 			litellmPricing = nil
 		}
 		if litellmPricing != nil {
+			if litellmPricing.aliasTarget != "" {
+				model = litellmPricing.aliasTarget
+			}
 			// 启用 5m/1h 分类计费的条件：
 			// 1. 存在 1h 价格
 			// 2. 1h 价格 > 5m 价格（防止 LiteLLM 数据错误导致少收费）
@@ -2100,6 +2127,7 @@ func (s *BillingService) lookupSystemModelPricingAt(model string, pricingAt time
 			enableBreakdown := price1h > 0 && price1h > price5m
 			return s.applyModelSpecificPricingPolicyEx(model, &ModelPricing{
 				priceOverrides:                     litellmPricing.priceOverrides,
+				aliasTarget:                        litellmPricing.aliasTarget,
 				InputPricePerToken:                 litellmPricing.InputCostPerToken,
 				InputPricePerTokenPriority:         litellmPricing.InputCostPerTokenPriority,
 				OutputPricePerToken:                litellmPricing.OutputCostPerToken,
@@ -2426,6 +2454,9 @@ func (s *BillingService) calculateTokenCost(resolved *ResolvedPricing, input Cos
 	if pricing.FallbackModel != "" {
 		policyModel = pricing.FallbackModel
 	}
+	if resolved.Source == PricingSourceLiteLLM && pricing.aliasTarget != "" {
+		policyModel = pricing.aliasTarget
+	}
 	if !resolved.longContextRuleExplicit {
 		pricing = s.applyModelSpecificPricingPolicyEx(policyModel, pricing, resolved.Source == PricingSourceLiteLLM || resolved.Source == PricingSourcePlatformFallback, pricingAt)
 	}
@@ -2433,7 +2464,7 @@ func (s *BillingService) calculateTokenCost(resolved *ResolvedPricing, input Cos
 	// DeepSeek 模型默认价卡按官方峰谷口径调整：高峰时段（01:00–04:00 与
 	// 06:00–10:00 UTC，仅工作日；北京时间周末全天低谷）按 2× 低谷价计费。
 	// 仅作用于默认价卡（Source=LiteLLM，无分组/渠道自定义定价）——分组/渠道
-	// 自定义定价保持运营者语义，不叠加。先克隆再乘，避免污染共享 fallbackPrices 指针。
+	// 自定义定价及 override_file 显式覆盖的字段不叠加。先克隆再乘，避免污染共享价卡。
 	customHighTierPrices := resolved.longContextCustomPrices && contextTierPricingEnabled && len(resolved.Intervals) > 0 && totalContext > resolved.Intervals[0].MinTokens
 	if (resolved.Source == PricingSourceLiteLLM || resolved.Source == PricingSourcePlatformFallback) && isDeepSeekPricingModel(policyModel) && !customHighTierPrices {
 		mult := deepseekPeakMultiplierAt(pricingAt)

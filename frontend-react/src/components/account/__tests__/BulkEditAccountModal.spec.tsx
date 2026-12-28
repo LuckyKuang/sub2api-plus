@@ -795,4 +795,33 @@ describe('BulkEditAccountModal validation, scalar fields and confirmations', () 
     expect(notices.showError).toHaveBeenLastCalledWith('admin.accounts.bulkEdit.failed')
     expect(close).not.toHaveBeenCalled()
   })
+
+  it('allows clearing concurrency, priority, and rate multiplier with placeholder 1 and resolves defaults on submit', async () => {
+    render(modal())
+    await check('bulk-edit-concurrency-enabled')
+    await check('bulk-edit-priority-enabled')
+    await check('bulk-edit-rate-multiplier-enabled')
+    const concurrencyInput = byId('bulk-edit-concurrency') as HTMLInputElement
+    const priorityInput = byId('bulk-edit-priority') as HTMLInputElement
+    const rateInput = byId('bulk-edit-rate-multiplier') as HTMLInputElement
+    expect(concurrencyInput).toHaveAttribute('placeholder', '1')
+    expect(priorityInput).toHaveAttribute('placeholder', '1')
+    expect(rateInput).toHaveAttribute('placeholder', '1')
+
+    for (const input of [concurrencyInput, priorityInput, rateInput]) {
+      fireEvent.change(input, { target: { value: '5' } })
+      fireEvent.change(input, { target: { value: '' } })
+      fireEvent.blur(input)
+      expect(input.value).toBe('')
+    }
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledWith([1, 2], { concurrency: 1, priority: 1, rate_multiplier: 1 })
+
+    api.bulkUpdate.mockClear()
+    fireEvent.change(concurrencyInput, { target: { value: '4' } })
+    fireEvent.change(priorityInput, { target: { value: '2' } })
+    fireEvent.change(rateInput, { target: { value: '0' } })
+    await submit()
+    expect(api.bulkUpdate).toHaveBeenCalledWith([1, 2], { concurrency: 4, priority: 2, rate_multiplier: 0 })
+  })
 })

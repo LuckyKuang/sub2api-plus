@@ -6,6 +6,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/adminaccess"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/cnmodels"
 	"github.com/stretchr/testify/require"
 )
@@ -13,6 +14,20 @@ import (
 type accountRepoStubForCompositeModelsList struct {
 	accountRepoStub
 	accounts []Account
+}
+
+func (s *accountRepoStubForCompositeModelsList) ListSchedulable(_ context.Context) ([]Account, error) {
+	return s.accounts, nil
+}
+
+func (s *accountRepoStubForCompositeModelsList) ListSchedulableByPlatform(_ context.Context, platform string) ([]Account, error) {
+	filtered := make([]Account, 0, len(s.accounts))
+	for _, acc := range s.accounts {
+		if acc.Platform == platform {
+			filtered = append(filtered, acc)
+		}
+	}
+	return filtered, nil
 }
 
 func (s *accountRepoStubForCompositeModelsList) ListSchedulableByGroupID(_ context.Context, _ int64) ([]Account, error) {
@@ -330,4 +345,69 @@ func TestAdminService_TypeSafeAllowedModelsListCandidates(t *testing.T) {
 			require.Contains(t, candidates, "clef-2")
 		})
 	}
+}
+
+func TestAdminService_CreateFlowGroupModelsListCandidatesUsePlatformDefaults(t *testing.T) {
+	accountRepo := &accountRepoStubForCompositeModelsList{
+		accounts: []Account{
+			{
+				ID:       1,
+				Platform: PlatformOpenAI,
+				Credentials: map[string]any{
+					"model_mapping": map[string]any{"gpt-custom-create": "gpt-5"},
+				},
+			},
+			{
+				ID:       2,
+				Platform: PlatformDeepseek,
+				Credentials: map[string]any{
+					"model_mapping": map[string]any{"deepseek-reasoner-custom": "deepseek-reasoner"},
+				},
+			},
+			{
+				ID:       3,
+				Platform: PlatformOllamaCloud,
+				Type:     AccountTypeAPIKey,
+				Extra: map[string]any{
+					OllamaCloudAllowedModelsExtraKey: []any{"qwen3-coder-plus"},
+				},
+			},
+		},
+	}
+	svc := &adminServiceImpl{accountRepo: accountRepo}
+
+	// Create flow (id=0) uses the platform catalog; configured account models
+	// are only offered once the group exists and its accounts are bound.
+	t.Run("concrete platform id=0 returns platform defaults", func(t *testing.T) {
+		candidates, err := svc.GetGroupModelsListCandidates(context.Background(), 0, PlatformOpenAI)
+		require.NoError(t, err)
+		require.NotContains(t, candidates, "gpt-custom-create")
+		require.NotContains(t, candidates, "deepseek-reasoner-custom")
+	})
+
+	t.Run("system-one platform id=0 returns platform defaults", func(t *testing.T) {
+		candidates, err := svc.GetGroupModelsListCandidates(context.Background(), 0, PlatformOllamaCloud)
+		require.NoError(t, err)
+		require.NotContains(t, candidates, "qwen3-coder-plus")
+	})
+
+	t.Run("composite platform id=0 returns composite defaults", func(t *testing.T) {
+		candidates, err := svc.GetGroupModelsListCandidates(context.Background(), 0, PlatformComposite)
+		require.NoError(t, err)
+		require.NotContains(t, candidates, "gpt-custom-create")
+		require.NotContains(t, candidates, "deepseek-reasoner-custom")
+		require.NotContains(t, candidates, "qwen3-coder-plus")
+	})
+
+	t.Run("restricted scoped admin key id=0 returns default catalog only", func(t *testing.T) {
+		restrictedCtx := adminaccess.WithPrincipal(context.Background(), &adminaccess.Principal{
+			KeyID: "scoped_defaults_only",
+			Policy: adminaccess.Policy{
+				GlobalPermissions: []string{"models.defaults.read"},
+			},
+		})
+		candidates, err := svc.GetGroupModelsListCandidates(restrictedCtx, 0, PlatformOpenAI)
+		require.NoError(t, err)
+		require.NotContains(t, candidates, "gpt-custom-create")
+	})
 }

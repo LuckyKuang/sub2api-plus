@@ -40,11 +40,12 @@ func responsesToAnthropic(resp *ResponsesResponse, model string, suppressServerS
 	}
 
 	var blocks []AnthropicContentBlock
+	var refused bool
 
 	for _, item := range resp.Output {
 		switch item.Type {
 		case "reasoning":
-			reasoningText := responsesReasoningText(item)
+			reasoningText := responsesReasoningText(&ReasoningJoiner{}, 0, item)
 			// Always surface encrypted_content as thinking.signature so Claude
 			// Code / multi-turn clients can send it back. Signature-only
 			// thinking blocks are valid when the model omits a visible summary.
@@ -57,11 +58,9 @@ func responsesToAnthropic(resp *ResponsesResponse, model string, suppressServerS
 			}
 		case "message":
 			for _, part := range item.Content {
-				if part.Type == "output_text" && part.Text != "" {
-					blocks = append(blocks, AnthropicContentBlock{
-						Type: "text",
-						Text: part.Text,
-					})
+				refused = refused || part.Type == "refusal"
+				if text := anthropicMessageText(part); text != "" {
+					blocks = append(blocks, AnthropicContentBlock{Type: "text", Text: text})
 				}
 			}
 		case "function_call", "custom_tool_call":
@@ -111,7 +110,7 @@ func responsesToAnthropic(resp *ResponsesResponse, model string, suppressServerS
 	}
 	out.Content = blocks
 
-	out.StopReason = AnthropicStopReasonPtr(responsesStatusToAnthropicStopReason(resp.Status, resp.IncompleteDetails, blocks))
+	out.StopReason = AnthropicStopReasonPtr(responsesStatusToAnthropicStopReason(resp, containsAnthropicToolUseBlock(blocks), refused))
 
 	if resp.Usage != nil {
 		out.Usage = anthropicUsageFromResponsesUsage(resp.Usage)
@@ -143,21 +142,34 @@ func anthropicUsageFromResponsesUsage(usage *ResponsesUsage) AnthropicUsage {
 	}
 }
 
-func responsesStatusToAnthropicStopReason(status string, details *ResponsesIncompleteDetails, blocks []AnthropicContentBlock) string {
-	switch status {
-	case "incomplete":
-		if details != nil && details.Reason == "max_output_tokens" {
-			return "max_tokens"
-		}
-		return "end_turn"
-	case "completed":
-		if containsAnthropicToolUseBlock(blocks) {
-			return "tool_use"
-		}
-		return "end_turn"
-	default:
-		return "end_turn"
+// Messages has no separate refusal content block. Preserve the explanation as
+// visible text and signal the refusal in stop_reason.
+func anthropicMessageText(part ResponsesContentPart) string {
+	switch part.Type {
+	case "output_text":
+		return part.Text
+	case "refusal":
+		return part.Refusal
 	}
+	return ""
+}
+
+func responsesStatusToAnthropicStopReason(resp *ResponsesResponse, hasToolCall, refused bool) string {
+	if resp != nil && resp.Status == "incomplete" && resp.IncompleteDetails != nil {
+		switch resp.IncompleteDetails.Reason {
+		case "max_output_tokens":
+			return "max_tokens"
+		case "content_filter":
+			return "refusal"
+		}
+	}
+	if refused {
+		return "refusal"
+	}
+	if resp != nil && resp.Status == "completed" && hasToolCall {
+		return "tool_use"
+	}
+	return "end_turn"
 }
 
 func containsAnthropicToolUseBlock(blocks []AnthropicContentBlock) bool {
@@ -215,10 +227,11 @@ func sanitizeAnthropicToolUseInput(name string, raw string) json.RawMessage {
 // Streaming: ResponsesStreamEvent → []AnthropicStreamEvent (stateful converter)
 // ---------------------------------------------------------------------------
 
-// responsesTextPart identifies one output_text part of a streamed response.
+// responsesTextPart identifies one output_text or refusal part of a streamed response.
 type responsesTextPart struct {
 	OutputIndex  int
 	ContentIndex int
+	Refusal      bool
 }
 
 // ResponsesEventToAnthropicState tracks state for converting a sequence of
@@ -235,6 +248,7 @@ type ResponsesEventToAnthropicState struct {
 	CurrentToolHadDelta       bool
 	currentToolArgsBuffer     *strings.Builder
 	currentToolArgsValidation *streamStringBytes
+	thinkingJoiners           map[int]ReasoningJoiner // by content block index
 	// PendingThinkingSignature is filled from reasoning.encrypted_content and
 	// emitted as signature_delta before the thinking block is closed.
 	PendingThinkingSignature string
@@ -248,7 +262,7 @@ type ResponsesEventToAnthropicState struct {
 	// OutputIndexToBlockIdx maps Responses output_index → Anthropic content block index.
 	OutputIndexToBlockIdx map[int]int
 
-	// textByPart records the text already delivered for each output_text part
+	// textByPart records the text already delivered for each message part
 	// so that a done payload can be reconciled against it. It outlives the
 	// content block; closeCurrentBlock must not reset it.
 	textByPart map[responsesTextPart]*strings.Builder
@@ -257,6 +271,10 @@ type ResponsesEventToAnthropicState struct {
 	// messageIDByOutput anchors later done-only parts to a declared message.
 	// Keep the first binding when a supplier reuses an output index.
 	messageIDByOutput map[int]string
+	// A streamed preface must not suppress a refusal carried only on done.
+	refusalDelivered bool
+	// A structured refusal may have no explanation to deliver.
+	refused bool
 
 	InputTokens              int
 	OutputTokens             int
@@ -274,6 +292,7 @@ func NewResponsesEventToAnthropicState() *ResponsesEventToAnthropicState {
 		OutputIndexToBlockIdx: make(map[int]int),
 		textByPart:            make(map[responsesTextPart]*strings.Builder),
 		messageIDByOutput:     make(map[int]string),
+		thinkingJoiners:       make(map[int]ReasoningJoiner),
 		Created:               time.Now().Unix(),
 	}
 }
@@ -289,9 +308,9 @@ func ResponsesEventToAnthropicEvents(
 		return resToAnthHandleCreated(evt, state)
 	case "response.output_item.added":
 		return resToAnthHandleOutputItemAdded(evt, state)
-	case "response.output_text.delta":
+	case "response.output_text.delta", "response.refusal.delta":
 		return resToAnthHandleTextDelta(evt, state)
-	case "response.output_text.done":
+	case "response.output_text.done", "response.refusal.done":
 		return resToAnthHandleTextDone(evt, state)
 	case "response.function_call_arguments.delta",
 		// custom/freeform 工具的输入增量与 function_call 参数增量同形。
@@ -330,7 +349,9 @@ func FinalizeResponsesAnthropicStream(state *ResponsesEventToAnthropicState) []A
 	events = append(events, closeCurrentBlock(state)...)
 
 	stopReason := "end_turn"
-	if state.HasToolCall {
+	if state.refused {
+		stopReason = "refusal"
+	} else if state.HasToolCall {
 		stopReason = "tool_use"
 	}
 
@@ -472,13 +493,21 @@ func resToAnthHandleTextDelta(evt *ResponsesStreamEvent, state *ResponsesEventTo
 }
 
 func resToAnthTextPartOf(evt *ResponsesStreamEvent) responsesTextPart {
-	return responsesTextPart{OutputIndex: evt.OutputIndex, ContentIndex: evt.ContentIndex}
+	return responsesTextPart{
+		OutputIndex:  evt.OutputIndex,
+		ContentIndex: evt.ContentIndex,
+		Refusal:      evt.Type == "response.refusal.delta" || evt.Type == "response.refusal.done",
+	}
 }
 
 // resToAnthEmitText opens a text block when needed, emits text, and records it
 // against its part so that a later payload for the same part is reconciled
 // against what the client already received.
 func resToAnthEmitText(text string, part responsesTextPart, state *ResponsesEventToAnthropicState) []AnthropicStreamEvent {
+	if state.MessageStopSent {
+		return nil
+	}
+	state.refused = state.refused || part.Refusal
 	if text == "" {
 		return nil
 	}
@@ -508,7 +537,11 @@ func resToAnthEmitText(text string, part responsesTextPart, state *ResponsesEven
 		state.textByPart[part] = delivered
 	}
 	_, _ = delivered.WriteString(text)
-	state.textDelivered = true
+	if part.Refusal {
+		state.refusalDelivered = true
+	} else {
+		state.textDelivered = true
+	}
 
 	idx := state.ContentBlockIndex
 	events = append(events, AnthropicStreamEvent{
@@ -535,7 +568,11 @@ func resToAnthRecoverText(evt *ResponsesStreamEvent, state *ResponsesEventToAnth
 	}
 	builder, known := state.textByPart[part]
 	anchored := evt.ItemID != "" && evt.ItemID == messageID
-	if !known && state.textDelivered && !anchored {
+	alreadyDelivered := state.textDelivered
+	if part.Refusal {
+		alreadyDelivered = state.refusalDelivered
+	}
+	if !known && alreadyDelivered && !anchored {
 		// Without a declared message identity an unfamiliar index may be an
 		// upstream reindexing of text already delivered. Preserve the existing
 		// duplicate guard for these ambiguous payloads.
@@ -547,6 +584,9 @@ func resToAnthRecoverText(evt *ResponsesStreamEvent, state *ResponsesEventToAnth
 		delivered = builder.String()
 	}
 	text := evt.Text
+	if part.Refusal {
+		text = evt.Refusal
+	}
 	if text == delivered || !strings.HasPrefix(text, delivered) {
 		return nil
 	}
@@ -563,6 +603,10 @@ func resToAnthHandleTextDone(evt *ResponsesStreamEvent, state *ResponsesEventToA
 		return resToAnthHandleBlockDone(state)
 	}
 
+	part := resToAnthTextPartOf(evt)
+	if part.Refusal {
+		state.refused = true
+	}
 	events := resToAnthRecoverText(evt, state)
 	return append(events, resToAnthHandleBlockDone(state)...)
 }
@@ -670,12 +714,16 @@ func resToAnthHandleReasoningDelta(evt *ResponsesStreamEvent, state *ResponsesEv
 		return nil
 	}
 
+	joiner := state.thinkingJoiners[blockIdx]
+	thinking := joiner.Join(evt.OutputIndex, evt.SummaryIndex, evt.Delta)
+	state.thinkingJoiners[blockIdx] = joiner
+
 	return []AnthropicStreamEvent{{
 		Type:  "content_block_delta",
 		Index: &blockIdx,
 		Delta: &AnthropicDelta{
 			Type:     "thinking_delta",
-			Thinking: evt.Delta,
+			Thinking: thinking,
 		},
 	}}
 }
@@ -770,26 +818,28 @@ func resToAnthHandleWebSearchDone(evt *ResponsesStreamEvent, state *ResponsesEve
 // the terminal response payload, which some streams populate without sending
 // any output_text event.
 //
-// It only runs when no text at all reached the client. Streamed events and the
+// Recover each kind only if none of it reached the client. Streamed events and the
 // terminal output array carry no guaranteed common identity, so reconciling
 // them part by part risks repeating an answer the client already has, which is
 // worse than leaving a partially streamed response as it is.
 func resToAnthRecoverTerminalText(evt *ResponsesStreamEvent, state *ResponsesEventToAnthropicState) []AnthropicStreamEvent {
-	if state.textDelivered || evt.Response == nil {
+	if evt.Response == nil {
 		return nil
 	}
 
+	textDelivered, refusalDelivered := state.textDelivered, state.refusalDelivered
 	var events []AnthropicStreamEvent
 	for outputIndex, item := range evt.Response.Output {
 		if item.Type != "message" {
 			continue
 		}
 		for contentIndex, content := range item.Content {
-			if content.Type != "output_text" {
+			refusal := content.Type == "refusal"
+			if (refusal && refusalDelivered) || (!refusal && textDelivered) {
 				continue
 			}
-			part := responsesTextPart{OutputIndex: outputIndex, ContentIndex: contentIndex}
-			events = append(events, resToAnthEmitText(content.Text, part, state)...)
+			part := responsesTextPart{OutputIndex: outputIndex, ContentIndex: contentIndex, Refusal: refusal}
+			events = append(events, resToAnthEmitText(anthropicMessageText(content), part, state)...)
 		}
 	}
 	if len(events) > 0 {
@@ -807,7 +857,7 @@ func resToAnthHandleCompleted(evt *ResponsesStreamEvent, state *ResponsesEventTo
 	events = append(events, closeCurrentBlock(state)...)
 	events = append(events, resToAnthRecoverTerminalText(evt, state)...)
 
-	stopReason := "end_turn"
+	stopReason := responsesStatusToAnthropicStopReason(evt.Response, state.HasToolCall, state.refused)
 	if evt.Usage != nil {
 		usage := anthropicUsageFromResponsesUsage(evt.Usage)
 		state.InputTokens = usage.InputTokens
@@ -815,24 +865,12 @@ func resToAnthHandleCompleted(evt *ResponsesStreamEvent, state *ResponsesEventTo
 		state.CacheReadInputTokens = usage.CacheReadInputTokens
 		state.CacheCreationInputTokens = usage.CacheCreationInputTokens
 	}
-	if evt.Response != nil {
-		if evt.Response.Usage != nil {
-			usage := anthropicUsageFromResponsesUsage(evt.Response.Usage)
-			state.InputTokens = usage.InputTokens
-			state.OutputTokens = usage.OutputTokens
-			state.CacheReadInputTokens = usage.CacheReadInputTokens
-			state.CacheCreationInputTokens = usage.CacheCreationInputTokens
-		}
-		switch evt.Response.Status {
-		case "incomplete":
-			if evt.Response.IncompleteDetails != nil && evt.Response.IncompleteDetails.Reason == "max_output_tokens" {
-				stopReason = "max_tokens"
-			}
-		case "completed":
-			if state.HasToolCall {
-				stopReason = "tool_use"
-			}
-		}
+	if evt.Response != nil && evt.Response.Usage != nil {
+		usage := anthropicUsageFromResponsesUsage(evt.Response.Usage)
+		state.InputTokens = usage.InputTokens
+		state.OutputTokens = usage.OutputTokens
+		state.CacheReadInputTokens = usage.CacheReadInputTokens
+		state.CacheCreationInputTokens = usage.CacheCreationInputTokens
 	}
 
 	events = append(events,
