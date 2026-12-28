@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import platform
 import re
 import shlex
 import shutil
@@ -85,7 +86,7 @@ class ReleaseCliError(RuntimeError):
 
 
 class PromotionPending(ReleaseCliError):
-    """Positively identified GitHub checks or protected merge remain pending."""
+    """An identified synchronization, GitHub check or protected merge is pending."""
 
 
 @dataclass(frozen=True)
@@ -855,14 +856,14 @@ def run_metadata_preflight(
     run_step("Release metadata preflight", command)
 
 
-def finalization_metadata_command(tag: str) -> list[str]:
+def finalization_metadata_command(tag: str, *, status: str = "published") -> list[str]:
     return [
         sys.executable,
         "tools/check_release.py",
         "--tag",
         tag,
         "--require-status",
-        "published",
+        status,
         "--mapping-only",
     ]
 
@@ -1390,17 +1391,35 @@ def finalize(repository: str, tag: str, remote: str) -> None:
     require_clean_worktree()
 
     default_branch = repository_default_branch(repository)
-    fetch_default_branch(remote, default_branch)
+    base = fetch_default_branch(remote, default_branch)
     branch = finalization_branch(tag)
     exists = run_command(
         ["git", "show-ref", "--verify", "--quiet", f"refs/heads/{branch}"]
     )
     if exists.returncode == 0:
-        number = finalization_pr_number(repository, branch, default_branch)
-        promote_pull_request(repository, number, tag, None, remote)
+        number = finalization_pr_number(repository, branch, default_branch, required=False)
+        if number is None:
+            if current_branch() != branch:
+                raise ReleaseCliError(f"check out {branch} before resuming finalization")
+            run_release_check("Validate finalized release metadata", finalization_metadata_command(tag))
+            submit_finalization(repository, branch, default_branch, tag, remote)
+        else:
+            promote_pull_request(repository, number, tag, None, remote)
         return
     if exists.returncode != 1:
         raise ReleaseCliError(f"unable to inspect local branch {branch}")
+    windows = platform.system() == "Windows"
+    if windows:
+        if current_head() != base:
+            raise PromotionPending(
+                "Windows finalization needs the latest default-branch commit checked out "
+                "on a working branch: fast-forward, push with push-cli, pull the WSL checkout, "
+                f"then retry release-cli finalize --tag {tag}"
+            )
+        run_release_check(
+            "Validate planned release metadata before finalization",
+            finalization_metadata_command(tag, status="planned"),
+        )
     run_step(
         "Create release-finalization branch",
         ["git", "switch", "--create", branch, "--no-track", f"{remote}/{default_branch}"],
@@ -1418,11 +1437,11 @@ def finalize(repository: str, tag: str, remote: str) -> None:
             f"UPSTREAM.md has {replacements} planned mapping rows for {tag}; expected one"
         )
     path.write_text(updated, encoding="utf-8")
-    validation = release_validation.run(
+    validation = None if windows else release_validation.run(
         finalization_metadata_command(tag),
         root=ROOT,
     )
-    if validation.returncode != 0:
+    if validation is not None and validation.returncode != 0:
         path.write_text(content, encoding="utf-8")
         detail = (validation.stdout or "").strip()
         raise ReleaseCliError(
@@ -1448,6 +1467,20 @@ def finalize(repository: str, tag: str, remote: str) -> None:
         )
     subject = f"docs(release): mark {tag} published"
     run_step("Commit release finalization", ["git", "commit", "-m", subject])
+    if windows:
+        run_step("Push finalization candidate for WSL synchronization", [
+            sys.executable, "skills/push-cli/scripts/push_cli.py", "push", "--remote", remote,
+        ])
+        raise PromotionPending(
+            f"Finalization candidate {branch} is committed and pushed. Pull that branch into "
+            "the independent WSL checkout, then retry "
+            f"release-cli finalize --tag {tag}; no PR or validation status was created."
+        )
+    submit_finalization(repository, branch, default_branch, tag, remote)
+
+
+def submit_finalization(repository: str, branch: str, default_branch: str, tag: str, remote: str) -> None:
+    subject = f"docs(release): mark {tag} published"
     run_step(
         "Submit release-finalization pull request",
         [
@@ -1468,11 +1501,15 @@ def finalize(repository: str, tag: str, remote: str) -> None:
     promote_pull_request(repository, number, tag, None, remote)
 
 
-def finalization_pr_number(repository: str, branch: str, default_branch: str) -> int:
+def finalization_pr_number(
+    repository: str, branch: str, default_branch: str, *, required: bool = True,
+) -> int | None:
     data = json_capture([
         'gh', 'pr', 'list', '--repo', repository, '--head', branch, '--base', default_branch,
         '--state', 'all', '--json', 'number,state,headRefOid,url',
     ], description='finalization pull-request discovery')
+    if data == [] and not required:
+        return None
     if not isinstance(data, list) or len(data) != 1 or not isinstance(data[0], dict):
         raise ReleaseCliError('expected exactly one deterministic finalization PR; inspect before retrying')
     if data[0].get('headRefOid') != current_head() or data[0].get('state') not in ('OPEN', 'MERGED'):

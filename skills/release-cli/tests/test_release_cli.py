@@ -801,6 +801,111 @@ class FinalizationTest(unittest.TestCase):
             self.assertEqual(path.read_text(encoding="utf-8"), original)
             self.assertEqual([call.args[0] for call in step.call_args_list], ["Create release-finalization branch"])
 
+    def test_windows_finalization_commits_then_resumes_after_wsl_sync(self):
+        # Verification contract: validate the clean planned base, commit/push,
+        # then require the independently pulled candidate before focused proof.
+        # Failure/stale base must leave Git and mapping unchanged; success must
+        # never resubmit a duplicate commit, touch main or publish a local proof.
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            def git(*args):
+                return subprocess.run(["git", *args], cwd=root, check=True,
+                                      capture_output=True, text=True).stdout.strip()
+            git("init", "--quiet", "--initial-branch=main")
+            git("config", "user.name", "Finalization Test")
+            git("config", "user.email", "finalization@example.invalid")
+            path = root / "UPSTREAM.md"
+            original = f'| `{TAG}` | `v1.2.3` | `{"a" * 40}` | planned |\n'
+            path.write_text(original, encoding="utf-8")
+            git("add", ".")
+            git("commit", "--quiet", "-m", "base")
+            base = git("rev-parse", "HEAD")
+            git("update-ref", "refs/remotes/origin/main", base)
+            git("switch", "--quiet", "-c", "release/candidate")
+            commands = []
+            def step(name, command):
+                commands.append(command)
+                if command[0] == "git":
+                    git(*command[1:])
+            def metadata(command, *, root):
+                self.assertEqual(git("status", "--porcelain"), "")
+                required = command[command.index("--require-status") + 1]
+                self.assertIn(f"| {required} |", path.read_text(encoding="utf-8"))
+                return subprocess.CompletedProcess(command, 0, "passed")
+            with (
+                mock.patch.object(release_cli, "ROOT", root),
+                mock.patch.object(release_cli.platform, "system", return_value="Windows"),
+                mock.patch.object(release_cli, "require_published_remote_tag", return_value=mock.Mock(target=MERGE)),
+                mock.patch.object(release_cli, "require_release_workflow_success"),
+                mock.patch.object(release_cli, "verify_release"),
+                mock.patch.object(release_cli, "repository_default_branch", return_value="main"),
+                mock.patch.object(release_cli, "fetch_default_branch", return_value=base),
+                mock.patch.object(release_cli, "run_step", side_effect=step),
+                mock.patch.object(release_cli.release_validation, "run", side_effect=metadata) as validation,
+                mock.patch.object(release_cli, "finalization_pr_number", side_effect=[None, 17]),
+                mock.patch.object(release_cli, "promote_pull_request") as promote,
+            ):
+                for stale, available in ((True, True), (False, False)):
+                    with self.subTest(stale=stale, available=available):
+                        with mock.patch.object(release_cli, "current_head", return_value="f" * 40 if stale else base):
+                            validation.side_effect = metadata if available else None
+                            validation.return_value = subprocess.CompletedProcess([], 1, "WSL mismatch")
+                            with self.assertRaises(release_cli.ReleaseCliError):
+                                release_cli.finalize(REPOSITORY, TAG, "origin")
+                        self.assertEqual(path.read_text(encoding="utf-8"), original)
+                        self.assertEqual(git("branch", "--show-current"), "release/candidate")
+                        self.assertEqual(git("rev-parse", "HEAD"), base)
+                        self.assertEqual(commands, [])
+                validation.side_effect = metadata
+                with self.assertRaisesRegex(release_cli.PromotionPending, "committed and pushed"):
+                    release_cli.finalize(REPOSITORY, TAG, "origin")
+                head = git("rev-parse", "HEAD")
+                self.assertNotEqual(base, head)
+                self.assertEqual(git("rev-parse", "main"), base)
+                self.assertEqual(git("rev-parse", "HEAD^"), base)
+                self.assertEqual(git("diff", "--name-only", base, head), "UPSTREAM.md")
+                self.assertEqual(path.read_text(encoding="utf-8"), original.replace("planned", "published"))
+                self.assertEqual(git("status", "--porcelain"), "")
+                self.assertEqual(commands[-1][2], "push")
+                self.assertFalse(any("submit-pr" in command for command in commands))
+                promote.assert_not_called()
+                release_cli.finalize(REPOSITORY, TAG, "origin")
+                self.assertEqual(git("rev-parse", "HEAD"), head)
+                self.assertIn("submit-pr", commands[-1])
+                self.assertIn("release-finalization", commands[-1])
+                promote.assert_called_once_with(REPOSITORY, 17, TAG, None, "origin")
+
+    def test_unsubmitted_finalization_cannot_resume_on_another_branch(self):
+        with (
+            mock.patch.object(release_cli, "require_published_remote_tag", return_value=mock.Mock(target=MERGE)),
+            mock.patch.object(release_cli, "require_release_workflow_success"),
+            mock.patch.object(release_cli, "verify_release"),
+            mock.patch.object(release_cli, "require_clean_worktree"),
+            mock.patch.object(release_cli, "repository_default_branch", return_value="main"),
+            mock.patch.object(release_cli, "fetch_default_branch", return_value=BASE),
+            mock.patch.object(release_cli, "run_command", return_value=subprocess.CompletedProcess([], 0, "")),
+            mock.patch.object(release_cli, "finalization_pr_number", return_value=None),
+            mock.patch.object(release_cli, "current_branch", return_value="main"),
+            mock.patch.object(release_cli, "run_release_check") as check,
+            mock.patch.object(release_cli, "run_step") as step,
+        ):
+            with self.assertRaisesRegex(release_cli.ReleaseCliError, "check out"):
+                release_cli.finalize(REPOSITORY, TAG, "origin")
+        check.assert_not_called()
+        step.assert_not_called()
+
+    def test_only_absent_pr_allows_unsubmitted_resume(self):
+        # Closed/ambiguous/malformed PRs must never become a fresh submission.
+        for data in ([], [{"state": "CLOSED", "headRefOid": HEAD, "number": 17}],
+                     [{}, {}], {}, None):
+            with self.subTest(data=data), mock.patch.object(release_cli, "json_capture", return_value=data):
+                if data == []:
+                    self.assertIsNone(release_cli.finalization_pr_number(REPOSITORY, "branch", "main", required=False))
+                else:
+                    with mock.patch.object(release_cli, "current_head", return_value=HEAD):
+                        with self.assertRaises(release_cli.ReleaseCliError):
+                            release_cli.finalization_pr_number(REPOSITORY, "branch", "main", required=False)
+
     def test_branch_name_is_deterministic_and_oci_safe(self) -> None:
         self.assertEqual(
             "release/finalize-1.2.3-custom.009",

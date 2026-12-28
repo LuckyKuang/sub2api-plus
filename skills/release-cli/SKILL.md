@@ -114,8 +114,8 @@ Positively identified pending checks/merge return status 2 with
 the PR URL and retry command. Failed checks and API errors remain failures.
 An already merged finalization can resume after independent proof, merge
 parents/tree/subject, main containment, published Release and deterministic metadata verification.
-An existing deterministic branch resumes only its exact matching PR, without
-resetting the branch or creating another commit.
+An existing deterministic branch resumes its exact matching PR or its unsubmitted
+Windows candidate, without resetting the branch or creating another commit.
 
 ## Safety
 
@@ -135,3 +135,19 @@ resetting the branch or creating another commit.
 
 Read `references/release-cli.md` for action contracts, repository prerequisites,
 recovery behavior, and exact state transitions.
+
+## Windows finalization synchronization
+
+On Windows, start finalization from the latest fetched default-branch commit
+on a non-default working branch. Push that branch with `push-cli push` and pull
+the independent WSL checkout before invoking `release-cli finalize`. Set
+`SUB2API_VALIDATION_WSL_CHECKOUT` to that Linux checkout for release-cli actions.
+The planned mapping is checked in the WSL Docker container before generation.
+The CLI then commits and pushes the deterministic finalization candidate and
+returns pending (status 2), without creating a PR or a validation status.
+Pull the new `release/finalize-*` branch into the WSL checkout and rerun the
+same `finalize --tag` command. It resumes the unsubmitted candidate without a
+second commit, validates the published mapping and exact deterministic tree,
+and submits the focused proof before protected promotion. A stale base,
+missing runtime, mismatched checkout or ambiguous/closed PR fails closed;
+never copy source to a Windows mount or perform these checks on the host.
