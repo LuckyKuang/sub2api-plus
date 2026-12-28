@@ -817,6 +817,10 @@ class FinalizationTest(unittest.TestCase):
             path = root / "UPSTREAM.md"
             original = f'| `{TAG}` | `v1.2.3` | `{"a" * 40}` | planned |\n'
             path.write_text(original, encoding="utf-8")
+            for name in release_cli.FINALIZATION_ALLOWED_PATHS - {"UPSTREAM.md"}:
+                document = root / name
+                document.parent.mkdir(parents=True, exist_ok=True)
+                document.write_text("Unchanged release documentation fixture\n", encoding="utf-8")
             git("add", ".")
             git("commit", "--quiet", "-m", "base")
             base = git("rev-parse", "HEAD")
