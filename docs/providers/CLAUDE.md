@@ -34,6 +34,14 @@ with the scheduler notification. A newer rejection, changed login or storage
 failure leaves both the stored cooldown and the request's local snapshot intact;
 other model cooldowns remain unchanged.
 
+Account-level Anthropic OAuth rate limits recover only from a fresh usage query
+that explicitly reports finite, nonnegative five-hour and seven-day utilization
+below 100%. The query initiator alone attempts recovery against its observed
+limited/reset timestamp pair. Singleflight waiters and cached responses cannot
+apply that result to a newer 429 generation; a failed conditional clear preserves
+the stored limit and local snapshot. This does not change model-level Fable
+recovery thresholds or credential-owner identity selection.
+
 ## Model mappings and protocol conversion
 
 Chat Completions and Responses bridges resolve the account's final upstream

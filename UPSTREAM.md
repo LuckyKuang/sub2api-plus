@@ -17,6 +17,13 @@ README updates, automatic Codex version synchronization, the upstream
 Antigravity `2.42.0` version/transport metadata bump, process-level blue-green
 hot reload and the `video_read` relay are excluded/deferred.
 
+Plus also retains platform-default model candidates for a new group (`id <= 0`)
+instead of importing upstream `7ba395d95` / `#9100`, which merges schedulable
+account models before the group exists. Configured account aliases become
+candidates only after the group exists and its accounts are bound. This preserves
+the group-scoped account-model visibility boundary; the upstream create-flow
+expansion is intentionally excluded, not an omitted import.
+
 The import covers all seven provider families: OpenAI/Codex first-output switch
 budget configuration, opt-in trusted-host `request_filtered` failover, per-user
 Alpha Search admission, Chat/Responses pre-output stream read failover,

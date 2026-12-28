@@ -16,6 +16,7 @@ type ResolvedOrder = PaymentOrder | PublicOrderVerifyResult
 interface ReturnInfo { outTradeNo: string; money: string; type: string; tradeStatus: string }
 const SUCCESS = new Set(['COMPLETED', 'PAID', 'RECHARGING'])
 const PENDING = new Set(['PENDING', 'CREATED', 'WAITING', 'PROCESSING'])
+const REFRESHABLE = new Set([...PENDING, 'PAID', 'RECHARGING'])
 const MAX_ATTEMPTS = 15
 export default function PaymentResultPage() {
   const { t, i18n } = useTranslation()
@@ -49,9 +50,9 @@ export default function PaymentResultPage() {
     if (disposed.current) return { order: null, returnInfo: null }
     const resolved = await resolveOrder(context, () => disposed.current)
     if (disposed.current) return { order: null, returnInfo: null }
-    // A null poll result is transient while an order is still pending; keep the
-    // last observed payload so polling continues until a terminal status arrives.
-    if (!resolved.order && !resolved.returnInfo && lastOrder.current && PENDING.has(String(lastOrder.current.status || '').toUpperCase())) {
+    // A null poll result is transient until fulfillment finishes; keep the last
+    // observed payload so polling continues until a terminal status arrives.
+    if (!resolved.order && !resolved.returnInfo && lastOrder.current && REFRESHABLE.has(String(lastOrder.current.status || '').toUpperCase())) {
       return { order: lastOrder.current, returnInfo: null }
     }
     if (resolved.order) lastOrder.current = resolved.order
@@ -68,7 +69,7 @@ export default function PaymentResultPage() {
   const normalizedStatus = String(order?.status || '').toUpperCase()
   const pending = !!order && PENDING.has(normalizedStatus)
   // Payment can be accepted before the balance or subscription is credited.
-  const needsStatusRefresh = pending || normalizedStatus === 'PAID' || normalizedStatus === 'RECHARGING'
+  const needsStatusRefresh = !!order && REFRESHABLE.has(normalizedStatus)
   const refetchOrder = orderQuery.refetch
   const clearRecoveryIfRestored = useCallback(() => {
     if (typeof window === 'undefined' || !restoredOrderId) return

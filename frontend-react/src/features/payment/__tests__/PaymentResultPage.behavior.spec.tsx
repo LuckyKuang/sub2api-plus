@@ -23,9 +23,9 @@ const stored = {
   payUrl: '', outTradeNo: 'trade', clientSecret: '', intentId: '', currency: 'USD', countryCode: '', paymentEnv: '',
   orderType: 'balance', paymentMode: '', resumeToken: 'tok', createdAt: 1,
 }
-const orderFactory = (status: string) => ({
+const orderFactory = (status: string, orderType = 'balance') => ({
   id: 42, user_id: 9, amount: 88, pay_amount: 88, fee_rate: 0, payment_type: 'alipay',
-  out_trade_no: 'sub2_20260420abcd1234', status, order_type: 'balance',
+  out_trade_no: 'sub2_20260420abcd1234', status, order_type: orderType,
   created_at: '2026-04-20T12:00:00Z', expires_at: '2026-04-20T12:30:00Z', refund_amount: 0,
 })
 const recoverySnapshotFactory = (resumeToken: string) => ({
@@ -396,6 +396,40 @@ describe('PaymentResultView rendering and recovery branches', () => {
     expect(paymentAPI.resolveOrderPublicByResumeToken).toHaveBeenCalledTimes(3)
     expect(refreshUser).toHaveBeenCalledTimes(1)
     expect(fetchActiveSubscriptions).not.toHaveBeenCalled()
+  })
+
+  // Recovery contract: either paid intermediate state survives a transient
+  // lookup failure for either order type, refreshes only after fulfillment,
+  // then stops polling. Disposal and bounded polling have separate cases below.
+  it.each([
+    ['PAID', 'balance', true],
+    ['PAID', 'subscription', false],
+    ['RECHARGING', 'balance', true],
+    ['RECHARGING', 'subscription', false],
+  ] as const)('keeps polling after a transient lookup failure while %s for a %s order', async (status, orderType, refreshBalance) => {
+    vi.useFakeTimers()
+    vi.mocked(paymentAPI.resolveOrderPublicByResumeToken)
+      .mockResolvedValueOnce({ data: orderFactory(status, orderType) } as never)
+      .mockRejectedValueOnce(new Error('temporary lookup failure'))
+      .mockResolvedValueOnce({ data: orderFactory('COMPLETED', orderType) } as never)
+    const view = mount('/payment/result?resume_token=paid')
+    await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+    expect(screen.getByText('payment.result.success')).toBeInTheDocument()
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+    expect(paymentAPI.resolveOrderPublicByResumeToken).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('payment.result.success')).toBeInTheDocument()
+    expect(refreshUser).not.toHaveBeenCalled()
+    expect(fetchActiveSubscriptions).not.toHaveBeenCalled()
+    await act(async () => { await vi.advanceTimersByTimeAsync(8000) })
+    expect(paymentAPI.resolveOrderPublicByResumeToken).toHaveBeenCalledTimes(3)
+    expect(refreshUser).toHaveBeenCalledTimes(refreshBalance ? 1 : 0)
+    expect(fetchActiveSubscriptions).toHaveBeenCalledTimes(refreshBalance ? 0 : 1)
+    if (!refreshBalance) expect(fetchActiveSubscriptions).toHaveBeenCalledWith(true)
+    await act(async () => { await vi.advanceTimersByTimeAsync(20_000) })
+    expect(paymentAPI.resolveOrderPublicByResumeToken).toHaveBeenCalledTimes(3)
+    expect(refreshUser).toHaveBeenCalledTimes(refreshBalance ? 1 : 0)
+    expect(fetchActiveSubscriptions).toHaveBeenCalledTimes(refreshBalance ? 0 : 1)
+    view.unmount()
   })
 
   it('bounds polling for an order that stays in RECHARGING', async () => {

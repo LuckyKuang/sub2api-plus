@@ -122,6 +122,69 @@ func TestRefundSequentialPartialsCapCashAtPaidAmountWithBonus(t *testing.T) {
 	require.Error(t, err)
 }
 
+// Refund scenarios (docs/PAYMENT.md): reject an amount above the remaining
+// credited balance without order/balance/audit side effects; accept an explicit
+// exact remainder. The neighboring KWD case covers three-decimal cash rounding.
+func TestRefundPartialRejectsAmountAboveRemainingCredited(t *testing.T) {
+	ctx := context.Background()
+	client := newPaymentConfigServiceTestClient(t)
+	// docs/PAYMENT.md requires balance clawback in step with a partial refund,
+	// limited to what remains after earlier successful refunds.
+	order := createRefundableOrder(t, ctx, client, "partial-over-remaining", 100, 100, 0, "USD")
+	svc := refundServiceForIncentive(client)
+
+	first, early, err := svc.PrepareRefund(ctx, order.ID, 80, "first partial", false, true)
+	require.NoError(t, err)
+	require.Nil(t, early)
+	_, err = svc.markRefundOk(ctx, first)
+	require.NoError(t, err)
+	beforeUser, err := client.User.Get(ctx, order.UserID)
+	require.NoError(t, err)
+	beforeAuditCount, err := client.PaymentAuditLog.Query().Count(ctx)
+	require.NoError(t, err)
+
+	plan, early, err := svc.PrepareRefund(ctx, order.ID, 50, "more than remains", false, true)
+	require.Equal(t, "REFUND_AMOUNT_EXCEEDED", infraerrors.Reason(err))
+	require.Nil(t, plan)
+	require.Nil(t, early)
+
+	stored, err := client.PaymentOrder.Get(ctx, order.ID)
+	require.NoError(t, err)
+	require.Equal(t, OrderStatusPartiallyRefunded, stored.Status)
+	require.Equal(t, 80.0, stored.RefundAmount)
+	afterUser, err := client.User.Get(ctx, order.UserID)
+	require.NoError(t, err)
+	require.Equal(t, beforeUser.Balance, afterUser.Balance)
+	afterAuditCount, err := client.PaymentAuditLog.Query().Count(ctx)
+	require.NoError(t, err)
+	require.Equal(t, beforeAuditCount, afterAuditCount)
+}
+
+func TestRefundPartialAcceptsExplicitRemainingCredited(t *testing.T) {
+	ctx := context.Background()
+	client := newPaymentConfigServiceTestClient(t)
+	order := createRefundableOrder(t, ctx, client, "partial-exact-remaining", 100, 100, 0, "USD")
+	svc := refundServiceForIncentive(client)
+	first, early, err := svc.PrepareRefund(ctx, order.ID, 80, "first partial", false, true)
+	require.NoError(t, err)
+	require.Nil(t, early)
+	_, err = svc.markRefundOk(ctx, first)
+	require.NoError(t, err)
+	last, early, err := svc.PrepareRefund(ctx, order.ID, 20, "exact remainder", false, true)
+	require.NoError(t, err)
+	require.Nil(t, early)
+	require.Equal(t, 20.0, last.RefundAmount)
+	require.Equal(t, 20.0, last.BalanceToDeduct)
+	require.Equal(t, 20.0, last.GatewayAmount)
+	require.Equal(t, 100.0, last.CumulativeCredited)
+	_, err = svc.markRefundOk(ctx, last)
+	require.NoError(t, err)
+	stored, err := client.PaymentOrder.Get(ctx, order.ID)
+	require.NoError(t, err)
+	require.Equal(t, OrderStatusRefunded, stored.Status)
+	require.Equal(t, 100.0, stored.RefundAmount)
+}
+
 func TestRefundCumulativeCashUsesCurrencyPrecision(t *testing.T) {
 	ctx := context.Background()
 	client := newPaymentConfigServiceTestClient(t)

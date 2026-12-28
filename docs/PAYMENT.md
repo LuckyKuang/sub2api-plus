@@ -113,6 +113,9 @@ settings or to the selected provider currency never rewrite an existing order.
   exceeds the original `pay_amount`. Balance is clawed back in step, and a partial
   refund may be followed by the remaining refund; the order only reaches `REFUNDED`
   once the full credited amount has been clawed back.
+  An explicit subsequent refund above the remaining credited amount (beyond the
+  order currency's tolerance) is rejected before creating a refund plan or
+  changing balances, orders or the payment gateway.
 - Historical orders migrate with `bonus_amount = 0` and keep the previous refund
   behavior; no promotion is applied retroactively.
 - Daily limit basis: balance orders are compared using the channel-collected amount

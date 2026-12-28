@@ -114,8 +114,10 @@ are normalized and duplicates are removed. When the password-reset request's
 port exactly, that base URL is used; otherwise the default frontend URL is used.
 The raw request origin is never reflected into the link. A persisted allowlist
 overrides the deployment fallback; omitting the field from a settings update
-preserves the saved value, while an explicit empty list clears it and restores
-the configuration fallback. `frontend_url_allowlist` changes are recorded in the
+preserves the saved value, while an explicit empty list saves an empty override
+and disables allowlisted alternatives, even when deployment configuration supplies
+entries. Only an unset persisted value uses the configuration fallback.
+`frontend_url_allowlist` changes are recorded in the
 admin settings audit log.
 
 ## Provider Account OAuth Reauthorization

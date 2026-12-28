@@ -164,7 +164,7 @@ billing-header line while preserving ordinary text and embedded lookalikes.
 Antigravity applies its own identity filter once per system block, including
 Responses instructions and developer messages. Both paths preserve the
 second of two consecutive markers in a single block.
-Antigravity streaming retains upstream SSE comments, decompresses gzip-compressed
+Antigravity streaming retains upstream SSE comments, gzip-compresses outbound
 streaming request bodies, preserves cumulative streaming usage and terminal
 `message_delta`, completes missing function-call/function-response IDs, and
 preserves Claude thought signatures on the Gemini endpoint. Bare Gemini 4 models

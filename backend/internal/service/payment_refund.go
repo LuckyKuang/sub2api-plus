@@ -254,8 +254,8 @@ func (s *PaymentService) PrepareRefund(ctx context.Context, oid int64, amt float
 	if amt <= 0 {
 		amt = remaining
 	}
-	if paymentAmountExceedsByMoreThanTolerance(amt, o.Amount, orderCurrency) {
-		return nil, nil, infraerrors.BadRequest("REFUND_AMOUNT_EXCEEDED", "refund amount exceeds recharge")
+	if paymentAmountExceedsByMoreThanTolerance(amt, remaining, orderCurrency) {
+		return nil, nil, infraerrors.BadRequest("REFUND_AMOUNT_EXCEEDED", "refund amount exceeds remaining recharge")
 	}
 	cumulative := decimalAdd(alreadyRefunded, amt)
 	if cumulative > o.Amount {

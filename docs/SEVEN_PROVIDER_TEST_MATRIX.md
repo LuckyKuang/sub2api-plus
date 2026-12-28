@@ -94,6 +94,17 @@ runtime instructions or proof for a changed source tree.
   `displays Persistent reasoning effort and downgraded Persistent mapping` cover
   the synchronized frontend behavior; React parity mirrors the changed Vue
   behavior and tests.
+- Audit corrections: `TestRefundPartialRejectsAmountAboveRemainingCredited` and
+  `TestRefundPartialAcceptsExplicitRemainingCredited` cover rejection without
+  order/balance/audit mutation and acceptance of an explicit final remainder.
+  React `keeps polling after a transient lookup failure while %s for a %s order`
+  covers both PAID/RECHARGING states and balance/subscription fulfillment with
+  exactly-once store refresh and terminal polling cleanup.
+  `TestRecoverAnthropicOAuthAccountRateLimitDoesNotClearNewerGeneration` exercises
+  overlapping usage callers across a new 429; `TestAnthropicOAuthUsageRecoveryUsesOnlyFreshResults`
+  covers fresh, cached, failed, missing and exhausted observations.
+  Repository `TestClearAnthropicOAuthRateLimitIfObservedProtectsNewerGeneration`
+  verifies actual PostgreSQL generation comparison and successful matching recovery.
 - Deferred in this baseline: process-level blue-green hot reload and the
   `video_read` relay.
 

@@ -94,11 +94,6 @@ type apiUsageCache struct {
 	timestamp time.Time
 }
 
-type apiUsageFetchResult struct {
-	response *ClaudeUsageResponse
-	fresh    bool
-}
-
 // windowStatsCache 缓存从本地数据库查询的窗口统计（requests, tokens, cost）
 type windowStatsCache struct {
 	stats     *WindowStats
@@ -489,7 +484,6 @@ func (s *AccountUsageService) getUsageForAccount(ctx context.Context, account *A
 	// 只有oauth类型账号可以通过API获取usage（有profile scope）
 	if account.CanGetUsage() {
 		var apiResp *ClaudeUsageResponse
-		freshResponse := false
 
 		// 1. 检查缓存（成功响应 3 分钟 / 错误响应 1 分钟）
 		if cached, ok := s.cache.apiCache.Load(accountID); ok {
@@ -526,7 +520,7 @@ func (s *AccountUsageService) getUsageForAccount(ctx context.Context, account *A
 							return nil, cache.err
 						}
 						if cache.response != nil && age < apiCacheTTL {
-							return apiUsageFetchResult{response: cache.response}, nil
+							return cache.response, nil
 						}
 					}
 				}
@@ -539,22 +533,24 @@ func (s *AccountUsageService) getUsageForAccount(ctx context.Context, account *A
 					})
 					return nil, fetchErr
 				}
+				// Only the query initiator may recover its observed generation; waiters
+				// must not apply this response to a newer 429 snapshot.
+				recoverAnthropicOAuthAccountRateLimit(ctx, s.accountRepo, account, resp)
 				// 缓存成功响应
 				s.cache.apiCache.Store(accountID, &apiUsageCache{
 					response:  resp,
 					timestamp: time.Now(),
 				})
-				return apiUsageFetchResult{response: resp, fresh: true}, nil
+				return resp, nil
 			})
 			if flightErr != nil {
 				return nil, flightErr
 			}
-			fetchResult, ok := result.(apiUsageFetchResult)
+			var ok bool
+			apiResp, ok = result.(*ClaudeUsageResponse)
 			if !ok {
 				return nil, fmt.Errorf("unexpected usage fetch result type %T", result)
 			}
-			apiResp = fetchResult.response
-			freshResponse = fetchResult.fresh
 		}
 
 		// 3. 构建 UsageInfo（每次都重新计算 RemainingSeconds）
@@ -567,9 +563,6 @@ func (s *AccountUsageService) getUsageForAccount(ctx context.Context, account *A
 		// 5. 将主动查询结果同步到被动缓存，下次 passive 加载即为最新值；
 		// 其中还会在上游明确给出已回落的 7d_oi 用量时撤销窗口耗尽写入的模型级限流。
 		s.syncActiveToPassive(ctx, account, usage)
-		if freshResponse {
-			recoverAnthropicOAuthAccountRateLimit(ctx, s.accountRepo, account, apiResp)
-		}
 
 		// 6. 上游 usage API 目前不一定下发 Fable 7d 窗口；缺失时回填被动采样
 		// （7d_oi 响应头）的数据，避免主动查询后 7d F 进度条丢失。
