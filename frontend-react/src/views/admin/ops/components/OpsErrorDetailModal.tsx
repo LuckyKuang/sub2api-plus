@@ -244,9 +244,11 @@ export default function OpsErrorDetailModal(props: Props) {
       <DetailContentHost embedded={props.embedded}
               show={props.show}
               title={title.value}
+              width="full"
               placement={props.placement}
+              closeOnClickOutside={true}
               onClose={close}
-              footer={<Fragment><button className="btn btn-secondary" type="button" data-testid="error-detail-back-to-list" onClick={goBack}>{t('admin.ops.errorDetail.backToList')}</button></Fragment>}>
+              footer={props.backToList ? <Fragment><button className="btn btn-secondary" type="button" data-testid="error-detail-back-to-list" onClick={goBack}>{t('admin.ops.errorDetail.backToList')}</button></Fragment> : undefined}>
               {loading.value ? <div className="flex items-center justify-center py-16">
                   <div className="flex flex-col items-center gap-3">
                     <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary-600"></div>

@@ -187,7 +187,7 @@ describe('admin UsagePage column preferences and ranking', () => {
   })
 
   it('drills down from a ranking user into the usage list with that user filter', async () => {
-    mocks.breakdown.mockResolvedValue({ items: [{ user_id: 5, email: 'rank@test.com', request_count: 2, total_tokens: 100 }] })
+    mocks.breakdown.mockResolvedValue({ users: [{ user_id: 5, email: 'rank@test.com', requests: 2, input_tokens: 10, output_tokens: 20, cache_tokens: 0, total_tokens: 100, cost: 1, actual_cost: 0.5, account_cost: 0 }] })
     await settlePage()
     const user = userEvent.setup()
     await user.click(screen.getByRole('tab', { name: 'usage.tabs.ranking' }))
@@ -510,7 +510,7 @@ describe('admin UsagePage error request races', () => {
   it('discards pending error results when drilling down from ranking', async () => {
     const first = deferred<{ items: any[]; total: number }>()
     mocks.listErrors.mockReturnValueOnce(first.promise).mockResolvedValue({ items: [], total: 0 })
-    mocks.breakdown.mockResolvedValue({ items: [{ user_id: 5, email: 'rank@test.com', request_count: 2, total_tokens: 100 }] })
+    mocks.breakdown.mockResolvedValue({ users: [{ user_id: 5, email: 'rank@test.com', requests: 2, input_tokens: 10, output_tokens: 20, cache_tokens: 0, total_tokens: 100, cost: 1, actual_cost: 0.5, account_cost: 0 }] })
     await settlePage()
     const user = userEvent.setup()
     await user.click(screen.getByRole('tab', { name: 'usage.tabs.errors' }))

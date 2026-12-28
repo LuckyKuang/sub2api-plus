@@ -2,15 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { adminAPI } from '@/api/admin'
-import { getUserBreakdown } from '@/api/admin/dashboard'
 import usageAPI, { type AdminUsageQueryParams, type AdminUsageStatsResponse } from '@/api/admin/usage'
-import { DataTable } from '@/components/common/DataTable'
 import { DateRangePicker } from '@/components/common/DateRangePicker'
 import { Icon } from '@/components/common/Icon'
 import { Pagination, setPersistedPageSize } from '@/components/common/Pagination'
-import { EmptyState } from '@/components/common/primitives'
-import { UsageFilters } from '@/components/admin/usage/UsageFilters'
+import { UsageFilters, type UsageFiltersHandle } from '@/components/admin/usage/UsageFilters'
 import { UsageTable, type UsageColumn } from '@/components/admin/usage/UsageTable'
+import { UserTokenRanking, type UserTokenRankingHandle } from '@/components/admin/usage/UserTokenRanking'
 import { saveAs } from 'file-saver'
 import { useColumnPreferenceKey } from '@/composables/useColumnPreferenceKey'
 import type { AdminUsageLog, AdminUser } from '@/types'
@@ -75,7 +73,7 @@ export default function UsagePage() {
   const [sort, setSort] = useState<{ key: string; order: 'asc' | 'desc' }>({ key: 'created_at', order: 'desc' })
   const [usageLogs, setUsageLogs] = useState<AdminUsageLog[]>([])
   const [loading, setLoading] = useState(false)
-  const [, setUsageStats] = useState<AdminUsageStatsResponse | null>(null)
+  const [usageStats, setUsageStats] = useState<AdminUsageStatsResponse | null>(null)
   const [requestedModelStats, setRequestedModelStats] = useState<{ model: string }[]>([])
   const [activeTab, setActiveTab] = useState<DetailTab>('usage')
   const [showColumnMenu, setShowColumnMenu] = useState(false)
@@ -97,15 +95,15 @@ export default function UsagePage() {
   const [errSort, setErrSort] = useState<{ key: string; order: 'asc' | 'desc' }>({ key: 'created_at', order: 'desc' })
   const [rankingMounted, setRankingMounted] = useState(false)
   const [disconnectMounted, setDisconnectMounted] = useState(false)
-  const [rankingRows, setRankingRows] = useState<any[]>([])
   const columnRef = useRef<HTMLDivElement>(null)
+  const usageFiltersRef = useRef<UsageFiltersHandle>(null)
+  const rankingRef = useRef<UserTokenRankingHandle>(null)
   const abortRef = useRef<AbortController | null>(null)
   const exportAbortRef = useRef<AbortController | null>(null)
   const exportLockRef = useRef(false)
   const statsSeq = useRef(0)
   const modelStatsSeq = useRef(0)
   const errorSeq = useRef(0)
-  const rankingSeq = useRef(0)
 
   const DEFAULT_HIDDEN_COLUMNS = ['api_key', 'billing_mode', 'request_id', 'session_id', 'ip_address', 'service_tier']
   const LEGACY_HIDDEN_COLUMNS_KEY = useColumnPreferenceKey('admin-usage-restored-v2-hidden-columns')
@@ -179,6 +177,18 @@ export default function UsagePage() {
     } catch { return new Set(ERR_DEFAULT_HIDDEN_COLUMNS) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   })
+
+  const breakdownFilters = useMemo<Record<string, unknown>>(() => {
+    const f: Record<string, unknown> = {}
+    if (filters.user_id) f.user_id = filters.user_id
+    if (filters.api_key_id) f.api_key_id = filters.api_key_id
+    if (filters.account_id) f.account_id = filters.account_id
+    if (filters.group_id) f.group_id = filters.group_id
+    if (filters.request_type != null) f.request_type = filters.request_type
+    if (filters.native_compaction_v2 != null) f.native_compaction_v2 = filters.native_compaction_v2
+    if (filters.billing_type != null) f.billing_type = filters.billing_type
+    return f
+  }, [filters])
 
   const visibleColumns = useMemo(() => allColumns.filter(column => ALWAYS_VISIBLE.includes(column.key) || !hiddenColumns.has(column.key)), [allColumns, hiddenColumns])
   const modelNameOptions = useMemo(() => Array.from(new Set(requestedModelStats.map(item => item.model).filter(Boolean))).sort(), [requestedModelStats])
@@ -276,20 +286,6 @@ export default function UsagePage() {
     } finally { if (sequence === errorSeq.current) setErrLoading(false) }
   }, [errPage, errPageSize, errView, errSort, filters, errorDatePreset])
 
-  const loadRanking = useCallback(async () => {
-    const sequence = ++rankingSeq.current
-    try {
-      const response = await getUserBreakdown({
-        start_date: filters.start_date || startDate, end_date: filters.end_date || endDate,
-        user_id: filters.user_id, api_key_id: filters.api_key_id, account_id: filters.account_id,
-        group_id: filters.group_id, request_type: filters.request_type,
-        native_compaction_v2: filters.native_compaction_v2, billing_type: filters.billing_type,
-        model: filters.model, sort_by: 'total_tokens', sort_order: 'desc', limit: 100,
-      } as any)
-      if (sequence === rankingSeq.current) setRankingRows((response as any).items || (response as any).users || (response as any).breakdown || [])
-    } catch { if (sequence === rankingSeq.current) setRankingRows([]) }
-  }, [filters, startDate, endDate])
-
   const applyFilters = useCallback((nextFilters: AdminUsageQueryParams, nextActiveTab: DetailTab = activeTab) => {
     setFilters(nextFilters)
     setPagination(current => ({ ...current, page: 1 }))
@@ -307,7 +303,7 @@ export default function UsagePage() {
     const params = buildListParams(pagination.page, pagination.page_size, false)
     void loadStats(true, params); void loadModelStats()
     if (activeTab === 'errors') void loadAdminErrors()
-    if (activeTab === 'ranking') void loadRanking()
+    if (rankingMounted) void rankingRef.current?.reload()
     void loadLogs()
   }
 
@@ -327,7 +323,6 @@ export default function UsagePage() {
   useEffect(() => { void loadLogs() }, [loadLogs])
   useEffect(() => { void loadStats(); void loadModelStats() }, [loadStats, loadModelStats])
   useEffect(() => { if (activeTab === 'errors') void loadAdminErrors() }, [activeTab, loadAdminErrors])
-  useEffect(() => { if (activeTab === 'ranking' && rankingMounted) void loadRanking() }, [activeTab, rankingMounted, loadRanking])
 
   useEffect(() => {
     if (searchParams.has('record')) {
@@ -421,7 +416,8 @@ export default function UsagePage() {
     }
   }
 
-  const handleRankingSelectUser = (userId: number) => {
+  const handleRankingSelectUser = (userId: number, email: string) => {
+    usageFiltersRef.current?.setUserKeyword(email || '')
     setActiveTab('usage')
     applyFilters({ ...filters, user_id: userId }, 'usage')
   }
@@ -546,6 +542,7 @@ export default function UsagePage() {
 
         <div className="usage-record-controls border-t border-[var(--surface-edge)] pt-3">
           {activeTab !== 'disconnects' ? <UsageFilters
+            ref={usageFiltersRef}
             className="workspace-fixed"
             filters={{ ...filters, start_date: startDate, end_date: endDate }}
             onChange={next => applyFilters(next)}
@@ -617,14 +614,16 @@ export default function UsagePage() {
         </div>
 
         {rankingMounted ? <div style={{ display: activeTab === 'ranking' ? undefined : 'none' }} className="card workspace-table-card workspace-shell workspace-body !gap-0">
-          <div className="card overflow-hidden">
-            <div className="p-4 text-sm surface-muted">{t('admin.usage.tokenRanking.subtitle')}</div>
-            <DataTable columns={[
-              { key: 'user', label: t('admin.usage.tokenRanking.columns.user'), render: (row: any) => <button type="button" className="table-action" onClick={() => handleRankingSelectUser(row.user_id ?? row.id)}>{row.email || row.user_email || row.user?.email || `#${row.user_id ?? row.id}`}</button> },
-              { key: 'requests', label: t('admin.usage.tokenRanking.columns.requests'), render: (row: any) => row.request_count ?? row.requests ?? 0 },
-              { key: 'total_tokens', label: t('admin.usage.tokenRanking.columns.totalTokens'), render: (row: any) => (row.total_tokens ?? 0).toLocaleString() },
-            ]} data={rankingRows} rowKey={row => row.user_id ?? row.id} emptyState={<EmptyState size="sm" title={t('admin.usage.tokenRanking.subtitle')} description={t('admin.usage.tokenRanking.emptyDescription')} />} />
-          </div>
+          <UserTokenRanking
+            ref={rankingRef}
+            workspace
+            startDate={startDate}
+            endDate={endDate}
+            filters={breakdownFilters}
+            model={filters.model}
+            totalTokens={usageStats?.total_tokens ?? 0}
+            onSelectUser={handleRankingSelectUser}
+          />
         </div> : null}
 
         {disconnectMounted ? <div style={{ display: activeTab === 'disconnects' ? undefined : 'none' }} className="card workspace-table-card workspace-shell workspace-body !gap-0">

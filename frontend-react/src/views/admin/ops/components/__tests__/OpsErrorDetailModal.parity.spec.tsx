@@ -93,6 +93,16 @@ beforeEach(() => {
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
+  it('OpsErrorDetailModal branches > uses a full-width dismissible dialog and hides the back footer unless requested', async () => {
+    const onUpdateShow = vi.fn()
+    renderModal({ onUpdateShow })
+    expect(await screen.findByText('request-41')).toBeInTheDocument()
+    expect(document.querySelector('.modal-content')).toHaveClass('sm:max-w-4xl')
+    expect(screen.queryByTestId('error-detail-back-to-list')).not.toBeInTheDocument()
+    await click(screen.getByRole('dialog'))
+    expect(onUpdateShow).toHaveBeenCalledWith(false)
+  })
+
   it('OpsErrorDetailModal branches > fetches upstream errors and renders both entity detail modes', async () => {
     api.getUpstreamErrorDetail.mockResolvedValue(errorDetail({
       phase: 'upstream',

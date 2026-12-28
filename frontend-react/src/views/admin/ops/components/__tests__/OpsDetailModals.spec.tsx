@@ -63,7 +63,7 @@ function errorListModal(overrides: Partial<ComponentProps<typeof OpsErrorDetails
 
 describe('OpsErrorDetailModal diagnostics', () => {
   it('shows the root cause, unique payloads, reported headers and correlated upstream preview', async () => {
-    render(<OpsErrorDetailModal show errorId={12} errorType="request" onUpdateShow={vi.fn()} onBack={vi.fn()} />)
+    render(<OpsErrorDetailModal show errorId={12} errorType="request" backToList onUpdateShow={vi.fn()} onBack={vi.fn()} />)
     expect((await screen.findAllByText('client rejected request')).length).toBeGreaterThan(0)
     expect(screen.getByText('public-model')).toBeInTheDocument()
     expect(screen.getByText('gpt-5')).toBeInTheDocument()

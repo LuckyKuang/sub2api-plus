@@ -32,7 +32,7 @@ beforeEach(() => {
   mocks.list.mockResolvedValue({ items: [], total: 0 })
   mocks.getStats.mockResolvedValue({})
   mocks.getModelStats.mockResolvedValue({ models: [{ model: 'claude-3' }] })
-  mocks.breakdown.mockResolvedValue({ items: [] })
+  mocks.breakdown.mockResolvedValue({ users: [] })
   mocks.groups.mockResolvedValue({ items: [] })
   mocks.accounts.mockResolvedValue({ items: [] })
   mocks.searchUsers.mockResolvedValue([])

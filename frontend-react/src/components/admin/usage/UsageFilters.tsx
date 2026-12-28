@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { adminAPI } from '@/api/admin'
 import { useAuthStore } from '@/stores/auth'
@@ -71,11 +71,15 @@ const ADVANCED_FILTER_FIELDS: Record<UsageFilterMode, readonly string[]> = {
 
 const errorCategoryCodes = ['auth', 'rate_limit', 'quota', 'invalid_request', 'service_unavailable', 'upstream', 'internal', 'cyber', 'security_audit']
 
+export interface UsageFiltersHandle {
+  setUserKeyword: (email: string) => void
+}
+
 /** Port of components/admin/usage/UsageFilters.vue (same DOM, classes and behaviour). */
-export function UsageFilters({
+export const UsageFilters = forwardRef<UsageFiltersHandle, UsageFiltersProps>(function UsageFilters({
   filters, onChange, exporting = false, startDate, endDate, showActions = true, modelOptions = [],
   mode = 'usage', errorView = 'errors', onErrorViewChange, onRefresh, onReset, onCleanup, onExport, afterReset, className, workspace = true,
-}: UsageFiltersProps) {
+}, ref) {
   const { t } = useTranslation()
   void startDate; void endDate
   const adminId = useAuthStore(state => state.user?.id)
@@ -183,10 +187,19 @@ export function UsageFilters({
     { value: 'all', label: t('admin.ops.errorDetails.viewAll') },
   ]
 
-  const clearPendingUserSearch = () => {
+  const clearPendingUserSearch = useCallback(() => {
     if (userTimeout.current) { clearTimeout(userTimeout.current); userTimeout.current = null }
     userSeq.current += 1
-  }
+  }, [])
+
+  useImperativeHandle(ref, () => ({
+    setUserKeyword: (email: string) => {
+      clearPendingUserSearch()
+      setUserKeyword(email)
+      setUserResults([])
+      setShowUserDropdown(false)
+    },
+  }), [clearPendingUserSearch])
 
   const debounceUserSearch = (keyword: string) => {
     clearPendingUserSearch()
@@ -274,7 +287,7 @@ export function UsageFilters({
     }
     document.addEventListener('click', onDocumentClick)
     return () => { document.removeEventListener('click', onDocumentClick); clearPendingUserSearch() }
-  }, [])
+  }, [clearPendingUserSearch])
   const userDropdownStyle = useFixedDropdownStyle(userSearchRef, workspace && showUserDropdown)
   const apiKeyDropdownStyle = useFixedDropdownStyle(apiKeySearchRef, workspace && showApiKeyDropdown)
   const accountDropdownStyle = useFixedDropdownStyle(accountSearchRef, workspace && showAccountDropdown)
@@ -291,7 +304,7 @@ export function UsageFilters({
     if (!userId) return
     let current = true
     const sequence = ++userSeq.current
-    setUserKeyword(String(userId))
+    setUserKeyword(current => current || String(userId))
     void adminAPI.users.getById(userId, true).then(user => {
       if (current && sequence === userSeq.current) setUserKeyword(user.email || String(userId))
     }).catch(() => {})
@@ -440,6 +453,6 @@ export function UsageFilters({
         <Select value={filters.group_id} placeholder={t('common.selectOption')} options={groupOptions} searchable ariaLabel={t('admin.usage.group')} onChange={selectField('group_id') as (value: any) => void} /></div>
     </div>
   </div>
-}
+})
 
 export default UsageFilters
