@@ -249,6 +249,9 @@ export default function AccountsPage() {
   const queryKey = ['admin-accounts', pagination.page, pagination.pageSize, filters, hiddenColumns.has('scheduler_score')] as const
   const accounts = useAdminQuery(queryKey, signal => accountsAPI.list(pagination.page, pagination.pageSize, { ...filters, lite:'1', include_scheduler_score: hiddenColumns.has('scheduler_score') ? '0' : '1' }, { signal }))
   const queryClient = useQueryClient()
+  const patchAccount = (updated: Pick<Account, 'id'> & Partial<Account>) => {
+    queryClient.setQueryData(adminQueryKey(queryKey), (old: any) => old ? { ...old, items: (old.items || []).map((item: Account) => item.id === updated.id ? { ...item, ...updated } : item) } : old)
+  }
   const bulkMutationPending = useRef(false)
   const autoRefreshEtag = useRef<string | null>(null)
   const autoRefreshFetching = useRef(false)
@@ -335,7 +338,7 @@ export default function AccountsPage() {
   const refreshCredentials = useAdminMutation({ mutate: (account: Account) => accountsAPI.refreshCredentials(account.id), successMessage: t('adminConsole.credentialsRefreshed', { defaultValue: 'Credentials refreshed' }), onSuccess: result => {
     if (result && 'warning' in result && result.warning) useAppStore.getState().showWarning(result.message)
     if (result?.account) {
-      queryClient.setQueryData(adminQueryKey(queryKey), (old: any) => old ? { ...old, items: (old.items || []).map((item: Account) => item.id === result.account.id ? { ...item, ...result.account } : item) } : old)
+      patchAccount(result.account)
     } else void refresh()
   } })
   const schedulable = useAdminMutation({ mutate: (account: Account) => accountsAPI.setSchedulable(account.id, !account.schedulable), successMessage: t('adminConsole.schedulingUpdated', { defaultValue: 'Scheduling updated' }), onSuccess: () => void refresh() })
@@ -492,7 +495,8 @@ export default function AccountsPage() {
     { key:'usage', mobileLabel:labels.usage, header:<div className="flex items-center">
       {labels.usage}<HelpTooltip content={t('admin.accounts.usageWindowsHint')} widthClass="w-72" />
     </div>, render:row => save.readOnly ? '-' : <AccountUsageCell account={row} todayStats={dailyStats(row.id)}
-      todayStatsLoading={stats.isLoading} {...usage.props(row)} onAccountUpdated={() => void refresh()} onAccountError={() => void refresh()} /> },
+      todayStatsLoading={stats.isLoading} {...usage.props(row)} onAccountUpdated={patchAccount}
+      onAccountError={({ id, message }) => patchAccount({ id, status: 'error', schedulable: false, error_message: message })} /> },
     { key:'proxy', header:labels.proxy, render:row => {
       const proxy = row.proxy ?? proxyList.find(item => item.id === row.proxy_id)
       return <div className="flex flex-col gap-1">

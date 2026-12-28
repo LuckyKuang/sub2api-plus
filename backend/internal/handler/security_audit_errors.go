@@ -14,6 +14,13 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+func securityAuditStreamCommitted(c *gin.Context) bool {
+	if service.StopOpenAICompactSSEKeepaliveCommitted(c) {
+		return true
+	}
+	return c != nil && c.Writer != nil && c.Writer.Written()
+}
+
 func (h *OpenAIGatewayHandler) openAISecurityAuditError(c *gin.Context, decision *securityaudit.Decision) {
 	markOpsSecurityAuditDecision(c, decision)
 	if decision == nil {

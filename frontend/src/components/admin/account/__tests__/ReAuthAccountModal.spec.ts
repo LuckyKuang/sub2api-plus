@@ -211,8 +211,12 @@ describe('ReAuthAccountModal', () => {
       code: 'authorization-code', sessionId: 'gemini-session', state: 'flow-state',
       proxyId: 3, oauthType: 'code_assist', tierId: 'gcp_standard'
     })
-    expect(mocks.update).toHaveBeenCalledWith(7, { type: 'oauth', credentials: { access_token: 'gemini-token' } })
-    expect(mocks.clearError).toHaveBeenCalledWith(7)
+    expect(mocks.applyOAuthCredentials).toHaveBeenCalledWith(7, {
+      expected_owner: owner,
+      type: 'oauth',
+      credentials: { access_token: 'gemini-token' }
+    })
+    expect(mocks.clearError).not.toHaveBeenCalled()
     expect(gemini.emitted('reauthorized')).toHaveLength(1)
     gemini.unmount()
 
@@ -223,6 +227,11 @@ describe('ReAuthAccountModal', () => {
     await flushPromises()
     expect(mocks.antigravityExchange).toHaveBeenCalledWith({
       code: 'authorization-code', sessionId: 'antigravity-session', state: 'flow-state', proxyId: 3
+    })
+    expect(mocks.applyOAuthCredentials).toHaveBeenCalledWith(7, {
+      expected_owner: owner,
+      type: 'oauth',
+      credentials: { refresh_token: 'antigravity-token', project_id: '', email: '', plan_type: '' }
     })
     expect(antigravity.emitted('reauthorized')).toHaveLength(1)
     antigravity.unmount()
@@ -266,7 +275,7 @@ describe('ReAuthAccountModal', () => {
     openai.unmount()
 
     const gemini = await modal(account('gemini'))
-    mocks.update.mockRejectedValueOnce({})
+    mocks.applyOAuthCredentials.mockRejectedValueOnce({})
     await completeButton(gemini).trigger('click')
     await flushPromises()
     expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.oauth.authFailed')
@@ -274,12 +283,12 @@ describe('ReAuthAccountModal', () => {
 
     const antigravity = await modal(account('antigravity'))
     mocks.antigravityExchange.mockResolvedValueOnce(null)
-    const updateCalls = mocks.update.mock.calls.length
+    const applyCalls = mocks.applyOAuthCredentials.mock.calls.length
     await completeButton(antigravity).trigger('click')
     await flushPromises()
-    expect(mocks.update).toHaveBeenCalledTimes(updateCalls)
+    expect(mocks.applyOAuthCredentials).toHaveBeenCalledTimes(applyCalls)
     mocks.antigravityExchange.mockResolvedValueOnce({ refresh_token: 'antigravity-token' })
-    mocks.update.mockRejectedValueOnce({ response: { data: { detail: 'antigravity refused' } } })
+    mocks.applyOAuthCredentials.mockRejectedValueOnce({ response: { data: { detail: 'antigravity refused' } } })
     await completeButton(antigravity).trigger('click')
     await flushPromises()
     expect(mocks.error).toHaveBeenCalledWith('antigravity refused')
@@ -287,10 +296,10 @@ describe('ReAuthAccountModal', () => {
 
     const grok = await modal(account('grok'))
     mocks.grokExchange.mockResolvedValueOnce(null)
-    const applyCalls = mocks.applyOAuthCredentials.mock.calls.length
+    const grokApplyCalls = mocks.applyOAuthCredentials.mock.calls.length
     await completeButton(grok).trigger('click')
     await flushPromises()
-    expect(mocks.applyOAuthCredentials).toHaveBeenCalledTimes(applyCalls)
+    expect(mocks.applyOAuthCredentials).toHaveBeenCalledTimes(grokApplyCalls)
     grok.unmount()
 
     const claude = await modal(account('anthropic'))

@@ -434,3 +434,140 @@ func TestLimitContentModerationImagesKeepsFirstSixteen(t *testing.T) {
 	got := limitContentModerationImages(images)
 	require.Equal(t, images[:16], got)
 }
+func TestExtractContentModerationInput_AnthropicTrailingSystemExtractsLatestUser(t *testing.T) {
+	body := []byte(`{
+		"messages": [
+			{"role":"user","content":"Q1"},
+			{"role":"assistant","content":"A1"},
+			{"role":"user","content":"Q2"},
+			{"role":"system","content":"request metadata"}
+		]
+	}`)
+
+	input := ExtractContentModerationInput(ContentModerationProtocolAnthropicMessages, body)
+
+	require.Equal(t, "Q2", input.Text)
+}
+
+func TestExtractContentModerationInput_AnthropicURLImageSources(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		url   string
+		image string
+	}{
+		{name: "https", url: "https://example.com/a.png", image: "https://example.com/a.png"},
+		{name: "data_uri", url: "data:image/png;base64,QUJDRA==", image: "data:image/png;base64,QUJDRA=="},
+		{name: "unsupported_scheme", url: "file:///etc/passwd"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := []byte(`{"messages":[{"role":"user","content":[{"type":"text","text":"describe"},{"type":"image","source":{"type":"url","url":"` + tc.url + `"}}]}]}`)
+			input := ExtractContentModerationInput(ContentModerationProtocolAnthropicMessages, body)
+			require.Equal(t, "describe", input.Text)
+			if tc.image == "" {
+				require.Empty(t, input.Images)
+				return
+			}
+			require.Equal(t, []string{tc.image}, input.Images)
+		})
+	}
+}
+
+func TestExtractContentModerationInput_ResponsesLastIsAssistantSkipped(t *testing.T) {
+	body := []byte(`{
+		"input":[
+			{"type":"message","role":"user","content":[{"type":"input_text","text":"q1"}]},
+			{"type":"message","role":"assistant","content":[{"type":"output_text","text":"a1"}]}
+		]
+	}`)
+
+	input := ExtractContentModerationInput(ContentModerationProtocolOpenAIResponses, body)
+
+	require.Empty(t, input.Text)
+	require.Empty(t, input.Images)
+}
+
+func TestExtractContentModerationInput_ResponsesToolLoopWithTrailingConfigurationUpdateSkipsAudit(t *testing.T) {
+	body := []byte(`{
+		"input":[
+			{"type":"message","role":"user","content":[{"type":"input_text","text":"run the tests"}]},
+			{"type":"function_call","call_id":"call_1","name":"run_tests","arguments":"{}"},
+			{"type":"function_call_output","call_id":"call_1","output":"all passed"},
+			{"type":"configuration_update","reasoning":{"effort":"high"}}
+		]
+	}`)
+
+	input := ExtractContentModerationInput(ContentModerationProtocolOpenAIResponses, body)
+
+	require.Empty(t, input.Text)
+	require.Empty(t, input.Images)
+}
+
+// Anthropic URL image sources are forwarded upstream unchanged (including to the
+// OpenAI Responses bridge), so moderation must collect them like base64 images.
+
+func TestExtractContentModerationInput_ResponsesTrailingConfigurationUpdateExtractsLatestUser(t *testing.T) {
+	// Codex appends a configuration_update item after the user message of a new conversation.
+	body := []byte(`{
+		"model":"gpt-6.2-sol",
+		"input":[
+			{"type":"message","role":"developer","content":[{"type":"input_text","text":"dev instructions"}]},
+			{"type":"message","role":"user","content":[{"type":"input_text","text":"# AGENTS.md instructions"}]},
+			{"type":"message","role":"user","content":[{"type":"input_text","text":"blocked words"}]},
+			{"type":"configuration_update","reasoning":{"effort":"high"}}
+		]
+	}`)
+
+	input := ExtractContentModerationInput(ContentModerationProtocolOpenAIResponses, body)
+	require.Equal(t, "blocked words", input.Text)
+	require.Equal(t, "blocked words", extractContentModerationKeywordText(ContentModerationProtocolOpenAIResponses, body))
+}
+
+func TestExtractContentModerationInput_ResponsesTrailingDeveloperMessageExtractsLatestUser(t *testing.T) {
+	body := []byte(`{
+		"input":[
+			{"type":"message","role":"user","content":[{"type":"input_text","text":"latest"}]},
+			{"type":"message","role":"developer","content":[{"type":"input_text","text":"request metadata"}]}
+		]
+	}`)
+
+	input := ExtractContentModerationInput(ContentModerationProtocolOpenAIResponses, body)
+
+	require.Equal(t, "latest", input.Text)
+}
+
+// Current-turn scenarios: trailing ordinary developer instructions preserve the
+// latest user; recognized configuration text/images replace historical input
+// even when their unknown envelope is incomplete. No extraction-based block.
+func TestExtractContentModerationInput_AnthropicTrailingDeveloperExtractsLatestUser(t *testing.T) {
+	body := []byte(`{
+		"messages": [
+			{"role":"user","content":"latest request"},
+			{"role":"developer","content":"request metadata"}
+		]
+	}`)
+
+	input := ExtractContentModerationInput(ContentModerationProtocolAnthropicMessages, body)
+
+	require.Equal(t, "latest request", input.Text)
+}
+
+func TestExtractContentModerationInput_ResponsesTrailingConfigurationUpdateContentIsAudited(t *testing.T) {
+	body := []byte(`{
+		"input":[
+			{"type":"message","role":"user","content":[{"type":"input_text","text":"historical user message"}]},
+			{"type":"configuration_update","role":"user","content":[
+				{"type":"input_text","text":"blocked configuration content"},
+				{"type":"input_image","image_url":"https://example.test/config-update.png"}
+			]}
+		]
+	}`)
+
+	input, incomplete, reasons, err := extractContentModerationInput(ContentModerationProtocolOpenAIResponses, body)
+
+	require.NoError(t, err)
+	require.True(t, incomplete)
+	require.NotEmpty(t, reasons)
+	require.Equal(t, "blocked configuration content", input.Text)
+	require.Equal(t, []string{"https://example.test/config-update.png"}, input.Images)
+	require.NotContains(t, input.Text, "historical user message")
+}

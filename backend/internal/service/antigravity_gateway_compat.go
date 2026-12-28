@@ -76,8 +76,14 @@ func (s *AntigravityGatewayService) ForwardAsChatCompletions(
 		return nil, s.writeAntigravityCompatError(c, http.StatusBadRequest, "invalid_request_error", "model is required")
 	}
 
-	responsesRequest, err := chatCompletionsToResponses(settingServiceConfig(s.settingService), &request)
+	responsesRequest, err := apicompat.ChatCompletionsToResponsesForGeminiWithMinOutputTokens(
+		&request,
+		configuredMinOutputTokens(settingServiceConfig(s.settingService)),
+	)
 	if err != nil {
+		if writeChatInputAudioValidationError(c, err) {
+			return nil, err
+		}
 		return nil, s.writeAntigravityCompatError(c, http.StatusBadRequest, "invalid_request_error", err.Error())
 	}
 	claudeRequest, err := convertAntigravityCompatResponsesToAnthropic(responsesRequest)
@@ -89,6 +95,15 @@ func (s *AntigravityGatewayService) ForwardAsChatCompletions(
 	claudeBody, err := json.Marshal(claudeRequest)
 	if err != nil {
 		return nil, fmt.Errorf("marshal anthropic request: %w", err)
+	}
+	mappedModel := s.getAntigravityCompatMappedModel(account, request.Model, claudeBody, (*antigravity.ThinkingConfig)(claudeRequest.Thinking))
+	if !strings.HasPrefix(strings.ToLower(mappedModel), "gemini-") {
+		if _, err := apicompat.ChatCompletionsToResponses(&request); err != nil {
+			if writeChatInputAudioValidationError(c, err) {
+				return nil, err
+			}
+			return nil, s.writeAntigravityCompatError(c, http.StatusBadRequest, "invalid_request_error", err.Error())
+		}
 	}
 
 	return s.forwardAntigravityCompat(ctx, c, account, antigravityCompatRequest{
@@ -273,6 +288,12 @@ func (s *AntigravityGatewayService) forwardAntigravityCompat(
 	return s.consumeAntigravityCompatResponse(ctx, c, account, call, result.resp)
 }
 
+func (s *AntigravityGatewayService) getAntigravityCompatMappedModel(account *Account, originalModel string, claudeBody []byte, thinking *antigravity.ThinkingConfig) string {
+	mappedModel := s.getMappedModelForThinkingLevel(account, originalModel, geminiThinkingLevelFromClaudeBody(claudeBody, thinking))
+	thinkingEnabled := thinking != nil && (thinking.Type == "enabled" || thinking.Type == "adaptive")
+	return applyThinkingModelSuffix(mappedModel, thinkingEnabled)
+}
+
 func (s *AntigravityGatewayService) prepareAntigravityCompatCall(
 	ctx context.Context,
 	c *gin.Context,
@@ -284,19 +305,12 @@ func (s *AntigravityGatewayService) prepareAntigravityCompatCall(
 		return nil, s.writeAntigravityCompatError(c, http.StatusBadRequest, "invalid_request_error", "Invalid request body")
 	}
 
-	mappedModel := s.getMappedModelForThinkingLevel(
-		account,
-		request.originalModel,
-		geminiThinkingLevelFromClaudeBody(request.claudeBody, claudeRequest.Thinking),
-	)
+	mappedModel := s.getAntigravityCompatMappedModel(account, request.originalModel, request.claudeBody, claudeRequest.Thinking)
 	if mappedModel == "" {
 		MarkOpsClientBusinessLimited(c, OpsClientBusinessLimitedReasonLocalFeatureGate)
 		message := fmt.Sprintf("model %s not in whitelist", request.originalModel)
 		return nil, s.writeAntigravityCompatError(c, http.StatusForbidden, "permission_error", message)
 	}
-	thinkingEnabled := claudeRequest.Thinking != nil &&
-		(claudeRequest.Thinking.Type == "enabled" || claudeRequest.Thinking.Type == "adaptive")
-	mappedModel = applyThinkingModelSuffix(mappedModel, thinkingEnabled)
 	if geminiImageGenerationDenied(c, nil, request.originalModel, mappedModel) {
 		return nil, s.writeAntigravityCompatError(c, http.StatusBadRequest, "invalid_request_error", ImageGenerationPermissionMessage())
 	}
@@ -601,6 +615,11 @@ func (s *AntigravityGatewayService) writeAntigravityCompatError(
 	errType string,
 	message string,
 ) error {
+	// 组合池从 OpenAI 委派链换号而来时，心跳可能已提交 SSE 响应头。
+	if gatewaySSEStarted(c) {
+		writeGatewayCCError(c, status, errType, message)
+		return errors.New(message)
+	}
 	MarkResponseCommitted(c)
 	clientMessage := sanitizeAntigravityErrorText(message)
 	c.JSON(status, gin.H{
@@ -636,10 +655,12 @@ func (s *AntigravityGatewayService) writeMappedAntigravityCompatError(
 		Kind:               "http_error",
 		Message:            message,
 	})
-	// 客户端文案与返回错误在既有分类（getPassthroughOrDefault）之后追加 Antigravity
-	// 身份脱敏，保持 status/type/分类不变；ops 事件仍使用未追加脱敏的 message。
 	sanitizedMessage := sanitizeAntigravityErrorText(message)
 	clientMessage := sanitizeAntigravityErrorText(getPassthroughOrDefault(message, "Upstream request failed"))
+	if gatewaySSEStarted(c) {
+		writeGatewayCCError(c, mapUpstreamStatusCode(upstreamStatus), "upstream_error", clientMessage)
+		return fmt.Errorf("upstream error: %d %s", upstreamStatus, sanitizedMessage)
+	}
 	c.JSON(mapUpstreamStatusCode(upstreamStatus), gin.H{
 		"error": gin.H{
 			"message": clientMessage,

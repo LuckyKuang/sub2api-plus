@@ -4,12 +4,15 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"math"
 	"net/http"
 	"reflect"
 	"strconv"
+	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/require"
@@ -28,6 +31,7 @@ type fableRecoveryRepo struct {
 	clearErr      error
 	currentLimit  map[string]any
 	mutation      *CredentialStateMutation
+	accountClear  bool
 }
 
 func (r *fableRecoveryRepo) ApplyCredentialStateMutation(_ context.Context, _ *Account, mutation CredentialStateMutation) (bool, error) {
@@ -37,6 +41,67 @@ func (r *fableRecoveryRepo) ApplyCredentialStateMutation(_ context.Context, _ *A
 	}
 	r.clearedScopes = append(r.clearedScopes, mutation.ClearModelRateLimitScope)
 	return r.clearErr == nil, r.clearErr
+}
+
+func (r *fableRecoveryRepo) ClearAnthropicOAuthRateLimitIfObserved(_ context.Context, _ int64, _, _ time.Time) (bool, error) {
+	return r.accountClear, nil
+}
+
+type anthropicRateLimitGenerationRepo struct {
+	fableRecoveryRepo
+	mu        sync.Mutex
+	limitedAt time.Time
+	resetAt   time.Time
+	present   bool
+}
+
+func (r *anthropicRateLimitGenerationRepo) ClearAnthropicOAuthRateLimitIfObserved(_ context.Context, _ int64, observedLimitedAt, observedResetAt time.Time) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.present || !r.limitedAt.Equal(observedLimitedAt) || !r.resetAt.Equal(observedResetAt) {
+		return false, nil
+	}
+	r.present = false
+	return true, nil
+}
+
+func (r *anthropicRateLimitGenerationRepo) UpdateExtra(context.Context, int64, map[string]any) error {
+	return nil
+}
+
+func (r *anthropicRateLimitGenerationRepo) UpdateSessionWindowEnd(context.Context, int64, time.Time) error {
+	return nil
+}
+
+func (r *anthropicRateLimitGenerationRepo) current() (time.Time, time.Time, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.limitedAt, r.resetAt, r.present
+}
+
+type generationClaudeUsageFetcher struct {
+	firstStarted chan struct{}
+	releaseFirst chan struct{}
+	mu           sync.Mutex
+	calls        int
+	response     *ClaudeUsageResponse
+	err          error
+}
+
+func (f *generationClaudeUsageFetcher) FetchUsage(context.Context, string, string) (*ClaudeUsageResponse, error) {
+	return nil, errors.New("unexpected legacy usage fetch")
+}
+
+func (f *generationClaudeUsageFetcher) FetchUsageWithOptions(context.Context, *ClaudeUsageFetchOptions) (*ClaudeUsageResponse, error) {
+	f.mu.Lock()
+	f.calls++
+	call := f.calls
+	f.mu.Unlock()
+	if call == 1 {
+		close(f.firstStarted)
+		<-f.releaseFirst
+	}
+	return f.response, f.err
 }
 
 func newFableRecoveryAccount(reason string, extraLimits map[string]any) *Account {
@@ -261,4 +326,149 @@ func TestSyncActiveToPassiveClearsExhaustedFableLimit(t *testing.T) {
 		require.Empty(t, repo.clearedScopes, "上游未下发该窗口时不能当成 0")
 		require.True(t, account.isRateLimitActiveForKey(anthropicFableRateLimitKey))
 	})
+}
+
+func anthropicUsageResponse(t *testing.T, raw string) *ClaudeUsageResponse {
+	t.Helper()
+	var response ClaudeUsageResponse
+	require.NoError(t, json.Unmarshal([]byte(raw), &response))
+	return &response
+}
+
+func TestRecoverAnthropicOAuthAccountRateLimitRequiresExplicitRecoveredWindows(t *testing.T) {
+	limitedAt := time.Now().Add(-time.Hour)
+	resetAt := time.Now().Add(24 * time.Hour)
+	account := &Account{
+		ID:               42,
+		Platform:         PlatformAnthropic,
+		Type:             AccountTypeOAuth,
+		RateLimitedAt:    &limitedAt,
+		RateLimitResetAt: &resetAt,
+	}
+	repo := &fableRecoveryRepo{accountClear: true}
+
+	response := anthropicUsageResponse(t, `{"five_hour":{"utilization":0},"seven_day":{"utilization":0}}`)
+	require.True(t, recoverAnthropicOAuthAccountRateLimit(t.Context(), repo, account, response))
+	require.Nil(t, account.RateLimitedAt)
+	require.Nil(t, account.RateLimitResetAt)
+
+	for name, raw := range map[string]string{
+		"missing five hour":          `{"seven_day":{"utilization":0}}`,
+		"missing seven day":          `{"five_hour":{"utilization":0}}`,
+		"null five hour":             `{"five_hour":null,"seven_day":{"utilization":0}}`,
+		"null seven day":             `{"five_hour":{"utilization":0},"seven_day":null}`,
+		"null five hour utilization": `{"five_hour":{"utilization":null},"seven_day":{"utilization":0}}`,
+		"null seven day utilization": `{"five_hour":{"utilization":0},"seven_day":{"utilization":null}}`,
+		"five hour still exhausted":  `{"five_hour":{"utilization":100},"seven_day":{"utilization":0}}`,
+		"seven day still exhausted":  `{"five_hour":{"utilization":0},"seven_day":{"utilization":100}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			limitedAt := time.Now().Add(-time.Hour)
+			resetAt := time.Now().Add(24 * time.Hour)
+			account := &Account{ID: 42, Platform: PlatformAnthropic, Type: AccountTypeOAuth, RateLimitedAt: &limitedAt, RateLimitResetAt: &resetAt}
+			require.False(t, recoverAnthropicOAuthAccountRateLimit(t.Context(), repo, account, anthropicUsageResponse(t, raw)))
+			require.NotNil(t, account.RateLimitResetAt)
+		})
+	}
+}
+
+// Account-level recovery scenarios: a fresh explicit healthy result clears the
+// observed generation; cached, failed, missing or exhausted observations do not.
+// A newer 429 written during an overlapping query must survive both callers.
+func TestRecoverAnthropicOAuthAccountRateLimitDoesNotClearNewerGeneration(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		oldLimitedAt := time.Now().Add(-2 * time.Hour).UTC()
+		oldResetAt := time.Now().Add(24 * time.Hour).UTC()
+		newLimitedAt := oldLimitedAt.Add(time.Minute)
+		newResetAt := oldResetAt.Add(time.Minute)
+		repo := &anthropicRateLimitGenerationRepo{limitedAt: oldLimitedAt, resetAt: oldResetAt, present: true}
+		fetcher := &generationClaudeUsageFetcher{
+			firstStarted: make(chan struct{}), releaseFirst: make(chan struct{}),
+			response: anthropicUsageResponse(t, `{"five_hour":{"utilization":0},"seven_day":{"utilization":0}}`),
+		}
+		svc := NewAccountUsageService(repo, nil, fetcher, nil, nil, nil, nil, nil, NewUsageCache(), nil, nil)
+		oldAccount := &Account{ID: 42, Platform: PlatformAnthropic, Type: AccountTypeOAuth,
+			Credentials: map[string]any{"access_token": "token"}, RateLimitedAt: &oldLimitedAt, RateLimitResetAt: &oldResetAt}
+		newAccount := &Account{ID: 42, Platform: PlatformAnthropic, Type: AccountTypeOAuth,
+			Credentials: map[string]any{"access_token": "token"}, RateLimitedAt: &newLimitedAt, RateLimitResetAt: &newResetAt}
+		errs := make(chan error, 2)
+		go func() { _, err := svc.GetUsageForAccount(t.Context(), oldAccount); errs <- err }()
+		<-fetcher.firstStarted
+		repo.mu.Lock()
+		repo.limitedAt, repo.resetAt = newLimitedAt, newResetAt
+		repo.mu.Unlock()
+		go func() { _, err := svc.GetUsageForAccount(t.Context(), newAccount); errs <- err }()
+		// Advance virtual time past the bounded jitter, then wait until the
+		// second caller is blocked on the same flight before releasing it.
+		time.Sleep(apiQueryMaxJitter)
+		synctest.Wait()
+		close(fetcher.releaseFirst)
+		for range 2 {
+			require.NoError(t, <-errs)
+		}
+		synctest.Wait()
+		limitedAt, resetAt, present := repo.current()
+		require.True(t, present, "an earlier usage query must not clear a newer 429 generation")
+		require.Equal(t, newLimitedAt, limitedAt)
+		require.Equal(t, newResetAt, resetAt)
+		require.Equal(t, &newLimitedAt, newAccount.RateLimitedAt)
+		require.Equal(t, &newResetAt, newAccount.RateLimitResetAt)
+		require.Equal(t, 1, fetcher.calls, "overlapping queries retain singleflight deduplication")
+	})
+}
+
+func TestAnthropicOAuthUsageRecoveryUsesOnlyFreshResults(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		raw       string
+		cached    bool
+		fetchErr  bool
+		wantClear bool
+	}{
+		{name: "fresh recovered windows", raw: `{"five_hour":{"utilization":0},"seven_day":{"utilization":0}}`, wantClear: true},
+		{name: "cached recovery cannot clear", raw: `{"five_hour":{"utilization":0},"seven_day":{"utilization":0}}`, cached: true},
+		{name: "missing window cannot clear", raw: `{"five_hour":{"utilization":0}}`},
+		{name: "exhausted window cannot clear", raw: `{"five_hour":{"utilization":0},"seven_day":{"utilization":100}}`},
+		{name: "fetch failure cannot clear", raw: `{}`, fetchErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				limitedAt, resetAt := time.Now().Add(-time.Hour), time.Now().Add(time.Hour)
+				repo := &anthropicRateLimitGenerationRepo{limitedAt: limitedAt, resetAt: resetAt, present: true}
+				account := &Account{ID: 42, Platform: PlatformAnthropic, Type: AccountTypeOAuth,
+					Credentials: map[string]any{"access_token": "token"}, RateLimitedAt: &limitedAt, RateLimitResetAt: &resetAt}
+				response := anthropicUsageResponse(t, tc.raw)
+				fetcher := &generationClaudeUsageFetcher{firstStarted: make(chan struct{}), releaseFirst: make(chan struct{}), response: response}
+				close(fetcher.releaseFirst)
+				if tc.fetchErr {
+					fetcher.err = errors.New("usage temporarily unavailable")
+				}
+				cache := NewUsageCache()
+				if tc.cached {
+					cache.apiCache.Store(account.ID, &apiUsageCache{response: response, timestamp: time.Now()})
+				}
+				svc := NewAccountUsageService(repo, nil, fetcher, nil, nil, nil, nil, nil, cache, nil, nil)
+				_, err := svc.GetUsageForAccount(t.Context(), account)
+				if tc.fetchErr {
+					require.Error(t, err)
+				} else {
+					require.NoError(t, err)
+				}
+				_, _, present := repo.current()
+				require.Equal(t, !tc.wantClear, present)
+				if tc.wantClear {
+					require.Nil(t, account.RateLimitedAt)
+					require.Nil(t, account.RateLimitResetAt)
+				} else {
+					require.Equal(t, &limitedAt, account.RateLimitedAt)
+					require.Equal(t, &resetAt, account.RateLimitResetAt)
+				}
+				if tc.cached {
+					require.Zero(t, fetcher.calls)
+				} else {
+					require.Equal(t, 1, fetcher.calls)
+				}
+			})
+		})
+	}
 }

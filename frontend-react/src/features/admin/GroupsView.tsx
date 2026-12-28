@@ -3978,12 +3978,12 @@ export default function GroupsView() {
                           onChange={(v: any) => { createForm.billing_rate_policy = { ...createForm.billing_rate_policy, ...v } }}
                           ref={__refSetter(createModelBillingRatePolicyRef)} />
                       </div>
-                    </div>{createForm.platform === 'grok' ? <div className="border-t border-[var(--surface-edge)] dark:border-dark-400 pt-4 mt-4">
-                        <h4 className="text-sm font-medium mb-1 surface-muted">{t("admin.groups.explicitPricing.title")}</h4>
-                        <p className="text-xs mb-3 surface-muted">{t("admin.groups.explicitPricing.description")}</p>
+                    </div>{['gemini', 'grok'].includes(createForm.platform) ? <div className="border-t border-[var(--surface-edge)] dark:border-dark-400 pt-4 mt-4">
+                        <h4 className="text-sm font-medium mb-1 surface-muted">{t(createForm.platform === "gemini" ? "admin.groups.geminiGroundingPricing.title" : "admin.groups.explicitPricing.title")}</h4>
+                        <p className="text-xs mb-3 surface-muted">{t(createForm.platform === "gemini" ? "admin.groups.geminiGroundingPricing.description" : "admin.groups.explicitPricing.description")}</p>
                         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                           <div>
-                            <label className="input-label">{t("admin.groups.explicitPricing.searchPricePer1k")}</label>
+                            <label className="input-label">{t(createForm.platform === "gemini" ? "admin.groups.geminiGroundingPricing.price" : "admin.groups.explicitPricing.searchPricePer1k")}</label>
                             <input className="input"
                               type="number"
                               step="0.000001"
@@ -3993,7 +3993,7 @@ export default function GroupsView() {
                               value={createForm.search_price_per_1k ?? ''}
                               onChange={($event: any) => { createForm.search_price_per_1k = toNumber($event.target.value) }} />
                           </div>
-                          <div>
+                          {createForm.platform === 'grok' ? <div>
                             <label className="input-label">{t("admin.groups.voicePricing.audioRealtimePerMin")}</label>
                             <input className="input"
                               type="number"
@@ -4003,8 +4003,8 @@ export default function GroupsView() {
                               data-testid="create-audio-realtime-price"
                               value={createForm.audio_realtime_price_per_min ?? ''}
                               onChange={($event: any) => { createForm.audio_realtime_price_per_min = toNumber($event.target.value) }} />
-                          </div>
-                          <div>
+                          </div> : null}
+                          {createForm.platform === 'grok' ? <div>
                             <label className="input-label">{t("admin.groups.voicePricing.audioTtsPerMillionChars")}</label>
                             <input className="input"
                               type="number"
@@ -4014,8 +4014,8 @@ export default function GroupsView() {
                               data-testid="create-audio-tts-price"
                               value={createForm.audio_tts_price_per_million_chars ?? ''}
                               onChange={($event: any) => { createForm.audio_tts_price_per_million_chars = toNumber($event.target.value) }} />
-                          </div>
-                          <div>
+                          </div> : null}
+                          {createForm.platform === 'grok' ? <div>
                             <label className="input-label">{t("admin.groups.voicePricing.audioSttPerHour")}</label>
                             <input className="input"
                               type="number"
@@ -4025,7 +4025,7 @@ export default function GroupsView() {
                               data-testid="create-audio-stt-price"
                               value={createForm.audio_stt_price_per_hour ?? ''}
                               onChange={($event: any) => { createForm.audio_stt_price_per_hour = toNumber($event.target.value) }} />
-                          </div>
+                          </div> : null}
                         </div>
                       </div> : null}{supportsGroupOpenAIFast(createForm.platform) ? <div className="border-t border-[var(--surface-edge)] dark:border-dark-400 pt-4 mt-4">
                         <h4 className="text-sm font-medium mb-3 surface-muted">{t("admin.groups.openaiFast.title")}</h4>
@@ -5009,12 +5009,12 @@ export default function GroupsView() {
                             onChange={(v: any) => { editForm.billing_rate_policy = { ...editForm.billing_rate_policy, ...v } }}
                             ref={__refSetter(editModelBillingRatePolicyRef)} />
                         </div>
-                      </div>{editForm.platform === 'grok' ? <div className="border-t border-[var(--surface-edge)] dark:border-dark-400 pt-4 mt-4">
-                          <h4 className="text-sm font-medium mb-1 surface-muted">{t("admin.groups.explicitPricing.title")}</h4>
-                          <p className="text-xs mb-3 surface-muted">{t("admin.groups.explicitPricing.description")}</p>
+                      </div>{['gemini', 'grok'].includes(editForm.platform) ? <div className="border-t border-[var(--surface-edge)] dark:border-dark-400 pt-4 mt-4">
+                          <h4 className="text-sm font-medium mb-1 surface-muted">{t(editForm.platform === "gemini" ? "admin.groups.geminiGroundingPricing.title" : "admin.groups.explicitPricing.title")}</h4>
+                          <p className="text-xs mb-3 surface-muted">{t(editForm.platform === "gemini" ? "admin.groups.geminiGroundingPricing.description" : "admin.groups.explicitPricing.description")}</p>
                           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                             <div>
-                              <label className="input-label">{t("admin.groups.explicitPricing.searchPricePer1k")}</label>
+                              <label className="input-label">{t(editForm.platform === "gemini" ? "admin.groups.geminiGroundingPricing.price" : "admin.groups.explicitPricing.searchPricePer1k")}</label>
                               <input className="input"
                                 type="number"
                                 step="0.000001"
@@ -5024,7 +5024,7 @@ export default function GroupsView() {
                                 value={editForm.search_price_per_1k ?? ''}
                                 onChange={($event: any) => { editForm.search_price_per_1k = toNumber($event.target.value) }} />
                             </div>
-                            <div>
+                            {editForm.platform === 'grok' ? <div>
                               <label className="input-label">{t("admin.groups.voicePricing.audioRealtimePerMin")}</label>
                               <input className="input"
                                 type="number"
@@ -5034,8 +5034,8 @@ export default function GroupsView() {
                                 data-testid="edit-audio-realtime-price"
                                 value={editForm.audio_realtime_price_per_min ?? ''}
                                 onChange={($event: any) => { editForm.audio_realtime_price_per_min = toNumber($event.target.value) }} />
-                            </div>
-                            <div>
+                            </div> : null}
+                            {editForm.platform === 'grok' ? <div>
                               <label className="input-label">{t("admin.groups.voicePricing.audioTtsPerMillionChars")}</label>
                               <input className="input"
                                 type="number"
@@ -5045,8 +5045,8 @@ export default function GroupsView() {
                                 data-testid="edit-audio-tts-price"
                                 value={editForm.audio_tts_price_per_million_chars ?? ''}
                                 onChange={($event: any) => { editForm.audio_tts_price_per_million_chars = toNumber($event.target.value) }} />
-                            </div>
-                            <div>
+                            </div> : null}
+                            {editForm.platform === 'grok' ? <div>
                               <label className="input-label">{t("admin.groups.voicePricing.audioSttPerHour")}</label>
                               <input className="input"
                                 type="number"
@@ -5056,7 +5056,7 @@ export default function GroupsView() {
                                 data-testid="edit-audio-stt-price"
                                 value={editForm.audio_stt_price_per_hour ?? ''}
                                 onChange={($event: any) => { editForm.audio_stt_price_per_hour = toNumber($event.target.value) }} />
-                            </div>
+                            </div> : null}
                           </div>
                         </div> : null}{supportsGroupOpenAIFast(editForm.platform) ? <div className="border-t border-[var(--surface-edge)] dark:border-dark-400 pt-4 mt-4">
                           <h4 className="text-sm font-medium mb-3 surface-muted">{t("admin.groups.openaiFast.title")}</h4>

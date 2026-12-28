@@ -22,6 +22,18 @@ function Fixture({ row, visible = true }: { row: Account; visible?: boolean }) {
     <button onClick={batch.refresh}>Refresh list</button>
   </>
 }
+function TwoFixture({ first, second }: { first: Account; second: Account }) {
+  const batch = useAccountUsageBatch([first, second], 'Failed')
+  return <>
+    <AccountUsageCell account={first} {...batch.props(first)} />
+    <AccountUsageCell account={second} {...batch.props(second)} />
+    <button onClick={() => {
+      const queue = batch.props(second).requestBatchedUsage
+      queue?.(second, { force: true })
+      queue?.(second)
+    }}>Queue forced second</button>
+  </>
+}
 const row = { id: 42, platform: 'anthropic', type: 'oauth', extra: {} } as Account
 const sample = (value: number) => ({ five_hour: { utilization: value } } as AccountUsageInfo)
 const response = (value: number) => ({ usage: { 42: sample(value) }, errors: {} })
@@ -128,5 +140,25 @@ describe('admin AccountsView lite account list', () => {
     expect(await screen.findByText('33%')).toBeVisible()
     expect(accountsAPI.getBatchUsage).toHaveBeenLastCalledWith([43], false)
     expect(accountsAPI.getBatchUsage).toHaveBeenCalledTimes(3)
+  })
+
+  it.each(['anthropic', 'openai'])('isolates forced %s batch calls from normal usage refreshes in the same tick', async platform => {
+    // Refreshed OpenAI OAuth snapshots stay passive; forcing another account
+    // cannot promote the passive request or duplicate the forced account.
+    const first = { ...row, id: 42, platform, extra: platform === 'openai' ? { codex_usage_updated_at: '2026-12-24T00:00:00Z', codex_5h_used_percent: 10 } : {} } as Account
+    const second = { ...first, id: 43 } as Account
+    vi.mocked(accountsAPI.getBatchUsage).mockResolvedValueOnce({
+      usage: { 42: sample(10), 43: sample(20) }, errors: {},
+    }).mockResolvedValue({ usage: { 42: sample(35), 43: sample(40) }, errors: {} })
+    const view = render(<TwoFixture first={first} second={second} />)
+    await waitFor(() => expect(accountsAPI.getBatchUsage).toHaveBeenCalledWith([42, 43], false))
+    vi.mocked(accountsAPI.getBatchUsage).mockClear()
+
+    const changedFirst = { ...first, extra: platform === 'openai' ? { codex_usage_updated_at: '2026-12-24T00:05:00Z', codex_5h_used_percent: 35 } : { session_window_utilization: 0.35 } }
+    view.rerender(<TwoFixture first={changedFirst} second={second} />)
+    fireEvent.click(screen.getByText('Queue forced second'))
+    await waitFor(() => expect(accountsAPI.getBatchUsage).toHaveBeenCalledTimes(2))
+    expect(accountsAPI.getBatchUsage).toHaveBeenCalledWith([42], false)
+    expect(accountsAPI.getBatchUsage).toHaveBeenCalledWith([43], true)
   })
 })

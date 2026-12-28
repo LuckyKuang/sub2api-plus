@@ -23,7 +23,12 @@ func newUserGroupRateResolver(repo UserGroupRateRepository, cache *gocache.Cache
 		cacheTTL = defaultUserGroupRateCacheTTL
 	}
 	if cache == nil {
-		cache = gocache.New(cacheTTL, time.Minute)
+		cleanupInterval := time.Minute
+		if repo == nil {
+			// No repository means no cache writes, so skip the janitor goroutine.
+			cleanupInterval = 0
+		}
+		cache = gocache.New(cacheTTL, cleanupInterval)
 	}
 	if logComponent == "" {
 		logComponent = "service.gateway"

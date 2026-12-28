@@ -232,7 +232,7 @@ function AccountUsageContent({ account, todayStats = null, todayStatsLoading = f
     started.current = true
     requestAutoLoad(isAnthropicOAuthOrSetupToken ? 'passive' : undefined)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shouldFetchUsage, isBatchManaged])
+  }, [isBatchManaged])
 
   // Refresh-key change: reload.
   const previousKey = useRef(usageRefreshKey)
@@ -240,7 +240,8 @@ function AccountUsageContent({ account, todayStats = null, todayStatsLoading = f
     if (previousKey.current === usageRefreshKey) return
     previousKey.current = usageRefreshKey
     if (!shouldFetchUsage) return
-    if (isBatchManaged) { requestParentBatchUsage(account.platform === 'openai' ? { force: true } : undefined); return }
+    if (isBatchManaged) { requestParentBatchUsage(); return }
+    started.current = true
     usageCache.delete(account.id)
     requestAutoLoad(isAnthropicOAuthOrSetupToken ? 'passive' : undefined)
     // eslint-disable-next-line react-hooks/exhaustive-deps

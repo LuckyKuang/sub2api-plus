@@ -809,7 +809,7 @@ class WorkflowTests(unittest.TestCase):
         plan = {**PLAN, 'mode': 'publish', 'date': '2026-10-09T01:02:03Z', 'tag': TAG}
         with patch.object(worker.matrix, 'contexts'), patch.object(worker.matrix, 'git', return_value='notes'), \
              patch.object(worker.pricing, 'generate'), \
-             patch.object(worker.pricing, 'compare', side_effect=ValueError('immutable mismatch')), \
+             patch.object(worker.pricing, 'compare_offline', side_effect=ValueError('immutable mismatch')), \
              patch.object(worker, 'run') as run, patch.dict(os.environ, {'GITHUB_REPOSITORY': 'owner/repo'}):
             with self.assertRaisesRegex(ValueError, 'immutable mismatch'):
                 worker.package(plan, False)
@@ -826,7 +826,7 @@ class WorkflowTests(unittest.TestCase):
     def test_bad_materialized_checksums_stop_before_any_image_or_release_write(self):
         plan = {**PLAN, 'mode': 'publish', 'date': '2026-10-09T01:02:03Z', 'tag': TAG}
         with patch.object(worker.matrix, 'contexts'), patch.object(worker.matrix, 'git', return_value='notes'), \
-             patch.object(worker.pricing, 'generate'), patch.object(worker.pricing, 'compare'), \
+             patch.object(worker.pricing, 'generate'), patch.object(worker.pricing, 'compare_offline'), \
              patch.object(worker.matrix, 'generate_config'), \
              patch.object(worker, 'verify_checksums', side_effect=ValueError('bad checksums')), \
              patch.object(worker, 'run') as run, patch.dict(os.environ, {'GITHUB_REPOSITORY': 'owner/repo'}):
@@ -924,13 +924,16 @@ fi
             lines = log.read_text().splitlines()
             return process, lines, runner_temp
 
-    def test_publish_builds_both_arches_concurrently_before_indexing(self):
+    def test_publish_builds_both_arches_concurrently_without_external_writes(self):
+        # Success: both credential-free builds export OCI and load local images.
+        # Failure/boundary: no worker may push an image or update any remote tag;
+        # verified host transport is exercised separately after OCI inspection.
         process, lines, _ = self.run_images()
         self.assertEqual(process.returncode, 0, process.stderr)
         builds = [line for line in lines if line.startswith('buildx|buildx build')]
         indexes = [line for line in lines if line.startswith('buildx|buildx imagetools create')]
         self.assertEqual(len(builds), 2)
-        self.assertEqual(len(indexes), 1)
+        self.assertEqual(len(indexes), 0)
         for arch in ('amd64', 'arm64'):
             build = next(line for line in builds if f'--platform linux/{arch}' in line)
             self.assertIn(f'--file .release-context/{arch}/Dockerfile', build)
@@ -942,18 +945,10 @@ fi
                 build,
             )
             self.assertIn(f'--tag ghcr.io/owner/sub2api-plus:v9.8.7-custom.009-{arch}', build)
-            self.assertIn(' --push', build)
+            self.assertNotIn(' --push', build)
+            self.assertIn('--output type=docker', build)
             self.assertIn(f'start|{arch}', lines)
             self.assertIn(f'end|{arch}', lines)
-        index = lines.index(indexes[0])
-        self.assertLess(lines.index('end|amd64'), index)
-        self.assertLess(lines.index('end|arm64'), index)
-        self.assertIn('--tag ghcr.io/owner/sub2api-plus:v9.8.7-custom.009', indexes[0])
-        self.assertIn('--tag ghcr.io/owner/sub2api-plus:latest', indexes[0])
-        self.assertIn('--tag ghcr.io/owner/sub2api-plus:v9.8', indexes[0])
-        self.assertIn('--tag ghcr.io/owner/sub2api-plus:v9', indexes[0])
-        self.assertIn('ghcr.io/owner/sub2api-plus:v9.8.7-custom.009-amd64', indexes[0])
-        self.assertIn('ghcr.io/owner/sub2api-plus:v9.8.7-custom.009-arm64', indexes[0])
 
     def test_either_arch_failure_waits_for_the_other_build_and_skips_index(self):
         for failed in ('amd64', 'arm64'):

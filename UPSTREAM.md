@@ -7,6 +7,53 @@ publication status. Release naming and procedures live in
 ## Integrated Baseline
 
 Plus selectively imports the reviewed
+[v0.2.32](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.32) →
+[v0.2.33](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.33) delta
+(peeled commits `998890b2d8841464191cea06a297b27d39adb2f6` and
+`efc24fdc0bc22376cb0c5652960c4637269155b9`) on Plus
+`sync/upstream-v0.2.33`. The common ancestor remains v0.2.22, so this is a
+selective import rather than a tag merge. Upstream release metadata, sponsor and
+README updates, automatic Codex version synchronization, the upstream
+Antigravity `2.42.0` version/transport metadata bump, process-level blue-green
+hot reload and the `video_read` relay are excluded/deferred.
+
+Plus also retains platform-default model candidates for a new group (`id <= 0`)
+instead of importing upstream `7ba395d95` / `#9100`, which merges schedulable
+account models before the group exists. Configured account aliases become
+candidates only after the group exists and its accounts are bound. This preserves
+the group-scoped account-model visibility boundary; the upstream create-flow
+expansion is intentionally excluded, not an omitted import.
+
+The import covers all seven provider families: OpenAI/Codex first-output switch
+budget configuration, opt-in trusted-host `request_filtered` failover, per-user
+Alpha Search admission, Chat/Responses pre-output stream read failover,
+keepalive-aware failover, account-bound history retry, filtered-model sticky
+preservation, usage-limit 429 classification and WS HTTP-bridge compaction
+replay fencing; Grok compact v2 conversation/header handling and versioned
+compatible-endpoint detection; DeepSeek omitted-effort defaults and audio/reasoning
+conversion; Kimi/MiniMax/StepFun/Zhipu shared compatible-protocol refusal,
+reasoning-details and audio conversion plus channel-monitor/account usage
+stability. Gemini/Antigravity receive grounding-query metering and pricing,
+tool-schema ARRAY `items`, offline token pricing, thought signatures, gzip
+request handling, cumulative streaming usage and function-call ID completion.
+
+Cross-cutting changes add frontend URL allowlists for password-reset links,
+unified upstream safety-rejection violation counting (including OpenAI
+structured refusals, with `image_safety` always log-only), exact-decimal payment
+rounding and PAID/RECHARGING fulfillment polling, scoped checkout recovery
+snapshots, compressed XLSX export, cache TTL override badge correction,
+configurable numeric account inputs, Persistent reasoning-effort display and the
+8K image-usage constraint in new migration
+`330_allow_8k_image_usage.sql` (renumbered from upstream 254). Risk-control and
+audit behavior remains adapted onto Plus canonical ingress extraction, audit
+ordering, public OpenAI error catalog, strict user admission, tenant-scoped
+sticky hashing, credential-owner fences and the pinned Antigravity
+`antigravity/hub/2.23.0 linux/amd64` outbound identity. Deferred upstream
+clusters remain: process-level blue-green hot reload and the `video_read` relay.
+
+## Previous v0.2.32 baseline
+
+Plus selectively imports the reviewed
 [v0.2.30](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.30) →
 [v0.2.32](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.32) delta
 (peeled commits `bbdd6de93857a7c3c1a678488f9a963ba4406896`,
@@ -488,9 +535,9 @@ These identifiers describe the current source revision. The release mapping
 below records its publication status.
 
 ```text
-Git/GitHub: v0.2.32+custom.003
-Application: 0.2.32+custom.003
-GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.32-custom.003
+Git/GitHub: v0.2.33+custom.001
+Application: 0.2.33+custom.001
+GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.33-custom.001
 ```
 
 ## Release Mapping
@@ -595,6 +642,7 @@ GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.32-custom.003
 | `v0.2.32+custom.001` | `v0.2.32` | `998890b2d8841464191cea06a297b27d39adb2f6` | published |
 | `v0.2.32+custom.002` | `v0.2.32` | `998890b2d8841464191cea06a297b27d39adb2f6` | published |
 | `v0.2.32+custom.003` | `v0.2.32` | `998890b2d8841464191cea06a297b27d39adb2f6` | published |
+| `v0.2.33+custom.001` | `v0.2.33` | `efc24fdc0bc22376cb0c5652960c4637269155b9` | planned |
 
 `v0.2.15+custom.003` records the integrated official main snapshot in the
 Official Commit column. Its tagged official baseline remains

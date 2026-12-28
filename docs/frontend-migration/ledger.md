@@ -17,6 +17,18 @@ This file is the durable task ledger. It is synchronized with `frontend-migratio
 - `complete`: all required focused checks and applicable browser evidence passed.
 - `blocked`: record the external dependency, affected evidence and recovery condition; do not count it as complete.
 
+## 2026-12-28 payment-result crosswalk repair
+
+The seven payment-result scenarios previously mapped to the generic PWA test
+did not establish payment parity. Their replacements reference payment component
+assertions for legacy fallback, minimal public results, authenticated verification,
+method aliases, unrelated recovery preservation, failed status and profile-refresh
+failure. Payment rows are semantically re-reviewed against
+[result-page recovery](../PAYMENT.md#result-page-recovery), including fulfillment,
+bounded polling and disposal. New React transient-error regressions are additional
+coverage, not invented Vue equivalents. This focused repair does not certify
+other historical crosswalk mappings, whole-frontend parity or browser acceptance.
+
 ## 2026-12-15 parity review
 
 The [route comparison](route-comparison-20261215.md) tracks visual and
@@ -255,6 +267,23 @@ preservation across region-label updates, full-list/empty-state no-navigation,
 last-card renewal returning to history, forbidden affiliate transfers,
 Composite import dispatch targets, independent PWA manifest fields and the
 public payment-result route. The crosswalk was remapped and its hashes refreshed.
+
+## 2026-12-27 v0.2.33 synchronization
+
+The dual-SPA trees received the selective v0.2.32 → v0.2.33 upstream delta
+(`998890b2d8841464191cea06a297b27d39adb2f6` →
+`efc24fdc0bc22376cb0c5652960c4637269155b9`) with Vue as the reference and
+React parity updated in the same change. React replication covers numeric
+account-input normalization and placeholder fallback, 8K image usage utilities,
+recharge bonus decimal rounding, frontend URL allowlist settings, Persistent
+reasoning-effort display, OpenAI safety/image safety badge semantics, cache TTL
+override labels, compressed XLSX export and usage error-race handling, PAID/
+RECHARGING payment-result polling and scoped recovery snapshots, Gemini/
+Antigravity reauthorization owner-fenced credential writes, Gemini grounding
+pricing labels, and account usage batch force-isolation. Vue and React
+validation, i18n, typecheck, lint and builds are recorded in the validation
+summary for this source tree; `upstream-frontend-delta.json` and
+`frontend-migration.json` record the per-path mapping.
 
 ## 2026-12-23 v0.2.32 main synchronization
 
@@ -623,3 +652,29 @@ missing documents and retention of editable drafts after validation errors.
 The 4.3 shared table tests did not cover the separate admin page renderers.
 ListWorkspace now applies clipping and responsive layouts on the user, group
 and account pages. Keep A16 and end-to-end acceptance open.
+
+
+## 2026-12-28 v0.2.33 assertion crosswalk repair
+
+The affected unit crosswalk was reviewed against actual business assertions,
+not title similarity or passing counts. Changed references cover Gemini quota
+tiers/base URLs, passive versus forced usage refresh, blank bulk-edit fields,
+5m/1h cache TTL labels, Persistent reasoning display, half-cent bonus rounding,
+8K images, frontend-origin allowlists, error-query races/XLSX exports,
+owner-bound Google reauthorization and signed payment recovery/disposal.
+
+Older unrelated placeholders exposed in these files were replaced: risk-control
+and filtered account-selection cases no longer point to PWA tests; domestic
+OAuth no longer points to onboarding; quota-owner revocation, preference,
+group/detail loading and subscription reset-window cases now point to their
+actual UI regressions. Provider-wide reauthorization uses exclusive targets,
+while additional React-specific route/cancellation coverage remains explicitly
+React-only. No test result is synthesized by the crosswalk.
+
+The review also found implementation gaps: React now patches confirmed quota
+owner errors locally and preserves the errors tab's default rolling 24-hour
+range. See [the interaction contract](../UI_INTERACTION.md#account-operations).
+The payment manifest points to the actual feature tests, including the separate
+behavior suite. Static review is not execution evidence: the exact-candidate
+WSL2 Docker full matrix must still run real suites and the parity comparator.
+A16, full visual equivalence and live acceptance remain open as above.

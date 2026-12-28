@@ -234,7 +234,10 @@ its retries and auxiliary prompts. Independent identical prompts and subsequent
 unlabelled WS turns receive different sessions while retaining cache reuse.
 An auxiliary request can therefore use a new conversation ID while sharing the
 parent's session, cache key and root group; descendants sharing an explicit
-conversation-group declaration retain that grouping.
+conversation-group declaration retain that grouping. Native remote compaction v2
+requests on `/responses` (body `compaction_trigger` or remote-v2 path aliases)
+omit Grok conversation/session cache headers while preserving the v2 compaction
+declaration for the selected supplier.
 
 Cache routing never adds `web_search` or `x_search`, changes a function tool into
 a hosted tool based on its name, or changes `tool_choice` to obtain cache hits.

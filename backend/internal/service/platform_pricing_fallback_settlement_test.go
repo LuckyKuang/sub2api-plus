@@ -192,7 +192,7 @@ func TestPlatformPricingFallbackSettlement_OpenAIUsageTokenCostWithoutGroupOrRes
 			require.Nil(t, tc.key.Group)
 			cost, err := svc.calculateOpenAIRecordUsageTokenCost(
 				tc.ctx, tc.key, "unknown-public", 1, time.Date(2026, 10, 28, 0, 0, 0, 0, time.UTC),
-				UsageTokens{InputTokens: 1000, OutputTokens: 1000}, "", "", nil, false,
+				UsageTokens{InputTokens: 1000, OutputTokens: 1000}, 0, false, "", "", nil, false,
 			)
 			require.NoError(t, err)
 			require.NotNil(t, cost)
@@ -235,7 +235,7 @@ func TestPlatformPricingFallbackSettlement_OpenAIUsageLongContextGatePreservesUn
 				// input x2 / output x1.5 above 272k when the gate is enabled.
 				cost, err := svc.calculateOpenAIRecordUsageTokenCost(
 					context.Background(), key, model, 1, time.Date(2026, 10, 28, 0, 0, 0, 0, time.UTC),
-					UsageTokens{InputTokens: 300000, OutputTokens: 1000}, "", "", tc.gate, tc.modelExempt,
+					UsageTokens{InputTokens: 300000, OutputTokens: 1000}, 0, false, "", "", tc.gate, tc.modelExempt,
 				)
 				require.NoError(t, err)
 				require.NotNil(t, cost)

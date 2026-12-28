@@ -708,6 +708,18 @@ compact, and custom home modes keep their original precedence and destinations.
 
 ## Account operations
 
+After a quota-count query confirms that the credential owner was marked in
+error, both frontends immediately patch that visible account to `status=error`
+and `schedulable=false`, preserving the returned error message. They do not
+wait for a list/detail reload or issue another scheduling write. Successful
+quota updates likewise replace the matching row's snapshot locally.
+
 Bulk OpenAI account edits can opt in to writing the passthrough model filter
 independently. The model plaza copy action copies the clicked model's exact
 ID. Manual token refresh uses a frequency hint in the account actions.
+
+The admin usage errors tab uses the rolling `24h` API range for the default
+Last 24 Hours preset, without explicit day boundaries. Selecting a custom
+range (or routing explicit dates) sends those day boundaries instead; resetting
+restores the rolling preset. Model, account and group filters are retained
+when switching between usage and errors.

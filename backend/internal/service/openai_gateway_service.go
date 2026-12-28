@@ -404,6 +404,10 @@ type OpenAIForwardResult struct {
 	UsageSource                 string
 	ClientDisconnectUsageSource string
 	ImageCount                  int
+	// ImageCountUnmeasured 标记转发路径未对响应体做结构化生图张数统计（如原生
+	// Chat Completions 透传/回退路径），避免 BillingModeImage 误将 ImageCount==0
+	// 判定为零图免单。
+	ImageCountUnmeasured bool
 	// ImageEndpoint distinguishes dedicated image requests from mixed Responses/Chat/WS.
 	ImageEndpoint      bool
 	ImageSize          string

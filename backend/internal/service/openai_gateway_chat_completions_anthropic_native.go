@@ -49,6 +49,9 @@ func (s *OpenAIGatewayService) forwardChatCompletionsViaNativeAnthropic(
 			forwardResult.FirstByteMs = byteTiming.Milliseconds()
 		}
 	}()
+	if diagnosticRequestedReasoningEffortFromContext(ctx) == nil {
+		ctx = WithRawRequestedReasoningEffort(ctx, body)
+	}
 
 	// 1. Parse Chat Completions request
 	var ccReq apicompat.ChatCompletionsRequest
@@ -66,7 +69,9 @@ func (s *OpenAIGatewayService) forwardChatCompletionsViaNativeAnthropic(
 	// 2. Convert CC → Responses → Anthropic (chained conversion)
 	responsesReq, err := chatCompletionsToResponses(s.cfg, &ccReq)
 	if err != nil {
-		writeChatCompletionsError(c, http.StatusBadRequest, "invalid_request_error", "Failed to convert request")
+		if !writeChatInputAudioValidationError(c, err) {
+			writeChatCompletionsError(c, http.StatusBadRequest, "invalid_request_error", "Failed to convert request")
+		}
 		return nil, fmt.Errorf("convert chat completions to responses: %w", err)
 	}
 	// 2.1 先解析映射后的上游模型，再选择 thinking/工具协议（Claude 5.5 校验与
@@ -113,6 +118,14 @@ func (s *OpenAIGatewayService) forwardChatCompletionsViaNativeAnthropic(
 	anthropicBody = StripEmptyTextBlocks(anthropicBody)
 	anthropicBody = FilterWebSearchHistoryBlocks(anthropicBody, upstreamModel)
 	anthropicBody = enforceCacheControlLimit(anthropicBody)
+	if IsCNProvider(account.Platform) {
+		anthropicBody, _, err = applyFinalOpenAIReasoningEffortCeiling(ctx, account, anthropicBody, upstreamModel)
+		if err != nil {
+			MarkOpsClientBusinessLimited(c, OpsClientBusinessLimitedReasonLocalPolicyDenied)
+			writeChatCompletionsError(c, http.StatusForbidden, "permission_error", err.Error())
+			return nil, err
+		}
+	}
 
 	apiKey, _, err := s.GetRequestCredential(ctx, c, account)
 	if err != nil {

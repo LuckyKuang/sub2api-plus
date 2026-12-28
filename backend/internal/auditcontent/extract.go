@@ -398,6 +398,14 @@ func extractAnthropic(document *Document, root map[string]any) {
 	if len(messages) == 0 {
 		return
 	}
+	currentStart := len(messages) - 1
+	for currentStart >= 0 {
+		message, _ := messages[currentStart].(map[string]any)
+		if !isAnthropicNonTurnMessage(message) {
+			break
+		}
+		currentStart--
+	}
 	for index, item := range messages {
 		pop := withIncompletePath(document, fmt.Sprintf("messages[%d]", index))
 		message, ok := item.(map[string]any)
@@ -412,10 +420,39 @@ func extractAnthropic(document *Document, root map[string]any) {
 		if content, exists := message["content"]; exists {
 			markContentBearing(document, content)
 		}
-		appendAnthropicContent(document, message["content"], role, index == len(messages)-1)
+		appendAnthropicContent(document, message["content"], role, index >= currentStart)
 		markUnknownNonEmptyFields(document, message, "role", "content")
 		pop()
 	}
+}
+
+func isAnthropicNonTurnMessage(message map[string]any) bool {
+	if message == nil {
+		return false
+	}
+	switch normalizedRole(message["role"]) {
+	case "system", "developer":
+		return !anthropicMessageCarriesToolChanges(message["content"])
+	}
+	return false
+}
+
+func anthropicMessageCarriesToolChanges(value any) bool {
+	blocks, ok := value.([]any)
+	if !ok {
+		return false
+	}
+	for _, item := range blocks {
+		block, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		switch normalizedType(block["type"]) {
+		case "tool_addition", "tool_removal", "tool_change":
+			return true
+		}
+	}
+	return false
 }
 
 func appendAnthropicContent(document *Document, value any, role string, current bool) {
@@ -741,6 +778,9 @@ func extractResponsesValue(document *Document, value any) {
 
 func responsesCurrentStart(values []any) int {
 	for index := len(values) - 1; index >= 0; index-- {
+		if isResponsesNonTurnItem(values[index]) {
+			continue
+		}
 		var candidate Document
 		appendResponsesItem(&candidate, values[index], true)
 		normalizeDocument(&candidate)
@@ -749,6 +789,22 @@ func responsesCurrentStart(values []any) int {
 		}
 	}
 	return len(values)
+}
+
+// isResponsesNonTurnItem reports trailing system/developer instructions that do
+// not start a new model turn. Other control items, including configuration_update,
+// are classified by responsesCurrentStart from the content they extract.
+func isResponsesNonTurnItem(value any) bool {
+	item, ok := value.(map[string]any)
+	if !ok {
+		return false
+	}
+	typeName := normalizedType(item["type"])
+	switch normalizedRole(item["role"]) {
+	case "system", "developer":
+		return typeName == "" || typeName == "message"
+	}
+	return false
 }
 
 func appendResponsesItem(document *Document, value any, current bool) {

@@ -246,17 +246,19 @@ func (s *PaymentService) PrepareRefund(ctx context.Context, oid int64, amt float
 		return nil, nil, infraerrors.BadRequest("INVALID_AMOUNT", "invalid refund amount")
 	}
 	orderCurrency := PaymentOrderCurrency(o)
-	tolerance := paymentAmountToleranceForCurrency(orderCurrency)
 	alreadyRefunded := refundCreditedAlready(o)
 	remaining := decimalSubtract(o.Amount, alreadyRefunded)
-	if remaining <= tolerance {
+	if !paymentAmountExceedsByMoreThanTolerance(remaining, 0, orderCurrency) {
 		return nil, nil, infraerrors.BadRequest("REFUND_AMOUNT_EXCEEDED", "refund amount exceeds remaining recharge")
 	}
 	if amt <= 0 {
 		amt = remaining
 	}
-	if amt-remaining > tolerance {
-		return nil, nil, infraerrors.BadRequest("REFUND_AMOUNT_EXCEEDED", "refund amount exceeds recharge")
+	if paymentAmountExceedsByMoreThanTolerance(amt, remaining, orderCurrency) {
+		return nil, nil, infraerrors.BadRequest("REFUND_AMOUNT_EXCEEDED", "refund amount exceeds remaining recharge")
+	}
+	if amt > remaining {
+		amt = remaining
 	}
 	cumulative := decimalAdd(alreadyRefunded, amt)
 	if cumulative > o.Amount {
@@ -956,8 +958,7 @@ func refundFinalStatus(o *dbent.PaymentOrder, cumulativeCredited float64) string
 	if o == nil {
 		return OrderStatusRefunded
 	}
-	tolerance := paymentAmountToleranceForCurrency(PaymentOrderCurrency(o))
-	if cumulativeCredited+tolerance < o.Amount {
+	if paymentAmountExceedsByMoreThanTolerance(o.Amount, cumulativeCredited, PaymentOrderCurrency(o)) {
 		return OrderStatusPartiallyRefunded
 	}
 	return OrderStatusRefunded

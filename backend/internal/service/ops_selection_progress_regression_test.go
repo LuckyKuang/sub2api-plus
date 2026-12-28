@@ -51,7 +51,7 @@ func TestAuditPricingRestrictionHasUnknownPoolWithoutListingAccounts(t *testing.
 	svc := &OpenAIGatewayService{channelService: channelSvc}
 	gid := int64(10)
 	// A nil account repository deliberately proves the pricing gate never lists.
-	selection, _, err := svc.selectAccountForModelWithExclusionsStickyHit(context.Background(), &gid, PlatformOpenAI, "", "gpt-5.5", nil, false, 0, "", false)
+	selection, _, _, err := svc.selectAccountForModelWithExclusionsStickyHit(context.Background(), &gid, PlatformOpenAI, "", "gpt-5.5", nil, false, 0, "", "", false, OpenAIUpstreamTransportAny)
 	require.Nil(t, selection)
 	require.ErrorIs(t, err, ErrNoAvailableAccounts)
 	d := OpsRoutingDiagnosticsFromSelectionError(err)

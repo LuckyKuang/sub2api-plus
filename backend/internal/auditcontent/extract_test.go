@@ -430,6 +430,72 @@ func TestExtractResponsesCreateWithAudioOutputIsComplete(t *testing.T) {
 	require.Equal(t, []string{"inspect safely", "nested turn"}, segmentTexts(document.Segments))
 }
 
+func TestExtractResponsesTrailingConfigurationUpdateContentRemainsCurrent(t *testing.T) {
+	// Codex appends configuration_update items after the latest user turn. A
+	// trailing content-free update stays non-turn, but recognized text or media
+	// inside a configuration_update must be audited as current content instead of
+	// being hidden behind a historical user message.
+	for _, tc := range []struct {
+		name      string
+		body      string
+		wantText  []string
+		wantMedia []string
+	}{
+		{
+			name: "user text",
+			body: `{"input":[
+				{"type":"message","role":"user","content":[{"type":"input_text","text":"historical user message"}]},
+				{"type":"configuration_update","role":"user","content":[{"type":"input_text","text":"blocked configuration update"}]}
+			]}`,
+			wantText: []string{"blocked configuration update"},
+		},
+		{
+			name:      "user image",
+			body:      `{"input":[{"type":"configuration_update","role":"user","content":[{"type":"input_image","image_url":"https://example.test/config-update.png"}]}]}`,
+			wantText:  []string{},
+			wantMedia: []string{"https://example.test/config-update.png"},
+		},
+		{
+			name:     "text field",
+			body:     `{"input":[{"type":"configuration_update","text":"blocked text field"}]}`,
+			wantText: []string{"blocked text field"},
+		},
+		{
+			name: "opaque content remains non-turn",
+			body: `{"input":[
+				{"type":"message","role":"user","content":[{"type":"input_text","text":"prior user message"}]},
+				{"type":"configuration_update","role":"user","content":[{"type":"future_media","opaque":true}]}
+			]}`,
+			wantText: []string{"prior user message"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			document, err := Extract("openai_responses", []byte(tc.body))
+			require.NoError(t, err)
+			current := currentSegments(document)
+			require.Equal(t, tc.wantText, segmentTexts(current))
+			for _, segment := range current {
+				require.True(t, segment.Current)
+				require.Equal(t, SourceMessage, segment.Source)
+			}
+			if len(tc.wantMedia) == 0 {
+				require.Empty(t, document.Images)
+			} else {
+				require.Equal(t, tc.wantMedia, imageURLs(document.Images))
+				require.True(t, document.Images[0].Current)
+			}
+			require.True(t, document.Incomplete, "unsupported configuration_update stays observable")
+			foundConfigurationUpdate := false
+			for _, reason := range document.IncompleteReasons {
+				if reason.Kind == IncompleteUnsupportedItemType && reason.ItemType == "configuration_update" {
+					foundConfigurationUpdate = true
+				}
+			}
+			require.True(t, foundConfigurationUpdate)
+		})
+	}
+}
+
 func TestLiveInitialSessionCannotSucceedUnderResponsesAdapter(t *testing.T) {
 	document, err := Extract("openai_responses", []byte(`{
 		"model":"gpt-live-test",

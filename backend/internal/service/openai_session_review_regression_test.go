@@ -243,11 +243,11 @@ func TestOpenAIShadowParentQueryFailureSelectionPathsRegression(t *testing.T) {
 					openAIAccountLoadSelectionAttempt{selectionOrder: order}, newOpenAISelectionProbeBudget(), openAISelectionFilterStats{})
 			case "weighted-sticky":
 				req.StickyWeighted, req.StickyAccountID, req.StickyPreviousAccountID = true, 101, 102
-				result, err = scheduler.tryFallbackToWeightedSticky(ctx, req)
+				result, err = scheduler.tryFallbackToWeightedSticky(ctx, &req)
 			case "weighted-recheck":
 				repo.failAfter = 1
 				req.StickyWeighted, req.StickyAccountID, req.StickyPreviousAccountID = true, 101, 102
-				result, err = scheduler.tryFallbackToWeightedSticky(ctx, req)
+				result, err = scheduler.tryFallbackToWeightedSticky(ctx, &req)
 			case "sticky-recheck":
 				repo.failAfter = 1
 				req.StickyAccountID, req.SessionHash = 101, "session"

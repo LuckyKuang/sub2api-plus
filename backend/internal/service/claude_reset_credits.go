@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/adminaccess"
 	infraerrors "github.com/LuckyKuang/sub2api-plus/internal/pkg/errors"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/httpclient"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/outboundidentity"
@@ -216,6 +217,16 @@ func decodeClaudeResetResponse(body io.Reader, target any) error {
 }
 
 func (s *ClaudeResetCreditService) Query(ctx context.Context, id int64) (*ClaudeResetCredits, error) {
+	// 受限密钥在读取令牌和访问上游之前，再按账户范围校验一次。
+	if adminaccess.RestrictedFromContext(ctx) != nil {
+		a, err := s.accounts.GetByID(ctx, id)
+		if err != nil {
+			return nil, infraerrors.NotFound("SCOPED_ACCOUNT_NOT_FOUND", "账户不存在")
+		}
+		if err := scopedAccountAccess(ctx, nil, a, "claude.resets.read", true); err != nil {
+			return nil, err
+		}
+	}
 	return s.query(ctx, id)
 }
 

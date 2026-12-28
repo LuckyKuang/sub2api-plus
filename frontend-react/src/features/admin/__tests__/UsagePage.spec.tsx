@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   listClientDisconnectEvents: vi.fn(),
   listCleanupTasks: vi.fn(), createCleanupTask: vi.fn(), cancelCleanupTask: vi.fn(),
   showError: vi.fn(), showSuccess: vi.fn(),
-  aoaToSheet: vi.fn(), bookNew: vi.fn(), bookAppendSheet: vi.fn(), writeFile: vi.fn(),
+  aoaToSheet: vi.fn(), bookNew: vi.fn(), bookAppendSheet: vi.fn(), write: vi.fn(() => new Uint8Array()), saveAs: vi.fn(),
 }))
 
 vi.mock('@/api/admin/usage', () => ({
@@ -28,7 +28,8 @@ vi.mock('@/stores/app', () => ({ useAppStore: Object.assign(() => ({ showError: 
 vi.mock('@/lib/vueCompatServices', () => ({ useAppStore: () => ({ showError: mocks.showError, showSuccess: mocks.showSuccess }) }))
 vi.mock('@/components/admin/user/UserBalanceHistoryModal', () => ({ default: ({ show, user }: { show: boolean; user: { email: string } | null }) => show ? <div role="dialog" aria-label="Balance history">{user?.email}</div> : null }))
 vi.mock('@/views/admin/ops/components/OpsErrorDetailModal', () => ({ default: ({ show, errorId }: { show: boolean; errorId: number | null }) => show ? <div role="dialog" aria-label="Error detail">error detail {errorId}</div> : null }))
-vi.mock('xlsx', () => ({ default: { utils: { aoa_to_sheet: mocks.aoaToSheet, book_new: mocks.bookNew, book_append_sheet: mocks.bookAppendSheet }, write: { writeFile: mocks.writeFile } }, writeFile: mocks.writeFile, utils: { aoa_to_sheet: mocks.aoaToSheet, book_new: mocks.bookNew, book_append_sheet: mocks.bookAppendSheet }, write: { writeFile: mocks.writeFile } }))
+vi.mock('xlsx', () => ({ default: { utils: { aoa_to_sheet: mocks.aoaToSheet, book_new: mocks.bookNew, book_append_sheet: mocks.bookAppendSheet }, write: mocks.write }, utils: { aoa_to_sheet: mocks.aoaToSheet, book_new: mocks.bookNew, book_append_sheet: mocks.bookAppendSheet }, write: mocks.write }))
+vi.mock('file-saver', () => ({ saveAs: mocks.saveAs }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key, i18n: { language: 'en' } }) }))
 
 const log = {
@@ -136,6 +137,8 @@ beforeEach(() => {
   mocks.cancelCleanupTask.mockResolvedValue({ id: 10, status: 'canceled' })
   mocks.aoaToSheet.mockReturnValue({})
   mocks.bookNew.mockReturnValue({})
+  mocks.write.mockReset().mockReturnValue(new Uint8Array())
+  mocks.saveAs.mockReset()
 })
 
 afterEach(() => { vi.useRealTimers() })
@@ -326,6 +329,25 @@ describe('admin UsagePage queries and navigation', () => {
     expect(mocks.getUserById).toHaveBeenCalledWith(42, true)
   })
 
+  // Success: the error tab retains model/account/group filters. Boundary: the
+  // default window stays rolling; explicit dates and error-only fields are separate.
+  it('forwards model, account and group to the rolling-window errors API', async () => {
+    mocks.groups.mockResolvedValue({ items: [{ id: 3, name: 'Group Three' }], total: 1 })
+    mocks.accounts.mockResolvedValue({ items: [{ id: 7, name: 'Account Seven' }], total: 1 })
+    await settlePage()
+    await choose('usage.model', 'gpt-5')
+    const user = userEvent.setup()
+    await user.type(screen.getByPlaceholderText('admin.usage.searchAccountPlaceholder'), 'Seven')
+    await user.click(await within(await screen.findByTestId('usage-account-options')).findByRole('button', { name: /Account Seven/ }))
+    await user.click(screen.getByRole('button', { name: 'admin.usage.moreFilters' }))
+    await choose('admin.usage.group', 'Group Three')
+    await user.click(screen.getByRole('tab', { name: 'usage.tabs.errors' }))
+    await waitFor(() => expect(mocks.listErrors).toHaveBeenLastCalledWith(expect.objectContaining({
+      view: 'errors', time_range: '24h', start_time: undefined, end_time: undefined,
+      model: 'gpt-5', account_id: 7, group_id: 3,
+    })))
+  })
+
   it('forwards error filters, explicit day boundaries and All view to the errors API', async () => {
     await settlePage()
     await applyDates('2026-08-01', '2026-08-02')
@@ -335,7 +357,7 @@ describe('admin UsagePage queries and navigation', () => {
     await choose('admin.ops.errorDetails.view', 'admin.ops.errorDetails.viewAll')
     await choose('admin.ops.errorLog.status', '429')
     await waitFor(() => expect(mocks.listErrors).toHaveBeenLastCalledWith(expect.objectContaining({
-      view: 'all', page: 1, status_codes: '429',
+      view: 'all', page: 1, status_codes: '429', time_range: undefined,
       start_time: new Date('2026-08-01T00:00:00').toISOString(), end_time: new Date('2026-08-02T23:59:59.999').toISOString(),
     })))
   })
@@ -410,6 +432,112 @@ describe('admin UsagePage empty, failure and request races', () => {
   })
 })
 
+describe('admin UsagePage error request races', () => {
+  it('keeps the latest error rows when requests finish in reverse order', async () => {
+    const first = deferred<{ items: any[]; total: number }>()
+    mocks.listErrors.mockReturnValueOnce(first.promise).mockResolvedValueOnce({ items: [{ id: 22, message: 'latest-error', status_code: 500, created_at: '2026-08-01T00:00:00Z' }], total: 22 })
+    await settlePage()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('tab', { name: 'usage.tabs.errors' }))
+    await user.click(screen.getByRole('button', { name: 'common.refresh' }))
+    expect(await screen.findByText('latest-error')).toBeInTheDocument()
+    await act(async () => first.resolve({ items: [{ id: 11, message: 'stale-error', status_code: 500, created_at: '2026-08-01T00:00:00Z' }], total: 11 }))
+    expect(screen.queryByText('stale-error')).not.toBeInTheDocument()
+    expect(screen.getByText('latest-error')).toBeInTheDocument()
+  })
+
+  it('ignores a stale error failure while the next error page is loading', async () => {
+    const first = deferred<{ items: any[]; total: number }>()
+    const second = deferred<{ items: any[]; total: number }>()
+    mocks.listErrors.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    await settlePage()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('tab', { name: 'usage.tabs.errors' }))
+    await user.click(screen.getByRole('button', { name: 'common.refresh' }))
+    await act(async () => first.reject(new Error('stale')))
+    expect(mocks.showError).not.toHaveBeenCalled()
+    await act(async () => second.resolve({ items: [{ id: 21, message: 'next-error', status_code: 500, created_at: '2026-08-01T00:00:00Z' }], total: 21 }))
+    expect(await screen.findByText('next-error')).toBeInTheDocument()
+  })
+
+  it('discards pending error results when filters change on another tab', async () => {
+    const first = deferred<{ items: any[]; total: number }>()
+    mocks.listErrors.mockReturnValueOnce(first.promise).mockResolvedValue({ items: [], total: 0 })
+    await settlePage()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('tab', { name: 'usage.tabs.errors' }))
+    await user.click(screen.getByRole('tab', { name: 'usage.tabs.usage' }))
+    await choose('usage.model', 'gpt-5')
+    await act(async () => first.resolve({ items: [{ id: 11, message: 'hidden-error', status_code: 500, created_at: '2026-08-01T00:00:00Z' }], total: 11 }))
+    expect(screen.queryByText('hidden-error')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'usage.tabs.errors' }))
+    await waitFor(() => expect(mocks.listErrors).toHaveBeenLastCalledWith(expect.objectContaining({ model: 'gpt-5' })))
+  })
+
+  it('discards pending error results when resetting filters on another tab', async () => {
+    const first = deferred<{ items: any[]; total: number }>()
+    mocks.listErrors.mockReturnValueOnce(first.promise).mockResolvedValue({ items: [], total: 0 })
+    await settlePage()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('tab', { name: 'usage.tabs.errors' }))
+    await waitFor(() => expect(mocks.listErrors).toHaveBeenCalled())
+    await user.click(screen.getByRole('tab', { name: 'usage.tabs.usage' }))
+    await user.click(screen.getByRole('button', { name: 'common.reset' }))
+    await act(async () => first.resolve({ items: [{ id: 12, message: 'reset-hidden', status_code: 500, created_at: '2026-08-01T00:00:00Z' }], total: 12 }))
+    await user.click(screen.getByRole('tab', { name: 'usage.tabs.errors' }))
+    expect(screen.queryByText('reset-hidden')).not.toBeInTheDocument()
+    await waitFor(() => expect(mocks.listErrors).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 })))
+  })
+
+  it('discards pending error results when changing dates on another tab', async () => {
+    const first = deferred<{ items: any[]; total: number }>()
+    mocks.listErrors.mockReturnValueOnce(first.promise).mockResolvedValue({ items: [], total: 0 })
+    await settlePage()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('tab', { name: 'usage.tabs.errors' }))
+    await waitFor(() => expect(mocks.listErrors).toHaveBeenCalled())
+    await user.click(screen.getByRole('tab', { name: 'usage.tabs.usage' }))
+    await applyDates('2026-08-01', '2026-08-02')
+    await act(async () => first.resolve({ items: [{ id: 13, message: 'date-hidden', status_code: 500, created_at: '2026-08-01T00:00:00Z' }], total: 13 }))
+    await user.click(screen.getByRole('tab', { name: 'usage.tabs.errors' }))
+    expect(screen.queryByText('date-hidden')).not.toBeInTheDocument()
+    await waitFor(() => expect(mocks.listErrors).toHaveBeenLastCalledWith(expect.objectContaining({
+      start_time: new Date('2026-08-01T00:00:00').toISOString(),
+      end_time: new Date('2026-08-02T23:59:59.999').toISOString(),
+    })))
+  })
+
+  it('discards pending error results when drilling down from ranking', async () => {
+    const first = deferred<{ items: any[]; total: number }>()
+    mocks.listErrors.mockReturnValueOnce(first.promise).mockResolvedValue({ items: [], total: 0 })
+    mocks.breakdown.mockResolvedValue({ items: [{ user_id: 5, email: 'rank@test.com', request_count: 2, total_tokens: 100 }] })
+    await settlePage()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('tab', { name: 'usage.tabs.errors' }))
+    await waitFor(() => expect(mocks.listErrors).toHaveBeenCalled())
+    await user.click(screen.getByRole('tab', { name: 'usage.tabs.ranking' }))
+    await user.click(await screen.findByText('rank@test.com'))
+    await waitFor(() => expect(lastListParams()).toMatchObject({ page: 1, user_id: 5 }))
+    await act(async () => first.resolve({ items: [{ id: 14, message: 'ranking-hidden', status_code: 500, created_at: '2026-08-01T00:00:00Z' }], total: 14 }))
+    await user.click(screen.getByRole('tab', { name: 'usage.tabs.errors' }))
+    expect(screen.queryByText('ranking-hidden')).not.toBeInTheDocument()
+    await waitFor(() => expect(mocks.listErrors).toHaveBeenLastCalledWith(expect.objectContaining({ user_id: 5 })))
+  })
+
+  it('does not notify after the view is unmounted', async () => {
+    const first = deferred<{ items: any[]; total: number }>()
+    mocks.listErrors.mockReturnValueOnce(first.promise)
+    const view = renderPage()
+    await waitFor(() => expect(mocks.list).toHaveBeenCalled())
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('tab', { name: 'usage.tabs.errors' }))
+    await waitFor(() => expect(mocks.listErrors).toHaveBeenCalled())
+    view.unmount()
+    await act(async () => first.reject(new Error('unmounted')))
+    expect(mocks.showError).not.toHaveBeenCalled()
+  })
+})
+
 describe('admin UsagePage export', () => {
   it('exports a non-paginated exact-total query with the active filters and workbook filename', async () => {
     mocks.getModelStats.mockResolvedValue({ models: [{ model: 'gpt-5' }] })
@@ -421,7 +549,8 @@ describe('admin UsagePage export', () => {
     await goToPage2()
     await userEvent.setup().click(screen.getByRole('button', { name: 'usage.exportExcel' }))
     await waitFor(() => expect(mocks.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, page_size: 100, exact_total: true, model: 'gpt-5', start_date: '2026-08-01', end_date: '2026-08-02' }), expect.anything()))
-    expect(mocks.writeFile).toHaveBeenCalledWith(expect.anything(), 'usage_2026-08-01_to_2026-08-02.xlsx')
+    expect(mocks.write).toHaveBeenCalledWith(expect.anything(), { bookType: 'xlsx', type: 'buffer', compression: true })
+    expect(mocks.saveAs).toHaveBeenCalledWith(expect.any(Blob), 'usage_2026-08-01_to_2026-08-02.xlsx')
     expect(mocks.bookAppendSheet).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'Usage')
   })
 
@@ -481,7 +610,41 @@ describe('admin UsagePage export', () => {
     await user.click(button)
     await waitFor(() => expect(button).toBeEnabled())
     await user.click(button)
-    await waitFor(() => expect(mocks.writeFile).toHaveBeenCalledOnce())
+    await waitFor(() => expect(mocks.saveAs).toHaveBeenCalledOnce())
+  })
+  it('writes compressed xlsx output with buffer mode to avoid binary-string array conversion', async () => {
+    mocks.list.mockResolvedValueOnce({ items: [], total: 0 }).mockResolvedValueOnce({ items: [log], total: 1 })
+    await settlePage()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'usage.exportExcel' }))
+    await waitFor(() => expect(mocks.saveAs).toHaveBeenCalledOnce())
+    expect(mocks.write).toHaveBeenCalledWith(expect.anything(), { bookType: 'xlsx', type: 'buffer', compression: true })
+    const [blob, filename] = mocks.saveAs.mock.calls[0] as [Blob, string]
+    expect(blob).toBeInstanceOf(Blob)
+    expect(blob.type).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    expect(filename).toMatch(/^usage_.*_to_.*\.xlsx$/)
+  })
+
+  it('produces a readable ZIP-compressed xlsx payload with SheetJS buffer output', async () => {
+    const actualXLSX = await vi.importActual<typeof import('xlsx')>('xlsx')
+    const ws = actualXLSX.utils.aoa_to_sheet([
+      ['Time', 'Model'],
+      ['2026-12-24T00:00:00Z', 'gpt-5.6-sol'],
+    ])
+    const wb = actualXLSX.utils.book_new()
+    actualXLSX.utils.book_append_sheet(wb, ws, 'Usage')
+    const output = actualXLSX.write(wb, {
+      bookType: 'xlsx',
+      type: 'buffer',
+      compression: true,
+    })
+    expect(ArrayBuffer.isView(output)).toBe(true)
+    expect(Array.from((output as Uint8Array).slice(0, 4))).toEqual([0x50, 0x4b, 0x03, 0x04])
+    expect(Array.from((output as Uint8Array).slice(8, 10))).toEqual([0x08, 0x00])
+    const parsed = actualXLSX.read(output, { type: 'array' })
+    expect(actualXLSX.utils.sheet_to_json(parsed.Sheets.Usage, { header: 1 })).toEqual([
+      ['Time', 'Model'],
+      ['2026-12-24T00:00:00Z', 'gpt-5.6-sol'],
+    ])
   })
 })
 

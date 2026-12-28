@@ -29,7 +29,7 @@ RELEASE_ENV_NAMES = (
     "GORELEASER_CURRENT_TAG", "GITHUB_REPOSITORY", "GITHUB_REPOSITORY_OWNER",
     "GITHUB_REPO_OWNER", "GITHUB_REPO_OWNER_LOWER", "GITHUB_REPO_NAME",
     "DOCKER_TAG_VERSION", "TAG_MESSAGE", "RUNNER_TEMP",
-    "DRY_RUN", "GH_TOKEN", "GITHUB_TOKEN", "DOCKER_CONFIG",
+    "DRY_RUN",
     "GITHUB_REF", "GITHUB_EVENT_NAME", "DEFAULT_BRANCH", "BUILDX_BUILDER",
 )
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -70,6 +70,8 @@ def launch(
     argv: Sequence[str], *, integration: bool = False, docker: bool = False,
     env_names: Sequence[str] = (),
 ) -> None:
+    if any(name not in RELEASE_ENV_NAMES for name in env_names):
+        raise ValueError("unsupported release environment binding")
     selected = selected_runtime()
     image = runtime.ensure_validation_image(
         selected, root=INPUT_ROOT, optional_capture=optional_capture, run_step=execute,

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import accountsAPI from '@/api/admin/accounts'
 import type { Account, AccountUsageInfo } from '@/types'
@@ -178,13 +178,71 @@ describe('AccountUsageCell', () => {
     expect(getUsage).toHaveBeenCalledTimes(2)
   })
 
-  it.each(['anthropic', 'gemini'] as const)('asks the desktop batch manager to refresh %s without force', platform => {
+  it.each(['anthropic', 'gemini', 'openai'] as const)('asks the desktop batch manager to refresh %s without force', platform => {
     const queue = vi.fn()
     const view = render(<AccountUsageCell account={{ ...account, platform }} requestBatchedUsage={queue} />)
     queue.mockClear()
     view.rerender(<AccountUsageCell account={{ ...next, platform }} requestBatchedUsage={queue} />)
     expect(queue).toHaveBeenCalledExactlyOnceWith({ ...next, platform }, undefined)
     expect(getUsage).not.toHaveBeenCalled()
+  })
+
+  it('keeps force=true for explicit OpenAI OAuth manual refresh in batch mode', () => {
+    const queue = vi.fn()
+    const view = render(<AccountUsageCell account={{ ...account, platform: 'openai' }} requestBatchedUsage={queue} manualRefreshToken={0} />)
+    queue.mockClear()
+    view.rerender(<AccountUsageCell account={{ ...account, platform: 'openai' }} requestBatchedUsage={queue} manualRefreshToken={1} />)
+    expect(queue).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: account.id }), { force: true })
+  })
+
+  it('refetches Gemini usage when the account quota tier changes', async () => {
+    const gemini = { ...account, id: 98210, platform: 'gemini', type: 'oauth', credentials: { oauth_type: 'google_one', tier_id: 'google_ai_pro' } } as Account
+    getUsage.mockResolvedValue({ gemini_shared_daily: { utilization: 31 } })
+    const view = render(<AccountUsageCell account={gemini} />)
+    await waitFor(() => expect(getUsage).toHaveBeenCalledTimes(1))
+    expect(getUsage).toHaveBeenLastCalledWith(gemini.id)
+    view.rerender(<AccountUsageCell account={{ ...gemini, credentials: { ...gemini.credentials, tier_id: 'google_ai_ultra' } }} />)
+    await waitFor(() => expect(getUsage).toHaveBeenCalledTimes(2))
+    expect(getUsage).toHaveBeenLastCalledWith(gemini.id)
+  })
+
+  it.each([false, true])('sends one usage request when a relay Gemini base_url becomes the official one (batch %s)', async batch => {
+    const queue = vi.fn()
+    const relayAccount = (baseUrl: string) => ({
+      ...account,
+      id: 98220,
+      platform: 'gemini',
+      type: 'apikey',
+      credentials: { base_url: baseUrl, tier_id: 'aistudio_free' },
+    } as Account)
+    const props = batch ? { requestBatchedUsage: queue } : {}
+    const view = render(<AccountUsageCell account={relayAccount('https://relay.example')} {...props} />)
+    const calls = () => (batch ? queue.mock.calls.length : getUsage.mock.calls.length)
+    await act(async () => {})
+    const before = calls()
+    view.rerender(<AccountUsageCell account={relayAccount('https://generativelanguage.googleapis.com')} {...props} />)
+    await act(async () => {})
+    expect(calls() - before).toBe(1)
+    if (!batch) expect(getUsage).toHaveBeenLastCalledWith(98220)
+  })
+
+  it.each([false, true])('sends no usage request when one relay Gemini base_url becomes another (batch %s)', async batch => {
+    const queue = vi.fn()
+    const relayAccount = (baseUrl: string) => ({
+      ...account,
+      id: 98230,
+      platform: 'gemini',
+      type: 'apikey',
+      credentials: { base_url: baseUrl, tier_id: 'aistudio_free' },
+    } as Account)
+    const props = batch ? { requestBatchedUsage: queue } : {}
+    const view = render(<AccountUsageCell account={relayAccount('https://relay.example')} {...props} />)
+    const calls = () => (batch ? queue.mock.calls.length : getUsage.mock.calls.length)
+    await act(async () => {})
+    const before = calls()
+    view.rerender(<AccountUsageCell account={relayAccount('https://relay2.example')} {...props} />)
+    await act(async () => {})
+    expect(calls()).toBe(before)
   })
 
   it.each(['anthropic', 'gemini'] as const)('defers mobile %s snapshot refresh until visible', async platform => {

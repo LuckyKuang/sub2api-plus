@@ -202,7 +202,14 @@ func (s *AccountTestService) ProbeOpenAIAPIKeyResponsesSupport(ctx context.Conte
 	req.Header.Set("Authorization", "Bearer "+apiKey)
 	req.Header.Set("Accept", "application/json")
 	account.applyOpenAIHeaderOverrides(req.Header)
-	s.applyOpenAIOutboundIdentity(probeCtx, account, req.Header, true)
+	// Official API Keys backed by ChatGPT subscription API-credit promos reject
+	// Codex usage (#9506), so the official endpoint uses the standard probe
+	// identity. Cascaded relays keep the configured Codex identity.
+	if shouldUseStandardOpenAIAPIKeyProbe(account, probeURL) {
+		s.applyStandardProbeIdentity(probeCtx, account, req, true)
+	} else {
+		s.applyOpenAIOutboundIdentity(probeCtx, account, req.Header, true)
+	}
 
 	proxyURL, err := requestCredentialOwnerProxyURL(probeCtx, account)
 	if err != nil {

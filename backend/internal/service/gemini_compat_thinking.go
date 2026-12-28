@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/apicompat"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
 )
@@ -289,6 +290,23 @@ func dropClaudeHistoryThinkingBlocks(claudeBody []byte) []byte {
 		return claudeBody
 	}
 	return out
+}
+
+// rejectsVisibleHistoryReasoning 判断上游是否会因历史推理以可见正文出现而拒答。
+// Claude 会以 reasoning_extraction 拒答。
+func rejectsVisibleHistoryReasoning(model string) bool {
+	return ResolveThinkingProtocol(model) == ThinkingProtocolAnthropicStrict || isClaudeAnthropicModel(model)
+}
+
+// dropChatHistoryReasoning 清除 Chat Completions 历史消息里的推理内容（就地修改）。
+func dropChatHistoryReasoning(messages []apicompat.ChatMessage) {
+	for i := range messages {
+		messages[i].ReasoningContent = ""
+		messages[i].Reasoning = ""
+		if messages[i].Role == "assistant" {
+			messages[i].Content = dropChatReasoningContentParts(messages[i].Content)
+		}
+	}
 }
 
 // dropChatReasoningContentParts 删除 Chat Completions assistant 消息 content 数组里

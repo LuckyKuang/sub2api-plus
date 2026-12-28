@@ -113,6 +113,11 @@ settings or to the selected provider currency never rewrite an existing order.
   exceeds the original `pay_amount`. Balance is clawed back in step, and a partial
   refund may be followed by the remaining refund; the order only reaches `REFUNDED`
   once the full credited amount has been clawed back.
+  An explicit subsequent refund above the remaining credited amount (beyond the
+  order currency's tolerance) is rejected before creating a refund plan or
+  changing balances, orders or the payment gateway.
+  An accepted tolerance-sized excess is clamped to the credited remainder for
+  both the refund amount and balance clawback; tolerance never permits extra deduction.
 - Historical orders migrate with `bonus_amount = 0` and keep the previous refund
   behavior; no promotion is applied retroactively.
 - Daily limit basis: balance orders are compared using the channel-collected amount
@@ -366,14 +371,40 @@ User selects amount and payment method
 | Status | Description |
 |--------|-------------|
 | `PENDING` | Waiting for user to complete payment |
-| `PAID` | Payment confirmed, awaiting balance credit |
-| `COMPLETED` | Balance credited successfully |
+| `PAID` | Payment confirmed, awaiting balance or subscription fulfillment |
+| `RECHARGING` | Balance or subscription fulfillment in progress |
+| `COMPLETED` | Balance credited or subscription granted successfully |
 | `EXPIRED` | Timed out without payment |
 | `CANCELLED` | Cancelled by user |
 | `FAILED` | Balance credit failed, admin can retry |
 | `REFUND_REQUESTED` | Refund requested |
 | `REFUNDING` | Refund in progress |
 | `REFUNDED` | Refund completed |
+
+### Result Page Recovery
+
+Both frontends prefer signed resume-token resolution, then the identified
+order, then authenticated legacy trade verification with a public fallback.
+Signed resolution returns the checkout DTO (including its order ID), unlike
+minimal anonymous trade verification. Later token failures may query that
+identified ID through the authenticated endpoint, ahead of conflicting route
+hints. A React route change discards the previous checkout identity and ignores its
+late responses; an initially failed token alone does not authorize an order-ID lookup.
+A bare trade number without legacy return markers or matching recovery context
+does not authorize a lookup. Missing optional fields in a public result must
+not invent payment-method or amount rows; method aliases use the shared labels.
+Only a matching checkout's recovery snapshot may be used or cleared.
+Legacy returns without an order currency or matching recovery use the CNY
+default, never a currency taken from another checkout.
+
+`PAID` and `RECHARGING` show payment success but continue polling until
+fulfillment finishes. Transient lookup failures retain the last refreshable
+result. Polling is bounded to the initial query plus 15 refreshes, stops on a
+terminal result or unmount, and ignores late responses after unmount. Only
+`COMPLETED` refreshes the applicable store once: balance orders refresh the
+profile, while subscription orders refresh active subscriptions only for
+logged-in users. A failed store refresh must not turn a verified successful
+order into a payment failure.
 
 ### Timeout and Fallback
 
@@ -395,7 +426,7 @@ If you previously used a legacy external payment service, you can migrate to the
 | Payment Methods | EasyPay, Alipay, WeChat, Stripe | Same |
 | Configuration | Environment variables + separate admin UI | Unified in Sub2API Plus admin dashboard |
 | Top-up Integration | Via Admin API callback | Internal processing, more reliable |
-| Subscription Plans | Supported | Not yet (planned) |
+| Subscription Plans | Supported | Supported |
 | Order Management | Separate admin interface | Integrated in Sub2API Plus admin dashboard |
 
 ### Migration Steps

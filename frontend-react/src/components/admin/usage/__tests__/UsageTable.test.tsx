@@ -190,6 +190,22 @@ describe('UsageTable token, image and cost formatting', () => {
     expect(tooltip).not.toHaveTextContent(/\b1h\b/)
   })
 
+  it.each([
+    ['5m', 10, 0, 'R-5m', 'usage.cacheTtlOverridden5m'],
+    ['1h', 0, 10, 'R-1H', 'usage.cacheTtlOverridden1h'],
+  ] as const)('labels the %s cache TTL override target', (_ttl, cache5m, cache1h, badge, billingLabel) => {
+    renderTable([row({
+      cache_creation_tokens: 10,
+      cache_creation_5m_tokens: cache5m,
+      cache_creation_1h_tokens: cache1h,
+      cache_ttl_overridden: true,
+    })], columns('tokens'))
+    const tooltip = openTokenTooltip()
+    expect(tooltip).toHaveTextContent('usage.cacheTtlOverriddenLabel')
+    expect(tooltip).toHaveTextContent(badge)
+    expect(tooltip).toHaveTextContent(billingLabel)
+  })
+
   it('shows text/image token buckets, cache abbreviations, shares and total independently', () => {
     renderTable([row({ input_tokens: 1000, image_input_tokens: 200, output_tokens: 105, image_output_tokens: 5, audio_output_tokens: 50, cache_read_tokens: 2500, cache_creation_tokens: 1000 })], columns('tokens'))
     const tokens = cell(1, 'tokens')

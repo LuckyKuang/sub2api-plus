@@ -330,6 +330,11 @@ mismatched, malformed or incompletely authenticated hydrated proxy fails before
 request would already expose the PAT to an unauthorized route. A valid bound
 request uses that route for both metadata completion and inference; an explicitly
 unbound account uses direct egress even if a stale proxy association remains.
+The standalone `/v1/alpha/search` endpoint also has a process-local per-user
+admission limit (`gateway.alpha_search.max_concurrent_per_user`, default 3; `0`
+disables it) shared across all of a user's API keys, with bounded queued wait
+(`wait_timeout_seconds`, default 15). Queueing does not consume ordinary user or
+account concurrency; a full queue or timeout returns HTTP 429.
 
 Live sideband dialing first copies the loaded credential owner, including its
 credentials and proxy snapshot, and validates the binding before constructing
@@ -528,6 +533,18 @@ counters.
 Canonical nested usage details take priority by field presence, including an
 explicit zero, before known top-level compatibility aliases are considered.
 
+## Chat compatibility media and signed reasoning
+
+Chat Completions `input_audio` conversion is supported only on the Gemini and
+Antigravity routes and for user-role messages. Supported formats, duplicate-field
+rejection and `invalid_request_error` behavior are documented in
+[Gemini audio input](../providers/GEMINI.md#chat-completions-audio-input).
+Claude Chat bridges use opaque `reasoning.encrypted` / `anthropic-claude-v1`
+`reasoning_details` for signed-thinking replay, not reconstructed visible
+reasoning; see [Claude conversion](../providers/CLAUDE.md#model-mappings-and-protocol-conversion).
+Neither compatibility representation bypasses the original ingress audit or
+changes provider-bound identity selection.
+
 ## Codex Scheduler Quota Windows
 
 OpenAI account scoring reads canonical `codex_5h_*` and `codex_7d_*` usage
@@ -536,8 +553,14 @@ the same Normalize window classification used when writing extras, so `primary`
 is never assumed to be the 7-day window. Reset scoring prefers the canonical
 5-hour reset time and falls back to the session window. Relative
 `reset_after_seconds` is anchored at `codex_usage_updated_at`; a missing sample
-time does not slide the countdown forward on each score. Scheduler weights,
-pause thresholds, and Plus session/quota accounting are unchanged.
+time does not slide the countdown forward on each score. Scheduler weights
+and Plus session/quota accounting are unchanged.
+
+Per-account `auto_pause_5h_disabled` and `auto_pause_7d_disabled` suppress the
+corresponding OpenAI quota auto-pause and platform scheduling-threshold window,
+including account/global threshold overrides. They do not disable the other
+window, automatic credit reset, upstream rate limits, model cooldowns or error
+policies; those may still make an account temporarily unschedulable.
 
 Automatic credit reset is opt-in on the primary OpenAI OAuth account only.
 With `auto_reset_credit_enabled`, the 5h and 7d windows each have a reset
@@ -1069,8 +1092,21 @@ raw proxy URLs, credentials, or outbound User-Agent values.
 For the native HTTP/SSE and WebSocket paths, diagnostics distinguish an edge
 gateway timeout from the gateway's own response-header, first-semantic-output,
 and WebSocket first-semantic-output deadlines. A first-output timeout may use
-the existing single, pre-output controlled failover path; it is never enabled
-after semantic output has reached the client.
+the existing pre-output controlled failover path; it is never enabled after
+semantic output has reached the client. HTTP `/v1/responses` limits account
+switches after a first-output timeout with
+`gateway.openai_first_output_timeout_max_switches` (default 1, range 1-3); other
+pre-output failovers such as idle timeout share that budget.
+
+By default a failed request does not switch hosts on HTTP 400 `request_filtered`.
+Operators may opt into one pre-output retry for stateless text `/v1/responses`
+requests on group-isolated OpenAI API-key `pool_mode` accounts by listing exact
+trusted HTTPS hostnames in `gateway.openai_request_filtered_hosts`. Hosts must
+serve Responses directly with redirects disabled and must be confirmed to use
+`request_filtered` only for channel availability, never moderation or safety;
+the alternate does not update session affinity. The retry remains bounded by
+`max_account_switches` and is excluded for passthrough, composite pools, stored
+state, tools and background requests.
 
 ## v0.2.27 WebSocket compatibility
 

@@ -589,7 +589,7 @@ Billing dimensions are never converted into each other:
 | Source capability | `billing_mode` | Card shape |
 | --- | --- | --- |
 | Text / embedding token price | `token` | token + cache fields; an explicit `0` output (free embedding) stays `0`. |
-| Per-image price | `image` | `per_request_price` at the base resolution (1K); higher resolutions become intervals with `tier_label` `2K` / `4K`. |
+| Per-image price | `image` | `per_request_price` at the base resolution (1K); higher resolutions become intervals with `tier_label` `2K` / `4K` (and `8K` when explicitly priced or used by Nano Banana 3). |
 | Per-video price | `video` | `per_request_price` at the base resolution (480p); `720p` / `1080p` tiers become intervals. |
 | Audio / character / second units only (`mode` `audio_*` or `realtime`) | — | `unsupported_unit` + `unsupported_billing_dimension`, no price card. |
 
@@ -974,7 +974,8 @@ price alone is not evidence of an image price. Without an explicit group image
 price, an identified catalog image price, or an enumerated built-in image price,
 the request cannot obtain a priced reservation or write financial usage.
 The conservative image reservation uses the highest price across 1K, 2K and
-4K. When this switch overrides a token card, every possible size tier must have
+4K, plus 8K when the group/channel or Nano Banana 3 model uses that tier. When
+this switch overrides a token card, every possible size tier must have
 an identified image price before a priced reservation; configuring only one size
 cannot price an unknown size. An explicitly configured zero is a known free price,
 whereas an absent price is not. This check uses the admitted pricing snapshot,

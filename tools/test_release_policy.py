@@ -928,6 +928,24 @@ class WorkflowProvenanceTests(unittest.TestCase):
 
 
 class PublishedReleaseCheckTests(unittest.TestCase):
+    def test_offline_published_evidence_rejects_source_swaps_without_remote_queries(self) -> None:
+        # Success: exact repo/tag/local target matches the host capture.
+        # Failure/boundary: another target cannot authorize finalization.
+        # Side effects: evidence consumers never query or mutate GitHub.
+        with tempfile.TemporaryDirectory() as temporary:
+            evidence = Path(temporary) / 'published.json'
+            data = {'repository': 'LuckyKuang/sub2api-plus', 'tag': TAG, 'target': OFFICIAL_COMMIT}
+            argv = ['check_published_release.py', '--repository', data['repository'],
+                    '--tag', TAG, '--evidence', str(evidence)]
+            with mock.patch.object(sys, 'argv', argv), \
+                 mock.patch.object(check_published_release.release_cli, 'capture', return_value=OFFICIAL_COMMIT), \
+                 mock.patch.object(check_published_release, 'verify') as remote:
+                evidence.write_text(json.dumps(data))
+                self.assertEqual(check_published_release.main(), 0)
+                evidence.write_text(json.dumps({**data, 'target': 'b' * 40}))
+                self.assertEqual(check_published_release.main(), 1)
+            remote.assert_not_called()
+
     def test_ci_wrapper_verifies_remote_tag_workflow_and_assets_read_only(self) -> None:
         published = mock.Mock(target=OFFICIAL_COMMIT)
         argv = [
@@ -1330,8 +1348,13 @@ class WorkflowPolicyTests(unittest.TestCase):
         )
         self.assertIn("name: Verify release provenance", workflow)
         helper = ROOT.joinpath(".github/release-tools/release_job.py").read_text()
-        self.assertIn("workflow_provenance.py", helper)
-        self.assertIn("verify-release-candidate", helper)
+        host = ROOT.joinpath(".github/release-tools/release_host.py").read_text()
+        # Host retains exact PR/job gates; worker independently checks its bound
+        # offline result and merge parents/tree without receiving GitHub identity.
+        self.assertIn("provenance.verify_release_candidate", host)
+        self.assertIn(".release-plan/provenance.json", helper)
+        self.assertIn("candidate['base'], candidate['head']", helper)
+        self.assertIn("candidate['head'] + '^{tree}'", helper)
         self.assertIn("'git', 'merge-base', '--is-ancestor'", helper)
         self.assertNotIn("uses: ./.github/workflows/backend-ci.yml", workflow)
         self.assertRegex(

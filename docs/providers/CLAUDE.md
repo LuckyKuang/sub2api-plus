@@ -34,7 +34,26 @@ with the scheduler notification. A newer rejection, changed login or storage
 failure leaves both the stored cooldown and the request's local snapshot intact;
 other model cooldowns remain unchanged.
 
+Account-level Anthropic OAuth rate limits recover only from a fresh usage query
+that explicitly reports finite, nonnegative five-hour and seven-day utilization
+below 100%. The query initiator alone attempts recovery against its observed
+limited/reset timestamp pair. Singleflight waiters and cached responses cannot
+apply that result to a newer 429 generation; a failed conditional clear preserves
+the stored limit and local snapshot. This does not change model-level Fable
+recovery thresholds or credential-owner identity selection.
+
 ## Model mappings and protocol conversion
+
+The Chat Completions bridge preserves supported Claude signed-thinking blocks
+in `reasoning_details` entries with `type: reasoning.encrypted`,
+`format: anthropic-claude-v1`, an opaque `data` envelope and an `index`.
+Clients must return the envelope unchanged, not rebuild it from visible
+`reasoning_content`. Only applicable final mapped Claude signed-thinking models
+replay those entries into Anthropic thinking blocks; malformed or foreign
+entries are ignored independently. Streaming and buffered replies use the same
+representation. If upstream rejects a replayed signature, the existing bounded
+retry removes thinking blocks once; it does not change account identity or
+the original ingress audit.
 
 Chat Completions and Responses bridges resolve the account's final upstream
 model before Anthropic conversion and model-specific input validation. A

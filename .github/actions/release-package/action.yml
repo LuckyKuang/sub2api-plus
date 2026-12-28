@@ -21,23 +21,30 @@ runs:
       shell: bash
       run: |
         mkdir -p .release-docker-config/cli-plugins
-        cp -R "$HOME/.docker/." .release-docker-config/
-        rm -f .release-docker-config/cli-plugins/docker-buildx
+        mkdir -p .release-docker-config/buildx/instances
+        cp "$HOME/.docker/buildx/instances/$BUILDX_BUILDER" .release-docker-config/buildx/instances/
         buildx_path=$(docker info --format '{{json .ClientInfo.Plugins}}' | python3 -c 'import json,sys; print(next(p["Path"] for p in json.load(sys.stdin) if p["Name"] == "buildx"))')
         cp -L "$buildx_path" .release-docker-config/cli-plugins/docker-buildx
+      env:
+        BUILDX_BUILDER: ${{ steps.buildx.outputs.name }}
+    - name: Capture immutable remote pricing on host
+      shell: bash
+      run: python3 .release-tooling/release-tools/release_host.py capture-pricing
     - name: Package and verify archives, images and pricing
       shell: bash
       env:
         PACKAGE_DRY_RUN: ${{ inputs.dry_run }}
-        DOCKER_CONFIG: ${{ github.workspace }}/.release-docker-config
         BUILDX_BUILDER: ${{ steps.buildx.outputs.name }}
       run: |
         args=()
         if [ "$PACKAGE_DRY_RUN" = true ]; then args+=(--dry-run); fi
         python3 .release-tooling/tools/ci_validation.py exec --docker \
-          --env GH_TOKEN --env GITHUB_TOKEN --env GITHUB_REPOSITORY \
-          --env DOCKER_CONFIG --env BUILDX_BUILDER -- \
+          --env GITHUB_REPOSITORY --env BUILDX_BUILDER -- \
           python3 .release-tooling/release-tools/release_job.py package "${args[@]}"
+    - name: Publish verified bytes from host
+      if: inputs.dry_run == 'false'
+      shell: bash
+      run: python3 .release-tooling/release-tools/release_host.py publish
     - name: Remove temporary Docker credentials
       if: always()
       shell: bash

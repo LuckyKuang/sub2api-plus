@@ -415,12 +415,39 @@ membership snapshot and retry; a successful edit replaces it.
 An allowlisted user still enters the canonical ingress audit before account
 selection, billing, concurrency acquisition or upstream writes. Content
 Moderation keyword, hash, pre-block and observation hits retain their evidence
-with mode `risk_control_log_only`. Network-policy hits retain the existing
-`cyber_policy` action with mode `cyber_log_only`. Both modes are excluded from
-violation counts alongside the existing action exclusions. A log-only network
+with mode `risk_control_log_only`. Network-policy and upstream safety rejection
+hits for allowlisted users retain `cyber_policy` / `claude_safeguard` /
+`openai_safety` with mode `cyber_log_only`. Both log-only modes are excluded
+from violation counts alongside the existing action exclusions. A log-only
 event skips both synchronous and deferred automatic bans, API-key disabling,
 session-block writes and notification email, including when the Plus immediate
 cyber-ban option is enabled.
+
+The v0.2.33 import unifies non-allowlisted upstream safety rejections:
+`cyber_policy`, `claude_safeguard` and `openai_safety` (including structured
+OpenAI/Claude model refusals) are recorded in `post_upstream` mode and count
+toward the shared violation threshold unless `cyber_policy_exclude_from_ban_count`
+is enabled. Image-generation safety rejections use the separate `image_safety`
+action, always remain log-only evidence, never count toward automatic bans and
+are excluded from violation-count queries alongside `hash_block`,
+`session_block` and `shadow`. Direct `/v1/images/*` terminal safety refusals
+record this evidence as well as Responses image paths. Settings or evidence-store
+failures do not change the upstream response; their structured diagnostics contain
+the gateway request ID, endpoint, inbound protocol (`openai_images` for direct
+Images requests), `post_upstream` stage,
+stable failure code/kind and available prompt/upstream-message byte counts, never
+raw prompts, upstream messages, dependency errors or user identity fields.
+Non-image `openai_safety` settings, persistence and notification exceptions
+follow the same metadata-only logging contract and retain the inbound protocol.
+
+The import also establishes trailing non-turn
+boundaries in canonical ingress extraction: a trailing Anthropic
+`system`/`developer` message without tool changes and a trailing Responses
+content-free `configuration_update` or ordinary `system`/`developer` message
+does not start a new turn, so the latest user turn remains the
+current audited content. A `configuration_update` carrying recognized text or
+media is extracted as current content instead. The pre-side-effect audit
+boundary and the unknown/unextractable pass-through contract are unchanged.
 
 This setting changes Content Moderation and cyber-risk penalties. Prompt Audit
 retains its independently configured policy and shares the same extractor;
@@ -459,8 +486,8 @@ classifications.
 | Protocol family | Canonical text sources | Current-content rule | Explicit no-text or control cases |
 | --- | --- | --- | --- |
 | OpenAI Chat Completions | `instructions`; `tools` and `functions`; `messages[].content`; `messages[].reasoning_content`; `tool_calls[].function.arguments`; `function_call.arguments`; tool/function-role results, including structured content | Last message is current; if the tail contains tool/function results, every consecutive trailing result is current; system/developer context is current audit context. Assistant reasoning is classified as reasoning, while user-role reasoning retains direct-user attribution. | Recognized image/video content blocks |
-| Anthropic Messages | `system`; `tools`; message text and thinking text; client/server tool-use input; tool-result content, including structured content. `POST /v1/messages/count_tokens` uses the same original document for native forwarding, the OpenAI bridge, and Grok local estimation. | Last message is current; system and tool definitions remain current audit context | Recognized image blocks and encrypted `redacted_thinking` blocks; unknown valid blocks do not hide recognized sibling content |
-| OpenAI Responses HTTP and WebSocket | Top-level, `response`-nested, or session-update `instructions`, `tools`, native `input`, legacy Chat-shaped `messages`, legacy string `prompt`, and reusable `prompt.variables`; message/reasoning/refusal text; visible `compaction`, `compaction_summary`, and `compaction_trigger` fields; function/custom/tool-search outputs; local/hosted shell, apply-patch, computer, MCP, code-interpreter, program/program-output, additional-tools, and accepted search call payloads. `POST /v1/responses/input_tokens` uses the same Responses document before any token-count account selection. Fast `service_tier` is a routing/billing field and does not bypass the audit hook. | A present non-null native `input` takes precedence over legacy `messages` and string `prompt`; otherwise `messages` precedes `prompt`. Use the last recognized input boundary; an unsupported trailing item does not hide an adjacent extractable sibling; every consecutive trailing recognized output is current; `tool_search_output.tools` and other dynamic definitions are current context; a claimed system/developer role remains context and all other current roles remain client-controlled. | Encrypted compaction content, IDs, status, fingerprints, recognized media/opaque items, and control envelopes produce no text; unknown frames, item types, sibling fields, and valid-JSON unrecognized structures pass through without an audit-derived block |
+| Anthropic Messages | `system`; `tools`; message text and thinking text; client/server tool-use input; tool-result content, including structured content. `POST /v1/messages/count_tokens` uses the same original document for native forwarding, the OpenAI bridge, and Grok local estimation. | Last message is current; a trailing system/developer message that carries no tool changes does not start a new turn, so the latest remaining message is current; system and tool definitions remain current audit context | Recognized image blocks and encrypted `redacted_thinking` blocks; trailing tool-change-free system/developer messages stay non-turn; unknown valid blocks do not hide recognized sibling content |
+| OpenAI Responses HTTP and WebSocket | Top-level, `response`-nested, or session-update `instructions`, `tools`, native `input`, legacy Chat-shaped `messages`, legacy string `prompt`, and reusable `prompt.variables`; message/reasoning/refusal text; visible `compaction`, `compaction_summary`, and `compaction_trigger` fields; function/custom/tool-search outputs; local/hosted shell, apply-patch, computer, MCP, code-interpreter, program/program-output, additional-tools, and accepted search call payloads. `POST /v1/responses/input_tokens` uses the same Responses document before any token-count account selection. Fast `service_tier` is a routing/billing field and does not bypass the audit hook. | A present non-null native `input` takes precedence over legacy `messages` and string `prompt`; otherwise `messages` precedes `prompt`. Use the last recognized input boundary; an unsupported trailing item does not hide an adjacent extractable sibling; a trailing content-free `configuration_update` or an ordinary trailing `system`/`developer` message does not start a new turn, while a `configuration_update` carrying recognized content/media is itself current; every consecutive trailing recognized output is current; `tool_search_output.tools` and other dynamic definitions are current context; a claimed system/developer role remains context and all other current roles remain client-controlled. | Encrypted compaction content, IDs, status, fingerprints, recognized media/opaque items, and control envelopes produce no text; content-free `configuration_update` items and trailing system/developer messages stay non-turn; unknown frames, item types, sibling fields, and valid-JSON unrecognized structures pass through without an audit-derived block |
 | OpenAI Live | Initial session instructions, tools, input, legacy `input_audio_transcription.prompt`/`keywords`, current `audio.input.transcription.prompt`/`keywords`; `session.update`; `transcription_session.update`; `conversation.item.create`; Live-shaped `response.create` | Every initial HTTP session, content-free Sideband connection admission, and accepted Sideband client frame enters the audit hook before its downstream side effect or upstream write | Known control events and unknown frames, session/config fields, item types, or valid-JSON structures may produce no audit input and pass through without an audit-derived close |
 | Managed Codex CLI tasks | String `input` and optional `instructions` through the existing canonical Responses extractor | Input is current direct-user content and instructions remain context; audit precedes every admission effect, private file write and CLI process start | Only the endpoint's documented single-turn text envelope is accepted by basic validation; CLI-internal turns and tools are not client ingress turns |
 | Alpha Search | Deterministically serialized, media-sanitized `commands`, `settings`, and top-level `input`, including `commands.search_query[].q` and Responses-shaped input items | Every extracted value is current; Responses-shaped input retains its item attribution. Successfully extracted siblings remain auditable when another field is incomplete. | Empty collections and media-only values; URLs, base64 payloads, and opaque media fields are omitted from structured text |

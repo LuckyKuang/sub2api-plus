@@ -43,6 +43,84 @@ func TestUpstreamProtocolAdditionsKeepCanonicalCurrentUserContent(t *testing.T) 
 	}
 }
 
+// Trailing Codex/Anthropic non-turn items must not hide the latest user turn,
+// while recognized content or media carried by a configuration_update must
+// remain auditable. Both engines consume the same canonical document.
+func TestTrailingNonTurnItemsPreserveCurrentUserForBothEngines(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		protocol string
+		body     string
+		want     string
+	}{
+		{
+			name:     "anthropic trailing system",
+			protocol: service.ContentModerationProtocolAnthropicMessages,
+			body:     `{"messages":[{"role":"user","content":"audit current request"},{"role":"system","content":"trailing request metadata"}]}`,
+			want:     "audit current request",
+		},
+		{
+			name:     "anthropic trailing developer",
+			protocol: service.ContentModerationProtocolAnthropicMessages,
+			body:     `{"messages":[{"role":"user","content":"audit current request"},{"role":"developer","content":"trailing request metadata"}]}`,
+			want:     "audit current request",
+		},
+		{
+			name:     "anthropic trailing tool change starts a turn",
+			protocol: service.ContentModerationProtocolAnthropicMessages,
+			body:     `{"messages":[{"role":"user","content":"historical user request"},{"role":"system","content":[{"type":"tool_change","tools":[]}]}]}`,
+			want:     "",
+		},
+		{
+			name:     "responses trailing configuration update",
+			protocol: service.ContentModerationProtocolOpenAIResponses,
+			body:     `{"input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"audit current request"}]},{"type":"configuration_update","reasoning":{"effort":"high"}}]}`,
+			want:     "audit current request",
+		},
+		{
+			name:     "responses trailing developer",
+			protocol: service.ContentModerationProtocolOpenAIResponses,
+			body:     `{"input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"audit current request"}]},{"type":"message","role":"developer","content":[{"type":"input_text","text":"trailing request metadata"}]}]}`,
+			want:     "audit current request",
+		},
+		{
+			name:     "responses configuration update content",
+			protocol: service.ContentModerationProtocolOpenAIResponses,
+			body:     `{"input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"historical user request"}]},{"type":"configuration_update","role":"user","content":[{"type":"input_text","text":"blocked configuration content"}]}]}`,
+			want:     "blocked configuration content",
+		},
+		{
+			name:     "responses configuration update opaque content",
+			protocol: service.ContentModerationProtocolOpenAIResponses,
+			body:     `{"input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"audit current request"}]},{"type":"configuration_update","content":[{"type":"future_media","opaque":true}]}]}`,
+			want:     "audit current request",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			moderation := service.ExtractContentModerationInput(tc.protocol, []byte(tc.body))
+			require.Equal(t, tc.want, moderation.Text)
+			snapshot, err := securityaudit.ExtractPromptSnapshot(securityaudit.Request{Protocol: tc.protocol, Body: []byte(tc.body)})
+			if tc.want == "" {
+				require.ErrorIs(t, err, securityaudit.ErrNoPromptText)
+				require.Empty(t, snapshot.ScanText)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tc.want, snapshot.ScanText)
+		})
+	}
+}
+
+func TestResponsesConfigurationUpdateImagesRemainAuditableByModeration(t *testing.T) {
+	body := []byte(`{"input":[{"type":"configuration_update","role":"user","content":[{"type":"input_image","image_url":"https://example.test/config-update.png"}]}]}`)
+	moderation := service.ExtractContentModerationInput(service.ContentModerationProtocolOpenAIResponses, body)
+	require.Equal(t, []string{"https://example.test/config-update.png"}, moderation.Images)
+	require.Empty(t, moderation.Text)
+	snapshot, err := securityaudit.ExtractPromptSnapshot(securityaudit.Request{Protocol: service.ContentModerationProtocolOpenAIResponses, Body: body})
+	require.ErrorIs(t, err, securityaudit.ErrNoPromptText)
+	require.Empty(t, snapshot.ScanText)
+}
+
 // Official client.rs sends these options/metadata on Responses HTTP/WS. They
 // must not hide recognized user content or turn unknown siblings into blocks.
 func TestCodexProtocolOptionsPreserveCanonicalAuditContent(t *testing.T) {

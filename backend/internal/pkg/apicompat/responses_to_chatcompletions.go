@@ -20,7 +20,7 @@ import (
 // ResponsesToChatCompletions converts without platform knowledge and therefore
 // treats any xs_/as_ custom tool call as a server-run search.
 func ResponsesToChatCompletions(resp *ResponsesResponse, model string) *ChatCompletionsResponse {
-	return responsesToChatCompletions(resp, model, true)
+	return responsesToChatCompletions(resp, model, true, ResponsesToChatCompletionsOptions{})
 }
 
 // ResponsesToChatCompletionsForUpstream converts a buffered Responses payload
@@ -28,10 +28,23 @@ func ResponsesToChatCompletions(resp *ResponsesResponse, model string) *ChatComp
 // call with an xs_/as_ call_id a search the server already ran instead of a
 // client tool call (see IsServerSideSearchCall).
 func ResponsesToChatCompletionsForUpstream(resp *ResponsesResponse, model string, xaiServerSideSearch bool) *ChatCompletionsResponse {
-	return responsesToChatCompletions(resp, model, xaiServerSideSearch)
+	return responsesToChatCompletions(resp, model, xaiServerSideSearch, ResponsesToChatCompletionsOptions{})
 }
 
-func responsesToChatCompletions(resp *ResponsesResponse, model string, suppressServerSideSearch bool) *ChatCompletionsResponse {
+// ResponsesToChatCompletionsOptions carries output choices that depend on the caller.
+type ResponsesToChatCompletionsOptions struct {
+	// AnthropicReasoningDetails adds the signed Anthropic thinking blocks of the
+	// response as reasoning_details. Set it only where the request direction
+	// replays them, so other paths keep their previous output.
+	AnthropicReasoningDetails bool
+}
+
+// ResponsesToChatCompletionsWithOptions is ResponsesToChatCompletions with opts applied.
+func ResponsesToChatCompletionsWithOptions(resp *ResponsesResponse, model string, opts ResponsesToChatCompletionsOptions) *ChatCompletionsResponse {
+	return responsesToChatCompletions(resp, model, true, opts)
+}
+
+func responsesToChatCompletions(resp *ResponsesResponse, model string, suppressServerSideSearch bool, opts ResponsesToChatCompletionsOptions) *ChatCompletionsResponse {
 	id := resp.ID
 	if id == "" {
 		id = generateChatCmplID()
@@ -48,11 +61,13 @@ func responsesToChatCompletions(resp *ResponsesResponse, model string, suppressS
 	var contentText string
 	var refusalText string
 	var reasoningText string
+	var reasoningJoiner ReasoningJoiner
+	var reasoningDetails []ChatReasoningDetail
 	var toolCalls []ChatToolCall
 	var annotations []ChatAnnotation
 	textRuneOffset := 0
 
-	for _, item := range resp.Output {
+	for index, item := range resp.Output {
 		switch item.Type {
 		case "message":
 			for _, part := range item.Content {
@@ -89,7 +104,12 @@ func responsesToChatCompletions(resp *ResponsesResponse, model string, suppressS
 				},
 			})
 		case "reasoning":
-			reasoningText += responsesReasoningText(item)
+			reasoningText += responsesReasoningText(&reasoningJoiner, index, item)
+			if opts.AnthropicReasoningDetails {
+				if detail, ok := anthropicThinkingReasoningDetail(item.EncryptedContent, len(reasoningDetails)); ok {
+					reasoningDetails = append(reasoningDetails, detail)
+				}
+			}
 		case "web_search_call":
 			// silently consumed — results already incorporated into text output
 		}
@@ -109,6 +129,9 @@ func responsesToChatCompletions(resp *ResponsesResponse, model string, suppressS
 	if reasoningText != "" {
 		msg.ReasoningContent = reasoningText
 	}
+	if len(reasoningDetails) > 0 {
+		msg.ReasoningDetails, _ = json.Marshal(reasoningDetails)
+	}
 
 	finishReason := responsesStatusToChatFinishReason(resp.Status, resp.IncompleteDetails, toolCalls)
 
@@ -121,6 +144,22 @@ func responsesToChatCompletions(resp *ResponsesResponse, model string, suppressS
 	out.Usage = chatUsageFromResponsesUsage(resp.Usage)
 
 	return out
+}
+
+const anthropicReasoningDetailFormat = "anthropic-claude-v1"
+
+// anthropicThinkingReasoningDetail exposes a bridged Anthropic thinking block
+// as a reasoning_details entry. The block travels as its opaque envelope: the
+// signature covers the thinking text, and a client-visible copy of that text can
+// be rewritten on its way out, which would invalidate the signature on replay.
+func anthropicThinkingReasoningDetail(encrypted string, index int) (ChatReasoningDetail, bool) {
+	if !strings.HasPrefix(encrypted, anthropicThinkingEnvelopePrefix) {
+		return ChatReasoningDetail{}, false
+	}
+	if _, err := decodeAnthropicThinking(encrypted); err != nil {
+		return ChatReasoningDetail{}, false
+	}
+	return ChatReasoningDetail{Type: "reasoning.encrypted", Data: encrypted, Format: anthropicReasoningDetailFormat, Index: index}, true
 }
 
 func responsesStatusToChatFinishReason(status string, details *ResponsesIncompleteDetails, toolCalls []ChatToolCall) string {
@@ -171,6 +210,7 @@ type ResponsesEventToChatState struct {
 	RefusalOutput          strings.Builder
 	ReasoningOutput        strings.Builder
 	argumentBuffers        map[int]*strings.Builder
+	reasoningJoiner        ReasoningJoiner
 	IncludeUsage           bool
 	Usage                  *ChatUsage
 
@@ -178,6 +218,10 @@ type ResponsesEventToChatState struct {
 	// custom_tool_call that IsServerSideSearchCall then never becomes a tool
 	// call, because xAI runs it itself.
 	XAIServerSideSearch bool
+	// AnthropicReasoningDetails emits signed Anthropic thinking blocks as
+	// reasoning_details; see ResponsesToChatCompletionsOptions.
+	AnthropicReasoningDetails bool
+	NextReasoningIndex        int // next reasoning_details index to assign
 }
 
 type responsesOutputPartKey struct {
@@ -212,6 +256,9 @@ func ResponsesEventToChatChunks(evt *ResponsesStreamEvent, state *ResponsesEvent
 	case "response.output_text.annotation.added":
 		return resToChatHandleTextAnnotationAdded(evt, state)
 	case "response.output_item.added":
+		if evt.OutputIndex == state.reasoningJoiner.item {
+			state.reasoningJoiner.item = -1 // the index now belongs to another item
+		}
 		return resToChatHandleOutputItemAdded(evt, state)
 	case "response.output_item.done":
 		return resToChatHandleOutputItemDone(evt, state)
@@ -410,7 +457,22 @@ func resToChatHandleOutputItemDone(evt *ResponsesStreamEvent, state *ResponsesEv
 	if evt.Item == nil {
 		return nil
 	}
-	return resToChatSupplementOutputItem(evt.Item, evt.OutputIndex, state)
+	chunks := resToChatSupplementOutputItem(evt.Item, evt.OutputIndex, state)
+	// A signed Anthropic thinking block is emitted as reasoning_details only
+	// once the item is done, because the signature is complete only then.
+	if state.AnthropicReasoningDetails && evt.Item.Type == "reasoning" {
+		if detail, ok := anthropicThinkingReasoningDetail(evt.Item.EncryptedContent, state.NextReasoningIndex); ok {
+			state.NextReasoningIndex++
+			if raw, err := json.Marshal([]ChatReasoningDetail{detail}); err == nil {
+				if len(chunks) > 0 && len(chunks[len(chunks)-1].Choices) > 0 {
+					chunks[len(chunks)-1].Choices[0].Delta.ReasoningDetails = raw
+				} else {
+					chunks = append(chunks, makeChatDeltaChunk(state, ChatDelta{ReasoningDetails: raw}))
+				}
+			}
+		}
+	}
+	return chunks
 }
 
 func resToChatSupplementOutputItem(item *ResponsesOutput, outputIndex int, state *ResponsesEventToChatState) []ChatCompletionsChunk {
@@ -453,7 +515,10 @@ func resToChatSupplementOutputItem(item *ResponsesOutput, outputIndex int, state
 				continue
 			}
 			state.ReasoningParts[key] = summary.Text
-			_, _ = reasoning.WriteString(suffix)
+			if suffix == "" {
+				continue
+			}
+			_, _ = reasoning.WriteString(state.reasoningJoiner.Join(outputIndex, summaryIndex, suffix))
 		}
 		if reasoning.Len() == 0 {
 			return nil
@@ -579,8 +644,8 @@ func resToChatHandleReasoningDelta(evt *ResponsesStreamEvent, state *ResponsesEv
 	state.SawReasoning = true
 	key := responsesOutputPartKey{OutputIndex: evt.OutputIndex, PartIndex: evt.SummaryIndex, PartType: responsesReasoningPartType(evt.Type)}
 	state.ReasoningParts[key] += evt.Delta
-	_, _ = state.ReasoningOutput.WriteString(evt.Delta)
-	reasoning := evt.Delta
+	reasoning := state.reasoningJoiner.Join(evt.OutputIndex, evt.SummaryIndex, evt.Delta)
+	_, _ = state.ReasoningOutput.WriteString(reasoning)
 	return []ChatCompletionsChunk{makeChatDeltaChunk(state, ChatDelta{ReasoningContent: &reasoning})}
 }
 
@@ -594,9 +659,9 @@ func resToChatHandleReasoningDone(evt *ResponsesStreamEvent, state *ResponsesEve
 		return nil
 	}
 	state.ReasoningParts[key] = evt.Text
-	_, _ = state.ReasoningOutput.WriteString(suffix)
+	reasoning := state.reasoningJoiner.Join(evt.OutputIndex, evt.SummaryIndex, suffix)
+	_, _ = state.ReasoningOutput.WriteString(reasoning)
 	state.SawReasoning = true
-	reasoning := suffix
 	return []ChatCompletionsChunk{makeChatAggregateDeltaChunk(state, ChatDelta{ReasoningContent: &reasoning})}
 }
 
@@ -661,6 +726,7 @@ func resToChatSupplementOutputItems(items []ResponsesOutput, firstOutputIndex in
 	var text strings.Builder
 	var refusal strings.Builder
 	var reasoning strings.Builder
+	var summaryJoiner ReasoningJoiner
 
 	for i := range items {
 		item := &items[i]
@@ -675,9 +741,9 @@ func resToChatSupplementOutputItems(items []ResponsesOutput, firstOutputIndex in
 				}
 			}
 		case "reasoning":
-			for _, summary := range item.Summary {
+			for summaryIndex, summary := range item.Summary {
 				if summary.Type == "summary_text" {
-					_, _ = reasoning.WriteString(summary.Text)
+					_, _ = reasoning.WriteString(summaryJoiner.Join(firstOutputIndex+i, summaryIndex, summary.Text))
 				}
 			}
 		case "function_call", "custom_tool_call", "tool_search_call":

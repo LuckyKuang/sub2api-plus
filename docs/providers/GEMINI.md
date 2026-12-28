@@ -47,6 +47,19 @@ defaults to 4, accepts 0 through 10, and 0 disables these retries. Signature
 downgrades retain their separate compatibility budget. Existing account error
 policies and pool-mode retry settings remain authoritative for their paths.
 
+## Chat Completions audio input
+
+Gemini and Antigravity compatibility routes accept `input_audio` only in user
+message content. A non-empty strict-base64 `data` value and supported `format`
+(`wav`, `mp3`, `ogg`, `flac`, `aac`, `mp4`, `m4a`) become typed audio/file media
+through the Responses bridge; mixed text/media keep their order. Unsupported
+conversion routes or roles, duplicate audio/message/content fields, invalid
+base64 and unsupported formats return `400 invalid_request_error` before
+forwarding. If SSE headers are already committed, the same error is emitted
+as an SSE error payload instead of changing the HTTP status. Binary audio is
+not transcribed for ingress auditing; successfully extracted text siblings
+remain subject to the canonical audit contract.
+
 ## Quotas, image permissions and interrupted streams
 
 Vertex service accounts support total, daily and weekly account quota limits.
@@ -164,7 +177,15 @@ billing-header line while preserving ordinary text and embedded lookalikes.
 Antigravity applies its own identity filter once per system block, including
 Responses instructions and developer messages. Both paths preserve the
 second of two consecutive markers in a single block.
-Antigravity streaming retains upstream SSE comments.
+Antigravity streaming retains upstream SSE comments, gzip-compresses outbound
+streaming request bodies, preserves cumulative streaming usage and terminal
+`message_delta`, completes missing function-call/function-response IDs, and
+preserves Claude thought signatures on the Gemini endpoint. Bare Gemini 4 models
+resolve `XHIGH` reasoning to their `-xhigh` variant when supported.
 Antigravity quota observations use the same forward endpoint as the
 selected account, and an unclassified 429 can cool at most one account
-during a logical request.
+during a logical request. Native Google Search grounding queries are metered as
+separate billable query units and priced from the configured/catalog grounding
+price card; offline token prices and named Antigravity routes remain explicit
+catalog entries. Tool-schema cleanup adds missing `items` for `ARRAY` schemas
+before upstream forwarding without changing canonical ingress extraction.

@@ -51,9 +51,10 @@ still requires a resolved image model name and is unchanged.
 
 Dedicated asynchronous image execution retains the admitted pricing snapshot.
 When `image_count_billing` overrides a token card, its conservative reservation
-requires identified prices for every potential 1K/2K/4K output size and uses the
-highest price. A missing size cannot borrow another size's price; explicit zero
-remains a valid free price. See [image-count billing](CHANNEL_PRICING.md#image-count-billing)
+requires identified prices for every potential 1K/2K/4K output size (plus 8K
+when the model/configuration uses that tier) and uses the highest price. A
+missing size cannot borrow another size's price; explicit zero remains a valid
+free price. See [image-count billing](CHANNEL_PRICING.md#image-count-billing)
 for the shared synchronous/asynchronous pricing rules.
 
 ## Per-user output-image quota

@@ -379,6 +379,29 @@ describe('GroupsView advanced create and edit controls', () => {
 describe('GroupsView additional requirement coverage', () => {
   const state = () => setups.filter(candidate => typeof candidate.handleCreateGroup === 'function').at(-1)!
 
+  it('shows Gemini grounding pricing and hides Grok voice pricing for Gemini groups', async () => {
+    const user = userEvent.setup()
+    render(<GroupsView />, { wrapper })
+    await screen.findByText('Alpha')
+    await user.click(screen.getByRole('button', { name: 'admin.groups.createGroup' }))
+    const dialog = await screen.findByRole('dialog', { name: 'admin.groups.createGroup' })
+    await user.click(dialog.querySelector('[data-tour="group-form-platform"] [role="combobox"]')!)
+    await user.click(await screen.findByRole('option', { name: 'Gemini' }))
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'admin.groups.form.name' }), { target: { value: 'Gemini grounding' } })
+    expect(within(dialog).getByText('admin.groups.geminiGroundingPricing.title')).toBeInTheDocument()
+    expect(within(dialog).getByText('admin.groups.geminiGroundingPricing.description')).toBeInTheDocument()
+    expect(within(dialog).getByText('admin.groups.geminiGroundingPricing.price')).toBeInTheDocument()
+    expect(within(dialog).queryByText('admin.groups.voicePricing.audioRealtimePerMin')).not.toBeInTheDocument()
+    expect(within(dialog).queryByTestId('create-audio-realtime-price')).not.toBeInTheDocument()
+    fireEvent.change(within(dialog).getByTestId('create-search-price'), { target: { value: '0.03' } })
+    await user.click(within(dialog).getByRole('button', { name: 'common.create' }))
+    await waitFor(() => expect(groupsAPI.create).toHaveBeenCalledWith(expect.objectContaining({
+      platform: 'gemini',
+      name: 'Gemini grounding',
+      search_price_per_1k: 0.03,
+    })))
+  }, 20_000)
+
   it('creates Grok groups with video pricing, peak pricing and profit control validation', async () => {
     const user = userEvent.setup()
     render(<GroupsView />, { wrapper })

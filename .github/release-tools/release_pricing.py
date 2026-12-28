@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,56 @@ import subprocess
 from urllib.parse import quote
 
 ASSETS = ("model-pricing.json", "model-pricing-manifest.json")
+
+
+def capture(repository, plan, directory):
+    """Host-only remote snapshot; no credentials or remote calls enter the worker."""
+    existing = directory / 'existing'
+    existing.mkdir(parents=True, exist_ok=True)
+    (directory / 'remote.json').unlink(missing_ok=True)
+    metadata = release_metadata(repository, plan['tag'], allow_missing=plan['mode'] != 'tag-rehearsal')
+    names = [asset.get('name') for asset in metadata['assets']] if metadata else []
+    assets = {}
+    for name in ASSETS:
+        if names.count(name) > 1:
+            raise ValueError('duplicate immutable pricing asset')
+        if name in names:
+            path = existing / name
+            path.unlink(missing_ok=True)
+            command(['gh', 'release', 'download', plan['tag'], '--repo', repository,
+                     '--pattern', name, '--dir', str(existing)])
+            assets[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    evidence = {'repository': repository, 'sha': plan['sha'], 'tag': plan['tag'],
+                'mode': plan['mode'], 'assets': assets}
+    (directory / 'remote.json').write_text(json.dumps(evidence, indent=2) + '\n')
+
+
+def compare_offline(repository, plan, directory):
+    evidence = json.loads((directory / 'remote.json').read_text())
+    if any(evidence.get(key) != value for key, value in {
+        'repository': repository, 'sha': plan['sha'], 'tag': plan['tag'], 'mode': plan['mode'],
+    }.items()) or set(evidence) != {'repository', 'sha', 'tag', 'mode', 'assets'}:
+        raise ValueError('pricing evidence differs from captured source')
+    assets = evidence['assets']
+    if not isinstance(assets, dict) or set(assets) - set(ASSETS):
+        raise ValueError('invalid pricing asset evidence')
+    outcomes = {}
+    for name in ASSETS:
+        if name in assets:
+            data = (directory / 'existing' / name).read_bytes()
+            if hashlib.sha256(data).hexdigest() != assets[name]:
+                raise ValueError('captured pricing download changed')
+            if data != (directory / name).read_bytes():
+                raise ValueError('Refusing to replace immutable pricing asset: ' + name)
+            outcomes[name] = 'matched'
+        elif plan['mode'] == 'tag-rehearsal':
+            raise ValueError('published-tag rehearsal requires both pricing assets')
+        else:
+            outcomes[name] = 'absent-untested' if plan['mode'] == 'branch-rehearsal' else 'new'
+    (directory / 'comparison.json').write_text(json.dumps({
+        'mode': plan['mode'], 'tag': plan['tag'], 'outcomes': outcomes,
+    }, indent=2) + '\n')
+    return outcomes
 
 
 def command(argv):

@@ -15,6 +15,12 @@ These are focused checks and do not repeat the application matrix. The host
 launcher performs Git/GitHub operations and runtime management. A missing
 container runtime is a blocking error, never a host-validation fallback.
 
+CI and Release containers never receive GitHub identity or registry credentials.
+Authenticated host `gh` captures remote provenance and immutable assets; containers
+check source-bound offline evidence, build and inspect outputs. Host `gh` and
+Docker transport publish only the verified bytes, with pricing assets last.
+See [the packaging boundary](../.github/release-tools/README.md).
+
 Release consistency applies to each release artifact and its own version
 mapping. Historical finalization does not reset the current embedded version.
 Release tags, Releases, and publication images require explicit publication
@@ -307,7 +313,8 @@ recorded proof, merge parents/tree/subject, main containment, deterministic
 metadata and published assets. It does not wait for main workflows.
 Check out the recorded PR head before resuming. API errors,
 failed checks and changed proofs are failures. An existing local finalization
-branch is reused only when exactly one matching PR exists; it is never reset.
+branch resumes exactly one matching PR or its unsubmitted Windows candidate;
+it is never reset.
 
 The no-notes form is accepted only when the typed proof carries the matching
 tag and deterministic finalization branch. Promotion independently regenerates
@@ -386,3 +393,19 @@ to trusted maintainers.
   CLI.
 - Deleting an unpublished tag or artifact requires an explicit audit and
   maintainer decision.
+
+## Windows finalization synchronization
+
+On Windows, start finalization from the latest fetched default-branch commit
+on a non-default working branch. Push that branch with `push-cli push` and pull
+the independent WSL checkout before invoking `release-cli finalize`. Set
+`SUB2API_VALIDATION_WSL_CHECKOUT` to that Linux checkout for release-cli actions.
+The planned mapping is checked in the WSL Docker container before generation.
+The CLI then commits and pushes the deterministic finalization candidate and
+returns pending (status 2), without creating a PR or a validation status.
+Pull the new `release/finalize-*` branch into the WSL checkout and rerun the
+same `finalize --tag` command. It resumes the unsubmitted candidate without a
+second commit, validates the published mapping and exact deterministic tree,
+and submits the focused proof before protected promotion. A stale base,
+missing runtime, mismatched checkout or ambiguous/closed PR fails closed;
+never copy source to a Windows mount or perform these checks on the host.

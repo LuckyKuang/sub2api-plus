@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Container worker for the shared publication/rehearsal build graph."""
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -57,26 +56,30 @@ def verify(plan, strict):
         if matrix.git('for-each-ref', '--format=%(contents:subject)', ref) != 'Sub2API Plus ' + tag:
             raise ValueError('unexpected release tag subject')
         branch = os.environ['DEFAULT_BRANCH']
-        run('git', 'fetch', '--no-tags', 'origin',
-            f'+refs/heads/{branch}:refs/remotes/origin/{branch}')
-        run('git', 'merge-base', '--is-ancestor', plan['sha'], 'origin/' + branch)
+        evidence = json.loads(Path('.release-plan/provenance.json').read_text())
+        historical_main_ci = plan['mode'] == 'tag-rehearsal' and all(
+            'push' in yaml.safe_load(Path('.github/workflows', name).read_text())[True]
+            for name in ('backend-ci.yml', 'security-scan.yml'))
+        for key, value in {'repository': os.environ['GITHUB_REPOSITORY'],
+                           'sha': plan['sha'], 'tag': tag, 'mode': plan['mode'],
+                           'branch': branch, 'historical_main_ci': historical_main_ci}.items():
+            if evidence.get(key) != value:
+                raise ValueError('host provenance differs from captured source')
+        if matrix.SHA_RE.fullmatch(evidence.get('main_sha', '')) is None:
+            raise ValueError('invalid host main containment evidence')
+        run('git', 'merge-base', '--is-ancestor', plan['sha'], evidence['main_sha'])
+        if not historical_main_ci:
+            candidate = evidence.get('candidate')
+            if not isinstance(candidate, dict) or candidate.get('merge') != plan['sha']:
+                raise ValueError('missing exact release-candidate provenance')
+            if (matrix.git('rev-list', '--parents', '-n', '1', plan['sha']).split()
+                    != [plan['sha'], candidate['base'], candidate['head']]
+                    or matrix.git('rev-parse', plan['sha'] + '^{tree}')
+                    != matrix.git('rev-parse', candidate['head'] + '^{tree}')):
+                raise ValueError('host release-candidate parents/tree differ from source')
         notes = Path('.release-plan/notes.md')
         notes.write_text(matrix.git('for-each-ref', '--format=%(contents)', ref) + '\n')
         command += ['--tag', tag, '--notes-file', str(notes), '--require-status', 'planned']
-        published_rehearsal = plan['mode'] == 'tag-rehearsal'
-        if published_rehearsal:
-            run(sys.executable, str(TOOLS / 'check_published_release.py'), '--repository',
-                os.environ['GITHUB_REPOSITORY'], '--tag', tag)
-        provenance = [sys.executable, str(TOOLS / 'workflow_provenance.py'), '--repository',
-                      os.environ['GITHUB_REPOSITORY'], '--branch', branch, '--sha', plan['sha']]
-        # Already published sources retain the CI evidence their tag originally required.
-        historical_main_ci = published_rehearsal and all(
-            'push' in yaml.safe_load(Path('.github/workflows', name).read_text())[True]
-            for name in ('backend-ci.yml', 'security-scan.yml')
-        )
-        if not historical_main_ci:
-            provenance.extend(['--verify-release-candidate', '--root', str(Path.cwd())])
-        run(*provenance)
     run(*command)
 
 
@@ -125,28 +128,42 @@ def package(plan, dry_run):
     repository = os.environ['GITHUB_REPOSITORY']
     directory = Path('.release-pricing').resolve()
     pricing.generate(repository, plan['tag'], directory)
-    # Compare before any writes. Publish mode uploads only after GoReleaser below.
-    pricing.compare(repository, plan['tag'], plan['mode'], directory, upload=False)
+    pricing.compare_offline(repository, plan, directory)
     matrix.generate_config(argparse.Namespace(mode='publish', output='.release-publish.yaml'))
     # Materialize and verify the upload checksums before registry or Release writes.
     run('goreleaser', 'release', '--snapshot', '--clean', '--config', '.release-publish.yaml',
         '--skip=validate,before,docker,publish,announce')
     expected = verify_checksums()
-    exists = None if dry_run else pricing.release_metadata(repository, plan['tag'], allow_missing=True)
+    # Only credential-free builder instance metadata and the client plugin are staged.
+    os.environ['DOCKER_CONFIG'] = str(Path('.release-docker-config').resolve())
+    if Path('.release-docker-config/config.json').exists():
+        raise ValueError('validation must not consume host Docker credentials')
     run('bash', str(HERE / 'release-images.sh'))
-    if dry_run:
-        from release_oci import inspect_images
-        oci = inspect_images(plan, Path('.release-output'), Path('.release-context'), repository)
-    else:
-        oci = None
-        flags = '--skip=validate,before,docker,announce' if exists else '--skip=validate,before,docker'
-        run('goreleaser', 'release', '--clean', '--config', '.release-publish.yaml', flags)
-        verify_checksums()
-        pricing.compare(repository, plan['tag'], 'publish', directory)
+    from release_oci import inspect_images
+    oci = inspect_images(plan, Path('.release-output'), Path('.release-context'), repository)
+    render_publication(plan)
+    files = [*Path('release-input').glob('sub2api_*'), Path('dist/checksums.txt'),
+             *[directory / name for name in pricing.ASSETS],
+             Path('.release-output/publication.json'), Path('.release-output/notes.md'),
+             *Path('.release-output').glob('sub2api-*.oci.tar')]
     report = {**plan, 'tooling_sha': Path('.release-tooling/revision').read_text().strip(),
               'oci': oci, 'pricing': json.loads((directory / 'comparison.json').read_text()),
-              'archives': expected, 'publication_permissions_tested': not dry_run}
+              'archives': expected, 'verified_files': {str(p.relative_to(Path.cwd()) if p.is_absolute() else p):
+                    matrix.sha256(p) for p in files}, 'publication_permissions_tested': False}
     Path('.release-output/report.json').write_text(json.dumps(report, indent=2) + '\n')
+
+
+def render_publication(plan):
+    release = matrix.config()['release']
+    data = {'Templates': {'name': release['name_template'],
+                          'body': release['header'] + '\n' + release['footer']},
+            'Env': dict(os.environ), 'Tag': plan['tag'], 'Version': plan['version']}
+    # Use Go's template engine for the existing GoReleaser templates, without its API publisher.
+    result = subprocess.run(['go', 'run', str(HERE / 'render_notes.go')],
+                            input=json.dumps(data), text=True, capture_output=True, check=True)
+    publication = json.loads(result.stdout)
+    Path('.release-output/publication.json').write_text(json.dumps(publication) + '\n')
+    Path('.release-output/notes.md').write_text(publication['body'])
 
 
 def build_frontends():

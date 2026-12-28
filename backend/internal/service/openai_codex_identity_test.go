@@ -21,6 +21,9 @@ func requireCanonicalCodexIdentity(t *testing.T, headers http.Header) {
 // Regression coverage for the common OAuth header stage. Inbound identity
 // headers only provide request classification; they must not survive to the
 // credential-owning account's upstream request.
+// 强制统一出口：无论客户端自报什么身份，OAuth 出站的 User-Agent / originator / version
+// 一律是网关规范身份。上游在容量紧张时按客户端身份分优先级降载，统一出口确保没有请求
+// 带着第三方或陈旧身份出站。
 func TestEnsureCodexIdentityHeaders(t *testing.T) {
 	t.Run("fills missing headers before enforcement", func(t *testing.T) {
 		headers := make(http.Header)

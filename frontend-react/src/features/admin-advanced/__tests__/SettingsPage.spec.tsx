@@ -2148,6 +2148,46 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     })))
   })
 
+  it('normalizes frontend URL allowlist entries and rejects invalid origins before saving', async () => {
+    api.get.mockResolvedValue({
+      site_name: 'Sub2API',
+      email_verify_enabled: true,
+      password_reset_enabled: true,
+      frontend_url: 'https://default.example.com',
+      frontend_url_allowlist: ['https://mirror.example.com', 'https://sub.example.com:8443/app'],
+    })
+    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    await screen.findByDisplayValue('Sub2API')
+    const state = settingsState()
+    const textarea = screen.getByTestId('frontend-url-allowlist-input') as HTMLTextAreaElement
+    expect(textarea.value).toBe('https://mirror.example.com\nhttps://sub.example.com:8443/app')
+    const submitAndSettle = async () => {
+      await act(async () => { submit(); await Promise.resolve() })
+      await waitFor(() => expect(state.saving.value).toBe(false))
+    }
+    await act(async () => {
+      state.frontendUrlAllowlistInput.value = [
+        'https://mirror.example.com/',
+        'https://sub.example.com:8443/app/',
+        'https://mirror.example.com',
+        '',
+      ].join('\n')
+    })
+    await submitAndSettle()
+    expect(api.update).toHaveBeenCalledWith(expect.objectContaining({
+      frontend_url: 'https://default.example.com',
+      frontend_url_allowlist: ['https://mirror.example.com', 'https://sub.example.com:8443/app'],
+    }))
+
+    api.update.mockClear()
+    await act(async () => {
+      state.frontendUrlAllowlistInput.value = 'https://bad.example.com/path?x=1'
+    })
+    await submitAndSettle()
+    await error('admin.settings.registration.frontendUrlAllowlistInvalid')
+    expect(api.update).not.toHaveBeenCalled()
+  })
+
   it('classifies save step-up cancellation, blocking reasons and failures', async () => {
     renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
     await screen.findByDisplayValue('Sub2API')

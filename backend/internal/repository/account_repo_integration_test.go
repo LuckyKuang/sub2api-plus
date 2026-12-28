@@ -1011,6 +1011,52 @@ func (s *AccountRepoSuite) TestClearRateLimitIfObservedProtectsRearmed429Generat
 	s.Require().WithinDuration(rearmedReset, *retyped.RateLimitResetAt, time.Second)
 }
 
+func (s *AccountRepoSuite) TestClearAnthropicOAuthRateLimitIfObservedProtectsNewerGeneration() {
+	account := mustCreateAccount(s.T(), s.client, &service.Account{
+		Name:     "acc-anthropic-rl-conditional-clear",
+		Platform: service.PlatformAnthropic,
+		Type:     service.AccountTypeOAuth,
+	})
+	firstReset := time.Now().Add(30 * time.Minute).UTC().Truncate(time.Second)
+	s.Require().NoError(s.repo.SetRateLimitedIfLater(s.ctx, account.ID, firstReset))
+	firstGeneration, err := s.repo.GetByID(s.ctx, account.ID)
+	s.Require().NoError(err)
+	s.Require().NotNil(firstGeneration.RateLimitedAt)
+	s.Require().NotNil(firstGeneration.RateLimitResetAt)
+
+	newLimitedAt := firstGeneration.RateLimitedAt.Add(time.Minute).UTC()
+	newResetAt := firstReset.Add(-5 * time.Minute)
+	_, err = s.client.Account.UpdateOneID(account.ID).
+		SetRateLimitedAt(newLimitedAt).
+		SetRateLimitResetAt(newResetAt).
+		Save(s.ctx)
+	s.Require().NoError(err)
+
+	cleared, err := s.repo.ClearAnthropicOAuthRateLimitIfObserved(
+		s.ctx,
+		account.ID,
+		*firstGeneration.RateLimitedAt,
+		*firstGeneration.RateLimitResetAt,
+	)
+	s.Require().NoError(err)
+	s.Require().False(cleared, "an earlier usage result must not clear a newer Anthropic 429 generation")
+
+	got, err := s.repo.GetByID(s.ctx, account.ID)
+	s.Require().NoError(err)
+	s.Require().NotNil(got.RateLimitedAt)
+	s.Require().NotNil(got.RateLimitResetAt)
+	s.Require().WithinDuration(newLimitedAt, *got.RateLimitedAt, time.Second)
+	s.Require().WithinDuration(newResetAt, *got.RateLimitResetAt, time.Second)
+
+	cleared, err = s.repo.ClearAnthropicOAuthRateLimitIfObserved(s.ctx, account.ID, *got.RateLimitedAt, *got.RateLimitResetAt)
+	s.Require().NoError(err)
+	s.Require().True(cleared, "the matching observed generation remains recoverable")
+	got, err = s.repo.GetByID(s.ctx, account.ID)
+	s.Require().NoError(err)
+	s.Require().Nil(got.RateLimitedAt)
+	s.Require().Nil(got.RateLimitResetAt)
+}
+
 func (s *AccountRepoSuite) TestClearRateLimit() {
 	account := mustCreateAccount(s.T(), s.client, &service.Account{Name: "acc-clear"})
 	until := time.Now().Add(1 * time.Hour)

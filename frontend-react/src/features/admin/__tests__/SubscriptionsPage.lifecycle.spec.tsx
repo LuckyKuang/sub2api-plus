@@ -464,6 +464,14 @@ describe('subscription filters, guide, formatting and bulk controls', () => {
   const toLocal = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
 
   // Boundary: only windows configured by the plan are offered, capped by the subscription expiry.
+  // Boundary: a plan with no quota windows offers no reset-time fields or write.
+  it('reports a plan without any configurable reset time', async () => {
+    await openAdjust({ group: { ...group, daily_limit_usd: null, weekly_limit_usd: null, monthly_limit_usd: null, five_hour_limit_usd: null } })
+    expect(screen.getByText('admin.subscriptions.extendNoQuotaWindows')).toBeVisible()
+    for (const window of ['daily', 'weekly', 'monthly', 'fiveHour']) expect(document.querySelector(`[aria-label="admin.subscriptions.form.${window}Reset"]`)).toBeNull()
+    expect(subscriptionsAPI.extend).not.toHaveBeenCalled()
+  })
+
   it('offers only the reset times the plan configures', async () => {
     await openAdjust()
     expect(document.querySelector('[aria-label="admin.subscriptions.form.fiveHourReset"]')).toBeNull()

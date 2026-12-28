@@ -23,6 +23,11 @@ export interface PublicOrderVerifyResult {
   expires_at: string
 }
 
+/** Signed checkout DTO; anonymous trade-number verification stays minimal. */
+export type PublicOrderResult = Omit<PaymentOrder, 'user_id' | 'provider_instance_id' | 'refund_requested_by'> & {
+  refund_requested_by?: string
+}
+
 export const paymentAPI = {
   /** Get payment configuration (enabled types, limits, etc.) */
   getConfig() {
@@ -76,7 +81,7 @@ export const paymentAPI = {
 
   /** Resolve an order from a signed resume token without auth */
   resolveOrderPublicByResumeToken(resumeToken: string) {
-    return apiClient.post<PublicOrderVerifyResult>('/payment/public/orders/resolve', { resume_token: resumeToken })
+    return apiClient.post<PublicOrderResult>('/payment/public/orders/resolve', { resume_token: resumeToken })
   },
 
   /** Request a refund for a completed order */

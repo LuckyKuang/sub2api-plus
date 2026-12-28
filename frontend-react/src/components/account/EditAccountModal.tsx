@@ -122,6 +122,14 @@ import {
   resolveOpenAIWSModeFromExtra
 } from '@/utils/openaiWsMode'
 import {
+  normalizeNonNegativeNumberOnBlur,
+  normalizePositiveIntOnBlur,
+  resolveNonNegativeNumberInput,
+  resolveOptionalPositiveIntInput,
+  resolvePositiveIntInput,
+  type NumericInputValue
+} from '@/utils/numberInput'
+import {
   getPresetMappingsByPlatform,
   commonErrorCodes,
   buildModelMappingObject,
@@ -1162,10 +1170,10 @@ export default function EditAccountModal(rawProps: Props) {
       name: '',
       notes: '',
       proxy_id: null as number | null,
-      concurrency: 1,
-      load_factor: null as number | null,
-      priority: 1,
-      rate_multiplier: 1,
+      concurrency: 1 as NumericInputValue,
+      load_factor: null as NumericInputValue,
+      priority: 1 as NumericInputValue,
+      rate_multiplier: 1 as NumericInputValue,
       status: 'active' as 'active' | 'inactive' | 'error',
       group_ids: [] as number[],
       expires_at: null as number | null
@@ -2432,11 +2440,12 @@ export default function EditAccountModal(rawProps: Props) {
         if (form.expires_at === null) {
           updatePayload.expires_at = 0
         }
+        // 数值字段允许清空编辑（清空后展示淡色默认占位 1），提交时统一归一化
+        updatePayload.concurrency = resolvePositiveIntInput(form.concurrency, 1)
+        updatePayload.priority = resolvePositiveIntInput(form.priority, 1)
+        updatePayload.rate_multiplier = resolveNonNegativeNumberInput(form.rate_multiplier, 1)
         // load_factor: 空值/NaN/0/负数 时发送 0（后端约定 <= 0 = 清除）
-        const lf = form.load_factor
-        if (lf == null || Number.isNaN(lf) || lf <= 0) {
-          updatePayload.load_factor = 0
-        }
+        updatePayload.load_factor = resolveOptionalPositiveIntInput(form.load_factor) ?? 0
         updatePayload.auto_pause_on_expired = autoPauseOnExpired.value
         // For apikey type, handle credentials update
         if (props.account.type === 'apikey') {
@@ -4577,46 +4586,58 @@ export default function EditAccountModal(rawProps: Props) {
                     type={props.account.type}
                     modelValue={upstreamRequestIdHeader.value}
                     onUpdateModelValue={(v: any) => { upstreamRequestIdHeader.value = v }} />
-                  <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <div>
                       <label className="input-label">{t('admin.accounts.concurrency')}</label>
                       <input className="input"
                         type="number"
+                        inputMode="numeric"
                         min="1"
-                        onInput={() => form.concurrency = Math.max(1, form.concurrency || 1)}
+                        step="1"
+                        placeholder="1"
                         value={form.concurrency ?? ''}
-                        onChange={($event: any) => { form.concurrency = toNumber($event.target.value) }} />
+                        onBlur={($event: any) => { form.concurrency = normalizePositiveIntOnBlur($event.target.value) }}
+                        onChange={($event: any) => { form.concurrency = $event.target.value === '' ? '' : Number($event.target.value) }} />
                     </div>
                     <div>
                       <label className="input-label">{t('admin.accounts.loadFactor')}</label>
                       <input className="input"
                         type="number"
+                        inputMode="numeric"
                         min="1"
-                        placeholder={String(form.concurrency || 1)}
-                        onInput={() => form.load_factor = (form.load_factor && form.load_factor >= 1) ? form.load_factor : null}
+                        step="1"
+                        placeholder={String(resolvePositiveIntInput(form.concurrency, 1))}
                         value={form.load_factor ?? ''}
-                        onChange={($event: any) => { form.load_factor = toNumber($event.target.value) }} />
+                        onBlur={($event: any) => { form.load_factor = resolveOptionalPositiveIntInput($event.target.value) }}
+                        onChange={($event: any) => { form.load_factor = $event.target.value === '' ? '' : Number($event.target.value) }} />
                       <p className="input-hint">{t('admin.accounts.loadFactorHint')}</p>
                     </div>
                     <div>
                       <label className="input-label">{t('admin.accounts.priority')}</label>
                       <input className="input"
                         type="number"
+                        inputMode="numeric"
                         min="1"
+                        step="1"
+                        placeholder="1"
                         data-tour="account-form-priority"
                         value={form.priority ?? ''}
-                        onChange={($event: any) => { form.priority = toNumber($event.target.value) }} />
+                        onBlur={($event: any) => { form.priority = normalizePositiveIntOnBlur($event.target.value) }}
+                        onChange={($event: any) => { form.priority = $event.target.value === '' ? '' : Number($event.target.value) }} />
                       <p className="input-hint">{t('admin.accounts.priorityHint')}</p>
                     </div>
                     <div>
                       <label className="input-label">{t('admin.accounts.billingRateMultiplier')}</label>
                       <input className="input disabled:cursor-not-allowed disabled:opacity-60"
                         type="number"
+                        inputMode="decimal"
                         min="0"
                         step="0.001"
+                        placeholder="1"
                         data-testid="account-rate-multiplier"
                         value={form.rate_multiplier ?? ''}
-                        onChange={($event: any) => { form.rate_multiplier = toNumber($event.target.value) }} />
+                        onBlur={($event: any) => { form.rate_multiplier = normalizeNonNegativeNumberOnBlur($event.target.value) }}
+                        onChange={($event: any) => { form.rate_multiplier = $event.target.value === '' ? '' : Number($event.target.value) }} />
                       <p className="input-hint">{t('admin.accounts.billingRateMultiplierHint')}</p>
                     </div>
                   </div>

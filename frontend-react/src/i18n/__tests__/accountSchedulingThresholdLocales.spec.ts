@@ -25,7 +25,7 @@ describe('account scheduling threshold locale paths', () => {
     ['zh', zh]
   ] as const)('registers the account editor path in %s', (locale, messages) => {
     const i18n = createInstance()
-    void i18n.init({ lng: locale, resources: { [locale]: { translation: messages } }, initImmediate: false })
+    void i18n.init({ lng: locale, resources: { [locale]: { translation: messages } }, initAsync: false })
     expect(i18n.exists('admin.accounts.accountSchedulingThresholdOverride')).toBe(true)
   })
 

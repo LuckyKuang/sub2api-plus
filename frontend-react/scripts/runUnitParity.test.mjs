@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { parityCommands } from './runUnitParity.mjs'
 
+// Contract: keep failure diagnostics on stdout and machine evidence disposable;
+// preserve both package roots, all-suite execution and the comparator inputs.
 test('unit parity commands run both package CLIs from their own roots and compare disposable JSON', () => {
   const root = '/repo'
   const directory = '/tmp/parity'
@@ -14,7 +16,7 @@ test('unit parity commands run both package CLIs from their own roots and compar
   })
   assert.deepEqual(commands[1], {
     command: process.execPath,
-    args: ['/repo/frontend-react/node_modules/vitest/vitest.mjs', 'run', '--maxWorkers=3', '--reporter=json', '--outputFile=/tmp/parity/react-results.json'],
+    args: ['/repo/frontend-react/node_modules/vitest/vitest.mjs', 'run', '--maxWorkers=3', '--reporter=default', '--reporter=json', '--outputFile.json=/tmp/parity/react-results.json'],
     cwd: '/repo/frontend-react',
   })
   assert.deepEqual(commands[2], {

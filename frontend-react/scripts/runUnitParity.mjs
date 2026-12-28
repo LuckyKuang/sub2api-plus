@@ -14,7 +14,7 @@ export function parityCommands(root, directory) {
   const reactResults = join(directory, 'react-results.json')
   return [
     { command: process.execPath, args: [vueVitest, 'list', `--json=${vueCases}`, '--maxWorkers=3'], cwd: resolve(root, 'frontend') },
-    { command: process.execPath, args: [reactVitest, 'run', '--maxWorkers=3', '--reporter=json', `--outputFile=${reactResults}`], cwd: resolve(root, 'frontend-react') },
+    { command: process.execPath, args: [reactVitest, 'run', '--maxWorkers=3', '--reporter=default', '--reporter=json', `--outputFile.json=${reactResults}`], cwd: resolve(root, 'frontend-react') },
     { command: process.execPath, args: [parity, vueCases, reactResults], cwd: root },
   ]
 }

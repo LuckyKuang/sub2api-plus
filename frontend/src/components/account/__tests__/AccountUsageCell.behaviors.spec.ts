@@ -520,7 +520,7 @@ describe('AccountUsageCell behavior coverage', () => {
       account: { ...account, updated_at: '2026-12-19T00:00:00Z' },
     })
     await flushPromises()
-    expect(requestBatchedUsage).toHaveBeenCalledWith(expect.objectContaining({ id: 601 }), { force: true })
+    expect(requestBatchedUsage).toHaveBeenCalledWith(expect.objectContaining({ id: 601 }), undefined)
 
     await wrapper.setProps({ requestBatchedUsage: null, batchedUsageError: null, batchedUsageLoading: false })
     await nextTick()

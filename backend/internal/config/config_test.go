@@ -342,6 +342,68 @@ func TestLoadImageStorageAppendDatePathFromEnvironment(t *testing.T) {
 	require.True(t, cfg.ImageStorage.AppendDatePath)
 }
 
+func TestAlphaSearchConfig(t *testing.T) {
+	resetViperWithJWTSecret(t)
+	cfg, err := Load()
+	require.NoError(t, err)
+	require.Equal(t, AlphaSearchConfig{MaxConcurrentPerUser: 3, WaitTimeoutSeconds: 15}, cfg.Gateway.AlphaSearch)
+
+	cfg.Gateway.AlphaSearch.WaitTimeoutSeconds = 0
+	require.ErrorContains(t, cfg.Validate(), "alpha_search.wait_timeout_seconds")
+	cfg.Gateway.AlphaSearch.MaxConcurrentPerUser = 0
+	require.NoError(t, cfg.Validate())
+	cfg.Gateway.AlphaSearch.MaxConcurrentPerUser = -1
+	require.ErrorContains(t, cfg.Validate(), "alpha_search.max_concurrent_per_user")
+}
+
+// Optional Compose gateway settings preserve defaults when blank, apply
+// explicit values (including disabling Alpha Search), and reject unsafe bounds.
+func TestLoadOptionalUpstreamGatewayEnvironment(t *testing.T) {
+	t.Run("explicit tuning and equivalent relay hosts", func(t *testing.T) {
+		resetViperWithJWTSecret(t)
+		t.Setenv("GATEWAY_OPENAI_FIRST_OUTPUT_TIMEOUT_MAX_SWITCHES", "2")
+		t.Setenv("GATEWAY_ALPHA_SEARCH_MAX_CONCURRENT_PER_USER", "6")
+		t.Setenv("GATEWAY_ALPHA_SEARCH_WAIT_TIMEOUT_SECONDS", "30")
+		t.Setenv("GATEWAY_OPENAI_REQUEST_FILTERED_HOSTS", "relay-a.example.org,relay-b.example.org")
+		cfg, err := Load()
+		require.NoError(t, err)
+		require.Equal(t, 2, cfg.Gateway.OpenAIFirstOutputTimeoutMaxSwitches)
+		require.Equal(t, AlphaSearchConfig{MaxConcurrentPerUser: 6, WaitTimeoutSeconds: 30}, cfg.Gateway.AlphaSearch)
+		require.Equal(t, []string{"relay-a.example.org", "relay-b.example.org"}, cfg.Gateway.OpenAIRequestFilteredHosts)
+	})
+	t.Run("disabled alpha search needs no wait", func(t *testing.T) {
+		resetViperWithJWTSecret(t)
+		t.Setenv("GATEWAY_ALPHA_SEARCH_MAX_CONCURRENT_PER_USER", "0")
+		t.Setenv("GATEWAY_ALPHA_SEARCH_WAIT_TIMEOUT_SECONDS", "0")
+		cfg, err := Load()
+		require.NoError(t, err)
+		require.Equal(t, AlphaSearchConfig{}, cfg.Gateway.AlphaSearch)
+	})
+	t.Run("blank tuning retains defaults", func(t *testing.T) {
+		resetViperWithJWTSecret(t)
+		for _, key := range []string{"GATEWAY_OPENAI_FIRST_OUTPUT_TIMEOUT_MAX_SWITCHES", "GATEWAY_ALPHA_SEARCH_MAX_CONCURRENT_PER_USER", "GATEWAY_ALPHA_SEARCH_WAIT_TIMEOUT_SECONDS", "GATEWAY_OPENAI_REQUEST_FILTERED_HOSTS"} {
+			t.Setenv(key, "")
+		}
+		cfg, err := Load()
+		require.NoError(t, err)
+		require.Equal(t, 1, cfg.Gateway.OpenAIFirstOutputTimeoutMaxSwitches)
+		require.Equal(t, AlphaSearchConfig{MaxConcurrentPerUser: 3, WaitTimeoutSeconds: 15}, cfg.Gateway.AlphaSearch)
+		require.Empty(t, cfg.Gateway.OpenAIRequestFilteredHosts)
+	})
+	for _, tc := range []struct{ key, value, field string }{
+		{"GATEWAY_OPENAI_FIRST_OUTPUT_TIMEOUT_MAX_SWITCHES", "4", "openai_first_output_timeout_max_switches"},
+		{"GATEWAY_ALPHA_SEARCH_MAX_CONCURRENT_PER_USER", "-1", "alpha_search.max_concurrent_per_user"},
+		{"GATEWAY_ALPHA_SEARCH_WAIT_TIMEOUT_SECONDS", "0", "alpha_search.wait_timeout_seconds"},
+	} {
+		t.Run("reject "+tc.field, func(t *testing.T) {
+			resetViperWithJWTSecret(t)
+			t.Setenv(tc.key, tc.value)
+			_, err := Load()
+			require.ErrorContains(t, err, tc.field)
+		})
+	}
+}
+
 func TestLoadHTTPIngressSafetyDefaults(t *testing.T) {
 	resetViperWithJWTSecret(t)
 	cfg, err := Load()
@@ -707,6 +769,52 @@ func TestValidateOpenAIFirstOutputTimeoutMinimum(t *testing.T) {
 	require.NoError(t, err)
 	cfg.Gateway.OpenAIFirstOutputTimeoutSeconds = 30
 	require.NoError(t, cfg.Validate())
+}
+
+func TestLoadDefaultOpenAIFirstOutputTimeoutMaxSwitches(t *testing.T) {
+	resetViperWithJWTSecret(t)
+
+	cfg, err := Load()
+	require.NoError(t, err)
+	require.Equal(t, 1, cfg.Gateway.OpenAIFirstOutputTimeoutMaxSwitches)
+}
+
+func TestLoadOpenAIFirstOutputTimeoutMaxSwitchesFromEnv(t *testing.T) {
+	resetViperWithJWTSecret(t)
+	t.Setenv("GATEWAY_OPENAI_FIRST_OUTPUT_TIMEOUT_MAX_SWITCHES", "2")
+
+	cfg, err := Load()
+	require.NoError(t, err)
+	require.Equal(t, 2, cfg.Gateway.OpenAIFirstOutputTimeoutMaxSwitches)
+}
+
+func TestValidateOpenAIFirstOutputTimeoutMaxSwitches(t *testing.T) {
+	cases := []struct {
+		name    string
+		value   int
+		wantErr string
+	}{
+		{name: "zero", value: 0, wantErr: "gateway.openai_first_output_timeout_max_switches must be between 1-3"},
+		{name: "negative", value: -1, wantErr: "gateway.openai_first_output_timeout_max_switches must be between 1-3"},
+		{name: "minimum", value: 1},
+		{name: "middle", value: 2},
+		{name: "maximum", value: 3},
+		{name: "too large", value: 4, wantErr: "gateway.openai_first_output_timeout_max_switches must be between 1-3"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			resetViperWithJWTSecret(t)
+			cfg, err := Load()
+			require.NoError(t, err)
+			cfg.Gateway.OpenAIFirstOutputTimeoutMaxSwitches = tc.value
+			err = cfg.Validate()
+			if tc.wantErr == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.EqualError(t, err, tc.wantErr)
+		})
+	}
 }
 
 func TestLoadDefaultOpenAIWSConfig(t *testing.T) {
@@ -1703,6 +1811,75 @@ func TestValidateServerFrontendURL(t *testing.T) {
 	if err := cfg.Validate(); err == nil {
 		t.Fatalf("Validate() should reject relative server.frontend_url")
 	}
+}
+
+func TestValidateServerFrontendURLAllowlist(t *testing.T) {
+	resetViperWithJWTSecret(t)
+
+	cfg, err := Load()
+	require.NoError(t, err)
+
+	cfg.Server.FrontendURLAllowlist = []string{
+		" https://mirror.example.com/ ",
+		"https://mirror.example.com",
+		"https://alt.example.com:8443/portal/",
+		"http://[::1]:3000/",
+	}
+	require.NoError(t, cfg.Validate())
+	require.Equal(t, []string{
+		"https://mirror.example.com",
+		"https://alt.example.com:8443/portal",
+		"http://[::1]:3000",
+	}, cfg.Server.FrontendURLAllowlist)
+
+	invalidCases := []struct {
+		name  string
+		entry string
+	}{
+		{name: "empty", entry: ""},
+		{name: "whitespace", entry: "   "},
+		{name: "relative", entry: "/relative"},
+		{name: "ftp scheme", entry: "ftp://mirror.example.com"},
+		{name: "javascript scheme", entry: "javascript:alert(1)"},
+		{name: "missing host", entry: "https://"},
+		{name: "empty hostname with port", entry: "https://:443"},
+		{name: "trailing colon", entry: "https://mirror.example.com:"},
+		{name: "invalid port", entry: "https://mirror.example.com:99999"},
+		{name: "wildcard host", entry: "https://*.example.com"},
+		{name: "userinfo", entry: "https://user:pass@mirror.example.com"},
+		{name: "empty userinfo", entry: "https://@mirror.example.com"},
+		{name: "query", entry: "https://mirror.example.com?utm=1"},
+		{name: "empty query", entry: "https://mirror.example.com?"},
+		{name: "fragment", entry: "https://mirror.example.com#section"},
+		{name: "empty fragment", entry: "https://mirror.example.com#"},
+	}
+
+	for _, tc := range invalidCases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg.Server.FrontendURLAllowlist = []string{tc.entry}
+			require.Error(t, cfg.Validate(), "expected error for %q", tc.entry)
+		})
+	}
+}
+
+func TestLoadServerFrontendURLAllowlistFromEnvironment(t *testing.T) {
+	resetViperWithJWTSecret(t)
+	t.Setenv("SERVER_FRONTEND_URL_ALLOWLIST", " https://a.example.com/ , https://a.example.com , https://b.example.com/app/ ")
+
+	cfg, err := Load()
+	require.NoError(t, err)
+	require.Equal(t, []string{
+		"https://a.example.com",
+		"https://b.example.com/app",
+	}, cfg.Server.FrontendURLAllowlist)
+
+	resetViperWithJWTSecret(t)
+	viper.Set("server.frontend_url_allowlist", []string{"https://yaml.example.com"})
+	t.Setenv("SERVER_FRONTEND_URL_ALLOWLIST", "")
+
+	cfg, err = Load()
+	require.NoError(t, err)
+	require.Empty(t, cfg.Server.FrontendURLAllowlist)
 }
 
 func TestValidateFrontendRedirectURL(t *testing.T) {

@@ -110,7 +110,11 @@ def plan(args):
         raise ValueError('Plus packaging requires a valid custom version')
     if os.environ.get('GITHUB_EVENT_NAME') == 'push' and args.dry_run:
         raise ValueError('tag pushes cannot select rehearsal mode')
+    historical_main_ci = mode == 'tag-rehearsal' and all(
+        'push' in yaml.safe_load(Path('.github/workflows', name).read_text())[True]
+        for name in ('backend-ci.yml', 'security-scan.yml'))
     result = {'sha': sha, 'tag': tag, 'version': version,
+              'historical_main_ci': historical_main_ci,
               'owner_lower': os.environ.get('GITHUB_REPOSITORY_OWNER', '').lower(),
               'dry_run': str(args.dry_run).lower(), 'mode': mode,
               'date': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),

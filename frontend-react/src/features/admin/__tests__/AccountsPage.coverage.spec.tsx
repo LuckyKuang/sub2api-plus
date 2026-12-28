@@ -13,7 +13,7 @@ const accountsAPI = vi.hoisted(() => ({
   batchDelete: vi.fn(), batchClearError: vi.fn(), batchRefresh: vi.fn(), bulkUpdate: vi.fn(),
   checkMixedChannelRisk: vi.fn(), importData: vi.fn(), getExportRequirements: vi.fn(), exportData: vi.fn(),
   getAvailableModels: vi.fn(), setPrivacy: vi.fn(), createSparkShadow: vi.fn(), resetAccountQuota: vi.fn(),
-  recoverState: vi.fn(), getTempUnschedulableStatus: vi.fn(),
+  recoverState: vi.fn(), getTempUnschedulableStatus: vi.fn(), refreshOpenAIQuota: vi.fn(),
 }))
 const groupsAPI = vi.hoisted(() => ({ getAllIncludingInactive: vi.fn() }))
 const proxiesAPI = vi.hoisted(() => ({ getAll: vi.fn() }))
@@ -22,7 +22,7 @@ vi.mock('@/api/admin/accounts', () => ({ default: accountsAPI, update: accountsA
 vi.mock('@/api/admin/groups', () => ({ default: groupsAPI }))
 vi.mock('@/api/admin/proxies', () => ({ default: proxiesAPI }))
 vi.mock('@/api/admin/tlsFingerprintProfile', () => ({ default: tlsAPI }))
-vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
+vi.mock('@/i18n', () => ({ getLocale: () => 'en', t: (key: string) => key }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: { getState: () => ({ user: { id: 99 }, isSimpleMode: false }) } }))
 const appState = vi.hoisted(() => ({ showSuccess: vi.fn(), showError: vi.fn(), showToast: vi.fn(), showInfo: vi.fn(), showWarning: vi.fn() }))
 vi.mock('@/stores/app', () => ({
@@ -91,6 +91,26 @@ async function openRowMenu(name = 'Primary') {
 }
 
 describe('AccountsPage requirement coverage', () => {
+  // Confirmed owner revocation updates the visible row immediately, including
+  // pre-existing cooldowns; no list/detail reload or scheduling write is allowed.
+  it.each([
+    {}, { rate_limit_reset_at: '2099-01-01T00:00:00Z' },
+    { overload_until: '2099-01-01T00:00:00Z' }, { temp_unschedulable_until: '2099-01-01T00:00:00Z' },
+  ])('disables the revoked quota owner immediately with previous state %j', async previousState => {
+    accountsAPI.list.mockResolvedValue({ items: [{ ...row, type: 'oauth', ...previousState }], total: 1, page: 1, page_size: 20, pages: 1 })
+    accountsAPI.refreshOpenAIQuota.mockRejectedValue({ reason: 'OPENAI_QUOTA_UPSTREAM_ERROR', message: 'Token revoked (401)', metadata: { account_error_id: '1' } })
+    render(<AccountsPage />, { wrapper })
+    await screen.findByText('Primary')
+    expect(screen.getByRole('switch', { name: 'admin.accounts.schedulableEnabled' })).toBeChecked()
+    fireEvent.click(await screen.findByTitle('admin.accounts.openaiQuotaReset.countTooltipLoad'))
+    await screen.findAllByText('admin.accounts.needsReauth')
+    expect(screen.getByRole('switch', { name: 'admin.accounts.schedulableDisabled' })).not.toBeChecked()
+    expect(accountsAPI.refreshOpenAIQuota).toHaveBeenCalledExactlyOnceWith(1)
+    expect(accountsAPI.list).toHaveBeenCalledOnce()
+    expect(accountsAPI.getById).not.toHaveBeenCalled()
+    expect(accountsAPI.setSchedulable).not.toHaveBeenCalled()
+  })
+
   // Boundary: corrupt persisted preferences fall back to safe defaults without writing.
   it('falls back to defaults for corrupt stored preferences and validates unknown saved values', async () => {
     localStorage.setItem('account-table-sort', '{broken')
@@ -521,6 +541,41 @@ describe('AccountsPage selection, scheduling, edit and load-error branches', () 
   })
 
   // Success/side effect: automatic refresh keeps lite=1 on the conditional list request.
+  // Changed usage snapshots refetch passively for each supported credential
+  // type; unrelated row edits must not cause another batch or active probe.
+  it.each([
+    ['anthropic', 'oauth'], ['anthropic', 'setup-token'], ['gemini', 'oauth'], ['openai', 'oauth'],
+  ])('auto-refreshes %s %s usage passively without unrelated probes', async (platform, type) => {
+    vi.useFakeTimers()
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(min-width: 768px)', addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as MediaQueryList)
+    try {
+      localStorage.setItem('account-auto-refresh', JSON.stringify({ enabled: true, interval_seconds: 5 }))
+      const account = { ...row, platform, type, extra: {} }
+      accountsAPI.list.mockResolvedValue({ items: [account], total: 1, page: 1, page_size: 20, pages: 1 })
+      accountsAPI.getBatchUsage.mockResolvedValue({ usage: { 1: { five_hour: { utilization: 10 }, gemini_shared_daily: { utilization: 10 } } }, errors: {} })
+      render(<AccountsPage />, { wrapper })
+      await act(async () => { await vi.advanceTimersByTimeAsync(100) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+      expect(accountsAPI.getBatchUsage).toHaveBeenCalledExactlyOnceWith([1], false)
+      const next = { ...account, last_used_at: '2026-12-24T00:05:00Z', extra: platform === 'openai'
+        ? { codex_usage_updated_at: '2026-12-24T00:05:00Z', codex_5h_used_percent: 44 }
+        : { session_window_utilization: 0.44, passive_usage_7d_utilization: 0.54 } }
+      accountsAPI.listWithEtag.mockResolvedValue({ notModified: false, etag: 'new', data: { items: [next], total: 1, pages: 1 } })
+      accountsAPI.getBatchUsage.mockResolvedValue({ usage: { 1: { five_hour: { utilization: 44 }, seven_day: { utilization: 54 }, gemini_shared_daily: { utilization: 44 } } }, errors: {} })
+      await act(async () => { await vi.advanceTimersByTimeAsync(5100) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+      expect(accountsAPI.getBatchUsage).toHaveBeenCalledTimes(2)
+      expect(accountsAPI.getBatchUsage).toHaveBeenLastCalledWith([1], false)
+      expect(screen.getByText('44%')).toBeVisible()
+      // OpenAI's existing refresh contract includes updated_at; keep that
+      // timestamp unchanged when testing unrelated concurrency/metadata edits.
+      accountsAPI.listWithEtag.mockResolvedValue({ notModified: false, etag: 'unrelated', data: { items: [{ ...next, current_concurrency: 2, extra: { ...next.extra, unrelated: true } }], total: 1, pages: 1 } })
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+      expect(accountsAPI.getBatchUsage).toHaveBeenCalledTimes(2)
+      expect(accountsAPI.getUsage).not.toHaveBeenCalled()
+    } finally { vi.useRealTimers(); vi.unstubAllGlobals() }
+  })
+
   it('keeps lite=1 on automatic refreshes', async () => {
     vi.useFakeTimers()
     try {

@@ -712,7 +712,10 @@ Ubuntu system fingerprint, so the compiled identity stays
 a stored custom Antigravity User-Agent that still uses the retired
 `antigravity/<version>` prefix is an invalid candidate and falls through
 atomically to the next source, and the management API rejects it until the
-operator saves an `antigravity/hub/...` value or clears the override.
+operator saves an `antigravity/hub/...` value or clears the override. The
+upstream `v0.2.33` Antigravity `2.42.0` version and Linux transport metadata
+update is intentionally not adopted; Plus retains this pinned identity and
+endpoint SDK declaration.
 
 | Antigravity operation | Identity source priority | Privacy SDK declaration |
 | --- | --- | --- |

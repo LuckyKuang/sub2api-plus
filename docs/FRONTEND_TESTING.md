@@ -28,6 +28,23 @@ One-shot containers and writable snapshots are removed after every attempt;
 only the deterministic current validation image and dependency-cache generation
 are retained.
 
+## Dependency maintenance
+
+Review both package manifests and lockfiles when shared dependency security
+fixes land: the React tree must not retain older vulnerable overrides merely
+because Vue has already upgraded. This includes jsdom's `ws` and `parse5`
+transitives: both trees override vulnerable releases and run an all-dependency
+`pnpm audit`, not only a production-dependency audit. The same rule covers
+[semver range-parser ReDoS](https://github.com/advisories/GHSA-rfgr-cjwv-66j6)
+in the lint toolchain. See the
+[ws advisory](https://github.com/advisories/GHSA-37g9-w4hg-h9qr) and
+[parse5 advisory](https://github.com/advisories/GHSA-wp8c-jm64-5g84).
+The i18next 26 runtime uses `initAsync` in
+place of the removed `initImmediate` option; existing runtime-message, locale
+switching, pluralization and fallback cases remain required after upgrades.
+See the [i18next advisory](https://github.com/advisories/GHSA-6jcc-5g8w-32mx)
+and [upstream migration guide](https://www.i18next.com/misc/migration-guide).
+
 ## Frontend commands
 
 The temporary dual-SPA mode keeps both `frontend/` and `frontend-react/` as
@@ -72,6 +89,10 @@ pnpm --dir frontend exec vitest list --json=/tmp/vue-cases.json --maxWorkers=3
 pnpm --dir frontend-react run test:run --maxWorkers=3 --reporter=default --reporter=json --outputFile.json=/tmp/react-results.json
 node frontend-react/scripts/unitParity.mjs /tmp/vue-cases.json /tmp/react-results.json > /tmp/unit-parity.json
 ```
+
+The maintained `runUnitParity.mjs` launcher keeps the default reporter on the
+console alongside its disposable JSON report so a failed suite remains diagnosable
+after cleanup. Failure still stops the comparator and produces no parity proof.
 
 The comparison uses a reviewed case-level crosswalk in `frontend-unit-crosswalk.json`.
 Each expanded Vue case from a non-skipped manifest input must link to one or

@@ -5,6 +5,117 @@ Current macOS validation and deployment use Colima Docker under
 Containers results below describe their historical runs and are not current
 runtime instructions or proof for a changed source tree.
 
+## v0.2.33 selective import requirements
+
+- OpenAI/Codex gateway behavior: `TestOpenAIFirstOutputSwitchLimitDefaultSwitchesOnce`,
+  `TestOpenAIFirstOutputSwitchLimitTwoSwitchesRecoversOnThirdAccount` and
+  `TestOpenAIFirstOutputSwitchLimitTwoSwitchesExhaustsAfterThirdTimeout` cover
+  configurable first-output switch budgets. `TestResponsesRequestFiltered`,
+  `TestResponsesRequestFilteredRedirect`, `TestResponsesRequestFilteredTerminalCheck`
+  and `TestResponsesRequestFilteredSelectionBound` cover opt-in trusted-host
+  failover and redirect/terminal/selection boundaries. `TestAlphaSearchLimiterPerUser`,
+  `TestAlphaSearchLimiterBoundsAndCancellation`, `TestAlphaSearchQueueTimeout` and
+  `TestAlphaSearchBadRequestFailover` cover per-user admission and failover.
+  `TestOpenAIChatStreamReadErrorBeforeOutputSwitchesAccount`,
+  `TestOpenAIChatStreamReadErrorExhaustedKeepsStableCode`,
+  `TestOpenAIChatStreamReadErrorAfterOutputDoesNotSwitchAccount`,
+  `TestOpenAIChatFailsOverAfterKeepaliveOnlyWrite`,
+  `TestOpenAIChatKeepaliveThenFailoverExhaustedEndsWithSSEError`,
+  `TestOpenAIForward_AccountBoundHistoryRetriesOnceSelfContained`,
+  `TestOpenAISticky_UnsupportedModelKeepsBinding`,
+  `TestOpenAIMessagesUsageLimitFailover`,
+  `TestOpenAIStreamUsageLimitAccountState`,
+  `TestOpenAIWSHTTPBridgeCompactionContinuation` and
+  `TestOpenAIWSHTTPBridgeCompactionHistory` cover pre-output stream/keepalive
+  failover, retry, sticky preservation, usage-limit classification and WS
+  compaction replay fencing.
+- Grok: `TestBuildGrokCompactRequestBodyStripsCompactionTrigger`,
+  `TestForwardGrokResponsesRemoteCompactionV2`,
+  `TestForwardGrokResponsesRemoteCompactionV2UpstreamSSEAndJSON` and
+  `TestForwardGrokResponsesRemoteCompactionV2Errors` verify compact v2 routing,
+  conversation header omission and error/keepalive handling.
+  `TestJoinMonitorURL_VersionSuffixBase` and
+  `TestValidateMonitorEndpoint_BasePath` cover compatible-endpoint version-segment
+  detection.
+- DeepSeek/Kimi/MiniMax/StepFun/Zhipu: shared compatible-protocol conversion
+  keeps refusal/reasoning-details/audio behavior under
+  `TestResponsesToAnthropic_Refusal`, `TestResponsesToAnthropic_ContentFilter`,
+  `TestChatReasoningDetailsRestoreAnthropicThinkingBlocks` and
+  `TestChatInputAudioProviderScope`. DeepSeek omitted-effort defaults are
+  covered by `TestForwardAsAnthropic_ConvertedCNReasoningPolicy`; channel-monitor
+  and account-usage batch tests retain provider isolation.
+- Gemini/Antigravity: `TestGeminiNativeGroundingBilling`,
+  `TestGeminiOfflineTokenPrices`,
+  `TestCleanToolSchema_FillsItemsForArraysMissingAnItemsSchema`,
+  `TestEnsureGeminiFunctionCallIDs_FillsAndPairsMissingIDs`,
+  `TestForwardGemini_ClaudePreservesSignaturesAndOrder`,
+  `TestAntigravityStreamCumulativeUsage`,
+  `TestAntigravityRepeatedBillingMarkerOnResponsesWire` and
+  `TestResolveGeminiThinkingVariantForLevel_CompatPathResolvesBareModel` cover
+  grounding metering, schema repair, signatures, cumulative usage and bare
+  Gemini 4 XHIGH routing. Antigravity identity tests retain Plus pinned
+  `2.23.0` / `antigravity/hub/2.23.0 linux/amd64`; upstream `2.42.0` and new
+  transport metadata are intentionally excluded.
+- Risk-control and audit: `TestOpenAIGatewayHandler_RecordCyberPolicyAndOpenAISafetyCapturePrompt`,
+  `TestGatewayHandler_RecordOpenAISafetyOnNonClaudeAnthropicRefusal`,
+  `TestUpstreamRefusals_UnifiedAutoBanPolicyAcrossOpenAIAndClaude`,
+  `TestOpenAIGatewayHandler_ImageGeneration400SafetyExcludedFromBanCount`,
+  `TestOpenAIGatewayErrorHandlers_IsolateOrdinaryOpenAISafetyFromClaudeSafeguard`,
+  `TestImageSafetyExemptions_CaseInsensitiveMarkersGrokImagineAndNativeAnthropic`
+  and `TestBuildContentModerationLogWhere_ErrorExcludesImageSafetyEvidence`
+  cover unified `cyber_policy`/`claude_safeguard`/`openai_safety` counting,
+  structured refusal recognition and always-log-only `image_safety`.
+  `TestTrailingNonTurnItemsPreserveCurrentUserForBothEngines`,
+  `TestResponsesConfigurationUpdateImagesRemainAuditableByModeration`,
+  `TestUpstream033TrailingNonTurnAuditBeforeSideEffects` and
+  `TestUpstream033AnthropicTrailingSystemAuditsLatestUserBeforeSideEffects`
+  cover trailing non-turn extraction: content-free `configuration_update` and
+  trailing system/developer items stay non-turn while content-bearing
+  `configuration_update` text/media remains auditable by both engines before
+  HTTP/WS side effects for OAuth and API-key candidates. Both engines retain
+  canonical extraction, ingress ordering and pass-through of
+  unknown/unextractable content.
+- Configuration, auth and payment: `TestResolveFrontendBaseURL`,
+  `TestSettingService_FrontendURLAllowlistAndResolution`,
+  `TestUpdateSettingsFrontendURLAllowlistValidationAndNormalization`,
+  `TestUpdateSettingsFrontendURLAllowlistRejectsInvalidEntries`,
+  `TestAuthHandlerForgotPassword_MultiDomainAllowlistResolution`,
+  `TestPaymentAmountToleranceForThreeDecimalCurrency`,
+  `TestPaymentAmountDiffExceedsTolerance_IEEE754OneCentBoundaries`,
+  `TestVerifyOrderByOutTradeNoBackfillsTradeNoFromPaidQuery` and
+  `TestReconcilePendingPaymentOrders_OneCentOffsetFulfillsAndMismatchDoesNotCountRecovered`
+  cover frontend URL allowlists, PAID/RECHARGING polling, scoped recovery
+  snapshots and exact payment rounding.
+- Usage/billing/frontend: migration `330_allow_8k_image_usage.sql` and
+  `TestMigrationsRunner_AuthIdentityAndPaymentSchemaStayAligned` schema checks
+  cover 8K usage sizes; `TestGeminiV1BetaInteractions_SkipsCodeAssistOAuthAndBills8K`,
+  `TestCalculateImageCost_8KGroupAndNanoBanana3Defaults` and
+  `TestListPlazaGroups_Image8KTierShownOnlyWhenExplicitlyPriced` cover backend
+  8K billing. Vue/React tests `imageUsage 8K tier formatting`,
+  `labels the %s cache TTL override target`,
+  `writes compressed xlsx output with buffer mode to avoid binary-string array conversion`,
+  `keeps the latest error rows and total when requests finish in reverse order`,
+  `numberInput helpers`,
+  `rounds half a cent away from zero like the backend decimal.Round`,
+  `continues through PAID and RECHARGING before refreshing the fulfilled balance once`,
+  `applies %s credentials through the merging endpoint` and
+  `displays Persistent reasoning effort and downgraded Persistent mapping` cover
+  the synchronized frontend behavior; React parity mirrors the changed Vue
+  behavior and tests.
+- Audit corrections: `TestRefundPartialRejectsAmountAboveRemainingCredited` and
+  `TestRefundPartialAcceptsExplicitRemainingCredited` cover rejection without
+  order/balance/audit mutation and acceptance of an explicit final remainder.
+  React `keeps polling after a transient lookup failure while %s for a %s order`
+  covers both PAID/RECHARGING states and balance/subscription fulfillment with
+  exactly-once store refresh and terminal polling cleanup.
+  `TestRecoverAnthropicOAuthAccountRateLimitDoesNotClearNewerGeneration` exercises
+  overlapping usage callers across a new 429; `TestAnthropicOAuthUsageRecoveryUsesOnlyFreshResults`
+  covers fresh, cached, failed, missing and exhausted observations.
+  Repository `TestClearAnthropicOAuthRateLimitIfObservedProtectsNewerGeneration`
+  verifies actual PostgreSQL generation comparison and successful matching recovery.
+- Deferred in this baseline: process-level blue-green hot reload and the
+  `video_read` relay.
+
 ## v0.2.32 selective import requirements
 
 - Provider catalogs and quotas: `TestMiniMaxMainlandQuotaProbe`,

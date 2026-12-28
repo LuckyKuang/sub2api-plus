@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react'
+import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSetup } from '@/lib/vueCompat'
 
@@ -37,7 +37,11 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
   vi.clearAllMocks()
 })
-afterEach(() => vi.useRealTimers())
+afterEach(async () => {
+  cleanup()
+  await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+  vi.useRealTimers()
+})
 
 // Error payloads must preserve actionable API feedback rather than hiding it
 // behind a generic localized failure; retry clears all stale authorization state.
