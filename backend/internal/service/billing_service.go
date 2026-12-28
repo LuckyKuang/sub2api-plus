@@ -99,7 +99,7 @@ type ModelPricing struct {
 	// Explicit platform fallback provenance; request/upstream model identity stays unchanged.
 	FallbackModel    string `json:"fallback_model,omitempty"`
 	FallbackPlatform string `json:"fallback_platform,omitempty"`
-	aliasTarget string // Catalog pricing identity only. Never used for routing.
+	aliasTarget      string // Catalog pricing identity only. Never used for routing.
 	// UltrafastMultiplier is model-owned and independent of operator Fast pricing.
 	UltrafastMultiplier                float64
 	InputPricePerToken                 float64 // 每token输入价格 (USD)

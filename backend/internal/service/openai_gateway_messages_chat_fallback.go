@@ -342,7 +342,7 @@ func (s *OpenAIGatewayService) streamChatCompletionsAsAnthropic(
 			Duration:                      time.Since(startTime),
 			FirstTokenMs:                  scan.FirstTokenMs,
 			ClientDisconnect:              clientDisconnected,
-		ImageCountUnmeasured:          true,
+			ImageCountUnmeasured:          true,
 		}
 		timing.ApplyOpenAIResult(result)
 		if clientDisconnected && scan.ProtocolErr == nil && !errors.Is(streamErr, ErrOpenAISessionRouteNotAccepted) {

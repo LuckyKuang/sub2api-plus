@@ -2866,7 +2866,6 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 					if !cyberHit && !sawBareError && !outputStarted {
 						if status, errType, errMsg, matched := applyOpenAIStreamFailedErrorPassthroughRule(c, account.Platform, dataBytes, failedMessage); matched {
 							SetOpenAIErrorMessageSource(c, openAIErrorEventStatus(dataBytes), dataBytes)
-							sawFailedEvent = true
 							s.recordOpenAIStreamUpstreamError(c, account, true, upstreamRequestID, "http_error", dataBytes, failedMessage)
 							stopKeepalive()
 							MarkResponseCommitted(c)

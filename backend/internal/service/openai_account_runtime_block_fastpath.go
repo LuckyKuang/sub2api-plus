@@ -171,7 +171,7 @@ func openAIOAuth429FamilyResetAt(resetAtUnix *int64) *time.Time {
 	}
 	resetAt := time.Unix(*resetAtUnix, 0)
 	return &resetAt
-	}
+}
 
 // isOpenAIUsageLimitReachedError 只认结构化的 code/type，不按错误文案猜测额度耗尽。
 func isOpenAIUsageLimitReachedError(payload []byte) bool {
