@@ -185,6 +185,48 @@ func TestRefundPartialAcceptsExplicitRemainingCredited(t *testing.T) {
 	require.Equal(t, 100.0, stored.RefundAmount)
 }
 
+// Currency tolerance accepts a one-cent input discrepancy, not an extra balance
+// clawback. Above tolerance fails without mutation; within it uses the remainder
+// consistently for the plan, cash, balance check and cumulative order amount.
+func TestRefundPartialToleranceCannotIncreaseBalanceClawback(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		amount    float64
+		wantError bool
+	}{
+		{name: "one cent is clamped", amount: 20.01},
+		{name: "two cents is rejected", amount: 20.02, wantError: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			client := newPaymentConfigServiceTestClient(t)
+			order := createRefundableOrder(t, ctx, client, "tolerance", 100, 100, 0, "USD")
+			_, err := client.PaymentOrder.UpdateOne(order).SetStatus(OrderStatusPartiallyRefunded).SetRefundAmount(80).Save(ctx)
+			require.NoError(t, err)
+			svc := &PaymentService{entClient: client, userRepo: &mockUserRepo{getByIDUser: &User{Balance: 20}}}
+			plan, early, err := svc.PrepareRefund(ctx, order.ID, tc.amount, "remaining", false, true)
+			require.Nil(t, early, "exact remaining balance must not require force")
+			if tc.wantError {
+				require.Equal(t, "REFUND_AMOUNT_EXCEEDED", infraerrors.Reason(err))
+				require.Nil(t, plan)
+			} else {
+				require.NoError(t, err)
+				require.Equal(t, 20.0, plan.RefundAmount)
+				require.Equal(t, 20.0, plan.BalanceToDeduct)
+				require.Equal(t, 20.0, plan.GatewayAmount)
+				require.Equal(t, 100.0, plan.CumulativeCredited)
+			}
+			stored, err := client.PaymentOrder.Get(ctx, order.ID)
+			require.NoError(t, err)
+			require.Equal(t, OrderStatusPartiallyRefunded, stored.Status)
+			require.Equal(t, 80.0, stored.RefundAmount)
+			logs, err := client.PaymentAuditLog.Query().Count(ctx)
+			require.NoError(t, err)
+			require.Zero(t, logs)
+		})
+	}
+}
+
 func TestRefundCumulativeCashUsesCurrencyPrecision(t *testing.T) {
 	ctx := context.Background()
 	client := newPaymentConfigServiceTestClient(t)
