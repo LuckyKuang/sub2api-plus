@@ -15,6 +15,7 @@ import (
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/ctxkey"
 	middleware2 "github.com/LuckyKuang/sub2api-plus/internal/server/middleware"
 	"github.com/LuckyKuang/sub2api-plus/internal/service"
+	"github.com/LuckyKuang/sub2api-plus/internal/testutil"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
@@ -27,9 +28,11 @@ type openAIImagesStaticHTTPUpstream struct {
 	service.HTTPUpstream
 	status int
 	body   string
+	calls  int
 }
 
 func (u *openAIImagesStaticHTTPUpstream) Do(_ *http.Request, _ string, _ int64, _ int) (*http.Response, error) {
+	u.calls++
 	return &http.Response{
 		StatusCode: u.status,
 		Header: http.Header{
@@ -54,16 +57,17 @@ func runOpenAIImagesWithUpstream(t *testing.T, status int, upstreamBody string) 
 		Credentials: map[string]any{"api_key": "sk-test"},
 	}}}
 	cfg := &config.Config{RunMode: config.RunModeSimple}
+	upstream := &openAIImagesStaticHTTPUpstream{status: status, body: upstreamBody}
 	gatewayService := service.NewOpenAIGatewayService(
 		accountRepo, nil, nil, nil, nil, nil, nil, cfg, nil, nil, nil, nil, nil,
-		&openAIImagesStaticHTTPUpstream{status: status, body: upstreamBody},
+		upstream,
 		nil, nil, nil, nil, nil, nil, nil, nil, nil,
 	)
 	billingService := service.NewBillingCacheService(nil, nil, nil, nil, nil, nil, cfg, nil)
 	t.Cleanup(billingService.Stop)
 	h := NewOpenAIGatewayHandler(
 		gatewayService,
-		service.NewConcurrencyService(nil),
+		service.NewConcurrencyService(testutil.StubConcurrencyCache{}),
 		billingService,
 		service.NewAPIKeyService(nil, nil, nil, nil, nil, nil, cfg),
 		nil, nil, nil, nil,
@@ -96,6 +100,7 @@ func runOpenAIImagesWithUpstream(t *testing.T, status int, upstreamBody string) 
 	c.Set(string(middleware2.ContextKeyUser), middleware2.AuthSubject{UserID: 100})
 
 	h.Images(c)
+	require.Equal(t, 1, upstream.calls, "the real handler must reach the provider response")
 	return rec, repo
 }
 
@@ -132,5 +137,6 @@ func TestOpenAIGatewayHandlerImages_NonSafety400NotRecorded(t *testing.T) {
 	rec, repo := runOpenAIImagesWithUpstream(t, http.StatusBadRequest, `{"error":{"message":"Invalid size","type":"invalid_request_error","param":"size"}}`)
 
 	require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+	require.Contains(t, gjson.GetBytes(rec.Body.Bytes(), "error.message").String(), "Invalid size")
 	require.Never(t, func() bool { return len(repo.logSnapshot()) > 0 }, 200*time.Millisecond, 10*time.Millisecond)
 }

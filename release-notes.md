@@ -20,6 +20,9 @@ Sub2API Plus v0.2.33+custom.001
 - Update the React translation runtime/compiler and stale transitive dependency overrides to patched versions rather than suppressing dependency alerts.
 - Retain direct Images safety-refusal evidence without adding violations or penalties; dependency failures log only safe, correlated metadata.
 
+- React account quota-count revocation now immediately disables scheduling for the confirmed credential owner instead of waiting for a list refresh.
+- React error-log queries preserve the default rolling 24-hour window and forward model/account/group filters; explicit date selection remains day-bounded.
+
 ## Compatibility and migration
 
 - Migration 330 extends image-usage validation to 8K. Use the normal forward-only database migration flow; back up the database before upgrading.
@@ -38,6 +41,3 @@ Sub2API Plus v0.2.33+custom.001
 
 Official release: v0.2.33
 Official commit: efc24fdc0bc22376cb0c5652960c4637269155b9
-
-- React account quota-count revocation now immediately disables scheduling for the confirmed credential owner instead of waiting for a list refresh.
-- React error-log queries preserve the default rolling 24-hour window and forward model/account/group filters; explicit date selection remains day-bounded.
