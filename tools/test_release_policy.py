@@ -942,7 +942,7 @@ class PublishedReleaseCheckTests(unittest.TestCase):
                  mock.patch.object(check_published_release, 'verify') as remote:
                 evidence.write_text(json.dumps(data))
                 self.assertEqual(check_published_release.main(), 0)
-                evidence.write_text(json.dumps({**data, 'target': 'a' * 40}))
+                evidence.write_text(json.dumps({**data, 'target': 'b' * 40}))
                 self.assertEqual(check_published_release.main(), 1)
             remote.assert_not_called()
 
