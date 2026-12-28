@@ -378,6 +378,16 @@ docker compose down -v
 
 See `.env.example` for all available options.
 
+The v0.2.33 gateway knobs also accept optional Compose pass-through variables:
+`GATEWAY_OPENAI_FIRST_OUTPUT_TIMEOUT_MAX_SWITCHES` (default 1, range 1–3),
+`GATEWAY_ALPHA_SEARCH_MAX_CONCURRENT_PER_USER` (default 3; 0 disables),
+`GATEWAY_ALPHA_SEARCH_WAIT_TIMEOUT_SECONDS` (default 15; positive when enabled),
+and `GATEWAY_OPENAI_REQUEST_FILTERED_HOSTS` (default disabled, comma-separated
+trusted relay hosts). Leave their commented examples unset to preserve mounted
+`config.yaml` values. The host list is a security-sensitive opt-in, not a way
+to retry moderation refusals; review the
+[Responses routing contract](../docs/protocols/OPENAI_RESPONSES.md) before enabling it.
+
 After changing a WebAuthn variable, recreate the application container. Once
 the configuration is valid, explicitly enable Passkey in administrator System
 Settings; deployment configuration alone never exposes Passkey login.

@@ -27,13 +27,20 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-key = "SERVER_FRONTEND_URL_ALLOWLIST"
-assert not any(line.startswith(key + "=") for line in Path("deploy/.env.example").read_text().splitlines())
-for filename in ("docker-compose.yml", "docker-compose.local.yml", "docker-compose.standalone.yml", "docker-compose.dev.yml"):
+scenarios = {
+    "SERVER_FRONTEND_URL_ALLOWLIST": (None, "", "https://app.example.org", "https://app.example.org,https://portal.example.org/ui"),
+    "GATEWAY_OPENAI_FIRST_OUTPUT_TIMEOUT_MAX_SWITCHES": (None, "", "2", "3"),
+    "GATEWAY_ALPHA_SEARCH_MAX_CONCURRENT_PER_USER": (None, "", "0", "6"),
+    "GATEWAY_ALPHA_SEARCH_WAIT_TIMEOUT_SECONDS": (None, "", "1", "30"),
+    "GATEWAY_OPENAI_REQUEST_FILTERED_HOSTS": (None, "", "relay-a.example.org", "relay-a.example.org,relay-b.example.org"),
+}
+for key, values in scenarios.items():
+  assert not any(line.startswith(key + "=") for line in Path("deploy/.env.example").read_text().splitlines())
+  for filename in ("docker-compose.yml", "docker-compose.local.yml", "docker-compose.standalone.yml", "docker-compose.dev.yml"):
     path = Path("deploy") / filename
     assert path.read_text().splitlines().count("      - " + key) == 1
     for source in ("shell", "dotenv"):
-        for value in (None, "", "https://app.example.org", "https://app.example.org,https://portal.example.org/ui"):
+        for value in values:
             env = dict(os.environ, POSTGRES_PASSWORD="validation-only",
                        DATABASE_HOST="validation-postgres.invalid", DATABASE_PASSWORD="validation-only",
                        REDIS_HOST="validation-redis.invalid")
@@ -50,5 +57,5 @@ for filename in ("docker-compose.yml", "docker-compose.local.yml", "docker-compo
                                         capture_output=True, text=True)
                 actual = json.loads(result.stdout)["services"]["sub2api"]["environment"].get(key)
                 assert actual == value, f"{path}: {source} {value!r} rendered as {actual!r}"
-print("docker compose frontend URL allowlist environment test passed")
+print("docker compose optional frontend URL and gateway environment test passed")
 PY

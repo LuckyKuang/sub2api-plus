@@ -23,6 +23,14 @@ for compose_file in \
   deploy/docker-compose.standalone.yml \
   deploy/docker-compose.dev.yml
 do
+  for key in GATEWAY_OPENAI_FIRST_OUTPUT_TIMEOUT_MAX_SWITCHES \
+    GATEWAY_ALPHA_SEARCH_MAX_CONCURRENT_PER_USER \
+    GATEWAY_ALPHA_SEARCH_WAIT_TIMEOUT_SECONDS GATEWAY_OPENAI_REQUEST_FILTERED_HOSTS
+  do
+    # Optional values must not inject defaults that shadow mounted config.yaml.
+    test "$(grep -Fxc "      - $key" "$compose_file" || true)" -eq 1
+    grep -Eq "^# $key=" deploy/.env.example
+  done
   tab=$(printf '\t')
   while IFS="$tab" read -r key value; do
     # .env.example intentionally includes high-capacity tuning examples for
