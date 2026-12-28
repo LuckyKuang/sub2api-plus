@@ -117,7 +117,7 @@ import { usePaymentStore } from '@/stores/payment'
 import { useUserView as useAuthStore } from '@/composables/useUserView'
 import { useSubscriptionStore } from '@/stores/subscriptions'
 import { paymentAPI } from '@/api/payment'
-import type { PublicOrderVerifyResult } from '@/api/payment'
+import type { PublicOrderResult, PublicOrderVerifyResult } from '@/api/payment'
 import type { OrderStatus, PaymentOrder } from '@/types/payment'
 import { formatPaymentAmount, normalizePaymentCurrency } from '@/components/payment/currency'
 import { normalizePaymentMethodForDisplay, paymentMethodI18nKey } from './paymentUx'
@@ -130,7 +130,7 @@ const paymentStore = usePaymentStore()
 const authStore = useAuthStore()
 const subscriptionStore = useSubscriptionStore()
 
-type ResolvedOrder = PaymentOrder | PublicOrderVerifyResult
+type ResolvedOrder = PaymentOrder | PublicOrderResult | PublicOrderVerifyResult
 
 const order = ref<ResolvedOrder | null>(null)
 const loading = ref(true)
@@ -236,11 +236,11 @@ function refreshAfterFulfillment(nextOrder: ResolvedOrder | null): void {
   })
 }
 
-function hasOrderId(nextOrder: ResolvedOrder | null): nextOrder is PaymentOrder {
+function hasOrderId(nextOrder: ResolvedOrder | null): nextOrder is PaymentOrder | PublicOrderResult {
   return !!nextOrder && 'id' in nextOrder && typeof nextOrder.id === 'number'
 }
 
-function hasAmountFields(nextOrder: ResolvedOrder | null): nextOrder is PaymentOrder {
+function hasAmountFields(nextOrder: ResolvedOrder | null): nextOrder is PaymentOrder | PublicOrderResult {
   return !!nextOrder && 'pay_amount' in nextOrder && typeof nextOrder.pay_amount === 'number' && 'amount' in nextOrder && typeof nextOrder.amount === 'number'
 }
 
@@ -250,7 +250,7 @@ function orderBonusAmount(target: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0
 }
 
-function hasPaymentType(nextOrder: ResolvedOrder | null): nextOrder is PaymentOrder {
+function hasPaymentType(nextOrder: ResolvedOrder | null): nextOrder is PaymentOrder | PublicOrderResult {
   return !!nextOrder && 'payment_type' in nextOrder && typeof nextOrder.payment_type === 'string' && nextOrder.payment_type.trim() !== ''
 }
 

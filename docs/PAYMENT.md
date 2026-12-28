@@ -383,6 +383,11 @@ User selects amount and payment method
 
 Both frontends prefer signed resume-token resolution, then the identified
 order, then authenticated legacy trade verification with a public fallback.
+Signed resolution returns the checkout DTO (including its order ID), unlike
+minimal anonymous trade verification. Later token failures may query that
+identified ID through the authenticated endpoint, ahead of conflicting route
+hints. A React route change discards the previous checkout identity and ignores its
+late responses; an initially failed token alone does not authorize an order-ID lookup.
 A bare trade number without legacy return markers or matching recovery context
 does not authorize a lookup. Missing optional fields in a public result must
 not invent payment-method or amount rows; method aliases use the shared labels.

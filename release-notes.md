@@ -11,6 +11,7 @@ Sub2API Plus v0.2.33+custom.001
 - Reject refunds above the remaining credited amount before changing balances, orders or refund state.
 - Prevent a stale Claude usage query or its singleflight waiters from clearing a newer rate-limit generation.
 - Keep PAID/RECHARGING payment results polling through transient lookup failures; refresh the correct balance or subscription only after fulfillment.
+- Preserve the signed checkout's order ID for React polling fallback and isolate recovery state and late responses across result-route changes; distinguish signed and anonymous response types in both clients.
 - Correct reviewed payment case parity and document existing subscription fulfillment and isolated legacy CNY defaults.
 - Pass optional frontend-origin lists through every Compose deployment without shadowing YAML when unset.
 - Make Windows release finalization resumable across the required commit/push/WSL-pull boundary, without host-side validation or duplicate commits.

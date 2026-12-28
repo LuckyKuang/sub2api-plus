@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import PaymentResultPage from '../PaymentResultPage'
 import { formatPaymentAmount } from '../paymentUtils'
@@ -38,9 +38,13 @@ function Location() {
   const location = useLocation()
   return <output data-testid="location">{location.pathname}</output>
 }
-function mount(search: string) {
+function NextResult({ to }: { to: string }) {
+  const navigate = useNavigate()
+  return <button onClick={() => navigate(to)}>Next checkout</button>
+}
+function mount(search: string, next?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[search]}><PaymentResultPage /><Location /></MemoryRouter></QueryClientProvider>)
+  return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[search]}><PaymentResultPage /><Location />{next && <NextResult to={next} />}</MemoryRouter></QueryClientProvider>)
 }
 
 beforeEach(() => {
@@ -470,6 +474,106 @@ describe('PaymentResultView rendering and recovery branches', () => {
     expect(paymentAPI.resolveOrderPublicByResumeToken).toHaveBeenCalledTimes(3)
     expect(refreshUser).toHaveBeenCalledTimes(1)
     expect(fetchActiveSubscriptions).not.toHaveBeenCalled()
+  })
+
+  // docs/PAYMENT.md recovery contract: signed identity wins over route hints;
+  // failed lookups, query changes and disposal cannot borrow another checkout.
+  it.each(['', '&order_id=99'])('polls the signed order ID after token failure instead of the route hint (%s)', async route => {
+    vi.useFakeTimers()
+    vi.mocked(paymentAPI.resolveOrderPublicByResumeToken)
+      .mockResolvedValueOnce({ data: orderFactory('PAID') } as never)
+      .mockRejectedValueOnce(new Error('token unavailable'))
+    vi.mocked(paymentAPI.getOrder).mockResolvedValueOnce({ data: orderFactory('COMPLETED') } as never)
+    const view = mount(`/payment/result?resume_token=signed${route}`)
+    await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+    expect(paymentAPI.getOrder).not.toHaveBeenCalled()
+    expect(refreshUser).not.toHaveBeenCalled()
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+    expect(paymentAPI.getOrder).toHaveBeenCalledExactlyOnceWith(42)
+    expect(screen.getByText('#42')).toBeInTheDocument()
+    expect(screen.getByText('payment.status.completed')).toBeInTheDocument()
+    expect(refreshUser).toHaveBeenCalledTimes(1)
+    expect(fetchActiveSubscriptions).not.toHaveBeenCalled()
+    expect(paymentAPI.verifyOrder).not.toHaveBeenCalled()
+    expect(paymentAPI.verifyOrderPublic).not.toHaveBeenCalled()
+    await act(async () => { await vi.advanceTimersByTimeAsync(20_000) })
+    expect(paymentAPI.resolveOrderPublicByResumeToken).toHaveBeenCalledTimes(2)
+    view.unmount()
+  })
+
+  it('does not use a local order ID when the initial signed lookup fails', async () => {
+    const snapshot = JSON.stringify(recoverySnapshotFactory('failed'))
+    localStorage.setItem(PAYMENT_RECOVERY_STORAGE_KEY, snapshot)
+    vi.mocked(paymentAPI.resolveOrderPublicByResumeToken).mockRejectedValueOnce(new Error('invalid token'))
+    vi.mocked(paymentAPI.verifyOrder).mockRejectedValueOnce(new Error('auth unavailable'))
+    vi.mocked(paymentAPI.verifyOrderPublic).mockRejectedValueOnce(new Error('unavailable'))
+    const view = mount('/payment/result?resume_token=failed')
+    expect(await screen.findByText('payment.result.failed')).toBeInTheDocument()
+    expect(paymentAPI.getOrder).not.toHaveBeenCalled()
+    expect(refreshUser).not.toHaveBeenCalled()
+    expect(localStorage.getItem(PAYMENT_RECOVERY_STORAGE_KEY)).toBe(snapshot)
+    view.unmount()
+  })
+
+  it('discards the identified order and recovery snapshot when the result route changes', async () => {
+    vi.useFakeTimers()
+    const snapshot = JSON.stringify(recoverySnapshotFactory('first'))
+    localStorage.setItem(PAYMENT_RECOVERY_STORAGE_KEY, snapshot)
+    vi.mocked(paymentAPI.resolveOrderPublicByResumeToken)
+      .mockResolvedValueOnce({ data: orderFactory('PENDING') } as never)
+      .mockRejectedValueOnce(new Error('other token unavailable'))
+    const view = mount('/payment/result?resume_token=first', '/payment/result?resume_token=second')
+    await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+    expect(screen.getByText('#42')).toBeInTheDocument()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Next checkout' })); await vi.advanceTimersByTimeAsync(1) })
+    expect(screen.getByText('payment.result.failed')).toBeInTheDocument()
+    expect(screen.queryByText('#42')).not.toBeInTheDocument()
+    expect(paymentAPI.getOrder).not.toHaveBeenCalled()
+    expect(paymentAPI.verifyOrder).not.toHaveBeenCalled()
+    expect(paymentAPI.verifyOrderPublic).not.toHaveBeenCalled()
+    expect(refreshUser).not.toHaveBeenCalled()
+    expect(localStorage.getItem(PAYMENT_RECOVERY_STORAGE_KEY)).toBe(snapshot)
+    view.unmount()
+  })
+
+  it('ignores a previous route token response without clearing or refreshing the new checkout', async () => {
+    vi.useFakeTimers()
+    let finish!: (value: { data: ReturnType<typeof orderFactory> }) => void
+    vi.mocked(paymentAPI.resolveOrderPublicByResumeToken)
+      .mockReturnValueOnce(new Promise(resolve => { finish = resolve }) as never)
+      .mockResolvedValueOnce({ data: { ...orderFactory('PENDING'), id: 99 } } as never)
+      .mockRejectedValueOnce(new Error('new token unavailable'))
+    vi.mocked(paymentAPI.getOrder).mockResolvedValueOnce({ data: { ...orderFactory('COMPLETED'), id: 99 } } as never)
+    const view = mount('/payment/result?resume_token=first', '/payment/result?resume_token=second')
+    const snapshot = JSON.stringify({ ...recoverySnapshotFactory('second'), orderId: 99 })
+    localStorage.setItem(PAYMENT_RECOVERY_STORAGE_KEY, snapshot)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Next checkout' })); await vi.advanceTimersByTimeAsync(1) })
+    expect(screen.getByText('#99')).toBeInTheDocument()
+    await act(async () => { finish({ data: orderFactory('COMPLETED') }) })
+    expect(screen.getByText('#99')).toBeInTheDocument()
+    expect(screen.queryByText('#42')).not.toBeInTheDocument()
+    expect(refreshUser).not.toHaveBeenCalled()
+    expect(localStorage.getItem(PAYMENT_RECOVERY_STORAGE_KEY)).toBe(snapshot)
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+    expect(paymentAPI.getOrder).toHaveBeenCalledExactlyOnceWith(99)
+    expect(refreshUser).toHaveBeenCalledTimes(1)
+    expect(localStorage.getItem(PAYMENT_RECOVERY_STORAGE_KEY)).toBeNull()
+    view.unmount()
+  })
+
+  it('does not issue the identified-order fallback after unmount during a token poll', async () => {
+    vi.useFakeTimers()
+    let reject!: (error: Error) => void
+    vi.mocked(paymentAPI.resolveOrderPublicByResumeToken)
+      .mockResolvedValueOnce({ data: orderFactory('PAID') } as never)
+      .mockReturnValueOnce(new Promise((_, fail) => { reject = fail }) as never)
+    const view = mount('/payment/result?resume_token=unmount')
+    await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+    view.unmount()
+    await act(async () => { reject(new Error('token unavailable')) })
+    expect(paymentAPI.getOrder).not.toHaveBeenCalled()
+    expect(refreshUser).not.toHaveBeenCalled()
   })
 
   // Recovery contract: either paid intermediate state survives a transient
