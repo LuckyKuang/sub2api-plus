@@ -82,7 +82,7 @@ export default function FilterMultiSelect(props: Props) {
   return <div ref={containerRef}
     className={'filter-menu relative ' + (compact ? 'min-w-[6.5rem] sm:min-w-[7.25rem]' : 'min-w-[150px] sm:min-w-[160px]') + (props.className ? ' ' + props.className : '')}>
     <button ref={triggerRef} type="button"
-      className={'select-trigger flex cursor-pointer list-none items-center justify-between gap-1.5 text-left ' + (isOpen ? 'select-trigger-open ' : '') + (compact ? 'h-8 rounded-lg !px-2 !py-1 text-xs' : 'h-[42px]')}
+      className={'select-trigger flex cursor-pointer list-none items-center justify-between gap-1.5 text-left ' + (isOpen ? 'select-trigger-open ' : '') + (compact ? 'h-8 rounded-lg px-2! py-1! text-xs' : 'h-[42px]')}
       aria-expanded={isOpen} aria-haspopup="listbox" aria-label={label}
       onClick={() => isOpen ? close() : open()}>
       <span className={'select-value min-w-0 truncate ' + (compact ? 'max-w-[5.5rem] sm:max-w-[6.5rem]' : 'max-w-[11rem]')}>

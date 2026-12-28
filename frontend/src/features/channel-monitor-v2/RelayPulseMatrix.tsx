@@ -391,8 +391,8 @@ export default function RelayPulseMatrix({ rows, coverage, healthMode, showThrou
     focusCell(Math.max(0, Math.min(nextRow, rows.length - 1)), Math.max(0, Math.min(nextColumn, columns - 1)))
   }
 
-  return <section className={'card workspace-shell flex min-h-[360px] flex-col overflow-visible !p-6' + (className ? ' ' + className : '')}>
-    <div className="card-header mb-4 flex shrink-0 flex-wrap items-start justify-between gap-3 !border-0 !p-0">
+  return <section className={'card workspace-shell flex min-h-[360px] flex-col overflow-visible p-6!' + (className ? ' ' + className : '')}>
+    <div className="card-header mb-4 flex shrink-0 flex-wrap items-start justify-between gap-3 border-0! p-0!">
       <div className="min-w-0">
         <h2 className="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
           <span className="inline-flex h-4 w-4 text-emerald-500" aria-hidden="true"><Icon name="grid" size="sm" /></span>
@@ -406,7 +406,7 @@ export default function RelayPulseMatrix({ rows, coverage, healthMode, showThrou
         <button type="button" className="btn btn-secondary btn-xs shrink-0" disabled={!zoomed} onClick={resetMatrixZoom}>{t('channelMonitorV2.matrix.resetZoom')}</button>
       </div>
     </div>
-    <div className="card-body min-h-0 flex-1 !p-0">
+    <div className="card-body min-h-0 flex-1 p-0!">
       {rows.length > 0 ? <div ref={matrixFrameRef} className="matrix-frame max-h-[min(42vh,420px)] max-w-full rounded-lg border border-[var(--surface-edge)] surface-inset p-2">
         <div ref={headerRailRef} className="matrix-header-rail" style={headerRailStyle} onScroll={onHeaderScroll}>
           <div ref={headerRef} className={'matrix-header matrix-row w-full text-[10px] font-semibold uppercase tracking-wide surface-muted ' + (showThroughput ? 'matrix-row--with-tps' : '')} style={headerStyle}>

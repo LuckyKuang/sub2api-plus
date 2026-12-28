@@ -209,7 +209,7 @@ export default function SubscriptionsPage() {
                 {subscription.monthly_window_start && <p className="text-[11px] surface-muted">{t('userSubscriptions.resetIn', { time: formatResetTime(subscription.monthly_window_start, 720) })}</p>}
               </UsageRow>}
 
-              {!group?.daily_limit_usd && !group?.weekly_limit_usd && !group?.monthly_limit_usd && !group?.five_hour_limit_usd && <div className="surface-subcard flex items-center justify-center bg-gradient-to-r from-emerald-50/70 to-teal-50/70 py-4 dark:from-emerald-900/20 dark:to-teal-900/20">
+              {!group?.daily_limit_usd && !group?.weekly_limit_usd && !group?.monthly_limit_usd && !group?.five_hour_limit_usd && <div className="surface-subcard flex items-center justify-center bg-linear-to-r from-emerald-50/70 to-teal-50/70 py-4 dark:from-emerald-900/20 dark:to-teal-900/20">
                 <div className="flex items-center gap-2.5">
                   <span className="text-3xl text-emerald-600 dark:text-emerald-400">∞</span>
                   <div>

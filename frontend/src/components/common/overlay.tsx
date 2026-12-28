@@ -190,7 +190,7 @@ export function Dialog({ open, onClose, title, children, footer, headerActions, 
         <h2 ref={titleRef} id={titleId} tabIndex={titleOverflows ? 0 : undefined} className="modal-title">{title}</h2>
         <div className="flex shrink-0 items-center gap-1.5">{headerActions}
           {showCloseButton && <button type="button" onClick={onClose} aria-label="Close modal"
-            className="-mr-1.5 shrink-0 rounded-lg p-1.5 transition-colors hover:surface-hover hover:text-gray-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 focus-visible:ring-offset-2 dark:hover:text-dark-300 dark:focus-visible:ring-offset-dark-900 surface-control surface-muted"><Icon name="x" size="sm" /></button>}
+            className="-mr-1.5 shrink-0 rounded-lg p-1.5 transition-colors hover:surface-hover hover:text-gray-600 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500/30 focus-visible:ring-offset-2 dark:hover:text-dark-300 dark:focus-visible:ring-offset-dark-900 surface-control surface-muted"><Icon name="x" size="sm" /></button>}
         </div>
       </div>
       <div ref={bodyRef} className="modal-body min-h-0 flex-1 overflow-y-auto">{children}</div>

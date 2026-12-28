@@ -341,7 +341,7 @@ export default function PricingEntryCard(rawProps: Props) {
       <div className={cls("rounded-lg border border-[var(--surface-edge)] surface-inset p-3", props.className)}>
               <div className="flex cursor-pointer select-none items-center gap-2"
                 onClick={() => collapsed.value = !collapsed.value}>
-                <Icon className="flex-shrink-0 text-gray-400 transition-transform duration-200"
+                <Icon className="shrink-0 text-gray-400 transition-transform duration-200"
                   name={collapsed.value ? 'chevronRight' : 'chevronDown'}
                   size="sm"
                   strokeWidth={2} />
@@ -351,9 +351,9 @@ export default function PricingEntryCard(rawProps: Props) {
                       {props.entry.models.length > 3 ? <span className="whitespace-nowrap text-xs surface-muted">{" +"}{props.entry.models.length - 3}</span> : null}
                       {props.entry.models.length === 0 ? <span className="text-xs italic surface-muted">{t('admin.channels.form.noModels')}</span> : null}
                     </div>
-                    <span className="flex-shrink-0 rounded-md bg-primary-100/[0.15] px-2 py-0.5 text-xs font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">{billingModeLabel.value}</span>
+                    <span className="shrink-0 rounded-md bg-primary-100/[0.15] px-2 py-0.5 text-xs font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">{billingModeLabel.value}</span>
                   </div> : <div className="flex-1 text-xs font-medium surface-muted">{t('admin.channels.form.pricingEntry')}</div>}
-                <button className="flex-shrink-0 rounded p-1 hover:text-red-500 surface-control surface-muted"
+                <button className="shrink-0 rounded p-1 hover:text-red-500 surface-control surface-muted"
                   type="button"
                   onClick={($event: any) => { $event.stopPropagation(); emit('remove') }}><Icon name="trash" size="sm" /></button>
               </div>

@@ -94,7 +94,7 @@ export function HelpTooltip({ content, trigger = 'hover', widthClass = 'w-64', t
   useEffect(() => clearDescription, [clearDescription])
 
   return <div ref={triggerRef} title=""
-    className="help-tooltip-trigger group relative ml-1 inline-flex items-center rounded-full align-middle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50"
+    className="help-tooltip-trigger group relative ml-1 inline-flex items-center rounded-full align-middle focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500/50"
     tabIndex={interactive ? undefined : 0} role={!interactive ? 'button' : undefined} aria-label={!interactive ? t('common.info') : undefined}
     aria-expanded={!interactive ? show : undefined}
     onMouseEnter={() => { if (trigger === 'hover') open() }}

@@ -23,7 +23,7 @@ export default function ExportProgressDialog({ show, progress, current, total, e
     footer={<button
       type="button"
       onClick={onCancel}
-      className="rounded-lg border border-[var(--surface-edge)] px-4 py-2 text-sm font-medium hover:surface-hover focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-dark-800 surface-control surface-muted"
+      className="rounded-lg border border-[var(--surface-edge)] px-4 py-2 text-sm font-medium hover:surface-hover focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-dark-800 surface-control surface-muted"
     >
       {t('usage.cancelExport')}
     </button>}

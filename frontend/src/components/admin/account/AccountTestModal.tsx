@@ -722,7 +722,7 @@ export default function AccountTestModal(props: Props) {
               <div className="space-y-4">
                 {props.account ? <div className="surface-subcard flex items-center justify-between p-3">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-primary-500 to-primary-600"><Icon className="text-white" name="play" size="md" strokeWidth={2} /></div>
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-linear-to-br from-primary-500 to-primary-600"><Icon className="text-white" name="play" size="md" strokeWidth={2} /></div>
                       <div>
                         <div className="font-semibold text-gray-900 dark:text-gray-100">{props.account.name}</div>
                         <div className="flex items-center gap-1.5 text-xs surface-muted">

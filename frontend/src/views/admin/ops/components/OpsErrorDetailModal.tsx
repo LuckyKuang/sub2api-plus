@@ -341,9 +341,9 @@ export default function OpsErrorDetailModal(props: Props) {
                               </div> : null}
                             <div className="divide-y divide-[var(--surface-edge)]">
                               {vFor(group.headers, (header) => (<div className="flex items-center gap-3 px-4 py-2" key={header.name}>
-                                  <span className="w-2/5 min-w-0 flex-shrink-0 break-all font-mono text-xs surface-muted sm:w-1/3">{header.name}</span>
+                                  <span className="w-2/5 min-w-0 shrink-0 break-all font-mono text-xs surface-muted sm:w-1/3">{header.name}</span>
                                   <span className="min-w-0 flex-1 break-all font-mono text-sm font-medium text-gray-900 dark:text-white">{header.value}</span>
-                                  <button className="flex-shrink-0 rounded-md px-2 py-1 text-[10px] font-bold text-primary-700 transition-colors hover:bg-primary-50 dark:text-primary-200 dark:hover:surface-hover"
+                                  <button className="shrink-0 rounded-md px-2 py-1 text-[10px] font-bold text-primary-700 transition-colors hover:bg-primary-50 dark:text-primary-200 dark:hover:surface-hover"
                                     type="button"
                                     onClick={() => copyReportedHeader(header.name, header.value)}>{t('admin.ops.errorDetail.reportedHeaders.copy')}</button>
                                 </div>))}

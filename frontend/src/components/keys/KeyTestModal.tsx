@@ -397,7 +397,7 @@ export default function KeyTestModal(rawProps: Props) {
                   {blockedReason.value ? <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50/[0.15] px-3 py-2 text-sm text-amber-800 dark:border-amber-600 dark:bg-amber-950/30 dark:text-amber-200"
                       role="alert"
                       data-testid="key-test-blocked">
-                      <Icon className="mt-0.5 flex-shrink-0" name="exclamationCircle" size="sm" />
+                      <Icon className="mt-0.5 shrink-0" name="exclamationCircle" size="sm" />
                       <p>{blockedText.value}</p>
                     </div> : <Fragment>{loading.value ? <div className="flex items-center gap-2 text-sm surface-muted" data-testid="key-test-loading">
                           <Icon className="animate-spin" name="refresh" size="sm" />
@@ -434,7 +434,7 @@ export default function KeyTestModal(rawProps: Props) {
                               role="status"
                               data-testid="key-test-result">
                               <div className="flex items-center gap-2">
-                                <Icon className="flex-shrink-0" name={result.value.status === 'success' ? 'checkCircle' : 'xCircle'} size="sm" />
+                                <Icon className="shrink-0" name={result.value.status === 'success' ? 'checkCircle' : 'xCircle'} size="sm" />
                                 <p className="font-medium">
                                   {result.value.status === 'success' ? t('keys.testModal.passed') : t('keys.testModal.failed')}
                                 </p>

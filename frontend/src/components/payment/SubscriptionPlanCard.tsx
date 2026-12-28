@@ -123,7 +123,7 @@ export function SubscriptionPlanCard({ plan, activeSubscriptions, catalog, onSel
             <div className={cx('console-data-mark absolute inset-y-0 left-0 rounded-full transition-all duration-300', bar.barClass)} style={{ width: bar.width }} />
           </div>
         </div>)}
-        {limitBars.length === 0 && <div className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-emerald-50 to-teal-50 px-2 py-1 dark:from-emerald-900/20 dark:to-teal-900/20">
+        {limitBars.length === 0 && <div className="flex items-center gap-2 rounded-lg bg-linear-to-r from-emerald-50 to-teal-50 px-2 py-1 dark:from-emerald-900/20 dark:to-teal-900/20">
           <span className="text-base text-emerald-600 dark:text-emerald-400">∞</span>
           <span className="font-medium text-emerald-700 dark:text-emerald-300">{t('payment.planCard.unlimited')}</span>
         </div>}
@@ -140,7 +140,7 @@ export function SubscriptionPlanCard({ plan, activeSubscriptions, catalog, onSel
       {/* Features list (compact) */}
       {plan.features?.length > 0 && <div className="mb-2.5 space-y-1">
         {plan.features.map(feature => <div key={feature} className="flex items-start gap-1.5">
-          <svg className={cx('mt-0.5 h-3.5 w-3.5 flex-shrink-0', platformIconClass(platform))} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+          <svg className={cx('mt-0.5 h-3.5 w-3.5 shrink-0', platformIconClass(platform))} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
             <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
           </svg>
           <span className="text-xs surface-muted">{feature}</span>

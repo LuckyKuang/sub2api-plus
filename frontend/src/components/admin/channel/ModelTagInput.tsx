@@ -85,7 +85,7 @@ export default function ModelTagInput(props: Props) {
                       type="button"
                       onClick={() => removeModel(idx)}><Icon name="x" size="xs" /></button>
                   </span>))}
-                <input className="flex-1 min-w-[120px] border-none bg-transparent text-sm outline-none placeholder:text-gray-400 dark:text-white"
+                <input className="flex-1 min-w-[120px] border-none bg-transparent text-sm outline-hidden placeholder:text-gray-400 dark:text-white"
                   type="text"
                   placeholder={props.models.length === 0 ? props.placeholder : ''}
                   onKeyDown={($event: any) => {

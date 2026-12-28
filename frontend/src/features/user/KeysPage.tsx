@@ -1762,7 +1762,7 @@ export default function KeysView() {
                         strokeWidth="2">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
                       </svg>
-                      <input className="w-full rounded-lg border border-[var(--surface-edge)] surface-inset py-1.5 pl-8 pr-3 text-sm text-gray-900 placeholder-gray-400 outline-none focus:border-primary-300 focus:ring-1 focus:ring-primary-300 dark:text-white dark:placeholder-gray-500 dark:focus:border-primary-600 dark:focus:ring-primary-600"
+                      <input className="w-full rounded-lg border border-[var(--surface-edge)] surface-inset py-1.5 pl-8 pr-3 text-sm text-gray-900 placeholder:text-gray-400 outline-hidden focus:border-primary-300 focus:ring-1 focus:ring-primary-300 dark:text-white dark:placeholder:text-gray-500 dark:focus:border-primary-600 dark:focus:ring-primary-600"
                         type="text"
                         placeholder={t('keys.searchGroup')}
                         onClick={($event: any) => { $event.stopPropagation() }}

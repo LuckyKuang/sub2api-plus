@@ -4612,7 +4612,7 @@ export default function SettingsView(props: any) {
                           <div className="space-y-4 p-6">
                             <div className="rounded-lg border border-amber-200 bg-amber-50/[0.15] p-4 dark:border-amber-800 dark:bg-amber-900/20">
                               <div className="flex items-start">
-                                <Icon className="mt-0.5 flex-shrink-0 text-amber-500" name="exclamationTriangle" size="md" />
+                                <Icon className="mt-0.5 shrink-0 text-amber-500" name="exclamationTriangle" size="md" />
                                 <p className="ml-3 text-sm text-amber-700 dark:text-amber-300">{t("admin.settings.adminApiKey.securityWarning")}</p>
                               </div>
                             </div>
@@ -4642,7 +4642,7 @@ export default function SettingsView(props: any) {
                                     <p className="text-sm font-medium text-green-700 dark:text-green-300">{t("admin.settings.adminApiKey.keyWarning")}</p>
                                     <div className="flex items-center gap-2">
                                       <code className="flex-1 select-all break-all rounded border border-green-300 surface-inset px-3 py-2 font-mono text-sm dark:border-green-700">{newAdminApiKey.value}</code>
-                                      <button className="btn btn-primary btn-sm flex-shrink-0" type="button" onClick={copyNewKey}>{t("admin.settings.adminApiKey.copyKey")}</button>
+                                      <button className="btn btn-primary btn-sm shrink-0" type="button" onClick={copyNewKey}>{t("admin.settings.adminApiKey.copyKey")}</button>
                                     </div>
                                     <p className="text-xs text-green-600 dark:text-green-400">{t("admin.settings.adminApiKey.usage")}</p>
                                   </div> : null}
@@ -5244,7 +5244,7 @@ export default function SettingsView(props: any) {
                                       onClick={() => removeRegistrationEmailSuffixWhitelistTag(suffix)}><Icon className="h-3.5 w-3.5" name="x" size="xs" strokeWidth={2} /></button>
                                   </span>))}
                                 <div className="flex min-w-[220px] flex-1 items-center gap-1 rounded border border-transparent px-2 py-1 focus-within:border-primary-300 dark:focus-within:border-primary-700">
-                                  <input className="w-full bg-transparent text-sm font-mono text-gray-900 outline-none placeholder:text-gray-400 dark:text-white dark:placeholder:text-gray-500"
+                                  <input className="w-full bg-transparent text-sm font-mono text-gray-900 outline-hidden placeholder:text-gray-400 dark:text-white dark:placeholder:text-gray-500"
                                     type="text"
                                     placeholder={t(
                                   'admin.settings.registration.emailSuffixWhitelistPlaceholder',
@@ -5433,7 +5433,7 @@ export default function SettingsView(props: any) {
                                         onClick={() => removeForwardedClientIpHeader(header)}><Icon className="h-3.5 w-3.5" name="x" size="xs" strokeWidth={2} /></button>
                                     </span>))}
                                   <div className="flex min-w-[220px] flex-1 items-center gap-1 rounded border border-transparent px-2 py-1 focus-within:border-primary-300 dark:focus-within:border-primary-700">
-                                    <input className="w-full bg-transparent text-sm font-mono text-gray-900 outline-none placeholder:text-gray-400 dark:text-white dark:placeholder:text-gray-500"
+                                    <input className="w-full bg-transparent text-sm font-mono text-gray-900 outline-hidden placeholder:text-gray-400 dark:text-white dark:placeholder:text-gray-500"
                                       id="forwarded-client-ip-headers"
                                       data-testid="forwarded-client-ip-headers-input"
                                       type="text"
@@ -5465,7 +5465,7 @@ export default function SettingsView(props: any) {
                               {t("common.loading")}
                             </div> : <Fragment><div className="rounded-lg border border-sky-200 bg-sky-50/[0.15] p-4 dark:border-sky-800 dark:bg-sky-900/20">
                                 <div className="flex items-start">
-                                  <Icon className="mt-0.5 flex-shrink-0 text-sky-500" name="infoCircle" size="md" />
+                                  <Icon className="mt-0.5 shrink-0 text-sky-500" name="infoCircle" size="md" />
                                   <p className="ml-3 text-sm text-sky-700 dark:text-sky-300">{t("admin.settings.panelRateLimit.proxySafeNote")}</p>
                                 </div>
                               </div><div className="flex items-center justify-between">
@@ -8161,7 +8161,7 @@ export default function SettingsView(props: any) {
                               {vFor(form.login_agreement_documents, (doc, index) => (<div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-4" key={doc.id || index}>
                                   <div className="mb-3 flex items-center justify-between gap-3">
                                     <div className="flex min-w-0 items-center gap-3">
-                                      <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md surface-inset surface-muted">
+                                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md surface-inset surface-muted">
                                         <Icon name={index === 1
                                       ? 'shield'
                                       : index === 2
@@ -8195,8 +8195,8 @@ export default function SettingsView(props: any) {
                                     <div>
                                       <label className="mb-1 block text-xs font-medium surface-muted">{localText("路由标识", "Route slug")}</label>
                                       <div className="flex overflow-hidden rounded-lg border border-[var(--surface-edge)] surface-inset focus-within:border-primary-500 focus-within:ring-1 focus-within:ring-primary-500">
-                                        <span className="inline-flex flex-shrink-0 items-center border-r border-[var(--surface-edge)] surface-inset px-3 text-sm surface-muted">{" /legal/ "}</span>
-                                        <input className="min-w-0 flex-1 border-0 bg-transparent px-3 py-2 text-sm text-gray-900 outline-none placeholder:text-gray-400 focus:ring-0 dark:text-white dark:placeholder:text-dark-500"
+                                        <span className="inline-flex shrink-0 items-center border-r border-[var(--surface-edge)] surface-inset px-3 text-sm surface-muted">{" /legal/ "}</span>
+                                        <input className="min-w-0 flex-1 border-0 bg-transparent px-3 py-2 text-sm text-gray-900 outline-hidden placeholder:text-gray-400 focus:ring-0 dark:text-white dark:placeholder:text-dark-500"
                                           type="text"
                                           placeholder="usage-policy"
                                           value={doc.id ?? ''}
@@ -9221,7 +9221,7 @@ export default function SettingsView(props: any) {
                       {!form.email_verify_enabled ? <div className="card workspace-shell">
                           <div className="p-6">
                             <div className="flex items-start gap-3">
-                              <Icon className="mt-0.5 flex-shrink-0 surface-muted" name="mail" size="md" />
+                              <Icon className="mt-0.5 shrink-0 surface-muted" name="mail" size="md" />
                               <div>
                                 <h3 className="font-medium text-gray-900 dark:text-white">{t("admin.settings.emailTabDisabledTitle")}</h3>
                                 <p className="mt-1 text-sm surface-muted">{t("admin.settings.emailTabDisabledHint")}</p>

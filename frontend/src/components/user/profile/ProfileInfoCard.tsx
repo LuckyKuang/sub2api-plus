@@ -220,7 +220,7 @@ export default function ProfileInfoCard2(rawProps: Props) {
               <section className="card workspace-shell overflow-hidden" data-testid="profile-overview-hero">
                 <div className="px-6 py-6 md:px-8">
                   <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-                    <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gradient-to-br from-primary-500 to-primary-600 text-2xl font-bold text-white shadow-sm">
+                    <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-linear-to-br from-primary-500 to-primary-600 text-2xl font-bold text-white shadow-sm">
                       {avatarUrl.value ? <img className="h-full w-full object-cover" src={avatarUrl.value} alt={displayName.value} /> : <span>{avatarInitial.value}</span>}
                     </div>
                     <div className="min-w-0 flex-1 space-y-5">

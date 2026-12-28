@@ -200,7 +200,7 @@ export default function RedeemPage() {
     {result && <div className="card workspace-fixed redeem-feedback border-emerald-200 bg-emerald-50/[0.15] dark:border-emerald-800/50 dark:bg-emerald-900/20">
       <div className="p-6">
         <div className="flex items-start gap-4">
-          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-emerald-100/[0.15] dark:bg-emerald-900/30">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-100/[0.15] dark:bg-emerald-900/30">
             <Icon name="checkCircle" size="md" className="text-emerald-600 dark:text-emerald-400" />
           </div>
           <div className="flex-1">
@@ -233,7 +233,7 @@ export default function RedeemPage() {
     {errorMessage && <div role="alert" className="card workspace-fixed redeem-feedback border-red-200 bg-red-50/[0.15] dark:border-red-800/50 dark:bg-red-900/20">
       <div className="p-6">
         <div className="flex items-start gap-4">
-          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-red-100/[0.15] dark:bg-red-900/30">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-red-100/[0.15] dark:bg-red-900/30">
             <Icon name="exclamationCircle" size="md" className="text-red-600 dark:text-red-400" />
           </div>
           <div className="flex-1">

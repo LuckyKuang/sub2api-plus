@@ -1,3 +1,4 @@
+@reference "../../style.css";
 .settings-tabs-shell {
   @apply relative z-20 border p-2;
   border-radius: var(--surface-radius);
@@ -23,7 +24,7 @@
 }
 
 .settings-tab {
-  @apply relative isolate flex h-11 min-h-11 min-w-[6.75rem] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-transparent px-3 text-sm font-medium outline-none transition-colors duration-200 ease-out;
+  @apply relative isolate flex h-11 min-h-11 min-w-[6.75rem] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-transparent px-3 text-sm font-medium outline-hidden transition-colors duration-200 ease-out;
   color: var(--surface-muted);
 }
 

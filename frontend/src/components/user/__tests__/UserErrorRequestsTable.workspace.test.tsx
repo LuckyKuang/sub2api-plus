@@ -50,7 +50,7 @@ describe('user error table workspace', () => {
     expect(content.contains(scroll)).toBe(true)
     expect(content.contains(pager)).toBe(true)
     expect(scroll.contains(pager)).toBe(false)
-    expect(pager.parentElement).toHaveClass('flex-shrink-0')
+    expect(pager.parentElement).toHaveClass('shrink-0')
     expect(pager.parentElement).toHaveClass('workspace-fixed')
 
     fireEvent.click(screen.getByRole('button', { name: 'Open error' }))

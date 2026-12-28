@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 // Requirement: every rounded element in the console takes one step of the
@@ -43,22 +43,22 @@ function isSquare(tokens: string[]): boolean {
 }
 
 describe('radius ladder', () => {
-  it('maps every Tailwind rounded utility onto a ladder token', async () => {
-    const configUrl = pathToFileURL(resolve(sourceRoot, '../tailwind.config.js')).href
-    const tailwindConfig = (await import(/* @vite-ignore */ configUrl)).default as {
-      theme: { borderRadius: Record<string, string>; extend: Record<string, unknown> }
+  it('maps every Tailwind rounded utility onto a ladder token', () => {
+    const theme = readFileSync(resolve(sourceRoot, 'style.css'), 'utf8')
+    const radii: Record<string, string> = {}
+    for (const match of theme.matchAll(/--radius(?:-([a-z0-9]+))?:\s*([^;]+);/g)) {
+      radii[match[1] ?? 'DEFAULT'] = match[2]!.trim()
     }
-    expect(tailwindConfig.theme.borderRadius).toEqual({
+    expect(radii).toEqual({
       none: '0px',
-      sm: 'var(--surface-radius-xs)',
       DEFAULT: 'var(--surface-radius-xs)',
+      sm: 'var(--surface-radius-xs)',
       md: 'var(--surface-radius-tag)',
       lg: 'var(--surface-radius-control)',
       xl: 'var(--surface-radius-card)',
       '2xl': 'var(--surface-radius)',
       full: '9999px',
     })
-    expect(tailwindConfig.theme.extend).not.toHaveProperty('borderRadius')
   })
 
   it('never puts text in a capsule', () => {

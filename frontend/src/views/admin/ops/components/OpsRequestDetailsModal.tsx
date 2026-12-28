@@ -211,7 +211,7 @@ export default function OpsRequestDetailsModal(props: Props) {
     <>
       <BaseDialog open={props.modelValue} title={props.preset.title || t('admin.ops.requestDetails.title')} width="full" onClose={close}>
               <div className="flex h-full min-h-0 flex-col">
-                  <div className="mb-4 flex flex-shrink-0 items-center justify-between">
+                  <div className="mb-4 flex shrink-0 items-center justify-between">
                     <div className="text-xs surface-muted">{t('admin.ops.requestDetails.rangeLabel', { range: rangeLabel.value })}</div>
                     <button className="btn btn-secondary btn-sm" type="button" onClick={fetchData}>{t('common.refresh')}</button>
                   </div>

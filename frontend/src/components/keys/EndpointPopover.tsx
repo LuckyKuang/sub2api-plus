@@ -90,7 +90,7 @@ export default function EndpointPopover(props: Props) {
                           {tooltipHint(item.endpoint)}
                         </p>
                       </div>
-                      <code className="min-w-0 cursor-pointer truncate font-mono decoration-gray-400 decoration-dashed underline-offset-2 hover:text-primary-600 hover:underline focus:text-primary-600 focus:underline focus:outline-none dark:decoration-gray-500 dark:hover:text-primary-400 dark:focus:text-primary-400 surface-muted"
+                      <code className="min-w-0 cursor-pointer truncate font-mono decoration-gray-400 decoration-dashed underline-offset-2 hover:text-primary-600 hover:underline focus:text-primary-600 focus:underline focus:outline-hidden dark:decoration-gray-500 dark:hover:text-primary-400 dark:focus:text-primary-400 surface-muted"
                         role="button"
                         tabIndex={0}
                         onClick={() => copy(item.endpoint)}

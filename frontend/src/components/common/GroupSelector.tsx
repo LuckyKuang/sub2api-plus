@@ -56,7 +56,7 @@ export function GroupSelector({ value, groups, onChange, platform, mixedScheduli
     {isSearchable && <div className="flex items-center gap-2 rounded-t-lg border border-b-0 border-[var(--surface-edge)] surface-inset px-3 py-2">
       <Icon name="search" size="sm" className="shrink-0 text-gray-400" />
       <input value={searchText} onChange={event => setSearchText(event.target.value)} type="text" placeholder={t('common.searchPlaceholder')}
-        className="flex-1 bg-transparent text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none dark:text-gray-100 dark:placeholder:text-dark-400" />
+        className="flex-1 bg-transparent text-sm text-gray-900 placeholder:text-gray-400 focus:outline-hidden dark:text-gray-100 dark:placeholder:text-dark-400" />
     </div>}
     <div className={cx('grid max-h-32 grid-cols-2 gap-1 overflow-y-auto p-2',
       isSearchable ? 'rounded-b-lg border border-t-0 border-[var(--surface-edge)] surface-inset' : 'rounded-lg border border-[var(--surface-edge)] surface-inset')}>

@@ -133,24 +133,24 @@ const ACCENT_DEFAULT = '#14b8a6' // primary-500 (teal)
 
 // ── Accent bar (gradient) ───────────────────────────────────────────
 const ACCENT_BAR: Record<Platform, string> = {
-  anthropic: 'bg-gradient-to-r from-orange-400 to-orange-500',
-  openai: 'bg-gradient-to-r from-emerald-400 to-emerald-500',
-  antigravity: 'bg-gradient-to-r from-purple-400 to-purple-500',
-  gemini: 'bg-gradient-to-r from-blue-400 to-blue-500',
-  grok: 'bg-gradient-to-r from-zinc-700 to-zinc-900',
-  kimi: 'bg-gradient-to-r from-pink-400 to-pink-500',
-  zhipu: 'bg-gradient-to-r from-indigo-400 to-indigo-500',
-  deepseek: 'bg-gradient-to-r from-teal-400 to-teal-500',
-  minimax: 'bg-gradient-to-r from-rose-400 to-rose-500',
-  stepfun: 'bg-gradient-to-r from-cyan-400 to-cyan-500',
-  opencode_go: 'bg-gradient-to-r from-amber-400 to-amber-500',
-  typesafe: 'bg-gradient-to-r from-sky-400 to-sky-500',
-  command_code: 'bg-gradient-to-r from-neutral-400 to-neutral-500',
-  cline: 'bg-gradient-to-r from-violet-400 to-violet-500',
-  ollama_cloud: 'bg-gradient-to-r from-stone-400 to-stone-500',
-  composite: 'bg-gradient-to-r from-slate-500 to-cyan-500',
+  anthropic: 'bg-linear-to-r from-orange-400 to-orange-500',
+  openai: 'bg-linear-to-r from-emerald-400 to-emerald-500',
+  antigravity: 'bg-linear-to-r from-purple-400 to-purple-500',
+  gemini: 'bg-linear-to-r from-blue-400 to-blue-500',
+  grok: 'bg-linear-to-r from-zinc-700 to-zinc-900',
+  kimi: 'bg-linear-to-r from-pink-400 to-pink-500',
+  zhipu: 'bg-linear-to-r from-indigo-400 to-indigo-500',
+  deepseek: 'bg-linear-to-r from-teal-400 to-teal-500',
+  minimax: 'bg-linear-to-r from-rose-400 to-rose-500',
+  stepfun: 'bg-linear-to-r from-cyan-400 to-cyan-500',
+  opencode_go: 'bg-linear-to-r from-amber-400 to-amber-500',
+  typesafe: 'bg-linear-to-r from-sky-400 to-sky-500',
+  command_code: 'bg-linear-to-r from-neutral-400 to-neutral-500',
+  cline: 'bg-linear-to-r from-violet-400 to-violet-500',
+  ollama_cloud: 'bg-linear-to-r from-stone-400 to-stone-500',
+  composite: 'bg-linear-to-r from-slate-500 to-cyan-500',
 }
-const ACCENT_BAR_DEFAULT = 'bg-gradient-to-r from-primary-400 to-primary-500'
+const ACCENT_BAR_DEFAULT = 'bg-linear-to-r from-primary-400 to-primary-500'
 
 // ── Text (price, icon) ─────────────────────────────────────────────
 const TEXT: Record<Platform, string> = {

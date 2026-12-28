@@ -1279,7 +1279,7 @@ export default function UsersView() {
                                 {vFor(getUserGroups(row).exclusive, (g) => (<div className="flex cursor-pointer items-center gap-2 rounded-[var(--surface-radius-item)] px-3 py-2 transition-colors hover:bg-primary-50/25 hover:text-primary-600 dark:hover:bg-primary-900/30 dark:hover:text-primary-400 surface-muted"
                                     onClick={($event: any) => { $event.stopPropagation(); openGroupReplace(row, g) }}
                                     key={g.id}>
-                                    <Icon className="h-3.5 w-3.5 flex-shrink-0 opacity-50" name="swap" size="xs" />
+                                    <Icon className="h-3.5 w-3.5 shrink-0 opacity-50" name="swap" size="xs" />
                                     <span className="flex-1">{g.name}</span>
                                   </div>))}
                               </div> : null}

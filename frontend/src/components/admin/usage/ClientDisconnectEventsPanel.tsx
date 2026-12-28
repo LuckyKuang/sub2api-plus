@@ -642,7 +642,7 @@ export default function ClientDisconnectEventsPanel({ workspace = false, filters
   </div>
 
   return <div
-    className={`min-w-0 w-full${workspace ? ' workspace-body !gap-0 disconnect-workspace' : ''}`}
+    className={`min-w-0 w-full${workspace ? ' workspace-body gap-0! disconnect-workspace' : ''}`}
     data-testid="client-disconnect-events-panel"
   >
     {filtersTarget ? createPortal(filtersContent, filtersTarget) : filtersContent}

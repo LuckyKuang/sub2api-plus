@@ -120,17 +120,17 @@ export function SubscriptionProgressMini({ inline = false }: { inline?: boolean 
           </div>
           <div className="space-y-1.5">
             {isUnlimited(subscription)
-              ? <div className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-emerald-50 to-teal-50 px-2.5 py-1.5 dark:from-emerald-900/20 dark:to-teal-900/20">
+              ? <div className="flex items-center gap-2 rounded-lg bg-linear-to-r from-emerald-50 to-teal-50 px-2.5 py-1.5 dark:from-emerald-900/20 dark:to-teal-900/20">
                 <span className="text-lg text-emerald-600 dark:text-emerald-400">∞</span>
                 <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">{t('subscriptionProgress.unlimited')}</span>
               </div>
               : rows.map(row => row.limit(subscription) ? <div key={row.key} className="flex items-center gap-2">
-                <span className="w-8 flex-shrink-0 text-[10px] surface-muted">{t(`subscriptionProgress.${row.key}`)}</span>
+                <span className="w-8 shrink-0 text-[10px] surface-muted">{t(`subscriptionProgress.${row.key}`)}</span>
                 <div className="h-1.5 min-w-0 flex-1 rounded-full bg-gray-200 dark:bg-dark-600">
                   <div className={'console-data-mark h-1.5 rounded-full transition-all ' + getProgressBarClass(row.used(subscription), row.limit(subscription))}
                     style={{ width: getProgressWidth(row.used(subscription), row.limit(subscription)) }}></div>
                 </div>
-                <span className="w-24 flex-shrink-0 text-right text-[10px] surface-muted">{formatUsage(row.used(subscription), row.limit(subscription))}</span>
+                <span className="w-24 shrink-0 text-right text-[10px] surface-muted">{formatUsage(row.used(subscription), row.limit(subscription))}</span>
               </div> : null)}
           </div>
         </div>)}

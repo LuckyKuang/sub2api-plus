@@ -50,7 +50,7 @@ export function AdminRefundDialog({ show, order, submitting = false, userBalance
     footer={<div className="flex justify-end gap-3">
       <button type="button" onClick={onCancel} className="btn btn-secondary">{t('common.cancel')}</button>
       <button type="submit" form="refund-form" disabled={submitting || form.amount <= 0 || (requireForce && !form.force)}
-        className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 disabled:opacity-50 dark:focus:ring-offset-dark-800">
+        className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 focus:outline-hidden focus:ring-2 focus:ring-red-500 focus:ring-offset-2 disabled:opacity-50 dark:focus:ring-offset-dark-800">
         {submitting ? t('common.processing') : t('payment.admin.confirmRefund')}
       </button>
     </div>}>

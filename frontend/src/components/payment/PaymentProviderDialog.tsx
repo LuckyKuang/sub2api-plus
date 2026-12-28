@@ -734,7 +734,7 @@ export default function PaymentProviderDialog(props: Props) {
                       {callbackPaths.value.notifyUrl ? <div>
                           <label className="input-label">{t('admin.settings.payment.field_notifyUrl')}{" "}<span className="text-red-500">*</span></label>
                           <div className="flex">
-                            <input className="input min-w-0 flex-1 !rounded-r-none !border-r-0"
+                            <input className="input min-w-0 flex-1 rounded-r-none! border-r-0!"
                               type="text"
                               placeholder={defaultBaseUrl}
                               value={notifyBaseUrl.value ?? ''}
@@ -745,7 +745,7 @@ export default function PaymentProviderDialog(props: Props) {
                       {callbackPaths.value.returnUrl ? <div>
                           <label className="input-label">{t('admin.settings.payment.field_returnUrl')}{" "}<span className="text-red-500">*</span></label>
                           <div className="flex">
-                            <input className="input min-w-0 flex-1 !rounded-r-none !border-r-0"
+                            <input className="input min-w-0 flex-1 rounded-r-none! border-r-0!"
                               type="text"
                               placeholder={defaultBaseUrl}
                               value={returnBaseUrl.value ?? ''}

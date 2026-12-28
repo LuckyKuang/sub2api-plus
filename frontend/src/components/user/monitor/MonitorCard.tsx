@@ -82,16 +82,16 @@ export default function MonitorCard(props: Props) {
               type="button"
               onClick={() => emit('click')}>
               <div className="flex items-start gap-3">
-                <span className={cls("w-9 h-9 rounded-lg ring-1 ring-black/5 dark:ring-white/10 grid place-items-center flex-shrink-0", [providerGradient(props.item.provider), providerTintClass.value])}><ProviderIcon provider={props.item.provider} size={20} /></span>
+                <span className={cls("w-9 h-9 rounded-lg ring-1 ring-black/5 dark:ring-white/10 grid place-items-center shrink-0", [providerGradient(props.item.provider), providerTintClass.value])}><ProviderIcon provider={props.item.provider} size={20} /></span>
                 <div className="flex-1 min-w-0">
                   <div className="text-base font-semibold truncate text-gray-900 dark:text-gray-100">{props.item.name}</div>
                   <div className="mt-0.5 flex items-center gap-1.5 min-w-0">
-                    <span className={cls("inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium flex-shrink-0", providerBadgeClass(props.item.provider))}>{providerLabel(props.item.provider)}</span>
+                    <span className={cls("inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium shrink-0", providerBadgeClass(props.item.provider))}>{providerLabel(props.item.provider)}</span>
                     <span className="font-mono text-xs truncate surface-muted">{formatMonitorModel(props.item.primary_model)}</span>
-                    {props.item.group_name ? <span className="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium surface-inset flex-shrink-0 surface-muted">{props.item.group_name}</span> : null}
+                    {props.item.group_name ? <span className="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium surface-inset shrink-0 surface-muted">{props.item.group_name}</span> : null}
                   </div>
                 </div>
-                <span className={cls("px-2.5 py-1 rounded-md text-xs font-semibold flex-shrink-0", statusBadgeClass(props.item.primary_status))}>{statusLabel(props.item.primary_status)}</span>
+                <span className={cls("px-2.5 py-1 rounded-md text-xs font-semibold shrink-0", statusBadgeClass(props.item.primary_status))}>{statusLabel(props.item.primary_status)}</span>
               </div>
               <p className="mt-3 text-xs surface-muted" title={t('monitorCommon.timingHint')}>
                 {t('monitorCommon.firstText')}

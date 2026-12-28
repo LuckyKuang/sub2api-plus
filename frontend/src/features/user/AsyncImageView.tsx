@@ -667,7 +667,7 @@ export default function AsyncImageView(rawProps: Props) {
                             onChange={(v: any) => { filters.until = v; applyFilters() }} />
                         </div>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2 xl:flex-shrink-0">
+                      <div className="flex flex-wrap items-center gap-2 xl:shrink-0">
                         <button className="btn btn-secondary h-[var(--control-height)]"
                           type="button"
                           disabled={loadingTasks.value}

@@ -160,7 +160,7 @@ export default function LegacyMonitorList() {
         <div className="filter-field"><Select value={provider} placeholder={t('admin.channelMonitor.allProviders')} options={providerOptions} onChange={value => { setProvider(String(value)); pagination.setPagination(1, pagination.pageSize) }} /></div>
         <div className="filter-field"><Select value={enabled} placeholder={t('admin.channelMonitor.enabledFilter')} options={enabledOptions} onChange={value => { setEnabled(String(value)); pagination.setPagination(1, pagination.pageSize) }} /></div>
       </div>
-      <div className="monitor-filter-actions flex w-full flex-shrink-0 flex-wrap items-center justify-end gap-3 lg:w-auto">
+      <div className="monitor-filter-actions flex w-full shrink-0 flex-wrap items-center justify-end gap-3 lg:w-auto">
         <button onClick={reload} disabled={monitors.isFetching} className="btn btn-secondary" title={t('common.refresh')}><Icon name="refresh" size="md" className={monitors.isFetching ? 'animate-spin' : ''} /></button>
         <button className="btn btn-secondary" title={t('admin.channelMonitor.template.manageButton')} onClick={() => setShowTemplateManager(true)}><Icon name="cog" size="md" className="mr-2" />{t('admin.channelMonitor.template.manageButton')}</button>
         <button className="btn btn-primary" onClick={() => { setEditing(null); setShowDialog(true) }}><Icon name="plus" size="md" className="mr-2" />{t('admin.channelMonitor.createButton')}</button>

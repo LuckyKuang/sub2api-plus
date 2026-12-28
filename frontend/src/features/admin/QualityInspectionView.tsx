@@ -850,8 +850,8 @@ export default function QualityInspectionView(props: any) {
                       title={previewItems.value.length > 1 ? copy.value.compareResult : copy.value.artifact}
                       width="full"
                       className={fullscreen.value
-                        ? '!fixed !inset-0 !z-[60] !h-[100dvh] !max-h-none !max-w-none !rounded-none'
-                        : '!max-w-full h-[96dvh] sm:!max-w-[min(86vw,1600px)] sm:h-[90dvh]'}
+                        ? 'fixed! inset-0! z-[60]! h-[100dvh]! max-h-none! max-w-none! rounded-none!'
+                        : 'max-w-full! h-[96dvh] sm:max-w-[min(86vw,1600px)]! sm:h-[90dvh]'}
                       headerActions={<button type="button" className="btn btn-secondary btn-sm" onClick={() => fullscreen.value = !fullscreen.value}>{fullscreen.value ? copy.value.exitFullscreen : copy.value.fullscreen}</button>}
                       onClose={closePreview}>
                       <div className={cls('quality-preview grid h-full min-h-0 gap-3 auto-rows-[minmax(15rem,1fr)]', previewItems.value.length > 1 && !focusedId.value ? 'md:grid-cols-2 max-md:auto-rows-[minmax(60dvh,1fr)]' : 'grid-cols-1')}>

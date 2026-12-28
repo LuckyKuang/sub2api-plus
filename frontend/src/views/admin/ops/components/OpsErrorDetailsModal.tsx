@@ -220,7 +220,7 @@ export default function OpsErrorDetailsModal(props: Props) {
     <>
       <BaseDialog open={props.show} title={modalTitle.value} width="full" onClose={close}>
               <div className="flex h-full min-h-0 flex-col">
-                <div className="mb-4 flex-shrink-0 border-b border-[var(--surface-edge)] pb-4">
+                <div className="mb-4 shrink-0 border-b border-[var(--surface-edge)] pb-4">
                   <div className="grid grid-cols-2 gap-2 md:grid-cols-8">
                     <div className="col-span-2 compact-select">
                       <div className="relative group">
@@ -267,7 +267,7 @@ export default function OpsErrorDetailsModal(props: Props) {
                   </div>
                 </div>
                 <div className="flex min-h-0 flex-1 flex-col">
-                  <div className="mb-2 flex-shrink-0 text-xs surface-muted">{t('admin.ops.errorDetails.total')}{" "}{total.value}</div>
+                  <div className="mb-2 shrink-0 text-xs surface-muted">{t('admin.ops.errorDetails.total')}{" "}{total.value}</div>
                   <OpsErrorLogTable className="min-h-0 flex-1"
                     summaryFirst
                     rows={rows.value}

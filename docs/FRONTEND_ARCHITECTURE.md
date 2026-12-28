@@ -76,7 +76,7 @@ the SPA shell.
 - `src/api`: Axios transport, DTOs, errors, cancellation and auth headers.
 - `src/features/<domain>`: pages, feature components, hooks and tests.
 - `src/components/common`: shared accessible controls and table primitives.
-- `src/styles`: migrated CSS variables, Tailwind layer and console tokens.
+- `src/styles`: migrated CSS variables, Tailwind v4 layer sources and console tokens.
 - `src/i18n`: dynamic English/Chinese resources and runtime helpers.
 
 Shared modules must not import pages. Query keys include user, assistance
@@ -94,11 +94,17 @@ active source inputs.
 
 ## Design system
 
-Reuse the existing token ladder and Tailwind 3 configuration. Semantic tokens,
-control heights, filter widths, surface opacity and radius roles remain owned by
-the migrated stylesheets. Overlays use a single focus stack with Escape ordering,
-focus restoration, scroll lock and `inert` handling. Tables use the shared record
-card presentation, numbered pagination and one overflow action menu.
+Reuse the existing token ladder and the CSS-first Tailwind v4 theme in
+`src/style.css` (`tailwind-base.css`, `tailwind-components.css` and
+`tailwind-utilities.css` preserve the v3 cascade order). The v3 sRGB palette,
+preflight defaults, radius/shadow ladder and `space-y-*` sibling spacing are
+pinned for equivalence; new component CSS that uses `@apply` outside the main
+entrypoint must declare `@reference "../style.css"` (or the matching relative
+path). Semantic tokens, control heights, filter widths, surface opacity and
+radius roles remain owned by the migrated stylesheets. Overlays use a single
+focus stack with Escape ordering, focus restoration, scroll lock and `inert`
+handling. Tables use the shared record card presentation, numbered pagination
+and one overflow action menu.
 
 ## Security boundaries
 

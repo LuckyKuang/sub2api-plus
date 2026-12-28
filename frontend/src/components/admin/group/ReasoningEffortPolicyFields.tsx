@@ -21,7 +21,7 @@ import {
 export interface ReasoningEffortPolicyFieldsHandle { validate: () => boolean; resetValidation: () => void }
 
 const asString = (value: string | number | boolean | null | undefined): string => value == null ? '' : String(value)
-const iconButtonClass = 'flex h-11 w-11 items-center justify-center self-end rounded-lg transition-colors hover:bg-red-50/25 hover:text-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/30 dark:hover:bg-red-900/20 dark:hover:text-red-400 surface-control surface-muted'
+const iconButtonClass = 'flex h-11 w-11 items-center justify-center self-end rounded-lg transition-colors hover:bg-red-50/25 hover:text-red-500 focus:outline-hidden focus:ring-2 focus:ring-red-500/30 dark:hover:bg-red-900/20 dark:hover:text-red-400 surface-control surface-muted'
 const gridClass = 'grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(0,1fr)_1.25rem_minmax(0,1fr)_2.75rem]'
 const errorClass = 'mt-1 text-xs text-red-600 dark:text-red-400'
 
@@ -91,7 +91,7 @@ export const ReasoningEffortPolicyFields = forwardRef<ReasoningEffortPolicyField
           <label className="input-label mb-0">{t('admin.groups.form.reasoningEffortMappings')}</label>
           <p className="input-hint mb-0">{t('admin.groups.form.reasoningEffortMappingsHint')}</p>
         </div>
-        <button type="button" className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-primary-600 transition-colors hover:bg-primary-50/25 hover:text-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500/30 dark:text-primary-400 dark:hover:bg-primary-900/20 dark:hover:text-primary-300 surface-control"
+        <button type="button" className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-primary-600 transition-colors hover:bg-primary-50/25 hover:text-primary-700 focus:outline-hidden focus:ring-2 focus:ring-primary-500/30 dark:text-primary-400 dark:hover:bg-primary-900/20 dark:hover:text-primary-300 surface-control"
           onClick={() => onMappingsChange([...mappings, createReasoningEffortMappingRow()])}>
           <Icon name="plus" size="sm" />{t('admin.groups.form.addReasoningEffortMapping')}
         </button>
@@ -133,7 +133,7 @@ export const ReasoningEffortPolicyFields = forwardRef<ReasoningEffortPolicyField
             <button type="button" className={iconButtonClass} title={t('admin.groups.form.removeReasoningEffortPair')} aria-label={t('admin.groups.form.removeReasoningEffortPair')}
               onClick={() => removePair(group.id, pair.id)}><Icon name="trash" size="sm" /></button>
           </div>)}
-          <button type="button" className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-primary-600 transition-colors hover:text-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500/30 dark:text-primary-400 dark:hover:text-primary-300 surface-control"
+          <button type="button" className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-primary-600 transition-colors hover:text-primary-700 focus:outline-hidden focus:ring-2 focus:ring-primary-500/30 dark:text-primary-400 dark:hover:text-primary-300 surface-control"
             onClick={() => onMappingsChange(mappings.map(item => item.id === group.id ? { ...item, pairs: [...item.pairs, createReasoningEffortMappingPair()] } : item))}>
             <Icon name="plus" size="sm" />{t('admin.groups.form.addReasoningEffortPair')}
           </button>

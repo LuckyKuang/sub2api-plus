@@ -179,18 +179,18 @@ export default function UserBalanceHistoryModal(props: Props) {
               {props.user ? <div className="space-y-4">
                   <div className="rounded-lg surface-inset p-4">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-primary-100/[0.15] dark:bg-primary-900/30">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-100/[0.15] dark:bg-primary-900/30">
                         <span className="text-lg font-medium text-primary-700 dark:text-primary-300">{props.user.email.charAt(0).toUpperCase()}</span>
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                           <p className="truncate font-medium text-gray-900 dark:text-white">{props.user.email}</p>
-                          {props.user.deleted_at ? <span className="flex-shrink-0 inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-rose-100/[0.15] text-rose-600 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/20 dark:text-rose-400 dark:ring-rose-500/30">{t('admin.usage.userDeletedBadge')}</span> : null}
-                          {props.user.username ? <span className="flex-shrink-0 rounded bg-primary-50/[0.15] px-1.5 py-0.5 text-xs text-primary-600 dark:bg-primary-900/20 dark:text-primary-400">{props.user.username}</span> : null}
+                          {props.user.deleted_at ? <span className="shrink-0 inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-rose-100/[0.15] text-rose-600 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/20 dark:text-rose-400 dark:ring-rose-500/30">{t('admin.usage.userDeletedBadge')}</span> : null}
+                          {props.user.username ? <span className="shrink-0 rounded bg-primary-50/[0.15] px-1.5 py-0.5 text-xs text-primary-600 dark:bg-primary-900/20 dark:text-primary-400">{props.user.username}</span> : null}
                         </div>
                         <p className="text-xs surface-muted">{t('admin.users.createdAt')}{": "}{formatDateTime(props.user.created_at)}</p>
                       </div>
-                      <div className="flex-shrink-0 text-right">
+                      <div className="shrink-0 text-right">
                         <p className="text-xs surface-muted">{t('admin.users.currentBalance')}</p>
                         <p className="text-xl font-bold text-gray-900 dark:text-white">{" $"}{props.user.balance?.toFixed(2) || '0.00'}</p>
                       </div>
@@ -199,7 +199,7 @@ export default function UserBalanceHistoryModal(props: Props) {
                       <p className="min-w-0 flex-1 truncate text-xs surface-muted" title={props.user.notes || ''}>
                         {props.user.notes ? <Fragment>{t('admin.users.notes')}{": "}{props.user.notes}</Fragment> : <Fragment>{" "}</Fragment>}
                       </p>
-                      <p className="ml-4 flex-shrink-0 text-xs surface-muted">
+                      <p className="ml-4 shrink-0 text-xs surface-muted">
                         {t('admin.users.totalRecharged')}
                         {": "}
                         <span className="font-semibold text-emerald-600 dark:text-emerald-400">${totalRecharged.value.toFixed(2)}</span>
@@ -236,7 +236,7 @@ export default function UserBalanceHistoryModal(props: Props) {
                           <div className="flex items-start justify-between">
                             <div className="flex items-start gap-3">
                               <div className={cls([
-                        'flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg',
+                        'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
                         getIconBg(item)
                       ])}><Icon className={cls(getIconColor(item))} name={getIconName(item)} size="sm" /></div>
                               <div>

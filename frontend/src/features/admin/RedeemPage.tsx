@@ -1163,7 +1163,7 @@ export default function RedeemPage() {
           readOnly
           value={generatedCodesText}
           style={{ height: textareaHeight }}
-          className="w-full resize-none rounded-lg border border-[var(--surface-edge)] surface-inset p-3 font-mono text-sm text-gray-800 focus:outline-none dark:text-gray-200"
+          className="w-full resize-none rounded-lg border border-[var(--surface-edge)] surface-inset p-3 font-mono text-sm text-gray-800 focus:outline-hidden dark:text-gray-200"
         />
       </div>
     </Dialog>

@@ -3544,7 +3544,7 @@ export default function GroupsView() {
                           </div>
                           <div className="border-t border-[var(--surface-edge)] px-3 py-2">
                             <div className="flex items-center gap-2">
-                              <input className="min-w-0 flex-1 rounded border border-[var(--surface-edge)] surface-inset px-2 py-1.5 text-sm focus:border-primary-500 focus:outline-none surface-muted"
+                              <input className="min-w-0 flex-1 rounded border border-[var(--surface-edge)] surface-inset px-2 py-1.5 text-sm focus:border-primary-500 focus:outline-hidden surface-muted"
                                 type="text"
                                 placeholder={t('admin.groups.modelAllowlist.customPlaceholder')}
                                 aria-label={t('admin.groups.modelAllowlist.customPlaceholder')}
@@ -4571,7 +4571,7 @@ export default function GroupsView() {
                             </div>
                             <div className="border-t border-[var(--surface-edge)] px-3 py-2">
                               <div className="flex items-center gap-2">
-                                <input className="min-w-0 flex-1 rounded border border-[var(--surface-edge)] surface-inset px-2 py-1.5 text-sm focus:border-primary-500 focus:outline-none surface-muted"
+                                <input className="min-w-0 flex-1 rounded border border-[var(--surface-edge)] surface-inset px-2 py-1.5 text-sm focus:border-primary-500 focus:outline-hidden surface-muted"
                                   type="text"
                                   placeholder={t('admin.groups.modelAllowlist.customPlaceholder')}
                                 aria-label={t('admin.groups.modelAllowlist.customPlaceholder')}

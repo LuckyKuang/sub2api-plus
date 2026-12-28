@@ -1943,7 +1943,7 @@ API 调用规范：
                             onChange={v => { filters.downloaded = String(v); applyFilters() }} />
                         </div>
                       </div>
-                      <div className="flex flex-wrap items-center justify-start gap-2 sm:justify-end 2xl:flex-shrink-0">
+                      <div className="flex flex-wrap items-center justify-start gap-2 sm:justify-end 2xl:shrink-0">
                         <button className="btn btn-secondary" type="button" disabled={loadingJobs.value} onClick={resetFilters}>{t('common.reset')}</button>
                         <button className="btn btn-secondary"
                           type="button"
@@ -2001,19 +2001,19 @@ API 调用规范：
                         checked={selectedJobIds.value.has(row.id)}
                         onChange={($event: any) => toggleJobSelection(row.id, ($event.target as HTMLInputElement).checked)}
                         onClick={($event: any) => { $event.stopPropagation() }} /></Fragment>), "cell-id": ({ row }: any) => (<Fragment><div className={cls("flex w-full min-w-0 max-w-[220px] items-start gap-1", row.is_child ? 'pl-6' : '')}>
-                        {row.child_count > 0 && !row.is_child ? <button className="mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md transition-colors hover:surface-hover hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 dark:hover:text-white surface-muted"
+                        {row.child_count > 0 && !row.is_child ? <button className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors hover:surface-hover hover:text-gray-900 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500/30 dark:hover:text-white surface-muted"
                             type="button"
                             title={expandedParentIds.value.has(row.id) ? t('batchImage.list.collapseChildren') : t('batchImage.list.expandChildren', { n: row.child_count })}
                             onClick={($event: any) => { $event.stopPropagation(); toggleChildRows(row.id) }}>
                             <Icon name={expandedParentIds.value.has(row.id) ? 'chevronDown' : 'chevronRight'} size="xs" />
-                          </button> : <span className="w-6 flex-shrink-0"></span>}
-                        <button className="min-w-0 flex-1 rounded-lg py-1 text-left transition-colors hover:surface-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30"
+                          </button> : <span className="w-6 shrink-0"></span>}
+                        <button className="min-w-0 flex-1 rounded-lg py-1 text-left transition-colors hover:surface-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500/30"
                           type="button"
                           onClick={() => selectJob(row.id)}>
                           <span className={cls("flex min-w-0 items-center gap-2 text-sm font-medium", row.task_name ? 'text-gray-900 dark:text-white' : 'surface-muted')}>
                             <span className="min-w-0 truncate">{row.task_name || defaultTaskName(row.created_at)}</span>
-                            {row.child_count > 0 && !row.is_child ? <span className="flex-shrink-0 rounded-md surface-inset px-2 py-0.5 text-xs font-normal surface-muted">{t('batchImage.list.childCount', { n: row.child_count })}</span> : null}
-                            {row.is_child ? <span className="flex-shrink-0 rounded-md bg-amber-50/[0.15] px-2 py-0.5 text-xs font-normal text-amber-700 dark:bg-amber-900/20 dark:text-amber-300">{t('batchImage.list.childBadge')}</span> : null}
+                            {row.child_count > 0 && !row.is_child ? <span className="shrink-0 rounded-md surface-inset px-2 py-0.5 text-xs font-normal surface-muted">{t('batchImage.list.childCount', { n: row.child_count })}</span> : null}
+                            {row.is_child ? <span className="shrink-0 rounded-md bg-amber-50/[0.15] px-2 py-0.5 text-xs font-normal text-amber-700 dark:bg-amber-900/20 dark:text-amber-300">{t('batchImage.list.childBadge')}</span> : null}
                           </span>
                           <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs surface-muted"><span>{formatDate(row.created_at)}</span></span>
                         </button>
@@ -2092,7 +2092,7 @@ API 调用规范：
                     style={sty(promptPopover.style)}>
                     <div className="mb-2 flex items-center justify-between gap-3">
                       <span className="text-xs font-medium surface-muted">{t('batchImage.promptPopover.title')}</span>
-                      <button className="rounded-md px-2 py-1 text-xs font-medium text-primary-600 transition-colors hover:bg-primary-50/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 dark:text-primary-300 dark:hover:bg-primary-900/20"
+                      <button className="rounded-md px-2 py-1 text-xs font-medium text-primary-600 transition-colors hover:bg-primary-50/25 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500/30 dark:text-primary-300 dark:hover:bg-primary-900/20"
                         type="button"
                         onClick={copyPromptPopover}>{t('common.copy')}</button>
                     </div>
@@ -2198,7 +2198,7 @@ API 调用规范：
                                     title={item.custom_id}>{item.custom_id}</span>
                                 </td>
                                 <td className={cls("px-3 py-2.5 text-left", isRecoveredOriginalFailure(item) ? 'surface-muted' : 'surface-muted')}>
-                                  <div className="batch-prompt-trigger cursor-default truncate rounded px-1 text-sm leading-6 focus:outline-none"
+                                  <div className="batch-prompt-trigger cursor-default truncate rounded px-1 text-sm leading-6 focus:outline-hidden"
                                     tabIndex={0}
                                     onPointerEnter={($event: any) => schedulePromptPopoverOpen($event, item.prompt_preview || '-')}
                                     onPointerLeave={schedulePromptPopoverClose}
@@ -2332,7 +2332,7 @@ API 调用规范：
                       <span className="text-xs surface-muted">{t('batchImage.create.promptAdded', { count: promptRows.value.length })}</span>
                     </div>
                     <div className="surface-subcard p-3">
-                      <textarea className="h-[76px] w-full resize-y rounded-lg border border-[var(--surface-edge)] surface-inset px-3 py-2 text-sm leading-5 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:text-gray-100 dark:focus:ring-primary-900/40"
+                      <textarea className="h-[76px] w-full resize-y rounded-lg border border-[var(--surface-edge)] surface-inset px-3 py-2 text-sm leading-5 outline-hidden focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:text-gray-100 dark:focus:ring-primary-900/40"
                         rows={3}
                         placeholder={t('batchImage.create.promptPlaceholder')}
                         value={promptDraft.value ?? ''}
@@ -2384,13 +2384,13 @@ API 调用规范：
                     </div>
                     {promptRows.value.length ? <div className="overflow-hidden rounded-lg border border-[var(--surface-edge)]">
                         {vFor(promptRows.value, (row, index) => (<div className="flex items-center gap-3 border-b border-[var(--surface-edge)] px-3 py-2 last:border-b-0" key={row.localId}>
-                            <span className="w-20 flex-shrink-0 font-mono text-xs surface-muted">{row.custom_id}</span>
+                            <span className="w-20 shrink-0 font-mono text-xs surface-muted">{row.custom_id}</span>
                             <p className="min-w-0 flex-1 truncate text-sm text-gray-800 dark:text-gray-100">{row.prompt}</p>
-                            {row.output_count > 1 ? <span className="flex-shrink-0 text-xs surface-muted">{" x"}{row.output_count}</span> : null}
-                            {row.reference_images.length ? <span className="flex-shrink-0 text-xs surface-muted">
+                            {row.output_count > 1 ? <span className="shrink-0 text-xs surface-muted">{" x"}{row.output_count}</span> : null}
+                            {row.reference_images.length ? <span className="shrink-0 text-xs surface-muted">
                                 {t('batchImage.create.referenceCount', { n: row.reference_images.length })}
                               </span> : null}
-                            <button className="btn-ghost btn-icon flex-shrink-0 text-red-600 hover:bg-red-50/25 dark:text-red-400 dark:hover:bg-red-900/20"
+                            <button className="btn-ghost btn-icon shrink-0 text-red-600 hover:bg-red-50/25 dark:text-red-400 dark:hover:bg-red-900/20"
                               type="button"
                               title={t('common.delete')}
                               onClick={() => removePromptRow(index)}><Icon name="trash" size="sm" /></button>
@@ -2428,7 +2428,7 @@ API 调用规范：
                       <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('batchImage.guide.skillTitle')}</h3>
                       <p className="text-xs surface-muted">{t('batchImage.guide.skillDesc')}</p>
                     </div>
-                    <textarea className="min-h-[420px] w-full resize-y rounded-md border border-[var(--surface-edge)] surface-inset p-4 font-mono text-sm leading-6 text-gray-800 outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100 dark:text-gray-100 dark:focus:border-primary-500 dark:focus:ring-primary-900/40"
+                    <textarea className="min-h-[420px] w-full resize-y rounded-md border border-[var(--surface-edge)] surface-inset p-4 font-mono text-sm leading-6 text-gray-800 outline-hidden focus:border-primary-400 focus:ring-2 focus:ring-primary-100 dark:text-gray-100 dark:focus:border-primary-500 dark:focus:ring-primary-900/40"
                       value={agentInstruction.value}
                       readOnly></textarea>
                   </section>

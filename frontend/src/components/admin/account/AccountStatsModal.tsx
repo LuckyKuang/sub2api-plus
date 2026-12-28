@@ -284,9 +284,9 @@ export default function AccountStatsModal(props: Props) {
                     onClick={handleClose}>{t('common.close')}</button>
                 </div></Fragment>}>
               <div className="space-y-6">
-                {props.account ? <div className="flex items-center justify-between rounded-lg border border-primary-200 bg-gradient-to-r from-primary-50 to-primary-100 p-3 dark:border-primary-700/50 dark:from-primary-900/20 dark:to-primary-800/20">
+                {props.account ? <div className="flex items-center justify-between rounded-lg border border-primary-200 bg-linear-to-r from-primary-50 to-primary-100 p-3 dark:border-primary-700/50 dark:from-primary-900/20 dark:to-primary-800/20">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-primary-500 to-primary-600"><Icon className="text-white" name="chartBar" size="md" /></div>
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-linear-to-br from-primary-500 to-primary-600"><Icon className="text-white" name="chartBar" size="md" /></div>
                       <div>
                         <div className="font-semibold text-gray-900 dark:text-gray-100">{props.account.name}</div>
                         <div className="text-xs surface-muted">{t('admin.accounts.last30DaysUsage')}</div>
@@ -300,7 +300,7 @@ export default function AccountStatsModal(props: Props) {
                 ])}>{props.account.status}</span>
                   </div> : null}
                 {loading.value ? <div className="flex items-center justify-center py-12"><LoadingSpinner /></div> : stats.value ? <Fragment><div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                      <div className="card border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-4 dark:border-emerald-800/30 dark:from-emerald-900/10 dark:to-dark-700">
+                      <div className="card border-emerald-200 bg-linear-to-br from-emerald-50 to-white p-4 dark:border-emerald-800/30 dark:from-emerald-900/10 dark:to-dark-700">
                         <div className="mb-2 flex items-center justify-between">
                           <span className="text-xs font-medium surface-muted">{t('admin.accounts.stats.totalCost')}</span>
                           <div className="rounded-lg bg-emerald-100/[0.15] p-1.5 dark:bg-emerald-900/30"><Icon className="text-emerald-600 dark:text-emerald-400" name="dollar" size="sm" /></div>
@@ -322,7 +322,7 @@ export default function AccountStatsModal(props: Props) {
                           </span>
                         </p>
                       </div>
-                      <div className="card border-blue-200 bg-gradient-to-br from-blue-50 to-white p-4 dark:border-blue-800/30 dark:from-blue-900/10 dark:to-dark-700">
+                      <div className="card border-blue-200 bg-linear-to-br from-blue-50 to-white p-4 dark:border-blue-800/30 dark:from-blue-900/10 dark:to-dark-700">
                         <div className="mb-2 flex items-center justify-between">
                           <span className="text-xs font-medium surface-muted">{t('admin.accounts.stats.totalRequests')}</span>
                           <div className="rounded-lg bg-blue-100/[0.15] p-1.5 dark:bg-blue-900/30"><Icon className="text-blue-600 dark:text-blue-400" name="bolt" size="sm" /></div>
@@ -330,7 +330,7 @@ export default function AccountStatsModal(props: Props) {
                         <p className="text-2xl font-bold text-gray-900 dark:text-white">{formatNumber(stats.value.summary.total_requests)}</p>
                         <p className="mt-1 text-xs surface-muted">{t('admin.accounts.stats.totalCalls')}</p>
                       </div>
-                      <div className="card border-amber-200 bg-gradient-to-br from-amber-50 to-white p-4 dark:border-amber-800/30 dark:from-amber-900/10 dark:to-dark-700">
+                      <div className="card border-amber-200 bg-linear-to-br from-amber-50 to-white p-4 dark:border-amber-800/30 dark:from-amber-900/10 dark:to-dark-700">
                         <div className="mb-2 flex items-center justify-between">
                           <span className="text-xs font-medium surface-muted">{t('admin.accounts.stats.avgDailyCost')}</span>
                           <div className="rounded-lg bg-amber-100/[0.15] p-1.5 dark:bg-amber-900/30"><Icon className="text-amber-600 dark:text-amber-400" name="calculator" size="sm" /></div>
@@ -350,7 +350,7 @@ export default function AccountStatsModal(props: Props) {
                           </span>
                         </p>
                       </div>
-                      <div className="card border-purple-200 bg-gradient-to-br from-purple-50 to-white p-4 dark:border-purple-800/30 dark:from-purple-900/10 dark:to-dark-700">
+                      <div className="card border-purple-200 bg-linear-to-br from-purple-50 to-white p-4 dark:border-purple-800/30 dark:from-purple-900/10 dark:to-dark-700">
                         <div className="mb-2 flex items-center justify-between">
                           <span className="text-xs font-medium surface-muted">{t('admin.accounts.stats.avgDailyRequests')}</span>
                           <div className="rounded-lg bg-purple-100/[0.15] p-1.5 dark:bg-purple-900/30">

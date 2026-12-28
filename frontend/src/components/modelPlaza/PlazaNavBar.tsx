@@ -40,9 +40,9 @@ export default function PlazaNavBar(props: any) {
       <header className={cls("shell-surface sticky top-[var(--shell-inset-top)] z-30", props.className)}>
               <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:px-4">
                 <RouterLink className="flex min-w-0 items-center gap-2" to="/home">
-                  {settings.value ? <Fragment><span className="flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--surface-edge)] surface-inset p-1">
+                  {settings.value ? <Fragment><span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--surface-edge)] surface-inset p-1">
                         <img className="h-full w-full object-contain" src={siteLogo.value || '/logo.svg'} alt="Logo" />
-                      </span><span className="truncate text-[15px] font-semibold text-gray-950 dark:text-white">{siteName.value}</span></Fragment> : <Fragment><span className="h-8 w-8 flex-shrink-0 animate-pulse rounded-lg surface-inset" aria-hidden="true"></span><span className="h-4 w-24 animate-pulse rounded surface-inset" aria-hidden="true"></span></Fragment>}
+                      </span><span className="truncate text-[15px] font-semibold text-gray-950 dark:text-white">{siteName.value}</span></Fragment> : <Fragment><span className="h-8 w-8 shrink-0 animate-pulse rounded-lg surface-inset" aria-hidden="true"></span><span className="h-4 w-24 animate-pulse rounded surface-inset" aria-hidden="true"></span></Fragment>}
                 </RouterLink>
                 <div className="flex shrink-0 items-center gap-1.5">
                   <LocaleButton />

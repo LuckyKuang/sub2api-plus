@@ -1,3 +1,4 @@
+@reference "../../style.css";
 .select-trigger {
   @apply flex w-full items-center justify-between gap-2;
 }

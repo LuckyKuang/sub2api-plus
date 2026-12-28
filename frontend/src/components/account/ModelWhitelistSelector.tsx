@@ -318,7 +318,7 @@ export default function ModelWhitelistSelector(rawProps: Props) {
                             <ModelIcon model={model.value} size="18px" />
                             <span className="truncate text-gray-900 dark:text-white">{model.value}</span>
                           </button>
-                          <button className="mr-2 rounded p-1.5 opacity-70 transition-colors hover:surface-hover hover:text-primary-600 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 group-hover:opacity-100 dark:hover:bg-dark-500 dark:hover:text-primary-400 surface-control surface-muted"
+                          <button className="mr-2 rounded p-1.5 opacity-70 transition-colors hover:surface-hover hover:text-primary-600 focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500 group-hover:opacity-100 dark:hover:bg-dark-500 dark:hover:text-primary-400 surface-control surface-muted"
                             type="button"
                             data-testid="copy-model-id"
                             title={`${t('common.copy')} ${model.value}`}

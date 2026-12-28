@@ -294,7 +294,7 @@ describe('PricingEntryCard', () => {
     expect(container.querySelector('.collapsible-content')).not.toHaveClass('collapsible-content--collapsed')
     await click(container.querySelector('.cursor-pointer')!)
     expect(container.querySelector('.collapsible-content')).toHaveClass('collapsible-content--collapsed')
-    await click(container.querySelector('button.flex-shrink-0')!)
+    await click(container.querySelector('button.shrink-0')!)
     expect(remove).toHaveBeenCalledOnce()
     expect(container.querySelector('.collapsible-content')).toHaveClass('collapsible-content--collapsed')
   })

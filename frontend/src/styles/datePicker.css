@@ -1,3 +1,4 @@
+@reference "../style.css";
 .date-time-picker { position: relative; min-width: 0; }
 .date-time-picker.input { border: 0; background: transparent; display: flex; align-items: center; padding: 0; }
 .date-time-picker:focus-within { border-color: rgb(var(--console-accent-500, 20 184 166)); box-shadow: 0 0 0 2px rgb(var(--console-accent-500, 20 184 166) / 30%); }
@@ -44,7 +45,7 @@
   @apply border border-[var(--surface-edge)];
   color: var(--surface-muted);
   @apply transition-all duration-200;
-  @apply focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30;
+  @apply focus:border-primary-500 focus:outline-hidden focus:ring-2 focus:ring-primary-500/30;
   @apply hover:border-[var(--surface-edge)] dark:hover:border-dark-500;
   @apply cursor-pointer;
 }
@@ -138,7 +139,7 @@
   background-color: var(--surface-field);
   @apply border border-[var(--surface-edge)];
   @apply text-gray-900 dark:text-gray-100;
-  @apply focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30;
+  @apply focus:border-primary-500 focus:outline-hidden focus:ring-2 focus:ring-primary-500/30;
 }
 
 /* The range picker frames its inputs on the .date-time-picker root (as in Vue),

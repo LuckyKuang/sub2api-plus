@@ -1493,7 +1493,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                 <div className="space-y-4">
                   <div>
                     <label className="block text-sm font-medium mb-1 surface-muted">{t('admin.ops.customTimeRange.startTime')}</label>
-                    <DateTimePicker className="w-full rounded-lg border border-[var(--surface-edge)] surface-field px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:text-white"
+                    <DateTimePicker className="w-full rounded-lg border border-[var(--surface-edge)] surface-field px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500 dark:text-white"
                       aria-label={t('admin.ops.customTimeRange.startTime')}
                       type="datetime-local"
                       value={customStartTimeInput.value}
@@ -1501,7 +1501,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                   </div>
                   <div>
                     <label className="block text-sm font-medium mb-1 surface-muted">{t('admin.ops.customTimeRange.endTime')}</label>
-                    <DateTimePicker className="w-full rounded-lg border border-[var(--surface-edge)] surface-field px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:text-white"
+                    <DateTimePicker className="w-full rounded-lg border border-[var(--surface-edge)] surface-field px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500 dark:text-white"
                       aria-label={t('admin.ops.customTimeRange.endTime')}
                       type="datetime-local"
                       value={customEndTimeInput.value}

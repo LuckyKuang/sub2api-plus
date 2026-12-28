@@ -3656,7 +3656,7 @@ export default function EditAccountModal(rawProps: Props) {
                                             placeholder={t('admin.accounts.requestModel')}
                                             value={mapping.from ?? ''}
                                             onChange={($event: any) => { mapping.from = $event.target.value }} />
-                                          {props.account.platform === 'grok' ? <Icon className="w-4 shrink-0 text-gray-400" name="arrowRight" size="sm" aria-hidden="true" /> : <svg className="h-4 w-4 flex-shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                          {props.account.platform === 'grok' ? <Icon className="w-4 shrink-0 text-gray-400" name="arrowRight" size="sm" aria-hidden="true" /> : <svg className="h-4 w-4 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
                                             </svg>}
                                           <input className={cls(props.account.platform === 'grok' ? 'input min-w-0 w-full font-mono text-xs' : 'input flex-1')}
@@ -3984,7 +3984,7 @@ export default function EditAccountModal(rawProps: Props) {
                                         placeholder={t('admin.accounts.requestModel')}
                                         value={mapping.from ?? ''}
                                         onChange={($event: any) => { mapping.from = $event.target.value }} />
-                                      {props.account.platform === 'grok' ? <Icon className="w-4 shrink-0 text-gray-400" name="arrowRight" size="sm" aria-hidden="true" /> : <svg className="h-4 w-4 flex-shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                      {props.account.platform === 'grok' ? <Icon className="w-4 shrink-0 text-gray-400" name="arrowRight" size="sm" aria-hidden="true" /> : <svg className="h-4 w-4 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
                                         </svg>}
                                       <input className={cls(props.account.platform === 'grok' ? 'input min-w-0 w-full font-mono text-xs' : 'input flex-1')}
@@ -4147,7 +4147,7 @@ export default function EditAccountModal(rawProps: Props) {
                                       placeholder={t('admin.accounts.requestModel')}
                                       value={mapping.from ?? ''}
                                       onChange={($event: any) => { mapping.from = $event.target.value }} />
-                                    <svg className="h-4 w-4 flex-shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <svg className="h-4 w-4 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
                                     </svg>
                                     <input className="input flex-1"
@@ -4376,7 +4376,7 @@ export default function EditAccountModal(rawProps: Props) {
                                     placeholder={t('admin.accounts.requestModel')}
                                     value={mapping.from ?? ''}
                                     onChange={($event: any) => { mapping.from = $event.target.value }} />
-                                  <svg className="h-4 w-4 flex-shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                  <svg className="h-4 w-4 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
                                   </svg>
                                   <input className={cls([
@@ -4983,7 +4983,7 @@ export default function EditAccountModal(rawProps: Props) {
                           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('admin.accounts.openai.ignoreDefaultServiceTierDowngradeDesc')}</p>
                         </div>
                         <button className={cls([
-                    'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
+                    'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
                     'disabled:cursor-not-allowed disabled:opacity-50',
                     ignoreDefaultTierDowngrade.value ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
                   ])}
@@ -5018,7 +5018,7 @@ export default function EditAccountModal(rawProps: Props) {
                           <label className="input-label mb-0">{t('admin.accounts.openai.codexFingerprintMode')}</label>
                           <p className="mt-1 text-xs surface-muted">{t('admin.accounts.openai.codexFingerprintModeDesc')}</p>
                         </div>
-                        <div className="w-52 flex-shrink-0">
+                        <div className="w-52 shrink-0">
                           <Select data-testid="edit-codex-fingerprint-mode-select"
                             options={codexFingerprintModeOptions.value}
                             value={codexFingerprintMode.value}
@@ -5054,7 +5054,7 @@ export default function EditAccountModal(rawProps: Props) {
                           <label className="input-label mb-0">{t('admin.accounts.openai.planType')}</label>
                           <p className="mt-1 text-xs surface-muted">{t('admin.accounts.openai.planTypeDesc')}</p>
                         </div>
-                        <div className="w-44 flex-shrink-0">
+                        <div className="w-44 shrink-0">
                           <Select options={planTypeOptions.value} value={editPlanType.value} onChange={(v: any) => { editPlanType.value = v }} />
                         </div>
                       </div>

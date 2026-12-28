@@ -64,7 +64,7 @@ export default function AgreementSettings({ draft, edit }: SettingsEditorProps) 
             return <div key={index} className="rounded-lg border border-[var(--surface-edge)] surface-inset p-4">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md surface-inset surface-muted"><Icon name={icons[index] ?? 'document'} /></span>
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md surface-inset surface-muted"><Icon name={icons[index] ?? 'document'} /></span>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">{doc.title || text('untitled')}</p>
                     <p className="truncate text-xs surface-muted">/legal/{agreementSlug(doc, index)}</p>
@@ -82,9 +82,9 @@ export default function AgreementSettings({ draft, edit }: SettingsEditorProps) 
                 <div>
                   <label htmlFor={'agreement-slug-' + index} className="mb-1 block text-xs font-medium surface-muted">{text('slug')}</label>
                   <div className="flex overflow-hidden rounded-lg border border-[var(--surface-edge)] surface-inset focus-within:border-primary-500 focus-within:ring-1 focus-within:ring-primary-500">
-                    <span className="inline-flex flex-shrink-0 items-center border-r border-[var(--surface-edge)] surface-inset px-3 text-sm surface-muted">/legal/</span>
+                    <span className="inline-flex shrink-0 items-center border-r border-[var(--surface-edge)] surface-inset px-3 text-sm surface-muted">/legal/</span>
                     <input id={'agreement-slug-' + index} value={doc.id ?? ''} type="text" placeholder="usage-policy" onChange={event => patch({ id: event.target.value })}
-                      className="min-w-0 flex-1 border-0 bg-transparent px-3 py-2 text-sm text-gray-900 outline-none placeholder:text-gray-400 focus:ring-0 dark:text-white dark:placeholder:text-dark-500" />
+                      className="min-w-0 flex-1 border-0 bg-transparent px-3 py-2 text-sm text-gray-900 outline-hidden placeholder:text-gray-400 focus:ring-0 dark:text-white dark:placeholder:text-dark-500" />
                   </div>
                 </div>
               </div>

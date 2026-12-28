@@ -289,7 +289,7 @@ export default function MonitorAdvancedRequestConfig(props: Props) {
               </div>
               {props.bodyOverrideMode !== 'off' ? <div>
                   <div className="mb-1 flex items-center justify-between">
-                    <label className="input-label !mb-0">{t('admin.channelMonitor.advanced.bodyJson')}</label>
+                    <label className="input-label mb-0!">{t('admin.channelMonitor.advanced.bodyJson')}</label>
                     <button className="text-xs text-primary-600 hover:underline disabled:cursor-not-allowed disabled:text-gray-400 disabled:no-underline dark:text-primary-400 surface-control"
                       type="button"
                       disabled={!bodyText.value.trim()}

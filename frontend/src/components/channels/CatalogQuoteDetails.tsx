@@ -79,7 +79,7 @@ export default function CatalogQuoteDetails(props: Props) {
                       {vFor(props.offer.service_tier_pricing, (tier) => (<details className="space-y-2 rounded-lg border border-[var(--surface-edge)] p-3"
                           open={openTiers.value.has(tier.name)}
                           key={tier.name}>
-                          <summary className="cursor-pointer font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                          <summary className="cursor-pointer font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500"
                             onClick={($event: any) => { $event.preventDefault(); toggleTier(tier.name) }}>{t(`availableChannels.catalog.tiers.${tier.name}`)}</summary>
                           {openTiers.value.has(tier.name) ? <CatalogPriceTable pricing={tier.pricing} rate={rate.value} /> : null}
                         </details>))}

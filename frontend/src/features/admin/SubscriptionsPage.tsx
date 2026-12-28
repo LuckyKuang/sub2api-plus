@@ -287,7 +287,7 @@ export default function SubscriptionsPage() {
         </div>
         {row.monthly_window_start ? <div className="reset-info">{clockSvg}<span>{formatResetTime(row.monthly_window_start, 'monthly')}</span></div> : null}
       </div> : null}
-      {!group?.daily_limit_usd && !group?.weekly_limit_usd && !group?.monthly_limit_usd && !group?.five_hour_limit_usd ? <div className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-emerald-50 to-teal-50 px-3 py-2 dark:from-emerald-900/20 dark:to-teal-900/20">
+      {!group?.daily_limit_usd && !group?.weekly_limit_usd && !group?.monthly_limit_usd && !group?.five_hour_limit_usd ? <div className="flex items-center gap-2 rounded-lg bg-linear-to-r from-emerald-50 to-teal-50 px-3 py-2 dark:from-emerald-900/20 dark:to-teal-900/20">
         <span className="text-lg text-emerald-600 dark:text-emerald-400">∞</span>
         <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">{t('admin.subscriptions.unlimited')}</span>
       </div> : null}
@@ -366,7 +366,7 @@ export default function SubscriptionsPage() {
           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-100/[0.15] dark:bg-primary-900/30">
             <span className="text-sm font-medium text-primary-700 dark:text-primary-300">{initial}</span>
           </div>
-          <a href={`/admin/usage?user_id=${row.user_id}`} className="rounded font-medium text-gray-900 hover:text-primary-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:text-white dark:hover:text-primary-400 dark:focus-visible:ring-offset-dark-800">{text}</a>
+          <a href={`/admin/usage?user_id=${row.user_id}`} className="rounded font-medium text-gray-900 hover:text-primary-600 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:text-white dark:hover:text-primary-400 dark:focus-visible:ring-offset-dark-800">{text}</a>
         </div>
       } }
       case 'group': return { key: 'group', label: column.label, render: (row: UserSubscription) => row.group

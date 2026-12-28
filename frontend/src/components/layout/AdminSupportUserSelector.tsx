@@ -79,7 +79,7 @@ export function AdminSupportUserSelector({ collapsed = false }: { collapsed?: bo
     renderSelected={option => {
       const item = option as AccountOption | null
       return <span className="flex min-w-0 items-center gap-2">
-        <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md bg-primary-100/[0.15] text-xs font-semibold text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">{optionInitial(item)}</span>
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary-100/[0.15] text-xs font-semibold text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">{optionInitial(item)}</span>
         {!collapsed && <span className="min-w-0 text-left">
           <span className="block truncate text-xs font-semibold text-gray-800 dark:text-gray-100">{item?.label ?? t('admin.support.selectorLabel')}</span>
           <span className="block truncate text-[10px] surface-muted">{selectedUserId === actorUserId ? t('admin.support.selfAccount') : t('admin.support.readOnlyTarget')} · #{selectedUserId}</span>
@@ -89,7 +89,7 @@ export function AdminSupportUserSelector({ collapsed = false }: { collapsed?: bo
     renderOption={(option, selected) => {
       const item = option as AccountOption
       return <div className="flex min-w-0 flex-1 items-center gap-2">
-        <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md surface-inset text-xs font-semibold surface-muted">{optionInitial(item)}</span>
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md surface-inset text-xs font-semibold surface-muted">{optionInitial(item)}</span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
             <span className="truncate text-sm font-medium">{item.label}</span>

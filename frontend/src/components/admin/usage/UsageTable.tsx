@@ -192,7 +192,7 @@ export function UsageTable({
   const latencyBarClasses = (row: AdminUsageLog): string => {
     if (row.duration_ms == null) return 'bg-gray-300 dark:bg-gray-600'
     if (firstByteMs(row) != null) {
-      return ['bg-gradient-to-b from-40% to-60%', LATENCY_BAR_FROM_CLASSES[firstByteSeverity(firstByteMs(row)!)], LATENCY_BAR_TO_CLASSES[durationSeverity(row.duration_ms)]].join(' ')
+      return ['bg-linear-to-b from-40% to-60%', LATENCY_BAR_FROM_CLASSES[firstByteSeverity(firstByteMs(row)!)], LATENCY_BAR_TO_CLASSES[durationSeverity(row.duration_ms)]].join(' ')
     }
     return LATENCY_BAR_CLASSES[durationSeverity(row.duration_ms)]
   }
@@ -561,7 +561,7 @@ export function UsageTable({
 
   return <>
     <div className={'card overflow-hidden' + (workspace ? ' workspace-table-card workspace-shell' : '')}>
-      <div className={'min-w-0' + (workspace ? ' workspace-body !gap-0' : '')}>
+      <div className={'min-w-0' + (workspace ? ' workspace-body gap-0!' : '')}>
         <DataTable<AdminUsageLog>
           className={workspace ? 'workspace-table-viewport' : undefined}
           columns={availableColumns}

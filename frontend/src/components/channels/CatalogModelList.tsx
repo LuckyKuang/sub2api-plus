@@ -76,7 +76,7 @@ export default function CatalogModelList(props: Props) {
                 </div>
                 <ol className="catalog-dir-rows">
                   {vFor(props.models, (model) => (<li className="catalog-list-row" data-platform={model.platform} key={model.key}>
-                      <button className="catalog-list-open focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500"
+                      <button className="catalog-list-open focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500"
                         type="button"
                         aria-haspopup="dialog"
                         aria-label={t('availableChannels.catalog.detailsFor', { model: model.name })}
@@ -87,7 +87,7 @@ export default function CatalogModelList(props: Props) {
                           <div className="catalog-model-info">
                             <div className="catalog-model-title-row">
                               <h3 className="catalog-model-name" title={model.name}>{model.name}</h3>
-                              <button className={cls("catalog-copy-model focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500", { 'is-copied': copiedKey.value === model.key })}
+                              <button className={cls("catalog-copy-model focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500", { 'is-copied': copiedKey.value === model.key })}
                                 type="button"
                                 aria-label={t('availableChannels.catalog.copyModel', { model: model.name })}
                                 onClick={() => onCopyModel(model)}><Icon name={copiedKey.value === model.key ? 'check' : 'copy'} size="xs" /></button>

@@ -314,7 +314,7 @@ export default function HomePage() {
           <div className="flex flex-wrap items-center justify-center gap-2.5">
 
             <div className="surface-subcard flex items-center gap-2 px-3 py-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-orange-400 to-orange-500">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-linear-to-br from-orange-400 to-orange-500">
                 <span className="text-xs font-bold text-white">C</span>
               </div>
               <span className="text-[13px] font-medium text-gray-900 dark:text-white">{t('home.providers.claude')}</span>
@@ -322,7 +322,7 @@ export default function HomePage() {
             </div>
 
             <div className="surface-subcard flex items-center gap-2 px-3 py-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-green-500 to-green-600">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-linear-to-br from-green-500 to-green-600">
                 <span className="text-xs font-bold text-white">G</span>
               </div>
               <span className="text-[13px] font-medium text-gray-900 dark:text-white">GPT</span>
@@ -330,7 +330,7 @@ export default function HomePage() {
             </div>
 
             <div className="surface-subcard flex items-center gap-2 px-3 py-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-blue-600">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-linear-to-br from-blue-500 to-blue-600">
                 <span className="text-xs font-bold text-white">G</span>
               </div>
               <span className="text-[13px] font-medium text-gray-900 dark:text-white">{t('home.providers.gemini')}</span>
@@ -338,7 +338,7 @@ export default function HomePage() {
             </div>
 
             <div className="surface-subcard flex items-center gap-2 px-3 py-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-rose-500 to-pink-600">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-linear-to-br from-rose-500 to-pink-600">
                 <span className="text-xs font-bold text-white">A</span>
               </div>
               <span className="text-[13px] font-medium text-gray-900 dark:text-white">{t('home.providers.antigravity')}</span>
@@ -346,7 +346,7 @@ export default function HomePage() {
             </div>
 
             <div className="surface-subcard flex items-center gap-2 px-3 py-2 opacity-70">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-gray-500 to-gray-600">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-linear-to-br from-gray-500 to-gray-600">
                 <span className="text-xs font-bold text-white">+</span>
               </div>
               <span className="text-[13px] font-medium surface-muted">{t('home.providers.more')}</span>

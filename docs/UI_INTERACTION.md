@@ -209,8 +209,8 @@ must retain viewport positioning. Explicit scroll containers still own clipping;
 searchable selects and shared dialogs retain their body portals.
 Surface positioning is a low-specificity fallback and must preserve component
 and utility positioning, including the sticky toolbar and absolute dropdowns.
-Keep that fallback outside Tailwind's component layer so important card/dropdown
-variants cannot promote positioning on unrelated surfaces.
+Keep that fallback outside Tailwind's generated utilities so important
+card/dropdown variants cannot promote positioning on unrelated surfaces.
 Light/dark themes share geometry and solid surface behavior, including when
 reduced transparency is requested. Reduced-motion preferences disable transitions.
 

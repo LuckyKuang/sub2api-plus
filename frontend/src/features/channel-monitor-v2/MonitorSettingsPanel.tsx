@@ -246,7 +246,7 @@ export default function MonitorSettingsPanel(props: any) {
                     onUpdateModelValue={(v: any) => { draft.value!.platforms = v }}
                     key={configRevision.value} />
                   <details className="card settings-collapsible overflow-hidden">
-                    <summary className="card-header cursor-pointer list-none flex flex-wrap items-center justify-between gap-2 !py-3">
+                    <summary className="card-header cursor-pointer list-none flex flex-wrap items-center justify-between gap-2 py-3!">
                       <div>
                         <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('channelMonitorV2.settings.groupsTitle')}</h3>
                         <p className="mt-0.5 text-xs surface-muted">
@@ -283,7 +283,7 @@ export default function MonitorSettingsPanel(props: any) {
                     </div>
                   </details>
                   <details className="card settings-collapsible overflow-hidden">
-                    <summary className="card-header cursor-pointer list-none !py-3">
+                    <summary className="card-header cursor-pointer list-none py-3!">
                       <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('channelMonitorV2.settings.errorsTitle')}</h3>
                       <p className="mt-0.5 text-xs surface-muted">{t('channelMonitorV2.settings.errorsHint')}</p>
                     </summary>
@@ -308,7 +308,7 @@ export default function MonitorSettingsPanel(props: any) {
                     </div>
                   </details>
                   <details className="card settings-collapsible overflow-hidden">
-                    <summary className="card-header cursor-pointer list-none !py-3">
+                    <summary className="card-header cursor-pointer list-none py-3!">
                       <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('channelMonitorV2.settings.healthTitle')}</h3>
                       <p className="mt-0.5 text-xs surface-muted">{t('channelMonitorV2.settings.healthHint')}</p>
                     </summary>

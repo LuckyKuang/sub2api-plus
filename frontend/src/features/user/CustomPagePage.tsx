@@ -222,7 +222,7 @@ export default function CustomPagePage() {
       setActiveHeading(current)
     }} onClick={event => void copyCode(event)} dangerouslySetInnerHTML={{ __html: renderMarkdown || '' }} />
   </div></Workspace>
-  return <Workspace><div ref={shell} className="custom-embed-shell relative h-full w-full overflow-hidden bg-gradient-to-b from-gray-50 to-white dark:from-dark-900 dark:to-dark-950">
+  return <Workspace><div ref={shell} className="custom-embed-shell relative h-full w-full overflow-hidden bg-linear-to-b from-gray-50 to-white dark:from-dark-900 dark:to-dark-950">
     {!item.hide_open_button && <a ref={button} href={embeddedUrl} target="_blank" rel="noopener noreferrer"
       className="btn btn-secondary btn-sm custom-open-fab absolute right-3 top-3 z-10 w-max max-w-full touch-none select-none shadow-sm transition-colors surface-soft"
       style={position ? { left: position.x, top: position.y, right: 'auto' } : undefined}

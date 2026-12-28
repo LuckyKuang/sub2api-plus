@@ -385,7 +385,7 @@ export default function MonitorTemplateManagerDialog(props: Props) {
                     })}
                             </p>
                           </div>
-                          <div className="flex max-w-full flex-wrap gap-2 sm:flex-shrink-0">
+                          <div className="flex max-w-full flex-wrap gap-2 sm:shrink-0">
                             <button className="btn btn-secondary btn-sm"
                               disabled={tpl.associated_monitors === 0}
                               title={t('admin.channelMonitor.template.applyTooltip')}

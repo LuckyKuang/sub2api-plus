@@ -56,16 +56,6 @@
   border-top: 0 !important;
   border-bottom: 0 !important;
 }
-@layer utilities {
-  /* Background-only counterpart of .surface-inset, for rows that must not pick
-     up the inset gradient or edge (unread announcement rows, table stripes). */
-  .surface-soft { background-color: var(--surface-soft); }
-  .surface-inset { background-color: var(--surface-soft); }
-  .surface-field { background-color: var(--surface-field); }
-  .surface-muted { color: var(--surface-muted); }
-  .surface-hover { background-color: var(--surface-hover); }
-}
-
 :is(.surface-card, .surface-inset, .surface-control, .surface-panel) {
   background-image: linear-gradient(135deg, var(--surface-glint), transparent 65%);
   border-color: var(--surface-edge);
@@ -120,12 +110,3 @@
 
 /* Explicit opaque surfaces: QR quiet zones and other machine-readable media. */
 :root .surface-opaque { background-color: white; background-image: none; }
-
-/* The matrix's scrollport owns the fill; no second layer over its header. */
-.matrix-header {
-  background-color: transparent;
-  background-image: none;
-}
-.matrix-header::before {
-  content: none;
-}

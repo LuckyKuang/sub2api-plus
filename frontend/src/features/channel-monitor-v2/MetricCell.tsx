@@ -57,11 +57,11 @@ export default function MetricCell(props: Props) {
   const { dotClass, resolvedState, stateClass, detailParts } = $s
   return (
     <>
-      <div className={cls("stat-card !min-h-[6.5rem] !p-4", props.className)} title={props.title || undefined}>
+      <div className={cls("stat-card min-h-[6.5rem]! p-4!", props.className)} title={props.title || undefined}>
               {resolvedState.value ? <div className={cls("console-data-mark mt-1 h-2 w-2 shrink-0 rounded-full", dotClass.value)} aria-hidden="true"></div> : null}
               <div className="min-w-0 flex-1">
                 <span className="stat-label text-[10px] font-bold uppercase tracking-wider surface-muted">{props.label}</span>
-                <strong className={cls("stat-value mt-1 block overflow-visible text-xl tabular-nums leading-tight !text-clip !whitespace-normal", stateClass.value)}>{props.value}</strong>
+                <strong className={cls("stat-value mt-1 block overflow-visible text-xl tabular-nums leading-tight text-clip! whitespace-normal!", stateClass.value)}>{props.value}</strong>
                 {detailParts.value.length > 1 ? <div className="mt-1.5 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] leading-snug surface-muted">
                     {vFor(detailParts.value, (part, index) => (<span className="whitespace-nowrap tabular-nums" key={`${index}:${part}`}>{part}</span>))}
                   </div> : props.detail ? <small className="mt-1.5 block text-[11px] leading-snug surface-muted">{props.detail}</small> : null}

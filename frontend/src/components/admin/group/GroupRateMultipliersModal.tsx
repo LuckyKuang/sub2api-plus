@@ -334,7 +334,7 @@ export default function GroupRateMultipliersModal(props: Props) {
                         <span className="text-xs font-medium surface-muted">{t('admin.groups.batchAdjust')}</span>
                         <div className="flex items-center gap-1.5">
                           <span className="text-xs surface-muted">×</span>
-                          <input className="hide-spinner w-20 rounded border border-[var(--surface-edge)] surface-inset px-2 py-1 text-center text-sm transition-colors focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500/20"
+                          <input className="hide-spinner w-20 rounded border border-[var(--surface-edge)] surface-inset px-2 py-1 text-center text-sm transition-colors focus:border-primary-500 focus:outline-hidden focus:ring-1 focus:ring-primary-500/20"
                             type="number"
                             step="0.1"
                             min="0"
@@ -394,7 +394,7 @@ export default function GroupRateMultipliersModal(props: Props) {
                               ])}>{entry.user_status}</span>
                                       </td>
                                       <td className="whitespace-nowrap px-3 py-2">
-                                        <input className="hide-spinner w-20 rounded border border-[var(--surface-edge)] surface-inset px-2 py-1 text-center text-sm font-medium transition-colors focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500/20"
+                                        <input className="hide-spinner w-20 rounded border border-[var(--surface-edge)] surface-inset px-2 py-1 text-center text-sm font-medium transition-colors focus:border-primary-500 focus:outline-hidden focus:ring-1 focus:ring-primary-500/20"
                                           type="number"
                                           step="0.001"
                                           min="0.001"

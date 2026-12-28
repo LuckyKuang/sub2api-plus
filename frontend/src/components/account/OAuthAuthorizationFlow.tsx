@@ -356,7 +356,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
     <>
       <div className={cls("rounded-lg border border-blue-200 bg-blue-50/[0.15] p-4 dark:border-blue-700 dark:bg-blue-900/30", props.className)}>
               <div className="flex items-start gap-4">
-                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-blue-500"><Icon className="text-white" name="link" size="md" /></div>
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-500"><Icon className="text-white" name="link" size="md" /></div>
                 <div className="flex-1">
                   <h4 className="mb-3 font-semibold text-blue-900 dark:text-blue-200">{oauthTitle.value}</h4>
                   {showMethodSelection.value ? <div className="mb-4">
@@ -744,7 +744,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                       <p className="mb-4 text-sm text-blue-800 dark:text-blue-300">{oauthFollowSteps.value}</p>
                       <div className="rounded-lg border border-blue-300 surface-inset p-4 dark:border-blue-600">
                         <div className="flex items-start gap-3">
-                          <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">{" 1 "}</div>
+                          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">{" 1 "}</div>
                           <div className="flex-1">
                             <p className="mb-2 font-medium text-blue-900 dark:text-blue-200">{oauthStep1GenerateUrl.value}</p>
                             {props.showProjectId && props.platform === 'gemini' ? <div className="mb-3">
@@ -803,7 +803,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                       </div>
                       <div className="rounded-lg border border-blue-300 surface-inset p-4 dark:border-blue-600">
                         <div className="flex items-start gap-3">
-                          <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">{" 2 "}</div>
+                          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">{" 2 "}</div>
                           <div className="flex-1">
                             <p className="mb-2 font-medium text-blue-900 dark:text-blue-200">{oauthStep2OpenUrl.value}</p>
                             <p className="text-sm text-blue-700 dark:text-blue-300">{oauthOpenUrlDesc.value}</p>
@@ -815,7 +815,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                       </div>
                       <div className="rounded-lg border border-blue-300 surface-inset p-4 dark:border-blue-600">
                         <div className="flex items-start gap-3">
-                          <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">{" 3 "}</div>
+                          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">{" 3 "}</div>
                           <div className="flex-1">
                             <p className="mb-2 font-medium text-blue-900 dark:text-blue-200">{oauthStep3EnterCode.value}</p>
                             <p className="mb-3 text-sm text-blue-700 dark:text-blue-300">{oauthAuthCodeDesc.value}</p>
@@ -833,7 +833,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                               <p className="mt-2 text-xs surface-muted"><Icon className="mr-1 inline" name="infoCircle" size="xs" />{" "}{oauthAuthCodeHint.value}</p>
                               {props.platform === 'gemini' ? <div className="mt-3 rounded-lg border-2 border-amber-400 bg-amber-50/[0.15] p-3 dark:border-amber-600 dark:bg-amber-900/30">
                                   <div className="flex items-start gap-2">
-                                    <Icon className="flex-shrink-0 text-amber-600 dark:text-amber-400" name="exclamationTriangle" size="md" strokeWidth={2} />
+                                    <Icon className="shrink-0 text-amber-600 dark:text-amber-400" name="exclamationTriangle" size="md" strokeWidth={2} />
                                     <div className="text-sm text-amber-800 dark:text-amber-300">
                                       <p className="font-semibold">{t('admin.accounts.oauth.gemini.stateWarningTitle')}</p>
                                       <p className="mt-1">{t('admin.accounts.oauth.gemini.stateWarningDesc')}</p>

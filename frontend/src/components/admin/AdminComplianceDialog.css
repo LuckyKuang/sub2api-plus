@@ -1,3 +1,4 @@
+@reference "../../style.css";
 .admin-compliance-dialog .legal-document-content {
   line-height: 1.75;
   overflow-wrap: anywhere;

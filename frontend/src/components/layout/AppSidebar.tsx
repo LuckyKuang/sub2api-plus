@@ -94,8 +94,8 @@ function RechargeSubscriptionIcon({ className }: { className: string }) {
 }
 
 function NavIcon({ name, small = false }: { name: NavIconName; small?: boolean }): ReactNode {
-  if (name === 'rechargeSubscription') return <RechargeSubscriptionIcon className={(small ? 'h-4 w-4' : 'h-5 w-5') + ' flex-shrink-0'} />
-  return <Icon name={name} size={small ? 'sm' : 'md'} className="flex-shrink-0" />
+  if (name === 'rechargeSubscription') return <RechargeSubscriptionIcon className={(small ? 'h-4 w-4' : 'h-5 w-5') + ' shrink-0'} />
+  return <Icon name={name} size={small ? 'sm' : 'md'} className="shrink-0" />
 }
 
 const sectionTitleClass = (collapsed: boolean) => 'sidebar-section-title' + (collapsed ? ' sidebar-section-title-collapsed' : '')
@@ -333,7 +333,7 @@ export function AppSidebar() {
     <span className={'sidebar-section-title-text' + (sidebarCollapsed ? ' sidebar-section-title-text-collapsed' : '')} aria-hidden={hidden(sidebarCollapsed)}>{section.title}</span>
   </div>
   const leafIcon = (item: NavItem) => item.iconSvg
-    ? <span className="h-5 w-5 flex-shrink-0 sidebar-svg-icon" dangerouslySetInnerHTML={{ __html: sanitizeSvg(item.iconSvg) }} />
+    ? <span className="h-5 w-5 shrink-0 sidebar-svg-icon" dangerouslySetInnerHTML={{ __html: sanitizeSvg(item.iconSvg) }} />
     : item.icon ? <NavIcon name={item.icon} /> : null
 
   const renderGroup = (item: NavItem) => {
@@ -344,7 +344,7 @@ export function AppSidebar() {
         {item.icon && <NavIcon name={item.icon} />}
         <span className={labelClass + ' sidebar-label-flex'} aria-hidden={hidden(sidebarCollapsed)}>
           <span className="min-w-0 truncate">{item.label}</span>
-          <svg className={'h-4 w-4 flex-shrink-0 transition-transform duration-200' + (expanded ? ' rotate-180' : '')} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+          <svg className={'h-4 w-4 shrink-0 transition-transform duration-200' + (expanded ? ' rotate-180' : '')} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
             <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
           </svg>
         </span>
@@ -415,23 +415,23 @@ export function AppSidebar() {
           {isAdmin
             ? <button id="sidebar-user-portal" type="button" onClick={enterUserPortal} className={footerButtonClass}
               title={sidebarCollapsed ? t('nav.userPortal') : undefined} aria-label={t('nav.userPortal')}>
-              <Icon name="user" size="md" className="flex-shrink-0" />
+              <Icon name="user" size="md" className="shrink-0" />
               <span className={labelClass} aria-hidden={hidden(sidebarCollapsed)}>{t('nav.userPortal')}</span>
             </button>
             : isAdminUserPortal && <button id="sidebar-back-to-admin" type="button" onClick={() => void exitToAdmin()} className={footerButtonClass}
               title={sidebarCollapsed ? t('nav.backToAdmin') : undefined} aria-label={t('nav.backToAdmin')}>
-              <Icon name="arrowLeft" size="md" className="flex-shrink-0" />
+              <Icon name="arrowLeft" size="md" className="shrink-0" />
               <span className={labelClass} aria-hidden={hidden(sidebarCollapsed)}>{t('nav.backToAdmin')}</span>
             </button>}
 
           <button type="button" onClick={toggleTheme} className={'sidebar-link theme-toggle mb-0.5 w-full surface-control' + linkCollapsed}
             aria-label={isDark ? t('nav.lightMode') : t('nav.darkMode')} title={sidebarCollapsed ? (isDark ? t('nav.lightMode') : t('nav.darkMode')) : undefined}>
-            <Icon name={isDark ? 'sun' : 'moon'} size="md" className="flex-shrink-0" />
+            <Icon name={isDark ? 'sun' : 'moon'} size="md" className="shrink-0" />
             <span className={labelClass} aria-hidden={hidden(sidebarCollapsed)}>{isDark ? t('nav.lightMode') : t('nav.darkMode')}</span>
           </button>
 
           {isDesktop && <button type="button" onClick={() => useAppStore.getState().toggleSidebar()} className={'sidebar-link w-full surface-control' + linkCollapsed} aria-label={collapseTitle} title={collapseTitle}>
-            <Icon name={sidebarCollapsed ? 'chevronDoubleRight' : 'chevronDoubleLeft'} size="md" className="flex-shrink-0" />
+            <Icon name={sidebarCollapsed ? 'chevronDoubleRight' : 'chevronDoubleLeft'} size="md" className="shrink-0" />
             <span className={labelClass} aria-hidden={hidden(sidebarCollapsed)}>{t('nav.collapse')}</span>
           </button>}
         </div>

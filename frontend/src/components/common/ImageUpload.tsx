@@ -46,7 +46,7 @@ export default function ImageUpload({ value, onChange, mode = 'image', size = 'm
   }
 
   return <div className="flex items-start gap-4">
-    <div className="flex-shrink-0">
+    <div className="shrink-0">
       <div className={`flex items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-[var(--surface-edge)] surface-inset surface-decoration ${small ? 'h-14 w-14' : 'h-20 w-20'} ${value ? 'border-solid' : ''}`}>
         {value && svg ? <span className={`[&>svg]:h-full [&>svg]:w-full surface-muted ${small ? 'h-7 w-7' : 'h-12 w-12'}`} dangerouslySetInnerHTML={{ __html: sanitizeSvg(value) }} />
           : value ? <img src={value} alt="" className="h-full w-full object-contain" />

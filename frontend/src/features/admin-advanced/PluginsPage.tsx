@@ -222,7 +222,7 @@ export default function PluginsPage() {
             <span className="text-xs surface-muted">{t('admin.plugins.uploadHint')}</span>
           </div>
         </div>
-        <div className="flex flex-shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <input ref={fileRef} className="hidden" type="file" accept=".s2plugin,application/zip" onChange={event => void upload(event)} />
           <button type="button" className="btn btn-primary" disabled={query.isFetching} onClick={() => fileRef.current?.click()}>
             <Icon name="upload" size="sm" />

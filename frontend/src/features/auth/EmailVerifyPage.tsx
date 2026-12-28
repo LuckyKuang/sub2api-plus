@@ -145,7 +145,7 @@ export default function EmailVerifyPage() {
     </button>}>
     {!hasData && !pendingFlow ? <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50/[0.15] p-4 dark:border-amber-800/50 dark:bg-amber-900/20">
       <div className="flex items-start gap-3">
-        <Icon name="exclamationCircle" size="md" className="flex-shrink-0 text-amber-500" />
+        <Icon name="exclamationCircle" size="md" className="shrink-0 text-amber-500" />
         <div className="text-sm text-amber-700 dark:text-amber-400">
           <p className="font-medium">{t('auth.sessionExpired')}</p><p className="mt-1">{t('auth.sessionExpiredDesc')}</p>
         </div>
@@ -159,7 +159,7 @@ export default function EmailVerifyPage() {
         <p className="input-hint text-center">{t('auth.verificationCodeHint')}</p>
       </div>
       {sent && <div role="status" className="rounded-lg border border-green-200 bg-green-50/[0.15] p-4 dark:border-green-800/50 dark:bg-green-900/20">
-        <div className="flex items-start gap-3"><Icon name="checkCircle" size="md" className="flex-shrink-0 text-green-500" />
+        <div className="flex items-start gap-3"><Icon name="checkCircle" size="md" className="shrink-0 text-green-500" />
           <p className="text-sm text-green-700 dark:text-green-400">{t('auth.codeSentSuccess')}</p>
         </div>
       </div>}

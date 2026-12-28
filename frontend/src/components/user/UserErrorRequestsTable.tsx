@@ -108,7 +108,7 @@ export default function UserErrorRequestsTable({ rows, total, loading, page, pag
           }}
         />
       </div>
-      <div className="workspace-fixed flex-shrink-0">
+      <div className="workspace-fixed shrink-0">
         <Pagination page={page} pageSize={pageSize} total={total} onPageChange={next => onPage?.(next)} onPageSizeChange={next => onPageSize?.(next)} />
       </div>
     </div>

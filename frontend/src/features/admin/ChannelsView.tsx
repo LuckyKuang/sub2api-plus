@@ -1169,7 +1169,7 @@ export default function ChannelsView() {
                         onChange={(v: any) => { filters.status = v; loadChannels() }} />
                     </div>
                   </div>
-                  <div className="flex w-full flex-shrink-0 flex-wrap items-center justify-end gap-3 lg:w-auto">
+                  <div className="flex w-full shrink-0 flex-wrap items-center justify-end gap-3 lg:w-auto">
                     <button className="btn btn-secondary" onClick={loadChannels} disabled={loading.value} title={t('common.refresh', 'Refresh')}><Icon className={cls(loading.value ? 'animate-spin' : '')} name="refresh" size="md" /></button>
                     <button className="btn btn-primary" onClick={openCreateDialog}>
                       <Icon className="mr-2" name="plus" size="md" />
@@ -1215,7 +1215,7 @@ export default function ChannelsView() {
                   </button>
                 </div></Fragment>}>
               <div className="channel-dialog-body">
-                <div className="card-tabs flex-shrink-0" role="tablist" aria-label={t('admin.channels.form.basicSettings')}>
+                <div className="card-tabs shrink-0" role="tablist" aria-label={t('admin.channels.form.basicSettings')}>
                   <button className="card-tab"
                     type="button"
                     role="tab"
@@ -1435,7 +1435,7 @@ export default function ChannelsView() {
                             {section.account_stats_pricing_rules.length === 0 ? <p className="text-xs italic surface-muted">{t('admin.channels.form.noRulesConfigured')}</p> : null}
                             {vFor(section.account_stats_pricing_rules, (rule, ruleIndex) => (<div className="space-y-3 rounded-lg border border-[var(--surface-edge)] p-4" key={ruleIndex}>
                                 <div className="flex items-center justify-between">
-                                  <input className="bg-transparent text-sm font-medium placeholder-gray-400 outline-none surface-muted"
+                                  <input className="bg-transparent text-sm font-medium placeholder:text-gray-400 outline-hidden surface-muted"
                                     placeholder={t('admin.channels.form.ruleName')}
                                     value={rule.name ?? ''}
                                     onChange={($event: any) => { rule.name = $event.target.value }} />

@@ -728,7 +728,7 @@ export default function ReAuthAccountModal(props: Props) {
                   <div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-4">
                     <div className="flex items-center gap-3">
                       <div className={cls([
-                    'flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br',
+                    'flex h-10 w-10 items-center justify-center rounded-lg bg-linear-to-br',
                     isOpenAILike.value
                       ? 'from-green-500 to-green-600'
                       : isGemini.value

@@ -1153,7 +1153,7 @@ export default function BulkEditAccountModal(props: Props) {
                       role="group"
                       aria-labelledby="bulk-edit-openai-ignore-default-service-tier-downgrade-label">
                       <button className={cls([
-                    'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
+                    'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
                     openAIIgnoreDefaultServiceTierDowngradeEnabled.value ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
                   ])}
                         type="button"
@@ -1302,7 +1302,7 @@ export default function BulkEditAccountModal(props: Props) {
                                       placeholder={t('admin.accounts.requestModel')}
                                       value={mapping.from ?? ''}
                                       onChange={($event: any) => { mapping.from = $event.target.value }} />
-                                    <svg className="h-4 w-4 flex-shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <svg className="h-4 w-4 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
                                     </svg>
                                     <input className="input flex-1"

@@ -1812,7 +1812,7 @@ goals = true`
               <div className="space-y-4">
                 {props.aggregateKeyId ? <p className="text-sm surface-muted">{t('keys.aggregateUsageHint')}</p> : null}
                 {!props.platform && !props.aggregateKeyId ? <div className="flex items-start gap-3 p-4 rounded-lg bg-yellow-50/[0.15] dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800">
-                    <svg className="w-5 h-5 text-yellow-500 flex-shrink-0 mt-0.5"
+                    <svg className="w-5 h-5 text-yellow-500 shrink-0 mt-0.5"
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
@@ -1879,7 +1879,7 @@ goals = true`
                         </div>
                         {codexAuthMode.value === 'api-key' ? <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-400 bg-amber-50/[0.15] px-3 py-2 text-xs leading-5 text-amber-800 dark:border-amber-500 dark:bg-amber-950/30 dark:text-amber-200"
                             data-testid="codex-api-key-restart-notice">
-                            <Icon className="mt-0.5 flex-shrink-0" name="exclamationCircle" size="sm" />
+                            <Icon className="mt-0.5 shrink-0" name="exclamationCircle" size="sm" />
                             <p>{t('keys.useKeyModal.openai.authModeApiKeyRestartNotice')}</p>
                           </div> : null}
                       </div> : null}{showShellTabs.value ? <div className="overflow-x-auto py-0.5">
@@ -1895,11 +1895,11 @@ goals = true`
                         </nav>
                       </div> : null}<div className="space-y-4">
                       {vFor(currentFiles.value, (file, index) => (<div className="relative" key={index}>
-                          {file.hint ? <p className="text-xs text-amber-600 dark:text-amber-400 mb-1.5 flex items-center gap-1"><Icon className="flex-shrink-0" name="exclamationCircle" size="sm" />{" "}{file.hint}</p> : null}
+                          {file.hint ? <p className="text-xs text-amber-600 dark:text-amber-400 mb-1.5 flex items-center gap-1"><Icon className="shrink-0" name="exclamationCircle" size="sm" />{" "}{file.hint}</p> : null}
                           <div className="surface-subcard overflow-hidden">
                             <div className="flex items-center justify-between px-4 py-2 surface-inset border-b border-[var(--surface-edge)]">
                               <span className="min-w-0 truncate text-xs font-mono surface-muted">{file.path}</span>
-                              <button className={cls("flex flex-shrink-0 items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg transition-colors", copiedIndex.value === index
+                              <button className={cls("flex shrink-0 items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg transition-colors", copiedIndex.value === index
                           ? 'bg-green-500/20 text-green-800 dark:text-green-400'
                           : 'surface-field text-gray-700 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-600 dark:hover:text-white')}
                                 type="button"
@@ -1935,11 +1935,11 @@ goals = true`
                               onChange={(v: any) => { codexModelCatalogMode.value = v }} />
                             {codexModelCatalogOversized.value ? <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">{t('keys.useKeyModal.codexModelCatalog.oversized')}</p> : null}
                           </div>
-                          {codexModelManifestState.value === 'ready' ? <button className="btn btn-primary min-h-9 flex-shrink-0 px-3 text-xs" type="button" onClick={downloadCodexModelManifest}>
+                          {codexModelManifestState.value === 'ready' ? <button className="btn btn-primary min-h-9 shrink-0 px-3 text-xs" type="button" onClick={downloadCodexModelManifest}>
                               <Icon className="mr-1.5" name="download" size="sm" />
                               {" "}
                               {t('keys.useKeyModal.codexModelCatalog.download')}
-                            </button> : <button className="btn btn-primary min-h-9 flex-shrink-0 px-3 text-xs"
+                            </button> : <button className="btn btn-primary min-h-9 shrink-0 px-3 text-xs"
                               type="button"
                               data-testid="codex-model-catalog-fetch"
                               disabled={codexModelManifestState.value === 'loading' || !props.apiKey}
@@ -1955,7 +1955,7 @@ goals = true`
                             {t('keys.useKeyModal.codexModelCatalog.modelsCount', { count: codexModelManifestModelCount.value })}
                           </p> : codexModelManifestState.value === 'error' ? <p className="border-t border-red-200 px-4 py-2 text-xs text-red-700 dark:border-red-900 dark:text-red-300">{t('keys.useKeyModal.codexModelCatalog.errorDescription')}</p> : null}
                       </section> : null}{showPlatformNote.value ? <div className="flex items-start gap-3 p-3 rounded-lg bg-blue-50/[0.15] dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800">
-                        <Icon className="text-blue-500 flex-shrink-0 mt-0.5" name="infoCircle" size="md" />
+                        <Icon className="text-blue-500 shrink-0 mt-0.5" name="infoCircle" size="md" />
                         <p className="text-sm text-blue-700 dark:text-blue-300">{platformNote.value}</p>
                       </div> : null}</Fragment>}
               </div>

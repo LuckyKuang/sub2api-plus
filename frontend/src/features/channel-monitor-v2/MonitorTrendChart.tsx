@@ -130,8 +130,8 @@ export default function MonitorTrendChart({ trend, coverage, loading = false, cl
     setZoom(applyWheelZoom(zoom, event.nativeEvent, ratio))
   }
   const resetChartZoom = () => setZoom(resetZoom())
-  return <section className={'card flex min-h-[360px] flex-col overflow-hidden !p-6' + (className ? ' ' + className : '')}>
-    <div className="card-header mb-4 flex shrink-0 flex-wrap items-start justify-between gap-3 !border-0 !p-0">
+  return <section className={'card flex min-h-[360px] flex-col overflow-hidden p-6!' + (className ? ' ' + className : '')}>
+    <div className="card-header mb-4 flex shrink-0 flex-wrap items-start justify-between gap-3 border-0! p-0!">
       <div className="min-w-0">
         <h2 className="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
           <span className="inline-flex h-4 w-4 text-sky-500" aria-hidden="true">
@@ -155,7 +155,7 @@ export default function MonitorTrendChart({ trend, coverage, loading = false, cl
         <button type="button" className="btn btn-secondary btn-xs shrink-0" disabled={!zoomed} onClick={resetChartZoom}>{t('channelMonitorV2.chart.resetZoom')}</button>
       </div>
     </div>
-    <div className="card-body min-h-0 flex-1 !p-0">
+    <div className="card-body min-h-0 flex-1 p-0!">
       {loading ? <div className="flex h-[280px] items-center justify-center sm:h-[300px]">
         <div className="animate-pulse text-sm text-gray-400">{t('common.loading')}</div>
       </div> : chartData ? <div ref={chartRef} className="h-[280px] sm:h-[300px]" onWheel={onChartWheel}>

@@ -66,7 +66,7 @@ export default function ProfileTotpCard(props: any) {
               </div>
               <div className="px-6 py-6">
                 {loading.value ? <div className="flex items-center justify-center py-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500"></div></div> : status.value && !status.value.feature_enabled ? <div className="flex items-center gap-4 py-4">
-                    <div className="flex-shrink-0 rounded-full surface-inset p-3">
+                    <div className="shrink-0 rounded-full surface-inset p-3">
                       <svg className="h-6 w-6 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
                         <path strokeLinecap="round"
                           strokeLinejoin="round"
@@ -79,7 +79,7 @@ export default function ProfileTotpCard(props: any) {
                     </div>
                   </div> : status.value?.enabled ? <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                     <div className="flex min-w-0 items-center gap-4">
-                      <div className="flex-shrink-0 rounded-full bg-green-100/[0.15] p-3 dark:bg-green-900/30">
+                      <div className="shrink-0 rounded-full bg-green-100/[0.15] p-3 dark:bg-green-900/30">
                         <svg className="h-6 w-6 text-green-600 dark:text-green-400"
                           fill="none"
                           viewBox="0 0 24 24"
@@ -100,7 +100,7 @@ export default function ProfileTotpCard(props: any) {
                       onClick={() => showDisableDialog.value = true}>{t('profile.totp.disable')}</button>
                   </div> : <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                     <div className="flex min-w-0 items-center gap-4">
-                      <div className="flex-shrink-0 rounded-full surface-inset p-3">
+                      <div className="shrink-0 rounded-full surface-inset p-3">
                         <svg className="h-6 w-6 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
                           <path strokeLinecap="round"
                             strokeLinejoin="round"

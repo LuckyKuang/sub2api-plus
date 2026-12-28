@@ -191,7 +191,7 @@ export default function UserAllowedGroupsModal(props: Props) {
                   </button>
                 </div></Fragment>}>
               {props.user ? <div className="space-y-6">
-                  <div className="flex items-center gap-4 rounded-lg bg-gradient-to-r from-primary-50 to-primary-100 p-5 dark:from-primary-900/30 dark:to-primary-800/20">
+                  <div className="flex items-center gap-4 rounded-lg bg-linear-to-r from-primary-50 to-primary-100 p-5 dark:from-primary-900/30 dark:to-primary-800/20">
                     <div className="flex h-14 w-14 items-center justify-center rounded-full surface-inset shadow-sm">
                       <span className="text-2xl font-semibold text-primary-600 dark:text-primary-400">{props.user.email.charAt(0).toUpperCase()}</span>
                     </div>
@@ -226,7 +226,7 @@ export default function UserAllowedGroupsModal(props: Props) {
                       : 'border-[var(--surface-edge)] surface-inset hover:border-[var(--surface-edge)] dark:hover:border-dark-500')}
                                 key={config.groupId}>
                                 <div className="flex items-center gap-4">
-                                  <div className="flex-shrink-0">
+                                  <div className="shrink-0">
                                     <label className="relative flex h-6 w-6 cursor-pointer items-center justify-center">
                                       <input className="peer sr-only"
                                         type="checkbox"
@@ -252,9 +252,9 @@ export default function UserAllowedGroupsModal(props: Props) {
                                       </span>
                                     </div>
                                   </div>
-                                  <div className="flex flex-shrink-0 items-center gap-3">
+                                  <div className="flex shrink-0 items-center gap-3">
                                     <label className="text-sm font-medium surface-muted">{t('admin.users.customRate')}</label>
-                                    <input className="hide-spinner w-24 rounded-lg border border-[var(--surface-edge)] surface-inset px-3 py-2 text-sm font-medium transition-colors focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+                                    <input className="hide-spinner w-24 rounded-lg border border-[var(--surface-edge)] surface-inset px-3 py-2 text-sm font-medium transition-colors focus:border-primary-500 focus:outline-hidden focus:ring-2 focus:ring-primary-500/20"
                                       type="number"
                                       step="0.001"
                                       min="0.001"
@@ -287,7 +287,7 @@ export default function UserAllowedGroupsModal(props: Props) {
                             {vFor(publicGroupConfigs.value, (config) => (<div className="relative overflow-hidden rounded-lg border-2 border-green-200 bg-green-50/50 p-4 dark:border-green-800/50 dark:bg-green-900/10"
                                 key={config.groupId}>
                                 <div className="flex items-center gap-4">
-                                  <div className="flex-shrink-0">
+                                  <div className="shrink-0">
                                     {restrictPublicGroups.value ? <input className="h-5 w-5 cursor-pointer rounded-md border-2 border-green-400 text-green-600 focus:ring-green-500 dark:border-green-600"
                                         type="checkbox"
                                         checked={config.isSelected}
@@ -309,9 +309,9 @@ export default function UserAllowedGroupsModal(props: Props) {
                                       </span>
                                     </div>
                                   </div>
-                                  <div className="flex flex-shrink-0 items-center gap-3">
+                                  <div className="flex shrink-0 items-center gap-3">
                                     <label className="text-sm font-medium surface-muted">{t('admin.users.customRate')}</label>
-                                    <input className="hide-spinner w-24 rounded-lg border border-[var(--surface-edge)] surface-inset px-3 py-2 text-sm font-medium transition-colors focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+                                    <input className="hide-spinner w-24 rounded-lg border border-[var(--surface-edge)] surface-inset px-3 py-2 text-sm font-medium transition-colors focus:border-primary-500 focus:outline-hidden focus:ring-2 focus:ring-primary-500/20"
                                       type="number"
                                       step="0.001"
                                       min="0.001"

@@ -45,7 +45,7 @@ export function LoginAgreementPrompt({ accepted, documents: rawDocuments, mode: 
               id="login-agreement-consent"
               type="checkbox"
               checked={accepted}
-              className="mt-[2px] h-4 w-4 flex-shrink-0 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500 dark:bg-dark-900"
+              className="mt-[2px] h-4 w-4 shrink-0 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500 dark:bg-dark-900"
               onChange={event => { if (event.target.checked) onAccept(); else onReject() }}
             />
             <div className="min-w-0 flex-1">
@@ -67,12 +67,12 @@ export function LoginAgreementPrompt({ accepted, documents: rawDocuments, mode: 
       ) : !accepted && documents.length > 0 ? (
         <div className="rounded-lg border border-primary-100 bg-primary-50/70 p-3 text-sm text-primary-900 dark:border-primary-500/20 dark:bg-primary-500/10 dark:text-primary-100">
           <div className="flex items-start gap-3">
-            <Icon name="shield" size="sm" className="mt-0.5 flex-shrink-0 text-primary-600 dark:text-primary-300" />
+            <Icon name="shield" size="sm" className="mt-0.5 shrink-0 text-primary-600 dark:text-primary-300" />
             <div className="min-w-0 flex-1">
               <p className="font-medium">{t('legal.loginAgreementPrompt.noticeTitle')}</p>
               <p className="mt-1 text-primary-700 dark:text-primary-200/80">{t('legal.loginAgreementPrompt.noticeDescription')}</p>
             </div>
-            <button type="button" className="flex-shrink-0 rounded-md bg-primary-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-primary-700" onClick={onOpen}>
+            <button type="button" className="shrink-0 rounded-md bg-primary-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-primary-700" onClick={onOpen}>
               {t('legal.loginAgreementPrompt.viewTerms')}
             </button>
           </div>
@@ -84,7 +84,7 @@ export function LoginAgreementPrompt({ accepted, documents: rawDocuments, mode: 
           <div role="dialog" aria-modal="true" aria-labelledby="agreement-title" tabIndex={-1} ref={panelRef} className="surface-panel w-full max-w-[600px] overflow-hidden ring-1 ring-black/10 dark:ring-white/10">
             <div className="border-b border-[var(--surface-edge)] surface-inset px-6 py-6">
               <div className="flex items-start gap-4">
-                <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg bg-primary-50/[0.15] text-primary-700 ring-1 ring-primary-100 dark:bg-primary-500/10 dark:text-primary-300 dark:ring-primary-500/20">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-primary-50/[0.15] text-primary-700 ring-1 ring-primary-100 dark:bg-primary-500/10 dark:text-primary-300 dark:ring-primary-500/20">
                   <Icon name="shield" size="md" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -107,13 +107,13 @@ export function LoginAgreementPrompt({ accepted, documents: rawDocuments, mode: 
                 {documents.map((doc, index) => (
                   <Link key={doc.id || doc.title} to={documentPath(doc)} target="_blank" rel="noopener noreferrer"
                     className="group surface-subcard flex min-h-[72px] w-full items-center gap-3 px-4 py-3 text-left transition hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-sm dark:hover:border-primary-500/40">
-                    <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg surface-inset ring-1 ring-gray-200 transition group-hover:bg-primary-50/25 group-hover:text-primary-700 group-hover:ring-primary-100 dark:ring-dark-700 dark:group-hover:bg-primary-500/10 dark:group-hover:text-primary-200 dark:group-hover:ring-primary-500/20 surface-muted">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg surface-inset ring-1 ring-gray-200 transition group-hover:bg-primary-50/25 group-hover:text-primary-700 group-hover:ring-primary-100 dark:ring-dark-700 dark:group-hover:bg-primary-500/10 dark:group-hover:text-primary-200 dark:group-hover:ring-primary-500/20 surface-muted">
                       <Icon name={documentIcon(index, doc.title)} size="sm" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold text-gray-950 dark:text-white">{doc.title}</span>
                     </span>
-                    <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full transition group-hover:bg-primary-50/25 group-hover:text-primary-600 dark:group-hover:bg-primary-500/10 dark:group-hover:text-primary-300 surface-muted">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition group-hover:bg-primary-50/25 group-hover:text-primary-600 dark:group-hover:bg-primary-500/10 dark:group-hover:text-primary-300 surface-muted">
                       <Icon name="externalLink" size="sm" />
                     </span>
                   </Link>

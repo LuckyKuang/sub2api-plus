@@ -50,7 +50,7 @@ export default function CatalogModelCard(props: Props) {
                 <div className="catalog-card-head-body">
                   <div className="catalog-card-title-row">
                     <h3 className="catalog-card-name" title={props.model.name}>{props.model.name}</h3>
-                    <button className={cls("catalog-copy-model focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500", { 'is-copied': copied.value })}
+                    <button className={cls("catalog-copy-model focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500", { 'is-copied': copied.value })}
                       type="button"
                       aria-label={t('availableChannels.catalog.copyModel', { model: props.model.name })}
                       onClick={onCopy}><Icon name={copied.value ? 'check' : 'copy'} size="xs" /></button>
@@ -96,7 +96,7 @@ export default function CatalogModelCard(props: Props) {
                   {props.model.quotes.some(q => q.group.is_exclusive) ? <span className="whitespace-nowrap font-medium text-purple-700 dark:text-purple-300"
                       title={t('availableChannels.catalog.exclusiveQuote')}>{' ' + t('availableChannels.exclusive')}</span> : null}
                 </span>
-                <button className="catalog-card-details-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                <button className="catalog-card-details-btn focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500"
                   type="button"
                   aria-label={t('availableChannels.catalog.detailsFor', { model: props.model.name })}
                   onClick={() => $emit('details', props.model)}>

@@ -613,7 +613,7 @@ export default function UsagePage() {
           />
         </div>
 
-        {rankingMounted ? <div style={{ display: activeTab === 'ranking' ? undefined : 'none' }} className="card workspace-table-card workspace-shell workspace-body !gap-0">
+        {rankingMounted ? <div style={{ display: activeTab === 'ranking' ? undefined : 'none' }} className="card workspace-table-card workspace-shell workspace-body gap-0!">
           <UserTokenRanking
             ref={rankingRef}
             workspace
@@ -626,7 +626,7 @@ export default function UsagePage() {
           />
         </div> : null}
 
-        {disconnectMounted ? <div style={{ display: activeTab === 'disconnects' ? undefined : 'none' }} className="card workspace-table-card workspace-shell workspace-body !gap-0">
+        {disconnectMounted ? <div style={{ display: activeTab === 'disconnects' ? undefined : 'none' }} className="card workspace-table-card workspace-shell workspace-body gap-0!">
           <ClientDisconnectEventsPanel workspace filtersTarget={disconnectFiltersHost} />
         </div> : null}
       </div>

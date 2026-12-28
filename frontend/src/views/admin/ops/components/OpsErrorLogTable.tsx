@@ -270,7 +270,7 @@ export default function OpsErrorLogTable(props: Props) {
                       </svg>
                     </button></Fragment>), "empty": () => (<Fragment><VueEmptyState message={t('admin.ops.errorLog.noErrors')} /></Fragment>) }} />
               </div>
-              <div className={cls("flex-shrink-0", { 'workspace-fixed': props.workspace })}>
+              <div className={cls("shrink-0", { 'workspace-fixed': props.workspace })}>
                 {props.workspace || props.total > 0 ? <Pagination total={props.total}
                     page={props.page}
                     pageSize={props.pageSize}

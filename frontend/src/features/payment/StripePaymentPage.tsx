@@ -152,7 +152,7 @@ function StripeCheckout({ params }: { params: URLSearchParams }) {
   const content = <div className={'mx-auto max-w-lg space-y-6 py-8' + (isPopup ? ' px-4' : '')}>
     {loading ? <div className="flex items-center justify-center py-20"><LoadingSpinner size="lg" /></div>
       : initError ? <PaymentLoadError title={t('payment.stripeLoadFailed')} message={initError} /> : <>
-      {order && <div className="surface-card overflow-hidden"><div className="bg-gradient-to-br from-[#635bff] to-[#4f46e5] p-6 text-center text-white"><p className="text-sm text-indigo-100">{t('payment.actualPay')}</p><p className="mt-1 text-3xl font-bold tabular-nums">{format(order.pay_amount)}</p></div></div>}
+      {order && <div className="surface-card overflow-hidden"><div className="bg-linear-to-br from-[#635bff] to-[#4f46e5] p-6 text-center text-white"><p className="text-sm text-indigo-100">{t('payment.actualPay')}</p><p className="mt-1 text-3xl font-bold tabular-nums">{format(order.pay_amount)}</p></div></div>}
       {wechatQr && <div className="surface-card flex flex-col items-center gap-4 p-6"><p className="text-lg font-semibold">{t('payment.qr.scanWxpay')}</p><img src={wechatQr} alt="WeChat Pay QR" className="aspect-square w-56 max-w-full rounded" /><p className="text-sm surface-muted">{t('payment.qr.waitingPayment')}</p></div>}
       {redirecting && <div className="surface-card flex flex-col items-center gap-4 p-6"><LoadingSpinner size="lg" /><p className="text-sm surface-muted">{t('payment.qr.payInNewWindowHint')}</p></div>}
       {success && <div className="surface-card p-6 text-center"><p className="text-lg font-bold text-green-600">{t('payment.result.success')}</p><p className="mt-2 text-sm surface-muted">{t('payment.stripeSuccessProcessing')}</p></div>}

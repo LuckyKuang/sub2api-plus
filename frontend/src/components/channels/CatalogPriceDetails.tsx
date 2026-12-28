@@ -134,7 +134,7 @@ export default function CatalogPriceDetails(props: Props) {
                         <span aria-hidden="true">{" · "}</span>
                         <span>{t('availableChannels.catalog.clickRowToExpand')}</span>
                       </p>
-                      <button className="catalog-toggle-all-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                      <button className="catalog-toggle-all-btn focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500"
                         type="button"
                         aria-pressed={showAllDisclosures.value}
                         onClick={toggleAllDisclosures}>
@@ -161,7 +161,7 @@ export default function CatalogPriceDetails(props: Props) {
                             onClick={() => onComparisonRowClick(quote)}
                             key={quote.offer.offer_key}>
                             <th className="min-w-28 break-words px-3 py-2 font-medium">
-                              <button className="catalog-row-toggle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                              <button className="catalog-row-toggle focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500"
                                 type="button"
                                 aria-expanded={openQuotes.value.has(quoteKey(quote))}
                                 onClick={($event: any) => { $event.stopPropagation(); onComparisonRowClick(quote) }}>
@@ -194,7 +194,7 @@ export default function CatalogPriceDetails(props: Props) {
                       hidden={!showAllDisclosures.value && !openQuotes.value.has(quoteKey(quote))}
                       ref={el => setDisclosureRef(quoteKey(quote), el)}
                       key={quoteKey(quote)}>
-                      <summary className={cls("catalog-quote-summary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500", { 'is-open': openQuotes.value.has(quoteKey(quote)) })}
+                      <summary className={cls("catalog-quote-summary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500", { 'is-open': openQuotes.value.has(quoteKey(quote)) })}
                         onClick={($event: any) => { $event.preventDefault(); toggleQuote(quoteKey(quote)) }}>
                         <span className="font-semibold">{quote.group.name}</span>
                         {openQuotes.value.has(quoteKey(quote)) ? <span className="catalog-summary-action is-open">

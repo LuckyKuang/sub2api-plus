@@ -35,7 +35,7 @@ export default function QuotaNotifyToggle(props: Props) {
                     type="number"
                     min={0}
                     max={props.thresholdType === QUOTA_THRESHOLD_TYPE_PERCENTAGE ? 100 : undefined}
-                    step={props.thresholdType === QUOTA_THRESHOLD_TYPE_PERCENTAGE ? 1 : 0.01} /><Select className="w-20 flex-shrink-0"
+                    step={props.thresholdType === QUOTA_THRESHOLD_TYPE_PERCENTAGE ? 1 : 0.01} /><Select className="w-20 shrink-0"
                     value={props.thresholdType || QUOTA_THRESHOLD_TYPE_FIXED}
                     onChange={v => emit('update:thresholdType', v as QuotaThresholdType)}
                     triggerClass="py-1 text-xs text-center"

@@ -68,7 +68,7 @@ export function AdminComplianceDialog() {
     <div className="space-y-5">
       <div className="rounded-lg border border-amber-200 bg-amber-50/[0.15] p-4 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
         <div className="flex gap-3">
-          <Icon name="exclamationTriangle" size="md" className="mt-0.5 flex-shrink-0" />
+          <Icon name="exclamationTriangle" size="md" className="mt-0.5 shrink-0" />
           <div className="space-y-2">
             <p className="font-semibold">{t('adminCompliance.blockingNotice')}</p>
             <p className="leading-6">{t('adminCompliance.riskNotice')}</p>

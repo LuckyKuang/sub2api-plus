@@ -302,7 +302,7 @@ describe('quality inspection admin workflow', () => {
     await waitFor(() => expect(within(dialog).getByTitle('Artifact preview · q1')).toHaveAttribute('src', 'https://artifact.example/current'))
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Full screen' }))
-    expect(dialog.querySelector('.modal-content')?.className).toContain('!h-[100dvh]')
+    expect(dialog.querySelector('.modal-content')?.className).toContain('h-[100dvh]!')
     send({ type: 'quality-preview-close' }, 'null', within(dialog).getByTitle('Artifact preview · q1').contentWindow)
     expect(screen.queryByRole('dialog')).toBeNull()
   })

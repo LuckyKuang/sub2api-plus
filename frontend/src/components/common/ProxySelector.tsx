@@ -232,11 +232,11 @@ export default function ProxySelector(rawProps: Props) {
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2">
                               <span className="truncate font-medium">{proxy.name}</span>
-                              {proxy.account_count !== undefined ? <span className="inline-flex flex-shrink-0 items-center rounded surface-inset px-1.5 py-0.5 text-xs surface-muted">{proxy.account_count}</span> : null}
-                              {testResults[proxy.id] ? <Fragment>{testResults[proxy.id].success ? <span className="inline-flex flex-shrink-0 items-center gap-1 rounded bg-emerald-100/[0.15] px-1.5 py-0.5 text-xs text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">
+                              {proxy.account_count !== undefined ? <span className="inline-flex shrink-0 items-center rounded surface-inset px-1.5 py-0.5 text-xs surface-muted">{proxy.account_count}</span> : null}
+                              {testResults[proxy.id] ? <Fragment>{testResults[proxy.id].success ? <span className="inline-flex shrink-0 items-center gap-1 rounded bg-emerald-100/[0.15] px-1.5 py-0.5 text-xs text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">
                                       {testResults[proxy.id].country ? <span>{testResults[proxy.id].country}</span> : null}
                                       {testResults[proxy.id].latency_ms ? <span>{testResults[proxy.id].latency_ms}ms</span> : null}
-                                    </span> : <span className="inline-flex flex-shrink-0 items-center rounded bg-red-100/[0.15] px-1.5 py-0.5 text-xs text-red-700 dark:bg-red-900/30 dark:text-red-400">{t('admin.proxies.testFailed')}</span>}</Fragment> : null}
+                                    </span> : <span className="inline-flex shrink-0 items-center rounded bg-red-100/[0.15] px-1.5 py-0.5 text-xs text-red-700 dark:bg-red-900/30 dark:text-red-400">{t('admin.proxies.testFailed')}</span>}</Fragment> : null}
                             </div>
                             <div className="truncate text-xs surface-muted">{proxy.protocol}://{proxy.host}:{proxy.port}</div>
                           </div>
@@ -252,7 +252,7 @@ export default function ProxySelector(rawProps: Props) {
                                   d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                               </svg> : <Icon name="play" size="xs" />}
                           </button>
-                          {props.modelValue === proxy.id ? <Icon className="flex-shrink-0 text-primary-500" name="check" size="sm" /> : null}
+                          {props.modelValue === proxy.id ? <Icon className="shrink-0 text-primary-500" name="check" size="sm" /> : null}
                         </div>))}
                       {filteredProxies.value.length === 0 && searchQuery.value ? <div className="select-empty">{t('common.noOptionsFound')}</div> : null}
                     </div>

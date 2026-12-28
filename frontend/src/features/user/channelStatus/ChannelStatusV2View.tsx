@@ -545,7 +545,7 @@ export default function ChannelStatusV2View() {
                   </div> : null}
                 <div className="monitor-toolbar flex flex-nowrap items-center gap-1.5 overflow-x-auto px-3 py-2 sm:gap-2 sm:px-4">
                   <div className="tabs inline-flex shrink-0" role="group" aria-label={t('channelMonitorV2.timeRange')}>
-                    {vFor(ranges.value, (option) => (<button className={cls("tab !px-2 !py-1 text-xs sm:!px-2.5", filter.value.range === option.value ? 'tab-active' : '')}
+                    {vFor(ranges.value, (option) => (<button className={cls("tab px-2! py-1! text-xs sm:px-2!.5", filter.value.range === option.value ? 'tab-active' : '')}
                         type="button"
                         onClick={() => setRange(option.value)}
                         key={option.value}>{option.label}</button>))}
@@ -569,7 +569,7 @@ export default function ChannelStatusV2View() {
                     options={modelOptions.value}
                     value={filter.value.models}
                     onChange={(v: any) => { filter.value.models = v }} />
-                  <button className={cls("btn btn-ghost btn-sm shrink-0 !px-2 !py-1 text-xs", !hasDimensionFilter.value ? 'opacity-40' : '')}
+                  <button className={cls("btn btn-ghost btn-sm shrink-0 px-2! py-1! text-xs", !hasDimensionFilter.value ? 'opacity-40' : '')}
                     type="button"
                     disabled={!hasDimensionFilter.value}
                     onClick={clearDimensions}>{t('channelMonitorV2.clearFilters')}</button>
@@ -580,15 +580,15 @@ export default function ChannelStatusV2View() {
                     value={matrixGroupBy.value}
                     onChange={(v: any) => { matrixGroupBy.value = v }} />
                   <div className="tabs inline-flex shrink-0" role="group" aria-label={t('channelMonitorV2.trendView.label')}>
-                    <button className={cls("tab !px-2 !py-1 text-xs", trendView.value === 'pulse' ? 'tab-active' : '')}
+                    <button className={cls("tab px-2! py-1! text-xs", trendView.value === 'pulse' ? 'tab-active' : '')}
                       type="button"
                       onClick={() => trendView.value = 'pulse'}>{t('channelMonitorV2.trendView.pulse')}</button>
-                    <button className={cls("tab !px-2 !py-1 text-xs", trendView.value === 'line' ? 'tab-active' : '')}
+                    <button className={cls("tab px-2! py-1! text-xs", trendView.value === 'line' ? 'tab-active' : '')}
                       type="button"
                       onClick={() => trendView.value = 'line'}>{t('channelMonitorV2.trendView.line')}</button>
                   </div>
                   {trendView.value === 'pulse' ? <div className="tabs inline-flex shrink-0" role="group" aria-label={t('channelMonitorV2.healthMode.label')}>
-                      {vFor(healthModeOptions.value, (option) => (<button className={cls("tab !px-2 !py-1 text-xs", healthMode.value === option.value ? 'tab-active' : '')}
+                      {vFor(healthModeOptions.value, (option) => (<button className={cls("tab px-2! py-1! text-xs", healthMode.value === option.value ? 'tab-active' : '')}
                           type="button"
                           onClick={() => healthMode.value = option.value}
                           key={option.value}>{option.label}</button>))}
@@ -690,10 +690,10 @@ export default function ChannelStatusV2View() {
                               onClick={() => toggleError(row.category)}>
                               <span className="flex min-w-0 items-center gap-1.5 truncate surface-muted">
                                 <span className="truncate">{errorLabel(row.category)}</span>
-                                {row.ignored ? <span className="badge badge-gray shrink-0 !px-1.5 !py-0 text-[10px]">{t('channelMonitorV2.ignored')}</span> : null}
+                                {row.ignored ? <span className="badge badge-gray shrink-0 px-1.5! py-0! text-[10px]">{t('channelMonitorV2.ignored')}</span> : null}
                               </span>
                               <span className="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-dark-700">
-                                <i className={cls("console-data-mark block h-full rounded-full", row.ignored ? 'bg-gray-400 dark:bg-gray-500' : 'bg-gradient-to-r from-red-400 to-red-500')}
+                                <i className={cls("console-data-mark block h-full rounded-full", row.ignored ? 'bg-gray-400 dark:bg-gray-500' : 'bg-linear-to-r from-red-400 to-red-500')}
                                   style={sty({ width: `${Math.max(2, row.rate * 100)}%` })}></i>
                               </span>
                               <small className={cls("w-14 text-right text-xs tabular-nums", row.ignored ? 'text-gray-400' : 'text-gray-500')}>{formatPercent(row.rate)}</small>
@@ -705,7 +705,7 @@ export default function ChannelStatusV2View() {
                                 {isAdmin.value && (row.details || []).length ? <Fragment>{vFor(row.details || [], (detail, index) => (<div className="rounded-lg border border-[var(--surface-edge)] surface-inset px-3 py-2 text-xs surface-muted"
                                         key={`${row.category}:${index}:${detail.message}`}>
                                         <div className="mb-1 flex flex-wrap items-center gap-2">
-                                          <span className="badge badge-gray !px-1.5 !py-0 text-[10px]">{detail.platform || '-'}</span>
+                                          <span className="badge badge-gray px-1.5! py-0! text-[10px]">{detail.platform || '-'}</span>
                                           <span className="truncate font-medium">{detail.model || '-'}</span>
                                           {detail.status_code ? <span className="surface-muted">{t('channelMonitorV2.errorDetail.http', { code: detail.status_code })}</span> : null}
                                           {detail.upstream_status_code ? <span className="surface-muted">{t('channelMonitorV2.errorDetail.upstream', { code: detail.upstream_status_code })}</span> : null}
@@ -734,7 +734,7 @@ export default function ChannelStatusV2View() {
                           <MonitorRankBadge rank={row.rank} />,
                           <strong className={'font-semibold ' + (row.is_self ? 'text-primary-700 dark:text-primary-300' : 'text-gray-900 dark:text-white')}>
                             {row.display_label}{' '}
-                            {row.is_self ? <span className="badge badge-primary ml-2 !px-1.5 !py-0 text-[10px]">{t('channelMonitorV2.currentUser')}</span> : null}
+                            {row.is_self ? <span className="badge badge-primary ml-2 px-1.5! py-0! text-[10px]">{t('channelMonitorV2.currentUser')}</span> : null}
                           </strong>,
                           <>
                             <span className="block">{formatPercent(1 - row.metrics.error_rate)}</span>

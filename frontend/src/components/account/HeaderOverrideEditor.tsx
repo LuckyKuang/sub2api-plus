@@ -182,7 +182,7 @@ export default function HeaderOverrideEditor(rawProps: Props) {
                       </button>
                     </div>
                     {rowErrors.value[index] ? <p className="mt-1 flex items-start gap-1 text-xs text-red-600 dark:text-red-400" data-testid="header-override-row-error">
-                        <svg className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg className="mt-0.5 h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round"
                             strokeLinejoin="round"
                             strokeWidth="2"
@@ -191,7 +191,7 @@ export default function HeaderOverrideEditor(rawProps: Props) {
                         <span>{t(`admin.accounts.headerOverride.${rowErrors.value[index]}`)}</span>
                       </p> : rowPreviews.value[index] ? <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400"
                         data-testid="header-override-row-preview">
-                        <span className="flex-shrink-0">{t('admin.accounts.headerOverride.previewLabel')}</span>
+                        <span className="shrink-0">{t('admin.accounts.headerOverride.previewLabel')}</span>
                         <code className="truncate rounded border border-[var(--surface-edge)] surface-inset px-1.5 py-0.5 font-mono text-[11px] text-gray-700 dark:text-gray-200">
                           <span className="surface-muted">{row.name.trim().toLowerCase()}:</span>
                           {vFor(rowPreviews.value[index], (part, partIndex) => (<Fragment key={partIndex}>{part.variable ? <span className="font-semibold text-primary-600 dark:text-primary-400"
@@ -221,7 +221,7 @@ export default function HeaderOverrideEditor(rawProps: Props) {
                 </div>
                 <p className="mt-1 text-xs surface-muted">{t('admin.accounts.headerOverride.variablesHint')}</p>
                 <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {vFor(HEADER_OVERRIDE_VARIABLES, (variable) => (<button className="group flex items-start gap-2 rounded-lg border border-[var(--surface-edge)] surface-field px-2.5 py-2 text-left transition-colors hover:border-primary-400 hover:bg-primary-50/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:hover:border-primary-500 dark:hover:bg-primary-900/20"
+                  {vFor(HEADER_OVERRIDE_VARIABLES, (variable) => (<button className="group flex items-start gap-2 rounded-lg border border-[var(--surface-edge)] surface-field px-2.5 py-2 text-left transition-colors hover:border-primary-400 hover:bg-primary-50/40 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500 dark:hover:border-primary-500 dark:hover:bg-primary-900/20"
                       type="button"
                       data-testid={`header-override-variable-${variable}`}
                       onMouseDown={($event: any) => { $event.preventDefault() }}
@@ -234,7 +234,7 @@ export default function HeaderOverrideEditor(rawProps: Props) {
                         </span>
                         <span className="mt-0.5 block text-[11px] leading-4 surface-muted">{t(`admin.accounts.headerOverride.variables.${variable}.desc`)}</span>
                       </span>
-                      <svg className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-gray-300 transition-colors group-hover:text-primary-500 dark:text-dark-400"
+                      <svg className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-300 transition-colors group-hover:text-primary-500 dark:text-dark-400"
                         fill="none"
                         viewBox="0 0 24 24"
                         stroke="currentColor">
@@ -244,13 +244,13 @@ export default function HeaderOverrideEditor(rawProps: Props) {
                 </div>
                 <ul className="mt-2.5 space-y-1 text-[11px] leading-4 surface-muted">
                   {vFor(VARIABLE_NOTES, (note) => (<li className="flex gap-1.5" key={note}>
-                      <span className="mt-1.5 h-1 w-1 flex-shrink-0 rounded-full bg-gray-400 dark:bg-dark-300"></span>
+                      <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-gray-400 dark:bg-dark-300"></span>
                       <span>{t(`admin.accounts.headerOverride.variableNotes.${note}`)}</span>
                     </li>))}
                 </ul>
               </div> : <p className="surface-subcard flex items-start gap-1.5 px-3 py-2 text-xs surface-muted"
                 data-testid="header-override-variables-unavailable">
-                <svg className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="mt-0.5 h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round"
                     strokeLinejoin="round"
                     strokeWidth="2"

@@ -32,7 +32,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
   { label, icon, size = 'md', className, type = 'button', ...props }, ref,
 ) {
   return <button ref={ref} type={type} aria-label={label} title={label}
-    className={cx('surface-control', 'surface-muted', 'inline-flex shrink-0 items-center justify-center transition-colors hover:surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30', size === 'sm' ? 'h-7 w-7' : size === 'lg' ? 'h-11 w-11' : 'h-9 w-9', className)} {...props}>
+    className={cx('surface-control', 'surface-muted', 'inline-flex shrink-0 items-center justify-center transition-colors hover:surface-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500/30', size === 'sm' ? 'h-7 w-7' : size === 'lg' ? 'h-11 w-11' : 'h-9 w-9', className)} {...props}>
     {icon}
   </button>
 })
@@ -168,7 +168,7 @@ export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
 ) {
   return <button ref={ref} type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled}
     onClick={() => onChange?.(!checked)}
-    className={cx('toggle-track relative inline-flex h-6 w-11 flex-shrink-0 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50', checked ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600', className)} {...props}>
+    className={cx('toggle-track relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50', checked ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600', className)} {...props}>
     <span aria-hidden="true" className={cx('pointer-events-none inline-block h-5 w-5 rounded-full surface-opaque shadow transition duration-200', checked ? 'translate-x-5' : 'translate-x-0')} />
   </button>
 })
@@ -181,7 +181,7 @@ export function Badge({ children, tone = 'neutral', className }: BadgeProps) {
 export interface TagProps extends BadgeProps { onRemove?: () => void; removeLabel?: string }
 export function Tag({ children, tone = 'neutral', onRemove, removeLabel = 'Remove', className }: TagProps) {
   return <span className={cx('badge badge-tag', `badge-${tone}`, className)}>{children}
-    {onRemove && <button type="button" onClick={onRemove} aria-label={removeLabel} className="ml-1 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50">×</button>}
+    {onRemove && <button type="button" onClick={onRemove} aria-label={removeLabel} className="ml-1 rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500/50">×</button>}
   </span>
 }
 

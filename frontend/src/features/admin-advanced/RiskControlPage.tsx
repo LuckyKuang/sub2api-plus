@@ -296,13 +296,13 @@ export default function RiskControlView(props: any) {
       info: {
         icon: 'infoCircle' as const,
         toneClass: 'border-primary-100 bg-primary-50/60 dark:border-primary-900/40 dark:bg-primary-900/10',
-        iconClass: 'mt-0.5 flex-shrink-0 text-primary-500 dark:text-primary-300',
+        iconClass: 'mt-0.5 shrink-0 text-primary-500 dark:text-primary-300',
         titleClass: 'text-primary-700 dark:text-primary-200',
       },
       warning: {
         icon: 'exclamationTriangle' as const,
         toneClass: 'border-amber-200 bg-amber-50/[0.15] dark:border-amber-900/40 dark:bg-amber-900/20',
-        iconClass: 'mt-0.5 flex-shrink-0 text-amber-500 dark:text-amber-300',
+        iconClass: 'mt-0.5 shrink-0 text-amber-500 dark:text-amber-300',
         titleClass: 'text-amber-700 dark:text-amber-200',
       },
     }
@@ -1628,11 +1628,11 @@ export default function RiskControlView(props: any) {
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
                         {vFor(overviewItems.value, (item) => (<div className="card px-4 py-3.5" data-test={`risk-overview-${item.key}`} key={item.key}>
                             <div className="flex min-w-0 items-center gap-3">
-                              <div className={cls("flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg", item.iconClass)}><Icon name={item.icon} size="sm" /></div>
+                              <div className={cls("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", item.iconClass)}><Icon name={item.icon} size="sm" /></div>
                               <div className="min-w-0 flex-1">
                                 <div className="flex min-w-0 items-center justify-between gap-2">
                                   <p className="truncate text-xs font-medium surface-muted">{item.label}</p>
-                                  {item.badge ? <span className={cls("inline-flex flex-shrink-0 items-center rounded-md px-2 py-0.5 text-xs font-medium", item.badgeClass)}>{item.badge}</span> : null}
+                                  {item.badge ? <span className={cls("inline-flex shrink-0 items-center rounded-md px-2 py-0.5 text-xs font-medium", item.badgeClass)}>{item.badge}</span> : null}
                                 </div>
                                 <div className="mt-1 flex min-w-0 items-baseline gap-2">
                                   <p className="truncate text-xl font-semibold leading-7 tabular-nums text-gray-900 dark:text-white">{item.value}</p>
@@ -1691,7 +1691,7 @@ export default function RiskControlView(props: any) {
                                           <div className="flex min-w-0 items-center gap-2">
                                             <span className="font-mono text-sm font-semibold text-gray-900 dark:text-white">#{item.index + 1}</span>
                                             <span className="truncate font-mono text-sm surface-muted">{item.masked || '-'}</span>
-                                            <span className={cls("console-data-mark h-2 w-2 flex-shrink-0 rounded-full", apiKeyStatusDotClass(item.status))}></span>
+                                            <span className={cls("console-data-mark h-2 w-2 shrink-0 rounded-full", apiKeyStatusDotClass(item.status))}></span>
                                           </div>
                                           <p className="mt-1 text-xs tabular-nums surface-muted">
                                             {t('admin.riskControl.preBlockAPIKeyTotals', { total: formatNumber(item.total), success: formatNumber(item.success), errors: formatNumber(item.errors) })}
@@ -1820,7 +1820,7 @@ export default function RiskControlView(props: any) {
                       </div>
                       <div className="surface-subcard flex flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex min-w-0 items-center gap-2 text-sm surface-muted">
-                          <Icon className="flex-shrink-0 text-gray-400" name="filter" size="sm" />
+                          <Icon className="shrink-0 text-gray-400" name="filter" size="sm" />
                           <span className="font-medium">{t('admin.riskControl.modelFilter')}</span>
                           <span className="truncate surface-muted">{modelFilterSummary.value}</span>
                         </div>
@@ -1932,7 +1932,7 @@ export default function RiskControlView(props: any) {
                                       title={inputSummaryText(row)}
                                       onClick={() => openInputDetail(row)}>
                                       <span className="min-w-0 flex-1 truncate">{inputSummaryText(row)}</span>
-                                      <Icon className="flex-shrink-0 text-gray-300 transition-colors group-hover:text-primary-500 dark:text-gray-500"
+                                      <Icon className="shrink-0 text-gray-300 transition-colors group-hover:text-primary-500 dark:text-gray-500"
                                         name="eye"
                                         size="xs" />
                                     </button>
@@ -1985,7 +1985,7 @@ export default function RiskControlView(props: any) {
                         <div className="lg:col-span-2">
                           <div className="mb-1 flex items-center gap-1.5">
                             <label className="input-label mb-0">{t('admin.riskControl.textApiMode')}</label>
-                            <button className="inline-flex h-6 w-6 items-center justify-center hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500 dark:hover:text-gray-200 surface-control surface-muted"
+                            <button className="inline-flex h-6 w-6 items-center justify-center hover:text-gray-700 focus:outline-hidden focus:ring-2 focus:ring-primary-500 dark:hover:text-gray-200 surface-control surface-muted"
                               type="button"
                               aria-label={t('admin.riskControl.policyHelp.open')}
                               onClick={() => policyHelpOpen.value = true}><Icon name="exclamationCircle" size="sm" /></button>
@@ -2061,7 +2061,7 @@ export default function RiskControlView(props: any) {
                           {vFor(configForm.endpoints, (endpoint, index) => (<div className="surface-subcard p-4" key={endpoint.id}>
                               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                 <div className="flex min-w-0 items-center gap-3">
-                                  <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md surface-inset text-sm font-semibold tabular-nums surface-muted">{index + 1}</span>
+                                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md surface-inset text-sm font-semibold tabular-nums surface-muted">{index + 1}</span>
                                   <div className="min-w-0">
                                     <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">{endpoint.name || t('admin.riskControl.endpointPool.unnamed')}</p>
                                     <span className={cls("mt-1 inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium", endpointStatusBadgeClass(endpoint))}>
@@ -2166,7 +2166,7 @@ export default function RiskControlView(props: any) {
                       {configForm.endpoints.length === 0 ? <div className="surface-subcard overflow-hidden">
                           <div className="flex flex-col gap-4 border-b border-[var(--surface-edge)] px-4 py-4 lg:flex-row lg:items-center lg:justify-between">
                             <div className="flex items-start gap-3">
-                              <span className="mt-0.5 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-primary-50/[0.15] text-primary-600 dark:bg-primary-900/30 dark:text-primary-300"><Icon name="key" size="md" /></span>
+                              <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-50/[0.15] text-primary-600 dark:bg-primary-900/30 dark:text-primary-300"><Icon name="key" size="md" /></span>
                               <div>
                                 <label className="text-sm font-semibold text-gray-900 dark:text-white">{t('admin.riskControl.apiKeys')}</label>
                                 <p className="mt-1 max-w-3xl text-xs leading-5 surface-muted">{t('admin.riskControl.apiKeysHint', { count: configForm.api_key_count })}</p>
@@ -2296,7 +2296,7 @@ export default function RiskControlView(props: any) {
                                             </div>
                                             <p className="mt-1 text-xs leading-5 tabular-nums surface-muted">{apiKeyStatusMeta(row)}</p>
                                           </div>
-                                          <div className="flex flex-shrink-0 items-center gap-1.5">
+                                          <div className="flex shrink-0 items-center gap-1.5">
                                             <span className={cls("inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium", apiKeyStatusBadgeClass(row.status))}>
                                               <span className={cls("console-data-mark h-1.5 w-1.5 rounded-full", apiKeyStatusDotClass(row.status))}></span>
                                               {" "}
@@ -2398,7 +2398,7 @@ export default function RiskControlView(props: any) {
                                   <span className="block truncate text-sm font-semibold text-gray-900 dark:text-white">{group.name}</span>
                                   <span className="mt-1 inline-flex rounded-md surface-inset px-2 py-0.5 text-xs surface-muted">{group.platform}</span>
                                 </span>
-                                <span className={cls("flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border", isGroupSelected(group.id) ? 'border-primary-500 bg-primary-500 text-white' : 'border-[var(--surface-edge)] text-transparent')}><Icon name="check" size="xs" strokeWidth={2} /></span>
+                                <span className={cls("flex h-5 w-5 shrink-0 items-center justify-center rounded-full border", isGroupSelected(group.id) ? 'border-primary-500 bg-primary-500 text-white' : 'border-[var(--surface-edge)] text-transparent')}><Icon name="check" size="xs" strokeWidth={2} /></span>
                               </button>))}
                             {filteredGroups.value.length === 0 ? <p className="text-sm surface-muted">{t('admin.riskControl.noGroups')}</p> : null}
                           </div>
@@ -2422,7 +2422,7 @@ export default function RiskControlView(props: any) {
                               key={option.value}>
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-sm font-semibold">{option.label}</span>
-                                <span className={cls("flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full border", configForm.model_filter_type === option.value
+                                <span className={cls("flex h-4 w-4 shrink-0 items-center justify-center rounded-full border", configForm.model_filter_type === option.value
                               ? 'border-primary-500 bg-primary-500 text-white'
                               : 'border-[var(--surface-edge)] text-transparent')}><Icon name="check" size="xs" strokeWidth={2} /></span>
                               </div>
@@ -2704,7 +2704,7 @@ export default function RiskControlView(props: any) {
                               key={option.value}>
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-sm font-semibold">{option.label}</span>
-                                <span className={cls("flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full border", configForm.keyword_blocking_mode === option.value
+                                <span className={cls("flex h-4 w-4 shrink-0 items-center justify-center rounded-full border", configForm.keyword_blocking_mode === option.value
                               ? 'border-primary-500 bg-primary-500 text-white'
                               : 'border-[var(--surface-edge)] text-transparent')}><Icon name="check" size="xs" strokeWidth={2} /></span>
                               </div>

@@ -27,22 +27,22 @@ describe('channel monitor React design-system structure', () => {
   it('uses card chrome, sibling header rail and hover tooltip without a click modal', () => {
     const src = read(v2)
     for (const token of ['card workspace-shell', 'card-header', 'card-body', 'matrix-scroll', 'matrix-header-rail', 'overflow-auto', 'role="tooltip"']) expect(src).toContain(token)
-    for (const forbidden of ['--matrix-scroll-top', 'clip-path:', 'paddingStart:', 'scrollPaddingStart:', 'matrix-row sticky', '!rounded-3xl', 'dark:!bg-dark-800', 'modal-overlay', 'modal-content']) expect(src).not.toContain(forbidden)
+    for (const forbidden of ['--matrix-scroll-top', 'clip-path:', 'paddingStart:', 'scrollPaddingStart:', 'matrix-row sticky', 'rounded-3xl!', 'dark:bg-dark-800!', 'modal-overlay', 'modal-content']) expect(src).not.toContain(forbidden)
     expect(src).toMatch(/max-h-\[min\(42vh/)
   })
 
   it('uses stat card utilities for metrics', () => {
     const src = read('../MetricCell.tsx')
     for (const token of ['stat-card', 'stat-label', 'stat-value']) expect(src).toContain(token)
-    expect(src).not.toContain('!rounded-3xl')
+    expect(src).not.toContain('rounded-3xl!')
   })
 
   it('keeps the trend chart card shell and empty state', () => {
     const src = read('../MonitorTrendChart.tsx')
     expect(src).toContain('card flex min-h-[360px]')
     expect(src).toContain('VueEmptyState')
-    expect(src).not.toContain('!rounded-3xl')
-    expect(src).not.toContain('dark:!bg-dark-800')
+    expect(src).not.toContain('rounded-3xl!')
+    expect(src).not.toContain('dark:bg-dark-800!')
   })
 
   it('uses the shared dropdown chrome for checkbox filters', () => {

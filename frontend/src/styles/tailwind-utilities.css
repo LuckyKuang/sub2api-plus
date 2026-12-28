@@ -1,0 +1,80 @@
+/* Shared surface utility defaults (moved from surfaces.css). */
+/* Background-only counterpart of .surface-inset, for rows that must not pick
+   up the inset gradient or edge (unread announcement rows, table stripes). */
+.surface-soft { background-color: var(--surface-soft); }
+.surface-inset { background-color: var(--surface-soft); }
+.surface-field { background-color: var(--surface-field); }
+.surface-muted { color: var(--surface-muted); }
+.surface-hover { background-color: var(--surface-hover); }
+
+/* Tailwind v4 changed space-y-* from sibling margin-top to child
+   margin-block-end. Keep the v3 sibling spacing used by hidden-tab and
+   conditional child layouts. */
+.space-y-0\.5 > :not([hidden]) { margin-top: 0; margin-bottom: 0; margin-block-start: 0; margin-block-end: 0; }
+.space-y-0\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: .125rem; margin-block-start: .125rem; }
+.space-y-1 > :not([hidden]) { margin-top: 0; margin-bottom: 0; margin-block-start: 0; margin-block-end: 0; }
+.space-y-1 > :not([hidden]) ~ :not([hidden]) { margin-top: .25rem; margin-block-start: .25rem; }
+.space-y-1\.5 > :not([hidden]) { margin-top: 0; margin-bottom: 0; margin-block-start: 0; margin-block-end: 0; }
+.space-y-1\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: .375rem; margin-block-start: .375rem; }
+.space-y-2 > :not([hidden]) { margin-top: 0; margin-bottom: 0; margin-block-start: 0; margin-block-end: 0; }
+.space-y-2 > :not([hidden]) ~ :not([hidden]) { margin-top: .5rem; margin-block-start: .5rem; }
+.space-y-2\.5 > :not([hidden]) { margin-top: 0; margin-bottom: 0; margin-block-start: 0; margin-block-end: 0; }
+.space-y-2\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: .625rem; margin-block-start: .625rem; }
+.space-y-3 > :not([hidden]) { margin-top: 0; margin-bottom: 0; margin-block-start: 0; margin-block-end: 0; }
+.space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: .75rem; margin-block-start: .75rem; }
+.space-y-3\.5 > :not([hidden]) { margin-top: 0; margin-bottom: 0; margin-block-start: 0; margin-block-end: 0; }
+.space-y-3\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: .875rem; margin-block-start: .875rem; }
+.space-y-4 > :not([hidden]) { margin-top: 0; margin-bottom: 0; margin-block-start: 0; margin-block-end: 0; }
+.space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: 1rem; margin-block-start: 1rem; }
+.space-y-5 > :not([hidden]) { margin-top: 0; margin-bottom: 0; margin-block-start: 0; margin-block-end: 0; }
+.space-y-5 > :not([hidden]) ~ :not([hidden]) { margin-top: 1.25rem; margin-block-start: 1.25rem; }
+.space-y-6 > :not([hidden]) { margin-top: 0; margin-bottom: 0; margin-block-start: 0; margin-block-end: 0; }
+.space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: 1.5rem; margin-block-start: 1.5rem; }
+.space-y-8 > :not([hidden]) { margin-top: 0; margin-bottom: 0; margin-block-start: 0; margin-block-end: 0; }
+.space-y-8 > :not([hidden]) ~ :not([hidden]) { margin-top: 2rem; margin-block-start: 2rem; }
+
+/* The matrix's scrollport owns the fill; no second layer over its header. */
+.matrix-header {
+  background-color: transparent;
+  background-image: none;
+}
+.matrix-header::before {
+  content: none;
+}
+
+/* 文字渐变 */
+.text-gradient {
+  @apply bg-linear-to-r from-primary-500 to-primary-400 bg-clip-text text-transparent;
+}
+
+/* 隐藏滚动条 */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* 安全区域 */
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Tailwind v4 interpolates linear gradients in oklab where supported; keep
+   the v3 sRGB interpolation for identical gradient rendering. */
+@supports (background-image: linear-gradient(in lab, red, red)) {
+  .bg-linear-to-t { --tw-gradient-position: to top; }
+  .bg-linear-to-tr { --tw-gradient-position: to top right; }
+  .bg-linear-to-r { --tw-gradient-position: to right; }
+  .bg-linear-to-br { --tw-gradient-position: to bottom right; }
+  .bg-linear-to-b { --tw-gradient-position: to bottom; }
+  .bg-linear-to-bl { --tw-gradient-position: to bottom left; }
+  .bg-linear-to-l { --tw-gradient-position: to left; }
+  .bg-linear-to-tl { --tw-gradient-position: to top left; }
+  .text-gradient { --tw-gradient-position: to right; }
+}

@@ -9,8 +9,9 @@ import postcss, { type Root } from 'postcss'
 // radius; status labels are 18px tags, never capsules.
 const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const parse = (path: string) => postcss.parse(readFileSync(resolve(sourceRoot, path), 'utf8'))
+const parseMany = (...paths: string[]) => postcss.parse(paths.map(path => readFileSync(resolve(sourceRoot, path), 'utf8')).join('\n'))
 const sheets: Record<string, Root> = {
-  style: parse('style.css'),
+  style: parseMany('style.css', 'styles/tailwind-base.css', 'styles/tailwind-components.css', 'styles/tailwind-utilities.css'),
   console: parse('styles/console.css'),
   tables: parse('styles/tables.css'),
   datePicker: parse('styles/datePicker.css'),

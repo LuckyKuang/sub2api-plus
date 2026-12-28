@@ -53,7 +53,7 @@ export function DetailWorkspace({ show, title, workspace, onClose, children, det
   const open = show && docked
   return <div ref={rootRef} className={'detail-workspace' + (open ? ' detail-workspace-open' : '') + (workspace ? ' detail-workspace-contained' : '')}>
     <div className="detail-workspace-content min-w-0">{children}</div>
-    {open && <aside ref={panelRef} tabIndex={-1} className="detail-workspace-panel card focus:outline-none" aria-label={title}>
+    {open && <aside ref={panelRef} tabIndex={-1} className="detail-workspace-panel card focus:outline-hidden" aria-label={title}>
       <div className="detail-workspace-header flex items-center justify-between gap-3 border-b border-[var(--surface-edge)] p-4">
         <h2 className="font-semibold">{title}</h2>
         <button type="button" className="btn btn-ghost btn-icon" aria-label={t('inspection.close')} onClick={onClose}><Icon name="x" size="md" /></button>

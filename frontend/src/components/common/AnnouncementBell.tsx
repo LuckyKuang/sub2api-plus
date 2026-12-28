@@ -162,7 +162,7 @@ export function AnnouncementBell() {
                 </span>}
               </span>
             </span>
-            <Icon name="chevronRight" size="sm" className="flex-shrink-0 surface-muted" />
+            <Icon name="chevronRight" size="sm" className="shrink-0 surface-muted" />
           </button>)}
         </div>
           : <div className="px-4 py-6">

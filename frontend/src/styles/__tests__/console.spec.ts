@@ -4,12 +4,14 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import postcss from 'postcss'
 import type { Declaration, Rule } from 'postcss'
-import tailwindcss from 'tailwindcss'
+import tailwindcss from '@tailwindcss/postcss'
 
 // Test both shared stylesheets in the application's import order.
-const stylesheet = postcss.parse(['console.css', 'surfaces.css']
+const readSheet = (...files: string[]) => postcss.parse(files
   .map(file => readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', file), 'utf8'))
   .join('\n'))
+const fallbackStylesheet = readSheet('console.css', 'surfaces.css')
+const stylesheet = readSheet('console.css', 'tailwind-components.css', 'surfaces.css', 'tailwind-utilities.css')
 const surfaces = ['card', 'glass', 'glass-card', 'card-glass', 'glass-surface', 'shell-surface', 'surface-card', 'surface-panel', 'modal-content', 'dialog-container', 'dropdown']
 const backdropProperties = ['backdrop-filter', '-webkit-backdrop-filter']
 const surfaceProperties = new Set([
@@ -78,9 +80,10 @@ function fixture(markup: string): Element {
 
 describe('shared surface overlay safety', () => {
   it('keeps surface positioning below component and utility positioning after important variants are built', async () => {
-    const compiled = await postcss([tailwindcss({
-      content: [{ raw: `${surfaces.join(' ')} app-header fixed absolute !card !dropdown !surface-card !surface-panel`, extension: 'html' }],
-    })]).process(`@tailwind components;\n@tailwind utilities;\n${stylesheet.toString()}`, { from: undefined })
+    const compiled = await postcss([tailwindcss()]).process(
+      `@import "tailwindcss/theme.css";\n@import "tailwindcss/preflight.css";\n@import "tailwindcss/utilities.css" source(none);\n@source inline("app-header shell-surface fixed absolute fixed! absolute! surface-card surface-panel card dropdown");\n${fallbackStylesheet.toString()}`,
+      { from: resolve(dirname(fileURLToPath(import.meta.url)), '../style.css') },
+    )
     const rules = postcss.parse(compiled.css)
     for (const classes of ['app-header shell-surface', 'card fixed', 'surface-card fixed', 'dropdown absolute', 'surface-panel absolute', 'dialog-container fixed']) {
       const element = document.createElement('div')
@@ -193,7 +196,7 @@ describe('shared transparent surface rendering', () => {
     for (const element of container.querySelectorAll('.workspace-shell, .workspace-fixed, .workspace-tabs, .settings-tabs-shell, .pagination-card, .workspace-page > .glass-surface, .layout-section-fixed, .layout-section-fixed > .card')) {
       const paint = declarationsFor(element)
       for (const property of ['border', 'box-shadow']) {
-        const shellRule = paint.filter(declaration => declaration.prop === property).at(-1)!
+        const shellRule = paint.filter(declaration => declaration.prop === property && declaration.important).at(-1)!
         expect(shellRule.value).toBe(property === 'border' ? '0' : 'none')
         // Utility rings and component-specific frame styles cannot restore it.
         expect(shellRule.important).toBe(true)
