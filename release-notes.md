@@ -1,33 +1,33 @@
-Sub2API Plus v0.2.32+custom.003
+Sub2API Plus v0.2.33+custom.001
 
 ## Highlights
 
-- Upgrades the manually reviewed Codex CLI and compiled default outbound identity from 0.177.4 to 0.180.0, including the managed executable manifest, model catalog release, Vue/React default versions and TLS/HTTP2 baseline.
-- Keeps existing `client_metadata.originator` values coherent with the final outbound identity on HTTP and WebSocket paths, while confining the new WS client-session attribution field to trusted official turns.
-- Passes the resolved Originator to managed CLI processes through `CODEX_INTERNAL_ORIGINATOR_OVERRIDE`, preserving credential-owner, global and compiled-default precedence.
-
-## Changed
-
-- Updates the four-platform Codex CLI archives and binary digests, reviewed model catalog tag, defaults, tests, documentation and frontend unit-parity crosswalk.
-- Adds managed `--ephemeral` aggregation and zero-usage validation and disables `statsig_gates` in managed task configuration.
-- Recaptures the Codex 0.180.0 TLS and HTTP/2 baseline and regenerates the profile and header-order data.
+- Selectively integrate official v0.2.33 across all seven provider families while retaining Plus identity precedence, canonical ingress auditing, strict credential-owner isolation and frozen billing.
+- Improve pre-output streaming failover, account-bound history recovery, Grok compact v2, signed Claude reasoning, audio conversion and Gemini/Antigravity grounding, signatures and usage accounting.
+- Add password-reset frontend URL allowlists, configurable account numeric inputs, Persistent reasoning-effort display and reliable payment fulfillment tracking.
 
 ## Fixed
 
-- Inherited WS turn metadata no longer carries previous sampling UUIDs or predecessor response references across frames or accounts.
-- Existing body turn metadata is preserved instead of being overwritten by a shorter header value.
+- Reject refunds above the remaining credited amount before changing balances, orders or refund state.
+- Prevent a stale Claude usage query or its singleflight waiters from clearing a newer rate-limit generation.
+- Keep PAID/RECHARGING payment results polling through transient lookup failures; refresh the correct balance or subscription only after fulfillment.
+- Correct reviewed payment case parity and document existing subscription fulfillment and isolated legacy CNY defaults.
 
 ## Compatibility and migration
 
-- Application `0.2.32+custom.003`, Git tag `v0.2.32+custom.003`, GHCR image `ghcr.io/luckykuang/sub2api-plus:v0.2.32-custom.003`.
-- No database migration is included.
-- Existing administrator Codex version overrides continue to take precedence; only the compiled default identity advances to 0.180.0. Managed task execution still requires the reviewed 0.180.0 CLI to be installed.
+- Migration 330 extends image-usage validation to 8K. Use the normal forward-only database migration flow; back up the database before upgrading.
+- Non-image upstream safety refusals now participate in violation counting by default. Review the existing exclusion setting if that policy is not desired; image_safety remains evidence-only.
+- Standalone /alpha/search defaults to a per-process, per-user concurrency limit of 3 with a 15-second bounded wait; 0 disables the dedicated limit. General Plus admission boundaries remain unchanged.
+- Password-reset frontend origins must match the configured allowlist. A persisted empty list explicitly overrides deployment defaults.
+- Antigravity streaming request bodies use gzip. Its manually pinned identity remains antigravity/hub/2.23.0 linux/amd64; upstream dynamic identity/version changes and automatic Codex synchronization are not imported.
+- New groups retain platform-default model candidates until accounts are bound. Existing Plus provider identity and tenant/session isolation contracts are unchanged.
 
 ## Known issues
 
-None.
+- Process-level blue-green hot reload, the video_read relay and upstream pre-creation account-model expansion remain intentionally excluded.
+- Upstream first-output retries can cause additional provider usage; keep the default switch budget unless that trade-off is acceptable.
 
 ## Upstream baseline
 
-Official release: v0.2.32
-Official commit: 998890b2d8841464191cea06a297b27d39adb2f6
+Official release: v0.2.33
+Official commit: efc24fdc0bc22376cb0c5652960c4637269155b9

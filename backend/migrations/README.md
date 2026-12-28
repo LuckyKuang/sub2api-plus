@@ -473,3 +473,7 @@ alongside `1K`, `2K`, `4K` and `mixed`, while preserving the existing video
 exemptions. The constraint is added `NOT VALID`; existing rows are not rewritten
 and new writes are validated. Apply it with the 8K pricing release before
 recording 8K image usage.
+
+The immutable SQL comment in migration 330 refers to upstream pricing migration
+`253`; its Plus counterpart is `328_group_image_price_8k.sql`. It is not a
+reference to Plus migration 253.

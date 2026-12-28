@@ -355,6 +355,7 @@ docker compose down -v
 | `TOTP_ENCRYPTION_KEY` | **Required when using encrypted secrets** | *(auto-generated)* | Fixed encryption key for persistent 2FA, backup secrets, and Prompt Audit endpoint tokens. |
 | `SKIP_SETUP` | No | `false` | Recovery-only bypass for first-run admin setup. Do not enable for a new or normal deployment. |
 | `SERVER_PORT` | No | `8080` | Server port |
+| `SERVER_FRONTEND_URL_ALLOWLIST` | No | *(unset)* | Comma-separated password-reset frontend base URLs. Unset preserves the YAML list; explicitly empty clears the deployment fallback. A saved System Settings list (including `[]`) takes precedence. See [authentication](../docs/AUTHENTICATION.md#multiple-frontend-origins). |
 | `ADMIN_EMAIL` | No | *(auto-generated)* | Admin email (login username) |
 | `ADMIN_PASSWORD` | No | *(auto-generated)* | Admin password (8-72 bytes) |
 | `TZ` | No | `Asia/Shanghai` | Timezone |

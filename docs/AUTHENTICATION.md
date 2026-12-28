@@ -121,6 +121,12 @@ entries. Only an unset persisted value uses the configuration fallback.
 `frontend_url_allowlist` changes are recorded in the
 admin settings audit log.
 
+`SERVER_FRONTEND_URL_ALLOWLIST` is comma-separated. An unset environment variable
+preserves the YAML list, while an explicitly empty value clears that deployment
+fallback. The Compose templates pass it through only when configured in the shell
+or `.env`; the example leaves it commented out. Recreate the application container
+after changing deployment values. Persisted System Settings still take precedence.
+
 ## Provider Account OAuth Reauthorization
 
 Provider account detail and compact-list responses expose
