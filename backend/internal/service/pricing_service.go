@@ -20,8 +20,8 @@ import (
 	"time"
 
 	"github.com/LuckyKuang/sub2api-plus/internal/config"
-	"github.com/LuckyKuang/sub2api-plus/internal/pkg/claude"
 	"github.com/LuckyKuang/sub2api-plus/internal/domain"
+	"github.com/LuckyKuang/sub2api-plus/internal/pkg/claude"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/logger"
 	"github.com/LuckyKuang/sub2api-plus/internal/pkg/openai"
 	"github.com/LuckyKuang/sub2api-plus/internal/pricingmanifest"
@@ -323,7 +323,6 @@ type LiteLLMModelPricing struct {
 	// fixtures and compiled cards retain their existing zero-value semantics.
 	InputTokenPriceAbsent  bool `json:"-"`
 	OutputTokenPriceAbsent bool `json:"-"`
-
 }
 
 // PricingRemoteClient 远程价格数据获取接口

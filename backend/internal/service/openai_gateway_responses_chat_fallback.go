@@ -346,7 +346,7 @@ func (s *OpenAIGatewayService) streamChatCompletionsAsResponses(
 			UsageIncomplete:               scan.usageIncomplete(),
 			Duration:                      time.Since(startTime),
 			FirstTokenMs:                  scan.FirstTokenMs,
-		ImageCountUnmeasured:          true,
+			ImageCountUnmeasured:          true,
 			ClientDisconnect:              clientDisconnected,
 		}
 		timing.ApplyOpenAIResult(result)
