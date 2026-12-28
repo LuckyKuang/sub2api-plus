@@ -534,3 +534,40 @@ func TestExtractContentModerationInput_ResponsesTrailingDeveloperMessageExtracts
 
 	require.Equal(t, "latest", input.Text)
 }
+
+// Current-turn scenarios: trailing ordinary developer instructions preserve the
+// latest user; recognized configuration text/images replace historical input
+// even when their unknown envelope is incomplete. No extraction-based block.
+func TestExtractContentModerationInput_AnthropicTrailingDeveloperExtractsLatestUser(t *testing.T) {
+	body := []byte(`{
+		"messages": [
+			{"role":"user","content":"latest request"},
+			{"role":"developer","content":"request metadata"}
+		]
+	}`)
+
+	input := ExtractContentModerationInput(ContentModerationProtocolAnthropicMessages, body)
+
+	require.Equal(t, "latest request", input.Text)
+}
+
+func TestExtractContentModerationInput_ResponsesTrailingConfigurationUpdateContentIsAudited(t *testing.T) {
+	body := []byte(`{
+		"input":[
+			{"type":"message","role":"user","content":[{"type":"input_text","text":"historical user message"}]},
+			{"type":"configuration_update","role":"user","content":[
+				{"type":"input_text","text":"blocked configuration content"},
+				{"type":"input_image","image_url":"https://example.test/config-update.png"}
+			]}
+		]
+	}`)
+
+	input, incomplete, reasons, err := extractContentModerationInput(ContentModerationProtocolOpenAIResponses, body)
+
+	require.NoError(t, err)
+	require.True(t, incomplete)
+	require.NotEmpty(t, reasons)
+	require.Equal(t, "blocked configuration content", input.Text)
+	require.Equal(t, []string{"https://example.test/config-update.png"}, input.Images)
+	require.NotContains(t, input.Text, "historical user message")
+}

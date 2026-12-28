@@ -64,8 +64,16 @@ runtime instructions or proof for a changed source tree.
   `TestImageSafetyExemptions_CaseInsensitiveMarkersGrokImagineAndNativeAnthropic`
   and `TestBuildContentModerationLogWhere_ErrorExcludesImageSafetyEvidence`
   cover unified `cyber_policy`/`claude_safeguard`/`openai_safety` counting,
-  structured refusal recognition and always-log-only `image_safety`. Both
-  engines retain canonical extraction, ingress ordering and pass-through of
+  structured refusal recognition and always-log-only `image_safety`.
+  `TestTrailingNonTurnItemsPreserveCurrentUserForBothEngines`,
+  `TestResponsesConfigurationUpdateImagesRemainAuditableByModeration`,
+  `TestUpstream033TrailingNonTurnAuditBeforeSideEffects` and
+  `TestUpstream033AnthropicTrailingSystemAuditsLatestUserBeforeSideEffects`
+  cover trailing non-turn extraction: content-free `configuration_update` and
+  trailing system/developer items stay non-turn while content-bearing
+  `configuration_update` text/media remains auditable by both engines before
+  HTTP/WS side effects for OAuth and API-key candidates. Both engines retain
+  canonical extraction, ingress ordering and pass-through of
   unknown/unextractable content.
 - Configuration, auth and payment: `TestResolveFrontendBaseURL`,
   `TestSettingService_FrontendURLAllowlistAndResolution`,

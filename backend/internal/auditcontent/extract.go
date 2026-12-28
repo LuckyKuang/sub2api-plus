@@ -791,17 +791,15 @@ func responsesCurrentStart(values []any) int {
 	return len(values)
 }
 
-// isResponsesNonTurnItem reports trailing Codex configuration updates and
-// system/developer instructions that do not start a new model turn.
+// isResponsesNonTurnItem reports trailing system/developer instructions that do
+// not start a new model turn. Other control items, including configuration_update,
+// are classified by responsesCurrentStart from the content they extract.
 func isResponsesNonTurnItem(value any) bool {
 	item, ok := value.(map[string]any)
 	if !ok {
 		return false
 	}
 	typeName := normalizedType(item["type"])
-	if typeName == "configuration_update" {
-		return true
-	}
 	switch normalizedRole(item["role"]) {
 	case "system", "developer":
 		return typeName == "" || typeName == "message"
