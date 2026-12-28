@@ -34,7 +34,9 @@ Review both package manifests and lockfiles when shared dependency security
 fixes land: the React tree must not retain older vulnerable overrides merely
 because Vue has already upgraded. This includes jsdom's `ws` and `parse5`
 transitives: both trees override vulnerable releases and run an all-dependency
-`pnpm audit`, not only a production-dependency audit. See the
+`pnpm audit`, not only a production-dependency audit. The same rule covers
+[semver range-parser ReDoS](https://github.com/advisories/GHSA-rfgr-cjwv-66j6)
+in the lint toolchain. See the
 [ws advisory](https://github.com/advisories/GHSA-37g9-w4hg-h9qr) and
 [parse5 advisory](https://github.com/advisories/GHSA-wp8c-jm64-5g84).
 The i18next 26 runtime uses `initAsync` in
