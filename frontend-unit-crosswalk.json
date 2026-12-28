@@ -111760,14 +111760,15 @@
         {
           "caseId": "d9573b1621db3ed24cf6",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "Signed resume data takes priority over a stale local order snapshot.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both assert signed resolution without DB order lookup, API rather than stored amounts, success, exactly one profile refresh and cleared matching recovery.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -111781,14 +111782,15 @@
         {
           "caseId": "55f8f86b25f75799d19e",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "Pending recovery waits for fulfillment before refreshing the balance.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both assert processing, no initial profile refresh and retained recovery; completion renders success, refreshes once and clears matching recovery.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -111802,14 +111804,15 @@
         {
           "caseId": "8b4e1b88fb986e485606",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "A failed profile refresh cannot turn a verified completed payment into failure.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both reject refreshUser, assert exactly one refresh attempt and retain the success title without a failure title; React forbids subscription refresh.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -111823,14 +111826,15 @@
         {
           "caseId": "dfb470acb8aa47176e7c",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "Failed signed recovery falls back to the explicit route order id.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both reject signed resolution, assert the explicit order lookup, success, no public verification on the identified-order branch and cleared matching recovery; React additionally exercises rejected legacy lookup.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -111844,14 +111848,15 @@
         {
           "caseId": "14f3f2114ba59b0d2fdc",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "Legacy status alone must not use a stale global checkout snapshot.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both provide only legacy status with an unrelated stored checkout, assert failure without displaying the stored trade and forbid signed, order and public lookups; React also checks byte-identical retained storage.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -120099,14 +120104,15 @@
         {
           "caseId": "50f976689a91265bfcee",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "A bare trade number without recovery or legacy markers must not trigger verification.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both forbid public verification for a bare trade; React asserts failure and also forbids authenticated verification and order lookup.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -120120,14 +120126,15 @@
         {
           "caseId": "381fe571f24e0371a9ef",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "Signed resolution succeeds without local recovery.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both assert the supplied resume token and success; React also forbids order fallback.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -120141,14 +120148,15 @@
         {
           "caseId": "16cf1d80782974bcbe5b",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "Result amounts use API currency rather than the default currency.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Vue checks HKD formatting; React independently asserts $100.00 base, $3.00 fee, $103.00 payment and absence of the CNY payment amount.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -128352,14 +128360,15 @@
         {
           "caseId": "61ed609109e9860658aa",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "Subscription result rows and purchase/order navigation are preserved without balance refresh.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both assert order id/trade, base amount, fee and percentage, payment, bonus, credited amount, method/status rows, no profile refresh and navigation to /purchase and /orders.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -128373,14 +128382,15 @@
         {
           "caseId": "b108799ef81ac018c4c5",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "Zero fee, negative bonus and empty method omit their optional rows.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both assert success, $88.00 credited amount and absence of fee, bonusAmount and paymentMethod labels.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -128394,14 +128404,15 @@
         {
           "caseId": "5c9279e1a831fa2337c7",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "CREATED renders processing.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both expanded cases assert payment.result.processing for CREATED.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -128415,14 +128426,15 @@
         {
           "caseId": "ab8c7b737354dd918f57",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "PROCESSING renders processing.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both expanded cases assert payment.result.processing for PROCESSING.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -128436,14 +128448,15 @@
         {
           "caseId": "cc38cde65c99969d1c50",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "REFUNDED renders failure.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both expanded cases assert payment.result.failed for REFUNDED.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -128457,14 +128470,15 @@
         {
           "caseId": "783d088a802c9a9adc53",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "Unverified legacy return with empty optional fields omits amount and method rows.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both reject verification, display legacy-min and omit payAmount/paymentMethod; React also asserts failure and no order lookup.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -128478,14 +128492,15 @@
         {
           "caseId": "1a2d5d7d4cd9aa1be73b",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "Failed resume resolution and authenticated verification allow public legacy verification.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both assert legacy-trade verification fallback, success and wxpay label; React also checks the resume token and no getOrder fallback.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -128499,14 +128514,15 @@
         {
           "caseId": "193bda868228cd075a0e",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "Matching trade recovery supplies order id and currency, then clears on completion.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both assert order 42 lookup, USD 88 rendering and null matching recovery after completion.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -128520,14 +128536,15 @@
         {
           "caseId": "b9225f74b195ed62ed0c",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "Mismatched or unidentified recovery cannot replace explicit route context.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both assert lookup of route order 99 rather than stored 42 and no order lookup for mismatched trade or empty route; React also forbids verification and retains unrelated recovery.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -128541,14 +128558,15 @@
         {
           "caseId": "14ac748f4a44424a80a8",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "Pending polling survives intermediate null and stops on unmount.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both cover PENDING, PROCESSING, null, COMPLETED; assert processing then success and no further lookup after unmount.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -128562,14 +128580,15 @@
         {
           "caseId": "0e2066c82dad7839dc5a",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "Polling a permanently pending order is bounded to 16 total lookups.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both advance twenty intervals and assert exactly 16 calls: one initial query plus fifteen refreshes.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -128583,14 +128602,15 @@
         {
           "caseId": "62b332c66727d21bbb7d",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "A completed public order refreshes balance once and navigates to orders.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both assert one profile refresh and /orders navigation for a completed public result; React additionally checks resume fallback from pending to completed.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -136335,14 +136355,15 @@
         {
           "caseId": "6d322f811afa9bf4e934",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "Trade-matched local recovery falls back from an unavailable identified order to authenticated trade verification.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "React asserts getOrder(7), verifyOrder(trade) and successful result after the identified-order request fails.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -154114,14 +154135,15 @@
         {
           "caseId": "1a2d5d7d4cd9aa1be73b",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "Failed signed recovery in a legacy return may use public trade verification.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both reject signed resolution, assert public verification of the route trade, render success and forbid identified-order lookup; the React case also exercises authenticated failure.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -154135,14 +154157,15 @@
         {
           "caseId": "19aeb35315b5e1a9db1a",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "Minimal public verification renders the trade and success without an invented method row.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both use a PAID public payload without payment_type, assert success and the trade number, and omit paymentMethod; React also forbids premature balance refresh.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -154156,14 +154179,15 @@
         {
           "caseId": "ae4ce9e4175a7d0e0fe0",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "Successful authenticated trade verification must not call the public endpoint.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both return a completed order from verifyOrder, assert the route trade argument, success and no verifyOrderPublic; React also asserts one balance refresh.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -154177,14 +154201,15 @@
         {
           "caseId": "d9573b1621db3ed24cf6",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "Payment method aliases render the canonical label, never the alias translation key.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both provide alipay_direct and assert payment.methods.alipay while excluding payment.methods.alipay_direct.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -154198,15 +154223,16 @@
         {
           "caseId": "195bcdbf82031886c74c",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "An unverified legacy return preserves another checkout recovery snapshot.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both reject verification, render failed legacy trade with amount and normalized Alipay label, forbid order lookup and retain unrelated recovery; React checks exact stored bytes. The Vue source changed from clearing to preserving unrelated recovery in 415fba309 under the scoped-cleanup requirement.",
         "React additionally asserts that an unrelated USD recovery cannot replace the established CNY default for a currency-less legacy return (payment currency contract).",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -154220,14 +154246,15 @@
         {
           "caseId": "31c079ccd240a8a7c3d0",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "FAILED renders failure.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both expanded cases assert payment.result.failed for FAILED; this is payment behavior, not a PWA assertion.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -154241,14 +154268,15 @@
         {
           "caseId": "8b4e1b88fb986e485606",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "Completed payment success survives a rejected profile refresh.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both reject refreshUser and retain payment.result.success; the React case also excludes failure and subscription refresh.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -159672,14 +159700,15 @@
         {
           "caseId": "761581d8dde2e0ae5195",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "continues through PAID and RECHARGING before refreshing the fulfilled balance once",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both assert a PAID to RECHARGING to COMPLETED sequence: two lookups without profile refresh, then exactly three lookups, one profile refresh and no subscription refresh.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -159693,14 +159722,15 @@
         {
           "caseId": "0ee78187af4b523ff1db",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "bounds polling for an order that stays in RECHARGING",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both advance 60 seconds for persistent RECHARGING, assert exactly 16 total lookups and no premature profile refresh.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -159714,14 +159744,15 @@
         {
           "caseId": "e01cacccb79a9785b65d",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "does not clear another checkout when the previous result arrives late",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both replace local recovery with checkout 99 while checkout 42 is unresolved and assert exact preservation after the previous completion arrives.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -159735,14 +159766,15 @@
         {
           "caseId": "2c90110074a38b6b1904",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "ignores an in-flight polling response when the result page is unmounted",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both hold the second pending poll, unmount, then complete it; assert no profile refresh and unchanged matching recovery storage.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -159756,14 +159788,15 @@
         {
           "caseId": "a69edb2829b48ad12c97",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "Completed subscription refresh follows login state (true).",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both assert successful completed subscription rendering, one forced active-subscription refresh and no profile refresh.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -159777,14 +159810,15 @@
         {
           "caseId": "1915804411b408e1f13c",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "Completed subscription refresh follows login state (false).",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both assert successful completed subscription rendering, no active-subscription refresh and no profile refresh.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -159798,14 +159832,15 @@
         {
           "caseId": "754d4b11d9c62a63f07d",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "ignores a late PENDING response after leaving the page",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both unmount before signed resolution settles, advance four seconds, assert one lookup and no profile refresh.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -159819,14 +159854,15 @@
         {
           "caseId": "3980940d94099c9192e2",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "ignores a late COMPLETED response after leaving the page",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "Both unmount before signed resolution settles, advance four seconds, assert one lookup and no profile refresh.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -159836,14 +159872,15 @@
         {
           "caseId": "da5b0516ea2e55b074f5",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "keeps polling after a transient lookup failure while PAID for a balance order",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "React retains the success UI after a rejected second lookup, forbids early store refresh, reaches COMPLETED on the third lookup, refreshes only the applicable store exactly once, and makes no further lookups after twenty more seconds.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -159853,14 +159890,15 @@
         {
           "caseId": "1c493f764c7ecc516933",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "keeps polling after a transient lookup failure while PAID for a subscription order",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "React retains the success UI after a rejected second lookup, forbids early store refresh, reaches COMPLETED on the third lookup, refreshes only the applicable store exactly once, and makes no further lookups after twenty more seconds.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -159870,14 +159908,15 @@
         {
           "caseId": "e3dbbdc528c842b996d2",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "keeps polling after a transient lookup failure while RECHARGING for a balance order",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "React retains the success UI after a rejected second lookup, forbids early store refresh, reaches COMPLETED on the third lookup, refreshes only the applicable store exactly once, and makes no further lookups after twenty more seconds.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -159887,14 +159926,15 @@
         {
           "caseId": "20c6268762510b5ab7d8",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "keeps polling after a transient lookup failure while RECHARGING for a subscription order",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "React retains the success UI after a rejected second lookup, forbids early store refresh, reaches COMPLETED on the third lookup, refreshes only the applicable store exactly once, and makes no further lookups after twenty more seconds.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -159904,14 +159944,15 @@
         {
           "caseId": "a2c3a9b06cfc29d278f0",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "Explicit route order id rejects mismatched recovery while a matching trade restores its order id.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "React asserts getOrder(8) with unrelated recovery retained, then getOrder(9) from a matching trade snapshot. This is additional coverage, not the legacy-status-only scenario.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -159921,14 +159962,15 @@
         {
           "caseId": "7e1b7aebbac04c9c0349",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "Disposal prevents public fallback after late authenticated verification failure.",
-      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex payment semantic review 2026-12-28; Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
         "React holds verifyOrder, unmounts, rejects that request and asserts verifyOrderPublic was never called.",
-        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact."
+        "2026-12-28 delta review: Reviewed signed-ID priority, route/disposal cancellation and bounded fulfillment polling; existing terminal-state/fee/currency/store-refresh assertions remain intact.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -160691,13 +160733,14 @@
         {
           "caseId": "363704d6898ec8b1c62b",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "polls the signed order ID after token failure instead of the route hint ()",
-      "reviewer": "Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
-        "Signed order ID survives a later token failure with no route ID; identified-order polling uses that signed ID."
+        "Signed order ID survives a later token failure with no route ID; identified-order polling uses that signed ID.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -160707,13 +160750,14 @@
         {
           "caseId": "51d7e50c2fdbad7413b7",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "polls the signed order ID after token failure instead of the route hint (&order_id=99)",
-      "reviewer": "Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
-        "A conflicting route ID 99 cannot replace the signed order ID used by fallback polling."
+        "A conflicting route ID 99 cannot replace the signed order ID used by fallback polling.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -160723,13 +160767,14 @@
         {
           "caseId": "949d1cfd9b562d3573e0",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "does not use a local order ID when the initial signed lookup fails",
-      "reviewer": "Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
-        "Initial signed resolution failure cannot borrow an unverified local recovery order ID."
+        "Initial signed resolution failure cannot borrow an unverified local recovery order ID.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -160739,13 +160784,14 @@
         {
           "caseId": "98b3514d654959d3e717",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "discards the identified order and recovery snapshot when the result route changes",
-      "reviewer": "Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
-        "Switching result routes resets the old identified ID and snapshot before resolving the next checkout."
+        "Switching result routes resets the old identified ID and snapshot before resolving the next checkout.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -160755,13 +160801,14 @@
         {
           "caseId": "4fd64c9891f1753fd1dc",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "ignores a previous route token response without clearing or refreshing the new checkout",
-      "reviewer": "Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
-        "Late previous-route completion cannot refresh stores or erase the next checkout recovery."
+        "Late previous-route completion cannot refresh stores or erase the next checkout recovery.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -160771,13 +160818,14 @@
         {
           "caseId": "e391cd96347d7e2745a3",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "does not issue the identified-order fallback after unmount during a token poll",
-      "reviewer": "Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
-        "Unmount during a rejected token poll forbids the identified-order fallback."
+        "Unmount during a rejected token poll forbids the identified-order fallback.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     },
@@ -160787,13 +160835,14 @@
         {
           "caseId": "13872a1ea68f01af5921",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "4745781bd5691dbf385c2555c3c0066dbdc4accd37736981291dcd03da3c1256"
+          "sha256": "3d3542d8639cf6f1d6072261551c048d0edccdd12e607fbf030545e129785e0b"
         }
       ],
       "scenario": "does not resurrect previous-route polling after an in-flight poll settles",
-      "reviewer": "Codex v0.2.33 assertion/delta review 2026-12-28",
+      "reviewer": "Codex v0.2.33 assertion/delta review 2026-12-28; Codex async fixture review 2026-12-28",
       "evidence": [
-        "A previous-route in-flight poll cannot restart its loop after the route has changed."
+        "A previous-route in-flight poll cannot restart its loop after the route has changed.",
+        "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
       ],
       "status": "approved"
     }
