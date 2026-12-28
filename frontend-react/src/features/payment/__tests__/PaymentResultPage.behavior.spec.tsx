@@ -576,6 +576,28 @@ describe('PaymentResultView rendering and recovery branches', () => {
     expect(refreshUser).not.toHaveBeenCalled()
   })
 
+  it('does not resurrect previous-route polling after an in-flight poll settles', async () => {
+    vi.useFakeTimers()
+    let finish!: (value: { data: ReturnType<typeof orderFactory> }) => void
+    vi.mocked(paymentAPI.resolveOrderPublicByResumeToken)
+      .mockResolvedValueOnce({ data: orderFactory('PENDING') } as never)
+      .mockReturnValueOnce(new Promise(resolve => { finish = resolve }) as never)
+      .mockResolvedValueOnce({ data: { ...orderFactory('PENDING'), id: 99 } } as never)
+      .mockResolvedValueOnce({ data: { ...orderFactory('COMPLETED'), id: 99 } } as never)
+    const view = mount('/payment/result?resume_token=first', '/payment/result?resume_token=second')
+    await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Next checkout' })); await vi.advanceTimersByTimeAsync(1) })
+    await act(async () => { finish({ data: orderFactory('PENDING') }) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
+    expect(vi.mocked(paymentAPI.resolveOrderPublicByResumeToken).mock.calls.map(([token]) => token)).toEqual(['first', 'first', 'second', 'second'])
+    expect(screen.getByText('#99')).toBeInTheDocument()
+    expect(screen.queryByText('#42')).not.toBeInTheDocument()
+    expect(paymentAPI.getOrder).not.toHaveBeenCalled()
+    expect(refreshUser).toHaveBeenCalledTimes(1)
+    view.unmount()
+  })
+
   // Recovery contract: either paid intermediate state survives a transient
   // lookup failure for either order type, refreshes only after fulfillment,
   // then stops polling. Disposal and bounded polling have separate cases below.

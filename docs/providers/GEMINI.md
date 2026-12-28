@@ -47,9 +47,7 @@ defaults to 4, accepts 0 through 10, and 0 disables these retries. Signature
 downgrades retain their separate compatibility budget. Existing account error
 policies and pool-mode retry settings remain authoritative for their paths.
 
-## Quotas, image permissions and interrupted streams
-
-### Chat Completions audio input
+## Chat Completions audio input
 
 Gemini and Antigravity compatibility routes accept `input_audio` only in user
 message content. A non-empty strict-base64 `data` value and supported `format`
@@ -61,6 +59,8 @@ forwarding. If SSE headers are already committed, the same error is emitted
 as an SSE error payload instead of changing the HTTP status. Binary audio is
 not transcribed for ingress auditing; successfully extracted text siblings
 remain subject to the canonical audit contract.
+
+## Quotas, image permissions and interrupted streams
 
 Vertex service accounts support total, daily and weekly account quota limits.
 Configured limits accumulate through the same billing transaction as API-key

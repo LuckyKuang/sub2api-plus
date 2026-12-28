@@ -73,7 +73,6 @@ export default function PaymentResultPage() {
   const returnInfo = orderQuery.data?.returnInfo ?? null
   const currency = normalizePaymentCurrency(order && 'currency' in order ? order.currency || snapshot?.currency : snapshot?.currency)
   const attempts = useRef(0)
-  const active = useRef(true)
   const restoredOrderId = snapshot?.orderId
 
   const normalizedStatus = String(order?.status || '').toUpperCase()
@@ -108,24 +107,23 @@ export default function PaymentResultPage() {
   }, [order, returnInfo, refreshOnce, clearRecoveryIfRestored])
   useEffect(() => {
     disposed.current = false
-    active.current = true
-    return () => { disposed.current = true; active.current = false }
+    return () => { disposed.current = true }
   }, [])
   useEffect(() => { attempts.current = 0 }, [resultIdentity])
   useEffect(() => {
-    active.current = true
     if (!needsStatusRefresh || attempts.current >= MAX_ATTEMPTS) return
+    let cancelled = false
     let timer: number | undefined
     const run = async () => {
-      if (!active.current || attempts.current >= MAX_ATTEMPTS) return
+      if (cancelled || attempts.current >= MAX_ATTEMPTS) return
       attempts.current += 1
       await refetchOrder()
-      if (!active.current) return
+      if (cancelled) return
       // The timer is intentionally scheduled after settlement to avoid overlapping refreshes.
       timer = window.setTimeout(run, 2000)
     }
     timer = window.setTimeout(run, 2000)
-    return () => { active.current = false; if (timer) window.clearTimeout(timer) }
+    return () => { cancelled = true; if (timer) window.clearTimeout(timer) }
   }, [needsStatusRefresh, refetchOrder, resultIdentity])
 
   if (orderQuery.isPending) return <main className="flex min-h-screen items-center justify-center"><LoadingSpinner size="lg" /></main>
