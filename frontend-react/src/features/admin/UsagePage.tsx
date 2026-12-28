@@ -64,6 +64,7 @@ export default function UsagePage() {
   const initial = initialRange(searchParams)
   const [startDate, setStartDate] = useState(initial.start)
   const [endDate, setEndDate] = useState(initial.end)
+  const [errorDatePreset, setErrorDatePreset] = useState<string | null>(searchParams.has('start_date') || searchParams.has('end_date') ? null : 'last24Hours')
   const [filters, setFilters] = useState<AdminUsageQueryParams>({
     user_id: initialUserId(searchParams), model: undefined, group_id: undefined, request_type: undefined,
     native_compaction_v2: null, billing_type: null, start_date: initial.start, end_date: initial.end,
@@ -252,8 +253,9 @@ export default function UsagePage() {
     try {
       const resp = await adminAPI.ops.listRequestErrors({
         page: errPage, page_size: errPageSize, view: errView,
-        time_range: '24h',
-        start_time: toRFC3339(filters.start_date), end_time: toRFC3339(filters.end_date, true),
+        time_range: errorDatePreset === 'last24Hours' ? '24h' : undefined,
+        start_time: errorDatePreset === 'last24Hours' ? undefined : toRFC3339(filters.start_date),
+        end_time: errorDatePreset === 'last24Hours' ? undefined : toRFC3339(filters.end_date, true),
         user_id: filters.user_id ?? undefined, api_key_id: filters.api_key_id ?? undefined,
         account_id: filters.account_id ?? undefined, group_id: filters.group_id ?? undefined,
         model: filters.model || undefined, phase: (filters as any).error_phase || undefined,
@@ -269,7 +271,7 @@ export default function UsagePage() {
       console.error('Failed to load admin errors:', error)
       useAppStore.getState().showError(t('usage.errors.failedToLoad'))
     } finally { if (sequence === errorSeq.current) setErrLoading(false) }
-  }, [errPage, errPageSize, errView, filters])
+  }, [errPage, errPageSize, errView, filters, errorDatePreset])
 
   const loadRanking = useCallback(async () => {
     const sequence = ++rankingSeq.current
@@ -308,11 +310,13 @@ export default function UsagePage() {
 
   const resetFilters = () => {
     const range = last24HoursRange()
+    setErrorDatePreset('last24Hours')
     setStartDate(range.start); setEndDate(range.end)
     applyFilters({ start_date: range.start, end_date: range.end, request_type: undefined, native_compaction_v2: null, billing_type: null, billing_mode: undefined })
   }
 
   const onDateRangeChange = (range: { startDate: string; endDate: string; preset: string | null }) => {
+    setErrorDatePreset(range.preset)
     setStartDate(range.startDate); setEndDate(range.endDate)
     applyFilters({ ...filters, start_date: range.startDate, end_date: range.endDate })
   }

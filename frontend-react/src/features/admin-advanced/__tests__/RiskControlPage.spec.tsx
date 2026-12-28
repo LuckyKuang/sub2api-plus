@@ -82,9 +82,10 @@ describe('RiskControlPage requirements', () => {
     renderWithQuery(<RiskControlPage />)
     expect(await screen.findByText('admin.riskControl.workerStatusHint')).toBeVisible()
     expect(screen.queryByText('admin.riskControl.preBlockSyncStatus')).not.toBeInTheDocument()
-    expect(screen.getByText('admin.riskControl.records')).toBeVisible()
     expect(screen.getByText('12')).toBeVisible()
     expect(screen.getByText('2 / 32,768')).toBeVisible()
+    fireEvent.click(screen.getByRole('tab', { name: 'workspace.auditRecords' }))
+    expect(screen.getByText('admin.riskControl.records')).toBeVisible()
     expect(api.update).not.toHaveBeenCalled()
   })
   // Ownership: runtime and record filters live independently; tab changes neither save config nor reset filters.

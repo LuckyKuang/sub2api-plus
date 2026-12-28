@@ -652,3 +652,29 @@ missing documents and retention of editable drafts after validation errors.
 The 4.3 shared table tests did not cover the separate admin page renderers.
 ListWorkspace now applies clipping and responsive layouts on the user, group
 and account pages. Keep A16 and end-to-end acceptance open.
+
+
+## 2026-12-28 v0.2.33 assertion crosswalk repair
+
+The affected unit crosswalk was reviewed against actual business assertions,
+not title similarity or passing counts. Changed references cover Gemini quota
+tiers/base URLs, passive versus forced usage refresh, blank bulk-edit fields,
+5m/1h cache TTL labels, Persistent reasoning display, half-cent bonus rounding,
+8K images, frontend-origin allowlists, error-query races/XLSX exports,
+owner-bound Google reauthorization and signed payment recovery/disposal.
+
+Older unrelated placeholders exposed in these files were replaced: risk-control
+and filtered account-selection cases no longer point to PWA tests; domestic
+OAuth no longer points to onboarding; quota-owner revocation, preference,
+group/detail loading and subscription reset-window cases now point to their
+actual UI regressions. Provider-wide reauthorization uses exclusive targets,
+while additional React-specific route/cancellation coverage remains explicitly
+React-only. No test result is synthesized by the crosswalk.
+
+The review also found implementation gaps: React now patches confirmed quota
+owner errors locally and preserves the errors tab's default rolling 24-hour
+range. See [the interaction contract](../UI_INTERACTION.md#account-operations).
+The payment manifest points to the actual feature tests, including the separate
+behavior suite. Static review is not execution evidence: the exact-candidate
+WSL2 Docker full matrix must still run real suites and the parity comparator.
+A16, full visual equivalence and live acceptance remain open as above.

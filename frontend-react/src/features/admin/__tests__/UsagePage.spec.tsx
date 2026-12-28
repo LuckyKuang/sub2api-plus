@@ -357,7 +357,7 @@ describe('admin UsagePage queries and navigation', () => {
     await choose('admin.ops.errorDetails.view', 'admin.ops.errorDetails.viewAll')
     await choose('admin.ops.errorLog.status', '429')
     await waitFor(() => expect(mocks.listErrors).toHaveBeenLastCalledWith(expect.objectContaining({
-      view: 'all', page: 1, status_codes: '429',
+      view: 'all', page: 1, status_codes: '429', time_range: undefined,
       start_time: new Date('2026-08-01T00:00:00').toISOString(), end_time: new Date('2026-08-02T23:59:59.999').toISOString(),
     })))
   })

@@ -12457,11 +12457,11 @@
     },
     {
       "notes": [
-        "Initial pending mapping generated from the frozen Vue inventory."
+        "Actual payment result coverage is split between PaymentResultPage.spec.tsx and PaymentResultPage.behavior.spec.tsx. Assertion-level crosswalk reviewed for signed recovery, fallback, polling, money rows and disposal; execution evidence is provided only by the container parity gate."
       ],
       "ownerTask": "5.1",
-      "react": "frontend-react/src/views/user/__tests__/PaymentResultView.spec.ts",
-      "status": "pending",
+      "react": "frontend-react/src/features/payment/__tests__/PaymentResultPage.spec.tsx",
+      "status": "ported",
       "vue": "frontend/src/views/user/__tests__/PaymentResultView.spec.ts"
     },
     {
