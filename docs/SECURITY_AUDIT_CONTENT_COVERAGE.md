@@ -433,9 +433,12 @@ are excluded from violation-count queries alongside `hash_block`,
 `session_block` and `shadow`. Direct `/v1/images/*` terminal safety refusals
 record this evidence as well as Responses image paths. Settings or evidence-store
 failures do not change the upstream response; their structured diagnostics contain
-the gateway request ID, endpoint, `openai_images` protocol, `post_upstream` stage,
+the gateway request ID, endpoint, inbound protocol (`openai_images` for direct
+Images requests), `post_upstream` stage,
 stable failure code/kind and available prompt/upstream-message byte counts, never
 raw prompts, upstream messages, dependency errors or user identity fields.
+Non-image `openai_safety` settings, persistence and notification exceptions
+follow the same metadata-only logging contract and retain the inbound protocol.
 
 The import also establishes trailing non-turn
 boundaries in canonical ingress extraction: a trailing Anthropic

@@ -269,6 +269,71 @@ func TestRecordImageSafetyEvent_DependencyFailuresLogOnlySafeMetadata(t *testing
 	}
 }
 
+func TestRecordOpenAISafetyEvent_DependencyFailuresLogOnlySafeMetadata(t *testing.T) {
+	// Non-image evidence must retain its Responses protocol and safe diagnostics
+	// on settings/store errors too, without leaking any supplied evidence/error.
+	for _, stage := range []string{"runtime_snapshot_load", "create_log"} {
+		t.Run(stage, func(t *testing.T) {
+			var output bytes.Buffer
+			previous := slog.Default()
+			slog.SetDefault(slog.New(slog.NewJSONHandler(&output, nil)))
+			t.Cleanup(func() { slog.SetDefault(previous) })
+			settings := &contentModerationTestSettingRepo{values: map[string]string{
+				SettingKeyRiskControlEnabled: "true", SettingKeyContentModerationConfig: `{"all_groups":true,"cyber_policy_exclude_from_ban_count":true}`,
+			}}
+			repo := &contentModerationTestRepo{}
+			var settingRepo SettingRepository = settings
+			var logRepo ContentModerationRepository = repo
+			if stage == "runtime_snapshot_load" {
+				settingRepo = imageSafetyFailingSettings{settings}
+			} else {
+				logRepo = imageSafetyFailingLogRepo{repo}
+			}
+			svc := NewContentModerationService(settingRepo, logRepo, nil, nil, nil, nil, nil, nil)
+			t.Cleanup(svc.Stop)
+			svc.RecordOpenAISafetyEvent(context.Background(), OpenAISafetyRecordInput{
+				RequestID: "req-safe-error", Endpoint: "/v1/responses", UserEmail: "secret@example.test",
+				Prompt: "PROMPT_CANARY", UpstreamMessage: "MESSAGE_CANARY", UpstreamBody: "BODY_CANARY",
+			})
+			require.Empty(t, repo.snapshotLogs())
+			var fields map[string]any
+			require.NoError(t, json.Unmarshal(bytes.TrimSpace(output.Bytes()), &fields))
+			require.Equal(t, "req-safe-error", fields["request_id"])
+			require.Equal(t, "/v1/responses", fields["endpoint"])
+			require.Equal(t, "openai_responses", fields["protocol"])
+			require.Equal(t, "post_upstream", fields["stage"])
+			require.Equal(t, "openai_safety_"+stage+"_failed", fields["error_code"])
+			require.Equal(t, float64(11), fields["body_bytes"])
+			for _, secret := range []string{"PROMPT_CANARY", "MESSAGE_CANARY", "BODY_CANARY", "secret@example.test", "IMAGE_SAFETY_DEPENDENCY_SECRET"} {
+				require.NotContains(t, output.String(), secret)
+			}
+		})
+	}
+}
+
+func TestRecordOpenAISafetyEvent_ImageEvidenceRetainsInboundProtocol(t *testing.T) {
+	for _, tc := range []struct{ endpoint, protocol string }{
+		{"/v1/responses", ContentModerationProtocolOpenAIResponses},
+		{"/v1/chat/completions", ContentModerationProtocolOpenAIChat},
+	} {
+		t.Run(tc.endpoint, func(t *testing.T) {
+			svc, repo := newImageSafetyTestService(t, map[string]string{
+				SettingKeyRiskControlEnabled: "true", SettingKeyContentModerationConfig: `{"all_groups":true}`,
+			})
+			svc.RecordOpenAISafetyEvent(context.Background(), OpenAISafetyRecordInput{
+				Endpoint: tc.endpoint, IsImageModel: true, UpstreamStatus: http.StatusBadRequest,
+			})
+			logs := repo.snapshotLogs()
+			require.Len(t, logs, 1)
+			require.Equal(t, tc.protocol, logs[0].Protocol)
+			require.Equal(t, "post_upstream", logs[0].Stage)
+			require.Equal(t, ContentModerationActionImageSafety, logs[0].Action)
+			require.Equal(t, ContentModerationModeRiskControlLogOnly, logs[0].Mode)
+			require.Zero(t, logs[0].ViolationCount)
+		})
+	}
+}
+
 func TestRecordImageSafetyEvent_RespectsScope(t *testing.T) {
 	groupID := int64(7)
 	tests := []struct {

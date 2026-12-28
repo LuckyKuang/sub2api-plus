@@ -57,7 +57,7 @@ func runOpenAIImagesWithUpstream(t *testing.T, status int, upstreamBody string) 
 	gatewayService := service.NewOpenAIGatewayService(
 		accountRepo, nil, nil, nil, nil, nil, nil, cfg, nil, nil, nil, nil, nil,
 		&openAIImagesStaticHTTPUpstream{status: status, body: upstreamBody},
-		nil, nil, nil, nil, nil, nil, nil, nil,
+		nil, nil, nil, nil, nil, nil, nil, nil, nil,
 	)
 	billingService := service.NewBillingCacheService(nil, nil, nil, nil, nil, nil, cfg, nil)
 	t.Cleanup(billingService.Stop)

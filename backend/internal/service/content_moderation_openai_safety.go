@@ -700,9 +700,13 @@ func (s *ContentModerationService) RecordOpenAISafetyEvent(ctx context.Context, 
 		})
 		return
 	}
+	logContext := &ContentModerationLog{
+		RequestID: in.RequestID, Endpoint: in.Endpoint, Protocol: InferContentModerationProtocol(in.Endpoint, nil),
+		Stage: "post_upstream", BodyBytes: len(in.UpstreamBody),
+	}
 	runtimeSnapshot, err := s.loadRuntimeSnapshot(ctx)
 	if err != nil {
-		slog.Warn("content_moderation.openai_safety_runtime_snapshot_load_failed", "error", err)
+		slog.Warn("content_moderation.openai_safety_runtime_snapshot_load_failed", contentModerationExceptionAttrs(logContext, "openai_safety_runtime_snapshot_load_failed", contentModerationErrorKind(err))...)
 		return
 	}
 	if !runtimeSnapshot.riskControlEnabled {
@@ -737,6 +741,9 @@ func (s *ContentModerationService) RecordOpenAISafetyEvent(ctx context.Context, 
 		GroupID:         cloneInt64Ptr(in.GroupID),
 		GroupName:       in.GroupName,
 		Endpoint:        in.Endpoint,
+		Protocol:        logContext.Protocol,
+		Stage:           logContext.Stage,
+		BodyBytes:       logContext.BodyBytes,
 		Provider:        provider,
 		Model:           in.Model,
 		Mode:            "post_upstream",
@@ -761,20 +768,20 @@ func (s *ContentModerationService) RecordOpenAISafetyEvent(ctx context.Context, 
 	logPersisted := true
 	if err := s.repo.CreateLog(ctx, log); err != nil {
 		logPersisted = false
-		slog.Warn("content_moderation.openai_safety_create_log_failed", "user_id", in.UserID, "endpoint", in.Endpoint, "error", err)
+		slog.Warn("content_moderation.openai_safety_create_log_failed", contentModerationExceptionAttrs(logContext, "openai_safety_create_log_failed", contentModerationErrorKind(err))...)
 	}
 	emailSent := false
 	if !logOnly && s.emailService != nil && strings.TrimSpace(log.UserEmail) != "" {
 		if cfg.EmailOnHit {
 			if err := s.sendViolationEmail(ctx, cfg, log); err != nil {
-				slog.Warn("content_moderation.openai_safety_email_failed", "user_id", in.UserID, "error", err)
+				slog.Warn("content_moderation.openai_safety_email_failed", contentModerationExceptionAttrs(log, "openai_safety_email_failed", contentModerationErrorKind(err))...)
 			} else {
 				emailSent = true
 			}
 		}
 		if autoBanned {
 			if err := s.sendAccountDisabledEmail(ctx, cfg, log); err != nil {
-				slog.Warn("content_moderation.openai_safety_ban_email_failed", "user_id", in.UserID, "error", err)
+				slog.Warn("content_moderation.openai_safety_ban_email_failed", contentModerationExceptionAttrs(log, "openai_safety_ban_email_failed", contentModerationErrorKind(err))...)
 			} else {
 				emailSent = true
 			}
@@ -782,7 +789,7 @@ func (s *ContentModerationService) RecordOpenAISafetyEvent(ctx context.Context, 
 	}
 	if logPersisted && emailSent {
 		if err := s.repo.UpdateLogEmailSent(ctx, log.ID, true); err != nil {
-			slog.Warn("content_moderation.openai_safety_update_email_sent_failed", "log_id", log.ID, "error", err)
+			slog.Warn("content_moderation.openai_safety_update_email_sent_failed", contentModerationExceptionAttrs(log, "openai_safety_update_email_sent_failed", contentModerationErrorKind(err))...)
 		}
 	}
 }

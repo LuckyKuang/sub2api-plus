@@ -112,7 +112,7 @@ func (s *ContentModerationService) RecordImageSafetyEvent(ctx context.Context, i
 		return
 	}
 	logContext := &ContentModerationLog{
-		RequestID: in.RequestID, Endpoint: in.Endpoint, Protocol: ContentModerationProtocolOpenAIImages,
+		RequestID: in.RequestID, Endpoint: in.Endpoint, Protocol: InferContentModerationProtocol(in.Endpoint, nil),
 		Stage: "post_upstream",
 	}
 	runtimeSnapshot, err := s.loadRuntimeSnapshot(ctx)
@@ -150,7 +150,7 @@ func (s *ContentModerationService) RecordImageSafetyEvent(ctx context.Context, i
 		GroupID:         cloneInt64Ptr(in.GroupID),
 		GroupName:       in.GroupName,
 		Endpoint:        in.Endpoint,
-		Protocol:        ContentModerationProtocolOpenAIImages,
+		Protocol:        logContext.Protocol,
 		Stage:           "post_upstream",
 		Provider:        provider,
 		Model:           in.Model,
