@@ -53,7 +53,6 @@
             </button>
           </div>
 
-          <FrontendSwitcher />
 
           <div class="p-4">
             <!-- Loading state -->
@@ -644,7 +643,6 @@ import {
 } from '@/api/admin/system'
 import { useClipboard } from '@/composables/useClipboard'
 import Icon from '@/components/icons/Icon.vue'
-import FrontendSwitcher from '@/components/common/FrontendSwitcher.vue'
 import { normalizeDisplayVersion, toDockerImageTag } from '@/utils/version'
 
 const GITHUB_REPO = 'luckykuang/sub2api-plus'

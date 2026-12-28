@@ -2,27 +2,22 @@
 
 ## Runtime
 
-The target frontend is a React 19 + TypeScript + Vite static SPA. It keeps the
-existing Go `embed.FS` delivery contract, public-config injection, CSP nonce,
-ETag, SPA fallback and hashed-asset caching. React Router owns client routing;
-TanStack Query owns server state; Zustand owns cross-page client state.
+The production frontend is a React 19 + TypeScript + Vite static SPA built from
+`frontend-react/` to `backend/internal/web/dist` with Vite base `/`. It keeps
+the existing Go `embed.FS` delivery contract, public-config injection, CSP
+nonce, ETag, SPA fallback and hashed-asset caching. React Router owns client
+routing; TanStack Query owns server state; Zustand owns cross-page client state.
 
-During the temporary dual-SPA migration, `frontend/` (Vue) and
-`frontend-react/` (React) are both production trees. Production builds emit
-`backend/internal/web/dist/vue` and `backend/internal/web/dist/react`, with
-Vite bases `/__frontend/vue/` and `/__frontend/react/`. Both routers keep `/` as
-the history base, so public and business URLs do not change. The candidate must
-not import Vue runtime, Vue Router, Pinia, Vue I18n or Vue SFC files. After
-acceptance, React moves to `frontend/` and the Vue tree is removed.
+The legacy Vue tree in `frontend/` is frozen reference material for migration
+evidence until stage 3 removes it; it is not built into production images or
+served by the application. The React tree must not import Vue runtime, Vue
+Router, Pinia, Vue I18n or Vue SFC files.
 
-`FrontendServer` owns one filesystem, HTML template and HTML cache per flavor.
-It selects the request template in this order: a valid `sub2api_frontend_v2`
-cookie whose variant exists, the persisted `frontend_default` setting whose
-variant exists, then React (falling back to Vue only when the React bundle is
-absent). The legacy `sub2api_frontend` cookie is ignored so existing browsers
-move to the React default. HTML responses carry `X-Frontend-Flavor` and
-`Vary: Cookie`. Namespaced assets are served only from their owning variant;
-missing assets return 404 instead of falling through to the other SPA.
+`FrontendServer` owns one embedded filesystem, HTML template and HTML cache at
+`dist/` root. It serves static files directly from the root and returns the
+React `index.html` for SPA routes. HTML responses carry no flavor header or
+cookie-based `Vary`; the frontend switcher, `frontend_default` setting and
+preference cookie APIs were removed in stage 2.
 
 Forms are implemented as React components. Much of the candidate was ported
 from Vue templates and currently uses the local compatibility layer in
@@ -68,21 +63,11 @@ class and persist the choice. `utils/consoleAppearanceApply.ts` supplies both
 palettes, card and mask opacity, and enables the configured background only
 after the current image loads. Settings changes refresh the shared public state.
 
-Administrators select the personal override or global default from the
-VersionBadge dropdown. `GET /api/v1/admin/settings/frontend` returns the
-current selection, `POST /api/v1/admin/settings/frontend/preference` sets or
-clears the versioned browser cookie, and `PUT /api/v1/admin/settings/frontend/default`
-updates the persisted default. Cookie writes are HttpOnly, SameSite=Lax,
-Path=/, and Secure on HTTPS. A personal override affects only that browser;
-clearing it resumes the global default. React is the default for new installs
-and for legacy persisted `frontend_default=vue` rows (migration 331); the Vue
-switcher remains available during the dual-SPA rollback window.
-
-For a separate static preview, each development server still uses `/` as its
-base and proxies API calls to the backend. Production HTML references only
-`/__frontend/<flavor>/` assets. Root static resources selected by cookie also
-carry `Vary: Cookie`; HTML remains uncached and missing hashed assets return
-404.
+For a separate static preview, the React development server uses `/` as its
+base and proxies API calls to the backend. Production HTML references root
+`/assets/` files; HTML remains uncached and missing hashed assets fall back to
+the SPA shell. The legacy Vue development server remains in the frozen
+reference tree only.
 
 ## Layers
 

@@ -60,7 +60,7 @@ function mountBadge() {
   return mount(VersionBadge, {
     global: {
       plugins: [createPinia()],
-      stubs: { Icon: IconStub, FrontendSwitcher: true, transition: true },
+      stubs: { Icon: IconStub, transition: true },
     },
   })
 }

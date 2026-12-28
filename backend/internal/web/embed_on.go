@@ -8,14 +8,16 @@ import (
 	"embed"
 	"encoding/json"
 	htmlpkg "html"
+	"io"
 	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
-	"github.com/LuckyKuang/sub2api-plus/internal/pkg/frontendflavor"
+	"github.com/LuckyKuang/sub2api-plus/internal/server/middleware"
 	"github.com/gin-gonic/gin"
 )
 
@@ -32,9 +34,8 @@ type PublicSettingsProvider interface {
 	GetPublicSettingsForInjection(ctx context.Context) (any, error)
 }
 
-// FrontendServer serves the embedded frontend with settings injection
+// FrontendServer serves the embedded React SPA with settings injection.
 type FrontendServer struct {
-	variants    map[string]*frontendVariant
 	distFS      fs.FS
 	fileServer  http.Handler
 	baseHTML    []byte
@@ -43,76 +44,47 @@ type FrontendServer struct {
 	overrideDir string // local file override directory
 }
 
-// NewFrontendServer creates a new frontend server with settings injection
+// NewFrontendServer creates a new frontend server with settings injection.
 func NewFrontendServer(settingsProvider PublicSettingsProvider) (*FrontendServer, error) {
-	react, err := loadFrontendVariant(frontendflavor.React)
+	distFS, err := fs.Sub(frontendFS, "dist")
 	if err != nil {
 		return nil, err
 	}
-	variants := map[string]*frontendVariant{frontendflavor.React: react}
-	if vue, vueErr := loadFrontendVariant(frontendflavor.Vue); vueErr == nil {
-		variants[frontendflavor.Vue] = vue
+	file, err := distFS.Open("index.html")
+	if err != nil {
+		return nil, err
 	}
-
+	baseHTML, readErr := io.ReadAll(file)
+	_ = file.Close()
+	if readErr != nil {
+		return nil, readErr
+	}
+	cache := NewHTMLCache()
+	cache.SetBaseHTML(baseHTML)
 	return &FrontendServer{
-		variants:    variants,
-		distFS:      react.fs,
-		fileServer:  react.fileServer,
-		baseHTML:    react.baseHTML,
-		cache:       react.cache,
+		distFS:      distFS,
+		fileServer:  http.FileServer(http.FS(distFS)),
+		baseHTML:    baseHTML,
+		cache:       cache,
 		settings:    settingsProvider,
 		overrideDir: filepath.Join("data", "public"),
 	}, nil
 }
 
-// InvalidateCache invalidates the HTML cache (call when settings change)
+// InvalidateCache invalidates the HTML cache (call when settings change).
 func (s *FrontendServer) InvalidateCache() {
-	if s == nil {
+	if s == nil || s.cache == nil {
 		return
 	}
-	for _, variant := range s.variants {
-		if variant != nil && variant.cache != nil {
-			variant.cache.Invalidate()
-		}
-	}
+	s.cache.Invalidate()
 }
 
-// Middleware returns the Gin middleware handler
+// Middleware returns the Gin middleware handler.
 func (s *FrontendServer) Middleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		path := c.Request.URL.Path
-
-		// Skip API routes
 		if shouldBypassEmbeddedFrontend(path) {
 			c.Next()
-			return
-		}
-
-		if flavor, assetPath, ok := splitFrontendAssetPath(path); ok {
-			variant := s.variants[flavor]
-			if variant == nil {
-				c.Status(http.StatusNotFound)
-				c.Abort()
-				return
-			}
-			c.Header("X-Frontend-Flavor", flavor)
-			if assetPath == "" || assetPath == "index.html" {
-				s.serveVariantIndexHTML(c, flavor, variant)
-				return
-			}
-			if s.tryServeVariantOverride(c, flavor, assetPath) {
-				return
-			}
-			if !variant.fileExists(assetPath) {
-				c.Status(http.StatusNotFound)
-				c.Abort()
-				return
-			}
-			applyStaticAssetCacheHeaders(c.Writer.Header(), assetPath)
-			request := c.Request.Clone(c.Request.Context())
-			request.URL.Path = "/" + assetPath
-			variant.fileServer.ServeHTTP(c.Writer, request)
-			c.Abort()
 			return
 		}
 
@@ -120,26 +92,35 @@ func (s *FrontendServer) Middleware() gin.HandlerFunc {
 		if cleanPath == "" {
 			cleanPath = "index.html"
 		}
-		flavor, variant := s.selectVariant(c)
-		c.Header("X-Frontend-Flavor", flavor)
-		if cleanPath != "index.html" && variant != nil && variant.fileExists(cleanPath) {
-			addVaryCookie(c.Writer.Header())
-			if s.tryServeVariantOverride(c, flavor, cleanPath) {
+		if cleanPath != "index.html" && s.fileExists(cleanPath) {
+			if s.tryServeOverride(c, cleanPath) {
 				return
 			}
 			applyStaticAssetCacheHeaders(c.Writer.Header(), cleanPath)
-			variant.fileServer.ServeHTTP(c.Writer, c.Request)
+			s.fileServer.ServeHTTP(c.Writer, c.Request)
 			c.Abort()
 			return
 		}
-		s.serveVariantIndexHTML(c, flavor, variant)
+		s.serveIndexHTML(c)
 	}
+}
+
+func (s *FrontendServer) fileExists(cleanPath string) bool {
+	if s == nil || s.distFS == nil || cleanPath == "" {
+		return false
+	}
+	file, err := s.distFS.Open(cleanPath)
+	if err != nil {
+		return false
+	}
+	_ = file.Close()
+	return true
 }
 
 // tryServeOverride checks if a local override file exists and serves it.
 // Files in overrideDir take precedence over embedded files.
 func (s *FrontendServer) tryServeOverride(c *gin.Context, cleanPath string) bool {
-	if s.overrideDir == "" {
+	if s == nil || s.overrideDir == "" {
 		return false
 	}
 	filePath := filepath.Join(s.overrideDir, filepath.Clean("/"+cleanPath))
@@ -153,12 +134,78 @@ func (s *FrontendServer) tryServeOverride(c *gin.Context, cleanPath string) bool
 }
 
 func (s *FrontendServer) serveIndexHTML(c *gin.Context) {
-	flavor, variant := s.selectVariant(c)
-	s.serveVariantIndexHTML(c, flavor, variant)
+	if s == nil {
+		c.String(http.StatusNotFound, "Frontend not found")
+		c.Abort()
+		return
+	}
+	nonce := middleware.GetNonceFromContext(c)
+	if s.cache != nil {
+		if cached := s.cache.Get(); cached != nil {
+			etag := cached.etagForNonce(nonce)
+			if match := c.GetHeader("If-None-Match"); match == etag {
+				applyHTMLNoCacheHeaders(c.Writer.Header())
+				c.Status(http.StatusNotModified)
+				c.Abort()
+				return
+			}
+			content := replaceNoncePlaceholder(cached.Content, nonce)
+			c.Header("ETag", etag)
+			applyHTMLNoCacheHeaders(c.Writer.Header())
+			c.Data(http.StatusOK, "text/html; charset=utf-8", content)
+			c.Abort()
+			return
+		}
+	}
+
+	if s.settings == nil {
+		applyHTMLNoCacheHeaders(c.Writer.Header())
+		c.Data(http.StatusOK, "text/html; charset=utf-8", s.baseHTML)
+		c.Abort()
+		return
+	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
+	defer cancel()
+	settings, err := s.settings.GetPublicSettingsForInjection(ctx)
+	if err != nil {
+		applyHTMLNoCacheHeaders(c.Writer.Header())
+		c.Data(http.StatusOK, "text/html; charset=utf-8", s.baseHTML)
+		c.Abort()
+		return
+	}
+	settingsJSON, err := json.Marshal(settings)
+	if err != nil {
+		applyHTMLNoCacheHeaders(c.Writer.Header())
+		c.Data(http.StatusOK, "text/html; charset=utf-8", s.baseHTML)
+		c.Abort()
+		return
+	}
+	rendered := injectSettingsHTML(s.baseHTML, settingsJSON)
+	if s.cache != nil {
+		s.cache.Set(rendered, settingsJSON)
+	}
+	content := replaceNoncePlaceholder(rendered, nonce)
+	if s.cache != nil {
+		if cached := s.cache.Get(); cached != nil {
+			c.Header("ETag", cached.etagForNonce(nonce))
+		}
+	}
+	applyHTMLNoCacheHeaders(c.Writer.Header())
+	c.Data(http.StatusOK, "text/html; charset=utf-8", content)
+	c.Abort()
 }
 
 func (s *FrontendServer) injectSettings(settingsJSON []byte) []byte {
 	return injectSettingsHTML(s.baseHTML, settingsJSON)
+}
+
+func injectSettingsHTML(baseHTML, settingsJSON []byte) []byte {
+	script := []byte(`<script nonce="` + NonceHTMLPlaceholder + `">window.__APP_CONFIG__=` + string(settingsJSON) + `;</script>`)
+	headClose := []byte("</head>")
+	result := bytes.Replace(baseHTML, headClose, append(script, headClose...), 1)
+	result = injectSiteTitle(result, settingsJSON)
+	result = injectSiteFavicon(result, settingsJSON)
+	return result
 }
 
 // injectSiteFavicon replaces the static favicon with a configured, browser-safe image URL.
@@ -242,8 +289,7 @@ func replaceNoncePlaceholder(html []byte, nonce string) []byte {
 	return bytes.ReplaceAll(html, []byte(NonceHTMLPlaceholder), []byte(nonce))
 }
 
-// ServeEmbeddedFrontend returns a middleware for serving embedded frontend
-// This is the legacy function for backward compatibility when no settings provider is available
+// ServeEmbeddedFrontend returns a middleware for serving embedded frontend.
 func ServeEmbeddedFrontend() gin.HandlerFunc {
 	server, err := NewFrontendServer(nil)
 	if err != nil {
@@ -305,6 +351,6 @@ func shouldBypassEmbeddedFrontend(path string) bool {
 }
 
 func HasEmbeddedFrontend() bool {
-	_, err := frontendFS.ReadFile("dist/react/index.html")
+	_, err := frontendFS.ReadFile("dist/index.html")
 	return err == nil
 }

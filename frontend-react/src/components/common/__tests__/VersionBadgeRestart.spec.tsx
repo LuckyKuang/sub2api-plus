@@ -6,7 +6,6 @@ import { VersionBadge } from '../VersionBadge'
 
 const api = vi.hoisted(() => ({ checkUpdates: vi.fn(), performUpdate: vi.fn(), restartService: vi.fn(), getRollbackVersions: vi.fn(), rollback: vi.fn() }))
 vi.mock('@/api/admin/system', () => ({ ...api, default: api }))
-vi.mock('../FrontendSwitcher', () => ({ FrontendSwitcher: () => null }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
 const info = { current_version: '1.2.3', latest_version: '1.2.4', has_update: true, build_type: 'release', cached: false }

@@ -24,13 +24,14 @@ Ordinary PRs select Go packages and reverse dependencies, frontend files and
 related Vitest tests, deployment checks, and security lanes from changed paths.
 Vue (`frontend/`) and React (`frontend-react/`) source trees are classified
 independently: candidate-only source changes do not run Vue checks, and Vue
-changes do not silently substitute for candidate coverage. Shared entrypoints,
-dynamic imports and any non-source package/lock/test configuration escalate to
-the full matrix. `tools/frontend-migrate/`, `frontend-migration.json`,
+changes do not silently substitute for candidate coverage. React is the
+production tree; Vue reference suites remain in the full profile until stage 3
+removes that tree. Shared entrypoints, dynamic imports and any non-source
+package/lock/test configuration escalate to the full matrix.
+`tools/frontend-migrate/`, `frontend-migration.json`,
 `frontend-unit-crosswalk.json`, and the unit-parity gate/schema are
 validation-owned high-risk paths. Existing workflow/security/provider high-risk
-and unknown/empty-path escalation remains unchanged. Both production frontend
-suites remain in the full profile throughout dual-tree migration. A focused proof binds the exact
+and unknown/empty-path escalation remains unchanged. A focused proof binds the exact
 base/head and canonical schema-2 scope digest, including both trees' selected
 files and full-suite flags.
 
@@ -57,12 +58,12 @@ The [validation operations](VALIDATION_OPERATIONS.md) guide owns their lifecycle
 | --- | --- | --- |
 | `deployment-config` | Installer syntax and real archive/resource installation regressions, pinned in-container Compose parsing, real Redis authentication/readiness regressions, Docker security/gateway/resources, Caddy policy | Union of local and CI deployment checks; runtime regressions run in repository policy |
 | `test` | Full unit suites on Linux amd64 and arm64; Docker-backed integration on amd64 | Same Go commands, additional architecture coverage |
-| `frontend` | Vue frozen install, lint, typecheck, full Vitest with V8 coverage, required seven-provider Vue/API cases, production build/locales; independent React candidate frozen install, lint, typecheck, Vitest with V8 coverage, reviewed case-level unit parity, locales, production build, Playwright E2E and layout tests | Complete local coverage for both dual-tree packages; critical-only tests cannot substitute |
+| `frontend` | React production frozen install, lint, typecheck, Vitest with V8 coverage, locales, production build, Playwright E2E and layout tests; frozen Vue reference install, lint, typecheck, Vitest with V8 coverage, required seven-provider Vue/API cases, unit parity and reference build | Complete local coverage for both trees; the React build is the production artifact |
 | `golangci-lint` | Complete backend lint | Same command |
 | `repository-policy` | CLI/release/CI regressions, dual-tree package/script/lock contract, frontend-migrate tests, test-tag rules, identity, README, metadata and migrations | Shared full definition including local-only checks |
 | `goreleaser-config` | Pinned configuration check with embedded Plus version | Additional CI check |
 | `backend-security` | Pinned govulncheck | Additional security coverage |
-| `frontend-security` | Production audit and documented exception gate for each package independently | Same local audit helpers; no duplicate audit in frontend CI |
+| `frontend-security` | Production audit and documented exception gate for the React production package | Same local audit helpers; no duplicate audit in frontend CI |
 
 For both `full` and `focused`, the required `test` context requires the native
 unit jobs and integration lane to succeed. Unselected focused lanes run an
@@ -168,18 +169,17 @@ typecheck, serve and execute the candidate's own Playwright configuration;
 it never falls back to Vue when candidate browser inputs are missing. The
 default remains `frontend`. Its separate real-service runner is not replaced
 by the candidate package's standalone `test:e2e` gate.
-Production Vue audits use `.github/audit-exceptions.yml`; React audits use
-`.github/frontend-react-audit-exceptions.yml`, so an accepted Vue advisory cannot
-suppress the candidate finding.
+Production React audits use `.github/frontend-react-audit-exceptions.yml`.
 Release frontend builds share the `frontend` cache lane with pull-request CI
-under the same exact OS, architecture, toolchain and lock generation. They still
-run frozen installation and the complete production build. The frontend builds
-once after release provenance on the same prepared runner, using the loaded
-validation image in a distinct disposable container to avoid a second restore.
+under the same exact OS, architecture, toolchain and lock generation. They
+build the React production bundle once after release provenance on the same
+prepared runner, using the loaded validation image in a distinct disposable
+container to avoid a second restore. Cache warming installs the frozen React
+dependency tree.
 Binary targets retain separate cache lanes, while publication and read-only
 rehearsal use distinct `release-publisher` and `release-rehearsal` package lanes.
-Production builds force `vue-tsc -b --force` so restored incremental compiler
-state cannot bypass the full compiler or conceal heap exhaustion. Lane execution
+Production builds force a fresh TypeScript check so restored incremental
+compiler state cannot bypass the full compiler or conceal heap exhaustion. Lane execution
 writes private JSON summaries with exact head/base/toolchain/cache identity,
 initial dependency-cache presence, step timing and aggregate container counters.
 These summaries neither establish remote cache hits nor replace submission proof.

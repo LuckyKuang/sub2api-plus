@@ -47,17 +47,14 @@ and [upstream migration guide](https://www.i18next.com/misc/migration-guide).
 
 ## Frontend commands
 
-The temporary dual-SPA mode keeps both `frontend/` and `frontend-react/` as
-production packages. Each provides its own unit, coverage, browser and layout
-scripts. Run these only inside the validation container after a frozen install:
+The production frontend is `frontend-react/`; it builds to
+`backend/internal/web/dist` and provides the unit, coverage, browser and layout
+scripts. The legacy `frontend/` Vue tree is retained only as frozen migration
+reference until stage 3; full validation keeps its reference suites until that
+removal. Run these only inside the validation container after a frozen install:
 
 ```bash
-pnpm --dir frontend install --frozen-lockfile --config.confirmModulesPurge=false
 pnpm --dir frontend-react install --frozen-lockfile --config.confirmModulesPurge=false
-pnpm --dir frontend run lint:check
-pnpm --dir frontend run typecheck
-pnpm --dir frontend run test:coverage
-pnpm --dir frontend run build
 pnpm --dir frontend-react run lint:check
 pnpm --dir frontend-react run typecheck
 pnpm --dir frontend-react run test:coverage
@@ -67,9 +64,10 @@ pnpm --dir frontend-react run test:e2e
 pnpm --dir frontend-react run test:layout
 ```
 
-Full validation runs V8 coverage for both trees. Focused source changes keep
-using `vitest related` without coverage. Both trees enforce the migration 80%
-target for statements, branches, functions and lines.
+Full validation runs V8 coverage for both the production tree and the frozen
+Vue reference. Focused source changes keep using `vitest related` without
+coverage. Both trees enforce the migration 80% target for statements, branches,
+functions and lines.
 
 Local Playwright home and routing checks provide a public configuration fixture
 when there is no external server. Separate cases exercise a failed configuration
@@ -155,7 +153,8 @@ node frontend-react/scripts/checkRouteAppearance.mjs http://sub2api-react
 node frontend-react/scripts/checkAdminInteractions.mjs http://sub2api-react
 ```
 
-The script reads the durable Vue route inventory. Each of its 87 entries runs
+The script reads the frozen route inventory in
+`frontend-react/scripts/route-inventory.md`. Each of its 87 entries runs
 in Chromium with a fresh profile across the full cross-product of Chinese and
 English, light and dark, and 375 px and 1440 px widths (696 renders). It checks
 the destination, non-empty content, canvas color, horizontal overflow, browser

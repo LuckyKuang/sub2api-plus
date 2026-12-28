@@ -350,7 +350,7 @@ class ReleaseSummaryTests(unittest.TestCase):
 
 
 class FrontendBuildTests(unittest.TestCase):
-    def test_builds_react_only_when_the_selected_source_contains_it(self):
+    def test_builds_the_react_production_frontend_only(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         previous = Path.cwd()
@@ -360,19 +360,6 @@ class FrontendBuildTests(unittest.TestCase):
         with patch.object(worker, 'run') as run:
             worker.build_frontends()
             self.assertEqual([call.args for call in run.call_args_list], [
-                ('pnpm', '--dir', 'frontend', 'install', '--frozen-lockfile',
-                 '--config.confirmModulesPurge=false'),
-                ('pnpm', '--dir', 'frontend', 'run', 'build'),
-            ])
-
-        Path('frontend-react').mkdir()
-        Path('frontend-react/package.json').write_text('{}')
-        with patch.object(worker, 'run') as run:
-            worker.build_frontends()
-            self.assertEqual([call.args for call in run.call_args_list], [
-                ('pnpm', '--dir', 'frontend', 'install', '--frozen-lockfile',
-                 '--config.confirmModulesPurge=false'),
-                ('pnpm', '--dir', 'frontend', 'run', 'build'),
                 ('pnpm', '--dir', 'frontend-react', 'install', '--frozen-lockfile',
                  '--config.confirmModulesPurge=false'),
                 ('pnpm', '--dir', 'frontend-react', 'run', 'build'),

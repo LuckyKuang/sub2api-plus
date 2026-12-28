@@ -167,11 +167,8 @@ def render_publication(plan):
 
 
 def build_frontends():
-    run(*validation_checks.frontend_install_command())
-    run('pnpm', '--dir', 'frontend', 'run', 'build')
-    if Path('frontend-react/package.json').is_file():
-        run(*validation_checks.frontend_install_command('frontend-react'))
-        run('pnpm', '--dir', 'frontend-react', 'run', 'build')
+    run(*validation_checks.frontend_install_command('frontend-react'))
+    run('pnpm', '--dir', 'frontend-react', 'run', 'build')
 
 
 def main():

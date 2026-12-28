@@ -136,15 +136,15 @@ Provider identity tests additionally follow the
 
 ## Development Checks
 
-During the temporary dual-SPA migration, `frontend/` (Vue) and
-`frontend-react/` (React) are both production trees. Both must pass their
-maintained install, lint, typecheck, test, build, E2E and layout commands in
-[`docs/FRONTEND_TESTING.md`](docs/FRONTEND_TESTING.md). Production builds emit
-separate embedded namespaces; the backend selects one SPA per browser from the
-administrator override cookie, the global default, then React. React is the
-install default; the Vue switch remains available for rollback. The Vue-specific
-component guidance below continues to govern the Vue tree, while React follows
-the shared contracts and its migrated component primitives.
+React (`frontend-react/`) is the production frontend and builds to the single
+embedded root; `frontend/` (Vue) is retained only as frozen migration reference
+until stage 3 removes it. Both trees must pass their maintained install, lint,
+typecheck, test, build, E2E and layout commands in
+[`docs/FRONTEND_TESTING.md`](docs/FRONTEND_TESTING.md). Production builds embed
+one React SPA; the frontend switcher, preference cookie and global default
+setting were removed. The Vue-specific component guidance below continues to
+govern the frozen reference tree until stage 3, while React follows the shared
+contracts and its migrated component primitives.
 
 Selection dropdowns use `frontend/src/components/common/Select.vue` and the shared
 panel in `SearchableSelect.vue` for both closed and expanded appearance. Do not
@@ -303,7 +303,7 @@ from the root:
 make test
 ```
 
-`make test` runs backend tests, Vue lint/typecheck plus the critical Vitest
+`make test` runs backend tests, React lint/typecheck plus the critical Vitest
 subset, and documentation policy checks; it is not the complete frontend or
 backend matrix. The available full check commands are listed below. The `./...`
 Go commands and frontend `test:coverage` cover their full suites; select the
@@ -330,15 +330,17 @@ golangci-lint run ./...
 # Alternative for a memory-constrained validation container; same full scope
 GOGC=35 GOMEMLIMIT=4GiB golangci-lint run --concurrency=1 --timeout=10m ./...
 
-# Frontend, from the repository root
-pnpm --dir frontend run lint:check
-pnpm --dir frontend run typecheck
-pnpm --dir frontend run test:coverage
-pnpm --dir frontend run build
+# Frontend production tree, from the repository root
 pnpm --dir frontend-react run lint:check
 pnpm --dir frontend-react run typecheck
 pnpm --dir frontend-react run test:coverage
 pnpm --dir frontend-react run build
+
+# Frozen Vue reference tree (retained until stage 3 removal)
+pnpm --dir frontend run lint:check
+pnpm --dir frontend run typecheck
+pnpm --dir frontend run test:coverage
+pnpm --dir frontend run build
 
 # Repository AGENTS.md contract
 python3 skills/compress-cli/scripts/compress_cli.py check AGENTS.md

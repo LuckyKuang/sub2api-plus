@@ -155,13 +155,7 @@ def run_lane(
         subprocess.run(["goreleaser", "check"], cwd=ROOT, env=env, check=True)
     elif lane == "frontend-security":
         validation_checks.require_frontend_contract(ROOT)
-        trees = list(validation_checks.FRONTEND_TREES)
-        if profile == "focused" and scope is not None:
-            trees = []
-            if scope["frontend_files"]:
-                trees.append("frontend")
-            if scope["frontend_react_files"]:
-                trees.append("frontend-react")
+        trees = ["frontend-react"]
         for tree in trees:
             execute(f"{tree} frozen install",
                     validation_checks.frontend_install_command(tree))

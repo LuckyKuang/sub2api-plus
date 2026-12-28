@@ -332,6 +332,24 @@ tree and switcher available as the rollback path:
   (move React to `frontend/`, delete Vue and update build/release/upstream
   tooling) remain pending after browser audit and acceptance.
 
+## 2026-12-28 React default cutover stage 2
+
+Stage 2 converges production on a single React SPA while keeping the Vue tree as
+frozen reference material until stage 3:
+
+- `frontend-react` builds with base `/` to `backend/internal/web/dist`; the Go
+  embedded server serves one root filesystem and HTML template, with no flavor
+  header, `Vary: Cookie` or namespaced `/__frontend/*` routes.
+- The `frontendflavor` package, `frontend_variants`, `frontend_default` setting,
+  preference cookie, admin frontend selection APIs and both frontend switchers
+  are removed. Migration 331 remains the historical stage-1 data change.
+- Root `Dockerfile`, `deploy/Dockerfile`, `Makefile`, release frontend build,
+  release cache warm and release context stage only the React production tree.
+- `frontend-react/scripts/checkRouteAppearance.mjs` reads its own frozen route
+  inventory instead of the migration docs. CI frontend security audits the React
+  production package; legacy Vue reference validation remains until stage 3
+  removes the tree and its validation/cache generations.
+
 ## Tasks
 
 | Task | Status | Description | Evidence / handoff |

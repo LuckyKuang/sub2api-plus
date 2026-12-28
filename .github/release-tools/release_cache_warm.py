@@ -69,7 +69,7 @@ def run(command: list[str], *, env: dict[str, str] | None = None) -> None:
 def warm_frontend() -> None:
     # The warm pass only installs frozen inputs. Every release still performs
     # its own frozen install and complete production build.
-    run(validation_checks.frontend_install_command())
+    run(validation_checks.frontend_install_command('frontend-react'))
 
 
 def warm_binary(

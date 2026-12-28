@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { chromium } from '@playwright/test'
 
-// The frozen Vue inventory defines the targets, including aliases and redirects.
+// The frozen route inventory defines the targets, including aliases and redirects.
 // Public, user and admin shells must render in both palettes even on API failure.
 // Check mobile/desktop overflow, wrong routes, translation keys and page errors.
 // Use isolated contexts, synthetic profiles and no backend writes or external I/O.
 const origin = new URL(process.argv[2]).origin
-const inventory = readFileSync(new URL('../../docs/frontend-migration/inventory/routes.md', import.meta.url), 'utf8')
+const inventory = readFileSync(new URL('./route-inventory.md', import.meta.url), 'utf8')
 const routes = []
 let redirects = false
 for (const line of inventory.split(/\r?\n/)) {
@@ -19,7 +19,7 @@ for (const line of inventory.split(/\r?\n/)) {
   const guest = /^\/(?:$|setup$|home$|auth\/|login$|register$|email-verify$|forgot-password$|reset-password$|key-usage$|legal\/|model-plaza$)/.test(path)
   routes.push({ path, guest, expected: redirects ? destination : path })
 }
-if (new Set(routes.map(route => route.path)).size !== 87) throw new Error('Review the Vue entry inventory')
+if (new Set(routes.map(route => route.path)).size !== 87) throw new Error('Review the route inventory')
 
 const settings = {
   site_name: 'Gateway', home_content: '', model_plaza_enabled: true, registration_enabled: true,

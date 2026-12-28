@@ -417,7 +417,7 @@ class ContainerAndProfileTests(unittest.TestCase):
                 ci_validation.run_lane("frontend", base="main")
         execute.assert_not_called()
 
-    def test_security_lane_installs_and_audits_both_frontend_trees(self) -> None:
+    def test_security_lane_installs_and_audits_the_react_production_tree(self) -> None:
         audit_module = mock.Mock()
         with (
             mock.patch.object(validation_runtime, "require_in_validation"),
@@ -427,10 +427,10 @@ class ContainerAndProfileTests(unittest.TestCase):
         ):
             ci_validation.run_lane("frontend-security", base=BASE)
         contract.assert_called_once_with(ROOT)
-        self.assertEqual(["frontend", "frontend-react"],
+        self.assertEqual(["frontend-react"],
                          [call.kwargs["tree"] for call in audit_module.run_frontend_security_check.call_args_list])
-        self.assertEqual(2, execute.call_count)
-        self.assertIn("frontend-react", execute.call_args_list[1].args[1])
+        self.assertEqual(1, execute.call_count)
+        self.assertIn("frontend-react", execute.call_args_list[0].args[1])
 
     def test_candidate_focused_security_audits_only_candidate(self) -> None:
         import validation_scope
