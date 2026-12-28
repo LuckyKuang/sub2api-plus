@@ -18,7 +18,7 @@ type frontendSelectionResponse struct {
 }
 
 func (h *SettingHandler) frontendSelection(c *gin.Context) frontendSelectionResponse {
-	defaultFrontend := frontendflavor.Vue
+	defaultFrontend := frontendflavor.React
 	if h != nil && h.settingService != nil {
 		defaultFrontend = h.settingService.GetFrontendDefault(c.Request.Context())
 	}

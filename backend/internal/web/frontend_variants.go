@@ -74,9 +74,11 @@ func (s *FrontendServer) selectVariant(c *gin.Context) (string, *frontendVariant
 				}
 			}
 		}
-	}
-	if s != nil && s.variants[frontendflavor.Vue] != nil {
-		return frontendflavor.Vue, s.variants[frontendflavor.Vue]
+		for _, flavor := range []string{frontendflavor.React, frontendflavor.Vue} {
+			if variant := s.variants[flavor]; variant != nil {
+				return flavor, variant
+			}
+		}
 	}
 	return "", nil
 }

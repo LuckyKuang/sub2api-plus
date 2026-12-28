@@ -70,10 +70,11 @@ func TestSettingServiceFrontendDefaultFallbackAndPersistence(t *testing.T) {
 		getErr error
 		want   string
 	}{
-		{name: "missing", values: map[string]string{}, want: frontendflavor.Vue},
-		{name: "invalid", values: map[string]string{SettingKeyFrontendDefault: "svelte"}, want: frontendflavor.Vue},
-		{name: "read_error", getErr: errors.New("read failed"), want: frontendflavor.Vue},
+		{name: "missing", values: map[string]string{}, want: frontendflavor.React},
+		{name: "invalid", values: map[string]string{SettingKeyFrontendDefault: "svelte"}, want: frontendflavor.React},
+		{name: "read_error", getErr: errors.New("read failed"), want: frontendflavor.React},
 		{name: "react", values: map[string]string{SettingKeyFrontendDefault: "react"}, want: frontendflavor.React},
+		{name: "vue", values: map[string]string{SettingKeyFrontendDefault: "vue"}, want: frontendflavor.Vue},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := &frontendSettingRepoStub{values: tc.values, getErr: tc.getErr}
@@ -88,6 +89,15 @@ func TestSettingServiceFrontendDefaultReadsPersistedChanges(t *testing.T) {
 	svc := NewSettingService(repo, nil)
 	require.Equal(t, frontendflavor.React, svc.GetFrontendDefault(context.Background()))
 	repo.values[SettingKeyFrontendDefault] = frontendflavor.Vue
+	require.Equal(t, frontendflavor.Vue, svc.GetFrontendDefault(context.Background()))
+}
+
+func TestSettingServiceSetFrontendDefaultAllowsExplicitVueRollback(t *testing.T) {
+	repo := &frontendSettingRepoStub{values: map[string]string{}}
+	svc := NewSettingService(repo, nil)
+
+	require.NoError(t, svc.SetFrontendDefault(context.Background(), "VUE"))
+	require.Equal(t, frontendflavor.Vue, repo.values[SettingKeyFrontendDefault])
 	require.Equal(t, frontendflavor.Vue, svc.GetFrontendDefault(context.Background()))
 }
 

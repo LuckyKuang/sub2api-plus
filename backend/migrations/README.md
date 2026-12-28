@@ -1,5 +1,10 @@
 # Database Migrations
 
+Migration `331_react_default_frontend.sql` switches the persisted legacy
+`frontend_default=vue` setting to React for existing deployments. Fresh
+installations default to React in application code; administrators can still
+explicitly choose Vue during the dual-SPA rollback window.
+
 Migration `327_channel_monitor_daily_window.sql` adds `channel_monitors.daily_window`.
 The empty default retains all-day checking. A nonempty value specifies one
 daily `HH:mm-HH:mm` window with distinct endpoints, including overnight ranges.

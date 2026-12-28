@@ -251,7 +251,7 @@ const (
 	SettingKeyPasswordResetEnabled                     = "password_reset_enabled"           // 是否开启忘记密码功能（需要先开启邮件验证）
 	SettingKeyFrontendURL                              = "frontend_url"                     // 前端基础URL，用于生成邮件中的重置密码链接
 	SettingKeyFrontendURLAllowlist                     = "frontend_url_allowlist"           // 允许生成密码重置链接的前端基础URL白名单（JSON 数组）
-	SettingKeyFrontendDefault                          = "frontend_default"                 // 双前端过渡期的默认前端：vue/react
+	SettingKeyFrontendDefault                          = "frontend_default"                 // 双前端过渡期的默认前端：默认 react，可显式切换 vue/react
 	SettingKeyInvitationCodeEnabled                    = "invitation_code_enabled"          // 是否开启邀请码注册
 	SettingKeyAffiliateEnabled                         = "affiliate_enabled"                // 邀请返利功能总开关
 	SettingKeyAffiliateRebateRate                      = "affiliate_rebate_rate"            // 邀请返利比例（百分比，0-100）

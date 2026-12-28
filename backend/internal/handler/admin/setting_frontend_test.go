@@ -99,9 +99,9 @@ func TestFrontendHandlerSelectionAndPreferenceCookie(t *testing.T) {
 	router, _ := newFrontendHandlerRouter()
 
 	initial := decodeFrontendEnvelope(t, frontendRequest(t, router, http.MethodGet, "/api/v1/admin/settings/frontend", "", nil))
-	require.Equal(t, frontendflavor.Vue, initial.Data.DefaultFrontend)
+	require.Equal(t, frontendflavor.React, initial.Data.DefaultFrontend)
 	require.Empty(t, initial.Data.OverrideFrontend)
-	require.Equal(t, frontendflavor.Vue, initial.Data.EffectiveFrontend)
+	require.Equal(t, frontendflavor.React, initial.Data.EffectiveFrontend)
 	require.Equal(t, []string{frontendflavor.Vue, frontendflavor.React}, initial.Data.AvailableFrontends)
 
 	w := frontendRequest(t, router, http.MethodPost, "/api/v1/admin/settings/frontend/preference", `{"frontend":"react"}`, map[string]string{"X-Forwarded-Proto": "https"})
@@ -126,6 +126,20 @@ func TestFrontendHandlerSelectionAndPreferenceCookie(t *testing.T) {
 	require.Negative(t, cookies[0].MaxAge)
 }
 
+func TestFrontendHandlerIgnoresLegacyFrontendCookie(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router, _ := newFrontendHandlerRouter()
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/settings/frontend", nil)
+	req.AddCookie(&http.Cookie{Name: "sub2api_frontend", Value: frontendflavor.Vue})
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+
+	selection := decodeFrontendEnvelope(t, w)
+	require.Empty(t, selection.Data.OverrideFrontend)
+	require.Equal(t, frontendflavor.React, selection.Data.EffectiveFrontend)
+}
+
 func TestFrontendHandlerGlobalDefaultAndValidation(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router, repo := newFrontendHandlerRouter()
@@ -144,4 +158,14 @@ func TestFrontendHandlerGlobalDefaultAndValidation(t *testing.T) {
 		require.Equal(t, http.StatusBadRequest, w.Code, tc.body)
 	}
 	require.Equal(t, frontendflavor.React, repo.values[service.SettingKeyFrontendDefault])
+}
+
+func TestFrontendHandlerAllowsExplicitVueRollback(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router, repo := newFrontendHandlerRouter()
+
+	w := frontendRequest(t, router, http.MethodPut, "/api/v1/admin/settings/frontend/default", `{"frontend":"vue"}`, nil)
+	require.Equal(t, http.StatusOK, w.Code)
+	require.Equal(t, frontendflavor.Vue, repo.values[service.SettingKeyFrontendDefault])
+	require.Equal(t, frontendflavor.Vue, decodeFrontendEnvelope(t, w).Data.EffectiveFrontend)
 }

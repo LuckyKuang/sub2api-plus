@@ -16,9 +16,11 @@ not import Vue runtime, Vue Router, Pinia, Vue I18n or Vue SFC files. After
 acceptance, React moves to `frontend/` and the Vue tree is removed.
 
 `FrontendServer` owns one filesystem, HTML template and HTML cache per flavor.
-It selects the request template in this order: a valid `sub2api_frontend`
+It selects the request template in this order: a valid `sub2api_frontend_v2`
 cookie whose variant exists, the persisted `frontend_default` setting whose
-variant exists, then Vue. HTML responses carry `X-Frontend-Flavor` and
+variant exists, then React (falling back to Vue only when the React bundle is
+absent). The legacy `sub2api_frontend` cookie is ignored so existing browsers
+move to the React default. HTML responses carry `X-Frontend-Flavor` and
 `Vary: Cookie`. Namespaced assets are served only from their owning variant;
 missing assets return 404 instead of falling through to the other SPA.
 
@@ -69,10 +71,12 @@ after the current image loads. Settings changes refresh the shared public state.
 Administrators select the personal override or global default from the
 VersionBadge dropdown. `GET /api/v1/admin/settings/frontend` returns the
 current selection, `POST /api/v1/admin/settings/frontend/preference` sets or
-clears the browser cookie, and `PUT /api/v1/admin/settings/frontend/default`
+clears the versioned browser cookie, and `PUT /api/v1/admin/settings/frontend/default`
 updates the persisted default. Cookie writes are HttpOnly, SameSite=Lax,
 Path=/, and Secure on HTTPS. A personal override affects only that browser;
-clearing it resumes the global default.
+clearing it resumes the global default. React is the default for new installs
+and for legacy persisted `frontend_default=vue` rows (migration 331); the Vue
+switcher remains available during the dual-SPA rollback window.
 
 For a separate static preview, each development server still uses `/` as its
 base and proxies API calls to the backend. Production HTML references only

@@ -9,17 +9,17 @@ import (
 )
 
 // GetFrontendDefault reads the persisted default on each request so every
-// instance observes changes. Vue remains the fallback for invalid or unavailable settings.
+// instance observes changes. React is the fallback for invalid or unavailable settings.
 func (s *SettingService) GetFrontendDefault(ctx context.Context) string {
 	if s == nil || s.settingRepo == nil {
-		return frontendflavor.Vue
+		return frontendflavor.React
 	}
 	dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 	defer cancel()
 	raw, err := s.settingRepo.GetValue(dbCtx, SettingKeyFrontendDefault)
 	flavor := frontendflavor.Normalize(raw)
 	if err != nil || flavor == "" {
-		return frontendflavor.Vue
+		return frontendflavor.React
 	}
 	return flavor
 }

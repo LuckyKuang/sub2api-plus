@@ -311,6 +311,27 @@ session establishment, security switches submitted only when changed, the
 SearchApi web search provider, and description clearing for channels,
 passthrough rules and TLS profiles.
 
+## 2026-12-28 React default cutover stage 1
+
+The three-phase cutover plan is recorded in the local untracked OpenSpec change
+`react-frontend-cutover`. Stage 1 makes React the default while keeping the Vue
+tree and switcher available as the rollback path:
+
+- Application fallbacks for missing, invalid, or unreadable
+  `frontend_default` values now return `react`; migration
+  `331_react_default_frontend.sql` converts persisted legacy
+  `frontend_default=vue` rows to `react` for existing deployments.
+- The per-browser preference cookie is versioned as `sub2api_frontend_v2`, so
+  legacy `sub2api_frontend=vue` cookies do not pin existing browsers to Vue.
+  Administrators can still explicitly set either Vue or React globally or per
+  browser during the dual-SPA window.
+- `FrontendServer` loads React as the required default bundle, keeps Vue as an
+  optional variant, and falls back to React before Vue. `HasEmbeddedFrontend`
+  checks the React bundle.
+- Stage 2 (single-SPA wiring and removal of the switcher/API/cookie) and stage 3
+  (move React to `frontend/`, delete Vue and update build/release/upstream
+  tooling) remain pending after browser audit and acceptance.
+
 ## Tasks
 
 | Task | Status | Description | Evidence / handoff |

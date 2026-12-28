@@ -75,7 +75,7 @@ func (s *SettingService) InitializeDefaultSettings(ctx context.Context) error {
 		settingKeyForwardedClientIPModeV2:                   "true",
 		SettingKeySiteName:                                  "Sub2API Plus",
 		SettingKeySiteLogo:                                  "",
-		SettingKeyFrontendDefault:                           frontendflavor.Vue,
+		SettingKeyFrontendDefault:                           frontendflavor.React,
 		SettingKeyPurchaseSubscriptionEnabled:               "false",
 		SettingKeyPurchaseSubscriptionURL:                   "",
 		SettingKeyTableDefaultPageSize:                      "20",

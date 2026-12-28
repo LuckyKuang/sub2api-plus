@@ -45,21 +45,21 @@ type FrontendServer struct {
 
 // NewFrontendServer creates a new frontend server with settings injection
 func NewFrontendServer(settingsProvider PublicSettingsProvider) (*FrontendServer, error) {
-	vue, err := loadFrontendVariant(frontendflavor.Vue)
+	react, err := loadFrontendVariant(frontendflavor.React)
 	if err != nil {
 		return nil, err
 	}
-	variants := map[string]*frontendVariant{frontendflavor.Vue: vue}
-	if react, reactErr := loadFrontendVariant(frontendflavor.React); reactErr == nil {
-		variants[frontendflavor.React] = react
+	variants := map[string]*frontendVariant{frontendflavor.React: react}
+	if vue, vueErr := loadFrontendVariant(frontendflavor.Vue); vueErr == nil {
+		variants[frontendflavor.Vue] = vue
 	}
 
 	return &FrontendServer{
 		variants:    variants,
-		distFS:      vue.fs,
-		fileServer:  vue.fileServer,
-		baseHTML:    vue.baseHTML,
-		cache:       vue.cache,
+		distFS:      react.fs,
+		fileServer:  react.fileServer,
+		baseHTML:    react.baseHTML,
+		cache:       react.cache,
 		settings:    settingsProvider,
 		overrideDir: filepath.Join("data", "public"),
 	}, nil
@@ -305,6 +305,6 @@ func shouldBypassEmbeddedFrontend(path string) bool {
 }
 
 func HasEmbeddedFrontend() bool {
-	_, err := frontendFS.ReadFile("dist/vue/index.html")
+	_, err := frontendFS.ReadFile("dist/react/index.html")
 	return err == nil
 }

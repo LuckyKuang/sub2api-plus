@@ -141,7 +141,8 @@ During the temporary dual-SPA migration, `frontend/` (Vue) and
 maintained install, lint, typecheck, test, build, E2E and layout commands in
 [`docs/FRONTEND_TESTING.md`](docs/FRONTEND_TESTING.md). Production builds emit
 separate embedded namespaces; the backend selects one SPA per browser from the
-administrator override cookie, the global default, then Vue. The Vue-specific
+administrator override cookie, the global default, then React. React is the
+install default; the Vue switch remains available for rollback. The Vue-specific
 component guidance below continues to govern the Vue tree, while React follows
 the shared contracts and its migrated component primitives.
 

@@ -40,14 +40,30 @@ func frontendRouter(server *FrontendServer) *gin.Engine {
 	return router
 }
 
-func frontendGet(router http.Handler, path, cookie string) *httptest.ResponseRecorder {
+func frontendGetWithCookieName(router http.Handler, path, cookieName, cookie string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(http.MethodGet, path, nil)
 	if cookie != "" {
-		req.AddCookie(&http.Cookie{Name: frontendflavor.CookieName, Value: cookie})
+		req.AddCookie(&http.Cookie{Name: cookieName, Value: cookie})
 	}
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 	return w
+}
+
+func frontendGet(router http.Handler, path, cookie string) *httptest.ResponseRecorder {
+	return frontendGetWithCookieName(router, path, frontendflavor.CookieName, cookie)
+}
+
+func TestFrontendVariantIgnoresLegacyFrontendCookie(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	provider := &frontendSelectionProvider{defaultFlavor: frontendflavor.React}
+	server, err := NewFrontendServer(provider)
+	require.NoError(t, err)
+
+	w := frontendGetWithCookieName(frontendRouter(server), "/keys", "sub2api_frontend", frontendflavor.Vue)
+	require.Equal(t, http.StatusOK, w.Code)
+	require.Equal(t, frontendflavor.React, w.Header().Get("X-Frontend-Flavor"))
+	require.Contains(t, w.Body.String(), "data-product-ui")
 }
 
 func TestFrontendVariantSelectionPriority(t *testing.T) {
@@ -63,7 +79,7 @@ func TestFrontendVariantSelectionPriority(t *testing.T) {
 		{name: "cookie_overrides_default", defaultFlavor: frontendflavor.React, cookie: frontendflavor.Vue, want: frontendflavor.Vue},
 		{name: "react_cookie", defaultFlavor: frontendflavor.Vue, cookie: frontendflavor.React, want: frontendflavor.React},
 		{name: "invalid_cookie_uses_default", defaultFlavor: frontendflavor.React, cookie: "svelte", want: frontendflavor.React},
-		{name: "invalid_default_uses_vue", defaultFlavor: "svelte", want: frontendflavor.Vue},
+		{name: "invalid_default_uses_react", defaultFlavor: "svelte", want: frontendflavor.React},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			provider := &frontendSelectionProvider{defaultFlavor: tc.defaultFlavor}
