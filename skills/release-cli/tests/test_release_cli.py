@@ -842,7 +842,7 @@ class FinalizationTest(unittest.TestCase):
                 mock.patch.object(release_cli, "fetch_default_branch", return_value=base),
                 mock.patch.object(release_cli, "run_step", side_effect=step),
                 mock.patch.object(release_cli.release_validation, "run", side_effect=metadata) as validation,
-                mock.patch.object(release_cli, "finalization_pr_number", side_effect=[None, 17]),
+                mock.patch.object(release_cli, "finalization_pr_number", side_effect=[None, None, 17]),
                 mock.patch.object(release_cli, "promote_pull_request") as promote,
             ):
                 for stale, available in ((True, True), (False, False)):
@@ -869,6 +869,15 @@ class FinalizationTest(unittest.TestCase):
                 self.assertEqual(commands[-1][2], "push")
                 self.assertFalse(any("submit-pr" in command for command in commands))
                 promote.assert_not_called()
+                before = len(commands)
+                validation.side_effect = None
+                validation.return_value = subprocess.CompletedProcess([], 1, "WSL mismatch")
+                with self.assertRaises(release_cli.ReleaseCliError):
+                    release_cli.finalize(REPOSITORY, TAG, "origin")
+                self.assertEqual(git("rev-parse", "HEAD"), head)
+                self.assertEqual(len(commands), before)
+                promote.assert_not_called()
+                validation.side_effect = metadata
                 release_cli.finalize(REPOSITORY, TAG, "origin")
                 self.assertEqual(git("rev-parse", "HEAD"), head)
                 self.assertIn("submit-pr", commands[-1])
