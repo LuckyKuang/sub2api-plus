@@ -49,6 +49,10 @@ vi.mock('i18next', () => ({
   },
 }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock('@/components/account/CNOAuthPanel', () => ({
+  default: ({ accountId, onCompleted }: { accountId: number; onCompleted: (id: number) => void }) =>
+    <button type="button" onClick={() => onCompleted(accountId)}>Complete domestic OAuth</button>,
+}))
 vi.mock('@/components/account/OAuthAuthorizationFlow', async () => {
   const React = await import('react')
   return {
@@ -105,6 +109,58 @@ beforeEach(() => {
 })
 
 describe('ReAuthAccountModal provider exchanges', () => {
+  // Success: both Google providers merge with the credential owner and return
+  // the updated account. Forbidden: generic updates and separate error clearing.
+  it.each(['gemini', 'antigravity'])('merges %s code credentials with the expected owner', async platform => {
+    const updated = account(platform)
+    api[platform as 'gemini' | 'antigravity'].generateAuthUrl.mockResolvedValueOnce({ auth_url: 'https://login.example/?state=state', session_id: 'session', state: 'state' })
+    api[platform as 'gemini' | 'antigravity'].exchangeCode.mockResolvedValueOnce({ access_token: 'new-access', refresh_token: 'new-refresh', project_id: 'new-project' })
+    api.accounts.applyOAuthCredentials.mockResolvedValueOnce(updated)
+    const modal = await openModal(account(platform))
+    setFlow({ authCode: 'code', oauthState: 'state' })
+    fireEvent.click(screen.getByTestId('flow-generate'))
+    await waitFor(() => expect(completeButton()).toBeEnabled())
+    fireEvent.click(completeButton())
+    await waitFor(() => expect(api.accounts.applyOAuthCredentials).toHaveBeenCalledWith(42, {
+      expected_owner: owner, type: 'oauth',
+      credentials: expect.objectContaining({ access_token: 'new-access', refresh_token: 'new-refresh', project_id: 'new-project' }),
+    }))
+    expect(api.accounts.update).not.toHaveBeenCalled()
+    expect(api.accounts.clearError).not.toHaveBeenCalled()
+    expect(modal.onReauthorized).toHaveBeenCalledExactlyOnceWith(updated)
+  })
+
+  // Success/failure/disposal: completion reloads the account, but a failed or
+  // obsolete reload must not emit a successful reauthorization or close.
+  it('reloads domestic OAuth completion and rejects failed or obsolete reloads', async () => {
+    const updated = account('kimi')
+    api.accounts.getById.mockResolvedValueOnce(updated)
+    const success = await openModal(updated)
+    fireEvent.click(screen.getByText('Complete domestic OAuth'))
+    await waitFor(() => expect(success.onReauthorized).toHaveBeenCalledExactlyOnceWith(updated))
+    expect(api.accounts.getById).toHaveBeenCalledWith(42)
+    expect(success.onClose).toHaveBeenCalledOnce()
+    success.unmount()
+
+    api.accounts.getById.mockRejectedValueOnce(new Error('reload failed'))
+    const failed = await openModal(account('deepseek'))
+    fireEvent.click(screen.getByText('Complete domestic OAuth'))
+    await waitFor(() => expect(api.notices.showError).toHaveBeenCalledWith('admin.accounts.oauth.domestic.reload'))
+    expect(failed.onReauthorized).not.toHaveBeenCalled()
+    expect(failed.onClose).not.toHaveBeenCalled()
+    failed.unmount()
+
+    let resolve!: (value: Account) => void
+    api.accounts.getById.mockReturnValueOnce(new Promise<Account>(done => { resolve = done }))
+    const stale = await openModal(updated)
+    fireEvent.click(screen.getByText('Complete domestic OAuth'))
+    await waitFor(() => expect(api.accounts.getById).toHaveBeenCalledTimes(3))
+    stale.rerender(<ReAuthAccountModal show={false} account={updated} onReauthorized={stale.onReauthorized} onClose={stale.onClose} />)
+    await act(async () => { resolve(updated) })
+    expect(stale.onReauthorized).not.toHaveBeenCalled()
+    expect(stale.onClose).not.toHaveBeenCalled()
+  })
+
   it('exchanges OpenAI manual codes and applies credentials with the expected owner', async () => {
     api.accounts.generateAuthUrl.mockResolvedValueOnce({ auth_url: 'https://login.example/authorize?state=generated-state', session_id: 'openai-session' })
     api.accounts.exchangeCode.mockResolvedValueOnce(tokenInfo)

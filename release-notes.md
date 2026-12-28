@@ -38,3 +38,5 @@ Sub2API Plus v0.2.33+custom.001
 
 Official release: v0.2.33
 Official commit: efc24fdc0bc22376cb0c5652960c4637269155b9
+
+- React account quota-count revocation now immediately disables scheduling for the confirmed credential owner instead of waiting for a list refresh.

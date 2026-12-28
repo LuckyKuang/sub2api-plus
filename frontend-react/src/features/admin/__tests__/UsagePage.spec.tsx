@@ -329,6 +329,25 @@ describe('admin UsagePage queries and navigation', () => {
     expect(mocks.getUserById).toHaveBeenCalledWith(42, true)
   })
 
+  // Success: the error tab retains model/account/group filters. Boundary: the
+  // default window stays rolling; explicit dates and error-only fields are separate.
+  it('forwards model, account and group to the rolling-window errors API', async () => {
+    mocks.groups.mockResolvedValue({ items: [{ id: 3, name: 'Group Three' }], total: 1 })
+    mocks.accounts.mockResolvedValue({ items: [{ id: 7, name: 'Account Seven' }], total: 1 })
+    await settlePage()
+    await choose('usage.model', 'gpt-5')
+    const user = userEvent.setup()
+    await user.type(screen.getByPlaceholderText('admin.usage.searchAccountPlaceholder'), 'Seven')
+    await user.click(await within(await screen.findByTestId('usage-account-options')).findByRole('button', { name: /Account Seven/ }))
+    await user.click(screen.getByRole('button', { name: 'admin.usage.moreFilters' }))
+    await choose('admin.usage.group', 'Group Three')
+    await user.click(screen.getByRole('tab', { name: 'usage.tabs.errors' }))
+    await waitFor(() => expect(mocks.listErrors).toHaveBeenLastCalledWith(expect.objectContaining({
+      view: 'errors', time_range: '24h', start_time: undefined, end_time: undefined,
+      model: 'gpt-5', account_id: 7, group_id: 3,
+    })))
+  })
+
   it('forwards error filters, explicit day boundaries and All view to the errors API', async () => {
     await settlePage()
     await applyDates('2026-08-01', '2026-08-02')

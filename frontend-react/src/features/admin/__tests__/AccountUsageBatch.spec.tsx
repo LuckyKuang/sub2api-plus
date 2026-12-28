@@ -142,9 +142,11 @@ describe('admin AccountsView lite account list', () => {
     expect(accountsAPI.getBatchUsage).toHaveBeenCalledTimes(3)
   })
 
-  it('isolates forced batch calls from normal usage refreshes in the same tick', async () => {
-    const first = { ...row, id: 42 } as Account
-    const second = { ...row, id: 43, extra: {} } as Account
+  it.each(['anthropic', 'openai'])('isolates forced %s batch calls from normal usage refreshes in the same tick', async platform => {
+    // Refreshed OpenAI OAuth snapshots stay passive; forcing another account
+    // cannot promote the passive request or duplicate the forced account.
+    const first = { ...row, id: 42, platform, extra: platform === 'openai' ? { codex_usage_updated_at: '2026-12-24T00:00:00Z', codex_5h_used_percent: 10 } : {} } as Account
+    const second = { ...first, id: 43 } as Account
     vi.mocked(accountsAPI.getBatchUsage).mockResolvedValueOnce({
       usage: { 42: sample(10), 43: sample(20) }, errors: {},
     }).mockResolvedValue({ usage: { 42: sample(35), 43: sample(40) }, errors: {} })
@@ -152,7 +154,7 @@ describe('admin AccountsView lite account list', () => {
     await waitFor(() => expect(accountsAPI.getBatchUsage).toHaveBeenCalledWith([42, 43], false))
     vi.mocked(accountsAPI.getBatchUsage).mockClear()
 
-    const changedFirst = { ...first, extra: { session_window_utilization: 0.35 } }
+    const changedFirst = { ...first, extra: platform === 'openai' ? { codex_usage_updated_at: '2026-12-24T00:05:00Z', codex_5h_used_percent: 35 } : { session_window_utilization: 0.35 } }
     view.rerender(<TwoFixture first={changedFirst} second={second} />)
     fireEvent.click(screen.getByText('Queue forced second'))
     await waitFor(() => expect(accountsAPI.getBatchUsage).toHaveBeenCalledTimes(2))

@@ -67,7 +67,24 @@ describe('RiskControlPage requirements', () => {
       for (const messages of [en, zh]) {
         expect(key.split('.').reduce<unknown>((current, part) => (current as Record<string, unknown>)[part], messages), key).toEqual(expect.stringMatching(/\S/))
       }
+      fireEvent.click(screen.getByRole('tab', { name: key }))
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
     }
+    fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(api.update).not.toHaveBeenCalled()
+    expect(api.deleteHash).not.toHaveBeenCalled()
+  })
+  // Observe-mode runtime labels/counts describe asynchronous processing;
+  // pre-block synchronous metrics must not leak into that mode.
+  it('describes observe workers as asynchronous record processing', async () => {
+    api.status.mockResolvedValue({ process_status: 'running', mode: 'observe', queue_length: 2, queue_size: 32768, processed: 12 })
+    renderWithQuery(<RiskControlPage />)
+    expect(await screen.findByText('admin.riskControl.workerStatusHint')).toBeVisible()
+    expect(screen.queryByText('admin.riskControl.preBlockSyncStatus')).not.toBeInTheDocument()
+    expect(screen.getByText('admin.riskControl.records')).toBeVisible()
+    expect(screen.getByText('12')).toBeVisible()
+    expect(screen.getByText('2 / 32,768')).toBeVisible()
     expect(api.update).not.toHaveBeenCalled()
   })
   // Ownership: runtime and record filters live independently; tab changes neither save config nor reset filters.
@@ -749,6 +766,26 @@ describe('RiskControlPage remaining records and audit-test branches', () => {
 })
 
 describe('RiskControlPage upstream rejection detail', () => {
+  // Provider refusals retain both the prompt and upstream explanation. Image
+  // refusal evidence is pink/log-only; text safety violations remain red.
+  it.each([
+    ['claude_safeguard', 'claudeSafeguard', 'red'],
+    ['openai_safety', 'openaiSafety', 'red'],
+    ['image_safety', 'imageSafety', 'pink'],
+  ])('renders %s refusal evidence without classifying it as an audit error', async (action, label, color) => {
+    api.logs.mockResolvedValue({ items: [{ id: 21, created_at: '2026-01-01T00:00:00Z', endpoint: '/v1/responses', provider: 'openai', model: 'm', action, flagged: true, highest_category: action, highest_score: 1, violation_count: 0, email_sent: false, auto_banned: false, input_excerpt: 'stored prompt', error: 'upstream_status=400 safety refusal' }], total: 1, page: 1, page_size: 20, pages: 1 })
+    renderWithQuery(<RiskControlPage />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'workspace.auditRecords' }))
+    const badge = await screen.findByText('admin.riskControl.action.' + label)
+    expect(badge).toHaveClass(`bg-${color}-100/[0.15]`)
+    expect(badge).not.toHaveClass('bg-amber-100/[0.15]')
+    fireEvent.click(screen.getByTitle('stored prompt'))
+    const dialog = await screen.findByRole('dialog', { name: 'admin.riskControl.inputDetailTitle' })
+    expect(within(dialog).getByText('stored prompt')).toBeVisible()
+    expect(dialog.querySelector('[data-test="input-detail-upstream-error"]')).toHaveTextContent('upstream_status=400 safety refusal')
+    expect(api.update).not.toHaveBeenCalled()
+  })
+
   it('shows the upstream rejection below the stored audit excerpt', async () => {
     const row = { id: 21, created_at: '2026-01-01T00:00:00Z', endpoint: '/v1/responses', provider: 'openai', model: 'gpt-5', action: 'openai_safety', flagged: false, highest_category: 'openai_safety:invalid_prompt', highest_score: 1, matched_keyword: '', violation_count: 0, email_sent: false, auto_banned: false, input_excerpt: 'flagged reasoning prompt', error: 'upstream_status=400 code=invalid_prompt' }
     api.logs.mockResolvedValue({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 })
