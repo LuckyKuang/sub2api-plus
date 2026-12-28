@@ -419,7 +419,7 @@ If you previously used a legacy external payment service, you can migrate to the
 | Payment Methods | EasyPay, Alipay, WeChat, Stripe | Same |
 | Configuration | Environment variables + separate admin UI | Unified in Sub2API Plus admin dashboard |
 | Top-up Integration | Via Admin API callback | Internal processing, more reliable |
-| Subscription Plans | Supported | Not yet (planned) |
+| Subscription Plans | Supported | Supported |
 | Order Management | Separate admin interface | Integrated in Sub2API Plus admin dashboard |
 
 ### Migration Steps
