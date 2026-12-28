@@ -90,6 +90,10 @@ pnpm --dir frontend-react run test:run --maxWorkers=3 --reporter=default --repor
 node frontend-react/scripts/unitParity.mjs /tmp/vue-cases.json /tmp/react-results.json > /tmp/unit-parity.json
 ```
 
+The maintained `runUnitParity.mjs` launcher keeps the default reporter on the
+console alongside its disposable JSON report so a failed suite remains diagnosable
+after cleanup. Failure still stops the comparator and produces no parity proof.
+
 The comparison uses a reviewed case-level crosswalk in `frontend-unit-crosswalk.json`.
 Each expanded Vue case from a non-skipped manifest input must link to one or
 more passing React cases, and every React case must be linked or explicitly
