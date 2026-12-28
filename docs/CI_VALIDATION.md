@@ -263,6 +263,17 @@ The classification action also runs its deterministic-tree checks inside the
 validation container. It stages output in a temporary mounted file, copies
 metadata to GitHub outputs, and removes the temporary file on success/failure.
 
+## GitHub identity boundary
+
+GitHub credentials stay on the authenticated workflow host. CI and Release
+containers accept no `GH_TOKEN`, `GITHUB_TOKEN`, GitHub credential store or
+registry authentication. Host `gh` captures remote provenance and immutable
+assets; containers validate only the exact-source offline evidence. Publication
+uses host `gh` and Docker transport only after container checks complete.
+Finalization captures verified published-tag metadata on the host and checks its
+repository/tag/target against the local immutable tag inside the container before
+the focused metadata lane. No application validation moves to the host.
+
 ## Focused release finalization
 
 Only an independently regenerated deterministic tree for an already verified

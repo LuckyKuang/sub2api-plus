@@ -15,6 +15,12 @@ These are focused checks and do not repeat the application matrix. The host
 launcher performs Git/GitHub operations and runtime management. A missing
 container runtime is a blocking error, never a host-validation fallback.
 
+CI and Release containers never receive GitHub identity or registry credentials.
+Authenticated host `gh` captures remote provenance and immutable assets; containers
+check source-bound offline evidence, build and inspect outputs. Host `gh` and
+Docker transport publish only the verified bytes, with pricing assets last.
+See [the packaging boundary](../.github/release-tools/README.md).
+
 Release consistency applies to each release artifact and its own version
 mapping. Historical finalization does not reset the current embedded version.
 Release tags, Releases, and publication images require explicit publication

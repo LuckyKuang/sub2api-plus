@@ -219,8 +219,11 @@ jobs:
           RELEASE_TAG: ${{ steps.validation-profile.outputs.tag }}
           VALIDATION_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          python3 tools/ci_validation.py exec --env GH_TOKEN --env GITHUB_REPOSITORY -- \
-            python3 tools/check_published_release.py \
-            --repository "$GITHUB_REPOSITORY" --tag "$RELEASE_TAG"
+          python3 tools/check_published_release.py \
+            --repository "$GITHUB_REPOSITORY" --tag "$RELEASE_TAG" \
+            --output .git/sub2api-published-evidence.json
+          python3 tools/ci_validation.py exec -- python3 tools/check_published_release.py \
+            --repository "$GITHUB_REPOSITORY" --tag "$RELEASE_TAG" \
+            --evidence .git/sub2api-published-evidence.json
           python3 tools/ci_validation.py lane --lane finalization \
             --base "$VALIDATION_BASE" --tag "$RELEASE_TAG"

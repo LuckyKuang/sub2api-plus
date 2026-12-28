@@ -49,6 +49,10 @@ five targets independently; the publisher consumes verified archives. Only real
 publication has write permissions and enters the release Environment. Read-only
 branch/tag rehearsals export local OCI archives without registry login or
 publication. Follow [the packaging contract](../../.github/release-tools/README.md).
+Remote provenance and asset capture run through authenticated host `gh` only.
+Validation containers receive source-bound offline evidence, never GitHub or
+registry credentials. Containers build, inspect and hash the complete output;
+host `gh` and Docker transport publish only those verified bytes.
 CI-only submission remains inactive until the protected trusted-origin cutover
 in [CI validation](../../docs/CI_VALIDATION.md) is verified.
 

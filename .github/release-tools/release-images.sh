@@ -16,10 +16,9 @@ for arch in amd64 arm64; do
       --label "org.opencontainers.image.revision=$RELEASE_SHA"
       --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"
       --tag "$registry:$oci_tag-$arch")
-    if [[ ${DRY_RUN:-false} == true ]]; then
-      args+=(--output "type=oci,compression=gzip,dest=$RUNNER_TEMP/sub2api-$arch.oci.tar")
-    else
-      args+=(--push)
+    args+=(--output "type=oci,compression=gzip,dest=$RUNNER_TEMP/sub2api-$arch.oci.tar")
+    if [[ ${DRY_RUN:-false} != true ]]; then
+      args+=(--output type=docker)
     fi
     docker buildx build "${args[@]}" ".release-context/$arch"
   ) &
@@ -33,12 +32,4 @@ for pid in "${build_pids[@]}"; do
 done
 if (( build_failed )); then
   exit 1
-fi
-if [[ ${DRY_RUN:-false} != true ]]; then
-  major=${RELEASE_VERSION%%.*}
-  minor=${RELEASE_VERSION#*.}; minor=${minor%%.*}
-  docker buildx imagetools create \
-    --tag "$registry:$oci_tag" --tag "$registry:latest" \
-    --tag "$registry:$major.$minor" --tag "$registry:$major" \
-    "$registry:$oci_tag-amd64" "$registry:$oci_tag-arm64"
 fi

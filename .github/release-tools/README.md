@@ -9,8 +9,12 @@ Actions execute from the immutable tooling artifact, which survives historical
 source checkout and post hooks. Buildx is staged from Docker's reported plugin
 path rather than a runner-specific home directory.
 
-Preparation resolves the application once and verifies its release provenance
-in one job using the loaded validation image. After the selected strict tag gate
+Preparation resolves the application once. Authenticated host `gh` verifies
+remote provenance and records repository/tag/source-bound offline evidence;
+the loaded validation image independently checks that evidence against local
+tag, merge parents/tree and main containment, then validates release metadata.
+No validation container receives `GH_TOKEN`, `GITHUB_TOKEN`, a GitHub credential
+store, or registry authentication. After the selected strict tag gate
 or branch-metadata gate succeeds, it uploads the verified source plan and
 records the preparation stage. Current dual-SPA sources then build both Vue and
 React bundles in a fresh disposable validation container on the same runner and
@@ -67,23 +71,34 @@ mapping uses `strip_parent: true` so its destination remains a directory.
 
 Plus-specific adaptations are intentional: build metadata such as
 `0.2.14+custom.002` stays in archive names; all three GoReleaser image sections
-are disabled; only `release-images.sh` publishes images to
+are disabled; `release-images.sh` builds and the authenticated host transports images to
 `ghcr.io/<owner-lower>/sub2api-plus`. OCI tags use
 `v0.2.14-custom.002`, architecture suffixes, and numeric `latest`, `0.2`, `0`
 moving tags. Context binaries live at `<arch>/linux/<arch>/sub2api`, matching
 `COPY ${TARGETPLATFORM}/sub2api`, and retain executable permission. Runtime
 files come from the same captured application source. The amd64 and arm64 image
-builds run concurrently. Publication creates moving multi-architecture tags only
+builds run concurrently. Both modes export and inspect OCI archives. Publication
+also loads the same build results into the host daemon through Buildx's Docker
+exporter; this uses multiple exporters (Buildx and BuildKit >= 0.13). Only the
+Buildx plugin and selected builder instance are staged, never Docker's credential
+configuration. Host transport checks the loaded config IDs against the inspected
+OCI configs before either push, and creates moving multi-architecture tags only
 after both architecture pushes succeed. Rehearsal exports both OCI archives
-without publishing an index or moving tags.
+without loading images, publishing an index or moving tags. See Docker's
+[multiple-exporter contract](https://docs.docker.com/build/exporters/).
 
 The publisher alone has write permissions and enters the `release` Environment.
 Build and packaging gates handle skipped verification branches explicitly and
 reject cancelled workflows, including before publication.
-It packages verified archives through GoReleaser `extra_files`; it does not
+The container packages verified archives through GoReleaser snapshot `extra_files`; it does not
 compile the application again. Checksums are materialized and compared with
 verified archive bytes before external writes. Pricing assets use the selected
-source's Go command, compared before external writes, and uploaded last without
+source's Go command and compare offline against host-captured downloads and
+their source-bound digests. The container renders the selected source's existing
+GoReleaser name/header/footer templates with Go's standard template engine;
+GoReleaser's API publisher is never invoked. The host checks the complete verified
+file digest set, repeats immutable remote-byte preflight before external writes,
+and uses only host `gh` to create/upload the Release. Pricing is uploaded last without
 `--clobber`. Existing bytes must match; API/download errors fail closed.
 Publication of GHCR images and GitHub Release assets is not atomic. A partial publication needs inspection
 under [the recovery policy](../../docs/RELEASING.md), never retagging.
@@ -133,7 +148,8 @@ required by the tagged source. Tags whose CI and Security Scan ran on main
 pushes reuse the successful runs at the merge SHA. Tags using PR-head validation
 require the merged candidate's full local status, exact PR/base/head workflow
 and job evidence, and exact merge parents/tree. Provenance queries use GitHub's
-REST APIs through the container's `gh api` with a read-only token. Real
+REST APIs through the authenticated host's `gh api`; containers consume only the
+bound offline result and perform no GitHub remote operations. Real
 publication requires the current PR-head evidence gate.
 Historical sources and artifacts must satisfy the current tooling's clean-source,
 compiler VCS and archive contracts. Legacy staging rules, dirty VCS stamps or

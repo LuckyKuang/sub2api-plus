@@ -24,6 +24,17 @@ BASE = "a" * 40
 
 
 class WindowsIntegrationEnvironmentTests(unittest.TestCase):
+    def test_credentials_are_rejected_before_probing_or_launching_a_container(self) -> None:
+        # Success: existing public release metadata stays allowlisted.
+        # Failure/boundary: both GitHub token names, stores and arbitrary names
+        # are rejected even when unset. No runtime or container side effects.
+        self.assertIn('GITHUB_REPOSITORY', ci_validation.RELEASE_ENV_NAMES)
+        for name in ('GH_TOKEN', 'GITHUB_TOKEN', 'GH_CONFIG_DIR', 'DOCKER_CONFIG', 'UNKNOWN'):
+            with self.subTest(name=name), mock.patch.object(ci_validation, 'selected_runtime') as probe:
+                with self.assertRaisesRegex(ValueError, 'unsupported release environment'):
+                    ci_validation.launch(['true'], env_names=[name])
+                probe.assert_not_called()
+
     def test_host_lane_launches_the_entrypoint_from_the_mounted_repository(self) -> None:
         # A Windows absolute __file__ is not a path in the Linux container.
         # The launcher sets cwd to the mounted repository on every platform.

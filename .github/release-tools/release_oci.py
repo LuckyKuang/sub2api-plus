@@ -68,6 +68,7 @@ def inspect_image(path, context, arch, plan, repository):
         with path.open('rb') as stream:
             digest = hashlib.file_digest(stream, 'sha256').hexdigest()
         return {'architecture': arch, 'manifest': descriptor['digest'],
+                'config': manifest['config']['digest'],
                 'archive_sha256': digest,
                 'runtime_files': sorted(files)}
 

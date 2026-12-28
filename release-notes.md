@@ -19,6 +19,7 @@ Sub2API Plus v0.2.33+custom.001
 - Make Windows release finalization resumable across the required commit/push/WSL-pull boundary, without host-side validation or duplicate commits.
 - Update the React translation runtime/compiler and stale transitive dependency overrides to patched versions rather than suppressing dependency alerts.
 - Retain direct Images safety-refusal evidence without adding violations or penalties; dependency failures log only safe, correlated metadata.
+- Keep GitHub and registry credentials on the workflow host; validate source-bound offline provenance, pricing and OCI evidence in credential-free containers before host-only publication.
 
 - React account quota-count revocation now immediately disables scheduling for the confirmed credential owner instead of waiting for a list refresh.
 - React error-log queries preserve the default rolling 24-hour window and forward model/account/group filters; explicit date selection remains day-bounded.
