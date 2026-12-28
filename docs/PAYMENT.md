@@ -387,6 +387,8 @@ A bare trade number without legacy return markers or matching recovery context
 does not authorize a lookup. Missing optional fields in a public result must
 not invent payment-method or amount rows; method aliases use the shared labels.
 Only a matching checkout's recovery snapshot may be used or cleared.
+Legacy returns without an order currency or matching recovery use the CNY
+default, never a currency taken from another checkout.
 
 `PAID` and `RECHARGING` show payment success but continue polling until
 fulfillment finishes. Transient lookup failures retain the last refreshable

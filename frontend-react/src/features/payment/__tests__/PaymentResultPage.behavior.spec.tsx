@@ -302,8 +302,10 @@ describe('PaymentResultView rendering and recovery branches', () => {
 
   // An unverified legacy return renders only return information, never a success
   // or balance refresh, and must preserve a different checkout's recovery data.
+  // The existing payment currency contract defaults missing currency to CNY;
+  // an unrelated USD checkout cannot supply this return's currency.
   it('renders legacy return info and preserves a different checkout recovery snapshot', async () => {
-    const snapshot = JSON.stringify(recoverySnapshotFactory('old'))
+    const snapshot = JSON.stringify({ ...recoverySnapshotFactory('old'), currency: 'USD' })
     localStorage.setItem(PAYMENT_RECOVERY_STORAGE_KEY, snapshot)
     vi.mocked(paymentAPI.verifyOrder).mockRejectedValueOnce(new Error('auth unavailable'))
     vi.mocked(paymentAPI.verifyOrderPublic).mockRejectedValueOnce(new Error('missing'))
@@ -311,7 +313,8 @@ describe('PaymentResultView rendering and recovery branches', () => {
     expect(await screen.findByText('payment.result.failed')).toBeInTheDocument()
     expect(screen.getByText('legacy-trade')).toBeInTheDocument()
     expect(screen.getByText('payment.orders.payAmount')).toBeInTheDocument()
-    expect(screen.getByText('$12.50')).toBeInTheDocument()
+    expect(screen.getByText('¥12.50')).toBeInTheDocument()
+    expect(screen.queryByText('$12.50')).not.toBeInTheDocument()
     expect(screen.getByText('payment.methods.alipay')).toBeInTheDocument()
     expect(paymentAPI.getOrder).not.toHaveBeenCalled()
     expect(refreshUser).not.toHaveBeenCalled()

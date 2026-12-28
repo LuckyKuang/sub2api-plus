@@ -111201,7 +111201,7 @@
         {
           "caseId": "d9573b1621db3ed24cf6",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "Signed resume data takes priority over a stale local order snapshot.",
@@ -111221,7 +111221,7 @@
         {
           "caseId": "55f8f86b25f75799d19e",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "Pending recovery waits for fulfillment before refreshing the balance.",
@@ -111241,7 +111241,7 @@
         {
           "caseId": "8b4e1b88fb986e485606",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "A failed profile refresh cannot turn a verified completed payment into failure.",
@@ -111261,7 +111261,7 @@
         {
           "caseId": "dfb470acb8aa47176e7c",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "Failed signed recovery falls back to the explicit route order id.",
@@ -111281,7 +111281,7 @@
         {
           "caseId": "14f3f2114ba59b0d2fdc",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "Legacy status alone must not use a stale global checkout snapshot.",
@@ -119535,7 +119535,7 @@
         {
           "caseId": "50f976689a91265bfcee",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "A bare trade number without recovery or legacy markers must not trigger verification.",
@@ -119555,7 +119555,7 @@
         {
           "caseId": "381fe571f24e0371a9ef",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "Signed resolution succeeds without local recovery.",
@@ -119575,7 +119575,7 @@
         {
           "caseId": "16cf1d80782974bcbe5b",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "Result amounts use API currency rather than the default currency.",
@@ -127777,7 +127777,7 @@
         {
           "caseId": "61ed609109e9860658aa",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "Subscription result rows and purchase/order navigation are preserved without balance refresh.",
@@ -127797,7 +127797,7 @@
         {
           "caseId": "b108799ef81ac018c4c5",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "Zero fee, negative bonus and empty method omit their optional rows.",
@@ -127817,7 +127817,7 @@
         {
           "caseId": "5c9279e1a831fa2337c7",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "CREATED renders processing.",
@@ -127837,7 +127837,7 @@
         {
           "caseId": "ab8c7b737354dd918f57",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "PROCESSING renders processing.",
@@ -127857,7 +127857,7 @@
         {
           "caseId": "cc38cde65c99969d1c50",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "REFUNDED renders failure.",
@@ -127877,7 +127877,7 @@
         {
           "caseId": "783d088a802c9a9adc53",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "Unverified legacy return with empty optional fields omits amount and method rows.",
@@ -127897,7 +127897,7 @@
         {
           "caseId": "1a2d5d7d4cd9aa1be73b",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "Failed resume resolution and authenticated verification allow public legacy verification.",
@@ -127917,7 +127917,7 @@
         {
           "caseId": "193bda868228cd075a0e",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "Matching trade recovery supplies order id and currency, then clears on completion.",
@@ -127937,7 +127937,7 @@
         {
           "caseId": "b9225f74b195ed62ed0c",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "Mismatched or unidentified recovery cannot replace explicit route context.",
@@ -127957,7 +127957,7 @@
         {
           "caseId": "14ac748f4a44424a80a8",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "Pending polling survives intermediate null and stops on unmount.",
@@ -127977,7 +127977,7 @@
         {
           "caseId": "0e2066c82dad7839dc5a",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "Polling a permanently pending order is bounded to 16 total lookups.",
@@ -127997,7 +127997,7 @@
         {
           "caseId": "62b332c66727d21bbb7d",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "A completed public order refreshes balance once and navigates to orders.",
@@ -135718,7 +135718,7 @@
         {
           "caseId": "6d322f811afa9bf4e934",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "Trade-matched local recovery falls back from an unavailable identified order to authenticated trade verification.",
@@ -153495,7 +153495,7 @@
         {
           "caseId": "1a2d5d7d4cd9aa1be73b",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "Failed signed recovery in a legacy return may use public trade verification.",
@@ -153515,7 +153515,7 @@
         {
           "caseId": "19aeb35315b5e1a9db1a",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "Minimal public verification renders the trade and success without an invented method row.",
@@ -153535,7 +153535,7 @@
         {
           "caseId": "ae4ce9e4175a7d0e0fe0",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "Successful authenticated trade verification must not call the public endpoint.",
@@ -153555,7 +153555,7 @@
         {
           "caseId": "d9573b1621db3ed24cf6",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "Payment method aliases render the canonical label, never the alias translation key.",
@@ -153575,13 +153575,14 @@
         {
           "caseId": "195bcdbf82031886c74c",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "An unverified legacy return preserves another checkout recovery snapshot.",
       "reviewer": "Codex payment semantic review 2026-12-28",
       "evidence": [
-        "Both reject verification, render failed legacy trade with amount and normalized Alipay label, forbid order lookup and retain unrelated recovery; React checks exact stored bytes. The Vue source changed from clearing to preserving unrelated recovery in 415fba309 under the scoped-cleanup requirement."
+        "Both reject verification, render failed legacy trade with amount and normalized Alipay label, forbid order lookup and retain unrelated recovery; React checks exact stored bytes. The Vue source changed from clearing to preserving unrelated recovery in 415fba309 under the scoped-cleanup requirement.",
+        "React additionally asserts that an unrelated USD recovery cannot replace the established CNY default for a currency-less legacy return (payment currency contract)."
       ],
       "status": "approved"
     },
@@ -153595,7 +153596,7 @@
         {
           "caseId": "31c079ccd240a8a7c3d0",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "FAILED renders failure.",
@@ -153615,7 +153616,7 @@
         {
           "caseId": "8b4e1b88fb986e485606",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "Completed payment success survives a rejected profile refresh.",
@@ -159038,7 +159039,7 @@
         {
           "caseId": "761581d8dde2e0ae5195",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "continues through PAID and RECHARGING before refreshing the fulfilled balance once",
@@ -159058,7 +159059,7 @@
         {
           "caseId": "0ee78187af4b523ff1db",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "bounds polling for an order that stays in RECHARGING",
@@ -159078,7 +159079,7 @@
         {
           "caseId": "e01cacccb79a9785b65d",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "does not clear another checkout when the previous result arrives late",
@@ -159098,7 +159099,7 @@
         {
           "caseId": "2c90110074a38b6b1904",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "ignores an in-flight polling response when the result page is unmounted",
@@ -159118,7 +159119,7 @@
         {
           "caseId": "a69edb2829b48ad12c97",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "Completed subscription refresh follows login state (true).",
@@ -159138,7 +159139,7 @@
         {
           "caseId": "1915804411b408e1f13c",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "Completed subscription refresh follows login state (false).",
@@ -159158,7 +159159,7 @@
         {
           "caseId": "754d4b11d9c62a63f07d",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "ignores a late PENDING response after leaving the page",
@@ -159178,7 +159179,7 @@
         {
           "caseId": "3980940d94099c9192e2",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "ignores a late COMPLETED response after leaving the page",
@@ -159194,7 +159195,7 @@
         {
           "caseId": "da5b0516ea2e55b074f5",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "keeps polling after a transient lookup failure while PAID for a balance order",
@@ -159210,7 +159211,7 @@
         {
           "caseId": "1c493f764c7ecc516933",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "keeps polling after a transient lookup failure while PAID for a subscription order",
@@ -159226,7 +159227,7 @@
         {
           "caseId": "e3dbbdc528c842b996d2",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "keeps polling after a transient lookup failure while RECHARGING for a balance order",
@@ -159242,7 +159243,7 @@
         {
           "caseId": "20c6268762510b5ab7d8",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "keeps polling after a transient lookup failure while RECHARGING for a subscription order",
@@ -159258,7 +159259,7 @@
         {
           "caseId": "a2c3a9b06cfc29d278f0",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "Explicit route order id rejects mismatched recovery while a matching trade restores its order id.",
@@ -159274,7 +159275,7 @@
         {
           "caseId": "7e1b7aebbac04c9c0349",
           "file": "frontend-react/src/features/payment/__tests__/PaymentResultPage.behavior.spec.tsx",
-          "sha256": "97da026c0b5585990b6c87aff35c6f288cb5f51f8c79d95df7d07ba2af750460"
+          "sha256": "b42db9e266027e90290372fbe681a68b87d2857b98d4797eb406cdb357438590"
         }
       ],
       "scenario": "Disposal prevents public fallback after late authenticated verification failure.",
