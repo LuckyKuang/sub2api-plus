@@ -14,6 +14,7 @@ import { Icon } from '@/components/common/Icon'
 import IpGeoCell from '@/components/common/IpGeoCell'
 import VueEmptyState from '@/components/common/VueEmptyState'
 import { Pagination } from '@/components/common/Pagination'
+import './OpsErrorLogTable.css'
 
 interface Props {
   rows: OpsErrorLog[]
@@ -192,7 +193,7 @@ export default function OpsErrorLogTable(props: Props) {
   const { emit, onSort, t, getTypeBadge, hasModelMapping, displayModel, getStatusClass, formatRequestType, formatSmartMessage, copyUserAgent, compactTableWidth, columns, copiedUserAgent } = $s
   return (
     <>
-      <div className={cls("flex h-full min-h-0 flex-col", { 'error-compact': props.compact, 'workspace-body gap-4': props.workspace }, props.className)}
+      <div className={cls("ops-error-log-table flex h-full min-h-0 flex-col", { 'error-compact': props.compact, 'workspace-body gap-4': props.workspace }, props.className)}
               style={sty({ '--error-table-width': compactTableWidth.value + 'px' })}>
               <div className={cls("card flex min-h-0 flex-1 flex-col overflow-hidden", { 'workspace-table-card workspace-shell': props.workspace })}>
                 {!props.hideIpGeoToolbar ? <IpGeoBatchToolbar

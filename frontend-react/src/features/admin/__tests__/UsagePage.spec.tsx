@@ -734,7 +734,7 @@ describe('admin UsagePage cleanup dialog', () => {
 
   it('renders error rows with details, independent column preferences and pagination', async () => {
     mocks.listErrors.mockResolvedValue({ items: [{
-      id: 5, user_id: 42, user: { email: 'err@test.com' }, status_code: 500, created_at: '2026-08-01T00:00:00Z',
+      id: 5, user_id: 42, user_email: 'err@test.com', status_code: 500, created_at: '2026-08-01T00:00:00Z',
       message: 'boom', model: 'gpt-5', request_id: 'r-1', client_ip: '1.2.3.4',
     }], total: 40, page: 1, page_size: 20 })
     await settlePage()
@@ -760,6 +760,20 @@ describe('admin UsagePage cleanup dialog', () => {
     await user.click(within(errorPanel).getByRole('combobox', { name: 'Rows per page' }))
     await user.click(await screen.findByRole('option', { name: '10' }))
     await waitFor(() => expect(mocks.listErrors).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, page_size: 10 })))
+  })
+
+  it('sorts error requests through the error log sort keys', async () => {
+    mocks.listErrors.mockResolvedValue({ items: [], total: 0 })
+    await settlePage()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('tab', { name: 'usage.tabs.errors' }))
+    const panel = document.querySelector('.usage-errors-workspace') as HTMLElement
+    const statusHeader = within(panel).getAllByRole('columnheader')
+      .find(header => header.textContent?.includes('admin.ops.errorLog.status'))!
+    await user.click(within(statusHeader).getByRole('button'))
+    await waitFor(() => expect(mocks.listErrors).toHaveBeenLastCalledWith(expect.objectContaining({
+      sort_by: 'status_code', sort_order: 'asc', page: 1,
+    })))
   })
 
   // Stale label: an older routed user lookup cannot replace a newer selected user label.

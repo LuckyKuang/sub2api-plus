@@ -19,6 +19,8 @@ import UserBalanceHistoryModal from '@/components/admin/user/UserBalanceHistoryM
 import UsageCleanupDialog from '@/components/admin/usage/UsageCleanupDialog'
 import UsageExportProgress from '@/components/admin/usage/UsageExportProgress'
 import ClientDisconnectEventsPanel from '@/components/admin/usage/ClientDisconnectEventsPanel'
+import IpGeoBatchToolbar from '@/components/common/IpGeoBatchToolbar'
+import OpsErrorLogTable from '@/views/admin/ops/components/OpsErrorLogTable'
 import OpsErrorDetailModal from '@/views/admin/ops/components/OpsErrorDetailModal'
 import { formatDateLocalInput, formatReasoningEffort } from '@/utils/format'
 import { requestTypeToLegacyStream, resolveUsageRequestType } from '@/utils/usageRequestType'
@@ -92,6 +94,7 @@ export default function UsagePage() {
   const [errLoading, setErrLoading] = useState(false)
   const [errPage, setErrPage] = useState(1)
   const [errPageSize, setErrPageSize] = useState(20)
+  const [errSort, setErrSort] = useState<{ key: string; order: 'asc' | 'desc' }>({ key: 'created_at', order: 'desc' })
   const [rankingMounted, setRankingMounted] = useState(false)
   const [disconnectMounted, setDisconnectMounted] = useState(false)
   const [rankingRows, setRankingRows] = useState<any[]>([])
@@ -261,7 +264,7 @@ export default function UsagePage() {
         model: filters.model || undefined, phase: (filters as any).error_phase || undefined,
         category: (filters as any).error_category || undefined,
         status_codes: (filters as any).status_code != null ? String((filters as any).status_code) : undefined,
-        sort_by: 'created_at', sort_order: 'desc',
+        sort_by: errSort.key, sort_order: errSort.order,
       } as any)
       if (sequence !== errorSeq.current) return
       setErrRows(resp.items || [])
@@ -271,7 +274,7 @@ export default function UsagePage() {
       console.error('Failed to load admin errors:', error)
       useAppStore.getState().showError(t('usage.errors.failedToLoad'))
     } finally { if (sequence === errorSeq.current) setErrLoading(false) }
-  }, [errPage, errPageSize, errView, filters, errorDatePreset])
+  }, [errPage, errPageSize, errView, errSort, filters, errorDatePreset])
 
   const loadRanking = useCallback(async () => {
     const sequence = ++rankingSeq.current
@@ -399,6 +402,15 @@ export default function UsagePage() {
   const isCurrentColumnVisible = (key: string) => activeTab === 'errors' ? !errHiddenColumns.has(key) : !hiddenColumns.has(key)
   const toggleCurrentColumn = (key: string) => activeTab === 'errors' ? toggleErrColumn(key) : toggleColumn(key)
 
+  const handleIpGeoBatchFailed = () => {
+    useAppStore.getState().showError(t('usage.ipGeo.batchFailed'))
+  }
+
+  const onErrSort = (sortBy: string, sortOrder: 'asc' | 'desc') => {
+    setErrSort({ key: sortBy, order: sortOrder })
+    setErrPage(1)
+  }
+
   const handleUserClick = async (userId: number) => {
     try {
       const user = await adminAPI.users.getById(userId, true)
@@ -496,8 +508,9 @@ export default function UsagePage() {
     }
   }
 
-  const errVisibleBase = errAllColumns.filter(column => ERR_ALWAYS_VISIBLE.includes(column.key) || !errHiddenColumns.has(column.key))
-  const errVisibleColumns = [...errVisibleBase.filter(column => column.key === 'created_at'), ...errVisibleBase.filter(column => column.key !== 'created_at')]
+  const errVisibleColumnKeys = errAllColumns
+    .filter(column => ERR_ALWAYS_VISIBLE.includes(column.key) || !errHiddenColumns.has(column.key))
+    .map(column => column.key)
 
   return <>
     <div className="workspace-page usage-workspace">
@@ -513,6 +526,12 @@ export default function UsagePage() {
           </div>
           <div style={{ display: activeTab === 'disconnects' ? 'none' : undefined }}
             className="filter-bar min-w-0 items-center justify-end max-lg:w-full" data-testid="usage-range-conditions">
+            {activeTab === 'errors' || (activeTab === 'usage' && isCurrentColumnVisible('ip_address')) ? <IpGeoBatchToolbar
+              key={activeTab}
+              inline
+              showWhenEmpty={activeTab === 'usage'}
+              ips={activeTab === 'errors' ? errRows.map(row => row.client_ip) : usageLogs.map(row => row.ip_address)}
+              onFailed={handleIpGeoBatchFailed} /> : null}
             <div className="filter-pair">
               <span className="text-sm font-medium surface-muted">{t('admin.dashboard.timeRange')}:</span>
               <div className="filter-field filter-field--date">
@@ -577,31 +596,24 @@ export default function UsagePage() {
         </div>
 
         <div style={{ display: activeTab === 'errors' ? undefined : 'none' }} className="workspace-body usage-errors-workspace gap-4">
-          <div className="card overflow-hidden workspace-table-card workspace-shell">
-            <div className="min-w-0 workspace-body !gap-0">
-              <DataTable
-                className="workspace-table-viewport"
-                loading={errLoading}
-                columns={errVisibleColumns.map(column => ({
-                  key: column.key, label: column.label,
-                  render: (row: any) => {
-                    if (column.key === 'user') return <div className="text-sm"><span className="font-medium">{row.user?.email || '-'}</span><span className="ml-1 surface-muted">#{row.user_id}</span></div>
-                    if (column.key === 'status') return <span className="text-sm">{row.status_code}</span>
-                    if (column.key === 'created_at') return <span className="text-sm surface-muted">{row.created_at}</span>
-                    if (column.key === 'message') return <span className="text-sm">{row.message}</span>
-                    if (column.key === 'actions') return <button type="button" className="table-action" onClick={() => { setErrorDetailId(row.id); setErrorDetailShow(true) }}>{t('admin.ops.errorLog.details')}</button>
-                    return <span className="text-sm surface-muted">{row[column.key] ?? '-'}</span>
-                  },
-                })) as any}
-                data={errRows}
-                rowKey="id"
-                emptyState={<EmptyState size="sm" title={t('common.noData')} description={t('admin.ops.errorLog.noErrors', { defaultValue: '该窗口内暂无错误。' })} />}
-              />
-              <Pagination className="workspace-fixed" total={errTotal} page={errPage} pageSize={errPageSize}
-                onPageChange={page => setErrPage(page)}
-                onPageSizeChange={size => { setErrPageSize(size); setPersistedPageSize(size); setErrPage(1) }} />
-            </div>
-          </div>
+          <OpsErrorLogTable
+            workspace
+            compact
+            hideIpGeoToolbar
+            activeRowKey={errorDetailShow ? errorDetailId ?? undefined : undefined}
+            rows={errRows}
+            total={errTotal}
+            loading={errLoading}
+            page={errPage}
+            pageSize={errPageSize}
+            visibleColumnKeys={errVisibleColumnKeys}
+            userClickable
+            onUserClick={userId => { void handleUserClick(userId) }}
+            onOpenErrorDetail={id => { setErrorDetailId(id); setErrorDetailShow(true) }}
+            onSort={onErrSort}
+            onUpdatePage={page => setErrPage(page)}
+            onUpdatePageSize={size => { setErrPageSize(size); setPersistedPageSize(size); setErrPage(1) }}
+          />
         </div>
 
         {rankingMounted ? <div style={{ display: activeTab === 'ranking' ? undefined : 'none' }} className="card workspace-table-card workspace-shell workspace-body !gap-0">
