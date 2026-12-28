@@ -356,6 +356,54 @@ func TestAlphaSearchConfig(t *testing.T) {
 	require.ErrorContains(t, cfg.Validate(), "alpha_search.max_concurrent_per_user")
 }
 
+// Optional Compose gateway settings preserve defaults when blank, apply
+// explicit values (including disabling Alpha Search), and reject unsafe bounds.
+func TestLoadOptionalUpstreamGatewayEnvironment(t *testing.T) {
+	t.Run("explicit tuning and equivalent relay hosts", func(t *testing.T) {
+		resetViperWithJWTSecret(t)
+		t.Setenv("GATEWAY_OPENAI_FIRST_OUTPUT_TIMEOUT_MAX_SWITCHES", "2")
+		t.Setenv("GATEWAY_ALPHA_SEARCH_MAX_CONCURRENT_PER_USER", "6")
+		t.Setenv("GATEWAY_ALPHA_SEARCH_WAIT_TIMEOUT_SECONDS", "30")
+		t.Setenv("GATEWAY_OPENAI_REQUEST_FILTERED_HOSTS", "relay-a.example.org,relay-b.example.org")
+		cfg, err := Load()
+		require.NoError(t, err)
+		require.Equal(t, 2, cfg.Gateway.OpenAIFirstOutputTimeoutMaxSwitches)
+		require.Equal(t, AlphaSearchConfig{MaxConcurrentPerUser: 6, WaitTimeoutSeconds: 30}, cfg.Gateway.AlphaSearch)
+		require.Equal(t, []string{"relay-a.example.org", "relay-b.example.org"}, cfg.Gateway.OpenAIRequestFilteredHosts)
+	})
+	t.Run("disabled alpha search needs no wait", func(t *testing.T) {
+		resetViperWithJWTSecret(t)
+		t.Setenv("GATEWAY_ALPHA_SEARCH_MAX_CONCURRENT_PER_USER", "0")
+		t.Setenv("GATEWAY_ALPHA_SEARCH_WAIT_TIMEOUT_SECONDS", "0")
+		cfg, err := Load()
+		require.NoError(t, err)
+		require.Equal(t, AlphaSearchConfig{}, cfg.Gateway.AlphaSearch)
+	})
+	t.Run("blank tuning retains defaults", func(t *testing.T) {
+		resetViperWithJWTSecret(t)
+		for _, key := range []string{"GATEWAY_OPENAI_FIRST_OUTPUT_TIMEOUT_MAX_SWITCHES", "GATEWAY_ALPHA_SEARCH_MAX_CONCURRENT_PER_USER", "GATEWAY_ALPHA_SEARCH_WAIT_TIMEOUT_SECONDS", "GATEWAY_OPENAI_REQUEST_FILTERED_HOSTS"} {
+			t.Setenv(key, "")
+		}
+		cfg, err := Load()
+		require.NoError(t, err)
+		require.Equal(t, 1, cfg.Gateway.OpenAIFirstOutputTimeoutMaxSwitches)
+		require.Equal(t, AlphaSearchConfig{MaxConcurrentPerUser: 3, WaitTimeoutSeconds: 15}, cfg.Gateway.AlphaSearch)
+		require.Empty(t, cfg.Gateway.OpenAIRequestFilteredHosts)
+	})
+	for _, tc := range []struct{ key, value, field string }{
+		{"GATEWAY_OPENAI_FIRST_OUTPUT_TIMEOUT_MAX_SWITCHES", "4", "openai_first_output_timeout_max_switches"},
+		{"GATEWAY_ALPHA_SEARCH_MAX_CONCURRENT_PER_USER", "-1", "alpha_search.max_concurrent_per_user"},
+		{"GATEWAY_ALPHA_SEARCH_WAIT_TIMEOUT_SECONDS", "0", "alpha_search.wait_timeout_seconds"},
+	} {
+		t.Run("reject "+tc.field, func(t *testing.T) {
+			resetViperWithJWTSecret(t)
+			t.Setenv(tc.key, tc.value)
+			_, err := Load()
+			require.ErrorContains(t, err, tc.field)
+		})
+	}
+}
+
 func TestLoadHTTPIngressSafetyDefaults(t *testing.T) {
 	resetViperWithJWTSecret(t)
 	cfg, err := Load()
