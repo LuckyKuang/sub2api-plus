@@ -32,7 +32,12 @@ are retained.
 
 Review both package manifests and lockfiles when shared dependency security
 fixes land: the React tree must not retain older vulnerable overrides merely
-because Vue has already upgraded. The i18next 26 runtime uses `initAsync` in
+because Vue has already upgraded. This includes jsdom's `ws` and `parse5`
+transitives: both trees override vulnerable releases and run an all-dependency
+`pnpm audit`, not only a production-dependency audit. See the
+[ws advisory](https://github.com/advisories/GHSA-37g9-w4hg-h9qr) and
+[parse5 advisory](https://github.com/advisories/GHSA-wp8c-jm64-5g84).
+The i18next 26 runtime uses `initAsync` in
 place of the removed `initImmediate` option; existing runtime-message, locale
 switching, pluralization and fallback cases remain required after upgrades.
 See the [i18next advisory](https://github.com/advisories/GHSA-6jcc-5g8w-32mx)
